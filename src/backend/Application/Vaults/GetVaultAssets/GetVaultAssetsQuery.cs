@@ -15,8 +15,8 @@ namespace KuyumSmart.Application.Vaults.GetVaultAssets;
 /// One seek on the unique index over the four discriminator columns, instead of a DISTINCT over a
 /// drawer's whole history.</para>
 ///
-/// <para><b>Zero rows are kept and cash is kept</b>, unlike <c>VaultSummaryDto.Balances</c>, which
-/// drops both so a phone card is not padded with "0 çeyrek". The question here is the opposite one:
+/// <para><b>Zero rows are kept</b>, unlike <c>VaultSummaryDto.Holdings</c>, which drops them so a
+/// phone card is not padded with "0 çeyrek". The question here is the opposite one:
 /// which valuables can I look through the history of — and an emptied row is usually the one somebody
 /// is hunting, because "nereye gitti" is what sends them to this screen.</para>
 ///

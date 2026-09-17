@@ -30,6 +30,9 @@ public sealed record ShelfAssetRowDto(
     decimal PureSilverGrams
 );
 
+/// <summary>Cash of one currency, summed over the drawers.</summary>
+public sealed record CashBalanceDto(SettlementUnit Currency, decimal Amount);
+
 /// <summary>What the drawers physically hold, plus what is walking between two of them.</summary>
 /// <param name="Cash">
 /// Money, in its own currencies, never summed with the metal above it and never across currencies.

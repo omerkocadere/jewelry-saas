@@ -1,3 +1,4 @@
+using KuyumSmart.Domain.Common;
 using KuyumSmart.Domain.Products;
 using KuyumSmart.Domain.Valuables;
 using KuyumSmart.Domain.Vaults;
@@ -24,18 +25,35 @@ public sealed record ValuableRefDto(
         new(asset.Kind, asset.Currency, asset.Purity, asset.GoldCoinId, asset.AssetKey);
 }
 
-/// <summary>How much of one valuable a drawer holds.</summary>
-/// <param name="PureGoldGrams">
-/// The fine gold in this row. Zero for cash and for silver — recomputed on every read from the coin
-/// catalog and the karat table rather than stored, so a corrected coin weight fixes every drawer at
-/// once instead of only the rows written after it.
+/// <summary>One valuable a drawer holds, and what it counts for in has.</summary>
+/// <param name="Quantity">In the valuable's own unit: pieces for a coin, grams for metal, money for cash.</param>
+/// <param name="FineValue">
+/// Grams of <paramref name="FineMetal"/>, rounded to three decimals — or <c>null</c> when nothing can
+/// say: sterling, cash in a currency the feed is silent on, a coin the catalog no longer carries. Null
+/// rather than zero, because zero would report the row as worthless and the total as whole.
 /// </param>
-public sealed record VaultBalanceDto(
+/// <param name="FineMetal">
+/// The register this row is counted in. Coins, hurda, gold bars and cash are has altın; a silver bar
+/// is has gümüş and is never converted into gold.
+/// </param>
+/// <param name="FloatsWithRate">
+/// True for cash: its has value is the amount divided by today's has altın rate, so it moves between
+/// two refreshes while every metal row stays put.
+/// </param>
+public sealed record VaultHoldingDto(
     ValuableRefDto Asset,
     decimal Quantity,
-    decimal PureGoldGrams,
-    decimal PureSilverGrams
+    decimal? FineValue,
+    FineMetal FineMetal,
+    bool FloatsWithRate
 );
+
+/// <summary>A has altın gram rate a drawer's cash was valued at.</summary>
+/// <param name="AsOf">
+/// When the quote was read, so the card can say how old the figure its cash is measured by is.
+/// <c>null</c> only for a figure somebody typed, which this read never uses.
+/// </param>
+public sealed record PureGoldRateQuoteDto(DisplayCurrency Currency, decimal Price, DateTimeOffset? AsOf);
 
 /// <summary>Where a movement's row leads, when it leads anywhere.</summary>
 /// <remarks>
@@ -65,10 +83,10 @@ public sealed record VaultMovementLinkDto(VaultMovementLinkTarget Target, int Id
 
 /// <summary>Every valuable this drawer has ever held, with what is in it now.</summary>
 /// <remarks>
-/// <para><b>Not <see cref="VaultSummaryDto.Balances"/>, and the difference is the whole point.</b>
-/// That list drops cash and drops anything that reached zero, because a phone card has no room for
-/// "0 çeyrek". This one keeps both: the question it answers is "which valuables can I look through
-/// the history of", and an emptied row is usually the one somebody is hunting.</para>
+/// <para><b>Not <see cref="VaultSummaryDto.Holdings"/>, and the difference is the whole point.</b>
+/// That list drops anything that reached zero, because a phone card has no room for "0 çeyrek". This
+/// one keeps it: the question it answers is "which valuables can I look through the history of", and
+/// an emptied row is usually the one somebody is hunting.</para>
 ///
 /// <para>Read straight off <c>VaultBalance</c> rather than scanned out of the movements.
 /// <c>VaultPosting</c> is the drawer's single writer and opens a balance row for any valuable it has
@@ -162,14 +180,25 @@ public sealed record VaultDto(
 /// </param>
 public sealed record VaultOptionDto(int Id, string Name, string? Code, VaultKind Kind, int? StoreId, bool IsAssigned);
 
-/// <summary>A drawer with what is in it — the ⭐ "kasamda ne var" answer.</summary>
-/// <param name="TotalPureGoldGrams">
-/// Every gold row in the drawer reduced to fine grams and summed. The one figure that <i>can</i> be
-/// totalled across rows: çeyrek, hurda and külçe are only comparable once each is has.
+/// <summary>A drawer with what is in it, measured in has — the Kasa screen's card.</summary>
+/// <param name="Holdings">
+/// Every valuable the drawer holds, cash first, with nothing at zero. Visible to every role: a drawer
+/// holds no shelf stock, so nothing here can be subtracted from anything to reach a workmanship.
 /// </param>
-/// <param name="CashByCurrency">
-/// Cash kept apart by currency and never summed with the rest. Lira and dollars share no scale, and a
-/// total over both is a number in no unit at all.
+/// <param name="TotalPureGold">
+/// The has altın of every valued gold row, cash included at today's rate. Only ever a sum of the rows
+/// above it — see <paramref name="IsTotalComplete"/> for when that is not the whole drawer.
+/// </param>
+/// <param name="TotalPureSilver">
+/// The has gümüş of the silver rows, kept apart: silver is never converted into gold.
+/// </param>
+/// <param name="IsTotalComplete">
+/// False when any holding has no <see cref="VaultHoldingDto.FineValue"/>. The totals then leave that
+/// row out, and the screen must say so rather than present a short figure as the drawer.
+/// </param>
+/// <param name="Rates">
+/// The has altın rates the drawer's cash was divided by, one per currency it holds and has a rate
+/// for. Empty for a drawer with no valued cash — nothing on its card moves with the rate.
 /// </param>
 public sealed record VaultSummaryDto(
     int Id,
@@ -179,15 +208,13 @@ public sealed record VaultSummaryDto(
     int? StoreId,
     string? StoreName,
     bool IsActive,
-    IReadOnlyList<VaultBalanceDto> Balances,
-    IReadOnlyList<CashBalanceDto> CashByCurrency,
-    decimal TotalPureGoldGrams,
-    decimal TotalPureSilverGrams,
+    IReadOnlyList<VaultHoldingDto> Holdings,
+    decimal TotalPureGold,
+    decimal TotalPureSilver,
+    bool IsTotalComplete,
+    IReadOnlyList<PureGoldRateQuoteDto> Rates,
     DateTimeOffset? LastMovementAt
 );
-
-/// <summary>Cash of one currency in a drawer.</summary>
-public sealed record CashBalanceDto(SettlementUnit Currency, decimal Amount);
 
 /// <summary>A user assigned to a drawer.</summary>
 /// <param name="IsDeleted">

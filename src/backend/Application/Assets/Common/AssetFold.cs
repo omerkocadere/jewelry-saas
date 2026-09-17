@@ -70,8 +70,8 @@ internal static class AssetFold
         // Cash contributes exactly nothing to either metal figure here, which is what makes the drawer
         // half the only one the shelf may be added to. A has total that converts cash at today's gold
         // rate must never reach this addition.
-        var drawers = VaultHoldings.OfAssets([.. balances.Select(b => (b.Asset, b.Quantity))], coins);
-        var carried = VaultHoldings.OfAssets(inTransit, coins);
+        var drawers = VaultHoldings.Of([.. balances.Select(b => (b.Asset, b.Quantity))], coins);
+        var carried = VaultHoldings.Of(inTransit, coins);
 
         var shelved = shelf.Select(g => (Group: g, Fine: PureMetal.Grams(g.Purity, g.NetWeightGrams))).ToList();
 
@@ -108,8 +108,9 @@ internal static class AssetFold
 
     /// <summary>The drawers and the envelope, as metal and money kept apart.</summary>
     /// <remarks>
-    /// Folded through <see cref="VaultHoldings"/> — the one body a drawer card also reads, so a shop's
-    /// own total and one çekmece's card cannot answer differently.
+    /// Folded through <see cref="VaultHoldings"/>, so the drawers and the envelope are measured by one
+    /// physical rule. Not the Kasa card's has figure, which values cash at today's rate — see
+    /// <see cref="VaultHoldings.Of"/>.
     /// </remarks>
     private static VaultAssetsDto Vault(
         VaultHoldings drawers,
