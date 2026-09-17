@@ -16,8 +16,8 @@
    (24 saat). Ertesi gun tekrar kos. Kurlar global; baska pariteye dokunmaz.
 
    HURDA (tenant 1, 14 ayar): alis 0,5700 / satis 0,5850 / has 0,5700.
-   Senaryo: 2,60 gr 14 ayar hurda 7.000'den 1,482 has eder, alis fiyati
-   0,570 x 2,60 x 7.000 = 10.374 TL.
+   Senaryo: 2,60 gr 14 ayar hurdayi fis 0,570 x 2,60 = 1,482 has sayar; alis
+   fiyati 0,570 x 2,60 x 7.000 = 10.374 TL.
 
    SARRAFIYE (tenant 1, eski ve yeni ceyrek): alis 1,585 / has 1,605 /
    satis 1,625 has gram. 7.000'den satis 11.375 TL, alis 11.095 TL; satilan her
