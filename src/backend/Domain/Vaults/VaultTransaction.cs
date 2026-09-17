@@ -60,6 +60,7 @@ public sealed class VaultTransaction : BaseAuditableEntity<int>, ITenantEntity
     /// <exception cref="ArgumentException">
     /// A hand-typed transaction that names a source, or any other kind that names none.
     /// </exception>
+    /// <exception cref="ArgumentOutOfRangeException">A drawer or a source id that is not a saved row's.</exception>
     public static VaultTransaction Open(
         int vaultId,
         VaultSourceKind sourceKind,
@@ -77,8 +78,8 @@ public sealed class VaultTransaction : BaseAuditableEntity<int>, ITenantEntity
             );
         }
 
-        if (sourceId is { } id)
-            ArgumentOutOfRangeException.ThrowIfNegativeOrZero(id, nameof(sourceId));
+        if (sourceId <= 0)
+            throw new ArgumentOutOfRangeException(nameof(sourceId), sourceId, "A source is named by its saved id.");
 
         return new VaultTransaction
         {

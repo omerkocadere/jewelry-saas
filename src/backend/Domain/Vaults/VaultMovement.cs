@@ -43,7 +43,7 @@ public sealed class VaultMovement : BaseAuditableEntity<int>, ITenantEntity
     /// </remarks>
     public int VaultId { get; private set; }
 
-    public int VaultTransactionId { get; private set; }
+    public int VaultTransactionId { get; }
 
     /// <summary>The transaction this line belongs to, and through it the source that wrote it.</summary>
     public VaultTransaction Transaction { get; private set; } = null!;
