@@ -1,4 +1,4 @@
-import { computed, inject, isDevMode, signal, Service } from '@angular/core';
+import { computed, inject, InjectionToken, isDevMode, signal, Service } from '@angular/core';
 import { CameraManager } from '@core/media';
 import { BarcodeDetector } from 'barcode-detector/ponyfill';
 import {
@@ -24,6 +24,22 @@ const TICK_MS = 200;
 const MAX_CONSECUTIVE_ERRORS = 10;
 
 /**
+ * Builds the decoder {@link CameraDetector} reads frames with. Injecting it builds nothing — the
+ * service calls it on first use, for the reason given on `#detector`.
+ *
+ * A token rather than a `new` inside the service so a spec hands in a fake through TestBed. The
+ * module-mock alternative, `vi.mock('barcode-detector/ponyfill')`, depends on which spec file a
+ * test worker happened to run first; `camera-detector.spec.ts` says why.
+ */
+export const BARCODE_DETECTOR_FACTORY = new InjectionToken<() => Pick<BarcodeDetector, 'detect'>>(
+  'BARCODE_DETECTOR_FACTORY',
+  {
+    factory: () => () =>
+      new BarcodeDetector({ formats: ['qr_code', 'code_128', 'ean_13', 'ean_8', 'data_matrix'] }),
+  },
+);
+
+/**
  * Reads barcodes out of a live `<video>`, and nothing else.
  *
  * Camera hardware belongs to {@link CameraManager} (which also serves photo capture); deciding what
@@ -37,6 +53,7 @@ const MAX_CONSECUTIVE_ERRORS = 10;
 @Service()
 export class CameraDetector {
   readonly #camera = inject(CameraManager);
+  readonly #createDetector = inject(BARCODE_DETECTOR_FACTORY);
   /** i18n key for a detector failure, as opposed to a camera-hardware failure. */
   readonly #detectionError = signal<string | null>(null);
 
@@ -52,7 +69,7 @@ export class CameraDetector {
    * product detail drawer, and through that the trash and the inventory report. Creating it in
    * `open()` puts the download behind the camera button, where it overlaps the permission prompt.
    */
-  #detector?: BarcodeDetector;
+  #detector?: Pick<BarcodeDetector, 'detect'>;
 
   /** The active MediaStream, for `<video [srcObject]>`. */
   readonly stream = this.#camera.stream;
@@ -75,10 +92,8 @@ export class CameraDetector {
     this.#camera.stop();
   }
 
-  #ensureDetector(): BarcodeDetector {
-    this.#detector ??= new BarcodeDetector({
-      formats: ['qr_code', 'code_128', 'ean_13', 'ean_8', 'data_matrix'],
-    });
+  #ensureDetector(): Pick<BarcodeDetector, 'detect'> {
+    this.#detector ??= this.#createDetector();
     return this.#detector;
   }
 

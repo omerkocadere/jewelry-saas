@@ -1,23 +1,20 @@
 import { TestBed } from '@angular/core/testing';
 import { CameraManager } from '@core/media';
-import type { DetectedBarcode } from 'barcode-detector/ponyfill';
-import { CameraDetector } from './camera-detector';
+import type { BarcodeDetector, DetectedBarcode } from 'barcode-detector/ponyfill';
+import { BARCODE_DETECTOR_FACTORY, CameraDetector } from './camera-detector';
 
-const { detectMock } = vi.hoisted(() => ({ detectMock: vi.fn() }));
-
-// The real BarcodeDetector lazily fetches a ZXing WASM binary from a CDN — never let a test
-// anywhere near that. Replacing the whole module keeps the detection loop under test without
-// touching the real (polyfilled) decoder at all.
+// The real BarcodeDetector fetches a ZXing WASM binary from a CDN as it is built — never let a test
+// anywhere near that. The fake goes in through DI, which keeps the detection loop under test
+// without touching the real (polyfilled) decoder at all.
 //
-// This must stay the *only* `vi.mock('barcode-detector/ponyfill')` in the suite. Angular's
-// unit-test builder runs Vitest with `isolate: false`, so spec files share one module registry and
-// the first factory to run wins for the whole worker — a second stub elsewhere would silently
-// replace this one, and `detect()` would return whatever that file happened to define.
-vi.mock('barcode-detector/ponyfill', () => ({
-  BarcodeDetector: class {
-    detect = detectMock;
-  },
-}));
+// Never through `vi.mock('barcode-detector/ponyfill')`: under Angular's unit-test builder that
+// works or not depending on which spec file ran first. The builder bundles `camera-detector.ts`
+// into a chunk shared with every other spec that imports it (`scanner.spec.ts`, via `scanner.ts`),
+// and runs Vitest with `isolate: false`, so one worker keeps the module registry across files. If
+// such a spec ran earlier in the same worker, the chunk is already evaluated with the real import
+// bound. A mock registered here comes too late to change that, and `detect()` runs the real decoder
+// against the fake `<video>` below and rejects on every tick.
+const detectMock = vi.fn<BarcodeDetector['detect']>();
 
 function barcode(rawValue: string): DetectedBarcode {
   return { rawValue } as DetectedBarcode;
@@ -32,7 +29,13 @@ describe('CameraDetector.detect$()', () => {
 
   beforeEach(() => {
     detectMock.mockReset();
-    TestBed.configureTestingModule({ providers: [CameraDetector, CameraManager] });
+    TestBed.configureTestingModule({
+      providers: [
+        CameraDetector,
+        CameraManager,
+        { provide: BARCODE_DETECTOR_FACTORY, useValue: () => ({ detect: detectMock }) },
+      ],
+    });
     detector = TestBed.inject(CameraDetector);
     vi.useFakeTimers();
   });
