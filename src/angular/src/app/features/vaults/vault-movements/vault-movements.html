@@ -6,24 +6,24 @@
     preferHistory
   >
     <ng-template #actions>
-      <app-guide-drawer
-        key="vaultMovements.guide"
-        [sections]="['filter', 'running', 'link', 'types', 'fromDocument']"
-      />
+      <app-guide-drawer key="vaultMovements.guide" [sections]="guideSections()" />
     </ng-template>
   </app-page-header>
 
   <!--
-    Collapsed into the panel rather than laid out bare: four controls in a row at 375 px is the
+    Collapsed into the panel rather than laid out bare: five controls in a row at 375 px is the
     filter row whose last control nobody reaches. The panel brings the active-filter badge, the
     record count and the clear button with it.
   -->
   <app-filter-panel>
-    <form [formRoot]="filterForm" class="grid grid-cols-1 gap-3 p-3 sm:grid-cols-2 lg:grid-cols-4">
+    <form
+      [formRoot]="filterForm"
+      class="grid grid-cols-1 gap-3 p-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5"
+    >
       <!-- No placeholder on this one. `variant="on"` prints the label inside the field until
            something is chosen, and a placeholder prints in the same place — "Tüm kıymetler" and
-           "Kıymet" were rendering on top of each other as an unreadable smear. The other three
-           controls here never carried one. -->
+           "Kıymet" were rendering on top of each other as an unreadable smear. The other controls
+           here never carried one. -->
       <p-floatlabel variant="on">
         <p-select
           inputId="movementAsset"
@@ -73,6 +73,21 @@
         />
         <label for="movementTo">{{ t('sale.to') }}</label>
       </p-floatlabel>
+
+      <!-- The only order the history has, and it works the same on a phone: no column header
+           sorts, because re-ordering rows would pull a transaction's legs apart. Never empty, so no
+           clear button. -->
+      <p-floatlabel variant="on">
+        <p-select
+          inputId="movementOrder"
+          [formField]="orderForm"
+          [options]="orderOptions()"
+          optionLabel="label"
+          optionValue="value"
+          fluid
+        />
+        <label for="movementOrder">{{ t('vaultMovements.orderLabel') }}</label>
+      </p-floatlabel>
     </form>
   </app-filter-panel>
 
@@ -94,103 +109,204 @@
     <app-load-error [message]="t('vault.loadError')" (retry)="movements.refresh()" />
   }
 
-  @if (nav.isMobile()) {
-    <!-- ══ Phone: days of rows ═══════════════════════════════════════════════
-         The date is a heading, not a field: it used to sit mid-sentence on every row, so twenty-six
-         movements printed it twenty-six times and "what happened on the 7th" meant reading all of
-         them. Sticky, so the day a reader is inside stays named while they scroll it.
+  <!-- The two things every block says in its head, the same on a card and in the merged cell. -->
+  <ng-template #numberOf let-row>
+    @if (row.link; as link) {
+      <a [routerLink]="link.route" class="text-primary hover:underline">{{ row.number }}</a>
+    } @else {
+      <span>{{ row.number }}</span>
+    }
+  </ng-template>
 
-         Two lines a row, and a third only when there is something to say. Time and valuable over
-         what moved; underneath, why it moved and where it came from, against what was left. -->
+  <!-- What the fiş earned, for a reader the server let see it. A seller's payload reads `withheld`
+       and draws nothing — no figure, no dash, no word. -->
+  <ng-template #earningOf let-row>
+    @switch (row.earning.state) {
+      @case ('computed') {
+        <span class="flex flex-wrap items-baseline justify-end gap-x-1.5">
+          <span class="text-muted-color text-sm">{{ t('sale.earnings.title') }}</span>
+          <app-profit-amounts class="font-semibold" [profits]="row.earning.profits" />
+        </span>
+      }
+      @case ('uncomputed') {
+        <span class="flex flex-wrap items-baseline justify-end gap-x-1.5 text-sm">
+          <span class="text-muted-color">{{ t('sale.earnings.title') }}</span>
+          <span class="text-muted-color">{{ t('sale.uncomputed') }}</span>
+        </span>
+      }
+    }
+  </ng-template>
+
+  @if (nav.isMobile()) {
+    <!-- ══ Phone: days of cards, one card per transaction ═══════════════════════
+         The date is a heading, sticky, so the day a reader is inside stays named while they scroll
+         it; the card only says the time. A card is always whole: the server pages by transaction,
+         so the next page starts at the next card. -->
     <div class="flex flex-col gap-4">
       @for (day of days(); track day.key) {
-        <section class="flex flex-col">
+        <section class="flex flex-col gap-2" [attr.aria-labelledby]="'day-' + day.key">
           <h2
+            [id]="'day-' + day.key"
             class="bg-page border-surface text-muted-color sticky top-0 z-10 border-b px-1 pt-3 pb-2 text-sm font-semibold"
           >
             {{ day.occurredAt | date: 'd MMMM y, EEEE' }}
           </h2>
 
-          <ul class="flex flex-col">
+          <ul class="flex flex-col gap-2">
             @for (row of day.rows; track row.id) {
-              <li class="border-surface flex flex-col gap-0.5 border-b py-2 last:border-b-0">
-                <div class="flex items-baseline justify-between gap-2">
-                  <span class="flex min-w-0 items-baseline gap-2">
-                    <time class="text-muted-color shrink-0 text-xs tabular-nums">
-                      {{ row.occurredAt | date: 'HH:mm' }}
-                    </time>
-                    <i class="pi {{ row.icon }} text-muted-color shrink-0" aria-hidden="true"></i>
-                    <span class="truncate text-sm font-medium">{{ row.label }}</span>
-                  </span>
+              <li>
+                <article
+                  class="bg-content border-surface rounded-border border"
+                  [attr.aria-labelledby]="'tx-' + row.id"
+                >
+                  <!-- The head: which transaction and what it earned, then what kind, when, who. -->
+                  <header class="border-surface flex flex-col gap-1.5 border-b px-3 py-2.5">
+                    <div class="flex items-baseline justify-between gap-3">
+                      <h3
+                        [id]="'tx-' + row.id"
+                        class="flex min-w-0 items-baseline gap-2 text-base font-semibold tabular-nums"
+                      >
+                        <ng-container *ngTemplateOutlet="numberOf; context: { $implicit: row }" />
+                        @if (row.link?.counterpart; as counterpart) {
+                          <span class="text-muted-color truncate text-sm font-normal">
+                            {{ counterpart }}
+                          </span>
+                        }
+                      </h3>
+                      <ng-container *ngTemplateOutlet="earningOf; context: { $implicit: row }" />
+                    </div>
 
-                  <span
-                    class="shrink-0 text-sm font-semibold tabular-nums"
-                    [class]="row.quantityTone"
-                  >
-                    {{ row.quantity }}
-                  </span>
-                </div>
+                    <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
+                      <p-tag [value]="row.kindLabel" severity="secondary" />
+                      @if (row.isCancelled) {
+                        <p-tag [value]="t('vaultMovements.cancelled')" severity="danger" />
+                      }
+                      <span class="text-muted-color text-sm tabular-nums">
+                        <time [attr.datetime]="row.occurredAt">{{
+                          row.occurredAt | date: 'HH:mm'
+                        }}</time>
+                        @if (row.actor) {
+                          · {{ row.actor }}
+                        }
+                      </span>
+                    </div>
 
-                <!-- Indented to the time column above, so the eye reads one movement as one block. -->
-                <div class="flex items-baseline justify-between gap-2 pl-11">
-                  <span class="text-muted-color flex min-w-0 items-baseline gap-2 text-xs">
-                    <!-- Colour only where the type means something unusual happened — a cancellation.
-                         See `causeSeverity`. -->
-                    <span
-                      class="truncate"
-                      [class.text-accent-error]="row.causeSeverity === 'danger'"
-                      [class.font-medium]="row.causeSeverity !== 'secondary'"
-                    >
-                      {{ row.cause }}
-                    </span>
-
-                    <!-- A real anchor rather than a button: it is a destination, so it keeps
-                         middle-click and its own context menu. Hand-typed and count rows carry
-                         none — their cause already says where they came from. -->
-                    @if (row.link; as link) {
-                      <a [routerLink]="link.route" class="text-primary truncate">{{
-                        link.label
-                      }}</a>
+                    @if (row.note) {
+                      <p class="text-muted-color text-sm wrap-break-word">{{ row.note }}</p>
                     }
-                  </span>
+                  </header>
 
-                  <span class="flex shrink-0 items-baseline gap-1">
-                    <!-- Outside the anchor above rather than wrapping the row: a row that was one
-                         big button with a link inside it is nested interactive content, which a
-                         keyboard cannot reach and a screen reader reads twice. -->
-                    <button
-                      type="button"
-                      class="text-muted-color -my-1 -mr-1 flex h-8 w-8 items-center justify-center"
-                      [attr.aria-expanded]="isRowOpen(row.id)"
-                      [attr.aria-label]="t('vaultMovements.rowDetails')"
-                      (click)="toggleRow(row.id)"
-                    >
-                      <i
-                        class="pi text-xs"
-                        [class.pi-chevron-down]="!isRowOpen(row.id)"
-                        [class.pi-chevron-up]="isRowOpen(row.id)"
-                        aria-hidden="true"
-                      ></i>
-                    </button>
-                  </span>
-                </div>
+                  <ul class="flex flex-col px-3">
+                    @for (leg of row.legs; track leg.id) {
+                      <li
+                        class="border-surface flex items-start gap-3 border-b py-2 last:border-b-0"
+                      >
+                        <!-- The letters a jeweler reads a fiş by; they already say which way the leg
+                             went. A screen reader hears the name behind them instead. -->
+                        <span class="shrink-0">
+                          <p-tag
+                            [value]="leg.codeText"
+                            severity="secondary"
+                            class="tabular-nums"
+                            aria-hidden="true"
+                          />
+                          <span class="sr-only">{{ leg.codeName }}</span>
+                        </span>
 
-                @if (row.description; as description) {
-                  <p class="text-muted-color pl-11 text-xs">{{ description }}</p>
-                }
+                        <div class="flex min-w-0 flex-1 flex-col gap-0.5">
+                          <!-- A leg that never touched this drawer is drawn quieter and says where
+                               it is instead — the shelf, the bank a card landed in, the account. -->
+                          <p
+                            class="text-sm font-medium wrap-break-word"
+                            [class.text-muted-color]="leg.place !== null"
+                          >
+                            {{ leg.label }}
+                            @if (leg.sublabel) {
+                              <span class="text-muted-color font-normal">· {{ leg.sublabel }}</span>
+                            }
+                          </p>
 
-                <!-- Everything the desk keeps in a column. Folded rather than dropped: a movement
-                     carrying all of it is six lines, and twenty-six of those was the wall. -->
-                @if (isRowOpen(row.id)) {
-                  <dl
-                    class="bg-emphasis rounded-border text-color mt-1 ml-11 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 px-3 py-2 text-xs"
-                  >
-                    @if (row.actor; as actor) {
-                      <dt class="text-muted-color">{{ t('vaultMovements.columnActor') }}</dt>
-                      <dd class="text-color text-right">{{ actor }}</dd>
+                          <!-- What crossed, signed, under the money it came to. A movement has no
+                               money, so its signed quantity is the figure on the right instead. -->
+                          @if (leg.amount && leg.signedQuantity) {
+                            <p class="text-muted-color text-sm tabular-nums">
+                              <span [class]="leg.quantityTone">{{ leg.signedQuantity }}</span>
+                              @if (leg.unitPrice) {
+                                × {{ leg.unitPrice }}
+                              }
+                            </p>
+                          }
+
+                          @for (note of leg.cardNotes; track note) {
+                            <p class="text-muted-color text-sm tabular-nums">{{ note }}</p>
+                          }
+
+                          @if (leg.standardNote) {
+                            <p class="text-muted-color text-sm tabular-nums">
+                              {{ leg.standardNote }}
+                            </p>
+                          }
+
+                          @if (leg.fixedCost; as cost) {
+                            <p class="text-muted-color text-sm tabular-nums">
+                              {{ t('sale.fixedCost.cost') }}
+                              {{ cost.cost | settlement: cost.currency }} ·
+                              {{ t('sale.fixedCost.sale') }}
+                              {{ cost.sale | settlement: cost.currency }} ·
+                              {{ t('sale.fixedCost.profit') }}
+                              <span class="font-medium" [class]="signTone(cost.profit)">
+                                {{ cost.profit | earning: cost.currency }}
+                              </span>
+                            </p>
+                          }
+
+                          @if (leg.place) {
+                            <p-tag
+                              [value]="leg.place"
+                              icon="pi pi-map-marker"
+                              severity="secondary"
+                              [rounded]="true"
+                              class="mt-1 self-start"
+                            />
+                          }
+                        </div>
+
+                        <div class="shrink-0 text-right">
+                          @if (leg.amount) {
+                            <p
+                              class="text-sm font-semibold tabular-nums"
+                              [class.text-muted-color]="leg.place !== null"
+                            >
+                              {{ leg.amount }}
+                            </p>
+                          } @else {
+                            <p
+                              class="text-sm font-semibold tabular-nums"
+                              [class]="leg.quantityTone"
+                            >
+                              {{ leg.signedQuantity }}
+                            </p>
+                          }
+
+                          <!-- A row the server withheld the has from simply has no line here. -->
+                          @if (leg.fine) {
+                            <p class="text-muted-color text-sm tabular-nums">{{ leg.fine }}</p>
+                          }
+                        </div>
+                      </li>
                     }
-                  </dl>
-                }
+                  </ul>
+
+                  <!-- Under a fully valued metal fiş: the two sides its profit is the difference of. -->
+                  @if (row.totals; as totals) {
+                    <footer
+                      class="border-surface text-muted-color flex flex-wrap justify-end gap-x-3 border-t px-3 py-2 text-sm tabular-nums"
+                    >
+                      <span>{{ t('sale.outgoing') }} {{ totals.outgoing }}</span>
+                      <span>{{ t('sale.incoming') }} {{ totals.incoming }}</span>
+                    </footer>
+                  }
+                </article>
               </li>
             }
           </ul>
@@ -215,126 +331,201 @@
       [endOfResultsLabel]="t('vault.allMovementsShown')"
     />
   } @else {
-    <!-- ══ Desk: the ledger, in columns ══════════════════════════════════════
-         Three columns cannot be turned off — time, valuable, quantity. They are the ledger itself,
-         and a picker that could empty them would leave a table that answers nothing.
+    <!-- ══ Desk: one block of rows per transaction ════════════════════════════
+         `[value]` is the transactions, so paging, the record count and rows-per-page all count
+         blocks; each block writes one row per leg, and its first cell spans them. Not PrimeNG's
+         `rowGroupMode="rowspan"`: that groups by sorting the page it was handed, which a lazy,
+         server-ordered table never lets it do.
 
-         No column is sortable, deliberately: the server orders transactions and keeps each one's
-         legs together, so a header that re-ordered the rows would pull them apart. -->
+         Blocks alternate in tint by their place on the page and open with a heavier rule, so where
+         one ends is visible without reading the first column. -->
     <p-card>
-      <div class="mb-3 flex justify-end">
-        <!-- MultiSelect, not Select: the toggle-all checkbox and the fixed label are its own, and
-             hand-drawing them on a Select is what put a header template and a selectAllColumns() on
-             two screens. maxSelectedLabels=0 is what keeps this reading as a column picker rather
-             than as a joined list of the columns already on. -->
-        @let columnToggle = t('vaultMovements.columnToggle');
-        <p-multiselect
-          [ngModel]="selectedColumnKeys()"
-          (ngModelChange)="onColumnSelectionChange($event)"
-          [options]="columnOptions()"
-          optionLabel="label"
-          optionValue="key"
-          [maxSelectedLabels]="0"
-          [selectedItemsLabel]="columnToggle"
-          [placeholder]="columnToggle"
-          [ariaLabel]="columnToggle"
-          [style]="{ 'min-width': '180px' }"
-        />
-      </div>
-
       <p-table
         [appTableState]="movements"
-        [value]="rows()"
+        [value]="transactions()"
+        dataKey="id"
         [lazy]="true"
         [paginator]="true"
         [(first)]="movements.first"
         [(rows)]="movements.pageSize"
-        [rowsPerPageOptions]="[10, 25, 50]"
+        [rowsPerPageOptions]="pageSizes"
         [showCurrentPageReport]="true"
         [currentPageReportTemplate]="t('common.pageReport')"
         [totalRecords]="movements.totalCount()"
         [loading]="movements.status() === 'loading'"
-        [rowHover]="true"
-        size="small"
-        showGridlines
       >
         <ng-template #header>
           <tr>
-            <th scope="col" class="whitespace-nowrap">{{ t('vaultMovements.columnTime') }}</th>
-            <th scope="col">{{ t('vaultMovements.filter.asset') }}</th>
-            @if (isColVisible('cause')) {
-              <th scope="col">{{ t('vault.movementTypeLabel') }}</th>
-            }
-            @if (isColVisible('source')) {
-              <th scope="col">{{ t('vaultMovements.columnSource') }}</th>
-            }
-            @if (isColVisible('actor')) {
-              <th scope="col">{{ t('vaultMovements.columnActor') }}</th>
-            }
-            @if (isColVisible('description')) {
-              <th scope="col">{{ t('vault.description') }}</th>
-            }
+            <th scope="col" class="w-64">{{ t('vaultMovements.columnNumber') }}</th>
+            <th scope="col">{{ t('vaultMovements.columnLeg') }}</th>
             <th scope="col" class="text-right whitespace-nowrap">
               {{ t('vaultMovements.columnQuantity') }}
             </th>
+            <th scope="col" class="text-right whitespace-nowrap">
+              {{ t('vaultMovements.columnAmount') }}
+            </th>
+            @if (showsFine()) {
+              <th scope="col" class="text-right whitespace-nowrap">
+                {{ t('vaultMovements.columnFine') }}
+              </th>
+            }
           </tr>
         </ng-template>
 
-        <ng-template #body let-row>
-          <tr>
-            <!-- Date over time: the date is what a reader scans for, the time only separates two
-                 rows of the same fiş. -->
-            <td class="whitespace-nowrap tabular-nums">
-              <span class="block">{{ row.occurredAt | date: 'dd.MM.yy' }}</span>
-              <span class="text-muted-color block text-xs">
-                {{ row.occurredAt | date: 'HH:mm' }}
-              </span>
-            </td>
+        <ng-template #body let-row let-index="rowIndex">
+          @let tinted = index % 2 === 1;
 
-            <td>
-              <span class="flex min-w-0 items-center gap-2">
-                <i class="pi {{ row.icon }} text-muted-color shrink-0" aria-hidden="true"></i>
-                <span class="truncate">{{ row.label }}</span>
-              </span>
-            </td>
+          @for (leg of row.legs; track leg.id; let first = $first) {
+            <tr [class.bg-emphasis]="tinted">
+              @if (first) {
+                <!-- A row header for every row it spans, so a screen reader moving down the legs
+                     hears which transaction they belong to when it changes. PrimeNG styles only
+                     the data cells of a body, so this one carries their padding and rule by hand. -->
+                <th
+                  scope="row"
+                  [attr.rowspan]="row.legs.length"
+                  class="border-surface border-t-2 border-b px-3.5 py-2 text-left align-top font-normal"
+                >
+                  <div class="flex flex-col gap-1">
+                    <span class="flex flex-wrap items-baseline gap-x-2 font-semibold tabular-nums">
+                      <ng-container *ngTemplateOutlet="numberOf; context: { $implicit: row }" />
+                      @if (row.link?.counterpart; as counterpart) {
+                        <span class="text-muted-color text-sm font-normal">{{ counterpart }}</span>
+                      }
+                    </span>
 
-            @if (isColVisible('cause')) {
-              <td class="whitespace-nowrap">
-                <!-- Colour is spent on the one type that means something unusual happened; the rest
-                     wear the neutral pill. See `causeSeverity`. -->
-                <p-tag [severity]="row.causeSeverity" [value]="row.cause" />
+                    <span class="flex flex-wrap items-center gap-x-2 gap-y-1">
+                      <p-tag [value]="row.kindLabel" severity="secondary" />
+                      @if (row.isCancelled) {
+                        <p-tag [value]="t('vaultMovements.cancelled')" severity="danger" />
+                      }
+                    </span>
+
+                    <span class="text-muted-color text-sm tabular-nums">
+                      <time [attr.datetime]="row.occurredAt">{{
+                        row.occurredAt | date: 'dd.MM.yy HH:mm'
+                      }}</time>
+                      @if (row.actor) {
+                        · {{ row.actor }}
+                      }
+                    </span>
+
+                    @if (row.note) {
+                      <span class="text-muted-color text-sm wrap-break-word">{{ row.note }}</span>
+                    }
+
+                    <span class="flex justify-start">
+                      <ng-container *ngTemplateOutlet="earningOf; context: { $implicit: row }" />
+                    </span>
+
+                    @if (row.totals; as totals) {
+                      <span class="text-muted-color flex flex-wrap gap-x-3 text-sm tabular-nums">
+                        <span>{{ t('sale.outgoing') }} {{ totals.outgoing }}</span>
+                        <span>{{ t('sale.incoming') }} {{ totals.incoming }}</span>
+                      </span>
+                    }
+                  </div>
+                </th>
+              }
+
+              <td class="align-top" [class.border-t-2]="first">
+                <span class="flex items-start gap-2">
+                  <span class="shrink-0">
+                    <p-tag
+                      [value]="leg.codeText"
+                      severity="secondary"
+                      class="tabular-nums"
+                      aria-hidden="true"
+                    />
+                    <span class="sr-only">{{ leg.codeName }}</span>
+                  </span>
+                  <span class="flex min-w-0 flex-col gap-0.5">
+                    <span class="wrap-break-word" [class.text-muted-color]="leg.place !== null">
+                      {{ leg.label }}
+                      @if (leg.sublabel) {
+                        <span class="text-muted-color">· {{ leg.sublabel }}</span>
+                      }
+                    </span>
+                    @for (note of leg.cardNotes; track note) {
+                      <span class="text-muted-color text-sm tabular-nums">{{ note }}</span>
+                    }
+                    @if (leg.standardNote) {
+                      <span class="text-muted-color text-sm tabular-nums">
+                        {{ leg.standardNote }}
+                      </span>
+                    }
+                    @if (leg.fixedCost; as cost) {
+                      <span class="text-muted-color text-sm tabular-nums">
+                        {{ t('sale.fixedCost.cost') }} {{ cost.cost | settlement: cost.currency }} ·
+                        {{ t('sale.fixedCost.sale') }} {{ cost.sale | settlement: cost.currency }} ·
+                        {{ t('sale.fixedCost.profit') }}
+                        <span class="font-medium" [class]="signTone(cost.profit)">
+                          {{ cost.profit | earning: cost.currency }}
+                        </span>
+                      </span>
+                    }
+                    @if (leg.place) {
+                      <p-tag
+                        [value]="leg.place"
+                        icon="pi pi-map-marker"
+                        severity="secondary"
+                        [rounded]="true"
+                        class="self-start"
+                      />
+                    }
+                  </span>
+                </span>
               </td>
-            }
 
-            @if (isColVisible('source')) {
-              <td>
-                @if (row.link; as link) {
-                  <a [routerLink]="link.route" class="text-primary hover:underline">
-                    {{ link.label }}
-                  </a>
-                } @else {
-                  <span class="text-muted-color">—</span>
+              <td
+                class="text-right align-top whitespace-nowrap tabular-nums"
+                [class.border-t-2]="first"
+              >
+                @if (leg.signedQuantity) {
+                  <span class="block font-semibold" [class]="leg.quantityTone">
+                    {{ leg.signedQuantity }}
+                  </span>
+                }
+                @if (leg.unitPrice) {
+                  <span class="text-muted-color block text-sm">× {{ leg.unitPrice }}</span>
                 }
               </td>
-            }
 
-            @if (isColVisible('actor')) {
-              <td class="text-muted-color">{{ row.actor ?? '—' }}</td>
-            }
+              <td
+                class="text-right align-top whitespace-nowrap tabular-nums"
+                [class.border-t-2]="first"
+                [class.text-muted-color]="leg.place !== null"
+              >
+                {{ leg.amount }}
+              </td>
 
-            @if (isColVisible('description')) {
-              <td class="text-muted-color">{{ row.description ?? '—' }}</td>
-            }
-
-            <td class="text-right font-semibold whitespace-nowrap tabular-nums">
-              <span [class]="row.quantityTone">{{ row.quantity }}</span>
-            </td>
-          </tr>
+              @if (showsFine()) {
+                <td
+                  class="text-muted-color text-right align-top whitespace-nowrap tabular-nums"
+                  [class.border-t-2]="first"
+                >
+                  {{ leg.fine }}
+                </td>
+              }
+            </tr>
+          } @empty {
+            <!-- Every transaction the server writes has a leg; should one ever arrive without, its
+                 head still shows rather than the block silently vanishing from a counted page. -->
+            <tr [class.bg-emphasis]="tinted">
+              <th
+                scope="row"
+                class="border-surface border-t-2 border-b px-3.5 py-2 text-left align-top font-normal"
+              >
+                <ng-container *ngTemplateOutlet="numberOf; context: { $implicit: row }" />
+              </th>
+              <td class="border-t-2" [attr.colspan]="showsFine() ? 4 : 3"></td>
+            </tr>
+          }
         </ng-template>
 
         <ng-template #emptymessage>
           <tr>
-            <td [attr.colspan]="tableColspan()">
+            <td [attr.colspan]="showsFine() ? 5 : 4">
               <app-empty-state
                 icon="pi pi-arrow-right-arrow-left"
                 [message]="t('vault.noMovements')"

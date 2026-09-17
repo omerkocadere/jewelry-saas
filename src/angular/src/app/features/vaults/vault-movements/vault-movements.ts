@@ -1,7 +1,14 @@
-import { DatePipe } from '@angular/common';
-import { Component, computed, inject, input, numberAttribute, signal } from '@angular/core';
+import { DatePipe, NgTemplateOutlet } from '@angular/common';
+import {
+  Component,
+  computed,
+  inject,
+  input,
+  LOCALE_ID,
+  numberAttribute,
+  signal,
+} from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
-import { FormsModule } from '@angular/forms';
 import { form } from '@angular/forms/signals';
 import { RouterLink } from '@angular/router';
 import type { GetTransactionsParams, VaultTransactionDto } from '@core/api/models';
@@ -11,11 +18,11 @@ import { VaultMovementType } from '@core/api/models';
 import { VaultsService } from '@core/api/vaults/vaults.service';
 import { injectT } from '@core/i18n';
 import { suppressErrors } from '@core/interceptors';
-import { NavigationStore } from '@core/state';
+import { NavigationStore, SessionStore } from '@core/state';
 import { InfiniteScroll, TableState, TableStateDirective } from '@core/ui';
-import { injectLocalStorage } from '@core/utils/local-storage';
 import { valueOr } from '@core/utils/resource-value';
 import { SIGNAL_FORM } from '@shared/forms';
+import { EarningPipe, SettlementPipe, signToneClass } from '@shared/money';
 import {
   EmptyState,
   Explain,
@@ -24,18 +31,18 @@ import {
   InfiniteScrollFooter,
   LoadError,
   PageHeader,
+  ProfitAmounts,
 } from '@shared/ui';
 import { formatDay } from '@shared/utils/date-range';
 import { toKaratQueryValue } from '@shared/utils/product-helpers';
-import { GoldCoinCatalog, ValuableNamer } from '@shared/valuables/valuable';
+import { ValuableNamer } from '@shared/valuables/valuable';
 import { Card } from 'primeng/card';
 import { DatePicker } from 'primeng/datepicker';
 import { FloatLabel } from 'primeng/floatlabel';
-import { MultiSelect } from 'primeng/multiselect';
 import { Select } from 'primeng/select';
 import { TableModule } from 'primeng/table';
 import { Tag } from 'primeng/tag';
-import { groupByDay, toDrawerRows } from './drawer-rows';
+import { groupByDay, toTransactionRows } from './transaction-rows';
 
 /**
  * Every movement type, in the order the contract declares them.
@@ -47,46 +54,44 @@ import { groupByDay, toDrawerRows } from './drawer-rows';
  */
 const MOVEMENT_TYPES: readonly VaultMovementType[] = Object.values(VaultMovementType);
 
-const COLUMN_STORAGE_KEY = 'ks-vault-movement-cols';
-
 /**
- * What a first visit shows, beyond the four the table cannot lose.
- *
- * <p>Why the row exists and where it came from — the two a jeweler reading a drawer's history asks
- * for without being asked. The actor is an audit question, and a note is on a handful of rows: both
- * off until wanted.</p>
+ * The two orders a drawer's history reads in — the server's own `OrderBy` values
+ * (`GetVaultTransactionsQuery.NewestFirst` / `OldestFirst`), which it refuses anything else than.
  */
-const DEFAULT_COLUMN_KEYS: readonly string[] = ['cause', 'source'];
+type TransactionOrder = 'occurredAt desc' | 'occurredAt asc';
+
+const NEWEST_FIRST: TransactionOrder = 'occurredAt desc';
 
 /**
- * ⭐ One drawer's history — and, for a single valuable, why it holds what it holds.
+ * Transactions a page: what a phone asks for at a time and what a desk opens on. A fiş is several rows
+ * on a desk and a tall card on a phone, so ten blocks is already a screenful or two.
+ */
+const PAGE_SIZE = 10;
+
+/** What a desk may switch to. The server refuses more than 50 a page. */
+const PAGE_SIZES: readonly number[] = [PAGE_SIZE, 25, 50];
+
+/**
+ * ⭐ One drawer's history, a transaction at a time — and, for a single valuable, what the drawer
+ * holds of it now.
  *
- * <p><b>The question this screen exists for.</b> A shop owner read "Kasada ₺32.000 var" and asked
- * <i>"neden 32.000 var? Onun cevabı da belli değil."</i> Every movement behind it was already
- * recorded — ₺50.000 açılış, ₺42.000 satıştan, ₺60.000 hurdaya — and the list simply never added
- * them up, never said which fiş a row came from, and could not be narrowed to the cash at all.</p>
+ * <p><b>The transaction is the unit.</b> A fiş, a transfer, a cari entry or a hand-typed row arrives
+ * with all its legs, paged, filtered and sorted on the server so a transaction is never split across
+ * two pages and a filter never shows half of one. A phone draws each as a card; a desk draws its legs
+ * as rows under one merged "Hareket No" cell that carries the number, the kind, the time and — for a
+ * reader the server lets see it — the fiş's işlem kârı.</p>
  *
- * <p><b>The history arrives as transactions</b> — a fiş, a transfer, a cari entry or a hand-typed
- * row, each with all its legs — paged, filtered and sorted on the server so a transaction is never
- * split. Until this screen draws them as blocks, `toDrawerRows` lays each leg out as a row.</p>
+ * <p><b>The blocks are projected, not computed in the template.</b> `transaction-rows.ts` decides the
+ * kind label, the route, the signed quantities and the has totals; the legs are the fiş screen's own
+ * rows, and the profit is the fiş's stored figure through `ProfitAmounts`. The template binds
+ * fields.</p>
  *
- * <p><b>The rows are projected, not computed in the template.</b> `toDrawerRows` decides the sign,
- * the tone, the route and whether the has figures are worth printing; the template binds fields.
- * The same shape `shared/legs/leg-rows.ts` gives a fiş, and testable without rendering anything.</p>
+ * <p><b>Order is the server's, and chosen in the filter panel.</b> No column is sortable: a header
+ * that re-ordered rows would pull a transaction's legs apart, and "newest or oldest first" is the only
+ * order the history has.</p>
  *
- * <p><b>Two layouts, because the two readings are different jobs.</b> At the counter the question is
- * "why is my drawer at this number" — scan down, find the row, tap through to the fiş. At a desk it is
- * an audit across a month. One card list served neither: on a desk it spent the full width on four
- * facts a row, aligned nothing into a column anyone could scan, and printed the date once per row
- * inside a run-on line. The phone keeps a list — rows cut into days so the date is a heading rather
- * than twenty-six repetitions — and the desk gets the house table.</p>
- *
- * <p><b>Nothing here sorts.</b> The server orders transactions and keeps each one's legs together;
- * a column header that re-ordered the rows would pull them apart. That is why no column is
- * `pSortableColumn` and why {@link groupByDay} cuts rather than groups.</p>
- *
- * <p>375 px: filters collapse into `app-filter-panel` — four controls in a bare row is the filter row
- * nobody reaches — then the balance strip, then the days.</p>
+ * <p>375 px: filters collapse into `app-filter-panel`, then the "şu an kasada" strip for a picked
+ * valuable, then the days of cards, fetched a page at a time as the reader scrolls.</p>
  */
 @Component({
   selector: 'app-vault-movements',
@@ -94,19 +99,21 @@ const DEFAULT_COLUMN_KEYS: readonly string[] = ['cause', 'source'];
     Card,
     DatePicker,
     DatePipe,
+    EarningPipe,
     EmptyState,
     Explain,
     FilterPanel,
     FloatLabel,
-    FormsModule,
     GuideDrawer,
     InfiniteScroll,
     InfiniteScrollFooter,
     LoadError,
+    NgTemplateOutlet,
     PageHeader,
+    ProfitAmounts,
     RouterLink,
-    MultiSelect,
     Select,
+    SettlementPipe,
     SIGNAL_FORM,
     TableModule,
     TableStateDirective,
@@ -117,20 +124,25 @@ const DEFAULT_COLUMN_KEYS: readonly string[] = ['cause', 'source'];
 })
 export class VaultMovements {
   private readonly api = inject(VaultsService);
-  private readonly catalog = inject(GoldCoinCatalog);
   private readonly namer = inject(ValuableNamer);
-  private readonly storage = injectLocalStorage();
+  private readonly locale = inject(LOCALE_ID);
+  private readonly session = inject(SessionStore);
   protected readonly nav = inject(NavigationStore);
   protected readonly movements = inject(TableState<VaultTransactionDto>);
   protected readonly t = injectT();
+  // A copy: the paginator's input is typed as a mutable array, and it never writes to it.
+  protected readonly pageSizes = [...PAGE_SIZES];
+
+  /** A fixed-cost piece's profit is a verdict, so it is the one figure on a leg that carries a colour. */
+  protected readonly signTone = signToneClass;
 
   /** From the route. `numberAttribute` because a route param arrives as a string. */
   readonly id = input.required({ transform: numberAttribute });
 
   // ── The drawer ───────────────────────────────────────────────────────
 
-  // Not suppressed, unlike the movement list below: this has no inline error state, so the toast is
-  // its only report.
+  // Not suppressed, unlike the history below: this has no inline error state, so the toast is its
+  // only report.
   private readonly vaultResource = rxResource({
     params: () => ({ id: this.id() }),
     stream: ({ params }) => this.api.getVaultSummary(params.id),
@@ -168,6 +180,30 @@ export class VaultMovements {
     return where ? `${where} · ${this.t('vault.movements')}` : this.t('vault.movements');
   });
 
+  /**
+   * Whether the has figures have a column on a desk.
+   *
+   * <p>The payload is the boundary — a seller's legs carry no has value and its fişler no profit —
+   * so this only keeps an always-empty column off a seller's table. Read off the same role
+   * `EarningsConfidentiality` reads, so the two cannot disagree about who sees it.</p>
+   */
+  protected readonly showsFine = this.session.canSeeEarnings;
+
+  /**
+   * The guide's topics, in reading order. The işlem kârı topic explains figures a seller's payload
+   * does not carry, so it is left out rather than describing something that is not there.
+   */
+  protected readonly guideSections = computed(() => [
+    'blocks',
+    'places',
+    ...(this.session.canSeeEarnings() ? ['profit'] : []),
+    'filter',
+    'order',
+    'link',
+    'types',
+    'fromDocument',
+  ]);
+
   // ── Which valuables this drawer has ever held ────────────────────────
 
   private readonly assetsResource = rxResource({
@@ -197,9 +233,9 @@ export class VaultMovements {
   /**
    * What the drawer holds of it right now, named and counted — or null while nothing is picked.
    *
-   * <p>Named here rather than in the template for the same reason the rows are: naming a valuable
-   * and counting it in its own unit are `ValuableNamer`'s decisions, and a template that calls it
-   * re-asks on every change-detection pass.</p>
+   * <p>Named here rather than in the template: naming a valuable and counting it in its own unit are
+   * `ValuableNamer`'s decisions, and a template that calls it re-asks on every change-detection
+   * pass.</p>
    */
   protected readonly balanceStrip = computed(() => {
     const picked = this.selectedAsset();
@@ -225,7 +261,7 @@ export class VaultMovements {
     MOVEMENT_TYPES.map((value) => ({ value, label: this.t(`vault.movementType.${value}`) })),
   );
 
-  // ── Filters ──────────────────────────────────────────────────────────
+  // ── Filters and order ────────────────────────────────────────────────
 
   // A factory, not a constant: `clear` hands its result straight to the model, and a shared object
   // would let one visit's dates alias the next one's.
@@ -243,110 +279,58 @@ export class VaultMovements {
   /** A filter form has no validators — the model *is* the criteria. */
   protected readonly filterForm = form(this.criteria);
 
-  protected readonly isLoading = computed(
-    () => this.vaultResource.isLoading() || this.catalog.isLoading(),
-  );
-
   /**
-   * The list as the template renders it — every decision already made. See `drawer-rows.ts`.
+   * Newest or oldest first.
    *
-   * <p>A `computed` over the accumulated page rather than methods the template calls per row: those
-   * re-ran on every change-detection pass, once per row per figure, and could not be tested without
-   * rendering the screen.</p>
-   */
-  protected readonly rows = computed(() =>
-    toDrawerRows(this.movements.visibleItems(), { namer: this.namer, t: this.t }),
-  );
-
-  /** The same rows the table shows, cut into days — the phone's own structure. See `groupByDay`. */
-  protected readonly days = computed(() => groupByDay(this.rows()));
-
-  // ── What a phone row hides until it is asked ─────────────────────────
-
-  /**
-   * The one row a phone has opened, if any.
+   * <p><b>Beside the criteria, not in them.</b> It always has a value, and the filter panel counts
+   * every non-empty criterion as an active filter — so a sort in the model would light the badge and
+   * the clear button on a screen nobody has narrowed. Read inside `params`, so a change still restarts
+   * the list at page one; reset by `clear` with the filters.</p>
    *
-   * <p>Everything the desk puts in a column is on the row here too, but folded: at 375 px a movement
-   * carrying an actor and a note is several lines, and twenty-six of those is the wall
-   * this screen was rewritten to remove. One at a time, because a reader opens a row to answer a
-   * question about that row.</p>
+   * <p>Bound through its own Signal Form rather than `ngModel`: the control sits inside the filter
+   * `<form>`, and `FormsModule` would attach its own `NgForm` to that element beside `FormRoot`.</p>
    */
-  private readonly openRowId = signal<string | null>(null);
+  private readonly order = signal<TransactionOrder>(NEWEST_FIRST);
 
-  protected isRowOpen(id: string): boolean {
-    return this.openRowId() === id;
-  }
+  protected readonly orderForm = form(this.order);
 
-  protected toggleRow(id: string): void {
-    this.openRowId.update((open) => (open === id ? null : id));
-  }
-
-  // ── Which columns the desk sees ──────────────────────────────────────
-  // The three the table cannot lose — time, valuable, quantity — are the ledger itself and are not
-  // offered here. Everything else is the reader's call, remembered between visits.
-
-  protected readonly selectedColumnKeys = signal<string[]>(this.loadColumnKeys());
-
-  protected readonly columnOptions = computed(() => [
-    { key: 'cause', label: this.t('vault.movementTypeLabel') },
-    { key: 'source', label: this.t('vaultMovements.columnSource') },
-    { key: 'actor', label: this.t('vaultMovements.columnActor') },
-    { key: 'description', label: this.t('vault.description') },
+  protected readonly orderOptions = computed(() => [
+    { value: NEWEST_FIRST, label: this.t('vaultMovements.order.newestFirst') },
+    { value: 'occurredAt asc', label: this.t('vaultMovements.order.oldestFirst') },
   ]);
 
   /**
-   * What is ticked, narrowed to what is offered.
+   * The page as the screen draws it — every decision already made. See `transaction-rows.ts`.
    *
-   * <p>Filtered rather than trusted: the selection comes back from storage, so a shared browser or a
-   * demotion would otherwise keep drawing a column this reader is no longer offered.</p>
+   * <p>A `computed` over the page (or, on a phone, everything scrolled so far) rather than methods
+   * the template calls per leg: those would re-run on every change-detection pass and could not be
+   * tested without rendering the screen.</p>
    */
-  private readonly visibleColumnSet = computed(() => {
-    const offered = new Set(this.columnOptions().map((c) => c.key));
+  protected readonly transactions = computed(() =>
+    toTransactionRows(this.movements.visibleItems(), {
+      vaultId: this.id(),
+      locale: this.locale,
+      namer: this.namer,
+      t: this.t,
+    }),
+  );
 
-    return new Set(this.selectedColumnKeys().filter((key) => offered.has(key)));
-  });
-
-  protected isColVisible(key: string): boolean {
-    return this.visibleColumnSet().has(key);
-  }
-
-  /** Three fixed columns plus whatever is ticked — what `colspan` an empty row has to span. */
-  protected readonly tableColspan = computed(() => 3 + this.visibleColumnSet().size);
-
-  protected onColumnSelectionChange(keys: string[]): void {
-    this.selectedColumnKeys.set(keys);
-    this.storage.set(COLUMN_STORAGE_KEY, JSON.stringify(keys));
-  }
-
-  private loadColumnKeys(): string[] {
-    const saved = this.storage.get(COLUMN_STORAGE_KEY);
-    if (!saved) return [...DEFAULT_COLUMN_KEYS];
-
-    // The stored value is user-editable and can outlive a column-set change, so a bad parse falls
-    // back rather than throwing. `storage` already absorbs storage-level failures; JSON is ours.
-    try {
-      const parsed: unknown = JSON.parse(saved);
-
-      return Array.isArray(parsed) && parsed.every((k) => typeof k === 'string')
-        ? (parsed as string[])
-        : [...DEFAULT_COLUMN_KEYS];
-    } catch {
-      return [...DEFAULT_COLUMN_KEYS];
-    }
-  }
+  /** The same blocks cut into days — the phone's headings. See `groupByDay`. */
+  protected readonly days = computed(() => groupByDay(this.transactions(), this.locale));
 
   constructor() {
     // Accumulating on a phone, paged on a desk — the same split every other list in the app makes.
     // A paginator on a phone pages the history rather than the page, and infinite scroll on a desk
     // gives a reader auditing a month no way to say where they are.
     this.movements
-      // Twenty-five transactions, not the app-wide ten. A drawer's history is read as a run — "where
-      // did this balance come from" is answered by walking it.
-      .withPageSize(25)
+      .withPageSize(PAGE_SIZE)
       .withInfiniteScroll(() => this.nav.isMobile())
       .connectSource({
         criteria: this.criteria,
-        clear: () => this.criteria.set(VaultMovements.defaults()),
+        clear: () => {
+          this.criteria.set(VaultMovements.defaults());
+          this.order.set(NEWEST_FIRST);
+        },
         params: (filters, page): GetTransactionsParams | undefined => {
           const picked = filters.assetKey ? this.assetByKey().get(filters.assetKey) : undefined;
 
@@ -357,6 +341,7 @@ export class VaultMovements {
 
           return {
             ...page,
+            OrderBy: this.order(),
             MovementType: filters.movementType ?? undefined,
             From: formatDay(filters.from),
             To: formatDay(filters.to),
