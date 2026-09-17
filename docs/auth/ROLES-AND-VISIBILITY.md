@@ -23,7 +23,7 @@ the screens drew, and nothing failed until somebody looked.
 | Question | Ask | Where it applies |
 | --- | --- | --- |
 | May they **see what a piece cost**? | `CanSeeProductCost` | workmanship, margin, fixed cost, and the has figures derived from them |
-| May they **see what the shop made**? | `CanSeeEarnings` | a fiş's profit columns, a drawer's cost basis, the profit report |
+| May they **see what the shop made**? | `CanSeeEarnings` | a fiş's profit and every leg's has value (fiş, fiş list, Kasa Hareketleri), the day summary's has figures, a customer's has bought, the profit report |
 | Do they **reach the whole tenant**, or overrule someone? | `IsAnyAdmin` | store scope, drawer access, cancelling another person's transfer |
 
 The first two are named on `ICurrentUser` and mirrored on `SessionStore` name for name. The third stays

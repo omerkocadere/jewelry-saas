@@ -377,11 +377,16 @@ What matters after that migration has run:
 - **A full backup first, and a real one.** The migration's `Down()` throws — restoring the backup is
   the only way back. Its own data guards `THROW` and abort the whole migration on data they cannot
   reconcile (a movement pairing its source kind and id wrongly, a sourced movement naming no saved
-  source), rather than silently carrying the inconsistency forward — a failed migration leaves the old
-  schema in place and is retried after backup restores it.
+  source), rather than silently carrying the inconsistency forward. It runs in one transaction, so a
+  failed run commits nothing: fix the data and run it again.
 - **Downtime, not a rolling deploy.** Old code cannot run against the new schema and the new code
-  cannot run against the old one: stop the app pool, run the migration, deploy the new build, start it
-  again.
+  cannot run against the old one: stop the app pool (it also stops Hangfire), run the migration, deploy
+  the new build, start it again.
+- **Name the database explicitly.** `dotnet ef database update` without a Development environment
+  selects `ProdConnection` — pass `--connection` so the target is never implied. EF's 30-second command
+  timeout is enough at today's sizes; if `VaultMovements` holds roughly 500k rows or more, generate the
+  script instead (`dotnet ef migrations script 20260913065542_RetireAiStudioAngleBudget --idempotent`)
+  and run it with `sqlcmd -I -b`, which has no timeout.
 - **Every tenant starts with sarrafiye priced at the catalog figure** — buy = has = sell, no spread —
   until its admin sets its own multipliers in Ürünler › Sarrafiye. Scrap's has milyemi starts equal to
   the buying milyem it already had. Tell the shops, or seed the defaults before deploying.
