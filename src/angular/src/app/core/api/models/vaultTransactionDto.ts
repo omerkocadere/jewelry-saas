@@ -12,7 +12,7 @@ import type { VaultSourceKind } from './vaultSourceKind';
 import type { VaultTransactionLinkDto } from './vaultTransactionLinkDto';
 
 export interface VaultTransactionDto {
-  id: string;
+  id: number;
   sourceKind: VaultSourceKind;
   /** @nullable */
   sourceId: number | null;

@@ -36,7 +36,7 @@ function movement(
   legOver: Partial<LegDto> = {},
 ): VaultTransactionDto {
   return {
-    id: 'Manual:1',
+    id: 1,
     sourceKind: 'Manual',
     sourceId: null,
     number: 'M1',
@@ -54,7 +54,7 @@ function movement(
 describe('toDrawerRows', () => {
   it('signs the quantity so direction survives without colour', () => {
     const [incoming, outgoing] = toDrawerRows(
-      [movement(), movement({ id: 'Manual:2' }, { direction: 'Out' })],
+      [movement(), movement({ id: 2 }, { direction: 'Out' })],
       context,
     );
 
@@ -73,7 +73,7 @@ describe('toDrawerRows', () => {
    */
   it('draws value arriving as a gain, not as a debt', () => {
     const [incoming, outgoing] = toDrawerRows(
-      [movement(), movement({ id: 'Manual:2' }, { direction: 'Out' })],
+      [movement(), movement({ id: 2 }, { direction: 'Out' })],
       context,
     );
 
@@ -112,7 +112,7 @@ describe('toDrawerRows', () => {
       [
         movement({ link: { target: 'SaleDocument', id: 7, label: '2026-00007' } }),
         movement({
-          id: 'VaultTransfer:3',
+          id: 3,
           link: { target: 'VaultTransfer', id: 3, label: 'Depo' },
         }),
       ],
@@ -133,7 +133,7 @@ describe('toDrawerRows', () => {
     const rows = toDrawerRows(
       [
         movement({
-          id: 'SaleDocument:7',
+          id: 41,
           sourceKind: 'SaleDocument',
           sourceId: 7,
           number: '2026-00007',
@@ -155,7 +155,7 @@ describe('toDrawerRows', () => {
       context,
     );
 
-    expect(rows.map((r) => r.id)).toEqual(['SaleDocument:7/item:1', 'SaleDocument:7/tender:1']);
+    expect(rows.map((r) => r.id)).toEqual(['41/item:1', '41/tender:1']);
     expect(rows.map((r) => r.label)).toEqual(['Yüzük', 'Cash']);
     expect(rows.map((r) => r.cause)).toEqual([
       'vault.movementType.SaleItemOut',
@@ -176,7 +176,7 @@ describe('toDrawerRows', () => {
 describe('groupByDay', () => {
   const rowsOn = (...stamps: string[]) =>
     toDrawerRows(
-      stamps.map((occurredAt, i) => movement({ id: `Manual:${i + 1}`, occurredAt })),
+      stamps.map((occurredAt, i) => movement({ id: i + 1, occurredAt })),
       context,
     );
 
