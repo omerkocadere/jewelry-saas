@@ -8,17 +8,14 @@ namespace KuyumSmart.Application.Vaults.Common;
 /// "This one valuable", as the four columns a drawer stores it under.
 /// </summary>
 /// <remarks>
-/// <para><b>One spelling, because three readers have to agree on it exactly.</b> A drawer's history
-/// page, the balance the running column counts back from, and the sum of everything newer than that
-/// page are three queries that must cover the same rows — if the page selects rows the sum does not,
-/// the balance walks off by whatever fell through the gap and the column silently lies about a figure
-/// the whole screen exists to explain. They were three hand-written predicates, and one of them
-/// spelled the null columns differently from the other two.</para>
-///
 /// <para><b>Equality on all four, never a skipped clause.</b> A kind populates exactly one
 /// discriminator — cash carries a currency, a coin an id, everything else a purity — so asking for
-/// <c>Currency IS NULL</c> on a scrap row is asking for what is already true. Writing it out is what
-/// makes the three predicates provably the same rather than accidentally the same.</para>
+/// <c>Currency IS NULL</c> on a scrap row is asking for what is already true. Writing it out keeps the
+/// predicate an exact match on the valuable, and lets the history's asset filter seek the index whose
+/// key is those four columns in that order.</para>
+///
+/// <para><b>Never the <c>AssetKey</c> string.</b> The key is a switch over the columns, computable in
+/// SQL only as a CASE chain nobody would keep in step with <see cref="ValuableRef"/>.</para>
 /// </remarks>
 internal static class ValuableFilters
 {
@@ -34,12 +31,4 @@ internal static class ValuableFilters
                 && m.Currency == asset.Currency
                 && m.Purity == asset.Purity
                 && m.GoldCoinId == asset.GoldCoinId;
-
-    /// <inheritdoc cref="Movement"/>
-    public static Expression<Func<VaultBalance, bool>> Balance(ValuableRef asset) =>
-        b =>
-            b.Kind == asset.Kind
-            && b.Currency == asset.Currency
-            && b.Purity == asset.Purity
-            && b.GoldCoinId == asset.GoldCoinId;
 }

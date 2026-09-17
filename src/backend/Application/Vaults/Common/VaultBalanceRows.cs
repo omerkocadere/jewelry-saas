@@ -87,6 +87,6 @@ internal static class VaultBalanceRows
 ///
 /// <para><see cref="ValuableRef"/> is built after materialisation because
 /// <see cref="VaultBalance.Asset"/> is a switch over four columns, translatable only as a CASE chain
-/// nobody would keep in step with it. Same split, same reason, as <c>GetVaultMovementsQuery</c>.</para>
+/// nobody would keep in step with it. Same split, same reason, as <c>MovementLegProjection</c>.</para>
 /// </remarks>
 public readonly record struct VaultBalanceRow(int VaultId, ValuableRef Asset, decimal Quantity);

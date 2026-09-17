@@ -2,7 +2,6 @@ using KuyumSmart.Application.Vaults.Common;
 using KuyumSmart.Application.Vaults.CreateVault;
 using KuyumSmart.Application.Vaults.GetMyVaults;
 using KuyumSmart.Application.Vaults.GetVaultAssets;
-using KuyumSmart.Application.Vaults.GetVaultMovements;
 using KuyumSmart.Application.Vaults.GetVaultOptions;
 using KuyumSmart.Application.Vaults.GetVaults;
 using KuyumSmart.Application.Vaults.GetVaultSummary;
@@ -60,12 +59,6 @@ public sealed class Vaults : IEndpointGroup
             .MapGet(GetTransactions, "{vaultId:int}/transactions")
             .Produces<PaginatedList<VaultTransactionDto>>(StatusCodes.Status200OK)
             .ProducesProblem(StatusCodes.Status400BadRequest)
-            .ProducesProblem(StatusCodes.Status403Forbidden)
-            .ProducesProblem(StatusCodes.Status404NotFound);
-
-        counter
-            .MapGet(GetMovements, "{vaultId:int}/movements")
-            .Produces<PaginatedList<VaultMovementDto>>(StatusCodes.Status200OK)
             .ProducesProblem(StatusCodes.Status403Forbidden)
             .ProducesProblem(StatusCodes.Status404NotFound);
 
@@ -128,13 +121,6 @@ public sealed class Vaults : IEndpointGroup
 
     [EndpointSummary("One drawer's history, a transaction at a time")]
     private static async Task<IResult> GetTransactions([AsParameters] GetVaultTransactionsQuery query, ISender sender)
-    {
-        var result = await sender.Send(query);
-        return result.Match(Results.Ok, CustomResults.Problem);
-    }
-
-    [EndpointSummary("One drawer's movement history")]
-    private static async Task<IResult> GetMovements([AsParameters] GetVaultMovementsQuery query, ISender sender)
     {
         var result = await sender.Send(query);
         return result.Match(Results.Ok, CustomResults.Problem);
