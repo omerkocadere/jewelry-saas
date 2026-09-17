@@ -21,9 +21,9 @@ namespace KuyumSmart.Tests.Vaults;
 /// A drawer's history is paged, filtered and sorted by transaction — and a transaction comes back whole.
 /// </summary>
 /// <remarks>
-/// <para><b>Against a real server</b>, because every rule here is SQL: the grouping, the earliest time
-/// of a group, the semi-join a filter becomes, the union with fişler that moved nothing here, and the
-/// order a page boundary is cut in.</para>
+/// <para><b>Against a real server</b>, because every rule here is SQL: the range of headers a page is,
+/// the semi-join a filter becomes, the union a date range is, and the order a page boundary is cut
+/// in.</para>
 ///
 /// <para>One drawer, Kasa, on a board of has altın ₺7.000 / $100, has gümüş ₺60 and 14K counted at 570:
 /// <list type="bullet">
@@ -37,7 +37,8 @@ namespace KuyumSmart.Tests.Vaults;
 /// nothing moves in Kasa.</item>
 /// <item>15 Sept — B's two reversals (09:00), and nothing else.</item>
 /// </list>
-/// Eight transactions; newest first they read K, W, M2, G, B, A, T, M1.</para>
+/// Eight transactions; newest first they read K, W, M2, G, B, A, T, M1. Their headers are written
+/// oldest first, M2's before W's, so the pair that shares a second is ordered by id.</para>
 /// </remarks>
 [Collection(SqlServerCollection.Name)]
 public class VaultTransactionPagingTests(SqlServerFixture fixture)
@@ -74,9 +75,19 @@ public class VaultTransactionPagingTests(SqlServerFixture fixture)
     private static DateTimeOffset At(int day, int hour) => new(2026, 9, day, hour, 0, 0, TimeSpan.Zero);
 
     /// <summary>What a test needs back from the seed: where things are, and each transaction's id.</summary>
-    private sealed record Seeded(int VaultId, int BankId, FakeCurrentUser Seller, IReadOnlyDictionary<string, string> Ids)
+    /// <param name="Ids">
+    /// Every header by name — Kasa's by the transaction's name, the bank account's as <c>A@bank</c>.
+    /// </param>
+    /// <param name="MovementIds">The hand-typed movements, by the name of their transaction.</param>
+    private sealed record Seeded(
+        int VaultId,
+        int BankId,
+        FakeCurrentUser Seller,
+        IReadOnlyDictionary<string, int> Ids,
+        IReadOnlyDictionary<string, int> MovementIds
+    )
     {
-        public string this[string name] => Ids[name];
+        public int this[string name] => Ids[name];
     }
 
     private static SaleDocument Close(
@@ -135,31 +146,35 @@ public class VaultTransactionPagingTests(SqlServerFixture fixture)
             bankAccountId: bankId
         );
 
+    private static VaultTransaction Header(int vaultId, DateTimeOffset at, VaultSourceKind source, int? sourceId)
+    {
+        var header = VaultTransaction.Open(vaultId, source, sourceId, at);
+        header.TenantId = Tenant;
+        return header;
+    }
+
     private static VaultMovement Move(
-        int vaultId,
+        VaultTransaction transaction,
         ValuableRef asset,
         decimal quantity,
         VaultMovementType type,
         DateTimeOffset at,
-        VaultSourceKind source = VaultSourceKind.Manual,
-        int? sourceId = null,
         VaultDirection? direction = null
     )
     {
         var movement = VaultMovement.Create(
-            vaultId,
+            transaction,
             asset,
             quantity,
             type,
-            new VaultMovementContext(at, null, "Ayşe", source, sourceId),
+            new VaultMovementContext(at, null, "Ayşe"),
             direction
         );
         movement.TenantId = Tenant;
         return movement;
     }
 
-    private static VaultMovementContext Cancelling(int documentId) =>
-        new(At(15, 9), null, "Ayşe", VaultSourceKind.SaleDocument, documentId);
+    private static readonly VaultMovementContext Cancelling = new(At(15, 9), null, "Ayşe");
 
     private async Task<Seeded> SeedAsync()
     {
@@ -341,40 +356,54 @@ public class VaultTransactionPagingTests(SqlServerFixture fixture)
 
         t.Reject(seller.UserId.Value, At(13, 13), null);
 
-        var m1 = Move(kasa.Id, Lira, 50_000m, VaultMovementType.OpeningBalance, At(13, 10));
-        var m2 = Move(kasa.Id, Lira, 500m, VaultMovementType.Expense, At(14, 13));
+        // Oldest first, one save each, so the ids follow the times — and M2's comes before W's.
+        var headers = new (string Name, VaultTransaction Header)[]
+        {
+            ("M1", Header(kasa.Id, At(13, 10), VaultSourceKind.Manual, null)),
+            ("T", Header(kasa.Id, At(13, 12), VaultSourceKind.VaultTransfer, t.Id)),
+            ("A", Header(kasa.Id, At(14, 10), VaultSourceKind.SaleDocument, a.Id)),
+            ("A@bank", Header(bank.Id, At(14, 10), VaultSourceKind.SaleDocument, a.Id)),
+            ("B", Header(kasa.Id, At(14, 11), VaultSourceKind.SaleDocument, b.Id)),
+            ("G", Header(kasa.Id, At(14, 12), VaultSourceKind.SaleDocument, g.Id)),
+            ("M2", Header(kasa.Id, At(14, 13), VaultSourceKind.Manual, null)),
+            ("W", Header(kasa.Id, At(14, 13), VaultSourceKind.SaleDocument, w.Id)),
+            // Paid wholly by card: a header on the drawer it was rung on, and nothing moved there.
+            ("K", Header(kasa.Id, At(14, 14), VaultSourceKind.SaleDocument, k.Id)),
+            ("K@bank", Header(bank.Id, At(14, 14), VaultSourceKind.SaleDocument, k.Id)),
+        }.ToDictionary(h => h.Name, h => h.Header);
 
-        var bSold = Move(kasa.Id, Bar24, 5m, VaultMovementType.SaleItemOut, At(14, 11), VaultSourceKind.SaleDocument, b.Id);
-        var bTaken = Move(kasa.Id, Lira, 35_000m, VaultMovementType.SaleTender, At(14, 11), VaultSourceKind.SaleDocument, b.Id);
+        foreach (var header in headers.Values)
+        {
+            db.VaultTransactions.Add(header);
+            await db.SaveChangesAsync();
+        }
+
+        var m1 = Move(headers["M1"], Lira, 50_000m, VaultMovementType.OpeningBalance, At(13, 10));
+        var m2 = Move(headers["M2"], Lira, 500m, VaultMovementType.Expense, At(14, 13));
+
+        var bSold = Move(headers["B"], Bar24, 5m, VaultMovementType.SaleItemOut, At(14, 11));
+        var bTaken = Move(headers["B"], Lira, 35_000m, VaultMovementType.SaleTender, At(14, 11));
 
         db.VaultMovements.AddRange(
             m1,
             m2,
-            Move(kasa.Id, Lira, 5_000m, VaultMovementType.TransferOut, At(13, 12), VaultSourceKind.VaultTransfer, t.Id),
-            Move(
-                kasa.Id,
-                Lira,
-                5_000m,
-                VaultMovementType.Reversal,
-                At(13, 13),
-                VaultSourceKind.VaultTransfer,
-                t.Id,
-                VaultDirection.In
-            ),
-            Move(kasa.Id, Scrap14, 2.60m, VaultMovementType.SaleTender, At(14, 10), VaultSourceKind.SaleDocument, a.Id),
-            Move(kasa.Id, Lira, 700m, VaultMovementType.SaleTender, At(14, 10), VaultSourceKind.SaleDocument, a.Id),
-            Move(kasa.Id, Dollar, 10m, VaultMovementType.SaleTender, At(14, 10), VaultSourceKind.SaleDocument, a.Id),
-            Move(bank.Id, Lira, 350m, VaultMovementType.SaleTender, At(14, 10), VaultSourceKind.SaleDocument, a.Id),
+            Move(headers["T"], Lira, 5_000m, VaultMovementType.TransferOut, At(13, 12)),
+            Move(headers["T"], Lira, 5_000m, VaultMovementType.Reversal, At(13, 13), VaultDirection.In),
+            Move(headers["A"], Scrap14, 2.60m, VaultMovementType.SaleTender, At(14, 10)),
+            Move(headers["A"], Lira, 700m, VaultMovementType.SaleTender, At(14, 10)),
+            Move(headers["A"], Dollar, 10m, VaultMovementType.SaleTender, At(14, 10)),
+            Move(headers["A@bank"], Lira, 350m, VaultMovementType.SaleTender, At(14, 10)),
             bSold,
             bTaken,
-            Move(kasa.Id, SilverBar, 50m, VaultMovementType.SaleTender, At(14, 12), VaultSourceKind.SaleDocument, g.Id),
-            Move(kasa.Id, Lira, 2_697m, VaultMovementType.SaleItemOut, At(14, 12), VaultSourceKind.SaleDocument, g.Id),
-            Move(kasa.Id, Lira, 9_000m, VaultMovementType.SaleTender, At(14, 13), VaultSourceKind.SaleDocument, w.Id),
-            Move(bank.Id, Lira, 12_000m, VaultMovementType.SaleTender, At(14, 14), VaultSourceKind.SaleDocument, k.Id)
+            Move(headers["G"], SilverBar, 50m, VaultMovementType.SaleTender, At(14, 12)),
+            Move(headers["G"], Lira, 2_697m, VaultMovementType.SaleItemOut, At(14, 12)),
+            Move(headers["W"], Lira, 9_000m, VaultMovementType.SaleTender, At(14, 13)),
+            Move(headers["K@bank"], Lira, 12_000m, VaultMovementType.SaleTender, At(14, 14))
         );
 
-        var bReversed = bSold.Reverse(Cancelling(b.Id));
-        var bRefunded = bTaken.Reverse(Cancelling(b.Id));
+        // B's undo joins B's transaction; the header keeps the 14th.
+        var bReversed = bSold.Reverse(Cancelling);
+        var bRefunded = bTaken.Reverse(Cancelling);
         bReversed.TenantId = Tenant;
         bRefunded.TenantId = Tenant;
         db.VaultMovements.AddRange(bReversed, bRefunded);
@@ -385,17 +414,8 @@ public class VaultTransactionPagingTests(SqlServerFixture fixture)
             kasa.Id,
             bank.Id,
             seller,
-            new Dictionary<string, string>
-            {
-                ["A"] = $"SaleDocument:{a.Id}",
-                ["B"] = $"SaleDocument:{b.Id}",
-                ["G"] = $"SaleDocument:{g.Id}",
-                ["W"] = $"SaleDocument:{w.Id}",
-                ["K"] = $"SaleDocument:{k.Id}",
-                ["T"] = $"VaultTransfer:{t.Id}",
-                ["M1"] = $"Manual:{m1.Id}",
-                ["M2"] = $"Manual:{m2.Id}",
-            }
+            headers.ToDictionary(h => h.Key, h => h.Value.Id),
+            new Dictionary<string, int> { ["M1"] = m1.Id, ["M2"] = m2.Id }
         );
     }
 
@@ -409,6 +429,7 @@ public class VaultTransactionPagingTests(SqlServerFixture fixture)
         await using var db = fixture.CreateContext();
 
         await db.VaultMovements.ExecuteDeleteAsync();
+        await db.VaultTransactions.ExecuteDeleteAsync();
         await db.VaultTransfers.ExecuteDeleteAsync();
         await db.SaleDocuments.ExecuteDeleteAsync();
     }
@@ -580,7 +601,8 @@ public class VaultTransactionPagingTests(SqlServerFixture fixture)
                 }
             );
 
-            // W and M2 share a second; the tie breaks by kind and id, in the direction asked.
+            // W and M2 share a second; the tie breaks by the transaction's id, in the direction asked.
+            Assert.True(seeded["W"] > seeded["M2"]);
             Assert.Equal(["K", "W", "M2", "G", "B", "A", "T", "M1"], Names(seeded, (await AllAsync(seeded)).Items));
             Assert.Equal(["M1", "T", "A", "B", "G", "M2", "W", "K"], Names(seeded, oldest.Items));
 
@@ -702,11 +724,12 @@ public class VaultTransactionPagingTests(SqlServerFixture fixture)
             foreach (var name in new[] { "M1", "M2" })
             {
                 var row = all.Single(t => t.Id == seeded[name]);
-                var movementId = int.Parse(seeded[name].Split(':')[1]);
+                var movementId = seeded.MovementIds[name];
 
                 Assert.Equal(VaultSourceKind.Manual, row.SourceKind);
                 Assert.Null(row.SourceId);
-                Assert.Equal($"M{movementId}", row.Number);
+                // Numbered by its transaction, which holds this one movement and nothing else.
+                Assert.Equal($"M{seeded[name]}", row.Number);
                 Assert.Null(row.Link);
                 Assert.False(row.IsCancelled);
 
@@ -784,7 +807,11 @@ public class VaultTransactionPagingTests(SqlServerFixture fixture)
                 var hour = 1;
                 var movements = kinds.ToDictionary(
                     kind => kind,
-                    kind => Move(seeded.VaultId, Lira, 10m * hour, VaultMovementType.Deposit, At(16, hour++), kind, 99)
+                    kind =>
+                    {
+                        var at = At(16, hour++);
+                        return Move(Header(seeded.VaultId, at, kind, 99), Lira, 10m * hour, VaultMovementType.Deposit, at);
+                    }
                 );
                 db.VaultMovements.AddRange(movements.Values);
                 await db.SaveChangesAsync();
@@ -823,7 +850,7 @@ public class VaultTransactionPagingTests(SqlServerFixture fixture)
             // movement there, and does not list it a second time as a fiş rung elsewhere.
             var page = await ReadAsync(new GetVaultTransactionsQuery { VaultId = seeded.BankId });
 
-            Assert.Equal(["K", "A"], Names(seeded, page.Items));
+            Assert.Equal(["K@bank", "A@bank"], Names(seeded, page.Items));
 
             // Whole here too: the piece on the shelf, the card at this account.
             var k = page.Items.First();

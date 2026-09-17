@@ -181,8 +181,8 @@ internal sealed class CreateVaultTransferCommandHandler(
 
         context.VaultTransfers.Add(transfer);
 
-        // Saved before the movements so the transfer has an id: every movement points back at it, and
-        // a movement whose SourceId is zero is one no cancellation can ever find to reverse.
+        // Saved before the movements so the transfer has an id: the transaction at each end points
+        // back at it, and one naming source 0 is one no cancellation can ever find to send back.
         await context.SaveChangesAsync(cancellationToken);
 
         var posted = await VaultTransferPosting.PostAsync(

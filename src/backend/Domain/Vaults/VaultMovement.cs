@@ -4,19 +4,24 @@ using KuyumSmart.Domain.Valuables;
 namespace KuyumSmart.Domain.Vaults;
 
 /// <summary>
-/// One immutable movement in a drawer's history (kasa hareketi).
+/// One immutable line in a drawer's history (kasa hareketi).
 /// </summary>
 /// <remarks>
 /// <para>Movements are never edited or deleted — a mistake is corrected by recording the opposite
 /// movement. That is what lets a drawer's contents be reconstructed for any moment, and what makes a
 /// morning count something you can explain rather than merely disagree with.</para>
 ///
+/// <para><b>A line of a transaction.</b> Every movement belongs to a <see cref="VaultTransaction"/> —
+/// the fiş, transfer, cari entry or hand-typed entry that wrote it on this drawer — and only the
+/// transaction names that source, so a line cannot disagree with its transaction about where it came
+/// from. Its drawer is the transaction's drawer: <see cref="Create"/> copies it, and the database holds
+/// the pair with a foreign key over both columns.</para>
+///
 /// <para><b>A ledger line and nothing more:</b> which drawer, which valuable, how much, what kind of
-/// movement, what wrote it, when, and who. It carries no price and no has value. Profit lives on the
-/// fiş (<c>SaleDocument.Profits</c>), which reads its legs off its own lines; every other operation —
-/// a transfer, a deposit, a cari collection — earns nothing, so a quantity is all it has to say. A
-/// figure stored here as well would be a second answer to a question the document already
-/// answers.</para>
+/// movement, when, and who. It carries no price and no has value. Profit lives on the fiş
+/// (<c>SaleDocument.Profits</c>), which reads its legs off its own lines; every other operation — a
+/// transfer, a deposit, a cari collection — earns nothing, so a quantity is all it has to say. A figure
+/// stored here as well would be a second answer to a question the document already answers.</para>
 ///
 /// <para>Signed by <see cref="VaultMovementTypeExtensions.NaturalSign"/>: positive means the drawer
 /// holds more. <see cref="Create"/> is the only way in, and it refuses a quantity whose sign
@@ -30,7 +35,18 @@ public sealed class VaultMovement : BaseAuditableEntity<int>, ITenantEntity
 {
     public int TenantId { get; set; }
 
+    /// <summary>The drawer — always the one its <see cref="Transaction"/> is on.</summary>
+    /// <remarks>
+    /// Kept on the line as well, because the drawer's balance, its "last moved" clock and the history's
+    /// asset filter all read lines by drawer; the composite foreign key to the transaction keeps the two
+    /// from parting.
+    /// </remarks>
     public int VaultId { get; private set; }
+
+    public int VaultTransactionId { get; private set; }
+
+    /// <summary>The transaction this line belongs to, and through it the source that wrote it.</summary>
+    public VaultTransaction Transaction { get; private set; } = null!;
 
     // ── The valuable, as columns ──────────────────────────────────────────────
     public ValuableKind Kind { get; private set; }
@@ -49,16 +65,6 @@ public sealed class VaultMovement : BaseAuditableEntity<int>, ITenantEntity
 
     public VaultMovementType MovementType { get; private set; }
 
-    /// <summary>The document this movement came from, when it came from one.</summary>
-    /// <remarks>
-    /// <see cref="VaultSourceKind.Manual"/> exactly when <see cref="SourceId"/> is null: a hand-typed
-    /// row has no source, and every other kind names one. A drawer's history groups by that pair, so
-    /// the factory refuses anything else and the database holds it as a check constraint.
-    /// </remarks>
-    public VaultSourceKind SourceKind { get; private set; }
-
-    public int? SourceId { get; private set; }
-
     public string? Description { get; private set; }
 
     /// <summary>When it happened at the counter — not when the row was written.</summary>
@@ -74,6 +80,10 @@ public sealed class VaultMovement : BaseAuditableEntity<int>, ITenantEntity
 
     private VaultMovement() { }
 
+    /// <param name="transaction">
+    /// The transaction the line belongs to — from <c>VaultPosting.EnsureTransactionAsync</c>. The line
+    /// is on its drawer.
+    /// </param>
     /// <param name="quantity">
     /// A positive magnitude — "two çeyrek out", not "−2 çeyrek". Direction never travels in the sign.
     /// </param>
@@ -86,12 +96,10 @@ public sealed class VaultMovement : BaseAuditableEntity<int>, ITenantEntity
     /// </param>
     /// <exception cref="ArgumentException">
     /// <paramref name="asset"/> does not describe a valuable. A row claiming 22-karat dollars has no
-    /// fine weight and no place on a count sheet, so it must not reach a drawer at all. Also when
-    /// <paramref name="context"/> names a source for a hand-typed row, or none for any other kind — see
-    /// <see cref="SourceKind"/>.
+    /// fine weight and no place on a count sheet, so it must not reach a drawer at all.
     /// </exception>
     public static VaultMovement Create(
-        int vaultId,
+        VaultTransaction transaction,
         ValuableRef asset,
         decimal quantity,
         VaultMovementType movementType,
@@ -99,7 +107,7 @@ public sealed class VaultMovement : BaseAuditableEntity<int>, ITenantEntity
         VaultDirection? direction = null
     )
     {
-        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(vaultId);
+        ArgumentNullException.ThrowIfNull(transaction);
 
         // A zero movement moves no balance and only adds a line to the drawer's history; a negative
         // one means the caller is smuggling direction in the sign, which this signature exists to stop.
@@ -108,25 +116,16 @@ public sealed class VaultMovement : BaseAuditableEntity<int>, ITenantEntity
         if (!asset.IsValid())
             throw new ArgumentException($"'{asset.AssetKey}' is not a valid valuable reference.", nameof(asset));
 
-        if ((context.SourceKind == VaultSourceKind.Manual) != (context.SourceId is null))
-        {
-            throw new ArgumentException(
-                $"A {context.SourceKind} movement {(context.SourceId is null ? "needs" : "cannot carry")} a source id.",
-                nameof(context)
-            );
-        }
-
         return new VaultMovement
         {
-            VaultId = vaultId,
+            Transaction = transaction,
+            VaultId = transaction.VaultId,
             Kind = asset.Kind,
             Currency = asset.Currency,
             Purity = asset.Purity,
             GoldCoinId = asset.GoldCoinId,
             Quantity = SignOf(movementType, direction) * quantity,
             MovementType = movementType,
-            SourceKind = context.SourceKind,
-            SourceId = context.SourceId,
             Description = context.Description,
             OccurredAt = context.OccurredAt,
             ActorId = context.ActorId,
@@ -135,10 +134,15 @@ public sealed class VaultMovement : BaseAuditableEntity<int>, ITenantEntity
     }
 
     /// <summary>
-    /// The movement that undoes this one: the same drawer, valuable and quantity, the other way.
+    /// The movement that undoes this one: the same transaction, drawer, valuable and quantity, the other
+    /// way.
     /// </summary>
     /// <param name="context">When, by whom and why — the original's own stamps describe the original.</param>
     /// <remarks>
+    /// <para><b>In the original's transaction</b>, so a cancelled fiş or a transfer sent back reads as
+    /// one block with its undo, at the time it began. The original has to be read with its
+    /// <see cref="Transaction"/> for that — loading the transaction with its movements does it.</para>
+    ///
     /// <para><b>The opposite quantity is the whole of it.</b> A movement carries nothing but a
     /// quantity, so nothing else can drift between an original and its undo, and the drawer lands
     /// exactly where it was before.</para>
@@ -149,7 +153,7 @@ public sealed class VaultMovement : BaseAuditableEntity<int>, ITenantEntity
     /// </remarks>
     public VaultMovement Reverse(VaultMovementContext context) =>
         Create(
-            VaultId,
+            Transaction,
             Asset,
             Math.Abs(Quantity),
             VaultMovementType.Reversal,

@@ -68,19 +68,28 @@ internal sealed class RecordVaultMovementCommandHandler(
         if (known.IsFailure)
             return Result.Failure<int>(known.Error);
 
-        var movement = VaultMovement.Create(
+        var occurredAt = request.OccurredAt ?? timeProvider.GetUtcNow();
+
+        // Typed in by hand, so a transaction of its own — nothing else will ever belong to it.
+        var transaction = await vaultPosting.EnsureTransactionAsync(
             request.VaultId,
+            VaultSourceKind.Manual,
+            sourceId: null,
+            occurredAt,
+            cancellationToken
+        );
+
+        var movement = VaultMovement.Create(
+            transaction,
             asset,
             request.Quantity,
             request.MovementType,
             new VaultMovementContext(
-                request.OccurredAt ?? timeProvider.GetUtcNow(),
+                occurredAt,
                 currentUser.UserId,
                 // Snapshotted, not joined: the drawer's history has to keep reading correctly after the
                 // seller leaves and their user row is soft-deleted.
                 currentUser.FullName,
-                VaultSourceKind.Manual,
-                SourceId: null,
                 request.Description?.Trim()
             )
         );

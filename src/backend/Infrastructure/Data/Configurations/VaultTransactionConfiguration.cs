@@ -1,0 +1,77 @@
+using KuyumSmart.Domain.Vaults;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
+
+namespace KuyumSmart.Infrastructure.Data.Configurations;
+
+public sealed class VaultTransactionConfiguration : IEntityTypeConfiguration<VaultTransaction>
+{
+    public void Configure(EntityTypeBuilder<VaultTransaction> builder)
+    {
+        // A hand-typed transaction has no source and every other one has one. A header breaking the
+        // pair would escape the unique index below — which only sees headers with a source — and could
+        // be opened twice for one fiş; the factory refuses it, and this keeps anything else from
+        // writing it either.
+        builder.ToTable(table =>
+            table.HasCheckConstraint(
+                "CK_VaultTransactions_ManualHasNoSource",
+                $"([SourceKind] = {(int)VaultSourceKind.Manual} AND [SourceId] IS NULL)"
+                    + $" OR ([SourceKind] <> {(int)VaultSourceKind.Manual} AND [SourceId] IS NOT NULL)"
+            )
+        );
+
+        // One header per drawer and source. VaultPosting looks it up here before it opens one, and the
+        // index is what stops two writers racing to open the same one — the second save fails rather
+        // than splitting a transaction in two.
+        builder
+            .HasIndex(t => new
+            {
+                t.VaultId,
+                t.SourceKind,
+                t.SourceId,
+            })
+            .IsUnique()
+            .HasFilter("[SourceId] IS NOT NULL");
+
+        // A drawer's history, a page at a time — the read this table exists to serve. The page is a
+        // range of this key read in either direction and stopped after one page, whatever the drawer's
+        // age; the count is the same range, on rows this narrow. The includes are what the page selects
+        // and what the tenant filter reads, so neither leaves the index.
+        builder
+            .HasIndex(t => new
+            {
+                t.VaultId,
+                t.OccurredAt,
+                t.Id,
+            })
+            .IncludeProperties(t => new
+            {
+                t.SourceKind,
+                t.SourceId,
+                t.TenantId,
+            });
+
+        // A source's transactions on every drawer it touched — cancelling a fiş reverses each of them.
+        // Led by the source rather than the tenant: the tenant filter is an OR that also admits a
+        // SuperAdmin, so a leading TenantId is never sought on (measured: a scan of the index).
+        builder.HasIndex(t => new { t.SourceKind, t.SourceId }).HasFilter("[SourceId] IS NOT NULL");
+
+        // A line's drawer is its transaction's drawer. The foreign key covers both columns, so the
+        // database refuses a movement that moved one drawer's balance while listed under another's
+        // history; the (Id, VaultId) pair becomes an alternate key for it to point at.
+        builder
+            .HasMany(t => t.Movements)
+            .WithOne(m => m.Transaction)
+            .HasForeignKey(m => new { m.VaultTransactionId, m.VaultId })
+            .HasPrincipalKey(t => new { t.Id, t.VaultId })
+            // Ledger rows: neither a transaction nor its lines are ever deleted.
+            .OnDelete(DeleteBehavior.Restrict);
+
+        builder
+            .HasOne<Vault>()
+            .WithMany()
+            .HasForeignKey(t => t.VaultId)
+            // A drawer is closed, never deleted out from under the transactions that explain where its
+            // contents went.
+            .OnDelete(DeleteBehavior.Restrict);
+    }
+}

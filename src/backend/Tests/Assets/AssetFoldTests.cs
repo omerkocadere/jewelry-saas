@@ -34,11 +34,16 @@ public class AssetFoldTests
         ActorFullName: "seed"
     );
 
+    private static VaultTransaction HandTyped(int vaultId) =>
+        VaultTransaction.Open(vaultId, VaultSourceKind.Manual, sourceId: null, DateTimeOffset.UnixEpoch);
+
     /// <summary>A drawer row as the fold reads it — built through the domain's own opener.</summary>
     private static VaultBalanceRow Balance(ValuableRef asset, decimal quantity, int vaultId = 1)
     {
         var balance = VaultBalance.Open(vaultId, asset);
-        balance.TryApply(VaultMovement.Create(vaultId, asset, quantity, VaultMovementType.OpeningBalance, Context));
+        balance.TryApply(
+            VaultMovement.Create(HandTyped(vaultId), asset, quantity, VaultMovementType.OpeningBalance, Context)
+        );
 
         return new VaultBalanceRow(vaultId, balance.Asset, balance.Quantity);
     }
@@ -351,8 +356,8 @@ public class AssetFoldTests
         // still answer "nereye gitti". It is not worth a line on a screen listing what the shop holds.
         var asset = ValuableRef.ScrapGold(Karat.Karat14);
         var emptied = VaultBalance.Open(vaultId: 1, asset);
-        emptied.TryApply(VaultMovement.Create(1, asset, 5m, VaultMovementType.OpeningBalance, Context));
-        emptied.TryApply(VaultMovement.Create(1, asset, 5m, VaultMovementType.Withdrawal, Context));
+        emptied.TryApply(VaultMovement.Create(HandTyped(1), asset, 5m, VaultMovementType.OpeningBalance, Context));
+        emptied.TryApply(VaultMovement.Create(HandTyped(1), asset, 5m, VaultMovementType.Withdrawal, Context));
 
         var row = new VaultBalanceRow(1, emptied.Asset, emptied.Quantity);
 

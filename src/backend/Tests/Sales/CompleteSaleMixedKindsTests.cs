@@ -156,6 +156,7 @@ public class CompleteSaleMixedKindsTests(SqlServerFixture fixture)
         await db.SaleDocuments.ExecuteDeleteAsync();
         await db.SaleDocumentCounters.ExecuteDeleteAsync();
         await db.VaultMovements.ExecuteDeleteAsync();
+        await db.VaultTransactions.ExecuteDeleteAsync();
         await db.VaultBalances.ExecuteDeleteAsync();
         await db.Products.ExecuteDeleteAsync();
         await db.Vaults.ExecuteDeleteAsync();

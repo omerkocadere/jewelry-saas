@@ -79,7 +79,7 @@ public class VaultCountCloseTests(SqlServerFixture fixture)
         foreach (var (vaultId, asset, quantity) in openings)
         {
             var opening = VaultMovement.Create(
-                vaultId,
+                VaultTransaction.Open(vaultId, VaultSourceKind.Manual, sourceId: null, Morning.AddDays(-1)),
                 asset,
                 quantity,
                 VaultMovementType.OpeningBalance,
@@ -116,6 +116,7 @@ public class VaultCountCloseTests(SqlServerFixture fixture)
     {
         await db.Set<VaultCount>().ExecuteDeleteAsync();
         await db.Set<VaultMovement>().ExecuteDeleteAsync();
+        await db.Set<VaultTransaction>().ExecuteDeleteAsync();
     }
 
     private async Task CloseAsync(int countId, TimeProvider clock)
@@ -243,15 +244,23 @@ public class VaultCountCloseTests(SqlServerFixture fixture)
 
         await context.VaultBalances.Where(b => b.VaultId == vaultId).LoadAsync();
 
+        var posting = new VaultPosting(context);
+
         var withdrawal = VaultMovement.Create(
-            vaultId,
+            await posting.EnsureTransactionAsync(
+                vaultId,
+                VaultSourceKind.Manual,
+                sourceId: null,
+                Morning.AddHours(1),
+                CancellationToken.None
+            ),
             Lira,
             amount,
             VaultMovementType.Withdrawal,
             new VaultMovementContext(Morning.AddHours(1), null, "Mehmet")
         );
 
-        var posted = await new VaultPosting(context).ApplyAsync(withdrawal, CancellationToken.None);
+        var posted = await posting.ApplyAsync(withdrawal, CancellationToken.None);
         Assert.True(posted.IsSuccess);
 
         await context.SaveChangesAsync();

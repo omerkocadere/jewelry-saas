@@ -103,6 +103,7 @@ public class Customer360QueryTests(SqlServerFixture fixture)
         await db.Products.ExecuteDeleteAsync();
         await db.VaultBalances.ExecuteDeleteAsync();
         await db.VaultMovements.ExecuteDeleteAsync();
+        await db.VaultTransactions.ExecuteDeleteAsync();
         await db.Vaults.ExecuteDeleteAsync();
         await db.Categories.ExecuteDeleteAsync();
         await db.Stores.ExecuteDeleteAsync();

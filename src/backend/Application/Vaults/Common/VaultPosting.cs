@@ -3,22 +3,29 @@ using KuyumSmart.Domain.Vaults;
 namespace KuyumSmart.Application.Vaults.Common;
 
 /// <summary>
-/// Puts a movement into a drawer: checks the drawer may hold it, finds or opens the balance row it
-/// belongs to, applies it, and queues both for the same <c>SaveChanges</c>.
+/// Puts a movement into a drawer: finds or opens the transaction it belongs to, checks the drawer may
+/// hold it, finds or opens the balance row it moves, applies it, and queues all of it for the same
+/// <c>SaveChanges</c>.
 /// </summary>
 /// <remarks>
 /// <para>The single writer, so that a movement and the quantity it moved are always one fact. A
 /// drawer balance that survives without the movement explaining it is exactly what the ledger
 /// promises cannot happen, and it only takes one caller forgetting the second half.</para>
 ///
-/// <para><b>Nothing is valued here.</b> A movement is a quantity; what a fiş line was worth is on the
-/// fiş. A reversal is the original's quantity the other way — <see cref="VaultMovement.Reverse"/> —
-/// and needs nothing else to land the drawer where it was.</para>
+/// <para><b>Transactions first.</b> A caller asks <see cref="EnsureTransactionAsync"/> for the header
+/// of its source on the drawer, creates its lines into it and hands each to <see cref="ApplyAsync"/>.
+/// A reversal needs no header of its own: <see cref="VaultMovement.Reverse"/> puts it in the
+/// original's.</para>
 ///
-/// <para><b>Already-tracked rows come first.</b> One fiş can carry two lira tenders, and a second
-/// database lookup would return a fresh untracked row for a balance this unit of work has already
-/// changed — EF would then insert a duplicate against the unique index, or apply only the last
-/// movement. <c>Local</c> is what keeps a multi-line document adding up.</para>
+/// <para><b>Nothing is valued here.</b> A movement is a quantity; what a fiş line was worth is on the
+/// fiş. A reversal is the original's quantity the other way and needs nothing else to land the drawer
+/// where it was.</para>
+///
+/// <para><b>Already-tracked rows come first</b>, for transactions and balances alike. One fiş can carry
+/// two lira tenders, and a second database lookup would return a fresh untracked row for a balance
+/// this unit of work has already changed — EF would then insert a duplicate against the unique index,
+/// or apply only the last movement. A header opened a line ago has no row to find at all. <c>Local</c>
+/// is what keeps a multi-line document adding up, and in one transaction.</para>
 ///
 /// <para>A service rather than a static helper because the vault cache has to survive across the calls
 /// within one unit of work. Scoped, alongside the <see cref="IApplicationDbContext"/> it writes
@@ -56,7 +63,57 @@ internal sealed class VaultPosting(IApplicationDbContext context)
         return vault;
     }
 
-    /// <summary>Puts one movement into its drawer.</summary>
+    /// <summary>
+    /// The transaction a source has on a drawer — the one it already has there, or a new one from
+    /// <paramref name="occurredAt"/>.
+    /// </summary>
+    /// <param name="sourceId">
+    /// <c>null</c> for a hand-typed movement, which always gets a transaction of its own; the saved id of
+    /// the fiş, transfer or cari entry otherwise.
+    /// </param>
+    /// <param name="occurredAt">
+    /// The time a new transaction starts at. An existing one keeps its own: a transfer sent back or a
+    /// fiş cancelled days later is still listed where it began.
+    /// </param>
+    /// <remarks>
+    /// <para>Every line of one source on one drawer shares the header this returns — tracked headers
+    /// are searched before the database, so two lines in one unit of work find the same one.</para>
+    ///
+    /// <para>Also the whole write for a fiş's own drawer: every completed fiş has a transaction there,
+    /// even one paid wholly by card that moves nothing in it, so the drawer it was rung on lists it.</para>
+    /// </remarks>
+    public async Task<VaultTransaction> EnsureTransactionAsync(
+        int vaultId,
+        VaultSourceKind sourceKind,
+        int? sourceId,
+        DateTimeOffset occurredAt,
+        CancellationToken cancellationToken
+    )
+    {
+        if (sourceId is { } id)
+        {
+            // Compared as a plain int, so the database lookup is `SourceId = @id` — a predicate the
+            // filtered unique index can answer — rather than EF's null-compensating form.
+            var existing =
+                context.VaultTransactions.Local.FirstOrDefault(t =>
+                    t.VaultId == vaultId && t.SourceKind == sourceKind && t.SourceId == id
+                )
+                ?? await context.VaultTransactions.FirstOrDefaultAsync(
+                    t => t.VaultId == vaultId && t.SourceKind == sourceKind && t.SourceId == id,
+                    cancellationToken
+                );
+
+            if (existing is not null)
+                return existing;
+        }
+
+        var opened = VaultTransaction.Open(vaultId, sourceKind, sourceId, occurredAt);
+        context.VaultTransactions.Add(opened);
+
+        return opened;
+    }
+
+    /// <summary>Puts one movement into its drawer, as a line of its transaction.</summary>
     /// <returns>
     /// <see cref="VaultErrors.BankHoldsOnlyItsOwnMoney"/> when the vault cannot hold the valuable at
     /// all, and <see cref="VaultErrors.InsufficientQuantity"/> when the drawer does not hold enough to

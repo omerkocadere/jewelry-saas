@@ -70,6 +70,7 @@ public interface IApplicationDbContext
     DbSet<Vault> Vaults { get; }
     DbSet<VaultUser> VaultUsers { get; }
     DbSet<VaultBalance> VaultBalances { get; }
+    DbSet<VaultTransaction> VaultTransactions { get; }
     DbSet<VaultMovement> VaultMovements { get; }
     DbSet<VaultTransfer> VaultTransfers { get; }
     DbSet<VaultTransferItem> VaultTransferItems { get; }

@@ -91,6 +91,7 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
     public DbSet<Vault> Vaults => Set<Vault>();
     public DbSet<VaultUser> VaultUsers => Set<VaultUser>();
     public DbSet<VaultBalance> VaultBalances => Set<VaultBalance>();
+    public DbSet<VaultTransaction> VaultTransactions => Set<VaultTransaction>();
     public DbSet<VaultMovement> VaultMovements => Set<VaultMovement>();
     public DbSet<VaultTransfer> VaultTransfers => Set<VaultTransfer>();
     public DbSet<VaultTransferItem> VaultTransferItems => Set<VaultTransferItem>();

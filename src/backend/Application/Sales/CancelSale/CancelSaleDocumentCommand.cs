@@ -92,13 +92,18 @@ internal sealed class CancelSaleDocumentCommandHandler(
         CancellationToken ct
     )
     {
-        var originals = await context
-            .VaultMovements.Where(m =>
-                m.SourceKind == VaultSourceKind.SaleDocument
-                && m.SourceId == document.Id
-                && m.MovementType != VaultMovementType.Reversal
-            )
+        // The fiş's transaction on every drawer and account it touched, with the lines it wrote there.
+        // Loaded together, so each line knows its transaction and its reversal lands in the same one.
+        var transactions = await context
+            .VaultTransactions.Include(t => t.Movements)
+            .Where(t => t.SourceKind == VaultSourceKind.SaleDocument && t.SourceId == document.Id)
             .ToListAsync(ct);
+
+        // Materialised before posting: each reversal joins its transaction's Movements as it is added.
+        var originals = transactions
+            .SelectMany(t => t.Movements)
+            .Where(m => m.MovementType != VaultMovementType.Reversal)
+            .ToList();
 
         if (originals.Count == 0)
             return Result.Success();
@@ -107,8 +112,6 @@ internal sealed class CancelSaleDocumentCommandHandler(
             at,
             currentUser.UserId,
             currentUser.FullName,
-            VaultSourceKind.SaleDocument,
-            document.Id,
             Description: reason ?? document.DocumentNo
         );
 
@@ -118,8 +121,8 @@ internal sealed class CancelSaleDocumentCommandHandler(
         // same reason CompleteSaleDocumentCommand and VaultTransferPosting preload theirs, and the
         // same reason ReverseLedgerEntriesAsync preloads the balances it is about to move.
         //
-        // Read off the movements rather than off document.VaultId: what has to come back out is
-        // wherever it actually went, which is what these rows record.
+        // Read off the lines rather than off document.VaultId: what has to come back out is wherever
+        // it actually went, which is what these rows record.
         var vaultIds = originals.Select(m => m.VaultId).Distinct().ToList();
         await context.VaultBalances.Where(b => vaultIds.Contains(b.VaultId)).LoadAsync(ct);
 

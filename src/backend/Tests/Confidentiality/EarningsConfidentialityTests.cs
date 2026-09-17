@@ -210,7 +210,7 @@ public class EarningsConfidentialityTests
     /// <summary>The fiş above as a drawer's history shows it — one block, whole.</summary>
     private static VaultTransactionDto FisBlock() =>
         new(
-            Id: "SaleDocument:418",
+            Id: 7,
             SourceKind: VaultSourceKind.SaleDocument,
             SourceId: 418,
             Number: "F-2026-000418",
@@ -226,7 +226,7 @@ public class EarningsConfidentialityTests
     /// <summary>A transfer out of the drawer: a quantity, and no earning anywhere on it.</summary>
     private static VaultTransactionDto TransferBlock() =>
         new(
-            Id: "VaultTransfer:12",
+            Id: 8,
             SourceKind: VaultSourceKind.VaultTransfer,
             SourceId: 12,
             Number: "T12",

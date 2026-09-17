@@ -344,14 +344,18 @@ internal sealed class CompleteSaleDocumentCommandHandler(
         context.SaleDocuments.Add(document);
         await context.SaveChangesAsync(cancellationToken);
 
-        // What each line was worth stays on the document; the drawer is told only what moved.
-        var movementContext = new VaultMovementContext(
-            occurredAt,
-            currentUser.UserId,
-            currentUser.FullName,
+        // The fiş is a transaction on the drawer it was rung on, whatever it moves there: a sale paid
+        // wholly by card lands at the bank, and the drawer's history still lists it.
+        var rungOn = await vaultPosting.EnsureTransactionAsync(
+            request.VaultId,
             VaultSourceKind.SaleDocument,
-            document.Id
+            document.Id,
+            occurredAt,
+            cancellationToken
         );
+
+        // What each line was worth stays on the document; the drawer is told only what moved.
+        var movementContext = new VaultMovementContext(occurredAt, currentUser.UserId, currentUser.FullName);
 
         // ── What left the drawer ──────────────────────────────────────────────
         foreach (var item in items)
@@ -363,7 +367,7 @@ internal sealed class CompleteSaleDocumentCommandHandler(
             }
 
             var movement = VaultMovement.Create(
-                request.VaultId,
+                rungOn,
                 asset,
                 item.Quantity,
                 VaultMovementType.SaleItemOut,
@@ -383,7 +387,17 @@ internal sealed class CompleteSaleDocumentCommandHandler(
         // own.
         foreach (var tender in tenders)
         {
-            var landsIn = tender.SettlementVaultId ?? request.VaultId;
+            // The account a card settles into gets the fiş as a transaction of its own; one account
+            // taking two tenders of it finds the one the first opened.
+            var landsIn = tender.SettlementVaultId is { } accountId
+                ? await vaultPosting.EnsureTransactionAsync(
+                    accountId,
+                    VaultSourceKind.SaleDocument,
+                    document.Id,
+                    occurredAt,
+                    cancellationToken
+                )
+                : rungOn;
 
             var movement = VaultMovement.Create(
                 landsIn,

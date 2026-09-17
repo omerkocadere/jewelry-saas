@@ -112,6 +112,7 @@ public class SalesSummaryQueryTests(SqlServerFixture fixture)
         // A drawer's history holds it in place, and a neighbour on the container writes some.
         await db.VaultBalances.ExecuteDeleteAsync();
         await db.VaultMovements.ExecuteDeleteAsync();
+        await db.VaultTransactions.ExecuteDeleteAsync();
         await db.Vaults.ExecuteDeleteAsync();
         await db.Categories.ExecuteDeleteAsync();
         await db.Stores.ExecuteDeleteAsync();

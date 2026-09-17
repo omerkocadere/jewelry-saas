@@ -137,8 +137,8 @@ internal sealed class PostCurrentAccountEntryCommandHandler(
 
         await LedgerPosting.ApplyAsync(context, entry, cancellationToken);
 
-        // Saved before the drawer movement so the entry has an id: the movement points back at it, and
-        // one whose SourceId is zero is a till line nothing can ever reconcile to a customer.
+        // Saved before the drawer movement so the entry has an id: the movement's transaction points
+        // back at it, and one naming source 0 is a till line nothing can ever reconcile to a customer.
         try
         {
             await context.SaveChangesAsync(cancellationToken);
@@ -164,8 +164,8 @@ internal sealed class PostCurrentAccountEntryCommandHandler(
     /// <remarks>
     /// <para>A collection is money arriving outside any document, which is what
     /// <see cref="VaultMovementType.Deposit"/> means; a payment is the same fact reversed. The drawer's
-    /// history tells the two apart from a deposit somebody merely typed in by
-    /// <see cref="VaultSourceKind.CurrentAccountEntry"/> and the entry id beside it.</para>
+    /// history tells the two apart from a deposit somebody merely typed in by its transaction —
+    /// <see cref="VaultSourceKind.CurrentAccountEntry"/> and the entry id.</para>
     ///
     /// <para>A payment can fail with <see cref="VaultErrors.InsufficientQuantity"/> — the shop owes the
     /// customer and the till has not got it. That is an ordinary counter condition and a 409, and the
@@ -180,21 +180,22 @@ internal sealed class PostCurrentAccountEntryCommandHandler(
         CancellationToken cancellationToken
     )
     {
-        var movement = VaultMovement.Create(
+        var transaction = await vaultPosting.EnsureTransactionAsync(
             vaultId,
+            VaultSourceKind.CurrentAccountEntry,
+            entry.Id,
+            occurredAt,
+            cancellationToken
+        );
+
+        var movement = VaultMovement.Create(
+            transaction,
             ValuableRef.From(ValuableKind.Cash, request.Unit, null, null),
             request.Amount,
             request.EntryType == CurrentAccountEntryType.Collection
                 ? VaultMovementType.Deposit
                 : VaultMovementType.Withdrawal,
-            new VaultMovementContext(
-                occurredAt,
-                currentUser.UserId,
-                currentUser.FullName,
-                VaultSourceKind.CurrentAccountEntry,
-                entry.Id,
-                Description: description
-            )
+            new VaultMovementContext(occurredAt, currentUser.UserId, currentUser.FullName, description)
         );
 
         var posted = await vaultPosting.ApplyAsync(movement, cancellationToken);

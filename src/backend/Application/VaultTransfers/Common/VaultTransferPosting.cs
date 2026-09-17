@@ -58,14 +58,23 @@ internal static class VaultTransferPosting
             _ => (transfer.SourceVaultId, VaultMovementType.Reversal, VaultDirection.In),
         };
 
+        // The transfer's transaction on this end: opened by the leg that first reaches the drawer, and
+        // found again by the one that sends the value back — which therefore reads as part of the
+        // transfer, at the time the transfer left.
+        var transaction = await vaultPosting.EnsureTransactionAsync(
+            vaultId,
+            VaultSourceKind.VaultTransfer,
+            transfer.Id,
+            occurredAt,
+            cancellationToken
+        );
+
         var movementContext = new VaultMovementContext(
             occurredAt,
             actor.UserId,
             // Snapshotted, not joined: the drawer's history has to keep reading correctly after the
             // seller leaves and their user row is soft-deleted.
             actor.FullName,
-            VaultSourceKind.VaultTransfer,
-            transfer.Id,
             Description: transfer.Description
         );
 
@@ -77,7 +86,7 @@ internal static class VaultTransferPosting
         foreach (var item in transfer.Items)
         {
             var movement = VaultMovement.Create(
-                vaultId,
+                transaction,
                 item.Asset,
                 item.Quantity,
                 movementType,

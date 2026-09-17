@@ -1,5 +1,6 @@
 using KuyumSmart.Application.Sales.CancelSale;
 using KuyumSmart.Application.Vaults.Common;
+using KuyumSmart.Application.VaultTransfers.Common;
 using KuyumSmart.Domain.Common;
 using KuyumSmart.Domain.ExchangeRates;
 using KuyumSmart.Domain.Products;
@@ -14,17 +15,18 @@ using Microsoft.EntityFrameworkCore;
 namespace KuyumSmart.Tests.Vaults;
 
 /// <summary>
-/// The drawer's single writer, against a real server: two lines on one valuable in one save, and a
-/// cancelled fiş putting the drawer back where it was.
+/// The drawer's single writer, against a real server: the transaction a source's lines go into, two
+/// lines on one valuable in one save, and a cancelled fiş putting the drawer back where it was.
 /// </summary>
 /// <remarks>
-/// <para><b>Against a real server</b>, because both rules are about rows: the second line of a valuable
-/// the drawer has never held must find the balance row the first line opened in the same unit of work
-/// — a fresh lookup would insert a duplicate against the unique index — and a cancellation must move
-/// the stored balances back by exactly what the fiş moved them.</para>
+/// <para><b>Against a real server</b>, because every rule here is about rows: the second line of a
+/// source must find the transaction the first one opened in the same unit of work, the second line of a
+/// valuable the balance row — a fresh lookup would insert a duplicate against a unique index — and a
+/// cancellation must move the stored balances back by exactly what the fiş moved them, inside the
+/// fiş's own transaction.</para>
 ///
 /// <para>The fiş: the shop buys two lots of 22-ayar hurda, 2,60 g for ₺10.000 and 1,30 g for ₺5.000,
-/// and pays ₺15.000 out of a drawer that opened the day with ₺20.000.</para>
+/// and pays ₺15.000 out of Kasa, which opened the day with ₺20.000.</para>
 /// </remarks>
 [Collection(SqlServerCollection.Name)]
 public class VaultPostingTests(SqlServerFixture fixture)
@@ -36,10 +38,11 @@ public class VaultPostingTests(SqlServerFixture fixture)
 
     private static readonly DateTimeOffset Morning = new(2026, 9, 17, 9, 0, 0, TimeSpan.Zero);
 
-    private sealed record Fis(int VaultId, int DocumentId);
+    private sealed record Fis(int VaultId, int DepoId, int DocumentId, int OpeningTransactionId);
 
     /// <summary>
-    /// Seeds the drawer with its opening lira and the completed fiş, and posts the fiş through the writer.
+    /// Seeds Kasa with its opening lira and a second drawer, Depo, completes the fiş, and posts it
+    /// through the writer.
     /// </summary>
     private async Task<Fis> SeedAndPostAsync()
     {
@@ -64,15 +67,21 @@ public class VaultPostingTests(SqlServerFixture fixture)
 
         var vault = Vault.OpenDrawer("Kasa", store.Id);
         vault.TenantId = Tenant;
-        db.Vaults.Add(vault);
+        var depo = Vault.OpenDrawer("Depo", store.Id);
+        depo.TenantId = Tenant;
+        db.Vaults.AddRange(vault, depo);
         await db.SaveChangesAsync();
 
+        var yesterday = Morning.AddDays(-1);
+        var openingDay = VaultTransaction.Open(vault.Id, VaultSourceKind.Manual, sourceId: null, yesterday);
+        openingDay.TenantId = Tenant;
+
         var opening = VaultMovement.Create(
-            vault.Id,
+            openingDay,
             Lira,
             20_000m,
             VaultMovementType.OpeningBalance,
-            new VaultMovementContext(Morning.AddDays(-1), null, "Ayşe")
+            new VaultMovementContext(yesterday, null, "Ayşe")
         );
         var till = VaultBalance.Open(vault.Id, Lira);
         Assert.True(till.TryApply(opening));
@@ -99,37 +108,65 @@ public class VaultPostingTests(SqlServerFixture fixture)
         await db.SaveChangesAsync();
 
         // What CompleteSaleDocumentCommand writes after the document: every line through the writer,
-        // then one save.
+        // into the fiş's transaction on the drawer, asked for once per line, then one save.
         var posting = new VaultPosting(db);
-        var context = new VaultMovementContext(Morning, null, "Ayşe", VaultSourceKind.SaleDocument, document.Id);
+        var context = new VaultMovementContext(Morning, null, "Ayşe");
 
-        var movements = items
-            .Select(item =>
-                VaultMovement.Create(vault.Id, item.Asset!, item.Quantity, VaultMovementType.SaleItemOut, context)
-            )
-            .Concat(
-                tenders.Select(tender =>
-                    VaultMovement.Create(
-                        vault.Id,
-                        tender.Asset,
-                        tender.SettledQuantity,
-                        VaultMovementType.SaleTender,
-                        context
-                    )
-                )
+        async Task<VaultTransaction> FisOnKasa() =>
+            await posting.EnsureTransactionAsync(
+                vault.Id,
+                VaultSourceKind.SaleDocument,
+                document.Id,
+                Morning,
+                CancellationToken.None
             );
 
-        foreach (var movement in movements)
-            Assert.True((await posting.ApplyAsync(movement, CancellationToken.None)).IsSuccess);
+        foreach (var item in items)
+        {
+            var line = VaultMovement.Create(await FisOnKasa(), item.Asset!, item.Quantity, VaultMovementType.SaleItemOut, context);
+            Assert.True((await posting.ApplyAsync(line, CancellationToken.None)).IsSuccess);
+        }
+
+        foreach (var tender in tenders)
+        {
+            var line = VaultMovement.Create(
+                await FisOnKasa(),
+                tender.Asset,
+                tender.SettledQuantity,
+                VaultMovementType.SaleTender,
+                context
+            );
+            Assert.True((await posting.ApplyAsync(line, CancellationToken.None)).IsSuccess);
+        }
 
         await db.SaveChangesAsync();
 
-        return new Fis(vault.Id, document.Id);
+        return new Fis(vault.Id, depo.Id, document.Id, openingDay.Id);
     }
 
     /// <summary>Clears what this class seeds that its neighbours do not clear themselves.</summary>
     /// <remarks>After the test as well as before it: a drawer with history cannot be deleted.</remarks>
-    private static async Task ClearAsync(DbContext db) => await db.Set<VaultMovement>().ExecuteDeleteAsync();
+    private static async Task ClearAsync(DbContext db)
+    {
+        await db.Set<VaultMovement>().ExecuteDeleteAsync();
+        await db.Set<VaultTransaction>().ExecuteDeleteAsync();
+        await db.Set<VaultTransfer>().ExecuteDeleteAsync();
+    }
+
+    private async Task WithFisAsync(Func<Fis, Task> test)
+    {
+        var fis = await SeedAndPostAsync();
+
+        try
+        {
+            await test(fis);
+        }
+        finally
+        {
+            await using var db = fixture.CreateContext();
+            await ClearAsync(db);
+        }
+    }
 
     private async Task<Dictionary<ValuableRef, decimal>> BalancesAsync(int vaultId)
     {
@@ -144,12 +181,40 @@ public class VaultPostingTests(SqlServerFixture fixture)
         return rows.ToDictionary(r => r.Asset, r => r.Quantity);
     }
 
-    [RequiresDockerFact]
-    public async Task TwoLinesOfOneValuable_InOneSave_ShareOneBalanceRow()
+    /// <summary>A source's transactions, each with its lines, as the database holds them.</summary>
+    private async Task<List<VaultTransaction>> TransactionsOfAsync(VaultSourceKind kind, int sourceId)
     {
-        var fis = await SeedAndPostAsync();
+        await using var db = fixture.CreateContext();
 
-        try
+        return await db
+            .VaultTransactions.AsNoTracking()
+            .Include(t => t.Movements)
+            .Where(t => t.SourceKind == kind && t.SourceId == sourceId)
+            .OrderBy(t => t.VaultId)
+            .ToListAsync();
+    }
+
+    private async Task CancelAsync(int documentId, DateTimeOffset at)
+    {
+        var user = new FakeCurrentUser();
+
+        await using var context = fixture.CreateContext(user);
+
+        var handler = new CancelSaleDocumentCommandHandler(
+            context,
+            user,
+            new VaultPosting(context),
+            new FixedTimeProvider(at)
+        );
+
+        var result = await handler.Handle(new CancelSaleDocumentCommand(documentId, "İade"), CancellationToken.None);
+
+        Assert.True(result.IsSuccess);
+    }
+
+    [RequiresDockerFact]
+    public Task TwoLinesOfOneValuable_InOneSave_ShareOneBalanceRow() =>
+        WithFisAsync(async fis =>
         {
             var balances = await BalancesAsync(fis.VaultId);
 
@@ -157,42 +222,27 @@ public class VaultPostingTests(SqlServerFixture fixture)
             Assert.Equal(3.90m, balances[Scrap22]);
             Assert.Equal(5_000m, balances[Lira]);
             Assert.Equal(2, balances.Count);
-
-            await using var db = fixture.CreateContext();
-            Assert.Equal(3, await db.VaultMovements.CountAsync(m => m.SourceId == fis.DocumentId));
-        }
-        finally
-        {
-            await using var db = fixture.CreateContext();
-            await ClearAsync(db);
-        }
-    }
+        });
 
     [RequiresDockerFact]
-    public async Task CancellingTheFis_PutsTheDrawerBack()
-    {
-        var fis = await SeedAndPostAsync();
-
-        try
+    public Task ThreeLinesOfOneSource_InOneSave_ShareOneTransaction() =>
+        WithFisAsync(async fis =>
         {
-            var user = new FakeCurrentUser();
+            // Asked for three times before anything was saved: the first call opened it, the other
+            // two found it among the tracked rows.
+            var transaction = Assert.Single(await TransactionsOfAsync(VaultSourceKind.SaleDocument, fis.DocumentId));
 
-            await using (var context = fixture.CreateContext(user))
-            {
-                var handler = new CancelSaleDocumentCommandHandler(
-                    context,
-                    user,
-                    new VaultPosting(context),
-                    new FixedTimeProvider(Morning.AddHours(2))
-                );
+            Assert.Equal(fis.VaultId, transaction.VaultId);
+            Assert.Equal(Morning, transaction.OccurredAt);
+            Assert.Equal(3, transaction.Movements.Count);
+            Assert.All(transaction.Movements, m => Assert.Equal(fis.VaultId, m.VaultId));
+        });
 
-                var result = await handler.Handle(
-                    new CancelSaleDocumentCommand(fis.DocumentId, "İade"),
-                    CancellationToken.None
-                );
-
-                Assert.True(result.IsSuccess);
-            }
+    [RequiresDockerFact]
+    public Task CancellingTheFis_PutsTheDrawerBack_InsideTheFisOwnTransaction() =>
+        WithFisAsync(async fis =>
+        {
+            await CancelAsync(fis.DocumentId, Morning.AddDays(2));
 
             var balances = await BalancesAsync(fis.VaultId);
 
@@ -200,24 +250,143 @@ public class VaultPostingTests(SqlServerFixture fixture)
             Assert.Equal(0m, balances[Scrap22]);
             Assert.Equal(20_000m, balances[Lira]);
 
+            // Still one transaction, still at the time the fiş was rung up; the undo is three more
+            // lines of it, each the opposite of an original.
+            var transaction = Assert.Single(await TransactionsOfAsync(VaultSourceKind.SaleDocument, fis.DocumentId));
+            Assert.Equal(Morning, transaction.OccurredAt);
+
+            var reversals = transaction.Movements.Where(m => m.MovementType == VaultMovementType.Reversal).ToList();
+            Assert.Equal([-2.60m, -1.30m, 15_000m], reversals.Select(m => m.Quantity).Order());
+            Assert.All(reversals, m => Assert.Equal(Morning.AddDays(2), m.OccurredAt));
+
             await using var db = fixture.CreateContext();
-
-            var reversals = await db
-                .VaultMovements.Where(m => m.SourceId == fis.DocumentId && m.MovementType == VaultMovementType.Reversal)
-                .Select(m => m.Quantity)
-                .ToListAsync();
-
-            // One undo per line, each the opposite quantity of its original.
-            Assert.Equal([-2.60m, -1.30m, 15_000m], reversals.Order());
             Assert.Equal(
                 SaleDocumentStatus.Cancelled,
                 (await db.SaleDocuments.SingleAsync(d => d.Id == fis.DocumentId)).Status
             );
-        }
-        finally
+        });
+
+    [RequiresDockerFact]
+    public Task EachHandTypedMovement_IsATransactionOfItsOwn() =>
+        WithFisAsync(async fis =>
         {
+            await using (var context = fixture.CreateContext())
+            {
+                // Two in one unit of work, on the same drawer at the same second.
+                var posting = new VaultPosting(context);
+                var at = Morning.AddHours(3);
+
+                foreach (var amount in new[] { 100m, 200m })
+                {
+                    var transaction = await posting.EnsureTransactionAsync(
+                        fis.VaultId,
+                        VaultSourceKind.Manual,
+                        sourceId: null,
+                        at,
+                        CancellationToken.None
+                    );
+
+                    var deposit = VaultMovement.Create(
+                        transaction,
+                        Lira,
+                        amount,
+                        VaultMovementType.Deposit,
+                        new VaultMovementContext(at, null, "Ayşe")
+                    );
+                    Assert.True((await posting.ApplyAsync(deposit, CancellationToken.None)).IsSuccess);
+                }
+
+                await context.SaveChangesAsync();
+            }
+
             await using var db = fixture.CreateContext();
-            await ClearAsync(db);
-        }
-    }
+
+            var handTyped = await db
+                .VaultTransactions.AsNoTracking()
+                .Include(t => t.Movements)
+                .Where(t => t.VaultId == fis.VaultId && t.SourceKind == VaultSourceKind.Manual)
+                .ToListAsync();
+
+            // The opening balance and the two deposits: three transactions, one line each.
+            Assert.Equal(3, handTyped.Count);
+            Assert.All(handTyped, t => Assert.Null(t.SourceId));
+            Assert.All(handTyped, t => Assert.Single(t.Movements));
+            Assert.Contains(handTyped, t => t.Id == fis.OpeningTransactionId);
+        });
+
+    [RequiresDockerFact]
+    public Task ATransfer_HasATransactionAtEachEnd_AndItsReturnJoinsTheOneItLeftFrom() =>
+        WithFisAsync(async fis =>
+        {
+            var sentAt = Morning.AddHours(4);
+            var actor = new FakeCurrentUser();
+            int transferId;
+
+            // Kasa sends ₺1.000 to Depo, Depo takes it — then, as its own step, the same transfer is
+            // sent back to Kasa, the leg a refusal or a cancellation writes.
+            await using (var context = fixture.CreateContext())
+            {
+                var transfer = VaultTransfer.Start(
+                    fis.VaultId,
+                    fis.DepoId,
+                    sentAt,
+                    "Depoya",
+                    [VaultTransferItem.Create(Lira, 1_000m)],
+                    needsApproval: false
+                );
+                context.VaultTransfers.Add(transfer);
+                await context.SaveChangesAsync();
+                transferId = transfer.Id;
+
+                var posting = new VaultPosting(context);
+
+                foreach (var leg in new[] { VaultTransferPosting.Leg.OutOfSource, VaultTransferPosting.Leg.IntoTarget })
+                {
+                    var posted = await VaultTransferPosting.PostAsync(
+                        context,
+                        posting,
+                        transfer,
+                        actor,
+                        leg,
+                        sentAt,
+                        CancellationToken.None
+                    );
+                    Assert.True(posted.IsSuccess);
+                }
+
+                await context.SaveChangesAsync();
+            }
+
+            await using (var context = fixture.CreateContext())
+            {
+                var transfer = await context.VaultTransfers.Include(t => t.Items).SingleAsync(t => t.Id == transferId);
+
+                var posted = await VaultTransferPosting.PostAsync(
+                    context,
+                    new VaultPosting(context),
+                    transfer,
+                    actor,
+                    VaultTransferPosting.Leg.BackToSource,
+                    sentAt.AddHours(1),
+                    CancellationToken.None
+                );
+                Assert.True(posted.IsSuccess);
+
+                await context.SaveChangesAsync();
+            }
+
+            var transactions = await TransactionsOfAsync(VaultSourceKind.VaultTransfer, transferId);
+
+            Assert.Equal([fis.VaultId, fis.DepoId], transactions.Select(t => t.VaultId).Order());
+            Assert.All(transactions, t => Assert.Equal(sentAt, t.OccurredAt));
+
+            var kasa = transactions.Single(t => t.VaultId == fis.VaultId);
+            Assert.Equal(
+                [VaultMovementType.TransferOut, VaultMovementType.Reversal],
+                kasa.Movements.OrderBy(m => m.Id).Select(m => m.MovementType)
+            );
+
+            var depo = transactions.Single(t => t.VaultId == fis.DepoId);
+            Assert.Equal(VaultMovementType.TransferIn, Assert.Single(depo.Movements).MovementType);
+        });
 }

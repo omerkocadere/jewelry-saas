@@ -37,7 +37,15 @@ public class VaultLedgerTests
         ValuableRef? asset = null,
         VaultDirection? direction = null,
         int vaultId = VaultId
-    ) => VaultMovement.Create(vaultId, asset ?? Ceyrek, quantity, type, Context, direction);
+    ) =>
+        VaultMovement.Create(
+            VaultTransaction.Open(vaultId, VaultSourceKind.Manual, sourceId: null, DateTimeOffset.UnixEpoch),
+            asset ?? Ceyrek,
+            quantity,
+            type,
+            Context,
+            direction
+        );
 
     private static VaultBalance Balance(ValuableRef? asset = null, int vaultId = VaultId) =>
         VaultBalance.Open(vaultId, asset ?? Ceyrek);
@@ -190,37 +198,6 @@ public class VaultLedgerTests
         var balance = Balance(vaultId: 99);
 
         Assert.Throws<InvalidOperationException>(() => balance.TryApply(Movement(VaultMovementType.SaleTender, 1m)));
-    }
-
-    // ── Source ────────────────────────────────────────────────────────────────
-
-    [Fact]
-    public void AMovement_NamesASource_ExactlyWhenItIsNotHandTyped()
-    {
-        // A drawer's history groups by the pair, so a hand-typed row with a source, or a transfer
-        // without one, would be one transaction counted under two keys.
-        foreach (var kind in Enum.GetValues<VaultSourceKind>())
-        {
-            VaultMovement Written(int? sourceId) =>
-                VaultMovement.Create(
-                    VaultId,
-                    Lira,
-                    100m,
-                    VaultMovementType.Deposit,
-                    Context with { SourceKind = kind, SourceId = sourceId }
-                );
-
-            if (kind == VaultSourceKind.Manual)
-            {
-                Assert.Null(Written(null).SourceId);
-                Assert.Throws<ArgumentException>(() => Written(12));
-            }
-            else
-            {
-                Assert.Equal(12, Written(12).SourceId);
-                Assert.Throws<ArgumentException>(() => Written(null));
-            }
-        }
     }
 
     [Fact]

@@ -50,16 +50,16 @@ public sealed record VaultTransactionLinkDto(VaultTransactionLinkTarget Target, 
 /// nothing but the difference of those.</para>
 /// </remarks>
 /// <param name="Id">
-/// <c>"{SourceKind}:{id}"</c> — <c>SaleDocument:418</c>, <c>Manual:9001</c>. Unique across the list
-/// and stable across reads; a string because a fiş and a transfer share an integer id space.
+/// The drawer's transaction header — one per source on this drawer, so unique across the list and
+/// stable across reads. The same fiş has another id on the bank account its card settled into.
 /// </param>
 /// <param name="SourceKind">What wrote it; <see cref="VaultSourceKind.Manual"/> for a hand-typed movement.</param>
 /// <param name="SourceId">The source's id; <c>null</c> for a hand-typed movement, which has no source.</param>
 /// <param name="Number">The "Hareket No" — see <c>TransactionNumber</c>.</param>
 /// <param name="OccurredAt">
-/// When the transaction first touched this drawer — the earliest of its movements here, or the fiş's
-/// own time for one that wrote nothing here. A cancellation writes later rows, and the block stays
-/// where the sale happened.
+/// When the transaction began on this drawer — its first movement here, or the fiş's own time for one
+/// that moved nothing here. A cancellation writes later movements, and the block stays where the sale
+/// happened.
 /// </param>
 /// <param name="IsCancelled">A cancelled fiş, or a transfer sent back to where it came from.</param>
 /// <param name="Kind">The fiş's register — gold, silver or fixed-cost; <c>null</c> for anything but a fiş.</param>
@@ -77,7 +77,7 @@ public sealed record VaultTransactionLinkDto(VaultTransactionLinkTarget Target, 
 /// otherwise this drawer's own movements, oldest first.
 /// </param>
 public sealed record VaultTransactionDto(
-    string Id,
+    int Id,
     VaultSourceKind SourceKind,
     int? SourceId,
     string Number,
