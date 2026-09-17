@@ -1,3 +1,4 @@
+using KuyumSmart.Application.ExchangeRates.GetStatus;
 using KuyumSmart.Domain.Common;
 using KuyumSmart.Domain.ExchangeRates;
 using KuyumSmart.Domain.Products;
@@ -7,6 +8,7 @@ using KuyumSmart.Tests.TestSupport;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Hybrid;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 
 namespace KuyumSmart.Tests.ExchangeRates;
@@ -15,7 +17,8 @@ namespace KuyumSmart.Tests.ExchangeRates;
 /// Pins <c>CodeFor</c>'s <c>(SettlementUnit, DisplayCurrency) → CurrencyCode</c> mapping and
 /// <see cref="ExchangeRateService.GetLastKnownMetalGramRateAsync"/>'s ordering, through the two public
 /// methods that share the mapping — <c>CodeFor</c> stays private by design, so nothing here calls it
-/// directly (Task 7 review).
+/// directly (Task 7 review) — and pins that every read of the table, the rate bar included, survives rows
+/// stored under codes <see cref="CurrencyCode"/> no longer has.
 /// </summary>
 /// <remarks>
 /// <para><b>Why a real SQL Server, same as <see cref="RateStoreTests"/>.</b>
@@ -172,6 +175,100 @@ public class ExchangeRateServiceTests(SqlServerFixture fixture)
 
         Assert.NotNull(result);
         Assert.Equal(4850m, result.Price);
+    }
+
+    /// <summary>
+    /// Writes the retired coin quotes the external writer may still insert, newer than anything else in
+    /// the table, under codes <see cref="CurrencyCode"/> no longer has.
+    /// </summary>
+    /// <remarks>
+    /// Raw SQL because EF cannot write a name the enum does not have — and could not read one back
+    /// either: materialising such a row throws, which is the outage these tests guard against.
+    /// </remarks>
+    private async Task InsertRetiredCoinQuotesAsync()
+    {
+        await using var db = fixture.CreateContext();
+        var newest = Now.AddSeconds(1);
+
+        await db.Database.ExecuteSqlAsync(
+            $"""
+            INSERT INTO [ExchangeRates] ([Provider], [CurrencyCode], [SourceSymbol], [BuyingPrice], [SellingPrice], [RateDate], [QueryDate])
+            VALUES (1, N'CEYREK_ESKI', N'CEYREK_ESKI', 10690, 10806, {newest}, {newest}),
+                   (1, N'ATA5_YENI', N'ATA5_YENI', 220027, 223410, {newest}, {newest}),
+                   (2, N'CEYREK_YENI', NULL, 10803, 10900, {newest}, {newest})
+            """
+        );
+    }
+
+    private static IEnumerable<ExchangeRate> TradedRows() =>
+        [
+            Row(CurrencyCode.HAS_ALTIN, 4850m, Now),
+            Row(CurrencyCode.GUMUS_TL, 52m, Now),
+            Row(CurrencyCode.USD_TRY, 41.1m, Now),
+            Row(CurrencyCode.EUR_TRY, 47.2m, Now),
+            Row(CurrencyCode.GRAM_ALTIN, 4840m, Now),
+        ];
+
+    [RequiresDockerFact]
+    public async Task Every_read_answers_while_retired_coin_quotes_sit_in_the_table()
+    {
+        // Every public read of the service, each over the same table. One row the enum cannot name,
+        // materialised anywhere, would fail the shared snapshot — and with it gold, silver and money.
+        var service = await BuildAsync(TradedRows());
+        await InsertRetiredCoinQuotesAsync();
+
+        var metals = await service.GetMetalRatesAsync(DisplayCurrency.TRY);
+        Assert.Equal(4850m, metals.Gold?.Price);
+        Assert.Equal(52m, metals.Silver?.Price);
+
+        // Money converts at the ask, which Row puts ten over the bid.
+        var conversions = await service.GetConversionRatesAsync(DisplayCurrency.TRY);
+        Assert.Equal(51.1m, conversions[DisplayCurrency.USD]);
+        Assert.Equal(57.2m, conversions[DisplayCurrency.EUR]);
+
+        Assert.Equal(4840m, (await service.GetQuoteAsync(CurrencyCode.GRAM_ALTIN))?.Buy);
+
+        Assert.Equal(
+            4850m,
+            (await service.GetMetalGramRateAsync(SettlementUnit.PureGoldGram, DisplayCurrency.TRY))?.Price
+        );
+
+        // The last-known read looks past the freshness window for the newest row of one code; the retired
+        // rows are the newest in the table and must not be what it finds.
+        var lastKnown = await service.GetLastKnownMetalGramRateAsync(SettlementUnit.PureGoldGram, DisplayCurrency.TRY);
+        Assert.Equal(4850m, lastKnown?.Price);
+        Assert.Equal(Now, lastKnown?.AsOf);
+
+        foreach (var code in Enum.GetValues<CurrencyCode>())
+            Assert.Equal(code, (await service.GetPairSnapshotAsync(code)).Code);
+    }
+
+    [RequiresDockerFact]
+    public async Task The_rate_bar_stays_healthy_while_retired_coin_quotes_sit_in_the_table()
+    {
+        // The status query turns any failure into an all-Unavailable, Unhealthy answer rather than throwing,
+        // so a healthy answer with real prices is the proof that nothing underneath faulted.
+        var service = await BuildAsync(TradedRows());
+        await InsertRetiredCoinQuotesAsync();
+        await using var db = fixture.CreateContext(FakeCurrentUser.SuperAdmin());
+
+        var handler = new GetExchangeRateStatusQueryHandler(
+            service,
+            FakeCurrentUser.SuperAdmin(),
+            db,
+            new FakeLocalizer(),
+            new FixedTimeProvider(Now),
+            NullLogger<GetExchangeRateStatusQueryHandler>.Instance
+        );
+
+        var status = (await handler.Handle(new GetExchangeRateStatusQuery(), CancellationToken.None)).Value;
+
+        Assert.Equal(HealthStatus.Healthy, status.Status);
+        Assert.Equal(4850m, status.Gold.Price);
+        Assert.Equal(52m, status.Silver.Price);
+        Assert.Equal(41.1m, status.Fiat1.Price);
+        Assert.Equal(Enum.GetValues<CurrencyCode>().Length, status.AllRates.Count);
+        Assert.Equal(4840m, Assert.Single(status.AllRates, r => r.Pair == "GRAM/ALTIN").Price);
     }
 
     /// <summary>

@@ -41,10 +41,7 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
     /// figure on the next start; a row the catalog no longer lists keeps the assay rather than zero. A
     /// scrap row's has milyem starts at its buying milyem, so no shop is handed a margin on stock it
     /// already owns. The percentage coin margins are dropped: they are not convertible into has
-    /// multipliers. The provider's per-piece coin quotes are deleted from <c>ExchangeRates</c>: nothing
-    /// prices a coin from them any more, and their codes are gone from <c>CurrencyCode</c>, which stores
-    /// names. Rows the external writer adds later under those codes are never selected by
-    /// <c>RateStore</c>.</item>
+    /// multipliers.</item>
     /// <item>A counted line of a closed count that came out even held no figure in the old model and holds
     /// zero in this one.</item>
     /// </list>
@@ -53,8 +50,14 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
     /// compile on a column this migration adds or drops. EF Core runs the whole migration in one
     /// transaction: a failed guard leaves the database exactly as it was.</para>
     ///
-    /// <para><b>Not reversible.</b> The cost bases, positions, percentage margins, provider symbols and quotes
-    /// for coins, scrap-silver rows and the fiş profit columns are dropped with their data, and the old arrival check
+    /// <para><b>The provider's coin quotes stay in <c>ExchangeRates</c>.</b> Their codes are gone from
+    /// <c>CurrencyCode</c>, but every read of the table filters by the names the enum still has, in SQL,
+    /// so the rows are dead weight rather than a fault. Deleting them here would hold an exclusive lock on a
+    /// table the counter reads for the whole migration, so this migration does not touch the table; the rows
+    /// are removed outside it.</para>
+    ///
+    /// <para><b>Not reversible.</b> The cost bases, positions, percentage margins, provider symbols on coins,
+    /// scrap-silver rows and the fiş profit columns are dropped with their data, and the old arrival check
     /// cannot be re-created over arrivals that no longer carry a cost. <see cref="Down"/> refuses rather than
     /// leave a schema that claims to be the old one.</para>
     /// </remarks>
@@ -69,11 +72,6 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
 
         /// <summary>The silver purities (<c>Karat</c> 800–999) as stored.</summary>
         private const string SilverPurities = "800, 835, 925, 999";
-
-        /// <summary>The retired <c>CurrencyCode</c> coin members, as the column stores them (by name).</summary>
-        private const string CoinQuoteCodes =
-            "N'CEYREK_ESKI', N'CEYREK_YENI', N'YARIM_ESKI', N'YARIM_YENI', N'TAM_ESKI', N'TAM_YENI', "
-            + "N'ATA_ESKI', N'ATA_YENI', N'GREMSE_ESKI', N'GREMSE_YENI', N'ATA5_ESKI', N'ATA5_YENI'";
 
         /// <summary>Every table that persists a valuable as columns and outlives this migration.</summary>
         private static readonly string[] ValuableTables =
@@ -574,8 +572,6 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                 name: "RateSymbol",
                 table: "GoldCoins");
 
-            Exec(migrationBuilder, $"DELETE FROM [ExchangeRates] WHERE [CurrencyCode] IN ({CoinQuoteCodes});");
-
             migrationBuilder.AddColumn<decimal>(
                 name: "PureGoldGrams",
                 table: "GoldCoins",
@@ -672,7 +668,7 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
         protected override void Down(MigrationBuilder migrationBuilder) =>
             throw new NotSupportedException(
                 "ReplaceCarryingCostWithTransactionProfit cannot be reverted: the cost bases, positions, coin margins, "
-                    + "coin quotes, scrap-silver rows and fiş profit columns it dropped are gone. Restore a backup instead."
+                    + "scrap-silver rows and fiş profit columns it dropped are gone. Restore a backup instead."
             );
 
         /// <summary>
