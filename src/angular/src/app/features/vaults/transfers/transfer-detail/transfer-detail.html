@@ -75,11 +75,11 @@
         }
       </ul>
 
-      @if (transfer.totalPureGoldGrams > 0) {
+      @if (transfer.totalPureGold > 0) {
         <div class="border-surface flex items-center justify-between gap-2 border-t p-3">
           <span class="text-muted-color text-sm">{{ t('vault.totalPureGold') }}</span>
           <span class="text-lg font-semibold tabular-nums">
-            {{ transfer.totalPureGoldGrams | fineGram }} {{ t('sale.hasShort') }}
+            {{ transfer.totalPureGold | fineGram }} {{ t('sale.hasShort') }}
           </span>
         </div>
       }

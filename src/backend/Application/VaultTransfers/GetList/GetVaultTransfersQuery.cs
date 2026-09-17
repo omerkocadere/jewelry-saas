@@ -1,8 +1,7 @@
-using KuyumSmart.Application.Common.Interfaces.Services;
 using KuyumSmart.Application.Common.UserNames;
+using KuyumSmart.Application.Valuables.Common;
 using KuyumSmart.Application.Vaults.Common;
 using KuyumSmart.Application.VaultTransfers.Common;
-using KuyumSmart.Domain.Valuables;
 using KuyumSmart.Domain.Vaults;
 
 namespace KuyumSmart.Application.VaultTransfers.GetList;
@@ -29,7 +28,7 @@ public sealed record GetVaultTransfersQuery : QueryParamsBase, IQuery<PaginatedL
 internal sealed class GetVaultTransfersQueryHandler(
     IApplicationDbContext context,
     ICurrentUser currentUser,
-    IGoldCoinCatalog coinCatalog
+    Valuer valuer
 ) : IQueryHandler<GetVaultTransfersQuery, PaginatedList<VaultTransferDto>>
 {
     public async Task<Result<PaginatedList<VaultTransferDto>>> Handle(
@@ -77,7 +76,7 @@ internal sealed class GetVaultTransfersQueryHandler(
             ))
             .PageByAsync(request, cancellationToken);
 
-        var mapped = await VaultTransferMapper.MapAsync(page.Items, context, coinCatalog, cancellationToken);
+        var mapped = await VaultTransferMapper.MapAsync(page.Items, context, valuer, cancellationToken);
 
         return Result.Success(page.Map(row => mapped[row.Id]));
     }

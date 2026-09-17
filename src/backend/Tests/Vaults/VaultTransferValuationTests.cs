@@ -1,0 +1,100 @@
+using KuyumSmart.Application.Common.UserNames;
+using KuyumSmart.Application.VaultTransfers.Common;
+using KuyumSmart.Domain.Common;
+using KuyumSmart.Domain.ExchangeRates;
+using KuyumSmart.Domain.Products;
+using KuyumSmart.Domain.Valuables;
+using KuyumSmart.Domain.Vaults;
+
+namespace KuyumSmart.Tests.Vaults;
+
+/// <summary>
+/// A transfer's has total is the Kasa's has for the same goods, never a second figure.
+/// </summary>
+/// <remarks>
+/// The owner's figures: 14K hurda counted at 570 milyem where its hallmark says 585, a çeyrek at the
+/// shop's has çarpanı. Five çeyrek and 2,60 g of 14K are 8,025 + 1,482 = 9,507 has on the Kasa card, so
+/// a transfer moving them reads 9,507 — not the 9,546 the hallmark would give.
+/// </remarks>
+public class VaultTransferValuationTests
+{
+    private const int CeyrekId = 7;
+
+    private static readonly ValuationBoard Board = new()
+    {
+        GoldRates = new Dictionary<DisplayCurrency, FineRate>
+        {
+            [DisplayCurrency.TRY] = new(7_000m, PureGoldRateSource.Feed, AsOf: null),
+        },
+        SilverRates = new Dictionary<DisplayCurrency, FineRate>
+        {
+            [DisplayCurrency.TRY] = new(60m, PureGoldRateSource.Feed, AsOf: null),
+        },
+        ScrapPureFineness = new Dictionary<Karat, decimal> { [Karat.Karat14] = 0.570m },
+        CoinPureGold = new Dictionary<int, decimal> { [CeyrekId] = 1.605m },
+    };
+
+    private static VaultTransferDto Transfer(params VaultTransferLineRow[] lines) =>
+        VaultTransferMapper.Map(
+            new VaultTransferRow(
+                Id: 1,
+                VaultTransferStatus.Approved,
+                SourceVaultId: 1,
+                SourceVaultName: "Çekmece 1",
+                TargetVaultId: 2,
+                TargetVaultName: "Vitrin",
+                Description: null,
+                OccurredAt: DateTimeOffset.UnixEpoch,
+                Created: DateTimeOffset.UnixEpoch,
+                InitiatedByUserId: null,
+                ReviewedByUserId: null,
+                ReviewedAt: null,
+                ReviewNote: null,
+                lines
+            ),
+            Board,
+            UserNameLookup.Empty
+        );
+
+    private static VaultTransferLineRow Coins(decimal count) => new(ValuableKind.GoldCoin, null, null, CeyrekId, count);
+
+    private static VaultTransferLineRow Scrap14(decimal grams) => new(ValuableKind.ScrapGold, null, Karat.Karat14, null, grams);
+
+    [Fact]
+    public void GoldValuables_AreValuedAtTheShopsOwnHasFigures_AsTheKasaValuesThem()
+    {
+        var transfer = Transfer(Coins(5m), Scrap14(2.60m));
+
+        Assert.Equal(9.507m, transfer.TotalPureGold);
+    }
+
+    [Fact]
+    public void AnUnlistedKarat_FallsBackToItsHallmark_AsTheKasaDoes()
+    {
+        var transfer = Transfer(new VaultTransferLineRow(ValuableKind.ScrapGold, null, Karat.Karat22, null, 10m));
+
+        Assert.Equal(9.160m, transfer.TotalPureGold);
+    }
+
+    [Fact]
+    public void ABar_CountsAtItsHallmark()
+    {
+        var transfer = Transfer(new VaultTransferLineRow(ValuableKind.GoldBar, null, Karat.Karat24, null, 100m));
+
+        Assert.Equal(99.500m, transfer.TotalPureGold);
+    }
+
+    [Fact]
+    public void CashAndSilver_StayOutOfTheTotal_SoARecordNeverDriftsWithTheRate()
+    {
+        var transfer = Transfer(
+            Coins(1m),
+            new VaultTransferLineRow(ValuableKind.Cash, SettlementUnit.TRY, null, null, 70_000m),
+            new VaultTransferLineRow(ValuableKind.SilverBar, null, Karat.Silver999, null, 1_000m)
+        );
+
+        Assert.Equal(1.605m, transfer.TotalPureGold);
+        Assert.Equal(3, transfer.ItemCount);
+        Assert.Equal(["COIN:7", "CASH:TRY", "SBAR:999"], transfer.Items.Select(i => i.Asset.AssetKey));
+    }
+}
