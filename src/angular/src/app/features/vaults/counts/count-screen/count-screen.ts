@@ -1,4 +1,4 @@
-import { DatePipe, DecimalPipe } from '@angular/common';
+import { DatePipe, DecimalPipe, NgTemplateOutlet } from '@angular/common';
 import { Component, computed, inject, linkedSignal, LOCALE_ID, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
@@ -21,15 +21,21 @@ import { Select } from 'primeng/select';
 import { Skeleton } from 'primeng/skeleton';
 import { lastValueFrom, type Observable } from 'rxjs';
 import { CountLineDialog } from '../count-line-dialog/count-line-dialog';
+import { CountResultDialog } from '../count-result-dialog/count-result-dialog';
 
 /**
  * Counting a drawer — the morning check and the evening close, which are the same screen because they
  * are the same operation.
  *
+ * <p><b>Closing records what was found and moves nothing.</b> Each counted line's difference against
+ * the drawer's balance at that moment is stored with the sheet; the balance itself is left alone. A
+ * real shortage is put right by a person with a hand-typed movement, so the close ends on the result
+ * rather than on a confirmation — the differences are what that person needs in front of them.</p>
+ *
  * <p><b>An empty box means "not counted", never "none there".</b> A drawer carries a dozen rows and a
- * seller counts the ones that matter; the close leaves every untouched row exactly as it was. Typing
- * an explicit <code>0</code> is the other thing, and it writes the row off. The screen says so in
- * words, because the two are one keystroke apart and only one of them empties a drawer.</p>
+ * seller counts the ones that matter; an untouched row records no difference at all. Typing an
+ * explicit <code>0</code> is the other thing, and it reports the whole row missing. The screen says so
+ * in words, because the two are one keystroke apart.</p>
  *
  * <p>Figures are held locally until saved rather than written per keystroke: a jeweler counts the till
  * in one go and then looks up, and a request per digit turns a shaky connection into a half-recorded
@@ -40,6 +46,7 @@ import { CountLineDialog } from '../count-line-dialog/count-line-dialog';
   imports: [
     ButtonDirective,
     CountLineDialog,
+    CountResultDialog,
     DatePipe,
     DecimalPipe,
     EmptyState,
@@ -48,6 +55,7 @@ import { CountLineDialog } from '../count-line-dialog/count-line-dialog';
     GuideDrawer,
     InputNumber,
     Message,
+    NgTemplateOutlet,
     PageHeader,
     RouterLink,
     Select,
@@ -149,6 +157,10 @@ export class CountScreen {
   protected readonly busy = signal(false);
   protected readonly lineDialogVisible = signal(false);
 
+  /** The closed sheet whose result is on screen — the one just closed, or one picked from history. */
+  protected readonly resultCountId = signal<number | null>(null);
+  protected readonly resultVisible = signal(false);
+
   /** The figure a row shows: what was typed if anything, else what the server holds. */
   protected countedOf(line: VaultCountLineDto): number | null {
     const typed = this.typed();
@@ -161,11 +173,11 @@ export class CountScreen {
   }
 
   /**
-   * What this row would move, or null when it was not counted.
+   * How far this row's count is from the book, or null when it was not counted.
    *
    * Against the sheet's frozen expectation, which is what the seller in front of it is comparing to.
-   * The close computes its own figure against the live balance — a sale can settle mid-count — so
-   * this is a reading aid, not the adjustment.
+   * The close records its own figure against the live balance — a sale can settle mid-count — so
+   * this is a reading aid, not the recorded difference.
    */
   protected differenceOf(line: VaultCountLineDto): number | null {
     const counted = this.countedOf(line);
@@ -203,30 +215,34 @@ export class CountScreen {
   }
 
   /**
-   * Saves first, then closes. Two round trips rather than one, on purpose: the close endpoint settles
-   * against what the server holds, and folding the figures into it would make one request that both
-   * records and spends them — with no way to retry the second half if the first succeeded.
+   * The one button: saves what is typed, closes the sheet, and shows what it found.
+   *
+   * <p>Two round trips rather than one, on purpose: the close reads the figures the server holds, and
+   * folding them into the close would make one request that both stores them and freezes them — with
+   * no way to retry the second half if the first succeeded.</p>
+   *
+   * <p><b>No confirmation.</b> The close writes nothing into the drawer, so there is nothing to undo
+   * and nothing to warn about; what the person closing it needs next is the list of differences.</p>
    */
-  private confirmClose(): void {
-    this.confirm.confirmAction(
-      () => this.api.closeCount(this.openCountId()!),
-      {
-        header: this.t('vaultCount.close'),
-        message: this.t('vaultCount.confirmClose', { count: this.differingLineCount() }),
-        successMessage: this.t('vaultCount.closed'),
-        acceptLabel: this.t('vaultCount.close'),
-        onSuccess: () => {
-          this.recentCounts.reload();
-        },
-      },
+  protected async closeSheet(): Promise<void> {
+    const countId = this.openCountId();
+    if (countId === null) return;
+
+    // The figures have to reach the server before the close reads them.
+    if (!(await this.saveTyped(null))) return;
+
+    const closed = await this.run(
+      () => this.api.closeCount(countId),
+      'vaultCount.closed',
+      () => this.recentCounts.reload(),
     );
+
+    if (closed) this.showResult(countId);
   }
 
-  /** The one button. Saves what is typed, then asks before settling the drawer. */
-  protected async closeSheet(): Promise<void> {
-    // The figures have to reach the server before the close settles against them.
-    const saved = await this.saveTyped(null);
-    if (saved) this.confirmClose();
+  protected showResult(countId: number): void {
+    this.resultCountId.set(countId);
+    this.resultVisible.set(true);
   }
 
   protected cancel(): void {

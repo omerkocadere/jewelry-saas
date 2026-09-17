@@ -3,7 +3,7 @@
     <ng-template #actions>
       <app-guide-drawer
         key="vaultCount.guide"
-        [sections]="['blankIsNotZero', 'oneAtATime', 'movesWhileOpen']"
+        [sections]="['blankIsNotZero', 'fixByHand', 'movesWhileOpen', 'oneAtATime']"
       />
     </ng-template>
   </app-page-header>
@@ -41,20 +41,15 @@
     }
   } @else if (!hasOpenCount()) {
     <app-empty-state icon="pi pi-check-square" [message]="t('vaultCount.startHint')">
-      <button
-        pButton
-        type="button"
-        [loading]="busy()"
-        [disabled]="vaultId() === null"
-        (click)="start()"
-      >
-        <i class="pi pi-play" aria-hidden="true"></i>
+      <button pButton type="button" [disabled]="busy() || vaultId() === null" (click)="start()">
+        <i [class]="busy() ? 'pi pi-spin pi-spinner' : 'pi pi-play'" aria-hidden="true"></i>
         {{ t('vaultCount.start') }}
       </button>
     </app-empty-state>
   } @else if (count(); as sheet) {
-    <!-- The rule that decides whether a close corrects the drawer or empties it, said in words. It is
-         one keystroke between the two and nothing else on screen distinguishes them. -->
+    <!-- The rule that decides whether a row is left out of the result or reported missing in full,
+         said in words. It is one keystroke between the two and nothing else on screen tells them
+         apart. -->
     <p-message severity="info">{{ t('vaultCount.blankMeansUncounted') }}</p-message>
 
     <ul class="bg-content border-surface rounded-border divide-surface divide-y border">
@@ -113,7 +108,7 @@
       class="bg-content border-surface fixed right-0 bottom-0 left-(--rail) z-10 border-t p-3 transition-[left] duration-250"
     >
       <div class="mx-auto flex max-w-3xl flex-col gap-2">
-        <p class="text-muted-color text-center text-xs tabular-nums">
+        <p class="text-muted-color text-center text-sm tabular-nums">
           {{ t('vaultCount.progress', { counted: countedLineCount(), total: sheet.lines.length }) }}
           @if (differingLineCount() > 0) {
             ·
@@ -142,12 +137,11 @@
           <button
             pButton
             type="button"
-            [loading]="busy()"
-            [disabled]="!canClose()"
+            [disabled]="busy() || !canClose()"
             class="flex-1"
             (click)="closeSheet()"
           >
-            <i class="pi pi-check" aria-hidden="true"></i>
+            <i [class]="busy() ? 'pi pi-spin pi-spinner' : 'pi pi-check'" aria-hidden="true"></i>
             {{ t('vaultCount.close') }}
           </button>
         </div>
@@ -161,29 +155,50 @@
 
       <ul class="bg-content border-surface rounded-border divide-surface divide-y border">
         @for (past of pastCounts(); track past.id) {
-          <li class="flex items-center justify-between gap-2 p-3 text-sm">
-            <div class="min-w-0">
-              <p class="truncate">
-                {{ past.closedAt ?? past.startedAt | date: 'dd.MM.yyyy HH:mm' }}
-              </p>
-              <p class="text-muted-color truncate text-xs">
-                {{ past.startedBy.displayName || t('vaultTransfer.unknownUser') }} ·
-                {{ t('vaultCount.status.' + past.status) }}
-              </p>
-            </div>
+          <li>
+            <ng-template #pastSummary>
+              <div class="min-w-0">
+                <p class="truncate">
+                  {{ past.closedAt ?? past.startedAt | date: 'dd.MM.yyyy HH:mm' }}
+                </p>
+                <p class="text-muted-color truncate">
+                  {{ past.startedBy.displayName || t('vaultTransfer.unknownUser') }} ·
+                  {{ t('vaultCount.status.' + past.status) }}
+                </p>
+              </div>
 
-            <span
-              class="shrink-0 tabular-nums"
-              [class.text-accent-error]="past.differenceLineCount > 0"
-            >
-              {{ t('vaultCount.differing', { count: past.differenceLineCount }) }}
-            </span>
+              <span
+                class="ml-auto shrink-0 tabular-nums"
+                [class.text-accent-error]="past.differenceLineCount > 0"
+              >
+                {{ t('vaultCount.differing', { count: past.differenceLineCount }) }}
+              </span>
+            </ng-template>
+
+            <!-- A closed sheet opens its result — the differences are what the admin corrects the
+                 drawer from. An abandoned one recorded nothing, so it has nothing to open. -->
+            @if (past.status === 'Closed') {
+              <button
+                type="button"
+                class="hover:bg-emphasis flex w-full cursor-pointer items-center gap-2 p-3 text-left text-sm"
+                (click)="showResult(past.id)"
+              >
+                <ng-container [ngTemplateOutlet]="pastSummary" />
+                <i class="pi pi-chevron-right text-muted-color text-xs" aria-hidden="true"></i>
+              </button>
+            } @else {
+              <div class="flex items-center gap-2 p-3 text-sm">
+                <ng-container [ngTemplateOutlet]="pastSummary" />
+              </div>
+            }
           </li>
         }
       </ul>
     </section>
   }
 </div>
+
+<app-count-result-dialog [(visible)]="resultVisible" [countId]="resultCountId()" />
 
 @if (hasOpenCount()) {
   <app-count-line-dialog

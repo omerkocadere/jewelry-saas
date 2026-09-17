@@ -17,9 +17,9 @@ import { ValuablePicker } from '@shared/valuables/valuable-picker/valuable-picke
  * Adds a line for something found in the drawer that the book has no row for.
  *
  * <p>The surplus case, and the reason a count sheet is not simply the balance list. Two çeyrek
- * somebody put in the drawer and never booked are the whole point of counting; without this the only
- * way to record them is a manual deposit, which says the shop received them today rather than that a
- * count found them.</p>
+ * somebody put in the drawer and never booked are the whole point of counting; this row is where the
+ * count records finding them. Like every difference a count finds, it leaves the drawer alone — the
+ * admin books the çeyrek in with a manual deposit once they have decided where they came from.</p>
  */
 @Component({
   selector: 'app-count-line-dialog',
