@@ -27,7 +27,13 @@ describe('vaultContentsView', () => {
   });
 
   const silverBar = holding({
-    asset: { kind: 'SilverBar', currency: null, purity: '999', goldCoinId: null, assetKey: 'SBAR:999' },
+    asset: {
+      kind: 'SilverBar',
+      currency: null,
+      purity: '999',
+      goldCoinId: null,
+      assetKey: 'SBAR:999',
+    },
     quantity: 100,
     fineValue: 99.9,
     fineMetal: 'Silver',
@@ -67,10 +73,7 @@ describe('vaultContentsView', () => {
   });
 
   it('prints the silver total when there is silver', () => {
-    const view = vaultContentsView(
-      summary({ holdings: [silverBar], totalPureSilver: 99.9 }),
-      now,
-    );
+    const view = vaultContentsView(summary({ holdings: [silverBar], totalPureSilver: 99.9 }), now);
 
     expect(view.totalPureSilver).toBe(99.9);
   });
@@ -95,9 +98,7 @@ describe('vaultContentsView', () => {
         now,
       );
 
-      expect(view.rates).toEqual([
-        { currency: 'TRY', price: 7000, asOf, timeFormat: 'HH:mm' },
-      ]);
+      expect(view.rates).toEqual([{ currency: 'TRY', price: 7000, asOf, timeFormat: 'HH:mm' }]);
     });
 
     it('adds the date to a rate read on another day, so a stale quote cannot pass for today', () => {
