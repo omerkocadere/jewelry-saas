@@ -29,8 +29,8 @@ namespace KuyumSmart.Tests.Confidentiality;
 /// summary's goods and the has a customer bought.</para>
 ///
 /// <para>Every read path hands its finished DTO to <see cref="EarningsConfidentiality"/>; the handlers
-/// that do are pinned against a real server in <c>SalesSummaryQueryTests</c>,
-/// <c>Customer360QueryTests</c> and <c>VaultMovementsQueryTests</c>.</para>
+/// that do are pinned against a real server in <c>SalesSummaryQueryTests</c> and
+/// <c>Customer360QueryTests</c>.</para>
 /// </remarks>
 public class EarningsConfidentialityTests
 {
@@ -207,28 +207,6 @@ public class EarningsConfidentialityTests
             UpcomingDates: [new CustomerSpecialDateDto(1, SpecialDateKind.Birthday, new DateOnly(1990, 9, 20), null, 3)]
         );
 
-    /// <summary>A ring leaving the drawer on a fiş, relieved from the average at a known cost.</summary>
-    private static VaultMovementDto DrawerRow() =>
-        new(
-            Id: 91,
-            OccurredAt: DateTimeOffset.UnixEpoch,
-            Asset: new ValuableRefDto(ValuableKind.ScrapGold, null, Karat.Karat14, null, "scrapgold:14"),
-            Quantity: -2.60m,
-            MovementType: VaultMovementType.SaleItemOut,
-            SourceKind: VaultSourceKind.SaleDocument,
-            SourceId: 418,
-            UnitPrice: 3_990m,
-            Amount: 10_374m,
-            ValuationCurrency: SettlementUnit.TRY,
-            Description: null,
-            ActorFullName: "Ayşe",
-            BalanceAfter: 7.40m,
-            CostBasisPureGold: 1.400m,
-            PureGoldValue: 1.482m,
-            RealizedProfitPureGold: -0.082m,
-            Link: new VaultMovementLinkDto(VaultMovementLinkTarget.SaleDocument, 418, "F-2026-000418")
-        );
-
     [Theory]
     [InlineData(AppRoles.StoreStaff, false)]
     [InlineData(AppRoles.StockOfficer, false)]
@@ -353,19 +331,6 @@ public class EarningsConfidentialityTests
     }
 
     [Fact]
-    public void ADrawerRow_KeepsWhatItWasWorth_AndLosesWhatItCostAndMade()
-    {
-        var dto = EarningsConfidentiality.Redact(DrawerRow(), showsEarnings: false);
-
-        // Value minus cost is the gain, so the pair goes together and the value alone stays.
-        Assert.Null(dto.CostBasisPureGold);
-        Assert.Null(dto.RealizedProfitPureGold);
-        Assert.Equal(1.482m, dto.PureGoldValue);
-        Assert.Equal(10_374m, dto.Amount);
-        Assert.Equal(7.40m, dto.BalanceAfter);
-    }
-
-    [Fact]
     public void AnAdminKeepsEveryFigure()
     {
         // Nothing is rebuilt on the way through: an admin's read is the very object that went in.
@@ -373,18 +338,15 @@ public class EarningsConfidentialityTests
         var row = ListRow();
         var day = Day();
         var card = Card();
-        var movement = DrawerRow();
 
         Assert.Same(fis, EarningsConfidentiality.Redact(fis, showsEarnings: true));
         Assert.Same(row, EarningsConfidentiality.Redact(row, showsEarnings: true));
         Assert.Same(day, EarningsConfidentiality.Redact(day, showsEarnings: true));
         Assert.Same(card, EarningsConfidentiality.Redact(card, showsEarnings: true));
-        Assert.Same(movement, EarningsConfidentiality.Redact(movement, showsEarnings: true));
 
         Assert.Equal(0.054m, Assert.Single(fis.Profits).Amount);
         Assert.Equal(-0.232m, Assert.Single(day.Goods.Net).Amount);
         Assert.Equal(2, card.HasBought.Count);
-        Assert.Equal(-0.082m, movement.RealizedProfitPureGold);
     }
 
     /// <summary>
@@ -531,27 +493,6 @@ public class EarningsConfidentialityTests
                     nameof(Customer360Dto.UpcomingDates),
                 ]
             },
-            {
-                typeof(VaultMovementDto),
-                [
-                    nameof(VaultMovementDto.Id),
-                    nameof(VaultMovementDto.OccurredAt),
-                    nameof(VaultMovementDto.Asset),
-                    nameof(VaultMovementDto.Quantity),
-                    nameof(VaultMovementDto.MovementType),
-                    nameof(VaultMovementDto.SourceKind),
-                    nameof(VaultMovementDto.SourceId),
-                    nameof(VaultMovementDto.UnitPrice),
-                    nameof(VaultMovementDto.Amount),
-                    nameof(VaultMovementDto.ValuationCurrency),
-                    nameof(VaultMovementDto.Description),
-                    nameof(VaultMovementDto.ActorFullName),
-                    nameof(VaultMovementDto.BalanceAfter),
-                    // The row's own amount at the rate it moved; alone it states no gain.
-                    nameof(VaultMovementDto.PureGoldValue),
-                    nameof(VaultMovementDto.Link),
-                ]
-            },
         };
 
     /// <summary>The shapes the allow-list names, for the checks that need the set rather than a row.</summary>
@@ -655,7 +596,6 @@ public class EarningsConfidentialityTests
                 )
                 .Goods.Sold.Rows.Single(),
             Customer360Dto card => EarningsConfidentiality.Redact(card, showsEarnings: false),
-            VaultMovementDto movement => EarningsConfidentiality.Redact(movement, showsEarnings: false),
             _ => throw new NotSupportedException(dto.GetType().Name),
         };
 

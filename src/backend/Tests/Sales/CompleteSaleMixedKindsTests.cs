@@ -75,7 +75,7 @@ public class CompleteSaleMixedKindsTests(SqlServerFixture fixture)
             valuation,
             catalog,
             feed,
-            new VaultPosting(db, rates),
+            new VaultPosting(db),
             rates,
             new Valuer(new TenantRateSheet(db, user), catalog, feed, rates),
             new FixedTimeProvider(new DateTimeOffset(2026, 9, 16, 12, 0, 0, TimeSpan.Zero)),

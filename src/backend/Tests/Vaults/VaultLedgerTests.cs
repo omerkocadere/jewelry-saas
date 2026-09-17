@@ -66,10 +66,15 @@ public class VaultLedgerTests
     }
 
     [Fact]
-    public void CountAdjustment_HasNoNaturalSign()
+    public void OnlyAReversal_HasNoNaturalSign()
     {
-        // The whole point of a count is that the drawer may hold more or less than the book says.
-        Assert.Null(VaultMovementType.CountAdjustment.NaturalSign());
+        // An undo goes whichever way its original did not; every other type says its own way. A second
+        // type without a sign would need a direction nobody is asked for — a count stopped being one
+        // when it stopped writing to the drawer.
+        Assert.All(
+            Enum.GetValues<VaultMovementType>(),
+            type => Assert.Equal(type == VaultMovementType.Reversal, type.NaturalSign() is null)
+        );
     }
 
     [Fact]
@@ -100,22 +105,6 @@ public class VaultLedgerTests
         // Direction never travels in the sign — that is what the direction argument is for. A zero
         // movement moves no balance and only adds a line to the drawer's history.
         Assert.Throws<ArgumentOutOfRangeException>(() => Movement(VaultMovementType.SaleTender, quantity));
-    }
-
-    [Theory]
-    [InlineData(VaultDirection.In, 2)]
-    [InlineData(VaultDirection.Out, -2)]
-    public void Create_LetsACountAdjustmentGoEitherWay(VaultDirection direction, decimal expected)
-    {
-        Assert.Equal(expected, Movement(VaultMovementType.CountAdjustment, 2m, direction: direction).Quantity);
-    }
-
-    [Fact]
-    public void Create_RefusesACountAdjustmentWithNoDirection()
-    {
-        // Neither way is the safe guess for a count difference: one direction writes off metal that is
-        // there, the other invents metal that is not.
-        Assert.Throws<ArgumentNullException>(() => Movement(VaultMovementType.CountAdjustment, 2m));
     }
 
     [Fact]

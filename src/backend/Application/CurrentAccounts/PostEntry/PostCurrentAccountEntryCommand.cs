@@ -34,9 +34,14 @@ namespace KuyumSmart.Application.CurrentAccounts.PostEntry;
 /// and <see cref="CurrentAccountErrors.VaultNotForCorrection"/>.</para>
 /// </param>
 /// <remarks>
-/// One command rather than a <c>RecordCollection</c> and a <c>RecordPayment</c> that would differ by
-/// a single enum value: this is the ledger's own factory signature, and two handlers around it would
-/// be two places for the sign convention to be got wrong. The counter still shows two buttons.
+/// <para>One command rather than a <c>RecordCollection</c> and a <c>RecordPayment</c> that would differ
+/// by a single enum value: this is the ledger's own factory signature, and two handlers around it
+/// would be two places for the sign convention to be got wrong. The counter still shows two
+/// buttons.</para>
+///
+/// <para><b>No rate.</b> A collection settles a debt; it is not a trade, and it earns the shop
+/// nothing. What the money is worth in has is the Kasa screen's to say at today's rate, not a figure
+/// this entry has to seal.</para>
 /// </remarks>
 public sealed record PostCurrentAccountEntryCommand(
     int CustomerId,
@@ -46,32 +51,13 @@ public sealed record PostCurrentAccountEntryCommand(
     LedgerDirection? Direction,
     DateTimeOffset? OccurredAt,
     int? VaultId,
-    string? Description,
-    /// <summary>
-    /// The has gram rate the counter typed, for a write happening while the feed cannot answer.
-    /// Ignored entirely whenever the feed can.
-    /// </summary>
-    /// <remarks>
-    /// <para>One figure rather than the fiş's list: these two operations each move exactly one
-    /// currency, so there is nothing to disambiguate.</para>
-    ///
-    /// <para><b>Entered, and the name says so.</b> The screen sends this only when it has shown
-    /// somebody a field and somebody has filled it in; the feed's own figure never reaches the
-    /// wire.</para>
-    /// </remarks>
-    decimal? EnteredPureGoldRate = null
-) : ICommand<int>, ITenantScoped, ICacheInvalidating
-{
-    // Writes vault movements, so the position replay behind them is now stale. It is the first
-    // cached figure a drawer movement can invalidate — every other drawer figure is read live.
-    IReadOnlyCollection<string> ICacheInvalidating.InvalidationTags => [CacheTags.VaultPosition];
-}
+    string? Description
+) : ICommand<int>, ITenantScoped;
 
 internal sealed class PostCurrentAccountEntryCommandHandler(
     IApplicationDbContext context,
     ICurrentUser currentUser,
     VaultPosting vaultPosting,
-    PureGoldRates rates,
     TimeProvider timeProvider
 ) : ICommandHandler<PostCurrentAccountEntryCommand, int>
 {
@@ -101,20 +87,6 @@ internal sealed class PostCurrentAccountEntryCommandHandler(
 
         if (!await context.Customers.AnyAsync(c => c.Id == request.CustomerId, cancellationToken))
             return Result.Failure<int>(CustomerErrors.NotFound(request.CustomerId));
-
-        // Before anything reaches the drawer: VaultPosting resolves through this same scoped
-        // instance, so a rate declared here reaches the movement it writes. Declared after, it would
-        // silently do nothing. This entry moves cash in request.Unit, so that is the one currency
-        // there is to declare against; ToDisplayCurrency is null for sterling, and a rate typed for a
-        // currency the pricing engine cannot value has nothing to attach to.
-        //
-        // OUTSIDE THE TRANSACTION, AND THAT IS THE POINT. This used to sit in PostToDrawerAsync,
-        // inside the lambda ExecuteInTransactionAsync retries: the first attempt declared and then
-        // resolved, and a deadlock retry declared again over a currency already settled for this unit
-        // of work. PureGoldRates refuses that now, so left where it was a transient fault would have
-        // thrown out of a collection that was about to succeed.
-        if (request.EnteredPureGoldRate is { } entered && request.Unit.ToDisplayCurrency() is { } currency)
-            rates.Declare(currency, entered);
 
         return await context.ExecuteInTransactionAsync(ct => WriteAsync(request, ct), cancellationToken);
     }
@@ -225,7 +197,7 @@ internal sealed class PostCurrentAccountEntryCommandHandler(
             )
         );
 
-        var posted = await vaultPosting.ApplyAsync(movement, MovementBasis.Market, cancellationToken);
+        var posted = await vaultPosting.ApplyAsync(movement, cancellationToken);
         if (posted.IsFailure)
             return posted;
 

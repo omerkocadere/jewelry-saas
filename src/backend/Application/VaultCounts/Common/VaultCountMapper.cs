@@ -73,7 +73,7 @@ internal static class VaultCountMapper
                         ValuableRefDto.From(l.Asset),
                         l.ExpectedQuantity,
                         l.CountedQuantity,
-                        l.AppliedDifference,
+                        l.Difference,
                         // The counted figure once there is one, the expected figure until then — so the
                         // headline gram total means something before every row is filled in.
                         PureMetal.GoldOf(l.Asset, l.CountedQuantity ?? l.ExpectedQuantity, coins)

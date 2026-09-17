@@ -12,15 +12,7 @@ namespace KuyumSmart.Application.VaultTransfers.Cancel;
 /// word for the shop and a different row in the history, because "I changed my mind" and "I would not
 /// accept this" are not the same thing to look back on.
 /// </remarks>
-public sealed record CancelVaultTransferCommand(int TransferId, string? Note)
-    : ICommand,
-        ITenantScoped,
-        ICacheInvalidating
-{
-    // Writes vault movements, so the position replay behind them is now stale. It is the first
-    // cached figure a drawer movement can invalidate — every other drawer figure is read live.
-    IReadOnlyCollection<string> ICacheInvalidating.InvalidationTags => [CacheTags.VaultPosition];
-}
+public sealed record CancelVaultTransferCommand(int TransferId, string? Note) : ICommand, ITenantScoped;
 
 internal sealed class CancelVaultTransferCommandHandler(
     IApplicationDbContext context,

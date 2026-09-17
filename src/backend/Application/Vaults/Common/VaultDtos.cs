@@ -109,24 +109,15 @@ public sealed record VaultAssetOptionDto(
 /// <para>Null too when the drawer has no balance row for the named valuable: there is nothing to count
 /// back from, and zero would be an assertion.</para>
 /// </param>
-/// <param name="CostBasisPureGold">
-/// What the drawer gave up, in grams of fine gold: what the valuable cost coming in, what was
-/// relieved from the average going out. <c>null</c> on a movement nothing could value.
-/// </param>
-/// <param name="PureGoldValue">
-/// What the movement was worth in metal at the rate it moved: what was paid coming in, what it
-/// fetched going out.
-/// </param>
-/// <param name="RealizedProfitPureGold">
-/// What the movement earned — the gap between the two above, read in the direction of travel.
-/// <b>Withheld, with the cost basis, from a reader who may not see earnings</b> — see
-/// <c>EarningsConfidentiality</c>.
-/// </param>
 /// <param name="Link">
-/// Where this row's reader can go, or <c>null</c> when there is nowhere. A count adjustment and a
-/// hand-typed deposit have no document to open — and their own type label already says where they came
-/// from, so a chip beside it would be a stutter.
+/// Where this row's reader can go, or <c>null</c> when there is nowhere. A hand-typed deposit has no
+/// document to open — and its own type label already says where it came from, so a chip beside it
+/// would be a stutter.
 /// </param>
+/// <remarks>
+/// A ledger line, nothing more: what a fiş leg was worth is on the fiş, so nothing here is an
+/// earning and nothing here is withheld from a seller.
+/// </remarks>
 public sealed record VaultMovementDto(
     int Id,
     DateTimeOffset OccurredAt,
@@ -135,15 +126,9 @@ public sealed record VaultMovementDto(
     VaultMovementType MovementType,
     VaultSourceKind SourceKind,
     int? SourceId,
-    decimal? UnitPrice,
-    decimal? Amount,
-    SettlementUnit? ValuationCurrency,
     string? Description,
     string ActorFullName,
     decimal? BalanceAfter,
-    decimal? CostBasisPureGold,
-    decimal? PureGoldValue,
-    decimal? RealizedProfitPureGold,
     VaultMovementLinkDto? Link
 );
 

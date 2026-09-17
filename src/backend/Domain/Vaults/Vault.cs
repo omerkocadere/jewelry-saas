@@ -19,12 +19,11 @@ namespace KuyumSmart.Domain.Vaults;
 ///
 /// <para><b>A bank account is one of these rather than a lookup beside them.</b> It was a lookup —
 /// a name a card tender pointed at, with no balance and no movements — on the reasoning that the shop
-/// already has its balance at the bank and a second copy would drift. What that left out is that the
-/// shop's money has one cost in fine gold wherever it sits: half a jeweler's turnover arrives by card,
-/// and while it reached no movement, half the shop's lira sat outside the model that prices every
-/// payout. Bringing it in needed no new arithmetic, because <c>VaultAssetPosition</c> never asked which
-/// drawer a valuable was in. The drift the old note feared is real and is answered the way a drawer
-/// answers it: by counting — <c>VaultCount</c> against a statement.</para>
+/// already has its balance at the bank and a second copy would drift. What that left out is that half
+/// a jeweler's turnover arrives by card: while it reached no movement, half the shop's lira existed as
+/// fiş rows and nowhere else, and no screen could say what the shop holds. As a vault an account has
+/// a balance, a history and a has value like any drawer. The drift the old note feared is real and is
+/// answered the way a drawer answers it: by counting — <c>VaultCount</c> against a statement.</para>
 ///
 /// <para><b>The invariants are here, not in the handlers.</b> A drawer has a store and a bank account
 /// has none; a bank account has a currency and holds only that money. Three writers set these fields
@@ -104,11 +103,11 @@ public class Vault : FullAuditableEntity<int>, ITenantEntity
     /// Opens an account at a bank — somewhere a card settles and a havale lands.
     /// </summary>
     /// <exception cref="ArgumentException">
-    /// <paramref name="currency"/> is a metal, or a money nothing can price in fine gold. Both would
-    /// make the account unable to take anything: an arrival that cannot be sealed is refused by
-    /// <c>VaultPosting</c>, and one that slipped through would make <c>CarryingUnitCost</c> answer
-    /// nothing for that valuable for good. Sterling is the case that exists — a debt may be carried in
-    /// it, and it cannot enter a holding.
+    /// <paramref name="currency"/> is a metal, or a money nothing can give a has value. Both would make
+    /// the account unable to take anything: every door money comes in by refuses a money that cannot
+    /// be valued in has (<see cref="SettlementUnitExtensions.CanBeValuedInHas"/>), so the account could
+    /// never hold its own currency. Sterling is the case that exists — a debt may be carried in it, and
+    /// it cannot enter a holding.
     /// </exception>
     public static Vault OpenBankAccount(
         string name,
@@ -120,10 +119,10 @@ public class Vault : FullAuditableEntity<int>, ITenantEntity
         if (!currency.IsCurrency())
             throw new ArgumentException($"{currency} is a metal, and a bank account holds money.", nameof(currency));
 
-        if (!currency.CanBeSealedInHas())
+        if (!currency.CanBeValuedInHas())
         {
             throw new ArgumentException(
-                $"Nothing can price {currency} in fine gold, so an account in it could never take a movement.",
+                $"Nothing can value {currency} in fine gold, so an account in it could never take a movement.",
                 nameof(currency)
             );
         }

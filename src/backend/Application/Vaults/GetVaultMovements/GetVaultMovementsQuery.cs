@@ -1,4 +1,3 @@
-using KuyumSmart.Application.Confidentiality;
 using KuyumSmart.Application.Vaults.Common;
 using KuyumSmart.Domain.Products;
 using KuyumSmart.Domain.Valuables;
@@ -97,15 +96,9 @@ internal sealed class GetVaultMovementsQueryHandler(IApplicationDbContext contex
                 m.MovementType,
                 m.SourceKind,
                 m.SourceId,
-                m.UnitPrice,
-                m.Amount,
-                m.ValuationCurrency,
                 m.Description,
                 m.ActorFullName,
                 BalanceAfter: null,
-                CostBasisPureGold: m.CostBasisPureGold,
-                PureGoldValue: m.PureGoldValue,
-                RealizedProfitPureGold: m.RealizedProfitPureGold,
                 Link: null
             ))
             .PageByAsync(request, cancellationToken);
@@ -126,17 +119,11 @@ internal sealed class GetVaultMovementsQueryHandler(IApplicationDbContext contex
         // punches holes *inside* the page — the skipped rows moved the drawer between two visible ones
         // — so the walk down would be wrong rather than merely partial. A date range narrows to a
         // contiguous window and an asset filter to one ladder; both stay exact.
-        var complete =
+        return Result.Success(
             request.MovementType is not null
                 ? linked
-                : await WithRunningBalanceAsync(linked, request.VaultId, cancellationToken);
-
-        // Built in full and then gated. Cost and the gain on it are the shop's margin seen from the
-        // drawer's end, and what a seller may read of them is EarningsConfidentiality's to say — never
-        // a ternary in the projection above.
-        var showsEarnings = currentUser.CanSeeEarnings;
-
-        return Result.Success(complete.Map(m => EarningsConfidentiality.Redact(m, showsEarnings)));
+                : await WithRunningBalanceAsync(linked, request.VaultId, cancellationToken)
+        );
     }
 
     /// <summary>Gives every row that came from a document somewhere to go.</summary>
@@ -149,9 +136,9 @@ internal sealed class GetVaultMovementsQueryHandler(IApplicationDbContext contex
     /// two joins away. Carrying one field for both is how a row ends up pointing at
     /// <c>/customers/418/statement</c> with a ledger-entry id in it.</para>
     ///
-    /// <para><b>Counts and hand-typed rows get nothing.</b> "Sayım Farkı" already says it came from a
-    /// count and "Masraf" already says somebody typed it; a chip repeating that beside the label is
-    /// the stutter <c>signedQuantity</c> records on the screen itself.</para>
+    /// <para><b>Hand-typed rows get nothing.</b> "Masraf" already says somebody typed it; a chip
+    /// repeating that beside the label is the stutter <c>signedQuantity</c> records on the screen
+    /// itself.</para>
     /// </remarks>
     private async Task<PaginatedList<VaultMovementDto>> WithLinksAsync(
         PaginatedList<VaultMovementDto> page,
@@ -241,7 +228,8 @@ internal sealed class GetVaultMovementsQueryHandler(IApplicationDbContext contex
                 customer.CustomerId,
                 customer.FullName
             ),
-            // Manual and VaultCount by design; a source whose row has since been deleted by accident —
+            // Manual by design, and VaultCount, which no longer writes a movement; a source whose row
+            // has since been deleted by accident —
             // the label is what the link is for, and inventing one would send the reader nowhere.
             _ => null,
         };

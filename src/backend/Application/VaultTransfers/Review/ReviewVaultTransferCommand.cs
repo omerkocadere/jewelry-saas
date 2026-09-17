@@ -22,13 +22,7 @@ public enum VaultTransferDecision
 /// </remarks>
 public sealed record ReviewVaultTransferCommand(int TransferId, VaultTransferDecision Decision, string? ReviewNote)
     : ICommand,
-        ITenantScoped,
-        ICacheInvalidating
-{
-    // Writes vault movements, so the position replay behind them is now stale. It is the first
-    // cached figure a drawer movement can invalidate — every other drawer figure is read live.
-    IReadOnlyCollection<string> ICacheInvalidating.InvalidationTags => [CacheTags.VaultPosition];
-}
+        ITenantScoped;
 
 internal sealed class ReviewVaultTransferCommandHandler(
     IApplicationDbContext context,

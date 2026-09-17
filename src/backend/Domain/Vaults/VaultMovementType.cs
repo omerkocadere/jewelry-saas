@@ -6,6 +6,10 @@ namespace KuyumSmart.Domain.Vaults;
 /// <see cref="SaleTender"/> and whatever left the drawer as a <see cref="SaleItemOut"/>. That covers a
 /// purchase too — the shop buying scrap is scrap in and cash out — so there is no separate purchase
 /// type to keep in step with it.
+///
+/// <para>Value 6 is deliberately unused: it was a count adjustment, and a count no longer writes to
+/// the drawer — it records what was counted and the difference, and a real shortage is corrected by
+/// hand. Leaving the gap keeps every stored int meaning what it meant.</para>
 /// </remarks>
 public enum VaultMovementType
 {
@@ -23,9 +27,6 @@ public enum VaultMovementType
 
     /// <summary>Left for another drawer.</summary>
     TransferOut = 5,
-
-    /// <summary>A count found more or less than the book said. Goes either way.</summary>
-    CountAdjustment = 6,
 
     /// <summary>Cash out for something the shop spent.</summary>
     Expense = 7,
@@ -61,8 +62,7 @@ public static class VaultMovementTypeExtensions
 {
     /// <summary>
     /// <c>+1</c> when the type can only add to the drawer, <c>-1</c> when it can only take away,
-    /// <c>null</c> for the two that genuinely go both ways —
-    /// <see cref="VaultMovementType.CountAdjustment"/> and <see cref="VaultMovementType.Reversal"/>.
+    /// <c>null</c> for <see cref="VaultMovementType.Reversal"/>, the one that genuinely goes both ways.
     /// </summary>
     public static int? NaturalSign(this VaultMovementType type) =>
         type switch
@@ -82,7 +82,7 @@ public static class VaultMovementTypeExtensions
 
     /// <summary>
     /// Whether a person may record this type directly, rather than it arriving as the consequence of a
-    /// document, a transfer or a count.
+    /// document or a transfer.
     /// </summary>
     /// <remarks>
     /// The three that are left are the ones only a person knows: what the drawer started with, money

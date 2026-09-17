@@ -28,14 +28,11 @@ public enum SettlementUnit
 
     /// <summary>
     /// Sterling. A balance may be carried and settled in it; <b>it cannot enter a drawer</b>, because
-    /// the pricing engine has no rate pair for it and so nothing can say what it cost in has.
+    /// the pricing engine has no rate pair for it and so nothing can say what it is worth in has.
     /// </summary>
     /// <remarks>
-    /// It used to say "accepted at the counter", and it was — a sterling deposit went in unstamped and
-    /// succeeded. That is the hole this module closed: one arrival the drawer cannot cost makes
-    /// <c>CarryingUnitCost</c> refuse for that valuable for good, and every later payout out of it
-    /// books no kâr. Refused at the validator now, where the counter can read why, rather than by a
-    /// 409 from the drawer with nothing on screen to fix. See <see cref="SettlementUnitExtensions.CanBeSealedInHas"/>.
+    /// Refused where the counter picks it, so the message names the field. See
+    /// <see cref="SettlementUnitExtensions.CanBeValuedInHas"/>.
     /// </remarks>
     GBP = 4,
 
@@ -61,8 +58,8 @@ public static class SettlementUnitExtensions
     /// </summary>
     /// <remarks>
     /// Sterling is a unit a balance may be carried in but <c>IExchangeRateService</c> has no pair for,
-    /// so its line price has to be typed in — and, because nothing can say what it cost in has, it
-    /// cannot enter a drawer at all (<see cref="CanBeSealedInHas"/>). Returning <c>null</c> is what
+    /// so its line price has to be typed in — and, because nothing can say what it is worth in has, it
+    /// cannot enter a drawer at all (<see cref="CanBeValuedInHas"/>). Returning <c>null</c> is what
     /// forces both, rather than silently pricing sterling as if it were lira.
     /// </remarks>
     public static DisplayCurrency? ToDisplayCurrency(this SettlementUnit unit) =>
@@ -75,20 +72,21 @@ public static class SettlementUnitExtensions
         };
 
     /// <summary>
-    /// Whether a valuable priced in this unit can be sealed at a has gram rate — and therefore whether
-    /// it may <b>enter</b> a drawer at all.
+    /// Whether money in this unit can be given a has value at all — and therefore whether it may
+    /// <b>enter</b> a drawer.
     /// </summary>
     /// <remarks>
     /// <para>The same question as <see cref="ToDisplayCurrency"/> having an answer, named for what the
-    /// drawer does with it. It is asked of a movement's <i>valuation</i> currency, and it is a rule
-    /// about arrivals only: something leaving is relieved at an average the drawer already holds, in
-    /// has, and needs no rate.</para>
+    /// drawer needs of it. A drawer is totalled in has on the Kasa screen, and an unquoted money can
+    /// never be given a has value, so a drawer holding it could never total — the figure would either
+    /// leave the money out in silence or stop being a total. It is a rule about arrivals: a departure
+    /// can only take out what is already there.</para>
     ///
-    /// <para>Named rather than spelled out per validator, because it is asked in three places — a
-    /// hand-posted movement, a cari collection, and a fiş tender — and three copies of one rule is
-    /// three chances for the fourth door to be opened without it.</para>
+    /// <para>Named rather than spelled out per validator, because it is asked at every door money comes
+    /// in by — a hand-posted movement, a cari collection, a fiş tender and a new bank account — and one
+    /// copy per door is one chance per door for the next door to be opened without it.</para>
     /// </remarks>
-    public static bool CanBeSealedInHas(this SettlementUnit unit) => unit.ToDisplayCurrency() is not null;
+    public static bool CanBeValuedInHas(this SettlementUnit unit) => unit.ToDisplayCurrency() is not null;
 
     /// <summary>The settlement unit a product price in <paramref name="currency"/> settles in.</summary>
     public static SettlementUnit ToSettlementUnit(this DisplayCurrency currency) =>

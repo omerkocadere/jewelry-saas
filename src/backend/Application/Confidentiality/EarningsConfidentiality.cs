@@ -1,6 +1,5 @@
 using KuyumSmart.Application.Customers.Common;
 using KuyumSmart.Application.Sales.Common;
-using KuyumSmart.Application.Vaults.Common;
 
 namespace KuyumSmart.Application.Confidentiality;
 
@@ -12,12 +11,11 @@ namespace KuyumSmart.Application.Confidentiality;
 /// <c>ICurrentUser.CanSeeEarnings</c> hides, as <c>ProductConfidentiality</c> is for
 /// <c>CanSeeProductCost</c>; a handler reads the flag and hands it over, nothing more. Written as a <c>showsProfit ? x : y</c> per field it was fourteen
 /// independent copies of one decision; after that, the day summary and the customer card each gated
-/// their has by hand again, and the vault history its cost basis — and a field somebody forgets does
-/// not fail, it ships. Every shape this gate governs is redacted here, and the allow-list test beside
+/// their has by hand again — and a field somebody forgets does not fail, it ships. Every shape this gate governs is redacted here, and the allow-list test beside
 /// it names each one, so a figure added to any of them is either named as readable or withheld.</para>
 ///
-/// <para><b>Beside the features, not under one.</b> It redacts a fiş, a period of fişler, a customer's
-/// fişler and a drawer's movements, so it lives at the nearest folder all four share. Not in
+/// <para><b>Beside the features, not under one.</b> It redacts a fiş, a period of fişler and a
+/// customer's fişler, so it lives at the nearest folder all three share. Not in
 /// <c>Application/Common</c>, which knows no feature and should not start here.</para>
 ///
 /// <para><b>Applied last, over a fully built DTO.</b> The figures are wanted by whoever may see them
@@ -32,11 +30,10 @@ namespace KuyumSmart.Application.Confidentiality;
 /// is Σ has in − Σ has out and nothing else, so leaving the legs' has values would leave the profit one
 /// subtraction away; and a fixed-cost line's cost beside its visible total <i>is</i> its profit;</item>
 /// <item>every has on the day summary's goods — per row, per side, and the net — and the has a customer
-/// has bought. Each is a sum of the same <c>FineValue</c>s, and a piece's includes its işçilik;</item>
-/// <item>a drawer movement's cost basis and the profit realised on it. Its has value stays: it is the
-/// row's own amount at the rate it moved, and the amount is already on the row — hiding one of the pair
-/// is what makes the gain unstated.</item>
-/// </list></para>
+/// has bought. Each is a sum of the same <c>FineValue</c>s, and a piece's includes its işçilik.</item>
+/// </list>
+/// A drawer's own history is not on the list: a movement is a quantity and nothing else, so it
+/// carries no earning to withhold.</para>
 ///
 /// <para><b>For most fişler this is an honest UI, not a boundary.</b> What a seller still reads — the
 /// goods themselves (a coin's count, a hurda's weight and karat on each leg; the list row's nominal
@@ -137,23 +134,6 @@ public static class EarningsConfidentiality
     /// <param name="showsEarnings"><c>currentUser.CanSeeEarnings</c>, as everywhere.</param>
     public static Customer360Dto Redact(Customer360Dto dto, bool showsEarnings) =>
         showsEarnings ? dto : dto with { HasBought = [] };
-
-    /// <summary>
-    /// One row of a drawer's history, without what it cost the drawer or what the drawer made on it.
-    /// </summary>
-    /// <remarks>
-    /// Cost and the gain on it are the shop's margin seen from the drawer's end, withheld the way a
-    /// product's <c>ProfitMargin</c> is.
-    /// </remarks>
-    /// <param name="showsEarnings"><c>currentUser.CanSeeEarnings</c>, as everywhere.</param>
-    public static VaultMovementDto Redact(VaultMovementDto dto, bool showsEarnings) =>
-        showsEarnings
-            ? dto
-            : dto with
-            {
-                CostBasisPureGold = null,
-                RealizedProfitPureGold = null,
-            };
 
     /// <summary>One leg, without what it was worth to the shop.</summary>
     private static LegDto Redact(LegDto leg) =>

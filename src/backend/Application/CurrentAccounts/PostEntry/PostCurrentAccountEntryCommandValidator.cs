@@ -6,7 +6,7 @@ namespace KuyumSmart.Application.CurrentAccounts.PostEntry;
 
 public class PostCurrentAccountEntryCommandValidator : AbstractValidator<PostCurrentAccountEntryCommand>
 {
-    public PostCurrentAccountEntryCommandValidator(ILocalizer localizer, IExchangeRateService exchangeRates)
+    public PostCurrentAccountEntryCommandValidator(ILocalizer localizer)
     {
         RuleFor(x => x.CustomerId).GreaterThan(0).WithName(localizer["PropertyName.CustomerId"]);
 
@@ -27,34 +27,23 @@ public class PostCurrentAccountEntryCommandValidator : AbstractValidator<PostCur
             .When(x => x.EntryType.NaturalSign() is null)
             .WithName(localizer["PropertyName.Direction"]);
 
-        // A collection into a drawer is cash arriving, and sterling cannot arrive: nothing can put a
-        // has gram rate against it, so the deposit would reach VaultPosting, fail to seal and come
-        // back as ArrivalNotCosted -- a 409 over a unit the counter picked in a field still on screen,
-        // with no rate field beside it because there is no rate to type. A payment out is untouched:
-        // it relieves at an average the drawer already holds, in has. See
-        // SettlementUnitExtensions.CanBeSealedInHas.
+        // A collection into a drawer is cash arriving, and sterling cannot arrive: nothing quotes a has
+        // rate for it, so a drawer holding it could never be totalled in has. Refused here, on the unit
+        // the counter picked, rather than discovered on the Kasa screen. A payment out is left alone —
+        // it can only take out sterling an older row left behind. See
+        // SettlementUnitExtensions.CanBeValuedInHas.
         //
-        // Money only, and the exclusion is the point. CanBeSealedInHas is false for has gram and fine
+        // Money only, and the exclusion is the point. CanBeValuedInHas is false for has gram and fine
         // silver too -- they have no DisplayCurrency -- so unscoped this rule reached a gold debt
         // settled in grams and refused it as an unpriceable *currency*, about the has gram itself.
         // The handler's own refusal says the true thing ("a drawer has no row that means has gram",
         // CurrentAccountErrors.VaultNotForMetalUnit) and never ran, so one mistake read two different
         // ways depending only on which way the money was going.
         RuleFor(x => x.Unit)
-            .Must(unit => unit.CanBeSealedInHas())
+            .Must(unit => unit.CanBeValuedInHas())
             .When(x => x.VaultId is not null && x.EntryType == CurrentAccountEntryType.Collection && !x.Unit.IsMetal())
             .WithName(localizer["PropertyName.Unit"])
             .WithMessage(localizer[VaultErrors.CurrencyNotPriceable.Code]);
-
-        // What a typed has gram rate is allowed to be — see TypedPureGoldRateRule, which is the same
-        // rule the fiş and a hand-posted movement apply. The currency is the entry's own unit, which
-        // is what the handler declares against; a metal unit names none and asks no rate question.
-        this.MustCarryATypedPureGoldRate(
-            x => x.EnteredPureGoldRate,
-            x => x.Unit.ToDisplayCurrency(),
-            exchangeRates,
-            localizer
-        );
 
         RuleFor(x => x.Description).MaximumLength(500).WithName(localizer["PropertyName.Description"]);
     }

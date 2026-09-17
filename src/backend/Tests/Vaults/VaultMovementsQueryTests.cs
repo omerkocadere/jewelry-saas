@@ -1,8 +1,6 @@
 using KuyumSmart.Application.Common.Interfaces.Authentication;
 using KuyumSmart.Application.Vaults.Common;
 using KuyumSmart.Application.Vaults.GetVaultMovements;
-using KuyumSmart.Domain.Common;
-using KuyumSmart.Domain.ExchangeRates;
 using KuyumSmart.Domain.Stores;
 using KuyumSmart.Domain.Tenants;
 using KuyumSmart.Domain.Valuables;
@@ -13,15 +11,14 @@ using Microsoft.EntityFrameworkCore;
 namespace KuyumSmart.Tests.Vaults;
 
 /// <summary>
-/// A drawer's history: what a row was worth for everyone, what it cost and made for the owner alone.
+/// A drawer's history, read by the seller the drawer is assigned to: the ledger line as it was written.
 /// </summary>
 /// <remarks>
-/// <para><b>Against a real server, as the seller the drawer is assigned to</b>, because the endpoint is
-/// open to the counter and the seller really does read this drawer — the redaction is the only thing
-/// between them and the drawer's margin.</para>
+/// <para><b>Against a real server</b>, because the endpoint is open to the counter and the rule that
+/// lets this seller read this drawer is a join on <c>VaultUser</c>.</para>
 ///
-/// <para>One row: ₺30.000 paid out at 7.000, which fetches 4,286 has against the 4,000 the drawer's
-/// average gave up.</para>
+/// <para>One row: ₺30.000 paid out. A movement is a quantity and nothing more, so there is no figure on
+/// it for any role to withhold.</para>
 /// </remarks>
 [Collection(SqlServerCollection.Name)]
 public class VaultMovementsQueryTests(SqlServerFixture fixture)
@@ -65,8 +62,6 @@ public class VaultMovementsQueryTests(SqlServerFixture fixture)
             VaultMovementType.Withdrawal,
             new VaultMovementContext(new DateTimeOffset(2026, 9, 14, 10, 0, 0, TimeSpan.Zero), null, "Ayşe")
         );
-        payout.Stamp(new MovementSeal(7_000m, CostBasisPureGold: null, RateSource: PureGoldRateSource.Feed));
-        payout.Relieve(new RelievedCost(4.000m, CoversEverythingHeld: true));
         payout.TenantId = Tenant;
 
         db.VaultMovements.Add(payout);
@@ -100,26 +95,7 @@ public class VaultMovementsQueryTests(SqlServerFixture fixture)
     }
 
     [RequiresDockerFact]
-    public async Task AnAdmin_ReadsWhatTheRowCostAndMade()
-    {
-        var (vaultId, _) = await SeedAsync();
-
-        try
-        {
-            var row = await OnlyRowAsync(vaultId, new FakeCurrentUser());
-
-            Assert.Equal(4.286m, row.PureGoldValue);
-            Assert.Equal(4.000m, row.CostBasisPureGold);
-            Assert.Equal(0.286m, row.RealizedProfitPureGold);
-        }
-        finally
-        {
-            await ClearAsync();
-        }
-    }
-
-    [RequiresDockerFact]
-    public async Task TheSellerAssignedToTheDrawer_ReadsItsValue_AndNotItsCostOrGain()
+    public async Task TheSellerAssignedToTheDrawer_ReadsTheLedgerLine()
     {
         var (vaultId, seller) = await SeedAsync();
 
@@ -127,12 +103,10 @@ public class VaultMovementsQueryTests(SqlServerFixture fixture)
         {
             var row = await OnlyRowAsync(vaultId, seller);
 
-            // Value minus cost is the gain, so both go and the value alone stays.
-            Assert.Null(row.CostBasisPureGold);
-            Assert.Null(row.RealizedProfitPureGold);
-            Assert.Equal(4.286m, row.PureGoldValue);
             Assert.Equal(-30_000m, row.Quantity);
-            Assert.Equal(30_000m, row.Amount);
+            Assert.Equal(VaultMovementType.Withdrawal, row.MovementType);
+            Assert.Equal("CASH:TRY", row.Asset.AssetKey);
+            Assert.Equal("Ayşe", row.ActorFullName);
         }
         finally
         {

@@ -70,7 +70,7 @@ internal sealed class GetAssetsQueryHandler(
             .WhereIf(scope, v => v.StoreId == scope!.Value)
             .Select(v => v.Id);
 
-        var balances = await VaultLedgerReads.RowsAsync(
+        var balances = await VaultBalanceRows.RowsAsync(
             context.VaultBalances.AsNoTracking().Where(b => reachableVaults.Contains(b.VaultId)),
             cancellationToken
         );
@@ -93,7 +93,7 @@ internal sealed class GetAssetsQueryHandler(
 
         var bankVaultIds = bankAccounts.Select(a => a.VaultId).ToList();
 
-        var bankBalances = await VaultLedgerReads.RowsAsync(
+        var bankBalances = await VaultBalanceRows.RowsAsync(
             context.VaultBalances.AsNoTracking().Where(b => bankVaultIds.Contains(b.VaultId)),
             cancellationToken
         );

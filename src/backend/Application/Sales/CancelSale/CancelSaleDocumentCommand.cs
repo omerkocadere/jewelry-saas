@@ -21,7 +21,7 @@ namespace KuyumSmart.Application.Sales.CancelSale;
 public sealed record CancelSaleDocumentCommand(int Id, string? Reason) : ICommand, ITenantScoped, ICacheInvalidating
 {
     IReadOnlyCollection<string> ICacheInvalidating.InvalidationTags =>
-        [CacheTags.SalesReport, CacheTags.TenantReport, CacheTags.ProfitReport, CacheTags.VaultPosition];
+        [CacheTags.SalesReport, CacheTags.TenantReport, CacheTags.ProfitReport];
 }
 
 internal sealed class CancelSaleDocumentCommandHandler(
@@ -122,34 +122,12 @@ internal sealed class CancelSaleDocumentCommandHandler(
         // wherever it actually went, which is what these rows record.
         var vaultIds = originals.Select(m => m.VaultId).Distinct().ToList();
         await context.VaultBalances.Where(b => vaultIds.Contains(b.VaultId)).LoadAsync(ct);
-        // The tenant's position rows go with them, and for the same reason: VaultPositions.ForAsync
-        // reads Local first, so without this each distinct valuable costs a second seek of its own —
-        // the one table the preloads had been leaving out. One row per valuable per tenant, so the
-        // whole set is a few dozen rows.
-        await context.VaultAssetPositions.LoadAsync(ct);
-
 
         foreach (var original in originals)
         {
-            var reversal = VaultMovement.Create(
-                original.VaultId,
-                original.Asset,
-                Math.Abs(original.Quantity),
-                VaultMovementType.Reversal,
-                movementContext with { UnitPrice = original.UnitPrice, Amount = original.Amount, Currency = original.ValuationCurrency },
-                // Whichever way the original went, this goes the other.
-                original.Quantity > 0 ? VaultDirection.Out : VaultDirection.In
-            );
-
-            // Sealed with the ORIGINAL movement's own figures, not today's. A reversal undoes a
-            // position the shop took at a moment in the past; valuing it at today's rate would book an
-            // exchange gain on a transaction that, once cancelled, never took a position at all — and
-            // the drawer's cost basis would drift by the difference every time a fiş was voided.
-            //
-            // Carrying the seal also carries its ABSENCE: a rate passed as a bare nullable read as
-            // "look one up", so reversing a movement written during a feed outage used to stamp the
-            // reversal at today's rate and give the drawer a basis its other half never had.
-            var posted = await vaultPosting.ApplyAsync(reversal, MovementBasis.CarriedFrom(original), ct);
+            // The same quantity the other way, and nothing else: the fiş's profit goes with the
+            // cancelled document, so the drawer has only its metal to give back.
+            var posted = await vaultPosting.ApplyAsync(original.Reverse(movementContext), ct);
 
             // The drawer has already spent what the fiş put into it. Cancelling would drive the
             // balance negative, which is metal that is not there — the shop has to settle it as its

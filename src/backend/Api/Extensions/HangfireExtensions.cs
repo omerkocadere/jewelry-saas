@@ -1,7 +1,6 @@
 using Hangfire;
 using Hangfire.Dashboard;
 using KuyumSmart.Application.Common.Interfaces.AiStudio;
-using KuyumSmart.Application.Vaults.Common;
 
 namespace KuyumSmart.Api.Extensions;
 
@@ -28,11 +27,6 @@ public static class HangfireExtensions
         );
 
         BackgroundJob.Enqueue<ICreditExpirySweeper>(sweeper => sweeper.SweepAsync(CancellationToken.None));
-
-        // Derived state, not a migration: the weighted average that builds it lives in
-        // VaultPositionMath, and writing it a second time in SQL is what this design removes.
-        // Idempotent — a tenant already keeping its own rows is skipped.
-        BackgroundJob.Enqueue<IVaultPositionSeeder>(seeder => seeder.SeedAsync(CancellationToken.None));
 
         return app;
     }

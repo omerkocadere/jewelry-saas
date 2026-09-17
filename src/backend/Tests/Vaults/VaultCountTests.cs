@@ -5,8 +5,8 @@ using KuyumSmart.Domain.Vaults;
 namespace KuyumSmart.Tests.Vaults;
 
 /// <summary>
-/// Pins how a count sheet settles — the two rules that decide whether counting a drawer corrects it or
-/// quietly destroys it.
+/// Pins how a count sheet settles — the two rules that decide whether a count reports the drawer
+/// honestly or reports a difference nobody made.
 /// </summary>
 public class VaultCountTests
 {
@@ -27,47 +27,51 @@ public class VaultCountTests
     {
         // The trap. The sheet opened saying 30 g; a sale settled 10 g out while it was open, so the
         // drawer now holds 20; the seller physically counted 20 and is right. Measuring against the
-        // frozen 30 would write −10 and undo the sale — the drawer would end up holding what it held
-        // before the customer walked in, and both figures would look perfectly plausible.
+        // frozen 30 would report the sale as a 10 g shortage.
         var (sheet, line) = SheetHolding(expected: 30m);
         line.Record(20m);
 
-        Assert.Null(sheet.Settle(line, liveQuantity: 20m));
+        sheet.Settle(line, liveQuantity: 20m);
+
+        Assert.Null(line.Difference);
     }
 
     [Fact]
     public void AnUncountedLine_SettlesToNothing()
     {
         // Null means "nobody looked", never "none there". A drawer carries thirty asset rows and a
-        // seller counts the ten that matter; reading the rest as zero writes off the whole drawer on
-        // the strength of what nobody touched.
+        // seller counts the ten that matter; reading the rest as zero reports the whole drawer missing
+        // on the strength of what nobody touched.
         var (sheet, line) = SheetHolding(expected: 30m);
 
-        Assert.Null(sheet.Settle(line, liveQuantity: 30m));
-        Assert.Null(line.AppliedDifference);
+        sheet.Settle(line, liveQuantity: 30m);
+
+        Assert.Null(line.Difference);
     }
 
     [Fact]
-    public void ALineCountedAsZero_WritesTheRowOff()
+    public void ALineCountedAsZero_ReportsTheWholeRowMissing()
     {
-        // The other half of the same rule: an explicit zero is a fact the seller asserted, and it has
-        // to empty the row. If this ever collapses into "uncounted", a genuinely emptied drawer keeps
-        // claiming metal that is not there.
+        // The other half of the same rule: an explicit zero is a fact the seller asserted. If this ever
+        // collapses into "uncounted", a genuinely emptied drawer never shows its shortage.
         var (sheet, line) = SheetHolding(expected: 30m);
         line.Record(0m);
 
-        Assert.Equal(-30m, sheet.Settle(line, liveQuantity: 30m));
-        Assert.Equal(-30m, line.AppliedDifference);
+        sheet.Settle(line, liveQuantity: 30m);
+
+        Assert.Equal(-30m, line.Difference);
     }
 
     [Fact]
-    public void ASurplusLine_AdjustsUpFromNothing()
+    public void ASurplusLine_IsMeasuredFromNothing()
     {
         var (sheet, _) = SheetHolding(expected: 30m);
         var found = sheet.AddSurplusLine(ValuableRef.From(ValuableKind.GoldCoin, null, null, 3));
         found.Record(2m);
 
-        Assert.Equal(2m, sheet.Settle(found, liveQuantity: 0m));
+        sheet.Settle(found, liveQuantity: 0m);
+
+        Assert.Equal(2m, found.Difference);
     }
 
     [Fact]
@@ -87,7 +91,7 @@ public class VaultCountTests
         Assert.True(sheet.Close(userId: 4, Morning));
 
         // Two sellers sharing a drawer both tap "kapat". The second is a 409, not a second set of
-        // adjustments — which would double every difference.
+        // differences written over the first.
         Assert.False(sheet.Close(userId: 5, Morning));
         Assert.Equal(VaultCountStatus.Closed, sheet.Status);
     }

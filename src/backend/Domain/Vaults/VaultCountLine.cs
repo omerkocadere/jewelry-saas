@@ -7,11 +7,11 @@ namespace KuyumSmart.Domain.Vaults;
 /// <remarks>
 /// <para><b><see cref="CountedQuantity"/> null means "not counted", never "none there".</b> A drawer
 /// carries thirty asset rows and a seller at the counter counts the ten that matter; reading the other
-/// twenty as zero would write off the whole drawer on the strength of what nobody looked at. A line
+/// twenty as zero would report the whole drawer missing on the strength of what nobody looked at. A line
 /// counted as genuinely empty is an explicit <c>0</c>, and the two are different facts.</para>
 ///
 /// <para><see cref="ExpectedQuantity"/> is frozen when the sheet opens, for the person reading it.
-/// It is <i>not</i> what the adjustment is computed against — see
+/// It is <i>not</i> what the difference is measured against — see
 /// <see cref="VaultCount.Settle"/>.</para>
 /// </remarks>
 public sealed class VaultCountLine : BaseAuditableEntity<int>, ITenantEntity
@@ -36,15 +36,18 @@ public sealed class VaultCountLine : BaseAuditableEntity<int>, ITenantEntity
     public decimal? CountedQuantity { get; private set; }
 
     /// <summary>
-    /// What was actually written into the drawer when the sheet closed, signed. Null on an uncounted
-    /// line and on a line that came out even.
+    /// What was counted less what the drawer held when the sheet closed, signed: negative is a
+    /// shortage. Null while the sheet is open, on an uncounted line, and on a line that came out even.
     /// </summary>
     /// <remarks>
-    /// Recorded rather than recomputed from <see cref="ExpectedQuantity"/>: the drawer can move while
-    /// the sheet is open, so the adjustment that was applied is not always the difference the sheet
-    /// showed, and only the applied figure reconciles with the drawer's history.
+    /// <para>Recorded rather than recomputed from <see cref="ExpectedQuantity"/>: the drawer can move
+    /// while the sheet is open, so the difference at close is not always the one the sheet showed, and
+    /// the drawer's figure at that moment is not something a later reader can rebuild.</para>
+    ///
+    /// <para><b>A finding, not a correction.</b> Nothing moves the drawer by it — see
+    /// <see cref="VaultCount"/>.</para>
     /// </remarks>
-    public decimal? AppliedDifference { get; private set; }
+    public decimal? Difference { get; private set; }
 
     private VaultCountLine() { }
 
@@ -78,6 +81,6 @@ public sealed class VaultCountLine : BaseAuditableEntity<int>, ITenantEntity
         CountedQuantity = counted;
     }
 
-    /// <summary>Stamps what the close actually wrote. <c>null</c> for a line that came out even.</summary>
-    internal void Settle(decimal? appliedDifference) => AppliedDifference = appliedDifference;
+    /// <summary>Records the difference found at close. <c>null</c> for a line that came out even.</summary>
+    internal void Settle(decimal? difference) => Difference = difference;
 }

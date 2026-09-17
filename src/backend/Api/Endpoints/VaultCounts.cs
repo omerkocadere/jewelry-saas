@@ -106,10 +106,10 @@ public sealed class VaultCounts : IEndpointGroup
         return result.Match(id => Results.Created($"/api/VaultCounts/{countId}/lines/{id}", id), CustomResults.Problem);
     }
 
-    [EndpointSummary("Settle the sheet: write an adjustment for every counted line that disagrees")]
-    private static async Task<IResult> CloseCount(int countId, CloseVaultCountCommand command, ISender sender)
+    [EndpointSummary("Close the sheet: record how far every counted line is from the drawer")]
+    private static async Task<IResult> CloseCount(int countId, ISender sender)
     {
-        var result = await sender.Send(command with { CountId = countId });
+        var result = await sender.Send(new CloseVaultCountCommand(countId));
         return result.Match(Results.NoContent, CustomResults.Problem);
     }
 

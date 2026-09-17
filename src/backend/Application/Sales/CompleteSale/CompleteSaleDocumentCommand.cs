@@ -86,7 +86,7 @@ public sealed record CompleteSaleDocumentCommand(
     // The sale reports read off Products.Sold*, which step 4 below writes. Nothing caches the
     // documents themselves — a fiş list is a live thing a seller refreshes while working.
     IReadOnlyCollection<string> ICacheInvalidating.InvalidationTags =>
-        [CacheTags.SalesReport, CacheTags.TenantReport, CacheTags.ProfitReport, CacheTags.VaultPosition];
+        [CacheTags.SalesReport, CacheTags.TenantReport, CacheTags.ProfitReport];
 
     /// <summary>Whether these lines leave anything on the customer's account.</summary>
     /// <remarks>
@@ -126,8 +126,8 @@ internal sealed class CompleteSaleDocumentCommandHandler(
         //
         // What the counter typed is declared first, and PureGoldRates decides which figure actually
         // stands — it never reads these while the feed can speak. Declaring has to happen before the
-        // first write to the drawer: VaultPosting reads the same PureGoldRates instance, so a figure
-        // declared here reaches the drawer's movements on its own.
+        // board is built: the Valuer reads the same PureGoldRates instance, so a figure declared here
+        // reaches every leg of the fiş on its own.
         //
         // OUTSIDE THE TRANSACTION, AND THAT IS THE POINT. This used to sit inside WriteAsync, which
         // ExecuteInTransactionAsync retries: the first attempt declared and then resolved, and the
@@ -242,9 +242,9 @@ internal sealed class CompleteSaleDocumentCommandHandler(
         // Handle — because building a board closes PureGoldRates.Declare for every currency.
         //
         // A missing rate is not fatal here, unlike in ResolveResidual. A residual has to be sized
-        // in something and guessing would invent a debt; a profit figure can simply be absent, and
-        // refusing the sale would close the counter over a feed outage. What is fatal is something
-        // entering the drawer with no cost behind it, and VaultPosting is what refuses it.
+        // in something and guessing would invent a debt; a profit figure can simply be absent — the
+        // fiş says it was not computed — and refusing the sale would close the counter over a feed
+        // outage.
         var settlement = new FineSettlement(kind.ToFineMetal(), await valuer.BoardAsync(cancellationToken));
 
         var goldRate = settlement.Board.RateFor(FineMetal.Gold, request.Currency);
@@ -266,11 +266,6 @@ internal sealed class CompleteSaleDocumentCommandHandler(
             .ToList();
 
         await context.VaultBalances.Where(b => touched.Contains(b.VaultId)).LoadAsync(cancellationToken);
-        // The tenant's position rows go with them, and for the same reason: VaultPositions.ForAsync
-        // reads Local first, so without this each distinct valuable costs a second seek of its own —
-        // the one table the preloads had been leaving out. One row per valuable per tenant, so the
-        // whole set is a few dozen rows.
-        await context.VaultAssetPositions.LoadAsync(cancellationToken);
 
         var itemsResult = await BuildItemsAsync(request, products, coins, settlement, cancellationToken);
         if (itemsResult.IsFailure)
@@ -349,13 +344,13 @@ internal sealed class CompleteSaleDocumentCommandHandler(
         context.SaleDocuments.Add(document);
         await context.SaveChangesAsync(cancellationToken);
 
+        // What each line was worth stays on the document; the drawer is told only what moved.
         var movementContext = new VaultMovementContext(
             occurredAt,
             currentUser.UserId,
             currentUser.FullName,
             VaultSourceKind.SaleDocument,
-            document.Id,
-            Currency: request.Currency.ToSettlementUnit()
+            document.Id
         );
 
         // ── What left the drawer ──────────────────────────────────────────────
@@ -372,31 +367,20 @@ internal sealed class CompleteSaleDocumentCommandHandler(
                 asset,
                 item.Quantity,
                 VaultMovementType.SaleItemOut,
-                movementContext with
-                {
-                    UnitPrice = item.UnitPrice,
-                    Amount = item.LineTotal,
-                }
+                movementContext
             );
 
-            // Market: a cost basis is something a valuable acquires on the way IN, and what leaves is
-            // relieved at the average the drawer already holds. The drawer's own ledger concern; the
-            // fiş's profit is already folded on the document.
-            var posted = await vaultPosting.ApplyAsync(movement, MovementBasis.Market, cancellationToken);
+            var posted = await vaultPosting.ApplyAsync(movement, cancellationToken);
             if (posted.IsFailure)
                 return Result.Failure<SaleWriteResult>(posted.Error);
         }
 
         // ── What arrived ──────────────────────────────────────────────────────
         //
-        // Every tender, wherever it lands. A card and a havale used to be skipped here on the grounds
-        // that they never reach the çekmece — true, and it left half a shop's lira outside the model
-        // that prices every payout: the money existed as a document row and nowhere else, so the
-        // average a hurda alımı was measured against was the till's alone.
-        //
-        // Nothing about the arithmetic changed to admit them. A position is keyed per tenant and per
-        // valuable with no vault in its key, so an account's lira join the till's average by arriving,
-        // and the seal, the balance and the history all apply as they always did.
+        // Every tender, wherever it lands. A card and a havale never reach the çekmece; they land in the
+        // bank account they settle into, which is a vault like the till — so the lira at the bank is
+        // on the shop's books as surely as the lira in the drawer, with a balance and a history of its
+        // own.
         foreach (var tender in tenders)
         {
             var landsIn = tender.SettlementVaultId ?? request.VaultId;
@@ -408,21 +392,10 @@ internal sealed class CompleteSaleDocumentCommandHandler(
                 // the seller typed by the cut. See SaleDocumentTender.SettledQuantity.
                 tender.SettledQuantity,
                 VaultMovementType.SaleTender,
-                movementContext with
-                {
-                    UnitPrice = tender.UnitPrice,
-                    Amount = tender.LineAmount,
-                }
+                movementContext
             );
 
-            // The drawer's own carrying figure for what arrived: the shop's standard value, or what was
-            // paid where nothing quotes one. A ledger concern of the drawer's and no part of this fiş's
-            // profit, which is already folded on the document.
-            var posted = await vaultPosting.ApplyAsync(
-                movement,
-                MovementBasis.AtStandard(tender.StandardAmount),
-                cancellationToken
-            );
+            var posted = await vaultPosting.ApplyAsync(movement, cancellationToken);
             if (posted.IsFailure)
                 return Result.Failure<SaleWriteResult>(posted.Error);
         }

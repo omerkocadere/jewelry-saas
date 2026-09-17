@@ -35,9 +35,9 @@ public static class VaultCountErrors
     /// Closing a sheet on which nothing was counted.
     /// </summary>
     /// <remarks>
-    /// Refused because it would record that the drawer was counted when nobody looked at it — and an
-    /// uncounted line is deliberately not read as zero, so such a close writes nothing at all while
-    /// leaving a closed sheet behind as evidence it did.
+    /// Refused because it would record that the drawer was counted when nobody looked at it — an
+    /// uncounted line is deliberately not read as zero, so such a close finds nothing at all while
+    /// leaving a closed sheet behind as evidence that somebody looked.
     /// </remarks>
     public static readonly Error NothingCounted = Error.Validation(
         "VaultCount.NothingCounted",

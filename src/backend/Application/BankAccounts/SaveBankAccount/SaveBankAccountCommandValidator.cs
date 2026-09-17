@@ -35,13 +35,13 @@ public class SaveBankAccountCommandValidator : AbstractValidator<SaveBankAccount
             .When(x => x.Currency is not null)
             .WithName(localizer["PropertyName.Currency"]);
 
-        // And it has to be a money the shop can price in fine gold, because an account is a holding
-        // now: everything arriving in it is sealed in has, and a sterling arrival cannot be — the
-        // drawer already refuses one as ArrivalNotCosted, at the far end of a transaction, over a
-        // currency the admin chose in a field still on screen. Answered here so the message points at
-        // the box, which is the same trade `VaultErrors.CurrencyNotPriceable` was written for.
+        // And it has to be a money the shop can value in has, because an account is a holding: it is
+        // totalled in has like any drawer, and a sterling balance never could be — every door money
+        // comes in by refuses sterling for that reason, so an account in it could never take its own
+        // currency. Answered here so the message points at the box, which is the same trade
+        // `VaultErrors.CurrencyNotPriceable` was written for.
         RuleFor(x => x.Currency)
-            .Must(unit => unit!.Value.CanBeSealedInHas())
+            .Must(unit => unit!.Value.CanBeValuedInHas())
             .WithMessage(localizer["Vault.CurrencyNotPriceable"])
             .When(x => x.Currency is { } unit && unit.IsCurrency())
             .WithName(localizer["PropertyName.Currency"]);

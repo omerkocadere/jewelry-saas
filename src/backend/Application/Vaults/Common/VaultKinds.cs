@@ -7,11 +7,10 @@ namespace KuyumSmart.Application.Vaults.Common;
 /// </summary>
 /// <remarks>
 /// <para><b>A bank account is a <see cref="Vault"/>, and it is not a kasa.</b> The first half is
-/// load-bearing: <c>VaultAssetPosition</c> is keyed by valuable with no vault in the key, so money
-/// costs the shop the same wherever it is kept, and an account being a vault is what puts card and
-/// havale money into that one pool. The second half is what the counter sees — a çekmece is opened
-/// and counted, an account is read off a statement — and it is why no screen may offer one where the
-/// other belongs.</para>
+/// load-bearing: an account being a vault is what gives card and havale money a balance and a history
+/// at all, rather than leaving it as fiş rows and nothing else. The second half is what the counter
+/// sees — a çekmece is opened and counted, an account is read off a statement — and it is why no
+/// screen may offer one where the other belongs.</para>
 ///
 /// <para><b>The split used to live at every call site, which means it lived nowhere.</b> Three reads
 /// forgot it and none of them failed: <c>GetVaults</c> put accounts on the drawer-management screen,
