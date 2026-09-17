@@ -44,14 +44,14 @@
 
          Sized by the container, not the viewport: the same list sits in a phone-wide card, a
          three-up desktop card and the counter's side panel. Narrow, the quantity stacks under the
-         name so the name keeps its room; from `@md` the wrapper turns into `contents` and the
-         quantity takes a column of its own.
+         name so the name keeps its room; from `@sm` (24rem, which the side panel clears on a desk)
+         the wrapper turns into `contents` and the quantity takes a column of its own.
 
          Every row renders all its cells, empty where it has nothing to say — a missing cell would
          slide every column of every row below it one place to the left. -->
     <div class="border-surface @container border-t pt-3">
       <ul
-        class="grid grid-cols-[auto_minmax(0,1fr)_auto_auto] items-baseline gap-x-2 gap-y-3 text-sm @md:grid-cols-[auto_minmax(0,1fr)_auto_auto_auto] @md:gap-y-2"
+        class="grid grid-cols-[auto_minmax(0,1fr)_auto_auto] items-baseline gap-x-2 gap-y-3 text-sm @sm:grid-cols-[auto_minmax(0,1fr)_auto_auto_auto] @sm:gap-y-2"
       >
         @for (row of contents.rows; track row.asset.assetKey) {
           <li class="contents">
@@ -60,9 +60,9 @@
               aria-hidden="true"
             ></i>
 
-            <span class="flex min-w-0 flex-col @md:contents">
+            <span class="flex min-w-0 flex-col @sm:contents">
               <span class="truncate">{{ namer.label(row.asset) }}</span>
-              <span class="text-muted-color tabular-nums @md:text-right">
+              <span class="text-muted-color tabular-nums @sm:text-right">
                 {{ namer.quantity(row.asset, row.quantity) }}
               </span>
             </span>
