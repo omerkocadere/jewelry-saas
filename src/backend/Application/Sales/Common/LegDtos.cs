@@ -24,7 +24,7 @@ public enum LegKind
     /// <summary>What the shop still owes the customer after the fiş (cari borç, "CB").</summary>
     Payable = 5,
 
-    /// <summary>A drawer movement that belongs to no fiş — a transfer, a count, a manual entry.</summary>
+    /// <summary>A drawer movement that belongs to no fiş — a transfer, a cari entry, a hand-typed row.</summary>
     VaultMovement = 6,
 }
 

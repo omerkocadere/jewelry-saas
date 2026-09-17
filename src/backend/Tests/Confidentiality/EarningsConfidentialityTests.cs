@@ -29,8 +29,8 @@ namespace KuyumSmart.Tests.Confidentiality;
 /// summary's goods and the has a customer bought.</para>
 ///
 /// <para>Every read path hands its finished DTO to <see cref="EarningsConfidentiality"/>; the handlers
-/// that do are pinned against a real server in <c>SalesSummaryQueryTests</c> and
-/// <c>Customer360QueryTests</c>.</para>
+/// that do are pinned against a real server in <c>SalesSummaryQueryTests</c>,
+/// <c>Customer360QueryTests</c> and <c>VaultTransactionPagingTests</c>.</para>
 /// </remarks>
 public class EarningsConfidentialityTests
 {
@@ -207,6 +207,47 @@ public class EarningsConfidentialityTests
             UpcomingDates: [new CustomerSpecialDateDto(1, SpecialDateKind.Birthday, new DateOnly(1990, 9, 20), null, 3)]
         );
 
+    /// <summary>The fiş above as a drawer's history shows it — one block, whole.</summary>
+    private static VaultTransactionDto FisBlock() =>
+        new(
+            Id: "SaleDocument:418",
+            SourceKind: VaultSourceKind.SaleDocument,
+            SourceId: 418,
+            Number: "F-2026-000418",
+            OccurredAt: DateTimeOffset.UnixEpoch,
+            IsCancelled: false,
+            Kind: SaleKind.Gold,
+            Profits: [new ProfitAmountDto(SettlementUnit.PureGoldGram, 0.054m)],
+            IsProfitUncomputed: false,
+            Link: new VaultTransactionLinkDto(VaultTransactionLinkTarget.SaleDocument, 418, "F-2026-000418"),
+            Legs: Fis().Legs
+        );
+
+    /// <summary>A transfer out of the drawer: a quantity, and no earning anywhere on it.</summary>
+    private static VaultTransactionDto TransferBlock() =>
+        new(
+            Id: "VaultTransfer:12",
+            SourceKind: VaultSourceKind.VaultTransfer,
+            SourceId: 12,
+            Number: "T12",
+            OccurredAt: DateTimeOffset.UnixEpoch,
+            IsCancelled: false,
+            Kind: null,
+            Profits: null,
+            IsProfitUncomputed: null,
+            Link: new VaultTransactionLinkDto(VaultTransactionLinkTarget.VaultTransfer, 12, "Depo"),
+            Legs:
+            [
+                Leg("movement:7", LegKind.VaultMovement, LegDirection.Out) with
+                {
+                    FineValue = null,
+                    MovementType = VaultMovementType.TransferOut,
+                    VaultId = 2,
+                    VaultName = "Vitrin",
+                },
+            ]
+        );
+
     [Theory]
     [InlineData(AppRoles.StoreStaff, false)]
     [InlineData(AppRoles.StockOfficer, false)]
@@ -331,6 +372,38 @@ public class EarningsConfidentialityTests
     }
 
     [Fact]
+    public void ADrawersFisBlock_WithholdsWhatTheFisWithholds()
+    {
+        // The third read path onto the same document: the history shows the fiş whole, so it loses the
+        // profit and every leg's has, and keeps what crossed and where.
+        var block = EarningsConfidentiality.Redact(FisBlock(), showsEarnings: false);
+
+        Assert.NotNull(block.Profits);
+        Assert.Empty(block.Profits);
+        Assert.Null(block.IsProfitUncomputed);
+        Assert.Equal(5, block.Legs.Count);
+        Assert.All(block.Legs, leg => Assert.Null(leg.FineValue));
+
+        Assert.Equal("F-2026-000418", block.Number);
+        Assert.Equal(SaleKind.Gold, block.Kind);
+        Assert.Equal(2.60m, block.Legs.Single(l => l.Id == "tender:1").Quantity);
+    }
+
+    [Fact]
+    public void ADrawersTransfer_KeepsItsShape_ForEveryReader()
+    {
+        // Nothing on it is an earning, so a seller reads the same row an owner does — a transfer does
+        // not turn "no profit" into "profit withheld".
+        var transfer = TransferBlock();
+        var block = EarningsConfidentiality.Redact(transfer, showsEarnings: false);
+
+        Assert.Null(block.Profits);
+        Assert.Null(block.IsProfitUncomputed);
+        Assert.Equal(transfer.Legs, block.Legs);
+        Assert.Equal(transfer.Link, block.Link);
+    }
+
+    [Fact]
     public void AnAdminKeepsEveryFigure()
     {
         // Nothing is rebuilt on the way through: an admin's read is the very object that went in.
@@ -338,11 +411,13 @@ public class EarningsConfidentialityTests
         var row = ListRow();
         var day = Day();
         var card = Card();
+        var block = FisBlock();
 
         Assert.Same(fis, EarningsConfidentiality.Redact(fis, showsEarnings: true));
         Assert.Same(row, EarningsConfidentiality.Redact(row, showsEarnings: true));
         Assert.Same(day, EarningsConfidentiality.Redact(day, showsEarnings: true));
         Assert.Same(card, EarningsConfidentiality.Redact(card, showsEarnings: true));
+        Assert.Same(block, EarningsConfidentiality.Redact(block, showsEarnings: true));
 
         Assert.Equal(0.054m, Assert.Single(fis.Profits).Amount);
         Assert.Equal(-0.232m, Assert.Single(day.Goods.Net).Amount);
@@ -493,6 +568,23 @@ public class EarningsConfidentialityTests
                     nameof(Customer360Dto.UpcomingDates),
                 ]
             },
+            {
+                typeof(VaultTransactionDto),
+                [
+                    nameof(VaultTransactionDto.Id),
+                    nameof(VaultTransactionDto.SourceKind),
+                    nameof(VaultTransactionDto.SourceId),
+                    nameof(VaultTransactionDto.Number),
+                    nameof(VaultTransactionDto.OccurredAt),
+                    nameof(VaultTransactionDto.IsCancelled),
+                    // The register the seller rang the fiş up in.
+                    nameof(VaultTransactionDto.Kind),
+                    // A fiş number, a drawer's name, a customer's name — all on the counter's own screens.
+                    nameof(VaultTransactionDto.Link),
+                    // The legs travel; what each may carry is the LegDto row's question.
+                    nameof(VaultTransactionDto.Legs),
+                ]
+            },
         };
 
     /// <summary>The shapes the allow-list names, for the checks that need the set rather than a row.</summary>
@@ -596,6 +688,7 @@ public class EarningsConfidentialityTests
                 )
                 .Goods.Sold.Rows.Single(),
             Customer360Dto card => EarningsConfidentiality.Redact(card, showsEarnings: false),
+            VaultTransactionDto transaction => EarningsConfidentiality.Redact(transaction, showsEarnings: false),
             _ => throw new NotSupportedException(dto.GetType().Name),
         };
 

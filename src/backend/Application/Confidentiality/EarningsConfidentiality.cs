@@ -1,5 +1,6 @@
 using KuyumSmart.Application.Customers.Common;
 using KuyumSmart.Application.Sales.Common;
+using KuyumSmart.Application.Vaults.Common;
 
 namespace KuyumSmart.Application.Confidentiality;
 
@@ -16,8 +17,8 @@ namespace KuyumSmart.Application.Confidentiality;
 /// test beside it names each one, so a figure added to any of them is either named as readable or
 /// withheld.</para>
 ///
-/// <para><b>Beside the features, not under one.</b> It redacts a fiş, a period of fişler and a
-/// customer's fişler, so it lives at the nearest folder all three share. Not in
+/// <para><b>Beside the features, not under one.</b> It redacts a fiş, a period of fişler, a
+/// customer's fişler and a drawer's transactions, so it lives at the nearest folder all of them share. Not in
 /// <c>Application/Common</c>, which knows no feature and should not start here.</para>
 ///
 /// <para><b>Applied last, over a fully built DTO.</b> The figures are wanted by whoever may see them
@@ -34,8 +35,8 @@ namespace KuyumSmart.Application.Confidentiality;
 /// <item>every has on the day summary's goods — per row, per side, and the net — and the has a customer
 /// has bought. Each is a sum of the same <c>FineValue</c>s, and a piece's includes its işçilik.</item>
 /// </list>
-/// A drawer's own history is not on the list: a movement is a quantity and nothing else, so it
-/// carries no earning to withhold.</para>
+/// A drawer's history is on the list only through the fişler it shows whole: a movement is a quantity
+/// and nothing else, so it carries no earning to withhold.</para>
 ///
 /// <para><b>For most fişler this is an honest UI, not a boundary.</b> What a seller still reads — the
 /// goods themselves (a coin's count, a hurda's weight and karat on each leg; the list row's nominal
@@ -136,6 +137,29 @@ public static class EarningsConfidentiality
     /// <param name="showsEarnings"><c>currentUser.CanSeeEarnings</c>, as everywhere.</param>
     public static Customer360Dto Redact(Customer360Dto dto, bool showsEarnings) =>
         showsEarnings ? dto : dto with { HasBought = [] };
+
+    /// <summary>
+    /// A drawer's transaction with what crossed and where, and not what the fiş earned.
+    /// </summary>
+    /// <remarks>
+    /// The Kasa Hareketleri list shows a fiş whole, so it is a third read path onto the same document
+    /// and withholds what the document withholds: the profit and every leg's has value. A transaction
+    /// that is not a fiş earns nothing and carries no profit to withhold; its <c>null</c> stays
+    /// <c>null</c>, so the shape a seller reads does not change with the kind of row.
+    /// </remarks>
+    /// <param name="showsEarnings"><c>currentUser.CanSeeEarnings</c>, as everywhere.</param>
+    public static VaultTransactionDto Redact(VaultTransactionDto dto, bool showsEarnings)
+    {
+        if (showsEarnings)
+            return dto;
+
+        return dto with
+        {
+            Profits = dto.Profits is null ? null : [],
+            IsProfitUncomputed = null,
+            Legs = [.. dto.Legs.Select(Redact)],
+        };
+    }
 
     /// <summary>One leg, without what it was worth to the shop.</summary>
     private static LegDto Redact(LegDto leg) =>

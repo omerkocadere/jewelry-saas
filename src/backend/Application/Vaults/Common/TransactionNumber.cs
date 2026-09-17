@@ -1,0 +1,41 @@
+using KuyumSmart.Domain.Vaults;
+
+namespace KuyumSmart.Application.Vaults.Common;
+
+/// <summary>
+/// The "Hareket No" a drawer's history prints for one transaction.
+/// </summary>
+/// <remarks>
+/// <para><b>A fiş keeps its own number</b>, because that is what is printed on the paper in the
+/// customer's hand and what a jeweler reads out when asked about a sale.</para>
+///
+/// <para><b>Everything else is a fixed letter and its own id</b> — <c>T</c> a transfer, <c>S</c> a
+/// count, <c>C</c> a cari entry, <c>M</c> a movement typed in by hand. None of them has a paper, and a
+/// numbering entity of their own would be a second sequence to keep gap-free for no reader. The id is
+/// the one the transaction is already addressed by, so the number is stable across reads.</para>
+///
+/// <para><b>Total over <see cref="VaultSourceKind"/></b>, a count included even though a count no
+/// longer writes a movement: the screen that lists them all must not throw over a kind nobody
+/// expected to see.</para>
+/// </remarks>
+internal static class TransactionNumber
+{
+    /// <param name="kind">What wrote the transaction — <see cref="VaultSourceKind.Manual"/> for a hand-typed row.</param>
+    /// <param name="id">The source's id, or the movement's own id for a hand-typed row.</param>
+    /// <param name="documentNo">
+    /// The fiş's printed number; read for a fiş only, and required there. A fiş is never deleted, so a
+    /// caller without it has a bug rather than a fiş to number some other way.
+    /// </param>
+    public static string For(VaultSourceKind kind, int id, string? documentNo) =>
+        kind switch
+        {
+            VaultSourceKind.SaleDocument => string.IsNullOrWhiteSpace(documentNo)
+                ? throw new ArgumentException("A fiş is numbered by the number printed on it.", nameof(documentNo))
+                : documentNo,
+            VaultSourceKind.VaultTransfer => $"T{id}",
+            VaultSourceKind.VaultCount => $"S{id}",
+            VaultSourceKind.CurrentAccountEntry => $"C{id}",
+            VaultSourceKind.Manual => $"M{id}",
+            _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "No number is defined for this source."),
+        };
+}
