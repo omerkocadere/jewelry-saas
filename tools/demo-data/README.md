@@ -1,6 +1,6 @@
 # Demo veri
 
-Dört araç. Gerçek kuyumcu verisini test DB'de anonimleştirir, prod'daki demo tenant'ına kopyalar, ve
+Gerçek kuyumcu verisini test DB'de anonimleştirir, prod'daki demo tenant'ına kopyalar, ve
 her demo gününde "Bugün" kartlarını doldurur.
 
 | Ne yapmak istiyorsun | Araç | Hedef DB / tenant |
@@ -9,9 +9,11 @@ her demo gününde "Bugün" kartlarını doldurur.
 | Anonim veriyi canlı demo tenant'ına taşıyacağım | `CloneToTenant1` (.NET) | **KuyumSmart** / 1 |
 | Bugün demo var, panelin "Bugün" kartları boş | `run-today-tenant1.ps1` → `02-today-tenant1.sql` | **KuyumSmart** / 1 |
 | Test DB'yi sıfırdan kurdum, kurlar boş | `run-seed-exchange-rates.ps1` → `03-seed-exchange-rates.sql` | **KuyumSmartTest** / — |
-| Kârlılığı elle doğrulayacağım, HAS tam 7.000 olsun | `05-has-7000.sql` (elle çalıştır) | **KuyumSmartTest** / — |
+| Test DB'de hurda milyemi boş, alış ile satış aynı çıkıyor | `run-seed-valuation-rates.ps1` → `04-seed-valuation-rates.sql` (yalnız altın ayarları; her satırda alış / satış / has milyemi) | **KuyumSmartTest** / 1 |
+| Kârlılığı elle doğrulayacağım, HAS tam 7.000 olsun | `05-has-7000.sql` (elle çalıştır, `sqlcmd -I`): HAS 7.000, 14 ayar hurda alış 0,570 / satış 0,585 / has 0,570, eski ve yeni çeyrek alış 1,585 / has 1,605 / satış 1,625 | **KuyumSmartTest** / 1 |
+| Tenant'ın alım-satım geçmişini sıfırlayacağım (fişler, kasa işlemleri ve hareketleri, cari) | `run-reset-trading-history.ps1` → `06-reset-trading-history.sql` | **KuyumSmartTest** / 1 |
 
-Üçünün de ortak kuralları:
+Ortak kurallar (elle çalıştırılan `05` hariç; o yalnızca SQL içindeki `DB_NAME()` kilidine dayanır):
 
 - Bağlantıyı **`src/backend/Api/.env`'den** okur (`TestConnection` / `ProdConnection`). Elle
   bağlantı dizesi girilmez — yanlış veritabanına yazma yolu böyle kapanır.

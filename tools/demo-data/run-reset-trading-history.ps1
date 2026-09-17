@@ -3,13 +3,14 @@
     Test DB'de bir tenant'in alim-satim gecmisini siler.
 
 .DESCRIPTION
-    Fisler, kasa hareketleri ve bakiyeleri, maliyet cipalari, kasa transfer ve
-    sayimlari, cari hesaplar ve hareketleri, bildirimler. Satilmis urunler rafa
-    doner. Tenant hic islem yapmamis gibi kalir.
+    Fisler ve karlari, kasa islemleri, hareketleri ve bakiyeleri, kasa transfer
+    ve sayimlari, cari hesaplar ve hareketleri, bildirimler. Satilmis urunler
+    rafa doner. Tenant hic islem yapmamis gibi kalir.
 
     DOKUNULMAZ: urunler ve gorselleri, musteriler, AI Studio, magazalar, kasalar,
-    kasa yetkileri, milyem ve marj ayarlari, banka hesaplari, kart komisyonlari,
-    abonelik, kullanicilar, kategoriler, envanter sayimlari, transfer talepleri.
+    kasa yetkileri, hurda milyemi ve sarrafiye carpanlari, banka hesaplari, kart
+    komisyonlari, abonelik, kullanicilar, kategoriler, envanter sayimlari,
+    transfer talepleri.
 
     GERI ALINAMAZ. Yedek almadan calistirma.
 
@@ -18,8 +19,8 @@
     ayrica tenant adini da dogrular.
 
     ONBELLEK. HybridCache bellekte tutuluyor (L2 Redis yok), yani dogrudan SQL ile
-    silmek onbellegi dusurmez: gun sonu ve kasa pozisyonu eski rakamlari gostermeye
-    devam eder. Silme bittikten sonra API'yi yeniden baslat.
+    silmek onbellegi dusurmez: gun sonu eski rakamlari gostermeye devam eder.
+    Silme bittikten sonra API'yi yeniden baslat.
 
 .PARAMETER TenantId
     Temizlenecek tenant. Varsayilan 1 (Goldman).
@@ -76,9 +77,9 @@ SET NOCOUNT ON;
 DECLARE @T int = $TenantId;
 SELECT 'Tenant                 : ' + ISNULL((SELECT Name FROM Tenants WHERE Id = @T), '(YOK)');
 SELECT 'Fisler                 : ' + CAST(COUNT(*) AS varchar(10)) FROM SaleDocuments WHERE TenantId = @T;
+SELECT 'Kasa islemleri         : ' + CAST(COUNT(*) AS varchar(10)) FROM VaultTransactions WHERE TenantId = @T;
 SELECT 'Kasa hareketleri       : ' + CAST(COUNT(*) AS varchar(10)) FROM VaultMovements WHERE TenantId = @T;
 SELECT 'Kasa bakiyeleri        : ' + CAST(COUNT(*) AS varchar(10)) FROM VaultBalances WHERE TenantId = @T;
-SELECT 'Maliyet cipalari       : ' + CAST(COUNT(*) AS varchar(10)) FROM VaultCostBases WHERE TenantId = @T;
 SELECT 'Cari hesaplar          : ' + CAST(COUNT(*) AS varchar(10)) FROM CurrentAccounts WHERE TenantId = @T;
 SELECT 'Cari hareketler        : ' + CAST(COUNT(*) AS varchar(10)) FROM CurrentAccountEntries WHERE TenantId = @T;
 SELECT 'Bildirimler            : ' + CAST(COUNT(*) AS varchar(10)) FROM Notifications WHERE TenantId = @T;
@@ -126,5 +127,5 @@ if ($code -ne 0) {
 Write-Host 'TAMAM.' -ForegroundColor Green
 Write-Host ''
 Write-Host 'SIMDI API''YI YENIDEN BASLAT.' -ForegroundColor Yellow
-Write-Host 'Onbellek bellekte; yeniden baslatilmazsa Gun Sonu ve Kasa Pozisyonu'
-Write-Host 'silinmis rakamlari gostermeye devam eder.'
+Write-Host 'Onbellek bellekte; yeniden baslatilmazsa Gun Sonu silinmis rakamlari'
+Write-Host 'gostermeye devam eder.'

@@ -90,7 +90,7 @@ SELECT 'Hurda milyemi   : ' + CAST(COUNT(*) AS varchar(12)) + ' satir' FROM Tena
 SELECT 'Sarrafiye carpani: ' + CAST(COUNT(*) AS varchar(12)) + ' satir (bos olmasi normal)' FROM TenantCoinRates WHERE TenantId = @T;
 SELECT 'Gram altin kuru : ' + ISNULL((
     SELECT TOP 1 CAST(BuyingPrice AS varchar(20)) FROM ExchangeRates
-    WHERE CurrencyCode = 'HAS_TRY' ORDER BY QueryDate DESC, Id DESC), '(YOK - once 03 kos)');
+    WHERE CurrencyCode = 'HAS_ALTIN' ORDER BY QueryDate DESC, Id DESC), '(YOK - once 03 kos)');
 '@
 
 Write-Host 'Mevcut durum:' -ForegroundColor Yellow
@@ -108,7 +108,7 @@ if ($WhatIfOnly) {
 
 # --- Onay --------------------------------------------------------------------
 if (-not $Force) {
-    Write-Host "TEST veritabaninda ('$database') 1 numarali tenant icin 11 hurda milyemi" -ForegroundColor Yellow
+    Write-Host "TEST veritabaninda ('$database') 1 numarali tenant icin 7 altin hurda milyemi" -ForegroundColor Yellow
     Write-Host 'yazilacak. Ayni tenant''in ESKI satirlari once SILINIR.'                    -ForegroundColor Yellow
     Write-Host 'Baska tenant ve baska tablo degismez; sarrafiyeye dokunulmaz.'              -ForegroundColor Yellow
     $answer = Read-Host 'Devam edilsin mi? (evet/hayir)'

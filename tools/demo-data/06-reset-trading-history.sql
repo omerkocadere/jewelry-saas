@@ -1,10 +1,11 @@
 /*
-    Bir tenant'in ALIM-SATIM GECMISINI siler: fisler, kasa hareketleri, cari kayitlar,
-    maliyet cipalari. Tenant hic islem yapmamis gibi kalir.
+    Bir tenant'in ALIM-SATIM GECMISINI siler: fisler ve karlari, kasa islemleri ve
+    hareketleri, cari kayitlar. Tenant hic islem yapmamis gibi kalir.
 
     DOKUNULMAZ: urunler, urun gorselleri, musteriler, AI Studio, magazalar, kasalar,
-    kasa yetkileri, milyem/marj ayarlari, banka hesaplari, kart komisyonlari, abonelik,
-    kullanicilar, kategoriler, envanter sayimlari, transfer talepleri.
+    kasa yetkileri, hurda milyemi ve sarrafiye carpanlari, banka hesaplari, kart
+    komisyonlari, abonelik, kullanicilar, kategoriler, envanter sayimlari, transfer
+    talepleri.
 
     SATILMIS URUNLER RAFA DONER. Fisi silinmis bir urun "satildi" isaretli kalirsa
     vitrinde gorunmez ve hicbir fis onu aciklamaz - uygulamanin iptal akisinin yaptigi
@@ -45,6 +46,10 @@ BEGIN TRANSACTION;
 
 -- ── Fisler ──────────────────────────────────────────────────────────────────
 -- Satirlarin kendi TenantId'si yok; belgeden gidiliyor.
+DELETE p FROM SaleDocumentProfits p
+    INNER JOIN SaleDocuments d ON d.Id = p.SaleDocumentId
+    WHERE d.TenantId = @TenantId;
+
 DELETE t FROM SaleDocumentTenders t
     INNER JOIN SaleDocuments d ON d.Id = t.SaleDocumentId
     WHERE d.TenantId = @TenantId;
@@ -63,9 +68,10 @@ DELETE FROM VaultTransferItems WHERE TenantId = @TenantId;
 DELETE FROM VaultTransfers     WHERE TenantId = @TenantId;
 DELETE FROM VaultCountLines    WHERE TenantId = @TenantId;
 DELETE FROM VaultCounts        WHERE TenantId = @TenantId;
+-- Hareket, bagli oldugu islemden once gider (FK).
 DELETE FROM VaultMovements     WHERE TenantId = @TenantId;
+DELETE FROM VaultTransactions  WHERE TenantId = @TenantId;
 DELETE FROM VaultBalances      WHERE TenantId = @TenantId;
-DELETE FROM VaultCostBases     WHERE TenantId = @TenantId;
 
 -- ── Cari ────────────────────────────────────────────────────────────────────
 DELETE FROM CurrentAccountEntries  WHERE TenantId = @TenantId;
@@ -90,9 +96,9 @@ COMMIT TRANSACTION;
 -- ── Sonuc ───────────────────────────────────────────────────────────────────
 SELECT 'SaleDocuments          ' + CAST(COUNT(*) AS varchar(10)) FROM SaleDocuments WHERE TenantId = @TenantId;
 SELECT 'SaleDocumentCounters   ' + CAST(COUNT(*) AS varchar(10)) FROM SaleDocumentCounters WHERE TenantId = @TenantId;
+SELECT 'VaultTransactions      ' + CAST(COUNT(*) AS varchar(10)) FROM VaultTransactions WHERE TenantId = @TenantId;
 SELECT 'VaultMovements         ' + CAST(COUNT(*) AS varchar(10)) FROM VaultMovements WHERE TenantId = @TenantId;
 SELECT 'VaultBalances          ' + CAST(COUNT(*) AS varchar(10)) FROM VaultBalances WHERE TenantId = @TenantId;
-SELECT 'VaultCostBases         ' + CAST(COUNT(*) AS varchar(10)) FROM VaultCostBases WHERE TenantId = @TenantId;
 SELECT 'VaultTransfers         ' + CAST(COUNT(*) AS varchar(10)) FROM VaultTransfers WHERE TenantId = @TenantId;
 SELECT 'VaultCounts            ' + CAST(COUNT(*) AS varchar(10)) FROM VaultCounts WHERE TenantId = @TenantId;
 SELECT 'CurrentAccounts        ' + CAST(COUNT(*) AS varchar(10)) FROM CurrentAccounts WHERE TenantId = @TenantId;
