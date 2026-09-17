@@ -20,7 +20,12 @@ internal sealed class CancelVaultCountCommandHandler(
 {
     public async Task<Result> Handle(CancelVaultCountCommand request, CancellationToken cancellationToken)
     {
-        var countResult = await VaultCountAccess.FindOpenAsync(context, currentUser, request.CountId, cancellationToken);
+        var countResult = await VaultCountAccess.FindOpenAsync(
+            context,
+            currentUser,
+            request.CountId,
+            cancellationToken
+        );
         if (countResult.IsFailure)
             return Result.Failure(countResult.Error);
 

@@ -18,7 +18,8 @@ namespace KuyumSmart.Tests.Vaults;
 /// the close does <i>not</i> write, and what a sale arriving mid-close has to wait for.</para>
 ///
 /// <para>One drawer holding 30 g of 22-ayar hurda, ₺5.000 and $200. The hurda is counted at 28, the lira
-/// at 5.000; the dollars are not counted at all.</para>
+/// at 5.000; the dollars are not counted at all. A second drawer in the same shop holds ₺5.000 and is
+/// not being counted.</para>
 /// </remarks>
 [Collection(SqlServerCollection.Name)]
 public class VaultCountCloseTests(SqlServerFixture fixture)
@@ -31,7 +32,7 @@ public class VaultCountCloseTests(SqlServerFixture fixture)
 
     private static readonly DateTimeOffset Morning = new(2026, 9, 17, 9, 0, 0, TimeSpan.Zero);
 
-    private sealed record Sheet(int VaultId, int CountId);
+    private sealed record Sheet(int VaultId, int OtherVaultId, int CountId);
 
     /// <summary>Seeds the drawer, its opening balances and an open sheet.</summary>
     private async Task<Sheet> SeedAsync()
@@ -60,17 +61,32 @@ public class VaultCountCloseTests(SqlServerFixture fixture)
         db.Vaults.Add(vault);
         await db.SaveChangesAsync();
 
-        foreach (var (asset, quantity) in new[] { (Scrap22, 30m), (Lira, 5_000m), (Dollar, 200m) })
+        // Opened second, so its rows sit right after the counted drawer's in the valuable index — the
+        // neighbour a range lock would reach first.
+        var other = Vault.OpenDrawer("Vitrin", store.Id);
+        other.TenantId = Tenant;
+        db.Vaults.Add(other);
+        await db.SaveChangesAsync();
+
+        (int VaultId, ValuableRef Asset, decimal Quantity)[] openings =
+        [
+            (vault.Id, Scrap22, 30m),
+            (vault.Id, Lira, 5_000m),
+            (vault.Id, Dollar, 200m),
+            (other.Id, Lira, 5_000m),
+        ];
+
+        foreach (var (vaultId, asset, quantity) in openings)
         {
             var opening = VaultMovement.Create(
-                vault.Id,
+                vaultId,
                 asset,
                 quantity,
                 VaultMovementType.OpeningBalance,
                 new VaultMovementContext(Morning.AddDays(-1), null, "Ayşe")
             );
 
-            var balance = VaultBalance.Open(vault.Id, asset);
+            var balance = VaultBalance.Open(vaultId, asset);
             Assert.True(balance.TryApply(opening));
 
             db.VaultMovements.Add(opening);
@@ -88,7 +104,7 @@ public class VaultCountCloseTests(SqlServerFixture fixture)
         db.VaultCounts.Add(sheet);
         await db.SaveChangesAsync();
 
-        return new Sheet(vault.Id, sheet.Id);
+        return new Sheet(vault.Id, other.Id, sheet.Id);
     }
 
     /// <summary>Clears what this class seeds that its neighbours do not clear themselves.</summary>
@@ -135,9 +151,9 @@ public class VaultCountCloseTests(SqlServerFixture fixture)
 
             // And nothing else: the three opening rows are the whole history, and the drawer still holds
             // what the book said. Correcting the shortage is the admin's call.
-            Assert.Equal(3, await db.VaultMovements.CountAsync());
+            Assert.Equal(3, await db.VaultMovements.CountAsync(m => m.VaultId == sheet.VaultId));
 
-            var balances = await db.VaultBalances.ToListAsync();
+            var balances = await db.VaultBalances.Where(b => b.VaultId == sheet.VaultId).ToListAsync();
             Assert.Equal(30m, balances.Single(b => b.Asset == Scrap22).Quantity);
             Assert.Equal(5_000m, balances.Single(b => b.Asset == Lira).Quantity);
         }
@@ -149,21 +165,26 @@ public class VaultCountCloseTests(SqlServerFixture fixture)
     }
 
     /// <summary>
-    /// A payout rung up while the sheet is closing waits for it, so the sheet is measured against one
-    /// drawer rather than half of two.
+    /// A payout rung up at the counted drawer while its sheet is closing waits for it; a payout at the
+    /// next drawer does not.
     /// </summary>
     /// <remarks>
     /// <para>The clock is the seam: the close reads it once, straight after it has read the balances, so
-    /// the payout is started from inside that read — the exact gap a busy counter could land in. It is
-    /// given three quarters of a second to finish on its own and must not; without the lock it
-    /// commits in a few milliseconds and the sheet goes on to save differences against a balance that
-    /// has already changed.</para>
+    /// both payouts are started from inside that read — the exact gap a busy counter could land in.</para>
     ///
-    /// <para>Once the sheet is saved the payout goes through, against the balance the close never
-    /// touched: nobody is refused, and the lira line still reads even, because at the close it was.</para>
+    /// <para><b>The other drawer goes first, and must finish.</b> The table here holds a handful of rows,
+    /// which is when the optimizer would rather scan it — and a scan under the close's range lock holds
+    /// every drawer in every shop. The neighbour completing while the close is still open is what says
+    /// the lock is the counted drawer's alone.</para>
+    ///
+    /// <para><b>The counted drawer's payout must not finish</b> in three quarters of a second; without the
+    /// lock it commits in a few milliseconds and the sheet goes on to save differences against a balance
+    /// that has already changed. Once the sheet is saved it goes through, against the balance the close
+    /// never touched: nobody is refused, and the lira line still reads even, because at the close it
+    /// was.</para>
     /// </remarks>
     [RequiresDockerFact]
-    public async Task APayoutDuringTheClose_WaitsForTheSheet()
+    public async Task APayoutDuringTheClose_WaitsForTheSheet_AndTheNextDrawerDoesNot()
     {
         var sheet = await SeedAsync();
 
@@ -175,7 +196,14 @@ public class VaultCountCloseTests(SqlServerFixture fixture)
                 Morning.AddHours(1),
                 () =>
                 {
-                    payout = PayOutAsync(sheet.VaultId, 1_000m);
+                    var elsewhere = Task.Run(() => PayOutAsync(sheet.OtherVaultId, 2_000m));
+
+                    Assert.True(
+                        elsewhere.Wait(TimeSpan.FromSeconds(10)),
+                        "A payout at another drawer waited for this close: the lock reached beyond the counted drawer."
+                    );
+
+                    payout = Task.Run(() => PayOutAsync(sheet.VaultId, 1_000m));
 
                     Assert.False(
                         payout.Wait(TimeSpan.FromMilliseconds(750)),
@@ -194,10 +222,12 @@ public class VaultCountCloseTests(SqlServerFixture fixture)
             var count = await db.VaultCounts.Include(c => c.Lines).SingleAsync(c => c.Id == sheet.CountId);
             Assert.Equal(0m, count.Lines.Single(l => l.Asset == Lira).Difference);
 
-            var lira = await db.VaultBalances.SingleAsync(b =>
-                b.VaultId == sheet.VaultId && b.Currency == SettlementUnit.TRY
-            );
-            Assert.Equal(4_000m, lira.Quantity);
+            var tills = await db
+                .VaultBalances.Where(b => b.Currency == SettlementUnit.TRY)
+                .ToDictionaryAsync(b => b.VaultId, b => b.Quantity);
+
+            Assert.Equal(4_000m, tills[sheet.VaultId]);
+            Assert.Equal(3_000m, tills[sheet.OtherVaultId]);
         }
         finally
         {

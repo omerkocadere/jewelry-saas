@@ -147,9 +147,10 @@ public class TenantRateSheetTests(SqlServerFixture fixture)
 
     /// <summary>Two shops, each counting and paying for 14K differently.</summary>
     /// <remarks>
-    /// <para>Seeded through one context with <c>TenantId</c> stamped by hand, the way every SQL test
-    /// here does it: the fixture builds a bare context with no interceptors, and the tenant filter is
-    /// a read-side rule that does not stop a write.</para>
+    /// <para>Seeded through one context with <c>TenantId</c> stamped by hand. The fixture's tenant
+    /// interceptor stamps only rows left at 0, and with the session's own shop — so the second shop's
+    /// rows have to say whose they are, and the tenant filter is a read-side rule that does not stop a
+    /// write.</para>
     ///
     /// <para>The rows are replaced rather than added to. Every test in this class seeds, the container
     /// is shared across the collection, and <c>(TenantId, Purity)</c> is unique — so the delete has to

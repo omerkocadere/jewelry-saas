@@ -52,7 +52,12 @@ public sealed class VaultCount : BaseAuditableEntity<int>, ITenantEntity
 
     private VaultCount() { }
 
-    public static VaultCount Open(int vaultId, DateTimeOffset startedAt, string? notes, IReadOnlyList<VaultCountLine> lines)
+    public static VaultCount Open(
+        int vaultId,
+        DateTimeOffset startedAt,
+        string? notes,
+        IReadOnlyList<VaultCountLine> lines
+    )
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(vaultId);
 
