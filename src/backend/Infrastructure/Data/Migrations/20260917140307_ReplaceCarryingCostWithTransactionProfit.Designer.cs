@@ -12,8 +12,8 @@ using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 namespace KuyumSmart.Infrastructure.Data.Migrations
 {
     [DbContext(typeof(ApplicationDbContext))]
-    [Migration("20260917101153_WIP5_VaultTransactionIndexes")]
-    partial class WIP5_VaultTransactionIndexes
+    [Migration("20260917140307_ReplaceCarryingCostWithTransactionProfit")]
+    partial class ReplaceCarryingCostWithTransactionProfit
     {
         /// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -841,10 +841,10 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
 
                     b.HasIndex("TenantId");
 
-                    b.HasIndex("CurrentAccountId", "Unit", "OccurredAt");
-
-                    b.HasIndex("TenantId", "SourceKind", "SourceId")
+                    b.HasIndex("SourceKind", "SourceId")
                         .HasFilter("[SourceId] IS NOT NULL");
+
+                    b.HasIndex("CurrentAccountId", "Unit", "OccurredAt");
 
                     b.ToTable("CurrentAccountEntries");
                 });
@@ -2064,8 +2064,6 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
 
                     b.HasIndex("VaultId", "OccurredAt");
 
-                    SqlServerIndexBuilderExtensions.IncludeProperties(b.HasIndex("VaultId", "OccurredAt"), new[] { "TenantId" });
-
                     b.ToTable("SaleDocuments");
                 });
 
@@ -3224,6 +3222,59 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                         .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)");
 
+                    b.Property<int>("TenantId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("VaultId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("VaultTransactionId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId");
+
+                    b.HasIndex("VaultTransactionId", "VaultId");
+
+                    b.HasIndex("VaultId", "OccurredAt", "Id");
+
+                    SqlServerIndexBuilderExtensions.IncludeProperties(b.HasIndex("VaultId", "OccurredAt", "Id"), new[] { "VaultTransactionId", "TenantId" });
+
+                    b.HasIndex("VaultId", "MovementType", "OccurredAt", "Id");
+
+                    SqlServerIndexBuilderExtensions.IncludeProperties(b.HasIndex("VaultId", "MovementType", "OccurredAt", "Id"), new[] { "VaultTransactionId", "TenantId" });
+
+                    b.HasIndex("VaultId", "Kind", "Currency", "Purity", "GoldCoinId", "OccurredAt", "Id");
+
+                    SqlServerIndexBuilderExtensions.IncludeProperties(b.HasIndex("VaultId", "Kind", "Currency", "Purity", "GoldCoinId", "OccurredAt", "Id"), new[] { "VaultTransactionId", "MovementType", "TenantId" });
+
+                    b.ToTable("VaultMovements");
+                });
+
+            modelBuilder.Entity("KuyumSmart.Domain.Vaults.VaultTransaction", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTimeOffset>("Created")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<int?>("CreatedBy")
+                        .HasColumnType("int");
+
+                    b.Property<DateTimeOffset?>("LastModified")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<int?>("LastModifiedBy")
+                        .HasColumnType("int");
+
+                    b.Property<DateTimeOffset>("OccurredAt")
+                        .HasColumnType("datetimeoffset");
+
                     b.Property<int?>("SourceId")
                         .HasColumnType("int");
 
@@ -3240,22 +3291,22 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
 
                     b.HasIndex("TenantId");
 
-                    b.HasIndex("TenantId", "SourceKind", "SourceId")
+                    b.HasIndex("SourceKind", "SourceId")
                         .HasFilter("[SourceId] IS NOT NULL");
 
                     b.HasIndex("VaultId", "OccurredAt", "Id");
 
-                    SqlServerIndexBuilderExtensions.IncludeProperties(b.HasIndex("VaultId", "OccurredAt", "Id"), new[] { "SourceId", "TenantId" });
+                    SqlServerIndexBuilderExtensions.IncludeProperties(b.HasIndex("VaultId", "OccurredAt", "Id"), new[] { "SourceKind", "SourceId", "TenantId" });
 
-                    b.HasIndex("VaultId", "SourceKind", "SourceId", "OccurredAt");
+                    b.HasIndex("VaultId", "SourceKind", "SourceId")
+                        .IsUnique()
+                        .HasDatabaseName("IX_VaultTransactions_VaultId_SourceKind_SourceId")
+                        .HasFilter("[SourceId] IS NOT NULL");
 
-                    SqlServerIndexBuilderExtensions.IncludeProperties(b.HasIndex("VaultId", "SourceKind", "SourceId", "OccurredAt"), new[] { "MovementType", "Kind", "Currency", "Purity", "GoldCoinId", "TenantId" });
-
-                    b.HasIndex("VaultId", "Kind", "Currency", "Purity", "GoldCoinId", "OccurredAt", "Id");
-
-                    SqlServerIndexBuilderExtensions.IncludeProperties(b.HasIndex("VaultId", "Kind", "Currency", "Purity", "GoldCoinId", "OccurredAt", "Id"), new[] { "SourceKind", "SourceId", "MovementType", "TenantId" });
-
-                    b.ToTable("VaultMovements");
+                    b.ToTable("VaultTransactions", t =>
+                        {
+                            t.HasCheckConstraint("CK_VaultTransactions_ManualHasNoSource", "([SourceKind] = 0 AND [SourceId] IS NULL) OR ([SourceKind] <> 0 AND [SourceId] IS NOT NULL)");
+                        });
                 });
 
             modelBuilder.Entity("KuyumSmart.Domain.Vaults.VaultTransfer", b =>
@@ -4148,6 +4199,24 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                         .HasForeignKey("VaultId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.HasOne("KuyumSmart.Domain.Vaults.VaultTransaction", "Transaction")
+                        .WithMany("Movements")
+                        .HasForeignKey("VaultTransactionId", "VaultId")
+                        .HasPrincipalKey("Id", "VaultId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Transaction");
+                });
+
+            modelBuilder.Entity("KuyumSmart.Domain.Vaults.VaultTransaction", b =>
+                {
+                    b.HasOne("KuyumSmart.Domain.Vaults.Vault", null)
+                        .WithMany()
+                        .HasForeignKey("VaultId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("KuyumSmart.Domain.Vaults.VaultTransfer", b =>
@@ -4362,6 +4431,11 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
             modelBuilder.Entity("KuyumSmart.Domain.Vaults.VaultCount", b =>
                 {
                     b.Navigation("Lines");
+                });
+
+            modelBuilder.Entity("KuyumSmart.Domain.Vaults.VaultTransaction", b =>
+                {
+                    b.Navigation("Movements");
                 });
 
             modelBuilder.Entity("KuyumSmart.Domain.Vaults.VaultTransfer", b =>

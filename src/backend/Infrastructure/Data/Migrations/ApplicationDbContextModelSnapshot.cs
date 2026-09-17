@@ -3297,6 +3297,7 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
 
                     b.HasIndex("VaultId", "SourceKind", "SourceId")
                         .IsUnique()
+                        .HasDatabaseName("IX_VaultTransactions_VaultId_SourceKind_SourceId")
                         .HasFilter("[SourceId] IS NOT NULL");
 
                     b.ToTable("VaultTransactions", t =>
