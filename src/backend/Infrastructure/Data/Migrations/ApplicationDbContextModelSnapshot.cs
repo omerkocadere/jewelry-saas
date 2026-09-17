@@ -838,10 +838,10 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
 
                     b.HasIndex("TenantId");
 
-                    b.HasIndex("CurrentAccountId", "Unit", "OccurredAt");
-
-                    b.HasIndex("TenantId", "SourceKind", "SourceId")
+                    b.HasIndex("SourceKind", "SourceId")
                         .HasFilter("[SourceId] IS NOT NULL");
+
+                    b.HasIndex("CurrentAccountId", "Unit", "OccurredAt");
 
                     b.ToTable("CurrentAccountEntries");
                 });
