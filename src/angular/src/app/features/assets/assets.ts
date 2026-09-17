@@ -21,7 +21,7 @@ import { VaultAssets, vaultIsEmpty } from './vault-assets/vault-assets';
 /**
  * ⭐ "Mağazada toplam kaç gram altınım var" — the question no screen could answer.
  *
- * <p><b>Two halves that had never met.</b> Kasam counted the drawers; the dashboard counted the
+ * <p><b>Two halves that had never met.</b> The Kasa screen counted the drawers; the dashboard counted the
  * shelves; nothing added them. In a real shop the shelf is the larger half by a wide
  * margin — thirty grams in the çekmece against two kilos on the racks — so a jeweler reading either
  * one was reading a fraction and had no way to know it.</p>

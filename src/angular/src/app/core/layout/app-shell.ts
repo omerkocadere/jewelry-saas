@@ -350,7 +350,7 @@ export class AppShell {
    *
    * **Longest match wins, and that is the whole design.** The obvious alternative — a
    * `routerLinkActive` per row — cannot express this: it matches by prefix, so `/my-vault/manage`
-   * lit "Kasam" *and* "Kasa Yönetimi", and the usual fix (mark the shorter link `exact`) buys the
+   * lit "Kasa" *and* "Kasa Yönetimi", and the usual fix (mark the shorter link `exact`) buys the
    * first row's silence by making `/customers/123` light nothing at all. Which row is active is a
    * fact about the *set* of links, so it is decided once, here, over the whole set — and
    * `/products/42` still lights "Ürünler", the row the user actually navigated through.

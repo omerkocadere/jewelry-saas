@@ -153,7 +153,7 @@ export class VaultMovements {
    * Where the back arrow lands when there is no history to step through.
    *
    * <p>Read off the kind rather than fixed, because this screen has two parents: a drawer is opened
-   * from Kasam, an account from Banka Hesapları, and a fixed link strands whoever came from the other
+   * from Kasa, an account from Banka Hesapları, and a fixed link strands whoever came from the other
    * one. `preferHistory` on the header means this is only ever the fallback — the deep link, the
    * refresh, the tab opened from a message.</p>
    */

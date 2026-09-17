@@ -37,7 +37,7 @@ interface CountResult {
  *
  * <p><b>Closing a count records; it does not correct.</b> The server stores each line's difference
  * against what the drawer held at the moment of closing and leaves the balance exactly as it was. A
- * shortage that is real is put right by a person, with a hand-typed movement on Kasam, and this is
+ * shortage that is real is put right by a person, with a hand-typed movement on the Kasa screen, and this is
  * the screen that person reads it from — so it opens on its own the moment a sheet closes, and again
  * from any closed sheet in the history.</p>
  *
