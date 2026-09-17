@@ -42,13 +42,14 @@ public readonly record struct VaultHoldings(
     /// <summary>The same fold, for a caller holding references and quantities rather than rows.</summary>
     /// <remarks>
     /// <para>One body, so a drawer card and the shop's own total cannot answer differently. The
-    /// position screen folds every drawer's balances — and the items still in transit between two of
-    /// them — before it ever sees a <see cref="VaultBalance"/>, so it arrives with pairs.</para>
+    /// shop-wide stock screen folds the drawers' balances — and the items still in transit between two
+    /// of them — as projected rows rather than <see cref="VaultBalance"/>s, so it arrives with
+    /// pairs.</para>
     ///
     /// <para><b>Cash contributes exactly nothing to either metal total, by construction.</b> That is
-    /// what makes this fold the only drawer figure a shelf total may be added to: the position's own
-    /// market total values cash at today's gold price, which is right for "what is all of this worth"
-    /// and wrong under a heading reading "how much gold do I have".</para>
+    /// what makes this fold the only drawer figure a shelf total may be added to: a has total that
+    /// values cash at today's gold rate is right for "what is all of this worth" and wrong under a
+    /// heading reading "how much gold do I have".</para>
     /// </remarks>
     /// <remarks>
     /// <para><b>Its own name rather than an overload of <see cref="Of(IEnumerable{VaultBalance},

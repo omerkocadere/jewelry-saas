@@ -3,7 +3,7 @@ using KuyumSmart.Domain.Valuables;
 
 namespace KuyumSmart.Application.Vaults.Common;
 
-/// <summary>The has gram rate a write will be sealed at, where it came from and when it was read.</summary>
+/// <summary>The has gram rate a fiş is valued at, where it came from and when it was read.</summary>
 /// <param name="AsOf">
 /// The quote's own moment, or <c>null</c> for a figure somebody at the counter typed — a typed rate
 /// belongs to the person who typed it, and the row already carries who that was.
@@ -11,21 +11,20 @@ namespace KuyumSmart.Application.Vaults.Common;
 public readonly record struct ResolvedPureGoldRate(decimal Price, PureGoldRateSource Source, DateTimeOffset? AsOf);
 
 /// <summary>
-/// The <b>one</b> owner of the rate a write is sealed at.
+/// The <b>one</b> owner of the has altın rate a fiş is valued at.
 /// </summary>
 /// <remarks>
-/// <para><b>Why one.</b> The fiş read the feed for itself and the drawer read it again for itself.
-/// In practice they landed on the same snapshot, but nothing guaranteed it — and "two answers to
-/// one question" is the mistake this module keeps making. With a single reading the two figures
-/// cannot come apart.</para>
+/// <para><b>Why one.</b> The fiş handler declares what the counter typed, and the <c>Valuer</c>
+/// reads the rate to value every leg. With a single reading per unit of work the two cannot come
+/// apart — "two answers to one question" is the mistake this module keeps making.</para>
 ///
 /// <para><b>While the feed can speak it is the only authority.</b> A declared figure is used in its
 /// silence and nowhere else. The other way round would let somebody at the counter write their own
-/// rate over a live one — and every kâr on the document is computed from that number.</para>
+/// rate over a live one — and the document's profit is computed from that number.</para>
 ///
 /// <para><b>Declare everything before reading anything.</b> The first <see cref="ForAsync"/> for a
 /// currency settles that currency for the whole unit of work, so a declaration arriving afterwards
-/// could not change what was already sealed and would silently do nothing. It throws instead — see
+/// could not change what was already valued and would silently do nothing. It throws instead — see
 /// <see cref="Declare"/>.</para>
 ///
 /// <para>Scoped to the request: the declaration and the cache both belong to one unit of work.</para>
@@ -44,8 +43,8 @@ internal sealed class PureGoldRates(IExchangeRateService exchangeRates)
     /// dollar's own has rate, and that is a different number.</para>
     ///
     /// <para><b>A declaration after the first read of that currency is a bug, not a late edit.</b> The
-    /// figure has already sealed whatever was written with it, and accepting the declaration would
-    /// leave a handler believing its rate was in force over rows sealed without it. Loudest failure
+    /// figure has already valued whatever was worked out with it, and accepting the declaration would
+    /// leave a handler believing its rate was in force over figures computed without it. Loudest failure
     /// wins: a retried transaction that declares inside its own lambda used to declare a second time on
     /// the second attempt, after the first attempt had already read — this is what makes that visible
     /// instead of quietly harmless.</para>
@@ -64,7 +63,7 @@ internal sealed class PureGoldRates(IExchangeRateService exchangeRates)
     }
 
     /// <summary>
-    /// The rate this write is sealed at, or <c>null</c> when neither the feed nor a person could
+    /// The rate this unit of work values at, or <c>null</c> when neither the feed nor a person could
     /// answer.
     /// </summary>
     public async Task<ResolvedPureGoldRate?> ForAsync(DisplayCurrency currency, CancellationToken cancellationToken)

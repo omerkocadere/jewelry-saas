@@ -21,11 +21,11 @@ namespace KuyumSmart.Application.Valuables.Common;
 /// board was not a snapshot after all.</para>
 ///
 /// <para><b>Gold comes through <see cref="PureGoldRates"/> and silver does not, and that asymmetry is
-/// deliberate.</b> The counter may type a has altın rate while the feed is silent, so the gold side
-/// has to go through the one owner of that decision — the same instance the drawer's writer reads, or
-/// the fiş and the movements it produces would be sealed at two different figures. There is no way to
-/// type a silver rate (see spec §2.8), so a silver fiş completed during an outage reports no profit
-/// rather than one somebody guessed.</para>
+/// deliberate.</b> The counter may type a has altın rate on a fiş while the feed is silent, so the gold
+/// side has to go through the one owner of that decision — the same instance the fiş handler declares
+/// into, or the rate the counter typed would never reach the legs it was typed for. There is no way to
+/// type a silver rate, so a silver fiş completed during an outage reports no profit rather than one
+/// somebody guessed.</para>
 ///
 /// <para><b>Building the board resolves every currency's gold rate</b>, which closes
 /// <see cref="PureGoldRates.Declare"/> for all of them. Handlers therefore declare what the counter

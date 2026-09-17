@@ -1,13 +1,12 @@
 namespace KuyumSmart.Domain.ExchangeRates;
 
-/// <summary>Where the has gram rate a record was sealed at came from.</summary>
+/// <summary>Where the has gram rate a fiş was valued at came from.</summary>
 /// <remarks>
 /// <para><b>It cannot be worked out afterwards.</b> The feed comes back, rows pile up, and "was
 /// there a fresh quote at that moment" stops having an answer. Unwritten, it is lost.</para>
 ///
-/// <para>An enum rather than a <c>bool</c>: a cancellation carries the original's seal and has to
-/// carry its source with it — and the day a third source appears, a two-valued field starts lying
-/// about every row already stored under it.</para>
+/// <para>An enum rather than a <c>bool</c>: the day a third source appears, a two-valued field starts
+/// lying about every row already stored under it.</para>
 /// </remarks>
 public enum PureGoldRateSource
 {

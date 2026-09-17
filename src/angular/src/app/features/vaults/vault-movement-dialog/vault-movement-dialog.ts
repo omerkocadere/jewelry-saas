@@ -206,12 +206,7 @@ export class VaultMovementDialog {
     computation: () => false,
   });
 
-  /**
-   * Whether the rate question, if this movement even asks one, has been answered — true with nothing
-   * to answer at all. Mirrors the same refusal the backend would give (`ArrivalNotCosted`, or a
-   * departure that silently books no realized kâr), so the seller is stopped by a disabled Kaydet
-   * rather than a 409 whose message says to wait for the rate to come back.
-   */
+  /** Whether the rate question, if this movement even asks one, has been answered. */
   protected readonly rateSatisfied = computed(() => !this.showsRate() || this.rateReported());
 
   /**

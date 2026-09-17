@@ -146,9 +146,8 @@ public sealed class SaleDocumentTender : BaseEntity<int>
     /// <para><b>Not <see cref="Quantity"/>, and the difference is the bank's cut.</b> A money tender's
     /// quantity is the goods figure the seller typed, because its unit price is one. On a store-borne
     /// card the bank deposits less than that, so posting the quantity would grow the balance by money
-    /// that never arrived — and, worse, book those lira at the cost of the smaller sum, quietly
-    /// improving the average the shop measures every payout against. On cash, on metal and on a
-    /// customer-borne card the two are the same number.</para>
+    /// that never arrived, and the account would never agree with its statement. On cash, on metal and
+    /// on a customer-borne card the two are the same number.</para>
     ///
     /// <para><b>A ratio, not the net itself.</b> The tender's unit is not always the document's money:
     /// a hundred dollars taken at 40 ₺ is a quantity of a hundred against a line of four thousand, and

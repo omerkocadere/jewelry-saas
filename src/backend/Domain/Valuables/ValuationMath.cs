@@ -87,12 +87,11 @@ public static class ValuationMath
     /// </summary>
     /// <remarks>
     /// <para>Beside <see cref="FineGramsOf"/> because it is the same decision — three decimals, away
-    /// from zero — reached without a rate. A per-unit carrying cost times a quantity is the case: the
-    /// drawer already holds the figure in has, so there is nothing to convert and only the product to
-    /// round.</para>
+    /// from zero — reached without a rate. A fineness times a weight is the case: the figure is already
+    /// in has, so there is nothing to convert and only the product to round.</para>
     ///
-    /// <para><b>The rounding happens on the product, never on the unit.</b> A lira is held at
-    /// 0,0001398 has; rounded first it is 0,000 and fifty thousand of them are free.</para>
+    /// <para><b>The rounding happens on the product, never on the factor.</b> A milyem rounded before it
+    /// is multiplied loses its fourth digit on every gram of the piece.</para>
     /// </remarks>
     public static decimal RoundFineGrams(decimal fineGrams) =>
         Math.Round(fineGrams, 3, MidpointRounding.AwayFromZero);

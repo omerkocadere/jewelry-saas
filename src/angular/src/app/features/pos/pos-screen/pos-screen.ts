@@ -1142,8 +1142,7 @@ export class PosScreen {
       // basket exactly as it was and the tap is the only moment the answer matters.
       //
       // Asked of `isRateRefusal` rather than against codes named here, because which codes mean
-      // this belongs to the control that lifts them: a fiş selling out of a drawer refuses with
-      // `Vault.DepartureNotPriced`, which this screen did not name and so could not recover from.
+      // this belongs to the control that lifts them.
       const code = codeOf(error);
       const losses = belowCostLosses(error);
 

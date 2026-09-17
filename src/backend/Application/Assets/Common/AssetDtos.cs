@@ -127,25 +127,20 @@ public sealed record ShelfAssetsDto(
 /// <param name="PureGoldGrams">
 /// The drawers' fine gold plus the shelves'. <b>The one figure this screen exists to print</b> — a
 /// jeweler asked "mağazada toplam kaç gram altınım var" and no screen in the app could answer it: the
-/// position counted only the drawers and the dashboard only the shelves.
+/// Kasa screens count only the drawers and the dashboard only the shelves.
 /// </param>
 /// <remarks>
 /// <para><b>There is no cost anywhere on this contract, and that is the design.</b> A piece's cost in
 /// has carries its işçilik and the metal inside it does not — the ring in the fixture cost 5,131 has
 /// and holds 4,626. Subtracting one from the other on a shelf row prints a permanent loss equal to the
-/// shop's own labour, on every piece it has ever made. Cost lives on the position screen, where both
-/// sides of every subtraction are metal.</para>
+/// shop's own labour, on every piece it has ever made.</para>
 ///
 /// <para><b>What must never be summed</b>, in the order somebody will be tempted to:</para>
 /// <list type="bullet">
-/// <item>The position's <c>MarketPureGold</c> and this screen's shelf metal. That total values
-/// <i>cash</i> at today's gold price, so the sum would be part gold and part money-dressed-as-gold
-/// under a heading reading "elimdeki altın" — grams a jeweler would go looking for and find as
-/// banknotes. The drawer half here comes from a metal-only fold where cash contributes zero by
-/// construction.</item>
-/// <item>Shelf cost and drawer cost. Arithmetically both are "has the shop paid", which is what makes
-/// it tempting; printing it invites <c>toplam değer − toplam maliyet</c>, which is the labour trap at
-/// shop scale.</item>
+/// <item>A has total that values <i>cash</i> at today's gold rate — the Kasa screen's — and this
+/// screen's shelf metal. The sum would be part gold and part money-dressed-as-gold under a heading
+/// reading "elimdeki altın" — grams a jeweler would go looking for and find as banknotes. The drawer
+/// half here comes from a metal-only fold where cash contributes zero by construction.</item>
 /// <item>Gold grams and silver grams. Lira and grams. Lira and dollars.</item>
 /// <item>Any total and <see cref="ShelfAssetsDto.IncompleteProductCount"/>. Those pieces hold real
 /// metal and contribute none of it; the count is the honest remainder, not an addend.</item>
@@ -158,11 +153,10 @@ public sealed record ShelfAssetsDto(
 /// Money at the shop's bank accounts, one line per account and kept apart from the drawers' cash.
 /// </param>
 /// <remarks>
-/// <para><b>Apart on the screen, together in the cost.</b> The two share one carrying cost in fine
-/// gold — money costs the shop the same wherever it is kept, which is the whole reason an account is
-/// a vault — and that shared figure lives on Kasa Pozisyonu. This screen answers a different question:
-/// what is where. One of these you can open and count; the other you read off a statement, and folding
-/// them would print a "kasadaki para" a morning count can never agree with.</para>
+/// <para><b>Apart on the screen.</b> Money is the shop's wherever it is kept, which is the whole reason
+/// an account is a vault — but this screen answers what is where. One of these you can open and count;
+/// the other you read off a statement, and folding them would print a "kasadaki para" a morning count
+/// can never agree with.</para>
 ///
 /// <para>Empty for anyone with a store: an account stands in no branch, so the narrowing that gives a
 /// seller their own drawers drops accounts entirely — which is the visibility the shop asked for.</para>

@@ -132,12 +132,11 @@ internal static class SaleLines
     /// is not a record of anything — it is the arithmetic the seller did in their head, written onto
     /// the fiş.</para>
     ///
-    /// <para><b>What it costs to let one through.</b> The drawer reads the two legs as two trades,
-    /// because that is what a fiş with both of them says. The leg going out is relieved at the
-    /// average the drawer already held; the leg coming back is sealed at today's rate and lifts that
-    /// average by exactly what the first leg booked. The drawer ends where it started, and its
-    /// position reports the difference as a realised gain. Nothing was exchanged and the day reads
-    /// richer.</para>
+    /// <para><b>What it costs to let one through.</b> The drawer and the fiş both read the two legs as
+    /// two trades, because that is what a fiş with both of them says: the drawer's history shows a
+    /// valuable leaving and the same valuable arriving, and the fiş lists it on both sides. The drawer
+    /// ends where it started, and every reader of either is left to work out that nothing was
+    /// exchanged.</para>
     ///
     /// <para><b>Refused rather than netted.</b> Netting would accept the gross form and quietly post
     /// the difference, leaving a fiş whose lines no reader can trace to the drawer's — and being
@@ -146,11 +145,10 @@ internal static class SaleLines
     ///
     /// <para><b>Every tender counts, wherever it settles.</b> Card and transfer lines were exempt once,
     /// on the grounds that they never reach a drawer — true of the çekmece, and never the reason the
-    /// rule exists. What washes is a <i>position</i>, and a position is held per tenant and per
-    /// valuable with no drawer in its key: money at the shop's bank is the same <c>CASH:TRY</c> as money
-    /// in the till and shares one carrying cost with it. So ₺5.000 counted out of the drawer against
-    /// ₺5.000 arriving on a card leaves the shop holding what it held, to the lira, and books earnings
-    /// for it — the banknote-for-banknote wash at a smaller scale, and refused as the same thing.</para>
+    /// rule exists. What washes is the <i>shop's</i> holding: money at the shop's bank is the same
+    /// <c>CASH:TRY</c> as money in the till. So ₺5.000 counted out of the drawer against ₺5.000 arriving
+    /// on a card leaves the shop holding what it held, to the lira — the banknote-for-banknote wash at a
+    /// smaller scale, and refused as the same thing.</para>
     ///
     /// <para><b>What is not a collision:</b> two tenders. The intersection is taken between what the
     /// document <i>gives</i> and what it <i>takes</i>, so a ring paid for half in notes and half on a

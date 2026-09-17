@@ -2413,7 +2413,6 @@
   "vault.manage": "Kasa Yönetimi",
   "vault.manageSubtitle": "Mağazalarınızdaki tüm kasalar",
   "vault.movementRecorded": "Kasa hareketi kaydedildi.",
-  "vault.movementType.CountAdjustment": "Sayım Farkı",
   "vault.movementType.Deposit": "Elden giren",
   "vault.movementType.Expense": "Masraf",
   "vault.movementType.OpeningBalance": "Devir",

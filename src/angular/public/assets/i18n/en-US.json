@@ -2413,7 +2413,6 @@
   "vault.manage": "Vault Management",
   "vault.manageSubtitle": "Every vault across your stores",
   "vault.movementRecorded": "Vault movement recorded.",
-  "vault.movementType.CountAdjustment": "Count Adjustment",
   "vault.movementType.Deposit": "In, by hand",
   "vault.movementType.Expense": "Expense",
   "vault.movementType.OpeningBalance": "Opening Balance",

@@ -80,7 +80,7 @@ public readonly record struct PriceRuling(PriceVerdict Verdict, decimal? Limit)
 /// shoulder.</para>
 ///
 /// <para>Pure arithmetic, no database and no user. Callers supply the two lines and say whether the
-/// person asking is an owner; <c>SaleProfit</c> and <c>VaultPositionMath</c> keep the same shape.</para>
+/// person asking is an owner; <c>SaleProfit</c> keeps the same shape.</para>
 /// </remarks>
 public static class SalePolicy
 {

@@ -158,14 +158,6 @@ export class CollectionDialog {
    * read what it holds — naming no drawer, the bank-transfer case the field's own hint calls out.
    * Gating on `showsRate()` alone would demand a figure from a counter who typed none of it into the
    * write, for a case the field itself says needs no drawer at all.
-   *
-   * <p>Both entry types this gate matters for are now refused outright with a vault named and the
-   * feed down — a <b>Collection</b> writes a `Deposit` and gets `ArrivalNotCosted`, a <b>Payment</b>
-   * writes a `Withdrawal` and gets `DepartureNotPriced`, both 409s. The Payment half used to be the
-   * silent one: the drawer took it unpriced and succeeded, booking a null realized kâr forever with
-   * nothing downstream able to notice, and this gate was what stopped it. It still earns its place
-   * by turning both into a disabled Kaydet rather than a red toast after the fact — and by saying
-   * "with a vault named", since naming no drawer books nothing either way.</p>
    */
   protected readonly rateSatisfied = computed(
     () => !this.showsRate() || this.draft().vaultId === null || this.rateReported(),

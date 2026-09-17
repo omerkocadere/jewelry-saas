@@ -67,10 +67,10 @@ export function isMetalUnit(unit: SettlementUnit): unit is MetalUnit {
 /**
  * True for the money the pricing engine can put a has gram rate against.
  *
- * <p>The client half of `SettlementUnitExtensions.CanBeSealedInHas`. Sterling is the one unit a
- * balance may be carried in that no rate pair covers, so nothing can say what a sterling banknote
- * cost in has — and a drawer refuses an arrival it cannot value. Offering it as a cash valuable
- * only moves that refusal one tap later.</p>
+ * <p>The client half of `SettlementUnitExtensions.CanBeValuedInHas`. Sterling is the one unit a
+ * balance may be carried in that no rate pair covers, so nothing can say what a sterling banknote is
+ * worth in has — and a drawer refuses money it cannot value. Offering it as a cash valuable only
+ * moves that refusal one tap later.</p>
  *
  * <p>A type guard, because narrowing to {@link DisplayCurrency} is what lets a caller hand the unit
  * to the rate feed at all. Named here because a second screen was about to spell the same three-way
@@ -364,14 +364,14 @@ export const CURRENCY_OPTIONS: FlagOption<DisplayCurrency>[] = (
  * The settlement units a drawer can accept — what a bank account may be denominated in.
  *
  * <p><b>Derived from {@link CURRENCY_OPTIONS}, not listed again.</b> The server's rule is
- * `SettlementUnitExtensions.CanBeSealedInHas`, defined as "this unit has a `DisplayCurrency`" — so
- * the sealable units are exactly the display currencies, and restating them by hand is how sterling
- * ended up on a picker whose every submission the validator refused.</p>
+ * `SettlementUnitExtensions.CanBeValuedInHas`, defined as "this unit has a `DisplayCurrency`" — so
+ * the units a drawer can value are exactly the display currencies, and restating them by hand is how
+ * sterling ended up on a picker whose every submission the validator refused.</p>
  *
  * <p>Sterling is absent deliberately: a balance may be <i>carried</i> in it, but `IExchangeRateService`
- * has no pair for it, so nothing can say what it cost in has and it cannot enter a drawer at all.</p>
+ * has no pair for it, so nothing can say what it is worth in has and it cannot enter a drawer at all.</p>
  */
-export const SEALABLE_SETTLEMENT_UNITS: readonly SettlementUnit[] = CURRENCY_OPTIONS.map(
+export const SETTLEMENT_UNITS_VALUED_IN_HAS: readonly SettlementUnit[] = CURRENCY_OPTIONS.map(
   (option) => option.value,
 );
 

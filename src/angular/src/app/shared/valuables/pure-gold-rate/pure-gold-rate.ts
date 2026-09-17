@@ -66,18 +66,11 @@ export function deviationPercent(lastKnown: number | null, entered: number): num
  * so a gold-rate field against a silver residual would be a box that cannot lift the refusal — a
  * screen that looks broken rather than a shop with no silver rate.</p>
  *
- * <p><b>A predicate now, where two bare constants used to be enough.</b> The reasoning was that one
- * more `===` costs a screen less than a second way of asking — true at two, and it stopped being
- * true the moment `Vault.DepartureNotPriced` arrived: a drawer sale during an outage refuses with
- * the one code the POS did not name, and the seller was left on a screen with no rate field and no
- * retry that could ever succeed. The set is what a fourth refusal joins without anybody having to
- * remember the screens that read it.</p>
+ * <p><b>A set behind a predicate, even with one member.</b> Every screen that lifts a rate refusal
+ * asks {@link isRateRefusal} rather than naming the code itself, so a refusal added later joins here
+ * without anybody having to remember the screens that read it.</p>
  */
-export const RATE_REFUSALS: ReadonlySet<string> = new Set([
-  'Vault.ArrivalNotCosted',
-  'Vault.DepartureNotPriced',
-  'ExchangeRate.Query.GoldRateUnavailable',
-]);
+export const RATE_REFUSALS: ReadonlySet<string> = new Set(['ExchangeRate.Query.GoldRateUnavailable']);
 
 /** Whether this failure is one a fresh rate could get past. */
 export function isRateRefusal(code: string | undefined): boolean {

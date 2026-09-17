@@ -17,15 +17,14 @@ namespace KuyumSmart.Application.Assets.GetAssets;
 /// </param>
 /// <remarks>
 /// <para><b>The question this exists for:</b> "mağazada toplam kaç gram altınım var". No screen could
-/// answer it. <c>GetVaultPositionQuery</c> counts only the drawers; <c>GetTenantReportQuery</c> counts
-/// only the shelves; nothing added them, and in a real shop the shelf is the larger half by a wide
-/// margin — thirty grams in the çekmece against two kilos on the racks.</para>
+/// answer it. The Kasa screens count only the drawers; <c>GetTenantReportQuery</c> counts only the
+/// shelves; nothing added them, and in a real shop the shelf is the larger half by a wide margin —
+/// thirty grams in the çekmece against two kilos on the racks.</para>
 ///
 /// <para><b>Never the cost of metal.</b> A piece's cost in has carries its işçilik and the metal inside
 /// it does not, so a screen printing both invites a subtraction that reads as a permanent loss equal to
-/// the shop's own labour. That cost lives on the position screen, where both sides of every subtraction
-/// are metal. Stock priced by the piece is the exception that proves it: a watch holds no metal, so its
-/// cost has nothing here to be subtracted from — see <c>FixedCostStockDto</c>.</para>
+/// the shop's own labour. Stock priced by the piece is the exception that proves it: a watch holds no
+/// metal, so its cost has nothing here to be subtracted from — see <c>FixedCostStockDto</c>.</para>
 ///
 /// <para><b>Admin-only, at the endpoint.</b> The screen answers "how much does the shop hold, across its
 /// branches", which is an owner's question — a seller already reads the drawers they work and the

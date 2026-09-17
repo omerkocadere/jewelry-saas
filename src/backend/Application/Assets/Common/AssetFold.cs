@@ -68,8 +68,8 @@ internal static class AssetFold
     )
     {
         // Cash contributes exactly nothing to either metal figure here, which is what makes the drawer
-        // half the only one the shelf may be added to. The position screen's market total converts cash
-        // at today's gold price and must never reach this addition.
+        // half the only one the shelf may be added to. A has total that converts cash at today's gold
+        // rate must never reach this addition.
         var drawers = VaultHoldings.OfAssets([.. balances.Select(b => (b.Asset, b.Quantity))], coins);
         var carried = VaultHoldings.OfAssets(inTransit, coins);
 

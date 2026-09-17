@@ -2413,7 +2413,6 @@
   "vault.manage": "Kassenverwaltung",
   "vault.manageSubtitle": "Alle Kassen Ihrer Filialen",
   "vault.movementRecorded": "Kassenbewegung erfasst.",
-  "vault.movementType.CountAdjustment": "Zähldifferenz",
   "vault.movementType.Deposit": "Eingang von Hand",
   "vault.movementType.Expense": "Ausgabe",
   "vault.movementType.OpeningBalance": "Anfangsbestand",
