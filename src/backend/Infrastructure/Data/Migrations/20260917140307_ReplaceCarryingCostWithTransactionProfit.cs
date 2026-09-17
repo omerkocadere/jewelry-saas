@@ -32,8 +32,10 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
     /// <item>Headers are built from the movements while the movements still name their source: one per
     /// (tenant, drawer, kind, source) at the earliest of that group's times, one per hand-typed movement,
     /// and one for every fiş on its register drawer where it moved nothing there (paid wholly by card).
-    /// The source pairing is checked first and every step names its own predicate, so nothing relies on a
-    /// constraint the old schema never had. Anything left unlinked stops the migration.</item>
+    /// The source pairing — and that a sourced id names a saved source — is checked first, and every step
+    /// names its own predicate, so nothing relies on a constraint the old schema never had. The one-header-
+    /// per-source index goes on as soon as the movement-built headers exist, so a duplicate stops the
+    /// migration early and the card-only step seeks it. Anything left unlinked stops the migration.</item>
     /// <item>Every existing fiş is marked uncomputed — none carries its legs' has values — and gets the
     /// kind its legs agree on. A fiş whose legs disagree (the old counter allowed it) stays gold, which is
     /// what a fiş with no metal is; its profit is unknown either way.</item>
@@ -162,7 +164,9 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
 
             // ── 4. Transaction headers ────────────────────────────────────────────────────────────────
             // 4a. The pairing every step below relies on: a hand-typed movement names no source, and a
-            //     sourced one names its source. The old schema never enforced it.
+            //     sourced one names a saved source. The old schema never enforced it. A sourced id of zero or
+            //     below — a source posted before it was saved — would put every such movement on a drawer
+            //     under one shared header, so it stops the migration as well.
             Exec(
                 migrationBuilder,
                 """
@@ -171,6 +175,9 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                     WHERE ([SourceKind] = 0 AND [SourceId] IS NOT NULL)
                         OR ([SourceKind] <> 0 AND [SourceId] IS NULL))
                     THROW 50000, 'ReplaceCarryingCostWithTransactionProfit: a vault movement pairs its source kind and source id wrongly.', 1;
+
+                IF EXISTS (SELECT 1 FROM [VaultMovements] WHERE [SourceKind] <> 0 AND [SourceId] <= 0)
+                    THROW 50000, 'ReplaceCarryingCostWithTransactionProfit: a sourced vault movement names no saved source.', 1;
                 """
             );
 
@@ -246,6 +253,17 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                 """
             );
 
+            // One header per source on a drawer, enforced as soon as the movement-built headers exist: a
+            // duplicate fails here rather than after the links, and the card-only step below seeks this index
+            // instead of scanning the headers. The hand-typed headers pass through it too — each carries its
+            // own movement's id under kind 0 until 4f clears it, which the filter then leaves out.
+            migrationBuilder.CreateIndex(
+                name: "IX_VaultTransactions_VaultId_SourceKind_SourceId",
+                table: "VaultTransactions",
+                columns: new[] { "VaultId", "SourceKind", "SourceId" },
+                unique: true,
+                filter: "[SourceId] IS NOT NULL");
+
             // 4e. A header for every fiş on the drawer it was rung on, where it moved nothing there.
             Exec(
                 migrationBuilder,
@@ -315,8 +333,8 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                 name: "SourceKind",
                 table: "VaultMovements");
 
-            // 4h. The header's rule and indexes, the movements' new indexes, and the link as a foreign key. A
-            //     duplicate header or a movement under another drawer's header fails here, loudly.
+            // 4h. The header's rule and remaining indexes, the movements' new indexes, and the link as a foreign
+            //     key. A movement under another drawer's header fails here, loudly.
             migrationBuilder.AddCheckConstraint(
                 name: "CK_VaultTransactions_ManualHasNoSource",
                 table: "VaultTransactions",
@@ -338,13 +356,6 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                 table: "VaultTransactions",
                 columns: new[] { "VaultId", "OccurredAt", "Id" })
                 .Annotation("SqlServer:Include", new[] { "SourceKind", "SourceId", "TenantId" });
-
-            migrationBuilder.CreateIndex(
-                name: "IX_VaultTransactions_VaultId_SourceKind_SourceId",
-                table: "VaultTransactions",
-                columns: new[] { "VaultId", "SourceKind", "SourceId" },
-                unique: true,
-                filter: "[SourceId] IS NOT NULL");
 
             migrationBuilder.CreateIndex(
                 name: "IX_VaultMovements_VaultId_Kind_Currency_Purity_GoldCoinId_OccurredAt_Id",
