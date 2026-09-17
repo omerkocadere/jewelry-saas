@@ -25,7 +25,6 @@ const LINE: VaultCountLineDto = {
   expectedQuantity: 20,
   countedQuantity: null,
   difference: null,
-  pureGoldGrams: 18.32,
 };
 
 const SHEET: VaultCountDto = {

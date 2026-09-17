@@ -66,12 +66,7 @@ public sealed record PureGoldRateQuoteDto(DisplayCurrency Currency, decimal Pric
 /// never seen, and a row that reaches zero is kept — so these rows <i>are</i> the complete set, at one
 /// index seek instead of a DISTINCT over a drawer's whole history.</para>
 /// </remarks>
-public sealed record VaultAssetOptionDto(
-    ValuableRefDto Asset,
-    decimal Quantity,
-    decimal PureGoldGrams,
-    decimal PureSilverGrams
-);
+public sealed record VaultAssetOptionDto(ValuableRefDto Asset, decimal Quantity);
 
 /// <summary>A vault as the admin list and the picker show it.</summary>
 /// <param name="StoreId">Null for a bank account, which stands in no branch.</param>

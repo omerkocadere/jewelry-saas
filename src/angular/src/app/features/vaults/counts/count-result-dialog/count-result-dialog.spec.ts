@@ -37,7 +37,6 @@ function line(
     expectedQuantity: expected,
     countedQuantity: counted,
     difference,
-    pureGoldGrams: 0,
   };
 }
 

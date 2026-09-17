@@ -15,17 +15,12 @@ namespace KuyumSmart.Application.VaultCounts.Common;
 /// while the sheet is open and on an uncounted line. Not the same as counted minus expected: the drawer
 /// can move while the sheet is open. Recorded only — nothing moves the drawer by it.
 /// </param>
-/// <param name="PureGoldGrams">
-/// The fine gold in <see cref="CountedQuantity"/>, or in the expected figure while the line is
-/// uncounted — so the sheet's headline gram total means something before every row is filled in.
-/// </param>
 public sealed record VaultCountLineDto(
     int Id,
     ValuableRefDto Asset,
     decimal ExpectedQuantity,
     decimal? CountedQuantity,
-    decimal? Difference,
-    decimal PureGoldGrams
+    decimal? Difference
 );
 
 /// <summary>A count sheet and every line on it.</summary>
