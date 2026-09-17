@@ -47,8 +47,8 @@ public class ProductCostTests
     {
         var cost = ProductCost.PureGoldOf(Ring());
 
-        // 1,370 × 1,30 — the label figure, and what a realised sale is later measured against.
-        Assert.Equal(1.781m, ProductCost.TargetPureGoldOf(cost, 30.00m));
+        // 1,370 × 1,30 — the label figure.
+        Assert.Equal(1.781m, ProductCost.TargetFineOf(cost!.Value, 30.00m));
     }
 
     [Fact]
@@ -67,6 +67,17 @@ public class ProductCostTests
         // 925 grams of silver are not 925 grams of anything gold. Answering in has here is the mistake
         // that once put a whole silver drawer into the shop's gold position.
         Assert.Null(ProductCost.PureGoldOf(Ring(purity: Karat.Silver925, metal: MetalType.Silver)));
+    }
+
+    [Fact]
+    public void ASilverPiece_IsCostedInHasGumus_WithNoRate()
+    {
+        // 45 g of 925 with 75 milyem of labour: (0,075 + 0,925) × 45 = 45,000 has gümüş — the figure its
+        // fiş counts it at, and nothing gold.
+        var bracelet = Ring(netWeight: 45.00m, workmanship: 0.075m, purity: Karat.Silver925, metal: MetalType.Silver);
+
+        Assert.Equal(45.000m, ProductCost.PureSilverOf(bracelet));
+        Assert.Null(ProductCost.PureSilverOf(Ring()));
     }
 
     [Fact]

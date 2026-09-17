@@ -80,16 +80,27 @@ public static class ProductCost
     /// gold — see <see cref="PureMetal.GoldGrams"/>.</para>
     /// </remarks>
     public static decimal? PureSilverOf(Product product) =>
-        product is
+        PureSilverOf(product.PricingMode, product.MetalType, product.Purity, product.NetWeight, product.Workmanship);
+
+    /// <inheritdoc cref="PureSilverOf(Product)"/>
+    /// <remarks>
+    /// The field-by-field overload, for the read path — the silver twin of
+    /// <see cref="PureGoldOf(PricingMode, MetalType?, Karat?, decimal?, decimal?)"/>, and one body for the
+    /// same reason.
+    /// </remarks>
+    public static decimal? PureSilverOf(
+        PricingMode mode,
+        MetalType? metal,
+        Karat? purity,
+        decimal? netWeight,
+        decimal? workmanship
+    ) =>
+        (mode, metal, purity, netWeight, workmanship) switch
         {
-            PricingMode: PricingMode.GramBased,
-            MetalType: Products.MetalType.Silver,
-            Purity: { } purity,
-            NetWeight: { } netWeight,
-            Workmanship: { } workmanship,
-        }
-            ? ValuationMath.RoundFineGrams(FinenessWithLabour(purity, workmanship) * netWeight)
-            : null;
+            (PricingMode.GramBased, Products.MetalType.Silver, { } p, { } weight, { } labour) =>
+                ValuationMath.RoundFineGrams(FinenessWithLabour(p, labour) * weight),
+            _ => null,
+        };
 
     /// <summary>
     /// What the piece cost in money, at the rate its pricing mode is denominated against.
@@ -118,7 +129,8 @@ public static class ProductCost
         };
 
     /// <summary>
-    /// The fine gold the piece is meant to fetch: <paramref name="pureGoldCost"/> plus the target margin.
+    /// The fine metal the piece is meant to fetch: <paramref name="fineCost"/> plus the target margin, in
+    /// the same metal — has altın for a gold piece, has gümüş for a silver one.
     /// </summary>
     /// <param name="profitMargin">Percentage, as stored on the product — <c>30.00</c> is 30%.</param>
     /// <remarks>
@@ -126,8 +138,8 @@ public static class ProductCost
     /// put through it would come back with a third decimal no price list has, and the mistake would look
     /// right.
     /// </remarks>
-    public static decimal? TargetPureGoldOf(decimal? pureGoldCost, decimal profitMargin) =>
-        pureGoldCost is { } value ? ValuationMath.RoundFineGrams(value * (1 + profitMargin / 100m)) : null;
+    public static decimal TargetFineOf(decimal fineCost, decimal profitMargin) =>
+        ValuationMath.RoundFineGrams(fineCost * (1 + profitMargin / 100m));
 
     /// <summary>
     /// The coefficient a gram of this piece is priced by — its hallmark plus the labour the shop put in.

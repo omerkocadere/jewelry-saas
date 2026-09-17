@@ -148,25 +148,22 @@ public abstract class ProductBaseDto : ISellerUserName
     public DisplayCurrency CurrencyCode { get; set; } = DisplayCurrency.TRY;
 
     /// <summary>
-    /// What the piece cost the shop, in grams of fine gold (has) — <c>(İşçilik + Milyem) × NetGram</c>.
+    /// What the piece cost the shop and what its label is set to fetch, in the has of its own metal.
     /// </summary>
     /// <remarks>
-    /// <para>Not persisted — computed at query time, like <see cref="Price"/>. A gram-based gold piece
-    /// answers this without any rate at all; a silver or fixed-cost piece is converted through its money
-    /// cost at the day's has rate, which is why it can be <c>null</c> when the feed is down.</para>
+    /// <para>Not persisted — computed at query time, like <see cref="Price"/>, and rate-free: the same
+    /// <c>(İşçilik + Milyem) × NetGram</c> the piece's fiş counts it at, so the card never prints a has
+    /// the fiş does not.</para>
     ///
-    /// <para><b>Confidential:</b> derived from <c>Workmanship</c> / <c>FixedCost</c>, so it is nulled
-    /// wherever they are. Publishing it would hand a stranger the cost those fields are redacted to
-    /// protect, one division apart.</para>
+    /// <para><b><c>null</c> for a fixed-cost piece.</b> A watch has no has: its cost is money, in its own
+    /// currency (<see cref="FixedCost"/>), and so is its profit. It used to be divided by the gold rate
+    /// into a has figure, and a silver piece's money cost the same way — gold the shop never owned, and
+    /// the one conversion between registers the profit model rules out.</para>
+    ///
+    /// <para><b>Confidential:</b> derived from <c>Workmanship</c> and the margin, so it is nulled wherever
+    /// they are. Publishing it would hand a stranger the cost those fields are redacted to protect.</para>
     /// </remarks>
-    public decimal? CostPureGoldGrams { get; set; }
-
-    /// <summary>
-    /// What the piece is meant to fetch, in grams of fine gold: <see cref="CostPureGoldGrams"/> plus the
-    /// target margin. The label figure a realised sale is later measured against.
-    /// </summary>
-    /// <remarks><b>Confidential</b>, for the same reason as <see cref="CostPureGoldGrams"/>.</remarks>
-    public decimal? TargetPureGoldGrams { get; set; }
+    public ProductFineCostDto? FineCost { get; set; }
 
     /// <summary>
     /// Alphanumeric short code for public product access via QR codes and share links

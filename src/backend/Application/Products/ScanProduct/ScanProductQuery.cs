@@ -172,7 +172,7 @@ internal sealed class ScanProductQueryHandler(
         // Filled unconditionally, then stripped by ProductConfidentiality once both callers have set
         // the flags it reads. Gating here would read as the tighter rule and be the looser one: this
         // method runs before either caller knows who is asking.
-        ProductEnrichment.EnrichPureGoldCost(dto, dto.ProfitMargin ?? 0, priceCtx);
+        ProductEnrichment.EnrichFineCost(dto, dto.ProfitMargin ?? 0);
         ProductEnrichment.EnrichMetalRateDisplay(dto, priceCtx);
         ProductEnrichment.EnrichCategoryName(dto, localizer);
         ProductEnrichment.EnrichDetailImages(dto, cfSigningService);

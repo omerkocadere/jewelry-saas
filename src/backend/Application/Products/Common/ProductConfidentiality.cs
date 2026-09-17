@@ -50,8 +50,7 @@ public static class ProductConfidentiality
         if (showsCost)
             return;
 
-        dto.CostPureGoldGrams = null;
-        dto.TargetPureGoldGrams = null;
+        dto.FineCost = null;
         dto.Workmanship = null;
         dto.ProfitMargin = null;
         dto.FixedCost = null;

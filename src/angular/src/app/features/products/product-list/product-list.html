@@ -677,17 +677,16 @@
             @if (isColVisible('measurementValue')) {
               <td class="text-right">{{ product.measurementValue ?? '—' }}</td>
             }
-            <!-- What the piece cost, in the unit its cost is actually kept in: has for a weighed
-                 piece, money for a fixed-cost one. The unit is printed on every cell, so the two
-                 never have to be told apart by position. Previously this column showed `fixedCost`
-                 alone and stood empty on every gram-based row — which is all but one of them. -->
+            <!-- What the piece cost, in the unit its cost is actually kept in: has for a gold
+                 piece, has gümüş for a silver one, money for a fixed-cost one — the unit its fiş counts
+                 it in. The unit is printed on every cell, so they never have to be told apart by
+                 position. Previously this column showed `fixedCost` alone and stood empty on every
+                 gram-based row — which is all but one of them. -->
             @if (isColVisible('cost')) {
               <td class="text-right">
-                @if (
-                  product.costPureGoldGrams !== null && product.costPureGoldGrams !== undefined
-                ) {
+                @if (product.fineCost; as fine) {
                   <span class="whitespace-nowrap tabular-nums">
-                    {{ product.costPureGoldGrams | fineGram }} {{ t('sale.hasShort') }}
+                    {{ fine.cost | fine: fine.unit }}
                   </span>
                 } @else if (product.fixedCost !== null && product.fixedCost !== undefined) {
                   <span class="whitespace-nowrap tabular-nums">{{

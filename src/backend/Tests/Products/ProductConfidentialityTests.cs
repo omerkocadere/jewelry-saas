@@ -1,6 +1,7 @@
 using System.Reflection;
 using KuyumSmart.Application.Products.Common;
 using KuyumSmart.Domain.Products;
+using KuyumSmart.Domain.Valuables;
 
 namespace KuyumSmart.Tests.Products;
 
@@ -29,8 +30,7 @@ public class ProductConfidentialityTests
             NetWeight = 2.00m,
             Workmanship = 0.100m,
             ProfitMargin = 30m,
-            CostPureGoldGrams = 1.370m,
-            TargetPureGoldGrams = 1.781m,
+            FineCost = new ProductFineCostDto(SettlementUnit.PureGoldGram, Cost: 1.370m, Target: 1.781m),
         };
 
     [Fact]
@@ -40,8 +40,7 @@ public class ProductConfidentialityTests
 
         ProductConfidentiality.Redact(dto, showsCost: false);
 
-        Assert.Null(dto.CostPureGoldGrams);
-        Assert.Null(dto.TargetPureGoldGrams);
+        Assert.Null(dto.FineCost);
         Assert.Null(dto.Workmanship);
         Assert.Null(dto.ProfitMargin);
         Assert.Null(dto.FixedCost);
@@ -69,8 +68,7 @@ public class ProductConfidentialityTests
 
         ProductConfidentiality.Redact(dto, showsCost: true);
 
-        Assert.Equal(1.370m, dto.CostPureGoldGrams);
-        Assert.Equal(1.781m, dto.TargetPureGoldGrams);
+        Assert.Equal(new ProductFineCostDto(SettlementUnit.PureGoldGram, 1.370m, 1.781m), dto.FineCost);
         Assert.Equal(0.100m, dto.Workmanship);
         Assert.Equal(30m, dto.ProfitMargin);
     }

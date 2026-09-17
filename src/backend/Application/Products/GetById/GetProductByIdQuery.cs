@@ -52,7 +52,7 @@ internal sealed class GetProductByIdQueryHandler(
             product.ProfitMargin ?? 0,
             priceCtx
         );
-        ProductEnrichment.EnrichPureGoldCost(product, product.ProfitMargin ?? 0, priceCtx);
+        ProductEnrichment.EnrichFineCost(product, product.ProfitMargin ?? 0);
         ProductEnrichment.EnrichMetalRateDisplay(product, priceCtx);
         ProductEnrichment.EnrichCategoryName(product, localizer);
         ProductEnrichment.EnrichDetailImages(product, cfSigningService);

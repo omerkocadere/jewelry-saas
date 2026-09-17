@@ -1,5 +1,4 @@
 using KuyumSmart.Application.Common.Models;
-using KuyumSmart.Domain.ExchangeRates;
 using KuyumSmart.Domain.Products;
 using KuyumSmart.Domain.Valuables;
 
@@ -66,39 +65,35 @@ public static class ProductEnrichment
         );
 
     /// <summary>
-    /// Fills <see cref="ProductBaseDto.CostPureGoldGrams"/> and
-    /// <see cref="ProductBaseDto.TargetPureGoldGrams"/>.
+    /// Fills <see cref="ProductBaseDto.FineCost"/>: a gram-based piece's cost and target in the has of its
+    /// own metal.
     /// </summary>
     /// <remarks>
-    /// <para><b>Two routes, and the short one is exact.</b> A gram-based gold piece is costed straight
-    /// from its own milyem — <c>(0.100 + 0.585) × 2.00 = 1.370</c> — with no rate in the expression at
-    /// all. Everything else (silver, fixed cost) has a money cost and no intrinsic has weight, so it
-    /// crosses at the day's has rate and comes back <c>null</c> while the feed is down.</para>
+    /// <para><b>One route, rate-free, the fiş's own.</b> A gold piece is costed straight from its milyem —
+    /// <c>(0.100 + 0.585) × 2.00 = 1.370</c> has — and a silver one the same way in has gümüş. A
+    /// fixed-cost piece gets nothing: it has no has, and dividing its money cost (or a silver piece's) by
+    /// the gold rate printed gold the shop never owned, a has no fiş would ever count.</para>
     ///
-    /// <para>Routing gold through the money bridge too would have been one line shorter and wrong in a
-    /// way nothing catches: the gram rate a gold piece is priced off <i>is</i> the has rate, so the
-    /// bridge multiplies and divides by the same number and pays two roundings for the privilege.</para>
-    /// </remarks>
-    /// <remarks>
-    /// Fills unconditionally. Who may read the result is <see cref="ProductConfidentiality"/>'s
+    /// <para>Fills unconditionally. Who may read the result is <see cref="ProductConfidentiality"/>'s
     /// question and is asked once, after every enrichment: the price calculation needs the margin
     /// whether or not the caller may see it, and a gate here would be the third place the same rule
-    /// was written — which is how the scan path came to answer it differently from the other two.
+    /// was written — which is how the scan path came to answer it differently from the other two.</para>
     /// </remarks>
-    public static void EnrichPureGoldCost(ProductBaseDto dto, decimal profitMargin, PriceCalculationContext ctx)
-    {
-        dto.CostPureGoldGrams =
-            ProductCost.PureGoldOf(dto.PricingMode, dto.MetalType, dto.Purity, dto.NetWeight, dto.Workmanship)
-            ?? PureGoldFromMoney(dto, ctx);
-
-        dto.TargetPureGoldGrams = ProductCost.TargetPureGoldOf(dto.CostPureGoldGrams, profitMargin);
-    }
-
-    /// <summary>The money cost expressed in has, for the pieces that carry no fine gold of their own.</summary>
-    private static decimal? PureGoldFromMoney(ProductBaseDto dto, PriceCalculationContext ctx) =>
-        CostOf(dto, ctx) is { } money && ctx.Gold?.Price is > 0m and { } hasRate
-            ? ValuationMath.FineGramsOf(money, hasRate)
+    public static void EnrichFineCost(ProductBaseDto dto, decimal profitMargin) =>
+        dto.FineCost = FineCostOf(dto) is (var unit, var cost)
+            ? new ProductFineCostDto(unit, cost, ProductCost.TargetFineOf(cost, profitMargin))
             : null;
+
+    private static (SettlementUnit Unit, decimal Cost)? FineCostOf(ProductBaseDto dto) =>
+        (
+            ProductCost.PureGoldOf(dto.PricingMode, dto.MetalType, dto.Purity, dto.NetWeight, dto.Workmanship),
+            ProductCost.PureSilverOf(dto.PricingMode, dto.MetalType, dto.Purity, dto.NetWeight, dto.Workmanship)
+        ) switch
+        {
+            ({ } gold, _) => (SettlementUnit.PureGoldGram, gold),
+            (_, { } silver) => (SettlementUnit.PureSilverGram, silver),
+            _ => null,
+        };
 
     /// <summary>The rate this product's pricing mode is denominated against.</summary>
     private static decimal? RateFor(ProductBaseDto product, PriceCalculationContext ctx) =>

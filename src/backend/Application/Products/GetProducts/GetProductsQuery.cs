@@ -168,7 +168,7 @@ internal sealed class GetProductsQueryHandler(
         foreach (var dto in paginatedProducts.Items)
         {
             (dto.Price, dto.CurrencyCode) = ProductEnrichment.CalculatePrice(dto, dto.ProfitMargin ?? 0, priceCtx);
-            ProductEnrichment.EnrichPureGoldCost(dto, dto.ProfitMargin ?? 0, priceCtx);
+            ProductEnrichment.EnrichFineCost(dto, dto.ProfitMargin ?? 0);
             ProductEnrichment.EnrichCategoryName(dto, localizer);
             ProductConfidentiality.Redact(dto, showsCost);
 

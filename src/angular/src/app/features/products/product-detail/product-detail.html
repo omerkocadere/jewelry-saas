@@ -582,7 +582,8 @@
     }
   </div>
 
-  <!-- What it cost us and what the label was set to earn, in has. The server withholds it from
+  <!-- What it cost us and what the label was set to earn, in the has of the piece's own metal (none
+       for a fixed-cost piece, whose cost is money). The server withholds it from
        anyone but an owner, so this draws nothing at all for a seller; for an owner it stays covered
        until the price is held, because a customer at the counter can read this screen.
        Unmounted rather than faded: an element kept in the DOM at zero opacity reserves its space, so
@@ -591,11 +592,10 @@
   <!-- The cost has to be there as well as asked for. Without it a seller's press mounted an empty
        host — no data, but a box appearing where none did before, which is the hint the whole gesture
        exists to withhold. Their press now does nothing at all. -->
-  @if (peeking() && p.costPureGoldGrams !== null && p.costPureGoldGrams !== undefined) {
+  @if (peeking() && p.fineCost) {
     <app-product-has-figures
-      [cost]="p.costPureGoldGrams"
+      [figures]="p.fineCost"
       [metal]="fineMetalGrams()"
-      [target]="p.targetPureGoldGrams"
       [price]="p.price"
       [currency]="p.currencyCode"
     />

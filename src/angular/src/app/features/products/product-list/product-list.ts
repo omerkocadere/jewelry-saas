@@ -34,7 +34,7 @@ import { ProductDetail } from '@features/products/product-detail/product-detail'
 import { ProductLabelDialog } from '@features/products/product-list/product-label-dialog/product-label-dialog';
 import { TransferCreateDialog } from '@features/transfers/transfer-create-dialog/transfer-create-dialog';
 import { SIGNAL_FORM } from '@shared/forms';
-import { currencySymbol, FineGramPipe, GramPipe, SettlementPipe } from '@shared/money';
+import { currencySymbol, FinePipe, GramPipe, SettlementPipe } from '@shared/money';
 import {
   EmptyState,
   FilterPanel,
@@ -135,7 +135,7 @@ type ProductCriteria = Criteria<ReturnType<typeof defaultFilters>>;
     GuideDrawer,
     SettlementPipe,
     GramPipe,
-    FineGramPipe,
+    FinePipe,
     DatePipe,
     SIGNAL_FORM,
     // Still needed outside the filter form: the column-visibility p-select binds `[ngModel]`.

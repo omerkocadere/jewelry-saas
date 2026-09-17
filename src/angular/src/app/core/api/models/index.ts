@@ -223,6 +223,7 @@ export * from './pricingMode';
 export * from './problemDetails';
 export * from './problemDetailsLossesItem';
 export * from './productDto';
+export * from './productFineCostDto';
 export * from './productImageDto';
 export * from './productSearchDto';
 export * from './productState';
