@@ -24,6 +24,15 @@ namespace KuyumSmart.Domain.Vaults;
 /// reversals into the same header days afterwards, and the block stays where the sale happened. That is
 /// also why the lines keep their own times.</para>
 ///
+/// <para><b>So the header is not always the earliest of its lines.</b> It is set once, from the first
+/// line written into it, and a line written later with an <i>earlier</i> time leaves it as it is. Undo
+/// lines are dated when the undo happens, so this needs a transaction dated ahead of the day it was
+/// entered — neither a fiş nor a transfer refuses a future date. A fiş rung up today for tomorrow and
+/// cancelled today, or a transfer dated tomorrow and refused or taken back today, gets undo lines dated
+/// today, before its header. The history keeps listing it at the date it was given, and a date filter
+/// over today still finds it, by those lines. That is deliberate: moving the header would move a
+/// transaction the jeweler dated.</para>
+///
 /// <para>Opened through <c>VaultPosting.EnsureTransactionAsync</c>, which finds the header a source
 /// already has on the drawer before it opens another.</para>
 /// </remarks>
