@@ -21,17 +21,18 @@ import { VaultAssets, vaultIsEmpty } from './vault-assets/vault-assets';
 /**
  * ⭐ "Mağazada toplam kaç gram altınım var" — the question no screen could answer.
  *
- * <p><b>Two halves that had never met.</b> The position screen counted the drawers; the dashboard
- * counted the shelves; nothing added them. In a real shop the shelf is the larger half by a wide
+ * <p><b>Two halves that had never met.</b> Kasam counted the drawers; the dashboard counted the
+ * shelves; nothing added them. In a real shop the shelf is the larger half by a wide
  * margin — thirty grams in the çekmece against two kilos on the racks — so a jeweler reading either
  * one was reading a fraction and had no way to know it.</p>
  *
  * <p><b>No cost against metal, and that is the design rather than an omission.</b> A piece's cost in
  * has carries its işçilik and the metal inside it does not: the ring in the fixture cost 5,131 has and
  * holds 4,626. Printing both invites the subtraction, and the subtraction is a permanent fake loss
- * equal to the shop's own labour on every piece it has ever made. That cost lives on Kasa Pozisyonu,
- * where both sides of every subtraction are metal. Stock priced by the piece carries its own cost here
- * and may: it holds no metal, so nothing on this screen could be subtracted from it.</p>
+ * equal to the shop's own labour on every piece it has ever made. The card's has is what a fiş counts
+ * when the piece is sold, and the profit is worked out there; this screen answers only what metal the
+ * shop physically holds. Stock priced by the piece carries its own cost here and may: it holds no
+ * metal, so nothing on this screen could be subtracted from it.</p>
  *
  * <p><b>An owner's screen, enforced at the endpoint.</b> "How much does the shop hold, across its
  * branches" is not a counter question — a seller reads the drawers they work under Kasalarım and their
@@ -39,9 +40,9 @@ import { VaultAssets, vaultIsEmpty } from './vault-assets/vault-assets';
  * times the gram rate the counter already reads is one multiplication, so that argument was thin even
  * before fixed-cost stock brought its cost onto the screen.</p>
  *
- * <p><b>The drawer half is metal-only, never the position's "bugünkü değer".</b> That total converts
- * cash at today's gold price, so adding shelf metal to it would print a figure that is part gold and
- * part money under a heading reading "elimdeki altın". See <c>AssetsDto</c> for the full list of sums
+ * <p><b>The drawer half is metal-only, never the Kasa screen's has total.</b> That total converts cash
+ * at today's gold rate, so adding shelf metal to it would print a figure that is part gold and part
+ * money under a heading reading "elimdeki altın". See <c>AssetsDto</c> for the full list of sums
  * this screen refuses to make.</p>
  *
  * <p>375 px: the three-line answer first, then the two sections that explain it. One column, widening

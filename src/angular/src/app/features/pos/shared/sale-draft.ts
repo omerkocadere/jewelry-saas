@@ -239,10 +239,9 @@ export class SaleDraft {
    *
    * <p><b>A trade gives one thing and takes another.</b> A counter that owes the customer 5.000
    * hands over 5.000; it never counts out 70.000 and takes 65.000 back. Written both ways the fiş
-   * describes two trades rather than one, and the drawer prices them as such: the leg going out is
-   * relieved at the average it already held, the leg coming back is sealed at today's rate and lifts
-   * that average by exactly what the first leg booked. The drawer ends where it started and the fiş
-   * reports the difference as earnings, which reaches the profit report.</p>
+   * describes two trades rather than one: the drawer's history shows the valuable leaving and the
+   * same valuable arriving, the fiş lists it on both sides, and every reader of either is left to work
+   * out that nothing was exchanged.</p>
    *
    * <p><b>Refused rather than folded, and this is the one place that decision shows.</b>
    * {@link coalesce} already folds a repeated row into one figure, and folding across the two sides
@@ -253,9 +252,9 @@ export class SaleDraft {
    *
    * <p><b>Every tender counts, wherever it settles.</b> Card and transfer rows were left out once, on
    * the grounds that they never reach a drawer — true of the çekmece, and never the reason. What
-   * washes is a position, and a position is held per valuable with no drawer in its key, so money at
-   * the shop's bank is the same `CASH:TRY` as money in the till. 5.000 counted out against 5.000
-   * arriving on a card leaves the shop holding what it held and books earnings for it.</p>
+   * washes is the <i>shop's</i> holding: money at the shop's bank is the same `CASH:TRY` as money in
+   * the till, so 5.000 counted out against 5.000 arriving on a card leaves the shop holding exactly
+   * what it held.</p>
    *
    * <p><b>Two tenders never collide with each other</b>, because the comparison runs between what the
    * basket gives and what it takes — a ring paid half in notes and half on a card has nothing on the

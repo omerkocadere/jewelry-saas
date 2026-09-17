@@ -198,7 +198,7 @@ function toLegRow(leg: LegDto, context: LegRowContext): LegRow {
         ? null
         : `${money(leg.unitPrice)}${perUnit(leg.asset, context)}`,
     cardNotes: cardNotesOf(leg, money, context),
-    // Only when the counter agreed something other than the book value. Equal figures printed twice
+    // Only when the counter agreed something other than the shop's standard. Equal figures printed twice
     // say nothing, and cash in the shop's own money is always equal.
     standardNote:
       leg.standardAmount !== null && leg.standardAmount !== leg.amount

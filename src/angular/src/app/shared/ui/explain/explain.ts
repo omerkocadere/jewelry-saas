@@ -20,7 +20,7 @@ import { Popover } from 'primeng/popover';
  *
  * @example
  * ```html
- * Ortalama maliyet 7.000,00 ₺ <app-explain key="vaultPosition.help.average" />
+ * Kalan birimi <app-explain key="sale.help.residualUnit" />
  * ```
  */
 @Component({

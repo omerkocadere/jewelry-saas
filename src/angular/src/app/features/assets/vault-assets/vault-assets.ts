@@ -14,7 +14,7 @@ import { Card } from 'primeng/card';
  * glyph, so they are one projection and one template. They had been two copies of nineteen lines of
  * markup calling `namer.label()`, `namer.quantity()`, `icon()` and `tone()` from the template — four
  * calls per row, each re-run on every change-detection pass for figures that only move when the
- * payload does. `vault-position.ts` records the same fix and the reason for it.</p>
+ * payload does.</p>
  */
 interface AssetRow {
   readonly key: string;

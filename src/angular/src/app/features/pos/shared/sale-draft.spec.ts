@@ -732,10 +732,10 @@ describe('what a card tender settles', () => {
 /**
  * What a fiş may not be: a document that gives and takes the same thing.
  *
- * <p>₺1.000 out and ₺1.000 back leaves the drawer exactly where it started and books 0,012 Has of
- * earnings in its position — the leg going out relieved at the average, the leg coming back lifting
- * that same average — so a shop could read a better day out of a transaction that never happened. The
- * server holds the same rule; this one only spares the seller a refusal after the basket is built.</p>
+ * <p>₺1.000 out and ₺1.000 back leaves the drawer exactly where it started while the fiş and the
+ * drawer's history each show two trades — a record nobody can read without working out that nothing
+ * was exchanged. The server holds the same rule; this one only spares the seller a refusal after the
+ * basket is built.</p>
  */
 describe('SaleDraft givenAndTaken', () => {
   const draft = () => new SaleDraft(signal<DisplayCurrency>('TRY').asReadonly(), () => []);
@@ -801,8 +801,8 @@ describe('SaleDraft givenAndTaken', () => {
 
   /**
    * A card settles at a bank rather than in the çekmece, but the shop's bank money and its till money
-   * are one position with one carrying cost — so cash out against a card in is the same wash as cash
-   * out against cash in, and is refused as one.
+   * are one holding — so cash out against a card in is the same wash as cash out against cash in, and
+   * is refused as one.
    */
   it.each(['CreditCard', 'BankTransfer'] as const)(
     'catches a %s tender against cash paid out',
