@@ -11,14 +11,32 @@ public sealed class VaultMovementConfiguration : IEntityTypeConfiguration<VaultM
         builder.Property(m => m.Description).HasMaxLength(500);
         builder.Property(m => m.ActorFullName).HasMaxLength(200);
 
-        // A drawer's history is "this drawer, newest first" — the one query this table exists to serve.
-        // Id is in the key and the four discriminators ride along because the running balance now
-        // sums *every* valuable newer than a page in one grouped read, where it used to take one
-        // scalar for the single valuable a filter had named. That read seeks the drawer and ranges on
-        // the date — zero rows on an unfiltered first page, since nothing is newer than the top row —
-        // and the included columns are what keep it from leaving the index to find out which valuable
-        // each row moved. The asset index below cannot serve it: its date column sits behind four
-        // unconstrained ones, so the range degrades into a scan of everything the drawer ever did.
+        // A drawer's history, a transaction at a time — the read this table exists to serve. The key
+        // is the page query's GROUP BY in order, so the drawer is one seek and every group arrives
+        // already sorted with its earliest movement first; a filter's semi-join seeks the same key per
+        // group. The includes are every column a filter or the tenant filter reads, so neither side
+        // leaves the index to find out what a movement was. See TransactionKeys.
+        builder
+            .HasIndex(m => new
+            {
+                m.VaultId,
+                m.SourceKind,
+                m.SourceId,
+                m.OccurredAt,
+            })
+            .IncludeProperties(m => new
+            {
+                m.MovementType,
+                m.Kind,
+                m.Currency,
+                m.Purity,
+                m.GoldCoinId,
+                m.TenantId,
+            });
+
+        // A drawer's movements by date: the Kasa card's "last moved" clock, and the hand-typed rows of
+        // an unfiltered history, which the page query reads newest first and which carry no source.
+        // Slim on purpose — the transaction read above carries the valuable columns.
         builder
             .HasIndex(m => new
             {
@@ -26,14 +44,7 @@ public sealed class VaultMovementConfiguration : IEntityTypeConfiguration<VaultM
                 m.OccurredAt,
                 m.Id,
             })
-            .IncludeProperties(m => new
-            {
-                m.Kind,
-                m.Currency,
-                m.Purity,
-                m.GoldCoinId,
-                m.Quantity,
-            });
+            .IncludeProperties(m => new { m.SourceId, m.TenantId });
 
         // Cancelling a document has to find the movements it produced, to reverse them.
         builder
@@ -45,13 +56,9 @@ public sealed class VaultMovementConfiguration : IEntityTypeConfiguration<VaultM
             })
             .HasFilter("[SourceId] IS NOT NULL");
 
-        // "This drawer, this valuable, newest first" — the history screen's asset filter and the
-        // running balance's scalar. The (VaultId, OccurredAt) index above cannot serve it: it seeks
-        // the drawer and ranges on the date, so the four discriminator columns become a key lookup
-        // per row, and the scalar behind a late page would do one for every movement the drawer has
-        // ever seen. Quantity is included so the SUM never leaves the index; Id is in the key because
-        // it breaks the tie between two movements that share a second, which every multi-line fiş
-        // produces and which the balance walk depends on.
+        // "This drawer, this valuable" — the history's asset filter. It seeks the valuable and ranges
+        // on the date, and hands the transaction read the source of each match without a lookup, so a
+        // filter on a rarely-moved valuable costs its own few rows rather than the drawer's history.
         builder
             .HasIndex(m => new
             {
@@ -63,7 +70,13 @@ public sealed class VaultMovementConfiguration : IEntityTypeConfiguration<VaultM
                 m.OccurredAt,
                 m.Id,
             })
-            .IncludeProperties(m => m.Quantity);
+            .IncludeProperties(m => new
+            {
+                m.SourceKind,
+                m.SourceId,
+                m.MovementType,
+                m.TenantId,
+            });
 
         builder
             .HasOne<Vault>()

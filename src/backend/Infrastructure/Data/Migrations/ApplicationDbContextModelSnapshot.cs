@@ -2061,6 +2061,8 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
 
                     b.HasIndex("VaultId", "OccurredAt");
 
+                    SqlServerIndexBuilderExtensions.IncludeProperties(b.HasIndex("VaultId", "OccurredAt"), new[] { "TenantId" });
+
                     b.ToTable("SaleDocuments");
                 });
 
@@ -3240,11 +3242,15 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
 
                     b.HasIndex("VaultId", "OccurredAt", "Id");
 
-                    SqlServerIndexBuilderExtensions.IncludeProperties(b.HasIndex("VaultId", "OccurredAt", "Id"), new[] { "Kind", "Currency", "Purity", "GoldCoinId", "Quantity" });
+                    SqlServerIndexBuilderExtensions.IncludeProperties(b.HasIndex("VaultId", "OccurredAt", "Id"), new[] { "SourceId", "TenantId" });
+
+                    b.HasIndex("VaultId", "SourceKind", "SourceId", "OccurredAt");
+
+                    SqlServerIndexBuilderExtensions.IncludeProperties(b.HasIndex("VaultId", "SourceKind", "SourceId", "OccurredAt"), new[] { "MovementType", "Kind", "Currency", "Purity", "GoldCoinId", "TenantId" });
 
                     b.HasIndex("VaultId", "Kind", "Currency", "Purity", "GoldCoinId", "OccurredAt", "Id");
 
-                    SqlServerIndexBuilderExtensions.IncludeProperties(b.HasIndex("VaultId", "Kind", "Currency", "Purity", "GoldCoinId", "OccurredAt", "Id"), new[] { "Quantity" });
+                    SqlServerIndexBuilderExtensions.IncludeProperties(b.HasIndex("VaultId", "Kind", "Currency", "Purity", "GoldCoinId", "OccurredAt", "Id"), new[] { "SourceKind", "SourceId", "MovementType", "TenantId" });
 
                     b.ToTable("VaultMovements");
                 });

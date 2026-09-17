@@ -82,9 +82,11 @@ public sealed class SaleDocumentConfiguration : IEntityTypeConfiguration<SaleDoc
         // "What has this customer bought" — the 360 screen's sales tab.
         builder.HasIndex(d => new { d.TenantId, d.CustomerId }).HasFilter("[CustomerId] IS NOT NULL");
 
-        // The day's takings for one drawer, broken down by tender. Cards and transfers never reach a
-        // VaultMovement, so this index is the only way to that number.
-        builder.HasIndex(d => new { d.VaultId, d.OccurredAt });
+        // The fişler rung on one drawer: the day's takings by tender, and the drawer's history, which
+        // lists a fiş paid wholly by card although nothing of it moved there. TenantId rides along for
+        // the tenant filter — without it the history's read intersects this with a scan of another
+        // index to find out whose each fiş is.
+        builder.HasIndex(d => new { d.VaultId, d.OccurredAt }).IncludeProperties(d => d.TenantId);
 
         builder.Property(d => d.RowVersion).IsRowVersion();
 
