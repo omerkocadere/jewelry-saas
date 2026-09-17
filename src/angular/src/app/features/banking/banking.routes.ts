@@ -1,4 +1,5 @@
 import type { Routes } from '@angular/router';
+import { recordIdParam } from '@shared/routing/record-id';
 
 /**
  * The bank's own corner of the app.
@@ -10,7 +11,7 @@ import type { Routes } from '@angular/router';
  * asked outright what the one had to do with the other. So the model keeps one entity and the app
  * keeps two words.</p>
  *
- * <p><b>No guard here, and that is deliberate.</b> `adminGuard` rides the parent in `app.routes.ts`,
+ * <p><b>No role guard here, and that is deliberate.</b> `adminGuard` rides the parent in `app.routes.ts`,
  * where every other admin-only area declares it; the real boundary is each endpoint's own policy —
  * `/api/BankAccounts/balances` is behind `TenantAdminPolicy` and an account's ledger is narrowed by
  * `VaultAccess`, which no route guard could answer for.</p>
@@ -30,6 +31,7 @@ export const bankingRoutes: Routes = [
     // routes: a vault's history is a vault's history, and what differs is the word over it and where
     // "back" goes. `/my-vault/:id` keeps the drawers.
     path: 'accounts/:id',
+    canMatch: [recordIdParam()],
     loadComponent: () =>
       import('@features/vaults/vault-movements/vault-movements').then((m) => m.VaultMovements),
     title: 'bankMovements',

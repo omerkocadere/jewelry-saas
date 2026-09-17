@@ -1,5 +1,6 @@
 import type { Routes } from '@angular/router';
 import { adminGuard } from '@core/auth/admin.guard';
+import { recordIdParam } from '@shared/routing/record-id';
 
 /**
  * No barrel import anywhere in this file. A lazy `*.routes.ts` that pulls one drags the barrel's
@@ -34,6 +35,7 @@ export const vaultsRoutes: Routes = [
   },
   {
     path: 'transfers/:id',
+    canMatch: [recordIdParam()],
     loadComponent: () =>
       import('./transfers/transfer-detail/transfer-detail').then((m) => m.TransferDetail),
     title: 'vaultTransfer',
@@ -45,6 +47,7 @@ export const vaultsRoutes: Routes = [
   },
   {
     path: ':id',
+    canMatch: [recordIdParam()],
     loadComponent: () => import('./vault-movements/vault-movements').then((m) => m.VaultMovements),
     title: 'vaultMovements',
   },
