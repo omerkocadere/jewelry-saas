@@ -27,6 +27,10 @@ namespace KuyumSmart.Application.Vaults.RecordMovement;
 /// <para><b>A quantity and nothing else.</b> None of these is a trade, so none of them earns or loses
 /// anything; there is no price to record and no rate to ask for. It is also how an admin corrects a
 /// shortage a count found — see <c>VaultCount</c>.</para>
+///
+/// <para><b>Returns the transaction's id</b> — a hand-typed movement is a transaction of its own — which
+/// is the <c>Id</c> the drawer's history lists it under and the id its number is made of
+/// (<c>M{id}</c>). The movement's own id appears nowhere a jeweler reads.</para>
 /// </remarks>
 public sealed record RecordVaultMovementCommand(
     int VaultId,
@@ -112,6 +116,6 @@ internal sealed class RecordVaultMovementCommandHandler(
             return Result.Failure<int>(VaultErrors.BalanceChanged);
         }
 
-        return Result.Success(movement.Id);
+        return Result.Success(transaction.Id);
     }
 }

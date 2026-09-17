@@ -135,10 +135,9 @@ public sealed class Vaults : IEndpointGroup
     {
         var result = await sender.Send(command with { VaultId = vaultId });
 
-        return result.Match(
-            id => Results.Created($"/api/Vaults/{vaultId}/movements/{id}", id),
-            CustomResults.Problem
-        );
+        // The body is the transaction the history now lists. No Location: a transaction is read as a
+        // row of its drawer's history, not at an address of its own.
+        return result.Match(id => Results.Created((string?)null, id), CustomResults.Problem);
     }
 
     [EndpointSummary("Every drawer in the tenant")]
