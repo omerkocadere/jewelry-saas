@@ -203,10 +203,11 @@ describe('SaleDraft vault selection', () => {
     storeId: 1,
     storeName: 'Store',
     isActive: true,
-    balances: [],
-    cashByCurrency: [],
-    totalPureGoldGrams: 0,
-    totalPureSilverGrams: 0,
+    holdings: [],
+    totalPureGold: 0,
+    totalPureSilver: 0,
+    isTotalComplete: true,
+    rates: [],
     lastMovementAt: null,
   });
 

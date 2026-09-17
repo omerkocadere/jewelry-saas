@@ -5,11 +5,11 @@
  * KuyumSmart Jewelry Management System API - Comprehensive endpoints for product management, inventory tracking, and business operations
  * OpenAPI spec version: v1
  */
-import type { ValuableRefDto } from './valuableRefDto';
+import type { DisplayCurrency } from './displayCurrency';
 
-export interface VaultBalanceDto {
-  asset: ValuableRefDto;
-  quantity: number;
-  pureGoldGrams: number;
-  pureSilverGrams: number;
+export interface PureGoldRateQuoteDto {
+  currency: DisplayCurrency;
+  price: number;
+  /** @nullable */
+  asOf: string | null;
 }

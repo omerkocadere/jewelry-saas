@@ -1,91 +1,111 @@
-@if (vault(); as drawer) {
-  <!-- ── The headline. The number the jeweler came for. ──
-       Largest thing here and above the detail; the rows below explain it. -->
-  @if (showTotal()) {
-    <div class="bg-highlight rounded-border flex items-baseline justify-between gap-2 px-3 py-2">
-      <span class="text-muted-color text-sm">{{ t('vault.totalPureGold') }}</span>
-      <span class="text-xl font-semibold tabular-nums">
-        {{ drawer.totalPureGoldGrams | fineGram }} {{ t('sale.hasShort') }}
-      </span>
+@if (view(); as contents) {
+  <!-- ── The headline: what the drawer is worth in has ──
+       The number the jeweler came for, so it is the largest thing on the card and sits above the
+       rows that explain it. Silver beside it and never added to it — the two metals share no rate.
+       `flex-wrap`, so on a phone the silver figure drops under the gold one rather than squeezing it. -->
+  <dl class="flex flex-wrap items-end gap-x-8 gap-y-3">
+    <div>
+      <dt class="text-muted-color text-sm">{{ t('vault.totalPureGold') }}</dt>
+      <dd class="mt-1 flex items-baseline gap-1.5">
+        <span class="text-3xl leading-none font-semibold tabular-nums">
+          {{ contents.totalPureGold | fineGram }}
+        </span>
+        <span class="text-muted-color text-sm">{{ t(unitKey('PureGoldGram')) }}</span>
+      </dd>
+    </div>
+
+    @if (contents.totalPureSilver !== null) {
+      <div>
+        <dt class="text-muted-color text-sm">{{ t('vault.totalPureSilver') }}</dt>
+        <dd class="mt-1 flex items-baseline gap-1.5">
+          <span class="text-xl leading-none font-semibold tabular-nums">
+            {{ contents.totalPureSilver | fineGram }}
+          </span>
+          <span class="text-muted-color text-sm">{{ t(unitKey('PureSilverGram')) }}</span>
+        </dd>
+      </div>
+    }
+  </dl>
+
+  <!-- A row the server could not value is left out of the total. Said here, beside the figure it
+       qualifies, so a short total is never read as the whole drawer. -->
+  @if (!contents.isComplete) {
+    <p-message severity="warn" size="small" variant="simple" icon="pi pi-exclamation-triangle">
+      {{ t('vault.totalIncomplete') }}
+    </p-message>
+  }
+
+  @if (contents.isEmpty) {
+    <p class="text-muted-color py-2 text-center text-sm">{{ t('vault.empty') }}</p>
+  } @else {
+    <!-- ── One grid over the whole list, not one per row ──
+         Only a shared grid puts the has figures under each other; each column is as wide as its
+         longest row and no wider. `contents` on the row puts its cells into this grid.
+
+         Sized by the container, not the viewport: the same list sits in a phone-wide card, a
+         three-up desktop card and the counter's side panel. Narrow, the quantity stacks under the
+         name so the name keeps its room; from `@md` the wrapper turns into `contents` and the
+         quantity takes a column of its own.
+
+         Every row renders all its cells, empty where it has nothing to say — a missing cell would
+         slide every column of every row below it one place to the left. -->
+    <div class="border-surface @container border-t pt-3">
+      <ul
+        class="grid grid-cols-[auto_minmax(0,1fr)_auto_auto] items-baseline gap-x-2 gap-y-3 text-sm @md:grid-cols-[auto_minmax(0,1fr)_auto_auto_auto] @md:gap-y-2"
+      >
+        @for (row of contents.rows; track row.asset.assetKey) {
+          <li class="contents">
+            <i
+              class="pi {{ icon(row.asset.kind) }} {{ tone(row.asset.kind) }}"
+              aria-hidden="true"
+            ></i>
+
+            <span class="flex min-w-0 flex-col @md:contents">
+              <span class="truncate">{{ namer.label(row.asset) }}</span>
+              <span class="text-muted-color tabular-nums @md:text-right">
+                {{ namer.quantity(row.asset, row.quantity) }}
+              </span>
+            </span>
+
+            @if (row.fineValue !== null) {
+              <span class="text-right font-medium whitespace-nowrap tabular-nums">
+                {{ row.fineValue | fine: row.unit }}
+              </span>
+              <!-- The same mark as the rate line below: this figure is that rate's to move. -->
+              <span class="text-muted-color">
+                @if (row.floatsWithRate) {
+                  <i class="pi pi-sync text-xs" aria-hidden="true"></i>
+                  <span class="sr-only">{{ t('vault.floatsWithRate') }}</span>
+                }
+              </span>
+            } @else {
+              <span class="text-muted-color text-right whitespace-nowrap">
+                {{ t('vault.noRate') }}
+              </span>
+              <span></span>
+            }
+          </li>
+        }
+      </ul>
     </div>
   }
 
-  @if (isEmpty()) {
-    <p class="text-muted-color py-2 text-center text-sm">{{ t('vault.empty') }}</p>
-  }
-
-  <!-- ── Cash, kept apart by currency ──
-       Never summed with the metal above, and never with each other. -->
-  @if (cash().length) {
-    <ul class="flex flex-col gap-1">
-      @for (row of cash(); track row.currency) {
-        <li class="flex items-center justify-between gap-2 text-sm">
-          <span class="text-muted-color flex min-w-0 items-center gap-2">
-            <i class="pi pi-money-bill shrink-0" aria-hidden="true"></i>
-            <span class="truncate">{{ t('settlementUnit.' + row.currency) }}</span>
-          </span>
-          <span class="shrink-0 font-medium tabular-nums">
-            {{ row.amount | settlement: row.currency }}
-          </span>
-        </li>
-      }
-    </ul>
-  }
-
-  <!-- ── Coins, scrap and bullion ──
-       Each row prints its own unit: pieces for a coin, grams for anything weighed. The fine weight
-       rides alongside so the headline above can be checked without arithmetic. -->
-  <!-- ── One grid over the whole list, not one per row ──
-       `tabular-nums` aligns the digits inside a figure; only a shared grid aligns the figures under
-       each other. Fixed column widths would do it too and did, at the cost of dead space inside every
-       column that its widest row did not fill — the ≈ sat marooned to the left of its own number.
-       Sized `auto`, each column is exactly as wide as its longest row and no wider.
-
-       `contents` on the row is what puts the four spans into the list's grid rather than the row's
-       own box. It carries no explicit role: the accessibility bug that once made one necessary is
-       fixed in every browser this ships to, and no other list in the app spells one out. The four
-       spans are always rendered, empty where a row has no fine weight — a missing cell would slide
-       every column of every row below it one place to the left. -->
-  @if (balances().length) {
-    <ul
-      class="border-surface grid grid-cols-[minmax(0,1fr)_auto_auto_auto] items-baseline gap-x-2 gap-y-1 border-t pt-2 text-sm"
-    >
-      @for (row of balances(); track row.asset.assetKey) {
-        <li class="contents">
-          <span class="text-muted-color flex min-w-0 items-center gap-2">
-            <i
-              class="pi {{ icon(row.asset.kind) }} {{ tone(row.asset.kind) }} shrink-0"
-              aria-hidden="true"
-            ></i>
-            <span class="truncate">{{ namer.label(row.asset) }}</span>
-          </span>
-
-          <span class="text-right font-medium tabular-nums">{{
-            namer.quantity(row.asset, row.quantity)
-          }}</span>
-
-          <span class="text-muted-color text-xs">
-            @if (row.pureGoldGrams > 0) {
-              ≈
+  <!-- ── What the cash was divided by, and when it was read ──
+       One line per currency the drawer holds, none for a drawer without cash: nothing else on the
+       card moves with the rate. -->
+  @if (contents.rates.length) {
+    <div class="text-muted-color flex flex-col gap-1 text-sm">
+      @for (rate of contents.rates; track rate.currency) {
+        <p class="flex items-baseline gap-2">
+          <i class="pi pi-sync text-xs" aria-hidden="true"></i>
+          <span class="tabular-nums">
+            {{ t('vault.rateLine', { price: (rate.price | settlement: rate.currency) }) }}
+            @if (rate.timeFormat; as format) {
+              · {{ rate.asOf | date: format }}
             }
           </span>
-
-          <span class="text-muted-color text-right text-xs tabular-nums">
-            @if (row.pureGoldGrams > 0) {
-              {{ row.pureGoldGrams | fineGram }} {{ t('sale.hasShort') }}
-            }
-          </span>
-        </li>
+        </p>
       }
-    </ul>
-  }
-
-  @if (drawer.totalPureSilverGrams > 0) {
-    <div class="border-surface flex items-baseline justify-between gap-2 border-t pt-2 text-sm">
-      <span class="text-muted-color">{{ t('vault.totalPureSilver') }}</span>
-      <span class="font-medium tabular-nums">
-        {{ drawer.totalPureSilverGrams | fineGram }} {{ t('common.gramUnit') }}
-      </span>
     </div>
   }
 }

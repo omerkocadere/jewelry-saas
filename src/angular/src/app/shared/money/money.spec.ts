@@ -3,6 +3,7 @@ import type { TranslateFn } from '@core/i18n';
 import { describe, expect, it } from 'vitest';
 import {
   compareEarningUnits,
+  fineMetalUnit,
   formatEarning,
   formatFine,
   formatMoney,
@@ -37,6 +38,13 @@ describe('formatEarning', () => {
 describe('formatFine', () => {
   it('writes the third decimal the ledger holds', () => {
     expect(formatFine(1.7, 'PureGoldGram', 'en-US', t)).toBe('1.700 fineUnit.PureGoldGram');
+  });
+});
+
+describe('fineMetalUnit', () => {
+  it('writes each register in its own unit, never the other', () => {
+    expect(fineMetalUnit('Gold')).toBe('PureGoldGram');
+    expect(fineMetalUnit('Silver')).toBe('PureSilverGram');
   });
 });
 

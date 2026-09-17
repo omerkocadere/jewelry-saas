@@ -1,5 +1,5 @@
 import { formatNumber } from '@angular/common';
-import type { DisplayCurrency, SettlementUnit } from '@core/api/models';
+import type { DisplayCurrency, FineMetal, SettlementUnit } from '@core/api/models';
 import type { TranslateFn } from '@core/i18n';
 import type { FlagOption } from '@shared/types';
 
@@ -211,6 +211,17 @@ export const EARNING_UNITS: readonly SettlementUnit[] = [
 /** Orders two units the way {@link EARNING_UNITS} does. */
 export function compareEarningUnits(a: SettlementUnit, b: SettlementUnit): number {
   return EARNING_UNITS.indexOf(a) - EARNING_UNITS.indexOf(b);
+}
+
+/**
+ * The unit a has figure in this register is written in.
+ *
+ * <p>The client half of `FineMetalExtensions.ToSettlementUnit`. The server says which register a
+ * figure is in with {@link FineMetal}; every formatter here speaks {@link MetalUnit}, and this is the
+ * one crossing between the two.</p>
+ */
+export function fineMetalUnit(metal: FineMetal): MetalUnit {
+  return metal === 'Gold' ? 'PureGoldGram' : 'PureSilverGram';
 }
 
 /**

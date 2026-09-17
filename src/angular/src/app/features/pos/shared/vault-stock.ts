@@ -14,10 +14,6 @@ import { round, type DraftItem } from './sale-draft';
  * completing a sale marks it sold and posts no movement, so it was never in a balance row to take out
  * of one (`CompleteSaleDocumentCommand` — the `item.Asset is not { }` branch).</p>
  *
- * <p><b>Cash is read from its own list.</b> The summary keeps money in `cashByCurrency` and metal in
- * `balances`, never both in one — so a caller asking "how much of this valuable" would otherwise have
- * to know which list its kind lands in. It asks here instead.</p>
- *
  * <p>Rebuilt on every basket edit rather than cached: it closes over two signals' values and holds no
  * state of its own, so the cheapest correct thing is a fresh one.</p>
  */
@@ -48,14 +44,8 @@ export function kindsInStock(
 
   const stock = vaultStock(vault, basket);
 
-  for (const row of vault.balances) {
-    if (stock.quantityOf(row.asset) > 0) kinds.add(row.asset.kind);
-  }
-
-  for (const { currency } of vault.cashByCurrency) {
-    const ref: ValuableRef = { kind: 'Cash', currency, purity: null, goldCoinId: null };
-
-    if (stock.quantityOf(ref) > 0) kinds.add('Cash');
+  for (const { asset } of vault.holdings) {
+    if (stock.quantityOf(asset) > 0) kinds.add(asset.kind);
   }
 
   return kinds;
@@ -63,13 +53,7 @@ export function kindsInStock(
 
 /** What the drawer's own balance says, before the basket is counted against it. */
 function onHand(vault: VaultSummaryDto | null, ref: ValuableRef): number {
-  if (vault === null) return 0;
-
-  if (ref.kind === 'Cash') {
-    return vault.cashByCurrency.find((cash) => cash.currency === ref.currency)?.amount ?? 0;
-  }
-
-  return vault.balances.find((row) => isSameValuable(row.asset, ref))?.quantity ?? 0;
+  return vault?.holdings.find((row) => isSameValuable(row.asset, ref))?.quantity ?? 0;
 }
 
 /** How much of this valuable the basket has already spoken for. */
