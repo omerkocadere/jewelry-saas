@@ -2446,6 +2446,7 @@
   "vaultCount.close": "Close count",
   "vaultCount.closed": "Count closed, differences recorded",
   "vaultCount.confirmCancel": "The figures entered will be discarded and this count will not be recorded. Abandon it?",
+  "vaultCount.confirmClose": "The count will be closed and can no longer be changed. The differences are recorded; the drawer's balances stay as they are. Close it?",
   "vaultCount.differing": "{{count}} differ",
   "vaultCount.expectedShort": "On record",
   "vaultCount.guide.blankIsNotZeroBody": "Leave a line blank if you did not count it. Typing zero says “there is none”, and the whole of that valuable is recorded as missing. On a drawer of thirty rows, counting ten and zeroing the rest reports the twenty you never looked at as lost.",

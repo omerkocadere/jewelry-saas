@@ -2446,6 +2446,7 @@
   "vaultCount.close": "Zählung abschließen",
   "vaultCount.closed": "Zählung abgeschlossen, Abweichungen erfasst",
   "vaultCount.confirmCancel": "Die eingegebenen Zahlen werden verworfen und diese Zählung wird nicht erfasst. Verwerfen?",
+  "vaultCount.confirmClose": "Die Zählung wird abgeschlossen und kann danach nicht mehr geändert werden. Die Abweichungen werden erfasst; die Kassenbestände bleiben unverändert. Abschließen?",
   "vaultCount.differing": "{{count}} Abweichungen",
   "vaultCount.expectedShort": "Laut Buch",
   "vaultCount.guide.blankIsNotZeroBody": "Lassen Sie eine Zeile leer, die Sie nicht gezählt haben. Eine Null bedeutet „nichts vorhanden“, und der ganze Posten wird als fehlend erfasst. Bei dreißig Zeilen zehn zu zählen und den Rest auf null zu setzen meldet zwanzig Zeilen als verloren, die niemand angesehen hat.",

@@ -30,7 +30,7 @@ import { CountResultDialog } from '../count-result-dialog/count-result-dialog';
  * <p><b>Closing records what was found and moves nothing.</b> Each counted line's difference against
  * the drawer's balance at that moment is stored with the sheet; the balance itself is left alone. A
  * real shortage is put right by a person with a hand-typed movement, so the close ends on the result
- * rather than on a confirmation — the differences are what that person needs in front of them.</p>
+ * — the differences are what that person needs in front of them.</p>
  *
  * <p><b>An empty box means "not counted", never "none there".</b> A drawer carries a dozen rows and a
  * seller counts the ones that matter; an untouched row records no difference at all. Typing an
@@ -215,14 +215,16 @@ export class CountScreen {
   }
 
   /**
-   * The one button: saves what is typed, closes the sheet, and shows what it found.
+   * The one button: saves what is typed, asks, closes the sheet, and shows what it found.
    *
    * <p>Two round trips rather than one, on purpose: the close reads the figures the server holds, and
    * folding them into the close would make one request that both stores them and freezes them — with
    * no way to retry the second half if the first succeeded.</p>
    *
-   * <p><b>No confirmation.</b> The close writes nothing into the drawer, so there is nothing to undo
-   * and nothing to warn about; what the person closing it needs next is the list of differences.</p>
+   * <p><b>Asked first, because a closed sheet is closed for good.</b> There is no reopening one, so a
+   * tap that lands a row too early means counting the whole drawer again. The question says exactly
+   * what happens and nothing more: the sheet locks, the differences are recorded, and the drawer's
+   * balances stay as they are.</p>
    */
   protected async closeSheet(): Promise<void> {
     const countId = this.openCountId();
@@ -231,13 +233,16 @@ export class CountScreen {
     // The figures have to reach the server before the close reads them.
     if (!(await this.saveTyped(null))) return;
 
-    const closed = await this.run(
-      () => this.api.closeCount(countId),
-      'vaultCount.closed',
-      () => this.recentCounts.reload(),
-    );
-
-    if (closed) this.showResult(countId);
+    this.confirm.confirmAction(() => this.api.closeCount(countId), {
+      header: this.t('vaultCount.close'),
+      message: this.t('vaultCount.confirmClose'),
+      successMessage: this.t('vaultCount.closed'),
+      acceptLabel: this.t('vaultCount.close'),
+      onSuccess: () => {
+        this.recentCounts.reload();
+        this.showResult(countId);
+      },
+    });
   }
 
   protected showResult(countId: number): void {
