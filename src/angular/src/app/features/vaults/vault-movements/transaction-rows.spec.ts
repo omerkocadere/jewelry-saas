@@ -1,0 +1,411 @@
+import type { LegDto, ValuableRefDto, VaultTransactionDto } from '@core/api/models';
+import type { ValuableNamer } from '@shared/valuables/valuable';
+import { describe, expect, it } from 'vitest';
+import { groupByDay, toTransactionRows, type TransactionRowContext } from './transaction-rows';
+
+/**
+ * A drawer's history as blocks: one row per transaction, its legs as the fiş screen draws them, and
+ * the profit the fiş stored — never one worked out here.
+ *
+ * <p>Figures are test fiş #1 of the profit model: a ring carrying 1,714 has sold for 2,60 gr of 14K
+ * hurda (1,482) and ₺2.000 (0,286); it earned 0,054.</p>
+ */
+
+const DRAWER = 2;
+
+/** Only `label` and `quantity` are asked of the namer; the rest of it needs an injector. */
+const namer = {
+  label: (asset: ValuableRefDto) =>
+    asset.kind === 'Cash' ? 'Türk Lirası' : `${asset.purity} Hurda`,
+  quantity: (_asset: unknown, quantity: number) => `${quantity} gr`,
+} as unknown as ValuableNamer;
+
+const context: TransactionRowContext = {
+  vaultId: DRAWER,
+  // en-US because only this locale's data is registered in the test environment.
+  locale: 'en-US',
+  namer,
+  // The key back verbatim, so a test asserts on the key rather than on a translation.
+  t: ((key: string) => key) as TransactionRowContext['t'],
+};
+
+const lira: ValuableRefDto = {
+  kind: 'Cash',
+  currency: 'TRY',
+  purity: null,
+  goldCoinId: null,
+  assetKey: 'CASH:TRY',
+};
+
+const scrap14: ValuableRefDto = {
+  kind: 'ScrapGold',
+  currency: null,
+  purity: '14K',
+  goldCoinId: null,
+  assetKey: 'SCRAP:14',
+};
+
+function leg(overrides: Partial<LegDto>): LegDto {
+  return {
+    id: 'item:1',
+    kind: 'Product',
+    direction: 'Out',
+    asset: null,
+    productId: 42,
+    productCode: 'YZK-001',
+    productName: 'Yüzük',
+    tenderKind: null,
+    movementType: null,
+    quantity: 1,
+    unitPrice: 12_000,
+    amount: 12_000,
+    amountUnit: 'TRY',
+    fineValue: 1.714,
+    costAmount: null,
+    costCurrency: null,
+    profit: null,
+    standardAmount: null,
+    rateUsed: null,
+    card: null,
+    vaultId: null,
+    vaultName: null,
+    isReversal: false,
+    actorFullName: 'Ayşe',
+    description: null,
+    ...overrides,
+  };
+}
+
+const ring = leg({});
+
+const scrapIn = leg({
+  id: 'tender:1',
+  kind: 'Tender',
+  direction: 'In',
+  asset: scrap14,
+  productId: null,
+  productCode: null,
+  productName: null,
+  tenderKind: 'ScrapGold',
+  quantity: 2.6,
+  unitPrice: 3_846.15,
+  amount: 10_000,
+  fineValue: 1.482,
+  vaultId: DRAWER,
+  vaultName: 'Vitrin',
+});
+
+const cashIn = leg({
+  id: 'tender:2',
+  kind: 'Tender',
+  direction: 'In',
+  asset: lira,
+  productId: null,
+  productCode: null,
+  productName: null,
+  tenderKind: 'Cash',
+  quantity: 2_000,
+  unitPrice: 1,
+  amount: 2_000,
+  fineValue: 0.286,
+  vaultId: DRAWER,
+  vaultName: 'Vitrin',
+});
+
+/** Test fiş #1 as a drawer's history receives it. */
+function fis(overrides: Partial<VaultTransactionDto> = {}): VaultTransactionDto {
+  return {
+    id: 418,
+    sourceKind: 'SaleDocument',
+    sourceId: 77,
+    number: '2026-00001',
+    occurredAt: '2026-09-07T11:47:00+00:00',
+    isCancelled: false,
+    kind: 'Gold',
+    profits: [{ unit: 'PureGoldGram', amount: 0.054 }],
+    isProfitUncomputed: false,
+    link: { target: 'SaleDocument', id: 77, label: '2026-00001' },
+    legs: [ring, scrapIn, cashIn],
+    ...overrides,
+  };
+}
+
+/** A hand-typed or sourced drawer movement, as `MovementLegProjection` writes it. */
+function movementLeg(overrides: Partial<LegDto>): LegDto {
+  return leg({
+    id: 'movement:1',
+    kind: 'VaultMovement',
+    direction: 'Out',
+    asset: lira,
+    productId: null,
+    productCode: null,
+    productName: null,
+    movementType: 'Expense',
+    quantity: 5_000,
+    unitPrice: null,
+    amount: null,
+    amountUnit: null,
+    fineValue: null,
+    vaultId: DRAWER,
+    vaultName: 'Vitrin',
+    actorFullName: 'Omer',
+    ...overrides,
+  });
+}
+
+function movement(overrides: Partial<VaultTransactionDto>): VaultTransactionDto {
+  return {
+    id: 9,
+    sourceKind: 'Manual',
+    sourceId: null,
+    number: 'M9',
+    occurredAt: '2026-09-07T12:00:00+00:00',
+    isCancelled: false,
+    kind: null,
+    profits: null,
+    isProfitUncomputed: null,
+    link: null,
+    legs: [movementLeg({})],
+    ...overrides,
+  };
+}
+
+describe('toTransactionRows', () => {
+  it('draws a fiş as one block, its legs in the order the fiş reads', () => {
+    const [row] = toTransactionRows([fis()], context);
+
+    expect(row).toMatchObject({
+      id: 418,
+      number: '2026-00001',
+      kindLabel: 'sale.kind.Gold',
+      // The fiş's link label is its number; printing it twice says nothing.
+      link: { route: ['/sales', 77], counterpart: null },
+      isCancelled: false,
+      actor: 'Ayşe',
+      note: null,
+    });
+    expect(row.legs.map((l) => [l.code, l.place])).toEqual([
+      ['productOut', 'legs.place.shelf'],
+      ['scrapIn', null],
+      ['cashIn', null],
+    ]);
+  });
+
+  it('prints the profit the fiş stored, never a difference of its legs', () => {
+    // The legs say 1,768 − 1,714 = 0,054; the document says otherwise, and the document wins.
+    const [row] = toTransactionRows(
+      [fis({ profits: [{ unit: 'PureGoldGram', amount: 0.05 }] })],
+      context,
+    );
+
+    expect(row.earning).toEqual({
+      state: 'computed',
+      profits: [{ unit: 'PureGoldGram', amount: 0.05 }],
+    });
+  });
+
+  it('adds up Çıkan and Giren in the fiş own metal, under the profit they explain', () => {
+    const [row] = toTransactionRows([fis()], context);
+
+    expect(row.totals).toEqual({
+      outgoing: '1.714 fineUnit.PureGoldGram',
+      incoming: '1.768 fineUnit.PureGoldGram',
+    });
+    expect(row.legs.map((l) => l.fine)).toEqual([
+      '1.714 fineUnit.PureGoldGram',
+      '1.482 fineUnit.PureGoldGram',
+      '0.286 fineUnit.PureGoldGram',
+    ]);
+  });
+
+  it('says a profit was not worked out, and adds up no side that is missing a value', () => {
+    const [row] = toTransactionRows(
+      [
+        fis({
+          profits: [],
+          isProfitUncomputed: true,
+          legs: [ring, { ...scrapIn, fineValue: null }, cashIn],
+        }),
+      ],
+      context,
+    );
+
+    expect(row.earning).toEqual({ state: 'uncomputed' });
+    expect(row.totals).toBeNull();
+  });
+
+  it("shows a seller no profit, no has line and no placeholder — the server's payload has none", () => {
+    const withheld = (l: LegDto): LegDto => ({ ...l, fineValue: null });
+    const [row] = toTransactionRows(
+      [
+        fis({
+          profits: [],
+          isProfitUncomputed: null,
+          legs: [withheld(ring), withheld(scrapIn), withheld(cashIn)],
+        }),
+      ],
+      context,
+    );
+
+    expect(row.earning).toEqual({ state: 'withheld' });
+    expect(row.totals).toBeNull();
+    expect(row.legs.every((l) => l.fine === null)).toBe(true);
+  });
+
+  it('writes a silver fiş in has gümüş and a fixed-cost fiş in no metal at all', () => {
+    const [silver, watch] = toTransactionRows(
+      [
+        fis({ kind: 'Silver', profits: [{ unit: 'PureSilverGram', amount: 45 }] }),
+        fis({
+          id: 419,
+          kind: 'FixedCost',
+          profits: [{ unit: 'EUR', amount: 100 }],
+          legs: [{ ...ring, fineValue: null, costAmount: 100, costCurrency: 'EUR', profit: 100 }],
+        }),
+      ],
+      context,
+    );
+
+    expect(silver.kindLabel).toBe('sale.kind.Silver');
+    expect(silver.totals?.outgoing).toBe('1.714 fineUnit.PureSilverGram');
+    expect(watch.kindLabel).toBe('sale.kind.FixedCost');
+    expect(watch.totals).toBeNull();
+    expect(watch.legs[0].fixedCost).toEqual({ currency: 'EUR', cost: 100, sale: 200, profit: 100 });
+  });
+
+  it('signs what crossed so direction survives without colour, and leaves the price unsigned', () => {
+    const [row] = toTransactionRows([fis()], context);
+    const [, hurda] = row.legs;
+
+    expect(hurda).toMatchObject({
+      signedQuantity: '+2.6 gr',
+      quantityTone: 'text-accent-success',
+    });
+    expect(hurda.amount).not.toMatch(/^[+−-]/);
+    // Lira on a lira fiş is at par: the amount already says how much, so nothing is signed.
+    expect(row.legs[2].signedQuantity).toBeNull();
+  });
+
+  it('names a hand-typed row by why it was typed, and carries what was typed against it', () => {
+    const [row] = toTransactionRows(
+      [movement({ legs: [movementLeg({ description: 'Kira' })] })],
+      context,
+    );
+
+    expect(row).toMatchObject({
+      number: 'M9',
+      kindLabel: 'vault.movementType.Expense',
+      link: null,
+      earning: { state: 'withheld' },
+      totals: null,
+      actor: 'Omer',
+      note: 'Kira',
+    });
+    expect(row.legs[0]).toMatchObject({
+      code: 'cashOut',
+      amount: null,
+      signedQuantity: '−5000 gr',
+      quantityTone: 'text-accent-error',
+      place: null,
+    });
+  });
+
+  it('opens a transfer at the transfer and names the drawer at the other end', () => {
+    const [row] = toTransactionRows(
+      [
+        movement({
+          sourceKind: 'VaultTransfer',
+          sourceId: 7,
+          number: 'T7',
+          isCancelled: true,
+          link: { target: 'VaultTransfer', id: 7, label: 'Depo' },
+          legs: [
+            movementLeg({ movementType: 'TransferOut', description: 'Sevk' }),
+            movementLeg({
+              id: 'movement:2',
+              direction: 'In',
+              movementType: 'Reversal',
+              isReversal: true,
+              description: 'Sevk',
+            }),
+          ],
+        }),
+      ],
+      context,
+    );
+
+    expect(row).toMatchObject({
+      kindLabel: 'vaultMovements.kind.VaultTransfer',
+      link: { route: ['/my-vault/transfers', 7], counterpart: 'Depo' },
+      isCancelled: true,
+      // The same note on both legs is one note.
+      note: 'Sevk',
+    });
+    expect(row.legs.map((l) => l.signedQuantity)).toEqual(['−5000 gr', '+5000 gr']);
+  });
+
+  it('opens a cari entry at the customer, not at the ledger entry', () => {
+    const [row] = toTransactionRows(
+      [
+        movement({
+          sourceKind: 'CurrentAccountEntry',
+          sourceId: 31,
+          number: 'C31',
+          link: { target: 'CustomerStatement', id: 5, label: 'Ahmet Yılmaz' },
+          legs: [movementLeg({ direction: 'In', movementType: 'Deposit' })],
+        }),
+      ],
+      context,
+    );
+
+    expect(row).toMatchObject({
+      kindLabel: 'vaultMovements.kind.CurrentAccountEntry',
+      link: { route: ['/customers', 5, 'statement'], counterpart: 'Ahmet Yılmaz' },
+    });
+  });
+
+  it('names a count by what wrote it, since a count has no screen to open', () => {
+    const [, count] = toTransactionRows(
+      [movement({}), movement({ id: 10, sourceKind: 'VaultCount', sourceId: 4, number: 'S4' })],
+      context,
+    );
+
+    expect(count).toMatchObject({ kindLabel: 'vaultMovements.kind.VaultCount', link: null });
+  });
+});
+
+describe('groupByDay', () => {
+  const at = (id: number, occurredAt: string) =>
+    toTransactionRows([movement({ id, occurredAt })], context)[0];
+
+  it('cuts where the day changes and keeps the order it was given, newest first or oldest first', () => {
+    const newest = [
+      at(3, '2026-09-08T09:00:00'),
+      at(2, '2026-09-07T15:00:00'),
+      at(1, '2026-09-07T09:00:00'),
+    ];
+
+    expect(groupByDay(newest, 'en-US').map((d) => d.rows.map((r) => r.id))).toEqual([[3], [2, 1]]);
+    expect(groupByDay([...newest].reverse(), 'en-US').map((d) => d.rows.map((r) => r.id))).toEqual([
+      [1, 2],
+      [3],
+    ]);
+  });
+
+  it("files a transaction under the reader's own calendar day, not the UTC one", () => {
+    // Either side of midnight UTC. Whether these share a day depends on where the reader is — which
+    // is exactly what the heading's date pipe shows, so the grouping must agree with it.
+    const stamps = ['2026-09-07T23:30:00+00:00', '2026-09-08T00:30:00+00:00'];
+    const localDays = new Set(stamps.map((s) => new Date(s).toDateString()));
+
+    const days = groupByDay(
+      stamps.map((s, i) => at(i + 1, s)),
+      'en-US',
+    );
+
+    expect(days).toHaveLength(localDays.size);
+    for (const day of days) {
+      expect(new Set(day.rows.map((r) => new Date(r.occurredAt).toDateString())).size).toBe(1);
+    }
+  });
+});
