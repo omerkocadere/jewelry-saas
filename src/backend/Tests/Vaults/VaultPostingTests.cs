@@ -363,6 +363,31 @@ public class VaultPostingTests(SqlServerFixture fixture)
         });
 
     [RequiresDockerFact]
+    public Task TheRaceIsRecognised_WhateverLanguageTheLoginReadsErrorsIn() =>
+        WithFisAsync(async fis =>
+        {
+            var at = Morning.AddHours(5).AddMinutes(30);
+
+            await using var first = fixture.CreateContext();
+            await using var second = fixture.CreateContext();
+
+            await PostUnsavedAsync(first, fis.VaultId, VaultSourceKind.VaultTransfer, 10, Lira, 100m, VaultMovementType.TransferIn, at);
+            await PostUnsavedAsync(second, fis.VaultId, VaultSourceKind.VaultTransfer, 10, Scrap22, 1m, VaultMovementType.TransferIn, at);
+
+            // The German message does not quote the index name ("…eindeutigen IX_…-Index"). The connection
+            // is opened here so EF keeps it — and the session's language — through the save.
+            await second.Database.OpenConnectionAsync();
+            await second.Database.ExecuteSqlRawAsync("SET LANGUAGE Deutsch");
+
+            await first.SaveChangesAsync();
+
+            var conflict = await Assert.ThrowsAsync<DbUpdateConcurrencyException>(() => second.SaveChangesAsync());
+            var cause = Assert.IsType<DbUpdateException>(conflict.InnerException);
+            Assert.DoesNotContain("'IX_VaultTransactions_VaultId_SourceKind_SourceId'", cause.InnerException!.Message);
+            Assert.Contains("IX_VaultTransactions_VaultId_SourceKind_SourceId", cause.InnerException.Message);
+        });
+
+    [RequiresDockerFact]
     public Task AnyOtherUniqueViolation_StaysWhatItWas() =>
         WithFisAsync(async fis =>
         {

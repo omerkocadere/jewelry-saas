@@ -140,7 +140,7 @@ public class CompleteSaleTransactionTests(SqlServerFixture fixture)
 
         try
         {
-            var connectionString = fixture.CreateContext().Database.GetConnectionString()!;
+            var connectionString = fixture.ConnectionString;
             var racer = new OpensTheFisTransactionFirst(connectionString);
 
             var result = await TryCompleteAsync(shop, racer);
@@ -177,7 +177,7 @@ public class CompleteSaleTransactionTests(SqlServerFixture fixture)
             interceptors.Add(racer);
 
         var options = new DbContextOptionsBuilder<ApplicationDbContext>()
-            .UseSqlServer(fixture.CreateContext().Database.GetConnectionString())
+            .UseSqlServer(fixture.ConnectionString)
             .AddInterceptors(interceptors)
             .Options;
         await using var db = new ApplicationDbContext(options, user);

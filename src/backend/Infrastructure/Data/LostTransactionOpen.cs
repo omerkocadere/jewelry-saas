@@ -31,16 +31,19 @@ internal static class LostTransactionOpen
     /// </summary>
     private const int DuplicateKeyInUniqueIndex = 2601;
 
+    /// <remarks>
+    /// The index is found by its bare name. SQL Server words the message in the login's language, and not
+    /// every language quotes the name — the German text reads "…eindeutigen IX_…-Index" — so matching the
+    /// quoted form would turn this race back into a 500 on such a login. The name is unique in the schema,
+    /// which is all the match needs.
+    /// </remarks>
     public static bool Is(DbUpdateException exception) =>
         exception is not DbUpdateConcurrencyException
         && exception.InnerException is SqlException sql
         && sql.Errors.Cast<SqlError>()
             .Any(error =>
                 error.Number == DuplicateKeyInUniqueIndex
-                && error.Message.Contains(
-                    $"'{VaultTransactionConfiguration.OneHeaderPerSource}'",
-                    StringComparison.Ordinal
-                )
+                && error.Message.Contains(VaultTransactionConfiguration.OneHeaderPerSource, StringComparison.Ordinal)
             );
 
     /// <summary>The same failure, as the conflict every handler already answers.</summary>

@@ -71,12 +71,18 @@ public sealed class SqlServerFixture : IAsyncLifetime
         var user = asUser ?? new FakeCurrentUser();
 
         var options = new DbContextOptionsBuilder<ApplicationDbContext>()
-            .UseSqlServer(_container.GetConnectionString())
+            .UseSqlServer(ConnectionString)
             .AddInterceptors(new TenantEntityInterceptor(user))
             .Options;
 
         return new ApplicationDbContext(options, user);
     }
+
+    /// <summary>
+    /// The container's connection string, for a test that needs a raw second connection — asking a
+    /// context for it would leave that context undisposed.
+    /// </summary>
+    public string ConnectionString => _container.GetConnectionString();
 
     public Task DisposeAsync() => _container.DisposeAsync().AsTask();
 }
