@@ -39,7 +39,7 @@ internal sealed class GetSaleByIdQueryHandler(IApplicationDbContext context, ICu
                 .FirstOrDefaultAsync(cancellationToken)
             : null;
 
-        var vaultNames = await VaultNamesAsync(document, cancellationToken);
+        var vaultNames = await context.VaultNamesAsync(SaleLegProjection.PlacesOf(document), cancellationToken);
 
         // What the shop makes is the owner's business. StoreStaff ring the sale and never see the
         // margin behind it — the same rule that already nulls ProfitMargin and Workmanship on a
@@ -72,7 +72,7 @@ internal sealed class GetSaleByIdQueryHandler(IApplicationDbContext context, ICu
                     document.PureGoldRate,
                     document.PureGoldRateSource,
                     document.PureSilverRate,
-                    [.. document.Profits.OrderBy(p => p.Unit).Select(p => new ProfitAmountDto(p.Unit, p.Amount))],
+                    ProfitAmountDto.ListOf(document.Profits),
                     document.IsProfitUncomputed,
                     document.SellerFullName,
                     document.Notes,
@@ -83,27 +83,5 @@ internal sealed class GetSaleByIdQueryHandler(IApplicationDbContext context, ICu
                 currentUser.CanSeeEarnings
             )
         );
-    }
-
-    /// <summary>The fiş's own drawer and every account a tender settled in, by id.</summary>
-    /// <remarks>
-    /// One read for all of them. <c>WithDeleted</c> and every kind: an account closed and removed since
-    /// the fiş was written must still name itself on it, or a transfer line reads as landing nowhere.
-    /// </remarks>
-    private async Task<Dictionary<int, string>> VaultNamesAsync(SaleDocument document, CancellationToken ct)
-    {
-        var ids = document
-            .Tenders.Select(t => t.SettlementVaultId)
-            .OfType<int>()
-            .Append(document.VaultId)
-            .Distinct()
-            .ToList();
-
-        return await context
-            .Vaults.AsNoTracking()
-            .WithDeleted()
-            .OfAnyKind()
-            .Where(v => ids.Contains(v.Id))
-            .ToDictionaryAsync(v => v.Id, v => v.Name, ct);
     }
 }

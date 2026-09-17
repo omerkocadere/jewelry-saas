@@ -99,7 +99,7 @@ internal sealed class GetVaultRailTakingsQueryHandler(
         // one per (drawer, instrument, account) for a single day, which is nothing to fetch.
         var rails = grouped.Where(r => r.TenderKind.SettlesAtABank()).ToList();
 
-        var bankNames = await context.BankAccountNamesAsync(rails.Select(r => r.SettlementVaultId), cancellationToken);
+        var bankNames = await context.VaultNamesAsync(rails.Select(r => r.SettlementVaultId), cancellationToken);
 
         var takings = rails
             .GroupBy(r => r.VaultId)

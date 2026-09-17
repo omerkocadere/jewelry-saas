@@ -277,6 +277,7 @@
   "Validation.TenantId.Invalid": "TenantId geçerli olmalıdır.",
   "Validation.PageNumber.Invalid": "Sayfa numarası 0'dan büyük olmalıdır.",
   "Validation.PageSize.Range": "Sayfa boyutu {0} ile {1} arasında olmalıdır.",
+  "Validation.VaultTransactions.OrderBy": "Hareketler yalnızca işlem zamanına göre, yeniden eskiye ya da eskiden yeniye sıralanabilir.",
   "Validation.User.Role.Invalid": "Rol şunlardan biri olmalıdır: {0}.",
   "Validation.Language.Invalid": "Desteklenen diller: {0}",
   "Validation.Subscription.Plan.Invalid": "Geçerli bir abonelik planı seçilmelidir.",

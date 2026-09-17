@@ -159,6 +159,10 @@ internal static class SaleLegProjection
         return legs;
     }
 
+    /// <summary>Every vault <see cref="Of"/> names a leg by: the fiş's own drawer and each settling account.</summary>
+    public static IEnumerable<int?> PlacesOf(SaleDocument document) =>
+        document.Tenders.Select(t => t.SettlementVaultId).Append(document.VaultId);
+
     private static LegDto ItemLeg(
         SaleDocument document,
         SaleDocumentItem item,

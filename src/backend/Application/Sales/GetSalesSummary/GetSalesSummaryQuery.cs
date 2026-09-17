@@ -195,7 +195,7 @@ internal sealed class GetSalesSummaryQueryHandler(
             })
             .ToListAsync(cancellationToken);
 
-        var bankNames = await context.BankAccountNamesAsync(
+        var bankNames = await context.VaultNamesAsync(
             tenderGroups.Select(r => r.SettlementVaultId),
             cancellationToken
         );

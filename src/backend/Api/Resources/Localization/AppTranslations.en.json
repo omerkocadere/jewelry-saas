@@ -277,6 +277,7 @@
   "Validation.TenantId.Invalid": "TenantId must be valid.",
   "Validation.PageNumber.Invalid": "Page number must be greater than 0.",
   "Validation.PageSize.Range": "Page size must be between {0} and {1}.",
+  "Validation.VaultTransactions.OrderBy": "Transactions can only be sorted by transaction time, newest or oldest first.",
   "Validation.User.Role.Invalid": "Role must be one of: {0}.",
   "Validation.Language.Invalid": "Supported languages: {0}",
   "Validation.Subscription.Plan.Invalid": "A valid subscription plan must be selected.",

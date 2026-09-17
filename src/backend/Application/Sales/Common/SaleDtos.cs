@@ -10,7 +10,12 @@ namespace KuyumSmart.Application.Sales.Common;
 /// Units are never added to each other: a document or a period earning in two of them carries two of
 /// these, and a screen prints them side by side.
 /// </remarks>
-public sealed record ProfitAmountDto(SettlementUnit Unit, decimal Amount);
+public sealed record ProfitAmountDto(SettlementUnit Unit, decimal Amount)
+{
+    /// <summary>A document's stored profit rows, in unit order — the order every screen prints them in.</summary>
+    public static IReadOnlyList<ProfitAmountDto> ListOf(IEnumerable<SaleProfitAmount> profits) =>
+        [.. profits.OrderBy(p => p.Unit).Select(p => new ProfitAmountDto(p.Unit, p.Amount))];
+}
 
 /// <summary>
 /// A has figure in one metal — has altın or has gümüş — as the fiş's own legs valued it.
