@@ -398,9 +398,11 @@ and print nothing — matching the reports, which count completed fişler only.
 
 **Profit is admin-only, and the boundary is a fiş's legs, not a fourth question.** `GetSaleByIdQuery`,
 the list and Kasa Hareketleri each pass their built DTO through `EarningsConfidentiality.Redact`, which
-withholds `Profits`, `IsProfitUncomputed`, the sealed `PureGoldRate`/`PureSilverRate` and every leg's
-`FineValue` in one place — a fiş's profit is nothing but the difference of its legs' has, so leaving
-the legs standing would leave the profit one subtraction away. For most fişler that redaction is an
+withholds `Profits`, `IsProfitUncomputed` and every leg's `FineValue` in one place — a fiş's profit is
+nothing but the difference of its legs' has, so leaving the legs standing would leave the profit one
+subtraction away. The rates the fiş was sealed at stay for every role: a rate is public on the shop's
+rate bar, a metal leg's `RateUsed` is that same gram rate, and a seller who could not read it could not
+date their own fiş. For most fişler that redaction is an
 honest UI rather than a real boundary — see [ROLES-AND-VISIBILITY.md](../auth/ROLES-AND-VISIBILITY.md).
 A product's cost and the figures it is rebuilt from go through `ProductConfidentiality` (see
 PRICING-MODES.md), which is the boundary that is real.

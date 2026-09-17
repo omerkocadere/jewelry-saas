@@ -270,9 +270,6 @@ public class EarningsConfidentialityTests
         Assert.Empty(dto.Profits);
         // Withheld is its own answer: neither "computed" nor "uncomputed".
         Assert.Null(dto.IsProfitUncomputed);
-        Assert.Null(dto.PureGoldRate);
-        Assert.Null(dto.PureGoldRateSource);
-        Assert.Null(dto.PureSilverRate);
     }
 
     [Fact]
@@ -307,6 +304,13 @@ public class EarningsConfidentialityTests
         Assert.Equal(12_000m, dto.ItemsTotal);
         Assert.Equal(5_000m, dto.CurrentAccountAmount);
 
+        // The rates the fiş was sealed at: what the counter quoted out loud, and the only record of
+        // what the metal cost at that minute. Withholding them would hide nothing anyway — the hurda
+        // leg below prints the same gram rate as RateUsed.
+        Assert.Equal(7_000m, dto.PureGoldRate);
+        Assert.Equal(PureGoldRateSource.Entered, dto.PureGoldRateSource);
+        Assert.Equal(60m, dto.PureSilverRate);
+
         var scrap = dto.Legs.Single(l => l.Id == "tender:1");
         Assert.Equal(2.60m, scrap.Quantity);
 
@@ -326,13 +330,15 @@ public class EarningsConfidentialityTests
 
         Assert.Empty(row.Profits);
         Assert.Null(row.IsProfitUncomputed);
-        Assert.Null(row.PureGoldRate);
-        Assert.Null(row.PureGoldRateSource);
 
         Assert.Equal("F-2026-000418", row.DocumentNo);
         Assert.Equal(12_000m, row.ItemsTotal);
         Assert.Equal(1.170m, row.PureGoldOut);
         Assert.Equal(SaleKind.Gold, row.Kind);
+
+        // The card's rate line, which dates every figure on the row.
+        Assert.Equal(7_000m, row.PureGoldRate);
+        Assert.Equal(PureGoldRateSource.Entered, row.PureGoldRateSource);
     }
 
     [Fact]
@@ -467,6 +473,11 @@ public class EarningsConfidentialityTests
                     nameof(SaleDocumentDto.CurrentAccountUnit),
                     nameof(SaleDocumentDto.CurrentAccountUnitAmount),
                     nameof(SaleDocumentDto.CurrentAccountRate),
+                    // The rates the fiş was sealed at — public on the shop's rate bar, and printed
+                    // again by every metal leg's RateUsed, which is on this list too.
+                    nameof(SaleDocumentDto.PureGoldRate),
+                    nameof(SaleDocumentDto.PureGoldRateSource),
+                    nameof(SaleDocumentDto.PureSilverRate),
                     nameof(SaleDocumentDto.SellerFullName),
                     nameof(SaleDocumentDto.Notes),
                     nameof(SaleDocumentDto.CancelledAt),
@@ -494,6 +505,8 @@ public class EarningsConfidentialityTests
                     nameof(SaleDocumentListItemDto.SellerFullName),
                     nameof(SaleDocumentListItemDto.LineCount),
                     nameof(SaleDocumentListItemDto.Kind),
+                    nameof(SaleDocumentListItemDto.PureGoldRate),
+                    nameof(SaleDocumentListItemDto.PureGoldRateSource),
                 ]
             },
             {

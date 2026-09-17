@@ -28,9 +28,9 @@ namespace KuyumSmart.Application.Confidentiality;
 ///
 /// <para><b>What is withheld from a reader who may not see earnings</b> — every role but the admins:
 /// <list type="bullet">
-/// <item>the fiş's profit rows and whether they could be computed, the sealed gold and silver rates,
-/// every leg's <see cref="LegDto.FineValue"/>, and a fixed-cost line's cost and profit. A fiş's profit
-/// is Σ has in − Σ has out and nothing else, so leaving the legs' has values would leave the profit one
+/// <item>the fiş's profit rows and whether they could be computed, every leg's
+/// <see cref="LegDto.FineValue"/>, and a fixed-cost line's cost and profit. A fiş's profit is Σ has in
+/// − Σ has out and nothing else, so leaving the legs' has values would leave the profit one
 /// subtraction away; and a fixed-cost line's cost beside its visible total <i>is</i> its profit;</item>
 /// <item>every has on the day summary's goods — per row, per side, and the net — and the has a customer
 /// has bought. Each is a sum of the same <c>FineValue</c>s, and a piece's includes its işçilik.</item>
@@ -38,11 +38,19 @@ namespace KuyumSmart.Application.Confidentiality;
 /// A drawer's history is on the list only through the fişler it shows whole: a movement is a quantity
 /// and nothing else, so it carries no earning to withhold.</para>
 ///
+/// <para><b>A rate is not withheld, and withholding one never was a boundary.</b> The gold and silver
+/// rates a fiş was sealed at stay on it for every role. They are what the counter quoted out loud, the
+/// shop's rate bar prints them to everybody all day, and the customer's copy of the fiş is the only
+/// record of what the metal cost at that minute — a seller who could not read it could not date their
+/// own fiş. Nulling them here would also hide nothing: a hurda, sarrafiye or bar leg carries that same
+/// gram rate as <see cref="LegDto.RateUsed"/>, which a seller reads by name, so one of the two would
+/// have had to go and the owner's answer was that a rate is public.</para>
+///
 /// <para><b>For most fişler this is an honest UI, not a boundary.</b> What a seller still reads — the
 /// goods themselves (a coin's count, a hurda's weight and karat on each leg; the list row's nominal
 /// <c>PureGoldOut</c> and <c>PureGoldIn</c>, which drive its direction chip), the counter's own
 /// negotiating figures (<see cref="LegDto.StandardAmount"/>, <see cref="LegDto.RateUsed"/>) and the
-/// day's public rates — is enough to rebuild the profit of a sarrafiye, hurda or money-only fiş: a
+/// rates the fiş was sealed at — is enough to rebuild the profit of a sarrafiye, hurda or money-only fiş: a
 /// coin's nominal has is its has çarpanı unless the shop has set its own, hurda is weighed at its
 /// hallmark, and money converts at a rate every screen in the shop prints. The trade reads those
 /// margins off its price board anyway, and the owner chose to accept that rather than hide more:
@@ -74,12 +82,6 @@ public static class EarningsConfidentiality
             ? dto
             : dto with
             {
-                PureGoldRate = null,
-                // Travels with the rate, not separately: a source with no rate beside it would still
-                // tell a seller whether the counter typed a number that day, which is exactly the fact
-                // the rate itself was withheld to hide.
-                PureGoldRateSource = null,
-                PureSilverRate = null,
                 Profits = [],
                 IsProfitUncomputed = null,
                 Legs = [.. dto.Legs.Select(Redact)],
@@ -97,13 +99,7 @@ public static class EarningsConfidentiality
     public static SaleDocumentListItemDto Redact(SaleDocumentListItemDto dto, bool showsEarnings) =>
         showsEarnings
             ? dto
-            : dto with
-            {
-                Profits = [],
-                IsProfitUncomputed = null,
-                PureGoldRate = null,
-                PureGoldRateSource = null,
-            };
+            : dto with { Profits = [], IsProfitUncomputed = null };
 
     /// <summary>
     /// A period's takings with the money and the counts intact, and no has anywhere in its goods.
