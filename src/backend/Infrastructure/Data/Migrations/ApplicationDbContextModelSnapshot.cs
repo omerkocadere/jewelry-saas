@@ -3252,7 +3252,10 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
 
                     SqlServerIndexBuilderExtensions.IncludeProperties(b.HasIndex("VaultId", "Kind", "Currency", "Purity", "GoldCoinId", "OccurredAt", "Id"), new[] { "SourceKind", "SourceId", "MovementType", "TenantId" });
 
-                    b.ToTable("VaultMovements");
+                    b.ToTable("VaultMovements", t =>
+                        {
+                            t.HasCheckConstraint("CK_VaultMovements_ManualHasNoSource", "([SourceKind] = 0 AND [SourceId] IS NULL) OR ([SourceKind] <> 0 AND [SourceId] IS NOT NULL)");
+                        });
                 });
 
             modelBuilder.Entity("KuyumSmart.Domain.Vaults.VaultTransfer", b =>

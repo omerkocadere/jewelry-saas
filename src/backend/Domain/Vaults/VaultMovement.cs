@@ -50,6 +50,11 @@ public sealed class VaultMovement : BaseAuditableEntity<int>, ITenantEntity
     public VaultMovementType MovementType { get; private set; }
 
     /// <summary>The document this movement came from, when it came from one.</summary>
+    /// <remarks>
+    /// <see cref="VaultSourceKind.Manual"/> exactly when <see cref="SourceId"/> is null: a hand-typed
+    /// row has no source, and every other kind names one. A drawer's history groups by that pair, so
+    /// the factory refuses anything else and the database holds it as a check constraint.
+    /// </remarks>
     public VaultSourceKind SourceKind { get; private set; }
 
     public int? SourceId { get; private set; }
@@ -81,7 +86,9 @@ public sealed class VaultMovement : BaseAuditableEntity<int>, ITenantEntity
     /// </param>
     /// <exception cref="ArgumentException">
     /// <paramref name="asset"/> does not describe a valuable. A row claiming 22-karat dollars has no
-    /// fine weight and no place on a count sheet, so it must not reach a drawer at all.
+    /// fine weight and no place on a count sheet, so it must not reach a drawer at all. Also when
+    /// <paramref name="context"/> names a source for a hand-typed row, or none for any other kind — see
+    /// <see cref="SourceKind"/>.
     /// </exception>
     public static VaultMovement Create(
         int vaultId,
@@ -100,6 +107,14 @@ public sealed class VaultMovement : BaseAuditableEntity<int>, ITenantEntity
 
         if (!asset.IsValid())
             throw new ArgumentException($"'{asset.AssetKey}' is not a valid valuable reference.", nameof(asset));
+
+        if ((context.SourceKind == VaultSourceKind.Manual) != (context.SourceId is null))
+        {
+            throw new ArgumentException(
+                $"A {context.SourceKind} movement {(context.SourceId is null ? "needs" : "cannot carry")} a source id.",
+                nameof(context)
+            );
+        }
 
         return new VaultMovement
         {

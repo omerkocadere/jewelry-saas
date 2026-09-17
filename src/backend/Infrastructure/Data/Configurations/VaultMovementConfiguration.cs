@@ -8,6 +8,18 @@ public sealed class VaultMovementConfiguration : IEntityTypeConfiguration<VaultM
     public void Configure(EntityTypeBuilder<VaultMovement> builder)
     {
         builder.Ignore(m => m.Asset);
+
+        // A hand-typed movement has no source and every other movement has one. The drawer's history
+        // groups by that pair (TransactionKeys), so a row breaking it would split one transaction in
+        // two and draw an empty block; the factory refuses it, and this keeps anything else from
+        // writing it either.
+        builder.ToTable(table =>
+            table.HasCheckConstraint(
+                "CK_VaultMovements_ManualHasNoSource",
+                $"([SourceKind] = {(int)VaultSourceKind.Manual} AND [SourceId] IS NULL)"
+                    + $" OR ([SourceKind] <> {(int)VaultSourceKind.Manual} AND [SourceId] IS NOT NULL)"
+            )
+        );
         builder.Property(m => m.Description).HasMaxLength(500);
         builder.Property(m => m.ActorFullName).HasMaxLength(200);
 
