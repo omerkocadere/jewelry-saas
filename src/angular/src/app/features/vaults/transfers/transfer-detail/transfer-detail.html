@@ -79,7 +79,7 @@
         <div class="border-surface flex items-center justify-between gap-2 border-t p-3">
           <span class="text-muted-color text-sm">{{ t('vault.totalPureGold') }}</span>
           <span class="text-lg font-semibold tabular-nums">
-            {{ transfer.totalPureGold | fineGram }} {{ t('sale.hasShort') }}
+            {{ transfer.totalPureGold | fine: 'PureGoldGram' }}
           </span>
         </div>
       }

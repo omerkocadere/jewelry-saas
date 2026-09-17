@@ -9,7 +9,7 @@ import { suppressErrors } from '@core/interceptors';
 import { SessionStore } from '@core/state/session.store';
 import { ConfirmDialogHelper, runBusy, ToastHelper } from '@core/ui';
 import { valueOr } from '@core/utils/resource-value';
-import { FineGramPipe } from '@shared/money';
+import { FinePipe } from '@shared/money';
 import { LoadError, PageHeader } from '@shared/ui';
 import { ValuableNamer } from '@shared/valuables/valuable';
 import { ButtonDirective } from 'primeng/button';
@@ -29,7 +29,7 @@ import { transferSeverity } from '../transfer-status';
  */
 @Component({
   selector: 'app-transfer-detail',
-  imports: [ButtonDirective, DatePipe, FineGramPipe, LoadError, PageHeader, Skeleton, Tag, Card],
+  imports: [ButtonDirective, DatePipe, FinePipe, LoadError, PageHeader, Skeleton, Tag, Card],
   templateUrl: './transfer-detail.html',
 })
 export class TransferDetail {

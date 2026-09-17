@@ -83,7 +83,7 @@
             @if (transfer.totalPureGold > 0) {
               <span aria-hidden="true">·</span>
               <span class="tabular-nums">
-                {{ transfer.totalPureGold | fineGram }} {{ t('vault.pureGoldShort') }}
+                {{ transfer.totalPureGold | fine: 'PureGoldGram' }}
               </span>
             }
           </div>

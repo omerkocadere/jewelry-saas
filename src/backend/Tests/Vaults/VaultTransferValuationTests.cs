@@ -34,7 +34,9 @@ public class VaultTransferValuationTests
         CoinPureGold = new Dictionary<int, decimal> { [CeyrekId] = 1.605m },
     };
 
-    private static VaultTransferDto Transfer(params VaultTransferLineRow[] lines) =>
+    private static VaultTransferDto Transfer(params VaultTransferLineRow[] lines) => Transfer(Board, lines);
+
+    private static VaultTransferDto Transfer(ValuationBoard board, params VaultTransferLineRow[] lines) =>
         VaultTransferMapper.Map(
             new VaultTransferRow(
                 Id: 1,
@@ -52,7 +54,7 @@ public class VaultTransferValuationTests
                 ReviewNote: null,
                 lines
             ),
-            Board,
+            board,
             UserNameLookup.Empty
         );
 
@@ -66,6 +68,24 @@ public class VaultTransferValuationTests
         var transfer = Transfer(Coins(5m), Scrap14(2.60m));
 
         Assert.Equal(9.507m, transfer.TotalPureGold);
+    }
+
+    [Fact]
+    public void ACoin_CountsAtTheShopsOwnCarpan_NotTheCatalogFigure()
+    {
+        // A shop that counts a çeyrek at 1,610 rather than the catalog's 1,605 — the difference is the
+        // whole point of the board, and a transfer must read the shop's figure like the Kasa card does.
+        var ownBoard = new ValuationBoard
+        {
+            GoldRates = Board.GoldRates,
+            SilverRates = Board.SilverRates,
+            ScrapPureFineness = Board.ScrapPureFineness,
+            CoinPureGold = new Dictionary<int, decimal> { [CeyrekId] = 1.610m },
+        };
+
+        var transfer = Transfer(ownBoard, Coins(2m));
+
+        Assert.Equal(3.220m, transfer.TotalPureGold);
     }
 
     [Fact]
