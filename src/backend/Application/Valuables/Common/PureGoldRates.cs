@@ -1,7 +1,7 @@
 using KuyumSmart.Domain.ExchangeRates;
 using KuyumSmart.Domain.Valuables;
 
-namespace KuyumSmart.Application.Vaults.Common;
+namespace KuyumSmart.Application.Valuables.Common;
 
 /// <summary>The has gram rate a fiş is valued at, where it came from and when it was read.</summary>
 /// <param name="AsOf">

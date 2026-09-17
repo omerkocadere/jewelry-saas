@@ -1,4 +1,3 @@
-using KuyumSmart.Application.Vaults.Common;
 using KuyumSmart.Domain.ExchangeRates;
 using KuyumSmart.Domain.Valuables;
 

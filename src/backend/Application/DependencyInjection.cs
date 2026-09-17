@@ -40,7 +40,7 @@ public static class DependencyInjection
         // Scoped so that the fiş handler's declaration and the Valuer's board read one instance: a rate
         // typed at the counter has to reach the board it was typed for, and two instances would mean
         // two answers.
-        services.AddScoped<Vaults.Common.PureGoldRates>();
+        services.AddScoped<Valuables.Common.PureGoldRates>();
 
         // The drawer's single writer. Scoped, because it holds the DbContext it queues into and the
         // vaults it has already looked up on this unit of work.

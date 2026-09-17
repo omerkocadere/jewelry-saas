@@ -1,7 +1,6 @@
 using KuyumSmart.Application.Common.Interfaces;
 using KuyumSmart.Application.Common.Interfaces.Authentication;
 using KuyumSmart.Application.Valuables.Common;
-using KuyumSmart.Application.Vaults.Common;
 using KuyumSmart.Domain.Common;
 using KuyumSmart.Domain.ExchangeRates;
 using KuyumSmart.Domain.Products;

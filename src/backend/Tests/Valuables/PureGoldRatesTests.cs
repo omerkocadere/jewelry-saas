@@ -1,11 +1,11 @@
 using KuyumSmart.Application.Common.Models;
-using KuyumSmart.Application.Vaults.Common;
+using KuyumSmart.Application.Valuables.Common;
 using KuyumSmart.Domain.Common;
 using KuyumSmart.Domain.ExchangeRates;
 using KuyumSmart.Domain.Valuables;
 using KuyumSmart.Tests.TestSupport;
 
-namespace KuyumSmart.Tests.Vaults;
+namespace KuyumSmart.Tests.Valuables;
 
 /// <summary>
 /// <b>While the feed can speak it is the only authority.</b> A typed figure stands only in its
