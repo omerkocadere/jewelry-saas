@@ -5,6 +5,9 @@ namespace KuyumSmart.Infrastructure.Data.Configurations;
 
 public sealed class VaultTransactionConfiguration : IEntityTypeConfiguration<VaultTransaction>
 {
+    /// <summary>The unique index that keeps a source to one header per drawer; see <c>LostTransactionOpen</c>.</summary>
+    public const string OneHeaderPerSource = "IX_VaultTransactions_VaultId_SourceKind_SourceId";
+
     public void Configure(EntityTypeBuilder<VaultTransaction> builder)
     {
         // A hand-typed transaction has no source and every other one has one. A header breaking the
@@ -21,7 +24,8 @@ public sealed class VaultTransactionConfiguration : IEntityTypeConfiguration<Vau
 
         // One header per drawer and source. VaultPosting looks it up here before it opens one, and the
         // index is what stops two writers racing to open the same one — the second save fails rather
-        // than splitting a transaction in two.
+        // than splitting a transaction in two, and the context turns that failure into the conflict the
+        // handlers already answer. Named, because that is how the failure is recognised.
         builder
             .HasIndex(t => new
             {
@@ -30,7 +34,8 @@ public sealed class VaultTransactionConfiguration : IEntityTypeConfiguration<Vau
                 t.SourceId,
             })
             .IsUnique()
-            .HasFilter("[SourceId] IS NOT NULL");
+            .HasFilter("[SourceId] IS NOT NULL")
+            .HasDatabaseName(OneHeaderPerSource);
 
         // A drawer's history, a page at a time — the read this table exists to serve. The page is a
         // range of this key read in either direction and stopped after one page, whatever the drawer's

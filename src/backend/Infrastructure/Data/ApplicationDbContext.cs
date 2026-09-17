@@ -171,6 +171,39 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
         builder.ApplyGlobalQueryFilters(() => CurrentTenantId);
     }
 
+    /// <inheritdoc />
+    /// <remarks>
+    /// Two writers opening the same drawer transaction surface as the concurrency conflict every handler
+    /// already answers; see <see cref="LostTransactionOpen"/>. Every other failure is untouched.
+    /// </remarks>
+    public override int SaveChanges(bool acceptAllChangesOnSuccess)
+    {
+        try
+        {
+            return base.SaveChanges(acceptAllChangesOnSuccess);
+        }
+        catch (DbUpdateException exception) when (LostTransactionOpen.Is(exception))
+        {
+            throw LostTransactionOpen.AsConflict(exception);
+        }
+    }
+
+    /// <inheritdoc cref="SaveChanges(bool)" />
+    public override async Task<int> SaveChangesAsync(
+        bool acceptAllChangesOnSuccess,
+        CancellationToken cancellationToken = default
+    )
+    {
+        try
+        {
+            return await base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+        }
+        catch (DbUpdateException exception) when (LostTransactionOpen.Is(exception))
+        {
+            throw LostTransactionOpen.AsConflict(exception);
+        }
+    }
+
     public Task<IDbContextTransaction> BeginTransactionAsync(CancellationToken cancellationToken = default)
     {
         return Database.BeginTransactionAsync(cancellationToken);

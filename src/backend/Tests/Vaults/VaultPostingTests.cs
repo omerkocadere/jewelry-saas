@@ -9,6 +9,7 @@ using KuyumSmart.Domain.Stores;
 using KuyumSmart.Domain.Tenants;
 using KuyumSmart.Domain.Valuables;
 using KuyumSmart.Domain.Vaults;
+using KuyumSmart.Infrastructure.Data;
 using KuyumSmart.Tests.TestSupport;
 using Microsoft.EntityFrameworkCore;
 
@@ -312,6 +313,75 @@ public class VaultPostingTests(SqlServerFixture fixture)
             Assert.All(handTyped, t => Assert.Null(t.SourceId));
             Assert.All(handTyped, t => Assert.Single(t.Movements));
             Assert.Contains(handTyped, t => t.Id == fis.OpeningTransactionId);
+        });
+
+    /// <summary>Opens a transaction on a drawer through the writer and posts one movement into it, unsaved.</summary>
+    private static async Task PostUnsavedAsync(
+        ApplicationDbContext db,
+        int vaultId,
+        VaultSourceKind kind,
+        int? sourceId,
+        ValuableRef asset,
+        decimal quantity,
+        VaultMovementType type,
+        DateTimeOffset at
+    )
+    {
+        var posting = new VaultPosting(db);
+
+        var transaction = await posting.EnsureTransactionAsync(vaultId, kind, sourceId, at, CancellationToken.None);
+        var movement = VaultMovement.Create(transaction, asset, quantity, type, new VaultMovementContext(at, null, "Ayşe"));
+
+        Assert.True((await posting.ApplyAsync(movement, CancellationToken.None)).IsSuccess);
+    }
+
+    [RequiresDockerFact]
+    public Task TwoWritersOpeningOneTransaction_TheSecondGetsTheConcurrencyConflict() =>
+        WithFisAsync(async fis =>
+        {
+            var at = Morning.AddHours(5);
+
+            await using var first = fixture.CreateContext();
+            await using var second = fixture.CreateContext();
+
+            // Both look before either saves, so both open transfer 9's transaction on Kasa. Lira on one
+            // and hurda on the other: different balance rows, so the header is the only thing to collide.
+            await PostUnsavedAsync(first, fis.VaultId, VaultSourceKind.VaultTransfer, 9, Lira, 100m, VaultMovementType.TransferIn, at);
+            await PostUnsavedAsync(second, fis.VaultId, VaultSourceKind.VaultTransfer, 9, Scrap22, 1m, VaultMovementType.TransferIn, at);
+
+            await first.SaveChangesAsync();
+
+            // The exception every handler already answers with a retryable conflict — not a raw failure.
+            var conflict = await Assert.ThrowsAsync<DbUpdateConcurrencyException>(() => second.SaveChangesAsync());
+            var cause = Assert.IsType<DbUpdateException>(conflict.InnerException);
+            Assert.Contains("'IX_VaultTransactions_VaultId_SourceKind_SourceId'", cause.InnerException!.Message);
+
+            // One transaction, holding only the first writer's line.
+            var transaction = Assert.Single(await TransactionsOfAsync(VaultSourceKind.VaultTransfer, 9));
+            var line = Assert.Single(transaction.Movements);
+            Assert.Equal(Lira, line.Asset);
+        });
+
+    [RequiresDockerFact]
+    public Task AnyOtherUniqueViolation_StaysWhatItWas() =>
+        WithFisAsync(async fis =>
+        {
+            var at = Morning.AddHours(6);
+            var dollar = ValuableRef.Cash(SettlementUnit.USD);
+
+            await using var first = fixture.CreateContext();
+            await using var second = fixture.CreateContext();
+
+            // Two hand-typed deposits — two transactions, nothing shared — each opening Kasa's first dollar
+            // row. The balance index refuses the second, and that is not the transaction race.
+            await PostUnsavedAsync(first, fis.VaultId, VaultSourceKind.Manual, null, dollar, 10m, VaultMovementType.Deposit, at);
+            await PostUnsavedAsync(second, fis.VaultId, VaultSourceKind.Manual, null, dollar, 20m, VaultMovementType.Deposit, at);
+
+            await first.SaveChangesAsync();
+
+            // Exactly DbUpdateException: ThrowsAsync refuses a derived type, so a concurrency conflict fails here.
+            var failure = await Assert.ThrowsAsync<DbUpdateException>(() => second.SaveChangesAsync());
+            Assert.Contains("IX_VaultBalances_VaultId_Kind_Currency_Purity_GoldCoinId", failure.InnerException!.Message);
         });
 
     [RequiresDockerFact]
