@@ -17,7 +17,7 @@ import {
 import { ValuablePicker } from '@shared/valuables/valuable-picker/valuable-picker';
 import { kindLabelKey, seededQuantity, type DraftItem } from '../shared/sale-draft';
 import { ValuableLineFields } from '../shared/valuable-line-fields/valuable-line-fields';
-import { injectValuableQuote } from '@shared/valuables/valuable-quote';
+import { injectValuableQuote } from '../shared/valuable-quote';
 
 /**
  * One unbarcoded line of what the till is handing out — a coin out of the drawer, a gram of

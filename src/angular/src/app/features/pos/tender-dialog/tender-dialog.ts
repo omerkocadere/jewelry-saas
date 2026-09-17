@@ -55,7 +55,7 @@ import {
   type DraftTender,
 } from '../shared/sale-draft';
 import { ValuableLineFields } from '../shared/valuable-line-fields/valuable-line-fields';
-import { injectValuableQuote } from '@shared/valuables/valuable-quote';
+import { injectValuableQuote } from '../shared/valuable-quote';
 
 /**
  * The run every terminal takes, whatever its sheet says.

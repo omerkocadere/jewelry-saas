@@ -52,7 +52,6 @@ import {
   kindTone,
   ValuableNamer,
 } from '@shared/valuables/valuable';
-import { isRateRefusal, PureGoldRate } from '@shared/valuables/pure-gold-rate/pure-gold-rate';
 import {
   BelowCostDialog,
   belowCostLosses,
@@ -61,6 +60,7 @@ import {
 } from '@shared/pricing';
 import { VaultContentsDrawer } from '../shared/vault-contents-drawer/vault-contents-drawer';
 import { kindsInStock, vaultStock } from '../shared/vault-stock';
+import { isRateRefusal, PureGoldRate } from './pure-gold-rate/pure-gold-rate';
 import { FormsModule } from '@angular/forms';
 import { SessionStore } from '@core/state/session.store';
 import { ButtonDirective } from 'primeng/button';

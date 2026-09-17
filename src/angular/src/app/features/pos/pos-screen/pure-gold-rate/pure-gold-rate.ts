@@ -55,12 +55,11 @@ export function deviationPercent(lastKnown: number | null, entered: number): num
 /**
  * The refusals a fresh look at this feed can lift.
  *
- * <p>All of them mean the same thing to a screen: the write reached the point where it had to say
- * what one has gram costs, and nothing could. Two are the drawer's own gates — it will not take a
- * valuable in without a cost, and will not let one out without recording what the movement fetched —
- * and the third is the residual conversion's. Asking again turns the quiet read-out into the input
- * the counter types in, with the last-known figure and its age beside it, and the same tap goes
- * through. See {@link PureGoldRate.refresh}.</p>
+ * <p>Each means the same thing to the counter: completing the fiş reached the point where it had to
+ * say what one has gram costs — to value a money line in has, or to carry a residual in gold — and
+ * nothing could. Asking again turns the quiet read-out into the input the counter types in, with the
+ * last-known figure and its age beside it, and the same tap goes through. See
+ * {@link PureGoldRate.refresh}.</p>
  *
  * <p><b>`SilverRateUnavailable` is deliberately not here.</b> This control quotes has and only has,
  * so a gold-rate field against a silver residual would be a box that cannot lift the refusal — a
@@ -70,7 +69,9 @@ export function deviationPercent(lastKnown: number | null, entered: number): num
  * asks {@link isRateRefusal} rather than naming the code itself, so a refusal added later joins here
  * without anybody having to remember the screens that read it.</p>
  */
-export const RATE_REFUSALS: ReadonlySet<string> = new Set(['ExchangeRate.Query.GoldRateUnavailable']);
+export const RATE_REFUSALS: ReadonlySet<string> = new Set([
+  'ExchangeRate.Query.GoldRateUnavailable',
+]);
 
 /** Whether this failure is one a fresh rate could get past. */
 export function isRateRefusal(code: string | undefined): boolean {
@@ -78,17 +79,16 @@ export function isRateRefusal(code: string | undefined): boolean {
 }
 
 /**
- * The transaction rate for a has-gram line: a quiet read-out while the gram-rate feed can answer, a
- * required input the instant it goes silent — and quiet again, never the alarm, for the moment in
- * between where the feed simply has not answered yet (first mount, or a currency switch still in
- * flight). See `needsInput`.
+ * The fiş's has altın rate: a quiet read-out while the gram-rate feed can answer, a required input
+ * the instant it goes silent — and quiet again, never the alarm, for the moment in between where the
+ * feed simply has not answered yet (first mount, or a currency switch still in flight). See
+ * `needsInput`.
  *
- * <p>Three screens price a has-gram line off the same feed — POS sell, POS buy, and the vault
- * count-adjustment dialog that seals a residual — and all three hit the same wall: the backend
- * refuses to seal at a stale rate, so whichever of them happens to be open when the feed goes down
- * needs the counter to type the number by hand rather than stall the sale with a customer waiting.
- * One component rather than three copies, hence `shared/valuables` — the folder is earned by exactly
- * these three consumers.</p>
+ * <p><b>The one place a person types a rate.</b> A fiş's profit is the has that came in less the has
+ * that went out, and every money line on it is turned into has at this rate; with the feed down the
+ * backend will not guess one, so the counter types it rather than stall a sale with a customer
+ * waiting. Nothing else in the app asks for a rate — a drawer movement or a cari collection is not a
+ * trade and has nothing to value — so this lives with its only consumer, the POS screen.</p>
  *
  * <p><b>The feed's own figure never leaves this component.</b> `enteredRate` carries what a person
  * typed and nothing else; the read-out draws `feedRate()` internally. The two used to be one model,
@@ -100,11 +100,12 @@ export function isRateRefusal(code: string | undefined): boolean {
  * being visible would only have <i>checked</i> that bug; a model that cannot hold the feed's figure
  * makes it unrepresentable.</p>
  *
- * <p><b>Two channels, two directions, on purpose.</b> `enteredRate` is a `model` because the parent
- * genuinely writes it — both dialogs clear it on every open. `satisfiedChange` is an output because
- * the parent must never write it: whether this control has what a write needs is derived from state
- * only this component can see, and three parents re-deriving it is three chances to get it
- * wrong.</p>
+ * <p><b>Two channels, two directions, on purpose.</b> `enteredRate` is a `model` because the POS keeps
+ * the typed figure in a signal of its own — the one the complete command reads — and a two-way
+ * binding is what keeps that copy the control's value. `satisfiedChange` is an output because the
+ * parent must never write it: whether this control has what a write needs is derived from state only
+ * this component can see, and a parent re-deriving it is how the feed's own figure once leaked back
+ * out as a declaration.</p>
  */
 @Component({
   selector: 'app-pure-gold-rate',
@@ -124,10 +125,8 @@ export class PureGoldRate {
   readonly currency = input.required<DisplayCurrency>();
 
   /**
-   * Prefix for this instance's DOM ids. `pos-screen` can mount this three times at once (sell,
-   * buy, and the vault count-adjustment dialog) — a bare `pureGoldRate` id would make every
-   * `<label for>` after the first one focus somebody else's field, and on a phone that label *is*
-   * the float-label's tap target.
+   * Prefix for this instance's DOM ids, so the input's `<label for>` — which on a phone *is* the
+   * float-label's tap target — can never point at another control's field.
    */
   readonly idPrefix = input('pureGoldRate');
 
@@ -135,9 +134,9 @@ export class PureGoldRate {
    * The figure a person typed at this counter, and nothing else. `null` whenever nobody has —
    * including every moment the feed is answering, which is most of them.
    *
-   * <p>This is what a consumer puts on the wire, as the command's own `enteredPureGoldRate`. It is
-   * never seeded from the feed and never seeded from history: the last-known figure and its age are
-   * drawn as a muted caption under the input, worded as history ("Son bilinen: …"), so that
+   * <p>This is what the POS puts on the wire, as the fiş command's `enteredPureGoldRates` entry.
+   * It is never seeded from the feed and never seeded from history: the last-known figure and its
+   * age are drawn as a muted caption under the input, worded as history ("Son bilinen: …"), so that
    * confirming a stale number stays a deliberate act rather than a field the counter tabs past. See
    * the class docblock for what the old two-meaning model cost.</p>
    */
@@ -197,10 +196,10 @@ export class PureGoldRate {
   /**
    * Whether this control holds the figure a write needs: the feed answered, or somebody typed one.
    *
-   * <p>The only question the three parents ask, and the one they cannot answer for themselves — the
-   * feed's figure is deliberately invisible to them. Read as "no" through the first fetch, which is
-   * what keeps a submit button disabled until this screen knows what it will seal at rather than
-   * letting the tap discover it.</p>
+   * <p>The only question the parent asks, and the one it cannot answer for itself — the feed's figure
+   * is deliberately invisible to it. Read as "no" through the first fetch, which is what keeps the
+   * complete button disabled until the screen knows what rate the fiş will carry rather than letting
+   * the tap discover it.</p>
    */
   private readonly satisfied = computed(
     () => this.feedRate() !== null || this.enteredRate() !== null,

@@ -9,7 +9,7 @@ import {
   isSameValuable,
   needsCoin,
   needsCurrency,
-} from './valuable';
+} from '@shared/valuables/valuable';
 import { EMPTY, interval } from 'rxjs';
 import { switchMap } from 'rxjs/operators';
 
@@ -80,9 +80,8 @@ export interface ValuableQuote {
    * 10.374,00 ₺".
    *
    * <p>The server has always sent this beside the unit price and it was dropped on the floor. It is
-   * the figure a seller negotiates against, and the one the gain on taking a hurda under the shop's
-   * own milyem is measured from; without it on screen the seller is arguing from a per-gram price
-   * and doing the multiplication in their head.</p>
+   * the figure a seller negotiates against; without it on screen the seller is arguing from a
+   * per-gram price and doing the multiplication in their head.</p>
    *
    * <p>Quoted for a quantity of 1, so a caller multiplies by its own. Asking per keystroke would
    * refetch on every digit of the weight.</p>
