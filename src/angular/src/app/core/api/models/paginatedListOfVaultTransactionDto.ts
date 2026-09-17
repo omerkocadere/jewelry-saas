@@ -5,14 +5,14 @@
  * KuyumSmart Jewelry Management System API - Comprehensive endpoints for product management, inventory tracking, and business operations
  * OpenAPI spec version: v1
  */
-import type { VaultMovementDto } from './vaultMovementDto';
+import type { VaultTransactionDto } from './vaultTransactionDto';
 
-export interface PaginatedListOfVaultMovementDto {
+export interface PaginatedListOfVaultTransactionDto {
   pageNumber: number;
   pageSize: number;
   totalPages: number;
   totalCount: number;
   hasPreviousPage: boolean;
   hasNextPage: boolean;
-  items: VaultMovementDto[];
+  items: VaultTransactionDto[];
 }

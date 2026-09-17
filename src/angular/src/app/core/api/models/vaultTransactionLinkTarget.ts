@@ -6,10 +6,10 @@
  * OpenAPI spec version: v1
  */
 
-export type VaultMovementLinkTarget =
-  (typeof VaultMovementLinkTarget)[keyof typeof VaultMovementLinkTarget];
+export type VaultTransactionLinkTarget =
+  (typeof VaultTransactionLinkTarget)[keyof typeof VaultTransactionLinkTarget];
 
-export const VaultMovementLinkTarget = {
+export const VaultTransactionLinkTarget = {
   SaleDocument: 'SaleDocument',
   VaultTransfer: 'VaultTransfer',
   CustomerStatement: 'CustomerStatement',

@@ -1,4 +1,9 @@
-import type { VaultMovementDto, VaultMovementLinkDto } from '@core/api/models';
+import type {
+  LegDto,
+  VaultMovementType,
+  VaultTransactionDto,
+  VaultTransactionLinkDto,
+} from '@core/api/models';
 import type { TranslateFn } from '@core/i18n';
 import { signToneClass } from '@shared/money';
 import { kindIcon, ValuableNamer } from '@shared/valuables/valuable';
@@ -20,7 +25,8 @@ export interface DrawerLink {
  * without rendering the screen, re-run on every change-detection pass.</p>
  */
 export interface DrawerRow {
-  readonly id: number;
+  /** The transaction and the leg — unique across the page. */
+  readonly id: string;
   readonly icon: string;
   /** What moved — "Türk Lirası", "14K Hurda Altın". */
   readonly label: string;
@@ -34,8 +40,6 @@ export interface DrawerRow {
   readonly link: DrawerLink | null;
   readonly actor: string | null;
   readonly description: string | null;
-  /** What the drawer held after this row, or null where the figure would not be trustworthy. */
-  readonly balanceAfter: string | null;
 }
 
 /**
@@ -62,9 +66,8 @@ export interface DrawerRowContext {
 /**
  * Cuts an already-ordered list where the day changes.
  *
- * <p>One pass, no sorting. The server orders these newest-first and that order is a correctness
- * constraint rather than a preference — {@link DrawerRow.balanceAfter} is only true read down it — so
- * re-ordering here would quietly break the one column the screen exists for.</p>
+ * <p>One pass, no sorting. The server orders the transactions and keeps each one's legs together, and
+ * re-ordering here would pull a transaction's legs apart.</p>
  *
  * <p>The key is cut off the ISO timestamp rather than built from a `Date`: the string is already the
  * calendar day the server meant, and parsing it into local time can move a late-evening movement into
@@ -87,36 +90,52 @@ export function groupByDay(rows: readonly DrawerRow[]): DrawerDay[] {
   return days;
 }
 
+/**
+ * Every leg of every transaction, one row each, in the server's order.
+ *
+ * <p>An interim flattening: the history now arrives as transactions, and until the screen draws them
+ * as blocks each leg is a row stamped with its transaction's time and link.</p>
+ */
 export function toDrawerRows(
-  movements: readonly VaultMovementDto[],
+  transactions: readonly VaultTransactionDto[],
   context: DrawerRowContext,
 ): DrawerRow[] {
-  return movements.map((movement) => toDrawerRow(movement, context));
+  return transactions.flatMap((transaction) =>
+    transaction.legs.map((leg) => toDrawerRow(transaction, leg, context)),
+  );
 }
 
-function toDrawerRow(movement: VaultMovementDto, context: DrawerRowContext): DrawerRow {
+function toDrawerRow(
+  transaction: VaultTransactionDto,
+  leg: LegDto,
+  context: DrawerRowContext,
+): DrawerRow {
   const { namer, t } = context;
+  const cause = causeOf(leg);
 
   return {
-    id: movement.id,
-    icon: kindIcon(movement.asset.kind),
-    label: namer.label(movement.asset),
-    quantity: signedQuantity(movement, context),
-    // Positive means the drawer holds more, which is good — the ordinary rule. Emphatically NOT
+    id: `${transaction.id}/${leg.id}`,
+    icon: leg.asset ? kindIcon(leg.asset.kind) : 'pi-tag',
+    label: leg.asset
+      ? namer.label(leg.asset)
+      : (leg.productName ?? leg.productCode ?? transaction.number),
+    quantity: signedQuantity(leg, context),
+    // Arriving means the drawer holds more, which is good — the ordinary rule. Emphatically NOT
     // `balanceToneClass`: that one colours debts, where a positive number is money owed to the shop
     // and therefore the thing to chase, and it paints an incoming ₺2.000 red.
-    quantityTone: signToneClass(movement.quantity),
-    cause: t(`vault.movementType.${movement.movementType}`),
-    causeSeverity: causeSeverity(movement.movementType),
-    occurredAt: movement.occurredAt,
-    link: toLink(movement.link),
-    actor: movement.actorFullName || null,
-    description: movement.description || null,
-    balanceAfter:
-      movement.balanceAfter === null || movement.balanceAfter === undefined
-        ? null
-        : namer.quantity(movement.asset, movement.balanceAfter),
+    quantityTone: signToneClass(leg.direction === 'In' ? 1 : -1),
+    cause: t(`vault.movementType.${cause}`),
+    causeSeverity: causeSeverity(cause),
+    occurredAt: transaction.occurredAt,
+    link: toLink(transaction.link),
+    actor: leg.actorFullName || null,
+    description: leg.description || null,
   };
+}
+
+/** A movement leg says why it moved; a fiş leg is a sale's tender or its item. */
+function causeOf(leg: LegDto): VaultMovementType {
+  return leg.movementType ?? (leg.direction === 'In' ? 'SaleTender' : 'SaleItemOut');
 }
 
 /**
@@ -127,30 +146,29 @@ function toDrawerRow(movement: VaultMovementDto, context: DrawerRowContext): Dra
  * vocabulary next to the amount's own green and red — where green already means "the drawer holds
  * more" and would then also mean "this was a sale".</p>
  */
-function causeSeverity(type: VaultMovementDto['movementType']): CauseSeverity {
+function causeSeverity(type: VaultMovementType): CauseSeverity {
   return type === 'Reversal' ? 'danger' : 'secondary';
 }
 
 /**
  * The quantity with an explicit sign: `+5 adet`, `−12.400,00 ₺`.
  *
- * <p>A sign rather than a word beside it. Direction is already what most movement types mean — a
- * row labelled "çıkan" and signed "−" says it twice — but it cannot be left to colour alone, which
- * never carries meaning by itself. A leading sign is text, reads at a glance, and stays correct for
- * the one type whose name implies no direction at all: a reversal.</p>
+ * <p>A sign rather than a word beside it: direction cannot be left to colour alone, which never
+ * carries meaning by itself. A leading sign is text, reads at a glance, and stays correct for the one
+ * type whose name implies no direction at all: a reversal.</p>
  */
-function signedQuantity(movement: VaultMovementDto, { namer }: DrawerRowContext): string {
-  const magnitude = namer.quantity(movement.asset, Math.abs(movement.quantity));
+function signedQuantity(leg: LegDto, { namer }: DrawerRowContext): string {
+  const magnitude = leg.asset ? namer.quantity(leg.asset, leg.quantity) : `${leg.quantity}`;
 
   // U+2212 MINUS SIGN, not a hyphen: it aligns with the digits in a tabular-nums column.
-  return `${movement.quantity > 0 ? '+' : '−'}${magnitude}`;
+  return `${leg.direction === 'In' ? '+' : '−'}${magnitude}`;
 }
 
 /**
  * <p>The server sends a target and an id, never a URL — and the id is the thing to <b>open</b>, which
  * on a collection is the customer rather than the ledger entry the movement came from.</p>
  */
-function toLink(link: VaultMovementLinkDto | null | undefined): DrawerLink | null {
+function toLink(link: VaultTransactionLinkDto | null | undefined): DrawerLink | null {
   if (link == null) return null;
 
   switch (link.target) {

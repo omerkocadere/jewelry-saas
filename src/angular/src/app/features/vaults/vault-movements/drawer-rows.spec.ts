@@ -1,4 +1,4 @@
-import type { VaultMovementDto } from '@core/api/models';
+import type { LegDto, VaultTransactionDto } from '@core/api/models';
 import { describe, expect, it } from 'vitest';
 import { groupByDay, toDrawerRows, type DrawerRowContext } from './drawer-rows';
 
@@ -15,25 +15,46 @@ const context = {
   t: (key: string) => key,
 } as unknown as DrawerRowContext;
 
-function movement(over: Partial<VaultMovementDto> = {}): VaultMovementDto {
+function leg(over: Partial<LegDto> = {}): LegDto {
   return {
-    id: 1,
+    id: 'movement:1',
+    kind: 'VaultMovement',
+    direction: 'In',
     asset: { kind: 'Cash', currency: 'TRY', purity: null, goldCoinId: null, assetKey: 'Cash|TRY' },
-    quantity: 2000,
     movementType: 'SaleTender',
-    occurredAt: '2026-09-07T11:47:00Z',
+    quantity: 2000,
     actorFullName: 'Omer Kocadere',
     description: null,
-    balanceAfter: null,
-    link: null,
+    isReversal: false,
     ...over,
-  } as VaultMovementDto;
+  } as LegDto;
+}
+
+/** One transaction of one leg — what most of these tests need. */
+function movement(
+  over: Partial<VaultTransactionDto> = {},
+  legOver: Partial<LegDto> = {},
+): VaultTransactionDto {
+  return {
+    id: 'Manual:1',
+    sourceKind: 'Manual',
+    sourceId: null,
+    number: 'M1',
+    occurredAt: '2026-09-07T11:47:00Z',
+    isCancelled: false,
+    kind: null,
+    profits: null,
+    isProfitUncomputed: null,
+    link: null,
+    legs: [leg(legOver)],
+    ...over,
+  } as VaultTransactionDto;
 }
 
 describe('toDrawerRows', () => {
   it('signs the quantity so direction survives without colour', () => {
     const [incoming, outgoing] = toDrawerRows(
-      [movement({ quantity: 2000 }), movement({ id: 2, quantity: -2000 })],
+      [movement(), movement({ id: 'Manual:2' }, { direction: 'Out' })],
       context,
     );
 
@@ -52,7 +73,7 @@ describe('toDrawerRows', () => {
    */
   it('draws value arriving as a gain, not as a debt', () => {
     const [incoming, outgoing] = toDrawerRows(
-      [movement({ quantity: 2000 }), movement({ id: 2, quantity: -2000 })],
+      [movement(), movement({ id: 'Manual:2' }, { direction: 'Out' })],
       context,
     );
 
@@ -66,7 +87,7 @@ describe('toDrawerRows', () => {
    */
   it('colours a cancellation, and nothing else', () => {
     const severity = (movementType: string) =>
-      toDrawerRows([movement({ movementType } as never)], context)[0].causeSeverity;
+      toDrawerRows([movement({}, { movementType } as never)], context)[0].causeSeverity;
 
     expect(severity('Reversal')).toBe('danger');
     expect(severity('SaleTender')).toBe('secondary');
@@ -90,7 +111,10 @@ describe('toDrawerRows', () => {
     const [sale, transfer] = toDrawerRows(
       [
         movement({ link: { target: 'SaleDocument', id: 7, label: '2026-00007' } }),
-        movement({ id: 2, link: { target: 'VaultTransfer', id: 3, label: 'Depo' } }),
+        movement({
+          id: 'VaultTransfer:3',
+          link: { target: 'VaultTransfer', id: 3, label: 'Depo' },
+        }),
       ],
       context,
     );
@@ -100,14 +124,49 @@ describe('toDrawerRows', () => {
   });
 
   it('carries no link where there is no document to open', () => {
-    const [row] = toDrawerRows([movement({ movementType: 'Deposit' })], context);
+    const [row] = toDrawerRows([movement({}, { movementType: 'Deposit' })], context);
 
     expect(row.link).toBeNull();
   });
 
+  it('lays out every leg of a transaction under its time and link', () => {
+    const rows = toDrawerRows(
+      [
+        movement({
+          id: 'SaleDocument:7',
+          sourceKind: 'SaleDocument',
+          sourceId: 7,
+          number: '2026-00007',
+          link: { target: 'SaleDocument', id: 7, label: '2026-00007' },
+          legs: [
+            leg({
+              id: 'item:1',
+              kind: 'Product',
+              direction: 'Out',
+              asset: null,
+              movementType: null,
+              quantity: 1,
+              productName: 'Yüzük',
+            }),
+            leg({ id: 'tender:1', kind: 'Tender', movementType: null }),
+          ],
+        }),
+      ],
+      context,
+    );
+
+    expect(rows.map((r) => r.id)).toEqual(['SaleDocument:7/item:1', 'SaleDocument:7/tender:1']);
+    expect(rows.map((r) => r.label)).toEqual(['Yüzük', 'Cash']);
+    expect(rows.map((r) => r.cause)).toEqual([
+      'vault.movementType.SaleItemOut',
+      'vault.movementType.SaleTender',
+    ]);
+    expect(rows.every((r) => r.link?.route[1] === 7)).toBe(true);
+  });
+
   /** Empty strings are the API's "nothing"; a row must not print an empty line for them. */
   it('reads a blank actor and description as absent', () => {
-    const [row] = toDrawerRows([movement({ actorFullName: '', description: '' })], context);
+    const [row] = toDrawerRows([movement({}, { actorFullName: '', description: '' })], context);
 
     expect(row.actor).toBeNull();
     expect(row.description).toBeNull();
@@ -117,7 +176,7 @@ describe('toDrawerRows', () => {
 describe('groupByDay', () => {
   const rowsOn = (...stamps: string[]) =>
     toDrawerRows(
-      stamps.map((occurredAt, i) => movement({ id: i + 1, occurredAt })),
+      stamps.map((occurredAt, i) => movement({ id: `Manual:${i + 1}`, occurredAt })),
       context,
     );
 
@@ -131,8 +190,8 @@ describe('groupByDay', () => {
   });
 
   it('keeps the order it was handed', () => {
-    // The running balance is computed down the server's order, so a group that sorted would leave
-    // every "Kalan" describing a sequence no longer on screen.
+    // The server orders transactions and keeps each one's legs together; a group that sorted would
+    // pull them apart.
     const days = groupByDay(rowsOn('2026-09-07T10:49:00Z', '2026-09-07T17:18:00Z'));
 
     expect(days).toHaveLength(1);

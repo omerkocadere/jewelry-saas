@@ -5,10 +5,10 @@
  * KuyumSmart Jewelry Management System API - Comprehensive endpoints for product management, inventory tracking, and business operations
  * OpenAPI spec version: v1
  */
-import type { VaultMovementLinkTarget } from './vaultMovementLinkTarget';
+import type { VaultTransactionLinkTarget } from './vaultTransactionLinkTarget';
 
-export interface VaultMovementLinkDto {
-  target: VaultMovementLinkTarget;
+export interface VaultTransactionLinkDto {
+  target: VaultTransactionLinkTarget;
   id: number;
   label: string;
 }

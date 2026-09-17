@@ -10,7 +10,7 @@ import type { SettlementUnit } from './settlementUnit';
 import type { ValuableKind } from './valuableKind';
 import type { VaultMovementType } from './vaultMovementType';
 
-export type GetMovementsParams = {
+export type GetTransactionsParams = {
   MovementType?: VaultMovementType;
   From?: string;
   To?: string;

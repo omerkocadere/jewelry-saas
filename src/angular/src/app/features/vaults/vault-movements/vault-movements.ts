@@ -1,17 +1,10 @@
 import { DatePipe } from '@angular/common';
-import {
-  Component,
-  computed,
-  inject,
-  input,
-  numberAttribute,
-  signal,
-} from '@angular/core';
+import { Component, computed, inject, input, numberAttribute, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { form } from '@angular/forms/signals';
 import { RouterLink } from '@angular/router';
-import type { GetMovementsParams, VaultMovementDto } from '@core/api/models';
+import type { GetTransactionsParams, VaultTransactionDto } from '@core/api/models';
 // Value import, not `import type`: Orval emits the enum as a runtime const beside the type, and the
 // filter list is read off it.
 import { VaultMovementType } from '@core/api/models';
@@ -73,12 +66,9 @@ const DEFAULT_COLUMN_KEYS: readonly string[] = ['cause', 'source'];
  * recorded — ₺50.000 açılış, ₺42.000 satıştan, ₺60.000 hurdaya — and the list simply never added
  * them up, never said which fiş a row came from, and could not be narrowed to the cash at all.</p>
  *
- * <p><b>The running balance needs one valuable and the server decides that.</b> Down a mixed list the
- * column would print ₺32.000, then 5 adet, then 9,99 gr: three units that look like a series and are
- * not. It is also withheld under a movement-type filter, because a type filter punches holes in the
- * order and the rows it hides moved the drawer all the same. See <c>VaultMovementDto.BalanceAfter</c>.
- * Both conditions are <i>said</i> — {@link balanceNote} — because a column that silently vanishes
- * reads as a bug, and a reader who never picks a valuable never learns the column exists.</p>
+ * <p><b>The history arrives as transactions</b> — a fiş, a transfer, a cari entry or a hand-typed
+ * row, each with all its legs — paged, filtered and sorted on the server so a transaction is never
+ * split. Until this screen draws them as blocks, `toDrawerRows` lays each leg out as a row.</p>
  *
  * <p><b>The rows are projected, not computed in the template.</b> `toDrawerRows` decides the sign,
  * the tone, the route and whether the has figures are worth printing; the template binds fields.
@@ -91,10 +81,9 @@ const DEFAULT_COLUMN_KEYS: readonly string[] = ['cause', 'source'];
  * inside a run-on line. The phone keeps a list — rows cut into days so the date is a heading rather
  * than twenty-six repetitions — and the desk gets the house table.</p>
  *
- * <p><b>Nothing here sorts.</b> The server's order is a correctness constraint rather than a default:
- * {@link DrawerRow.balanceAfter} is computed down it, so a column header that re-ordered the rows
- * would leave every running balance describing a sequence no longer on screen. That is why no column
- * is `pSortableColumn` and why {@link groupByDay} cuts rather than groups.</p>
+ * <p><b>Nothing here sorts.</b> The server orders transactions and keeps each one's legs together;
+ * a column header that re-ordered the rows would pull them apart. That is why no column is
+ * `pSortableColumn` and why {@link groupByDay} cuts rather than groups.</p>
  *
  * <p>375 px: filters collapse into `app-filter-panel` — four controls in a bare row is the filter row
  * nobody reaches — then the balance strip, then the days.</p>
@@ -132,7 +121,7 @@ export class VaultMovements {
   private readonly namer = inject(ValuableNamer);
   private readonly storage = injectLocalStorage();
   protected readonly nav = inject(NavigationStore);
-  protected readonly movements = inject(TableState<VaultMovementDto>);
+  protected readonly movements = inject(TableState<VaultTransactionDto>);
   protected readonly t = injectT();
 
   /** From the route. `numberAttribute` because a route param arrives as a string. */
@@ -254,18 +243,6 @@ export class VaultMovements {
   /** A filter form has no validators — the model *is* the criteria. */
   protected readonly filterForm = form(this.criteria);
 
-  /**
-   * Why the running balance is not on screen, or null while it is.
-   *
-   * <p>One reason left, and it is said out loud because a column that simply vanishes reads as a
-   * bug. Picking a valuable is no longer one of them: every row now carries its own valuable's
-   * balance, which is what the screen was built to answer and what it used to withhold from any
-   * visit that did not first narrow the list — which was all of them.</p>
-   */
-  protected readonly balanceNote = computed(() =>
-    this.criteria().movementType === null ? null : this.t('vaultMovements.typeFilterHidesBalance'),
-  );
-
   protected readonly isLoading = computed(
     () => this.vaultResource.isLoading() || this.catalog.isLoading(),
   );
@@ -294,19 +271,19 @@ export class VaultMovements {
    * this screen was rewritten to remove. One at a time, because a reader opens a row to answer a
    * question about that row.</p>
    */
-  private readonly openRowId = signal<number | null>(null);
+  private readonly openRowId = signal<string | null>(null);
 
-  protected isRowOpen(id: number): boolean {
+  protected isRowOpen(id: string): boolean {
     return this.openRowId() === id;
   }
 
-  protected toggleRow(id: number): void {
+  protected toggleRow(id: string): void {
     this.openRowId.update((open) => (open === id ? null : id));
   }
 
   // ── Which columns the desk sees ──────────────────────────────────────
-  // The four the table cannot lose — time, valuable, quantity, balance — are the ledger itself and
-  // are not offered here. Everything else is the reader's call, remembered between visits.
+  // The three the table cannot lose — time, valuable, quantity — are the ledger itself and are not
+  // offered here. Everything else is the reader's call, remembered between visits.
 
   protected readonly selectedColumnKeys = signal<string[]>(this.loadColumnKeys());
 
@@ -333,8 +310,8 @@ export class VaultMovements {
     return this.visibleColumnSet().has(key);
   }
 
-  /** Four fixed columns plus whatever is ticked — what `colspan` an empty row has to span. */
-  protected readonly tableColspan = computed(() => 4 + this.visibleColumnSet().size);
+  /** Three fixed columns plus whatever is ticked — what `colspan` an empty row has to span. */
+  protected readonly tableColspan = computed(() => 3 + this.visibleColumnSet().size);
 
   protected onColumnSelectionChange(keys: string[]): void {
     this.selectedColumnKeys.set(keys);
@@ -363,15 +340,14 @@ export class VaultMovements {
     // A paginator on a phone pages the history rather than the page, and infinite scroll on a desk
     // gives a reader auditing a month no way to say where they are.
     this.movements
-      // Twenty-five, not the app-wide ten. A drawer's history is read as a run — "where did this
-      // balance come from" is answered by walking rows, and ten of them is two movements of a
-      // multi-line fiş and a page break.
+      // Twenty-five transactions, not the app-wide ten. A drawer's history is read as a run — "where
+      // did this balance come from" is answered by walking it.
       .withPageSize(25)
       .withInfiniteScroll(() => this.nav.isMobile())
       .connectSource({
         criteria: this.criteria,
         clear: () => this.criteria.set(VaultMovements.defaults()),
-        params: (filters, page): GetMovementsParams | undefined => {
+        params: (filters, page): GetTransactionsParams | undefined => {
           const picked = filters.assetKey ? this.assetByKey().get(filters.assetKey) : undefined;
 
           // A valuable is chosen and the option list has not arrived. `undefined` — and only undefined
@@ -394,7 +370,7 @@ export class VaultMovements {
         },
         // Suppressed because the template renders the failure inline — otherwise one failed page
         // reaches the user twice.
-        fetch: (params) => this.api.getMovements(this.id(), params, suppressErrors()),
+        fetch: (params) => this.api.getTransactions(this.id(), params, suppressErrors()),
       });
   }
 }

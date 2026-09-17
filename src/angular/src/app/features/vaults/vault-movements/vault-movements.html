@@ -90,14 +90,6 @@
     </div>
   }
 
-  <!-- Why the running balance is not on screen. Never both reasons at once — see `balanceNote`. -->
-  @if (balanceNote(); as note) {
-    <p class="text-muted-color text-sm">
-      <i class="pi pi-info-circle mr-1" aria-hidden="true"></i>
-      {{ note }}
-    </p>
-  }
-
   @if (movements.status() === 'error') {
     <app-load-error [message]="t('vault.loadError')" (retry)="movements.refresh()" />
   }
@@ -163,12 +155,6 @@
                   </span>
 
                   <span class="flex shrink-0 items-baseline gap-1">
-                    @if (row.balanceAfter; as left) {
-                      <span class="text-muted-color text-xs tabular-nums">
-                        {{ t('vaultMovements.balanceAfter') }} {{ left }}
-                      </span>
-                    }
-
                     <!-- Outside the anchor above rather than wrapping the row: a row that was one
                          big button with a link inside it is nested interactive content, which a
                          keyboard cannot reach and a screen reader reads twice. -->
@@ -230,12 +216,11 @@
     />
   } @else {
     <!-- ══ Desk: the ledger, in columns ══════════════════════════════════════
-         Four columns cannot be turned off — time, valuable, quantity, balance. They are the ledger
-         itself, and a picker that could empty them would leave a table that answers nothing.
+         Three columns cannot be turned off — time, valuable, quantity. They are the ledger itself,
+         and a picker that could empty them would leave a table that answers nothing.
 
-         No column is sortable, deliberately: the running balance is computed down the server's own
-         order, so a header that re-ordered the rows would leave every "Kalan" describing a sequence
-         that is no longer on screen. -->
+         No column is sortable, deliberately: the server orders transactions and keeps each one's
+         legs together, so a header that re-ordered the rows would pull them apart. -->
     <p-card>
       <div class="mb-3 flex justify-end">
         <!-- MultiSelect, not Select: the toggle-all checkbox and the fixed label are its own, and
@@ -292,9 +277,6 @@
             <th scope="col" class="text-right whitespace-nowrap">
               {{ t('vaultMovements.columnQuantity') }}
             </th>
-            <th scope="col" class="text-right whitespace-nowrap">
-              {{ t('vaultMovements.balanceAfter') }}
-            </th>
           </tr>
         </ng-template>
 
@@ -346,10 +328,6 @@
 
             <td class="text-right font-semibold whitespace-nowrap tabular-nums">
               <span [class]="row.quantityTone">{{ row.quantity }}</span>
-            </td>
-
-            <td class="text-right whitespace-nowrap tabular-nums">
-              {{ row.balanceAfter ?? '—' }}
             </td>
           </tr>
         </ng-template>

@@ -14,10 +14,10 @@ import type { Observable } from 'rxjs';
 
 import type {
   CreateVaultCommand,
-  GetMovementsParams,
+  GetTransactionsParams,
   GetVaultsParams,
   PaginatedListOfVaultDto,
-  PaginatedListOfVaultMovementDto,
+  PaginatedListOfVaultTransactionDto,
   RecordVaultMovementCommand,
   UpdateVaultCommand,
   VaultAssetOptionDto,
@@ -279,32 +279,32 @@ export class VaultsService {
     });
   }
   /**
-   * @summary One drawer's movement history
+   * @summary One drawer's history, a transaction at a time
    */
-  getMovements<TData = PaginatedListOfVaultMovementDto>(
+  getTransactions<TData = PaginatedListOfVaultTransactionDto>(
     vaultId: number,
-    params?: GetMovementsParams,
+    params?: GetTransactionsParams,
     options?: HttpClientBodyOptions,
   ): Observable<TData>;
-  getMovements<TData = PaginatedListOfVaultMovementDto>(
+  getTransactions<TData = PaginatedListOfVaultTransactionDto>(
     vaultId: number,
-    params?: GetMovementsParams,
+    params?: GetTransactionsParams,
     options?: HttpClientEventOptions,
   ): Observable<HttpEvent<TData>>;
-  getMovements<TData = PaginatedListOfVaultMovementDto>(
+  getTransactions<TData = PaginatedListOfVaultTransactionDto>(
     vaultId: number,
-    params?: GetMovementsParams,
+    params?: GetTransactionsParams,
     options?: HttpClientResponseOptions,
   ): Observable<AngularHttpResponse<TData>>;
-  getMovements<TData = PaginatedListOfVaultMovementDto>(
+  getTransactions<TData = PaginatedListOfVaultTransactionDto>(
     vaultId: number,
-    params?: GetMovementsParams,
+    params?: GetTransactionsParams,
     options?: HttpClientObserveOptions,
   ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
     const filteredParams = filterParams({ ...params, ...options?.params }, new Set<string>([]));
 
     if (options?.observe === 'events') {
-      return this.http.get<TData>(`/api/Vaults/${vaultId}/movements`, {
+      return this.http.get<TData>(`/api/Vaults/${vaultId}/transactions`, {
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'events',
         params: filteredParams,
@@ -312,14 +312,14 @@ export class VaultsService {
     }
 
     if (options?.observe === 'response') {
-      return this.http.get<TData>(`/api/Vaults/${vaultId}/movements`, {
+      return this.http.get<TData>(`/api/Vaults/${vaultId}/transactions`, {
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'response',
         params: filteredParams,
       });
     }
 
-    return this.http.get<TData>(`/api/Vaults/${vaultId}/movements`, {
+    return this.http.get<TData>(`/api/Vaults/${vaultId}/transactions`, {
       ...(options as Omit<NonNullable<typeof options>, 'observe'>),
       observe: 'body',
       params: filteredParams,
