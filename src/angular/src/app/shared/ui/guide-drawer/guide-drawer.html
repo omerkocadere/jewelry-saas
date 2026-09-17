@@ -36,7 +36,8 @@
 
 <!--
   Full width on a phone, capped once there is room. `appScrollBlocker` stops the page behind it
-  scrolling under the reader's thumb.
+  scrolling under the reader's thumb. `ariaCloseLabel` names the X — Drawer, like Dialog, reads only
+  its own input and has no locale fallback.
 -->
 <p-drawer
   appScrollBlocker
@@ -46,6 +47,7 @@
   [blockScroll]="true"
   styleClass="w-full sm:w-2xl"
   [closeButtonProps]="closeButtonProps"
+  [ariaCloseLabel]="t('common.close')"
 >
   <ng-template #closeicon><i class="pi pi-times text-lg"></i></ng-template>
 

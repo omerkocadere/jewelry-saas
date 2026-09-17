@@ -94,6 +94,15 @@ describe('AppDialog', () => {
     expect(document.body.querySelector('.p-dialog-draggable')).toBeNull();
   });
 
+  // PrimeNG writes `closeAriaLabel` straight onto the X and never reads the `aria.close` locale
+  // entry, so an unbound input left every dialog in the app with an unnamed button.
+  it('names the close button', async () => {
+    await setOpen(true);
+
+    const close = panel()?.querySelector('.p-dialog-close-button');
+    expect(close?.getAttribute('aria-label')).toBe('common.close');
+  });
+
   it('takes the close button away while busy', async () => {
     await setOpen(true);
     expect(panel()?.querySelector('[data-pc-group-section="headericon"]')).not.toBeNull();

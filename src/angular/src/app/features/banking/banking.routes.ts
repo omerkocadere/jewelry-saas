@@ -4,10 +4,11 @@ import type { Routes } from '@angular/router';
  * The bank's own corner of the app.
  *
  * <p><b>Its own path rather than a child of `/my-vault`, and this is the whole point of the folder.</b>
- * A bank account is a `Vault` in the model — a lira at the bank and a lira in the çekmece are the same
- * holding on the same ledger, and that is load-bearing. It is not a <i>kasa</i> at the counter: a çekmece is opened and
- * counted, an account is read off a statement, and a jeweler asked outright what the one had to do
- * with the other. So the model keeps one entity and the app keeps two words.</p>
+ * A bank account is a `Vault` in the model — a lira at the bank and a lira in the çekmece are
+ * the same holding on the same ledger, and that is load-bearing. It is not a <i>kasa</i> at the
+ * counter: a çekmece is opened and counted, an account is read off a statement, and a jeweler
+ * asked outright what the one had to do with the other. So the model keeps one entity and the app
+ * keeps two words.</p>
  *
  * <p><b>No guard here, and that is deliberate.</b> `adminGuard` rides the parent in `app.routes.ts`,
  * where every other admin-only area declares it; the real boundary is each endpoint's own policy —

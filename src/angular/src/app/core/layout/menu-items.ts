@@ -261,10 +261,11 @@ export function getMenuItems(
     },
   ];
 
-  // The bank, beside the drawers and not inside them. A bank account is a Vault in the model — a lira
-  // at the bank and a lira in the çekmece are one holding, on one ledger — and it is not a kasa at the
-  // counter, which is the word this group exists to keep separate. Admin-only by the same predicate as its route's `adminGuard`, or
-  // the group would show a seller links that bounce them to /home.
+  // The bank, beside the drawers and not inside them. A bank account is a Vault in the model —
+  // a lira at the bank and a lira in the çekmece are one holding, on one ledger — and it is not a
+  // kasa at the counter, which is the word this group exists to keep separate. Admin-only by the
+  // same predicate as its route's `adminGuard`, or the group would show a seller links that bounce
+  // them to /home.
   if (session.isTenantAdmin()) {
     items.push({
       id: 'banking',
