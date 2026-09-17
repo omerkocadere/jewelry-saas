@@ -2,13 +2,7 @@ import { formatNumber } from '@angular/common';
 import { computed, inject, Injectable, LOCALE_ID, type Signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { GoldCoinsService } from '@core/api/gold-coins/gold-coins.service';
-import type {
-  DisplayCurrency,
-  GoldCoinDto,
-  Karat,
-  SettlementUnit,
-  ValuableKind,
-} from '@core/api/models';
+import type { GoldCoinDto, Karat, SettlementUnit, ValuableKind } from '@core/api/models';
 import { injectT } from '@core/i18n';
 import { type CurrencyUnit, formatGrams, formatMoney, isMetalUnit } from '@shared/money';
 import { KARAT_OPTIONS } from '@shared/utils/product-helpers';
@@ -352,6 +346,9 @@ export interface QuantityInput {
  * True when the valuable is money already denominated in the currency the document is quoted in — a
  * lira line on a lira fiş, which is most of them.
  *
+ * `quotedIn` is any money rather than only the three a fiş can be rung up in: a recorded leg names its
+ * own money, and a currency is at par with itself whichever one it is.
+ *
  * There is no rate between a currency and itself. The backend says so outright
  * (`ValuationService.ValueCashAsync` returns `rate: 1`), so a unit price field here can only ever be
  * shown at 1 — and, being editable, could be typed at 1,05, booking 100 lira of cash as 105 lira of
@@ -361,7 +358,7 @@ export interface QuantityInput {
 export function isPricedAtPar(
   kind: ValuableKind,
   currency: SettlementUnit | null,
-  quotedIn: DisplayCurrency,
+  quotedIn: CurrencyUnit,
 ): boolean {
   // Nullable because `ValuableRef.currency` is: every kind but `Cash` carries null there, and the
   // callers that ask this about a whole basket row would otherwise have to assert a value they know

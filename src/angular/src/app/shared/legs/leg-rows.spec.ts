@@ -25,7 +25,6 @@ const BANK = 9;
 
 const context: LegRowContext = {
   vaultId: DRAWER,
-  currency: 'TRY',
   metal: 'PureGoldGram',
   // en-US because only this locale's data is registered in the test environment.
   locale: 'en-US',
@@ -184,6 +183,69 @@ describe('toLegRows', () => {
     // "Doları 41'den aldım" is the entire content of the line.
     expect(row.quantity).toBe('100 gr');
     expect(row.unitPrice).toBe(lira(41));
+  });
+
+  it('reads the money a leg is at par with off the leg itself, whatever the fiş was rung up in', () => {
+    const euroFis = (asset: LegDto['asset'], quantity: number, unitPrice: number) =>
+      tender({ asset, tenderKind: 'Cash', quantity, unitPrice, amount: 100, amountUnit: 'EUR' });
+    const euro = {
+      kind: 'Cash' as const,
+      currency: 'EUR' as const,
+      purity: null,
+      goldCoinId: null,
+      assetKey: 'CASH:EUR',
+    };
+
+    const [euros, lira] = toLegRows(
+      [euroFis(euro, 100, 1), euroFis(cash.asset, 4_500, 0.0222)],
+      context,
+    );
+
+    // A euro on a euro fiş is at par; lira on the same fiş is foreign money with a rate, in euro.
+    expect(euros).toMatchObject({
+      amount: formatMoney(100, 'en-US', 'EUR'),
+      quantity: null,
+      unitPrice: null,
+    });
+    expect(lira).toMatchObject({
+      quantity: '4500 gr',
+      unitPrice: formatMoney(0.0222, 'en-US', 'EUR'),
+    });
+  });
+
+  it('draws a drawer movement by its quantity alone — it carries no money to price it', () => {
+    const [row] = toLegRows(
+      [
+        leg({
+          kind: 'VaultMovement',
+          direction: 'Out',
+          asset: cash.asset,
+          productId: null,
+          productCode: null,
+          productName: null,
+          movementType: 'Expense',
+          quantity: 5_000,
+          unitPrice: null,
+          amount: null,
+          amountUnit: null,
+          fineValue: null,
+          vaultId: DRAWER,
+        }),
+      ],
+      context,
+    );
+
+    expect(row).toMatchObject({
+      code: 'cashOut',
+      label: 'Türk Lirası',
+      amount: null,
+      quantity: '5000 gr',
+      unitPrice: null,
+      cardNotes: [],
+      standardNote: null,
+      fine: null,
+      place: null,
+    });
   });
 
   it('names the bank a card landed in, and prints the card terms line by line', () => {

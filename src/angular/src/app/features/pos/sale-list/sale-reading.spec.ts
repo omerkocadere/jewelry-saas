@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { badgeOf, readEarning, readSale } from './sale-reading';
+import { badgeOf, readSale } from './sale-reading';
 
 /**
  * The figure the fiş card leads with, and the four things it can say.
@@ -53,27 +53,5 @@ describe('badgeOf', () => {
     // A silver bracelet sold for lira moves no gold, and "Para" beside a has gümüş profit is wrong.
     expect(badgeOf({ kind: 'Silver', pureGoldIn: 0, pureGoldOut: 0 })).toBe('silver');
     expect(badgeOf({ kind: 'FixedCost', pureGoldIn: 0, pureGoldOut: 0 })).toBe('fixedCost');
-  });
-});
-
-describe('readEarning', () => {
-  it('withholds what the server withheld, and says nothing about it', () => {
-    expect(readEarning({ isProfitUncomputed: null, profits: [] })).toEqual({ state: 'withheld' });
-  });
-
-  it('says a profit was not worked out rather than printing none', () => {
-    expect(readEarning({ isProfitUncomputed: true, profits: [] })).toEqual({ state: 'uncomputed' });
-  });
-
-  it('carries one figure per unit otherwise', () => {
-    const profits = [
-      { unit: 'EUR' as const, amount: 100 },
-      { unit: 'TRY' as const, amount: 300 },
-    ];
-
-    expect(readEarning({ isProfitUncomputed: false, profits })).toEqual({
-      state: 'computed',
-      profits,
-    });
   });
 });

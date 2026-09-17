@@ -67,6 +67,13 @@ export { InfiniteScrollFooter } from './infinite-scroll-footer/infinite-scroll-f
 export type { InfiniteScrollFooterState } from './infinite-scroll-footer/infinite-scroll-footer';
 export { LanguageSelect } from './language-select/language-select';
 export { PageHeader } from './page-header/page-header';
+// A fiş's profit, read and printed one way wherever it appears — the fiş list and a drawer's history.
+// Plain Angular over `@shared/money`, which the barrel's closure already holds (SummaryCard). Measured
+// on the production build before and after: `main` 98.05 kB → 98.03 kB, initial total 350.52 kB →
+// 350.80 kB transfer.
+export { ProfitAmounts } from './profit-amounts/profit-amounts';
+export { readEarning } from './profit-amounts/earning';
+export type { EarningFields, SaleEarning } from './profit-amounts/earning';
 // Plain Angular and one inline SVG — no library behind it at all.
 export { StatCard } from './stat-card/stat-card';
 export { StatIcon } from './stat-card/stat-icon';

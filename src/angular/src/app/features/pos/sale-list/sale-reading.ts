@@ -1,4 +1,4 @@
-import type { ProfitAmountDto, SaleDocumentListItemDto } from '@core/api/models';
+import type { SaleDocumentListItemDto } from '@core/api/models';
 import { NEGLIGIBLE_FINE_GRAMS } from '@shared/money';
 
 /**
@@ -67,26 +67,4 @@ export function badgeOf(
     case 'Gold':
       return readSale(sale.pureGoldIn, sale.pureGoldOut).direction;
   }
-}
-
-/**
- * What the card may say about the fiş's profit.
- *
- * <p><b>Three states, and the server names all three.</b> A reader who may not see earnings gets
- * `isProfitUncomputed: null` — withheld is its own value, never `false` — and the card leads with the
- * money instead. A fiş with a leg nobody could value says so rather than printing a partial figure.
- * Everything else carries one figure per unit.</p>
- */
-export type SaleEarning =
-  | { readonly state: 'withheld' }
-  | { readonly state: 'uncomputed' }
-  | { readonly state: 'computed'; readonly profits: readonly ProfitAmountDto[] };
-
-export function readEarning(
-  sale: Pick<SaleDocumentListItemDto, 'isProfitUncomputed' | 'profits'>,
-): SaleEarning {
-  if (sale.isProfitUncomputed === null) return { state: 'withheld' };
-  if (sale.isProfitUncomputed) return { state: 'uncomputed' };
-
-  return { state: 'computed', profits: sale.profits };
 }

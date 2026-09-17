@@ -1,12 +1,5 @@
 import { formatNumber } from '@angular/common';
-import type {
-  DisplayCurrency,
-  LegDto,
-  LegKind,
-  SaleKind,
-  SettlementUnit,
-  ValuableRefDto,
-} from '@core/api/models';
+import type { DisplayCurrency, LegDto, LegKind, SaleKind, ValuableRefDto } from '@core/api/models';
 import type { TranslateFn } from '@core/i18n';
 import {
   compareEarningUnits,
@@ -135,12 +128,16 @@ export interface LegRow {
   readonly place: string | null;
 }
 
-/** What a leg needs from its screen before it can be drawn. */
+/**
+ * What a leg needs from its screen before it can be drawn.
+ *
+ * <p><b>No currency.</b> A leg names its own money in `amountUnit` — on a fiş that is the fiş's
+ * currency on every item and tender — so the screen has nothing to add, and a drawer's history,
+ * which lists fişler of several currencies side by side, has no single one to give.</p>
+ */
 export interface LegRowContext {
   /** The drawer the screen is about. A leg anywhere else carries a {@link LegRow.place}. */
   readonly vaultId: number;
-  /** The document's own money: what a rate is measured against. */
-  readonly currency: DisplayCurrency;
   /** The metal the has values are in — see {@link fineUnitOf}. Null when there is none. */
   readonly metal: MetalUnit | null;
   readonly locale: string;
@@ -179,8 +176,10 @@ export function toLegRows(legs: readonly LegDto[], context: LegRowContext): LegR
 function toLegRow(leg: LegDto, context: LegRowContext): LegRow {
   const { t } = context;
   const code = codeOf(leg);
-  const money = (value: number) => formatMoney(value, context.locale, moneyOf(leg, context));
-  const atPar = leg.asset !== null && isAtPar(leg.asset, leg, context);
+  // Null where the leg carries no money: a movement, or a debt in has. Such a leg has no rate, no
+  // card and no standard to write out either, so the helpers below skip it.
+  const currency = currencyOf(leg);
+  const atPar = isAtPar(leg, currency);
 
   return {
     id: leg.id,
@@ -190,25 +189,14 @@ function toLegRow(leg: LegDto, context: LegRowContext): LegRow {
     codeText: t(`legs.code.${code}`),
     codeName: t(`legs.codeName.${code}`),
     label: labelOf(leg, context),
-    sublabel: isMoneyTender(leg) && leg.asset !== null ? context.namer.label(leg.asset) : null,
-    amount: leg.amount === null ? null : amountOf(leg.amount, leg.amountUnit, context),
-    quantity: leg.asset === null || atPar ? null : context.namer.quantity(leg.asset, leg.quantity),
-    unitPrice:
-      leg.asset === null || atPar || leg.unitPrice === null
-        ? null
-        : `${money(leg.unitPrice)}${perUnit(leg.asset, context)}`,
-    cardNotes: cardNotesOf(leg, money, context),
-    // Only when the counter agreed something other than the shop's standard. Equal figures printed twice
-    // say nothing, and cash in the shop's own money is always equal.
-    standardNote:
-      leg.standardAmount !== null && leg.standardAmount !== leg.amount
-        ? `${t('sale.standardBuy')}: ${money(leg.standardAmount)}`
-        : null,
+    sublabel: sublabelOf(leg, context),
+    amount: amountOf(leg, context),
+    quantity: atPar ? null : quantityOf(leg, context),
+    unitPrice: atPar ? null : unitPriceOf(leg, currency, context),
+    cardNotes: cardNotesOf(leg, currency, context),
+    standardNote: standardNoteOf(leg, currency, context),
     fineValue: leg.fineValue,
-    fine:
-      leg.fineValue !== null && context.metal !== null
-        ? formatFine(leg.fineValue, context.metal, context.locale, t)
-        : null,
+    fine: fineOf(leg, context),
     fixedCost: fixedCostOf(leg),
     place: placeOf(leg, context),
   };
@@ -246,6 +234,11 @@ function labelOf(leg: LegDto, { namer, t }: LegRowContext): string {
 /** A tender made of money — cash, a card slip or a wire — as opposed to metal over the counter. */
 function isMoneyTender(leg: LegDto): boolean {
   return leg.kind === 'Tender' && leg.asset?.kind === 'Cash';
+}
+
+/** The money under a money tender's instrument — "Türk Lirası" under "Kart". See {@link labelOf}. */
+function sublabelOf(leg: LegDto, { namer }: LegRowContext): string | null {
+  return isMoneyTender(leg) && leg.asset !== null ? namer.label(leg.asset) : null;
 }
 
 /**
@@ -290,34 +283,75 @@ function substanceCode(asset: ValuableRefDto | null, side: LegSide): LegCode {
 }
 
 /**
- * The money a leg's own figures are written in: its amount's unit when that is money, the fiş's
- * otherwise.
+ * The money a leg's figures are written in — its amount's unit — or null when the leg has no amount
+ * in money.
+ *
+ * <p>On a fiş every item and tender is written in the fiş's own currency, so this <i>is</i> the fiş's
+ * currency. A movement carries no amount, and a debt left in has is not money.</p>
  */
-function moneyOf(leg: LegDto, context: LegRowContext): CurrencyUnit {
+function currencyOf(leg: LegDto): CurrencyUnit | null {
   const unit = leg.amountUnit;
 
-  return unit !== null && !isMetalUnit(unit) ? unit : context.currency;
+  return leg.amount === null || unit === null || isMetalUnit(unit) ? null : unit;
 }
 
 /** An amount in its own register: money with its symbol, a has debt in has. */
-function amountOf(amount: number, unit: SettlementUnit | null, context: LegRowContext): string {
-  const register = unit ?? context.currency;
+function amountOf(leg: LegDto, { locale, t }: LegRowContext): string | null {
+  const unit = leg.amountUnit;
 
-  return isMetalUnit(register)
-    ? formatFine(amount, register, context.locale, context.t)
-    : formatMoney(amount, context.locale, register);
+  if (leg.amount === null || unit === null) return null;
+
+  return isMetalUnit(unit)
+    ? formatFine(leg.amount, unit, locale, t)
+    : formatMoney(leg.amount, locale, unit);
 }
 
 /**
- * Money in the fiş's own currency, with an amount beside it that already says how much.
+ * Money in the leg's own currency, with an amount beside it that already says how much.
  *
  * <p><b>Money has no rate against itself.</b> The unit price could only ever read 1,00 — the POS
  * dialog hides it for exactly that reason, and a fiş that printed it would disagree with the screen
  * that produced it. Foreign cash keeps both: "doları 41'den aldım" is the entire content of that
  * line. A movement with no amount keeps its quantity, since then it is the only figure there is.</p>
  */
-function isAtPar(asset: ValuableRefDto, leg: LegDto, context: LegRowContext): boolean {
-  return leg.amount !== null && isPricedAtPar(asset.kind, asset.currency, context.currency);
+function isAtPar(leg: LegDto, currency: CurrencyUnit | null): boolean {
+  return (
+    leg.asset !== null &&
+    currency !== null &&
+    isPricedAtPar(leg.asset.kind, leg.asset.currency, currency)
+  );
+}
+
+/** How much of the thing crossed, in its own unit. A product and a debt carry no valuable to count. */
+function quantityOf(leg: LegDto, { namer }: LegRowContext): string | null {
+  return leg.asset === null ? null : namer.quantity(leg.asset, leg.quantity);
+}
+
+/** What the counter agreed per unit, with the unit it was per — or null where there is no rate. */
+function unitPriceOf(
+  leg: LegDto,
+  currency: CurrencyUnit | null,
+  context: LegRowContext,
+): string | null {
+  if (leg.asset === null || leg.unitPrice === null || currency === null) return null;
+
+  return `${formatMoney(leg.unitPrice, context.locale, currency)}${perUnit(leg.asset, context)}`;
+}
+
+/**
+ * The shop's standard for a tender, only when the counter agreed something else. Equal figures
+ * printed twice say nothing, and cash in the shop's own money is always equal.
+ */
+function standardNoteOf(
+  leg: LegDto,
+  currency: CurrencyUnit | null,
+  { locale, t }: LegRowContext,
+): string | null {
+  if (leg.standardAmount === null || leg.standardAmount === leg.amount || currency === null) {
+    return null;
+  }
+
+  return `${t('sale.standardBuy')}: ${formatMoney(leg.standardAmount, locale, currency)}`;
 }
 
 /** "/gr", "/adet", or nothing for foreign money, whose rate is per unit of itself. */
@@ -329,12 +363,13 @@ function perUnit(asset: ValuableRefDto, { t }: LegRowContext): string {
 
 function cardNotesOf(
   leg: LegDto,
-  money: (value: number) => string,
+  currency: CurrencyUnit | null,
   { locale, t }: LegRowContext,
 ): string[] {
   const card = leg.card;
-  if (card === null) return [];
+  if (card === null || currency === null) return [];
 
+  const money = (value: number) => formatMoney(value, locale, currency);
   const amount = leg.amount ?? 0;
   const notes: string[] = [];
 
@@ -354,6 +389,13 @@ function cardNotesOf(
   if (card.net !== amount) notes.push(`${t('sale.netAfterCommission')}: ${money(card.net)}`);
 
   return notes;
+}
+
+/** {@link LegRow.fine}: the has value with its metal, when there is one to write and a metal to write it in. */
+function fineOf(leg: LegDto, { metal, locale, t }: LegRowContext): string | null {
+  return leg.fineValue === null || metal === null
+    ? null
+    : formatFine(leg.fineValue, metal, locale, t);
 }
 
 function fixedCostOf(leg: LegDto): FixedCostLine | null {

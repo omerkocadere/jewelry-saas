@@ -102,7 +102,6 @@ export class SaleDetail {
 
     return toLegRows(s.legs, {
       vaultId: s.vaultId,
-      currency: s.currency,
       metal: fineUnitOf(s.kind),
       locale: this.locale,
       namer: this.namer,

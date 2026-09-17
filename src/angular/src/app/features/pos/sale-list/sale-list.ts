@@ -19,7 +19,10 @@ import {
   GuideDrawer,
   InfiniteScrollFooter,
   PageHeader,
+  ProfitAmounts,
+  readEarning,
   timestampedFileName,
+  type SaleEarning,
 } from '@shared/ui';
 import { formatDay } from '@shared/utils/date-range';
 import { kindIcon } from '@shared/valuables/valuable';
@@ -32,8 +35,7 @@ import { Select } from 'primeng/select';
 import { SelectButton } from 'primeng/selectbutton';
 import { Tag } from 'primeng/tag';
 import { datePresetOptions, rangeOf, type DatePreset } from '../shared/date-presets';
-import { ProfitAmounts } from '../shared/profit-amounts/profit-amounts';
-import { badgeOf, readEarning, type SaleBadge, type SaleEarning } from './sale-reading';
+import { badgeOf, type SaleBadge } from './sale-reading';
 
 /** The list's own extra window: not a period, and so not a member of {@link DatePreset}. */
 type SalePreset = DatePreset | 'all';
