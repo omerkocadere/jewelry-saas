@@ -21,10 +21,14 @@ Both modes share `ProfitMargin` as the markup percentage. The key difference is 
 
 ### Cost and target in fine gold
 
-`ProductCost.PureGoldOf` answers a piece's cost in has with **no rate in the expression**:
-`(İşçilik + Milyem) × NetGram`. Only gram-based **gold** answers rate-free; silver and fixed-cost
-pieces cross from their money cost at the day's has rate, and come back `null` while the feed is down —
-never zero, which would report a piece that cost nothing.
+`ProductCost.PureGoldOf`/`PureSilverOf` answer a gram-based piece's cost in its own fine metal with
+**no rate in the expression**: `(İşçilik + Milyem) × NetGram`, has altın for gold and has gümüş for
+silver alike — a 925 bracelet of 40 g with 120 milyem of labour carries `(0.120 + 0.925) × 40 = 41.800`
+g of fine silver, whatever gold or silver costs today. **A fixed-cost piece has no has value at all** —
+it earns money in its own currency (`FixedCostProfit`, see POS-SALES-SYSTEM.md § What a fiş earned),
+never grams of anything. `ProductCost.MoneyOf` is the one that needs a rate — the metal gram rate for a
+gram-based piece, or the cross-rate into the display currency for a fixed-cost one — and comes back
+`null` while the feed is down, never zero, which would report a piece that cost nothing.
 
 > **Confidential, and the set is one list in `ProductConfidentiality`** — cost, target, `Workmanship`,
 > `ProfitMargin`, `FixedCost`, `FixedCostCurrency` — applied by every read path on the way out, gated on
@@ -497,4 +501,4 @@ The handler explicitly clears opposing-mode fields on every update — the clien
 
 ---
 
-_Last verified against codebase: April 2026_
+_Last verified against codebase: September 2026_

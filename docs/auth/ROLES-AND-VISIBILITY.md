@@ -57,12 +57,25 @@ it up — and has never been the right test for money.
 `(Workmanship + Fineness) × NetWeight` *is* the cost, and the product screen prints that subtraction.
 Nulling the cost and leaving the workmanship redacts nothing.
 `ProductConfidentiality` holds that list for a piece (`CanSeeProductCost`) and
-`EarningsConfidentiality` for everything `CanSeeEarnings` hides — a fiş, its list row and legs, the
-day summary's has, the has a customer bought, a drawer movement's cost basis and gain. Handlers build
-in full and hand the DTO over; none decides inline. A test enumerates each shape against a seller
-allow-list, so a new money field fails rather than ships. A has figure is caught by the same
-rule as the money it came from: a fiş's profit is nothing but the difference of its legs' has values,
-so leaving those standing would leave the profit one subtraction away.
+`EarningsConfidentiality` for everything `CanSeeEarnings` hides — a fiş's profit rows and every leg's
+has value, wherever that fiş is shown whole: its own detail, the fiş list, and a drawer's Kasa
+Hareketleri, which reads a fiş from its document rather than from the drawer's own movements. A
+drawer movement itself carries nothing to redact — it is a bare quantity, never a price or a cost.
+Handlers build in full and hand the DTO over; none decides inline. A test enumerates each shape
+against a seller allow-list, so a new money field fails rather than ships. A has figure is caught by
+the same rule as the money it came from: a fiş's profit is nothing but the difference of its legs'
+has values, so leaving those standing would leave the profit one subtraction away.
+
+**For most fişler that redaction is an honest UI, not the real boundary.** A seller who cannot see a
+fiş's profit can still rebuild it for a sarrafiye, hurda or money-only fiş: a coin's nominal has is its
+has çarpanı unless the shop overrode it, hurda is weighed at its hallmark, money converts at a rate
+every screen in the shop prints, and the Kasa screen shows every role a drawer's has totals. The trade
+reads those margins off its own price board anyway — the owner chose to accept that rather than hide
+more of the screen. **The one figure that is a real boundary is a barcoded piece's `Workmanship`**:
+`ProductConfidentiality` withholds it from `StoreStaff`, so a seller cannot rebuild the has of a piece
+off the shelf from the fiş, the day summary or the customer card the way they can for everything else
+on it. A `StockOfficer` sees the product card, so from that role even this is an honest UI rather than
+a real one.
 
 **A gate tighter than the write path destroys data.** Any form that loads what it will save must
 receive every field it can write. Before hiding a field, ask who fills it in.

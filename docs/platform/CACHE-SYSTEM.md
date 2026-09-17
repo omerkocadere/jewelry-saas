@@ -21,19 +21,18 @@ Invalidation is best-effort — logged, never bubbled. Only successful `Result`s
 
 ## Tags
 
-`Application/Common/CacheTags.cs` — **19 tags**, in file order.
+`Application/Common/CacheTags.cs` — **18 tags**, in file order.
 
 | Tag                      | Scope  | Notes                                          |
 | ------------------------ | ------ | ---------------------------------------------- |
 | `All`                    | Global | On every entry; clears the whole cache         |
 | `Categories`             | Global | Language-aware key · reader-only               |
-| `GoldCoins`              | Global | Mint specifications · reader-only              |
+| `GoldCoins`              | Global | Mint specifications (weight, fineness, catalog has) · reader-only |
 | `Stores`                 | Tenant |                                                |
 | `TenantCategorySettings` | Tenant |                                                |
 | `TenantReport`           | Tenant |                                                |
 | `SalesReport`            | Tenant | Split from `TenantReport` — see below          |
-| `ProfitReport`           | Tenant | Reads `SaleDocuments`, not `Products.Sold*`    |
-| `VaultPosition`          | Tenant | Replays the ledger; the only cached drawer figure |
+| `ProfitReport`           | Tenant | Reads `SaleDocuments` and its lines directly, not `Products.Sold*` |
 | `CustomerTags`           | Tenant |                                                |
 | `BankAccounts`           | Tenant | Read on every POS load                         |
 | `CardCommissions`        | Tenant | Read on every card line                        |
@@ -54,6 +53,7 @@ it must invalidate the tag, or edits stay stale.
 | ------------------------------ | ------------------------ | ---------- | -------------------- |
 | `GetTenantReportQuery`         | `TenantReport`           | 30 min     | `StoreId`            |
 | `GetSalesReportQuery`          | `SalesReport`            | **15 min** | `StoreId`            |
+| `GetProfitReportQuery`         | `ProfitReport`           | **15 min** | `From:To:VaultId`    |
 | `GetStoresQuery`               | `Stores`                 | 30 min     | —                    |
 | `GetTenantSettingsQuery`       | `TenantSettings`         | 30 min     | —                    |
 | `GetTenantCategorySettings`    | `TenantCategorySettings` | 30 min     | —                    |
@@ -74,6 +74,7 @@ it must invalidate the tag, or edits stay stale.
 | Product trash / restore / bulk delete                     | `TenantReport`                          |
 | Product update, mark sold/available, bulk move to store   | `TenantReport`, `SalesReport`           |
 | Product purge (`EmptyTrash`, `BulkPermanentDelete`)       | `TenantReport`, `SalesReport`           |
+| Sale complete / cancel                                     | `SalesReport`, `TenantReport`, `ProfitReport` |
 | Store create                                              | `Stores`, `TenantReport`                |
 | Store rename / delete                                     | `Stores`, `TenantReport`, `SalesReport` |
 | Tenant metadata                                           | `Tenants`                               |
@@ -100,7 +101,12 @@ The same rule puts the daily intake series (`DailyAdded`, grouped on `Created`) 
 
 **Not in the table:** `Dashboard` uses its 5-min TTL as the freshness bound — coupling every tenant
 mutation to a SuperAdmin-only global tag is noise. QR commands other than `FinalizeQrScan` mutate a live
-session that nothing caches; there is deliberately no `InventoryStocks` tag.
+session that nothing caches; there is deliberately no `InventoryStocks` tag. **Coin rates
+(`TenantCoinRate`, read by `GetCoinRatesQuery`) and scrap rates (`TenantScrapRate`,
+`GetValuationSettingsQuery`) are not cached either** — a handful of rows, admin-only, read by the
+Sarrafiye and Hurda Milyemi screens on load rather than on every fiş line. No drawer figure is cached:
+`VaultSummaryDto` and every Kasa Hareketleri page are live reads, because a stale one is one a seller
+acts on.
 
 ## Patterns
 

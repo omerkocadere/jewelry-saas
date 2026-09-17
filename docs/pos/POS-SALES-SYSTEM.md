@@ -1,6 +1,6 @@
 # POS & Sales Documents
 
-**Last Updated**: August 30, 2026
+**Last Updated**: September 17, 2026
 
 The counter document — fiş — that records what a customer took away, what they handed over, and what
 was left between the two.
@@ -21,9 +21,10 @@ was left between the two.
 5. [What a completed document writes](#what-a-completed-document-writes)
 6. [Cancelling reverses, never deletes](#cancelling-reverses-never-deletes)
 7. [What a fiş earned](#what-a-fiş-earned)
-8. [Money & metal invariants](#money--metal-invariants)
-8. [Things that will bite](#things-that-will-bite)
-9. [Where things live](#where-things-live)
+8. [What a seller may agree to](#what-a-seller-may-agree-to)
+9. [Money & metal invariants](#money--metal-invariants)
+10. [Things that will bite](#things-that-will-bite)
+11. [Where things live](#where-things-live)
 
 ---
 
@@ -107,12 +108,12 @@ cash would inflate the expected morning count by exactly the card total.
 `TenderKindExtensions.SettlesAtABank` is the rule, and the posting loop reads it as
 `SettlementVaultId ?? request.VaultId`.
 
-**The account is a `Vault`, so that money is a holding like any other** — same seal, same balance, same
-tenant-wide carrying cost as the till's lira. It reached no ledger at all until it was, which meant a
-shop taking half its turnover on card priced every payout against the average of the çekmece alone. The
-per-instrument totals still come off the documents rather than off those balances: a balance answers
-what is held, and the takings question is what came in today, per fiş — which is why `SaleDocuments`
-carries an index on `(VaultId, OccurredAt)`.
+**The account is a `Vault`, so that money is a holding like any other** — same balance rule, same
+never-negative guard, as the till's lira. It reached no ledger at all until it was, which meant a shop
+taking half its turnover on card had no screen that could say what it held there. The per-instrument
+totals still come off the documents rather than off those balances: a balance answers what is held, and
+the takings question is what came in today, per fiş — which is why `SaleDocuments` carries an index on
+`(VaultId, OccurredAt)`.
 
 **The quantity posted is `SettledQuantity`, not `Quantity`.** A money tender's quantity is the goods
 figure the seller typed; on a store-borne card the bank deposits less than that by its cut. Posting the
@@ -347,84 +348,66 @@ a piece is asked in one place, `ProductSaleLookup`, and a cancelled one holds no
 
 ## What a fiş earned
 
-**One has gram rate is sealed on the document** (`SaleDocument.PureGoldRate`), and every profit figure
-on the fiş and on its lines is computed against it. Two rates would let the item side and the tender
-side be priced off different instants, and the document would stop adding up against itself.
+**One rule: `İşlem kârı = Σ has(giren) − Σ has(çıkan)`** — the has value of everything that arrived
+less the has value of everything that left. The agreed sale price takes no part in it: it decides what
+the customer owes, never what the shop made. A ring sold for 12.000 or for 9.000 earns the shop the
+same, because the shop received the same has either way.
 
-**A missing rate is not fatal here**, unlike in `ResolveResidualAsync`: the profit columns go null and
-the screen says so. A residual has to be sized in something; a profit figure can be absent.
+**A fiş is exactly one kind**, decided once over every leg — items, tenders, and the residual if one
+is left — and stored on the document (`SaleDocument.Kind`), never re-derived on read:
 
-Every line is measured against what it should have been worth:
-
-| Line | Basis | Realised | Profit |
-| --- | --- | --- | --- |
-| Barcoded product | the piece's own cost, `(İşçilik + Milyem) × NetGram` | `LineTotal ÷ rate` | realised − basis |
-| Valuable out of the drawer | what the drawer paid — its carrying value × quantity | `LineTotal ÷ rate` | realised − basis |
-| Tender — hurda, coin, foreign cash | the shop's standard **buying** value ÷ rate | `LineAmount ÷ rate` | basis − realised |
-| Money **taken in**, in the document's own currency | face value | face value | **0,000** |
-
-The last row is the invariant: **how a sale was paid for never moves what the sale earned.** Metal
-taken in earns its own figure beside the sale's, never inside it.
-
-**Money paid *out* is row two, not row four.** Its face has no rate against itself, but the drawer's
-lira are held in has, and spending them books whatever the rate did meanwhile. Measuring a payout
-against its face reported every one as earning exactly nothing while the position screen showed the
-gain — the two figures a jeweler found and could not reconcile.
-
-**A drawer line's cost is asked of `VaultPosting`, not of a reader.** The writer that is about to
-relieve that metal answers, and caches its answer for the unit of work, so the figure the line is
-measured against and the figure the movement is relieved at are one read. A fiş is one moment: its
-lines share one sealed rate and one carrying average.
-
-**A tender's profit is only half of what metal taken in will earn**, and the fiş books exactly that
-half: the discount negotiated against the shop's own standard. What is left — the gap between that
-standard and the metal's actual fine content — is the drawer's, and is earned when the metal leaves.
-
-**Exactly one carrying value makes the two halves add up**, and it is the standard the fiş measured
-against. The algebra is one line — `(standard − paid) + (fetched − basis) == fetched − paid` holds
-only when `basis == standard` — and both other answers are ones a reader reaches for on purpose:
-
-| Drawer carries the metal at | What the sale then books | Lifetime total |
+| Kind | Earns | Settles in |
 | --- | --- | --- |
-| **`StandardAmount`** | `fetched − standard` | correct |
-| what was **paid** — stock is held at cost | `fetched − paid` | the fiş's half, counted twice |
-| the metal's **fine content** | ~nothing | the shop's own margin, never earned |
+| `Gold` | has altın | cash, card, veresiye — all convert at the has altın rate |
+| `Silver` | has gümüş | same, at the has gümüş rate |
+| `FixedCost` (watch, accessory) | money, one row per currency its pieces were bought in | money only — no metal tender, no veresiye in grams |
 
-Neither wrong answer fails a build, moves a screen, or looks unreasonable in the database, which is
-why `Tests/Vaults/MetalRoundTripTests` pins the identity and both of its failure modes by name.
+`SaleKinds.Of` refuses a basket that disagrees with itself — gold mixed with silver, a metal mixed with
+a fixed-cost piece, a residual left in the wrong register — with `SaleErrors.MixedKinds`, before the
+document is written. **A fiş of nothing but banknotes is a gold fiş**: changing money over the counter
+is a gold dealer's trade and its margin is has altın.
 
-**The fiş does not print that gap.** It shows the two rungs the subtraction is made of — the standard
-and what was paid — and the metal's fine content stays on the row above as a fact about stock. Shown
-as a ladder rung it invited a subtraction the fiş does not make, under a sentence claiming the gap sat
-"in the drawer as metal", which named a thing that does not exist: the drawer holds ten grams of
-hurda, not ten grams plus a share. The gap is unrealised gain and is already reported as such by
-`VaultPositionRowDto.UnrealizedPureGold` (`MarketPureGold − PureGoldCost`), beside the cost it is
-measured against.
+**Per-leg has value** (`FineValuation`, pure — no rate fetched, no tenant read; every leg of one
+document is measured against one `ValuationBoard` snapshot, read once by `Valuer`):
 
-> **That gap can be negative, and then every sentence above inverts.** Nothing constrains a buying
-> milyem to sit under its hallmark — `SaveValuationSettingsCommandValidator` allows it deliberately,
-> since a shop may buy over the mark to win a customer. Above it, the book value exceeds the metal
-> that arrived, so a tender's `basis − realised` reports a gain on a trade that lost metal, and the
-> drawer is short by the difference. The arithmetic is doing what it was told; only the screens say
-> so — this is the one case the fiş still prints a sentence for, and the settings sheet flags the
-> hallmarks it applies to while the figure is still being typed.
+| Leg | Has value |
+| --- | --- |
+| Barcoded product | `(İşçilik + Milyem) × NetGram` — no rate in the expression, gold or silver alike |
+| Sarrafiye | Count × the tenant's has çarpanı, or the catalog default |
+| Hurda | Grams × the tenant's has milyemi for that ayar, or the ayar's own milyemi |
+| Bullion (gram altın / gümüş külçe) | Grams × the ayar's own fineness |
+| Cash | Amount ÷ the fiş's own metal rate — has altın (`HAS_ALTIN`/`HAS_USD`/`HAS_EUR`) on a gold fiş, has gümüş (`GUMUS_TL`/`XAG_USD`/`XAG_EUR`) on a silver one |
+| Card / havale | The same, on the **net** that actually lands (`SettledQuantity`) — the bank's cut lowers the fiş's profit by itself, with nobody folding it in by hand |
+| Veresiye residual | Whichever side of the difference the ledger already put it on — a receivable arrives, a payable leaves |
 
-> For what the drawer does with it, see VAULT-CASH-SYSTEM.md § What the drawers cost.
+**Unvalued is `null`, never zero, and it is contagious.** Sterling, a coin the catalog no longer
+carries, or any currency during a feed outage leaves the **whole fiş** uncomputed
+(`SaleDocument.IsProfitUncomputed`) rather than reported short by one line — a partial figure printed
+as a total is the one number a jeweler would act on and should not. The sale still completes: a price
+two people agreed on does not depend on a feed being up.
 
-**`UncostedLineCount` rides on the document** so a line nothing quoted is reported rather than
-silently dropped — silence must never read as zero.
+**A fixed-cost fiş earns money, never has.** `SaleProfitMath.FixedCostProfits` folds each barcoded
+line's `Profit` — the sale converted into the piece's own cost currency, less its cost
+(`FixedCostProfit.Of`) — by currency, so a basket holding a 100 € watch and a 50 ₺ accessory reports
+both and neither converts into the other. Change handed back over the counter settles the sale; it is
+not folded in as an expense.
 
-**Cost is a stored column; `TotalProfit` is not.** `Realized − ItemProfit` equals cost only while every
-line is costed, and an uncosted line lands in the first term and neither of the others.
+**A cancelled fiş shows no profit on any screen.** The stored `Profits` are frozen at completion and
+never rewritten, but the fiş detail, the fiş list and Kasa Hareketleri all check the cancellation first
+and print nothing — matching the reports, which count completed fişler only.
 
-**Target and profit both cover the labelled lines only.** A drawer line was never labelled, so it
-planned nothing to fall short of: `Target − Cost` already excludes it — the fold reads its cost in
-place of its absent target — and `DrawerProfitPureGold` is what keeps its *gain* out of the other
-term. Left in, a fiş that discounted a ring while earning on a payout read as ahead of a price list
-it had missed.
+**Profit is admin-only, and the boundary is a fiş's legs, not a fourth question.** `GetSaleByIdQuery`,
+the list and Kasa Hareketleri each pass their built DTO through `EarningsConfidentiality.Redact`, which
+withholds `Profits`, `IsProfitUncomputed`, the sealed `PureGoldRate`/`PureSilverRate` and every leg's
+`FineValue` in one place — a fiş's profit is nothing but the difference of its legs' has, so leaving
+the legs standing would leave the profit one subtraction away. For most fişler that redaction is an
+honest UI rather than a real boundary — see [ROLES-AND-VISIBILITY.md](../auth/ROLES-AND-VISIBILITY.md).
+A product's cost and the figures it is rebuilt from go through `ProductConfidentiality` (see
+PRICING-MODES.md), which is the boundary that is real.
 
-**Profit is admin-only.** `GetSaleByIdQuery` withholds it; a product's cost and the figures it is
-rebuilt from go through `ProductConfidentiality` (see PRICING-MODES.md).
+> For what a drawer does with the metal that crosses it, see
+> [VAULT-CASH-SYSTEM.md](VAULT-CASH-SYSTEM.md) — a movement carries only a quantity; nothing there is
+> valued or costed.
 
 ---
 
@@ -474,10 +457,11 @@ its melt, and capping it at melt refuses every coin the shop buys.
 
 | Quantity | Precision | Why |
 | --- | --- | --- |
-| Money (totals, prices, line amounts, `StandardAmount`) | `(18,2)` | Lira to the kuruş |
+| Money (totals, prices, line amounts, `StandardAmount`, `CostAmount`, `Profit`) | `(18,2)` | Lira to the kuruş |
 | Scale readings (`GrossWeight`, `NetWeight`) | `(9,2)` | A jeweler's scale reads two decimals, never three |
-| Fine gold (`PureGold*`, every cost/target/realised/profit column) | `(12,3)` | A product of weight × fineness, or of money ÷ a rate — nobody weighed it |
-| `RateUsed`, `PureGoldRate` | `(18,4)` | A gram rate needs the figures, a currency rate needs the decimals |
+| Fine gold/silver (`PureGold*`, `CurrentAccountFineValue`, every line and tender `FineValue`) | `(12,3)` | A product of weight × fineness, or of money ÷ a rate — nobody weighed it |
+| `Profits.Amount` (the document's own earned-per-unit rows) | `(18,3)` | Money in a fixed-cost row, has grams in a metal one — one column has to hold both |
+| `RateUsed`, `PureGoldRate`, `PureSilverRate`, `CurrentAccountRate` | `(18,4)` | A gram rate needs the figures, a currency rate needs the decimals |
 | Commission | `(6,2)` | A percentage |
 
 **Rounding happens once, at the unit price.** `SaleDocumentItem` and `SaleDocumentTender` round the
@@ -498,10 +482,11 @@ a second line for the same product is the same ring sold twice and is refused.
   `BankTransfer`, the money lands in the çekmece and every morning count from that day forward is short
   with nothing on screen to say why.
 - **A fiş that gives money and takes it back.** `SaleLines.GivenAndTaken` refuses the same valuable on
-  both sides, and counts **every** tender — a card is the same `CASH:TRY` as a banknote and shares one
-  carrying cost with it, so cash out against a card in leaves the shop holding what it held and books
-  earnings for it. Two tenders never collide with each other: the intersection runs between what the
-  document gives and what it takes, so a ring paid half in notes and half on a card is untouched.
+  both sides, and counts **every** tender — a card is the same `CASH:TRY` as a banknote, so ₺5.000
+  counted out against ₺5.000 arriving on a card leaves the shop holding what it held, to the lira, and
+  is the gross form of a trade nobody made. Two tenders never collide with each other: the intersection
+  runs between what the document gives and what it takes, so a ring paid half in notes and half on a
+  card is untouched.
 - **Reversing by writing the opposite document type** instead of `Reversal`. It balances, and it
   doubles the day's outgoing metal.
 - **`VaultPosting` consulting the database before `Local`.** One fiş can carry two lira tenders; a
@@ -552,4 +537,6 @@ a second line for the same product is the same ring sold twice and is refused.
 
 **Cache:** the documents are never cached — a seller refreshes the list while working. Completing or
 cancelling invalidates `CacheTags.SalesReport` and `CacheTags.TenantReport`, because step 2 above moves
-`Product.Sold*`. `CacheTags.BankAccounts` covers the one lookup that is cached.
+`Product.Sold*`, and `CacheTags.ProfitReport`, which reads `SaleDocuments` and its lines directly. See
+[CACHE-SYSTEM.md](../platform/CACHE-SYSTEM.md). `CacheTags.BankAccounts` covers the one lookup that is
+cached.

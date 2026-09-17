@@ -70,6 +70,11 @@ means the wrong name.
 **Outfit** (`font-sans`). Titles `text-xl sm:text-2xl font-semibold` · body, cells and captions
 `text-sm`. Dense screens use the component's `size="small"`.
 
+**Kasa Hareketleri's desk table is the deliberate exception — the default size, not `small`.** Its
+first cell merges into a block spanning every leg of one transaction (`rowspan`), so a block with three
+or four lines already stacks several rows of text; `small`'s tighter padding crowds that stack rather
+than reading as dense.
+
 **`text-sm` is the floor for anything read.** `text-xs` is for icon glyphs only — a `pi` sitting one
 step under its own line. Body is 14px, so a caption at `text-xs` reads below the page's own baseline.
 

@@ -55,22 +55,25 @@ belirtilmeden yazılsaydı `HAS_EUR` baştan beri yalnızca `eds`'ten gelecekti.
 | `USD_TRY` | `galaxy2` | `USDTRY` | — | — |
 | `EUR_TRY` | `galaxy2` | `EURTRY` | — | — |
 | `EUR_USD` | `galaxy2` | `EURUSD` | — | — |
-| `CEYREK_ESKI` | `galaxy2` | `CEYREK_ESKI` | — | TL / adet |
-| `CEYREK_YENI` | `galaxy2` | `CEYREK_YENI` | — | TL / adet |
-| `YARIM_ESKI` | `galaxy2` | `YARIM_ESKI` | — | TL / adet |
-| `YARIM_YENI` | `galaxy2` | `YARIM_YENI` | — | TL / adet |
-| `TAM_ESKI` | `galaxy2` | `TEK_ESKI` | — | TL / adet |
-| `TAM_YENI` | `galaxy2` | `TEK_YENI` | — | TL / adet |
-| `ATA_ESKI` | `galaxy2` | `ATA_ESKI` | — | TL / adet |
-| `ATA_YENI` | `galaxy2` | `ATA_YENI` | — | TL / adet |
-| `GREMSE_ESKI` | `galaxy2` | `GREMESE_ESKI` | — | TL / adet |
-| `GREMSE_YENI` | `galaxy2` | `GREMESE_YENI` | — | TL / adet |
-| `ATA5_ESKI` | `galaxy2` | `ATA5_ESKI` | — | TL / adet |
-| `ATA5_YENI` | `galaxy2` | `ATA5_YENI` | — | TL / adet |
 
-Bütün semboller `galaxy2` altında `datshop-currency.csv`'de birebir bu adlarla var — coinler
-`SARRAFIYE`, döviz çiftleri `DOVIZ`, metaller `MADEN` kategorisinde (kategori sadece kataloglamak
-için, yazıcı okumaz — aşağıya bak).
+**Coinler artık bu tabloda yok.** Sarrafiye fiyatı kiracının kendi has çarpanı (`TenantCoinRate`) ×
+`HAS_ALTIN` — bir sağlayıcı kotasyonuna hiç bakmıyor (bkz.
+[VALUABLES-AND-VALUATION.md](../pos/VALUABLES-AND-VALUATION.md) § invariant 3). Eskiden buradaki
+oniki satır (`CEYREK_ESKI/YENI`, `YARIM_ESKI/YENI`, `TAM_ESKI/YENI`, `ATA_ESKI/YENI`,
+`GREMSE_ESKI/YENI`, `ATA5_ESKI/YENI`) `GoldCoin.RateSymbol`'e eşleniyordu; o kolon kalktı, ve
+`CurrencyCode` enum'unda bu oniki üye tamamen silindi — kod artık böyle bir sembolü isteyemez bile.
+
+**Sözleşme bu oniki kodu artık istemiyor — yazıcı onları yazmayı bırakmalı.** Bu doküman ne
+yazılacağının tam listesidir, ve coinler artık listede değil. Geçiş sırasında yazıcı bunları yazmaya
+devam etse bile uygulama tarafı zararsız: `RateStore` sorgusu `Enum.GetNames<CurrencyCode>()`'ten
+kurulur (bkz. aşağıdaki "Aynı enum'un ikinci tablosu" bölümü), enum'da üyesi olmayan bir
+`CurrencyCode` metni sorguya hiç girmez — elle bir filtre listesi tutmaya gerek yok. Stoktaki eski
+satırları sahip kendisi temizler, script yok — 5.000 satırın altında kümeler halinde, daha büyüğü
+tabloyu kilitliyor. Bkz. [VAULT-CASH-SYSTEM.md](../pos/VAULT-CASH-SYSTEM.md) § Deploying this model.
+
+Bütün semboller `galaxy2` altında `datshop-currency.csv`'de birebir bu adlarla var — döviz çiftleri
+`DOVIZ`, metaller `MADEN` kategorisinde (kategori sadece kataloglamak için, yazıcı okumaz — aşağıya
+bak).
 
 `XAG_EUR` bu tabloda yok — katalogda gümüşün euro karşılığı **hiçbir kaynakta, hiçbir ölçekte** kote
 edilmiyor (eds/galaxy2/haremaltin-galaxy'nin hiçbirinde `*XAGEUR*`, `*GUMUSEUR*` gibi bir sembol yok).
@@ -198,25 +201,15 @@ Geçmiş **çevriliyor, silinmiyor**: uygulama yalnızca tazelik penceresi için
 anomali karşılaştırması pencere içindeki *geçmiş* satırlara dayanıyor, ve tabloyu boşaltmak her kuru
 bir pencere boyunca temelsiz bırakır.
 
-## Aynı enum'un ikinci tablosu: `GoldCoins.RateSymbol`
+## `GoldCoin` artık `CurrencyCode`'dan bağımsız
 
-`ExchangeRates.CurrencyCode` tanımadığı değerleri **sessizce eleyip geçiyor** — `RateStore` sorguyu
-bilinen adlara filtreliyor, çünkü tek bir bilinmeyen kod bütün kur okumasını (altını değil,
-gümüşü, doları, sarrafiyeyi de) aynı anda düşürüyordu.
+`GoldCoin.RateSymbol` kalktı — coinler artık bir sağlayıcı kotasyonuna hiç bağlanmıyor (yukarıya
+bak), yani `CurrencyCode` enum'unun ikinci bir tablosu kalmadı. `GoldCoinSeeder` her açılışta
+`GoldCoins` tablosunu tümüyle okur ve senkronlar, ama artık `CurrencyCode` string'i eşlemez —
+`GoldCoin.Code` (i18n anahtarı, `goldCoin.CEYREK_ESKI` gibi) `CurrencyCode` enum'undan tamamen ayrı
+bir kimlik ve hiç değişmedi.
 
-`GoldCoins.RateSymbol` (aynı `CurrencyCode?` enum'u, ayrı tablo) böyle bir filtreye sahip değil ve
-sahip olamaz: `GoldCoinSeeder` her açılışta tabloyu bütün olarak okuyor. EF tanımadığı bir string'e
-denk gelirse `InvalidOperationException` fırlatıyor ve **uygulama açılışta çöküyor**. Bu,
-`BESIBIRLIK_*` → `ATA5_*` rename'iyle test veritabanında canlı olarak yaşandı (2026-08-24) ve o gün
-elle düzeltildi — aynı migration artık bunu her veritabanında kendisi yapıyor, üstelik eşlemeye
-girmeyen bir kalıntı bulursa `NULL`'a çekiyor: migration'lar seeder'lardan önce koştuğu için
-`GoldCoinSeeder` doğru sembolü katalogdan hemen geri yazıyor, yani satır kendini onarıyor.
-
-`GoldCoins.Code` (aynı tabloda, i18n anahtarı — `goldCoin.BESIBIRLIK_ESKI` çeviri anahtarına karşılık
-gelir) **buna dahil değil, dokunulmuyor**: `CurrencyCode` enum'undan tamamen ayrı bir kimlik, sadece
-metin olarak aynı geldiği için karışıyor.
-
-> **Bir sonraki rename için kural.** `CurrencyCode` üyesi yeniden adlandırmak bir veri
-> migration'ıdır. Enum'u değiştiren commit, `NormalizeRenamedCurrencyCodes` şeklinde bir migration'ı
-> da içermelidir — eşlemeyi ve donmuş `KnownNames` listesini o sürümün üyeleriyle güncelleyerek.
-> Deploy notuna bırakılan bir SQL, unutulduğu gün uygulamayı açılışta düşürüyor.
+> **`CurrencyCode` üyesi yeniden adlandırmak hâlâ bir veri migration'ıdır.** Enum'u değiştiren commit,
+> `NormalizeRenamedCurrencyCodes` şeklinde bir migration'ı da içermelidir — eşlemeyi ve donmuş
+> `KnownNames` listesini o sürümün üyeleriyle güncelleyerek. Deploy notuna bırakılan bir SQL,
+> unutulduğu gün her kuru bir pencere boyunca temelsiz bırakır.
