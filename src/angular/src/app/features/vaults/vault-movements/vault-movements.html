@@ -254,7 +254,10 @@
                               {{ t('sale.fixedCost.sale') }}
                               {{ cost.sale | settlement: cost.currency }} ·
                               {{ t('sale.fixedCost.profit') }}
-                              <span class="font-medium" [class]="signTone(cost.profit)">
+                              <span
+                                class="font-medium whitespace-nowrap"
+                                [class]="signTone(cost.profit)"
+                              >
                                 {{ cost.profit | earning: cost.currency }}
                               </span>
                             </p>
@@ -373,6 +376,8 @@
         </ng-template>
 
         <ng-template #body let-row let-index="rowIndex">
+          <!-- A secondary tag is drawn in the same tone as the tint, so on a tinted block it would
+               lose its edge; there it sits on the card's own surface instead. -->
           @let tinted = index % 2 === 1;
 
           @for (leg of row.legs; track leg.id; let first = $first) {
@@ -395,7 +400,11 @@
                     </span>
 
                     <span class="flex flex-wrap items-center gap-x-2 gap-y-1">
-                      <p-tag [value]="row.kindLabel" severity="secondary" />
+                      <p-tag
+                        [value]="row.kindLabel"
+                        severity="secondary"
+                        [class.bg-content]="tinted"
+                      />
                       @if (row.isCancelled) {
                         <p-tag [value]="t('vaultMovements.cancelled')" severity="danger" />
                       }
@@ -435,6 +444,7 @@
                       [value]="leg.codeText"
                       severity="secondary"
                       class="tabular-nums"
+                      [class.bg-content]="tinted"
                       aria-hidden="true"
                     />
                     <span class="sr-only">{{ leg.codeName }}</span>
@@ -459,7 +469,7 @@
                         {{ t('sale.fixedCost.cost') }} {{ cost.cost | settlement: cost.currency }} ·
                         {{ t('sale.fixedCost.sale') }} {{ cost.sale | settlement: cost.currency }} ·
                         {{ t('sale.fixedCost.profit') }}
-                        <span class="font-medium" [class]="signTone(cost.profit)">
+                        <span class="font-medium whitespace-nowrap" [class]="signTone(cost.profit)">
                           {{ cost.profit | earning: cost.currency }}
                         </span>
                       </span>
@@ -471,6 +481,7 @@
                         severity="secondary"
                         [rounded]="true"
                         class="self-start"
+                        [class.bg-content]="tinted"
                       />
                     }
                   </span>
