@@ -39,7 +39,7 @@ $repoRoot  = Split-Path -Parent (Split-Path -Parent $scriptDir)
 $envFile   = Join-Path $repoRoot 'src/backend/Api/.env'
 $sqlFile   = Join-Path $scriptDir '01-anonymize-tenant2.sql'
 
-. (Join-Path $scriptDir '_common.ps1')
+. (Join-Path (Split-Path -Parent $scriptDir) '_common.ps1')
 
 # Yazmayı beklediğimiz veritabanı. SQL dosyasının içindeki bariyerle aynı isim;
 # ikisi birden değişmedikçe yanlış hedefe gidilmez.
@@ -50,8 +50,8 @@ foreach ($f in @($envFile, $sqlFile)) {
 }
 
 # --- sqlcmd + .env icinden test baglantisi ------------------------------------
-$sqlcmd = Resolve-DemoSqlcmd
-$conn   = Resolve-DemoConnection -EnvFile $envFile -EnvKeyName 'ConnectionStrings__TestConnection' -ExpectedDb $expectedDb
+$sqlcmd = Resolve-ToolSqlcmd
+$conn   = Resolve-ToolConnection -EnvFile $envFile -EnvKeyName 'ConnectionStrings__TestConnection' -ExpectedDb $expectedDb
 $server   = $conn.Server
 $database = $conn.Database
 $user     = $conn.User
@@ -109,7 +109,7 @@ if (-not $Force) {
 }
 
 # --- Calistir ----------------------------------------------------------------
-$isGoSqlcmd = Test-DemoGoSqlcmd $sqlcmd
+$isGoSqlcmd = Test-ToolGoSqlcmd $sqlcmd
 $codepage = if ($isGoSqlcmd) { @() } else { @('-f', '65001') }
 $runArgs = $common + $codepage + @('-W', '-s', '|', '-i', $sqlFile)
 & $sqlcmd @runArgs

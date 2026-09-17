@@ -52,7 +52,7 @@ $repoRoot = Split-Path -Parent (Split-Path -Parent $scriptDir)
 $envFile = Join-Path $repoRoot 'src/backend/Api/.env'
 $sqlFile = Join-Path $scriptDir '06-reset-trading-history.sql'
 
-. (Join-Path $scriptDir '_common.ps1')
+. (Join-Path (Split-Path -Parent $scriptDir) '_common.ps1')
 
 $expectedDb = 'KuyumSmartTest'
 
@@ -60,8 +60,8 @@ foreach ($f in @($envFile, $sqlFile)) {
     if (-not (Test-Path $f)) { throw "Bulunamadi: $f" }
 }
 
-$sqlcmd = Resolve-DemoSqlcmd
-$conn = Resolve-DemoConnection -EnvFile $envFile -EnvKeyName 'ConnectionStrings__TestConnection' -ExpectedDb $expectedDb
+$sqlcmd = Resolve-ToolSqlcmd
+$conn = Resolve-ToolConnection -EnvFile $envFile -EnvKeyName 'ConnectionStrings__TestConnection' -ExpectedDb $expectedDb
 $auth = if ($conn.User) { @('-U', $conn.User, '-P', $conn.Password) } else { @('-E') }
 $common = @('-S', $conn.Server, '-d', $conn.Database) + $auth + @('-C', '-I', '-b', '-l', '60', '-t', '300')
 
@@ -112,7 +112,7 @@ if (-not $Force) {
 }
 
 # --- Calistir ----------------------------------------------------------------
-$isGoSqlcmd = Test-DemoGoSqlcmd $sqlcmd
+$isGoSqlcmd = Test-ToolGoSqlcmd $sqlcmd
 $codepage = if ($isGoSqlcmd) { @() } else { @('-f', '65001') }
 & $sqlcmd @($common + $codepage + @('-h', '-1', '-W', '-i', $sqlFile))
 $code = $LASTEXITCODE
