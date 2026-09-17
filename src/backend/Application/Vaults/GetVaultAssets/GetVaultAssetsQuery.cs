@@ -1,7 +1,5 @@
-using KuyumSmart.Application.Common.Interfaces.Services;
 using KuyumSmart.Application.Vaults.Common;
 using KuyumSmart.Domain.Valuables;
-using KuyumSmart.Domain.Vaults;
 
 namespace KuyumSmart.Application.Vaults.GetVaultAssets;
 
