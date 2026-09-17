@@ -2,8 +2,6 @@ namespace KuyumSmart.Application.Vaults.GetVaultTransactions;
 
 public sealed class GetVaultTransactionsQueryValidator : AbstractValidator<GetVaultTransactionsQuery>
 {
-    private const int MaxPageSize = 50;
-
     public GetVaultTransactionsQueryValidator(ILocalizer localizer)
     {
         RuleFor(x => x.VaultId).GreaterThan(0).WithName(localizer["PropertyName.VaultId"]);
@@ -17,9 +15,9 @@ public sealed class GetVaultTransactionsQueryValidator : AbstractValidator<GetVa
         // The paging base caps a larger size silently; saying so here is kinder than a page that is
         // shorter than the one asked for.
         RuleFor(x => x.PageSize)
-            .InclusiveBetween(1, MaxPageSize)
+            .InclusiveBetween(1, QueryParamsBase.MaxPageSize)
             .When(x => x.PageSize.HasValue)
-            .WithMessage(localizer.Format("Validation.PageSize.Range", 1, MaxPageSize))
+            .WithMessage(localizer.Format("Validation.PageSize.Range", 1, QueryParamsBase.MaxPageSize))
             .WithName(localizer["PropertyName.PageSize"]);
 
         // Transaction time is the only order a history of blocks has: a leg-level column would sort

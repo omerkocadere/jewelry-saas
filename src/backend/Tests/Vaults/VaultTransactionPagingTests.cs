@@ -766,6 +766,56 @@ public class VaultTransactionPagingTests(SqlServerFixture fixture)
         });
 
     [RequiresDockerFact]
+    public Task EverySourceKind_ArrivesWithItsOwnLegs() =>
+        WithSeedAsync(async seeded =>
+        {
+            // One movement for each kind that is neither a fiş nor hand-typed — today a transfer, a
+            // count and a cari entry, tomorrow whatever is added — all under the same source id, on a
+            // day nothing else touched. A kind the read forgot would come back as a block with no
+            // legs; two kinds sharing an id would swap them.
+            var kinds = Enum.GetValues<VaultSourceKind>()
+                .Where(k => k is not (VaultSourceKind.Manual or VaultSourceKind.SaleDocument))
+                .ToArray();
+
+            var written = new Dictionary<VaultSourceKind, int>();
+
+            await using (var db = fixture.CreateContext())
+            {
+                var hour = 1;
+                var movements = kinds.ToDictionary(
+                    kind => kind,
+                    kind => Move(seeded.VaultId, Lira, 10m * hour, VaultMovementType.Deposit, At(16, hour++), kind, 99)
+                );
+                db.VaultMovements.AddRange(movements.Values);
+                await db.SaveChangesAsync();
+
+                foreach (var (kind, movement) in movements)
+                    written[kind] = movement.Id;
+            }
+
+            var page = await ReadAsync(
+                new GetVaultTransactionsQuery
+                {
+                    VaultId = seeded.VaultId,
+                    From = At(16, 0),
+                    To = At(16, 0),
+                    OrderBy = GetVaultTransactionsQuery.OldestFirst,
+                }
+            );
+
+            Assert.Equal(kinds, page.Items.Select(t => t.SourceKind));
+            Assert.All(
+                page.Items,
+                t =>
+                {
+                    Assert.Equal(99, t.SourceId);
+                    Assert.Equal(TransactionNumber.For(t.SourceKind, 99, documentNo: null), t.Number);
+                    Assert.Equal($"movement:{written[t.SourceKind]}", Assert.Single(t.Legs).Id);
+                }
+            );
+        });
+
+    [RequiresDockerFact]
     public Task TheBankAccount_ListsTheFislerThatSettledThere() =>
         WithSeedAsync(async seeded =>
         {

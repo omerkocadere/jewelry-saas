@@ -127,6 +127,11 @@ internal sealed class GetVaultTransactionsQueryHandler(IApplicationDbContext con
     /// <para><b>A fiş comes from its document, whole.</b> Its movements here are not read at all: the
     /// document says what crossed the counter wherever it landed, and a reversal is the fiş's status,
     /// not a leg.</para>
+    ///
+    /// <para><b>Everything else by its source id, whatever its kind.</b> The movement read names no
+    /// source kind but the fiş, so a kind added tomorrow still arrives with its legs rather than as an
+    /// empty block. Two kinds sharing an id in the same drawer both come back, and the lookup keeps
+    /// each movement under its own key — at most a page's worth of extra rows.</para>
     /// </remarks>
     private async Task<PageContent> LoadAsync(
         int vaultId,
@@ -134,11 +139,11 @@ internal sealed class GetVaultTransactionsQueryHandler(IApplicationDbContext con
         CancellationToken cancellationToken
     )
     {
-        var fisIds = IdsOf(keys, VaultSourceKind.SaleDocument);
-        var transferIds = IdsOf(keys, VaultSourceKind.VaultTransfer);
-        var entryIds = IdsOf(keys, VaultSourceKind.CurrentAccountEntry);
-        var countIds = IdsOf(keys, VaultSourceKind.VaultCount);
-        var handTypedIds = IdsOf(keys, VaultSourceKind.Manual);
+        var fisIds = IdsOf(keys, k => k.Kind == VaultSourceKind.SaleDocument);
+        var sourcedIds = IdsOf(keys, k => k.Kind is not (VaultSourceKind.SaleDocument or VaultSourceKind.Manual));
+        var handTypedIds = IdsOf(keys, k => k.Kind == VaultSourceKind.Manual);
+        var transferIds = IdsOf(keys, k => k.Kind == VaultSourceKind.VaultTransfer);
+        var entryIds = IdsOf(keys, k => k.Kind == VaultSourceKind.CurrentAccountEntry);
 
         // Split: a fiş's items, tenders and profit rows are three collections, and one joined query
         // would return their product.
@@ -154,19 +159,17 @@ internal sealed class GetVaultTransactionsQueryHandler(IApplicationDbContext con
                     .ToDictionaryAsync(d => d.Id, cancellationToken);
 
         var movements =
-            transferIds.Count + entryIds.Count + countIds.Count + handTypedIds.Count == 0
+            sourcedIds.Count + handTypedIds.Count == 0
                 ? []
                 : await context
                     .VaultMovements.AsNoTracking()
                     .Where(m => m.VaultId == vaultId)
                     .Where(m =>
-                        (m.SourceKind == VaultSourceKind.VaultTransfer && transferIds.Contains(m.SourceId!.Value))
-                        || (
-                            m.SourceKind == VaultSourceKind.CurrentAccountEntry
-                            && entryIds.Contains(m.SourceId!.Value)
-                        )
-                        || (m.SourceKind == VaultSourceKind.VaultCount && countIds.Contains(m.SourceId!.Value))
-                        || (m.SourceId == null && handTypedIds.Contains(m.Id))
+                        (
+                            m.SourceId != null
+                            && m.SourceKind != VaultSourceKind.SaleDocument
+                            && sourcedIds.Contains(m.SourceId.Value)
+                        ) || (m.SourceId == null && handTypedIds.Contains(m.Id))
                     )
                     .ToListAsync(cancellationToken);
 
@@ -218,8 +221,8 @@ internal sealed class GetVaultTransactionsQueryHandler(IApplicationDbContext con
             }
         ).ToDictionaryAsync(x => x.EntryId, x => new CustomerRef(x.CustomerId, x.FullName), cancellationToken);
 
-    private static List<int> IdsOf(IEnumerable<TransactionKey> keys, VaultSourceKind kind) =>
-        [.. keys.Where(k => k.Kind == kind).Select(k => k.Id)];
+    private static List<int> IdsOf(IEnumerable<TransactionKey> keys, Func<TransactionKey, bool> belongs) =>
+        [.. keys.Where(belongs).Select(k => k.Id).Distinct()];
 
     /// <summary>The drawer at the other end of a transfer, from this drawer's side.</summary>
     private static int Counterpart(VaultTransfer transfer, int vaultId) =>
