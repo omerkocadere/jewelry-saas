@@ -198,7 +198,7 @@ describe('toTransactionRows', () => {
       context,
     );
 
-    expect(row.earning).toEqual({
+    expect(row.profit).toEqual({
       state: 'computed',
       profits: [{ unit: 'PureGoldGram', amount: 0.05 }],
     });
@@ -230,7 +230,7 @@ describe('toTransactionRows', () => {
       context,
     );
 
-    expect(row.earning).toEqual({ state: 'uncomputed' });
+    expect(row.profit).toEqual({ state: 'uncomputed' });
     expect(row.totals).toBeNull();
   });
 
@@ -247,9 +247,22 @@ describe('toTransactionRows', () => {
       context,
     );
 
-    expect(row.earning).toEqual({ state: 'withheld' });
+    expect(row.profit).toBeNull();
     expect(row.totals).toBeNull();
     expect(row.legs.every((l) => l.fine === null)).toBe(true);
+  });
+
+  it('prints no profit and no totals for a cancelled fiş, and keeps what moved', () => {
+    // The document keeps the profit it stored; a cancelled fiş earned nothing, and the reports
+    // count completed fişler only. The "İptal" tag says why.
+    const [row] = toTransactionRows([fis({ isCancelled: true })], context);
+
+    expect(row).toMatchObject({ isCancelled: true, profit: null, totals: null });
+    expect(row.legs.map((l) => l.fine)).toEqual([
+      '1.714 fineUnit.PureGoldGram',
+      '1.482 fineUnit.PureGoldGram',
+      '0.286 fineUnit.PureGoldGram',
+    ]);
   });
 
   it('writes a silver fiş in has gümüş and a fixed-cost fiş in no metal at all', () => {
@@ -296,7 +309,7 @@ describe('toTransactionRows', () => {
       number: 'M9',
       kindLabel: 'vault.movementType.Expense',
       link: null,
-      earning: { state: 'withheld' },
+      profit: null,
       totals: null,
       actor: 'Omer',
       note: 'Kira',

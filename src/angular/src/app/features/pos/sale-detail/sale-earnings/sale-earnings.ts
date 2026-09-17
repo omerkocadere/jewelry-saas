@@ -1,5 +1,5 @@
 import { Component, computed, inject, input, LOCALE_ID } from '@angular/core';
-import type { ProfitAmountDto, SaleKind } from '@core/api/models';
+import type { SaleKind } from '@core/api/models';
 import { injectT } from '@core/i18n';
 import { fineUnitOf, fixedCostTotals, legTotals, type LegRow } from '@shared/legs/leg-rows';
 import {
@@ -9,7 +9,7 @@ import {
   SettlementPipe,
   signToneClass,
 } from '@shared/money';
-import { Explain } from '@shared/ui';
+import { Explain, type ShownEarning } from '@shared/ui';
 
 /**
  * What a fiş earned, written out as the subtraction it is.
@@ -30,7 +30,7 @@ import { Explain } from '@shared/ui';
  * server could not value reads "Hesaplanmadı".</p>
  *
  * <p>Whether this is drawn at all is the host's decision, read off the payload: a reader the server
- * withheld the figures from gets no block, not an empty one.</p>
+ * withheld the figures from, and a cancelled fiş, get no block, not an empty one.</p>
  */
 @Component({
   selector: 'app-sale-earnings',
@@ -46,11 +46,18 @@ export class SaleEarnings {
   /** Both sides of the fiş, as the cards above draw them. */
   readonly rows = input.required<readonly LegRow[]>();
 
-  /** What the document stored: one row per unit it earned in. */
-  readonly profits = input.required<readonly ProfitAmountDto[]>();
+  /**
+   * What the document stored — one row per unit it earned in — or that the server could not value a
+   * leg, and so stored none.
+   */
+  readonly earning = input.required<ShownEarning>();
 
-  /** True when the server could not value a leg, and so stored no profit. */
-  readonly uncomputed = input.required<boolean>();
+  /** The stored profit rows; none when the fiş could not be valued. */
+  private readonly profits = computed(() => {
+    const earning = this.earning();
+
+    return earning.state === 'computed' ? earning.profits : [];
+  });
 
   protected readonly signTone = signToneClass;
 
@@ -62,7 +69,7 @@ export class SaleEarnings {
     const { outgoing, incoming } = legTotals(this.rows());
     const fine = (value: number | null) =>
       value === null ? null : formatFine(value, unit, this.locale, this.t);
-    const stored = this.uncomputed() ? undefined : this.profits().find((p) => p.unit === unit);
+    const stored = this.profits().find((p) => p.unit === unit);
 
     return {
       unit,
@@ -77,8 +84,6 @@ export class SaleEarnings {
    * profit. Empty when the fiş stored none, which the template says as "Hesaplanmadı".
    */
   protected readonly fixedCost = computed(() => {
-    if (this.uncomputed()) return [];
-
     const sides = fixedCostTotals(this.rows()) ?? [];
 
     return [...this.profits()]

@@ -20,9 +20,10 @@ import {
   InfiniteScrollFooter,
   PageHeader,
   ProfitAmounts,
-  readEarning,
+  readDocumentEarning,
+  shownEarning,
   timestampedFileName,
-  type SaleEarning,
+  type ShownEarning,
 } from '@shared/ui';
 import { formatDay } from '@shared/utils/date-range';
 import { kindIcon } from '@shared/valuables/valuable';
@@ -59,13 +60,14 @@ interface SaleRow {
   readonly badgeLabel: string;
 
   /**
-   * What the fiş earned, one row per unit; that it could not be worked out; or nothing, for a
-   * reader the server withheld it from.
+   * The profit the card leads with — one figure per unit, or that it could not be worked out — or
+   * null, when the card leads with the money instead: for a reader the server withheld it from, and
+   * for a cancelled fiş, which earned nothing. See `readDocumentEarning`.
    *
    * <p>Straight off the payload rather than derived: the server withholds it, and a client-side
    * decision would leave the figure on the wire for anyone with a browser.</p>
    */
-  readonly earning: SaleEarning;
+  readonly profit: ShownEarning | null;
 
   /**
    * The has altın rate the fiş was sealed at — only on a gold fiş, where it is the rate every figure
@@ -227,15 +229,15 @@ export class SaleList {
   protected readonly rows = computed<SaleRow[]>(() =>
     this.sales.accumulatedItems().map((sale) => {
       const style = SaleList.styles[badgeOf(sale)];
-      const earning = readEarning(sale);
+      const profit = shownEarning(readDocumentEarning(sale));
 
       return {
         sale,
         amount: Math.max(sale.itemsTotal, sale.tendersTotal),
         style,
-        stripe: SaleList.stripeOf(earning),
+        stripe: SaleList.stripeOf(profit),
         badgeLabel: this.t(style.labelKey),
-        earning,
+        profit,
         rate: sale.kind === 'Gold' ? sale.pureGoldRate : null,
       };
     }),
@@ -297,13 +299,14 @@ export class SaleList {
    * <p>Plain for a reader who may not see earnings: every one of their cards is uncoloured rather
    * than coded by something else, so nobody learns a colour that means two things. A fiş earning in
    * two units is red if either lost — a loss in one register is not paid for by a gain in another.
-   * Plain, too, for a fiş whose profit could not be worked out: there is no verdict to give.</p>
+   * Plain, too, for a fiş whose profit could not be worked out, and for a cancelled one: there is no
+   * verdict to give.</p>
    */
-  private static stripeOf(earning: SaleEarning): string {
-    if (earning.state !== 'computed') return 'bg-emphasis';
-    if (earning.profits.some((p) => p.amount < 0)) return 'bg-accent-error';
+  private static stripeOf(profit: ShownEarning | null): string {
+    if (profit?.state !== 'computed') return 'bg-emphasis';
+    if (profit.profits.some((p) => p.amount < 0)) return 'bg-accent-error';
 
-    return earning.profits.some((p) => p.amount > 0) ? 'bg-accent-success' : 'bg-emphasis';
+    return profit.profits.some((p) => p.amount > 0) ? 'bg-accent-success' : 'bg-emphasis';
   }
 
   /** Exactly what the filters select — the same criteria the list is reading. */

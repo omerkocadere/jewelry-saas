@@ -72,8 +72,8 @@ export { PageHeader } from './page-header/page-header';
 // on the production build before and after: `main` 98.05 kB → 98.03 kB, initial total 350.52 kB →
 // 350.80 kB transfer.
 export { ProfitAmounts } from './profit-amounts/profit-amounts';
-export { readEarning } from './profit-amounts/earning';
-export type { EarningFields, SaleEarning } from './profit-amounts/earning';
+export { readDocumentEarning, readEarning, shownEarning } from './profit-amounts/earning';
+export type { ShownEarning } from './profit-amounts/earning';
 // Plain Angular and one inline SVG — no library behind it at all.
 export { StatCard } from './stat-card/stat-card';
 export { StatIcon } from './stat-card/stat-icon';

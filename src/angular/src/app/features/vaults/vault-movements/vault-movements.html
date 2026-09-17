@@ -118,22 +118,18 @@
     }
   </ng-template>
 
-  <!-- What the fiş earned, for a reader the server let see it. A seller's payload reads `withheld`
-       and draws nothing — no figure, no dash, no word. -->
+  <!-- What the fiş earned, for a reader the server let see it. A seller's payload, a cancelled fiş
+       and anything that is not a fiş carry no profit and draw nothing — no figure, no dash, no word. -->
   <ng-template #earningOf let-row>
-    @switch (row.earning.state) {
-      @case ('computed') {
-        <span class="flex flex-wrap items-baseline justify-end gap-x-1.5">
-          <span class="text-muted-color text-sm">{{ t('sale.earnings.title') }}</span>
-          <app-profit-amounts class="font-semibold" [profits]="row.earning.profits" />
-        </span>
-      }
-      @case ('uncomputed') {
-        <span class="flex flex-wrap items-baseline justify-end gap-x-1.5 text-sm">
-          <span class="text-muted-color">{{ t('sale.earnings.title') }}</span>
-          <span class="text-muted-color">{{ t('sale.uncomputed') }}</span>
-        </span>
-      }
+    @if (row.profit; as profit) {
+      <span class="flex flex-wrap items-baseline justify-end gap-x-1.5">
+        <span class="text-muted-color text-sm">{{ t('sale.earnings.title') }}</span>
+        @if (profit.state === 'computed') {
+          <app-profit-amounts class="font-semibold" [profits]="profit.profits" />
+        } @else {
+          <span class="text-muted-color text-sm">{{ t('sale.uncomputed') }}</span>
+        }
+      </span>
     }
   </ng-template>
 

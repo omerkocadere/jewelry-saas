@@ -3,7 +3,7 @@ import type { LegDto, VaultTransactionDto, VaultTransactionLinkDto } from '@core
 import type { TranslateFn } from '@core/i18n';
 import { fineUnitOf, legTotals, toLegRows, type LegRow } from '@shared/legs/leg-rows';
 import { formatFine, signToneClass, type MetalUnit } from '@shared/money';
-import { readEarning, type SaleEarning } from '@shared/ui';
+import { readEarning, shownEarning, type ShownEarning } from '@shared/ui';
 import type { ValuableNamer } from '@shared/valuables/valuable';
 
 /** Where a transaction's number leads, already spelled as this app's route. */
@@ -57,10 +57,11 @@ export interface TransactionRow {
   readonly occurredAt: string;
   readonly isCancelled: boolean;
   /**
-   * What the fiş earned, as the server let this reader see it. Anything but a fiş, and any fiş for a
-   * reader who may not see earnings, reads `withheld`: no profit and no placeholder for one.
+   * What the fiş earned — a figure per unit, or that it could not be worked out — or null, when the
+   * block prints no profit and no placeholder for one: anything but a fiş, a fiş for a reader who
+   * may not see earnings, and a cancelled fiş, which earned nothing. See `readEarning`.
    */
-  readonly earning: SaleEarning;
+  readonly profit: ShownEarning | null;
   /** Who rang it up or typed it. */
   readonly actor: string | null;
   /** What was typed against a hand-posted movement — "Kira", "Sayım farkı". */
@@ -68,7 +69,9 @@ export interface TransactionRow {
   readonly legs: readonly TransactionLeg[];
   /**
    * Çıkan and Giren in has, under the profit they explain. Only on a metal fiş whose every leg was
-   * valued — a seller's payload carries no has values, so it never has any.
+   * valued — a seller's payload carries no has values, so it never has any — and never where no
+   * profit is printed: the two sides of a subtraction whose result is withheld would hand the reader
+   * the result.
    */
   readonly totals: TransactionTotals | null;
 }
@@ -112,6 +115,7 @@ function toTransactionRow(
 ): TransactionRow {
   const metal = transaction.kind === null ? null : fineUnitOf(transaction.kind);
   const rows = toLegRows(transaction.legs, { ...context, metal });
+  const profit = shownEarning(readEarning(transaction));
 
   return {
     id: transaction.id,
@@ -120,11 +124,11 @@ function toTransactionRow(
     kindLabel: kindLabelOf(transaction, context.t),
     occurredAt: transaction.occurredAt,
     isCancelled: transaction.isCancelled,
-    earning: readEarning(transaction),
+    profit,
     actor: transaction.legs.find((leg) => leg.actorFullName)?.actorFullName ?? null,
     note: noteOf(transaction.legs),
     legs: rows.map(withDirection),
-    totals: totalsOf(rows, metal, context),
+    totals: profit === null ? null : totalsOf(rows, metal, context),
   };
 }
 

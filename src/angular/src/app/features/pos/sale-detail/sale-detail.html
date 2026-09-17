@@ -113,14 +113,8 @@
          beside it. The earnings are the shop's own reasoning: never on paper, and never drawn for a
          reader the server withheld them from. -->
     <div class="grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
-      @if (showsEarnings()) {
-        <app-sale-earnings
-          data-print="hide"
-          [kind]="s.kind"
-          [rows]="legs()"
-          [profits]="s.profits"
-          [uncomputed]="s.isProfitUncomputed === true"
-        />
+      @if (profit(); as earning) {
+        <app-sale-earnings data-print="hide" [kind]="s.kind" [rows]="legs()" [earning]="earning" />
       }
 
       <p-card>

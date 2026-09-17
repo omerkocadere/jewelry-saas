@@ -10,7 +10,14 @@ import { ConfirmDialogHelper } from '@core/ui';
 import { valueOr } from '@core/utils/resource-value';
 import { fineUnitOf, toLegRows } from '@shared/legs/leg-rows';
 import { formatFine, formatMoney, SettlementPipe } from '@shared/money';
-import { GuideDrawer, LoadError, PageHeader, whatsappUrl } from '@shared/ui';
+import {
+  GuideDrawer,
+  LoadError,
+  PageHeader,
+  readDocumentEarning,
+  shownEarning,
+  whatsappUrl,
+} from '@shared/ui';
 import { ValuableNamer } from '@shared/valuables/valuable';
 import { ButtonDirective } from 'primeng/button';
 import { Card } from 'primeng/card';
@@ -116,25 +123,42 @@ export class SaleDetail {
   protected readonly incoming = computed(() => this.legs().filter((leg) => leg.direction === 'in'));
 
   /**
-   * Whether the server let this reader see what the fiş earned.
+   * Whether the server let this reader see the fiş's earnings figures at all — the profit and every
+   * leg's has value.
    *
    * <p><b>Read off the payload, not the role.</b> `EarningsConfidentiality` withholds the profit, the
    * uncomputed flag and every leg's has value together, and a withheld flag is `null` — its own value,
-   * never `false`. So this cannot disagree with what actually arrived: a seller's payload draws no
-   * block, and no has line under any leg, because there is nothing there to draw. Hiding it is an
-   * honest UI; the endpoint is the boundary.</p>
+   * never `false`. So this cannot disagree with what actually arrived: a seller's payload carries no
+   * has line under any leg, because there is nothing there to draw. Hiding it is an honest UI; the
+   * endpoint is the boundary.</p>
    */
-  protected readonly showsEarnings = computed(() => {
+  private readonly showsEarnings = computed(() => {
     const s = this.sale();
 
     return s !== null && s.isProfitUncomputed !== null;
   });
 
   /**
+   * The İşlem kârı block, or null when the fiş prints none — see `readDocumentEarning`.
+   *
+   * <p><b>A cancelled fiş draws no block, Çıkan and Giren included.</b> It earned nothing: the reports
+   * count completed fişler only, and the "İptal" message above says why. The block exists to write
+   * the subtraction out, and its two sides without the result would only hand the reader the result
+   * to work out. What moved is still true, so the legs above keep their has values.</p>
+   */
+  protected readonly profit = computed(() => {
+    const s = this.sale();
+
+    return s === null ? null : shownEarning(readDocumentEarning(s));
+  });
+
+  /**
    * The guide's topics, in reading order.
    *
-   * <p>The earnings section explains a figure a seller's payload does not carry — see
-   * `EarningsConfidentiality` — so it is left out rather than describing a figure that is not there.</p>
+   * <p>The earnings section explains figures a seller's payload does not carry — see
+   * `EarningsConfidentiality` — so it is left out rather than describing figures that are not there.
+   * A cancelled fiş keeps it: its legs still carry their has values, and the section says why its
+   * profit is not printed.</p>
    */
   protected readonly guideSections = computed(() =>
     this.showsEarnings() ? ['twoSides', 'earnings'] : ['twoSides'],
