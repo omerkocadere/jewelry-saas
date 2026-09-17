@@ -218,15 +218,23 @@ function totalsOf(
  *
  * <p>One pass, no sorting: re-ordering here would undo the order the reader asked the server for.</p>
  *
- * <p><b>The day is the reader's own</b>, formatted exactly as the heading's date pipe formats it. The
+ * <p><b>The day is the reader's own</b>, worked out the way the heading's date pipe works it out. The
  * server writes UTC, so the date part of the ISO string is the UTC day: a sale at 01:30 in Istanbul
- * is the previous day there, and would have been filed under a heading that names another date.</p>
+ * is the previous UTC day, and would have been filed under a heading that names another date.</p>
+ *
+ * @param timeZone An offset such as `'+0300'`, as `formatDate` takes it. Omitted — as the screen
+ *   omits it, and as its date pipe does — it is the reader's own; a test pins one so the day it
+ *   expects does not depend on where the test runs.
  */
-export function groupByDay(rows: readonly TransactionRow[], locale: string): TransactionDay[] {
+export function groupByDay(
+  rows: readonly TransactionRow[],
+  locale: string,
+  timeZone?: string,
+): TransactionDay[] {
   const days: { key: string; occurredAt: string; rows: TransactionRow[] }[] = [];
 
   for (const row of rows) {
-    const key = formatDate(row.occurredAt, 'yyyy-MM-dd', locale);
+    const key = formatDate(row.occurredAt, 'yyyy-MM-dd', locale, timeZone);
     const open = days.at(-1);
 
     if (open?.key === key) {

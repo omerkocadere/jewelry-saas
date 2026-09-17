@@ -388,37 +388,40 @@ describe('toTransactionRows', () => {
 });
 
 describe('groupByDay', () => {
+  /** A reader in Istanbul, pinned so the expected days do not depend on the machine's zone. */
+  const ISTANBUL = '+0300';
+
   const at = (id: number, occurredAt: string) =>
     toTransactionRows([movement({ id, occurredAt })], context)[0];
 
+  const ids = (days: ReturnType<typeof groupByDay>) => days.map((d) => d.rows.map((r) => r.id));
+
   it('cuts where the day changes and keeps the order it was given, newest first or oldest first', () => {
+    // Midday in Istanbul, well clear of midnight either way.
     const newest = [
-      at(3, '2026-09-08T09:00:00'),
-      at(2, '2026-09-07T15:00:00'),
-      at(1, '2026-09-07T09:00:00'),
+      at(3, '2026-09-08T09:00:00+00:00'),
+      at(2, '2026-09-07T15:00:00+00:00'),
+      at(1, '2026-09-07T09:00:00+00:00'),
     ];
 
-    expect(groupByDay(newest, 'en-US').map((d) => d.rows.map((r) => r.id))).toEqual([[3], [2, 1]]);
-    expect(groupByDay([...newest].reverse(), 'en-US').map((d) => d.rows.map((r) => r.id))).toEqual([
-      [1, 2],
-      [3],
-    ]);
+    expect(ids(groupByDay(newest, 'en-US', ISTANBUL))).toEqual([[3], [2, 1]]);
+    expect(ids(groupByDay([...newest].reverse(), 'en-US', ISTANBUL))).toEqual([[1, 2], [3]]);
   });
 
   it("files a transaction under the reader's own calendar day, not the UTC one", () => {
-    // Either side of midnight UTC. Whether these share a day depends on where the reader is — which
-    // is exactly what the heading's date pipe shows, so the grouping must agree with it.
-    const stamps = ['2026-09-07T23:30:00+00:00', '2026-09-08T00:30:00+00:00'];
-    const localDays = new Set(stamps.map((s) => new Date(s).toDateString()));
-
+    // The server writes UTC. 22:30 UTC on the 7th is 01:30 on the 8th in Istanbul: the same shop
+    // morning as the 08:00 sale, and a different day from the 23:00 one the evening before.
     const days = groupByDay(
-      stamps.map((s, i) => at(i + 1, s)),
+      [
+        at(1, '2026-09-07T20:00:00+00:00'),
+        at(2, '2026-09-07T22:30:00+00:00'),
+        at(3, '2026-09-08T05:00:00+00:00'),
+      ],
       'en-US',
+      ISTANBUL,
     );
 
-    expect(days).toHaveLength(localDays.size);
-    for (const day of days) {
-      expect(new Set(day.rows.map((r) => new Date(r.occurredAt).toDateString())).size).toBe(1);
-    }
+    expect(days.map((d) => d.key)).toEqual(['2026-09-07', '2026-09-08']);
+    expect(ids(days)).toEqual([[1], [2, 3]]);
   });
 });
