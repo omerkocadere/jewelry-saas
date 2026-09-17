@@ -308,25 +308,13 @@ export class VaultMovementDialog {
 
           const draft = this.draft();
 
-          // Read once: what reaches the drawer and what the screen asked for must be the same
-          // decision, or a movement lands priced in a currency its own value was never read in.
-          const total = this.needsValue() ? this.totalValue() : null;
-
           const command: RecordVaultMovementCommand = {
             vaultId: vault.id,
             ...valuableRefOf(draft.kind, draft),
             quantity: draft.quantity ?? 0,
             movementType: draft.movementType,
-            // Only a count adjustment goes both ways, and a count adjustment does not arrive here.
-            direction: null,
-            unitPrice: total === null ? null : draft.unitValue,
-            amount: total,
-            // Money for cash is filled in by the drawer itself — its quantity is its value, and a
-            // currency named here would be the screen's opinion about a tautology.
-            valuationCurrency: total === null ? null : this.currency(),
             occurredAt: draft.occurredAt.toISOString(),
             description: draft.description || null,
-            enteredPureGoldRate: this.enteredPureGoldRate(),
           };
 
           const failure = await submitToApi(

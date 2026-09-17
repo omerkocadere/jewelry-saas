@@ -257,19 +257,6 @@ export function getMenuItems(
           description: t('nav.desc.vaultCounts'),
           routerLink: '/my-vault/counts',
         },
-        // What the drawers cost and what they are worth. Gated on the same predicate as the route's
-        // own `adminGuard`, or the row would show a seller a link that bounces them to /home.
-        ...(session.isTenantAdmin()
-          ? [
-              {
-                id: 'vault-position',
-                label: t('nav.vaultPosition'),
-                icon: 'pi pi-chart-line',
-                description: t('nav.desc.vaultPosition'),
-                routerLink: '/my-vault/position',
-              },
-            ]
-          : []),
       ],
     },
   ];

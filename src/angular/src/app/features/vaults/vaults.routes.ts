@@ -39,15 +39,6 @@ export const vaultsRoutes: Routes = [
     title: 'vaultTransfer',
   },
   {
-    // What every drawer holds, what it cost, and what it is worth — the one vault screen that is
-    // admin-only, because a cost basis is the shop's margin seen from the other end.
-    path: 'position',
-    canMatch: [adminGuard],
-    loadComponent: () =>
-      import('./vault-position/vault-position').then((m) => m.VaultPosition),
-    title: 'vaultPosition',
-  },
-  {
     path: 'counts',
     loadComponent: () => import('./counts/count-screen/count-screen').then((m) => m.CountScreen),
     title: 'vaultCounts',

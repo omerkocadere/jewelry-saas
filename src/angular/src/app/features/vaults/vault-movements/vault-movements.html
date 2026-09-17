@@ -142,12 +142,11 @@
                 <!-- Indented to the time column above, so the eye reads one movement as one block. -->
                 <div class="flex items-baseline justify-between gap-2 pl-11">
                   <span class="text-muted-color flex min-w-0 items-baseline gap-2 text-xs">
-                    <!-- Colour only where the type means something unusual happened — a cancellation
-                         or a count that disagreed with the book. See `causeSeverity`. -->
+                    <!-- Colour only where the type means something unusual happened — a cancellation.
+                         See `causeSeverity`. -->
                     <span
                       class="truncate"
                       [class.text-accent-error]="row.causeSeverity === 'danger'"
-                      [class.text-accent-warn]="row.causeSeverity === 'warn'"
                       [class.font-medium]="row.causeSeverity !== 'secondary'"
                     >
                       {{ row.cause }}
@@ -190,19 +189,6 @@
                   </span>
                 </div>
 
-                <!-- The gain, while the row is shut and the gap is worth a line. A cash tender at the
-                     market rate earns exactly nothing, and printing "0,000 Has" under every one of
-                     them is what a reader has to look past to find the row that earned something —
-                     open the row and it is there with its working. -->
-                @if (!isRowOpen(row.id) && row.ledger?.isMaterial) {
-                  <p class="text-muted-color pl-11 text-xs tabular-nums">
-                    {{ t('vaultMovements.profit') }}
-                    <span class="font-medium" [class]="row.ledger!.profitTone">
-                      {{ row.ledger!.profit | fineGram: true }} {{ t('sale.hasShort') }}
-                    </span>
-                  </p>
-                }
-
                 @if (row.description; as description) {
                   <p class="text-muted-color pl-11 text-xs">{{ description }}</p>
                 }
@@ -213,26 +199,6 @@
                   <dl
                     class="bg-emphasis rounded-border text-color mt-1 ml-11 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 px-3 py-2 text-xs"
                   >
-                    @if (row.ledger?.costText; as costText) {
-                      <dt class="text-muted-color">{{ t('vaultMovements.cost') }}</dt>
-                      <dd class="text-color text-right tabular-nums">{{ costText }}</dd>
-                    }
-
-                    @if (row.ledger?.valueText; as valueText) {
-                      <dt class="text-muted-color">{{ t('vaultMovements.value') }}</dt>
-                      <dd class="text-color text-right tabular-nums">{{ valueText }}</dd>
-                    }
-
-                    @if (row.ledger?.profitText; as profitText) {
-                      <dt class="text-muted-color">{{ t('vaultMovements.profit') }}</dt>
-                      <dd
-                        class="text-right font-medium tabular-nums"
-                        [class]="row.ledger!.profitTone"
-                      >
-                        {{ profitText }}
-                      </dd>
-                    }
-
                     @if (row.actor; as actor) {
                       <dt class="text-muted-color">{{ t('vaultMovements.columnActor') }}</dt>
                       <dd class="text-color text-right">{{ actor }}</dd>
@@ -329,21 +295,6 @@
             <th scope="col" class="text-right whitespace-nowrap">
               {{ t('vaultMovements.balanceAfter') }}
             </th>
-            @if (isColVisible('cost')) {
-              <th scope="col" class="text-right whitespace-nowrap">
-                {{ t('vaultMovements.cost') }}
-              </th>
-            }
-            @if (isColVisible('value')) {
-              <th scope="col" class="text-right whitespace-nowrap">
-                {{ t('vaultMovements.value') }}
-              </th>
-            }
-            @if (isColVisible('profit')) {
-              <th scope="col" class="text-right whitespace-nowrap">
-                {{ t('vaultMovements.profit') }}
-              </th>
-            }
           </tr>
         </ng-template>
 
@@ -367,8 +318,8 @@
 
             @if (isColVisible('cause')) {
               <td class="whitespace-nowrap">
-                <!-- Colour is spent on the two types that mean something unusual happened; the other
-                     eight wear the neutral pill. See `causeSeverity`. -->
+                <!-- Colour is spent on the one type that means something unusual happened; the rest
+                     wear the neutral pill. See `causeSeverity`. -->
                 <p-tag [severity]="row.causeSeverity" [value]="row.cause" />
               </td>
             }
@@ -400,38 +351,6 @@
             <td class="text-right whitespace-nowrap tabular-nums">
               {{ row.balanceAfter ?? '—' }}
             </td>
-
-            @if (isColVisible('cost')) {
-              <td class="text-right whitespace-nowrap tabular-nums">
-                @if (row.ledger?.costText; as costText) {
-                  {{ costText }}
-                } @else {
-                  <span class="text-muted-color">—</span>
-                }
-              </td>
-            }
-
-            @if (isColVisible('value')) {
-              <td class="text-right whitespace-nowrap tabular-nums">
-                @if (row.ledger?.valueText; as valueText) {
-                  {{ valueText }}
-                } @else {
-                  <span class="text-muted-color">—</span>
-                }
-              </td>
-            }
-
-            @if (isColVisible('profit')) {
-              <td class="text-right font-medium whitespace-nowrap tabular-nums">
-                <!-- A real zero is printed. "0,000" says the row broke even; the dash says nothing
-                     could price it, and the two used to look identical here. -->
-                @if (row.ledger?.profitText; as profitText) {
-                  <span [class]="row.ledger!.profitTone">{{ profitText }}</span>
-                } @else {
-                  <span class="text-muted-color">—</span>
-                }
-              </td>
-            }
           </tr>
         </ng-template>
 

@@ -6,7 +6,6 @@ import {
   input,
   numberAttribute,
   signal,
-  LOCALE_ID,
 } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
@@ -19,12 +18,11 @@ import { VaultMovementType } from '@core/api/models';
 import { VaultsService } from '@core/api/vaults/vaults.service';
 import { injectT } from '@core/i18n';
 import { suppressErrors } from '@core/interceptors';
-import { NavigationStore, SessionStore } from '@core/state';
+import { NavigationStore } from '@core/state';
 import { InfiniteScroll, TableState, TableStateDirective } from '@core/ui';
 import { injectLocalStorage } from '@core/utils/local-storage';
 import { valueOr } from '@core/utils/resource-value';
 import { SIGNAL_FORM } from '@shared/forms';
-import { FineGramPipe } from '@shared/money';
 import {
   EmptyState,
   Explain,
@@ -61,11 +59,11 @@ const COLUMN_STORAGE_KEY = 'ks-vault-movement-cols';
 /**
  * What a first visit shows, beyond the four the table cannot lose.
  *
- * <p>Why the row exists, where it came from, and what it earned — the three a jeweler reading a
- * drawer's history asks for without being asked. Cost and value are the working behind the gain, the
- * actor is an audit question, and a note is on a handful of rows: all off until wanted.</p>
+ * <p>Why the row exists and where it came from — the two a jeweler reading a drawer's history asks
+ * for without being asked. The actor is an audit question, and a note is on a handful of rows: both
+ * off until wanted.</p>
  */
-const DEFAULT_COLUMN_KEYS: readonly string[] = ['cause', 'source', 'profit'];
+const DEFAULT_COLUMN_KEYS: readonly string[] = ['cause', 'source'];
 
 /**
  * ⭐ One drawer's history — and, for a single valuable, why it holds what it holds.
@@ -110,7 +108,6 @@ const DEFAULT_COLUMN_KEYS: readonly string[] = ['cause', 'source', 'profit'];
     EmptyState,
     Explain,
     FilterPanel,
-    FineGramPipe,
     FloatLabel,
     FormsModule,
     GuideDrawer,
@@ -133,12 +130,10 @@ export class VaultMovements {
   private readonly api = inject(VaultsService);
   private readonly catalog = inject(GoldCoinCatalog);
   private readonly namer = inject(ValuableNamer);
-  private readonly session = inject(SessionStore);
   private readonly storage = injectLocalStorage();
   protected readonly nav = inject(NavigationStore);
   protected readonly movements = inject(TableState<VaultMovementDto>);
   protected readonly t = injectT();
-  private readonly locale = inject(LOCALE_ID);
 
   /** From the route. `numberAttribute` because a route param arrives as a string. */
   readonly id = input.required({ transform: numberAttribute });
@@ -283,11 +278,7 @@ export class VaultMovements {
    * rendering the screen.</p>
    */
   protected readonly rows = computed(() =>
-    toDrawerRows(this.movements.visibleItems(), {
-      namer: this.namer,
-      t: this.t,
-      locale: this.locale,
-    }),
+    toDrawerRows(this.movements.visibleItems(), { namer: this.namer, t: this.t }),
   );
 
   /** The same rows the table shows, cut into days — the phone's own structure. See `groupByDay`. */
@@ -299,7 +290,7 @@ export class VaultMovements {
    * The one row a phone has opened, if any.
    *
    * <p>Everything the desk puts in a column is on the row here too, but folded: at 375 px a movement
-   * carrying cost, value, gain, an actor and a note is six lines, and twenty-six of those is the wall
+   * carrying an actor and a note is several lines, and twenty-six of those is the wall
    * this screen was rewritten to remove. One at a time, because a reader opens a row to answer a
    * question about that row.</p>
    */
@@ -319,35 +310,12 @@ export class VaultMovements {
 
   protected readonly selectedColumnKeys = signal<string[]>(this.loadColumnKeys());
 
-  /**
-   * Columns the server withholds from anyone but an admin.
-   *
-   * <p>`GetVaultMovementsQuery` nulls cost and the gain on it for a seller, and `toDrawerRows` drops
-   * the whole trio when any of them is missing — so these three would tick on and stay blank. Not
-   * offered at all, the way `product-list` does not offer a cost column: a column that can never fill
-   * is a statement that something is being kept back, which is a leak of a different kind.</p>
-   */
-  private static readonly EarningsColumns: ReadonlySet<string> = new Set([
-    'cost',
-    'value',
-    'profit',
-  ]);
-
-  private readonly allColumnOptions = computed(() => [
+  protected readonly columnOptions = computed(() => [
     { key: 'cause', label: this.t('vault.movementTypeLabel') },
     { key: 'source', label: this.t('vaultMovements.columnSource') },
     { key: 'actor', label: this.t('vaultMovements.columnActor') },
     { key: 'description', label: this.t('vault.description') },
-    { key: 'cost', label: this.t('vaultMovements.cost') },
-    { key: 'value', label: this.t('vaultMovements.value') },
-    { key: 'profit', label: this.t('vaultMovements.profit') },
   ]);
-
-  protected readonly columnOptions = computed(() =>
-    this.allColumnOptions().filter(
-      (c) => this.session.canSeeEarnings() || !VaultMovements.EarningsColumns.has(c.key),
-    ),
-  );
 
   /**
    * What is ticked, narrowed to what is offered.

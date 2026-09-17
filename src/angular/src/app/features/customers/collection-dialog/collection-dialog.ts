@@ -281,7 +281,6 @@ export class CollectionDialog {
             // tender on a fiş writes no drawer movement.
             vaultId: this.canNameVault() ? draft.vaultId : null,
             description: draft.description || null,
-            enteredPureGoldRate: this.enteredPureGoldRate(),
           };
 
           const failure = await submitToApi(

@@ -14,6 +14,6 @@ export interface VaultCountLineDto {
   /** @nullable */
   countedQuantity: number | null;
   /** @nullable */
-  appliedDifference: number | null;
+  difference: number | null;
   pureGoldGrams: number;
 }

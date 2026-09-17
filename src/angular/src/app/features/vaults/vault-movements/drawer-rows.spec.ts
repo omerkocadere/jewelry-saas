@@ -13,7 +13,6 @@ const context = {
     quantity: (_asset: unknown, quantity: number) => `${quantity}`,
   },
   t: (key: string) => key,
-  locale: 'en-US',
 } as unknown as DrawerRowContext;
 
 function movement(over: Partial<VaultMovementDto> = {}): VaultMovementDto {
@@ -27,9 +26,6 @@ function movement(over: Partial<VaultMovementDto> = {}): VaultMovementDto {
     description: null,
     balanceAfter: null,
     link: null,
-    costBasisPureGold: null,
-    pureGoldValue: null,
-    realizedProfitPureGold: null,
     ...over,
   } as VaultMovementDto;
 }
@@ -65,101 +61,14 @@ describe('toDrawerRows', () => {
   });
 
   /**
-   * ⭐ A break-even row is not an unpriceable one, and the mapper must let a layout tell them apart.
-   *
-   * <p>The reason this file exists. A cash tender settled at the market rate values both sides the
-   * same, and printing "0,286 / 0,286 / 0,000" under every such row was the noise that made the
-   * screen unreadable — but it really did cost what it was worth, so the figures are the answer and
-   * not their absence.</p>
-   */
-  it('carries a gap of exactly nothing rather than hiding it', () => {
-    const [row] = toDrawerRows(
-      [movement({ costBasisPureGold: 0.286, pureGoldValue: 0.286, realizedProfitPureGold: 0 })],
-      context,
-    );
-
-    expect(row.ledger?.costText).toBe('0.286 sale.hasShort');
-    expect(row.ledger?.profit).toBe(0);
-    // A real zero is printed rather than dashed — that is the whole point of this row.
-    expect(row.ledger?.profitText).toBe('0.000 sale.hasShort');
-
-    // ...and says it is not worth a line where lines are scarce.
-    expect(row.ledger?.isMaterial).toBe(false);
-  });
-
-  it('keeps them when the movement earned something', () => {
-    const [row] = toDrawerRows(
-      [
-        movement({
-          costBasisPureGold: 1.482,
-          pureGoldValue: 1.429,
-          realizedProfitPureGold: -0.053,
-        }),
-      ],
-      context,
-    );
-
-    expect(row.ledger).toEqual({
-      costText: '1.482 sale.hasShort',
-      valueText: '1.429 sale.hasShort',
-      // The sign is dropped: the row is a loss and its tone says so, and "−0,053" beside a red
-      // "Kâr" heading reads as a double negative.
-      profitText: '0.053 sale.hasShort',
-      profit: -0.053,
-      profitTone: expect.any(String),
-      isMaterial: true,
-    });
-  });
-
-  /** Half of the last displayed digit: nothing that would render as non-zero reads as immaterial. */
-  it('calls a gap material exactly while it still prints at three decimals', () => {
-    const [prints] = toDrawerRows(
-      [movement({ costBasisPureGold: 1, pureGoldValue: 1.001, realizedProfitPureGold: 0.001 })],
-      context,
-    );
-    const [roundsAway] = toDrawerRows(
-      [movement({ costBasisPureGold: 1, pureGoldValue: 1, realizedProfitPureGold: 0.0004 })],
-      context,
-    );
-
-    expect(prints.ledger?.isMaterial).toBe(true);
-    expect(roundsAway.ledger?.isMaterial).toBe(false);
-  });
-
-  /**
-   * Withheld by role, not by the screen: the server sends nulls for cost and the gain on it to a
-   * reader who may not see them. What it did send still shows — the redaction is the pair, and the
-   * amount's own value was never part of it.
-   */
-  it('shows what survived the redaction and nothing more', () => {
-    const [row] = toDrawerRows(
-      [movement({ costBasisPureGold: null, pureGoldValue: 0.286, realizedProfitPureGold: null })],
-      context,
-    );
-
-    expect(row.ledger?.valueText).toBe('0.286 sale.hasShort');
-    expect(row.ledger?.costText).toBeNull();
-    expect(row.ledger?.profitText).toBeNull();
-    expect(row.ledger?.profit).toBeNull();
-    expect(row.ledger?.isMaterial).toBe(false);
-  });
-
-  it('has no ledger at all when the server sent none of the three', () => {
-    const [row] = toDrawerRows([movement()], context);
-
-    expect(row.ledger).toBeNull();
-  });
-
-  /**
-   * Colour is spent on the two types that mean something unusual happened. Eight ordinary ones stay
+   * Colour is spent on the one type that means something unusual happened. The ordinary ones stay
    * neutral, or the tag would put a second colour vocabulary against the amount's own green and red.
    */
-  it('colours a cancellation and a count difference, and nothing else', () => {
+  it('colours a cancellation, and nothing else', () => {
     const severity = (movementType: string) =>
       toDrawerRows([movement({ movementType } as never)], context)[0].causeSeverity;
 
     expect(severity('Reversal')).toBe('danger');
-    expect(severity('CountAdjustment')).toBe('warn');
     expect(severity('SaleTender')).toBe('secondary');
     expect(severity('OpeningBalance')).toBe('secondary');
   });
@@ -191,7 +100,7 @@ describe('toDrawerRows', () => {
   });
 
   it('carries no link where there is no document to open', () => {
-    const [row] = toDrawerRows([movement({ movementType: 'CountAdjustment' })], context);
+    const [row] = toDrawerRows([movement({ movementType: 'Deposit' })], context);
 
     expect(row.link).toBeNull();
   });

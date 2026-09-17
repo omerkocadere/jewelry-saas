@@ -209,7 +209,7 @@ export class CountScreen {
    */
   private confirmClose(): void {
     this.confirm.confirmAction(
-      () => this.api.closeCount(this.openCountId()!, { countId: this.openCountId()!, notes: null }),
+      () => this.api.closeCount(this.openCountId()!),
       {
         header: this.t('vaultCount.close'),
         message: this.t('vaultCount.confirmClose', { count: this.differingLineCount() }),

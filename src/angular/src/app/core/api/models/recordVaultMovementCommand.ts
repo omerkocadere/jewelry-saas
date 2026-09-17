@@ -8,7 +8,6 @@
 import type { Karat } from './karat';
 import type { SettlementUnit } from './settlementUnit';
 import type { ValuableKind } from './valuableKind';
-import type { VaultDirection } from './vaultDirection';
 import type { VaultMovementType } from './vaultMovementType';
 
 export interface RecordVaultMovementCommand {
@@ -20,16 +19,8 @@ export interface RecordVaultMovementCommand {
   goldCoinId: number | null;
   quantity: number;
   movementType: VaultMovementType;
-  direction: null | VaultDirection;
-  /** @nullable */
-  unitPrice: number | null;
-  /** @nullable */
-  amount: number | null;
-  valuationCurrency: null | SettlementUnit;
   /** @nullable */
   occurredAt: string | null;
   /** @nullable */
   description: string | null;
-  /** @nullable */
-  enteredPureGoldRate?: number | null;
 }

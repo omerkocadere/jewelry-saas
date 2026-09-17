@@ -14,7 +14,6 @@ export const VaultMovementType = {
   SaleItemOut: 'SaleItemOut',
   TransferIn: 'TransferIn',
   TransferOut: 'TransferOut',
-  CountAdjustment: 'CountAdjustment',
   Expense: 'Expense',
   Deposit: 'Deposit',
   Withdrawal: 'Withdrawal',
