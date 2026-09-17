@@ -380,8 +380,17 @@
             <tr [class.bg-emphasis]="tinted">
               @if (first) {
                 <!-- A row header for every row it spans, so a screen reader moving down the legs
-                     hears which transaction they belong to when it changes. PrimeNG styles only
-                     the data cells of a body, so this one carries their padding and rule by hand. -->
+                     hears which transaction they belong to when it changes.
+
+                     `row`, not `rowgroup`, and on purpose. A rowgroup header applies to the rest of
+                     its row group, and PrimeNG stamps every body template into its single table body
+                     — a body per transaction would nest inside it — so a rowgroup header here would
+                     label every later transaction on the page too. A row header with a rowspan is
+                     assigned to each row it covers (HTML's header-assignment algorithm scans left
+                     along every row a data cell occupies), which is exactly one block.
+
+                     PrimeNG styles only the data cells of a body, so this one carries their padding
+                     and rule by hand. -->
                 <th
                   scope="row"
                   [attr.rowspan]="row.legs.length"
