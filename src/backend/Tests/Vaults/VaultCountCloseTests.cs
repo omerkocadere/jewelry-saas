@@ -194,7 +194,9 @@ public class VaultCountCloseTests(SqlServerFixture fixture)
             var count = await db.VaultCounts.Include(c => c.Lines).SingleAsync(c => c.Id == sheet.CountId);
             Assert.Equal(0m, count.Lines.Single(l => l.Asset == Lira).Difference);
 
-            var lira = await db.VaultBalances.SingleAsync(b => b.VaultId == sheet.VaultId && b.Currency == SettlementUnit.TRY);
+            var lira = await db.VaultBalances.SingleAsync(b =>
+                b.VaultId == sheet.VaultId && b.Currency == SettlementUnit.TRY
+            );
             Assert.Equal(4_000m, lira.Quantity);
         }
         finally
@@ -225,7 +227,9 @@ public class VaultCountCloseTests(SqlServerFixture fixture)
         await context.SaveChangesAsync();
     }
 
-    /// <summary>A clock stopped at one instant that runs <paramref name="onFirstRead"/> the first time it is read.</summary>
+    /// <summary>
+    /// A clock stopped at one instant that runs <paramref name="onFirstRead"/> the first time it is read.
+    /// </summary>
     private sealed class ClockThatLetsASellerIn(DateTimeOffset now, Action onFirstRead) : TimeProvider
     {
         private bool _read;
