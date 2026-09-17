@@ -49,8 +49,11 @@ internal static class VaultSummaryMapper
         // (VaultId, OccurredAt, Id) index: a seek per drawer, whatever its age. A GROUP BY over the
         // listed drawers' movements gives the same answer by reading every movement they ever had
         // (measured: 562 logical reads for a 3k and a 60k drawer, against 8 this way).
+        //
+        // Of any kind: these are the cards the caller already chose, drawers or accounts.
         var lastMovements = await context
             .Vaults.AsNoTracking()
+            .OfAnyKind()
             .Where(v => vaultIds.Contains(v.Id))
             .Select(v => new
             {
