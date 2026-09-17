@@ -4,7 +4,6 @@
   [busy]="movementForm().submitting()"
   submitFor="vaultMovementForm"
   [submitLabel]="t('vault.record')"
-  [submitDisabled]="!rateSatisfied()"
   width="max-w-lg"
 >
   <form id="vaultMovementForm" [formRoot]="movementForm" class="mt-2 flex flex-col gap-4">
@@ -57,66 +56,6 @@
       </p-floatlabel>
       <app-field-error [field]="movementForm.quantity" [label]="t('vault.quantity')" />
     </div>
-
-    <!-- What it cost, asked only where the drawer cannot work it out for itself — see `needsValue`.
-         The shop's own figure is already in the box; this is here to be corrected, not composed. -->
-    @if (needsValue()) {
-      <div class="flex flex-col gap-2">
-        <p-floatlabel variant="on">
-          <p-inputnumber
-            [locale]="locale"
-            inputId="movementUnitValue"
-            [formField]="movementForm.unitValue"
-            mode="currency"
-            [currency]="currency()"
-            currencyDisplay="narrowSymbol"
-            [minFractionDigits]="2"
-            [maxFractionDigits]="2"
-            [min]="0"
-            fluid
-          />
-          <label for="movementUnitValue">{{ unitValueLabel() }}</label>
-        </p-floatlabel>
-        <app-field-error [field]="movementForm.unitValue" [label]="unitValueLabel()" />
-
-        <!-- Wraps rather than truncates: at 375 px the way back to the shop's own figure and the
-             total it produces do not fit on one line, and the total is the half that must stay
-             readable. -->
-        <div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-          @if (quote.standardUnitPrice(); as standard) {
-            <button
-              type="button"
-              class="text-primary text-sm hover:underline"
-              (click)="useStandard(standard)"
-            >
-              {{ t('vault.useStandardValue') }} ({{ standard | settlement: currency() }})
-            </button>
-          }
-
-          @if (totalValue(); as total) {
-            <span class="ml-auto text-sm font-medium tabular-nums">
-              {{ t('vault.totalValue') }}: {{ total | settlement: currency() }}
-            </span>
-          }
-        </div>
-
-        <p class="text-muted-color text-sm">{{ t('vault.valueHint') }}</p>
-      </div>
-    }
-
-    <!-- Hoisted out of the value block above, not nested in it: a cash movement never renders that
-         block at all (money's quantity is its own value — see `needsValue`) but still prices itself
-         and so still needs this. Sits right after the question of what the movement is worth, or of
-         whether it asks that question at all — it is part of the movement, not an appendix to the
-         cost field. See `needsRate`. -->
-    @if (rateCurrency(); as currency) {
-      <app-pure-gold-rate
-        [currency]="currency"
-        [(enteredRate)]="enteredPureGoldRate"
-        (satisfiedChange)="rateReported.set($event)"
-        idPrefix="movementPureGoldRate"
-      />
-    }
 
     <div class="flex flex-col gap-2">
       <p-floatlabel variant="on">
