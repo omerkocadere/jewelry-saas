@@ -50,7 +50,7 @@ $repoRoot  = Split-Path -Parent (Split-Path -Parent $scriptDir)
 $envFile   = Join-Path $repoRoot 'src/backend/Api/.env'
 $sqlFile   = Join-Path $scriptDir '04-seed-valuation-rates.sql'
 
-. (Join-Path (Split-Path -Parent $scriptDir) '_common.ps1')
+. (Join-Path $scriptDir '_common.ps1')
 
 # Yazmayi bekledigimiz veritabani. SQL dosyasinin icindeki bariyerle ayni isim;
 # ikisi birden degismedikce yanlis hedefe gidilmez.
@@ -61,8 +61,8 @@ foreach ($f in @($envFile, $sqlFile)) {
 }
 
 # --- sqlcmd + .env icinden test baglantisi -----------------------------------
-$sqlcmd = Resolve-ToolSqlcmd
-$conn   = Resolve-ToolConnection -EnvFile $envFile -EnvKeyName 'ConnectionStrings__TestConnection' -ExpectedDb $expectedDb
+$sqlcmd = Resolve-DemoSqlcmd
+$conn   = Resolve-DemoConnection -EnvFile $envFile -EnvKeyName 'ConnectionStrings__TestConnection' -ExpectedDb $expectedDb
 $server   = $conn.Server
 $database = $conn.Database
 $user     = $conn.User
@@ -120,7 +120,7 @@ if (-not $Force) {
 }
 
 # --- Calistir ----------------------------------------------------------------
-$isGoSqlcmd = Test-ToolGoSqlcmd $sqlcmd
+$isGoSqlcmd = Test-DemoGoSqlcmd $sqlcmd
 $codepage = if ($isGoSqlcmd) { @() } else { @('-f', '65001') }
 $runArgs = $common + $codepage + @('-W', '-s', '|', '-i', $sqlFile)
 & $sqlcmd @runArgs
