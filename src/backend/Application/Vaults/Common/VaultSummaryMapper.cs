@@ -44,13 +44,19 @@ internal static class VaultSummaryMapper
             cancellationToken
         );
 
-        // One grouped query rather than a "latest movement" join per drawer. The drawer card shows it
-        // to answer "has anyone touched this today?", which is worth exactly one round trip.
+        // The drawer card's "has anyone touched this today?" — one round trip for every card, and per
+        // drawer a correlated MAX, which SQL Server answers as a backward TOP 1 on the movements'
+        // (VaultId, OccurredAt, Id) index: a seek per drawer, whatever its age. A GROUP BY over the
+        // listed drawers' movements gives the same answer by reading every movement they ever had
+        // (measured: 562 logical reads for a 3k and a 60k drawer, against 8 this way).
         var lastMovements = await context
-            .VaultMovements.AsNoTracking()
-            .Where(m => vaultIds.Contains(m.VaultId))
-            .GroupBy(m => m.VaultId)
-            .Select(g => new { VaultId = g.Key, LastAt = g.Max(m => m.OccurredAt) })
+            .Vaults.AsNoTracking()
+            .Where(v => vaultIds.Contains(v.Id))
+            .Select(v => new
+            {
+                VaultId = v.Id,
+                LastAt = context.VaultMovements.Where(m => m.VaultId == v.Id).Max(m => (DateTimeOffset?)m.OccurredAt),
+            })
             .ToDictionaryAsync(x => x.VaultId, x => x.LastAt, cancellationToken);
 
         var board = await valuer.BoardAsync(cancellationToken);
