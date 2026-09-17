@@ -16,6 +16,19 @@ public static class VaultCountErrors
     public static Error AlreadyOpen(int vaultId) =>
         Error.Conflict("VaultCount.AlreadyOpen", "Vault {0} already has a count in progress.", vaultId);
 
+    /// <summary>
+    /// Somebody else closed or cancelled this sheet while this request was working on it.
+    /// </summary>
+    /// <remarks>
+    /// Raised when the sheet's own row version no longer matches — two sellers sharing a drawer both
+    /// tapped "kapat", or one closed while the other cancelled. It is the sheet that moved, not the
+    /// drawer, so the answer is to reload the sheet and read what the other person recorded.
+    /// </remarks>
+    public static readonly Error Changed = Error.Conflict(
+        "VaultCount.Conflict.Changed",
+        "This count was closed or cancelled by another operation. Please reload the page."
+    );
+
     /// <summary>Already closed or abandoned. The row is right there; it just takes no more figures.</summary>
     public static readonly Error NotOpen = Error.Conflict(
         "VaultCount.NotOpen",

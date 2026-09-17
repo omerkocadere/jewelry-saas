@@ -94,9 +94,7 @@ public sealed class VaultCount : BaseAuditableEntity<int>, ITenantEntity
         if (!Lines.Contains(line))
             throw new InvalidOperationException($"Line {line.Id} does not belong to count {Id}.");
 
-        line.Settle(
-            line.CountedQuantity is { } counted && counted != liveQuantity ? counted - liveQuantity : null
-        );
+        line.Settle(line.CountedQuantity - liveQuantity);
     }
 
     /// <summary>Marks the sheet closed. The caller has already settled every line.</summary>

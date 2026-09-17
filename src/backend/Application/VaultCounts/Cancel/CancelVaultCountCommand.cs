@@ -34,7 +34,7 @@ internal sealed class CancelVaultCountCommandHandler(
         catch (DbUpdateConcurrencyException)
         {
             // The other seller sharing this drawer closed the sheet while this one was cancelling it.
-            return Result.Failure(VaultErrors.BalanceChanged);
+            return Result.Failure(VaultCountErrors.Changed);
         }
 
         return Result.Success();

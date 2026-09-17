@@ -7,12 +7,30 @@ namespace KuyumSmart.Application.Vaults.Common;
 /// The drawer rows a fold reads, projected once for every screen that folds them.
 /// </summary>
 /// <remarks>
-/// Takes the already-scoped set rather than the context: which vaults a caller may read is its own
-/// question — <c>VaultAccess.Accessible</c>, a bank-account list — and the projection is the same
-/// whichever answer it gave.
+/// <see cref="RowsAsync"/> takes the already-scoped set rather than the context: which vaults a caller
+/// may read is its own question — <c>VaultAccess.Accessible</c>, a bank-account list, a locked drawer —
+/// and the projection is the same whichever answer it gave.
 /// </remarks>
 internal static class VaultBalanceRows
 {
+    /// <summary>
+    /// One drawer's rows, held against every writer until the surrounding transaction commits.
+    /// </summary>
+    /// <remarks>
+    /// <para><c>UPDLOCK</c> keeps a sale off these rows until the transaction ends: it waits, rather
+    /// than landing between this read and whatever is decided from it. Readers are not held up — an
+    /// update lock is compatible with a shared one — and the rows are not changed, so a writer that
+    /// read them earlier still saves against the row version it saw. <c>HOLDLOCK</c> covers the range,
+    /// so a valuable the drawer has never held cannot arrive in the gap either.</para>
+    ///
+    /// <para>Composable, so the tenant filter still applies on top of it. Only meaningful inside a
+    /// transaction: outside one the lock ends with the statement.</para>
+    /// </remarks>
+    public static IQueryable<VaultBalance> HeldFor(IApplicationDbContext context, int vaultId) =>
+        context.VaultBalances.FromSql(
+            $"SELECT * FROM [VaultBalances] WITH (UPDLOCK, HOLDLOCK) WHERE [VaultId] = {vaultId}"
+        );
+
     /// <summary>The drawer rows themselves, projected — see <see cref="VaultBalanceRow"/>.</summary>
     public static async Task<List<VaultBalanceRow>> RowsAsync(
         IQueryable<VaultBalance> balances,

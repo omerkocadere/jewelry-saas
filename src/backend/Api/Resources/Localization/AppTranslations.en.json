@@ -522,6 +522,7 @@
   "VaultTransfer.DuplicateAsset": "The same valuable appears more than once on this transfer.",
   "VaultCount.Get.NotFound": "Count {0} was not found.",
   "VaultCount.AlreadyOpen": "Vault {0} already has a count in progress.",
+  "VaultCount.Conflict.Changed": "This count was closed or cancelled by another operation. Please reload the page.",
   "VaultCount.NotOpen": "This count is no longer open.",
   "VaultCount.Line.NotFound": "Count line {0} was not found.",
   "VaultCount.DuplicateAsset": "This count already has a line for that valuable.",

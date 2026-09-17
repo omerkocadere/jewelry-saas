@@ -1,5 +1,5 @@
 using KuyumSmart.Application.VaultCounts.Common;
-using KuyumSmart.Domain.Valuables;
+using KuyumSmart.Application.Vaults.Common;
 using KuyumSmart.Domain.Vaults;
 
 namespace KuyumSmart.Application.VaultCounts.Close;
@@ -15,6 +15,15 @@ namespace KuyumSmart.Application.VaultCounts.Close;
 /// <para>An <b>uncounted line is left alone.</b> A drawer carries thirty asset rows and a seller counts
 /// the ten that matter; reading the other twenty as zero would report the whole drawer missing on the
 /// strength of what nobody looked at.</para>
+///
+/// <para><b>The drawer holds still while the sheet closes.</b> Each difference is measured against the
+/// balance at the close, and a sale landing between that read and the save would leave the sheet
+/// measured against a drawer that no longer exists — and, across two rows, against half of one fiş. So
+/// the balances are read under an update lock inside the close's own transaction
+/// (<see cref="VaultBalanceRows.HeldFor"/>): a sale on this drawer waits the few milliseconds until the
+/// sheet is saved, then goes through against balances the close never touched. Nothing is refused —
+/// failing the close whenever a balance moved would put a busy counter's evening close in a retry
+/// loop.</para>
 /// </remarks>
 public sealed record CloseVaultCountCommand(int CountId) : ICommand, ITenantScoped;
 
@@ -24,9 +33,16 @@ internal sealed class CloseVaultCountCommandHandler(
     TimeProvider timeProvider
 ) : ICommandHandler<CloseVaultCountCommand>
 {
-    public async Task<Result> Handle(CloseVaultCountCommand request, CancellationToken cancellationToken)
+    public Task<Result> Handle(CloseVaultCountCommand request, CancellationToken cancellationToken) =>
+        context.ExecuteInTransactionAsync(ct => CloseAsync(request.CountId, ct), cancellationToken);
+
+    /// <remarks>
+    /// Everything is read in here: <c>ExecuteInTransactionAsync</c> clears the change tracker before each
+    /// attempt, so a sheet loaded outside would be detached by now and its close would save nothing.
+    /// </remarks>
+    private async Task<Result> CloseAsync(int countId, CancellationToken cancellationToken)
     {
-        var countResult = await VaultCountAccess.FindOpenAsync(context, currentUser, request.CountId, cancellationToken);
+        var countResult = await VaultCountAccess.FindOpenAsync(context, currentUser, countId, cancellationToken);
         if (countResult.IsFailure)
             return Result.Failure(countResult.Error);
 
@@ -35,30 +51,19 @@ internal sealed class CloseVaultCountCommandHandler(
         if (!count.Lines.Any(l => l.CountedQuantity is not null))
             return Result.Failure(VaultCountErrors.NothingCounted);
 
-        // Read, never tracked: nothing here moves a balance. The figure each line is measured against
-        // is what the drawer holds now — see VaultCount.Settle for why never the sheet's frozen one.
-        var live = await context
-            .VaultBalances.AsNoTracking()
-            .Where(b => b.VaultId == count.VaultId)
-            .Select(b => new
-            {
-                b.Kind,
-                b.Currency,
-                b.Purity,
-                b.GoldCoinId,
-                b.Quantity,
-            })
-            .ToListAsync(cancellationToken);
-
-        var held = live.ToDictionary(
-            b => ValuableRef.From(b.Kind, b.Currency, b.Purity, b.GoldCoinId),
-            b => b.Quantity
+        var rows = await VaultBalanceRows.RowsAsync(
+            VaultBalanceRows.HeldFor(context, count.VaultId),
+            cancellationToken
         );
+        var held = rows.ToDictionary(r => r.Asset, r => r.Quantity);
+
+        // Read after the balances, because it names the moment they describe.
+        var closedAt = timeProvider.GetUtcNow();
 
         foreach (var line in count.Lines)
             count.Settle(line, held.GetValueOrDefault(line.Asset));
 
-        if (!count.Close(currentUser.UserId!.Value, timeProvider.GetUtcNow()))
+        if (!count.Close(currentUser.UserId!.Value, closedAt))
             return Result.Failure(VaultCountErrors.NotOpen);
 
         try
@@ -67,9 +72,9 @@ internal sealed class CloseVaultCountCommandHandler(
         }
         catch (DbUpdateConcurrencyException)
         {
-            // The other seller sharing this drawer closed or cancelled the sheet first. Reload and look
-            // at what they recorded rather than overwriting it.
-            return Result.Failure(VaultErrors.BalanceChanged);
+            // The sheet's own row version: the other seller sharing this drawer closed or cancelled it
+            // first. Reload and read what they recorded rather than overwriting it.
+            return Result.Failure(VaultCountErrors.Changed);
         }
 
         return Result.Success();

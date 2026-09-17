@@ -522,6 +522,7 @@
   "VaultTransfer.DuplicateAsset": "Aynı kıymet bu transferde birden fazla kez yer alıyor.",
   "VaultCount.Get.NotFound": "{0} numaralı sayım bulunamadı.",
   "VaultCount.AlreadyOpen": "{0} numaralı kasada devam eden bir sayım var.",
+  "VaultCount.Conflict.Changed": "Bu sayım başka bir işlem tarafından kapatıldı ya da iptal edildi. Lütfen sayfayı yenileyin.",
   "VaultCount.NotOpen": "Bu sayım artık açık değil.",
   "VaultCount.Line.NotFound": "{0} numaralı sayım satırı bulunamadı.",
   "VaultCount.DuplicateAsset": "Bu sayımda o kıymet için zaten bir satır var.",

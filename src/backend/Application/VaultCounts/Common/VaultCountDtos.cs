@@ -11,9 +11,9 @@ namespace KuyumSmart.Application.VaultCounts.Common;
 /// close, a zeroed one reports the whole row missing.
 /// </param>
 /// <param name="Difference">
-/// What was counted less what the drawer held at close, signed. Null while the sheet is open, and on a
-/// line that came out even. Not the same as counted minus expected: the drawer can move while the sheet
-/// is open. Recorded only — nothing moves the drawer by it.
+/// What was counted less what the drawer held at close, signed; zero on a line that came out even. Null
+/// while the sheet is open and on an uncounted line. Not the same as counted minus expected: the drawer
+/// can move while the sheet is open. Recorded only — nothing moves the drawer by it.
 /// </param>
 /// <param name="PureGoldGrams">
 /// The fine gold in <see cref="CountedQuantity"/>, or in the expected figure while the line is

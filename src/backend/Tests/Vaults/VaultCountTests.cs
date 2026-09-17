@@ -33,7 +33,8 @@ public class VaultCountTests
 
         sheet.Settle(line, liveQuantity: 20m);
 
-        Assert.Null(line.Difference);
+        // Even is a finding like any other: zero, not "nothing to say".
+        Assert.Equal(0m, line.Difference);
     }
 
     [Fact]

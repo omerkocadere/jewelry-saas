@@ -79,7 +79,7 @@ internal sealed class GetVaultCountsQueryHandler(IApplicationDbContext context, 
                     {
                         All = g.Count(),
                         Counted = g.Count(l => l.CountedQuantity != null),
-                        Differing = g.Count(l => l.Difference != null),
+                        Differing = g.Count(l => l.Difference != null && l.Difference != 0m),
                     })
                     .FirstOrDefault(),
             })

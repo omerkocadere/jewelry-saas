@@ -1,5 +1,6 @@
 using KuyumSmart.Application.Common.Interfaces.Authentication;
 using KuyumSmart.Infrastructure.Data;
+using KuyumSmart.Infrastructure.Data.Interceptors;
 using Microsoft.EntityFrameworkCore;
 using Testcontainers.MsSql;
 
@@ -59,13 +60,21 @@ public sealed class SqlServerFixture : IAsyncLifetime
     /// A tenant-isolation test needs the other shop, and a SuperAdmin one needs no shop at all, and
     /// neither can be expressed by a fixture that decides this for them.
     /// </param>
+    /// <remarks>
+    /// Carries the app's own <see cref="TenantEntityInterceptor"/>, so a handler that adds rows — a
+    /// drawer movement, a balance opened on first arrival — stamps them with the session's shop exactly
+    /// as it does in production. Rows a test seeds with an explicit tenant keep it.
+    /// </remarks>
     public ApplicationDbContext CreateContext(ICurrentUser? asUser = null)
     {
+        var user = asUser ?? new FakeCurrentUser();
+
         var options = new DbContextOptionsBuilder<ApplicationDbContext>()
             .UseSqlServer(_container.GetConnectionString())
+            .AddInterceptors(new TenantEntityInterceptor(user))
             .Options;
 
-        return new ApplicationDbContext(options, asUser ?? new FakeCurrentUser());
+        return new ApplicationDbContext(options, user);
     }
 
     public Task DisposeAsync() => _container.DisposeAsync().AsTask();

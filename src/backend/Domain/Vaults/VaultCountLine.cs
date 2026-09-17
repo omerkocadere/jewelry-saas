@@ -37,7 +37,7 @@ public sealed class VaultCountLine : BaseAuditableEntity<int>, ITenantEntity
 
     /// <summary>
     /// What was counted less what the drawer held when the sheet closed, signed: negative is a
-    /// shortage. Null while the sheet is open, on an uncounted line, and on a line that came out even.
+    /// shortage, zero a line that came out even. Null while the sheet is open and on an uncounted line.
     /// </summary>
     /// <remarks>
     /// <para>Recorded rather than recomputed from <see cref="ExpectedQuantity"/>: the drawer can move
@@ -81,6 +81,6 @@ public sealed class VaultCountLine : BaseAuditableEntity<int>, ITenantEntity
         CountedQuantity = counted;
     }
 
-    /// <summary>Records the difference found at close. <c>null</c> for a line that came out even.</summary>
+    /// <summary>Records the difference found at close. <c>null</c> for a line nobody counted.</summary>
     internal void Settle(decimal? difference) => Difference = difference;
 }

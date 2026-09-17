@@ -522,6 +522,7 @@
   "VaultTransfer.DuplicateAsset": "Derselbe Wert kommt in diesem Transfer mehrfach vor.",
   "VaultCount.Get.NotFound": "Zählung {0} wurde nicht gefunden.",
   "VaultCount.AlreadyOpen": "Für Kasse {0} läuft bereits eine Zählung.",
+  "VaultCount.Conflict.Changed": "Diese Zählung wurde durch einen anderen Vorgang abgeschlossen oder abgebrochen. Bitte laden Sie die Seite neu.",
   "VaultCount.NotOpen": "Diese Zählung ist nicht mehr offen.",
   "VaultCount.Line.NotFound": "Zählzeile {0} wurde nicht gefunden.",
   "VaultCount.DuplicateAsset": "Diese Zählung hat bereits eine Zeile für diesen Wert.",
