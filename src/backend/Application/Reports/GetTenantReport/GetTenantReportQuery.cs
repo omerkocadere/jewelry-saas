@@ -46,7 +46,12 @@ internal sealed class GetTenantReportQueryHandler(IApplicationDbContext dbContex
     /// A named shape rather than the anonymous one the intake query projects, so <see cref="PureGrams"/>
     /// can take it at all — a local function cannot name an anonymous type.
     /// </remarks>
-    private sealed record WeighedGroup(PricingMode PricingMode, MetalType? MetalType, Karat? Purity, decimal? TotalWeight);
+    private sealed record WeighedGroup(
+        PricingMode PricingMode,
+        MetalType? MetalType,
+        Karat? Purity,
+        decimal? TotalWeight
+    );
 
     /// <summary>
     /// Pure metal grams of one colour across <paramref name="rows"/>, at the <b>nominal</b> hallmark —
@@ -121,7 +126,6 @@ internal sealed class GetTenantReportQueryHandler(IApplicationDbContext dbContex
     /// </remarks>
     private const int MinRecentSalesDays = 30;
 
-
     public async Task<Result<TenantReportDto>> Handle(GetTenantReportQuery request, CancellationToken cancellationToken)
     {
         var now = timeProvider.GetUtcNow();
@@ -150,14 +154,13 @@ internal sealed class GetTenantReportQueryHandler(IApplicationDbContext dbContex
             .Select(p => (DateTimeOffset?)p.Created)
             .MinAsync(cancellationToken);
 
-        var recentSalesDays =
-            firstStockedAt is null
-                ? MaxRecentSalesDays
-                : Math.Clamp(
-                    (int)Math.Ceiling((now - firstStockedAt.Value).TotalDays),
-                    MinRecentSalesDays,
-                    MaxRecentSalesDays
-                );
+        var recentSalesDays = firstStockedAt is null
+            ? MaxRecentSalesDays
+            : Math.Clamp(
+                (int)Math.Ceiling((now - firstStockedAt.Value).TotalDays),
+                MinRecentSalesDays,
+                MaxRecentSalesDays
+            );
 
         // The one query on this page that looks at sold rows rather than active ones — it seeks
         // IX_Products_TenantId_SoldAt, not the active set, so it is deliberately not derived from

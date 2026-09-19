@@ -132,8 +132,7 @@ internal static class StockValuation
                 p.Purity,
                 p.Created,
                 p.GrossWeight,
-                Incomplete =
-                    p.PricingMode == PricingMode.GramBased
+                Incomplete = p.PricingMode == PricingMode.GramBased
                     && (
                         p.MetalType == null
                         || p.Purity == null
