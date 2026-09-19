@@ -113,8 +113,7 @@ public sealed record UpdateProductCommand : ICommand, ITenantScoped, ICacheInval
     /// </summary>
     public bool RegenerateCode { get; init; }
 
-    IReadOnlyCollection<string> ICacheInvalidating.InvalidationTags =>
-        [CacheTags.TenantReport, CacheTags.SalesReport];
+    IReadOnlyCollection<string> ICacheInvalidating.InvalidationTags => [CacheTags.TenantReport, CacheTags.SalesReport];
 }
 
 internal sealed class UpdateProductCommandHandler(
@@ -282,38 +281,47 @@ internal sealed class UpdateProductCommandHandler(
     /// <summary>
     /// Handles all three sale-state transitions:
     /// <list type="bullet">
-    ///   <item>Not sold → Sold: sets all sale metadata including <c>SoldAt</c> / <c>SoldBy</c>.</item>
-    ///   <item>Sold → Sold: allows price/currency correction; preserves original <c>SoldAt</c> / <c>SoldBy</c>.</item>
-    ///   <item>Sold → Not sold: clears all sale metadata.</item>
+    ///   <item>Not sold → Sold: stamps the whole sale, seal included.</item>
+    ///   <item>Sold → Sold: corrects price/currency only; the rest of the stamp, and the has it sealed,
+    ///   belong to a sale that has not changed.</item>
+    ///   <item>Sold → Not sold: clears the stamp.</item>
     /// </list>
     /// For brand-new products (no prior state) see <c>CreateProductCommandHandler.ApplySaleMetadata</c>.
     /// </summary>
+    /// <remarks>
+    /// <b>Through the entity, not column by column.</b> This wrote the six <c>Sold*</c> columns by hand
+    /// and so was a second copy of <see cref="Product.MarkSold"/> that the compiler had no way to keep
+    /// in step — the edit form's state dropdown is a door a piece leaves the shelf by, and it would
+    /// have been the one door that sealed no has. Runs after
+    /// <c>ProductHandlerHelpers.ApplyPricingMode</c>, so the seal reads the card as it is being saved
+    /// rather than as it arrived.
+    /// </remarks>
     private void ApplySaleTransition(Product product, UpdateProductCommand request)
     {
-        if (request.State == ProductState.Sold)
+        if (request.State != ProductState.Sold)
         {
-            product.SoldPrice = request.SoldPrice!.Value;
-            product.SoldCurrencyCode = request.SoldCurrencyCode!.Value;
+            // ClearSaleStamp rather than ReturnToStock: the form may be moving the piece to Draft or
+            // Archived, and the handler assigns the requested state itself a few lines below.
+            if (product.State == ProductState.Sold)
+                product.ClearSaleStamp();
 
-            if (product.State != ProductState.Sold)
-            {
-                // First-time sale — stamp when and by whom.
-                product.SoldAt = DateTimeOffset.UtcNow;
-                product.SoldByUserId = currentUser.UserId;
-                product.SoldByUserFullName = $"{currentUser.FirstName} {currentUser.LastName}".Trim();
-            }
-            // Already sold → only price/currency can be corrected; preserve SoldAt / SoldByUser.
+            // Not sold → not sold: no-op.
+            return;
         }
-        else if (product.State == ProductState.Sold)
+
+        if (product.State == ProductState.Sold)
         {
-            // Transitioning away from Sold — wipe all sale metadata.
-            product.SoldPrice = null;
-            product.SoldCurrencyCode = null;
-            product.SoldAt = null;
-            product.SoldByUserId = null;
-            product.SoldByUserFullName = null;
+            product.CorrectSalePrice(request.SoldPrice!.Value, request.SoldCurrencyCode!.Value);
+            return;
         }
-        // Not sold → not sold: no-op.
+
+        product.MarkSold(
+            request.SoldPrice!.Value,
+            request.SoldCurrencyCode!.Value,
+            DateTimeOffset.UtcNow,
+            currentUser.UserId,
+            $"{currentUser.FirstName} {currentUser.LastName}".Trim()
+        );
     }
 
     // ── Image management ───────────────────────────────────────────────────────

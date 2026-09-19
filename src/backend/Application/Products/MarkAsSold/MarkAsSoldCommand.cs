@@ -20,13 +20,17 @@ namespace KuyumSmart.Application.Products.MarkAsSold;
 /// - Snapshots seller identity (<c>SoldByUserId</c> + denormalised <c>SoldByUserFullName</c>) and timestamp.
 /// - Persists the agreed sale price + currency. The default supplied by the UI is the live calculated
 ///   list price, but the user is free to override it (discount, manual rounding, etc.).
+/// - Seals <see cref="Product.SoldFineValue"/> — the has the piece counted for. <b>This writes no
+///   document</b>, so the product row is the only place that figure can live; without it the sales
+///   report had nothing to read and counted every piece rung up here as unvalued for ever.
 /// </para>
 /// <para>
-/// <b>Reversible:</b> Use <c>MarkAsAvailableCommand</c> to revert to Active (clears all sale metadata).
+/// <b>Reversible:</b> Use <c>MarkAsAvailableCommand</c> to revert to Active (clears the whole stamp,
+/// the seal with it — it belongs to a sale that no longer exists).
 /// </para>
 /// <para>
 /// This is not the only way a product is sold — <c>CompleteSaleDocumentCommand</c> sells one at the
-/// till. Both write the same six columns through <see cref="Product.MarkSold"/>, both report the
+/// till. Both write the same stamp through <see cref="Product.MarkSold"/>, both report the
 /// transition through <see cref="ProductSoldRecorder"/>, and both now hold the price to the shop's own
 /// rules through <see cref="ProductPriceGuard"/>.
 /// </para>
@@ -40,15 +44,12 @@ namespace KuyumSmart.Application.Products.MarkAsSold;
 /// omission; the same reasoning as <c>CompleteSaleDocumentCommand.AcceptLoss</c>, and deliberately the
 /// same word, because it is the same decision.
 /// </remarks>
-public sealed record MarkAsSoldCommand(
-    int Id,
-    decimal SalePrice,
-    DisplayCurrency CurrencyCode,
-    bool AcceptLoss = false
-) : ICommand, ITenantScoped, ICacheInvalidating
+public sealed record MarkAsSoldCommand(int Id, decimal SalePrice, DisplayCurrency CurrencyCode, bool AcceptLoss = false)
+    : ICommand,
+        ITenantScoped,
+        ICacheInvalidating
 {
-    IReadOnlyCollection<string> ICacheInvalidating.InvalidationTags =>
-        [CacheTags.TenantReport, CacheTags.SalesReport];
+    IReadOnlyCollection<string> ICacheInvalidating.InvalidationTags => [CacheTags.TenantReport, CacheTags.SalesReport];
 }
 
 internal sealed class MarkAsSoldCommandHandler(
@@ -136,9 +137,9 @@ internal sealed class MarkAsSoldCommandHandler(
             ),
             { Verdict: PriceVerdict.Refused } => SaleErrors.PriceOutsideSellerLatitude,
             { Verdict: PriceVerdict.NeedsConfirmation, Crossed: { } crossed } when !request.AcceptLoss =>
-                SaleErrors.PriceBelowCostNeedsConfirmation(
-                    [new LineLoss(SaleLineSide.Item, 0, request.SalePrice, crossed)]
-                ),
+                SaleErrors.PriceBelowCostNeedsConfirmation([
+                    new LineLoss(SaleLineSide.Item, 0, request.SalePrice, crossed),
+                ]),
             _ => null,
         };
 }

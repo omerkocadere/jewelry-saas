@@ -12,9 +12,9 @@ namespace KuyumSmart.Application.Products.Common;
 /// them, and a product's transition to <see cref="ProductState.Sold"/> left no log trace at all
 /// unless it happened outside the POS.</para>
 ///
-/// <para>Read off the entity rather than taken as parameters: the six <c>Sold*</c> columns move
-/// together (see <see cref="Product.MarkSold"/>), so the figures reported here are the figures that
-/// were written, not a second copy of the caller's arguments that can drift from them.</para>
+/// <para>Read off the entity rather than taken as parameters: the <c>Sold*</c> stamp moves together
+/// (see <see cref="Product.MarkSold"/>), so the figures reported here are the figures that were
+/// written, not a second copy of the caller's arguments that can drift from them.</para>
 ///
 /// <para><b>Call after the write has committed.</b> Both a counter and a log line are unconditional
 /// side effects with no undo, and <c>ExecuteInTransactionAsync</c> retries its action — emitting

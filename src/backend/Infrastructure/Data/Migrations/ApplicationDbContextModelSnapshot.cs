@@ -1766,6 +1766,10 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                     b.Property<int?>("SoldCurrencyCode")
                         .HasColumnType("int");
 
+                    b.Property<decimal?>("SoldFineValue")
+                        .HasPrecision(12, 3)
+                        .HasColumnType("decimal(12,3)");
+
                     b.Property<decimal?>("SoldPrice")
                         .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)");
@@ -1842,7 +1846,7 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                     b.HasIndex("TenantId", "SoldAt")
                         .HasFilter("[SoldAt] IS NOT NULL");
 
-                    SqlServerIndexBuilderExtensions.IncludeProperties(b.HasIndex("TenantId", "SoldAt"), new[] { "IsDeleted", "PricingMode", "MetalType", "Purity", "NetWeight", "CategoryId", "StoreId", "SoldByUserId", "SoldByUserFullName", "Created" });
+                    SqlServerIndexBuilderExtensions.IncludeProperties(b.HasIndex("TenantId", "SoldAt"), new[] { "IsDeleted", "PricingMode", "MetalType", "Purity", "NetWeight", "CategoryId", "StoreId", "SoldByUserId", "SoldByUserFullName", "SoldFineValue", "Created" });
 
                     b.HasIndex("TenantId", "SoldByUserId");
 

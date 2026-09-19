@@ -139,8 +139,8 @@ public class Product : FullAuditableEntity<int>, ITenantEntity
     public string? Description { get; set; }
 
     // ============================================================
-    // Sale metadata — populated when State transitions to Sold via MarkAsSoldCommand,
-    // cleared back to null when reverted to Active via MarkAsAvailableCommand.
+    // The sale stamp — written by every door a piece leaves the shelf by (see MarkSold),
+    // cleared when it comes back (see ClearSaleStamp).
     // All fields are null for products that have never been sold.
     // SoldByUserFullName is a denormalised snapshot of the seller's name at the time of
     // sale so the historical record survives later renames or user deletion.
@@ -148,6 +148,33 @@ public class Product : FullAuditableEntity<int>, ITenantEntity
     public decimal? SoldPrice { get; set; }
     public DisplayCurrency? SoldCurrencyCode { get; set; }
     public DateTimeOffset? SoldAt { get; set; }
+
+    /// <summary>
+    /// The has this piece counted for when it left the shop — <c>net gram × (milyem + işçilik)</c>,
+    /// sealed at that moment and never recomputed.
+    /// </summary>
+    /// <remarks>
+    /// <para><b>A seal, which is the whole reason it is a column.</b> The card stays editable after the
+    /// sale and the sale does not: an işçilik raised in June must not restate what March earned. The
+    /// shelf side of every report reads the card because the piece is still on the shelf; the sold side
+    /// reads this because the sale is over.</para>
+    ///
+    /// <para><b>The register is <see cref="MetalType"/>, and there is no second column for it.</b> Has
+    /// gümüş never converts into has altın, so a reader has to know which of the two this belongs in —
+    /// and it reads that off the card, exactly as it already does for the twin figure a fiş seals on
+    /// <c>SaleDocumentItem.FineValue</c>, whose register is likewise the piece's own metal. Sealing the
+    /// register here and reading it live there would be two rules for one figure. The residual case is a
+    /// sold piece whose metal is later edited, which moves this figure and the fiş's identically.</para>
+    ///
+    /// <para><b><c>null</c> means nothing could value the piece, never that it was free:</b> a
+    /// fixed-cost piece (a watch has no has and earns money instead), a gram-based card missing a
+    /// field, or a sale made before this column existed. Those sales are counted as unvalued by the
+    /// sales report rather than summed as noughts.</para>
+    ///
+    /// <para><b>Confidential.</b> It spends işçilik, which beside a purity and a weight <i>is</i> what
+    /// the piece cost — so it is withheld wherever the cost is (<c>ProductConfidentiality</c>).</para>
+    /// </remarks>
+    public decimal? SoldFineValue { get; set; }
 
     /// <summary>
     /// Optional physical measurement for this product (e.g. ring size, necklace length in cm, diameter in cm).
@@ -167,14 +194,23 @@ public class Product : FullAuditableEntity<int>, ITenantEntity
     public virtual ICollection<ProductImage> Images { get; set; } = [];
 
     /// <summary>
-    /// Moves the piece off the shelf and stamps who sold it, for how much, and when.
+    /// Moves the piece off the shelf, stamps who sold it for how much and when, and seals the has it
+    /// counted for.
     /// </summary>
     /// <remarks>
-    /// <para>The six columns move together or the row is a lie. Every sales report reads
+    /// <para>The stamp moves together or the row is a lie. Every sales report reads
     /// <c>WHERE SoldAt IS NOT NULL</c> and prints <see cref="SoldPrice"/> beside
     /// <see cref="SoldByUserFullName"/>, so a caller that sets the state and forgets the seller
     /// produces a revenue figure that is quietly wrong — and half-set is indistinguishable from
     /// correct at every point after the write.</para>
+    ///
+    /// <para><b>The has is sealed here rather than passed in, so no door can forget it and none can
+    /// pass a different figure.</b> Four doors sell a piece — the till, the product screen's quick
+    /// sale, the edit form's state dropdown and a card created already sold — and the has they seal is
+    /// one expression over the piece's own card: <see cref="ProductCost"/>, which is the same call
+    /// <c>FineValuation.OfProduct</c> makes to value that piece's leg on a fiş. Gold answers in has
+    /// altın and silver in has gümüş, and exactly one of the two ever answers at all, so the
+    /// <c>??</c> below picks the piece's own register rather than mixing them.</para>
     ///
     /// <para><see cref="SoldByUserFullName"/> is a snapshot, not a join: the historical record has to
     /// survive the seller being renamed or removed.</para>
@@ -193,23 +229,56 @@ public class Product : FullAuditableEntity<int>, ITenantEntity
         SoldAt = soldAt;
         SoldByUserId = sellerId;
         SoldByUserFullName = sellerFullName;
+        SoldFineValue = ProductCost.PureGoldOf(this) ?? ProductCost.PureSilverOf(this);
+    }
+
+    /// <summary>
+    /// Corrects what an already-sold piece went out for, leaving the rest of the stamp alone.
+    /// </summary>
+    /// <remarks>
+    /// <b>Deliberately not a re-seal.</b> The seller typed the wrong price and is fixing it; when and
+    /// by whom the piece was sold has not changed, and neither has the has it counted for — re-reading
+    /// <see cref="SoldFineValue"/> off today's card is precisely the restatement the seal exists to
+    /// prevent, and a price correction is the likeliest moment for somebody to have edited the card
+    /// too.
+    /// </remarks>
+    public void CorrectSalePrice(decimal price, DisplayCurrency currency)
+    {
+        SoldPrice = price;
+        SoldCurrencyCode = currency;
     }
 
     /// <summary>
     /// Puts the piece back on the shelf and clears the sale stamp.
     /// </summary>
     /// <remarks>
-    /// The exact inverse of <see cref="MarkSold"/>, and clearing all six matters as much as setting
-    /// them: a piece back in stock still carrying a <see cref="SoldAt"/> is counted as revenue by
-    /// every report that reads it, and stays associated with a transaction that no longer exists.
+    /// The exact inverse of <see cref="MarkSold"/>. A piece back in stock still carrying a
+    /// <see cref="SoldAt"/> is counted as revenue by every report that reads it, and stays associated
+    /// with a transaction that no longer exists.
     /// </remarks>
     public void ReturnToStock()
     {
         State = ProductState.Active;
+        ClearSaleStamp();
+    }
+
+    /// <summary>
+    /// Wipes the sale stamp without touching <see cref="State"/>.
+    /// </summary>
+    /// <remarks>
+    /// For a row whose state is being set by its caller — a product created as a draft, where the
+    /// stamp has to start empty but <see cref="ProductState.Active"/> would be the wrong state to
+    /// force. One list of columns, so a field added to the stamp cannot be cleared by one path and
+    /// left behind by the other; that is how <see cref="SoldFineValue"/> would have outlived the sale
+    /// it belongs to.
+    /// </remarks>
+    public void ClearSaleStamp()
+    {
         SoldPrice = null;
         SoldCurrencyCode = null;
         SoldAt = null;
         SoldByUserId = null;
         SoldByUserFullName = null;
+        SoldFineValue = null;
     }
 }

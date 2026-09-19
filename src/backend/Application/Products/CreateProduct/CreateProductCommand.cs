@@ -177,30 +177,33 @@ internal sealed partial class CreateProductCommandHandler(
         // Two SaveChanges are required (the Id is needed for ShortCode), so this runs through the execution
         // strategy as a single retriable unit (via ExecuteInTransactionAsync) — building the entity INSIDE
         // the delegate guarantees each retry attempt starts from clean state.
-        var createResult = await context.ExecuteInTransactionAsync<int>(async ct =>
-        {
-            // Mapster copies scalar fields. Pricing and sale fields are set explicitly below to guarantee
-            // mode-correct nulling and prevent implicit Mapster behaviour changes. TenantId is stamped by
-            // TenantEntityInterceptor.
-            var product = request.Adapt<Product>();
-            product.Code = code;
-            product.StoreId = effectiveStoreId; // ensure StockOfficer override is applied
-            product.CustomBarcode = normalizedBarcode;
-            product.MeasurementValue = measurementResult.Value;
-            product.ProductName = request.ProductName.TrimToNull();
-            product.Description = request.Description.TrimToNull();
-            ProductHandlerHelpers.ApplyPricingMode(product, request);
-            ApplySaleMetadata(product, request);
+        var createResult = await context.ExecuteInTransactionAsync<int>(
+            async ct =>
+            {
+                // Mapster copies scalar fields. Pricing and sale fields are set explicitly below to guarantee
+                // mode-correct nulling and prevent implicit Mapster behaviour changes. TenantId is stamped by
+                // TenantEntityInterceptor.
+                var product = request.Adapt<Product>();
+                product.Code = code;
+                product.StoreId = effectiveStoreId; // ensure StockOfficer override is applied
+                product.CustomBarcode = normalizedBarcode;
+                product.MeasurementValue = measurementResult.Value;
+                product.ProductName = request.ProductName.TrimToNull();
+                product.Description = request.Description.TrimToNull();
+                ProductHandlerHelpers.ApplyPricingMode(product, request);
+                ApplySaleMetadata(product, request);
 
-            context.Products.Add(product);
-            await context.SaveChangesAsync(ct); // assigns product.Id
+                context.Products.Add(product);
+                await context.SaveChangesAsync(ct); // assigns product.Id
 
-            // ShortCode encodes (TenantId, ProductId) — requires the DB-assigned product.Id.
-            product.ShortCode = shortCodeService.Encode(tenantId, product.Id);
-            await context.SaveChangesAsync(ct);
+                // ShortCode encodes (TenantId, ProductId) — requires the DB-assigned product.Id.
+                product.ShortCode = shortCodeService.Encode(tenantId, product.Id);
+                await context.SaveChangesAsync(ct);
 
-            return Result.Success(product.Id);
-        }, cancellationToken);
+                return Result.Success(product.Id);
+            },
+            cancellationToken
+        );
 
         if (createResult.IsFailure)
             return createResult;
@@ -236,28 +239,37 @@ internal sealed partial class CreateProductCommandHandler(
     }
 
     /// <summary>
-    /// Sets sale metadata on a brand-new product.
-    /// For update transitions (correcting an existing sale, clearing a sale) see
-    /// <c>UpdateProductCommandHandler.ApplySaleTransition</c>.
+    /// Stamps the sale on a card created already sold, and wipes the stamp on one that is not.
     /// </summary>
+    /// <remarks>
+    /// <para><b>Through the entity, so this door seals a has like the other three.</b> It used to write
+    /// the <c>Sold*</c> columns by hand, which made it a second copy of <see cref="Product.MarkSold"/>
+    /// with nothing holding the two in step. Runs after <c>ApplyPricingMode</c>, so the seal reads the
+    /// card the row is being created with.</para>
+    ///
+    /// <para><b>The else branch is not redundant:</b> Mapster copies
+    /// <see cref="CreateProductCommand.SoldPrice"/> and its currency by name, so a card created unsold
+    /// arrives carrying half a stamp. <c>ClearSaleStamp</c> rather than <c>ReturnToStock</c> because
+    /// the requested state may be <c>Draft</c>.</para>
+    ///
+    /// <para>For update transitions (correcting an existing sale, clearing a sale) see
+    /// <c>UpdateProductCommandHandler.ApplySaleTransition</c>.</para>
+    /// </remarks>
     private void ApplySaleMetadata(Product product, CreateProductCommand request)
     {
-        if (request.State == ProductState.Sold)
+        if (request.State != ProductState.Sold)
         {
-            product.SoldPrice = request.SoldPrice!.Value;
-            product.SoldCurrencyCode = request.SoldCurrencyCode!.Value;
-            product.SoldAt = DateTimeOffset.UtcNow;
-            product.SoldByUserId = currentUser.UserId;
-            product.SoldByUserFullName = $"{currentUser.FirstName} {currentUser.LastName}".Trim();
+            product.ClearSaleStamp();
+            return;
         }
-        else
-        {
-            product.SoldPrice = null;
-            product.SoldCurrencyCode = null;
-            product.SoldAt = null;
-            product.SoldByUserId = null;
-            product.SoldByUserFullName = null;
-        }
+
+        product.MarkSold(
+            request.SoldPrice!.Value,
+            request.SoldCurrencyCode!.Value,
+            DateTimeOffset.UtcNow,
+            currentUser.UserId,
+            $"{currentUser.FirstName} {currentUser.LastName}".Trim()
+        );
     }
 
     /// <summary>
