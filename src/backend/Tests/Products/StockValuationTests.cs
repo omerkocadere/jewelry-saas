@@ -27,10 +27,14 @@ namespace KuyumSmart.Tests.Products;
 /// the işçilik from the chain and the values diverge; drop it from <see cref="ProductCost"/> and they
 /// diverge the other way.</para>
 ///
-/// <para><b>Run client-side on purpose.</b> <c>Measure</c> is an ordinary LINQ projection, so it
-/// evaluates over an array exactly as the sales report's own projection does in
-/// <c>SalesFinenessChainTests</c> — which is what lets the comparison be exact rather than approximate,
-/// with no server and no rounding policy in between. The SQL half is pinned separately, below.</para>
+/// <para><b>Run client-side on purpose.</b> <c>Measure</c> is an ordinary LINQ projection over scalar
+/// columns, so it evaluates over an array — which is what lets the comparison against
+/// <see cref="ProductCost"/> be exact rather than approximate, with no server and no rounding policy in
+/// between. That also makes this the pin for the fineness mirror itself: <b>this chain is the only
+/// remaining one in a report</b> (the sales report reads a sealed figure now and mirrors nothing), and
+/// the other survivor, <c>GetProductsQueryHandler.PriceSortExpression</c>, folds its fineness into a
+/// price, so <c>FinenessChains</c> lifts the chain back out of it instead. The SQL half is pinned
+/// separately, below.</para>
 /// </remarks>
 public class StockValuationTests
 {

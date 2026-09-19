@@ -309,18 +309,22 @@ public static decimal Grams(Karat purity, decimal weightInGrams);               
 public static decimal GoldGrams(Karat purity, decimal weightInGrams);             // zero on a silver mark
 public static decimal GoldOf(ValuableRef asset, decimal quantity, IReadOnlyDictionary<int, GoldCoin> coins);
 public static decimal GoldOf(Product product);
-public static decimal SilverOf(ValuableRef asset, decimal quantity);
 ```
 
 Nominal fineness only, no rounding (invariants 1 and 6). Runtime only — `GetFineness()` is a
 dictionary lookup EF cannot translate.
 
-**`GoldOf`/`SilverOf` are the single answer to "how much of this metal is on this line", asked by
-every drawer balance, every fiş line and every has conversion — a coin's answer comes from the
-catalog's own `PureGoldGrams`, never from weight × fineness (the same distinction as invariant 3).
-Silver and cash contribute zero to `GoldOf`, and everything but a silver bar contributes zero to
-`SilverOf`: a line that let one metal's weight leak into the other's total would overstate the shop's
-position by the whole misrouted drawer.
+**`GoldOf` is the single answer to "how much fine gold is on this line"**, asked by every fiş line that
+hands metal over — a coin's answer comes from the catalog's own `PureGoldGrams`, never from weight ×
+fineness (the same distinction as invariant 3). Silver and cash contribute zero: a line that let one
+metal's weight leak into the other's total would overstate the shop's position by the whole misrouted
+drawer.
+
+**There is no `SilverOf`, and there was no room for one.** What a drawer or a fiş counts a silver
+valuable at is `FineValuation.Of`, on the shop's own board rather than at the hallmark, exactly as for
+gold; a second entry point answering the same question at nominal fineness only was dead in production
+and would have been the copy that disagreed. `Grams(purity, weight)` remains for the one arm that needs
+it — 999 is the only mark a silver bar exists at, so it has no milyem spread to set.
 
 ### `ValuableErrors`
 
@@ -632,7 +636,7 @@ the compiler:
 | # | Site | Failure mode if missed |
 | --- | --- | --- |
 | 1 | `Domain/Products/Karat.cs` — enum, `KaratFineness` const, `FinenessByKarat`, `GoldKarats` | `GetFineness()` **throws** |
-| 2 | `Application/Reports/GetSalesReport/GetSalesReportQuery.cs` → `Measure()` | row contributes **0 g** — every gram total under-reports |
+| 2 | `Application/Products/Common/StockValuation.cs` → `Measure()` | row contributes **0 g** — every gram total under-reports |
 | 3 | `Application/Products/GetProducts/GetProductsQuery.cs` → `PriceSortExpression` | falls through to `Silver999Fineness` — **a 21K bracelet sorts as 999‰ silver** |
 | 4 | Orval `core/api/models/karat.ts` | regenerate; never hand-edit |
 | 5 | `shared/utils/product-helpers.ts` → `KARAT_OPTIONS` | fineness resolves to 0 — reads on the form as "no workmanship" |
@@ -649,11 +653,23 @@ second, narrower mirror with the same failure mode: `shared/valuables/valuable.t
 never gets offered, and one missing from the service throws `UnreachableException` only when a stale
 row or a direct API call reaches it.
 
-Both mirrors are pinned, each side of the wire by its own test. `Tests/TestSupport/FinenessChains.cs`
-walks the EF expression tree, lifts each `Purity == Karat.X ? …` chain out of it, compiles it to a
-`Karat? → decimal`, and evaluates it for every enum member — sites 2 and 3. Evaluating the
-surrounding projection is not an option: it reads navigations and calls `EF.Functions.DateDiffDay`,
-neither of which runs client-side.
+Both mirrors are pinned, each side of the wire by its own test — by two different methods, because the
+two chains are reachable in different ways.
+
+Site 2 is an ordinary projection over scalar columns, so `Tests/Products/StockValuationTests.cs` runs
+`StockValuation.Measure` client-side over real `Product` rows and compares each row against
+`ProductCost` called on that same product. Both sides have to agree, so dropping a karat from the chain
+— or the işçilik from either side — diverges them.
+
+Site 3 answers a *price*: the fineness multiplied by a net weight, an işçilik and one of five rates, so
+evaluating the expression whole says nothing about which branch the purity took. `Tests/TestSupport/
+FinenessChains.cs` walks the EF expression tree instead, lifts the `Purity == Karat.X ? …` chain out of
+it, compiles it to a `Karat? → decimal`, and `Tests/Products/PriceSortFinenessChainTests` evaluates that
+for every enum member.
+
+The sales report held a third mirror until it began reading a sealed has (`Product.SoldFineValue`, and
+`SaleDocumentItem.FineValue` for older sales); it computes no fineness now, and `SalesFinenessChainTests`
+went with it.
 
 `Tests/Products/HallmarkTableSeamTests.cs` holds the client's copies to the same table by reading its
 source — site 5's coefficients, and `valuable.ts`'s `GOLD_BAR_KARATS` and `SILVER_BAR_KARATS` against
@@ -671,7 +687,7 @@ the domain sets they restate. The client's list is matched on the **wire** spell
 
 | File | Pins |
 | --- | --- |
-| `PureMetalTests` | has conversion per karat; agreement with the sales-report convention; no rounding; coin arithmetic |
+| `PureMetalTests` | has conversion per karat; agreement with the hand-mirrored query chains; no rounding; coin arithmetic |
 | `ValuableRefTests` | one-discriminator invariant; family checks; `AssetKey` distinctness and format; value equality |
 | `SettlementUnitTests` | currency/metal partition is total and exclusive; `DisplayCurrency` mapping both ways; shared numbering |
 | `GoldCoinCatalogTests` | the coins the counter asks for; 916‰; **series relationships**; unique codes and display order |
@@ -683,7 +699,7 @@ Elsewhere:
 
 - `Tests/Products/KaratTests` — every declared karat has a fineness and a metal classification.
 - `Tests/Products/PriceSortFinenessChainTests` — mirror site 3.
-- `Tests/Reports/SalesFinenessChainTests` — mirror site 2, both chains.
+- `Tests/Products/StockValuationTests` — mirror site 2, against `ProductCost` row by row.
 - `Tests/Common/ErrorTranslationTests` — every `ValuableErrors` code is translated in all three
   languages.
 

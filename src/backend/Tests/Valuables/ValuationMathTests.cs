@@ -248,8 +248,9 @@ public class ValuationMathTests
     [Fact]
     public void SilverBullion_CarriesNoGold()
     {
-        // The fine-silver figure is the drawer's own — PureMetal.SilverOf. A silver line that
-        // reported has grams would overstate the shop's gold position by the whole silver drawer.
+        // This method answers in money; what the bar counts for in has gümüş is FineValuation.Of, on the
+        // shop's own board. A silver line that reported gold has grams would overstate the shop's gold
+        // position by the whole silver drawer.
         Assert.Equal(0m, ValuationMath.SilverBullion(grams: 1000m, gramRate: 74.20m).PureGoldGrams);
     }
 

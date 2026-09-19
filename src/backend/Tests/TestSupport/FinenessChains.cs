@@ -10,12 +10,21 @@ namespace KuyumSmart.Tests.TestSupport;
 /// <remarks>
 /// <para>Those chains exist because <c>KaratExtensions.GetFineness()</c> is a dictionary lookup EF
 /// cannot translate, so the fineness table is mirrored by hand at every query site. Mirrored tables
-/// drift: adding a karat to the enum and forgetting a chain compiles clean and silently yields
-/// <c>0</c>.</para>
+/// drift: adding a karat to the enum and forgetting a chain compiles clean and silently yields the
+/// chain's fall-through branch.</para>
 ///
-/// <para>Evaluating the surrounding projection is not an option — it reads navigations and calls
-/// <c>EF.Functions.DateDiffDay</c>, neither of which runs client-side. Extracting just the
-/// conditional chain sidesteps both while testing the exact branch SQL would take.</para>
+/// <para><b>One caller, <c>PriceSortFinenessChainTests</c>,</b> for the mirror inside
+/// <c>GetProductsQueryHandler.PriceSortExpression</c>. That expression answers a <i>price</i> — the
+/// fineness multiplied by a net weight, an işçilik and one of five rates — so evaluating it whole says
+/// nothing about which branch the purity took; and its fall-through is a real fineness
+/// (<c>Silver999Fineness</c>) rather than a nought, so a missing karat cannot be spotted from the
+/// outside at all. Lifting the chain out gives a <c>Karat? → decimal</c> that can be compared to
+/// <c>GetFineness()</c> member by member, which is the only way that mirror is checkable.</para>
+///
+/// <para>The other mirror, <c>StockValuation.Measure</c>, needs none of this: it is a projection over
+/// scalar columns, so <c>StockValuationTests</c> runs it client-side and compares whole rows against
+/// <c>ProductCost</c>. The sales report used to hold a third, in a projection this class was written
+/// around; it reads a sealed figure now and mirrors nothing.</para>
 /// </remarks>
 internal static class FinenessChains
 {
@@ -73,9 +82,7 @@ internal static class FinenessChains
         /// <summary>Unwraps the conversions EF inserts around a nullable enum member access.</summary>
         private static MemberExpression? FindPurityMember(Expression node)
         {
-            while (
-                node is UnaryExpression { NodeType: ExpressionType.Convert or ExpressionType.ConvertChecked } unary
-            )
+            while (node is UnaryExpression { NodeType: ExpressionType.Convert or ExpressionType.ConvertChecked } unary)
                 node = unary.Operand;
 
             return node is MemberExpression { Member.Name: nameof(Product.Purity) } member ? member : null;

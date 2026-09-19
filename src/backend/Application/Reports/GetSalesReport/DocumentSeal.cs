@@ -28,9 +28,17 @@ internal sealed class SealedHas
 /// <para><b>What this is for now.</b> Every sale from <c>Product.SoldFineValue</c> onwards seals the
 /// figure on the product row itself, whichever door the piece left by, and the report reads it from
 /// there. This subquery answers for the sales made before that column existed — a tenant's fiş history
-/// is not restated with an estimate, so the documents stay the place it can be read from. It returns
-/// nothing for a tenant whose trading history has been reset, and costs that tenant one empty
-/// <c>LEFT JOIN</c>.</para>
+/// is not restated with an estimate, so the documents stay the place it can be read from.</para>
+///
+/// <para><b>What it costs, which is not nothing.</b> It is a grouped aggregate over the tenant's whole
+/// product-leg history — every <c>SaleDocumentItem</c> naming a product, joined to its document to reach
+/// the tenant filter and the completed check, grouped by <c>ProductId</c>. Built once per handler call
+/// and composed into every query <see cref="GetSalesReportQueryHandler.Measure"/> feeds: eight of them
+/// for an unfiltered build (the monthly totals, four cross-tabs, the daily grain, the leaders and the
+/// hourly strip), seven with a store filter, and one of those eight is the unbounded read over all
+/// trading history. The join is <i>empty</i>, and the cost a rounding error, only for a tenant with no
+/// completed fiş legs at all — a shop that has reset its trading history, or one that has only ever sold
+/// from the product screen.</para>
 ///
 /// <para><b>Why the seal and not <c>ProductCost</c>.</b> A gram-priced piece counts for
 /// <c>net gram × (milyem + işçilik)</c>, which is what <c>FineValuation.OfProduct</c> put on the fiş leg

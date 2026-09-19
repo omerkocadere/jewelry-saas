@@ -33,10 +33,12 @@ public class PureMetalTests
     }
 
     [Fact]
-    public void Grams_MatchesTheSalesReportConvention()
+    public void Grams_MatchesTheHandMirroredQueryConvention()
     {
-        // The sales report computes NetWeight × fineness inline. This helper must agree with it to
-        // the last digit, or vault totals and report totals drift apart on the same metal.
+        // A query cannot call this — GetFineness() is a dictionary lookup EF will not translate — so the
+        // fineness table is mirrored inline as a ternary chain wherever SQL needs it (StockValuation,
+        // PriceSortExpression). This helper must agree with that mirror to the last digit, or vault
+        // totals and report totals drift apart on the same metal.
         Assert.Equal(28.25m * KaratFineness.Karat22Fineness, PureMetal.Grams(Karat.Karat22, 28.25m));
     }
 

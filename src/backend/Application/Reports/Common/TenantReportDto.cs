@@ -24,8 +24,12 @@ public record TenantReportDto
     /// işçilik, ürünün fiziksel hasıyla birlikte hareket eden yapıdadır — stoğumuzda ne kadar Has var
     /// diye bakarken bu işçiliği de dahil edip görmek isteriz."</i> A 14K ring of 2,00 g carrying 272
     /// milyem of labour counts for <c>(0,272 + 0,585) × 2,00 = 1,714</c> g, which is what a fiş will
-    /// count it at the day it leaves. Its 1,170 g of metal is a different question, answered by
-    /// <c>AssetsDto.PureGoldGrams</c> on the Varlıklarım screen.</para>
+    /// count it at the day it leaves. Its 1,170 g of physical metal is a different question, and
+    /// <b>no screen asks it</b> — Varlıklarım counts the shelves in this same valuation has
+    /// (<c>AssetsDto.FineGoldGrams</c>) so that its drawer half, which carries no işçilik, may be added
+    /// to them under one heading. The two figures are deliberately never printed side by side: the
+    /// difference is the shop's own labour, and beside each other it reads as a standing loss on every
+    /// piece.</para>
     ///
     /// <para><b>Short by whatever could not be valued.</b> A card missing a purity, a weight or an
     /// işçilik contributes nothing rather than nought — see <see cref="TotalIncompleteProducts"/>, which

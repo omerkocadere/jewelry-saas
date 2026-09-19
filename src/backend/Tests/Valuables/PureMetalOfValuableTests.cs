@@ -4,12 +4,17 @@ using KuyumSmart.Domain.Valuables;
 namespace KuyumSmart.Tests.Valuables;
 
 /// <summary>
-/// Pins how much fine metal one line of a valuable carries.
+/// Pins how much fine <b>gold</b> one line of a valuable carries.
 /// </summary>
 /// <remarks>
-/// Asked on every drawer balance, every fiş line and every current-account conversion. Answered in
-/// more than one place it would eventually be answered two ways, and a drawer whose has total
-/// disagrees with the documents that filled it is a morning nobody can close.
+/// <para>Asked on every fiş line that hands metal over, and answered in more than one place it would
+/// eventually be answered two ways.</para>
+///
+/// <para><b>Gold only, because that is all <see cref="PureMetal"/> answers about a valuable.</b> What a
+/// drawer or a fiş counts a <i>silver</i> valuable at is <c>FineValuation.Of</c> — the shop's own board
+/// rather than the hallmark — and it is pinned by <c>FineValuationTests</c>, including the 999-against-995
+/// trap the two marks set for each other. The one silver case left here is the important one: a silver
+/// bar carries no gold.</para>
 /// </remarks>
 public class PureMetalOfValuableTests
 {
@@ -47,14 +52,6 @@ public class PureMetalOfValuableTests
     }
 
     [Fact]
-    public void FineSilver_IsStill999_ThoughItsMarkLooksLikeGolds()
-    {
-        // Silver999 and Karat24 sit in one enum and read alike; they are four milyem apart. Routing a
-        // silver ingot through the gold rule would shave that off every bar in the drawer.
-        Assert.Equal(9.990m, PureMetal.SilverOf(ValuableRef.SilverBar(Karat.Silver999), 10m));
-    }
-
-    [Fact]
     public void Coins_ComeFromTheCatalogNotFromAKarat()
     {
         // Five çeyrek at the 1,605 has the board settles one at. A Karat cannot answer this — eski and
@@ -76,20 +73,6 @@ public class PureMetalOfValuableTests
     public void Cash_CarriesNoGold()
     {
         Assert.Equal(0m, PureMetal.GoldOf(ValuableRef.Cash(SettlementUnit.TRY), 12_400m, Coins));
-    }
-
-    [Fact]
-    public void Gold_CarriesNoSilver()
-    {
-        Assert.Equal(0m, PureMetal.SilverOf(ValuableRef.ScrapGold(Karat.Karat22), 28.25m));
-    }
-
-    [Fact]
-    public void SilverBar_IsWeighedAtItsOwnHallmark()
-    {
-        // 999, not the 995 a certified *gold* ingot is stamped at. Routing silver through the gold
-        // bar rule would shave four milyem off every ingot the drawer holds.
-        Assert.Equal(99.9m, PureMetal.SilverOf(ValuableRef.SilverBar(Karat.Silver999), 100m));
     }
 
     [Fact]

@@ -218,8 +218,9 @@ public static class ValuationMath
     /// <see cref="Bullion"/> stopped doing it.</para>
     ///
     /// <para><c>PureGoldGrams</c> is zero: silver carries no gold, and a line that said otherwise
-    /// would overstate the shop's gold position by the whole silver drawer. The fine-silver figure is
-    /// the drawer's own, from <see cref="PureMetal.SilverOf"/>.</para>
+    /// would overstate the shop's gold position by the whole silver drawer. <b>This method answers in
+    /// money only</b> — what the bar counts for in has gümüş is <see cref="FineValuation.Of"/>, on the
+    /// shop's own board, and no figure on this result stands in for it.</para>
     /// </remarks>
     public static ValuationResult SilverBullion(decimal grams, decimal gramRate) =>
         Line(unitPrice: gramRate, quantity: grams, pureGrams: 0m, rateUsed: gramRate);

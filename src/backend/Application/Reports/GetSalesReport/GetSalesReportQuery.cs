@@ -68,13 +68,14 @@ internal sealed class GetSalesReportQueryHandler(IApplicationDbContext dbContext
         public string SellerName { get; init; } = string.Empty;
 
         /// <summary>
-        /// Has altın the piece left the shop at, unrounded — <c>null</c> for anything that is not a
-        /// valued gold sale.
+        /// Has altın the piece left the shop at — <c>null</c> for anything that is not a valued gold
+        /// sale.
         /// </summary>
         /// <remarks>
-        /// Unrounded on purpose, as <c>ValuedStock.FineGold</c> is on the shelf side: each aggregate
-        /// rounds its own sum once with <c>ValuationMath.RoundFineGrams</c> rather than carrying one
-        /// rounding per sold piece into a twelve-month headline.
+        /// <b>Already at fine-gram precision</b>, unlike <c>ValuedStock.FineGold</c> on the shelf side:
+        /// this is a seal read out of a <c>decimal(12,3)</c> column, not a multiplication, so a sum of
+        /// these rows is exact and <c>FineTotal.Of</c> rounds nothing. It goes through that call anyway,
+        /// so one function owns what a has total looks like on both sides of the dashboard.
         /// </remarks>
         public decimal? FineGold { get; init; }
 

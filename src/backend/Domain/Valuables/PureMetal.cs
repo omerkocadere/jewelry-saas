@@ -96,11 +96,17 @@ public static class PureMetal
     /// <see cref="GoldOf(ValuableRef, decimal, IReadOnlyDictionary{int, GoldCoin})"/> avoids by
     /// returning zero for a silver bar. Same question, same name, same answer.</para>
     ///
-    /// <para>The three conditions mirror <c>GetSalesReportQuery.Measure</c>'s <c>PureGold</c>
-    /// projection exactly — that reads <c>Products WHERE SoldAt IS NOT NULL</c> and this fills
-    /// <c>SaleDocumentItem.PureGoldGrams</c>, so the two ledgers describe the same sale and have to
-    /// agree line for line. A <c>FixedCost</c> row contributes nothing to either: its weight is not a
-    /// billable quantity of metal, it is a piece with a cost.</para>
+    /// <para><b>Physical metal, which is a narrower question than the has.</b> This fills
+    /// <c>SaleDocumentItem.PureGoldGrams</c> — the gold that physically left on the line, at nominal
+    /// fineness and with no işçilik in it — while what the fiş <i>counts</i> the piece at is
+    /// <c>FineValuation.OfProduct</c> through <c>ProductCost</c>, and is the larger figure. The two are
+    /// never printed side by side: their difference is the shop's own labour and reads as a loss it is
+    /// not making.</para>
+    ///
+    /// <para>The four conditions are what make a piece a quantity of metal at all — gram-priced, gold,
+    /// hallmarked and weighed. <c>ProductCost</c> asks those four and the işçilik as well, which is the
+    /// one field the difference above is made of. A <c>FixedCost</c> row contributes nothing to either:
+    /// its weight is not a billable quantity of metal, it is a piece with a cost.</para>
     /// </remarks>
     public static decimal GoldOf(Product product) =>
         product is
@@ -112,20 +118,4 @@ public static class PureMetal
         }
             ? GoldGrams(purity, netWeight)
             : 0m;
-
-    /// <summary>Fine <b>silver</b> grams in <paramref name="quantity"/> of <paramref name="asset"/>.</summary>
-    /// <remarks>
-    /// <para>The counterpart of <see cref="GoldOf"/>; gold and cash carry none. A silver bar is the only
-    /// valuable made of silver.</para>
-    ///
-    /// <para><b>999 here is fine silver and really is 999</b>, unlike the 24K gold mark beside it in
-    /// the same enum, which is 995 (<see cref="KaratFineness.Karat24Fineness"/>). The two marks read
-    /// alike and are four milyem apart, so a silver ingot must never be routed through a gold rule.</para>
-    /// </remarks>
-    public static decimal SilverOf(ValuableRef asset, decimal quantity) =>
-        asset switch
-        {
-            { Kind: ValuableKind.SilverBar, Purity: { } purity } => Grams(purity, quantity),
-            _ => 0m,
-        };
 }

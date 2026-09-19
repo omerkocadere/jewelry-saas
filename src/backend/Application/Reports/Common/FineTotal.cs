@@ -15,7 +15,7 @@ namespace KuyumSmart.Application.Reports.Common;
 internal static class FineTotal
 {
     /// <summary>
-    /// The module's fine-gram precision, applied once to a sum of unrounded per-piece valuations.
+    /// The module's fine-gram precision, applied once at the end of a sum.
     /// </summary>
     /// <param name="fineGrams">
     /// A <c>SUM</c> over rows whose has is <c>null</c> when nothing could value the piece.
@@ -23,9 +23,17 @@ internal static class FineTotal
     /// pieces could not be valued is reported on its own and is never an addend.
     /// </param>
     /// <remarks>
-    /// <b>Once, at the end.</b> Every projection behind these reports leaves its rows unrounded precisely
-    /// so this can be the only rounding between the shop and the screen — a thousand-piece case rounded
-    /// per row would carry a thousand roundings into one headline.
+    /// <para><b>Once, at the end — and it is the shelf side that needs it.</b> There a row is
+    /// <c>net gram × (milyem + işçilik)</c> worked out in SQL (<c>StockValuation</c>) and runs to as many
+    /// decimals as the multiplication produces, so rounding per row would carry a thousand roundings into
+    /// one headline. This is the only rounding between that case and the screen.</para>
+    ///
+    /// <para><b>On the sold side it is a guard rather than a rounding.</b> Both seals are stored
+    /// <c>decimal(12,3)</c> — <c>Product.SoldFineValue</c> and <c>SaleDocumentItem.FineValue</c> — so
+    /// those rows arrive already at fine-gram precision and a sum of them is exact at it. Called anyway,
+    /// by the same path: one function decides what a has total looks like, whatever the grain, and the
+    /// sold side would otherwise be a place where nobody had to think about precision until a projection
+    /// changed.</para>
     /// </remarks>
     public static decimal Of(decimal? fineGrams) => ValuationMath.RoundFineGrams(fineGrams ?? 0m);
 }
