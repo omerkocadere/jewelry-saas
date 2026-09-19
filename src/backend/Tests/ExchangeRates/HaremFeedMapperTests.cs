@@ -72,6 +72,59 @@ public class HaremFeedMapperTests
         ]}}
         """;
 
+    /// <summary>
+    /// Every sarrafiye symbol the capture above carries, whole and spelled as the provider spells them.
+    /// </summary>
+    /// <remarks>
+    /// <para><b>Whole symbols, never a pattern.</b> The assertion was
+    /// <c>DoesNotMatch("CEYREK|YARIM|TEK_|ATA|GREMESE", …)</c> — a list of fragments that left
+    /// <c>BESIBIRLIK</c> out altogether, and whose one awkward spelling could have matched nothing and
+    /// passed anyway. A pattern that matches nothing is a green test that checks nothing.</para>
+    ///
+    /// <para><see cref="EveryCoinSymbolListedHere_IsOneTheCaptureCarries"/> is what keeps this honest: a
+    /// symbol spelled wrong fails there rather than quietly widening what is allowed through.</para>
+    /// </remarks>
+    private static readonly string[] CoinSymbols =
+    [
+        "CEYREK_ESKI",
+        "CEYREK_YENI",
+        "YARIM_ESKI",
+        "YARIM_YENI",
+        "TEK_ESKI",
+        "TEK_YENI",
+        "ATA_ESKI",
+        "ATA_YENI",
+        "GREMESE_ESKI",
+        "GREMESE_YENI",
+        "ATA5_ESKI",
+        "ATA5_YENI",
+        // The DS_ restatements of the same pieces — a lira price, a has price and a per-side price.
+        "DS_CEYREK_ESKI",
+        "DS_CEYREK_ESKI_HAS_alis",
+        "DS_CEYREK_YENI_TL_satis",
+    ];
+
+    /// <summary>
+    /// The same coins under names that have been used before — <c>BESIBIRLIK_*</c> is what
+    /// <c>ATA5_*</c> was called, and the gremse was spelled without the provider's second E.
+    /// </summary>
+    /// <remarks>
+    /// Absent from the capture, so they cannot be pinned against it. They are here because
+    /// <c>ExchangeRates</c> still holds rows under these codes and the external writer may still send
+    /// them; <see cref="APayloadOfNothingButCoins_YieldsNothing"/> proves each one is ignored.
+    /// </remarks>
+    private static readonly string[] RenamedCoinSymbols =
+    [
+        "BESIBIRLIK_ESKI",
+        "BESIBIRLIK_YENI",
+        "GREMSE_ESKI",
+        "GREMSE_YENI",
+    ];
+
+    /// <summary>Every coin symbol this file knows of, however spelled — the mapper ignores case too.</summary>
+    private static HashSet<string> EveryCoinSymbol() =>
+        new(CoinSymbols.Concat(RenamedCoinSymbols), StringComparer.OrdinalIgnoreCase);
+
     private static IReadOnlyDictionary<CurrencyCode, FeedQuote> Map(string json = Payload) =>
         HaremFeedMapper.Parse(json).ToDictionary(q => q.CurrencyCode);
 
@@ -256,14 +309,33 @@ public class HaremFeedMapperTests
     }
 
     [Fact]
+    public void EveryCoinSymbolListedHere_IsOneTheCaptureCarries()
+    {
+        // The list is worth only what its spelling is worth: a symbol the provider never sends would sit
+        // in it proving nothing, which is how "GREMESE" spelled the enum's way would have gone unnoticed.
+        Assert.All(
+            CoinSymbols,
+            symbol =>
+                Assert.True(
+                    Payload.Contains($"\"symbol\":\"{symbol}\"", StringComparison.Ordinal),
+                    $"The capture sends no {symbol} — a symbol spelled wrong here allows nothing and hides nothing."
+                )
+        );
+    }
+
+    [Fact]
     public void CoinQuotes_TheFeedStillSends_AreIgnored()
     {
         // A sarrafiye is valued from the shop's has multipliers at the has altın rate, so the feed's
         // lira-per-piece coin quotes — the plain symbols and their DS_ restatements — reach no row.
         // Ignored, not refused: the rest of the payload still maps.
         var quotes = HaremFeedMapper.Parse(Payload);
+        var coins = EveryCoinSymbol();
 
-        Assert.All(quotes, q => Assert.DoesNotMatch("CEYREK|YARIM|TEK_|ATA|GREMESE", q.SourceSymbol));
+        Assert.All(
+            quotes,
+            q => Assert.False(coins.Contains(q.SourceSymbol), $"{q.SourceSymbol} reached {q.CurrencyCode}")
+        );
         Assert.DoesNotContain(quotes, q => q.Bid is 10690m or 220027m or 9999m or 1.613m || q.Ask == 135m);
         Assert.Equal(6627.34m, Map()[CurrencyCode.HAS_ALTIN].Bid);
     }
@@ -271,14 +343,18 @@ public class HaremFeedMapperTests
     [Fact]
     public void APayloadOfNothingButCoins_YieldsNothing()
     {
-        const string coinsOnly = """
-            {"data":{"data":[
-              {"symbol":"CEYREK_ESKI","category":"SARRAFIYE","bid":10690,"ask":10806,"timestamp":"2026-05-22T02:41:04.142Z"},
-              {"symbol":"TEK_YENI","category":"SARRAFIYE","bid":43078,"ask":43445,"timestamp":"2026-05-22T02:41:04.142Z"}
-            ]}}
-            """;
+        // Every coin symbol at once, the renamed ones included, and nothing else in the payload: a
+        // symbol added to either list above is covered here without a test of its own.
+        var rows = EveryCoinSymbol()
+            .Select(symbol =>
+                $$"""
+                {"symbol":"{{symbol}}","category":"SARRAFIYE","bid":10690,"ask":10806,"timestamp":"2026-05-22T02:41:04.142Z"}
+                """
+            );
 
-        Assert.Empty(HaremFeedMapper.Parse(coinsOnly));
+        var payload = """{"data":{"data":[""" + string.Join(',', rows) + """]}}""";
+
+        Assert.Empty(HaremFeedMapper.Parse(payload));
     }
 
     [Fact]
