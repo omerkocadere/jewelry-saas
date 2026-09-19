@@ -1691,7 +1691,7 @@
   "reports.unknownSeller": "Unbekannt",
   "reports.vsPreviousYear": "ggü. den letzten 12 Monaten",
   "reports.incompleteProductsNote": "Bei {{count}} Produkten fehlt Feingehalt, Gewicht oder Arbeitslohn — sie bleiben aus den Summen heraus",
-  "reports.unvaluedSalesNote": "Bei {{count}} Verkäufen steht kein Has auf dem Beleg — sie bleiben aus den Summen oben heraus",
+  "reports.unvaluedSalesNote": "Bei {{count}} Verkäufen ist kein Has hinterlegt — sie bleiben aus den Summen oben heraus",
   "reports.yearSection": "Letzte 12 Monate",
   "routes.aiStudio": "AI Studio",
   "routes.aiStudioDirections": "AI-Studio-Szenen",

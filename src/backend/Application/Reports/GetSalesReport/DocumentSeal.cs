@@ -6,7 +6,7 @@ namespace KuyumSmart.Application.Reports.GetSalesReport;
 /// What a completed fiş sealed one sold piece at, in that fiş's own metal.
 /// </summary>
 /// <remarks>
-/// <b>Init properties, and <see cref="SoldFineValue.PerProduct"/> must use object-initializer syntax.</b>
+/// <b>Init properties, and <see cref="DocumentSeal.PerProduct"/> must use object-initializer syntax.</b>
 /// The same EF limitation <c>GetSalesReportQueryHandler.MeasuredSale</c> documents: a positional
 /// constructor in the projection this record is built by leaves the whole left join untranslatable.
 /// Verified against the emitted SQL, not reasoned about.
@@ -22,19 +22,25 @@ internal sealed class SealedHas
 }
 
 /// <summary>
-/// The has a sold piece counts for: the figure its fiş sealed at the moment of sale, never a fresh
-/// reading of today's product card.
+/// The has a fiş sealed on its own document, for the sales made before the product row carried one.
 /// </summary>
 /// <remarks>
+/// <para><b>What this is for now.</b> Every sale from <c>Product.SoldFineValue</c> onwards seals the
+/// figure on the product row itself, whichever door the piece left by, and the report reads it from
+/// there. This subquery answers for the sales made before that column existed — a tenant's fiş history
+/// is not restated with an estimate, so the documents stay the place it can be read from. It returns
+/// nothing for a tenant whose trading history has been reset, and costs that tenant one empty
+/// <c>LEFT JOIN</c>.</para>
+///
 /// <para><b>Why the seal and not <c>ProductCost</c>.</b> A gram-priced piece counts for
 /// <c>net gram × (milyem + işçilik)</c>, which is what <c>FineValuation.OfProduct</c> put on the fiş leg
 /// when the piece left the shop. Recomputing it from the card would let an edit made in June restate what
 /// March's closed document earned — and the card is editable while the document is not. The shelf side of
-/// the dashboard reads the card because the piece is still on the shelf; the sold side reads the seal
+/// the dashboard reads the card because the piece is still on the shelf; the sold side reads a seal
 /// because the sale is over.</para>
 ///
 /// <para><b>Completed documents only.</b> Cancelling a fiş returns its pieces to stock and clears their
-/// sale metadata, so a cancelled leg belongs to no sale — but the leg row survives the cancellation, and a
+/// sale stamp, so a cancelled leg belongs to no sale — but the leg row survives the cancellation, and a
 /// piece sold again afterwards (on a new fiş, or from the product screen) would otherwise be valued at the
 /// reversed document's figure.</para>
 ///
@@ -49,7 +55,7 @@ internal sealed class SealedHas
 /// assumption — <c>MAX</c> over one row is that row, and the whole subquery collapses into a single
 /// <c>LEFT JOIN</c> against a grouped derived table.</para>
 /// </remarks>
-internal static class SoldFineValue
+internal static class DocumentSeal
 {
     /// <summary>One row per piece a completed fiş has sold, carrying the has it was sealed at.</summary>
     public static IQueryable<SealedHas> PerProduct(IApplicationDbContext dbContext) =>

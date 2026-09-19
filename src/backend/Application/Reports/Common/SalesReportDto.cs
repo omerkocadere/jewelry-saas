@@ -25,14 +25,15 @@ public record SalesReportDto
     public int TotalSaleCount { get; init; }
 
     /// <summary>
-    /// Has altın sold in the last 12 months, in grams — <b>what the fişler counted the pieces at</b>.
+    /// Has altın sold in the last 12 months, in grams — <b>what each sale counted its piece at</b>.
     /// </summary>
     /// <remarks>
-    /// <para><b>The valuation has, read off the seal and not recomputed.</b> A gram-priced piece counts
-    /// for <c>net gram × (milyem + işçilik)</c>, which is the figure
-    /// <c>SaleDocumentItem.FineValue</c> holds from the moment the piece left the shop — see
-    /// <c>SoldFineValue</c>. So a ring the dashboard counted at 1,714 g on the shelf is counted at 1,714 g
-    /// here once it sells, and an edit to its card next month cannot restate a closed document.</para>
+    /// <para><b>The valuation has, read off a seal and not recomputed.</b> A gram-priced piece counts for
+    /// <c>net gram × (milyem + işçilik)</c>, sealed the moment the piece left the shop:
+    /// <c>Product.SoldFineValue</c> on the row, whichever door it left by, and
+    /// <c>SaleDocumentItem.FineValue</c> on the document for sales that predate that column — see
+    /// <c>DocumentSeal</c>. So a ring the dashboard counted at 1,714 g on the shelf is counted at 1,714 g
+    /// here once it sells, and an edit to its card next month cannot restate a closed sale.</para>
     ///
     /// <para><b>Sums what is valued, counts what could not be.</b> A sale with no seal behind it lowers no
     /// total instead of pulling one down as though the piece had been given away;
@@ -53,11 +54,12 @@ public record SalesReportDto
     /// </summary>
     /// <remarks>
     /// <para><b>A gap stated, never a zero summed</b> — the sold-side twin of
-    /// <c>TenantReportDto.TotalIncompleteProducts</c>, and like it never an addend. Three things land
-    /// here: a sale from before a fiş sealed anything, a piece rung up at the product screen rather than
-    /// at the till (<c>MarkAsSoldCommand</c> writes no document and so seals no has), and a fiş that could
-    /// not value the leg. A watch is not one of them — it carries no has by its nature and earns money
-    /// instead.</para>
+    /// <c>TenantReportDto.TotalIncompleteProducts</c>, and like it never an addend. Two things land here:
+    /// a sale from before anything sealed a has, and a sale of a card nobody finished — a missing purity,
+    /// weight or işçilik, which leaves <c>Product.SoldFineValue</c> and a fiş's own leg equally unvalued,
+    /// since both are one call to <c>ProductCost</c>. A piece rung up at the product screen is no longer
+    /// one of them: that door seals the figure on the product row. A watch is not one either — it carries
+    /// no has by its nature and earns money instead.</para>
     ///
     /// <para><b>The twelve-month window only</b>, matching every scalar total here. The all-time
     /// <see cref="Records"/> and the unbounded <see cref="Daily"/> series reach further back, where

@@ -1691,7 +1691,7 @@
   "reports.unknownSeller": "Bilinmeyen",
   "reports.vsPreviousYear": "önceki 12 aya göre",
   "reports.incompleteProductsNote": "{{count}} ürünün ayarı, gramı ya da işçiliği girilmemiş — toplamlara girmiyor",
-  "reports.unvaluedSalesNote": "{{count}} satışın has karşılığı fişinde yazmıyor — yukarıdaki toplamlara girmiyor",
+  "reports.unvaluedSalesNote": "{{count}} satışın has karşılığı kayıtlı değil — yukarıdaki toplamlara girmiyor",
   "reports.yearSection": "Son 12 ay",
   "routes.aiStudio": "AI Studio",
   "routes.aiStudioDirections": "AI Studio Sahneleri",

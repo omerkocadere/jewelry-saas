@@ -14,21 +14,23 @@ using Microsoft.EntityFrameworkCore;
 namespace KuyumSmart.Tests.Reports;
 
 /// <summary>
-/// The sales report counts a sold piece at the has its fiş sealed, and says so about the ones nothing
-/// sealed.
+/// The sales report counts a sold piece at the has its sale sealed, whichever door it left by, and says
+/// so about the ones nothing could value.
 /// </summary>
 /// <remarks>
-/// <para><b>Against a real server, because the whole figure is a grouped left join.</b> The report reads
-/// <c>SaleDocumentItem.FineValue</c> through <c>SoldFineValue.PerProduct</c> — a subquery that has to
-/// keep a sale with no seal, drop a cancelled document's leg, and never double a sale by matching twice.
-/// None of that is visible client-side, and <c>SalesProjectionTests</c> only reads the SQL rather than
-/// running it.</para>
+/// <para><b>Against a real server, because the figure is a coalesce over a grouped left join.</b> The
+/// report reads <c>Product.SoldFineValue</c> first and <c>SaleDocumentItem.FineValue</c> through
+/// <c>DocumentSeal.PerProduct</c> second — a subquery that has to keep a sale with no seal, drop a
+/// cancelled document's leg, and never double a sale by matching twice or by adding the two seals
+/// together. None of that is visible client-side, and <c>SalesProjectionTests</c> only reads the SQL
+/// rather than running it.</para>
 ///
-/// <para><b>The fixture is built so that reading the card instead would fail.</b> The ring's card now says
-/// 2,170 g and its fiş says 1,714: somebody edited the işçilik after the sale, which is exactly what must
-/// not restate a closed document. One shop, six sales, and each one is a case — two sealed gold, one
-/// sealed silver, one rung up off a fiş, one whose fiş was cancelled and then rung up again, and a watch
-/// that carries no has at all.</para>
+/// <para><b>The fixture is built so that reading the card instead would fail.</b> The ring's card now
+/// says 2,170 g and its sale sealed 1,714: somebody edited the işçilik afterwards, which is exactly
+/// what must not restate a closed sale. One shop, seven sales, and each one is a case — two sealed on a
+/// gold fiş, one on a silver one, one rung up at the product screen with no document behind it at all,
+/// one whose fiş was cancelled and was then rung up again at a different işçilik, a watch that carries
+/// no has by its nature, and a card nobody finished.</para>
 /// </remarks>
 [Collection(SqlServerCollection.Name)]
 public class SalesReportQueryTests(SqlServerFixture fixture)
@@ -41,7 +43,7 @@ public class SalesReportQueryTests(SqlServerFixture fixture)
     /// <summary>The day every sale below was rung up — one calendar day, so the daily series has one row.</summary>
     private static readonly DateTimeOffset SoldOn = new(2026, 9, 15, 10, 0, 0, TimeSpan.Zero);
 
-    /// <summary>What the ring's fiş sealed: 2,00 g of 14K at the 272 milyem it carried that day.</summary>
+    /// <summary>What the ring's sale sealed: 2,00 g of 14K at the 272 milyem it carried that day.</summary>
     private const decimal RingSealed = 1.714m;
 
     /// <summary>What the ring's card says now, after somebody raised its işçilik to 500 milyem.</summary>
@@ -52,6 +54,21 @@ public class SalesReportQueryTests(SqlServerFixture fixture)
 
     /// <summary>Forty grams of 925 at 120 milyem: <c>(0,120 + 0,925) × 40,00 = 41,800</c> has gümüş.</summary>
     private const decimal ChainSealed = 41.800m;
+
+    /// <summary>
+    /// Three grams of 14K at 272 milyem: <c>(0,272 + 0,585) × 3,00 = 2,571</c>. Rung up at the product
+    /// screen, so this figure exists only on the product row.
+    /// </summary>
+    private const decimal OffFisSealed = 2.571m;
+
+    /// <summary>
+    /// Two grams of 14K at 400 milyem: <c>(0,400 + 0,585) × 2,00 = 1,970</c> — the second sale of the
+    /// piece whose first fiş was cancelled, at the işçilik its card carried by then.
+    /// </summary>
+    private const decimal RerungSealed = 1.970m;
+
+    /// <summary>Every gram of has altın the seven sales sealed.</summary>
+    private const decimal GoldSealed = RingSealed + BraceletSealed + OffFisSealed + RerungSealed;
 
     private sealed record Sold(SalesReportDto Report, IReadOnlyList<Product> Pieces);
 
@@ -99,7 +116,7 @@ public class SalesReportQueryTests(SqlServerFixture fixture)
             kind,
             items,
             // Settled in cash to the lira, so the document needs no customer. What it was paid with is
-            // beside the point here: the report reads the item legs, never the tenders.
+            // beside the point here: the report reads the has a sale sealed, never the tenders.
             [FisLines.Taken(items.Sum(i => i.LineTotal))],
             LedgerResidual.InMoney(SettlementUnit.TRY, 0m),
             new SaleSeal(7_000m, PureGoldRateSource.Feed, kind == SaleKind.Silver ? 60m : null, 0m),
@@ -109,6 +126,8 @@ public class SalesReportQueryTests(SqlServerFixture fixture)
         fis.TenantId = Tenant;
         return fis;
     }
+
+    private static void Sell(Product piece) => piece.MarkSold(12_000m, DisplayCurrency.TRY, SoldOn, null, "Ayşe");
 
     private async Task<Sold> ReadAsync()
     {
@@ -145,15 +164,18 @@ public class SalesReportQueryTests(SqlServerFixture fixture)
             db.Vaults.Add(vault);
             await db.SaveChangesAsync();
 
-            // The card was edited after the sale: 500 milyem of işçilik where the fiş was sealed at 272.
-            var ring = Card(store.Id, rings.Id, "YUZ-0001", MetalType.Gold, Karat.Karat14, 2.00m, 0.500m);
+            var ring = Card(store.Id, rings.Id, "YUZ-0001", MetalType.Gold, Karat.Karat14, 2.00m, 0.272m);
             var bracelet = Card(store.Id, rings.Id, "YUZ-0002", MetalType.Gold, Karat.Karat22, 10.00m, 0.150m);
             var chain = Card(store.Id, rings.Id, "YUZ-0003", MetalType.Silver, Karat.Silver925, 40.00m, 0.120m);
-            // Rung up at the product screen, which writes no document and so seals no has.
+            // Rung up at the product screen, which writes no document — so the product row is the only
+            // place its has can live.
             var offFis = Card(store.Id, rings.Id, "YUZ-0004", MetalType.Gold, Karat.Karat14, 3.00m, 0.272m);
-            // Sold on a fiş, that fiş cancelled, then rung up again at the product screen. Its leg
-            // survives the cancellation and must not be read as this sale's has.
-            var reversed = Card(store.Id, rings.Id, "YUZ-0005", MetalType.Gold, Karat.Karat14, 2.00m, 0.272m);
+            // Sold on a fiş, that fiş cancelled, then rung up again at the product screen — at a
+            // different işçilik, so the cancelled leg's figure and this sale's are two distinct numbers.
+            var rerung = Card(store.Id, rings.Id, "YUZ-0005", MetalType.Gold, Karat.Karat14, 2.00m, 0.272m);
+            // Nobody typed an işçilik, so neither seal can value it: ProductCost is one call and both
+            // doors make it.
+            var unfinished = Card(store.Id, rings.Id, "YUZ-0006", MetalType.Gold, Karat.Karat14, 2.00m, null);
             var watch = Card(
                 store.Id,
                 watches.Id,
@@ -166,21 +188,13 @@ public class SalesReportQueryTests(SqlServerFixture fixture)
                 fixedCost: new FixedCostInfo(100m, DisplayCurrency.EUR)
             );
 
-            pieces = [ring, bracelet, chain, offFis, reversed, watch];
+            pieces = [ring, bracelet, chain, offFis, rerung, unfinished, watch];
             db.Products.AddRange(pieces);
             await db.SaveChangesAsync();
 
+            // ── The first five sales, each sealing the card as it stood ────────────
             foreach (var piece in pieces)
-                piece.MarkSold(12_000m, DisplayCurrency.TRY, SoldOn, null, "Ayşe");
-
-            var cancelled = Fis(
-                store.Id,
-                vault.Id,
-                "2026-00003",
-                SaleKind.Gold,
-                [SaleDocumentItem.ForProduct(reversed, 11_000m, 1.170m, new LegValuation(RingSealed))]
-            );
-            cancelled.Cancel(SoldOn, null, "Ayşe");
+                Sell(piece);
 
             db.SaleDocuments.AddRange(
                 Fis(
@@ -199,9 +213,27 @@ public class SalesReportQueryTests(SqlServerFixture fixture)
                     "2026-00002",
                     SaleKind.Silver,
                     [SaleDocumentItem.ForProduct(chain, 3_000m, 0m, new LegValuation(ChainSealed))]
-                ),
-                cancelled
+                )
             );
+
+            // ── The cancelled fiş, and the second sale of the same piece ───────────
+            var cancelled = Fis(
+                store.Id,
+                vault.Id,
+                "2026-00003",
+                SaleKind.Gold,
+                [SaleDocumentItem.ForProduct(rerung, 11_000m, 1.170m, new LegValuation(RingSealed))]
+            );
+            cancelled.Cancel(SoldOn, null, "Ayşe");
+            db.SaleDocuments.Add(cancelled);
+
+            // Cancelling hands the piece back and takes its seal with it; the leg row survives.
+            rerung.ReturnToStock();
+            rerung.Workmanship = 0.400m;
+            Sell(rerung);
+
+            // ── And the edit that must not restate the ring's closed sale ──────────
+            ring.Workmanship = 0.500m;
 
             await db.SaveChangesAsync();
         }
@@ -215,17 +247,56 @@ public class SalesReportQueryTests(SqlServerFixture fixture)
     }
 
     [RequiresDockerFact]
-    public async Task TheHeadline_IsWhatTheFislerSealed_NotWhatTheCardsSayToday()
+    public async Task TheHeadline_IsWhatTheSalesSealed_NotWhatTheCardsSayToday()
     {
         var (report, pieces) = await ReadAsync();
 
-        Assert.Equal(RingSealed + BraceletSealed, report.TotalFineValueGoldGrams);
+        Assert.Equal(GoldSealed, report.TotalFineValueGoldGrams);
 
         // The assertion that would fail if the report recomputed from the product card: the ring's own
         // card now answers 2,170, and the report has to be deaf to it.
         var ringToday = ProductCost.PureGoldOf(pieces[0]);
         Assert.Equal(RingCardToday, ringToday);
-        Assert.NotEqual(ringToday + BraceletSealed, report.TotalFineValueGoldGrams);
+        Assert.NotEqual(GoldSealed - RingSealed + RingCardToday, report.TotalFineValueGoldGrams);
+    }
+
+    [RequiresDockerFact]
+    public async Task APieceRungUpAtTheProductScreen_IsCountedLikeAnyOtherSale()
+    {
+        var (report, _) = await ReadAsync();
+
+        // The whole point of sealing the has on the product row. This piece has no document anywhere,
+        // so before the seal it contributed nothing and was reported as a gap for ever.
+        Assert.Contains(report.Daily, d => d.FineValueGoldGrams == GoldSealed);
+        Assert.Equal(GoldSealed, report.TotalFineValueGoldGrams);
+
+        var karat14 = Assert.Single(report.ByPurity, p => p.Id == (int)Karat.Karat14);
+        Assert.Equal(RingSealed + OffFisSealed + RerungSealed, karat14.TotalFineValueGoldGrams);
+    }
+
+    [RequiresDockerFact]
+    public async Task ACancelledFissLeg_IsNeitherReadNorAddedToTheSaleThatReplacedIt()
+    {
+        var (report, _) = await ReadAsync();
+
+        // Two figures exist for this piece: 1,714 on a cancelled document and 1,970 on the row, from the
+        // sale that actually stands. The seal on the row wins, the dead leg is nowhere, and — the failure
+        // a COALESCE prevents and a sum would not — the two are never added.
+        Assert.Equal(GoldSealed, report.TotalFineValueGoldGrams);
+        Assert.NotEqual(GoldSealed + RingSealed, report.TotalFineValueGoldGrams);
+        Assert.NotEqual(GoldSealed - RerungSealed + RingSealed, report.TotalFineValueGoldGrams);
+    }
+
+    [RequiresDockerFact]
+    public async Task APieceSoldOnAFis_IsCountedOnce_ThoughBothSealsHoldItsFigure()
+    {
+        var (report, _) = await ReadAsync();
+
+        // The ring's row and the ring's leg both say 1,714 — the fiş door writes both, at one call. Seven
+        // sales, not eleven, and the has counted once each.
+        Assert.Equal(7, report.TotalSaleCount);
+        Assert.Equal(GoldSealed, report.TotalFineValueGoldGrams);
+        Assert.Equal(7, report.ByPurity.Sum(p => p.TotalSaleCount));
     }
 
     [RequiresDockerFact]
@@ -234,22 +305,20 @@ public class SalesReportQueryTests(SqlServerFixture fixture)
         var (report, _) = await ReadAsync();
 
         Assert.Equal(ChainSealed, report.TotalFineValueSilverGrams);
-        Assert.Equal(RingSealed + BraceletSealed, report.TotalFineValueGoldGrams);
+        Assert.Equal(GoldSealed, report.TotalFineValueGoldGrams);
     }
 
     [RequiresDockerFact]
-    public async Task ASaleNothingSealed_IsCountedRatherThanValuedAtNought()
+    public async Task OnlyACardNobodyFinished_IsCountedRatherThanValued()
     {
         var (report, _) = await ReadAsync();
 
-        // Six pieces left the shop. Two of them have no has: the one rung up at the product screen, and
-        // the one whose only leg belongs to a cancelled document.
-        Assert.Equal(6, report.TotalSaleCount);
-        Assert.Equal(2, report.UnvaluedSaleCount);
-
-        // Neither contributes a gram — and the cancelled leg's 1,714 in particular is nowhere in the
-        // total, which would otherwise read 14,088.
-        Assert.Equal(RingSealed + BraceletSealed, report.TotalFineValueGoldGrams);
+        // Seven pieces left the shop and exactly one has no has: the card with no işçilik on it. Every
+        // other gram-based sale is sealed now, by one door or the other — which is what makes this count
+        // a to-do list rather than a permanent shortfall.
+        Assert.Equal(7, report.TotalSaleCount);
+        Assert.Equal(1, report.UnvaluedSaleCount);
+        Assert.Equal(GoldSealed, report.TotalFineValueGoldGrams);
     }
 
     [RequiresDockerFact]
@@ -257,10 +326,10 @@ public class SalesReportQueryTests(SqlServerFixture fixture)
     {
         var (report, _) = await ReadAsync();
 
-        // The watch is one of the six sales and is not one of the two unvalued ones: a fixed-cost piece
-        // earns money, and reporting it as a card somebody has to go and fix would be a false alarm on
-        // every watch the shop ever sells.
-        Assert.Equal(2, report.UnvaluedSaleCount);
+        // The watch is one of the seven sales and is not the unvalued one: a fixed-cost piece earns
+        // money, and reporting it as a card somebody has to go and fix would be a false alarm on every
+        // watch the shop ever sells.
+        Assert.Equal(1, report.UnvaluedSaleCount);
 
         // It does land in the no-purity bucket, so the purity rows still sum to every sale.
         Assert.Equal(report.TotalSaleCount, report.ByPurity.Sum(p => p.TotalSaleCount));
@@ -278,31 +347,31 @@ public class SalesReportQueryTests(SqlServerFixture fixture)
         Assert.Equal(report.TotalFineValueGoldGrams, report.ByStore.Sum(s => s.TotalFineValueGoldGrams));
         Assert.Equal(report.TotalFineValueGoldGrams, report.BySeller.Sum(s => s.TotalFineValueGoldGrams));
 
-        // 14K holds the ring plus the two nothing sealed a has for, so its count is three and its has is
-        // the ring's alone.
+        // 14K holds four pieces — the ring, the two rung up at the product screen and the unfinished
+        // card — and carries the has of the three that could be valued.
         var karat14 = Assert.Single(report.ByPurity, p => p.Id == (int)Karat.Karat14);
-        Assert.Equal(3, karat14.TotalSaleCount);
-        Assert.Equal(RingSealed, karat14.TotalFineValueGoldGrams);
+        Assert.Equal(4, karat14.TotalSaleCount);
+        Assert.Equal(RingSealed + OffFisSealed + RerungSealed, karat14.TotalFineValueGoldGrams);
     }
 
     [RequiresDockerFact]
-    public async Task TheDailyGrain_TheRecordsAndThePulseRowsReadTheSameSeal()
+    public async Task TheDailyGrain_TheRecordsAndThePulseRowsReadTheSameSeals()
     {
         var (report, _) = await ReadAsync();
 
         var day = Assert.Single(report.Daily);
         Assert.Equal(DateOnly.FromDateTime(SoldOn.UtcDateTime), day.Date);
-        Assert.Equal(RingSealed + BraceletSealed, day.FineValueGoldGrams);
+        Assert.Equal(GoldSealed, day.FineValueGoldGrams);
         Assert.Equal(ChainSealed, day.FineValueSilverGrams);
 
         // All-time bests are folded out of that same series, so they cannot disagree with it.
-        Assert.Equal(RingSealed + BraceletSealed, report.Records.ByGold.Day?.FineValueGoldGrams);
+        Assert.Equal(GoldSealed, report.Records.ByGold.Day?.FineValueGoldGrams);
         Assert.Equal(ChainSealed, report.Records.BySilver.Day?.FineValueSilverGrams);
 
         // The hour-of-day rhythm and the seller × category grid are separate groupings over the same
         // projection — one sale rung up outside the pulse windows would show here as a hole.
-        Assert.Equal(RingSealed + BraceletSealed, report.Hourly.Sum(h => h.FineValueGoldGrams));
-        Assert.Equal(RingSealed + BraceletSealed, report.Leaders.Sum(l => l.Month.FineValueGoldGrams));
+        Assert.Equal(GoldSealed, report.Hourly.Sum(h => h.FineValueGoldGrams));
+        Assert.Equal(GoldSealed, report.Leaders.Sum(l => l.Month.FineValueGoldGrams));
     }
 
     [RequiresDockerFact]
@@ -315,7 +384,7 @@ public class SalesReportQueryTests(SqlServerFixture fixture)
         Assert.Equal(SalesWindow.MonthCount, report.Monthly.Count);
 
         var sold = Assert.Single(report.Monthly, m => m.SaleCount > 0);
-        Assert.Equal(RingSealed + BraceletSealed, sold.FineValueGoldGrams);
+        Assert.Equal(GoldSealed, sold.FineValueGoldGrams);
         Assert.Equal(ChainSealed, sold.FineValueSilverGrams);
 
         Assert.All(

@@ -230,9 +230,10 @@ export class SalesPanel {
   /**
    * Sales in the displayed year that nothing sealed a has for, so they are in none of the figures above.
    *
-   * A fiş seals each metal leg's has when the piece leaves the shop; a sale predating that rule, or one
-   * rung up at the product screen rather than at the till, has none to read. Stated rather than summed
-   * as nought — the same shape the stock cards use for a card nobody finished.
+   * Every sale seals the piece's has when it leaves the shop — on the product row whichever door it
+   * leaves by, and on the fiş for sales made before that column existed. What is left here is a sale
+   * older than either, or one whose card nobody finished: no ayar, gram or işçilik, and so nothing to
+   * compute. Stated rather than summed as nought — the same shape the stock cards use.
    */
   protected readonly unvaluedSales = computed(() => this.sales().unvaluedSaleCount);
 

@@ -82,15 +82,15 @@ internal sealed class GetSalesReportQueryHandler(IApplicationDbContext dbContext
         public decimal? FineSilver { get; init; }
 
         /// <summary>
-        /// A metal piece was sold and nothing sealed a has for it, so it is in no total above.
+        /// A metal piece was sold and <b>neither</b> seal could value it, so it is in no total above.
         /// </summary>
         /// <remarks>
         /// <b>A gap, and only a gap</b> — the sold-side twin of <c>ValuedStock.Incomplete</c>. A
         /// fixed-cost piece is excluded by the mode test: a watch carries no has by its nature and
         /// earns money instead (<c>SaleDocumentItem.Profit</c>). What is left is a piece that should
-        /// have a has and has none: sold before this rule existed, sold from the product screen rather
-        /// than on a fiş (<c>MarkAsSoldCommand</c> seals nothing), or sold on a fiş that could not
-        /// value the leg.
+        /// have a has and has none: sold before either seal existed, or sold with a card nobody
+        /// finished — a missing purity, weight or işçilik leaves both <c>Product.SoldFineValue</c> and
+        /// the fiş's own leg unvalued, since they are one call.
         /// </remarks>
         public bool Unvalued { get; init; }
 
@@ -98,32 +98,41 @@ internal sealed class GetSalesReportQueryHandler(IApplicationDbContext dbContext
     }
 
     /// <summary>
-    /// The one projection every aggregation below composes on: each sold piece beside the has its fiş
-    /// sealed it at.
+    /// The one projection every aggregation below composes on: each sold piece beside the has it left
+    /// the shop at.
     /// </summary>
     /// <remarks>
-    /// <para><b>A left join, because a sold piece may have no seal.</b> <c>SoldFineValue.PerProduct</c>
-    /// yields one row per piece a completed fiş sold; everything else — a sale predating this rule, one
-    /// rung up at the product screen — matches nothing, so the join has to keep the sale and lose only
-    /// its has. It collapses to one <c>LEFT JOIN</c> against a grouped derived table, pinned in
-    /// <c>SalesProjectionTests</c>.</para>
+    /// <para><b>The row's own seal first, the document's second, and never their sum.</b>
+    /// <c>Product.SoldFineValue</c> is written by every door a piece leaves the shelf by, so it is the
+    /// figure for this row's current sale; <c>DocumentSeal.PerProduct</c> answers for the sales made
+    /// before that column existed. A piece can carry both — the fiş door writes both, at one call, with
+    /// one number — so this is a <c>COALESCE</c>: adding them would count one sale twice. It cannot
+    /// carry two <i>different</i> figures, because the only way a fiş-sold piece returns to the shelf is
+    /// <c>CancelSaleDocumentCommand</c> (<c>MarkAsAvailableCommand</c> refuses a piece a completed
+    /// document holds), and cancelling drops the leg from the subquery and clears the row's seal
+    /// together.</para>
     ///
-    /// <para><b>Two stages, so "there is no seal" is written once.</b> Stage one resolves the join and
-    /// answers that question; stage two spends the answer three times. EF collapses consecutive
+    /// <para><b>A left join, because a sold piece may have neither.</b> A sale from before both seals
+    /// matches nothing, so the join has to keep the sale and lose only its has. It collapses to one
+    /// <c>LEFT JOIN</c> against a grouped derived table, pinned in <c>SalesProjectionTests</c>.</para>
+    ///
+    /// <para><b>Two stages, so "there is no seal" is written once.</b> Stage one resolves the coalesce
+    /// and answers that question; stage two spends the answer three times. EF collapses consecutive
     /// projections into one <c>SELECT</c>, so the split costs nothing at the database — the same
     /// arrangement <c>StockValuation</c> makes on the shelf side.</para>
     ///
-    /// <para><b>The metal on the card picks the column, and may.</b> A product leg is valued in the
-    /// fiş's own metal and <c>FineValuation.OfProduct</c> refuses to put a silver piece on a gold fiş, so
-    /// the seal is always denominated in the piece's own register — again as <c>StockValuation</c> does,
+    /// <para><b>The metal on the card picks the column, and may.</b> Neither seal carries a register of
+    /// its own: a product leg is valued in the fiş's own metal and <c>FineValuation.OfProduct</c>
+    /// refuses to put a silver piece on a gold fiş, and <c>Product.MarkSold</c> asks the same card. So
+    /// the has is always denominated in the piece's own register — again as <c>StockValuation</c> does,
     /// and for the same reason: no rate converts one register into the other.</para>
     /// </remarks>
-    internal static IQueryable<MeasuredSale> Measure(IQueryable<Product> sold, IQueryable<SealedHas> sealedHas) =>
+    internal static IQueryable<MeasuredSale> Measure(IQueryable<Product> sold, IQueryable<SealedHas> onDocuments) =>
         (
             from p in sold
-            join s in sealedHas on p.Id equals s.ProductId into matches
+            join s in onDocuments on p.Id equals s.ProductId into matches
             from seal in matches.DefaultIfEmpty()
-            select new { Product = p, Fine = seal == null ? null : seal.FineValue }
+            select new { Product = p, Fine = p.SoldFineValue ?? (seal == null ? null : seal.FineValue) }
         ).Select(x => new MeasuredSale
         {
             SoldAt = x.Product.SoldAt!.Value,
@@ -223,11 +232,12 @@ internal sealed class GetSalesReportQueryHandler(IApplicationDbContext dbContext
         var soldForLeaders = products.Where(p => p.SoldAt >= leaderStart);
         var soldRecently = products.Where(p => p.SoldAt >= calendar.HourlyStart);
 
-        // What each sold piece's fiş counted it at. Built once and joined onto all four windows below —
-        // see SoldFineValue for why this is the seal and never a fresh reading of the card.
-        var sealedHas = SoldFineValue.PerProduct(dbContext);
+        // The has a fiş sealed on its own document, for the sales that predate Product.SoldFineValue.
+        // Built once and joined onto all four windows below — see DocumentSeal for why the sold side
+        // reads a seal and never a fresh reading of the card.
+        var onDocuments = DocumentSeal.PerProduct(dbContext);
 
-        var sales = Measure(sold, sealedHas);
+        var sales = Measure(sold, onDocuments);
 
         // Round trips, awaited one after another. Task.WhenAll would be a bug, not an optimisation:
         // IApplicationDbContext is scoped and not thread-safe.
@@ -337,7 +347,7 @@ internal sealed class GetSalesReportQueryHandler(IApplicationDbContext dbContext
         // it is what makes "all-time record" mean all time. It stays affordable because it groups: a
         // decade of daily trading is a few thousand rows out of SQL, and only the last 400 of them
         // reach the wire.
-        var dailyRows = await Measure(everSold, sealedHas)
+        var dailyRows = await Measure(everSold, onDocuments)
             .GroupBy(x => new
             {
                 x.Year,
@@ -358,7 +368,7 @@ internal sealed class GetSalesReportQueryHandler(IApplicationDbContext dbContext
         // Seller × category for the three pulse periods in one grouping. All three are conditional
         // sums over the same rows rather than their own queries — bounded by the pairs that actually
         // traded since `leaderStart`, which is sellers × categories at worst, not days × either.
-        var leaderRows = await Measure(soldForLeaders, sealedHas)
+        var leaderRows = await Measure(soldForLeaders, onDocuments)
             .GroupBy(x => new
             {
                 x.SoldByUserId,
@@ -387,7 +397,7 @@ internal sealed class GetSalesReportQueryHandler(IApplicationDbContext dbContext
             })
             .ToListAsync(cancellationToken);
 
-        var hourRows = await Measure(soldRecently, sealedHas)
+        var hourRows = await Measure(soldRecently, onDocuments)
             .GroupBy(x => x.Hour)
             .Select(g => new
             {

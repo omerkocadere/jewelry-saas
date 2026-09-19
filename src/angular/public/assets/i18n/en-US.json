@@ -1691,7 +1691,7 @@
   "reports.unknownSeller": "Unknown",
   "reports.vsPreviousYear": "vs. previous 12 months",
   "reports.incompleteProductsNote": "{{count}} products are missing a purity, a weight or a workmanship — they are left out of the totals",
-  "reports.unvaluedSalesNote": "{{count}} sales carry no has on their fiş — they are left out of the totals above",
+  "reports.unvaluedSalesNote": "{{count}} sales have no has on record — they are left out of the totals above",
   "reports.yearSection": "Last 12 months",
   "routes.aiStudio": "AI Studio",
   "routes.aiStudioDirections": "AI Studio Scenes",

@@ -7,7 +7,7 @@ namespace KuyumSmart.Tests.Reports;
 
 /// <summary>
 /// Pins the pruning claim on <see cref="GetSalesReportQueryHandler.MeasuredSale"/>, and that the has a
-/// sale is measured in really comes off the fiş.
+/// sale is measured in really comes off a seal — one of the two, never their sum.
 /// </summary>
 /// <remarks>
 /// <para>Every aggregation on the sales report composes on one wide projection, which carries a
@@ -31,7 +31,7 @@ public class SalesProjectionTests
     /// <summary>The daily grain: group by calendar day, sum the two has figures.</summary>
     private static string DailySql(ApplicationDbContext db) =>
         GetSalesReportQueryHandler
-            .Measure(db.Products.AsNoTracking().Where(p => p.SoldAt != null), SoldFineValue.PerProduct(db))
+            .Measure(db.Products.AsNoTracking().Where(p => p.SoldAt != null), DocumentSeal.PerProduct(db))
             .GroupBy(x => new
             {
                 x.Year,
@@ -74,7 +74,7 @@ public class SalesProjectionTests
     }
 
     [Fact]
-    public void DailyGrain_ReadsTheSealedHasOffTheFisAndSumsItOnTheServer()
+    public void DailyGrain_ReadsTheSealedHasAndSumsItOnTheServer()
     {
         using var db = CreateContext();
 
@@ -82,12 +82,27 @@ public class SalesProjectionTests
 
         // The counterweight to the assertions above: they would also pass if the projection had been
         // pruned into uselessness. This is the measure the whole report is denominated in, and the
-        // point of the change is that it is read rather than recomputed — so the fiş's own tables have
-        // to be in the query and the product's weight columns must not be doing the work.
+        // point of the change is that it is read rather than recomputed — so both seals have to be in
+        // the query and the product's weight columns must not be doing the work.
         Assert.Contains("SUM(", sql, StringComparison.OrdinalIgnoreCase);
-        Assert.Contains("FineValue", sql, StringComparison.Ordinal);
+        Assert.Contains("SoldFineValue", sql, StringComparison.Ordinal);
         Assert.Contains("SaleDocumentItems", sql, StringComparison.Ordinal);
         Assert.Contains("SaleDocuments", sql, StringComparison.Ordinal);
         Assert.DoesNotContain("NetWeight", sql, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void TheTwoSeals_AreCoalescedRatherThanAdded()
+    {
+        using var db = CreateContext();
+
+        var sql = DailySql(db);
+
+        // A piece the fiş door sold carries the same figure twice — once on its row, once on its leg.
+        // Summing the two would double every sale made at the till, silently and by exactly 100%, and
+        // the emitted SQL is the only place that choice is visible.
+        // The table alias is EF's to choose, so the pin is the pair of columns and the function around
+        // them — never an addition between them.
+        Assert.Matches(@"COALESCE\(\[\w+\]\.\[SoldFineValue\], \[\w+\]\.\[FineValue\]\)", sql);
     }
 }
