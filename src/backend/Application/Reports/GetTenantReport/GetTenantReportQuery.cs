@@ -1,5 +1,6 @@
 using KuyumSmart.Application.Reports.Common;
 using KuyumSmart.Domain.Products;
+using KuyumSmart.Domain.Valuables;
 
 namespace KuyumSmart.Application.Reports.GetTenantReport;
 
@@ -8,6 +9,18 @@ namespace KuyumSmart.Application.Reports.GetTenantReport;
 /// Aggregates product data by purity, category, and store.
 /// Cached per tenant with tag-based invalidation on product mutations.
 /// </summary>
+/// <remarks>
+/// <b>TenantAdmin or SuperAdmin only</b> (<c>Reports.Map</c>), and that is what lets every has figure on
+/// this response be the <i>valuation</i> has — net weight times milyem <i>plus işçilik</i>, the figure a
+/// fiş counts a piece at. İşçilik beside a purity and a weight <i>is</i> the cost
+/// (<c>ProductConfidentiality</c>), so a response carrying it may only reach the roles that may read what
+/// the shop paid. A seller reaches the dashboard through no route at all; were one ever opened, this
+/// figure would have to be recomputed at the nominal hallmark rather than merely hidden in a template.
+/// <para>
+/// See <c>StockValuation</c> for the rule itself and for why it is deliberately not the physical metal
+/// the Varlıklarım screen counts.
+/// </para>
+/// </remarks>
 /// <param name="StoreId">Optional store filter. Null = all stores.</param>
 public sealed record GetTenantReportQuery(int? StoreId = null) : IQuery<TenantReportDto>, ICacheableQuery, ITenantScoped
 {
@@ -27,34 +40,47 @@ internal sealed class GetTenantReportQueryHandler(IApplicationDbContext dbContex
     private static readonly (int From, int? To)[] AgeBuckets = [(0, 30), (31, 90), (91, 180), (181, null)];
 
     /// <summary>
-    /// One grouped slice of stock, reduced to what a pure-metal total is read from.
+    /// One grouped slice of intake, reduced to what a <b>nominal</b> metal total is read from.
     /// </summary>
     /// <remarks>
-    /// A named shape rather than the two anonymous ones the aging and intake queries project, so
-    /// <see cref="PureGrams"/> can be written once. It was two verbatim-identical local functions —
-    /// and the rule that turns a grouped row into has grams is the number this whole report is
-    /// denominated in, so two copies of it are two chances to drift.
+    /// A named shape rather than the anonymous one the intake query projects, so <see cref="PureGrams"/>
+    /// can take it at all — a local function cannot name an anonymous type.
     /// </remarks>
-    private sealed record WeighedGroup(
-        PricingMode PricingMode,
-        MetalType? MetalType,
-        Karat? Purity,
-        int ProductCount,
-        decimal? TotalWeight
-    );
+    private sealed record WeighedGroup(PricingMode PricingMode, MetalType? MetalType, Karat? Purity, decimal? TotalWeight);
 
-    /// <summary>Pure metal grams of one colour across <paramref name="rows"/>.</summary>
+    /// <summary>
+    /// Pure metal grams of one colour across <paramref name="rows"/>, at the <b>nominal</b> hallmark —
+    /// the physical metal, with no işçilik in it.
+    /// </summary>
     /// <remarks>
-    /// Only gram-priced pieces of that metal carrying a purity contribute: a fixed-price piece has no
-    /// gram basis to weigh, and one with no purity on file has no fineness to multiply by. Rounded to
-    /// three places in memory, as every other computed has figure on this page is.
+    /// <para><b>The one figure on this response that is still nominal, and deliberately.</b> Every stock
+    /// figure here counts işçilik in (see <c>StockValuation</c>); the daily intake series does not,
+    /// because the client plots it against the sales report's daily series — which measures metal that
+    /// left the shop at its hallmark — in one "what came in against what went out" chart. Two bars in one
+    /// pair have to be the same substance: counted with labour on the intake side only, a shop in perfect
+    /// balance would read as filling up by its own labour bill, every week, on the chart whose whole job
+    /// is to answer that question.</para>
+    ///
+    /// <para>Only gram-priced pieces of that metal carrying a purity contribute: a fixed-price piece has
+    /// no gram basis to weigh, and one with no purity on file has no fineness to multiply by. Rounded to
+    /// three places in memory, as every other computed has figure on this page is.</para>
     /// </remarks>
     private static decimal PureGrams(IEnumerable<WeighedGroup> rows, MetalType metal) =>
-        Math.Round(
+        ValuationMath.RoundFineGrams(
             rows.Where(x => x.PricingMode == PricingMode.GramBased && x.MetalType == metal && x.Purity != null)
-                .Sum(x => (x.TotalWeight ?? 0m) * x.Purity!.Value.GetFineness()),
-            3
+                .Sum(x => (x.TotalWeight ?? 0m) * x.Purity!.Value.GetFineness())
         );
+
+    /// <summary>
+    /// The module's fine-gram precision, applied once to a sum of unrounded per-piece valuations.
+    /// </summary>
+    /// <remarks>
+    /// <b>Once, at the end.</b> <c>StockValuation</c> leaves every row unrounded precisely so this can be
+    /// the only rounding between the shelf and the screen — a thousand-piece case rounded per row would
+    /// carry a thousand roundings into one headline. <c>SUM</c> over an all-unvalued group returns
+    /// <c>NULL</c>, which is nought grams valued rather than an absent figure.
+    /// </remarks>
+    private static decimal Fine(decimal? fineGrams) => ValuationMath.RoundFineGrams(fineGrams ?? 0m);
 
     /// <summary>The frontend paginates this 10 rows at a time, so 20 is two pages rather than one
     /// long scroll — enough to act on without turning the card into the full product list.</summary>
@@ -106,6 +132,10 @@ internal sealed class GetTenantReportQueryHandler(IApplicationDbContext dbContex
             .Where(p => p.State == ProductState.Active)
             .WhereIf(request.StoreId.HasValue, p => p.StoreId == request.StoreId!.Value);
 
+        // Every stock figure below is an aggregate over this one valuation — the rule lives there, not
+        // here, so no two cards on the page can count a piece differently.
+        var stock = StockValuation.Measure(baseQuery);
+
         // The rate's denominator has to be a window the shop actually traded in. A tenant whose first
         // product was stocked 71 days ago has not had 90 days of selling history, and dividing by 90
         // invents 19 empty days: every per-category rate lands ~20% low and every months-of-cover
@@ -146,25 +176,17 @@ internal sealed class GetTenantReportQueryHandler(IApplicationDbContext dbContex
         // `Count` inside a group into `COUNT(CASE WHEN … THEN 1 END)` — so asking for them together
         // costs one pass over the active set instead of three.
         //
-        // Incomplete is the products priced by gram whose record cannot put them in a weight total:
-        // a gross weight with no purity lands in no purity bucket, so counting only NULL weights
-        // would miss it. FixedCost is deliberately NOT in here — a watch has no metal by its nature
-        // and is stock, not a gap, and it is already counted beside this.
-        var counts = await baseQuery
+        // What counts as incomplete is `ValuedStock.Incomplete`'s business: it is the same question as
+        // "can this piece be valued at all", and answering it twice is how the two answers drift.
+        // FixedCost is deliberately not in there — a watch has no metal by its nature and is stock, not
+        // a gap, and it is already counted beside this.
+        var counts = await stock
             .GroupBy(_ => 1)
             .Select(g => new
             {
                 Total = g.Count(),
-                FixedCost = g.Count(p => p.PricingMode == PricingMode.FixedCost),
-                Incomplete = g.Count(p =>
-                    p.PricingMode == PricingMode.GramBased
-                    && (
-                        p.Purity == null
-                        || p.MetalType == null
-                        || p.GrossWeight == null
-                        || p.NetWeight == null
-                    )
-                ),
+                FixedCost = g.Count(x => x.PricingMode == PricingMode.FixedCost),
+                Incomplete = g.Count(x => x.Incomplete),
             })
             // A tenant with no active products produces no group at all, not a row of zeroes.
             .FirstOrDefaultAsync(cancellationToken);
@@ -173,14 +195,6 @@ internal sealed class GetTenantReportQueryHandler(IApplicationDbContext dbContex
         var totalFixedCostProducts = counts?.FixedCost ?? 0;
         var totalIncompleteProducts = counts?.Incomplete ?? 0;
 
-        // GramBased sub-queries by metal type
-        var goldGramBasedQuery = baseQuery.Where(p =>
-            p.PricingMode == PricingMode.GramBased && p.MetalType == MetalType.Gold && p.Purity != null
-        );
-        var silverGramBasedQuery = baseQuery.Where(p =>
-            p.PricingMode == PricingMode.GramBased && p.MetalType == MetalType.Silver && p.Purity != null
-        );
-
         // ============================================================
         // Purity Distributions
         // ============================================================
@@ -188,30 +202,31 @@ internal sealed class GetTenantReportQueryHandler(IApplicationDbContext dbContex
         // Both metals in one pass: the two aggregates were identical apart from the metal, which is
         // cheaper as a second group key than as a second scan of the same rows. Split back out in
         // memory — a handful of purity levels, so the split costs nothing.
-        var purityData = await baseQuery
-            .Where(p => p.PricingMode == PricingMode.GramBased && p.MetalType != null && p.Purity != null)
-            .GroupBy(p => new { p.MetalType, p.Purity })
+        var purityData = await stock
+            .Where(x => x.PricingMode == PricingMode.GramBased && x.MetalType != null && x.Purity != null)
+            .GroupBy(x => new { x.MetalType, x.Purity })
             .Select(g => new
             {
                 g.Key.MetalType,
-                Purity = g.Key.Purity,
+                g.Key.Purity,
                 ProductCount = g.Count(),
-                TotalWeight = g.Sum(p => p.NetWeight),
-                TotalGrossWeight = g.Sum(p => p.GrossWeight),
+                FineGold = g.Sum(x => x.FineGold),
+                FineSilver = g.Sum(x => x.FineSilver),
+                GrossGold = g.Sum(x => x.GrossGold),
+                GrossSilver = g.Sum(x => x.GrossSilver),
             })
             .ToListAsync(cancellationToken);
 
         var goldPurityData = purityData.Where(g => g.MetalType == MetalType.Gold).ToList();
         var silverPurityData = purityData.Where(g => g.MetalType == MetalType.Silver).ToList();
 
-        // Calculate pure metal grams in memory using KaratExtensions helper
         var goldPurityDistribution = goldPurityData
             .Select(g => new PurityDistributionDto
             {
                 Purity = (int)g.Purity!.Value,
                 ProductCount = g.ProductCount,
-                PureMetalGrams = Math.Round((g.TotalWeight ?? 0m) * g.Purity.Value.GetFineness(), 3),
-                GrossWeightGrams = g.TotalGrossWeight ?? 0m,
+                FineCostGrams = Fine(g.FineGold),
+                GrossWeightGrams = g.GrossGold ?? 0m,
             })
             .OrderBy(p => p.Purity)
             .ToList();
@@ -221,60 +236,40 @@ internal sealed class GetTenantReportQueryHandler(IApplicationDbContext dbContex
             {
                 Purity = (int)g.Purity!.Value,
                 ProductCount = g.ProductCount,
-                PureMetalGrams = Math.Round((g.TotalWeight ?? 0m) * g.Purity.Value.GetFineness(), 3),
-                GrossWeightGrams = g.TotalGrossWeight ?? 0m,
+                FineCostGrams = Fine(g.FineSilver),
+                GrossWeightGrams = g.GrossSilver ?? 0m,
             })
             .OrderBy(p => p.Purity)
             .ToList();
 
-        // Compute totals from raw purity data to avoid accumulated per-row rounding error
-        var totalPureGoldGrams = Math.Round(
-            goldPurityData.Sum(g => (g.TotalWeight ?? 0m) * g.Purity!.Value.GetFineness()),
-            3
-        );
-        var totalPureSilverGrams = Math.Round(
-            silverPurityData.Sum(g => (g.TotalWeight ?? 0m) * g.Purity!.Value.GetFineness()),
-            3
-        );
+        // Rounded from the raw per-piece sums rather than from the rows above, so the headline carries
+        // one rounding rather than one per purity level.
+        var totalFineCostGoldGrams = Fine(goldPurityData.Sum(g => g.FineGold));
+        var totalFineCostSilverGrams = Fine(silverPurityData.Sum(g => g.FineSilver));
 
-        var totalGrossGoldGrams = goldPurityData.Sum(g => g.TotalGrossWeight ?? 0m);
-        var totalGrossSilverGrams = silverPurityData.Sum(g => g.TotalGrossWeight ?? 0m);
+        var totalGrossGoldGrams = goldPurityData.Sum(g => g.GrossGold ?? 0m);
+        var totalGrossSilverGrams = silverPurityData.Sum(g => g.GrossSilver ?? 0m);
 
         // ============================================================
         // Category Distribution
         // ============================================================
 
-        // All products grouped by category for ProductCount (includes FixedCost and all metal types)
-        var allCategoryCounts = await baseQuery
-            .GroupBy(p => new { p.CategoryId, CategoryName = p.Category!.Name ?? string.Empty })
+        // Counts, gross and has in one grouped read. It used to be three — one joining Category for the
+        // names and counting every pricing mode, then one per metal for the weights — because the
+        // fineness multiplication happened in memory and the metals had to be kept apart to get there.
+        // Valued in SQL, one group answers all of it: the has columns exclude a fixed-cost piece by
+        // being null for it, without a predicate saying so.
+        var categoryData = await stock
+            .GroupBy(x => new { x.CategoryId, x.CategoryName })
             .Select(g => new
             {
                 g.Key.CategoryId,
                 g.Key.CategoryName,
                 ProductCount = g.Count(),
-            })
-            .ToListAsync(cancellationToken);
-
-        // Gold and silver gram data by (category, purity) — KaratFineness applied after ToListAsync
-        var categoryGoldData = await goldGramBasedQuery
-            .GroupBy(p => new { p.CategoryId, p.Purity })
-            .Select(g => new
-            {
-                g.Key.CategoryId,
-                g.Key.Purity,
-                TotalWeight = g.Sum(p => p.NetWeight),
-                TotalGrossWeight = g.Sum(p => p.GrossWeight),
-            })
-            .ToListAsync(cancellationToken);
-
-        var categorySilverData = await silverGramBasedQuery
-            .GroupBy(p => new { p.CategoryId, p.Purity })
-            .Select(g => new
-            {
-                g.Key.CategoryId,
-                g.Key.Purity,
-                TotalWeight = g.Sum(p => p.NetWeight),
-                TotalGrossWeight = g.Sum(p => p.GrossWeight),
+                FineGold = g.Sum(x => x.FineGold),
+                FineSilver = g.Sum(x => x.FineSilver),
+                GrossGold = g.Sum(x => x.GrossGold),
+                GrossSilver = g.Sum(x => x.GrossSilver),
             })
             .ToListAsync(cancellationToken);
 
@@ -293,44 +288,36 @@ internal sealed class GetTenantReportQueryHandler(IApplicationDbContext dbContex
 
         var saleCountByCategory = recentCategorySales.ToDictionary(x => x.CategoryId, x => x.SaleCount);
 
-        // Grouped once so each row costs four O(1) lookups instead of four scans of the whole list.
-        var goldByCategory = categoryGoldData.ToLookup(x => x.CategoryId);
-        var silverByCategory = categorySilverData.ToLookup(x => x.CategoryId);
-
         // A category that sold its last piece has no active product left, so it forms no group in
-        // `allCategoryCounts` — and it is the single row the supply table most needs, since an empty
+        // `categoryData` — and it is the single row the supply table most needs, since an empty
         // shelf against a live selling rate is zero months of cover. Folded back in from the sales
         // side with `ProductCount = 0`; without this the one category that has run out is the one the
         // dashboard cannot report.
-        var stockedCategoryIds = allCategoryCounts.Select(c => c.CategoryId).ToHashSet();
+        var stockedCategoryIds = categoryData.Select(c => c.CategoryId).ToHashSet();
 
-        var categoryDistribution = allCategoryCounts
-            .Select(c => (c.CategoryId, c.CategoryName, c.ProductCount))
+        var categoryDistribution = categoryData
+            .Select(c => new CategoryDistributionDto
+            {
+                CategoryId = c.CategoryId,
+                CategoryName = c.CategoryName,
+                ProductCount = c.ProductCount,
+                RecentSaleCount = saleCountByCategory.GetValueOrDefault(c.CategoryId),
+                FineCostGoldGrams = Fine(c.FineGold),
+                FineCostSilverGrams = Fine(c.FineSilver),
+                GrossGoldGrams = c.GrossGold ?? 0m,
+                GrossSilverGrams = c.GrossSilver ?? 0m,
+            })
             .Concat(
                 recentCategorySales
                     .Where(s => !stockedCategoryIds.Contains(s.CategoryId))
-                    .Select(s => (s.CategoryId, s.CategoryName, ProductCount: 0))
+                    .Select(s => new CategoryDistributionDto
+                    {
+                        CategoryId = s.CategoryId,
+                        CategoryName = s.CategoryName,
+                        ProductCount = 0,
+                        RecentSaleCount = s.SaleCount,
+                    })
             )
-            .Select(cat => new CategoryDistributionDto
-            {
-                CategoryId = cat.CategoryId,
-                CategoryName = cat.CategoryName,
-                ProductCount = cat.ProductCount,
-                RecentSaleCount = saleCountByCategory.GetValueOrDefault(cat.CategoryId),
-                PureGoldGrams = Math.Round(
-                    goldByCategory[cat.CategoryId]
-                        .Sum(x => (x.TotalWeight ?? 0m) * x.Purity!.Value.GetFineness()),
-                    3
-                ),
-                PureSilverGrams = Math.Round(
-                    silverByCategory[cat.CategoryId]
-                        .Sum(x => (x.TotalWeight ?? 0m) * x.Purity!.Value.GetFineness()),
-                    3
-                ),
-                GrossGoldGrams = goldByCategory[cat.CategoryId].Sum(x => x.TotalGrossWeight ?? 0m),
-                GrossSilverGrams = silverByCategory[cat.CategoryId]
-                    .Sum(x => x.TotalGrossWeight ?? 0m),
-            })
             .OrderByDescending(c => c.ProductCount)
             .ToList();
 
@@ -342,64 +329,33 @@ internal sealed class GetTenantReportQueryHandler(IApplicationDbContext dbContex
 
         if (!request.StoreId.HasValue)
         {
-            var allStoreCounts = await baseQuery
-                .GroupBy(p => new { p.StoreId, StoreName = p.Store!.Name ?? string.Empty })
+            // One grouped read, for the same reason the category block above is one.
+            var storeData = await stock
+                .GroupBy(x => new { x.StoreId, x.StoreName })
                 .Select(g => new
                 {
                     g.Key.StoreId,
                     g.Key.StoreName,
                     ProductCount = g.Count(),
+                    FineGold = g.Sum(x => x.FineGold),
+                    FineSilver = g.Sum(x => x.FineSilver),
+                    GrossGold = g.Sum(x => x.GrossGold),
+                    GrossSilver = g.Sum(x => x.GrossSilver),
                 })
                 .ToListAsync(cancellationToken);
-
-            var storeGoldData = await goldGramBasedQuery
-                .GroupBy(p => new { p.StoreId, p.Purity })
-                .Select(g => new
-                {
-                    g.Key.StoreId,
-                    g.Key.Purity,
-                    TotalWeight = g.Sum(p => p.NetWeight),
-                    TotalGrossWeight = g.Sum(p => p.GrossWeight),
-                })
-                .ToListAsync(cancellationToken);
-
-            var storeSilverData = await silverGramBasedQuery
-                .GroupBy(p => new { p.StoreId, p.Purity })
-                .Select(g => new
-                {
-                    g.Key.StoreId,
-                    g.Key.Purity,
-                    TotalWeight = g.Sum(p => p.NetWeight),
-                    TotalGrossWeight = g.Sum(p => p.GrossWeight),
-                })
-                .ToListAsync(cancellationToken);
-
-            // Same grouping as the category block above — one pass, then O(1) lookups per row.
-            var goldByStore = storeGoldData.ToLookup(x => x.StoreId);
-            var silverByStore = storeSilverData.ToLookup(x => x.StoreId);
 
             storeDistribution =
             [
-                .. allStoreCounts
-                    .Select(store => new StoreDistributionDto
+                .. storeData
+                    .Select(s => new StoreDistributionDto
                     {
-                        StoreId = store.StoreId,
-                        StoreName = store.StoreName,
-                        ProductCount = store.ProductCount,
-                        PureGoldGrams = Math.Round(
-                            goldByStore[store.StoreId]
-                                .Sum(x => (x.TotalWeight ?? 0m) * x.Purity!.Value.GetFineness()),
-                            3
-                        ),
-                        PureSilverGrams = Math.Round(
-                            silverByStore[store.StoreId]
-                                .Sum(x => (x.TotalWeight ?? 0m) * x.Purity!.Value.GetFineness()),
-                            3
-                        ),
-                        GrossGoldGrams = goldByStore[store.StoreId]
-                            .Sum(x => x.TotalGrossWeight ?? 0m),
-                        GrossSilverGrams = silverByStore[store.StoreId]
-                            .Sum(x => x.TotalGrossWeight ?? 0m),
+                        StoreId = s.StoreId,
+                        StoreName = s.StoreName,
+                        ProductCount = s.ProductCount,
+                        FineCostGoldGrams = Fine(s.FineGold),
+                        FineCostSilverGrams = Fine(s.FineSilver),
+                        GrossGoldGrams = s.GrossGold ?? 0m,
+                        GrossSilverGrams = s.GrossSilver ?? 0m,
                     })
                     .OrderByDescending(s => s.ProductCount),
             ];
@@ -423,58 +379,41 @@ internal sealed class GetTenantReportQueryHandler(IApplicationDbContext dbContex
         var lastBand = AgeBuckets.Length - 1;
 
 #pragma warning disable S3358 // EF LINQ expression trees require flat ternary chains
-        var agingData = await baseQuery
-            .Select(p => new
-            {
-                Bucket = p.Created >= bandEnd[0] ? 0
-                    : p.Created >= bandEnd[1] ? 1
-                    : p.Created >= bandEnd[2] ? 2
-                    : lastBand,
-                p.PricingMode,
-                p.MetalType,
-                p.Purity,
-                p.NetWeight,
-            })
-            // Grouped with purity still intact so the fineness multiplication happens in memory,
-            // exactly as every other weight total on this page does. At most four buckets × a
-            // handful of purities, so the extra rows cost nothing and the arithmetic stays in one
-            // place instead of being duplicated as a ten-branch CASE inside SQL.
-            .GroupBy(x => new
-            {
-                x.Bucket,
-                x.PricingMode,
-                x.MetalType,
-                x.Purity,
-            })
+        var agingData = await stock
+            .GroupBy(x =>
+                x.Created >= bandEnd[0] ? 0
+                : x.Created >= bandEnd[1] ? 1
+                : x.Created >= bandEnd[2] ? 2
+                : lastBand
+            )
             .Select(g => new
             {
-                g.Key.Bucket,
-                g.Key.PricingMode,
-                g.Key.MetalType,
-                g.Key.Purity,
+                Bucket = g.Key,
                 ProductCount = g.Count(),
-                TotalWeight = g.Sum(x => x.NetWeight),
+                FineGold = g.Sum(x => x.FineGold),
+                FineSilver = g.Sum(x => x.FineSilver),
             })
             .ToListAsync(cancellationToken);
 #pragma warning restore S3358
 
-        var agingByBucket = agingData.ToLookup(x => x.Bucket);
+        var agingByBucket = agingData.ToDictionary(x => x.Bucket);
 
         var stockAgeBuckets = AgeBuckets
-            .Select((bounds, index) =>
-            {
-                var rows = agingByBucket[index].Select(x => new WeighedGroup(x.PricingMode, x.MetalType, x.Purity, x.ProductCount, x.TotalWeight))
-                    .ToList();
-
-                return new StockAgeBucketDto
+            .Select(
+                (bounds, index) =>
                 {
-                    FromDays = bounds.From,
-                    ToDays = bounds.To,
-                    ProductCount = rows.Sum(x => x.ProductCount),
-                    PureGoldGrams = PureGrams(rows, MetalType.Gold),
-                    PureSilverGrams = PureGrams(rows, MetalType.Silver),
-                };
-            })
+                    agingByBucket.TryGetValue(index, out var band);
+
+                    return new StockAgeBucketDto
+                    {
+                        FromDays = bounds.From,
+                        ToDays = bounds.To,
+                        ProductCount = band?.ProductCount ?? 0,
+                        FineCostGoldGrams = Fine(band?.FineGold),
+                        FineCostSilverGrams = Fine(band?.FineSilver),
+                    };
+                }
+            )
             .ToList();
 
         // Age is deliberately not computed here — see StaleProductDto. Ordering by Created is the
@@ -510,8 +449,11 @@ internal sealed class GetTenantReportQueryHandler(IApplicationDbContext dbContex
             TimeSpan.Zero
         );
 
+        // Nominal, and it does not go through `StockValuation` — see PureGrams for why this one series
+        // is measured in physical metal while every stock figure above counts işçilik in.
+        //
         // Purity kept in the key so the fineness multiplication happens in memory, the same way every
-        // other weight total on this page does. Bounded by days × the handful of purities a tenant
+        // weight total on this page used to. Bounded by days × the handful of purities a tenant
         // actually stocks.
         var intakeData = await dbContext
             .Products.AsNoTracking()
@@ -543,13 +485,13 @@ internal sealed class GetTenantReportQueryHandler(IApplicationDbContext dbContex
             .GroupBy(x => new DateOnly(x.Year, x.Month, x.Day))
             .Select(day =>
             {
-                var rows = day.Select(x => new WeighedGroup(x.PricingMode, x.MetalType, x.Purity, x.ProductCount, x.TotalWeight))
+                var rows = day.Select(x => new WeighedGroup(x.PricingMode, x.MetalType, x.Purity, x.TotalWeight))
                     .ToList();
 
                 return new InventoryDayDto
                 {
                     Date = day.Key,
-                    ProductCount = rows.Sum(x => x.ProductCount),
+                    ProductCount = day.Sum(x => x.ProductCount),
                     PureGoldGrams = PureGrams(rows, MetalType.Gold),
                     PureSilverGrams = PureGrams(rows, MetalType.Silver),
                 };
@@ -565,8 +507,8 @@ internal sealed class GetTenantReportQueryHandler(IApplicationDbContext dbContex
             new TenantReportDto
             {
                 TotalProducts = totalProducts,
-                TotalPureGoldGrams = totalPureGoldGrams,
-                TotalPureSilverGrams = totalPureSilverGrams,
+                TotalFineCostGoldGrams = totalFineCostGoldGrams,
+                TotalFineCostSilverGrams = totalFineCostSilverGrams,
                 TotalFixedCostProducts = totalFixedCostProducts,
                 TotalGrossGoldGrams = totalGrossGoldGrams,
                 TotalGrossSilverGrams = totalGrossSilverGrams,

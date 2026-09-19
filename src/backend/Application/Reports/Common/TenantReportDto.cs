@@ -3,22 +3,47 @@ namespace KuyumSmart.Application.Reports.Common;
 /// <summary>
 /// Tenant report dashboard data containing product statistics and distributions.
 /// </summary>
+/// <remarks>
+/// <b>Every has figure here is the valuation has</b> — net weight × (milyem + işçilik), the figure a fiş
+/// counts a piece at — <b>except <see cref="DailyAdded"/></b>, which is nominal because it is plotted
+/// against the sales report's nominal daily series. The rule lives in <c>StockValuation</c>; why the one
+/// exception is an exception is written on <c>GetTenantReportQueryHandler.PureGrams</c>. This response is
+/// TenantAdmin/SuperAdmin only, which is what allows it to carry a figure with işçilik inside it — see
+/// <see cref="GetTenantReport.GetTenantReportQuery"/>.
+/// </remarks>
 public record TenantReportDto
 {
     /// <summary>Total number of active products (all pricing modes).</summary>
     public int TotalProducts { get; init; }
 
     /// <summary>
-    /// Total pure gold in grams — sum over all gold GramBased products.
-    /// Example: 14K 10gr product = 10 × 0.585 = 5.85gr pure gold.
+    /// Has altın the shop's gold stock counts for, in grams — the sum of every valued gold GramBased
+    /// product's own has.
     /// </summary>
-    public decimal TotalPureGoldGrams { get; init; }
+    /// <remarks>
+    /// <para><b>İşçilik is in it, and that is the shop's decision:</b> <i>"stoğumuzdaki ürünler için
+    /// işçilik, ürünün fiziksel hasıyla birlikte hareket eden yapıdadır — stoğumuzda ne kadar Has var
+    /// diye bakarken bu işçiliği de dahil edip görmek isteriz."</i> A 14K ring of 2,00 g carrying 272
+    /// milyem of labour counts for <c>(0,272 + 0,585) × 2,00 = 1,714</c> g, which is what a fiş will
+    /// count it at the day it leaves. Its 1,170 g of metal is a different question, answered by
+    /// <c>AssetsDto.PureGoldGrams</c> on the Varlıklarım screen.</para>
+    ///
+    /// <para><b>Short by whatever could not be valued.</b> A card missing a purity, a weight or an
+    /// işçilik contributes nothing rather than nought — see <see cref="TotalIncompleteProducts"/>, which
+    /// is the honest remainder and never an addend.</para>
+    /// </remarks>
+    public decimal TotalFineCostGoldGrams { get; init; }
 
     /// <summary>
-    /// Total pure silver in grams — sum over all silver GramBased products.
-    /// Example: 925 ayar 20gr product = 20 × 0.925 = 18.50gr pure silver.
+    /// Has gümüş the shop's silver stock counts for, in grams — the silver twin of
+    /// <see cref="TotalFineCostGoldGrams"/>, and never converted into it.
     /// </summary>
-    public decimal TotalPureSilverGrams { get; init; }
+    /// <remarks>
+    /// A 925 bracelet of 40 g with 120 milyem of labour counts for <c>(0,120 + 0,925) × 40 = 41,800</c> g
+    /// of has gümüş. No rate turns that into gold, and nothing on this response tries: a silver fiş
+    /// settles in has gümüş exactly as a gold one settles in has altın.
+    /// </remarks>
+    public decimal TotalFineCostSilverGrams { get; init; }
 
     /// <summary>
     /// Total gross (scale) weight in grams for gold — sum over all gold GramBased products.
@@ -33,15 +58,25 @@ public record TenantReportDto
 
     /// <summary>
     /// Number of active products whose own record is incomplete — priced by gram, and missing the
-    /// purity, metal or weight that would put them in a total.
+    /// purity, metal, weight or işçilik that would put them in a total.
     /// </summary>
     /// <remarks>
-    /// <b>A fault, and only a fault.</b> This used to count FixedCost products too, which put a watch
-    /// and a half-filled product record behind one apologetic sentence: the note read the same
+    /// <para><b>A fault, and only a fault.</b> This used to count FixedCost products too, which put a
+    /// watch and a half-filled product record behind one apologetic sentence: the note read the same
     /// whether the shop owned something that legitimately has no gold in it or had forgotten an ayar,
     /// and only one of those is worth walking to the shelf for. A watch is stock and says so through
     /// <see cref="TotalFixedCostProducts"/> and its own card; what is left here is a record somebody
-    /// has to finish.
+    /// has to finish.</para>
+    ///
+    /// <para><b>İşçilik joined the list when the has figures started spending it.</b> A gram-priced piece
+    /// with no milyem of labour on file has no valuation has at all — <c>ProductCost.PureGoldOf</c>
+    /// returns null for it — and counting it at its bare hallmark would report one row under a different
+    /// rule from every other row on the page. The validator requires an işçilik on every write, so this
+    /// only ever catches a row that predates it or arrived through an import.</para>
+    ///
+    /// <para><b>Never an addend.</b> These pieces hold real metal and contribute none of it; the count is
+    /// the remainder the totals are short by, exactly as <c>ShelfAssetsDto.IncompleteProductCount</c> is
+    /// on the Varlıklarım screen.</para>
     /// </remarks>
     public int TotalIncompleteProducts { get; init; }
 
@@ -103,14 +138,21 @@ public record TenantReportDto
 
     /// <summary>
     /// Stock taken in per day over the recent past, oldest first, <b>sparse</b> — only days
-    /// something was added.
+    /// something was added. <b>Nominal metal, unlike every other has figure on this record.</b>
     /// </summary>
     /// <remarks>
-    /// <b>Why this lives on the inventory report and not the sales one.</b> Taking stock in is an
+    /// <para><b>The one nominal series here, because of what it is drawn against.</b> The client plots it
+    /// opposite <see cref="SalesDayDto"/> in one "what came in against what went out" chart, and that
+    /// series measures metal that left the shop at its hallmark. Counted with işçilik on the intake side
+    /// only, a shop in perfect balance would read as filling up by its own labour bill every week — on
+    /// the chart whose whole job is to answer whether it is. See
+    /// <c>GetTenantReportQueryHandler.PureGrams</c>.</para>
+    ///
+    /// <para><b>Why this lives on the inventory report and not the sales one.</b> Taking stock in is an
     /// inventory event: <c>CreateProductCommand</c> drops <see cref="CacheTags.TenantReport"/> and
     /// deliberately not <see cref="CacheTags.SalesReport"/>. Putting the intake series on the sales
     /// response would have made every product a jeweler enters invalidate the sales report too —
-    /// exactly the cold-cache problem splitting those two tags exists to prevent.
+    /// exactly the cold-cache problem splitting those two tags exists to prevent.</para>
     ///
     /// <para>Counted on <c>Created</c> over all states, not just active stock: a piece added in
     /// March and sold in April was still taken in during March, and a series that erased it the day
@@ -132,8 +174,12 @@ public record StockAgeBucketDto
     public int? ToDays { get; init; }
 
     public int ProductCount { get; init; }
-    public decimal PureGoldGrams { get; init; }
-    public decimal PureSilverGrams { get; init; }
+
+    /// <inheritdoc cref="TenantReportDto.TotalFineCostGoldGrams"/>
+    public decimal FineCostGoldGrams { get; init; }
+
+    /// <inheritdoc cref="TenantReportDto.TotalFineCostSilverGrams"/>
+    public decimal FineCostSilverGrams { get; init; }
 }
 
 /// <summary>
@@ -171,8 +217,17 @@ public record PurityDistributionDto
     /// <summary>Number of products with this purity level.</summary>
     public int ProductCount { get; init; }
 
-    /// <summary>Total pure metal in grams for this purity level (NetWeight × fineness).</summary>
-    public decimal PureMetalGrams { get; init; }
+    /// <summary>
+    /// Has this purity level's stock counts for, in the metal of the list it came off —
+    /// <c>NetWeight × (fineness + işçilik)</c>, summed over the level's valued pieces.
+    /// </summary>
+    /// <remarks>
+    /// Named for the figure rather than for the metal, because the list already says which metal it is:
+    /// a row on <see cref="TenantReportDto.GoldPurityDistribution"/> is has altın and a row on
+    /// <see cref="TenantReportDto.SilverPurityDistribution"/> is has gümüş. See
+    /// <see cref="TenantReportDto.TotalFineCostGoldGrams"/> for what is in the figure and what is not.
+    /// </remarks>
+    public decimal FineCostGrams { get; init; }
 
     /// <summary>Total gross (scale) weight in grams for this purity level.</summary>
     public decimal GrossWeightGrams { get; init; }
@@ -208,11 +263,11 @@ public record CategoryDistributionDto
     /// </remarks>
     public int RecentSaleCount { get; init; }
 
-    /// <summary>Total pure gold in grams for this category.</summary>
-    public decimal PureGoldGrams { get; init; }
+    /// <inheritdoc cref="TenantReportDto.TotalFineCostGoldGrams"/>
+    public decimal FineCostGoldGrams { get; init; }
 
-    /// <summary>Total pure silver in grams for this category.</summary>
-    public decimal PureSilverGrams { get; init; }
+    /// <inheritdoc cref="TenantReportDto.TotalFineCostSilverGrams"/>
+    public decimal FineCostSilverGrams { get; init; }
 
     /// <summary>Total gross (scale) gold weight in grams for this category.</summary>
     public decimal GrossGoldGrams { get; init; }
@@ -235,11 +290,11 @@ public record StoreDistributionDto
     /// <summary>Number of products in this store (all pricing modes).</summary>
     public int ProductCount { get; init; }
 
-    /// <summary>Total pure gold in grams for this store.</summary>
-    public decimal PureGoldGrams { get; init; }
+    /// <inheritdoc cref="TenantReportDto.TotalFineCostGoldGrams"/>
+    public decimal FineCostGoldGrams { get; init; }
 
-    /// <summary>Total pure silver in grams for this store.</summary>
-    public decimal PureSilverGrams { get; init; }
+    /// <inheritdoc cref="TenantReportDto.TotalFineCostSilverGrams"/>
+    public decimal FineCostSilverGrams { get; init; }
 
     /// <summary>Total gross (scale) gold weight in grams for this store.</summary>
     public decimal GrossGoldGrams { get; init; }

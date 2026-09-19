@@ -124,7 +124,11 @@ internal sealed class GetAssetsQueryHandler(
             // every active product would be paid on every open.
             //
             // Grouped in SQL and multiplied in memory: the fineness table is a dictionary EF cannot
-            // translate. Same split, same reason, as GetTenantReportQuery.
+            // translate, and the hallmark is in the grouping key, so one multiplication per group answers
+            // for every row in it. The dashboard values each row in SQL instead (`StockValuation`) —
+            // it has to, because işçilik varies piece by piece and its figure spends it. This one does
+            // not: the shelf metal here is physics, and physics is the same for every 14K gram in the
+            // group.
             //
             // `FixedCostCurrency` joins the key because two currencies' costs do not add. It is null for
             // every gram-based piece, so it cannot split a hallmark — and the hallmark groups are folded
