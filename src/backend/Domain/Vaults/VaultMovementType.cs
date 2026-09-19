@@ -7,9 +7,11 @@ namespace KuyumSmart.Domain.Vaults;
 /// purchase too — the shop buying scrap is scrap in and cash out — so there is no separate purchase
 /// type to keep in step with it.
 ///
-/// <para>Value 6 is deliberately unused: it was a count adjustment, and a count no longer writes to
-/// the drawer — it records what was counted and the difference, and a real shortage is corrected by
-/// hand. Leaving the gap keeps every stored int meaning what it meant.</para>
+/// <para><b>Value 6 is reserved, not free.</b> It was a count adjustment, and a count no longer writes
+/// to the drawer — it records what was counted and the difference, and a real shortage is corrected by
+/// hand. Nothing stores 6 after the migration, and nothing ever will: reusing it would make the rows
+/// written before that change name something they were not, exactly as
+/// <see cref="VaultSourceKind.VaultCount"/> keeps its own number.</para>
 /// </remarks>
 public enum VaultMovementType
 {
@@ -27,6 +29,8 @@ public enum VaultMovementType
 
     /// <summary>Left for another drawer.</summary>
     TransferOut = 5,
+
+    // 6 was the count adjustment. Retired, and the number stays reserved — see the remarks above.
 
     /// <summary>Cash out for something the shop spent.</summary>
     Expense = 7,

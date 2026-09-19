@@ -13,8 +13,11 @@ namespace KuyumSmart.Domain.Valuables;
 /// (the shop's margin), a bar close to spot.</para>
 ///
 /// <para><b>The numbers are stored, so they are never reused or closed up.</b> A gap is a kind that
-/// no longer exists, and renumbering the ones after it would change what every persisted row
-/// means.</para>
+/// no longer exists, and renumbering the ones after it would change what every persisted row means.
+/// <b>5 is that gap</b>: it was <c>ScrapSilver</c>, retired whole with its milyem rows, its picker
+/// option and the copy that named it — see <see cref="SilverBar"/> for why there is no gümüş hurda.
+/// The number stays reserved, so nothing ever stores 5 again and no old row comes to mean something
+/// it was not.</para>
 /// </remarks>
 public enum ValuableKind
 {
@@ -29,6 +32,8 @@ public enum ValuableKind
 
     /// <summary>Gold bullion by weight (gram altın / külçe), held by karat. Quantity is grams.</summary>
     GoldBar = 4,
+
+    // 5 was ScrapSilver. Retired, and the number stays reserved — see the remarks above.
 
     /// <summary>
     /// Silver bullion by weight (gümüş külçe), held at 999. Quantity is grams.
