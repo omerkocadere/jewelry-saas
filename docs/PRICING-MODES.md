@@ -47,6 +47,12 @@ gram-based piece, or the cross-rate into the display currency for a fixed-cost o
 >
 > What a seller uses instead of the cost is the shop's latitude; see POS-SALES-SYSTEM.md.
 
+**Aggregated, this is the dashboard's "Has Altın".** `StockValuation` sums the same
+`(İşçilik + Milyem) × NetGram` over active stock for `GetTenantReportQuery` — mirrored into SQL and
+pinned against `ProductCost` piece for piece — which is allowed only because that endpoint is
+TenantAdmin/SuperAdmin. The Varlıklarım screen answers the other question, the metal actually in the
+case, at the nominal hallmark (`AssetsDto`); the two figures differ by the shop's labour and never sum.
+
 ---
 
 ## Domain Model

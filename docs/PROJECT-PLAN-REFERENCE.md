@@ -31,7 +31,8 @@ specialist docs — this file points, it does not restate them.
 | **Fineness mark (‰)** | Hallmark value in per-mille (`585`)                               |
 | **PricingMode**       | `GramBased` (metal-weight formula) or `FixedCost` (cost + margin) |
 | **ShortCode**         | Sqids-encoded URL-safe id for QR product links                    |
-| **Has / pure weight** | `NetWeight × fineness` — metal content, as against the scale reading |
+| **Pure / nominal weight** | `NetWeight × fineness` — the metal inside the piece, as against the scale reading |
+| **Valuation has**     | `NetWeight × (fineness + Workmanship)` — what a fiş counts the piece at (`ProductCost`) |
 
 ## Stack
 
@@ -140,9 +141,15 @@ Rules both hold to:
 
 - **Filter on `SoldAt`, never `State == Sold`** — trash and restore move `State` without clearing sale
   metadata, so a state filter erases last March's sale the day someone trashes that product.
-- **Two weight bases everywhere**: gross (scale reading) and pure (`NetWeight × fineness`), over the same
-  product set so rows reconcile with totals. Gross unrounded, pure rounded to 3.
-  `TotalWeightlessProducts` counts actives outside it.
+- **Two weight bases everywhere**: gross (scale reading, unrounded) and a metal figure rounded to 3, over
+  the same product set so rows reconcile with totals. **The two reports measure the metal differently, and
+  must.** The tenant report counts the case in the *valuation* has — `NetWeight × (fineness + Workmanship)`,
+  one rule in `StockValuation`, mirroring `ProductCost.PureGoldOf`/`PureSilverOf` in SQL so the dashboard
+  and a fiş count a piece identically (pinned by `StockValuationTests`). Everything else — the sales
+  report, the pulse series, `AssetsDto` — counts *physical* metal at the nominal hallmark. The tenant
+  report's own `DailyAdded` is nominal too, because the client plots it against the nominal sold series.
+  `TotalIncompleteProducts` counts the gram-priced actives that could not be valued at all (no metal,
+  ayar, weight or işçilik); they contribute nothing and are never an addend.
 - **24 buckets, 12 plotted** — the older 12 exist only as year-ago comparators. Every scalar total covers
   the displayed 12.
 - **Sums of days, never averages** — cells carry `SumDays` (`EF.Functions.DateDiffDay`) and divide once at
