@@ -1,7 +1,7 @@
 using KuyumSmart.Application.Valuables.Common;
 using KuyumSmart.Domain.Valuables;
 
-namespace KuyumSmart.Application.Valuables.CoinRates;
+namespace KuyumSmart.Application.Valuables.GetCoinRates;
 
 /// <summary>
 /// The shop's sarrafiye sheet — three has multipliers for every coin it trades.
@@ -18,10 +18,15 @@ namespace KuyumSmart.Application.Valuables.CoinRates;
 /// <para>Not cacheable, the same call as <c>GetValuationSettingsQuery</c>: it is read by one settings
 /// screen a few times a year, and a stale multiplier is a shop pricing coins against a number it
 /// thinks it changed.</para>
+///
+/// <para><b>The saved rows come through <see cref="TenantRateSheet"/>, never off the context.</b> The
+/// global tenant filter's null-tenant arm returns every shop's rows, which keyed by coin is a
+/// duplicate-key throw — see that class for the rule in full. TenantAdmin-only endpoints keep a null
+/// tenant out today; the sheet is what makes that a property of the read rather than of the route.</para>
 /// </remarks>
 public sealed record GetCoinRatesQuery : IQuery<IReadOnlyList<CoinRateDto>>, ITenantScoped;
 
-internal sealed class GetCoinRatesQueryHandler(IApplicationDbContext context)
+internal sealed class GetCoinRatesQueryHandler(IApplicationDbContext context, TenantRateSheet rateSheet)
     : IQueryHandler<GetCoinRatesQuery, IReadOnlyList<CoinRateDto>>
 {
     public async Task<Result<IReadOnlyList<CoinRateDto>>> Handle(
@@ -29,7 +34,7 @@ internal sealed class GetCoinRatesQueryHandler(IApplicationDbContext context)
         CancellationToken cancellationToken
     )
     {
-        var saved = await context.TenantCoinRates.AsNoTracking().ToDictionaryAsync(r => r.GoldCoinId, cancellationToken);
+        var saved = await rateSheet.CoinsAsync(cancellationToken);
 
         // Whole entities rather than a projection: the fallback rule is stated once, in ValuationRates,
         // and it takes the coin. Fourteen rows on a screen a shop opens a few times a year.

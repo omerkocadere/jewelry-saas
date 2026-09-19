@@ -526,8 +526,15 @@ carries on. `ExchangeRateErrors.GoldRateUnavailable`/`SilverRateUnavailable` (50
 a different door — sealing a fiş's own rate at completion, and sorting the product list by price; see
 `CompleteSaleDocumentCommand` and PRICING-MODES.md.
 
-> The tenant filter scopes `TenantScrapRates` and `TenantCoinRates` automatically. No handwritten
-> `TenantId` predicate belongs in this service.
+> **`TenantScrapRates` and `TenantCoinRates` are read through `TenantRateSheet`, never straight off the
+> context.** The global tenant filter is `CurrentTenantId == null || TenantId == CurrentTenantId`, and
+> that null arm is a SuperAdmin bypass returning *every* shop's rows — keyed by hallmark or by coin,
+> two configured shops make `ToDictionaryAsync` throw and one makes a document quietly measure its
+> metal against a stranger's milyem. The sheet writes the predicate out (the documented exception to
+> "never hand-write `WHERE TenantId = X`") and hands a request with no shop **no rows**, which falls
+> back to the hallmark and the catalog. Every reader goes through it: the board, this service and both
+> settings screens. The two `Save…` commands need tracked rows, so they repeat the predicate and refuse
+> a request with no shop outright.
 
 ### Where the rates come from in development
 

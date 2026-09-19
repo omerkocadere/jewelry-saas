@@ -1,6 +1,6 @@
 using KuyumSmart.Application.Common.Interfaces.Services;
 
-namespace KuyumSmart.Application.Valuables.CoinRates;
+namespace KuyumSmart.Application.Valuables.SaveCoinRates;
 
 /// <summary>
 /// Guards the three has multipliers a shop prices sarrafiye with.

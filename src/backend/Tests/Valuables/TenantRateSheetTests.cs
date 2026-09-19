@@ -1,6 +1,13 @@
+using KuyumSmart.Application.Common.Interfaces;
 using KuyumSmart.Application.Common.Interfaces.Authentication;
 using KuyumSmart.Application.Valuables.Common;
+using KuyumSmart.Application.Valuables.GetCoinRates;
+using KuyumSmart.Application.Valuables.SaveCoinRates;
+using KuyumSmart.Application.ValuationSettings.Common;
+using KuyumSmart.Application.ValuationSettings.GetSettings;
+using KuyumSmart.Application.ValuationSettings.SaveSettings;
 using KuyumSmart.Domain.Common;
+using KuyumSmart.Domain.Tenants;
 using KuyumSmart.Domain.Products;
 using KuyumSmart.Domain.Valuables;
 using KuyumSmart.Infrastructure.Services.Valuation;
@@ -41,6 +48,12 @@ public class TenantRateSheetTests(SqlServerFixture fixture)
     private const decimal TheirBuyFineness = 0.5000m;
 
     private const decimal HasAltinTry = 7_000m;
+
+    /// <summary>The çeyrek both shops book differently — and the catalog convention neither books at.</summary>
+    private const string CoinCode = "CEYREK_TEST";
+    private const decimal CatalogCoinHas = 1.605m;
+    private const decimal OurCoinHas = 1.610m;
+    private const decimal TheirCoinHas = 1.590m;
 
     [RequiresDockerFact]
     public async Task EachShopReadsItsOwnMilyem_AndOnlyItsOwn()
@@ -101,6 +114,118 @@ public class TenantRateSheetTests(SqlServerFixture fixture)
         Assert.Equal(Purity.GetFineness() * HasAltinTry, await QuotedGramPriceAsync(FakeCurrentUser.SuperAdmin()));
     }
 
+    // ── The settings screens, which edit the sheets the rest of this class reads ──────────────────
+
+    /// <summary>
+    /// The two settings screens read the shop that asked, and a request belonging to none falls back
+    /// to the hallmark and the catalog rather than reading a stranger's sheet.
+    /// </summary>
+    /// <remarks>
+    /// Both queries read the rows off <see cref="TenantRateSheet"/> for exactly this reason. Straight
+    /// off the context they leaned on the global filter, whose null-tenant arm is a bypass: keyed by
+    /// hallmark and by coin, two configured shops make <c>ToDictionaryAsync</c> throw, and one makes the
+    /// screen show a stranger's margins as the shop's own.
+    /// </remarks>
+    [RequiresDockerFact]
+    public async Task TheSettingsScreensRead_TheRequestsOwnShop_AndNoShopReadsTheConventions()
+    {
+        await SeedTwoShopsAsync();
+
+        Assert.Equal(OurPureFineness, await SavedFinenessAsync(FakeCurrentUser.OnTenant(Us)));
+        Assert.Equal(TheirPureFineness, await SavedFinenessAsync(FakeCurrentUser.OnTenant(TheOtherShop)));
+        Assert.Equal(Purity.GetFineness(), await SavedFinenessAsync(FakeCurrentUser.SuperAdmin()));
+
+        Assert.Equal(OurCoinHas, await SavedCoinHasAsync(FakeCurrentUser.OnTenant(Us)));
+        Assert.Equal(TheirCoinHas, await SavedCoinHasAsync(FakeCurrentUser.OnTenant(TheOtherShop)));
+        Assert.Equal(CatalogCoinHas, await SavedCoinHasAsync(FakeCurrentUser.SuperAdmin()));
+    }
+
+    /// <summary>A shop editing its own sheet leaves the shop next door's figures exactly as they were.</summary>
+    [RequiresDockerFact]
+    public async Task SavingOneShopsSheets_LeavesTheOtherShopsAlone()
+    {
+        await SeedTwoShopsAsync();
+
+        var us = FakeCurrentUser.OnTenant(Us);
+        await using var db = fixture.CreateContext(us);
+
+        Assert.True((await SaveScrapAsync(db, us, pureFineness: 0.5800m)).IsSuccess);
+        Assert.True((await SaveCoinAsync(db, us, pureGoldGrams: 1.6200m)).IsSuccess);
+
+        Assert.Equal(0.5800m, await SavedFinenessAsync(FakeCurrentUser.OnTenant(Us)));
+        Assert.Equal(1.6200m, await SavedCoinHasAsync(FakeCurrentUser.OnTenant(Us)));
+
+        Assert.Equal(TheirPureFineness, await SavedFinenessAsync(FakeCurrentUser.OnTenant(TheOtherShop)));
+        Assert.Equal(TheirCoinHas, await SavedCoinHasAsync(FakeCurrentUser.OnTenant(TheOtherShop)));
+    }
+
+    /// <summary>
+    /// <b>A save belonging to no shop is refused, not applied to whatever came back.</b>
+    /// </summary>
+    /// <remarks>
+    /// The write side cannot read through the sheet — it needs tracked rows — so it writes the same
+    /// predicate out and refuses a request with no tenant to write for. Left to the global filter the
+    /// load returned both shops' rows and threw on the duplicate key; a single other shop configured
+    /// and it would not have thrown at all, it would have overwritten that shop's sheet.
+    /// </remarks>
+    [RequiresDockerFact]
+    public async Task ASaveBelongingToNoShop_IsRefused_AndMovesNobodysFigures()
+    {
+        await SeedTwoShopsAsync();
+
+        var platformAdmin = FakeCurrentUser.SuperAdmin();
+        await using var db = fixture.CreateContext(platformAdmin);
+
+        var scrap = await SaveScrapAsync(db, platformAdmin, pureFineness: 0.4000m);
+        var coins = await SaveCoinAsync(db, platformAdmin, pureGoldGrams: 1.1000m);
+
+        Assert.Equal(TenantErrors.MissingContext, scrap.Error);
+        Assert.Equal(TenantErrors.MissingContext, coins.Error);
+
+        Assert.Equal(OurPureFineness, await SavedFinenessAsync(FakeCurrentUser.OnTenant(Us)));
+        Assert.Equal(TheirPureFineness, await SavedFinenessAsync(FakeCurrentUser.OnTenant(TheOtherShop)));
+        Assert.Equal(OurCoinHas, await SavedCoinHasAsync(FakeCurrentUser.OnTenant(Us)));
+        Assert.Equal(TheirCoinHas, await SavedCoinHasAsync(FakeCurrentUser.OnTenant(TheOtherShop)));
+    }
+
+    /// <summary>The has milyemi the scrap settings screen shows <paramref name="user"/>.</summary>
+    private async Task<decimal> SavedFinenessAsync(ICurrentUser user)
+    {
+        await using var db = fixture.CreateContext(user);
+        var handler = new GetValuationSettingsQueryHandler(new TenantRateSheet(db, user));
+
+        var settings = await handler.Handle(new GetValuationSettingsQuery(), CancellationToken.None);
+
+        return settings.Value.ScrapRates.Single(row => row.Purity == Purity).PureFineness;
+    }
+
+    /// <summary>The has çarpanı the sarrafiye settings screen shows <paramref name="user"/>.</summary>
+    private async Task<decimal> SavedCoinHasAsync(ICurrentUser user)
+    {
+        await using var db = fixture.CreateContext(user);
+        var handler = new GetCoinRatesQueryHandler(db, new TenantRateSheet(db, user));
+
+        var rates = await handler.Handle(new GetCoinRatesQuery(), CancellationToken.None);
+
+        return rates.Value.Single(row => row.Code == CoinCode).PureGoldGrams;
+    }
+
+    private static Task<Result> SaveScrapAsync(IApplicationDbContext db, ICurrentUser user, decimal pureFineness) =>
+        new SaveValuationSettingsCommandHandler(db, user).Handle(
+            new SaveValuationSettingsCommand([new ScrapRateDto(Purity, OurBuyFineness, Purity.GetFineness(), pureFineness)]),
+            CancellationToken.None
+        );
+
+    private async Task<Result> SaveCoinAsync(IApplicationDbContext db, ICurrentUser user, decimal pureGoldGrams)
+    {
+        var coinId = await CoinIdAsync();
+
+        return await new SaveCoinRatesCommandHandler(db, user).Handle(
+            new SaveCoinRatesCommand([new CoinRateDto(coinId, CoinCode, pureGoldGrams, pureGoldGrams, pureGoldGrams)]),
+            CancellationToken.None
+        );
+    }
+
     private async Task<decimal> PureFinenessAsync(ICurrentUser user)
     {
         await using var db = fixture.CreateContext(user);
@@ -144,6 +269,14 @@ public class TenantRateSheetTests(SqlServerFixture fixture)
         return quote.Value.UnitPrice;
     }
 
+    /// <summary>The seeded test coin's id — the catalog is global, so it is the same for both shops.</summary>
+    private async Task<int> CoinIdAsync()
+    {
+        await using var db = fixture.CreateContext();
+
+        return await db.GoldCoins.AsNoTracking().Where(coin => coin.Code == CoinCode).Select(coin => coin.Id).SingleAsync();
+    }
+
     /// <summary>Two shops, each counting and paying for 14K differently.</summary>
     /// <remarks>
     /// <para>Seeded through one context with <c>TenantId</c> stamped by hand. The fixture's tenant
@@ -169,6 +302,36 @@ public class TenantRateSheetTests(SqlServerFixture fixture)
             Scrap(TheOtherShop, TheirBuyFineness, TheirPureFineness)
         );
 
+        // One coin in the global catalog, and a shop-specific çarpan for each shop. Without the pair
+        // of rows "no shop reads no rows" would pass on an empty table and prove nothing about coins.
+        var coinId = await db
+            .GoldCoins.Where(coin => coin.Code == CoinCode)
+            .Select(coin => (int?)coin.Id)
+            .SingleOrDefaultAsync(CancellationToken.None);
+
+        if (coinId is null)
+        {
+            var coin = new GoldCoin
+            {
+                Code = CoinCode,
+                GramWeight = 1.7540m,
+                Fineness = 0.916m,
+                PureGoldGrams = CatalogCoinHas,
+                DisplayOrder = 900,
+            };
+
+            db.GoldCoins.Add(coin);
+            await db.SaveChangesAsync(CancellationToken.None);
+            coinId = coin.Id;
+        }
+
+        await db
+            .TenantCoinRates.IgnoreQueryFilters()
+            .Where(rate => rate.GoldCoinId == coinId)
+            .ExecuteDeleteAsync(CancellationToken.None);
+
+        db.TenantCoinRates.AddRange(Coin(Us, coinId.Value, OurCoinHas), Coin(TheOtherShop, coinId.Value, TheirCoinHas));
+
         await db.SaveChangesAsync(CancellationToken.None);
     }
 
@@ -180,5 +343,15 @@ public class TenantRateSheetTests(SqlServerFixture fixture)
             BuyFineness = buy,
             SellFineness = Purity.GetFineness(),
             PureFineness = pure,
+        };
+
+    private static TenantCoinRate Coin(int tenantId, int goldCoinId, decimal pureGoldGrams) =>
+        new()
+        {
+            TenantId = tenantId,
+            GoldCoinId = goldCoinId,
+            PureGoldGrams = pureGoldGrams,
+            BuyPureGoldGrams = pureGoldGrams,
+            SellPureGoldGrams = pureGoldGrams,
         };
 }

@@ -1,7 +1,7 @@
 using FluentValidation.TestHelper;
 using KuyumSmart.Application.Common.Interfaces.Services;
 using KuyumSmart.Domain.Common;
-using KuyumSmart.Application.Valuables.CoinRates;
+using KuyumSmart.Application.Valuables.SaveCoinRates;
 using KuyumSmart.Application.Valuables.Common;
 using KuyumSmart.Domain.Valuables;
 using KuyumSmart.Tests.TestSupport;

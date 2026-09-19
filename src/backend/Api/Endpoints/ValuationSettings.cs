@@ -1,4 +1,5 @@
-using KuyumSmart.Application.Valuables.CoinRates;
+using KuyumSmart.Application.Valuables.GetCoinRates;
+using KuyumSmart.Application.Valuables.SaveCoinRates;
 using KuyumSmart.Application.Valuables.Common;
 using KuyumSmart.Application.ValuationSettings.Common;
 using KuyumSmart.Application.ValuationSettings.GetSettings;
