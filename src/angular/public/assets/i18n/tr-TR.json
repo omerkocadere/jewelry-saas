@@ -1221,6 +1221,7 @@
   "productDetail.soldAt": "Satış Tarihi",
   "productDetail.soldBadge": "SATILDI",
   "productDetail.soldBy": "Satan",
+  "productDetail.soldFineValue": "Satılan Has",
   "productDetail.soldOnDocument": "Fişle çıktı",
   "productDetail.soldPrice": "Satış Fiyatı",
   "productDetail.store": "Mağaza",

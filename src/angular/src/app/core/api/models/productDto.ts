@@ -61,6 +61,8 @@ export interface ProductDto {
   tenantName?: string | null;
   /** @nullable */
   soldPrice?: number | null;
+  /** @nullable */
+  soldFineValue?: number | null;
   soldCurrencyCode?: null | DisplayCurrency;
   /** @nullable */
   soldAt?: string | null;

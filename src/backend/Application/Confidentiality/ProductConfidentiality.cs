@@ -20,9 +20,12 @@ namespace KuyumSmart.Application.Confidentiality;
 /// (store name, state, access warnings); it has never been the right test for money.</para>
 ///
 /// <para><b>A field is confidential if the cost can be rebuilt from it</b>, not only if it is named
-/// "cost". That is why the margin and the workmanship are on the list, and why anything added to
-/// <see cref="ProductBaseDto"/> that carries what the shop paid belongs here the same day — a test
-/// enumerates this set so a forgotten one fails rather than ships.</para>
+/// "cost". That is why the margin and the workmanship are on the list, and why
+/// <see cref="ProductBaseDto.SoldFineValue"/> — a has, by name — is on it too: it is
+/// <c>(işçilik + milyem) × net gram</c> sealed at the moment of sale, which divided by a weight and a
+/// hallmark the same card carries gives the işçilik straight back. Anything added to
+/// <see cref="ProductBaseDto"/> that carries what the shop paid belongs here the same day, and an
+/// allow-list test over that shape fails until somebody decides which list it is on.</para>
 ///
 /// <para>What replaces it for the seller is the shop's own negotiating latitude, on the POS where a
 /// customer cannot read it — see
@@ -54,6 +57,7 @@ public static class ProductConfidentiality
             return;
 
         dto.FineCost = null;
+        dto.SoldFineValue = null;
         dto.Workmanship = null;
         dto.ProfitMargin = null;
         dto.FixedCost = null;

@@ -125,10 +125,7 @@ internal sealed class ScanProductQueryHandler(
     /// Tenant-scoped lookup on CustomBarcode then product Code. Tenant isolation is enforced by the
     /// EF Core global query filter.
     /// </summary>
-    private async Task<Result<ProductDto>> LookupTenantScopedAsync(
-        string code,
-        CancellationToken cancellationToken
-    )
+    private async Task<Result<ProductDto>> LookupTenantScopedAsync(string code, CancellationToken cancellationToken)
     {
         if (!currentUser.IsAuthenticated)
             return Result.Failure<ProductDto>(ProductErrors.ScanRequiresAuthentication);
@@ -207,10 +204,12 @@ internal sealed class ScanProductQueryHandler(
         dto.SoldByUserId = null;
         dto.SoldByUserFullName = null;
 
-        // Belt and braces: the caller above never fills this for a non-owner. It is repeated here
-        // because this method is the one place a reader checks to learn what a stranger may see, and
-        // a field absent from it reads as a field that was considered and cleared.
+        // Belt and braces: the caller above never fills the first for a non-owner, and the cost gate
+        // has already taken the second — a stranger shows no cost, and the has a sale sealed is one.
+        // Both are repeated here because this method is the one place a reader checks to learn what a
+        // stranger may see, and a field absent from it reads as a field that was considered and cleared.
         dto.SoldOnDocument = null;
+        dto.SoldFineValue = null;
     }
 
     private List<string> GetOwnerWarnings(ProductDto dto)

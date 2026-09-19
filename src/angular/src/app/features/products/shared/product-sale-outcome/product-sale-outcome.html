@@ -9,7 +9,7 @@
   "TARTI AĞIRLIĞI" wraps in a 159px column.
 
   375 px first: every pair reads label-left / figure-right on one line, the densest honest shape a
-  phone has room for, and stands up into three columns from `sm:`. Each pair is one grid cell — loose
+  phone has room for, and stands up into columns from `sm:`. Each pair is one grid cell — loose
   `dt`/`dd` children in an odd-column grid split every pair across the wrap, and a label lands over
   the next pair's number.
 -->
@@ -40,13 +40,26 @@
     }
   </header>
 
-  <dl class="grid gap-x-4 gap-y-3 sm:grid-cols-3">
+  <!-- Two columns from `sm:` and four from `lg:`, not three: the sealed has made it four pairs, and a
+       3-column grid would leave one alone on a second row. At 375 px it is still one pair per line. -->
+  <dl class="grid gap-x-4 gap-y-3 sm:grid-cols-2 lg:grid-cols-4">
     <div class="flex items-baseline justify-between gap-2 sm:block">
       <dt class="text-muted-color mb-0 text-sm font-medium tracking-widest uppercase sm:mb-1.5">
         {{ t('productDetail.soldPrice') }}
       </dt>
       <dd class="text-color font-light tracking-wider tabular-nums">
         {{ product().soldPrice | settlement: product().soldCurrencyCode }}
+      </dd>
+    </div>
+
+    <!-- What this sale counted the piece at, sealed then and never recalculated. A dash where nothing
+         could value it: a card missing its ayar, gram or işçilik, or a sale older than the seal. -->
+    <div class="flex items-baseline justify-between gap-2 sm:block">
+      <dt class="text-muted-color mb-0 text-sm font-medium tracking-widest uppercase sm:mb-1.5">
+        {{ t('productDetail.soldFineValue') }}
+      </dt>
+      <dd class="text-color font-light tracking-wider tabular-nums">
+        {{ (product().soldFineValue | fine: soldFineUnit()) || '—' }}
       </dd>
     </div>
 

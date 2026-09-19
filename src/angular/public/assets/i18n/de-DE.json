@@ -1221,6 +1221,7 @@
   "productDetail.soldAt": "Verkaufsdatum",
   "productDetail.soldBadge": "VERKAUFT",
   "productDetail.soldBy": "Verkäufer",
+  "productDetail.soldFineValue": "Verkauftes Feingewicht",
   "productDetail.soldOnDocument": "Mit Beleg verkauft",
   "productDetail.soldPrice": "Verkaufspreis",
   "productDetail.store": "Geschäft",

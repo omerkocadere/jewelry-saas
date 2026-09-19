@@ -24,17 +24,55 @@ namespace KuyumSmart.Tests.Confidentiality;
 /// </remarks>
 public class ProductConfidentialityTests
 {
-    /// <summary>The reference ring: 14K, 2,00 g, 100 milyem of labour, a 30% margin.</summary>
+    /// <summary>
+    /// The reference ring: 14K, 2,00 g, 100 milyem of labour, a 30% margin — sold, at a has of its own.
+    /// </summary>
+    /// <remarks>
+    /// <b>Every member of <see cref="ProductBaseDto"/> carries something</b>, so a withheld one is
+    /// visibly gone rather than indistinguishable from a field nobody filled in — the promise
+    /// <see cref="ASeller_ReadsExactlyTheAllowedFieldsOnACard"/> rests on, and the same one
+    /// <c>EarningsConfidentialityTests</c>'s fixture makes. That includes the fields no real row holds
+    /// together, such as a fixed cost on a gram-based piece.
+    /// </remarks>
     private static ProductSummaryDto Ring() =>
         new()
         {
+            Id = 7,
+            Code = "YUZ-0001",
+            ProductName = "Tektaş Yüzük",
             PricingMode = PricingMode.GramBased,
             MetalType = MetalType.Gold,
             Purity = Karat.Karat14,
+            GrossWeight = 2.10m,
             NetWeight = 2.00m,
             Workmanship = 0.100m,
             ProfitMargin = 30m,
+            FixedCost = 45_000m,
+            FixedCostCurrency = DisplayCurrency.EUR,
+            CategoryId = 3,
+            CategoryCode = "YUZ",
+            CategoryName = "Yüzük",
+            State = ProductState.Sold,
+            IsPublic = true,
+            Price = 12_467m,
+            CurrencyCode = DisplayCurrency.TRY,
             FineCost = new ProductFineCostDto(SettlementUnit.PureGoldGram, Cost: 1.370m, Target: 1.781m),
+            ShortCode = "ab12c",
+            CustomBarcode = "9781234567897",
+            StoreId = 3,
+            StoreName = "Avcılar",
+            TenantName = "Goldman",
+            SoldPrice = 12_000m,
+            SoldFineValue = 1.370m,
+            SoldCurrencyCode = DisplayCurrency.TRY,
+            SoldAt = new DateTimeOffset(2026, 9, 15, 10, 0, 0, TimeSpan.Zero),
+            SoldByUserId = 4,
+            SoldByUserFullName = "Ayşe Yılmaz",
+            SoldByUserIsDeleted = true,
+            MeasurementValue = 17m,
+            CategoryMeasurementType = CategoryMeasurementType.Size,
+            CategoryMeasurementMin = 8m,
+            CategoryMeasurementMax = 30m,
         };
 
     [Fact]
@@ -45,10 +83,26 @@ public class ProductConfidentialityTests
         ProductConfidentiality.Redact(dto, showsCost: false);
 
         Assert.Null(dto.FineCost);
+        Assert.Null(dto.SoldFineValue);
         Assert.Null(dto.Workmanship);
         Assert.Null(dto.ProfitMargin);
         Assert.Null(dto.FixedCost);
         Assert.Null(dto.FixedCostCurrency);
+    }
+
+    [Fact]
+    public void TheHasASaleSealed_IsTheCostAndGoesWithIt()
+    {
+        // It is called a has and it is a cost: (işçilik + milyem) × net gram. The weight and the
+        // hallmark stay visible — they are on the label in the customer's hand — so leaving this would
+        // hand back the işçilik by one division, on every piece the seller has ever rung up.
+        var dto = Ring();
+
+        ProductConfidentiality.Redact(dto, showsCost: false);
+
+        Assert.Null(dto.SoldFineValue);
+        Assert.Equal(2.00m, dto.NetWeight);
+        Assert.Equal(Karat.Karat14, dto.Purity);
     }
 
     [Fact]
@@ -73,6 +127,7 @@ public class ProductConfidentialityTests
         ProductConfidentiality.Redact(dto, showsCost: true);
 
         Assert.Equal(new ProductFineCostDto(SettlementUnit.PureGoldGram, 1.370m, 1.781m), dto.FineCost);
+        Assert.Equal(1.370m, dto.SoldFineValue);
         Assert.Equal(0.100m, dto.Workmanship);
         Assert.Equal(30m, dto.ProfitMargin);
     }
@@ -93,43 +148,85 @@ public class ProductConfidentialityTests
         Assert.Equal(Karat.Karat14, dto.Purity);
     }
 
-    /// <summary>
-    /// Every money-bearing property on the DTO is either redacted or named here as deliberately left.
-    /// </summary>
+    /// <summary>What a seller reads off a product card, by name. Everything else on it is withheld.</summary>
     /// <remarks>
-    /// The one test that survives the next field. A property added to <see cref="ProductBaseDto"/>
-    /// that carries what the shop paid fails this until someone decides which list it belongs on —
-    /// which is the decision that was skipped three times already.
+    /// <para><b>An allow-list, not a list of suspicious names.</b> This used to match on "Cost",
+    /// "Margin", "Workmanship" and "Price", which let a cost through by being called something else —
+    /// and that is exactly how the next one arrived: <see cref="ProductBaseDto.SoldFineValue"/> is a
+    /// has. A member added to the card is now either named here, because somebody decided a seller may
+    /// read it, or withheld; one that is neither fails until somebody decides.</para>
+    ///
+    /// <para>The same shape <see cref="VisibleOnAssets"/> uses, for the same reason, and it reaches the
+    /// base rather than a leaf: <c>ProductSummaryDto</c>'s own members are the audit stamps and the
+    /// image, which carry no money.</para>
     /// </remarks>
-    [Fact]
-    public void EveryConfidentialLookingProperty_IsAccountedFor()
+    public static TheoryData<string[]> VisibleOnACard() =>
+        new()
+        {
+            new[]
+            {
+                // Identity and what the piece is — the label in the customer's hand says all of it.
+                nameof(ProductBaseDto.Id),
+                nameof(ProductBaseDto.Code),
+                nameof(ProductBaseDto.ProductName),
+                nameof(ProductBaseDto.PricingMode),
+                nameof(ProductBaseDto.MetalType),
+                nameof(ProductBaseDto.Purity),
+                nameof(ProductBaseDto.GrossWeight),
+                nameof(ProductBaseDto.NetWeight),
+                nameof(ProductBaseDto.MeasurementValue),
+                nameof(ProductBaseDto.CategoryMeasurementType),
+                nameof(ProductBaseDto.CategoryMeasurementMin),
+                nameof(ProductBaseDto.CategoryMeasurementMax),
+                nameof(ProductBaseDto.ShortCode),
+                nameof(ProductBaseDto.CustomBarcode),
+                // Where it lives and who owns it — the shop's own facts, which ownership decides.
+                nameof(ProductBaseDto.CategoryId),
+                nameof(ProductBaseDto.CategoryCode),
+                nameof(ProductBaseDto.CategoryName),
+                nameof(ProductBaseDto.StoreId),
+                nameof(ProductBaseDto.StoreName),
+                nameof(ProductBaseDto.TenantName),
+                nameof(ProductBaseDto.State),
+                nameof(ProductBaseDto.IsPublic),
+                // What the shop is asking. A seller who lost this could not ring the sale.
+                nameof(ProductBaseDto.Price),
+                nameof(ProductBaseDto.CurrencyCode),
+                // What it went out for, and who rang it. The seller was standing there.
+                nameof(ProductBaseDto.SoldPrice),
+                nameof(ProductBaseDto.SoldCurrencyCode),
+                nameof(ProductBaseDto.SoldAt),
+                nameof(ProductBaseDto.SoldByUserId),
+                nameof(ProductBaseDto.SoldByUserFullName),
+                nameof(ProductBaseDto.SoldByUserIsDeleted),
+            },
+        };
+
+    [Theory]
+    [MemberData(nameof(VisibleOnACard))]
+    public void ASeller_ReadsExactlyTheAllowedFieldsOnACard(string[] visible)
     {
-        // Left on purpose: what the shop is asking, and what the piece is made of.
-        HashSet<string> deliberatelyVisible =
-        [
-            nameof(ProductBaseDto.Price),
-            nameof(ProductBaseDto.CurrencyCode),
-            nameof(ProductBaseDto.SoldPrice),
-            nameof(ProductBaseDto.SoldCurrencyCode),
-        ];
+        var properties = typeof(ProductBaseDto).GetProperties(BindingFlags.Public | BindingFlags.Instance);
 
-        var dto = Ring();
-        ProductConfidentiality.Redact(dto, showsCost: false);
+        // The list names real members — a rename cannot leave a stale entry quietly allowing nothing.
+        Assert.Empty(visible.Except(properties.Select(p => p.Name)));
 
-        var unaccounted = typeof(ProductBaseDto)
-            .GetProperties(BindingFlags.Public | BindingFlags.Instance)
-            .Where(p =>
-                p.Name.Contains("Cost", StringComparison.Ordinal)
-                || p.Name.Contains("Margin", StringComparison.Ordinal)
-                || p.Name.Contains("Workmanship", StringComparison.Ordinal)
-                || p.Name.Contains("Price", StringComparison.Ordinal)
-            )
-            .Where(p => !deliberatelyVisible.Contains(p.Name))
-            .Where(p => p.GetValue(dto) is not null)
-            .Select(p => p.Name)
-            .ToList();
+        var original = Ring();
+        var redacted = Ring();
+        ProductConfidentiality.Redact(redacted, showsCost: false);
 
-        Assert.Empty(unaccounted);
+        // The fixture's own promise: every member says something, so a withheld one is visibly gone.
+        Assert.All(properties, p => Assert.True(Says(p.GetValue(original)), $"ProductBaseDto.{p.Name} was left empty"));
+
+        foreach (var property in properties)
+        {
+            var after = property.GetValue(redacted);
+
+            if (visible.Contains(property.Name))
+                Assert.True(Says(after), $"ProductBaseDto.{property.Name} was withheld from a seller");
+            else
+                Assert.False(Says(after), $"ProductBaseDto.{property.Name} reaches a seller");
+        }
     }
 
     // ── Varlıklarım ───────────────────────────────────────────────────────────

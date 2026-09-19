@@ -193,12 +193,30 @@ public abstract class ProductBaseDto : ISellerUserName
     public string? TenantName { get; set; }
 
     // ============================================================
-    // Sale metadata — populated only when State == Sold (via MarkAsSoldCommand).
+    // The sale stamp — populated only when State == Sold, by whichever door sold the piece.
     // Cleared back to null when the product reverts to Active via MarkAsAvailableCommand.
     // ============================================================
 
     /// <summary>Final sale price agreed at checkout. <c>null</c> until the product is sold.</summary>
     public decimal? SoldPrice { get; set; }
+
+    /// <summary>
+    /// The has this piece counted for when it left the shop, in the has of its own metal — sealed at
+    /// that moment and never recomputed. <c>null</c> until it is sold, and for a sale nothing could
+    /// value.
+    /// </summary>
+    /// <remarks>
+    /// <para><b>Not <see cref="FineCost"/>.</b> That figure is read off the card as it stands today and
+    /// is what the piece would cost if it were still on the shelf; this one is what its sale counted it
+    /// at. On a piece sold months ago whose işçilik has since been edited the two differ, and only this
+    /// one matches what the sales report and the fiş say.</para>
+    ///
+    /// <para><b>Confidential</b> — see <c>ProductConfidentiality</c>. It spends işçilik, which beside a
+    /// purity and a weight <i>is</i> the cost, so it is withheld exactly where <see cref="FineCost"/>
+    /// and <see cref="Workmanship"/> are. A seller who could read it on a sold card would have the cost
+    /// of every piece they had ever rung up.</para>
+    /// </remarks>
+    public decimal? SoldFineValue { get; set; }
 
     /// <summary>Currency in which <see cref="SoldPrice"/> is denominated. <c>null</c> until the product is sold.</summary>
     public DisplayCurrency? SoldCurrencyCode { get; set; }
