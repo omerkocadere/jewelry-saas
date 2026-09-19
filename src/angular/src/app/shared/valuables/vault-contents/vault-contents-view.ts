@@ -55,7 +55,10 @@ export interface VaultContentsView {
  * @param now The reader's current time — what "read today" is measured against.
  */
 export function vaultContentsView(vault: VaultSummaryDto, now: Date): VaultContentsView {
-  const rows = vault.holdings.map((holding) => ({ ...holding, unit: fineMetalUnit(holding.fineMetal) }));
+  const rows = vault.holdings.map((holding) => ({
+    ...holding,
+    unit: fineMetalUnit(holding.fineMetal),
+  }));
 
   // A drawer that holds silver gets the silver line whatever it came to — including zero, which is
   // what an unvalued bar leaves behind. Hiding the figure and warning that it is short would point at
@@ -68,7 +71,9 @@ export function vaultContentsView(vault: VaultSummaryDto, now: Date): VaultConte
     totalPureSilver: holdsSilver ? vault.totalPureSilver : null,
     shortTotals: [
       ...(vault.isTotalPureGoldComplete ? [] : (['vault.totalPureGold'] as const)),
-      ...(holdsSilver && !vault.isTotalPureSilverComplete ? (['vault.totalPureSilver'] as const) : []),
+      ...(holdsSilver && !vault.isTotalPureSilverComplete
+        ? (['vault.totalPureSilver'] as const)
+        : []),
     ],
     rates: vault.rates.map((rate) => ({ ...rate, timeFormat: timeFormatOf(rate.asOf, now) })),
     isEmpty: vault.holdings.length === 0,

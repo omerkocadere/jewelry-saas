@@ -232,9 +232,8 @@ first, a separate has gümüş total when the drawer holds silver, cash floating
 register** has no rate to be valued at — "kur yok" rather than a short figure presented as the whole
 drawer. Per register, because an unvalued sterling note shortens the drawer's gold and leaves its
 silver bars exactly right; one flag warned over both and was wrong about one of them every time. Open
-to every role: a drawer holds no shelf stock, so
-nothing here can be subtracted from anything to reach a workmanship, and no figure on this screen can
-rebuild a fiş's profit on its own.
+to every role: a drawer holds no shelf stock, so nothing here can be subtracted from anything to reach
+a workmanship, and no figure on this screen can rebuild a fiş's profit on its own.
 
 **`GET /api/Assets` (Varlıklarım) answers a different question** — physical stock across drawers *and*
 shelves together, in grams of fine metal, with no cost or valuation attached. It is the one place a

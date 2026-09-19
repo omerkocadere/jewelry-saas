@@ -36,6 +36,9 @@ public enum TenderKind
     /// <summary>Gold bullion by weight the customer brought in.</summary>
     GoldBar = 6,
 
+    // 7 was scrap silver, retired with the kind itself. Reserved, not free: stored rows and the
+    // deploy check that counts them still read 7 as that tender.
+
     /// <summary>Silver bullion by weight (gümüş külçe) the customer brought in.</summary>
     SilverBar = 8,
 }

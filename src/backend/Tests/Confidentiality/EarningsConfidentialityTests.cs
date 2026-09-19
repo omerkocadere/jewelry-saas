@@ -816,8 +816,17 @@ public class EarningsConfidentialityTests
     /// Whether a member carries a shape of ours — something with members of its own to govern, rather
     /// than a number, a word, a date or a register.
     /// </summary>
+    /// <remarks>
+    /// Both of our assemblies, not just Application: a DTO may hang a Domain value object off an
+    /// allow-listed member, and a walk that stopped at the assembly boundary would wave it through
+    /// unread — the same blind spot one assembly over that this theory exists to close.
+    /// </remarks>
     private static bool IsOneOfOurShapes(Type type) =>
-        !type.IsEnum && type.Assembly == typeof(EarningsConfidentiality).Assembly;
+        !type.IsEnum
+        && (
+            type.Assembly == typeof(EarningsConfidentiality).Assembly
+            || type.Assembly == typeof(SaleDocument).Assembly
+        );
 
     /// <summary>
     /// One shape as a seller receives it: what was built, and what came back through the gate.
