@@ -49,8 +49,9 @@ describe('vaultContentsView', () => {
     isActive: true,
     holdings: [lira, holding({})],
     totalPureGold: 8.311,
+    isTotalPureGoldComplete: true,
     totalPureSilver: 0,
-    isTotalComplete: true,
+    isTotalPureSilverComplete: true,
     rates: [],
     lastMovementAt: null,
     ...overrides,
@@ -78,11 +79,77 @@ describe('vaultContentsView', () => {
     expect(view.totalPureSilver).toBe(99.9);
   });
 
-  it('carries the totals and whether they are the whole drawer', () => {
-    const view = vaultContentsView(summary({ totalPureGold: 8.025, isTotalComplete: false }), now);
+  it('carries the totals as the server sent them', () => {
+    const view = vaultContentsView(summary({ totalPureGold: 8.025 }), now);
 
     expect(view.totalPureGold).toBe(8.025);
-    expect(view.isComplete).toBe(false);
+    expect(view.shortTotals).toEqual([]);
+  });
+
+  describe('a total a row was left out of', () => {
+    it('names the gold total and leaves the silver one alone', () => {
+      // Sterling nobody can value shortens the drawer's gold; the bar beside it is measured off its
+      // hallmark, so warning over the silver figure too would be warning over a figure that is whole.
+      const view = vaultContentsView(
+        summary({
+          holdings: [lira, silverBar],
+          isTotalPureGoldComplete: false,
+          totalPureSilver: 99.9,
+        }),
+        now,
+      );
+
+      expect(view.shortTotals).toEqual(['vault.totalPureGold']);
+    });
+
+    it('names the silver total and leaves the gold one alone', () => {
+      const view = vaultContentsView(
+        summary({
+          holdings: [lira, silverBar],
+          isTotalPureSilverComplete: false,
+          totalPureSilver: 0,
+        }),
+        now,
+      );
+
+      expect(view.shortTotals).toEqual(['vault.totalPureSilver']);
+    });
+
+    it('names both when neither register is whole', () => {
+      const view = vaultContentsView(
+        summary({
+          holdings: [lira, silverBar],
+          isTotalPureGoldComplete: false,
+          isTotalPureSilverComplete: false,
+        }),
+        now,
+      );
+
+      expect(view.shortTotals).toEqual(['vault.totalPureGold', 'vault.totalPureSilver']);
+    });
+
+    it('keeps the silver line for a drawer whose only bar could not be valued', () => {
+      // Zero is what an unvalued bar leaves behind, and a warning pointing at a line the card never
+      // drew points at nothing.
+      const view = vaultContentsView(
+        summary({
+          holdings: [silverBar],
+          totalPureSilver: 0,
+          isTotalPureSilverComplete: false,
+        }),
+        now,
+      );
+
+      expect(view.totalPureSilver).toBe(0);
+      expect(view.shortTotals).toEqual(['vault.totalPureSilver']);
+    });
+
+    it('says nothing about silver for a drawer that holds none', () => {
+      const view = vaultContentsView(summary({ isTotalPureSilverComplete: false }), now);
+
+      expect(view.totalPureSilver).toBeNull();
+      expect(view.shortTotals).toEqual([]);
+    });
   });
 
   it('says a drawer with no rows is empty', () => {

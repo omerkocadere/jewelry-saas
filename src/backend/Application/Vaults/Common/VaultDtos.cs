@@ -105,14 +105,22 @@ public sealed record VaultOptionDto(int Id, string Name, string? Code, VaultKind
 /// </param>
 /// <param name="TotalPureGold">
 /// The has altın of every valued gold row, cash included at today's rate. Only ever a sum of the rows
-/// above it — see <paramref name="IsTotalComplete"/> for when that is not the whole drawer.
+/// above it — see <paramref name="IsTotalPureGoldComplete"/> for when that is not every gold row.
+/// </param>
+/// <param name="IsTotalPureGoldComplete">
+/// False when a gold row has no <see cref="VaultHoldingDto.FineValue"/> — sterling the feed quotes no
+/// pair for, a coin the catalog no longer carries. The total then leaves that row out, and the screen
+/// must say so rather than present a short figure as the drawer's gold.
 /// </param>
 /// <param name="TotalPureSilver">
 /// The has gümüş of the silver rows, kept apart: silver is never converted into gold.
 /// </param>
-/// <param name="IsTotalComplete">
-/// False when any holding has no <see cref="VaultHoldingDto.FineValue"/>. The totals then leave that
-/// row out, and the screen must say so rather than present a short figure as the drawer.
+/// <param name="IsTotalPureSilverComplete">
+/// The same question for silver, answered on its own rows.
+/// <para><b>Per register, because one flag for both was a lie about one of them.</b> A drawer holding
+/// an unvalued sterling note and a 999 bar has a gold total that is short and a silver total that is
+/// exactly right; a single flag marked both, and a warning printed over a figure that is whole teaches
+/// the jeweler to disbelieve the one that is not.</para>
 /// </param>
 /// <param name="Rates">
 /// The has altın rates the drawer's cash was divided by, one per currency it holds and has a rate
@@ -128,8 +136,9 @@ public sealed record VaultSummaryDto(
     bool IsActive,
     IReadOnlyList<VaultHoldingDto> Holdings,
     decimal TotalPureGold,
+    bool IsTotalPureGoldComplete,
     decimal TotalPureSilver,
-    bool IsTotalComplete,
+    bool IsTotalPureSilverComplete,
     IReadOnlyList<PureGoldRateQuoteDto> Rates,
     DateTimeOffset? LastMovementAt
 );

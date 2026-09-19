@@ -86,6 +86,9 @@ internal static class VaultSummaryMapper
             .Select(h => Holding(h.Asset, h.Quantity, board))
             .ToList();
 
+        var gold = TotalOf(holdings, FineMetal.Gold);
+        var silver = TotalOf(holdings, FineMetal.Silver);
+
         return new VaultSummaryDto(
             vault.Id,
             vault.Name,
@@ -95,9 +98,10 @@ internal static class VaultSummaryMapper
             vault.Store?.Name,
             vault.IsActive,
             holdings,
-            TotalOf(holdings, FineMetal.Gold),
-            TotalOf(holdings, FineMetal.Silver),
-            holdings.TrueForAll(h => h.FineValue is not null),
+            gold.Total,
+            gold.IsComplete,
+            silver.Total,
+            silver.IsComplete,
             RatesOf(holdings, board),
             lastMovementAt
         );
@@ -125,11 +129,22 @@ internal static class VaultSummaryMapper
         kind == ValuableKind.SilverBar ? FineMetal.Silver : FineMetal.Gold;
 
     /// <summary>
-    /// The sum of the valued rows. Each row is already rounded, so the total is exactly the column
-    /// above it and a jeweler adding the rows by hand lands on the same figure.
+    /// One register's total, and whether it is every row of that register.
     /// </summary>
-    private static decimal TotalOf(List<VaultHoldingDto> holdings, FineMetal metal) =>
-        holdings.Where(h => h.FineMetal == metal).Sum(h => h.FineValue ?? 0m);
+    /// <remarks>
+    /// <para>The sum of the valued rows. Each row is already rounded, so the total is exactly the
+    /// column above it and a jeweler adding the rows by hand lands on the same figure.</para>
+    ///
+    /// <para>Completeness is asked of this register's rows alone. A sterling note nothing can value
+    /// shortens the drawer's gold and leaves its silver bars exactly right, and a card that marked
+    /// both short would be wrong about one of them.</para>
+    /// </remarks>
+    private static (decimal Total, bool IsComplete) TotalOf(List<VaultHoldingDto> holdings, FineMetal metal)
+    {
+        var rows = holdings.FindAll(h => h.FineMetal == metal);
+
+        return (rows.Sum(h => h.FineValue ?? 0m), rows.TrueForAll(h => h.FineValue is not null));
+    }
 
     /// <summary>The has altın rate each valued currency in the drawer was divided by.</summary>
     /// <remarks>

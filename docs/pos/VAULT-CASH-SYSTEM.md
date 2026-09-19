@@ -228,8 +228,11 @@ corrected has çarpanı fixes every drawer at once instead of only the rows writ
 
 The Kasa screen (`GetVaultSummaryQuery`, menu **Kasa**) reads every drawer this way: has altın total
 first, a separate has gümüş total when the drawer holds silver, cash floating with today's rate, and
-`IsTotalComplete = false` whenever a holding has no rate to be valued at — "kur yok" rather than a
-short figure presented as the whole drawer. Open to every role: a drawer holds no shelf stock, so
+`IsTotalPureGoldComplete` / `IsTotalPureSilverComplete` false whenever a holding **of that
+register** has no rate to be valued at — "kur yok" rather than a short figure presented as the whole
+drawer. Per register, because an unvalued sterling note shortens the drawer's gold and leaves its
+silver bars exactly right; one flag warned over both and was wrong about one of them every time. Open
+to every role: a drawer holds no shelf stock, so
 nothing here can be subtracted from anything to reach a workmanship, and no figure on this screen can
 rebuild a fiş's profit on its own.
 

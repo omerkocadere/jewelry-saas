@@ -2445,7 +2445,7 @@
   "vault.searchPlaceholder": "Nach Kassenname oder Code suchen",
   "vault.status": "Status",
   "vault.store": "Filiale",
-  "vault.totalIncomplete": "Summe unvollständig: ein Posten ohne Kurs ist nicht enthalten.",
+  "vault.totalIncomplete": "{{total}} unvollständig: ein Posten ohne Kurs ist nicht enthalten.",
   "vault.totalPureGold": "Feingold gesamt",
   "vault.totalPureSilver": "Feinsilber gesamt",
   "vault.vault": "Kasse",

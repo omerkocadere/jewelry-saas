@@ -2445,7 +2445,7 @@
   "vault.searchPlaceholder": "Search by vault name or code",
   "vault.status": "Status",
   "vault.store": "Store",
-  "vault.totalIncomplete": "Total incomplete: an item with no rate is left out.",
+  "vault.totalIncomplete": "{{total}} incomplete: an item with no rate is left out.",
   "vault.totalPureGold": "Total Fine Gold",
   "vault.totalPureSilver": "Total Fine Silver",
   "vault.vault": "Vault",

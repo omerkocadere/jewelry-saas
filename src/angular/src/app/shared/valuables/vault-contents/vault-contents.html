@@ -27,11 +27,12 @@
     }
   </dl>
 
-  <!-- A row the server could not value is left out of the total. Said here, beside the figure it
-       qualifies, so a short total is never read as the whole drawer. -->
-  @if (!contents.isComplete) {
+  <!-- A row the server could not value is left out of its own register's total. Named here, so a
+       short total is never read as the whole drawer — and so the figure that is whole carries no
+       warning: sterling nobody can value says nothing about the silver bars beside it. -->
+  @for (total of contents.shortTotals; track total) {
     <p-message severity="warn" size="small" variant="simple" icon="pi pi-exclamation-triangle">
-      {{ t('vault.totalIncomplete') }}
+      {{ t('vault.totalIncomplete', { total: t(total) }) }}
     </p-message>
   }
 

@@ -64,7 +64,7 @@ public class VaultSummaryValuationTests
 
         Assert.Equal(9.793m, summary.TotalPureGold);
         Assert.Equal(0m, summary.TotalPureSilver);
-        Assert.True(summary.IsTotalComplete);
+        Assert.True(summary.IsTotalPureGoldComplete);
         Assert.All(summary.Holdings, h => Assert.Equal(FineMetal.Gold, h.FineMetal));
     }
 
@@ -79,7 +79,8 @@ public class VaultSummaryValuationTests
 
         Assert.Equal(99.900m, summary.TotalPureSilver);
         Assert.Equal(8.025m, summary.TotalPureGold);
-        Assert.True(summary.IsTotalComplete);
+        Assert.True(summary.IsTotalPureGoldComplete);
+        Assert.True(summary.IsTotalPureSilverComplete);
     }
 
     /// <summary>
@@ -95,8 +96,34 @@ public class VaultSummaryValuationTests
         Assert.Null(gbp.FineValue);
         Assert.Equal(200m, gbp.Quantity);
 
-        Assert.False(summary.IsTotalComplete);
+        Assert.False(summary.IsTotalPureGoldComplete);
         Assert.Equal(8.025m, summary.TotalPureGold);
+    }
+
+    /// <summary>
+    /// A short total says so about its own register and nothing about the other one.
+    /// </summary>
+    /// <remarks>
+    /// <para>The sterling note is money, so it shortens the drawer's has altın; the 999 bar beside it
+    /// is measured off its hallmark, so the has gümüş total is exactly the drawer's silver. One flag
+    /// for both registers marked the silver short as well — a warning over a figure that is whole,
+    /// which is how a jeweler learns to ignore warnings.</para>
+    ///
+    /// <para><b>The mirror case has no route today</b>, and that is why the flag is per register rather
+    /// than derived: a silver row can only be a bar, and a bar counts at its hallmark with no rate in
+    /// the arithmetic, so nothing can leave it unvalued. The day a silver valuable needs a rate the
+    /// card is already right. The client pins both directions — <c>vault-contents-view.spec.ts</c>.</para>
+    /// </remarks>
+    [Fact]
+    public void AnUnvaluedGoldRow_LeavesTheSilverTotalWhole()
+    {
+        var summary = Summary((Ceyrek, 5m), (Sterling, 200m), (SilverBar, 100m));
+
+        Assert.False(summary.IsTotalPureGoldComplete);
+        Assert.Equal(8.025m, summary.TotalPureGold);
+
+        Assert.True(summary.IsTotalPureSilverComplete);
+        Assert.Equal(99.900m, summary.TotalPureSilver);
     }
 
     [Fact]
@@ -105,7 +132,7 @@ public class VaultSummaryValuationTests
         var summary = Summary((ValuableRef.Cash(SettlementUnit.EUR), 100m));
 
         Assert.Null(Assert.Single(summary.Holdings).FineValue);
-        Assert.False(summary.IsTotalComplete);
+        Assert.False(summary.IsTotalPureGoldComplete);
         Assert.Empty(summary.Rates);
     }
 
@@ -163,7 +190,8 @@ public class VaultSummaryValuationTests
 
         Assert.Empty(summary.Holdings);
         Assert.Equal(0m, summary.TotalPureGold);
-        Assert.True(summary.IsTotalComplete);
+        Assert.True(summary.IsTotalPureGoldComplete);
+        Assert.True(summary.IsTotalPureSilverComplete);
     }
 
     [Fact]

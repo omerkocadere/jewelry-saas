@@ -2445,7 +2445,7 @@
   "vault.searchPlaceholder": "Kasa adı veya kodu ara",
   "vault.status": "Durum",
   "vault.store": "Mağaza",
-  "vault.totalIncomplete": "Toplam eksik: kuru olmayan kalem hesaba katılmadı.",
+  "vault.totalIncomplete": "{{total}} eksik: kuru olmayan kalem hesaba katılmadı.",
   "vault.totalPureGold": "Has Altın Toplamı",
   "vault.totalPureSilver": "Has Gümüş Toplamı",
   "vault.vault": "Kasa",

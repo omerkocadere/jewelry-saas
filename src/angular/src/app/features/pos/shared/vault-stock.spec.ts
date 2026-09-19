@@ -29,8 +29,9 @@ describe('vault stock', () => {
     isActive: true,
     holdings,
     totalPureGold: 0,
+    isTotalPureGoldComplete: true,
     totalPureSilver: 0,
-    isTotalComplete: true,
+    isTotalPureSilverComplete: true,
     rates: [],
     lastMovementAt: null,
   });
