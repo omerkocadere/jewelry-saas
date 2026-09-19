@@ -20,6 +20,11 @@ export type ShareDimension = 'purity' | 'category' | 'store' | 'seller';
  * would divide two different substances into one percentage — which is why the purity branch drops
  * the other metal's list outright rather than summing both.
  *
+ * **Under a gram metric these are has-with-işçilik shares**, because that is what the inventory
+ * report now reports — see `StockValuation` on the server. The sales share they are compared against
+ * is weighted on physical metal instead; `stockAction`'s reason 4 says what that does and does not
+ * change.
+ *
  * Extracted from `SalesPanel` because `stockAction` bases every verdict it prints on these numbers,
  * and a verdict engine with a spec fed by a join without one pins only half the answer.
  */
