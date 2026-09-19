@@ -113,8 +113,8 @@ internal sealed class SalesCalendar
         return new()
         {
             ByCount = BuildSet(static r => r.SaleCount),
-            ByGold = BuildSet(static r => r.PureGoldGrams),
-            BySilver = BuildSet(static r => r.PureSilverGrams),
+            ByGold = BuildSet(static r => r.FineValueGoldGrams),
+            BySilver = BuildSet(static r => r.FineValueSilverGrams),
         };
 
         SalesRecordSetDto BuildSet(Func<SalesRecordDto, decimal> metric) =>
@@ -127,16 +127,18 @@ internal sealed class SalesCalendar
     }
 
     /// <summary>The sparse days summed into one candidate row per bucket, in no particular order.</summary>
-    private static List<SalesRecordDto> Bucket(IReadOnlyCollection<SalesDayDto> days, Func<DateOnly, DateOnly> bucketStart) =>
+    private static List<SalesRecordDto> Bucket(
+        IReadOnlyCollection<SalesDayDto> days,
+        Func<DateOnly, DateOnly> bucketStart
+    ) =>
         [
-            .. days
-                .GroupBy(d => bucketStart(d.Date))
+            .. days.GroupBy(d => bucketStart(d.Date))
                 .Select(bucket => new SalesRecordDto
                 {
                     Start = bucket.Key,
                     SaleCount = bucket.Sum(d => d.SaleCount),
-                    PureGoldGrams = Math.Round(bucket.Sum(d => d.PureGoldGrams), 3),
-                    PureSilverGrams = Math.Round(bucket.Sum(d => d.PureSilverGrams), 3),
+                    FineValueGoldGrams = FineTotal.Of(bucket.Sum(d => d.FineValueGoldGrams)),
+                    FineValueSilverGrams = FineTotal.Of(bucket.Sum(d => d.FineValueSilverGrams)),
                 }),
         ];
 

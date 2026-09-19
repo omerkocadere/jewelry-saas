@@ -12,8 +12,18 @@ public record SalesDayDto
 {
     public DateOnly Date { get; init; }
     public int SaleCount { get; init; }
-    public decimal PureGoldGrams { get; init; }
-    public decimal PureSilverGrams { get; init; }
+
+    /// <inheritdoc cref="SalesReportDto.TotalFineValueGoldGrams"/>
+    /// <remarks>
+    /// <b>The whole history, so further back than the twelve months
+    /// <see cref="SalesReportDto.UnvaluedSaleCount"/> covers.</b> The older the day, the likelier it is
+    /// that nothing sealed a has for what sold on it, and this series reports that day as quieter than
+    /// it was rather than as unvalued.
+    /// </remarks>
+    public decimal FineValueGoldGrams { get; init; }
+
+    /// <inheritdoc cref="FineValueGoldGrams"/>
+    public decimal FineValueSilverGrams { get; init; }
 }
 
 /// <summary>
@@ -32,8 +42,8 @@ public record SalesHourDto
     public int Hour { get; init; }
 
     public int SaleCount { get; init; }
-    public decimal PureGoldGrams { get; init; }
-    public decimal PureSilverGrams { get; init; }
+    public decimal FineValueGoldGrams { get; init; }
+    public decimal FineValueSilverGrams { get; init; }
 }
 
 /// <summary>The best single day, week or month on record, in one metric.</summary>
@@ -43,8 +53,8 @@ public record SalesRecordDto
     public DateOnly Start { get; init; }
 
     public int SaleCount { get; init; }
-    public decimal PureGoldGrams { get; init; }
-    public decimal PureSilverGrams { get; init; }
+    public decimal FineValueGoldGrams { get; init; }
+    public decimal FineValueSilverGrams { get; init; }
 }
 
 /// <summary>One metric's three records. Each is null until the shop has traded at all.</summary>
@@ -79,8 +89,8 @@ public record SalesRecordsDto
 public record PulseTotalsDto
 {
     public int SaleCount { get; init; }
-    public decimal PureGoldGrams { get; init; }
-    public decimal PureSilverGrams { get; init; }
+    public decimal FineValueGoldGrams { get; init; }
+    public decimal FineValueSilverGrams { get; init; }
 }
 
 /// <summary>
@@ -130,11 +140,26 @@ public record SalesPeriodStartsDto
 }
 
 /// <summary>One day's stock intake — the inventory-side mirror of <see cref="SalesDayDto"/>.</summary>
-/// <remarks>Sparse, for the same reason.</remarks>
+/// <remarks>
+/// <para>Sparse, for the same reason.</para>
+///
+/// <para><b>Nominal metal, and no longer the same substance as the series it is plotted against.</b>
+/// <see cref="SalesDayDto"/> now carries what a fiş sealed each sold piece at, işçilik in;
+/// <see cref="PureGoldGrams"/> here is still <c>net gram × milyem</c>. The intake side has no seal to
+/// read — nothing has valued a piece the shop has only just taken in — so the two cannot be made equal by
+/// reading a column, and counting labour into the intake side too is a decision about the chart rather
+/// than a rename. Until it is taken, the stock-flow chart's two bars differ by roughly the shop's labour
+/// rate on whatever it sold. Written on <c>TenantReportDto.DailyAdded</c> and on
+/// <c>GetTenantReportQueryHandler.PureGrams</c> as well.</para>
+/// </remarks>
 public record InventoryDayDto
 {
     public DateOnly Date { get; init; }
     public int ProductCount { get; init; }
+
+    /// <summary>Fine gold taken in, in grams at nominal fineness — <c>net gram × milyem</c>.</summary>
     public decimal PureGoldGrams { get; init; }
+
+    /// <inheritdoc cref="PureGoldGrams"/>
     public decimal PureSilverGrams { get; init; }
 }

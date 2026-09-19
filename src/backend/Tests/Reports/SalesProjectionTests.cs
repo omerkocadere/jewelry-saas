@@ -6,7 +6,8 @@ using Microsoft.EntityFrameworkCore;
 namespace KuyumSmart.Tests.Reports;
 
 /// <summary>
-/// Pins the pruning claim on <see cref="GetSalesReportQueryHandler.MeasuredSale"/>.
+/// Pins the pruning claim on <see cref="GetSalesReportQueryHandler.MeasuredSale"/>, and that the has a
+/// sale is measured in really comes off the fiş.
 /// </summary>
 /// <remarks>
 /// <para>Every aggregation on the sales report composes on one wide projection, which carries a
@@ -27,10 +28,10 @@ public class SalesProjectionTests
 {
     private static ApplicationDbContext CreateContext() => ModelOnlyContext.Create();
 
-    /// <summary>The daily grain: group by calendar day, sum the two weights.</summary>
+    /// <summary>The daily grain: group by calendar day, sum the two has figures.</summary>
     private static string DailySql(ApplicationDbContext db) =>
         GetSalesReportQueryHandler
-            .Measure(db.Products.AsNoTracking().Where(p => p.SoldAt != null))
+            .Measure(db.Products.AsNoTracking().Where(p => p.SoldAt != null), SoldFineValue.PerProduct(db))
             .GroupBy(x => new
             {
                 x.Year,
@@ -43,8 +44,8 @@ public class SalesProjectionTests
                 g.Key.Month,
                 g.Key.Day,
                 SaleCount = g.Count(),
-                PureGold = g.Sum(x => x.PureGold),
-                PureSilver = g.Sum(x => x.PureSilver),
+                FineGold = g.Sum(x => x.FineGold),
+                FineSilver = g.Sum(x => x.FineSilver),
             })
             .ToQueryString();
 
@@ -57,7 +58,11 @@ public class SalesProjectionTests
 
         Assert.DoesNotContain("Categories", sql, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("Stores", sql, StringComparison.OrdinalIgnoreCase);
-        Assert.DoesNotContain("JOIN", sql, StringComparison.OrdinalIgnoreCase);
+
+        // Two joins, and exactly two: the LEFT JOIN onto the sealed legs, and that subquery's own INNER
+        // JOIN through SaleDocuments — which is what scopes it to the tenant. A third would mean
+        // something the daily grain never reads has crept back in.
+        Assert.Equal(2, sql.Split("JOIN", StringSplitOptions.None).Length - 1);
     }
 
     [Fact]
@@ -69,15 +74,20 @@ public class SalesProjectionTests
     }
 
     [Fact]
-    public void DailyGrain_KeepsTheFinenessArithmeticItDoesRead()
+    public void DailyGrain_ReadsTheSealedHasOffTheFisAndSumsItOnTheServer()
     {
         using var db = CreateContext();
 
         var sql = DailySql(db);
 
         // The counterweight to the assertions above: they would also pass if the projection had been
-        // pruned into uselessness. The weights are what this query exists to sum.
+        // pruned into uselessness. This is the measure the whole report is denominated in, and the
+        // point of the change is that it is read rather than recomputed — so the fiş's own tables have
+        // to be in the query and the product's weight columns must not be doing the work.
         Assert.Contains("SUM(", sql, StringComparison.OrdinalIgnoreCase);
-        Assert.Contains("NetWeight", sql, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("FineValue", sql, StringComparison.Ordinal);
+        Assert.Contains("SaleDocumentItems", sql, StringComparison.Ordinal);
+        Assert.Contains("SaleDocuments", sql, StringComparison.Ordinal);
+        Assert.DoesNotContain("NetWeight", sql, StringComparison.Ordinal);
     }
 }

@@ -7,6 +7,11 @@ namespace KuyumSmart.Application.Reports.GetSalesReport;
 /// </summary>
 /// <param name="Id">Purity value, CategoryId, StoreId or UserId; null when the dimension has none.</param>
 /// <param name="Label">Server-supplied display text — see <see cref="SalesSeriesDto.Label"/>.</param>
+/// <param name="Gold">
+/// Summed has altın, straight out of SQL — <c>null</c> when nothing in the cell could be valued, which
+/// is nought grams valued and folded in as such below.
+/// </param>
+/// <param name="Silver"><inheritdoc cref="Gold"/></param>
 /// <param name="Days">Summed shelf life, never averaged — see <see cref="SalesWindow"/>.</param>
 internal sealed record SalesCrossTabCell(
     int Year,
@@ -14,8 +19,8 @@ internal sealed record SalesCrossTabCell(
     int? Id,
     string Label,
     int Count,
-    decimal Gold,
-    decimal Silver,
+    decimal? Gold,
+    decimal? Silver,
     long Days
 );
 
@@ -143,8 +148,8 @@ internal sealed class SalesWindow
         public void Add(int bucket, SalesCrossTabCell cell)
         {
             Counts[bucket] += cell.Count;
-            Gold[bucket] += cell.Gold;
-            Silver[bucket] += cell.Silver;
+            Gold[bucket] += cell.Gold ?? 0m;
+            Silver[bucket] += cell.Silver ?? 0m;
 
             // Newest snapshot wins, so a renamed seller shows the name they go by now.
             var stamp = (cell.Year * 12) + cell.Month;
@@ -158,8 +163,8 @@ internal sealed class SalesWindow
             if (IsDisplayed(bucket))
             {
                 RecentCount += cell.Count;
-                RecentGold += cell.Gold;
-                RecentSilver += cell.Silver;
+                RecentGold += cell.Gold ?? 0m;
+                RecentSilver += cell.Silver ?? 0m;
                 RecentDays += cell.Days;
             }
         }
@@ -171,12 +176,12 @@ internal sealed class SalesWindow
                 IsDeleted = Id.HasValue && deletedIds?.Contains(Id.Value) == true,
                 Label = Label,
                 TotalSaleCount = RecentCount,
-                TotalPureGoldGrams = Math.Round(RecentGold, 3),
-                TotalPureSilverGrams = Math.Round(RecentSilver, 3),
+                TotalFineValueGoldGrams = FineTotal.Of(RecentGold),
+                TotalFineValueSilverGrams = FineTotal.Of(RecentSilver),
                 AverageDaysToSell = RecentCount > 0 ? (double)RecentDays / RecentCount : null,
                 MonthlySaleCounts = [.. Counts],
-                MonthlyPureGoldGrams = [.. Gold.Select(v => Math.Round(v, 3))],
-                MonthlyPureSilverGrams = [.. Silver.Select(v => Math.Round(v, 3))],
+                MonthlyFineValueGoldGrams = [.. Gold.Select(v => FineTotal.Of(v))],
+                MonthlyFineValueSilverGrams = [.. Silver.Select(v => FineTotal.Of(v))],
             };
     }
 }

@@ -76,17 +76,6 @@ internal sealed class GetTenantReportQueryHandler(IApplicationDbContext dbContex
                 .Sum(x => (x.TotalWeight ?? 0m) * x.Purity!.Value.GetFineness())
         );
 
-    /// <summary>
-    /// The module's fine-gram precision, applied once to a sum of unrounded per-piece valuations.
-    /// </summary>
-    /// <remarks>
-    /// <b>Once, at the end.</b> <c>StockValuation</c> leaves every row unrounded precisely so this can be
-    /// the only rounding between the shelf and the screen — a thousand-piece case rounded per row would
-    /// carry a thousand roundings into one headline. <c>SUM</c> over an all-unvalued group returns
-    /// <c>NULL</c>, which is nought grams valued rather than an absent figure.
-    /// </remarks>
-    private static decimal Fine(decimal? fineGrams) => ValuationMath.RoundFineGrams(fineGrams ?? 0m);
-
     /// <summary>The frontend paginates this 10 rows at a time, so 20 is two pages rather than one
     /// long scroll — enough to act on without turning the card into the full product list.</summary>
     private const int OldestProductCount = 20;
@@ -228,7 +217,7 @@ internal sealed class GetTenantReportQueryHandler(IApplicationDbContext dbContex
             {
                 Purity = (int)g.Purity!.Value,
                 ProductCount = g.ProductCount,
-                FineCostGrams = Fine(g.FineGold),
+                FineCostGrams = FineTotal.Of(g.FineGold),
                 GrossWeightGrams = g.GrossGold ?? 0m,
             })
             .OrderBy(p => p.Purity)
@@ -239,7 +228,7 @@ internal sealed class GetTenantReportQueryHandler(IApplicationDbContext dbContex
             {
                 Purity = (int)g.Purity!.Value,
                 ProductCount = g.ProductCount,
-                FineCostGrams = Fine(g.FineSilver),
+                FineCostGrams = FineTotal.Of(g.FineSilver),
                 GrossWeightGrams = g.GrossSilver ?? 0m,
             })
             .OrderBy(p => p.Purity)
@@ -247,8 +236,8 @@ internal sealed class GetTenantReportQueryHandler(IApplicationDbContext dbContex
 
         // Rounded from the raw per-piece sums rather than from the rows above, so the headline carries
         // one rounding rather than one per purity level.
-        var totalFineCostGoldGrams = Fine(goldPurityData.Sum(g => g.FineGold));
-        var totalFineCostSilverGrams = Fine(silverPurityData.Sum(g => g.FineSilver));
+        var totalFineCostGoldGrams = FineTotal.Of(goldPurityData.Sum(g => g.FineGold));
+        var totalFineCostSilverGrams = FineTotal.Of(silverPurityData.Sum(g => g.FineSilver));
 
         var totalGrossGoldGrams = goldPurityData.Sum(g => g.GrossGold ?? 0m);
         var totalGrossSilverGrams = silverPurityData.Sum(g => g.GrossSilver ?? 0m);
@@ -305,8 +294,8 @@ internal sealed class GetTenantReportQueryHandler(IApplicationDbContext dbContex
                 CategoryName = c.CategoryName,
                 ProductCount = c.ProductCount,
                 RecentSaleCount = saleCountByCategory.GetValueOrDefault(c.CategoryId),
-                FineCostGoldGrams = Fine(c.FineGold),
-                FineCostSilverGrams = Fine(c.FineSilver),
+                FineCostGoldGrams = FineTotal.Of(c.FineGold),
+                FineCostSilverGrams = FineTotal.Of(c.FineSilver),
                 GrossGoldGrams = c.GrossGold ?? 0m,
                 GrossSilverGrams = c.GrossSilver ?? 0m,
             })
@@ -355,8 +344,8 @@ internal sealed class GetTenantReportQueryHandler(IApplicationDbContext dbContex
                         StoreId = s.StoreId,
                         StoreName = s.StoreName,
                         ProductCount = s.ProductCount,
-                        FineCostGoldGrams = Fine(s.FineGold),
-                        FineCostSilverGrams = Fine(s.FineSilver),
+                        FineCostGoldGrams = FineTotal.Of(s.FineGold),
+                        FineCostSilverGrams = FineTotal.Of(s.FineSilver),
                         GrossGoldGrams = s.GrossGold ?? 0m,
                         GrossSilverGrams = s.GrossSilver ?? 0m,
                     })
@@ -412,8 +401,8 @@ internal sealed class GetTenantReportQueryHandler(IApplicationDbContext dbContex
                         FromDays = bounds.From,
                         ToDays = bounds.To,
                         ProductCount = band?.ProductCount ?? 0,
-                        FineCostGoldGrams = Fine(band?.FineGold),
-                        FineCostSilverGrams = Fine(band?.FineSilver),
+                        FineCostGoldGrams = FineTotal.Of(band?.FineGold),
+                        FineCostSilverGrams = FineTotal.Of(band?.FineSilver),
                     };
                 }
             )
@@ -448,7 +437,10 @@ internal sealed class GetTenantReportQueryHandler(IApplicationDbContext dbContex
         // still taken in during March, and a series that erased it the day it sold could not be read
         // against the sales series drawn beside it.
         var intakeFrom = new DateTimeOffset(
-            DateOnly.FromDateTime(now.UtcDateTime).AddDays(-(ReportWindows.DailyDays - 1)).ToDateTime(TimeOnly.MinValue),
+            DateOnly
+                .FromDateTime(now.UtcDateTime)
+                .AddDays(-(ReportWindows.DailyDays - 1))
+                .ToDateTime(TimeOnly.MinValue),
             TimeSpan.Zero
         );
 
