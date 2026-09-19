@@ -64,13 +64,18 @@ internal static class AssetFold
     /// either metal figure — and it is never folded into <paramref name="balances"/>, which is what a
     /// person can open and count.
     /// </param>
+    /// <param name="board">
+    /// The request's valuation board — this shop's has çarpanı per coin and has milyemi per hallmark. Every
+    /// drawer figure below is measured against it, so a çeyrek counts here at exactly what a fiş counts it
+    /// at. See <see cref="VaultHoldings.Of"/>.
+    /// </param>
     public static AssetsDto Of(
         int? storeId,
         IReadOnlyCollection<VaultBalanceRow> balances,
         IReadOnlyCollection<BankAccountRow> bankAccounts,
         IReadOnlyCollection<VaultBalanceRow> bankBalances,
         IReadOnlyCollection<(ValuableRef Asset, decimal Quantity)> inTransit,
-        IReadOnlyDictionary<int, GoldCoin> coins,
+        ValuationBoard board,
         IReadOnlyCollection<ShelfGroup> shelf,
         IReadOnlyCollection<FixedCostGroup> fixedStock,
         int incompleteProducts
@@ -79,17 +84,17 @@ internal static class AssetFold
         // Cash contributes exactly nothing to either metal figure here, which is what makes the drawer
         // half the only one the shelf may be added to. A has total that converts cash at today's gold
         // rate must never reach this addition.
-        var drawers = VaultHoldings.Of([.. balances.Select(b => (b.Asset, b.Quantity))], coins);
-        var carried = VaultHoldings.Of(inTransit, coins);
+        var drawers = VaultHoldings.Of([.. balances.Select(b => (b.Asset, b.Quantity))], board);
+        var carried = VaultHoldings.Of(inTransit, board);
 
         var shelfGold = shelf.Where(g => g.Metal == MetalType.Gold).Sum(g => g.Fine ?? 0m);
         var shelfSilver = shelf.Where(g => g.Metal == MetalType.Silver).Sum(g => g.Fine ?? 0m);
 
         return new AssetsDto(
             storeId,
-            ValuationMath.RoundFineGrams(drawers.PureGoldGrams + carried.PureGoldGrams + shelfGold),
-            ValuationMath.RoundFineGrams(drawers.PureSilverGrams + carried.PureSilverGrams + shelfSilver),
-            Vault(drawers, carried, balances, inTransit, coins),
+            ValuationMath.RoundFineGrams(drawers.FineGoldGrams + carried.FineGoldGrams + shelfGold),
+            ValuationMath.RoundFineGrams(drawers.FineSilverGrams + carried.FineSilverGrams + shelfSilver),
+            Vault(drawers, carried, balances, inTransit, board),
             Bank(bankAccounts, bankBalances),
             new ShelfAssetsDto(
                 ValuationMath.RoundFineGrams(shelfGold),
@@ -115,16 +120,16 @@ internal static class AssetFold
 
     /// <summary>The drawers and the envelope, as metal and money kept apart.</summary>
     /// <remarks>
-    /// Folded through <see cref="VaultHoldings"/>, so the drawers and the envelope are measured by one
-    /// physical rule. Not the Kasa card's has figure, which values cash at today's rate — see
-    /// <see cref="VaultHoldings.Of"/>.
+    /// Folded through <see cref="VaultHoldings"/>, so the drawers and the envelope are measured by one rule
+    /// and by the same board a fiş uses. Not the Kasa card's has figure, which additionally values cash at
+    /// today's rate — see <see cref="VaultHoldings.Of"/>.
     /// </remarks>
     private static VaultAssetsDto Vault(
         VaultHoldings drawers,
         VaultHoldings carried,
         IReadOnlyCollection<VaultBalanceRow> balances,
         IReadOnlyCollection<(ValuableRef Asset, decimal Quantity)> inTransit,
-        IReadOnlyDictionary<int, GoldCoin> coins
+        ValuationBoard board
     )
     {
         // A row that reached zero is kept in the table so the history stays addressable; it is not
@@ -136,11 +141,11 @@ internal static class AssetFold
         return new VaultAssetsDto(
             // The drawers and the envelope together: both are the shop's, and the headline above adds
             // the shelf to exactly this figure.
-            ValuationMath.RoundFineGrams(drawers.PureGoldGrams + carried.PureGoldGrams),
-            ValuationMath.RoundFineGrams(drawers.PureSilverGrams + carried.PureSilverGrams),
+            ValuationMath.RoundFineGrams(drawers.FineGoldGrams + carried.FineGoldGrams),
+            ValuationMath.RoundFineGrams(drawers.FineSilverGrams + carried.FineSilverGrams),
             cash,
-            MetalRows(held, coins),
-            MetalRows(inTransit, coins)
+            MetalRows(held, board),
+            MetalRows(inTransit, board)
         );
     }
 
@@ -187,7 +192,7 @@ internal static class AssetFold
     /// </remarks>
     private static List<VaultAssetRowDto> MetalRows(
         IEnumerable<(ValuableRef Asset, decimal Quantity)> holdings,
-        IReadOnlyDictionary<int, GoldCoin> coins
+        ValuationBoard board
     ) =>
         [
             .. holdings
@@ -195,12 +200,24 @@ internal static class AssetFold
                 .Select(h => new VaultAssetRowDto(
                     ValuableRefDto.From(h.Asset),
                     h.Quantity,
-                    ValuationMath.RoundFineGrams(PureMetal.GoldOf(h.Asset, h.Quantity, coins)),
-                    ValuationMath.RoundFineGrams(PureMetal.SilverOf(h.Asset, h.Quantity))
+                    Fine(h, FineMetal.Gold, board),
+                    Fine(h, FineMetal.Silver, board)
                 ))
                 .OrderBy(r => r.Asset.Kind)
                 .ThenBy(r => r.Asset.AssetKey, StringComparer.Ordinal),
         ];
+
+    /// <summary>One row's has in <paramref name="metal"/>, or nought when it is made of the other one.</summary>
+    /// <remarks>
+    /// Asked per register rather than per row so the row and the total cannot disagree: both go through
+    /// <see cref="FineValuation.Of"/> on the same board. Nought rather than null for the other metal, as the
+    /// rows have always carried — a 925 bar moves the silver total alone, and <c>null</c> on these two
+    /// members would be indistinguishable from a coin the catalog dropped.
+    /// </remarks>
+    private static decimal Fine((ValuableRef Asset, decimal Quantity) held, FineMetal metal, ValuationBoard board) =>
+        FineValuation.MetalOf(held.Asset.Kind) == metal
+            ? ValuationMath.RoundFineGrams(FineValuation.Of(held.Asset, held.Quantity, metal, board).Fine ?? 0m)
+            : 0m;
 
     /// <summary>The shelf rows, at the precision they are read.</summary>
     /// <remarks>

@@ -3,6 +3,7 @@ using KuyumSmart.Application.BankAccounts.Common;
 using KuyumSmart.Application.Common.Interfaces.Services;
 using KuyumSmart.Application.Confidentiality;
 using KuyumSmart.Application.Products.Common;
+using KuyumSmart.Application.Valuables.Common;
 using KuyumSmart.Application.Vaults.Common;
 using KuyumSmart.Domain.Products;
 using KuyumSmart.Domain.Valuables;
@@ -24,13 +25,15 @@ namespace KuyumSmart.Application.Assets.GetAssets;
 /// shelves; nothing added them, and in a real shop the shelf is the larger half by a wide margin —
 /// thirty grams in the çekmece against two kilos on the racks.</para>
 ///
-/// <para><b>One has, both halves.</b> The drawers answer in physical metal and the shelves in the
-/// valuation has — <c>net gram × (milyem + işçilik)</c>, through <c>StockValuation</c> — because for a
-/// drawer's valuables those are the same figure and for a shelf piece they are not. The owner's ruling
-/// was that "Has Altın" means one thing wherever it is printed, and this screen used to print the shelves
-/// some 30-40% below the dashboard under that very heading. What is still refused is printing <i>both</i>
-/// figures for the same pieces: the difference is nothing but the shop's own labour, and a reader would
-/// subtract it as a loss. See <c>AssetsDto</c> for the whole list of sums this refuses.</para>
+/// <para><b>One has, both halves, and neither is the physics.</b> The shelves count each piece at
+/// <c>net gram × (milyem + işçilik)</c> through <c>StockValuation</c>; the drawers count every valuable at
+/// the shop's own has çarpanı and has milyemi through the request's <c>ValuationBoard</c>, which is what
+/// the Kasa card, a transfer and a fiş all use. The owner's ruling was that "Has Altın" means one thing
+/// wherever it is printed, and this screen used to disagree with every other one twice over — shelves at
+/// their bare hallmark, 30-40% under the dashboard, and drawers at the catalog's figures rather than the
+/// shop's. What is still refused is printing <i>both</i> a shelf piece's has and the metal inside it: the
+/// difference is nothing but the shop's own labour, and a reader would subtract it as a loss. See
+/// <c>AssetsDto</c> for the whole list of sums this refuses.</para>
 ///
 /// <para><b>Which makes the shelf half a cost, and gates it.</b> İşçilik beside a purity and a weight is
 /// what the piece cost, so the response goes through <c>ProductConfidentiality</c>: a caller without
@@ -51,11 +54,8 @@ namespace KuyumSmart.Application.Assets.GetAssets;
 /// </remarks>
 public sealed record GetAssetsQuery(int? StoreId = null) : IQuery<AssetsDto>, ITenantScoped;
 
-internal sealed class GetAssetsQueryHandler(
-    IApplicationDbContext context,
-    ICurrentUser currentUser,
-    IGoldCoinCatalog coinCatalog
-) : IQueryHandler<GetAssetsQuery, AssetsDto>
+internal sealed class GetAssetsQueryHandler(IApplicationDbContext context, ICurrentUser currentUser, Valuer valuer)
+    : IQueryHandler<GetAssetsQuery, AssetsDto>
 {
     public async Task<Result<AssetsDto>> Handle(GetAssetsQuery request, CancellationToken cancellationToken)
     {
@@ -114,7 +114,11 @@ internal sealed class GetAssetsQueryHandler(
         var carried = await InTransitTransfers.ReadAsync(context, reachableVaults, cancellationToken);
 
         // Sequential, never Task.WhenAll: IApplicationDbContext is scoped and not thread-safe.
-        var coins = await coinCatalog.AllAsync(cancellationToken);
+        //
+        // The same board the Kasa card, a transfer and a fiş are measured against — this shop's has çarpanı
+        // per coin and has milyemi per hallmark. Read once for the whole answer rather than per drawer row:
+        // two rows priced off two readings would not add up to the total printed over them.
+        var board = await valuer.BoardAsync(cancellationToken);
 
         // Nothing to show and nothing to ask for. A predicate that can never hold would still cost the
         // round trip; `shelfVisible` is a branch, so it reads as the condition it is.
@@ -214,7 +218,7 @@ internal sealed class GetAssetsQueryHandler(
                     bankAccounts,
                     bankBalances,
                     [.. carried.Select(c => (c.Asset, c.Quantity))],
-                    coins,
+                    board,
                     shelf,
                     fixedStock,
                     incomplete

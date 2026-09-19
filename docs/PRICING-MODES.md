@@ -51,9 +51,11 @@ gram-based piece, or the cross-rate into the display currency for a fixed-cost o
 `StockValuation` (`Application/Products/Common/`) sums the same `(İşçilik + Milyem) × NetGram` over
 active stock, mirrored into SQL and pinned against `ProductCost` piece for piece, and both readers
 compose on it: `GetTenantReportQuery` for the dashboard and `GetAssetsQuery` for the Varlıklarım
-screen's shelf half. A drawer's valuables need no second rule — hurda, sarrafiye, külçe and cash carry
-no işçilik, so their physical metal already *is* what a fiş counts them at — which is what lets
-Varlıklarım add its drawers to its shelves under one heading.
+screen's shelf half. A drawer's valuables carry no işçilik, so they need no second *rule* — but they do
+need the tenant's own figures, and Varlıklarım reads them off the request's `ValuationBoard`
+(`VaultHoldings.Of` → `FineValuation.Of`), the same board the Kasa card, a transfer and a fiş read: a
+çeyrek at the shop's has çarpanı, hurda at its has milyemi, a bar at its hallmark. Both halves therefore
+answer "what would a fiş count this at", which is what lets them be added under one heading.
 
 **Because it spends işçilik it is a cost, and every screen showing it is gated.** The dashboard is
 TenantAdmin/SuperAdmin at the endpoint; Varlıklarım routes its answer through

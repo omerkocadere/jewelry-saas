@@ -1,3 +1,5 @@
+using KuyumSmart.Domain.Common;
+using KuyumSmart.Domain.ExchangeRates;
 using KuyumSmart.Domain.Products;
 using KuyumSmart.Domain.Valuables;
 using KuyumSmart.Domain.Vaults;
@@ -5,66 +7,84 @@ using KuyumSmart.Domain.Vaults;
 namespace KuyumSmart.Tests.Vaults;
 
 /// <summary>
-/// Pins the one figure a drawer's contents <i>can</i> be totalled into: fine gold.
+/// Pins the one figure a drawer's contents <i>can</i> be totalled into: the has the shop counts them at.
 /// </summary>
 /// <remarks>
 /// <para>Five çeyrek, 28.25 g of 22K scrap and a 24K bar are three unrelated numbers until each is
-/// expressed as grams of fine metal. That total is the physical headline on Varlıklarım — so it has to
-/// be right, and it has to refuse to include things that are not gold.</para>
+/// expressed in has. That total is the drawer half of Varlıklarım — so it has to be right, it has to
+/// refuse to include things that are not gold, and it has to agree with what a fiş counted the same
+/// valuables at.</para>
+///
+/// <para><b>Which is why the board is the argument and the catalog is not.</b> The fixture's shop counts
+/// 22 ayar at 900 milyem where the metal assays to 916, and a çeyrek at 1,610 where the market settles it
+/// at 1,605 — so every figure below would come back different if this fold reached past the board to
+/// either default. That is the whole point: the Kasa card, a transfer and a fiş read those same two rows,
+/// and this screen used to read neither.</para>
 ///
 /// <para>Cash is never folded in. Lira and grams share no scale; a sum over both is a number in no
 /// unit at all, and one that looks entirely plausible on a phone.</para>
 /// </remarks>
 public class VaultHoldingsTests
 {
-    // Çeyrek ziynet: 1.7540 g at 916‰, counted at the 1,605 has the board settles it at.
-    private static readonly GoldCoin Ceyrek = new()
+    private const int CeyrekId = 3;
+
+    /// <summary>This shop's own figures — deliberately neither default.</summary>
+    private static readonly ValuationBoard Board = new()
     {
-        Id = 3,
-        Code = "CEYREK",
-        GramWeight = 1.7540m,
-        Fineness = 0.916m,
-        PureGoldGrams = 1.605m,
+        GoldRates = new Dictionary<DisplayCurrency, FineRate>(),
+        SilverRates = new Dictionary<DisplayCurrency, FineRate>(),
+        ScrapPureFineness = new Dictionary<Karat, decimal> { [Karat.Karat22] = 0.900m },
+        CoinPureGold = new Dictionary<int, decimal> { [CeyrekId] = 1.610m },
     };
 
-    private static readonly Dictionary<int, GoldCoin> Catalog = new() { [Ceyrek.Id] = Ceyrek };
-
     [Fact]
-    public void Scrap_ReducesToItsHallmarkFineness()
+    public void Scrap_ReducesToTheShopsOwnHasMilyemi()
     {
-        // 28.25 g of 22K is 25.877 g of fine gold whatever the shop paid for it — the buy margin is a
-        // pricing decision and has no business in a stock figure.
-        var holdings = VaultHoldings.Of([(ValuableRef.ScrapGold(Karat.Karat22), 28.25m)], Catalog);
+        // 28.25 g of 22K at this shop's 900 milyem is 25.425 g of has — not the 25.877 the metal assays
+        // to, and not the buy margin either, which is a pricing decision with no business in a stock
+        // figure. The spread between 900 and 916 is what the shop earns the moment the chain crosses the
+        // counter, and the fiş books exactly this side of it.
+        var holdings = VaultHoldings.Of([(ValuableRef.ScrapGold(Karat.Karat22), 28.25m)], Board);
 
-        Assert.Equal(25.877m, holdings.PureGoldGrams, precision: 3);
+        Assert.Equal(25.425m, holdings.FineGoldGrams, precision: 3);
     }
 
     [Fact]
-    public void Coins_ReduceByTheCatalogHas_NotByKarat()
+    public void Scrap_FallsBackToTheHallmark_WhenTheShopHasSetNoMilyem()
     {
-        // A çeyrek's identity is catalog data, and so is the has it counts for. Five of them is 8.025 g
-        // — the board's figure, not the 8.033 the metal assays to.
-        var holdings = VaultHoldings.Of([(ValuableRef.Coin(Ceyrek.Id), 5m)], Catalog);
+        // The board answers the hallmark for a purity nobody configured, so a shop that has set nothing
+        // counts its metal at what it is — it earns nothing, and it never trades at an accidental loss.
+        var holdings = VaultHoldings.Of([(ValuableRef.ScrapGold(Karat.Karat14), 10m)], Board);
 
-        Assert.Equal(8.025m, holdings.PureGoldGrams, precision: 3);
+        Assert.Equal(10m * Karat.Karat14.GetFineness(), holdings.FineGoldGrams, precision: 3);
+    }
+
+    [Fact]
+    public void Coins_ReduceByTheShopsOwnCarpan_NotByKarat()
+    {
+        // A çeyrek's has is a figure the shop sets: five at 1,610 is 8.050 g — not the catalog's 8.025,
+        // and not the 8.033 the metal assays to.
+        var holdings = VaultHoldings.Of([(ValuableRef.Coin(CeyrekId), 5m)], Board);
+
+        Assert.Equal(8.050m, holdings.FineGoldGrams, precision: 3);
     }
 
     [Fact]
     public void Cash_IsNeverFoldedIntoTheMetalTotal()
     {
         // The bug this test exists for: 12,400 lira quietly becoming 12,400 grams of gold.
-        var holdings = VaultHoldings.Of([(ValuableRef.Cash(SettlementUnit.TRY), 12_400m)], Catalog);
+        var holdings = VaultHoldings.Of([(ValuableRef.Cash(SettlementUnit.TRY), 12_400m)], Board);
 
-        Assert.Equal(0m, holdings.PureGoldGrams);
+        Assert.Equal(0m, holdings.FineGoldGrams);
     }
 
     [Fact]
     public void Silver_IsTotalledApartFromGold()
     {
-        var holdings = VaultHoldings.Of([(ValuableRef.SilverBar(Karat.Silver999), 100m)], Catalog);
+        var holdings = VaultHoldings.Of([(ValuableRef.SilverBar(Karat.Silver999), 100m)], Board);
 
-        Assert.Equal(0m, holdings.PureGoldGrams);
-        Assert.Equal(99.9m, holdings.PureSilverGrams, precision: 3);
+        Assert.Equal(0m, holdings.FineGoldGrams);
+        Assert.Equal(99.9m, holdings.FineSilverGrams, precision: 3);
     }
 
     [Fact]
@@ -73,14 +93,15 @@ public class VaultHoldingsTests
         // The drawer from the sales call: 5 çeyrek, 28.25 g of 22K scrap, 12,400 TL.
         (ValuableRef Asset, decimal Quantity)[] drawer =
         [
-            (ValuableRef.Coin(Ceyrek.Id), 5m),
+            (ValuableRef.Coin(CeyrekId), 5m),
             (ValuableRef.ScrapGold(Karat.Karat22), 28.25m),
             (ValuableRef.Cash(SettlementUnit.TRY), 12_400m),
         ];
 
-        var holdings = VaultHoldings.Of(drawer, Catalog);
+        var holdings = VaultHoldings.Of(drawer, Board);
 
-        Assert.Equal(33.902m, holdings.PureGoldGrams, precision: 3);
+        // 5 × 1,610 + 28,25 × 0,900 = 8,050 + 25,425.
+        Assert.Equal(33.475m, holdings.FineGoldGrams, precision: 3);
         Assert.Equal(12_400m, holdings.Cash[SettlementUnit.TRY]);
     }
 
@@ -94,28 +115,29 @@ public class VaultHoldingsTests
             (ValuableRef.Cash(SettlementUnit.USD), 300m),
         ];
 
-        var holdings = VaultHoldings.Of(drawer, Catalog);
+        var holdings = VaultHoldings.Of(drawer, Board);
 
         Assert.Equal(12_400m, holdings.Cash[SettlementUnit.TRY]);
         Assert.Equal(300m, holdings.Cash[SettlementUnit.USD]);
     }
 
     [Fact]
-    public void ACoinMissingFromTheCatalog_ContributesNothingRatherThanGuessing()
+    public void ACoinMissingFromTheBoard_ContributesNothingRatherThanGuessing()
     {
         // A retired or mis-seeded coin must not be silently valued at some default weight — that would
-        // put a wrong number under the one figure the jeweler reads first.
-        var holdings = VaultHoldings.Of([(ValuableRef.Coin(goldCoinId: 999), 5m)], Catalog);
+        // put a wrong number under the one figure the jeweler reads first. `FineValuation` answers
+        // Unvalued for it, and an unvalued row adds nothing.
+        var holdings = VaultHoldings.Of([(ValuableRef.Coin(goldCoinId: 999), 5m)], Board);
 
-        Assert.Equal(0m, holdings.PureGoldGrams);
+        Assert.Equal(0m, holdings.FineGoldGrams);
     }
 
     [Fact]
     public void AnEmptyDrawer_TotalsZero()
     {
-        var holdings = VaultHoldings.Of([], Catalog);
+        var holdings = VaultHoldings.Of([], Board);
 
-        Assert.Equal(0m, holdings.PureGoldGrams);
+        Assert.Equal(0m, holdings.FineGoldGrams);
         Assert.Empty(holdings.Cash);
     }
 }

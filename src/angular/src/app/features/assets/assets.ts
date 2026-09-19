@@ -26,11 +26,11 @@ import { VaultAssets, vaultIsEmpty } from './vault-assets/vault-assets';
  * margin — thirty grams in the çekmece against two kilos on the racks — so a jeweler reading either
  * one was reading a fraction and had no way to know it.</p>
  *
- * <p><b>One has, on this screen and on the dashboard.</b> A shelf piece counts for net gram × (ayar +
- * işçilik) — what a fiş counts it at — and a drawer's hurda, sarrafiye and külçe carry no işçilik, so
- * their physical metal already <i>is</i> their fiş figure. That is what lets the two halves be added
- * under one heading, and it is the owner's ruling: this screen used to count its shelves in physical
- * metal and print a figure 30-40% under the dashboard's, both labelled "Has Altın".</p>
+ * <p><b>One has, on this screen and on every other.</b> A shelf piece counts for net gram × (ayar +
+ * işçilik) and a drawer's valuables count at the shop's own has çarpanı and has milyemi — both of which
+ * are what a fiş counts them at, which is what lets the two halves be added under one heading. That is
+ * the owner's ruling, and this screen used to disagree twice: shelves at their bare hallmark, 30-40%
+ * under the dashboard, and drawers at the catalog's figures rather than the shop's.</p>
  *
  * <p><b>What is still never printed is both figures for the same pieces.</b> The ring in the fixture
  * counts 5,131 has and holds 4,626: the difference is not a loss, it is the shop's own labour, and side

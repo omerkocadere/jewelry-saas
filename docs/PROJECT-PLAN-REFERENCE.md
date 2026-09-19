@@ -151,8 +151,9 @@ Rules both hold to:
   (`SalesReportQueryTests`). A shelf piece therefore counts the same before and after it sells.
   `DailyAdded` reads `StockValuation` as well — the stock-flow chart draws it against the sold series, so
   the two bars in a pair have to be the same substance, pinned by `StockFlowPairingTests` (a shop that
-  takes in what it sells reads flat). `AssetsDto` reads it for its shelves; its drawer half is still the
-  catalog's own figures.
+  takes in what it sells reads flat). `AssetsDto` reads it for its shelves and the request's own
+  `ValuationBoard` for its drawers — the tenant's has çarpanı per coin and has milyemi per hallmark, which
+  is what the Kasa card, a transfer and a fiş read.
 - **Both reports state what they could not value, and never sum it as nought.**
   `TotalIncompleteProducts` counts the gram-priced actives with no metal, ayar, weight or işçilik on file;
   `UnvaluedSaleCount` counts the metal sales nothing sealed a has for — a sale predating the rule, one rung

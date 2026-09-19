@@ -146,16 +146,16 @@ public class ProductConfidentialityTests
             FineGoldGrams: 86.820m,
             FineSilverGrams: 209.000m,
             Vault: new VaultAssetsDto(
-                PureGoldGrams: 18.320m,
-                PureSilverGrams: 0m,
+                FineGoldGrams: 18.320m,
+                FineSilverGrams: 0m,
                 Cash: [new CashBalanceDto(SettlementUnit.TRY, 120_000m)],
                 Rows:
                 [
                     new VaultAssetRowDto(
                         ValuableRefDto.From(ValuableRef.ScrapGold(Karat.Karat22)),
                         Quantity: 20m,
-                        PureGoldGrams: 18.320m,
-                        PureSilverGrams: 0m
+                        FineGoldGrams: 18.320m,
+                        FineSilverGrams: 0m
                     ),
                 ],
                 InTransit:
@@ -163,8 +163,8 @@ public class ProductConfidentialityTests
                     new VaultAssetRowDto(
                         ValuableRefDto.From(ValuableRef.ScrapGold(Karat.Karat14)),
                         Quantity: 5m,
-                        PureGoldGrams: 2.925m,
-                        PureSilverGrams: 0m
+                        FineGoldGrams: 2.925m,
+                        FineSilverGrams: 0m
                     ),
                 ]
             ),
@@ -224,9 +224,9 @@ public class ProductConfidentialityTests
 
         // The drawers are whole: hurda, sarrafiye, külçe and cash carry no labour, so there is no cost
         // in them to withhold — spec §1.6, and the reason the Kasa screen shows has to every role.
-        Assert.Equal(18.320m, assets.Vault.PureGoldGrams);
-        Assert.Equal(18.320m, Assert.Single(assets.Vault.Rows).PureGoldGrams);
-        Assert.Equal(2.925m, Assert.Single(assets.Vault.InTransit).PureGoldGrams);
+        Assert.Equal(18.320m, assets.Vault.FineGoldGrams);
+        Assert.Equal(18.320m, Assert.Single(assets.Vault.Rows).FineGoldGrams);
+        Assert.Equal(2.925m, Assert.Single(assets.Vault.InTransit).FineGoldGrams);
         Assert.Equal(120_000m, Assert.Single(assets.Vault.Cash).Amount);
 
         // The shelf keeps what the shop is holding — how many pieces, at which hallmark, weighing what —
@@ -324,12 +324,22 @@ public class ProductConfidentialityTests
     }
 
     /// <summary>The instance of <paramref name="type"/> inside <paramref name="assets"/>.</summary>
-    private static object Find(Type type, AssetsDto assets) =>
-        type == typeof(AssetsDto) ? assets
-        : type == typeof(ShelfAssetsDto) ? assets.Shelf
-        : type == typeof(ShelfAssetRowDto) ? assets.Shelf.Rows[0]
-        : type == typeof(FixedCostStockDto) ? assets.Shelf.Fixed
-        : throw new ArgumentOutOfRangeException(nameof(type), type, "No fixture reaches this shape.");
+    private static object Find(Type type, AssetsDto assets)
+    {
+        if (type == typeof(AssetsDto))
+            return assets;
+
+        if (type == typeof(ShelfAssetsDto))
+            return assets.Shelf;
+
+        if (type == typeof(ShelfAssetRowDto))
+            return assets.Shelf.Rows[0];
+
+        if (type == typeof(FixedCostStockDto))
+            return assets.Shelf.Fixed;
+
+        throw new ArgumentOutOfRangeException(nameof(type), type, "No fixture reaches this shape.");
+    }
 
     /// <summary>Whether a value carries information — null, an empty list and a nought all do not.</summary>
     /// <remarks>

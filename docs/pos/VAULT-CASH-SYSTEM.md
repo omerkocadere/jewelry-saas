@@ -237,9 +237,11 @@ a workmanship, and no figure on this screen can rebuild a fiş's profit on its o
 
 **`GET /api/Assets` (Varlıklarım) answers a different question** — what the shop holds across drawers
 *and* shelves together, in the has a fiş would count it at. It is the one place a drawer's metal is folded
-into a shelf total, and it may be because both sides answer that same question: a drawer's hurda,
-sarrafiye and külçe carry no işçilik, so their physical metal already is their fiş figure, while a shelf
-piece's has spends its own (`StockValuation`, see PRICING-MODES.md).
+into a shelf total, and it may be because both sides answer that same question: the drawers go through
+the request's `ValuationBoard` exactly as this screen's own rows do (`VaultHoldings.Of` →
+`FineValuation.Of`), and a shelf piece counts at its net gram × (milyem + işçilik) (`StockValuation`, see
+PRICING-MODES.md). It used to stand on the catalog's çarpan and the plain ayar milyem instead, so a shop
+that had set either read two different figures for one drawer on two screens.
 
 Which makes the shelf half a cost, so unlike the Kasa screen that endpoint is **not** open to every role:
 it goes through `ProductConfidentiality`, and a caller without `CanSeeProductCost` reads the drawers whole

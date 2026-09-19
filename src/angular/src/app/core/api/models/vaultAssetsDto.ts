@@ -9,8 +9,8 @@ import type { CashBalanceDto } from './cashBalanceDto';
 import type { VaultAssetRowDto } from './vaultAssetRowDto';
 
 export interface VaultAssetsDto {
-  pureGoldGrams: number;
-  pureSilverGrams: number;
+  fineGoldGrams: number;
+  fineSilverGrams: number;
   cash: CashBalanceDto[];
   rows: VaultAssetRowDto[];
   inTransit: VaultAssetRowDto[];

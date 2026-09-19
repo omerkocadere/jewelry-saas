@@ -36,6 +36,11 @@ interface AssetRow {
 /**
  * What the drawers hold — the metal, the money, and whatever is walking between two counters.
  *
+ * <p><b>Every row is the has the shop counts it at</b>, not the metal assayed inside it: the tenant's own
+ * has çarpanı for a çeyrek and its has milyemi for hurda, off the same board the Kasa card, a transfer and
+ * a fiş read. The spread between that and the hallmark is the shop's margin rather than a cost, which is
+ * why these figures stay visible to every role while the shelf's has does not.</p>
+ *
  * <p><b>Money is a list of its own, never a row beside the grams.</b> Printed in the same column as
  * a metal figure it invites the one addition this whole screen refuses: lira and grams share no
  * scale, and neither do lira and dollars.</p>
@@ -83,8 +88,8 @@ export class VaultAssets {
 
 /** The row's own metal: gold if it holds any, else silver, else nothing — see {@link AssetRow.fine}. */
 function fineFigureOf(row: VaultAssetRowDto): AssetRow['fine'] {
-  if (row.pureGoldGrams !== 0) return { value: row.pureGoldGrams, unitKey: 'sale.hasShort' };
-  if (row.pureSilverGrams !== 0) return { value: row.pureSilverGrams, unitKey: 'common.gramUnit' };
+  if (row.fineGoldGrams !== 0) return { value: row.fineGoldGrams, unitKey: 'sale.hasShort' };
+  if (row.fineSilverGrams !== 0) return { value: row.fineSilverGrams, unitKey: 'common.gramUnit' };
 
   return null;
 }

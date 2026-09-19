@@ -80,10 +80,12 @@ public static class ProductConfidentiality
     /// stated as if it were true.</para>
     ///
     /// <para><b>What a seller still reads is what the shop holds:</b> every drawer row — hurda,
-    /// sarrafiye, külçe, cash — at its physical metal, the branch's own hallmark rows with their piece
-    /// counts and gram weights, how many cards need finishing, and how many watches are on the shelf.
-    /// None of it reconstructs the hidden half: a drawer valuable carries no labour to hide (spec §1.6),
-    /// and a group's total weight divulges no piece's işçilik, which varies piece by piece.</para>
+    /// sarrafiye, külçe, cash — at the has the shop counts it at, the branch's own hallmark rows with their
+    /// piece counts and gram weights, how many cards need finishing, and how many watches are on the shelf.
+    /// None of it reconstructs the hidden half: a drawer valuable carries no işçilik to hide — the spread
+    /// between its has milyemi and its hallmark is the shop's margin, which the Kasa screen shows to every
+    /// role (spec §1.6) — and a hallmark group's total weight divulges no piece's işçilik, which varies
+    /// piece by piece.</para>
     /// </remarks>
     public static AssetsDto Redact(AssetsDto dto, bool showsCost) =>
         showsCost

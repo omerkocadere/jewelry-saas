@@ -21,7 +21,24 @@ namespace KuyumSmart.Tests.Assets;
 /// </remarks>
 public class AssetFoldTests
 {
-    private static readonly Dictionary<int, GoldCoin> NoCoins = [];
+    /// <summary>
+    /// The shop's own figures: a 22 ayar has milyemi of 900 and a çeyrek at 1,610 has.
+    /// </summary>
+    /// <remarks>
+    /// <b>Deliberately not the catalog's defaults.</b> 22 ayar assays at 916 and the market settles a
+    /// çeyrek at 1,605, so a fold that reached past the board to either would come back with a different
+    /// number and this fixture would say so. Rates are empty: nothing here values cash, by construction.
+    /// </remarks>
+    private static readonly ValuationBoard Board = new()
+    {
+        GoldRates = new Dictionary<DisplayCurrency, FineRate>(),
+        SilverRates = new Dictionary<DisplayCurrency, FineRate>(),
+        ScrapPureFineness = new Dictionary<Karat, decimal> { [Karat.Karat22] = 0.900m },
+        CoinPureGold = new Dictionary<int, decimal> { [CeyrekId] = 1.610m },
+    };
+
+    /// <summary>A sarrafiye id the board carries a çarpan for.</summary>
+    private const int CeyrekId = 7;
 
     private static VaultBalanceRow Scrap(Karat purity, decimal grams) => Balance(ValuableRef.ScrapGold(purity), grams);
 
@@ -88,24 +105,25 @@ public class AssetFoldTests
     [Fact]
     public void TheGoldTotal_IsTheDrawersPlusTheShelves()
     {
-        // 20 gr of 22 ayar hurda in the çekmece, 100 gr of 14 ayar on the shelf. Neither screen that
-        // existed before this one could state the pair, and the shelf is the larger half in every real
-        // shop — the fixture the design was checked against runs 30 grams against two kilos.
+        // 20 gr of 22 ayar hurda in the çekmece at the shop's own 900 milyem, 100 gr of 14 ayar on the
+        // shelf. Neither screen that existed before this one could state the pair, and the shelf is the
+        // larger half in every real shop — the fixture the design was checked against runs 30 grams
+        // against two kilos.
         var assets = AssetFold.Of(
             null,
             [Scrap(Karat.Karat22, 20m)],
             [],
             [],
             [],
-            NoCoins,
+            Board,
             [Shelf(Karat.Karat14, 40, 100m, fine: 68.500m)],
             [],
             0
         );
 
-        Assert.Equal(18.320m, assets.Vault.PureGoldGrams);
+        Assert.Equal(18.000m, assets.Vault.FineGoldGrams);
         Assert.Equal(68.500m, assets.Shelf.FineCostGoldGrams);
-        Assert.Equal(86.820m, assets.FineGoldGrams);
+        Assert.Equal(86.500m, assets.FineGoldGrams);
     }
 
     [Fact]
@@ -116,11 +134,11 @@ public class AssetFoldTests
         // would make a screen answering "kaç gram altınım var" short by the whole envelope.
         var carried = new[] { (ValuableRef.ScrapGold(Karat.Karat22), 5m) };
 
-        var assets = AssetFold.Of(null, [Scrap(Karat.Karat22, 20m)], [], [], carried, NoCoins, [], [], 0);
+        var assets = AssetFold.Of(null, [Scrap(Karat.Karat22, 20m)], [], [], carried, Board, [], [], 0);
 
-        // 20 gr in the çekmece and 5 gr in the envelope, both at 916 milyem.
-        Assert.Equal(22.900m, assets.FineGoldGrams);
-        Assert.Equal(22.900m, assets.Vault.PureGoldGrams);
+        // 20 gr in the çekmece and 5 gr in the envelope, both at the shop's own 900 milyem.
+        Assert.Equal(22.500m, assets.FineGoldGrams);
+        Assert.Equal(22.500m, assets.Vault.FineGoldGrams);
 
         // On its own row, never folded into the drawer's. Added there the screen would print 25 gr
         // where the çekmece card prints 20, and neither figure would be wrong.
@@ -144,12 +162,12 @@ public class AssetFoldTests
             [],
             [],
             [],
-            NoCoins,
+            Board,
             [],
             [],
             0
         );
-        var without = AssetFold.Of(null, [Scrap(Karat.Karat22, 20m)], [], [], [], NoCoins, [], [], 0);
+        var without = AssetFold.Of(null, [Scrap(Karat.Karat22, 20m)], [], [], [], Board, [], [], 0);
 
         Assert.Equal(without.FineGoldGrams, withCash.FineGoldGrams);
         Assert.Equal(without.FineSilverGrams, withCash.FineSilverGrams);
@@ -176,14 +194,14 @@ public class AssetFoldTests
     {
         var garanti = Account(11, "Garanti TL", SettlementUnit.TRY, 1_000m);
 
-        var drawerOnly = AssetFold.Of(null, [Cash(SettlementUnit.TRY, 3_904.60m)], [], [], [], NoCoins, [], [], 0);
+        var drawerOnly = AssetFold.Of(null, [Cash(SettlementUnit.TRY, 3_904.60m)], [], [], [], Board, [], [], 0);
         var both = AssetFold.Of(
             null,
             [Cash(SettlementUnit.TRY, 3_904.60m)],
             [garanti.Account],
             [.. garanti.Balances],
             [],
-            NoCoins,
+            Board,
             [],
             [],
             0
@@ -214,16 +232,16 @@ public class AssetFoldTests
             [garanti.Account],
             [.. garanti.Balances],
             [],
-            NoCoins,
+            Board,
             [],
             [],
             0
         );
-        var without = AssetFold.Of(null, [Scrap(Karat.Karat22, 20m)], [], [], [], NoCoins, [], [], 0);
+        var without = AssetFold.Of(null, [Scrap(Karat.Karat22, 20m)], [], [], [], Board, [], [], 0);
 
         Assert.Equal(without.FineGoldGrams, withBank.FineGoldGrams);
         Assert.Equal(without.FineSilverGrams, withBank.FineSilverGrams);
-        Assert.Equal(without.Vault.PureGoldGrams, withBank.Vault.PureGoldGrams);
+        Assert.Equal(without.Vault.FineGoldGrams, withBank.Vault.FineGoldGrams);
     }
 
     [Fact]
@@ -237,7 +255,7 @@ public class AssetFoldTests
             [],
             [],
             [],
-            NoCoins,
+            Board,
             [Shelf(Karat.Karat14, 10, 100m, fine: 68.500m), Shelf(Karat.Silver925, 5, 200m, fine: 209.000m)],
             [],
             0
@@ -265,22 +283,12 @@ public class AssetFoldTests
             [],
             [],
             [],
-            NoCoins,
+            Board,
             [Shelf(Karat.Karat14, 40, 100m, fine: 68.500m)],
             [Watches(3, 45_000m)],
             0
         );
-        var without = AssetFold.Of(
-            null,
-            [],
-            [],
-            [],
-            [],
-            NoCoins,
-            [Shelf(Karat.Karat14, 40, 100m, fine: 68.500m)],
-            [],
-            0
-        );
+        var without = AssetFold.Of(null, [], [], [], [], Board, [Shelf(Karat.Karat14, 40, 100m, fine: 68.500m)], [], 0);
 
         Assert.Equal(without.FineGoldGrams, withWatches.FineGoldGrams);
         Assert.Equal(without.FineSilverGrams, withWatches.FineSilverGrams);
@@ -300,7 +308,7 @@ public class AssetFoldTests
             [],
             [],
             [],
-            NoCoins,
+            Board,
             [],
             [Watches(2, 30_000m), Watches(1, 900m, DisplayCurrency.USD)],
             0
@@ -325,7 +333,7 @@ public class AssetFoldTests
             [],
             [],
             [],
-            NoCoins,
+            Board,
             [Shelf(Karat.Karat14, 40, 100m, fine: 68.500m)],
             [Watches(3, 45_000m)],
             incompleteProducts: 2
@@ -346,7 +354,7 @@ public class AssetFoldTests
         // disagreeing with no way to tell which was wrong.
         var groups = Enumerable.Range(0, 9).Select(_ => Shelf(Karat.Karat14, 1, 1.111m, fine: 0.649935m)).ToList();
 
-        var assets = AssetFold.Of(null, [], [], [], [], NoCoins, groups, [], 0);
+        var assets = AssetFold.Of(null, [], [], [], [], Board, groups, [], 0);
 
         // 9 × 1,111 × 0,585 = 5,849415 → 5,849. Row-by-row it would be 9 × 0,650 = 5,850.
         Assert.Equal(5.849m, assets.Shelf.FineCostGoldGrams);
@@ -359,7 +367,7 @@ public class AssetFoldTests
     {
         // Kuruş, not folded grams. A jeweler checking this against their own book wants the number
         // they entered, and money has no three-decimal rounding rule to obey here.
-        var assets = AssetFold.Of(null, [], [], [], [], NoCoins, [], [Watches(1, 12_345.67m)], 0);
+        var assets = AssetFold.Of(null, [], [], [], [], Board, [], [Watches(1, 12_345.67m)], 0);
 
         Assert.Equal(12_345.67m, Assert.Single(assets.Shelf.Fixed.Cost).Amount);
     }
@@ -378,7 +386,7 @@ public class AssetFoldTests
 
         var row = new VaultBalanceRow(1, emptied.Asset, emptied.Quantity);
 
-        var assets = AssetFold.Of(null, [row], [], [], [], NoCoins, [], [], 0);
+        var assets = AssetFold.Of(null, [row], [], [], [], Board, [], [], 0);
 
         Assert.Empty(assets.Vault.Rows);
         Assert.Equal(0m, assets.FineGoldGrams);
@@ -389,7 +397,7 @@ public class AssetFoldTests
     {
         // Zero metal is the honest answer for a shop that stocks no gold, and it must not read as "no
         // stock": the watches are its whole inventory. They are stated, not counted as missing.
-        var assets = AssetFold.Of(null, [], [], [], [], NoCoins, [], [Watches(12, 180_000m)], 0);
+        var assets = AssetFold.Of(null, [], [], [], [], Board, [], [Watches(12, 180_000m)], 0);
 
         Assert.Equal(0m, assets.FineGoldGrams);
         Assert.Empty(assets.Shelf.Rows);
@@ -402,17 +410,7 @@ public class AssetFoldTests
     {
         // Nothing to say rather than a zero under a heading — the same rule that keeps a silver line
         // off a shop that carries no silver.
-        var assets = AssetFold.Of(
-            null,
-            [],
-            [],
-            [],
-            [],
-            NoCoins,
-            [Shelf(Karat.Karat14, 40, 100m, fine: 68.500m)],
-            [],
-            0
-        );
+        var assets = AssetFold.Of(null, [], [], [], [], Board, [Shelf(Karat.Karat14, 40, 100m, fine: 68.500m)], [], 0);
 
         Assert.Equal(0, assets.Shelf.Fixed.ProductCount);
         Assert.Empty(assets.Shelf.Fixed.Cost);
@@ -445,7 +443,7 @@ public class AssetFoldTests
             [garanti.Account, kuveyt.Account],
             [.. garanti.Balances, .. kuveyt.Balances],
             [],
-            NoCoins,
+            Board,
             [],
             [],
             0
@@ -490,7 +488,7 @@ public class AssetFoldTests
             [garanti.Account, untouched.Account],
             [.. garanti.Balances],
             [],
-            NoCoins,
+            Board,
             [],
             [],
             0
@@ -521,7 +519,7 @@ public class AssetFoldTests
             [garanti.Account, kuveyt.Account],
             [.. garanti.Balances, .. kuveyt.Balances],
             [],
-            NoCoins,
+            Board,
             [],
             [],
             0
@@ -552,7 +550,7 @@ public class AssetFoldTests
             [lira.Account, dollars.Account],
             [.. lira.Balances, .. dollars.Balances],
             [],
-            NoCoins,
+            Board,
             [],
             [],
             0

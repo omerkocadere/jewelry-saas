@@ -100,8 +100,8 @@ public static class FineValuation
             { PricingMode: PricingMode.FixedCost } => throw new InvalidOperationException(
                 $"Product {product.Code} is priced at a fixed cost and carries no has value — see FixedCostProfit."
             ),
-            { PricingMode: PricingMode.GramBased, MetalType: { } made }
-                when MetalOf(made) != metal => throw new InvalidOperationException(
+            { PricingMode: PricingMode.GramBased, MetalType: { } made } when MetalOf(made) != metal =>
+                throw new InvalidOperationException(
                     $"Product {product.Code} is {made} and cannot be measured on a {metal} fiş."
                 ),
             { PricingMode: PricingMode.GramBased, MetalType: Products.MetalType.Gold } => new(
@@ -188,12 +188,18 @@ public static class FineValuation
     /// The metal a countable valuable is made of, or <c>null</c> for money, which is made of none.
     /// </summary>
     /// <remarks>
-    /// A gold valuable inside a silver fiş is not a condition to degrade over: the only way one
+    /// <para>A gold valuable inside a silver fiş is not a condition to degrade over: the only way one
     /// arrives is a caller that skipped <see cref="Sales.SaleKinds"/>, and quietly valuing it at the
     /// other metal's rate would put silver grams in a gold column with every figure downstream adding
-    /// up.
+    /// up.</para>
+    ///
+    /// <para><b>Public because a caller valuing a drawer has to ask before it calls
+    /// <see cref="Of"/></b>, which throws on the wrong register rather than guessing. <c>null</c> for cash
+    /// is the useful half for <c>VaultHoldings</c>: money is made of no metal, so it moves neither total
+    /// there. The Kasa card asks a different question — which column to print money in — and answers it
+    /// itself.</para>
     /// </remarks>
-    private static FineMetal? MetalOf(ValuableKind kind) =>
+    public static FineMetal? MetalOf(ValuableKind kind) =>
         kind switch
         {
             ValuableKind.GoldCoin or ValuableKind.ScrapGold or ValuableKind.GoldBar => FineMetal.Gold,
