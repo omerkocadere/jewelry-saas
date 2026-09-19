@@ -52,7 +52,11 @@ public static class ProductErrors
     );
 
     public static Error ImageSizeInvalid(string size) =>
-        Error.Validation("Product.Image.SizeInvalid", "'{0}' is not a valid image size. Use small, medium or large.", size);
+        Error.Validation(
+            "Product.Image.SizeInvalid",
+            "'{0}' is not a valid image size. Use small, medium or large.",
+            size
+        );
 
     public static readonly Error CategoryNotFound = Error.NotFound(
         "Product.Update.CategoryNotFound",
@@ -159,10 +163,15 @@ public static class ProductErrors
     /// <para>The fiş number rides along because a refusal without a next step leaves the seller
     /// holding the piece with nothing to do — the lesson already written into
     /// <c>Sale.Product.NotSellable.Sold</c>, which points the other way down this same road.</para>
+    ///
+    /// <para><b>Coded <c>SaleCustody</c>, not <c>MarkAsAvailable</c>.</b> Two doors return it —
+    /// "Müsait Yap" and the edit form's state dropdown — so naming one of them in the code would tell
+    /// anyone reading a log or branching on it that the rule belongs to a screen. It belongs to the
+    /// piece; the question and the refusal live in <c>ProductSaleLookup</c>.</para>
     /// </remarks>
     public static Error HeldBySaleDocument(string documentNo) =>
         Error.Conflict(
-            "Product.MarkAsAvailable.HeldBySaleDocument",
+            "Product.SaleCustody.HeldBySaleDocument",
             "Product went out on sale document {0}; cancel that document to return it to stock.",
             documentNo
         );

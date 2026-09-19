@@ -29,8 +29,7 @@ namespace KuyumSmart.Application.Products.MarkAsAvailable;
 /// </remarks>
 public sealed record MarkAsAvailableCommand(int Id) : ICommand, ITenantScoped, ICacheInvalidating
 {
-    IReadOnlyCollection<string> ICacheInvalidating.InvalidationTags =>
-        [CacheTags.TenantReport, CacheTags.SalesReport];
+    IReadOnlyCollection<string> ICacheInvalidating.InvalidationTags => [CacheTags.TenantReport, CacheTags.SalesReport];
 }
 
 internal sealed class MarkAsAvailableCommandHandler(IApplicationDbContext context, ICurrentUser currentUser)
@@ -64,9 +63,12 @@ internal sealed class MarkAsAvailableCommandHandler(IApplicationDbContext contex
         // to ask about, and being told which fiş holds it would be the wrong answer to "it was never
         // sold". Costs one indexed read on the only path that reaches here — a seller reverting a
         // sale, which is rare beside the reads this same lookup serves on every product screen.
-        if (await context.HeldByAsync(request.Id, cancellationToken) is { } fis)
+        //
+        // The question and its wording live in ProductSaleLookup, because the edit form's state
+        // dropdown is the other door that un-sells a piece and has to refuse it identically.
+        if (await context.CustodyRefusalAsync(request.Id, cancellationToken) is { } refusal)
         {
-            return Result.Failure(ProductErrors.HeldBySaleDocument(fis.DocumentNo));
+            return Result.Failure(refusal);
         }
 
         product.ReturnToStock();

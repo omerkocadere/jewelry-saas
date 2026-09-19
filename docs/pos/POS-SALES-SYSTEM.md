@@ -338,11 +338,14 @@ is a balance claiming metal that is not there.
 Products go back to `Active` and their `Sold*` fields clear — the mirror of step 2 above. Left out, the
 ring stays marked sold on a fiş that no longer exists.
 
-**Cancelling is the only way a fiş's piece returns to the shelf.** `MarkAsAvailableCommand` — the
-product screen's "Müsait Yap" — refuses a product carried by a completed document and names it
-(`Product.MarkAsAvailable.HeldBySaleDocument`); it writes the product row and nothing else, so
-reverting there would shelve the ring while the drawer went on holding the money. Which document holds
-a piece is asked in one place, `ProductSaleLookup`, and a cancelled one holds nothing.
+**Cancelling is the only way a fiş's piece returns to the shelf.** Two doors would otherwise take it
+back: the product screen's "Müsait Yap" (`MarkAsAvailableCommand`) and the edit form's state dropdown
+(`UpdateProductCommand`). Both write the product row and nothing else, so either one would shelve the
+ring while the drawer went on holding the money and the report went on counting the sale — and the
+shelf is what a seller trusts. Both refuse a product a completed document carries and name it
+(`Product.SaleCustody.HeldBySaleDocument`, coded for the rule rather than for one of the screens).
+The question and the refusal are asked in one place, `ProductSaleLookup.CustodyRefusalAsync`, after
+whatever check decides the caller may touch the piece at all — and a cancelled document holds nothing.
 
 ---
 

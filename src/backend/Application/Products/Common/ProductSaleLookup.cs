@@ -4,13 +4,19 @@ using KuyumSmart.Domain.Sales;
 namespace KuyumSmart.Application.Products.Common;
 
 /// <summary>
-/// The fiş a piece went out on.
+/// The fiş a piece went out on, and the refusal it earns anything trying to take the piece back.
 /// </summary>
 /// <remarks>
-/// <para><b>One rule, asked at three doors.</b> "Which document owns this piece" is asked by the
+/// <para><b>One rule, asked at four doors.</b> "Which document owns this piece" is asked by the
 /// detail screen, by the scan screen, and — since a sold piece may only be handed back through the
-/// door it left by — by <c>MarkAsAvailableCommand</c>. Written three times it would eventually be
-/// answered three ways, and the clause each copy loses first is the cancelled one below.</para>
+/// door it left by — by <c>MarkAsAvailableCommand</c> and by the edit form's state dropdown
+/// (<c>UpdateProductCommand</c>). Written four times it would eventually be answered four ways, and
+/// the clause each copy loses first is the cancelled one below.</para>
+///
+/// <para><b>The refusal lives here too</b>, in <see cref="CustodyRefusalAsync"/>, rather than being
+/// spelled out beside each of the two doors that un-sell a piece. The edit form was the copy that was
+/// never written: it cleared the sale stamp with no question asked, so a save put the ring back on the
+/// shelf while its fiş stayed completed — and the shelf is what a seller trusts.</para>
 ///
 /// <para><b>Custody only.</b> What a fiş earned is a figure of the whole document — the has of
 /// everything that came in less the has of everything that went out — and no single piece on it
@@ -56,6 +62,33 @@ internal static class ProductSaleLookup
 
         dto.SoldOnDocument = await context.HeldByAsync(dto.Id, cancellationToken);
     }
+
+    /// <summary>
+    /// Why this piece may not be taken back off the books, or <c>null</c> when it may.
+    /// </summary>
+    /// <remarks>
+    /// <para><b>One rule, one message, both doors.</b> A piece that went out on a fiş comes back by
+    /// cancelling that fiş — which also brings the money back out of the drawer and reverses the
+    /// customer's ledger. "Müsait Yap" and the edit form's state dropdown are the two ways to ask
+    /// otherwise, and a seller who meets one wording at one door and another at the other learns that
+    /// the rule is about the screen rather than about the piece.</para>
+    ///
+    /// <para><b>Ask it after whatever check decides the caller may touch the piece at all</b>, never
+    /// before: the refusal names the document, and someone with no business with the piece has no
+    /// business with its fiş number either.</para>
+    ///
+    /// <para>Shaped as <c>Error?</c> rather than <c>Result</c> so a caller reads
+    /// <c>is { } refusal</c> — the shape <c>MarkAsSoldCommand.PriceRefusal</c> already uses for the
+    /// same kind of answer.</para>
+    /// </remarks>
+    public static async Task<Error?> CustodyRefusalAsync(
+        this IApplicationDbContext context,
+        int productId,
+        CancellationToken cancellationToken
+    ) =>
+        await context.HeldByAsync(productId, cancellationToken) is { } fis
+            ? ProductErrors.HeldBySaleDocument(fis.DocumentNo)
+            : null;
 
     /// <summary>The fiş that holds this piece, or <c>null</c> when it went out loose.</summary>
     /// <remarks>

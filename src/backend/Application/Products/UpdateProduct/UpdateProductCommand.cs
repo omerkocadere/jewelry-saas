@@ -147,6 +147,22 @@ internal sealed class UpdateProductCommandHandler(
         if (!storeExists)
             return Result.Failure(ProductErrors.UpdateStoreNotFound);
 
+        // A piece that went out on a fiş comes back by cancelling that fiş, not by editing the card:
+        // clearing the sale stamp here left the document completed and the piece on the shelf, so the
+        // drawer went on holding money for stock the shop was free to sell again. Same question and
+        // same wording as "Müsait Yap" — see ProductSaleLookup.
+        //
+        // Asked only when this save is the one that un-sells the piece, so an ordinary product edit
+        // pays no query; and after the store check, so a stranger to the store is never told which
+        // document holds it.
+        if (
+            UnsellsAPiece(product, request)
+            && await context.CustodyRefusalAsync(request.Id, cancellationToken) is { } refusal
+        )
+        {
+            return Result.Failure(refusal);
+        }
+
         // ── 3. Resolve product code ────────────────────────────────────────────
         string normalizedCode;
         if (request.RegenerateCode)
@@ -298,16 +314,17 @@ internal sealed class UpdateProductCommandHandler(
     /// </remarks>
     private void ApplySaleTransition(Product product, UpdateProductCommand request)
     {
-        if (request.State != ProductState.Sold)
+        if (UnsellsAPiece(product, request))
         {
             // ClearSaleStamp rather than ReturnToStock: the form may be moving the piece to Draft or
             // Archived, and the handler assigns the requested state itself a few lines below.
-            if (product.State == ProductState.Sold)
-                product.ClearSaleStamp();
-
-            // Not sold → not sold: no-op.
+            product.ClearSaleStamp();
             return;
         }
+
+        // Not sold → not sold: nothing to stamp and nothing to clear.
+        if (request.State != ProductState.Sold)
+            return;
 
         if (product.State == ProductState.Sold)
         {
@@ -323,6 +340,17 @@ internal sealed class UpdateProductCommandHandler(
             $"{currentUser.FirstName} {currentUser.LastName}".Trim()
         );
     }
+
+    /// <summary>Whether this save is the one that takes a sold piece back off the books.</summary>
+    /// <remarks>
+    /// Named because two places read it and they must agree: the custody guard, which refuses when a
+    /// completed fiş holds the piece, and <see cref="ApplySaleTransition"/>, which wipes the sale stamp.
+    /// Spelled out at both, one of them would eventually be the transition the other did not think it
+    /// was — and the guard reading it wider than the write is a query on every product edit, while
+    /// reading it narrower is the hole this closed.
+    /// </remarks>
+    private static bool UnsellsAPiece(Product product, UpdateProductCommand request) =>
+        product.State == ProductState.Sold && request.State != ProductState.Sold;
 
     // ── Image management ───────────────────────────────────────────────────────
     // S3 side effects are split from the DB transaction: new images upload BEFORE the transaction (via the
