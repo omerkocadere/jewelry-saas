@@ -1,5 +1,4 @@
 using KuyumSmart.Application.Common.Interfaces.Authentication;
-
 // Aliased because ICurrentUser.Roles is a member of this very class — unaliased, every mention below
 // binds to that property instead of the constants.
 using AppRoles = KuyumSmart.Domain.Common.Roles;
@@ -53,6 +52,15 @@ internal sealed class FakeCurrentUser : ICurrentUser
     public bool IsSuperAdmin => Role == AppRoles.SuperAdmin;
     public bool IsStoreStaff => Role == AppRoles.StoreStaff;
     public bool IsStockOfficer => Role == AppRoles.StockOfficer;
-    public int? StoreId => null;
+
+    /// <summary>
+    /// The branch a store-bound role belongs to. Null for an admin, who stands in none.
+    /// </summary>
+    /// <remarks>
+    /// Settable because it changes an answer on its own: a handler that narrows the shelves to the
+    /// caller's branch reads nothing at all for a seller who belongs to no branch, which is the right
+    /// behaviour and the wrong fixture for anything downstream of it.
+    /// </remarks>
+    public int? StoreId { get; init; }
     public int? ImpersonatorId => null;
 }

@@ -1,3 +1,4 @@
+using KuyumSmart.Application.Assets.Common;
 using KuyumSmart.Application.Products.Common;
 
 namespace KuyumSmart.Application.Confidentiality;
@@ -58,4 +59,54 @@ public static class ProductConfidentiality
         dto.FixedCost = null;
         dto.FixedCostCurrency = null;
     }
+
+    /// <summary>
+    /// The Varlıklarım screen with its drawers whole and its shelves unpriced, unless
+    /// <paramref name="showsCost"/>.
+    /// </summary>
+    /// <param name="showsCost"><c>currentUser.CanSeeProductCost</c>, as at every call site.</param>
+    /// <remarks>
+    /// <para><b>Why a screen about metal passes through a cost gate.</b> Since the shop settled on one
+    /// has, the shelf half counts each piece at <c>net gram × (milyem + işçilik)</c> — the figure a fiş
+    /// counts it at — and işçilik beside a purity and a weight <i>is</i> what the piece cost. So the same
+    /// list this class applies to a product card applies here: the shelf's has, every hallmark row's has,
+    /// and what fixed-cost stock was bought for.</para>
+    ///
+    /// <para><b>And the total with it, because arithmetic does not respect a redaction.</b>
+    /// <see cref="AssetsDto.FineGoldGrams"/> is the drawers plus the shelves, and the drawers stay
+    /// visible — so a caller left holding the total and one half would have the other by subtraction.
+    /// <b>Withheld is <c>null</c>, never a fabricated nought</b>, for the reason
+    /// <see cref="EarningsConfidentiality"/> gives: a nought is a figure no shop with stock is ever at,
+    /// stated as if it were true.</para>
+    ///
+    /// <para><b>What a seller still reads is what the shop holds:</b> every drawer row — hurda,
+    /// sarrafiye, külçe, cash — at its physical metal, the branch's own hallmark rows with their piece
+    /// counts and gram weights, how many cards need finishing, and how many watches are on the shelf.
+    /// None of it reconstructs the hidden half: a drawer valuable carries no labour to hide (spec §1.6),
+    /// and a group's total weight divulges no piece's işçilik, which varies piece by piece.</para>
+    /// </remarks>
+    public static AssetsDto Redact(AssetsDto dto, bool showsCost) =>
+        showsCost
+            ? dto
+            : dto with
+            {
+                FineGoldGrams = null,
+                FineSilverGrams = null,
+                Shelf = dto.Shelf with
+                {
+                    FineCostGoldGrams = null,
+                    FineCostSilverGrams = null,
+                    Rows =
+                    [
+                        .. dto.Shelf.Rows.Select(row =>
+                            row with
+                            {
+                                FineCostGoldGrams = null,
+                                FineCostSilverGrams = null,
+                            }
+                        ),
+                    ],
+                    Fixed = dto.Shelf.Fixed with { Cost = [] },
+                },
+            };
 }

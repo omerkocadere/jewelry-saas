@@ -9,10 +9,18 @@ namespace KuyumSmart.Application.Assets.Common;
 
 /// <summary>One hallmark's group of shelf stock, as SQL hands it over.</summary>
 /// <remarks>
-/// The fineness table is a dictionary EF cannot translate, so SQL groups and counts and the
-/// multiplication happens here — the same split <c>GetTenantReportQuery</c> makes for the same reason.
+/// <b>Already valued.</b> The has is summed in SQL by <c>StockValuation</c>, because it spends each
+/// piece's own işçilik and so cannot be recovered from a group's total weight the way physical metal
+/// could. <c>Fine</c> is <c>null</c> when no piece in the group could be valued at all — a <c>SUM</c>
+/// over nothing — which is nought grams valued, not an absent figure.
 /// </remarks>
-internal sealed record ShelfGroup(MetalType Metal, Karat Purity, int ProductCount, decimal NetWeightGrams);
+internal sealed record ShelfGroup(
+    MetalType Metal,
+    Karat Purity,
+    int ProductCount,
+    decimal NetWeightGrams,
+    decimal? Fine
+);
 
 /// <summary>Fixed-cost shelf stock in one currency, as SQL hands it over.</summary>
 /// <remarks>
@@ -29,10 +37,11 @@ internal sealed record FixedCostGroup(DisplayCurrency Currency, int ProductCount
 /// <c>TenderBreakdown</c> are: this is the arithmetic behind the one figure a jeweler opens the screen
 /// to read, and it should be provable in milliseconds.</para>
 ///
-/// <para><b>No cost is ever folded into a metal figure here.</b> Fixed-cost stock carries its own
-/// money through untouched — it holds no metal to be confused with, which is exactly why it may. See
-/// <see cref="AssetsDto"/> for the list of sums this refuses to make and why each one would be
-/// wrong.</para>
+/// <para><b>Two substances, added once and only where the shop adds them.</b> A drawer's valuables are
+/// physical metal and a shelf piece's has spends its işçilik, and they may be summed because both answer
+/// "what would a fiş count this at" — a coin's or a hurda's labour is nought. What may not be summed, and
+/// what this refuses to, is listed on <see cref="AssetsDto"/>. Fixed-cost stock carries its own money
+/// through untouched: it holds no metal to be confused with, which is exactly why it may.</para>
 ///
 /// <para><b>Every total rounds once, from unrounded parts.</b> Rounding each hallmark and adding the
 /// results drifts by up to half a milligram a row, so a shop with nine hallmarks would find its
@@ -73,10 +82,8 @@ internal static class AssetFold
         var drawers = VaultHoldings.Of([.. balances.Select(b => (b.Asset, b.Quantity))], coins);
         var carried = VaultHoldings.Of(inTransit, coins);
 
-        var shelved = shelf.Select(g => (Group: g, Fine: PureMetal.Grams(g.Purity, g.NetWeightGrams))).ToList();
-
-        var shelfGold = shelved.Where(x => x.Group.Metal == MetalType.Gold).Sum(x => x.Fine);
-        var shelfSilver = shelved.Where(x => x.Group.Metal == MetalType.Silver).Sum(x => x.Fine);
+        var shelfGold = shelf.Where(g => g.Metal == MetalType.Gold).Sum(g => g.Fine ?? 0m);
+        var shelfSilver = shelf.Where(g => g.Metal == MetalType.Silver).Sum(g => g.Fine ?? 0m);
 
         return new AssetsDto(
             storeId,
@@ -87,7 +94,7 @@ internal static class AssetFold
             new ShelfAssetsDto(
                 ValuationMath.RoundFineGrams(shelfGold),
                 ValuationMath.RoundFineGrams(shelfSilver),
-                ShelfRows(shelved),
+                ShelfRows(shelf),
                 Fixed(fixedStock),
                 incompleteProducts
             )
@@ -198,18 +205,20 @@ internal static class AssetFold
     /// <summary>The shelf rows, at the precision they are read.</summary>
     /// <remarks>
     /// A hallmark is gold or silver, never both, so the other metal is zero rather than null: the
-    /// screen prints one figure per row and a 925 row moves the silver total alone.
+    /// screen prints one figure per row and a 925 row moves the silver total alone. <c>null</c> on these
+    /// two members is reserved for one thing — withheld — which is why an unvalued group reads nought
+    /// here and is reported through <c>ShelfAssetsDto.IncompleteProductCount</c> instead.
     /// </remarks>
-    private static List<ShelfAssetRowDto> ShelfRows(IEnumerable<(ShelfGroup Group, decimal Fine)> shelved) =>
+    private static List<ShelfAssetRowDto> ShelfRows(IEnumerable<ShelfGroup> shelf) =>
         [
-            .. shelved
-                .Select(x => new ShelfAssetRowDto(
-                    x.Group.Metal,
-                    x.Group.Purity,
-                    x.Group.ProductCount,
-                    x.Group.NetWeightGrams,
-                    ValuationMath.RoundFineGrams(x.Group.Metal == MetalType.Gold ? x.Fine : 0m),
-                    ValuationMath.RoundFineGrams(x.Group.Metal == MetalType.Silver ? x.Fine : 0m)
+            .. shelf
+                .Select(g => new ShelfAssetRowDto(
+                    g.Metal,
+                    g.Purity,
+                    g.ProductCount,
+                    g.NetWeightGrams,
+                    ValuationMath.RoundFineGrams(g.Metal == MetalType.Gold ? g.Fine ?? 0m : 0m),
+                    ValuationMath.RoundFineGrams(g.Metal == MetalType.Silver ? g.Fine ?? 0m : 0m)
                 ))
                 .OrderBy(r => r.Metal)
                 .ThenBy(r => r.Purity),

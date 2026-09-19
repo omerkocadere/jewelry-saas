@@ -1,6 +1,8 @@
 using KuyumSmart.Application.Assets.Common;
 using KuyumSmart.Application.BankAccounts.Common;
 using KuyumSmart.Application.Common.Interfaces.Services;
+using KuyumSmart.Application.Confidentiality;
+using KuyumSmart.Application.Products.Common;
 using KuyumSmart.Application.Vaults.Common;
 using KuyumSmart.Domain.Products;
 using KuyumSmart.Domain.Valuables;
@@ -9,7 +11,8 @@ using KuyumSmart.Domain.Vaults;
 namespace KuyumSmart.Application.Assets.GetAssets;
 
 /// <summary>
-/// Everything the shop physically holds — the drawers and the shelves, in one answer.
+/// Everything the shop holds, in the has a fiş would count it at — the drawers and the shelves, in one
+/// answer.
 /// </summary>
 /// <param name="StoreId">
 /// Optional branch filter. Null is every branch the caller may see, which for a seller is not every
@@ -21,18 +24,25 @@ namespace KuyumSmart.Application.Assets.GetAssets;
 /// shelves; nothing added them, and in a real shop the shelf is the larger half by a wide margin —
 /// thirty grams in the çekmece against two kilos on the racks.</para>
 ///
-/// <para><b>Never the cost of metal.</b> A piece's cost in has carries its işçilik and the metal inside
-/// it does not, so a screen printing both invites a subtraction that reads as a permanent loss equal to
-/// the shop's own labour. Stock priced by the piece is the exception that proves it: a watch holds no
-/// metal, so its cost has nothing here to be subtracted from — see <c>FixedCostStockDto</c>.</para>
+/// <para><b>One has, both halves.</b> The drawers answer in physical metal and the shelves in the
+/// valuation has — <c>net gram × (milyem + işçilik)</c>, through <c>StockValuation</c> — because for a
+/// drawer's valuables those are the same figure and for a shelf piece they are not. The owner's ruling
+/// was that "Has Altın" means one thing wherever it is printed, and this screen used to print the shelves
+/// some 30-40% below the dashboard under that very heading. What is still refused is printing <i>both</i>
+/// figures for the same pieces: the difference is nothing but the shop's own labour, and a reader would
+/// subtract it as a loss. See <c>AssetsDto</c> for the whole list of sums this refuses.</para>
 ///
-/// <para><b>Admin-only, at the endpoint.</b> The screen answers "how much does the shop hold, across its
-/// branches", which is an owner's question — a seller already reads the drawers they work and the
-/// products on their shelves. The old argument for leaving it open was that it carried no money; that
-/// was half true even then, since gram times the posted has rate is one multiplication a seller can do,
-/// and it stopped being true at all when fixed-cost stock brought its cost with it. The role narrowing
-/// below stays regardless: a policy on an endpoint is one edit away from being loosened, and this
-/// handler should not widen when it is.</para>
+/// <para><b>Which makes the shelf half a cost, and gates it.</b> İşçilik beside a purity and a weight is
+/// what the piece cost, so the response goes through <c>ProductConfidentiality</c>: a caller without
+/// <c>CanSeeProductCost</c> reads the drawers whole and the shelves as counts and grams, with no has on
+/// them and none on the total that contains them. Stock priced by the piece leaves with it, since its
+/// cost is a cost outright.</para>
+///
+/// <para><b>Admin-only, at the endpoint, and that is a second lock rather than the only one.</b> The
+/// screen answers "how much does the shop hold, across its branches", which is an owner's question — a
+/// seller already reads the drawers they work and the products on their shelves. The narrowing here and
+/// the gate above stay regardless: a policy on an endpoint is one edit away from being loosened, and this
+/// handler must not widen when it is.</para>
 ///
 /// <para><b>Not cacheable.</b> <c>GetMyVaultsQuery</c>'s reasoning applies word for word: a drawer
 /// figure that is thirty seconds stale is one a seller will act on. It also needs no new
@@ -123,52 +133,62 @@ internal sealed class GetAssetsQueryHandler(
             // the same rows, and this screen is deliberately uncached (see AssetsDto), so each extra scan of
             // every active product would be paid on every open.
             //
-            // Grouped in SQL and multiplied in memory: the fineness table is a dictionary EF cannot
-            // translate, and the hallmark is in the grouping key, so one multiplication per group answers
-            // for every row in it. The dashboard values each row in SQL instead (`StockValuation`) —
-            // it has to, because işçilik varies piece by piece and its figure spends it. This one does
-            // not: the shelf metal here is physics, and physics is the same for every 14K gram in the
-            // group.
+            // Valued row by row in SQL, through the one projection the dashboard reads — the has spends
+            // each piece's own işçilik, so unlike physical metal it cannot be recovered by multiplying a
+            // group's total weight by the hallmark in its key. That is also why the multiplication left
+            // this handler: the rule now lives in StockValuation, where both screens read it.
             //
             // `FixedCostCurrency` joins the key because two currencies' costs do not add. It is null for
             // every gram-based piece, so it cannot split a hallmark — and the hallmark groups are folded
             // again in memory anyway, so a stray value could not put one hallmark on two rows.
-            var groups = await stock
-                .GroupBy(p => new
+            var groups = await StockValuation
+                .Measure(stock)
+                .GroupBy(x => new
                 {
-                    p.MetalType,
-                    p.Purity,
-                    p.FixedCostCurrency,
+                    x.MetalType,
+                    x.Purity,
+                    x.FixedCostCurrency,
                 })
                 .Select(g => new
                 {
                     g.Key.MetalType,
                     g.Key.Purity,
                     g.Key.FixedCostCurrency,
-                    Total = g.Count(),
                     // MetalType and Purity are the grouping key, so inside a group only the weight varies —
                     // which is what keeps these predicates to one term each rather than repeating the whole
                     // "is this weighable" test in four separate aggregates.
-                    Weighed = g.Count(p => p.NetWeight != null),
-                    NetWeightGrams = g.Sum(p => p.NetWeight ?? 0m),
-                    FixedCount = g.Count(p => p.PricingMode == PricingMode.FixedCost && p.NetWeight == null),
-                    FixedCost = g.Sum(p =>
-                        p.PricingMode == PricingMode.FixedCost && p.NetWeight == null ? (p.FixedCost ?? 0m) : 0m
-                    ),
+                    Weighed = g.Count(x => x.NetWeight != null),
+                    NetWeightGrams = g.Sum(x => x.NetWeight ?? 0m),
+                    // The has columns exclude a fixed-cost piece by being null for it, with no predicate
+                    // saying so, and skip a card whose işçilik nobody typed — which `Incomplete` counts.
+                    FineGold = g.Sum(x => x.FineGold),
+                    FineSilver = g.Sum(x => x.FineSilver),
+                    Incomplete = g.Count(x => x.Incomplete),
+                    FixedCount = g.Count(x => x.PricingMode == PricingMode.FixedCost),
+                    FixedCost = g.Sum(x => x.PricingMode == PricingMode.FixedCost ? (x.FixedCost ?? 0m) : 0m),
                 })
                 .ToListAsync(cancellationToken);
 
-            // ── Three buckets, disjoint and exhaustive ───────────────────────────
-            // Weighable:  a metal, a hallmark and a weight, so it becomes has and joins the totals.
+            // ── What each bucket is ──────────────────────────────────────────────
+            // Rows:       a metal, a hallmark and a weight. Counted and weighed here; valued only as far
+            //             as StockValuation could value each piece.
             // Fixed:      priced by the piece — a watch. Holds no metal by definition of the mode, and is
             //             stock the shop owns rather than something missing from a figure.
-            // Incomplete: the remainder. A gram-based piece with no ayar or no gram on file: real metal the
-            //             totals are short by, and the only one of the three that is a fault to go and fix.
+            // Incomplete: a gram-based card with a field missing, işçilik included. `ValuedStock`'s own
+            //             predicate rather than the remainder of the other two, because "is this card
+            //             incomplete" and "can this piece be valued" are one question — see ShelfAssetsDto
+            //             for why the count deliberately overlaps the rows above it.
             var hallmarked = groups.Where(g => g.MetalType is not null && g.Purity is not null && g.Weighed > 0);
 
             shelf = hallmarked
                 .GroupBy(g => new { Metal = g.MetalType!.Value, Purity = g.Purity!.Value })
-                .Select(g => new ShelfGroup(g.Key.Metal, g.Key.Purity, g.Sum(x => x.Weighed), g.Sum(x => x.NetWeightGrams)))
+                .Select(g => new ShelfGroup(
+                    g.Key.Metal,
+                    g.Key.Purity,
+                    g.Sum(x => x.Weighed),
+                    g.Sum(x => x.NetWeightGrams),
+                    g.Key.Metal == MetalType.Gold ? g.Sum(x => x.FineGold) : g.Sum(x => x.FineSilver)
+                ))
                 .ToList();
 
             fixedStock =
@@ -179,23 +199,27 @@ internal sealed class GetAssetsQueryHandler(
                     .Select(g => new FixedCostGroup(g.Key, g.Sum(x => x.FixedCount), g.Sum(x => x.FixedCost))),
             ];
 
-            incomplete =
-                groups.Sum(g => g.Total) - shelf.Sum(g => g.ProductCount) - fixedStock.Sum(g => g.ProductCount);
+            incomplete = groups.Sum(g => g.Incomplete);
         }
 
         return Result.Success(
-            AssetFold.Of(
-                // The scope actually applied, not the one asked for: a seller's screen has to say
-                // which branch it is showing, and it is theirs whatever the request said.
-                scope,
-                balances,
-                bankAccounts,
-                bankBalances,
-                [.. carried.Select(c => (c.Asset, c.Quantity))],
-                coins,
-                shelf,
-                fixedStock,
-                incomplete
+            // Redacted last, over a fully folded answer — the figures are wanted by whoever may read them
+            // and are folded either way, which is also what keeps the gate a pure function over a DTO.
+            ProductConfidentiality.Redact(
+                AssetFold.Of(
+                    // The scope actually applied, not the one asked for: a seller's screen has to say
+                    // which branch it is showing, and it is theirs whatever the request said.
+                    scope,
+                    balances,
+                    bankAccounts,
+                    bankBalances,
+                    [.. carried.Select(c => (c.Asset, c.Quantity))],
+                    coins,
+                    shelf,
+                    fixedStock,
+                    incomplete
+                ),
+                currentUser.CanSeeProductCost
             )
         );
     }

@@ -1,10 +1,11 @@
 using KuyumSmart.Domain.Products;
+using KuyumSmart.Domain.Valuables;
 
 namespace KuyumSmart.Application.Products.Common;
 
 /// <summary>
-/// What one piece on the shelf counts for in has — the projection every stock aggregate on the tenant
-/// dashboard composes on.
+/// What one piece on the shelf counts for — the projection every stock aggregate in the app composes on:
+/// the tenant dashboard's figures and the Varlıklarım screen's shelf half.
 /// </summary>
 /// <remarks>
 /// <para><b>The valuation has, not the metal inside the piece.</b> A gram-priced piece counts for
@@ -14,11 +15,18 @@ namespace KuyumSmart.Application.Products.Common;
 /// ürünün fiziksel hasıyla birlikte hareket eden yapıdadır"</i> — the labour travels with the metal, so
 /// the case is counted with it in.</para>
 ///
-/// <para><b>Deliberately not <c>AssetsDto.PureGoldGrams</c>.</b> The Varlıklarım screen answers
-/// "mağazada toplam kaç gram altınım var" and has to answer it in physical metal, because it adds the
-/// shelves to the drawers, where hurda and sarrafiye are weighed and counted. Two screens, two
-/// questions: that one is the metal, this one is the has the shop counts its stock at, and the second
-/// is the larger of the two by the shop's whole labour bill. Neither may be summed into the other.</para>
+/// <para><b>One has on every screen, which is why Varlıklarım reads this too.</b> That screen used to
+/// count its shelves in physical metal — <c>net gram × milyem</c> — and print the result under the same
+/// "Has Altın" heading the dashboard uses, about 30-40% lower for the same case. The owner's answer was
+/// that there is one has and this is it. A drawer's valuables need no second rule: hurda, sarrafiye,
+/// külçe and cash carry no işçilik, so what they physically hold and what a fiş counts them at are the
+/// same figure — see <c>PureMetal</c>. The shelf is the only half labour ever entered, and it is the
+/// half that moved.</para>
+///
+/// <para><b>Which makes this figure a cost, and gates every screen that shows it.</b> İşçilik beside a
+/// purity and a weight <i>is</i> what the shop paid (<c>ProductConfidentiality</c>), so a has summed
+/// from here may only reach a caller who may read a product's cost. The dashboard is admin-only at the
+/// endpoint; Varlıklarım routes the shelf half through that gate by name.</para>
 ///
 /// <para><b>Mirrored by hand, and pinned.</b> <c>KaratExtensions.GetFineness()</c> is a dictionary
 /// lookup EF cannot translate, so the fineness table is spelled as a ternary chain — the same compromise
@@ -69,7 +77,7 @@ internal static class StockValuation
         public DateTimeOffset Created { get; init; }
 
         /// <summary>
-        /// The card is priced by gram and missing a field one of this report's totals needs.
+        /// The card is priced by gram and missing a field one of these totals needs.
         /// </summary>
         /// <remarks>
         /// <b>A fault, and only a fault.</b> A fixed-cost piece is excluded by the mode test: a watch
@@ -84,6 +92,26 @@ internal static class StockValuation
 
         /// <inheritdoc cref="GrossGold"/>
         public decimal? GrossSilver { get; init; }
+
+        /// <summary>The weight the piece is priced by, not split per metal.</summary>
+        /// <remarks>
+        /// Unsplit, unlike <see cref="GrossGold"/>, because its only reader groups by metal already
+        /// (Varlıklarım lists pieces at a hallmark) while the gross columns answer readers that group
+        /// across both metals at once — a category, a store, a shelf-age band.
+        /// </remarks>
+        public decimal? NetWeight { get; init; }
+
+        /// <summary>What a piece priced by the piece cost, in <see cref="FixedCostCurrency"/>.</summary>
+        /// <remarks>
+        /// <b>Money, and the one figure here that is not has.</b> A watch counts for no metal at all, so
+        /// "what does this piece count for" is answered in its own currency — which is why it sits on this
+        /// projection rather than beside it. Both halves are non-null by validation on a
+        /// <see cref="PricingMode.FixedCost"/> row and null on every other.
+        /// </remarks>
+        public decimal? FixedCost { get; init; }
+
+        /// <inheritdoc cref="FixedCost"/>
+        public DisplayCurrency? FixedCostCurrency { get; init; }
 
         /// <summary>
         /// Has altın the piece counts for, unrounded — <c>null</c> for anything that is not a valued
@@ -132,6 +160,9 @@ internal static class StockValuation
                 p.Purity,
                 p.Created,
                 p.GrossWeight,
+                p.NetWeight,
+                p.FixedCost,
+                p.FixedCostCurrency,
                 Incomplete = p.PricingMode == PricingMode.GramBased
                     && (
                         p.MetalType == null
@@ -179,6 +210,9 @@ internal static class StockValuation
                 // ayar but no net weight still has a weight on the scale.
                 GrossGold = x.MetalType == MetalType.Gold && x.Purity != null ? x.GrossWeight : null,
                 GrossSilver = x.MetalType == MetalType.Silver && x.Purity != null ? x.GrossWeight : null,
+                NetWeight = x.NetWeight,
+                FixedCost = x.FixedCost,
+                FixedCostCurrency = x.FixedCostCurrency,
                 FineGold = x.MetalType == MetalType.Gold ? x.Fine : null,
                 FineSilver = x.MetalType == MetalType.Silver ? x.Fine : null,
             });

@@ -20,13 +20,23 @@ public sealed record VaultAssetRowDto(
 /// fields null on either side would be two different things forced into one shape, which is the
 /// mistake this whole screen exists to undo.
 /// </remarks>
+/// <param name="FineCostGoldGrams">
+/// Has altın these pieces count for — <c>net gram × (milyem + işçilik)</c>, summed by
+/// <c>StockValuation</c>, which is what a fiş counts them at. <c>null</c> when the caller may not read
+/// what the shop paid; see <see cref="ShelfAssetsDto.FineCostGoldGrams"/>.
+/// </param>
+/// <param name="FineCostSilverGrams"><inheritdoc cref="FineCostGoldGrams"/></param>
+/// <param name="NetWeightGrams">
+/// What the scale read, summed. Physics, so no labour in it and visible to every role — and it is not a
+/// way back to the figure above: işçilik varies piece by piece and no weight divulges it.
+/// </param>
 public sealed record ShelfAssetRowDto(
     MetalType Metal,
     Karat Purity,
     int ProductCount,
     decimal NetWeightGrams,
-    decimal PureGoldGrams,
-    decimal PureSilverGrams
+    decimal? FineCostGoldGrams,
+    decimal? FineCostSilverGrams
 );
 
 /// <summary>Cash of one currency, summed over the drawers.</summary>
@@ -47,6 +57,11 @@ public sealed record CashBalanceDto(SettlementUnit Currency, decimal Amount);
 ///
 /// <para>Empty far more often than not, and the screen draws nothing for it then — the same rule that
 /// keeps a drawer with no rails off the takings block.</para>
+/// </param>
+/// <param name="PureGoldGrams">
+/// Fine gold in the drawers, at nominal fineness. <b>Visible to every role</b>, and it stays visible
+/// through the confidentiality gate: hurda, sarrafiye, külçe and cash carry no işçilik, so there is no
+/// cost in here to withhold — which is also why this figure may be added to the shelf's has.
 /// </param>
 public sealed record VaultAssetsDto(
     decimal PureGoldGrams,
@@ -89,6 +104,10 @@ public sealed record StockCostDto(DisplayCurrency Currency, decimal Amount);
 /// What it was bought for, <b>one line per currency and never summed across them</b>. Both halves are
 /// non-null by validation: <c>PricingMode.FixedCost</c> requires a cost and a currency, so this figure
 /// is complete rather than whatever happened to be filled in.
+///
+/// <para><b>Empty for a caller who may not read what the shop paid.</b> It is literally a cost, so it
+/// leaves with the shelf's has — see <see cref="ShelfAssetsDto.FineCostGoldGrams"/>. The piece count
+/// stays: a watch on the shelf is stock whoever is looking.</para>
 /// </param>
 /// <remarks>
 /// <para><b>An asset, not an omission.</b> It used to be half of a count that apologised for itself —
@@ -104,43 +123,70 @@ public sealed record StockCostDto(DisplayCurrency Currency, decimal Amount);
 public sealed record FixedCostStockDto(int ProductCount, IReadOnlyList<StockCostDto> Cost);
 
 /// <summary>What the shelves hold, by hallmark.</summary>
+/// <param name="FineCostGoldGrams">
+/// Has altın on the shelves: each piece's <c>net gram × (milyem + işçilik)</c>, which is what a fiş
+/// counts it at and what the dashboard counts the same case at. <b>One has, on every screen</b> — this
+/// used to be the physical metal, some 30-40% lower, printed under the identical heading.
+///
+/// <para><b><c>null</c> means withheld, never nought.</b> The figure spends each piece's işçilik, and
+/// işçilik beside a purity and a weight <i>is</i> the cost (<c>ProductConfidentiality</c>), so a caller
+/// without <c>CanSeeProductCost</c> — the seller at the counter — gets <c>null</c> here, on every row,
+/// and on <see cref="AssetsDto.FineGoldGrams"/>, which contains it. The drawer half stays whole for
+/// them: its valuables carry no labour, so nothing there is a cost.</para>
+/// </param>
+/// <param name="FineCostSilverGrams"><inheritdoc cref="FineCostGoldGrams"/></param>
 /// <param name="Fixed">
 /// Stock priced by the piece. Outside the metal figures because it holds no metal, and stated in full
 /// rather than counted as missing.
 /// </param>
 /// <param name="IncompleteProductCount">
-/// Gram-based pieces with no metal, no purity or no weight on file. <b>A data fault, not a category</b>
-/// — each one holds real metal the totals above are short by, and the only cure is opening the product
-/// and filling the field in. Kept separate from <paramref name="Fixed"/> precisely because that one
-/// needs no cure.
+/// Gram-based pieces with a field missing — no metal, no purity, no weight, or no işçilik. <b>A data
+/// fault, not a category</b>: each one holds real metal the has above is short by, and the only cure is
+/// opening the product and filling the field in. Kept separate from <paramref name="Fixed"/> precisely
+/// because that one needs no cure.
+///
+/// <para><b>Never an addend, and it overlaps the rows above.</b> A piece whose only gap is its işçilik
+/// still has a hallmark and a weight, so it keeps its place in its row's count and grams and contributes
+/// no has — the same arrangement <c>TenantReportDto.TotalIncompleteProducts</c> has, and it is what lets
+/// the screen show every gram the shop holds while summing only the has it can stand behind.</para>
 /// </param>
 public sealed record ShelfAssetsDto(
-    decimal PureGoldGrams,
-    decimal PureSilverGrams,
+    decimal? FineCostGoldGrams,
+    decimal? FineCostSilverGrams,
     IReadOnlyList<ShelfAssetRowDto> Rows,
     FixedCostStockDto Fixed,
     int IncompleteProductCount
 );
 
 /// <summary>
-/// Everything the shop physically holds: the drawers and the shelves, on the scales metal is actually
-/// measured on.
+/// Everything the shop holds, in the has a fiş would count it at: the drawers and the shelves.
 /// </summary>
-/// <param name="PureGoldGrams">
-/// The drawers' fine gold plus the shelves'. <b>The one figure this screen exists to print</b> — a
+/// <param name="FineGoldGrams">
+/// The drawers' fine gold plus the shelves' has. <b>The one figure this screen exists to print</b> — a
 /// jeweler asked "mağazada toplam kaç gram altınım var" and no screen in the app could answer it: the
 /// Kasa screens count only the drawers and the dashboard only the shelves.
+///
+/// <para><b>One has, and the two halves reach it differently because the shop does.</b> A drawer's
+/// valuables carry no labour, so their physical metal already <i>is</i> what a fiş counts them at; a shelf
+/// piece's has spends its işçilik (<see cref="ShelfAssetsDto.FineCostGoldGrams"/>). Adding them is the
+/// addition the owner asked for — both sides answer "what would this count for on a fiş" — and it replaces
+/// a headline that counted the shelves in physical metal and so read 30-40% low.</para>
+///
+/// <para><b><c>null</c> means withheld.</b> Half of this total is a cost, so the whole of it leaves with
+/// that half for a caller without <c>CanSeeProductCost</c>: printed beside a visible
+/// <see cref="VaultAssetsDto.PureGoldGrams"/> it would hand the hidden half back by subtraction.</para>
 /// </param>
+/// <param name="FineSilverGrams"><inheritdoc cref="FineGoldGrams"/></param>
 /// <remarks>
-/// <para><b>There is no cost anywhere on this contract, and that is the design.</b> A piece's cost in
-/// has carries its işçilik and the metal inside it does not — the ring in the fixture cost 5,131 has
-/// and holds 4,626. Subtracting one from the other on a shelf row prints a permanent loss equal to the
-/// shop's own labour, on every piece it has ever made.</para>
+/// <para><b>The shelf half is what the shop paid; the drawer half is not.</b> A piece's has carries its
+/// işçilik and the metal inside it does not — the ring in the fixture counts 5,131 has and holds 4,626 —
+/// so this is the figure that must never sit beside a bare metal weight for the same pieces and invite
+/// the subtraction, which reads as a permanent loss equal to the shop's own labour.</para>
 ///
 /// <para><b>What must never be summed</b>, in the order somebody will be tempted to:</para>
 /// <list type="bullet">
 /// <item>A has total that values <i>cash</i> at today's gold rate — the Kasa screen's — and this
-/// screen's shelf metal. The sum would be part gold and part money-dressed-as-gold under a heading
+/// screen's shelf figure. The sum would be part gold and part money-dressed-as-gold under a heading
 /// reading "elimdeki altın" — grams a jeweler would go looking for and find as banknotes. The drawer
 /// half here comes from a metal-only fold where cash contributes zero by construction.</item>
 /// <item>Gold grams and silver grams. Lira and grams. Lira and dollars.</item>
@@ -149,6 +195,8 @@ public sealed record ShelfAssetsDto(
 /// <item><see cref="FixedCostStockDto.Cost"/> and anything at all. It is money the shop spent, beside
 /// metal it holds and cash it has — three substances, and the only sum they permit is the wrong one.
 /// Its currencies do not sum with each other either.</item>
+/// <item>A withheld <c>null</c> and anything. It is not nought grams; it is a figure this reader does
+/// not get, and the drawer half beside it is the whole of what they may add up.</item>
 /// </list>
 /// </remarks>
 /// <param name="Bank">
@@ -165,8 +213,8 @@ public sealed record ShelfAssetsDto(
 /// </remarks>
 public sealed record AssetsDto(
     int? StoreId,
-    decimal PureGoldGrams,
-    decimal PureSilverGrams,
+    decimal? FineGoldGrams,
+    decimal? FineSilverGrams,
     VaultAssetsDto Vault,
     IReadOnlyList<BankBalanceDto> Bank,
     ShelfAssetsDto Shelf
