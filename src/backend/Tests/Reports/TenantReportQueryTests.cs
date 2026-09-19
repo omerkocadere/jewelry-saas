@@ -218,16 +218,26 @@ public class TenantReportQueryTests(SqlServerFixture fixture)
     }
 
     [RequiresDockerFact]
-    public async Task TheIntakeSeriesStaysNominal_BecauseItIsDrawnAgainstTheSoldSeries()
+    public async Task TheIntakeSeriesIsTheSameHasAsTheCase()
     {
-        var (report, _) = await ReadAsync();
+        var (report, stock) = await ReadAsync();
 
-        // The one has figure on this response with no işçilik in it — see TenantReportDto.DailyAdded. The
-        // four pieces taken in five days ago hold 2,00 × 0,585 + 3,00 × 0,585 = 2,925 g of gold metal
-        // between them (the watch holds none), which is what the flow chart compares to metal sold.
+        // Four pieces were taken in five days ago: the valued ring, the silver chain, the unfinished 14K
+        // card and the watch. The day's has is the two of them that can be valued, at the same
+        // (milyem + işçilik) the case above is counted at — and the unfinished card contributes nothing
+        // here for the same reason it contributes nothing there.
         var today = report.DailyAdded.Single(d => d.Date == DateOnly.FromDateTime(Now.AddDays(-5).UtcDateTime));
 
-        Assert.Equal(5.00m * Karat.Karat14.GetFineness(), today.PureGoldGrams);
-        Assert.Equal(40.00m * Karat.Silver925.GetFineness(), today.PureSilverGrams);
+        Assert.Equal(4, today.ProductCount);
+        Assert.Equal(RingHas, today.FineCostGoldGrams);
+        Assert.Equal(ChainHas, today.FineCostSilverGrams);
+
+        // Not the metal alone, which is what this series used to carry: 5,00 g of 14K at its bare hallmark.
+        Assert.NotEqual(5.00m * Karat.Karat14.GetFineness(), today.FineCostGoldGrams);
+
+        // The bracelet stood 200 days, so it is on its own day and carries its own has. Every piece the
+        // shop holds is somewhere in this series, and the series adds back to the case.
+        var intake = report.DailyAdded.Sum(d => d.FineCostGoldGrams);
+        Assert.Equal(stock.Sum(p => ProductCost.PureGoldOf(p) ?? 0m), intake);
     }
 }

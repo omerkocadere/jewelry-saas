@@ -5,10 +5,9 @@ namespace KuyumSmart.Application.Reports.Common;
 /// </summary>
 /// <remarks>
 /// <b>Every has figure here is the valuation has</b> — net weight × (milyem + işçilik), the figure a fiş
-/// counts a piece at — <b>except <see cref="DailyAdded"/></b>, which is nominal because it is plotted
-/// against the sales report's nominal daily series. The rule lives in <c>StockValuation</c>; why the one
-/// exception is an exception is written on <c>GetTenantReportQueryHandler.PureGrams</c>. This response is
-/// TenantAdmin/SuperAdmin only, which is what allows it to carry a figure with işçilik inside it — see
+/// counts a piece at, <see cref="DailyAdded"/> included. The rule lives in <c>StockValuation</c> and every
+/// figure on this record is an aggregate over it. This response is TenantAdmin/SuperAdmin only, which is
+/// what allows it to carry a figure with işçilik inside it — see
 /// <see cref="GetTenantReport.GetTenantReportQuery"/>.
 /// </remarks>
 public record TenantReportDto
@@ -138,15 +137,14 @@ public record TenantReportDto
 
     /// <summary>
     /// Stock taken in per day over the recent past, oldest first, <b>sparse</b> — only days
-    /// something was added. <b>Nominal metal, unlike every other has figure on this record.</b>
+    /// something was added.
     /// </summary>
     /// <remarks>
-    /// <para><b>The one nominal series here, because of what it is drawn against.</b> The client plots it
-    /// opposite <see cref="SalesDayDto"/> in one "what came in against what went out" chart, and that
-    /// series measures metal that left the shop at its hallmark. Counted with işçilik on the intake side
-    /// only, a shop in perfect balance would read as filling up by its own labour bill every week — on
-    /// the chart whose whole job is to answer whether it is. See
-    /// <c>GetTenantReportQueryHandler.PureGrams</c>.</para>
+    /// <para><b>The valuation has, like everything else here, because of what it is drawn against.</b> The
+    /// client plots it opposite <see cref="SalesDayDto"/> in one "what came in against what went out"
+    /// chart, and that series carries what each fiş sealed its pieces at. Two bars in one pair have to be
+    /// the same substance: nominal on the intake side only, a shop that took in exactly what it sold would
+    /// read as emptying out by its own labour bill every week. Pinned by <c>StockFlowPairingTests</c>.</para>
     ///
     /// <para><b>Why this lives on the inventory report and not the sales one.</b> Taking stock in is an
     /// inventory event: <c>CreateProductCommand</c> drops <see cref="CacheTags.TenantReport"/> and

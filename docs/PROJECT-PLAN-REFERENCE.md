@@ -149,8 +149,10 @@ Rules both hold to:
   report counts a sold piece at the figure its fiş *sealed* — `SaleDocumentItem.FineValue`, read through
   `SoldFineValue.PerProduct` rather than recomputed, so an edit to a card cannot restate a closed document
   (`SalesReportQueryTests`). A shelf piece therefore counts the same before and after it sells.
-  `AssetsDto` reads `StockValuation` too; only the drawer half of it and the tenant report's own
-  `DailyAdded` are still nominal.
+  `DailyAdded` reads `StockValuation` as well — the stock-flow chart draws it against the sold series, so
+  the two bars in a pair have to be the same substance, pinned by `StockFlowPairingTests` (a shop that
+  takes in what it sells reads flat). `AssetsDto` reads it for its shelves; its drawer half is still the
+  catalog's own figures.
 - **Both reports state what they could not value, and never sum it as nought.**
   `TotalIncompleteProducts` counts the gram-priced actives with no metal, ayar, weight or işçilik on file;
   `UnvaluedSaleCount` counts the metal sales nothing sealed a has for — a sale predating the rule, one rung

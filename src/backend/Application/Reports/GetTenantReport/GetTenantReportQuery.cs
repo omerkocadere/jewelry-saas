@@ -40,43 +40,6 @@ internal sealed class GetTenantReportQueryHandler(IApplicationDbContext dbContex
     /// </summary>
     private static readonly (int From, int? To)[] AgeBuckets = [(0, 30), (31, 90), (91, 180), (181, null)];
 
-    /// <summary>
-    /// One grouped slice of intake, reduced to what a <b>nominal</b> metal total is read from.
-    /// </summary>
-    /// <remarks>
-    /// A named shape rather than the anonymous one the intake query projects, so <see cref="PureGrams"/>
-    /// can take it at all — a local function cannot name an anonymous type.
-    /// </remarks>
-    private sealed record WeighedGroup(
-        PricingMode PricingMode,
-        MetalType? MetalType,
-        Karat? Purity,
-        decimal? TotalWeight
-    );
-
-    /// <summary>
-    /// Pure metal grams of one colour across <paramref name="rows"/>, at the <b>nominal</b> hallmark —
-    /// the physical metal, with no işçilik in it.
-    /// </summary>
-    /// <remarks>
-    /// <para><b>The one figure on this response that is still nominal, and deliberately.</b> Every stock
-    /// figure here counts işçilik in (see <c>StockValuation</c>); the daily intake series does not,
-    /// because the client plots it against the sales report's daily series — which measures metal that
-    /// left the shop at its hallmark — in one "what came in against what went out" chart. Two bars in one
-    /// pair have to be the same substance: counted with labour on the intake side only, a shop in perfect
-    /// balance would read as filling up by its own labour bill, every week, on the chart whose whole job
-    /// is to answer that question.</para>
-    ///
-    /// <para>Only gram-priced pieces of that metal carrying a purity contribute: a fixed-price piece has
-    /// no gram basis to weigh, and one with no purity on file has no fineness to multiply by. Rounded to
-    /// three places in memory, as every other computed has figure on this page is.</para>
-    /// </remarks>
-    private static decimal PureGrams(IEnumerable<WeighedGroup> rows, MetalType metal) =>
-        ValuationMath.RoundFineGrams(
-            rows.Where(x => x.PricingMode == PricingMode.GramBased && x.MetalType == metal && x.Purity != null)
-                .Sum(x => (x.TotalWeight ?? 0m) * x.Purity!.Value.GetFineness())
-        );
-
     /// <summary>The frontend paginates this 10 rows at a time, so 20 is two pages rather than one
     /// long scroll — enough to act on without turning the card into the full product list.</summary>
     private const int OldestProductCount = 20;
@@ -445,52 +408,45 @@ internal sealed class GetTenantReportQueryHandler(IApplicationDbContext dbContex
             TimeSpan.Zero
         );
 
-        // Nominal, and it does not go through `StockValuation` — see PureGrams for why this one series
-        // is measured in physical metal while every stock figure above counts işçilik in.
+        // Through `StockValuation` like every other has figure here, so the intake series and the sold
+        // series it is drawn against are the same substance: what a fiş counts a piece at. Its own query
+        // rather than a slice of `stock`, because intake is counted over every state while the case is
+        // counted over the active ones — a piece taken in in March and sold in April was still taken in
+        // in March.
         //
-        // Purity kept in the key so the fineness multiplication happens in memory, the same way every
-        // weight total on this page used to. Bounded by days × the handful of purities a tenant
-        // actually stocks.
-        var intakeData = await dbContext
-            .Products.AsNoTracking()
-            .Where(p => p.Created >= intakeFrom)
-            .WhereIf(request.StoreId.HasValue, p => p.StoreId == request.StoreId!.Value)
-            .GroupBy(p => new
+        // Grouped by day alone: the valuation is per row in SQL now, so nothing is left to multiply in
+        // memory and the purity no longer has to ride in the key.
+        var intakeData = await StockValuation
+            .Measure(
+                dbContext
+                    .Products.AsNoTracking()
+                    .Where(p => p.Created >= intakeFrom)
+                    .WhereIf(request.StoreId.HasValue, p => p.StoreId == request.StoreId!.Value)
+            )
+            .GroupBy(x => new
             {
-                p.Created.Year,
-                p.Created.Month,
-                p.Created.Day,
-                p.PricingMode,
-                p.MetalType,
-                p.Purity,
+                x.Created.Year,
+                x.Created.Month,
+                x.Created.Day,
             })
             .Select(g => new
             {
                 g.Key.Year,
                 g.Key.Month,
                 g.Key.Day,
-                g.Key.PricingMode,
-                g.Key.MetalType,
-                g.Key.Purity,
                 ProductCount = g.Count(),
-                TotalWeight = g.Sum(p => p.NetWeight),
+                FineGold = g.Sum(x => x.FineGold),
+                FineSilver = g.Sum(x => x.FineSilver),
             })
             .ToListAsync(cancellationToken);
 
         var dailyAdded = intakeData
-            .GroupBy(x => new DateOnly(x.Year, x.Month, x.Day))
-            .Select(day =>
+            .Select(x => new InventoryDayDto
             {
-                var rows = day.Select(x => new WeighedGroup(x.PricingMode, x.MetalType, x.Purity, x.TotalWeight))
-                    .ToList();
-
-                return new InventoryDayDto
-                {
-                    Date = day.Key,
-                    ProductCount = day.Sum(x => x.ProductCount),
-                    PureGoldGrams = PureGrams(rows, MetalType.Gold),
-                    PureSilverGrams = PureGrams(rows, MetalType.Silver),
-                };
+                Date = new DateOnly(x.Year, x.Month, x.Day),
+                ProductCount = x.ProductCount,
+                FineCostGoldGrams = FineTotal.Of(x.FineGold),
+                FineCostSilverGrams = FineTotal.Of(x.FineSilver),
             })
             .OrderBy(d => d.Date)
             .ToList();

@@ -143,23 +143,34 @@ public record SalesPeriodStartsDto
 /// <remarks>
 /// <para>Sparse, for the same reason.</para>
 ///
-/// <para><b>Nominal metal, and no longer the same substance as the series it is plotted against.</b>
-/// <see cref="SalesDayDto"/> now carries what a fiş sealed each sold piece at, işçilik in;
-/// <see cref="PureGoldGrams"/> here is still <c>net gram × milyem</c>. The intake side has no seal to
-/// read — nothing has valued a piece the shop has only just taken in — so the two cannot be made equal by
-/// reading a column, and counting labour into the intake side too is a decision about the chart rather
-/// than a rename. Until it is taken, the stock-flow chart's two bars differ by roughly the shop's labour
-/// rate on whatever it sold. Written on <c>TenantReportDto.DailyAdded</c> and on
-/// <c>GetTenantReportQueryHandler.PureGrams</c> as well.</para>
+/// <para><b>The same substance as the series it is drawn against, which is the whole point of the
+/// chart.</b> The client plots this opposite <see cref="SalesDayDto"/> as "what came in against what went
+/// out": the sold side is what each fiş sealed its pieces at and this side is what <c>StockValuation</c>
+/// says the day's intake counts for — both <c>net gram × (milyem + işçilik)</c>. Measured in nominal metal
+/// here instead, a shop that took in exactly what it sold would read as emptying out by its own labour
+/// bill every week, on the chart whose whole job is to answer whether it is.</para>
+///
+/// <para><b>Read off the cards rather than off a seal, and it has to be</b> — nothing has valued a piece
+/// the shop has only just taken in. So this side moves if a card is edited, where the sold side cannot;
+/// that asymmetry is the price of having a figure for intake at all, and it is the intake half of the
+/// same figure the case is counted in.</para>
 /// </remarks>
 public record InventoryDayDto
 {
     public DateOnly Date { get; init; }
     public int ProductCount { get; init; }
 
-    /// <summary>Fine gold taken in, in grams at nominal fineness — <c>net gram × milyem</c>.</summary>
-    public decimal PureGoldGrams { get; init; }
+    /// <summary>
+    /// Has altın taken in that day: each piece's <c>net gram × (milyem + işçilik)</c>, summed.
+    /// </summary>
+    /// <remarks>
+    /// A card missing a field contributes nothing rather than a nought — <c>SUM</c> skips it — so a day
+    /// whose intake nobody finished reads quieter than it was. How many such cards the shop has is
+    /// <see cref="TenantReportDto.TotalIncompleteProducts"/>, over active stock; this series is not
+    /// counted there because it spans every state.
+    /// </remarks>
+    public decimal FineCostGoldGrams { get; init; }
 
-    /// <inheritdoc cref="PureGoldGrams"/>
-    public decimal PureSilverGrams { get; init; }
+    /// <inheritdoc cref="FineCostGoldGrams"/>
+    public decimal FineCostSilverGrams { get; init; }
 }
