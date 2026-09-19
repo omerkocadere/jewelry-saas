@@ -9,10 +9,16 @@ import { Card } from 'primeng/card';
 /**
  * What the shelves hold: metal by hallmark, and the stock that is not metal at all.
  *
- * <p><b>Two figures a hallmark row and no third between them.</b> The gram is what a scale read; the
- * has is the metal inside it. There is deliberately no cost column on those rows and therefore no
- * subtraction: a piece's cost carries its işçilik and its metal does not, so the difference would
- * print as a permanent fake loss equal to the shop's own labour on every piece it has ever made.</p>
+ * <p><b>Two figures a hallmark row and no third between them.</b> The gram is what a scale read; the has
+ * is what a fiş would count those pieces at — net gram × (ayar + işçilik), the same figure the dashboard
+ * counts the same case at. The row deliberately carries no <i>third</i> column for the physical metal
+ * inside the pieces, so there is nothing to subtract: the difference between the two is the shop's own
+ * labour, and side by side it reads as a permanent fake loss on every piece it has ever made.</p>
+ *
+ * <p><b>The has is absent, not nought, for a reader who may not see what the shop paid.</b> It spends
+ * each piece's işçilik, which is the cost, so the server withholds it (<c>ProductConfidentiality</c>) and
+ * sends <code>null</code>; the pieces and the grams stay, and the explanation sits on the card above. A
+ * template that printed a withheld figure as 0,000 would be the dishonest half of an honest gate.</p>
  *
  * <p><b>Fixed-cost stock is an asset here, not an apology.</b> A watch, a strap, a gift item: priced
  * by the piece rather than by weight, holding no gold to weigh, and until now counted only in a line
@@ -22,8 +28,10 @@ import { Card } from 'primeng/card';
  *
  * <p><b>A missing ayar is a fault, and reads as one.</b> It used to share that line with the watch,
  * which made the whole line unactionable — half of it needed work and half of it never would. A
- * gram-based piece with no metal, no hallmark or no weight holds real gold the totals above are short
- * by, and the cure is opening the product and filling the field in.</p>
+ * gram-based piece with no metal, no hallmark, no weight — or no işçilik, now that the has spends it —
+ * counts for no has at all, and the cure is opening the product and filling the field in. Such a piece
+ * keeps its place in its hallmark's count and grams, so the note overlaps the rows above it and is never
+ * added to anything.</p>
  */
 @Component({
   selector: 'app-shelf-assets',

@@ -39,6 +39,15 @@
       }
     </div>
 
+    <!-- Sales nothing sealed a has for, said out loud rather than summed as nought — the sold-side
+         twin of the note under the stock cards. A watch is not one of them: it earns money, not has. -->
+    @if (unvaluedSales() > 0) {
+      <p class="text-sm text-muted-color flex items-center gap-1.5">
+        <i class="pi pi-info-circle text-xs"></i>
+        {{ t('reports.unvaluedSalesNote', { count: unvaluedSalesLabel() }) }}
+      </p>
+    }
+
     <!-- The trend's own grain selector sits on the chart it drives, not in the floating pill: the
          pill's two controls are page-wide (every chart and the table read them), this one is not.
          The label takes the pill's accent colour and nothing else. That is the whole of what makes

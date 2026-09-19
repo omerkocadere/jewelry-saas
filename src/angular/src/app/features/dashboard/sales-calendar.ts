@@ -107,16 +107,21 @@ function addInto(slot: Totals, point: Totals): void {
  *
  * Shared by the daily, hourly and leader rows, so the one place that translates those names into
  * {@link Totals} is {@link measuresOf} and not each caller.
+ *
+ * **`fineValue*`, not `pure*`, and the difference is the point.** These are what the fişler sealed each
+ * sold piece at — its milyem *plus* its işçilik. `InventoryDayDto` below still arrives as `pure*`,
+ * which is the metal alone; the two names differ because the two figures do, and nothing here may
+ * read one shape as the other.
  */
 export interface SalesMeasures {
   saleCount: number;
-  pureGoldGrams: number;
-  pureSilverGrams: number;
+  fineValueGoldGrams: number;
+  fineValueSilverGrams: number;
 }
 
 /** A wire row as a reading this module can add up. */
 export function measuresOf(row: SalesMeasures): Totals {
-  return { count: row.saleCount, gold: row.pureGoldGrams, silver: row.pureSilverGrams };
+  return { count: row.saleCount, gold: row.fineValueGoldGrams, silver: row.fineValueSilverGrams };
 }
 
 /** `"2026-08-13"` → whole days since the epoch. ISO date-only strings parse as UTC midnight by spec. */
@@ -143,6 +148,14 @@ export function salesPoints(days: readonly SalesDayDto[]): DailyPoint[] {
   return days.map((d) => ({ day: toDayNumber(d.date), ...measuresOf(d) }));
 }
 
+/**
+ * The intake series, which is still **nominal** metal — `net gram × milyem`, no işçilik.
+ *
+ * Mapped by hand rather than through {@link measuresOf}: the server names these members differently
+ * because they measure something different from the sold series they are plotted against, and nothing
+ * has valued a piece the shop has only just taken in. See `InventoryDayDto` for what that costs the
+ * stock-flow chart.
+ */
 export function intakePoints(days: readonly InventoryDayDto[]): DailyPoint[] {
   return days.map((d) => ({
     day: toDayNumber(d.date),

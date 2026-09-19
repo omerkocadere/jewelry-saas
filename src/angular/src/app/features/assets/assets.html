@@ -3,7 +3,7 @@
     <ng-template #actions>
       <app-guide-drawer
         key="assets.guide"
-        [sections]="['noCost', 'sections', 'transit', 'notSummed', 'store']"
+        [sections]="['shelfHas', 'sections', 'transit', 'notSummed', 'store']"
       />
     </ng-template>
   </app-page-header>
@@ -41,37 +41,49 @@
          money is not metal at all. The screen opens with the figure it exists to print. -->
     <p-card>
       <div class="flex flex-col gap-3">
-        <div class="flex flex-col gap-1">
-          <div class="flex items-baseline justify-between gap-3">
-            <span class="text-muted-color text-sm">
-              {{ t('assets.gold') }}<app-explain key="assets.help.gold" />
-            </span>
-            <span class="text-color shrink-0 text-2xl font-bold tabular-nums">
-              {{ assets.pureGoldGrams | fineGram }} {{ t('sale.hasShort') }}
+        <!-- `null`, not nought: the shelf's has spends each piece's işçilik, so the total containing it
+             is withheld from whoever may not read what the shop paid — and with it, since the çekmece
+             half stays visible and one subtraction would give the hidden half straight back. What is
+             printed instead is the one line saying so; the Kasa card below still states the drawers and
+             the Raf card still states every hallmark's pieces and grams. -->
+        @if (assets.fineGoldGrams === null) {
+          <p class="text-muted-color text-sm">
+            <i class="pi pi-lock mr-1" aria-hidden="true"></i>
+            {{ t('assets.shelfHasHidden') }}
+          </p>
+        } @else {
+          <div class="flex flex-col gap-1">
+            <div class="flex items-baseline justify-between gap-3">
+              <span class="text-muted-color text-sm">
+                {{ t('assets.gold') }}<app-explain key="assets.help.gold" />
+              </span>
+              <span class="text-color shrink-0 text-2xl font-bold tabular-nums">
+                {{ assets.fineGoldGrams | fineGram }} {{ t('sale.hasShort') }}
+              </span>
+            </div>
+            <!-- Where the headline came from, so the two sections below read as its working rather than
+                 as a second, unrelated pair of numbers. -->
+            <span class="text-muted-color text-right text-sm tabular-nums">
+              {{
+                t('assets.split', {
+                  vault: (assets.vault.pureGoldGrams | fineGram) + ' ' + t('sale.hasShort'),
+                  shelf: (assets.shelf.fineCostGoldGrams | fineGram) + ' ' + t('sale.hasShort'),
+                })
+              }}
             </span>
           </div>
-          <!-- Where the headline came from, so the two sections below read as its working rather than
-               as a second, unrelated pair of numbers. -->
-          <span class="text-muted-color text-right text-sm tabular-nums">
-            {{
-              t('assets.split', {
-                vault: (assets.vault.pureGoldGrams | fineGram) + ' ' + t('sale.hasShort'),
-                shelf: (assets.shelf.pureGoldGrams | fineGram) + ' ' + t('sale.hasShort'),
-              })
-            }}
-          </span>
-        </div>
 
-        <!-- Absent entirely in a shop that carries no silver, rather than a nought under a heading. -->
-        @if (assets.pureSilverGrams !== 0) {
-          <div class="border-surface flex items-baseline justify-between gap-3 border-t pt-3">
-            <span class="text-muted-color text-sm">
-              {{ t('assets.silver') }}<app-explain key="assets.help.silver" />
-            </span>
-            <span class="text-color shrink-0 text-lg font-semibold tabular-nums">
-              {{ assets.pureSilverGrams | fineGram }} {{ t('common.gramUnit') }}
-            </span>
-          </div>
+          <!-- Absent entirely in a shop that carries no silver, rather than a nought under a heading. -->
+          @if (assets.fineSilverGrams !== 0) {
+            <div class="border-surface flex items-baseline justify-between gap-3 border-t pt-3">
+              <span class="text-muted-color text-sm">
+                {{ t('assets.silver') }}<app-explain key="assets.help.silver" />
+              </span>
+              <span class="text-color shrink-0 text-lg font-semibold tabular-nums">
+                {{ assets.fineSilverGrams | fineGram }} {{ t('common.gramUnit') }}
+              </span>
+            </div>
+          }
         }
 
         <!-- Money, one line per currency and never on the scale above it. -->

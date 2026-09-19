@@ -5,8 +5,8 @@ function row(overrides: Partial<LabeledSeriesRow> & { label: string }): LabeledS
     id: null,
     totalSaleCount: 0,
     monthlySaleCounts: [0],
-    monthlyPureGoldGrams: [0],
-    monthlyPureSilverGrams: [0],
+    monthlyFineValueGoldGrams: [0],
+    monthlyFineValueSilverGrams: [0],
     ...overrides,
   };
 }
@@ -43,23 +43,23 @@ describe('foldForChart', () => {
         label: 'C7',
         totalSaleCount: 5,
         monthlySaleCounts: [1, 2],
-        monthlyPureGoldGrams: [0.5, 0.5],
-        monthlyPureSilverGrams: [0, 1],
+        monthlyFineValueGoldGrams: [0.5, 0.5],
+        monthlyFineValueSilverGrams: [0, 1],
       }),
       row({
         label: 'C8',
         totalSaleCount: 3,
         monthlySaleCounts: [3, 4],
-        monthlyPureGoldGrams: [1, 1],
-        monthlyPureSilverGrams: [2, 0],
+        monthlyFineValueGoldGrams: [1, 1],
+        monthlyFineValueSilverGrams: [2, 0],
       }),
     ];
 
     const other = foldForChart(rows, false, 'Diğer')[6];
 
     expect(other.monthlySaleCounts).toEqual([4, 6]);
-    expect(other.monthlyPureGoldGrams).toEqual([1.5, 1.5]);
-    expect(other.monthlyPureSilverGrams).toEqual([2, 1]);
+    expect(other.monthlyFineValueGoldGrams).toEqual([1.5, 1.5]);
+    expect(other.monthlyFineValueSilverGrams).toEqual([2, 1]);
   });
 
   it('ranks by sale count regardless of insertion order', () => {

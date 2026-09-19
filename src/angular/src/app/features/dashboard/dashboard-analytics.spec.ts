@@ -155,14 +155,15 @@ function sales(counts: number[]): SalesReportDto {
     year: 2026,
     month: (i % 12) + 1,
     saleCount,
-    pureGoldGrams: 0,
-    pureSilverGrams: 0,
+    fineValueGoldGrams: 0,
+    fineValueSilverGrams: 0,
   }));
 
   return {
     totalSaleCount: counts.reduce((a, b) => a + b, 0),
-    totalPureGoldGrams: 0,
-    totalPureSilverGrams: 0,
+    totalFineValueGoldGrams: 0,
+    totalFineValueSilverGrams: 0,
+    unvaluedSaleCount: 0,
     averageDaysToSell: null,
     monthly,
     byPurity: [],

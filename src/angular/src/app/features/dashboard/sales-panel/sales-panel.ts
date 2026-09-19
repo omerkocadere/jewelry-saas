@@ -1,4 +1,4 @@
-import { formatDate } from '@angular/common';
+import { formatDate, formatNumber } from '@angular/common';
 import { Component, computed, inject, input, linkedSignal, LOCALE_ID, signal } from '@angular/core';
 import type {
   SalesMonthDto,
@@ -88,15 +88,15 @@ const REFERENCE_MONDAY = toDayNumber('2026-08-10');
 
 const MONTH_VALUE: Record<SalesMetric, (m: SalesMonthDto) => number> = {
   count: (m) => m.saleCount,
-  gold: (m) => m.pureGoldGrams,
-  silver: (m) => m.pureSilverGrams,
+  gold: (m) => m.fineValueGoldGrams,
+  silver: (m) => m.fineValueSilverGrams,
 };
 
 /** A dimension row's window total in the selected metric — what the ranking table's shares divide by. */
 const SERIES_TOTAL: Record<SalesMetric, (s: SalesSeriesDto) => number> = {
   count: (s) => s.totalSaleCount,
-  gold: (s) => s.totalPureGoldGrams,
-  silver: (s) => s.totalPureSilverGrams,
+  gold: (s) => s.totalFineValueGoldGrams,
+  silver: (s) => s.totalFineValueSilverGrams,
 };
 
 const DIMENSION_SERIES: Record<SalesDimension, (r: SalesReportDto) => SalesSeriesDto[]> = {
@@ -108,8 +108,8 @@ const DIMENSION_SERIES: Record<SalesDimension, (r: SalesReportDto) => SalesSerie
 
 const CHART_SERIES_MONTHS: Record<SalesMetric, (r: ChartSeriesRow) => number[]> = {
   count: (r) => r.monthlySaleCounts,
-  gold: (r) => r.monthlyPureGoldGrams,
-  silver: (r) => r.monthlyPureSilverGrams,
+  gold: (r) => r.monthlyFineValueGoldGrams,
+  silver: (r) => r.monthlyFineValueSilverGrams,
 };
 
 /** Which of the three record sets the calendar's tiles read — see {@link SalesPanel.records}. */
@@ -217,11 +217,28 @@ export class SalesPanel {
   /** Metal rows are dropped app-wide for a jeweler who holds none, rather than shown as zeros. */
   protected readonly hasSilver = computed(
     () =>
-      this.sales().totalPureSilverGrams > 0 || (this.inventory()?.totalFineCostSilverGrams ?? 0) > 0,
+      this.sales().totalFineValueSilverGrams > 0 ||
+      (this.inventory()?.totalFineCostSilverGrams ?? 0) > 0,
   );
 
   protected readonly hasGold = computed(
-    () => this.sales().totalPureGoldGrams > 0 || (this.inventory()?.totalFineCostGoldGrams ?? 0) > 0,
+    () =>
+      this.sales().totalFineValueGoldGrams > 0 ||
+      (this.inventory()?.totalFineCostGoldGrams ?? 0) > 0,
+  );
+
+  /**
+   * Sales in the displayed year that nothing sealed a has for, so they are in none of the figures above.
+   *
+   * A fiş seals each metal leg's has when the piece leaves the shop; a sale predating that rule, or one
+   * rung up at the product screen rather than at the till, has none to read. Stated rather than summed
+   * as nought — the same shape the stock cards use for a card nobody finished.
+   */
+  protected readonly unvaluedSales = computed(() => this.sales().unvaluedSaleCount);
+
+  // Transloco interpolates raw values, so the count is formatted here rather than in the template.
+  protected readonly unvaluedSalesLabel = computed(() =>
+    formatNumber(this.unvaluedSales(), this.locale, '1.0-0'),
   );
 
   protected readonly dimensionOptions = computed(() =>
@@ -365,7 +382,7 @@ export class SalesPanel {
         ? [
             card(
               this.t('reports.soldGold'),
-              report.totalPureGoldGrams,
+              report.totalFineValueGoldGrams,
               'gold',
               'pi-chart-bar',
               'teal',
@@ -376,7 +393,7 @@ export class SalesPanel {
         ? [
             card(
               this.t('reports.soldSilver'),
-              report.totalPureSilverGrams,
+              report.totalFineValueSilverGrams,
               'silver',
               'pi-chart-bar',
               'pink',
@@ -749,8 +766,8 @@ export class SalesPanel {
       // rides the same DTO the other three dimensions use, and a category cannot resign.
       isDeleted: this.dimension() === 'seller' && row.isDeleted,
       saleCount: row.totalSaleCount,
-      pureGoldGrams: row.totalPureGoldGrams,
-      pureSilverGrams: row.totalPureSilverGrams,
+      fineValueGoldGrams: row.totalFineValueGoldGrams,
+      fineValueSilverGrams: row.totalFineValueSilverGrams,
       salesSharePercent: share(salesValue(row), soldTotal),
       // Zero, not null, for a row the inventory side knows nothing about: a category that sold out
       // holds none of the case, which is a fact worth printing. Null is reserved for "this dimension

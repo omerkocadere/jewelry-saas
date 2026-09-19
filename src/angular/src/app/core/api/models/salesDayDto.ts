@@ -9,6 +9,6 @@
 export interface SalesDayDto {
   date: string;
   saleCount: number;
-  pureGoldGrams: number;
-  pureSilverGrams: number;
+  fineValueGoldGrams: number;
+  fineValueSilverGrams: number;
 }

@@ -9,8 +9,10 @@ import type { FixedCostStockDto } from './fixedCostStockDto';
 import type { ShelfAssetRowDto } from './shelfAssetRowDto';
 
 export interface ShelfAssetsDto {
-  pureGoldGrams: number;
-  pureSilverGrams: number;
+  /** @nullable */
+  fineCostGoldGrams: number | null;
+  /** @nullable */
+  fineCostSilverGrams: number | null;
   rows: ShelfAssetRowDto[];
   fixed: FixedCostStockDto;
   incompleteProductCount: number;

@@ -26,19 +26,27 @@ import { VaultAssets, vaultIsEmpty } from './vault-assets/vault-assets';
  * margin — thirty grams in the çekmece against two kilos on the racks — so a jeweler reading either
  * one was reading a fraction and had no way to know it.</p>
  *
- * <p><b>No cost against metal, and that is the design rather than an omission.</b> A piece's cost in
- * has carries its işçilik and the metal inside it does not: the ring in the fixture cost 5,131 has and
- * holds 4,626. Printing both invites the subtraction, and the subtraction is a permanent fake loss
- * equal to the shop's own labour on every piece it has ever made. The card's has is what a fiş counts
- * when the piece is sold, and the profit is worked out there; this screen answers only what metal the
- * shop physically holds. Stock priced by the piece carries its own cost here and may: it holds no
- * metal, so nothing on this screen could be subtracted from it.</p>
+ * <p><b>One has, on this screen and on the dashboard.</b> A shelf piece counts for net gram × (ayar +
+ * işçilik) — what a fiş counts it at — and a drawer's hurda, sarrafiye and külçe carry no işçilik, so
+ * their physical metal already <i>is</i> their fiş figure. That is what lets the two halves be added
+ * under one heading, and it is the owner's ruling: this screen used to count its shelves in physical
+ * metal and print a figure 30-40% under the dashboard's, both labelled "Has Altın".</p>
  *
- * <p><b>An owner's screen, enforced at the endpoint.</b> "How much does the shop hold, across its
+ * <p><b>What is still never printed is both figures for the same pieces.</b> The ring in the fixture
+ * counts 5,131 has and holds 4,626: the difference is not a loss, it is the shop's own labour, and side
+ * by side it reads as a permanent fake loss on every piece ever made. So a hallmark row carries its has
+ * and its scale weight and no third column between them.</p>
+ *
+ * <p><b>Which makes the shelf half a cost, and it is gated as one.</b> A reader without
+ * <code>CanSeeProductCost</code> gets <code>null</code> for the shelf's has, for every row's has, for
+ * what fixed-cost stock cost, and for the headline that contains them — the headline too, because the
+ * drawer half stays visible and one subtraction would give the hidden half straight back. In its place
+ * the card prints the one line saying so.</p>
+ *
+ * <p><b>An owner's screen, enforced at the endpoint as well.</b> "How much does the shop hold, across its
  * branches" is not a counter question — a seller reads the drawers they work under Kasalarım and their
- * shelves under Ürünler. It was open once, on the argument that it carried no money; the has total
- * times the gram rate the counter already reads is one multiplication, so that argument was thin even
- * before fixed-cost stock brought its cost onto the screen.</p>
+ * shelves under Ürünler. The redaction above is not made redundant by that policy: a policy is one edit
+ * away from being loosened, and the figure would still be a cost the morning after.</p>
  *
  * <p><b>The drawer half is metal-only, never the Kasa screen's has total.</b> That total converts cash
  * at today's gold rate, so adding shelf metal to it would print a figure that is part gold and part
