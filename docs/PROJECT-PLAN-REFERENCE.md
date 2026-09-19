@@ -80,10 +80,18 @@ keyed by `Error.Code`.
   expression. Gold `Karat8`–`Karat24`, silver `Silver800`–`Silver999`, `None` for FixedCost.
 - **`ProductImageVariant`** (`Small` `Medium` `Large` `Source`) is the single source of truth for S3 key
   suffixes via `Suffix()`. `TryParseServable()` **rejects `Source`** — the archival master is never served.
-- **The sale snapshot is denormalized on purpose** (`SoldPrice`, `SoldAt`, `SoldByUserId`,
-  `SoldByUserFullName`). Written by `MarkAsSoldCommand` or `CompleteSaleDocumentCommand`, and cleared
-  only by that sale's own undo — `MarkAsAvailableCommand` for a quick sale, cancelling the fiş for a
-  document. A receipt should not change when the account does.
+- **The sale stamp is denormalized on purpose** (`SoldPrice`, `SoldAt`, `SoldByUserId`,
+  `SoldByUserFullName`, `SoldFineValue`). Written by `Product.MarkSold` and cleared by
+  `ClearSaleStamp`, so all four doors that sell a piece stamp the same columns: the till, the product
+  screen's quick sale, the edit form's state dropdown and a card created already sold. Undone only by
+  that sale's own undo — `MarkAsAvailableCommand` for a quick sale, cancelling the fiş for a document.
+  A receipt should not change when the account does.
+- **`SoldFineValue` is the has the sale counted the piece at**, sealed by `MarkSold` from that card
+  through `ProductCost` and never recomputed — the sold-side twin of the figure a fiş writes on its
+  leg, and the same call. Its register is `MetalType`; there is no second column, because that is
+  where the fiş-sealed figure's register is read from too. A price correction on an already-sold row
+  (`CorrectSalePrice`) deliberately does not re-seal. **Confidential** — it spends işçilik, so
+  `ProductConfidentiality` withholds it wherever it withholds `FineCost`.
 - **`HasDefaultValue(true)` on a `bool` makes `false` the sentinel**, so EF drops it from the INSERT
   and the row can never be created with the non-default value. Let the C# initializer carry the
   default instead.
@@ -146,9 +154,10 @@ Rules both hold to:
   The tenant report counts the case in the *valuation* has — `NetWeight × (fineness + Workmanship)`, one
   rule in `StockValuation` (`Application/Products/Common/`), mirroring
   `ProductCost.PureGoldOf`/`PureSilverOf` in SQL and pinned against it by `StockValuationTests`. The sales
-  report counts a sold piece at the figure its fiş *sealed* — `SaleDocumentItem.FineValue`, read through
-  `SoldFineValue.PerProduct` rather than recomputed, so an edit to a card cannot restate a closed document
-  (`SalesReportQueryTests`). A shelf piece therefore counts the same before and after it sells.
+  report counts a sold piece at the figure its *sale sealed* — `Product.SoldFineValue` on the row, and
+  `SaleDocumentItem.FineValue` on the document for sales predating that column (`DocumentSeal.PerProduct`),
+  coalesced and never summed. Read rather than recomputed, so an edit to a card cannot restate a closed
+  sale (`SalesReportQueryTests`). A shelf piece therefore counts the same before and after it sells.
   `DailyAdded` reads `StockValuation` as well — the stock-flow chart draws it against the sold series, so
   the two bars in a pair have to be the same substance, pinned by `StockFlowPairingTests` (a shop that
   takes in what it sells reads flat). `AssetsDto` reads it for its shelves and the request's own
@@ -156,8 +165,8 @@ Rules both hold to:
   is what the Kasa card, a transfer and a fiş read.
 - **Both reports state what they could not value, and never sum it as nought.**
   `TotalIncompleteProducts` counts the gram-priced actives with no metal, ayar, weight or işçilik on file;
-  `UnvaluedSaleCount` counts the metal sales nothing sealed a has for — a sale predating the rule, one rung
-  up at the product screen (`MarkAsSoldCommand` writes no document), or a fiş that could not value the leg.
+  `UnvaluedSaleCount` counts the metal sales *neither* seal could value — a sale predating both, or a card
+  nobody finished, which leaves the row and the leg equally unvalued because they are one call.
   Neither is ever an addend. A fixed-cost piece is in neither: a watch carries no has by its nature.
 - **24 buckets, 12 plotted** — the older 12 exist only as year-ago comparators. Every scalar total covers
   the displayed 12.

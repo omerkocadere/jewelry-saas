@@ -73,9 +73,10 @@ has çarpanı unless the shop overrode it, hurda is weighed at its hallmark, mon
 every screen in the shop prints, and the Kasa screen shows every role a drawer's has totals. The trade
 reads those margins off its own price board anyway — the owner chose to accept that rather than hide
 more of the screen. **The one figure that is a real boundary is a barcoded piece's `Workmanship`**:
-`ProductConfidentiality` withholds it from `StoreStaff`, so a seller cannot rebuild the has of a piece
-off the shelf from the fiş, the day summary or the customer card the way they can for everything else
-on it. A `StockOfficer` sees the product card, so from that role even this is an honest UI rather than
+`ProductConfidentiality` withholds it from `StoreStaff` — along with `SoldFineValue`, the has a sale
+sealed, which divided by the weight and the hallmark the same card shows would hand the işçilik
+straight back — so a seller cannot rebuild the has of a piece off the shelf from the fiş, the day
+summary, the sold card or the customer card the way they can for everything else on it. A `StockOfficer` sees the product card, so from that role even this is an honest UI rather than
 a real one.
 
 **A withheld total gives back the half you hid.** Varlıklarım prints "Has Altın" as the drawers plus the

@@ -88,7 +88,10 @@ SET State              = 1,      -- ProductState.Active
     SoldCurrencyCode   = NULL,
     SoldAt             = NULL,
     SoldByUserId       = NULL,
-    SoldByUserFullName = NULL
+    SoldByUserFullName = NULL,
+    -- Satisin muhurledigi has. Kalirsa parca raftadir ama bir satisin hasini tasir;
+    -- bir sonraki satista da eski rakam okunur.
+    SoldFineValue      = NULL
 WHERE TenantId = @TenantId AND SoldAt IS NOT NULL;
 
 COMMIT TRANSACTION;

@@ -68,11 +68,17 @@ nought.
 differ by the shop's own labour (5,131 against 4,626 on the fixture ring), so a screen showing the pair
 invites a subtraction that reads as a permanent loss. No screen does.
 
-**Sold pieces are counted at the same has, read rather than recomputed.** A completed fiş seals each
-metal leg's figure in `SaleDocumentItem.FineValue`, and `SoldFineValue.PerProduct` left-joins it onto the
-sales report — so an edit to a card cannot restate a closed document. A sale with no seal behind it is
-reported as unvalued (`SalesReportDto.UnvaluedSaleCount`) rather than summed as nought; see
-POS-SALES-SYSTEM.md § What a fiş earned.
+**Sold pieces are counted at the same has, read rather than recomputed.** Every sale seals the figure
+when the piece leaves the shop: `Product.SoldFineValue` on the row, written by whichever door sold it,
+and `SaleDocumentItem.FineValue` on the document for sales predating that column. The sales report
+coalesces the two and never sums them — so an edit to a card cannot restate a closed sale, and a piece
+sold at the till, which carries both, is counted once. A sale neither seal could value is reported as
+unvalued (`SalesReportDto.UnvaluedSaleCount`) rather than summed as nought; see POS-SALES-SYSTEM.md
+§ What a fiş earned.
+
+The sealed figure is a cost like every other has that spends işçilik, so `ProductConfidentiality`
+withholds `ProductBaseDto.SoldFineValue` wherever it withholds `FineCost` — the product card prints it
+only for a reader who may see a cost.
 
 ---
 
