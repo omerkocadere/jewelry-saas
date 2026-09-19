@@ -440,9 +440,10 @@ public class EarningsConfidentialityTests
     /// decides. Matching names like "Profit" or "Rate" let a figure through simply by being called
     /// something else.</para>
     ///
-    /// <para><b>Every shape the gate touches has a row</b>, the nested ones included — a goods row
-    /// inside a side inside a day — and <see cref="EveryRedactedShape_HasARowHere"/> fails when an
-    /// overload is added without one.</para>
+    /// <para><b>Every shape a seller can reach has a row</b>, the nested ones included — a goods row
+    /// inside a side inside a day, a card's terms inside a leg inside a drawer's transaction.
+    /// <see cref="EveryShapeASellerCanReach_HasARowHere"/> walks the graph and fails when one arrives
+    /// without a row, whether it came with a new overload or was hung off an existing shape.</para>
     ///
     /// <para>What stays readable is what the sale was — the document, the money, the metal that
     /// crossed, the counter's own negotiating figures, a drawer row's value at the rate it moved. What
@@ -527,12 +528,36 @@ public class EarningsConfidentialityTests
                     nameof(LegDto.AmountUnit),
                     nameof(LegDto.StandardAmount),
                     nameof(LegDto.RateUsed),
+                    // Travels whole; what it may carry is the LegCardDto row's question.
                     nameof(LegDto.Card),
                     nameof(LegDto.VaultId),
                     nameof(LegDto.VaultName),
                     nameof(LegDto.IsReversal),
                     nameof(LegDto.ActorFullName),
                     nameof(LegDto.Description),
+                ]
+            },
+            {
+                // The valuable itself — a çeyrek, 14K hurda, sterling. The goods a seller handled.
+                typeof(ValuableRefDto),
+                [
+                    nameof(ValuableRefDto.Kind),
+                    nameof(ValuableRefDto.Currency),
+                    nameof(ValuableRefDto.Purity),
+                    nameof(ValuableRefDto.GoldCoinId),
+                    nameof(ValuableRefDto.AssetKey),
+                ]
+            },
+            {
+                // A card tender's own terms. The bank's cut is not the shop's earning, and these are
+                // the figures the seller reconciles the terminal slip against.
+                typeof(LegCardDto),
+                [
+                    nameof(LegCardDto.Instalments),
+                    nameof(LegCardDto.CommissionRate),
+                    nameof(LegCardDto.Bearer),
+                    nameof(LegCardDto.Charged),
+                    nameof(LegCardDto.Net),
                 ]
             },
             {
@@ -543,10 +568,59 @@ public class EarningsConfidentialityTests
                     nameof(SalesSummaryDto.Currency),
                     nameof(SalesSummaryDto.DocumentCount),
                     nameof(SalesSummaryDto.OtherCurrencyDocumentCount),
-                    // Money is money: taken, paid, per instrument and per account — all rung up.
+                    // Money is money: taken, paid, per instrument and per account — all rung up. What
+                    // it carries is the MoneyFlowDto row's question.
                     nameof(SalesSummaryDto.Money),
                     // The goods travel; what they carry is the GoodsFlowDto row's question.
                     nameof(SalesSummaryDto.Goods),
+                ]
+            },
+            {
+                // Money the counter rang up, whole: nothing here is a has figure or a cost.
+                typeof(MoneyFlowDto),
+                [
+                    nameof(MoneyFlowDto.Received),
+                    nameof(MoneyFlowDto.Paid),
+                    nameof(MoneyFlowDto.Net),
+                    nameof(MoneyFlowDto.OnAccount),
+                ]
+            },
+            {
+                typeof(MoneyReceivedDto),
+                [
+                    nameof(MoneyReceivedDto.Amount),
+                    // The bank's cut the shop swallowed. A fee, not an earning, and the seller who took
+                    // the card is the one who chose the bearer.
+                    nameof(MoneyReceivedDto.CommissionBorne),
+                    nameof(MoneyReceivedDto.ByInstrument),
+                ]
+            },
+            {
+                typeof(MoneyPaidDto),
+                [nameof(MoneyPaidDto.Amount), nameof(MoneyPaidDto.LineCount)]
+            },
+            {
+                typeof(TenderTotalDto),
+                [
+                    nameof(TenderTotalDto.TenderKind),
+                    nameof(TenderTotalDto.LineCount),
+                    nameof(TenderTotalDto.Amount),
+                    nameof(TenderTotalDto.Charged),
+                    nameof(TenderTotalDto.Net),
+                    nameof(TenderTotalDto.ByBank),
+                ]
+            },
+            {
+                // One account's takings on the rails — what its own bank statement is reconciled
+                // against, by whoever does the reconciling.
+                typeof(TenderBankTotalDto),
+                [
+                    nameof(TenderBankTotalDto.SettlementVaultId),
+                    nameof(TenderBankTotalDto.BankAccountName),
+                    nameof(TenderBankTotalDto.LineCount),
+                    nameof(TenderBankTotalDto.Amount),
+                    nameof(TenderBankTotalDto.Charged),
+                    nameof(TenderBankTotalDto.Net),
                 ]
             },
             {
@@ -582,6 +656,23 @@ public class EarningsConfidentialityTests
                 ]
             },
             {
+                // What the customer owes, in the register it is owed in — the figure the counter
+                // collects against.
+                typeof(CurrentAccountBalanceDto),
+                [nameof(CurrentAccountBalanceDto.Unit), nameof(CurrentAccountBalanceDto.Balance)]
+            },
+            {
+                // A birthday to mention while they are standing there.
+                typeof(CustomerSpecialDateDto),
+                [
+                    nameof(CustomerSpecialDateDto.Id),
+                    nameof(CustomerSpecialDateDto.Kind),
+                    nameof(CustomerSpecialDateDto.Date),
+                    nameof(CustomerSpecialDateDto.Label),
+                    nameof(CustomerSpecialDateDto.DaysUntil),
+                ]
+            },
+            {
                 typeof(VaultTransactionDto),
                 [
                     nameof(VaultTransactionDto.Id),
@@ -598,10 +689,21 @@ public class EarningsConfidentialityTests
                     nameof(VaultTransactionDto.Legs),
                 ]
             },
+            {
+                typeof(VaultTransactionLinkDto),
+                [
+                    nameof(VaultTransactionLinkDto.Target),
+                    nameof(VaultTransactionLinkDto.Id),
+                    nameof(VaultTransactionLinkDto.Label),
+                ]
+            },
         };
 
-    /// <summary>The shapes the allow-list names, for the checks that need the set rather than a row.</summary>
-    private static readonly HashSet<Type> Governed = [.. VisibleToSellers().Select(row => (Type)row[0])];
+    /// <summary>The allow-list by shape, for the walk and for the checks that need the set.</summary>
+    private static readonly Dictionary<Type, string[]> Allowed = VisibleToSellers()
+        .ToDictionary(row => (Type)row[0], row => (string[])row[1]);
+
+    private static readonly HashSet<Type> Governed = [.. Allowed.Keys];
 
     [Theory]
     [MemberData(nameof(VisibleToSellers))]
@@ -612,12 +714,10 @@ public class EarningsConfidentialityTests
         // The list names real members — a rename cannot leave a stale entry quietly allowing nothing.
         Assert.Empty(visible.Except(properties.Select(p => p.Name)));
 
-        var original = Populated(type);
+        var (original, redacted) = ASellersCopyOf(type);
 
         // The fixture's own promise: every member carries something, so a withheld one is visibly gone.
         Assert.All(properties, p => Assert.True(Says(p.GetValue(original)), $"{type.Name}.{p.Name} was left empty"));
-
-        var redacted = RedactedForASeller(original);
 
         foreach (var property in properties)
         {
@@ -665,48 +765,125 @@ public class EarningsConfidentialityTests
     }
 
     [Fact]
-    public void EveryRedactedShape_HasARowHere()
+    public void EveryShapeASellerCanReach_HasARowHere()
     {
-        // An overload added for a new read path is a new shape a seller reads; without a row above,
-        // nothing would say which of its members may reach them.
-        var redacted = typeof(EarningsConfidentiality)
+        // A record that travels whole through a redacted one is a shape a seller reads — a card's terms
+        // inside a leg, an account's takings inside a day's money. Without a row above, a has or money
+        // figure added inside one would reach a seller and every test here would still pass.
+        //
+        // Walked rather than listed: the shape a list forgets is the one three deep. Only allow-listed
+        // members are followed, because what a withheld member carries never leaves the server — which
+        // is why FineTotalDto and ProfitAmountDto need no row, and
+        // NoHasTotalAndNoProfitRow_IsReadableBySellers_WhateverCarriesIt keeps them off visible ones.
+        var ungoverned = new List<string>();
+        var roots = RedactedRoots().ToList();
+
+        // Each read path's own shape first: it is what an overload hands a seller.
+        Assert.Empty(roots.Except(Governed));
+
+        var queue = new Queue<Type>(roots);
+        var seen = new HashSet<Type>(roots);
+
+        while (queue.Count > 0)
+        {
+            foreach (var (property, shape) in ShapesVisibleOn(queue.Dequeue()))
+            {
+                if (!Governed.Contains(shape))
+                    ungoverned.Add($"{property.DeclaringType!.Name}.{property.Name} carries {shape.Name}");
+                else if (seen.Add(shape))
+                    queue.Enqueue(shape);
+            }
+        }
+
+        Assert.Empty(ungoverned);
+    }
+
+    /// <summary>The shapes the gate redacts by name — one per public <c>Redact</c> overload.</summary>
+    private static IEnumerable<Type> RedactedRoots() =>
+        typeof(EarningsConfidentiality)
             .GetMethods(BindingFlags.Public | BindingFlags.Static)
             .Where(m => m.Name == nameof(EarningsConfidentiality.Redact))
             .Select(m => m.GetParameters()[0].ParameterType);
 
-        Assert.Empty(redacted.Except(Governed));
+    /// <summary>The records a seller reaches through one shape's allow-listed members.</summary>
+    private static IEnumerable<(PropertyInfo Property, Type Shape)> ShapesVisibleOn(Type type) =>
+        type.GetProperties(BindingFlags.Public | BindingFlags.Instance)
+            .Where(p => Allowed[type].Contains(p.Name))
+            .Select(p => (Property: p, Shape: ShapeOf(p.PropertyType)))
+            .Where(pair => IsOneOfOurShapes(pair.Shape));
+
+    /// <summary>
+    /// Whether a member carries a shape of ours — something with members of its own to govern, rather
+    /// than a number, a word, a date or a register.
+    /// </summary>
+    private static bool IsOneOfOurShapes(Type type) =>
+        !type.IsEnum && type.Assembly == typeof(EarningsConfidentiality).Assembly;
+
+    /// <summary>
+    /// One shape as a seller receives it: what was built, and what came back through the gate.
+    /// </summary>
+    /// <remarks>
+    /// A nested shape is never read on its own — it arrives inside its parent — so it is fetched the
+    /// way it travels: a fiş is built and redacted, and the leg is read off the result. The route is
+    /// found by walking the same visible-member graph, so a shape nested three deep needs nothing
+    /// written here.
+    /// </remarks>
+    private static (object Before, object After) ASellersCopyOf(Type shape)
+    {
+        var (root, steps) = RouteTo(shape);
+        var built = Populated(root);
+
+        return (Follow(built, steps), Follow(RedactedForASeller(built), steps));
     }
 
-    /// <summary>The redaction a seller's read goes through, for whichever shape is asked.</summary>
-    /// <remarks>
-    /// A nested shape is only ever read inside its parent, so it is redacted the way it travels: a leg
-    /// inside a fiş, a goods row inside a side inside a day.
-    /// </remarks>
-    private static object RedactedForASeller(object dto) =>
-        dto switch
-        {
-            SaleDocumentDto document => EarningsConfidentiality.Redact(document, showsEarnings: false),
-            SaleDocumentListItemDto row => EarningsConfidentiality.Redact(row, showsEarnings: false),
-            LegDto leg => EarningsConfidentiality
-                .Redact(Populated<SaleDocumentDto>() with { Legs = [leg] }, showsEarnings: false)
-                .Legs.Single(),
-            SalesSummaryDto summary => EarningsConfidentiality.Redact(summary, showsEarnings: false),
-            GoodsFlowDto goods => InADay(goods).Goods,
-            GoodsSideDto side => InADay(Populated<GoodsFlowDto>() with { Sold = side }).Goods.Sold,
-            GoodsRowDto row => InADay(
-                    Populated<GoodsFlowDto>() with
-                    {
-                        Sold = Populated<GoodsSideDto>() with { Rows = [row] },
-                    }
-                )
-                .Goods.Sold.Rows.Single(),
-            Customer360Dto card => EarningsConfidentiality.Redact(card, showsEarnings: false),
-            VaultTransactionDto transaction => EarningsConfidentiality.Redact(transaction, showsEarnings: false),
-            _ => throw new NotSupportedException(dto.GetType().Name),
-        };
+    /// <summary>The shortest way a seller's read reaches <paramref name="shape"/>.</summary>
+    private static (Type Root, PropertyInfo[] Steps) RouteTo(Type shape)
+    {
+        var queue = new Queue<(Type Root, Type Type, PropertyInfo[] Steps)>(
+            RedactedRoots().Select(root => (root, root, Steps: Array.Empty<PropertyInfo>()))
+        );
+        var seen = new HashSet<Type>();
 
-    private static SalesSummaryDto InADay(GoodsFlowDto goods) =>
-        EarningsConfidentiality.Redact(Populated<SalesSummaryDto>() with { Goods = goods }, showsEarnings: false);
+        while (queue.Count > 0)
+        {
+            var (root, type, steps) = queue.Dequeue();
+
+            if (type == shape)
+                return (root, steps);
+
+            if (!seen.Add(type))
+                continue;
+
+            foreach (var (property, next) in ShapesVisibleOn(type))
+                queue.Enqueue((root, next, [.. steps, property]));
+        }
+
+        throw new InvalidOperationException($"{shape.Name} has a row here, but no seller's read reaches it.");
+    }
+
+    /// <summary>Walks a route into a built shape, taking a list's one element on the way through.</summary>
+    private static object Follow(object start, PropertyInfo[] steps)
+    {
+        var current = start;
+
+        foreach (var step in steps)
+        {
+            var value = step.GetValue(current)!;
+
+            current = value is IEnumerable sequence and not string ? sequence.Cast<object>().Single() : value;
+        }
+
+        return current;
+    }
+
+    /// <summary>The redaction a seller's read goes through, by whichever overload owns the shape.</summary>
+    private static object RedactedForASeller(object dto) =>
+        typeof(EarningsConfidentiality)
+            .GetMethods(BindingFlags.Public | BindingFlags.Static)
+            .Single(m =>
+                m.Name == nameof(EarningsConfidentiality.Redact) && m.GetParameters()[0].ParameterType == dto.GetType()
+            )
+            .Invoke(null, [dto, false])!;
 
     /// <summary>The record a member carries — itself, or what its list holds.</summary>
     private static Type ShapeOf(Type type)
@@ -717,8 +894,6 @@ public class EarningsConfidentialityTests
             ? target.GetGenericArguments()[0]
             : target;
     }
-
-    private static T Populated<T>() => (T)Populated(typeof(T));
 
     /// <summary>
     /// An instance with every member set to something — through the widest constructor, recursively.
