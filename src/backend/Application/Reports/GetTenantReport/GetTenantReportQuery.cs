@@ -1,3 +1,4 @@
+using KuyumSmart.Application.Products.Common;
 using KuyumSmart.Application.Reports.Common;
 using KuyumSmart.Domain.Products;
 using KuyumSmart.Domain.Valuables;

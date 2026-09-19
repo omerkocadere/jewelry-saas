@@ -1,4 +1,4 @@
-using KuyumSmart.Application.Reports.GetTenantReport;
+using KuyumSmart.Application.Products.Common;
 using KuyumSmart.Domain.Products;
 using KuyumSmart.Domain.Stores;
 using KuyumSmart.Domain.Valuables;
@@ -6,7 +6,7 @@ using KuyumSmart.Infrastructure.Data;
 using KuyumSmart.Tests.TestSupport;
 using Microsoft.EntityFrameworkCore;
 
-namespace KuyumSmart.Tests.Reports;
+namespace KuyumSmart.Tests.Products;
 
 /// <summary>
 /// The dashboard values a piece exactly as a fiş does.

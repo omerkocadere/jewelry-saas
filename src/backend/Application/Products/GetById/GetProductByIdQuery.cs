@@ -1,4 +1,5 @@
 using KuyumSmart.Application.Common.UserNames;
+using KuyumSmart.Application.Confidentiality;
 using KuyumSmart.Application.Products.Common;
 using KuyumSmart.Domain.Products;
 

@@ -1,4 +1,6 @@
-namespace KuyumSmart.Application.Products.Common;
+using KuyumSmart.Application.Products.Common;
+
+namespace KuyumSmart.Application.Confidentiality;
 
 /// <summary>
 /// What a product costs the shop, and who may read it.

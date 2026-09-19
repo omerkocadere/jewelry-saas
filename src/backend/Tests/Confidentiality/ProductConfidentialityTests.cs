@@ -1,9 +1,10 @@
 using System.Reflection;
+using KuyumSmart.Application.Confidentiality;
 using KuyumSmart.Application.Products.Common;
 using KuyumSmart.Domain.Products;
 using KuyumSmart.Domain.Valuables;
 
-namespace KuyumSmart.Tests.Products;
+namespace KuyumSmart.Tests.Confidentiality;
 
 /// <summary>
 /// What a seller may not read off a product, and the arithmetic that makes a half-redaction useless.

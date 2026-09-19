@@ -1,6 +1,6 @@
 using KuyumSmart.Domain.Products;
 
-namespace KuyumSmart.Application.Reports.GetTenantReport;
+namespace KuyumSmart.Application.Products.Common;
 
 /// <summary>
 /// What one piece on the shelf counts for in has — the projection every stock aggregate on the tenant
