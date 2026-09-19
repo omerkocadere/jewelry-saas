@@ -142,14 +142,20 @@ Rules both hold to:
 - **Filter on `SoldAt`, never `State == Sold`** — trash and restore move `State` without clearing sale
   metadata, so a state filter erases last March's sale the day someone trashes that product.
 - **Two weight bases everywhere**: gross (scale reading, unrounded) and a metal figure rounded to 3, over
-  the same product set so rows reconcile with totals. **The two reports measure the metal differently, and
-  must.** The tenant report counts the case in the *valuation* has — `NetWeight × (fineness + Workmanship)`,
-  one rule in `StockValuation`, mirroring `ProductCost.PureGoldOf`/`PureSilverOf` in SQL so the dashboard
-  and a fiş count a piece identically (pinned by `StockValuationTests`). Everything else — the sales
-  report, the pulse series, `AssetsDto` — counts *physical* metal at the nominal hallmark. The tenant
-  report's own `DailyAdded` is nominal too, because the client plots it against the nominal sold series.
-  `TotalIncompleteProducts` counts the gram-priced actives that could not be valued at all (no metal,
-  ayar, weight or işçilik); they contribute nothing and are never an addend.
+  the same product set so rows reconcile with totals. **One has, on both reports, reached from two sides.**
+  The tenant report counts the case in the *valuation* has — `NetWeight × (fineness + Workmanship)`, one
+  rule in `StockValuation` (`Application/Products/Common/`), mirroring
+  `ProductCost.PureGoldOf`/`PureSilverOf` in SQL and pinned against it by `StockValuationTests`. The sales
+  report counts a sold piece at the figure its fiş *sealed* — `SaleDocumentItem.FineValue`, read through
+  `SoldFineValue.PerProduct` rather than recomputed, so an edit to a card cannot restate a closed document
+  (`SalesReportQueryTests`). A shelf piece therefore counts the same before and after it sells.
+  `AssetsDto` reads `StockValuation` too; only the drawer half of it and the tenant report's own
+  `DailyAdded` are still nominal.
+- **Both reports state what they could not value, and never sum it as nought.**
+  `TotalIncompleteProducts` counts the gram-priced actives with no metal, ayar, weight or işçilik on file;
+  `UnvaluedSaleCount` counts the metal sales nothing sealed a has for — a sale predating the rule, one rung
+  up at the product screen (`MarkAsSoldCommand` writes no document), or a fiş that could not value the leg.
+  Neither is ever an addend. A fixed-cost piece is in neither: a watch carries no has by its nature.
 - **24 buckets, 12 plotted** — the older 12 exist only as year-ago comparators. Every scalar total covers
   the displayed 12.
 - **Sums of days, never averages** — cells carry `SumDays` (`EF.Functions.DateDiffDay`) and divide once at

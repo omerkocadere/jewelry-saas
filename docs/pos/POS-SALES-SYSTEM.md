@@ -396,6 +396,14 @@ not folded in as an expense.
 never rewritten, but the fiş detail, the fiş list and Kasa Hareketleri all check the cancellation first
 and print nothing — matching the reports, which count completed fişler only.
 
+**`SaleDocumentItem.FineValue` is also what the sales report counts a sold piece at.** It is the seal:
+written once when the piece left the shop and read back by `SoldFineValue.PerProduct` rather than
+recomputed from the card, so an edit to that card cannot restate a closed document. Completed documents
+only — a cancelled leg survives its cancellation and belongs to no sale. A sale with no seal behind it is
+counted, never valued at nought: `SalesReportDto.UnvaluedSaleCount` covers a sale predating the rule, one
+rung up at the product screen (`MarkAsSoldCommand` writes no document and so seals nothing), and a fiş
+that could not value the leg.
+
 **Profit is admin-only, and the boundary is a fiş's legs, not a fourth question.** `GetSaleByIdQuery`,
 the list and Kasa Hareketleri each pass their built DTO through `EarningsConfidentiality.Redact`, which
 withholds `Profits`, `IsProfitUncomputed` and every leg's `FineValue` in one place — a fiş's profit is

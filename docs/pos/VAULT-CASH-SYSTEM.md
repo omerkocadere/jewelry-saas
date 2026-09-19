@@ -235,10 +235,16 @@ silver bars exactly right; one flag warned over both and was wrong about one of 
 to every role: a drawer holds no shelf stock, so nothing here can be subtracted from anything to reach
 a workmanship, and no figure on this screen can rebuild a fiş's profit on its own.
 
-**`GET /api/Assets` (Varlıklarım) answers a different question** — physical stock across drawers *and*
-shelves together, in grams of fine metal, with no cost or valuation attached. It is the one place a
-drawer's metal is folded into a shelf total, because neither side carries a price here to make that
-addition wrong.
+**`GET /api/Assets` (Varlıklarım) answers a different question** — what the shop holds across drawers
+*and* shelves together, in the has a fiş would count it at. It is the one place a drawer's metal is folded
+into a shelf total, and it may be because both sides answer that same question: a drawer's hurda,
+sarrafiye and külçe carry no işçilik, so their physical metal already is their fiş figure, while a shelf
+piece's has spends its own (`StockValuation`, see PRICING-MODES.md).
+
+Which makes the shelf half a cost, so unlike the Kasa screen that endpoint is **not** open to every role:
+it goes through `ProductConfidentiality`, and a caller without `CanSeeProductCost` reads the drawers whole
+and the shelves as counts and grams with no has on them — nor on the total that contains them. The Kasa
+screen stays open because nothing in a drawer hides a workmanship.
 
 ---
 

@@ -56,8 +56,9 @@ it up — and has never been the right test for money.
 **A partial redaction is no redaction.** A field is confidential if the cost can be rebuilt from it.
 `(Workmanship + Fineness) × NetWeight` *is* the cost, and the product screen prints that subtraction.
 Nulling the cost and leaving the workmanship redacts nothing.
-`ProductConfidentiality` holds that list for a piece (`CanSeeProductCost`) and
-`EarningsConfidentiality` for everything `CanSeeEarnings` hides — a fiş's profit rows and every leg's
+`ProductConfidentiality` holds that list for a piece **and for the Varlıklarım screen**
+(`CanSeeProductCost`, both in `Application/Confidentiality/`) and `EarningsConfidentiality` for
+everything `CanSeeEarnings` hides — a fiş's profit rows and every leg's
 has value, wherever that fiş is shown whole: its own detail, the fiş list, and a drawer's Kasa
 Hareketleri, which reads a fiş from its document rather than from the drawer's own movements. A
 drawer movement itself carries nothing to redact — it is a bare quantity, never a price or a cost.
@@ -76,6 +77,19 @@ more of the screen. **The one figure that is a real boundary is a barcoded piece
 off the shelf from the fiş, the day summary or the customer card the way they can for everything else
 on it. A `StockOfficer` sees the product card, so from that role even this is an honest UI rather than
 a real one.
+
+**A withheld total gives back the half you hid.** Varlıklarım prints "Has Altın" as the drawers plus the
+shelves, and only the shelf half is a cost — a shelf piece's has spends its işçilik, a drawer's hurda and
+sarrafiye carry none. Withholding the shelf figure and leaving the total is one subtraction from
+withholding nothing, so `ProductConfidentiality.Redact(AssetsDto, …)` takes the total with it: the shelf's
+has, every hallmark row's has, what fixed-cost stock cost, and the headline. What stays is what the shop
+*holds* — drawer rows at their physical metal, hallmark rows with their piece counts and grams, the
+unfinished-card count, the watch count — none of which recovers a per-piece işçilik. Before withholding one
+addend, check what is left of the sum.
+
+**A withheld figure is `null`, never nought.** Nought is a number a shop with stock is never at, stated as
+if it were true, and a template that prints `0,000` for a redaction is the dishonest half of an honest
+gate. `EarningsConfidentiality` empties a list for the same reason rather than filling it with zeros.
 
 **A gate tighter than the write path destroys data.** Any form that loads what it will save must
 receive every field it can write. Before hiding a field, ask who fills it in.

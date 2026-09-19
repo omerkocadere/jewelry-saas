@@ -47,11 +47,30 @@ gram-based piece, or the cross-rate into the display currency for a fixed-cost o
 >
 > What a seller uses instead of the cost is the shop's latitude; see POS-SALES-SYSTEM.md.
 
-**Aggregated, this is the dashboard's "Has Altın".** `StockValuation` sums the same
-`(İşçilik + Milyem) × NetGram` over active stock for `GetTenantReportQuery` — mirrored into SQL and
-pinned against `ProductCost` piece for piece — which is allowed only because that endpoint is
-TenantAdmin/SuperAdmin. The Varlıklarım screen answers the other question, the metal actually in the
-case, at the nominal hallmark (`AssetsDto`); the two figures differ by the shop's labour and never sum.
+**Aggregated, this is "Has Altın" — one figure, on every screen that prints those two words.**
+`StockValuation` (`Application/Products/Common/`) sums the same `(İşçilik + Milyem) × NetGram` over
+active stock, mirrored into SQL and pinned against `ProductCost` piece for piece, and both readers
+compose on it: `GetTenantReportQuery` for the dashboard and `GetAssetsQuery` for the Varlıklarım
+screen's shelf half. A drawer's valuables need no second rule — hurda, sarrafiye, külçe and cash carry
+no işçilik, so their physical metal already *is* what a fiş counts them at — which is what lets
+Varlıklarım add its drawers to its shelves under one heading.
+
+**Because it spends işçilik it is a cost, and every screen showing it is gated.** The dashboard is
+TenantAdmin/SuperAdmin at the endpoint; Varlıklarım routes its answer through
+`ProductConfidentiality.Redact(AssetsDto, …)`, which withholds the shelf's has, each hallmark row's has,
+what fixed-cost stock cost, and the headline containing them — the headline too, because the drawer half
+stays visible and one subtraction would give the hidden half straight back. Withheld is `null`, never
+nought.
+
+**Still never printed: both figures for the same pieces.** A piece's has and the physical metal inside it
+differ by the shop's own labour (5,131 against 4,626 on the fixture ring), so a screen showing the pair
+invites a subtraction that reads as a permanent loss. No screen does.
+
+**Sold pieces are counted at the same has, read rather than recomputed.** A completed fiş seals each
+metal leg's figure in `SaleDocumentItem.FineValue`, and `SoldFineValue.PerProduct` left-joins it onto the
+sales report — so an edit to a card cannot restate a closed document. A sale with no seal behind it is
+reported as unvalued (`SalesReportDto.UnvaluedSaleCount`) rather than summed as nought; see
+POS-SALES-SYSTEM.md § What a fiş earned.
 
 ---
 
