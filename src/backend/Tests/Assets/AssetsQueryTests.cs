@@ -362,13 +362,27 @@ public class AssetsQueryTests(SqlServerFixture fixture)
         Assert.Equal(1, assets.Shelf.Fixed.ProductCount);
     }
 
+    /// <summary>
+    /// The handler's own gate admits a stock officer — though nothing on this screen ever asks it to.
+    /// </summary>
+    /// <remarks>
+    /// <para><b>Varlıklarım is TenantAdmin-only, at the endpoint and at the route guard</b>
+    /// (<c>Api/Endpoints/Assets.cs</c> → <c>TenantAdminPolicy</c>), and that is the owner's decision
+    /// about the screen: "how much does the shop hold, across its branches" is an owner's question. So a
+    /// stock officer does not read the shelf's has here; they never reach the request at all.</para>
+    ///
+    /// <para><b>What this pins is the second lock, not the first.</b> The response is redacted by
+    /// <c>ProductConfidentiality</c> on <c>CanSeeProductCost</c>, which is deliberately wider than the
+    /// admins — a stock officer types the işçilik in when they add a piece, so withholding the figure it
+    /// produces would hide nothing from them, and that is the same gate the product screens use. The
+    /// policy on the endpoint is one edit away from being loosened; this asserts the handler answers by
+    /// its own rule when it is, rather than turning into the hole the moment the route opens.</para>
+    /// </remarks>
     [RequiresDockerFact]
-    public async Task AStockOfficer_PricesTheStockAndSoReadsItsHas()
+    public async Task TheCostGateAdmitsAStockOfficer_ThoughTheEndpointNeverLetsOneIn()
     {
         var shop = await SeedAsync();
 
-        // CanSeeProductCost is wider than the admins and has to be: a stock officer types the işçilik in
-        // when they add a piece, so withholding the figure it produces would hide nothing from them.
         var officer = new FakeCurrentUser
         {
             Role = AppRoles.StockOfficer,

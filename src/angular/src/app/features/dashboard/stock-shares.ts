@@ -22,8 +22,9 @@ export type ShareDimension = 'purity' | 'category' | 'store' | 'seller';
  *
  * **Under a gram metric these are has-with-işçilik shares**, because that is what the inventory
  * report now reports — see `StockValuation` on the server. The sales share they are compared against
- * is weighted on physical metal instead; `stockAction`'s reason 4 says what that does and does not
- * change.
+ * is the same quantity, so the two agree on what a gram means; where they differ is that this one is
+ * read off the cards as they stand and that one off what each sale sealed. `stockAction`'s reason 4
+ * says what that does and does not change.
  *
  * Extracted from `SalesPanel` because `stockAction` bases every verdict it prints on these numbers,
  * and a verdict engine with a spec fed by a join without one pins only half the answer.

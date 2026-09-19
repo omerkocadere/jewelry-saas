@@ -2,30 +2,30 @@
   <div class="flex flex-col gap-3">
     <div class="flex items-baseline justify-between gap-3">
       <h2 class="text-lg font-semibold">{{ t('assets.onShelf') }}</h2>
-      <!-- Withheld rather than nought for a reader who may not see what the shop paid: the figure spends
-           each piece's işçilik. The rows below keep their pieces and their grams. -->
-      @if (shelf().fineCostGoldGrams !== null) {
-        <span class="text-color shrink-0 text-lg font-semibold tabular-nums">
-          {{ shelf().fineCostGoldGrams | fineGram }} {{ t('sale.hasShort') }}
+      <!-- One line per register the case actually holds, so a silver-only shop does not read "0,000 has"
+           over a full case — and nothing at all for a reader who may not see what the shop paid, since
+           the figure spends each piece's işçilik. The rows below keep their pieces and their grams. -->
+      @if (registers().length > 0) {
+        <span class="shrink-0 text-right">
+          @for (register of registers(); track register.unitKey) {
+            <span class="text-color block text-lg font-semibold tabular-nums">
+              {{ register.value | fineGram }} {{ t(register.unitKey) }}
+            </span>
+          }
         </span>
       }
     </div>
 
     @if (isEmpty()) {
       <app-empty-state [message]="t('assets.noShelf')" />
-    } @else if (shelf().rows.length > 0) {
+    } @else if (rows().length > 0) {
       <ul class="flex flex-col gap-2">
-        @for (row of shelf().rows; track row.metal + row.purity) {
+        @for (row of rows(); track row.key) {
           <li class="flex items-start justify-between gap-3">
             <span class="flex min-w-0 items-center gap-2">
-              <i
-                class="pi pi-tag shrink-0 {{
-                  row.metal === 'Gold' ? 'text-tender-gold' : 'text-tender-silver'
-                }}"
-                aria-hidden="true"
-              ></i>
+              <i class="pi pi-tag shrink-0 {{ row.tone }}" aria-hidden="true"></i>
               <span class="min-w-0">
-                <span class="block truncate text-sm">{{ karat(row.purity) }}</span>
+                <span class="block truncate text-sm">{{ row.hallmark }}</span>
                 <span class="text-muted-color block text-sm tabular-nums">
                   {{ t('assets.pieces', { count: row.productCount }) }} ·
                   {{ row.netWeightGrams | gram }} {{ t('common.gramUnit') }}
@@ -33,17 +33,13 @@
               </span>
             </span>
 
-            <!-- One figure per row: what a fiş would count these pieces at, işçilik in. The gram beside
-                 it is what the scale read, and the two are never printed as a pair to be subtracted —
-                 the difference is the shop's own labour and would read as a loss it is not making.
-                 Absent entirely for a reader who may not see what the shop paid. -->
-            @if (row.fineCostGoldGrams !== null || row.fineCostSilverGrams !== null) {
+            <!-- One figure per row: what a fiş would count these pieces at, işçilik in, named in its own
+                 register. The gram beside it is what the scale read, and the two are never printed as a
+                 pair to be subtracted — the difference is the shop's own labour and would read as a loss
+                 it is not making. Absent entirely for a reader who may not see what the shop paid. -->
+            @if (row.fine; as fine) {
               <span class="shrink-0 text-sm font-medium tabular-nums">
-                @if (row.metal === 'Gold') {
-                  {{ row.fineCostGoldGrams | fineGram }} {{ t('sale.hasShort') }}
-                } @else {
-                  {{ row.fineCostSilverGrams | fineGram }} {{ t('common.gramUnit') }}
-                }
+                {{ fine.value | fineGram }} {{ t(fine.unitKey) }}
               </span>
             }
           </li>

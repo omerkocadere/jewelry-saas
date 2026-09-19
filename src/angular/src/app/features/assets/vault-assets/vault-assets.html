@@ -2,9 +2,17 @@
   <div class="flex flex-col gap-3">
     <div class="flex items-baseline justify-between gap-3">
       <h2 class="text-lg font-semibold">{{ t('assets.inVault') }}</h2>
-      <span class="text-color shrink-0 text-lg font-semibold tabular-nums">
-        {{ vault().fineGoldGrams | fineGram }} {{ t('sale.hasShort') }}
-      </span>
+      <!-- One line per register the drawers hold. The heading carries no label, so gold alone told a
+           silver shop it held "0,000 has" and a cash-only drawer the same. -->
+      @if (registers().length > 0) {
+        <span class="shrink-0 text-right">
+          @for (register of registers(); track register.unitKey) {
+            <span class="text-color block text-lg font-semibold tabular-nums">
+              {{ register.value | fineGram }} {{ t(register.unitKey) }}
+            </span>
+          }
+        </span>
+      }
     </div>
 
     @if (isEmpty()) {

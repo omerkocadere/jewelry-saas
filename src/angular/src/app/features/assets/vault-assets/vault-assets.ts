@@ -6,6 +6,7 @@ import { FineGramPipe, SettlementPipe } from '@shared/money';
 import { EmptyState } from '@shared/ui';
 import { ValuableNamer, kindIcon, kindTone } from '@shared/valuables/valuable';
 import { Card } from 'primeng/card';
+import { registersHeld, type RegisterFigure } from '../register-figures';
 
 /**
  * One drawer line with every decision already made — the shape the template prints straight.
@@ -30,7 +31,7 @@ interface AssetRow {
    * A nought under the other heading would read as worthless rather than as metal this column does
    * not measure.</p>
    */
-  readonly fine: { readonly value: number; readonly unitKey: string } | null;
+  readonly fine: RegisterFigure | null;
 }
 
 /**
@@ -61,6 +62,11 @@ export class VaultAssets {
 
   readonly vault = input.required<VaultAssetsDto>();
 
+  /** The has the drawers add up to, one line per register they hold. */
+  protected readonly registers = computed(() =>
+    registersHeld(this.vault().fineGoldGrams, this.vault().fineSilverGrams),
+  );
+
   protected readonly held = computed(() =>
     this.vault().rows.map((row) =>
       this.toRow(row, kindIcon(row.asset.kind), kindTone(row.asset.kind)),
@@ -88,10 +94,7 @@ export class VaultAssets {
 
 /** The row's own metal: gold if it holds any, else silver, else nothing — see {@link AssetRow.fine}. */
 function fineFigureOf(row: VaultAssetRowDto): AssetRow['fine'] {
-  if (row.fineGoldGrams !== 0) return { value: row.fineGoldGrams, unitKey: 'sale.hasShort' };
-  if (row.fineSilverGrams !== 0) return { value: row.fineSilverGrams, unitKey: 'common.gramUnit' };
-
-  return null;
+  return registersHeld(row.fineGoldGrams, row.fineSilverGrams)[0] ?? null;
 }
 
 /**

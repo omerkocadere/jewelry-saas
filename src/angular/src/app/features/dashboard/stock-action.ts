@@ -18,16 +18,17 @@
  *    landed last week lifts `k` before `s` can answer it.
  * 3. **The weighting differs.** Under a gram metric both shares are gram-weighted; `d` is a
  *    per-piece unweighted mean either way.
- * 4. **Under a gram metric the two shares are weighted on two different metal bases.** `s` comes off
- *    the sales report, which measures the metal that physically left the shop — net weight times the
- *    hallmark. `k` comes off the inventory report, which since the shop asked for it counts the case
- *    in the has a fiş would settle it at — net weight times hallmark *plus işçilik*
- *    (`StockValuation`). Both are shares, so a shop whose işçilik is uniform sees no difference at
- *    all: the extra factor divides out of the normalisation. Where it does not divide out is a
- *    category whose labour runs above or below the shop's average, and there `k` moves a little
- *    toward the heavy-labour lines — nudging them toward `oversupplied` on labour rather than on
- *    metal. Second-order beside reasons 1 and 2, and on the same side of the ledger as them, but it
- *    is a real term and not a rounding one.
+ * 4. **Under a gram metric the two shares are read at two different instants.** Both measure the same
+ *    quantity now — the valuation has, net weight times hallmark *plus işçilik*, which is what a fiş
+ *    settles a piece at — so the metal bases agree. What does not agree is *when*. `k` comes off the
+ *    inventory report, which reads every shelf card as it stands today (`StockValuation`); `s` comes
+ *    off the sales report, which reads the has each piece's own sale **sealed** and never restates —
+ *    `Product.SoldFineValue`, or `SaleDocumentItem.FineValue` for a sale that predates it. A shop that
+ *    has moved its labour rate since has `k` on today's işçilik and `s` on up to twelve months of the
+ *    old one. Both are shares, so a change applied evenly sees no difference at all: the factor
+ *    divides out of the normalisation. What survives is a change applied to some lines and not others,
+ *    and there `k` moves a little toward whichever lines were re-priced. Second-order beside reasons 1
+ *    and 2, but a real term and not a rounding one.
  *
  * That asymmetry is what the verdicts are built on. `d` is a **strong** slow-detector (the bias only
  * pushes it down, so a large `d` understates the problem) and a **weak** fast-detector (the dogs may

@@ -348,6 +348,10 @@ export class SalesPanel {
     const report = this.sales();
     const badgeLabel = this.t('reports.vsPreviousYear');
     const window = this.t('reports.last12Months');
+    // The two has cards spend each piece's işçilik, exactly as the stock cards do on the other half
+    // of this dashboard — a jeweler comparing "satılan has altın" against what a fiş or a rate board
+    // says has to know which of the two figures it is. Said on the card, not left to the guide.
+    const withWorkmanship = this.t('reports.hasIncludesWorkmanship');
 
     const card = (
       title: string,
@@ -355,9 +359,16 @@ export class SalesPanel {
       metric: SalesMetric,
       icon: string,
       iconColor: SummaryCardData['iconColor'],
+      caveat?: string,
     ): SummaryCardData => {
       const before = this.previous().reduce((sum, m) => sum + MONTH_VALUE[metric](m), 0);
       const change = percentChange(value, before);
+
+      // No baseline, no percentage: a jump from zero is not "+100%", it is a first year — and then
+      // the window takes the caption instead, which is the more useful of the two. A caveat about
+      // what the figure measures outranks neither and joins whatever is there, the way the stock
+      // cards' own subtitle carries both halves.
+      const caption = [caveat, change === null ? window : undefined].filter(Boolean);
 
       return {
         title,
@@ -365,10 +376,8 @@ export class SalesPanel {
         valueKind: valueKindOf(metric),
         icon,
         iconColor,
-        // No baseline, no percentage: a jump from zero is not "+100%", it is a first year — and
-        // then the window takes the caption instead, which is the more useful of the two.
         badge: deltaBadge(change, badgeLabel),
-        subtitle: change === null ? window : undefined,
+        subtitle: caption.length > 0 ? caption.join(' · ') : undefined,
       };
     };
 
@@ -387,6 +396,7 @@ export class SalesPanel {
               'gold',
               'pi-chart-bar',
               'teal',
+              withWorkmanship,
             ),
           ]
         : []),
@@ -398,6 +408,7 @@ export class SalesPanel {
               'silver',
               'pi-chart-bar',
               'pink',
+              withWorkmanship,
             ),
           ]
         : []),
