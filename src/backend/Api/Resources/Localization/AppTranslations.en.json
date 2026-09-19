@@ -25,6 +25,7 @@
   "Product.MarkAsSold.NotActive": "Product with ID {0} must be in Active state to be marked as sold.",
   "Product.MarkAsAvailable.NotSold": "Product with ID {0} must be in Sold state to be marked as available.",
   "Product.SaleCustody.HeldBySaleDocument": "This product went out on sale document {0} — cancel that document to return it to stock.",
+  "Product.SaleCustody.SealedValuationBasis": "This product is sold — its metal type and pricing mode were sealed with the sale. Return it to stock before changing them.",
   "Product.Scan.NotFound": "No product found for the scanned barcode.",
   "Product.Scan.RequiresAuthentication": "Authentication is required to scan custom barcodes.",
   "Product.Scan.RequiresTenantContext": "SuperAdmin must impersonate a tenant before scanning custom barcodes.",

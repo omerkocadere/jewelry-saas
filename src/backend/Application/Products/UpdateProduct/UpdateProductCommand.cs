@@ -163,6 +163,12 @@ internal sealed class UpdateProductCommandHandler(
             return Result.Failure(refusal);
         }
 
+        // The other half of the sale's seal: while the piece is sold, its register and its pricing mode
+        // belong to the sale, because the sold side of every report reads the register live off the card
+        // and the seal carries none of its own. See SoldPieceValuationLock.
+        if (SoldPieceValuationLock.Refusal(product, request) is { } locked)
+            return Result.Failure(locked);
+
         // ── 3. Resolve product code ────────────────────────────────────────────
         string normalizedCode;
         if (request.RegenerateCode)

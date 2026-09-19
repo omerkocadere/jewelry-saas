@@ -126,6 +126,13 @@ internal sealed class GetSalesReportQueryHandler(IApplicationDbContext dbContext
     /// refuses to put a silver piece on a gold fiş, and <c>Product.MarkSold</c> asks the same card. So
     /// the has is always denominated in the piece's own register — again as <c>StockValuation</c> does,
     /// and for the same reason: no rate converts one register into the other.</para>
+    ///
+    /// <para><b>Read live, and equivalent to a sealed register because the register is frozen.</b>
+    /// <c>SoldPieceValuationLock</c> refuses an edit that moves <c>MetalType</c> or <c>PricingMode</c>
+    /// under a sold piece, so the card this projection asks is the card the sale was made from. That is
+    /// also what keeps <see cref="MeasuredSale.Unvalued"/> meaning what it says — a sold gram-based row
+    /// cannot become fixed-cost, so it cannot leave both registers while the flag reads
+    /// <c>false</c>.</para>
     /// </remarks>
     internal static IQueryable<MeasuredSale> Measure(IQueryable<Product> sold, IQueryable<SealedHas> onDocuments) =>
         (

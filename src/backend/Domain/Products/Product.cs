@@ -163,8 +163,14 @@ public class Product : FullAuditableEntity<int>, ITenantEntity
     /// gümüş never converts into has altın, so a reader has to know which of the two this belongs in —
     /// and it reads that off the card, exactly as it already does for the twin figure a fiş seals on
     /// <c>SaleDocumentItem.FineValue</c>, whose register is likewise the piece's own metal. Sealing the
-    /// register here and reading it live there would be two rules for one figure. The residual case is a
-    /// sold piece whose metal is later edited, which moves this figure and the fiş's identically.</para>
+    /// register here and reading it live there would be two rules for one figure.</para>
+    ///
+    /// <para><b>What makes that live read equivalent to a sealed one is that the register cannot
+    /// move</b> while the piece is sold: <see cref="MetalType"/> and <see cref="PricingMode"/> are
+    /// refused to every writer that can reach a sold row (<c>SoldPieceValuationLock</c>). Without that
+    /// rule this column is a figure with no register — an edit to a sold card's metal would print a gold
+    /// sale as has gümüş, and a switch to <see cref="Products.PricingMode.FixedCost"/> would drop it out
+    /// of both registers with nothing saying so.</para>
     ///
     /// <para><b><c>null</c> means nothing could value the piece, never that it was free:</b> a
     /// fixed-cost piece (a watch has no has and earns money instead), a gram-based card missing a

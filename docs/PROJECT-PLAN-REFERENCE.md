@@ -92,6 +92,13 @@ keyed by `Error.Code`.
   where the fiş-sealed figure's register is read from too. A price correction on an already-sold row
   (`CorrectSalePrice`) deliberately does not re-seal. **Confidential** — it spends işçilik, so
   `ProductConfidentiality` withholds it wherever it withholds `FineCost`.
+- **A sold piece's `MetalType` and `PricingMode` are frozen** (`SoldPieceValuationLock`, returning
+  `Product.SaleCustody.SealedValuationBasis`). Both seals are bare has figures and the reports read the
+  register live off the card, so freezing it is what makes that live read equivalent to a sealed one:
+  retyping a sold gold piece as silver printed its has in the other register, and moving it to
+  `FixedCost` dropped the figure out of both while `UnvaluedSaleCount` still read the sale as valued.
+  Correct a mistyped register by putting the piece back in stock — which clears the stamp, the seal and
+  the register together — and selling it again.
 - **`HasDefaultValue(true)` on a `bool` makes `false` the sentinel**, so EF drops it from the INSERT
   and the row can never be created with the non-default value. Let the C# initializer carry the
   default instead.

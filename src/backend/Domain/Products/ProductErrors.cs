@@ -176,6 +176,28 @@ public static class ProductErrors
             documentNo
         );
 
+    /// <summary>
+    /// A sold piece's metal and pricing mode belong to the sale, so they may not be edited under it.
+    /// </summary>
+    /// <remarks>
+    /// <para><b>Conflict, not validation.</b> Nothing is wrong with the card the seller typed — a
+    /// gram-based gold ring is a perfectly good card. What is wrong is the piece: it is sold, and those
+    /// two fields are the register and the existence of the has its sale sealed. The reasoning lives in
+    /// <c>SoldPieceValuationLock</c>.</para>
+    ///
+    /// <para><b>Under <c>SaleCustody</c> with <see cref="HeldBySaleDocument"/>,</b> because it is the
+    /// second of the same kind of refusal: the sale has custody of part of the card until the piece
+    /// comes back, and a log reader branching on the feature gets both.</para>
+    ///
+    /// <para>No fiş number rides along, and none could: the rule holds for a piece sold loose at the
+    /// product screen exactly as it does for one sold at the till. The next step is the same at both —
+    /// put the piece back in stock — and it is named in the message.</para>
+    /// </remarks>
+    public static readonly Error SealedValuationBasis = Error.Conflict(
+        "Product.SaleCustody.SealedValuationBasis",
+        "Product is sold; its metal type and pricing mode are sealed with the sale. Return it to stock before changing them."
+    );
+
     public static Error BulkPermanentDeleteNotAllInTrash(IEnumerable<int> missingIds) =>
         Error.Validation(
             "Product.BulkPermanentDelete.NotAllInTrash",

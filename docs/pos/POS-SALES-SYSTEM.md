@@ -415,6 +415,16 @@ seal is counted, never valued at nought: `SalesReportDto.UnvaluedSaleCount` cove
 seals, and a card nobody finished — a missing ayar, gram or işçilik leaves both unvalued, since they are
 one call.
 
+**Neither seal carries a register, so the register is frozen instead.** Both are bare figures and the
+report reads `Product.MetalType` live to decide whether a sale counts as has altın or has gümüş, so
+`SoldPieceValuationLock` refuses an edit that moves a sold piece's `MetalType` or `PricingMode`
+(`Product.SaleCustody.SealedValuationBasis`, the second refusal a sold piece earns beside
+`HeldBySaleDocument`). Left open, retyping a sold gold ring as silver printed a has altın sale in the
+silver register, and switching it to `FixedCost` took the figure out of both registers while
+`UnvaluedSaleCount` still counted the sale as valued — the one loss these reports promise to report. A
+register typed wrong is corrected by putting the piece back in stock, which drops the stamp, the seal and
+the register together, and selling it again.
+
 **Profit is admin-only, and the boundary is a fiş's legs, not a fourth question.** `GetSaleByIdQuery`,
 the list and Kasa Hareketleri each pass their built DTO through `EarningsConfidentiality.Redact`, which
 withholds `Profits`, `IsProfitUncomputed` and every leg's `FineValue` in one place — a fiş's profit is

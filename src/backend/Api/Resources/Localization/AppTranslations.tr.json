@@ -25,6 +25,7 @@
   "Product.MarkAsSold.NotActive": "{0} numaralı ürün satıldı olarak işaretlemek için Aktif durumda olmalıdır.",
   "Product.MarkAsAvailable.NotSold": "{0} numaralı ürün müsait olarak işaretlemek için Satıldı durumunda olmalıdır.",
   "Product.SaleCustody.HeldBySaleDocument": "Bu ürün {0} numaralı fişle çıktı — rafa geri almak için fişi iptal et.",
+  "Product.SaleCustody.SealedValuationBasis": "Bu ürün satıldı — maden türü ve fiyatlama şekli satışla birlikte mühürlendi. Değiştirmek için ürünü önce rafa geri al.",
   "Product.Scan.NotFound": "Taranan barkod için ürün bulunamadı.",
   "Product.Scan.RequiresAuthentication": "Özel barkodları taramak için kimlik doğrulaması gereklidir.",
   "Product.Scan.RequiresTenantContext": "Özel barkodları taramadan önce SuperAdmin bir kiracıyı taklit etmelidir.",
