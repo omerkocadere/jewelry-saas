@@ -49,7 +49,7 @@ function shareRows(
       // The distribution rows carry the same three measures under the inventory half's names, so
       // they are read through the one metric accessor rather than a ternary chain per dimension.
       value: valueOf(
-        { count: c.productCount, gold: c.pureGoldGrams, silver: c.pureSilverGrams },
+        { count: c.productCount, gold: c.fineCostGoldGrams, silver: c.fineCostSilverGrams },
         metric,
       ),
     }));
@@ -59,7 +59,7 @@ function shareRows(
     return inventory.storeDistribution.map((s) => ({
       id: s.storeId,
       value: valueOf(
-        { count: s.productCount, gold: s.pureGoldGrams, silver: s.pureSilverGrams },
+        { count: s.productCount, gold: s.fineCostGoldGrams, silver: s.fineCostSilverGrams },
         metric,
       ),
     }));
@@ -72,6 +72,6 @@ function shareRows(
     ...(metric === 'gold' ? [] : inventory.silverPurityDistribution),
   ].map((p) => ({
     id: p.purity,
-    value: metric === 'count' ? p.productCount : p.pureMetalGrams,
+    value: metric === 'count' ? p.productCount : p.fineCostGrams,
   }));
 }

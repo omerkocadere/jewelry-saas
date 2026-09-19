@@ -9,6 +9,6 @@
 export interface PurityDistributionDto {
   purity: number;
   productCount: number;
-  pureMetalGrams: number;
+  fineCostGrams: number;
   grossWeightGrams: number;
 }

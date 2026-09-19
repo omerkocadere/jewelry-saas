@@ -194,10 +194,10 @@
         <app-purity-table
           [title]="t('reports.tableByGoldPurity')"
           [rows]="goldPurityTableData()"
-          [pureColumnLabel]="t('reports.columnPureGold')"
+          [fineCostColumnLabel]="t('reports.columnPureGold')"
           [totalProducts]="goldPurityTotalProducts()"
           [totalGrossGrams]="report()!.totalGrossGoldGrams"
-          [totalPureGrams]="report()!.totalPureGoldGrams"
+          [totalFineCostGrams]="report()!.totalFineCostGoldGrams"
         />
 
         <!-- Silver Purity Table (only shown when silver products exist) -->
@@ -205,10 +205,10 @@
           <app-purity-table
             [title]="t('reports.tableBySilverPurity')"
             [rows]="silverPurityTableData()"
-            [pureColumnLabel]="t('reports.columnPureSilver')"
+            [fineCostColumnLabel]="t('reports.columnPureSilver')"
             [totalProducts]="silverPurityTotalProducts()"
             [totalGrossGrams]="report()!.totalGrossSilverGrams"
-            [totalPureGrams]="report()!.totalPureSilverGrams"
+            [totalFineCostGrams]="report()!.totalFineCostSilverGrams"
           />
         }
 
@@ -222,8 +222,8 @@
           [totalProducts]="report()!.totalProducts"
           [totalGrossGold]="report()!.totalGrossGoldGrams"
           [totalGrossSilver]="report()!.totalGrossSilverGrams"
-          [totalPureGold]="report()!.totalPureGoldGrams"
-          [totalPureSilver]="report()!.totalPureSilverGrams"
+          [totalFineCostGold]="report()!.totalFineCostGoldGrams"
+          [totalFineCostSilver]="report()!.totalFineCostSilverGrams"
         />
 
         <!-- Store Table (Only visible when viewing all stores) -->
@@ -237,8 +237,8 @@
             [totalProducts]="report()!.totalProducts"
             [totalGrossGold]="report()!.totalGrossGoldGrams"
             [totalGrossSilver]="report()!.totalGrossSilverGrams"
-            [totalPureGold]="report()!.totalPureGoldGrams"
-            [totalPureSilver]="report()!.totalPureSilverGrams"
+            [totalFineCostGold]="report()!.totalFineCostGoldGrams"
+            [totalFineCostSilver]="report()!.totalFineCostSilverGrams"
           />
         }
       </div>

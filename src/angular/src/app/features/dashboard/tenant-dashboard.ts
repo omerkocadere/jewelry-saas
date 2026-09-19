@@ -198,7 +198,7 @@ export class TenantDashboard {
       },
       {
         title: this.t('reports.totalPureGold'),
-        value: r.totalPureGoldGrams,
+        value: r.totalFineCostGoldGrams,
         valueKind: 'weight',
         subtitle: this.t('reports.grossWeightSubtitle', {
           value: this.grams(r.totalGrossGoldGrams),
@@ -208,11 +208,11 @@ export class TenantDashboard {
       },
       // A store that carries no silver gets no silver card: an all-zero row reads as a broken
       // figure rather than as "none", and it costs a quarter of the strip to say nothing.
-      ...(r.totalPureSilverGrams
+      ...(r.totalFineCostSilverGrams
         ? [
             {
               title: this.t('reports.totalPureSilver'),
-              value: r.totalPureSilverGrams,
+              value: r.totalFineCostSilverGrams,
               valueKind: 'weight' as const,
               subtitle: this.t('reports.grossWeightSubtitle', {
                 value: this.grams(r.totalGrossSilverGrams),

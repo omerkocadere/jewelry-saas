@@ -18,8 +18,8 @@ function category(
   return {
     categoryId: 1,
     categoryName: 'Ring',
-    pureGoldGrams: 0,
-    pureSilverGrams: 0,
+    fineCostGoldGrams: 0,
+    fineCostSilverGrams: 0,
     grossGoldGrams: 0,
     grossSilverGrams: 0,
     ...overrides,
@@ -120,14 +120,14 @@ describe('computeCoverage', () => {
 // ============================================================
 
 function bucket(fromDays: number, toDays: number | null, productCount: number): StockAgeBucketDto {
-  return { fromDays, toDays, productCount, pureGoldGrams: 0, pureSilverGrams: 0 };
+  return { fromDays, toDays, productCount, fineCostGoldGrams: 0, fineCostSilverGrams: 0 };
 }
 
 function inventory(overrides: Partial<TenantReportDto> = {}): TenantReportDto {
   return {
     totalProducts: 0,
-    totalPureGoldGrams: 0,
-    totalPureSilverGrams: 0,
+    totalFineCostGoldGrams: 0,
+    totalFineCostSilverGrams: 0,
     totalGrossGoldGrams: 0,
     totalGrossSilverGrams: 0,
     totalIncompleteProducts: 0,

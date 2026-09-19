@@ -11,12 +11,12 @@ export interface PurityTableRow {
   purity: number;
   productCount: number;
   grossWeightGrams: number;
-  pureMetalGrams: number;
+  fineCostGrams: number;
 }
 
 /**
  * One purity breakdown table (gold or silver) on the reports page. The two are structurally
- * identical — they differ only in title, data, the "pure metal" column label, and footer totals.
+ * identical — they differ only in title, data, the has column’s label, and footer totals.
  */
 @Component({
   selector: 'app-purity-table',
@@ -28,8 +28,8 @@ export class PurityTable {
 
   readonly title = input.required<string>();
   readonly rows = input.required<PurityTableRow[]>();
-  readonly pureColumnLabel = input.required<string>();
+  readonly fineCostColumnLabel = input.required<string>();
   readonly totalProducts = input.required<number>();
   readonly totalGrossGrams = input.required<number>();
-  readonly totalPureGrams = input.required<number>();
+  readonly totalFineCostGrams = input.required<number>();
 }

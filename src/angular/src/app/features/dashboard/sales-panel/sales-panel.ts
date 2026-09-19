@@ -217,11 +217,11 @@ export class SalesPanel {
   /** Metal rows are dropped app-wide for a jeweler who holds none, rather than shown as zeros. */
   protected readonly hasSilver = computed(
     () =>
-      this.sales().totalPureSilverGrams > 0 || (this.inventory()?.totalPureSilverGrams ?? 0) > 0,
+      this.sales().totalPureSilverGrams > 0 || (this.inventory()?.totalFineCostSilverGrams ?? 0) > 0,
   );
 
   protected readonly hasGold = computed(
-    () => this.sales().totalPureGoldGrams > 0 || (this.inventory()?.totalPureGoldGrams ?? 0) > 0,
+    () => this.sales().totalPureGoldGrams > 0 || (this.inventory()?.totalFineCostGoldGrams ?? 0) > 0,
   );
 
   protected readonly dimensionOptions = computed(() =>

@@ -14,8 +14,8 @@ import type { StoreDistributionDto } from './storeDistributionDto';
 
 export interface TenantReportDto {
   totalProducts: number;
-  totalPureGoldGrams: number;
-  totalPureSilverGrams: number;
+  totalFineCostGoldGrams: number;
+  totalFineCostSilverGrams: number;
   totalGrossGoldGrams: number;
   totalGrossSilverGrams: number;
   totalIncompleteProducts: number;

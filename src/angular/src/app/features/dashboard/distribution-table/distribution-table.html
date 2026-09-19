@@ -20,12 +20,12 @@
             {{ t('reports.columnGrossSilver') }} <p-sorticon field="grossSilverGrams" />
           </th>
         }
-        <th scope="col" class="text-right" pSortableColumn="pureGoldGrams">
-          {{ t('reports.columnPureGold') }} <p-sorticon field="pureGoldGrams" />
+        <th scope="col" class="text-right" pSortableColumn="fineCostGoldGrams">
+          {{ t('reports.columnPureGold') }} <p-sorticon field="fineCostGoldGrams" />
         </th>
         @if (hasSilver()) {
-          <th scope="col" class="text-right" pSortableColumn="pureSilverGrams">
-            {{ t('reports.columnPureSilver') }} <p-sorticon field="pureSilverGrams" />
+          <th scope="col" class="text-right" pSortableColumn="fineCostSilverGrams">
+            {{ t('reports.columnPureSilver') }} <p-sorticon field="fineCostSilverGrams" />
           </th>
         }
       </tr>
@@ -38,9 +38,9 @@
         @if (hasSilver()) {
           <td class="text-right tabular-nums">{{ item.grossSilverGrams | gram }}</td>
         }
-        <td class="text-right tabular-nums">{{ item.pureGoldGrams | fineGram }}</td>
+        <td class="text-right tabular-nums">{{ item.fineCostGoldGrams | fineGram }}</td>
         @if (hasSilver()) {
-          <td class="text-right tabular-nums">{{ item.pureSilverGrams | fineGram }}</td>
+          <td class="text-right tabular-nums">{{ item.fineCostSilverGrams | fineGram }}</td>
         }
       </tr>
     </ng-template>
@@ -52,9 +52,9 @@
         @if (hasSilver()) {
           <td class="text-right tabular-nums">{{ totalGrossSilver() | gram }}</td>
         }
-        <td class="text-right tabular-nums">{{ totalPureGold() | fineGram }}</td>
+        <td class="text-right tabular-nums">{{ totalFineCostGold() | fineGram }}</td>
         @if (hasSilver()) {
-          <td class="text-right tabular-nums">{{ totalPureSilver() | fineGram }}</td>
+          <td class="text-right tabular-nums">{{ totalFineCostSilver() | fineGram }}</td>
         }
       </tr>
     </ng-template>
