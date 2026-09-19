@@ -377,6 +377,28 @@ with their own note of why.
 This replaced the old carrying-cost/vault-position model in one migration, on live production data.
 What matters after that migration has run:
 
+- **Count the scrap-silver lines before running it, per tenant.** The migration deletes them and does
+  **not** touch the totals stored on the documents they belonged to. A completed fiş that carried one
+  afterwards prints legs that no longer add up to its own `ItemsTotal` / `TendersTotal`, and any past
+  day's summary — which sums the legs — restates by what was removed.
+
+  ```sql
+  -- ValuableKind.ScrapSilver = 5 · TenderKind.ScrapSilver = 7 · SaleDocumentStatus.Completed = 1
+  SELECT d.[TenantId], COUNT(*) AS Lines
+    FROM [SaleDocumentItems] i JOIN [SaleDocuments] d ON d.[Id] = i.[SaleDocumentId]
+   WHERE i.[Kind] = 5 AND d.[Status] = 1 GROUP BY d.[TenantId];
+
+  SELECT d.[TenantId], COUNT(*) AS Tenders
+    FROM [SaleDocumentTenders] t JOIN [SaleDocuments] d ON d.[Id] = t.[SaleDocumentId]
+   WHERE (t.[TenderKind] = 7 OR t.[Kind] = 5) AND d.[Status] = 1 GROUP BY d.[TenantId];
+  ```
+
+  No rows: nothing to weigh up. Any row means that tenant's completed fişler and their own stored
+  totals will disagree afterwards, and the migration does not reconcile them: a completed document's
+  totals were sealed when it was written, and a migration that quietly restated a past fiş — one the
+  customer holds a copy of — would be the worse of the two answers. Decide per tenant before running
+  it: reset that tenant's trading history first (`tools/demo-data/run-reset-trading-history.ps1`), or
+  accept that those fişler and those days restate, and tell the shop.
 - **A full backup first, and a real one.** The migration's `Down()` throws — restoring the backup is
   the only way back. Its own data guards `THROW` and abort the whole migration on data they cannot
   reconcile (a movement pairing its source kind and id wrongly, a sourced movement naming no saved
