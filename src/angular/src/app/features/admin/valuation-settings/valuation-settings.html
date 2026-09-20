@@ -120,8 +120,11 @@
                 </div>
 
                 <div class="flex min-w-0 flex-col gap-1">
+                  <!-- The short name here and the full one in the column heading above: "Hasa
+                       dönüşüm çarpanı" wraps to two lines in a third of a 375 px row and drops its box
+                       below the other two, which is what makes a three-figure spread hard to read. -->
                   <label [for]="'pure-' + row.purity" class="text-muted-color text-sm sm:sr-only">
-                    {{ t('valuationSettings.pureFineness') }}
+                    {{ t('valuationSettings.pureFinenessShort') }}
                   </label>
                   <p-inputnumber
                     [inputId]="'pure-' + row.purity"
@@ -274,7 +277,7 @@
                   ·
                   {{
                     t('valuationSettings.feedFigure', {
-                      price: row.feedGramPrice,
+                      price: (row.feedGramPrice | settlement: row.currency),
                       time: row.feedAsOf | date: 'dd.MM.yyyy HH:mm',
                     })
                   }}

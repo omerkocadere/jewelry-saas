@@ -10,7 +10,7 @@ import { suppressErrors } from '@core/interceptors';
 import { ToastHelper } from '@core/ui';
 import { valueOr } from '@core/utils/resource-value';
 import { requiredWhenTouched, SIGNAL_FORM, submitToApi } from '@shared/forms';
-import { DEVIATION_WARNING_PERCENT, deviationPercent } from '@shared/money';
+import { DEVIATION_WARNING_PERCENT, deviationPercent, SettlementPipe } from '@shared/money';
 import { GuideDrawer, LoadError, PageHeader } from '@shared/ui';
 import { getKaratFinenessMark, getKaratLabel } from '@shared/utils/product-helpers';
 import { ButtonDirective } from 'primeng/button';
@@ -167,6 +167,7 @@ function gramPriceRules(path: SchemaPath<number | null>): void {
     LoadError,
     Message,
     PageHeader,
+    SettlementPipe,
     SIGNAL_FORM,
     Skeleton,
   ],
