@@ -22,8 +22,7 @@ internal static class FisLines
         {
             GoldRates = new Dictionary<DisplayCurrency, FineRate>(),
             SilverRates = new Dictionary<DisplayCurrency, FineRate>(),
-            ScrapPureFineness = new Dictionary<Karat, decimal>(),
-            CoinPureGold = new Dictionary<int, decimal>(),
+            FineConversions = new Dictionary<ValuableRef, decimal>(),
         }
     );
 

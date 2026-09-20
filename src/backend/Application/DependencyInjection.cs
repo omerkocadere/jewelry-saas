@@ -40,7 +40,7 @@ public static class DependencyInjection
         // Scoped so that the fiş handler's declaration and the Valuer's board read one instance: a rate
         // typed at the counter has to reach the board it was typed for, and two instances would mean
         // two answers.
-        services.AddScoped<Valuables.Common.PureGoldRates>();
+        services.AddScoped<Valuables.Common.FineGramRates>();
 
         // The drawer's single writer. Scoped, because it holds the DbContext it queues into and the
         // vaults it has already looked up on this unit of work.
@@ -52,7 +52,7 @@ public static class DependencyInjection
         services.AddScoped<Valuables.Common.TenantRateSheet>();
 
         // The shop's multipliers and the day's rates, read once and frozen into a board. Scoped for
-        // the same reason PureGoldRates is: every leg of one document has to be measured against one
+        // the same reason FineGramRates is: every leg of one document has to be measured against one
         // reading, or the difference between its two sides is a profit nobody made.
         services.AddScoped<Valuables.Common.Valuer>();
 

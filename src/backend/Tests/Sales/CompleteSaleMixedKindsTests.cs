@@ -65,7 +65,7 @@ public class CompleteSaleMixedKindsTests(SqlServerFixture fixture)
         await using var db = fixture.CreateContext(user);
 
         var feed = new StubExchangeRateService(gramRate: 7_000m, silverGramRate: 60m);
-        var rates = new PureGoldRates(feed);
+        var rates = new FineGramRates(feed);
         var valuation = new CountingValuation();
         var catalog = StubGoldCoinCatalog.Empty;
 
@@ -77,7 +77,7 @@ public class CompleteSaleMixedKindsTests(SqlServerFixture fixture)
             feed,
             new VaultPosting(db),
             rates,
-            new Valuer(new TenantRateSheet(db, user), catalog, feed, rates),
+            new Valuer(new TenantRateSheet(db, user), catalog, rates),
             new FixedTimeProvider(new DateTimeOffset(2026, 9, 16, 12, 0, 0, TimeSpan.Zero)),
             NullLogger<CompleteSaleDocumentCommandHandler>.Instance
         );

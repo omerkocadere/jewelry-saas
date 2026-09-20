@@ -3,6 +3,7 @@ using KuyumSmart.Domain.ExchangeRates;
 using KuyumSmart.Domain.Products;
 using KuyumSmart.Domain.Valuables;
 using KuyumSmart.Domain.Vaults;
+using KuyumSmart.Tests.TestSupport;
 
 namespace KuyumSmart.Tests.Vaults;
 
@@ -33,8 +34,10 @@ public class VaultHoldingsTests
     {
         GoldRates = new Dictionary<DisplayCurrency, FineRate>(),
         SilverRates = new Dictionary<DisplayCurrency, FineRate>(),
-        ScrapPureFineness = new Dictionary<Karat, decimal> { [Karat.Karat22] = 0.900m },
-        CoinPureGold = new Dictionary<int, decimal> { [CeyrekId] = 1.610m },
+        FineConversions = Boards.Conversions(
+            scrap: new Dictionary<Karat, decimal> { [Karat.Karat22] = 0.900m },
+            coins: new Dictionary<int, decimal> { [CeyrekId] = 1.610m }
+        ),
     };
 
     [Fact]

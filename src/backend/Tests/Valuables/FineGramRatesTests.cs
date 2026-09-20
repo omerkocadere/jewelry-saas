@@ -11,9 +11,18 @@ namespace KuyumSmart.Tests.Valuables;
 /// <b>While the feed can speak it is the only authority.</b> A typed figure stands only in its
 /// silence, and when it does it is stamped as such.
 /// </summary>
-public class PureGoldRatesTests
+/// <remarks>
+/// The shop's own has fiyatı is not tested here because it is not this class's to apply — it is shop
+/// policy, laid over the market by <c>Valuer</c> where the shop's çarpanları are already composed. See
+/// <see cref="ValuerTests"/>.
+/// </remarks>
+public class FineGramRatesTests
 {
-    private static PureGoldRates Rates(decimal? feed) => new(new StubExchangeRateService(feed));
+    private static FineGramRates Rates(decimal? feed, decimal? silverFeed = null) =>
+        new(new StubExchangeRateService(feed, silverGramRate: silverFeed));
+
+    private static Task<ResolvedFineRate?> GoldAsync(FineGramRates rates, DisplayCurrency currency) =>
+        rates.ForAsync(FineMetal.Gold, currency, default);
 
     [Fact]
     public async Task FeedWins_EvenWhenSomebodyTyped()
@@ -21,7 +30,7 @@ public class PureGoldRatesTests
         var rates = Rates(feed: 7_050m);
         rates.Declare(DisplayCurrency.TRY, 7_100m);
 
-        var resolved = await rates.ForAsync(DisplayCurrency.TRY, default);
+        var resolved = await GoldAsync(rates, DisplayCurrency.TRY);
 
         // A typed number overruling a live feed is the door this design refuses to leave open.
         Assert.Equal(7_050m, resolved!.Value.Price);
@@ -34,7 +43,7 @@ public class PureGoldRatesTests
         var rates = Rates(feed: null);
         rates.Declare(DisplayCurrency.TRY, 7_100m);
 
-        var resolved = await rates.ForAsync(DisplayCurrency.TRY, default);
+        var resolved = await GoldAsync(rates, DisplayCurrency.TRY);
 
         Assert.Equal(7_100m, resolved!.Value.Price);
         Assert.Equal(PureGoldRateSource.Entered, resolved.Value.Source);
@@ -43,9 +52,7 @@ public class PureGoldRatesTests
     [Fact]
     public async Task NeitherOne_IsNoAnswerAtAll()
     {
-        var resolved = await Rates(feed: null).ForAsync(DisplayCurrency.TRY, default);
-
-        Assert.Null(resolved);
+        Assert.Null(await GoldAsync(Rates(feed: null), DisplayCurrency.TRY));
     }
 
     /// <summary>
@@ -58,7 +65,40 @@ public class PureGoldRatesTests
         var rates = Rates(feed: null);
         rates.Declare(DisplayCurrency.TRY, 7_100m);
 
-        Assert.Null(await rates.ForAsync(DisplayCurrency.USD, default));
+        Assert.Null(await GoldAsync(rates, DisplayCurrency.USD));
+    }
+
+    /// <summary>
+    /// Silver reads the silver feed and nothing else — <c>GUMUS_TL</c> where gold reads
+    /// <c>HAS_ALTIN</c>.
+    /// </summary>
+    /// <remarks>
+    /// One door for both metals, because <c>GetMetalGramRateAsync</c> answers for both. Read off a
+    /// second path beside this class, silver could never see a figure this class held.
+    /// </remarks>
+    [Fact]
+    public async Task SilverReadsItsOwnFeed()
+    {
+        var rates = Rates(feed: 7_000m, silverFeed: 60m);
+
+        var resolved = await rates.ForAsync(FineMetal.Silver, DisplayCurrency.TRY, default);
+
+        Assert.Equal(60m, resolved!.Value.Price);
+        Assert.Equal(PureGoldRateSource.Feed, resolved.Value.Source);
+    }
+
+    /// <summary>
+    /// <b>A typed figure is a has altın figure and rescues nothing else.</b> The counter has no field
+    /// for a has gümüş rate, so a silver fiş rung up in a silent feed reports no profit rather than one
+    /// valued at the gold rate — which would report the shop's silver margin as gold it never owned.
+    /// </summary>
+    [Fact]
+    public async Task ATypedGoldFigure_DoesNotStandInForSilver()
+    {
+        var rates = Rates(feed: null, silverFeed: null);
+        rates.Declare(DisplayCurrency.TRY, 7_100m);
+
+        Assert.Null(await rates.ForAsync(FineMetal.Silver, DisplayCurrency.TRY, default));
     }
 
     /// <summary>
@@ -68,13 +108,13 @@ public class PureGoldRatesTests
     [Fact]
     public async Task AFedRateCarriesItsMoment_ATypedOneDoesNot()
     {
-        var fed = await Rates(feed: 7_050m).ForAsync(DisplayCurrency.TRY, default);
+        var fed = await GoldAsync(Rates(feed: 7_050m), DisplayCurrency.TRY);
         Assert.Equal(StubExchangeRateService.QuotedAt, fed!.Value.AsOf);
 
         var typed = Rates(feed: null);
         typed.Declare(DisplayCurrency.TRY, 7_100m);
 
-        Assert.Null((await typed.ForAsync(DisplayCurrency.TRY, default))!.Value.AsOf);
+        Assert.Null((await GoldAsync(typed, DisplayCurrency.TRY))!.Value.AsOf);
     }
 
     /// <summary>
@@ -91,30 +131,45 @@ public class PureGoldRatesTests
     public async Task ADeclarationAfterTheCurrencyWasRead_IsRefused()
     {
         var rates = Rates(feed: null);
-        await rates.ForAsync(DisplayCurrency.TRY, default);
+        await GoldAsync(rates, DisplayCurrency.TRY);
 
         Assert.Throws<InvalidOperationException>(() => rates.Declare(DisplayCurrency.TRY, 7_100m));
+    }
+
+    /// <summary>
+    /// Reading the silver side leaves the gold declaration open: the guard is per pair, and a
+    /// declaration is a has altın fact.
+    /// </summary>
+    [Fact]
+    public async Task ReadingSilver_DoesNotCloseTheGoldDeclaration()
+    {
+        var rates = Rates(feed: null);
+        await rates.ForAsync(FineMetal.Silver, DisplayCurrency.TRY, default);
+
+        rates.Declare(DisplayCurrency.TRY, 7_100m);
+
+        Assert.Equal(7_100m, (await GoldAsync(rates, DisplayCurrency.TRY))!.Value.Price);
     }
 
     [Fact]
     public async Task ACurrencyNobodyHasReadYet_CanStillBeDeclared()
     {
         var rates = Rates(feed: null);
-        await rates.ForAsync(DisplayCurrency.TRY, default);
+        await GoldAsync(rates, DisplayCurrency.TRY);
 
         rates.Declare(DisplayCurrency.USD, 205m);
 
-        Assert.Equal(205m, (await rates.ForAsync(DisplayCurrency.USD, default))!.Value.Price);
+        Assert.Equal(205m, (await GoldAsync(rates, DisplayCurrency.USD))!.Value.Price);
     }
 
     [Fact]
-    public async Task TheFeedIsAskedOncePerCurrency()
+    public async Task TheFeedIsAskedOncePerPair()
     {
         var stub = new CountingExchangeRateService(7_000m);
-        var rates = new PureGoldRates(stub);
+        var rates = new FineGramRates(stub);
 
-        await rates.ForAsync(DisplayCurrency.TRY, default);
-        await rates.ForAsync(DisplayCurrency.TRY, default);
+        await GoldAsync(rates, DisplayCurrency.TRY);
+        await GoldAsync(rates, DisplayCurrency.TRY);
 
         // A fiş carries ten lines in the same currency; it should not make ten round trips.
         Assert.Equal(1, stub.Calls);

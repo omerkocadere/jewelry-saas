@@ -18,10 +18,11 @@ screens of its own.
 3. [Domain](#domain)
 4. [The Coin Catalog](#the-coin-catalog)
 5. [Tenant Rates](#tenant-rates)
-6. [Valuation](#valuation)
-7. [Worked Example](#worked-example)
-8. [The Karat Mirror Problem](#the-karat-mirror-problem)
-9. [Tests](#tests)
+6. [The shop's own has price](#the-shops-own-has-price)
+7. [Valuation](#valuation)
+8. [Worked Example](#worked-example)
+9. [The Karat Mirror Problem](#the-karat-mirror-problem)
+10. [Tests](#tests)
 
 ---
 
@@ -415,20 +416,59 @@ picker, and only the picker.
 
 ## Tenant Rates
 
-Two flat per-tenant override tables, shaped after `TenantCategorySetting`: keyed by what they
+Four flat per-tenant override tables, shaped after `TenantCategorySetting`: keyed by what they
 override, with no parent settings entity above them.
 
 | Entity | Unique key | Carries |
 | --- | --- | --- |
 | `TenantScrapRate` | `(TenantId, Purity)` | `BuyFineness`, `SellFineness`, `PureFineness` |
 | `TenantCoinRate` | `(TenantId, GoldCoinId)` | `PureGoldGrams`, `BuyPureGoldGrams`, `SellPureGoldGrams` |
+| `TenantBarRate` | `(TenantId, Purity)` | `PureFineness` |
+| `TenantFineRate` | `(TenantId, Metal, Currency)` | `GramPrice` |
+
+**One concept runs through the first three, and it has one name: the hasa dönüşüm çarpanı** — has grams
+one unit of a valuable counts for. A çeyrek at 1,605 per piece, a gram of 22K hurda at 0,900 per gram, a
+gram altın at its own figure per gram: one multiplication with three sources for the multiplier. They are
+resolved into one table while the board is built (`ValuationRates.FineConversions` →
+`ValuationBoard.FineConversions`), keyed by the `ValuableRef` itself, so `FineValuation.Of` is left with
+`quantity × çarpan` and decides nothing. The columns keep their own names because their units differ —
+grams per piece for a coin, a coefficient per gram for metal — but the question they answer is one
+question, and the screens say so.
+
+**The fourth is not a çarpan at all.** `TenantFineRate` is a *price*: what the shop says a gram of fine
+metal costs. A çarpan is a convention that holds for years; a price moves every minute. Filing them under
+one name would put a figure nobody revisits beside one that goes stale in an afternoon — see
+[The shop's own has price](#the-shops-own-has-price).
 
 **Scrap's three figures answer three different questions.** `BuyFineness`/`SellFineness` build the two
-prices — the shop owns both sides of it. `PureFineness`, the has milyemi, is separate on purpose: it
+prices — the shop owns both sides of it. `PureFineness`, its çarpan, is separate on purpose: it
 is what a fiş's profit is measured against, so a shop that buys 22K at 890 milyem and counts it at 900
 books that gap as işlem kârı the moment the chain crosses the counter, independent of what it later
 sells the metal for. Defaults to the hallmark when the tenant has set no row, which is what makes an
 unconfigured purchase earn exactly nothing.
+
+**Bullion carries one figure where the other two carry three, and the asymmetry is the market's.** A bar
+is priced off the market's own quote for a bar at that exact hallmark — `GRAM_ALTIN`, `AYAR_22`,
+`AYAR_14`, `GUMUS_TL` — so there is no alış or satış çarpanı to set: the two prices are published, not
+decided. What is still the shop's to decide is what it *counts* one as, and `TenantBarRate.PureFineness`
+is that column.
+
+**Why a bar needs its own çarpan at all.** A stamped gram altın does not change hands at its metal
+content: the market pays a premium for a certified, resaleable bar. A shop that books one at 0,995
+understates the metal it is holding by that premium, then hands the difference away as invisible profit
+the first time it sells one. It is the same argument a çeyrek's çarpan has always rested on; the bar was
+simply the one instrument with nowhere to say it, reading its hallmark out of `PureMetal` and never
+touching the board. **Which is also why this is the only figure on the sheet allowed above 1** — bounded
+at `ValidationLimits.MaxFineConversion`, a digit-slip guard rather than a market view. A scrap milyem
+stays capped at 1: hurda is refined, and there is no premium to carry.
+
+**Scrap and a bar at the same hallmark are two valuables with two çarpanları,** and they key apart in the
+conversion table for that reason. 22K hurda is bought under its mark to be refined; a certified 22K bar is
+resaleable as it stands. One figure for both is exactly what left the bar with none of its own.
+
+**Only four bar rows can ever exist per tenant** — `KaratFineness.GoldBarKarats` (14K, 22K, 24K) and
+`KaratFineness.SilverBarKarats` (999), the closed set `ValuableRef.IsValid` admits. So the hallmark alone
+tells gold from silver and no metal column is needed.
 
 **Coin's three figures are the has equivalent of the same three questions.** `PureGoldGrams` is what
 the drawer books and the fiş counts a piece as; `BuyPureGoldGrams`/`SellPureGoldGrams` are the two
@@ -453,15 +493,64 @@ buying milyem or a buying has çarpanı *is* the shop's margin on every trade, a
 read it could work out the shop's own margin on their own tickets. The counter never needs either
 directly — pricing goes through `Valuations`, which resolves both server-side and returns a price.
 
-**Nothing constrains a buying figure to sit under its selling one, or under the has figure.**
+**Nothing constrains a buying figure to sit under its selling one, or under the çarpan.**
 `SaveValuationSettingsCommandValidator` and the Sarrafiye screen's own validation allow a shop to buy
 above the mark to win a customer, or sell below it to clear stock — a commercial decision the software
-has no business refusing. What is refused is a figure that cannot mean anything: a fineness outside
-0–1, a has figure at or below zero, more decimals than the column holds, or a duplicate row. The Hurda
-Milyemi screen warns, but never blocks, when the has milyemi types above the hallmark — a warning,
-because an assay can genuinely read a point over the mark, and because buying or selling over the mark
-needs no warning at all: those are prices, and the fiş already shows the gap once the metal crosses
-the counter.
+has no business refusing. What is refused is a figure that cannot mean anything: a scrap fineness outside
+0–1, a bullion çarpan past twice its weight, a has figure at or below zero, more decimals than the column
+holds, or a duplicate row. The Değerleme Ayarları screen warns, but never blocks, when a **scrap** çarpan
+types above the hallmark — a warning, because an assay can genuinely read a point over the mark. It says
+nothing about a bar over its hallmark: there that is the ordinary case, and warning about it would cry
+wolf on the one section where the figure is meant to sit high. Buying or selling over the mark needs no
+warning either: those are prices, and the fiş already shows the gap once the metal crosses the counter.
+
+---
+
+## The shop's own has price
+
+`TenantFineRate` is what the shop says a gram of fine metal costs, per metal and per currency, **and it
+outranks the feed.** Set it and every screen and every fiş values money against it; clear the row and the
+pair goes back to the market. That is the whole mechanism: there is no flag and no second endpoint —
+`GramPrice` arriving as `null` deletes the row, because an absent row already means "read the feed".
+
+**Why a shop figure beats a live quote where a counter-typed one never may.** Three sources can answer,
+and `PureGoldRateSource` names them in order of authority:
+
+| Source | Who | When it wins |
+| --- | --- | --- |
+| `Shop` | the owner, on Değerleme Ayarları | always, until they change or clear it |
+| `Feed` | the provider | whenever no shop row covers the pair |
+| `Entered` | whoever is at the counter, on one fiş | in the feed's silence, and nowhere else |
+
+A seller typing a rate is working around an outage; letting that overwrite a live quote would put the
+document's profit in the hands of whoever happened to be at the till. An owner setting the shop's has
+fiyatı is declaring policy, exactly as they declare a çarpan — the trade quotes its own board in the
+morning and works off it all day, and a shop doing that is not mistaken about the market but pricing
+against its own.
+
+**Composed in one place.** `FineGramRates` answers what the market said, or what the counter typed in its
+silence, and knows nothing of the shop's row; `Valuer` lays the shop's board over it, where the shop's
+çarpanları are already composed. Folding the override into `FineGramRates` would have put a database read
+inside the class that answers for the feed, and given the shop's configuration two homes.
+
+**Both registers, through one door.** `IExchangeRateService.GetMetalGramRateAsync` answers for has altın
+and has gümüş alike, so `FineGramRates` covers both. Silver used to be read straight off the feed beside
+it, which meant neither a typed figure nor a shop figure could ever reach a silver fiş — and a silver
+document rung up during an outage could never report what it earned. A shop that sets its own figures is
+independent of the feed entirely, which is the practical reason this table exists.
+
+**What it costs, and how the model pays for it.** A figure that wins over the market can go stale in a way
+a quote cannot. There is no expiry, because an expiry is a chore every morning for a shop that wanted to
+set a number once. Instead the staleness is made visible:
+
+- the row is dated (`LastModified ?? Created`), and that date rides beside the figure wherever it is
+  printed — the Kasa card marks a shop rate as the shop's rather than letting it read as a quote;
+- the settings screen shows the market's own newest figure next to it, however old
+  (`GetLastKnownMetalGramRateAsync` — the door that answers at any age), and prints the drift as a
+  percentage once it passes `DEVIATION_WARNING_PERCENT`;
+- `PureGoldRateBounds.IsPlausible` refuses a slipped digit on save, measured against that same last known
+  figure. It matters more here than on a fiş: a fiş's typed rate values one document, while a shop figure
+  stays in force and misprices every document until somebody notices.
 
 ---
 

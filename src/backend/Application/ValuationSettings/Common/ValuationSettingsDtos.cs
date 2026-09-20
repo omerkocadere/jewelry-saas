@@ -1,4 +1,5 @@
 using KuyumSmart.Domain.Products;
+using KuyumSmart.Domain.Valuables;
 
 namespace KuyumSmart.Application.ValuationSettings.Common;
 
@@ -8,9 +9,9 @@ namespace KuyumSmart.Application.ValuationSettings.Common;
 /// that gap is the margin on metal.
 /// </param>
 /// <param name="PureFineness">
-/// What the shop <i>counts</i> a gram as — the has milyemi. A fiş earns the has difference between what
-/// crossed the counter each way, so this figure decides the profit while the two above only decide the
-/// money. Buying under it books the margin the moment the chain arrives.
+/// What the shop <i>counts</i> a gram as — its hasa dönüşüm çarpanı. A fiş earns the has difference
+/// between what crossed the counter each way, so this figure decides the profit while the two above only
+/// decide the money. Buying under it books the margin the moment the chain arrives.
 /// </param>
 public sealed record ScrapRateDto(
     Karat Purity,
@@ -19,13 +20,69 @@ public sealed record ScrapRateDto(
     decimal PureFineness
 );
 
+/// <summary>The shop's hasa dönüşüm çarpanı for bullion at one hallmark.</summary>
+/// <param name="PureFineness">
+/// Has grams a gram of bar at this hallmark counts for.
+/// </param>
+/// <remarks>
+/// <para><b>One figure where scrap has three, because a bar's two prices are published.</b> The market
+/// quotes a bar at each hallmark it trades — <c>GRAM_ALTIN</c>, <c>AYAR_22</c>, <c>AYAR_14</c>,
+/// <c>GUMUS_TL</c> — so there is no alış or satış çarpanı for the shop to decide. What is still the
+/// shop's to decide is what it counts one as.</para>
+///
+/// <para><b>May exceed 1, unlike a scrap milyem.</b> A stamped gram altın changes hands above its metal
+/// content because the market pays for a certified, resaleable bar, so a shop that books one at its 995
+/// hallmark understates the metal it holds. That is the whole reason this row exists.</para>
+/// </remarks>
+public sealed record BarRateDto(Karat Purity, decimal PureFineness);
+
 /// <summary>
-/// Everything the counter prices scrap against, as one editable sheet.
+/// The shop's own has fiyatı for one register and money, beside the feed's own figure for it.
+/// </summary>
+/// <param name="GramPrice">
+/// What the shop says a gram of fine metal is worth, or <c>null</c> when it has set nothing and the pair
+/// follows the feed.
+/// </param>
+/// <param name="SetAt">When the shop last set it, or <c>null</c> when it has not.</param>
+/// <param name="FeedGramPrice">
+/// The newest figure the feed has for this pair at any age, or <c>null</c> when it has never quoted one.
+/// <b>Shown, never used.</b> It is what lets the screen say how far the shop's own figure has drifted —
+/// the answer to a shop price going stale without a chore every morning — and what tells a jeweler
+/// whether clearing the row would leave them with a price at all.
+/// </param>
+/// <param name="FeedAsOf">When that feed figure was read.</param>
+public sealed record ShopFineRateDto(
+    FineMetal Metal,
+    DisplayCurrency Currency,
+    decimal? GramPrice,
+    DateTimeOffset? SetAt,
+    decimal? FeedGramPrice,
+    DateTimeOffset? FeedAsOf
+);
+
+/// <summary>One has fiyatı as the screen saves it.</summary>
+/// <param name="GramPrice">
+/// <c>null</c> clears the shop's figure and returns the pair to the feed. That is the whole of "go back
+/// to the market", and it is why this is a nullable field rather than a second command.
+/// </param>
+/// <remarks>
+/// Narrower than <see cref="ShopFineRateDto"/> on purpose: the feed's figure is the screen's context, not
+/// the shop's to write, and a save shape that carried it could be made to look as though it had been.
+/// </remarks>
+public sealed record FineRateInput(FineMetal Metal, DisplayCurrency Currency, decimal? GramPrice);
+
+/// <summary>
+/// The shop's whole board, as one editable sheet: what it counts each valuable at, and what it says a
+/// gram of fine metal costs.
 /// </summary>
 /// <remarks>
-/// Complete, never sparse: every gold karat is returned whether or not the tenant has saved a row for
-/// it, with the hallmark standing in on all three figures. A screen that had to distinguish "not
+/// Complete, never sparse: every gold karat and every hallmark a bar is quoted at comes back whether or
+/// not the tenant has saved a row, with the hallmark standing in. A screen that had to distinguish "not
 /// configured" from "configured at the hallmark" would make the jeweler discover a missing row by
 /// finding a price they did not expect.
 /// </remarks>
-public sealed record ValuationSettingsDto(IReadOnlyList<ScrapRateDto> ScrapRates);
+public sealed record ValuationSettingsDto(
+    IReadOnlyList<ScrapRateDto> ScrapRates,
+    IReadOnlyList<BarRateDto> BarRates,
+    IReadOnlyList<ShopFineRateDto> FineRates
+);

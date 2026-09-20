@@ -5,6 +5,7 @@ using KuyumSmart.Domain.ExchangeRates;
 using KuyumSmart.Domain.Products;
 using KuyumSmart.Domain.Sales;
 using KuyumSmart.Domain.Valuables;
+using KuyumSmart.Tests.TestSupport;
 
 namespace KuyumSmart.Tests.Sales;
 
@@ -44,8 +45,10 @@ public class SaleProfitTests
             {
                 [DisplayCurrency.TRY] = new(60m, PureGoldRateSource.Feed, ReadAt),
             },
-            ScrapPureFineness = new Dictionary<Karat, decimal> { [Karat.Karat14] = 0.570m },
-            CoinPureGold = new Dictionary<int, decimal> { [CeyrekId] = 1.605m },
+            FineConversions = Boards.Conversions(
+                scrap: new Dictionary<Karat, decimal> { [Karat.Karat14] = 0.570m },
+                coins: new Dictionary<int, decimal> { [CeyrekId] = 1.605m }
+            ),
         };
 
     private static FineSettlement Gold(ValuationBoard? board = null) => new(FineMetal.Gold, board ?? Board());

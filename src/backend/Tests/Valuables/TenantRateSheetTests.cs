@@ -192,7 +192,10 @@ public class TenantRateSheetTests(SqlServerFixture fixture)
     private async Task<decimal> SavedFinenessAsync(ICurrentUser user)
     {
         await using var db = fixture.CreateContext(user);
-        var handler = new GetValuationSettingsQueryHandler(new TenantRateSheet(db, user));
+        var handler = new GetValuationSettingsQueryHandler(
+            new TenantRateSheet(db, user),
+            new StubExchangeRateService(HasAltinTry)
+        );
 
         var settings = await handler.Handle(new GetValuationSettingsQuery(), CancellationToken.None);
 
@@ -212,7 +215,11 @@ public class TenantRateSheetTests(SqlServerFixture fixture)
 
     private static Task<Result> SaveScrapAsync(IApplicationDbContext db, ICurrentUser user, decimal pureFineness) =>
         new SaveValuationSettingsCommandHandler(db, user).Handle(
-            new SaveValuationSettingsCommand([new ScrapRateDto(Purity, OurBuyFineness, Purity.GetFineness(), pureFineness)]),
+            new SaveValuationSettingsCommand(
+                [new ScrapRateDto(Purity, OurBuyFineness, Purity.GetFineness(), pureFineness)],
+                [],
+                []
+            ),
             CancellationToken.None
         );
 
@@ -241,11 +248,11 @@ public class TenantRateSheetTests(SqlServerFixture fixture)
         var valuer = new Valuer(
             new TenantRateSheet(db, user),
             StubGoldCoinCatalog.Empty,
-            feed,
-            new PureGoldRates(feed)
+            new FineGramRates(feed)
         );
 
-        return (await valuer.BoardAsync(CancellationToken.None)).ScrapFinenessOf(Purity);
+        return (await valuer.BoardAsync(CancellationToken.None)).FineGramsPerUnitOf(ValuableRef.ScrapGold(Purity))
+            ?? throw new InvalidOperationException($"The board carries no çarpan for {Purity}.");
     }
 
     private async Task<decimal?> QuotedGramPriceAsync(ICurrentUser user)

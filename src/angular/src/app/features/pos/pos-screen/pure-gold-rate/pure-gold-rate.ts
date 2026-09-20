@@ -16,13 +16,15 @@ import { SettlementUnit } from '@core/api/models';
 import { injectT, LanguageManager } from '@core/i18n';
 import { formatRelativeTime, injectMinuteTick } from '@core/utils/relative-time';
 import { valueOr } from '@core/utils/resource-value';
-import { formatMoney, SettlementPipe } from '@shared/money';
+import {
+  DEVIATION_WARNING_PERCENT,
+  deviationPercent,
+  formatMoney,
+  SettlementPipe,
+} from '@shared/money';
 import { FloatLabel } from 'primeng/floatlabel';
 import { InputNumber } from 'primeng/inputnumber';
 import { Message } from 'primeng/message';
-
-/** How far a typed rate may drift from the last known one before the counter is asked to confirm it. */
-export const DEVIATION_WARNING_PERCENT = 10;
 
 /**
  * Whether the transaction rate has to come from the counter's own hand rather than the feed.
@@ -36,20 +38,6 @@ export const DEVIATION_WARNING_PERCENT = 10;
  */
 export function needsEntry(dto: MetalGramRateDto | null): boolean {
   return dto === null || dto.gramRate === null;
-}
-
-/**
- * How far a typed figure sits from the last known rate, as a rounded percentage — `null` when there
- * is nothing to measure against.
- *
- * <p>`lastKnown` is guarded against `null` *and* against `<= 0`: a rate is never zero or negative, so
- * a non-positive "last known" is not a rate to compare against, it is the absence of one. Comparing
- * against it would divide by zero or a negative and hand the template a `NaN`/negative-percent
- * warning to print instead of the quiet "nothing to compare against" this returns.</p>
- */
-export function deviationPercent(lastKnown: number | null, entered: number): number | null {
-  if (lastKnown === null || lastKnown <= 0) return null;
-  return Math.round((Math.abs(entered - lastKnown) / lastKnown) * 100);
 }
 
 /**

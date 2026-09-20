@@ -1,3 +1,4 @@
+using KuyumSmart.Domain.ExchangeRates;
 using KuyumSmart.Domain.Products;
 using KuyumSmart.Domain.Valuables;
 using KuyumSmart.Domain.Vaults;
@@ -49,10 +50,26 @@ public sealed record VaultHoldingDto(
 
 /// <summary>A has altın gram rate a drawer's cash was valued at.</summary>
 /// <param name="AsOf">
-/// When the quote was read, so the card can say how old the figure its cash is measured by is.
-/// <c>null</c> only for a figure somebody typed, which this read never uses.
+/// When the quote was read, or when the shop set its own figure — so the card can say how old the
+/// number its cash is measured by is. <c>null</c> only for a figure somebody typed on a fiş, which
+/// this read never uses.
 /// </param>
-public sealed record PureGoldRateQuoteDto(DisplayCurrency Currency, decimal Price, DateTimeOffset? AsOf);
+/// <param name="Source">
+/// Which board answered: the market, or the shop's own has fiyatı.
+/// </param>
+/// <remarks>
+/// <b>The source is on the card because one of the two can go stale.</b> A feed quote is as old as its
+/// <see cref="AsOf"/> and no older; a shop figure outranks the feed and stays in force until its owner
+/// changes it, so a drawer measured by one is measured by a decision rather than by a reading. Printed
+/// without saying which, the two look identical and only one of them is a number somebody has to
+/// revisit.
+/// </remarks>
+public sealed record PureGoldRateQuoteDto(
+    DisplayCurrency Currency,
+    decimal Price,
+    DateTimeOffset? AsOf,
+    PureGoldRateSource Source
+);
 
 /// <summary>Every valuable this drawer has ever held, with what is in it now.</summary>
 /// <remarks>

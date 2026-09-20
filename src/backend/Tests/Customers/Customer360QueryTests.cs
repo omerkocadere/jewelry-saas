@@ -48,8 +48,9 @@ public class Customer360QueryTests(SqlServerFixture fixture)
         {
             [DisplayCurrency.TRY] = new(60m, PureGoldRateSource.Feed, ReadAt),
         },
-        ScrapPureFineness = new Dictionary<Karat, decimal> { [Karat.Karat14] = 0.570m },
-        CoinPureGold = new Dictionary<int, decimal>(),
+        FineConversions = Boards.Conversions(
+            scrap: new Dictionary<Karat, decimal> { [Karat.Karat14] = 0.570m }
+        ),
     };
 
     private static readonly FineSettlement GoldFis = new(FineMetal.Gold, Board);

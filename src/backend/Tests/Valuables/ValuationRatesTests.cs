@@ -101,4 +101,136 @@ public class ValuationRatesTests
 
         Assert.Equal(KaratFineness.GoldKarats.ToHashSet(), covered);
     }
+
+    /// <summary>
+    /// <see cref="ValuationRates.FineConversions"/> with the families this test does not care about left
+    /// empty.
+    /// </summary>
+    /// <remarks>
+    /// The method itself takes all four deliberately — a fifth family of valuable should not be able to
+    /// slip past a caller — so the convenience lives here rather than on it. Optional parameters cannot
+    /// be spelled <c>[]</c> either: dictionary expressions over <c>IReadOnlyDictionary</c> are a C# 15
+    /// proposal, not something this compiler accepts.
+    /// </remarks>
+    private static IReadOnlyDictionary<ValuableRef, decimal> Conversions(
+        IReadOnlyDictionary<Karat, TenantScrapRate>? scrap = null,
+        IReadOnlyDictionary<Karat, TenantBarRate>? bars = null,
+        IReadOnlyDictionary<int, GoldCoin>? coins = null,
+        IReadOnlyDictionary<int, TenantCoinRate>? coinRates = null
+    ) =>
+        ValuationRates.FineConversions(
+            scrap ?? new Dictionary<Karat, TenantScrapRate>(),
+            bars ?? new Dictionary<Karat, TenantBarRate>(),
+            coins ?? new Dictionary<int, GoldCoin>(),
+            coinRates ?? new Dictionary<int, TenantCoinRate>()
+        );
+
+    // ── Bullion's own çarpan ──────────────────────────────────────────────────
+
+    [Fact]
+    public void BarPureFineness_FallsBackToTheHallmark_WhenTheTenantHasNoRate()
+    {
+        Assert.Equal(KaratFineness.Karat22Fineness, ValuationRates.BarPureFineness(Karat.Karat22, rate: null));
+    }
+
+    [Fact]
+    public void BarPureFineness_UsesTheTenantsCarpan()
+    {
+        var rate = new TenantBarRate { Purity = Karat.Karat24, PureFineness = 1.002m };
+
+        Assert.Equal(1.002m, ValuationRates.BarPureFineness(Karat.Karat24, rate));
+    }
+
+    [Fact]
+    public void DefaultBarRates_CoverEveryHallmarkABarIsQuotedAt_AndNothingElse()
+    {
+        var covered = ValuationRates.DefaultBarRates().Select(r => r.Purity).ToHashSet();
+
+        Assert.Equal(KaratFineness.GoldBarKarats.Concat(KaratFineness.SilverBarKarats).ToHashSet(), covered);
+        Assert.All(ValuationRates.DefaultBarRates(), r => Assert.Equal(r.Purity.GetFineness(), r.PureFineness));
+    }
+
+    // ── The whole table ───────────────────────────────────────────────────────
+
+    /// <summary>
+    /// <b>Every fallback is spent here</b>, so a board answers for a hallmark the shop has never
+    /// touched and an absent key means "nothing can speak for this" rather than "not configured yet".
+    /// </summary>
+    [Fact]
+    public void FineConversions_CoverEveryHallmarkTheMarketTrades()
+    {
+        var table = Conversions();
+
+        foreach (var purity in KaratFineness.GoldKarats)
+            Assert.Equal(purity.GetFineness(), table[ValuableRef.ScrapGold(purity)]);
+
+        foreach (var purity in KaratFineness.GoldBarKarats)
+            Assert.Equal(purity.GetFineness(), table[ValuableRef.GoldBar(purity)]);
+
+        foreach (var purity in KaratFineness.SilverBarKarats)
+            Assert.Equal(purity.GetFineness(), table[ValuableRef.SilverBar(purity)]);
+    }
+
+    /// <summary>
+    /// <b>Scrap and a bar at the same hallmark are two valuables with two çarpanları.</b> Hurda at 22K
+    /// is bought under its mark to be refined; a certified 22K bar is resaleable as it stands. One
+    /// figure for both is what left the bar with none of its own.
+    /// </summary>
+    [Fact]
+    public void FineConversions_KeepScrapAndBullionApart_AtTheSameHallmark()
+    {
+        var table = Conversions(
+            scrap: new Dictionary<Karat, TenantScrapRate>
+            {
+                [Karat.Karat22] = new() { Purity = Karat.Karat22, PureFineness = 0.900m },
+            },
+            bars: new Dictionary<Karat, TenantBarRate>
+            {
+                [Karat.Karat22] = new() { Purity = Karat.Karat22, PureFineness = 0.920m },
+            }
+        );
+
+        Assert.Equal(0.900m, table[ValuableRef.ScrapGold(Karat.Karat22)]);
+        Assert.Equal(0.920m, table[ValuableRef.GoldBar(Karat.Karat22)]);
+    }
+
+    [Fact]
+    public void FineConversions_TakeTheShopsCoinCarpani_OverTheCatalogs()
+    {
+        var table = Conversions(
+            coins: new Dictionary<int, GoldCoin>
+            {
+                [7] = new()
+                {
+                    Id = 7,
+                    Code = "CEYREK_YENI",
+                    PureGoldGrams = 1.605m,
+                },
+            },
+            coinRates: new Dictionary<int, TenantCoinRate> { [7] = new() { GoldCoinId = 7, PureGoldGrams = 1.610m } }
+        );
+
+        Assert.Equal(1.610m, table[ValuableRef.Coin(7)]);
+    }
+
+    /// <summary>
+    /// A coin the catalog no longer carries is absent rather than zero — the board turns that into an
+    /// unvalued leg, which leaves the fiş uncomputed instead of reporting it as carrying no gold.
+    /// </summary>
+    [Fact]
+    public void FineConversions_CarryNoCoinTheCatalogHasRetired()
+    {
+        var table = Conversions();
+
+        Assert.False(table.ContainsKey(ValuableRef.Coin(7)));
+    }
+
+    /// <summary>Cash is a price, not a çarpan — it has no entry here at all.</summary>
+    [Fact]
+    public void FineConversions_CarryNoCash()
+    {
+        var table = Conversions();
+
+        Assert.DoesNotContain(table.Keys, key => key.Kind == ValuableKind.Cash);
+    }
 }

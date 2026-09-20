@@ -7,19 +7,27 @@ using KuyumSmart.Domain.Valuables;
 namespace KuyumSmart.Application.ValuationSettings.SaveSettings;
 
 /// <summary>
-/// Sets the shop's milyem on scrap — what it pays for a gram, what it charges for one, and what it
-/// counts one as.
+/// Sets the shop's own board: what it counts scrap and bullion at, and what it says a gram of fine metal
+/// costs.
 /// </summary>
 /// <remarks>
-/// <para><b>The whole sheet, not a patch.</b> The screen edits every row at once and these numbers
-/// are read together: a shop that lowered its buying milyem and raised its selling one in the same
-/// sitting must not be able to land half of that, because the half that landed is a spread nobody
-/// chose.</para>
+/// <para><b>A row is all-or-nothing, and the screen sends the sheet whole.</b> These numbers are read
+/// together: a shop that lowered its buying milyem and raised its selling one in the same sitting must
+/// not be able to land half of that, because the half that landed is a spread nobody chose. Every row
+/// arrives complete for that reason. <b>Rows left out are left alone</b> rather than cleared — the
+/// screen never omits one, and reading an omission as "delete this" would make a narrower caller wipe
+/// the shop's board.</para>
 ///
 /// <para>Rows equal to the fallback are deleted rather than stored. A row saying "22K buys, sells and
 /// counts at 916‰" and no row at all price identically — see <see cref="ValuationRates"/> — so keeping
 /// it would be a second way to say the same thing, and the two would drift the day the hallmark table
-/// is corrected.</para>
+/// is corrected. A has fiyatı follows the same rule from the other direction: <c>null</c> means "follow
+/// the feed", which is what no row means.</para>
+///
+/// <para><b>Scrap and bullion are applied separately although the shape is identical.</b> Folding them
+/// into one generic upsert would take a key selector, a comparison, an assignment and a factory as
+/// arguments — four delegates of plumbing to save eight lines twice, and a reader would have to hold all
+/// of it to answer "what happens when a shop types the hallmark".</para>
 ///
 /// <para><b>This shop's rows, said out loud.</b> The global tenant filter reads
 /// <c>CurrentTenantId == null || TenantId == CurrentTenantId</c>, so a request belonging to no shop is
@@ -30,7 +38,11 @@ namespace KuyumSmart.Application.ValuationSettings.SaveSettings;
 /// than through it. A request with no shop is refused outright: there is no sheet to edit, and the
 /// TenantAdmin policy on the route is not where that belongs.</para>
 /// </remarks>
-public sealed record SaveValuationSettingsCommand(IReadOnlyList<ScrapRateDto> ScrapRates) : ICommand, ITenantScoped;
+public sealed record SaveValuationSettingsCommand(
+    IReadOnlyList<ScrapRateDto> ScrapRates,
+    IReadOnlyList<BarRateDto> BarRates,
+    IReadOnlyList<FineRateInput> FineRates
+) : ICommand, ITenantScoped;
 
 internal sealed class SaveValuationSettingsCommandHandler(IApplicationDbContext context, ICurrentUser currentUser)
     : ICommandHandler<SaveValuationSettingsCommand>
@@ -40,11 +52,26 @@ internal sealed class SaveValuationSettingsCommandHandler(IApplicationDbContext 
         if (currentUser.TenantId is not { } tenantId)
             return Result.Failure(TenantErrors.MissingContext);
 
+        await ApplyScrapAsync(request.ScrapRates, tenantId, cancellationToken);
+        await ApplyBarsAsync(request.BarRates, tenantId, cancellationToken);
+        await ApplyFineRatesAsync(request.FineRates, tenantId, cancellationToken);
+
+        await context.SaveChangesAsync(cancellationToken);
+
+        return Result.Success();
+    }
+
+    private async Task ApplyScrapAsync(
+        IReadOnlyList<ScrapRateDto> rates,
+        int tenantId,
+        CancellationToken cancellationToken
+    )
+    {
         var existing = await context
             .TenantScrapRates.Where(rate => rate.TenantId == tenantId)
             .ToDictionaryAsync(r => r.Purity, cancellationToken);
 
-        foreach (var dto in request.ScrapRates)
+        foreach (var dto in rates)
         {
             var hallmark = dto.Purity.GetFineness();
             var isDefault =
@@ -77,9 +104,87 @@ internal sealed class SaveValuationSettingsCommandHandler(IApplicationDbContext 
                 }
             );
         }
+    }
 
-        await context.SaveChangesAsync(cancellationToken);
+    private async Task ApplyBarsAsync(
+        IReadOnlyList<BarRateDto> rates,
+        int tenantId,
+        CancellationToken cancellationToken
+    )
+    {
+        var existing = await context
+            .TenantBarRates.Where(rate => rate.TenantId == tenantId)
+            .ToDictionaryAsync(r => r.Purity, cancellationToken);
 
-        return Result.Success();
+        foreach (var dto in rates)
+        {
+            var isDefault = dto.PureFineness == dto.Purity.GetFineness();
+
+            if (existing.TryGetValue(dto.Purity, out var row))
+            {
+                if (isDefault)
+                {
+                    context.TenantBarRates.Remove(row);
+                    continue;
+                }
+
+                row.PureFineness = dto.PureFineness;
+                continue;
+            }
+
+            if (isDefault)
+                continue;
+
+            context.TenantBarRates.Add(new TenantBarRate { Purity = dto.Purity, PureFineness = dto.PureFineness });
+        }
+    }
+
+    /// <summary>
+    /// Sets or clears the shop's own has fiyatı per pair.
+    /// </summary>
+    /// <remarks>
+    /// <b>No fallback to compare against, so the empty case is <c>null</c> rather than a figure.</b> A
+    /// milyem has a hallmark to mean "the shop set nothing"; a price has nothing of the kind — the market
+    /// moves, and any stored figure would be the shop claiming it. So a cleared pair is an absent row,
+    /// and an absent row reads the feed.
+    /// </remarks>
+    private async Task ApplyFineRatesAsync(
+        IReadOnlyList<FineRateInput> rates,
+        int tenantId,
+        CancellationToken cancellationToken
+    )
+    {
+        var existing = await context
+            .TenantFineRates.Where(rate => rate.TenantId == tenantId)
+            .ToDictionaryAsync(r => (r.Metal, r.Currency), cancellationToken);
+
+        foreach (var dto in rates)
+        {
+            var cleared = dto.GramPrice is not > 0m;
+
+            if (existing.TryGetValue((dto.Metal, dto.Currency), out var row))
+            {
+                if (cleared)
+                {
+                    context.TenantFineRates.Remove(row);
+                    continue;
+                }
+
+                row.GramPrice = dto.GramPrice!.Value;
+                continue;
+            }
+
+            if (cleared)
+                continue;
+
+            context.TenantFineRates.Add(
+                new TenantFineRate
+                {
+                    Metal = dto.Metal,
+                    Currency = dto.Currency,
+                    GramPrice = dto.GramPrice!.Value,
+                }
+            );
+        }
     }
 }

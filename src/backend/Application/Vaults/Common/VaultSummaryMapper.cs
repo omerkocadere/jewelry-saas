@@ -164,7 +164,12 @@ internal static class VaultSummaryMapper
             .. board
                 .GoldRates.Where(rate => valued.Contains(rate.Key))
                 .OrderBy(rate => rate.Key)
-                .Select(rate => new PureGoldRateQuoteDto(rate.Key, rate.Value.Price, rate.Value.AsOf)),
+                .Select(rate => new PureGoldRateQuoteDto(
+                    rate.Key,
+                    rate.Value.Price,
+                    rate.Value.AsOf,
+                    rate.Value.Source
+                )),
         ];
     }
 }

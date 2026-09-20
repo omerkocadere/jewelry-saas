@@ -2,7 +2,12 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import type { FieldTree } from '@angular/forms/signals';
 import { provideRouter } from '@angular/router';
-import type { SaveValuationSettingsCommand, ScrapRateDto } from '@core/api/models';
+import type {
+  BarRateDto,
+  SaveValuationSettingsCommand,
+  ScrapRateDto,
+  ShopFineRateDto,
+} from '@core/api/models';
 import { ValuationSettingsService } from '@core/api/valuation-settings/valuation-settings.service';
 import { provideTranslocoTesting } from '@core/i18n/transloco-testing';
 import { ToastHelper } from '@core/ui';
@@ -17,6 +22,34 @@ const SAVED: ScrapRateDto[] = [
   { purity: '22K', buyFineness: 0.89, sellFineness: 0.93, pureFineness: 0.916 },
 ];
 
+/** One bar hallmark at its stamp, which is what an unconfigured shop is handed. */
+const BARS: BarRateDto[] = [{ purity: '24K', pureFineness: 0.995 }];
+
+/**
+ * One pair the shop has set and one it has not, so both halves of "who is answering" are on screen.
+ *
+ * <p>The set one sits 25% under the market on purpose: that is what the drift warning is for, and a
+ * fixture that stayed inside the band would never draw it.</p>
+ */
+const FINE_RATES: ShopFineRateDto[] = [
+  {
+    metal: 'Gold',
+    currency: 'TRY',
+    gramPrice: 5250,
+    setAt: '2026-09-20T09:15:00Z',
+    feedGramPrice: 7000,
+    feedAsOf: '2026-09-20T14:32:00Z',
+  },
+  {
+    metal: 'Silver',
+    currency: 'TRY',
+    gramPrice: null,
+    setAt: null,
+    feedGramPrice: 60,
+    feedAsOf: '2026-09-20T14:32:00Z',
+  },
+];
+
 type Sheet = FieldTree<{
   scrapRates: {
     purity: string;
@@ -24,6 +57,8 @@ type Sheet = FieldTree<{
     sellFineness: number | null;
     pureFineness: number | null;
   }[];
+  barRates: { purity: string; pureFineness: number | null }[];
+  fineRates: { metal: string; currency: string; gramPrice: number | null }[];
 }>;
 
 type SaveCall = (command: SaveValuationSettingsCommand) => Observable<void>;
@@ -32,6 +67,7 @@ interface Rendered {
   fixture: ComponentFixture<ValuationSettings>;
   sheet: Sheet;
   save: Mock<SaveCall>;
+  host: HTMLElement;
   text: () => string;
   submit: () => Promise<void>;
 }
@@ -48,7 +84,12 @@ async function render(saveResult: () => Observable<void> = () => of(undefined)):
       {
         provide: ValuationSettingsService,
         useValue: {
-          getValuationSettings: () => of({ scrapRates: SAVED.map((rate) => ({ ...rate })) }),
+          getValuationSettings: () =>
+            of({
+              scrapRates: SAVED.map((rate) => ({ ...rate })),
+              barRates: BARS.map((rate) => ({ ...rate })),
+              fineRates: FINE_RATES.map((rate) => ({ ...rate })),
+            }),
           saveValuationSettings: save,
         } as unknown as ValuationSettingsService,
       },
@@ -72,6 +113,7 @@ async function render(saveResult: () => Observable<void> = () => of(undefined)):
     // p-inputnumber's keystroke handling, which is PrimeNG's to test.
     sheet: (fixture.componentInstance as unknown as { sheetForm: Sheet }).sheetForm,
     save,
+    host,
     text: () => (host.textContent ?? '').replace(/\s+/g, ' '),
     // Settled twice: the submission action resolves after the click's own change detection, and
     // the errors it hands back only reach the template on the pass after that.
@@ -84,7 +126,7 @@ async function render(saveResult: () => Observable<void> = () => of(undefined)):
 }
 
 describe('ValuationSettings', () => {
-  it('saves the whole sheet, three milyem per hallmark, as it stands', async () => {
+  it('saves the whole board — scrap, bullion and the shop has price — as it stands', async () => {
     const { sheet, save, submit } = await render();
 
     sheet.scrapRates[1].pureFineness().value.set(0.9);
@@ -95,6 +137,11 @@ describe('ValuationSettings', () => {
       scrapRates: [
         { purity: '14K', buyFineness: 0.585, sellFineness: 0.585, pureFineness: 0.585 },
         { purity: '22K', buyFineness: 0.89, sellFineness: 0.93, pureFineness: 0.9 },
+      ],
+      barRates: [{ purity: '24K', pureFineness: 0.995 }],
+      fineRates: [
+        { metal: 'Gold', currency: 'TRY', gramPrice: 5250 },
+        { metal: 'Silver', currency: 'TRY', gramPrice: null },
       ],
     });
   });
@@ -127,7 +174,7 @@ describe('ValuationSettings', () => {
 
   // Buying or selling over the mark is a price the fiş already shows the cost of; counting over it
   // is gold the drawer and the profit claim without it being there.
-  it('warns only when a has milyemi counts more gold than the mark holds', async () => {
+  it('warns only when a scrap çarpan counts more gold than the mark holds', async () => {
     const { sheet, fixture, text } = await render();
 
     expect(text()).not.toContain('valuationSettings.countsOverHallmark');
@@ -136,5 +183,88 @@ describe('ValuationSettings', () => {
     fixture.detectChanges();
 
     expect(text()).toContain('valuationSettings.countsOverHallmark');
+  });
+
+  /**
+   * A bar over its hallmark is the ordinary case — the premium the market pays for a certified
+   * piece — so the scrap warning must stay quiet for it, and the box must accept the figure.
+   */
+  it('takes a bullion çarpan above 1 without warning about it', async () => {
+    const { sheet, fixture, save, submit, text } = await render();
+
+    sheet.barRates[0].pureFineness().value.set(1.002);
+    fixture.detectChanges();
+
+    expect(text()).not.toContain('valuationSettings.countsOverHallmark');
+    expect(sheet.barRates[0].pureFineness().invalid()).toBe(false);
+
+    await submit();
+    expect(save.mock.calls[0][0].barRates).toEqual([{ purity: '24K', pureFineness: 1.002 }]);
+  });
+
+  /** Past the digit-slip ceiling the sheet refuses to go out at all. */
+  it('refuses a bullion çarpan past the ceiling', async () => {
+    const { sheet, save, submit } = await render();
+
+    sheet.barRates[0].pureFineness().value.set(10.02);
+    await submit();
+
+    expect(save).not.toHaveBeenCalled();
+    expect(sheet.barRates[0].pureFineness().invalid()).toBe(true);
+  });
+
+  /**
+   * <b>An empty has fiyatı is a complete answer</b>, unlike every other box on the sheet: it is how
+   * "follow the feed" is written, all the way through to the column.
+   */
+  it('sends a cleared has price as null rather than holding the sheet back', async () => {
+    const { host, save, submit } = await render();
+
+    // By its accessible name rather than its text: the control is icon-only, which is the rule for a
+    // label that will not fit a phone row — and the name is the whole of what a screen reader gets.
+    const clear = host.querySelectorAll<HTMLButtonElement>(
+      'button[aria-label="valuationSettings.clearRate"]',
+    );
+
+    // One per pair, and only the one with a figure of its own is live.
+    expect(clear).toHaveLength(2);
+    expect(clear[0].disabled).toBe(false);
+    expect(clear[1].disabled).toBe(true);
+
+    clear[0].click();
+
+    await submit();
+
+    expect(save).toHaveBeenCalledTimes(1);
+    expect(save.mock.calls[0][0].fineRates).toEqual([
+      { metal: 'Gold', currency: 'TRY', gramPrice: null },
+      { metal: 'Silver', currency: 'TRY', gramPrice: null },
+    ]);
+  });
+
+  /**
+   * The one guard on a figure that outranks the market: a shop price 25% off it says so on screen.
+   * Clearing the figure takes the warning with it — there is nothing left to have drifted.
+   */
+  it('says how far a shop has price has drifted from the market, and stops once it is cleared', async () => {
+    const { sheet, fixture, text } = await render();
+
+    expect(text()).toContain('valuationSettings.rateDrifted');
+
+    sheet.fineRates[0].gramPrice().value.set(7000);
+    fixture.detectChanges();
+    expect(text()).not.toContain('valuationSettings.rateDrifted');
+
+    sheet.fineRates[0].gramPrice().value.set(null);
+    fixture.detectChanges();
+    expect(text()).not.toContain('valuationSettings.rateDrifted');
+  });
+
+  /** Which of the three sources is answering, per pair, with the date a shop figure carries. */
+  it('says whether a pair follows the feed or the shop', async () => {
+    const { text } = await render();
+
+    expect(text()).toContain('valuationSettings.shopSetAt');
+    expect(text()).toContain('valuationSettings.followsFeed');
   });
 });

@@ -183,7 +183,7 @@ public class CompleteSaleTransactionTests(SqlServerFixture fixture)
         await using var db = new ApplicationDbContext(options, user);
 
         var feed = new StubExchangeRateService(gramRate: 7_000m, silverGramRate: 60m);
-        var rates = new PureGoldRates(feed);
+        var rates = new FineGramRates(feed);
         var catalog = StubGoldCoinCatalog.Empty;
 
         var handler = new CompleteSaleDocumentCommandHandler(
@@ -194,7 +194,7 @@ public class CompleteSaleTransactionTests(SqlServerFixture fixture)
             feed,
             new VaultPosting(db),
             rates,
-            new Valuer(new TenantRateSheet(db, user), catalog, feed, rates),
+            new Valuer(new TenantRateSheet(db, user), catalog, rates),
             new FixedTimeProvider(RungAt.AddHours(1)),
             NullLogger<CompleteSaleDocumentCommandHandler>.Instance
         );

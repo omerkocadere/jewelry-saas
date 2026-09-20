@@ -65,6 +65,8 @@ public interface IApplicationDbContext
     DbSet<GoldCoin> GoldCoins { get; }
     DbSet<TenantScrapRate> TenantScrapRates { get; }
     DbSet<TenantCoinRate> TenantCoinRates { get; }
+    DbSet<TenantBarRate> TenantBarRates { get; }
+    DbSet<TenantFineRate> TenantFineRates { get; }
 
     // Vaults (kasa/depo/çekmece) — the drawers those valuables physically sit in
     DbSet<Vault> Vaults { get; }

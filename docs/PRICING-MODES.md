@@ -54,7 +54,8 @@ compose on it: `GetTenantReportQuery` for the dashboard and `GetAssetsQuery` for
 screen's shelf half. A drawer's valuables carry no işçilik, so they need no second *rule* — but they do
 need the tenant's own figures, and Varlıklarım reads them off the request's `ValuationBoard`
 (`VaultHoldings.Of` → `FineValuation.Of`), the same board the Kasa card, a transfer and a fiş read: a
-çeyrek at the shop's has çarpanı, hurda at its has milyemi, a bar at its hallmark. Both halves therefore
+çeyrek, hurda and a bar each at the shop's own çarpan for it, the hallmark or the catalog standing in
+where it has set none. Both halves therefore
 answer "what would a fiş count this at", which is what lets them be added under one heading.
 
 **Because it spends işçilik it is a cost, and every screen showing it is gated.** The dashboard is

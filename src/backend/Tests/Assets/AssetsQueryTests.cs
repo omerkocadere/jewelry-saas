@@ -246,8 +246,7 @@ public class AssetsQueryTests(SqlServerFixture fixture)
         var valuer = new Valuer(
             new TenantRateSheet(context, session),
             StubGoldCoinCatalog.Holding(ceyrek),
-            feed,
-            new PureGoldRates(feed)
+            new FineGramRates(feed)
         );
 
         var handler = new GetAssetsQueryHandler(context, session, valuer);

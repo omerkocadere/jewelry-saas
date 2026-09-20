@@ -224,10 +224,12 @@ point:
 
 **Fine grams are recomputed on every read, never stored per movement.** A stored copy would be a
 second answer to the same question, free to drift; recomputing means a corrected coin weight or a
-corrected has çarpanı fixes every drawer at once instead of only the rows written after it.
+corrected çarpan fixes every drawer at once instead of only the rows written after it.
 
 The Kasa screen (`GetVaultSummaryQuery`, menu **Kasa**) reads every drawer this way: has altın total
-first, a separate has gümüş total when the drawer holds silver, cash floating with today's rate, and
+first, a separate has gümüş total when the drawer holds silver, cash floating with today's rate — which
+is the shop's own has fiyatı where it has set one, and the card says so beside the figure, because a
+quote is as old as its stamp while a shop's decision stays in force until somebody changes it — and
 `IsTotalPureGoldComplete` / `IsTotalPureSilverComplete` false whenever a holding **of that
 register** has no rate to be valued at — "kur yok" rather than a short figure presented as the whole
 drawer. Per register, because an unvalued sterling note shortens the drawer's gold and leaves its
@@ -420,8 +422,15 @@ What matters after that migration has run:
   script instead (`dotnet ef migrations script 20260913065542_RetireAiStudioAngleBudget --idempotent`)
   and run it with `sqlcmd -I -b`, which has no timeout.
 - **Every tenant starts with sarrafiye priced at the catalog figure** — buy = has = sell, no spread —
-  until its admin sets its own multipliers in Ürünler › Sarrafiye. Scrap's has milyemi starts equal to
+  until its admin sets its own multipliers in Ürünler › Sarrafiye. Scrap's çarpan starts equal to
   the buying milyem it already had. Tell the shops, or seed the defaults before deploying.
+- **Bullion starts at its hallmark, and a shop that trades gram altın should not leave it there.** The
+  market pays a premium for a certified bar, so 0,995 understates what the shop is holding and gives that
+  premium away on the first sale. Değerleme Ayarları › Külçe is where it is set; nothing breaks until it
+  is, the shop simply earns nothing on the bar's own margin.
+- **No tenant has a has fiyatı of its own after this migration**, so every shop keeps reading the feed
+  exactly as before. A shop that wants to work off its own board — or to keep computing profit through an
+  outage, which is the only way a silver fiş can — sets it on the same screen.
 - **The external feed keeps writing the twelve coin-quote codes**; the app reads none of them — see
   [EXCHANGE-RATE-CONTRACT.md](../exchange-rates/EXCHANGE-RATE-CONTRACT.md). The owner deletes the
   stored rows himself, no script, in batches under 5,000 — a bigger one escalates to a table lock.

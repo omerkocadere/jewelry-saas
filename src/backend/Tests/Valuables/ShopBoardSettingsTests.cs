@@ -1,0 +1,282 @@
+using FluentValidation.TestHelper;
+using KuyumSmart.Application.Common.Interfaces;
+using KuyumSmart.Application.Common.Interfaces.Authentication;
+using KuyumSmart.Application.Valuables.Common;
+using KuyumSmart.Application.ValuationSettings.Common;
+using KuyumSmart.Application.ValuationSettings.GetSettings;
+using KuyumSmart.Application.ValuationSettings.SaveSettings;
+using KuyumSmart.Domain.Common;
+using KuyumSmart.Domain.Products;
+using KuyumSmart.Domain.Valuables;
+using KuyumSmart.Tests.TestSupport;
+using Microsoft.EntityFrameworkCore;
+
+namespace KuyumSmart.Tests.Valuables;
+
+/// <summary>
+/// The two figures the shop's board gained: what it counts a bar as, and what it says a gram of fine
+/// metal costs.
+/// </summary>
+/// <remarks>
+/// <para>Against a real server because both are rows, and the questions here are about rows: what comes
+/// back on the sheet, and what a cleared value leaves behind. A çarpan equal to the hallmark and no row
+/// at all price identically, so "did it save" can only be answered by looking at the table.</para>
+///
+/// <para><b>Its own hallmark and its own currency pair.</b> The SQL classes share one database and run
+/// serially, so this class edits 14K bullion and the dollar rates while <see cref="ValuerTests"/> keeps
+/// 24K and lira — a leftover row from either then cannot make the other's assertion pass or fail for the
+/// wrong reason.</para>
+/// </remarks>
+[Collection(SqlServerCollection.Name)]
+public class ShopBoardSettingsTests(SqlServerFixture fixture)
+{
+    private const int Us = 1;
+
+    /// <summary>A bar hallmark of this class's own — see the class remarks.</summary>
+    private const Karat Bar = Karat.Karat14;
+
+    private const decimal FeedHasAltinUsd = 200m;
+
+    // ── The bullion çarpanı ───────────────────────────────────────────────────
+
+    /// <summary>
+    /// <b>The premium case, which is the whole reason the row exists.</b> A stamped bar trades above its
+    /// metal content, so a çarpan over 1 is the shop saying so — and the only figure on this sheet
+    /// allowed past 1.
+    /// </summary>
+    [RequiresDockerFact]
+    public async Task ABullionCarpanAboveOne_SavesAndComesBackOnTheSheet()
+    {
+        await ClearAsync();
+
+        Assert.True((await SaveAsync(bars: [new BarRateDto(Bar, 1.0020m)])).IsSuccess);
+
+        Assert.Equal(1.0020m, (await SheetAsync()).BarRates.Single(r => r.Purity == Bar).PureFineness);
+    }
+
+    /// <summary>
+    /// A çarpan equal to the hallmark is not stored: it and no row at all count identically, and keeping
+    /// both would be two ways to say one thing — which drift the day the hallmark table is corrected.
+    /// </summary>
+    [RequiresDockerFact]
+    public async Task ABullionCarpanAtTheHallmark_IsNotStoredAtAll()
+    {
+        await ClearAsync();
+        await SaveAsync(bars: [new BarRateDto(Bar, 1.0020m)]);
+
+        await SaveAsync(bars: [new BarRateDto(Bar, Bar.GetFineness())]);
+
+        await using var db = fixture.CreateContext();
+        Assert.False(await db.TenantBarRates.IgnoreQueryFilters().AnyAsync(r => r.TenantId == Us && r.Purity == Bar));
+
+        // And the sheet still shows the hallmark, so the screen never has to tell the two apart.
+        Assert.Equal(Bar.GetFineness(), (await SheetAsync()).BarRates.Single(r => r.Purity == Bar).PureFineness);
+    }
+
+    /// <summary>Every hallmark a bar is quoted at comes back whether or not the shop has set one.</summary>
+    [RequiresDockerFact]
+    public async Task TheSheetCarriesEveryHallmarkABarIsQuotedAt()
+    {
+        var expected = KaratFineness.GoldBarKarats.Concat(KaratFineness.SilverBarKarats).ToHashSet();
+
+        Assert.Equal(expected, (await SheetAsync()).BarRates.Select(r => r.Purity).ToHashSet());
+    }
+
+    [Fact]
+    public async Task ABullionCarpanPastTheDigitSlipCeiling_IsRefused()
+    {
+        var result = await Validator().TestValidateAsync(Command(bars: [new BarRateDto(Bar, 10.02m)]));
+
+        Assert.NotEmpty(result.Errors);
+    }
+
+    [Fact]
+    public async Task ABullionCarpanForAHallmarkNoBarIsQuotedAt_IsRefused()
+    {
+        var result = await Validator()
+            .TestValidateAsync(Command(bars: [new BarRateDto(Karat.Karat18, 0.750m)]));
+
+        Assert.Contains(result.Errors, e => e.ErrorMessage == "Valuation.BarRateNotQuoted");
+    }
+
+    // ── The shop's own has fiyatı ─────────────────────────────────────────────
+
+    [RequiresDockerFact]
+    public async Task TheShopsHasFiyati_SavesAndComesBackWithTheMomentItWasSet()
+    {
+        await ClearAsync();
+
+        Assert.True(
+            (await SaveAsync(fineRates: [new FineRateInput(FineMetal.Gold, DisplayCurrency.USD, 195m)])).IsSuccess
+        );
+
+        var row = (await SheetAsync()).FineRates.Single(r =>
+            r.Metal == FineMetal.Gold && r.Currency == DisplayCurrency.USD
+        );
+
+        Assert.Equal(195m, row.GramPrice);
+        Assert.NotNull(row.SetAt);
+    }
+
+    /// <summary>
+    /// <b>Null is the whole of "go back to the market".</b> There is no second endpoint and no flag: a
+    /// cleared pair is an absent row, and an absent row reads the feed.
+    /// </summary>
+    [RequiresDockerFact]
+    public async Task AClearedHasFiyati_LeavesNoRowAndNoFigure()
+    {
+        await ClearAsync();
+        await SaveAsync(fineRates: [new FineRateInput(FineMetal.Gold, DisplayCurrency.USD, 195m)]);
+
+        await SaveAsync(fineRates: [new FineRateInput(FineMetal.Gold, DisplayCurrency.USD, null)]);
+
+        await using var db = fixture.CreateContext();
+        Assert.False(
+            await db
+                .TenantFineRates.IgnoreQueryFilters()
+                .AnyAsync(r => r.TenantId == Us && r.Metal == FineMetal.Gold && r.Currency == DisplayCurrency.USD)
+        );
+
+        var row = (await SheetAsync()).FineRates.Single(r =>
+            r.Metal == FineMetal.Gold && r.Currency == DisplayCurrency.USD
+        );
+
+        Assert.Null(row.GramPrice);
+        Assert.Null(row.SetAt);
+    }
+
+    /// <summary>
+    /// The feed's own figure rides along beside the shop's. It prices nothing — it is what lets the screen
+    /// show how far a shop figure has drifted, which is this model's answer to a shop price going stale
+    /// without a chore every morning.
+    /// </summary>
+    [RequiresDockerFact]
+    public async Task TheSheetCarriesTheFeedsFigureBesideTheShops()
+    {
+        await ClearAsync();
+        await SaveAsync(fineRates: [new FineRateInput(FineMetal.Gold, DisplayCurrency.USD, 195m)]);
+
+        var row = (await SheetAsync()).FineRates.Single(r =>
+            r.Metal == FineMetal.Gold && r.Currency == DisplayCurrency.USD
+        );
+
+        Assert.Equal(195m, row.GramPrice);
+        Assert.Equal(FeedHasAltinUsd, row.FeedGramPrice);
+        Assert.Equal(StubExchangeRateService.QuotedAt, row.FeedAsOf);
+    }
+
+    /// <summary>Six pairs, because a rate is a fact about exactly one metal and one money.</summary>
+    [RequiresDockerFact]
+    public async Task TheSheetCarriesEveryMetalAndCurrencyPair()
+    {
+        var expected = (
+            from metal in Enum.GetValues<FineMetal>()
+            from currency in Enum.GetValues<DisplayCurrency>()
+            select (metal, currency)
+        ).ToHashSet();
+
+        var rows = (await SheetAsync()).FineRates.Select(r => (r.Metal, r.Currency)).ToHashSet();
+
+        Assert.Equal(expected, rows);
+    }
+
+    /// <summary>
+    /// Zero is refused rather than read as "clear this". Clearing is <c>null</c>; a shop that typed a zero
+    /// meant something else, and a board carrying it would divide every money leg by nothing.
+    /// </summary>
+    [Fact]
+    public async Task AZeroHasFiyati_IsRefused()
+    {
+        var result = await Validator()
+            .TestValidateAsync(Command(fineRates: [new FineRateInput(FineMetal.Gold, DisplayCurrency.TRY, 0m)]));
+
+        Assert.NotEmpty(result.Errors);
+    }
+
+    /// <summary>
+    /// <b>A slipped digit matters more here than on a fiş.</b> A shop figure outranks the feed and stays in
+    /// force, so one typed wrong misprices every document until somebody notices.
+    /// </summary>
+    [Fact]
+    public async Task AHasFiyatiFarFromTheLastKnownOne_IsRefused()
+    {
+        var result = await Validator(lastKnown: 7_000m)
+            .TestValidateAsync(Command(fineRates: [new FineRateInput(FineMetal.Gold, DisplayCurrency.TRY, 700m)]));
+
+        Assert.Contains(result.Errors, e => e.ErrorMessage == "Validation.Rate.Implausible");
+    }
+
+    /// <summary>A cleared pair skips every bound, which is what makes clearing always possible.</summary>
+    [Fact]
+    public async Task AClearedPair_PassesEveryBound()
+    {
+        var result = await Validator(lastKnown: 7_000m)
+            .TestValidateAsync(Command(fineRates: [new FineRateInput(FineMetal.Gold, DisplayCurrency.TRY, null)]));
+
+        Assert.Empty(result.Errors);
+    }
+
+    // ── Harness ───────────────────────────────────────────────────────────────
+
+    private static SaveValuationSettingsCommandValidator Validator(decimal? lastKnown = null) =>
+        new(
+            new FakeLocalizer(),
+            new StubExchangeRateService(
+                gramRate: null,
+                lastKnown: lastKnown,
+                asOf: lastKnown is null ? null : StubExchangeRateService.QuotedAt
+            )
+        );
+
+    private static SaveValuationSettingsCommand Command(
+        IReadOnlyList<BarRateDto>? bars = null,
+        IReadOnlyList<FineRateInput>? fineRates = null
+    ) => new([], bars ?? [], fineRates ?? []);
+
+    private async Task<Result> SaveAsync(
+        IReadOnlyList<BarRateDto>? bars = null,
+        IReadOnlyList<FineRateInput>? fineRates = null
+    )
+    {
+        var user = FakeCurrentUser.OnTenant(Us);
+        await using var db = fixture.CreateContext(user);
+
+        return await new SaveValuationSettingsCommandHandler(db, user).Handle(
+            Command(bars, fineRates),
+            CancellationToken.None
+        );
+    }
+
+    private async Task<ValuationSettingsDto> SheetAsync()
+    {
+        var user = FakeCurrentUser.OnTenant(Us);
+        await using var db = fixture.CreateContext(user);
+
+        var handler = new GetValuationSettingsQueryHandler(
+            new TenantRateSheet(db, user),
+            new StubExchangeRateService(
+                gramRate: null,
+                lastKnown: FeedHasAltinUsd,
+                asOf: StubExchangeRateService.QuotedAt
+            )
+        );
+
+        var settings = await handler.Handle(new GetValuationSettingsQuery(), CancellationToken.None);
+
+        return settings.Value;
+    }
+
+    /// <summary>This class's own rows, gone — so each test starts from "the shop has set nothing".</summary>
+    private async Task ClearAsync()
+    {
+        await using var db = fixture.CreateContext();
+
+        await db.TenantBarRates.IgnoreQueryFilters()
+            .Where(r => r.TenantId == Us && r.Purity == Bar)
+            .ExecuteDeleteAsync(CancellationToken.None);
+
+        await db.TenantFineRates.IgnoreQueryFilters()
+            .Where(r => r.TenantId == Us && r.Currency == DisplayCurrency.USD)
+            .ExecuteDeleteAsync(CancellationToken.None);
+    }
+}

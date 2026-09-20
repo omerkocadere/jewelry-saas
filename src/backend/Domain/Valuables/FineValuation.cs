@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using KuyumSmart.Domain.Products;
 
 namespace KuyumSmart.Domain.Valuables;
@@ -33,6 +32,15 @@ public static class FineValuation
     /// is has gümüş and stays there — and a metal valuable of the other metal is a programmer error,
     /// not a runtime case: <c>SaleKinds.Of</c> has already refused a mixed document.
     /// </param>
+    /// <remarks>
+    /// <b>Every countable valuable is quantity × its hasa dönüşüm çarpanı, and there is nothing else to
+    /// it.</b> A çeyrek at adet × 1,605, a gram of 22K hurda at gram × 0,900, a gram altın at gram × the
+    /// shop's own çarpan: one multiplication whose multiplier used to be fetched three different ways
+    /// here — the coin from the board, the hurda from the board with a hallmark fallback, the bar from
+    /// <c>PureMetal</c> and never from the board at all, which is how the bar came to be the one
+    /// instrument a shop could not set. The sources are resolved once while the board is built
+    /// (<see cref="ValuationRates.FineConversions"/>), so what is left here is the arithmetic.
+    /// </remarks>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="quantity"/> is negative.</exception>
     /// <exception cref="InvalidOperationException">
     /// <paramref name="asset"/> is made of the other metal, or is not a valid valuable reference.
@@ -53,21 +61,7 @@ public static class FineValuation
                 $"'{asset.AssetKey}' is not made of the metal a {metal} fiş settles in."
             );
 
-        return asset switch
-        {
-            // The coin's own has figure: the market settles a çeyrek at 1,605 where its metal assays
-            // to 1,606664, and every sarrafiye board in the country quotes the former.
-            { GoldCoinId: { } coinId } => Fine(board.CoinPureGoldOf(coinId) * quantity),
-
-            // Hurda counts at the shop's own has milyemi; a bar at its hallmark, because a stamped bar
-            // is assayed and carries no milyem spread to set. 999 is the only hallmark a silver bar
-            // exists at, so its arm needs no board entry either.
-            { Kind: ValuableKind.ScrapGold, Purity: { } purity } => Fine(quantity * board.ScrapFinenessOf(purity)),
-            { Kind: ValuableKind.GoldBar, Purity: { } purity } => Fine(PureMetal.GoldGrams(purity, quantity)),
-            { Kind: ValuableKind.SilverBar, Purity: { } purity } => Fine(PureMetal.Grams(purity, quantity)),
-
-            _ => throw new UnreachableException($"No has value for {asset.Kind} — IsValid should have refused it."),
-        };
+        return Fine(board.FineGramsPerUnitOf(asset) * quantity);
     }
 
     /// <summary>

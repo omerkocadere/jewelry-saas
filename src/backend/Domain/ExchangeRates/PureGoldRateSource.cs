@@ -18,4 +18,21 @@ public enum PureGoldRateSource
     /// actor fields.
     /// </summary>
     Entered = 2,
+
+    /// <summary>
+    /// The shop's own has fiyatı, set by its owner and in force until they change or clear it.
+    /// </summary>
+    /// <remarks>
+    /// <para><b>Beats the feed, where <see cref="Entered"/> only fills its silence</b> — and the
+    /// difference is who is speaking. A seller typing a rate on one fiş is working around an outage,
+    /// and letting that overwrite a live quote would put the document's profit in the hands of whoever
+    /// was at the counter. An owner setting the shop's has fiyatı is declaring policy, exactly as they
+    /// declare a has çarpanı: the trade quotes its own board in the morning and works off it all day,
+    /// and a shop that does this is not mistaken about the market — it is pricing against its own.</para>
+    ///
+    /// <para><b>It carries its date everywhere it is printed.</b> A figure that wins over the feed can
+    /// go stale in a way a quote cannot, so every screen showing a rate from this source shows when it
+    /// was set. Clearing the row is one action and returns the shop to the feed.</para>
+    /// </remarks>
+    Shop = 3,
 }

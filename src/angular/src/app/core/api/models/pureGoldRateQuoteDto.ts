@@ -6,10 +6,12 @@
  * OpenAPI spec version: v1
  */
 import type { DisplayCurrency } from './displayCurrency';
+import type { PureGoldRateSource } from './pureGoldRateSource';
 
 export interface PureGoldRateQuoteDto {
   currency: DisplayCurrency;
   price: number;
   /** @nullable */
   asOf: string | null;
+  source: PureGoldRateSource;
 }

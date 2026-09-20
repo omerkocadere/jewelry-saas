@@ -11,4 +11,5 @@ export type PureGoldRateSource = (typeof PureGoldRateSource)[keyof typeof PureGo
 export const PureGoldRateSource = {
   Feed: 'Feed',
   Entered: 'Entered',
+  Shop: 'Shop',
 } as const;

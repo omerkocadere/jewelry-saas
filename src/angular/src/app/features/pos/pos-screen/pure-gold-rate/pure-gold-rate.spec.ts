@@ -8,7 +8,8 @@ import { formatMoney } from '@shared/money';
 import { providePrimeNG } from 'primeng/config';
 import { BehaviorSubject, NEVER, of, switchMap, throwError, timer, type Observable } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
-import { deviationPercent, needsEntry, PureGoldRate } from './pure-gold-rate';
+import { deviationPercent } from '@shared/money';
+import { needsEntry, PureGoldRate } from './pure-gold-rate';
 
 describe('pure gold rate', () => {
   it('is a display while the feed can answer', () => {

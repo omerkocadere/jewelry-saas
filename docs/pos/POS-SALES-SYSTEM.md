@@ -352,9 +352,16 @@ whatever check decides the caller may touch the piece at all — and a cancelled
 ## What a fiş earned
 
 **One rule: `İşlem kârı = Σ has(giren) − Σ has(çıkan)`** — the has value of everything that arrived
-less the has value of everything that left. The agreed sale price takes no part in it: it decides what
-the customer owes, never what the shop made. A ring sold for 12.000 or for 9.000 earns the shop the
-same, because the shop received the same has either way.
+less the has value of everything that left.
+
+**The agreed price is not a term in that difference, but it is not absent from it either.** It reaches
+the profit through the legs it produces: raise a ring's price and the customer either hands over more
+money — a leg valued in has — or owes more, and a receivable is a leg too. Both raise the profit. What
+the rule refuses is the *other* arithmetic, sale price less a carried cost; there is no cost ladder here.
+A metal fiş is a barter with prices written on it, so the labels can move together and leave the profit
+untouched: a ring at 12.000 against 10.000 of hurda, or at 9.000 against 7.000, is the same chain and
+the same banknote crossing the counter either way. Move one label alone and the profit moves with it —
+which is exactly what a jeweler means by winning the haggle.
 
 **A fiş is exactly one kind**, decided once over every leg — items, tenders, and the residual if one
 is left — and stored on the document (`SaleDocument.Kind`), never re-derived on read:
@@ -376,12 +383,19 @@ document is measured against one `ValuationBoard` snapshot, read once by `Valuer
 | Leg | Has value |
 | --- | --- |
 | Barcoded product | `(İşçilik + Milyem) × NetGram` — no rate in the expression, gold or silver alike |
-| Sarrafiye | Count × the tenant's has çarpanı, or the catalog default |
-| Hurda | Grams × the tenant's has milyemi for that ayar, or the ayar's own milyemi |
-| Bullion (gram altın / gümüş külçe) | Grams × the ayar's own fineness |
-| Cash | Amount ÷ the fiş's own metal rate — has altın (`HAS_ALTIN`/`HAS_USD`/`HAS_EUR`) on a gold fiş, has gümüş (`GUMUS_TL`/`XAG_USD`/`XAG_EUR`) on a silver one |
+| Sarrafiye | Count × the shop's çarpan for that coin, or the catalog default |
+| Hurda | Grams × the shop's çarpan for that ayar, or the ayar's own milyemi |
+| Bullion (gram altın / gümüş külçe) | Grams × the shop's çarpan for that hallmark, or the hallmark itself |
+| Cash | Amount ÷ the fiş's own metal rate — the shop's own has fiyatı where it has set one, otherwise has altın (`HAS_ALTIN`/`HAS_USD`/`HAS_EUR`) on a gold fiş and has gümüş (`GUMUS_TL`/`XAG_USD`/`XAG_EUR`) on a silver one |
 | Card / havale | The same, on the **net** that actually lands (`SettledQuantity`) — the bank's cut lowers the fiş's profit by itself, with nobody folding it in by hand |
 | Veresiye residual | Whichever side of the difference the ledger already put it on — a receivable arrives, a payable leaves |
+
+**Every countable leg above is one multiplication: quantity × the shop's hasa dönüşüm çarpanı for that
+valuable.** One name, one table (`ValuationBoard.FineConversions`), and every fallback — the hallmark, the
+catalog figure — spent while the board is built. Three families used to reach their multiplier three
+different ways here, and the bar reached none at all: it read its hallmark out of `PureMetal` and there
+was nowhere for a shop to say otherwise. A stamped gram altın trades above its metal content, so that
+silently handed the premium away on every bar the shop sold.
 
 **Unvalued is `null`, never zero, and it is contagious.** Sterling, a coin the catalog no longer
 carries, or any currency during a feed outage leaves the **whole fiş** uncomputed

@@ -5,6 +5,7 @@ using KuyumSmart.Domain.ExchangeRates;
 using KuyumSmart.Domain.Products;
 using KuyumSmart.Domain.Valuables;
 using KuyumSmart.Domain.Vaults;
+using KuyumSmart.Tests.TestSupport;
 
 namespace KuyumSmart.Tests.Vaults;
 
@@ -30,8 +31,10 @@ public class VaultTransferValuationTests
         {
             [DisplayCurrency.TRY] = new(60m, PureGoldRateSource.Feed, AsOf: null),
         },
-        ScrapPureFineness = new Dictionary<Karat, decimal> { [Karat.Karat14] = 0.570m },
-        CoinPureGold = new Dictionary<int, decimal> { [CeyrekId] = 1.605m },
+        FineConversions = Boards.Conversions(
+            scrap: new Dictionary<Karat, decimal> { [Karat.Karat14] = 0.570m },
+            coins: new Dictionary<int, decimal> { [CeyrekId] = 1.605m }
+        ),
     };
 
     private static VaultTransferDto Transfer(params VaultTransferLineRow[] lines) => Transfer(Board, lines);
@@ -79,8 +82,10 @@ public class VaultTransferValuationTests
         {
             GoldRates = Board.GoldRates,
             SilverRates = Board.SilverRates,
-            ScrapPureFineness = Board.ScrapPureFineness,
-            CoinPureGold = new Dictionary<int, decimal> { [CeyrekId] = 1.610m },
+            FineConversions = new Dictionary<ValuableRef, decimal>(Board.FineConversions)
+            {
+                [ValuableRef.Coin(CeyrekId)] = 1.610m,
+            },
         };
 
         var transfer = Transfer(ownBoard, Coins(2m));

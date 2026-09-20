@@ -4,6 +4,7 @@ using KuyumSmart.Domain.ExchangeRates;
 using KuyumSmart.Domain.Products;
 using KuyumSmart.Domain.Valuables;
 using KuyumSmart.Domain.Vaults;
+using KuyumSmart.Tests.TestSupport;
 
 namespace KuyumSmart.Tests.Vaults;
 
@@ -37,8 +38,10 @@ public class VaultSummaryValuationTests
         {
             [DisplayCurrency.TRY] = new(60m, PureGoldRateSource.Feed, ReadAt),
         },
-        ScrapPureFineness = new Dictionary<Karat, decimal> { [Karat.Karat14] = 0.570m },
-        CoinPureGold = new Dictionary<int, decimal> { [CeyrekId] = 1.605m },
+        FineConversions = Boards.Conversions(
+            scrap: new Dictionary<Karat, decimal> { [Karat.Karat14] = 0.570m },
+            coins: new Dictionary<int, decimal> { [CeyrekId] = 1.605m }
+        ),
     };
 
     private static readonly ValuableRef Ceyrek = ValuableRef.Coin(CeyrekId);
@@ -170,11 +173,44 @@ public class VaultSummaryValuationTests
 
         Assert.Equal(
             [
-                new PureGoldRateQuoteDto(DisplayCurrency.TRY, HasAltinTry, ReadAt),
-                new PureGoldRateQuoteDto(DisplayCurrency.USD, HasAltinUsd, ReadAt),
+                new PureGoldRateQuoteDto(DisplayCurrency.TRY, HasAltinTry, ReadAt, PureGoldRateSource.Feed),
+                new PureGoldRateQuoteDto(DisplayCurrency.USD, HasAltinUsd, ReadAt, PureGoldRateSource.Feed),
             ],
             summary.Rates
         );
+    }
+
+    /// <summary>
+    /// <b>A shop's own has fiyatı reaches the card as such.</b> It outranks the feed and stays in force
+    /// until its owner changes it, so a drawer measured by one is measured by a decision rather than a
+    /// reading — printed without saying which, the two look identical and only one needs revisiting.
+    /// </summary>
+    [Fact]
+    public void AShopsOwnHasFiyati_IsMarkedAsTheShopsOnTheCard()
+    {
+        var setAt = new DateTimeOffset(2026, 9, 20, 9, 15, 0, TimeSpan.Zero);
+        var ownBoard = Board with
+        {
+            GoldRates = new Dictionary<DisplayCurrency, FineRate>
+            {
+                [DisplayCurrency.TRY] = new(6_800m, PureGoldRateSource.Shop, setAt),
+            },
+        };
+
+        var summary = VaultSummaryMapper.Map(
+            Vault.OpenDrawer("Çekmece 1", storeId: 1),
+            [(Lira, 2_000m)],
+            ownBoard,
+            lastMovementAt: null
+        );
+
+        Assert.Equal(
+            [new PureGoldRateQuoteDto(DisplayCurrency.TRY, 6_800m, setAt, PureGoldRateSource.Shop)],
+            summary.Rates
+        );
+
+        // And the cash is valued at the shop's figure, not the market's: 2.000 ÷ 6.800 = 0,294.
+        Assert.Equal(0.294m, summary.TotalPureGold);
     }
 
     [Fact]

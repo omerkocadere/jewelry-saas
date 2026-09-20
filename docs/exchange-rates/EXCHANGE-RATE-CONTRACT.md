@@ -56,6 +56,11 @@ belirtilmeden yazılsaydı `HAS_EUR` baştan beri yalnızca `eds`'ten gelecekti.
 | `EUR_TRY` | `galaxy2` | `EURTRY` | — | — |
 | `EUR_USD` | `galaxy2` | `EURUSD` | — | — |
 
+**Dükkânın kendi has fiyatı beslemeyi geçer.** `TenantFineRate` bir satır taşıyorsa o metal ve para
+birimi için besleme okunmaz; satır silinince yine beslemeye dönülür. Fişte elle girilen kur ise yalnız
+beslemenin sustuğu anda geçerlidir — biri dükkân sahibinin kararı, öbürü tezgâhtaki kişinin çaresi, ve
+ikisinin yetkisi aynı değil (`PureGoldRateSource`).
+
 **Coinler artık bu tabloda yok.** Sarrafiye fiyatı kiracının kendi has çarpanı (`TenantCoinRate`) ×
 `HAS_ALTIN` — bir sağlayıcı kotasyonuna hiç bakmıyor (bkz.
 [VALUABLES-AND-VALUATION.md](../pos/VALUABLES-AND-VALUATION.md) § invariant 3). Eskiden buradaki

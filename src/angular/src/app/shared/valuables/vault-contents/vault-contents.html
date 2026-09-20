@@ -104,6 +104,12 @@
             @if (rate.timeFormat; as format) {
               · {{ rate.asOf | date: format }}
             }
+            <!-- Only for the shop's own figure. A feed quote is as old as its stamp and no older; a
+                 shop figure outranks the feed and stays until its owner changes it, so the drawer is
+                 measured by a decision rather than a reading — and the two must not read alike. -->
+            @if (rate.source === 'Shop') {
+              · {{ t('vault.shopRate') }}
+            }
           </span>
         </p>
       }

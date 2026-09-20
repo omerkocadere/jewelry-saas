@@ -31,14 +31,33 @@ public class FineValuationTests
 
     private static readonly DateTimeOffset ReadAt = new(2026, 9, 16, 11, 32, 0, TimeSpan.Zero);
 
-    /// <summary>The shop's board as the Valuer would hand it over: both metals, its milyem, its coins.</summary>
+    /// <summary>The shop's board as the Valuer would hand it over: both metals, its çarpanları.</summary>
+    /// <remarks>
+    /// <b>Already resolved, because that is what a board is.</b> Every fallback — the shop's own figure
+    /// where it set one, the hallmark where it did not — is spent by <see cref="ValuationRates"/> while
+    /// the board is built, so a valuable missing from this table is not an unconfigured one but one
+    /// nothing can speak for at all. That is how a retired coin reaches a fiş as unvalued rather than as
+    /// having carried no gold.
+    /// </remarks>
     private static ValuationBoard Board(
         bool gold = true,
         bool silver = true,
         bool scrapConfigured = true,
         bool coinsKnown = true
-    ) =>
-        new()
+    )
+    {
+        var conversions = new Dictionary<ValuableRef, decimal>
+        {
+            [ValuableRef.ScrapGold(Karat.Karat14)] = scrapConfigured ? Milyem14K : Karat.Karat14.GetFineness(),
+            [ValuableRef.GoldBar(Karat.Karat22)] = Karat.Karat22.GetFineness(),
+            [ValuableRef.GoldBar(Karat.Karat24)] = Karat.Karat24.GetFineness(),
+            [ValuableRef.SilverBar(Karat.Silver999)] = Karat.Silver999.GetFineness(),
+        };
+
+        if (coinsKnown)
+            conversions[ValuableRef.Coin(CeyrekId)] = CeyrekHas;
+
+        return new ValuationBoard
         {
             GoldRates = gold
                 ? new Dictionary<DisplayCurrency, FineRate>
@@ -53,12 +72,15 @@ public class FineValuationTests
                     [DisplayCurrency.TRY] = new(HasGumusTry, PureGoldRateSource.Feed, ReadAt),
                 }
                 : new Dictionary<DisplayCurrency, FineRate>(),
-            ScrapPureFineness = scrapConfigured
-                ? new Dictionary<Karat, decimal> { [Karat.Karat14] = Milyem14K }
-                : new Dictionary<Karat, decimal>(),
-            CoinPureGold = coinsKnown
-                ? new Dictionary<int, decimal> { [CeyrekId] = CeyrekHas }
-                : new Dictionary<int, decimal>(),
+            FineConversions = conversions,
+        };
+    }
+
+    /// <summary>The shop's board with one valuable counted at <paramref name="fineGramsPerUnit"/>.</summary>
+    private static ValuationBoard BoardCounting(ValuableRef asset, decimal fineGramsPerUnit) =>
+        Board() with
+        {
+            FineConversions = new Dictionary<ValuableRef, decimal> { [asset] = fineGramsPerUnit },
         };
 
     private static decimal? GoldOf(ValuableRef asset, decimal quantity, ValuationBoard? board = null) =>
@@ -96,18 +118,58 @@ public class FineValuationTests
     }
 
     [Fact]
-    public void AGoldBar_CountsAtItsHallmark()
+    public void AGoldBar_WithNoRowOfItsOwn_CountsAtItsHallmark()
     {
-        // A stamped bar is assayed, so there is no milyem spread to set and none to read.
         Assert.Equal(9.160m, GoldOf(ValuableRef.GoldBar(Karat.Karat22), 10m));
     }
 
+    /// <summary>
+    /// <b>A bar counts at the shop's own çarpan, exactly as a çeyrek does.</b> A stamped gram altın
+    /// changes hands above its metal content — the market pays for a certified, resaleable bar — so a
+    /// shop booking one at its 995 hallmark understates the metal it holds and hands the premium away
+    /// the first time it sells one.
+    /// </summary>
+    /// <remarks>
+    /// This was the one instrument with no figure of its own: the bar read <c>PureMetal.GoldGrams</c>
+    /// and never the board, so there was nowhere for a shop to say otherwise.
+    /// </remarks>
     [Fact]
-    public void ASilverBar_CountsAt999_InHasGumus()
+    public void AGoldBar_CountsAtTheShopsOwnCarpan_NotItsHallmark()
+    {
+        var board = BoardCounting(ValuableRef.GoldBar(Karat.Karat24), 1.002m);
+
+        Assert.Equal(10.020m, GoldOf(ValuableRef.GoldBar(Karat.Karat24), 10m, board));
+    }
+
+    [Fact]
+    public void ASilverBar_WithNoRowOfItsOwn_CountsAt999_InHasGumus()
     {
         var value = FineValuation.Of(ValuableRef.SilverBar(Karat.Silver999), 100m, FineMetal.Silver, Board());
 
         Assert.Equal(99.900m, value.Fine);
+    }
+
+    /// <summary>The silver bar gets its own çarpan too — 999 is a hallmark, not a ceiling.</summary>
+    [Fact]
+    public void ASilverBar_CountsAtTheShopsOwnCarpan()
+    {
+        var board = BoardCounting(ValuableRef.SilverBar(Karat.Silver999), 0.990m);
+
+        var value = FineValuation.Of(ValuableRef.SilverBar(Karat.Silver999), 100m, FineMetal.Silver, board);
+
+        Assert.Equal(99.000m, value.Fine);
+    }
+
+    /// <summary>
+    /// A valuable the board cannot speak for is unvalued, whatever family it belongs to — the coin case
+    /// above is the one that happens, and this is the rule behind it.
+    /// </summary>
+    [Fact]
+    public void AValuableTheBoardHasNoCarpanFor_IsUnvalued()
+    {
+        var board = BoardCounting(ValuableRef.ScrapGold(Karat.Karat14), Milyem14K);
+
+        Assert.Null(GoldOf(ValuableRef.GoldBar(Karat.Karat22), 10m, board));
     }
 
     // ── Money ─────────────────────────────────────────────────────────────────
@@ -284,7 +346,7 @@ public class FineValuationTests
     [Fact]
     public void EveryFigure_RoundsToThreeDecimalsAwayFromZero()
     {
-        var board = Board() with { ScrapPureFineness = new Dictionary<Karat, decimal> { [Karat.Karat14] = 0.5005m } };
+        var board = BoardCounting(ValuableRef.ScrapGold(Karat.Karat14), 0.5005m);
 
         // 1,0000 × 0,5005 = 0,5005 — half a milyem, which goes up rather than to the even neighbour.
         Assert.Equal(0.501m, GoldOf(ValuableRef.ScrapGold(Karat.Karat14), 1m, board));

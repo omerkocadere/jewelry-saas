@@ -31,7 +31,9 @@ namespace KuyumSmart.Application.Valuables.Common;
 public sealed class TenantRateSheet(IApplicationDbContext context, ICurrentUser currentUser)
 {
     private Dictionary<Karat, TenantScrapRate>? _scrap;
+    private Dictionary<Karat, TenantBarRate>? _bars;
     private Dictionary<int, TenantCoinRate>? _coins;
+    private Dictionary<(FineMetal Metal, DisplayCurrency Currency), TenantFineRate>? _fine;
 
     /// <summary>
     /// The tenant's scrap rows by hallmark. A hallmark with no row is simply absent — callers fall
@@ -45,6 +47,18 @@ public sealed class TenantRateSheet(IApplicationDbContext context, ICurrentUser 
                 .ToDictionaryAsync(rate => rate.Purity, cancellationToken)
             : [];
 
+    /// <summary>
+    /// The tenant's bullion rows by hallmark. A hallmark with no row is simply absent — callers fall
+    /// back through <see cref="ValuationRates.BarPureFineness"/> to the hallmark itself.
+    /// </summary>
+    public async Task<IReadOnlyDictionary<Karat, TenantBarRate>> BarsAsync(CancellationToken cancellationToken) =>
+        _bars ??= currentUser.TenantId is { } tenantId
+            ? await context
+                .TenantBarRates.AsNoTracking()
+                .Where(rate => rate.TenantId == tenantId)
+                .ToDictionaryAsync(rate => rate.Purity, cancellationToken)
+            : [];
+
     /// <summary>The tenant's coin rows by coin id. A coin with no row is simply absent.</summary>
     public async Task<IReadOnlyDictionary<int, TenantCoinRate>> CoinsAsync(CancellationToken cancellationToken) =>
         _coins ??= currentUser.TenantId is { } tenantId
@@ -52,5 +66,25 @@ public sealed class TenantRateSheet(IApplicationDbContext context, ICurrentUser 
                 .TenantCoinRates.AsNoTracking()
                 .Where(rate => rate.TenantId == tenantId)
                 .ToDictionaryAsync(rate => rate.GoldCoinId, cancellationToken)
+            : [];
+
+    /// <summary>
+    /// The tenant's own has fiyatları by metal and currency. A pair with no row is simply absent, and
+    /// that pair then reads the feed.
+    /// </summary>
+    /// <remarks>
+    /// <b>Read here rather than beside the feed</b> because the question is the same one every other
+    /// method on this class answers — whose figures is this document measured by — and the SuperAdmin
+    /// bypass has no answer to it. A request with no tenant of its own gets no rows and therefore the
+    /// feed, which is the only honest default when there is no shop to ask.
+    /// </remarks>
+    public async Task<
+        IReadOnlyDictionary<(FineMetal Metal, DisplayCurrency Currency), TenantFineRate>
+    > FineRatesAsync(CancellationToken cancellationToken) =>
+        _fine ??= currentUser.TenantId is { } tenantId
+            ? await context
+                .TenantFineRates.AsNoTracking()
+                .Where(rate => rate.TenantId == tenantId)
+                .ToDictionaryAsync(rate => (rate.Metal, rate.Currency), cancellationToken)
             : [];
 }

@@ -168,7 +168,7 @@ Rules both hold to:
   `DailyAdded` reads `StockValuation` as well — the stock-flow chart draws it against the sold series, so
   the two bars in a pair have to be the same substance, pinned by `StockFlowPairingTests` (a shop that
   takes in what it sells reads flat). `AssetsDto` reads it for its shelves and the request's own
-  `ValuationBoard` for its drawers — the tenant's has çarpanı per coin and has milyemi per hallmark, which
+  `ValuationBoard` for its drawers — one hasa dönüşüm çarpanı per valuable, plus the day's has rate, which
   is what the Kasa card, a transfer and a fiş read.
 - **Both reports state what they could not value, and never sum it as nought.**
   `TotalIncompleteProducts` counts the gram-priced actives with no metal, ayar, weight or işçilik on file;

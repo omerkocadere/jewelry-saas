@@ -68,11 +68,13 @@ the same rule as the money it came from: a fiş's profit is nothing but the diff
 has values, so leaving those standing would leave the profit one subtraction away.
 
 **For most fişler that redaction is an honest UI, not the real boundary.** A seller who cannot see a
-fiş's profit can still rebuild it for a sarrafiye, hurda or money-only fiş: a coin's nominal has is its
-has çarpanı unless the shop overrode it, hurda is weighed at its hallmark, money converts at a rate
-every screen in the shop prints, and the Kasa screen shows every role a drawer's has totals. The trade
-reads those margins off its own price board anyway — the owner chose to accept that rather than hide
-more of the screen. **The one figure that is a real boundary is a barcoded piece's `Workmanship`**:
+fiş's profit can still rebuild it for a sarrafiye, hurda or money-only fiş: a coin's nominal has is the
+catalog figure unless the shop overrode it, hurda is weighed at its hallmark unless the shop overrode
+that, money converts at a rate every screen in the shop prints, and the Kasa screen shows every role a
+drawer's has totals. The trade reads those margins off its own price board anyway — the owner chose to
+accept that rather than hide more of the screen. Every çarpan the shop *has* set narrows this by
+accident rather than by design, so none of it is a boundary to lean on: a seller who cannot guess a
+hallmark's çarpan cannot rebuild that leg, but they were never meant to be stopped by arithmetic. **The one figure that is a real boundary is a barcoded piece's `Workmanship`**:
 `ProductConfidentiality` withholds it from `StoreStaff` — along with `SoldFineValue`, the has a sale
 sealed, which divided by the weight and the hallmark the same card shows would hand the işçilik
 straight back — so a seller cannot rebuild the has of a piece off the shelf from the fiş, the day

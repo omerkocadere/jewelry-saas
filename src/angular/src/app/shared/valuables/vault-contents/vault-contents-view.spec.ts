@@ -161,17 +161,19 @@ describe('vaultContentsView', () => {
     it('prints only the time for a rate read today', () => {
       const asOf = new Date(2026, 8, 17, 14, 32).toISOString();
       const view = vaultContentsView(
-        summary({ rates: [{ currency: 'TRY', price: 7000, asOf }] }),
+        summary({ rates: [{ currency: 'TRY', price: 7000, asOf, source: 'Feed' }] }),
         now,
       );
 
-      expect(view.rates).toEqual([{ currency: 'TRY', price: 7000, asOf, timeFormat: 'HH:mm' }]);
+      expect(view.rates).toEqual([
+        { currency: 'TRY', price: 7000, asOf, source: 'Feed', timeFormat: 'HH:mm' },
+      ]);
     });
 
     it('adds the date to a rate read on another day, so a stale quote cannot pass for today', () => {
       const asOf = new Date(2026, 8, 12, 17, 59).toISOString();
       const [rate] = vaultContentsView(
-        summary({ rates: [{ currency: 'USD', price: 200, asOf }] }),
+        summary({ rates: [{ currency: 'USD', price: 200, asOf, source: 'Feed' }] }),
         now,
       ).rates;
 
@@ -180,12 +182,25 @@ describe('vaultContentsView', () => {
 
     it('prints no time for a rate nobody stamped', () => {
       const [rate] = vaultContentsView(
-        summary({ rates: [{ currency: 'TRY', price: 7000, asOf: null }] }),
+        summary({ rates: [{ currency: 'TRY', price: 7000, asOf: null, source: 'Entered' }] }),
         now,
       ).rates;
 
       expect(rate.asOf).toBeNull();
       expect(rate.timeFormat).toBeNull();
+    });
+
+    // The card has to be able to tell the two apart: a quote is as old as its stamp, while a shop's
+    // own figure outranks the feed and stays in force until somebody changes it.
+    it('carries which board answered, so a shop figure cannot read as a quote', () => {
+      const asOf = new Date(2026, 8, 17, 9, 15).toISOString();
+      const [rate] = vaultContentsView(
+        summary({ rates: [{ currency: 'TRY', price: 6800, asOf, source: 'Shop' }] }),
+        now,
+      ).rates;
+
+      expect(rate.source).toBe('Shop');
+      expect(rate.timeFormat).toBe('HH:mm');
     });
   });
 });

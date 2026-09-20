@@ -108,7 +108,7 @@ internal sealed class CompleteSaleDocumentCommandHandler(
     IGoldCoinCatalog coinCatalog,
     IExchangeRateService exchangeRates,
     VaultPosting vaultPosting,
-    PureGoldRates rates,
+    FineGramRates rates,
     Valuer valuer,
     TimeProvider timeProvider,
     ILogger<CompleteSaleDocumentCommandHandler> logger
@@ -124,15 +124,15 @@ internal sealed class CompleteSaleDocumentCommandHandler(
         // the tender side cannot be priced off two different instants and leave the document's own
         // arithmetic not adding up.
         //
-        // What the counter typed is declared first, and PureGoldRates decides which figure actually
+        // What the counter typed is declared first, and FineGramRates decides which figure actually
         // stands — it never reads these while the feed can speak. Declaring has to happen before the
-        // board is built: the Valuer reads the same PureGoldRates instance, so a figure declared here
+        // board is built: the Valuer reads the same FineGramRates instance, so a figure declared here
         // reaches every leg of the fiş on its own.
         //
         // OUTSIDE THE TRANSACTION, AND THAT IS THE POINT. This used to sit inside WriteAsync, which
         // ExecuteInTransactionAsync retries: the first attempt declared and then resolved, and the
         // second attempt declared again over a currency already settled for this unit of work.
-        // PureGoldRates refuses that now, so left where it was, a deadlock retry — a transient fault
+        // FineGramRates refuses that now, so left where it was, a deadlock retry — a transient fault
         // the customer never sees — would have thrown out of a sale that was about to succeed.
         // Declared once, before any attempt, a retry re-reads nothing and changes nothing.
         foreach (var entered in request.EnteredPureGoldRates ?? [])
@@ -239,7 +239,7 @@ internal sealed class CompleteSaleDocumentCommandHandler(
         // The board this fiş is measured by, resolved once: the day's has altın and has gümüş rates
         // and the shop's own multipliers, frozen so that no two legs of one document are priced off
         // two readings. Whatever the counter typed was declared before the transaction opened — see
-        // Handle — because building a board closes PureGoldRates.Declare for every currency.
+        // Handle — because building a board closes FineGramRates.Declare for every currency.
         //
         // A missing rate is not fatal here, unlike in ResolveResidual. A residual has to be sized
         // in something and guessing would invent a debt; a profit figure can simply be absent — the
@@ -456,7 +456,7 @@ internal sealed class CompleteSaleDocumentCommandHandler(
     /// <para><b>The rate is decided here, never accepted from the client.</b> A client-supplied gram
     /// rate is a record of what the shop was told it was quoted, and this one decides how much metal
     /// a customer owes for years afterwards. It is read off the fiş's own board — the one every other
-    /// leg was valued on, built for has altın through <see cref="PureGoldRates"/> and so the only
+    /// leg was valued on, built for has altın through <see cref="FineGramRates"/> and so the only
     /// reader that can see a rate the jeweler typed while the feed was silent.</para>
     ///
     /// <para>Unlike a line price, a missing rate is <b>fatal</b> here rather than swallowed. A line
