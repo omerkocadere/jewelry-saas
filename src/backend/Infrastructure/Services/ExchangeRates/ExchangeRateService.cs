@@ -142,6 +142,8 @@ public sealed class ExchangeRateService(
                         r.Id,
                         r.BuyingPrice,
                         r.QueryDate,
+                        r.Provider,
+                        r.SourceSymbol,
                     })
                     .Take(1)
             )
@@ -152,7 +154,14 @@ public sealed class ExchangeRateService(
             .ThenByDescending(r => r.Id)
             .FirstOrDefaultAsync(cancellationToken);
 
-        return row is null ? null : new LastKnownMetalRate(row.BuyingPrice, row.QueryDate);
+        return row is null
+            ? null
+            : new LastKnownMetalRate(
+                FeedUnits.PerGram(row.SourceSymbol, row.BuyingPrice),
+                row.QueryDate,
+                row.Provider,
+                row.SourceSymbol
+            );
     }
 
     // -------------------------------------------------------------------------

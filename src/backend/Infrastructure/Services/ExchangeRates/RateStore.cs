@@ -56,6 +56,15 @@ public sealed class RateStore(IApplicationDbContext dbContext, TimeProvider time
             .AsNoTracking()
             .ToListAsync(cancellationToken);
 
+        // Per gram before anything reads them — the baseline below included, or a kilo-quoted pair would
+        // judge its own newest reading against a history a thousand times larger. Untracked rows fresh
+        // off this query, rescaled exactly once, here; see FeedUnits for why the table holds kilos.
+        foreach (var row in rows)
+        {
+            row.BuyingPrice = FeedUnits.PerGram(row.SourceSymbol, row.BuyingPrice);
+            row.SellingPrice = FeedUnits.PerGram(row.SourceSymbol, row.SellingPrice);
+        }
+
         return rows.GroupBy(r => (r.Provider, r.CurrencyCode))
             .ToDictionary(
                 g => KeyFor(g.Key.Provider, g.Key.CurrencyCode),

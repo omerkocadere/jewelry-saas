@@ -179,6 +179,7 @@ public class ExchangeRateServiceTests(SqlServerFixture fixture)
 
         Assert.NotNull(result);
         Assert.Equal(4900m, result.Price);
+        Assert.Equal(Provider.Secondary, result.Provider);
     }
 
     [RequiresDockerFact]
@@ -200,6 +201,28 @@ public class ExchangeRateServiceTests(SqlServerFixture fixture)
 
         Assert.NotNull(result);
         Assert.Equal(4850m, result.Price);
+    }
+
+    /// <summary>
+    /// The prod shape of has altın in euro: <c>DS_EURPURE</c>, stored per kilogram as the provider
+    /// publishes it. Read back per gram, or the has fiyatı screen and its digit-slip check measure a euro
+    /// gram against a kilo.
+    /// </summary>
+    [RequiresDockerFact]
+    public async Task LastKnown_reads_a_kilo_quoted_symbol_per_gram()
+    {
+        var row = Row(CurrencyCode.HAS_EUR, 120680m, queryDate: Now);
+        row.SourceSymbol = "DS_EURPURE";
+        var service = await BuildAsync([row]);
+
+        var result = await service.GetLastKnownMetalGramRateAsync(
+            SettlementUnit.PureGoldGram,
+            DisplayCurrency.EUR,
+            default
+        );
+
+        Assert.NotNull(result);
+        Assert.Equal(120.68m, result.Price);
     }
 
     /// <summary>

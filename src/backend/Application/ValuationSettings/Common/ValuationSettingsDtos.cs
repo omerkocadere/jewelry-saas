@@ -1,3 +1,4 @@
+using KuyumSmart.Domain.ExchangeRates;
 using KuyumSmart.Domain.Products;
 using KuyumSmart.Domain.Valuables;
 
@@ -44,21 +45,19 @@ public sealed record CoinRateDto(
     decimal SellPureGoldGrams
 );
 
-/// <summary>The shop's hasa dönüşüm çarpanı for bullion at one hallmark.</summary>
+/// <summary>The shop's three figures for bullion at one hallmark — the same three a scrap karat has.</summary>
+/// <param name="BuyFineness">Alış milyemi. The buying price of a gram of bar is this × the live has rate.</param>
+/// <param name="SellFineness">Satış milyemi, the same way round.</param>
 /// <param name="PureFineness">
-/// Has grams a gram of bar at this hallmark counts for.
+/// Hasa dönüşüm çarpanı — what the shop counts a gram of bar as. Decides a fiş's profit and the drawer's
+/// has total, and takes no part in the price.
 /// </param>
 /// <remarks>
-/// <para><b>One figure where scrap has three, because a bar's two prices are published.</b> The market
-/// quotes a bar at each hallmark it trades — <c>GRAM_ALTIN</c>, <c>AYAR_22</c>, <c>AYAR_14</c>,
-/// <c>GUMUS_TL</c> — so there is no alış or satış çarpanı for the shop to decide. What is still the
-/// shop's to decide is what it counts one as.</para>
-///
-/// <para><b>May exceed 1, unlike a scrap milyem.</b> A stamped gram altın changes hands above its metal
-/// content because the market pays for a certified, resaleable bar, so a shop that books one at its 995
-/// hallmark understates the metal it holds. That is the whole reason this row exists.</para>
+/// <b>All three may exceed 1, unlike a scrap milyem.</b> A stamped gram altın changes hands above its
+/// metal content because the market pays for a certified, resaleable bar, so a shop that sells one at its
+/// 995 hallmark gives that premium away.
 /// </remarks>
-public sealed record BarRateDto(Karat Purity, decimal PureFineness);
+public sealed record BarRateDto(Karat Purity, decimal BuyFineness, decimal SellFineness, decimal PureFineness);
 
 /// <summary>
 /// The shop's own has fiyatı for one register and money, beside the feed's own figure for it.
@@ -75,13 +74,22 @@ public sealed record BarRateDto(Karat Purity, decimal PureFineness);
 /// whether clearing the row would leave them with a price at all.
 /// </param>
 /// <param name="FeedAsOf">When that feed figure was read.</param>
+/// <param name="FeedProvider">The feed that published it, or <c>null</c> alongside a null figure.</param>
+/// <param name="FeedSymbol">
+/// The feed's own name for the instrument the figure was read off — <c>ALTIN</c>, <c>USDPURE</c>,
+/// <c>GUMTRY</c> — or the two a derived cross came out of (<c>GUMUSD/EURUSD</c>: the feed quotes no
+/// silver in euro, so it is silver's dollar bid over the euro's dollar ask). What lets the screen say
+/// where a figure like "€1,33" came from rather than asking the jeweler to take it on trust.
+/// </param>
 public sealed record ShopFineRateDto(
     FineMetal Metal,
     DisplayCurrency Currency,
     decimal? GramPrice,
     DateTimeOffset? SetAt,
     decimal? FeedGramPrice,
-    DateTimeOffset? FeedAsOf
+    DateTimeOffset? FeedAsOf,
+    Provider? FeedProvider,
+    string? FeedSymbol
 );
 
 /// <summary>One has fiyatı as the screen saves it.</summary>

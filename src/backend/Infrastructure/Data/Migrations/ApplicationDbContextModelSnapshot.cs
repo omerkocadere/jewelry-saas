@@ -2818,6 +2818,10 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
+                    b.Property<decimal>("BuyFineness")
+                        .HasPrecision(6, 4)
+                        .HasColumnType("decimal(6,4)");
+
                     b.Property<DateTimeOffset>("Created")
                         .HasColumnType("datetimeoffset");
 
@@ -2836,6 +2840,10 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
 
                     b.Property<int>("Purity")
                         .HasColumnType("int");
+
+                    b.Property<decimal>("SellFineness")
+                        .HasPrecision(6, 4)
+                        .HasColumnType("decimal(6,4)");
 
                     b.Property<int>("TenantId")
                         .HasColumnType("int");

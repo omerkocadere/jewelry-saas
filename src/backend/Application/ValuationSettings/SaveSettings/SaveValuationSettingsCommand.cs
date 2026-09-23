@@ -19,7 +19,7 @@ namespace KuyumSmart.Application.ValuationSettings.SaveSettings;
 /// the shop's board.</para>
 ///
 /// <para>Rows equal to the fallback are deleted rather than stored. A row saying "22K buys, sells and
-/// counts at 916‰" and no row at all price identically — see <see cref="ValuationRates"/> — so keeping
+/// counts at 916‰" — scrap or bar — and no row at all price identically — see <see cref="ValuationRates"/> — so keeping
 /// it would be a second way to say the same thing, and the two would drift the day the hallmark table
 /// is corrected. A has fiyatı follows the same rule from the other direction: <c>null</c> means "follow
 /// the feed", which is what no row means.</para>
@@ -158,7 +158,9 @@ internal sealed class SaveValuationSettingsCommandHandler(IApplicationDbContext 
 
         foreach (var dto in rates)
         {
-            var isDefault = dto.PureFineness == dto.Purity.GetFineness();
+            var hallmark = dto.Purity.GetFineness();
+            var isDefault =
+                dto.BuyFineness == hallmark && dto.SellFineness == hallmark && dto.PureFineness == hallmark;
 
             if (existing.TryGetValue(dto.Purity, out var row))
             {
@@ -168,6 +170,8 @@ internal sealed class SaveValuationSettingsCommandHandler(IApplicationDbContext 
                     continue;
                 }
 
+                row.BuyFineness = dto.BuyFineness;
+                row.SellFineness = dto.SellFineness;
                 row.PureFineness = dto.PureFineness;
                 continue;
             }
@@ -175,7 +179,15 @@ internal sealed class SaveValuationSettingsCommandHandler(IApplicationDbContext 
             if (isDefault)
                 continue;
 
-            context.TenantBarRates.Add(new TenantBarRate { Purity = dto.Purity, PureFineness = dto.PureFineness });
+            context.TenantBarRates.Add(
+                new TenantBarRate
+                {
+                    Purity = dto.Purity,
+                    BuyFineness = dto.BuyFineness,
+                    SellFineness = dto.SellFineness,
+                    PureFineness = dto.PureFineness,
+                }
+            );
         }
     }
 

@@ -1,3 +1,4 @@
+using System.Linq.Expressions;
 using KuyumSmart.Domain.ExchangeRates;
 using KuyumSmart.Domain.Products;
 using KuyumSmart.Domain.Valuables;
@@ -8,10 +9,18 @@ namespace KuyumSmart.Application.ValuationSettings.SaveSettings;
 /// Guards the three numbers the shop's margin on metal is made of.
 /// </summary>
 /// <remarks>
-/// <para>Deliberately not a guard on which figure is larger. A shop that wants to buy above the
-/// hallmark to win a customer, or sell below it to clear stock, is making a commercial decision the
-/// software has no business refusing. What is refused is a figure that cannot mean anything: a
-/// fineness outside 0–1, more decimals than a milyem has, or a duplicate row.</para>
+/// <para><b>No setting that loses the shop metal is saved: alış ≤ hasa dönüşüm çarpanı ≤ satış, on every
+/// row of every family.</b> A buying figure over the çarpan pays a customer for more has than the shop
+/// then counts — every purchase books a loss. A selling figure under it takes in less has than the piece
+/// counted for — every sale books one. Both used to be allowed as "a commercial decision"; the owner's
+/// rule is that the board may not be set to lose, and a one-off concession belongs on the fiş, where the
+/// seller types the agreed price and the profit shows it. The ordering also covers alış ≤ satış, which is
+/// why that rule has no line of its own.</para>
+///
+/// <para><b>Scrap may not be counted over its hallmark.</b> Hurda goes to a refinery, which pays for the
+/// gold in it and not a milyem more; a çarpan over the mark books profit and has that will never be paid
+/// for, and the loss surfaces the day the metal is sold. A bar is the exception — it trades above its
+/// metal as a certified piece — so its figures are bounded only by the digit-slip ceiling.</para>
 ///
 /// <para><b>A scrap rate is for a gold karat.</b> Scrap is only gold, so a milyem for a silver purity
 /// would be saved, listed nowhere and priced against nothing — a row the sheet never sent and the
@@ -21,15 +30,9 @@ namespace KuyumSmart.Application.ValuationSettings.SaveSettings;
 /// thousandth and shops do use half-milyem steps; a fifth decimal would be rounded away on the way in,
 /// so the shop would save one number and price against another with nothing saying so.</para>
 ///
-/// <para><b>Sarrafiye is the one place buying above selling is refused</b>, and it is a real guard.
-/// Unlike scrap — where buying over the hallmark is a commercial decision to win a customer — a coin
-/// bought for more has than it is sold for loses metal on every round trip of the same piece, with
-/// nothing on screen explaining why the drawer keeps shrinking. Its hasa dönüşüm çarpanı is deliberately
-/// <i>not</i> bounded against the other two: sitting above the alış milyemi is the ordinary case (that
-/// gap is the profit booked on a purchase), and above the satış milyemi is a shop selling at a loss it
-/// may well have chosen. A coin's figures carry three decimals, the module's has precision, and stop
-/// short of 1000 has a piece: the heaviest coin minted is a beşibirlik at 33, so past three figures the
-/// number is a slipped decimal point.</para>
+/// <para>A coin's figures carry three decimals, the module's has precision, and stop short of 1000 has a
+/// piece: the heaviest coin minted is a beşibirlik at 33, so past three figures the number is a slipped
+/// decimal point.</para>
 /// </remarks>
 public class SaveValuationSettingsCommandValidator : AbstractValidator<SaveValuationSettingsCommand>
 {
@@ -73,6 +76,16 @@ public class SaveValuationSettingsCommandValidator : AbstractValidator<SaveValua
                     .LessThanOrEqualTo(1m)
                     .PrecisionScale(5, 4, ignoreTrailingZeros: true)
                     .WithName(localizer["PropertyName.PureFineness"]);
+
+                ForbidLoss(rate, r => r.BuyFineness, r => r.PureFineness, r => r.SellFineness, localizer);
+
+                // Only once the karat is known to be gold: GetFineness has nothing to say about a value
+                // outside the enum, and the purity rule above already says what is wrong with it.
+                rate.RuleFor(r => r.PureFineness)
+                    .Must((r, pure) => pure <= r.Purity.GetFineness())
+                    .When(r => KaratFineness.GoldKarats.Contains(r.Purity))
+                    .WithMessage(r => localizer.Format("Valuation.PureOverHallmark", (int)Math.Round(r.Purity.GetFineness() * 1000m)))
+                    .WithName(localizer["PropertyName.PureFineness"]);
             });
 
         RuleFor(x => x.ScrapRates)
@@ -93,8 +106,6 @@ public class SaveValuationSettingsCommandValidator : AbstractValidator<SaveValua
                     .GreaterThan(0m)
                     .LessThan(MaxCoinPureGoldGrams)
                     .PrecisionScale(6, 3, ignoreTrailingZeros: true)
-                    .LessThanOrEqualTo(r => r.SellPureGoldGrams)
-                    .WithMessage(localizer["Valuation.CoinBuyOverSell"])
                     .WithName(localizer["PropertyName.BuyFineness"]);
 
                 rate.RuleFor(r => r.SellPureGoldGrams)
@@ -102,6 +113,8 @@ public class SaveValuationSettingsCommandValidator : AbstractValidator<SaveValua
                     .LessThan(MaxCoinPureGoldGrams)
                     .PrecisionScale(6, 3, ignoreTrailingZeros: true)
                     .WithName(localizer["PropertyName.SellFineness"]);
+
+                ForbidLoss(rate, r => r.BuyPureGoldGrams, r => r.PureGoldGrams, r => r.SellPureGoldGrams, localizer);
             });
 
         // The catalog read is cached process-wide and the sheet is fourteen rows, so this costs nothing
@@ -127,8 +140,8 @@ public class SaveValuationSettingsCommandValidator : AbstractValidator<SaveValua
         RuleForEach(x => x.BarRates)
             .ChildRules(rate =>
             {
-                // A bar exists only at the hallmarks the market quotes one at — 14K, 22K, 24K and 999.
-                // A çarpan for anything else would be a setting for an instrument the shop cannot hold.
+                // A bar exists only at 14K, 22K, 24K and 999. Figures for anything else would be a setting
+                // for an instrument the shop cannot hold.
                 rate.RuleFor(r => r.Purity)
                     .Cascade(CascadeMode.Stop)
                     .IsInEnum()
@@ -140,11 +153,25 @@ public class SaveValuationSettingsCommandValidator : AbstractValidator<SaveValua
 
                 // Above 1 is allowed here and nowhere else on this sheet — see
                 // ValidationLimits.MaxFineConversion. A bar carries a premium over its metal; hurda does not.
+                rate.RuleFor(r => r.BuyFineness)
+                    .GreaterThan(0m)
+                    .LessThanOrEqualTo(ValidationLimits.MaxFineConversion)
+                    .PrecisionScale(5, 4, ignoreTrailingZeros: true)
+                    .WithName(localizer["PropertyName.BuyFineness"]);
+
+                rate.RuleFor(r => r.SellFineness)
+                    .GreaterThan(0m)
+                    .LessThanOrEqualTo(ValidationLimits.MaxFineConversion)
+                    .PrecisionScale(5, 4, ignoreTrailingZeros: true)
+                    .WithName(localizer["PropertyName.SellFineness"]);
+
                 rate.RuleFor(r => r.PureFineness)
                     .GreaterThan(0m)
                     .LessThanOrEqualTo(ValidationLimits.MaxFineConversion)
                     .PrecisionScale(5, 4, ignoreTrailingZeros: true)
                     .WithName(localizer["PropertyName.PureFineness"]);
+
+                ForbidLoss(rate, r => r.BuyFineness, r => r.PureFineness, r => r.SellFineness, localizer);
             });
 
         RuleFor(x => x.BarRates)
@@ -158,6 +185,34 @@ public class SaveValuationSettingsCommandValidator : AbstractValidator<SaveValua
             .Must(rates => rates.Select(r => (r.Metal, r.Currency)).Distinct().Count() == rates.Count)
             .WithMessage(localizer["Valuation.DuplicateFineRate"])
             .WithName(localizer["PropertyName.Rate"]);
+    }
+
+    /// <summary>
+    /// alış ≤ hasa dönüşüm çarpanı ≤ satış — the one ordering every family shares. See the class remarks.
+    /// </summary>
+    /// <remarks>
+    /// Each refusal lands on the figure that crossed the line — the alış when it passes the çarpan, the
+    /// satış when it falls under it — so the screen puts the message under the box to change. One rule for
+    /// three row shapes rather than three copies of it: a family written out on its own is a family that
+    /// one day gets the ordering wrong.
+    /// </remarks>
+    private static void ForbidLoss<T>(
+        InlineValidator<T> rate,
+        Expression<Func<T, decimal>> buy,
+        Func<T, decimal> pure,
+        Expression<Func<T, decimal>> sell,
+        ILocalizer localizer
+    )
+    {
+        rate.RuleFor(buy)
+            .Must((r, value) => value <= pure(r))
+            .WithMessage(localizer["Valuation.BuyOverPure"])
+            .WithName(localizer["PropertyName.BuyFineness"]);
+
+        rate.RuleFor(sell)
+            .Must((r, value) => value >= pure(r))
+            .WithMessage(localizer["Valuation.SellUnderPure"])
+            .WithName(localizer["PropertyName.SellFineness"]);
     }
 }
 

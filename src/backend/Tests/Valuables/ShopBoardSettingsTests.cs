@@ -37,21 +37,22 @@ public class ShopBoardSettingsTests(SqlServerFixture fixture)
 
     private const decimal FeedHasAltinUsd = 200m;
 
-    // ── The bullion çarpanı ───────────────────────────────────────────────────
+    // ── The bullion row ───────────────────────────────────────────────────────
 
     /// <summary>
-    /// <b>The premium case, which is the whole reason the row exists.</b> A stamped bar trades above its
-    /// metal content, so a çarpan over 1 is the shop saying so — and the only figure on this sheet
-    /// allowed past 1.
+    /// <b>The premium case.</b> A stamped bar trades above its metal content, so a satış milyemi and a
+    /// çarpan over 1 are the shop saying so — the only figures on this sheet allowed past 1. All three
+    /// come back as they were sent.
     /// </summary>
     [RequiresDockerFact]
-    public async Task ABullionCarpanAboveOne_SavesAndComesBackOnTheSheet()
+    public async Task ABullionRowAboveOne_SavesAndComesBackOnTheSheet()
     {
         await ClearAsync();
 
-        Assert.True((await SaveAsync(bars: [new BarRateDto(Bar, 1.0020m)])).IsSuccess);
+        Assert.True((await SaveAsync(bars: [new BarRateDto(Bar, 0.9900m, 1.0050m, 1.0020m)])).IsSuccess);
 
-        Assert.Equal(1.0020m, (await SheetAsync()).BarRates.Single(r => r.Purity == Bar).PureFineness);
+        var row = (await SheetAsync()).BarRates.Single(r => r.Purity == Bar);
+        Assert.Equal((0.9900m, 1.0050m, 1.0020m), (row.BuyFineness, row.SellFineness, row.PureFineness));
     }
 
     /// <summary>
@@ -59,12 +60,13 @@ public class ShopBoardSettingsTests(SqlServerFixture fixture)
     /// both would be two ways to say one thing — which drift the day the hallmark table is corrected.
     /// </summary>
     [RequiresDockerFact]
-    public async Task ABullionCarpanAtTheHallmark_IsNotStoredAtAll()
+    public async Task ABullionRowAtTheHallmark_IsNotStoredAtAll()
     {
         await ClearAsync();
-        await SaveAsync(bars: [new BarRateDto(Bar, 1.0020m)]);
+        await SaveAsync(bars: [new BarRateDto(Bar, 0.9900m, 1.0050m, 1.0020m)]);
 
-        await SaveAsync(bars: [new BarRateDto(Bar, Bar.GetFineness())]);
+        var hallmark = Bar.GetFineness();
+        await SaveAsync(bars: [new BarRateDto(Bar, hallmark, hallmark, hallmark)]);
 
         await using var db = fixture.CreateContext();
         Assert.False(await db.TenantBarRates.IgnoreQueryFilters().AnyAsync(r => r.TenantId == Us && r.Purity == Bar));
@@ -85,16 +87,72 @@ public class ShopBoardSettingsTests(SqlServerFixture fixture)
     [Fact]
     public async Task ABullionCarpanPastTheDigitSlipCeiling_IsRefused()
     {
-        var result = await Validator().TestValidateAsync(Command(bars: [new BarRateDto(Bar, 10.02m)]));
+        var result = await Validator()
+            .TestValidateAsync(Command(bars: [new BarRateDto(Bar, 0.99m, 1.005m, 10.02m)]));
 
         Assert.NotEmpty(result.Errors);
+    }
+
+    // ── No setting that loses metal: alış ≤ çarpan ≤ satış, and scrap never over its mark ──────────
+
+    [Fact]
+    public async Task ABullionBoughtAboveItsCarpan_IsRefused()
+    {
+        var result = await Validator()
+            .TestValidateAsync(Command(bars: [new BarRateDto(Bar, 1.003m, 1.005m, 1.002m)]));
+
+        Assert.Contains(result.Errors, e => e.ErrorMessage == "Valuation.BuyOverPure");
+    }
+
+    [Fact]
+    public async Task ABullionSoldUnderItsCarpan_IsRefused()
+    {
+        var result = await Validator()
+            .TestValidateAsync(Command(bars: [new BarRateDto(Bar, 0.990m, 1.001m, 1.002m)]));
+
+        Assert.Contains(result.Errors, e => e.ErrorMessage == "Valuation.SellUnderPure");
+    }
+
+    [Theory]
+    // Bought over what it counts: every purchase a loss.
+    [InlineData(0.900, 0.930, 0.890, "Valuation.BuyOverPure")]
+    // Sold under what it counts: every sale a loss.
+    [InlineData(0.880, 0.885, 0.890, "Valuation.SellUnderPure")]
+    // Counted over the 916 mark: has a refinery will never pay for.
+    [InlineData(0.890, 0.930, 0.920, "Valuation.PureOverHallmark")]
+    public async Task AScrapRowThatLosesMetal_IsRefused(double buy, double sell, double pure, string error)
+    {
+        var command = new SaveValuationSettingsCommand(
+            [new ScrapRateDto(Karat.Karat22, (decimal)buy, (decimal)sell, (decimal)pure)],
+            [],
+            [],
+            []
+        );
+
+        var result = await Validator().TestValidateAsync(command);
+
+        Assert.Contains(result.Errors, e => e.ErrorMessage == error);
+    }
+
+    [Fact]
+    public async Task AScrapRowWithAMargin_Saves()
+    {
+        // The ordinary sheet: bought under the çarpan, sold over it, counted at the mark.
+        var command = new SaveValuationSettingsCommand(
+            [new ScrapRateDto(Karat.Karat22, 0.890m, 0.930m, 0.916m)],
+            [],
+            [],
+            []
+        );
+
+        (await Validator().TestValidateAsync(command)).ShouldNotHaveAnyValidationErrors();
     }
 
     [Fact]
     public async Task ABullionCarpanForAHallmarkNoBarIsQuotedAt_IsRefused()
     {
         var result = await Validator()
-            .TestValidateAsync(Command(bars: [new BarRateDto(Karat.Karat18, 0.750m)]));
+            .TestValidateAsync(Command(bars: [new BarRateDto(Karat.Karat18, 0.750m, 0.750m, 0.750m)]));
 
         Assert.Contains(result.Errors, e => e.ErrorMessage == "Valuation.BarRateNotQuoted");
     }

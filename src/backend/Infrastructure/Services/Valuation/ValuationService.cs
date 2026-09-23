@@ -41,7 +41,7 @@ internal sealed class ValuationService(
             ValuableKind.GoldCoin => await ValueCoinAsync(asset, quantity, side, currency, cancellationToken),
             ValuableKind.ScrapGold => await ValueScrapAsync(asset, quantity, side, currency, cancellationToken),
             ValuableKind.GoldBar => await ValueBullionAsync(asset, quantity, side, currency, cancellationToken),
-            ValuableKind.SilverBar => await ValueSilverBullionAsync(quantity, side, currency, cancellationToken),
+            ValuableKind.SilverBar => await ValueBullionAsync(asset, quantity, side, currency, cancellationToken),
             _ => throw new UnreachableException($"No valuation for {asset.Kind} — ValuableRef.IsValid should have rejected it"),
         };
     }
@@ -119,29 +119,21 @@ internal sealed class ValuationService(
     }
 
     /// <summary>
-    /// Stamped bullion, priced off the market's own quote for that exact hallmark of bar.
+    /// Stamped bullion, gold or silver, priced per gram against the shop's own milyem and the live has
+    /// rate of its metal.
     /// </summary>
     /// <remarks>
-    /// <para><b>A gram bar is a product, not raw metal, and each hallmark is its own product.</b> It
-    /// has its own market with its own two sides — the provider files it under <c>SARRAFIYE</c> beside
-    /// the coins — and pricing it off has was wrong twice over: it used the metal's quote instead of
-    /// the bar's, and it multiplied that by a fineness. Measured live: 24K bar 7090,00/7176,93 against
-    /// has 7126,48/7163,45, so the shop was overpaying about 27 lira a gram buying and undercharging
-    /// about the same selling.</para>
+    /// <para><b>The shop's milyem × the live has kur, exactly as scrap is priced.</b> A bar used to be
+    /// read off the market's own bar quote (<c>GRAM_ALTIN</c>/<c>AYAR_22</c>/<c>AYAR_14</c>, silver off
+    /// <c>GUMUS_TL</c>'s two sides), which left the shop no say in its spread on a bar. The premium a
+    /// certified bar carries over its metal is now the shop's satış milyemi, which may pass 1.</para>
     ///
-    /// <para><b>22K and 14K bar are not derived from the 24K quote either.</b> The provider quotes all
-    /// three directly (<c>GRAM_ALTIN</c>/<c>AYAR_22</c>/<c>AYAR_14</c> — see
-    /// <c>docs/exchange-rates/EXCHANGE-RATE-CONTRACT.md</c>), and no fineness ratio is ever applied to
-    /// get from one to another. <see cref="ValuableRef.IsValid"/> keeps a bar to exactly these three
-    /// hallmarks (<c>KaratFineness.GoldBarKarats</c>) for the same reason — the market prints no bar
-    /// quote for 8K/10K/18K/21K, so there is nothing honest to price one at.</para>
+    /// <para><b>The has rate's one side, not two.</b> The spread is the shop's two milyem; laying the
+    /// market's bid/ask on top would charge the same spread twice — <see cref="ValueScrapAsync"/>'s
+    /// rule, for its reason.</para>
     ///
-    /// <para>The line arithmetic lives in <see cref="ValuationMath.Bullion"/>, where tests can pin it
-    /// without a database or a rate feed.</para>
-    ///
-    /// <para>Always priced off the lira quote and cross-converted: <see cref="CurrencyCode.GRAM_USD"/>/
-    /// <see cref="CurrencyCode.GRAM_EUR"/> exist as their own direct quotes, but this method doesn't
-    /// read them — a document in another currency converts at the ordinary cross-rate.</para>
+    /// <para><b>A missing rate is unquoted, not an error</b> — the seller types a price and the fiş
+    /// carries on.</para>
     /// </remarks>
     private async Task<Result<ValuationResult>> ValueBullionAsync(
         ValuableRef asset,
@@ -152,48 +144,20 @@ internal sealed class ValuationService(
     )
     {
         var purity = asset.Purity!.Value;
-        var pureGrams = PureMetal.GoldGrams(purity, grams);
+        var isGold = asset.Kind == ValuableKind.GoldBar;
 
-        var code = purity switch
-        {
-            Karat.Karat24 => CurrencyCode.GRAM_ALTIN,
-            Karat.Karat22 => CurrencyCode.AYAR_22,
-            Karat.Karat14 => CurrencyCode.AYAR_14,
-            _ => throw new UnreachableException($"No bar quote for {purity} — ValuableRef.IsValid should have rejected it"),
-        };
+        // Silver carries no gold, and the line's metal is booked in gold only.
+        var pureGoldGrams = isGold ? PureMetal.GoldGrams(purity, grams) : 0m;
 
-        return await QuotedPriceAsync(code, side, currency, cancellationToken) is { } barGram
-            ? Result.Success(ValuationMath.Bullion(purity, grams, barGram))
-            : Result.Success(ValuationResult.Unquoted(pureGrams));
-    }
+        var metals = await exchangeRates.GetMetalRatesAsync(currency, cancellationToken);
+        var rate = (isGold ? metals.Gold : metals.Silver)?.Price;
 
-    /// <summary>
-    /// Silver bullion, priced off the two sides of the silver quote.
-    /// </summary>
-    /// <remarks>
-    /// <para><b>Why this is not <see cref="ValueBullionAsync"/> with a different symbol.</b> Gold has a
-    /// bar market of its own — <c>GRAM_ALTIN</c> is quoted apart from <c>HAS_ALTIN</c>, on a spread
-    /// twice as wide, which is the whole reason a gold bar is not priced off the metal. Silver has no
-    /// such instrument: the provider publishes exactly one, <c>GUMUS_TL</c>, a gram of fine silver
-    /// (see <c>docs/exchange-rates/EXCHANGE-RATE-CONTRACT.md</c>). So a 999 bar is priced at the metal
-    /// quote itself, and the shop's spread is the market's own bid/ask rather than a milyem.</para>
-    ///
-    /// <para>If the feed ever gains a silver-ingot symbol, this is the one method that changes —
-    /// swap the code below and the two sides keep their meaning.</para>
-    /// </remarks>
-    private async Task<Result<ValuationResult>> ValueSilverBullionAsync(
-        decimal grams,
-        ValuationSide side,
-        DisplayCurrency currency,
-        CancellationToken cancellationToken
-    )
-    {
-        // 999 is the quote's own basis, so the bar lands on exactly the quoted price — the fineness
-        // ratio that a gold bar needs would be 1 here, and writing it would only invite someone to
-        // generalise it to a hallmark this kind does not have.
-        return await QuotedPriceAsync(CurrencyCode.GUMUS_TL, side, currency, cancellationToken) is { } gramRate
-            ? Result.Success(ValuationMath.SilverBullion(grams, gramRate))
-            : Result.Success(ValuationResult.Unquoted());
+        if (rate is not > 0m)
+            return Result.Success(ValuationResult.Unquoted(pureGoldGrams));
+
+        var fineness = ValuationRates.BarPayableFineness(purity, await BarRateAsync(purity, cancellationToken), side);
+
+        return Result.Success(ValuationMath.Bullion(grams, fineness, rate.Value, pureGoldGrams));
     }
 
     /// <summary>
@@ -252,48 +216,6 @@ internal sealed class ValuationService(
         );
     }
 
-    /// <summary>
-    /// The price of one unit of <paramref name="code"/> on this side of the trade, in the document's
-    /// currency — or <c>null</c> when the provider has no quote or no cross-rate.
-    /// </summary>
-    /// <remarks>
-    /// <para>Both quoted kinds — gold bar and silver bar — read a quote, pick a side and cross into the
-    /// document's currency, and each treats a gap at either step the same way: <b>unquoted is not an
-    /// error</b>. The seller types a price and the fiş carries on. Written out per kind, that rule was
-    /// a chance per kind to turn an outage into a failed sale.</para>
-    ///
-    /// <para>Coins no longer come through here: they price off the has gram rate and the shop's own
-    /// multipliers, so a bar quote is the only market figure a whole piece is still read from.</para>
-    /// </remarks>
-    private async Task<decimal?> QuotedPriceAsync(
-        CurrencyCode code,
-        ValuationSide side,
-        DisplayCurrency currency,
-        CancellationToken cancellationToken
-    )
-    {
-        var quote = await exchangeRates.GetQuoteAsync(code, cancellationToken);
-
-        return quote is null ? null : await InDisplayCurrencyAsync(quote.For(side), currency, cancellationToken);
-    }
-
-    /// <summary>
-    /// A lira figure in the document's currency, or <c>null</c> when the cross-rate is unavailable.
-    /// </summary>
-    private async Task<decimal?> InDisplayCurrencyAsync(
-        decimal lira,
-        DisplayCurrency currency,
-        CancellationToken cancellationToken
-    )
-    {
-        if (currency == DisplayCurrency.TRY)
-            return lira;
-
-        var rates = await exchangeRates.GetConversionRatesAsync(currency, cancellationToken);
-
-        return rates.GetValueOrDefault(DisplayCurrency.TRY) is decimal factor and > 0m ? lira * factor : null;
-    }
-
     /// <summary>The tenant's own rate for this purity, or <c>null</c> to fall back to the hallmark.</summary>
     /// <remarks>
     /// <para><b>Through <see cref="TenantRateSheet"/> rather than off the context.</b> This read its
@@ -308,6 +230,11 @@ internal sealed class ValuationService(
     /// </remarks>
     private async Task<TenantScrapRate?> ScrapRateAsync(Karat purity, CancellationToken cancellationToken) =>
         (await rateSheet.ScrapAsync(cancellationToken)).GetValueOrDefault(purity);
+
+    /// <summary>The tenant's own figures for bars at this hallmark, or <c>null</c> to fall back to the hallmark.</summary>
+    /// <remarks><inheritdoc cref="ScrapRateAsync" path="/remarks/para[1]" /></remarks>
+    private async Task<TenantBarRate?> BarRateAsync(Karat purity, CancellationToken cancellationToken) =>
+        (await rateSheet.BarsAsync(cancellationToken)).GetValueOrDefault(purity);
 
     /// <summary>The tenant's own has multipliers for this coin, or <c>null</c> to fall back to the catalog.</summary>
     /// <remarks><inheritdoc cref="ScrapRateAsync" path="/remarks/para[1]" /></remarks>

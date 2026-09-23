@@ -35,7 +35,8 @@ export const VALUABLE_KINDS: readonly ValuableKind[] = [
  * nothing prices it in has, so a sterling cash line is refused wherever it is chosen — see
  * `isPriceableCurrency`. Listing it only put the refusal one tap after the choice.
  */
-export const CASH_CURRENCIES: readonly SettlementUnit[] = SETTLEMENT_UNITS.filter(isPriceableCurrency);
+export const CASH_CURRENCIES: readonly SettlementUnit[] =
+  SETTLEMENT_UNITS.filter(isPriceableCurrency);
 
 /**
  * The kinds a drawer hands over the counter — {@link VALUABLE_KINDS} less hurda.
@@ -66,10 +67,9 @@ export const GOLD_KARATS: readonly Karat[] = KARAT_OPTIONS.filter(
 ).map((k) => k.value);
 
 /**
- * Bar hallmarks the market quotes directly — `GRAM_ALTIN` / `AYAR_22` / `AYAR_14`. Mirrors
- * `KaratFineness.GoldBarKarats`. Narrower than {@link GOLD_KARATS}: scrap prices at any hallmark off
- * the shop's own milyem, but a bar has no honest price at 8K/10K/18K/21K — the market prints no quote
- * for one, and deriving it by fineness ratio was the exact bug this list exists to prevent.
+ * The hallmarks a gold bar exists at. Mirrors `KaratFineness.GoldBarKarats`. Narrower than
+ * {@link GOLD_KARATS}: scrap comes in at any hallmark, but nobody mints a bar at 8K/10K/18K/21K, and
+ * the valuation sheet carries a bar row — its own alış and satış milyemi — for these three only.
  */
 export const GOLD_BAR_KARATS: readonly Karat[] = ['14K', '22K', '24K'] as const;
 

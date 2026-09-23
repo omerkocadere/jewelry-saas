@@ -38,7 +38,9 @@ belirtilmeden yazılsaydı `HAS_EUR` baştan beri yalnızca `eds`'ten gelecekti.
 
 ## Eşleme
 
-`bid → BuyingPrice`, `ask → SellingPrice`.
+`bid → BuyingPrice`, `ask → SellingPrice`. **Yazıcı değeri sağlayıcının yayınladığı gibi, bölmeden
+yazar.** "İşlem" sütunundaki ÷1000'i uygulama okurken yapar (`FeedUnits.PerGram`, `SourceSymbol`'e
+bakarak) — aşağıdaki "Kilo → gram istisnası" bölümüne bak.
 
 | `CurrencyCode` | `source` | `SourceSymbol` (katalogdaki `symbol`) | İşlem | Birim |
 | --- | --- | --- | --- | --- |
@@ -94,6 +96,13 @@ Türetmek bir çapraz kur gerektirir ve türetilen hiçbir satır bu sözleşmed
 yayınlıyor, gram karşılığı hiçbir sembolde yok. Yazmamak `HAS_EUR`, `GRAM_USD`, `GRAM_EUR`,
 `XAG_USD`'yi tamamen boş bırakmak demek.
 
+**÷1000'i uygulama yapar, yazıcı değil (2026-09-23).** Sözleşme bu bölmeyi önceden yazıcıdan
+istiyordu; dev ve prod'da ölçüldü, yazıcı hiç bölmemiş — dört sembolün 24.08'den beri her satırı kilo
+ölçeğinde (`DS_EURPURE` ~120.680, `GUMUSUSD` ~1.955). Bu yüzden tablo artık sağlayıcının yayınladığını
+tutar ve bölme tek yerde, okurken yapılır: `Domain/ExchangeRates/FeedUnits.cs`. **Yazıcı bu dört sembolü
+bölmeye başlarsa değer 1000 kat küçülür** — yazıcı tarafında bir değişiklik bu dosyayla birlikte
+yapılmalı.
+
 Her biri bağımsız bir çapraz kurla doğrulandı (2026-08-24, birden çok saatte örneklenmiş prod
 verisi):
 
@@ -126,6 +135,11 @@ bir üstteki tabloyla doğrulanmadan kullanılmaz.
 basılmış bir ürün; sağlayıcı onu `SARRAFIYE` kategorisinde, sarrafiyenin yanında yayınlıyor. Alışı
 has'ın altında, satışı üstünde. Külçeyi `ALTIN`'dan fiyatlamak kuyumcuya gramda ~27 TL, iki yönde de
 kaybettiriyordu. Aynı ayrım artık USD ve EUR'da da var — bir üstteki bölüme bak.
+
+**Uygulama külçeyi artık bu sembollerden fiyatlamıyor (2026-09).** Külçe, hurda gibi dükkânın kendi
+alış/satış milyemi × canlı has kuruyla fiyatlanıyor (bkz.
+[VALUABLES-AND-VALUATION.md](../pos/VALUABLES-AND-VALUATION.md) § invariant 2). `GRAM_ALTIN`,
+`AYAR_22`, `AYAR_14` yazılmaya devam eder — başka ekranlar okuyor — ama bir kıymetin fiyatına girmez.
 
 **`AYAR22` ve `AYAR14` kendi gram-altın katmanıdır, hurda değil.** İkisi de bitmiş takı fiyatı;
 sağlayıcı bu ayarları doğrudan kote ediyor, çarpan uygulanmıyor — `GRAM_ALTIN` (24 ayar) ile aynı

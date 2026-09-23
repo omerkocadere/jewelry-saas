@@ -217,78 +217,48 @@ public class ValuationMathTests
     }
 
     [Fact]
-    public void SilverBullion_IsExactlyTheQuote()
+    public void Bullion_IsTheShopsMilyemTimesTheLiveHasRate()
     {
-        // 999 is the silver quote's own basis (GUMUS_TL is a gram of fine silver), so a bar lands on
-        // the quoted price with no fineness in between — the arithmetic that cost ~27 lira a gram on
-        // gold before Bullion stopped doing it.
-        var result = ValuationMath.SilverBullion(grams: 1m, gramRate: 74.20m);
+        // A bar is priced the way scrap is: the shop's own milyem × the live has kur. 1,002 × 7.000.
+        var result = ValuationMath.Bullion(grams: 1m, payableFineness: 1.002m, gramRate: 7000m, pureGoldGrams: 0.995m);
 
-        Assert.Equal(74.20m, result.UnitPrice);
-        Assert.Equal(74.20m, result.RateUsed);
+        Assert.Equal(7014.00m, result.UnitPrice);
+        Assert.Equal(7000m, result.RateUsed);
     }
 
     [Fact]
-    public void SilverBullion_PaysMoreThanScrapForTheSameGram()
+    public void Bullion_CanChargeTheBarPremium_ThatScrapCannot()
     {
-        // The reason SilverBar exists. A 999 ingot booked as hurda is paid at the shop's milyem —
-        // here 0.930 against a metal quote of 74.20 — which is a discount that belongs to alloy of
-        // unknown provenance, not to a stamped bar.
-        var bar = ValuationMath.SilverBullion(grams: 1000m, gramRate: 74.20m);
-        var asScrap = Scrap(Karat.Silver999, grams: 1000m, payableFineness: 0.930m, gramRate: 74.20m);
-
-        Assert.True(bar.Amount > asScrap.Amount);
-        // The bar pays the full 74,20 a gram; hurda pays 69,01 (the milyem, rounded to the kuruş the
-        // seller reads). Over a kilo that is 5.190 lira left on the counter.
-        Assert.Equal(74.20m, bar.UnitPrice);
-        Assert.Equal(69.01m, asScrap.UnitPrice);
-        Assert.Equal(5190.00m, bar.Amount - asScrap.Amount);
-    }
-
-    [Fact]
-    public void SilverBullion_CarriesNoGold()
-    {
-        // This method answers in money; what the bar counts for in has gümüş is FineValuation.Of, on the
-        // shop's own board. A silver line that reported gold has grams would overstate the shop's gold
-        // position by the whole silver drawer.
-        Assert.Equal(0m, ValuationMath.SilverBullion(grams: 1000m, gramRate: 74.20m).PureGoldGrams);
-    }
-
-    [Theory]
-    [InlineData(24, 7102.00)]
-    [InlineData(22, 6890.00)]
-    [InlineData(14, 4390.00)]
-    public void Bullion_IsExactlyTheQuoteForItsOwnHallmark(int karat, decimal barGramRate)
-    {
-        // The whole reason bullion has its own method. GRAM_ALTIN/AYAR_22/AYAR_14 each already are
-        // the price of a gram of bar at that exact hallmark — no fineness ratio between them, and none
-        // of them read off the *has* rate the way the old path did.
-        var result = ValuationMath.Bullion((Karat)karat, grams: 1m, barGramRate);
-
-        Assert.Equal(barGramRate, result.UnitPrice);
-        Assert.Equal(barGramRate, result.RateUsed);
-    }
-
-    [Fact]
-    public void Bullion_At24Karat_BooksItsHallmark_995()
-    {
-        // 10 g × 0.995. The price comes off the bar's own GRAM_ALTIN quote and the metal off the
-        // hallmark, and at 24K that hallmark is 995 for a bar and for scrap alike — see
-        // KaratFineness.Karat24Fineness.
-        var result = ValuationMath.Bullion(Karat.Karat24, grams: 10m, barGramRate: 7102.00m);
-
-        Assert.Equal(9.950m, result.PureGoldGrams);
-    }
-
-    [Fact]
-    public void Bullion_IsWorthMoreThanTheSameWeightOfScrap_AtTheSameHallmark()
-    {
-        // Same 22 karat, same gram, two different things. Scrap carries the shop's milyem — it has to
-        // be assayed and melted; an assayed bar does not. Collapsing the two is what the split fixes.
-        var bar = ValuationMath.Bullion(Karat.Karat22, grams: 1m, barGramRate: 7102.00m);
-        var scrap = Scrap(Karat.Karat22, grams: 1m, payableFineness: 0.890m, gramRate: 7099.14m);
+        // The reason a bar's milyem may pass 1: a certified 24K bar sells above its 995 metal, and a
+        // scrap milyem is capped at 1. Same gram, same rate, the bar's satış at 1,002 against hurda at
+        // its hallmark.
+        var bar = ValuationMath.Bullion(grams: 1m, payableFineness: 1.002m, gramRate: 7000m, pureGoldGrams: 0.995m);
+        var scrap = Scrap(Karat.Karat24, grams: 1m, payableFineness: 0.995m, gramRate: 7000m);
 
         Assert.True(bar.UnitPrice > scrap.UnitPrice);
+    }
+
+    [Fact]
+    public void Bullion_BooksTheMetalItIsHanded_NotTheMilyemItWasPaidAt()
+    {
+        // Price follows the milyem, metal follows physics: 10 g of 24K bar is 9,950 has whatever the
+        // shop paid for it.
+        var result = ValuationMath.Bullion(grams: 10m, payableFineness: 0.990m, gramRate: 7000m, pureGoldGrams: 9.950m);
+
+        Assert.Equal(9.950m, result.PureGoldGrams);
+        Assert.Equal(69300.00m, result.Amount);
+    }
+
+    [Fact]
+    public void Bullion_Silver_CarriesNoGold()
+    {
+        // What a silver bar counts for in has gümüş is FineValuation.Of, on the shop's own board. A
+        // silver line that reported gold has grams would overstate the shop's gold position by the
+        // whole silver drawer.
+        var result = ValuationMath.Bullion(grams: 1000m, payableFineness: 0.999m, gramRate: 74.20m, pureGoldGrams: 0m);
+
+        Assert.Equal(0m, result.PureGoldGrams);
+        Assert.Equal(74.13m, result.UnitPrice);
     }
 
     [Fact]

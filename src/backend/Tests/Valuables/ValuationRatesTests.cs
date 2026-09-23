@@ -233,4 +233,27 @@ public class ValuationRatesTests
 
         Assert.DoesNotContain(table.Keys, key => key.Kind == ValuableKind.Cash);
     }
+
+    [Fact]
+    public void BarPayableFineness_ReadsTheShopsMilyemPerSide()
+    {
+        var rate = new TenantBarRate
+        {
+            Purity = Karat.Karat24,
+            BuyFineness = 0.990m,
+            SellFineness = 1.005m,
+            PureFineness = 1.002m,
+        };
+
+        Assert.Equal(0.990m, ValuationRates.BarPayableFineness(Karat.Karat24, rate, ValuationSide.Buy));
+        Assert.Equal(1.005m, ValuationRates.BarPayableFineness(Karat.Karat24, rate, ValuationSide.Sell));
+    }
+
+    [Fact]
+    public void BarPayableFineness_FallsBackToTheHallmark_OnBothSides()
+    {
+        // A shop that set nothing trades a bar at exactly what it is made of — no margin nobody chose.
+        Assert.Equal(0.995m, ValuationRates.BarPayableFineness(Karat.Karat24, null, ValuationSide.Buy));
+        Assert.Equal(0.995m, ValuationRates.BarPayableFineness(Karat.Karat24, null, ValuationSide.Sell));
+    }
 }

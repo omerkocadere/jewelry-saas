@@ -193,13 +193,21 @@ public class CoinRateTests
     }
 
     [Fact]
-    public async Task BuyingAboveSelling_IsRefused()
+    public async Task BuyingAboveTheCarpan_IsRefused()
     {
-        // A coin bought for more has than it is sold for loses metal on every round trip of the same
-        // piece, and nothing on screen would explain why the drawer keeps shrinking.
-        var result = await Validator.TestValidateAsync(Sheet(1.605m, 1.700m, 1.625m));
+        // Paying 1,610 has for a çeyrek the shop then counts at 1,605 books a loss on every purchase.
+        var result = await Validator.TestValidateAsync(Sheet(1.605m, 1.610m, 1.625m));
 
-        Assert.Contains(result.Errors, e => e.ErrorMessage == "Valuation.CoinBuyOverSell");
+        Assert.Contains(result.Errors, e => e.ErrorMessage == "Valuation.BuyOverPure");
+    }
+
+    [Fact]
+    public async Task SellingUnderTheCarpan_IsRefused()
+    {
+        // Selling a çeyrek for 1,600 has when it counts 1,605 books a loss on every sale.
+        var result = await Validator.TestValidateAsync(Sheet(1.605m, 1.585m, 1.600m));
+
+        Assert.Contains(result.Errors, e => e.ErrorMessage == "Valuation.SellUnderPure");
     }
 
     [Theory]

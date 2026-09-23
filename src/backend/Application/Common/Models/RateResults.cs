@@ -28,5 +28,16 @@ public sealed record MetalRate(decimal Price, Provider Source, DateTimeOffset As
 /// </summary>
 public sealed record MetalRatesResult(MetalRate? Gold, MetalRate? Silver);
 
-/// <summary>A pair's newest reading, and the moment it was read.</summary>
-public sealed record LastKnownMetalRate(decimal Price, DateTimeOffset AsOf);
+/// <summary>A pair's newest reading, the moment it was read, and where it was read from.</summary>
+/// <param name="Price">The reading's bid — the side every price in the application is read from.</param>
+/// <param name="Provider">The feed that wrote the row, or <c>null</c> where the caller does not know.</param>
+/// <param name="SourceSymbol">
+/// The feed's own name for the instrument — <c>ALTIN</c>, <c>GUMTRY</c> — or the two a derived cross came
+/// out of (<c>GUMUSD/EURUSD</c>). <c>null</c> on rows written before the column existed.
+/// </param>
+public sealed record LastKnownMetalRate(
+    decimal Price,
+    DateTimeOffset AsOf,
+    Provider? Provider = null,
+    string? SourceSymbol = null
+);

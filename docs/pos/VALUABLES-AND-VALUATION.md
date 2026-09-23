@@ -74,25 +74,25 @@ profit is measured against: a shop that buys 22K at 890 and counts it at 900 boo
 as işlem kârı the moment the chain crosses the counter. See
 [POS-SALES-SYSTEM.md](POS-SALES-SYSTEM.md) § What a fiş earned.
 
-### 2. Has altın and gram altın are two instruments, not one
+### 2. A bar is priced the way scrap is — the shop's milyem × the live has kur
 
-**Has** is the metal — the reference scrap is valued against, `CurrencyCode.HAS_ALTIN`, feed symbol
-`ALTIN`. **Gram altın** is a stamped bar, a manufactured product with its own market: `GRAM_ALTIN`,
-feed symbol `KULCEALTIN`, which the provider files under `SARRAFIYE` beside the coins. The 24K bar
-bids under has and asks over it, on a spread twice as wide. Pricing a bar off has cost the shop about
-27 lira a gram on each side of the trade.
+**Has** is the metal — `CurrencyCode.HAS_ALTIN`, feed symbol `ALTIN` — and every metal price in the
+application is a figure × its live bid. A bar (**gram altın**, and a silver bar) is no exception: a
+gram of bar costs the shop's **alış** or **satış milyemi** × the live has rate of its metal (has altın
+for gold, has gümüş for silver). `ValuationService.ValueBullionAsync` → `ValuationMath.Bullion`.
 
-So bullion follows the market's own bar quote, not the scrap rule: the market's two sides are the two
-sides of the trade, and the quote already **is** the price of a gram of bar — multiplying it by a
-fineness invents a discount nobody agreed to. `ValuationMath.Bullion` is where that lives.
+**This was a deliberate reversal (2026-09).** Bars used to be read off the market's own bar quote —
+`GRAM_ALTIN` (`KULCEALTIN`), `AYAR_22`, `AYAR_14`, silver off `GUMUS_TL`'s two sides — with no figure of
+the shop's in the price. The owner's rule is that the shop trades everything against the live Harem
+has kur and sets its own spread, so a bar now carries the same three figures a scrap karat does. The
+premium a certified bar trades at over its metal is the shop's **satış milyemi**, which may pass 1
+(`ValidationLimits.MaxFineConversion`); a 24K bar at the hallmark (0,995) sells *under* the market's
+own bar ask, so a shop that trades bars must set it. Buying above selling is refused, as for a coin —
+a bar is resold as it stands.
 
-**Three hallmarks, three independent quotes — no ratio between them.** The provider quotes gram altın
-directly at 24K (`GRAM_ALTIN`), 22K (`AYAR_22`) and 14K (`AYAR_14`); a bar exists at no other hallmark
-(`ValuableKind.GoldBar` is restricted to `KaratFineness.GoldBarKarats` — see
-[The Karat Mirror Problem](#the-karat-mirror-problem)). Deriving 22K from the 24K quote by fineness
-ratio was tried and dropped: it repeated the has/gram-altın mistake one level down, discounting a bar
-by an arithmetic nobody in the market agreed to. Each hallmark's `Amount` is exactly its own market
-quote — mapping purity → `CurrencyCode` lives in `ValuationService.ValueBullionAsync`.
+A bar still exists only at 24K, 22K, 14K and 999 (`KaratFineness.GoldBarKarats`/`SilverBarKarats` — see
+[The Karat Mirror Problem](#the-karat-mirror-problem)); the bar feed symbols are still written and read
+by other screens, just never to price a valuable.
 
 On screen a karat never outlives its kind. The drawer screens (movement, transfer, count line) pick a
 whole valuable from one list — `features/vaults/valuable-select`, whose value is the kind and its detail
@@ -101,24 +101,15 @@ where the kind is a button, seed the karat themselves on every open with `defaul
 **24K**, a silver bar on **999**. A carried-over karat is what once offered gram altın at 22K, and sterling at
 22K, which only failed at the backend after the weight and the price were typed.
 
-Scrap keeps the other rule: one reference gram rate (has, any hallmark), and the shop's own buying and
-selling milyem as the spread. Laying the market's bid/ask on top of that would charge the same spread
-twice — and scrap has no hallmark restriction, because the shop's own milyem prices any of them.
+Scrap and bars share the rule: one reference gram rate, and the shop's own buying and selling milyem
+as the spread. Laying the market's bid/ask on top of that would charge the same spread twice.
 
-### 2a. Silver has one instrument, so its bar reads the market's two sides
+### 2a. Silver has no scrap
 
-Gold's bar rule does not transfer symbol for symbol: the provider publishes exactly one silver
-instrument, `GUMUS_TL` — a gram of fine silver. There is no `GRAM_GUMUS` beside it, so a silver bar
-cannot be priced off "the bar's own market" the way `GoldBar` is; it is priced off the two sides of
-that one quote, bid buying and ask selling. 999 is the quote's own basis, so a bar lands on exactly
-the quoted price — no fineness ratio, and `ValuationMath.SilverBullion` takes no purity at all,
-precisely so nobody generalises one back in. `SilverBarKarats` keeps the kind at 999 for the same
-reason 925 sterling silver never gets a hurda row of its own: finished silver jewelry reaches the
-counter as barcoded stock, not as a valuable, so the shop has no reason to buy silver by weight to
-melt and there is no silver counterpart to scrap gold.
-
-If the feed ever gains a silver-ingot symbol, `ValuationService.ValueSilverBullionAsync` is the one
-method that changes and the two sides keep their meaning.
+`SilverBarKarats` keeps the silver bar at 999 for the same reason 925 sterling never gets a hurda row of
+its own: finished silver jewelry reaches the counter as barcoded stock, not as a valuable, so the shop
+has no reason to buy silver by weight to melt and there is no silver counterpart to scrap gold. A silver
+bar's line books no gold (`PureGoldGrams` is 0); what it counts for in has gümüş is `FineValuation.Of`.
 
 ### 3. A coin is priced in has, by the shop's own multiplier
 
@@ -165,7 +156,7 @@ There is nothing for a human to type there, and guessing invents a debt in the w
 `SettlementUnit.PureGoldGram` is fine gold by definition — "13 gram borç" means 13 grams of *has*, so
 a customer settling it with 22K jewelry brings `13 ÷ 0.916 = 14.19` g of metal. Converting money into
 that unit therefore divides by the **has** gram rate (`HAS_ALTIN`), never by a bar quote
-(`GRAM_ALTIN`): a stamped bar is a manufactured product priced apart from the metal — invariant 2.
+(`GRAM_ALTIN`): a bar quote is the price of a manufactured product, not of the metal.
 
 **Both the preview and the write go through `IExchangeRateService.GetMetalGramRateAsync`.** That is
 the whole reason it exists. They did not: the POS screen previewed the conversion off a 24K *bar*
@@ -448,20 +439,17 @@ books that gap as işlem kârı the moment the chain crosses the counter, indepe
 sells the metal for. Defaults to the hallmark when the tenant has set no row, which is what makes an
 unconfigured purchase earn exactly nothing.
 
-**Bullion carries one figure where the other two carry three, and the asymmetry is the market's.** A bar
-is priced off the market's own quote for a bar at that exact hallmark — `GRAM_ALTIN`, `AYAR_22`,
-`AYAR_14`, `GUMUS_TL` — so there is no alış or satış çarpanı to set: the two prices are published, not
-decided. What is still the shop's to decide is what it *counts* one as, and `TenantBarRate.PureFineness`
-is that column.
+**Bullion carries scrap's three figures.** `BuyFineness`/`SellFineness` build the two prices against the
+live has rate of the bar's metal; `PureFineness` is what the shop counts a gram of bar as. A migration
+(`BarBuySellFineness`) set the two prices of every existing row to its çarpan — no margin until the shop
+chooses one, the rule an unconfigured row follows.
 
-**Why a bar needs its own çarpan at all.** A stamped gram altın does not change hands at its metal
+**Why a bar needs its own figures at all.** A stamped gram altın does not change hands at its metal
 content: the market pays a premium for a certified, resaleable bar. A shop that books one at 0,995
-understates the metal it is holding by that premium, then hands the difference away as invisible profit
-the first time it sells one. It is the same argument a çeyrek's çarpan has always rested on; the bar was
-simply the one instrument with nowhere to say it, reading its hallmark out of `PureMetal` and never
-touching the board. **Which is also why this is the only figure on the sheet allowed above 1** — bounded
-at `ValidationLimits.MaxFineConversion`, a digit-slip guard rather than a market view. A scrap milyem
-stays capped at 1: hurda is refined, and there is no premium to carry.
+understates the metal it is holding by that premium, and one that sells at 0,995 gives the premium away.
+**Which is also why these are the only figures on the sheet allowed above 1** — bounded at
+`ValidationLimits.MaxFineConversion`, a digit-slip guard rather than a market view. A scrap milyem stays
+capped at 1: hurda is refined, and there is no premium to carry.
 
 **Scrap and a bar at the same hallmark are two valuables with two çarpanları,** and they key apart in the
 conversion table for that reason. 22K hurda is bought under its mark to be refined; a certified 22K bar is
@@ -479,8 +467,9 @@ exactly the catalog convention, earning nothing and losing nothing.
 **A scrap row equal to the hallmark is deleted, never stored** — it prices identically to no row at
 all, so keeping it would be a second way to say the same thing, and the two would part company the day
 a hallmark constant is corrected. `ValuationSettings` (Değerleme Ayarları — scrap, sarrafiye, bullion
-and the has fiyatı on one sheet) returns the complete sheet with the fallbacks filled in and takes the
-complete sheet back in one command, rather than patching rows.
+and the has fiyatı on one screen) returns the complete sheet with the fallbacks filled in. Each of the
+four cards saves on its own, sending its own section whole through the same command with the other
+three left empty — the command leaves a section it was not sent alone.
 
 **A coin row is different: every row sent is stored, even one that equals the catalog figure.** A
 hallmark is a physical constant; a coin's catalog has is a market convention the seeder itself may
@@ -494,16 +483,19 @@ buying milyem, for scrap or for a coin, *is* the shop's margin on every trade, a
 read it could work out the shop's own margin on their own tickets. The counter never needs either
 directly — pricing goes through `Valuations`, which resolves both server-side and returns a price.
 
-**Scrap never constrains a buying figure to sit under its selling one, or under the çarpan** — a shop may
-buy above the mark to win a customer, or sell below it to clear stock. **A coin's alış may not pass its
-satış**: the same piece bought and sold back would lose metal on every round trip. Its çarpan is left
-unbounded against both. Beyond that, what `SaveValuationSettingsCommandValidator` refuses is a figure
-that cannot mean anything: a scrap fineness outside 0–1, a bullion çarpan past twice its weight, a has
-figure at or below zero, more decimals than the column holds, or a duplicate row. The Değerleme Ayarları screen warns, but never blocks, when a **scrap** çarpan
-types above the hallmark — a warning, because an assay can genuinely read a point over the mark. It says
-nothing about a bar over its hallmark: there that is the ordinary case, and warning about it would cry
-wolf on the one section where the figure is meant to sit high. Buying or selling over the mark needs no
-warning either: those are prices, and the fiş already shows the gap once the metal crosses the counter.
+**No row may be set to lose metal (2026-09): alış ≤ hasa dönüşüm çarpanı ≤ satış, on every scrap, coin
+and bar row, and scrap is never counted over its hallmark.** A buying figure over the çarpan pays for more
+has than the shop counts — every purchase a loss; a selling figure under it takes in less — every sale a
+loss; hurda over its mark books has a refinery will never pay for. These used to be allowed (or, for the
+hallmark, only warned about) as "a commercial decision"; the owner's rule is that the board may not be
+set to lose, and a one-off concession belongs on the fiş, where the seller types the agreed price and the
+profit shows it. The rule is `SaveValuationSettingsCommandValidator.ForbidLoss` on the server and
+`forbidLoss` on the screen, and each refusal lands under the box that crossed the line — never as a
+page-level banner. A bar may sit over its hallmark: that is the premium a certified piece carries.
+
+Beyond that, the validator refuses a figure that cannot mean anything: a scrap fineness outside 0–1, a
+bullion figure past twice its weight, a has figure at or below zero, more decimals than the column
+holds, or a duplicate row.
 
 **A çarpan meets two has figures, and the screen names both.** A **price** is always çarpan × the
 feed's live has altın **alış (bid)** — `ValuationService`, never the satış, never the `KULCEALTIN` bar,
@@ -581,10 +573,9 @@ public sealed record ValuationResult(
 }
 
 public static ValuationResult Scrap(decimal grams, decimal payableFineness, decimal gramRate, decimal pureGoldGrams);
-public static ValuationResult Bullion(Karat purity, decimal grams, decimal barGramRate);
+public static ValuationResult Bullion(decimal grams, decimal payableFineness, decimal gramRate, decimal pureGoldGrams);
 public static ValuationResult Coin(decimal pureGoldGramsPerCoin, decimal payablePureGoldGramsPerCoin,
                                     decimal count, decimal gramRate);
-public static ValuationResult SilverBullion(decimal grams, decimal gramRate);
 public static ValuationResult Cash(decimal amount, decimal rate);
 ```
 
@@ -742,13 +733,9 @@ Sites 2 and 3 exist because `KaratExtensions.GetFineness()` is a dictionary look
 translate, so the fineness table is mirrored by hand as a flat ternary chain at every query site.
 **Mirrored tables drift, and neither drift breaks the build.**
 
-`KaratFineness.GoldBarKarats` (24K/22K/14K — the hallmarks with a direct bar quote, invariant 2) is a
-second, narrower mirror with the same failure mode: `shared/valuables/valuable.ts` →
-`GOLD_BAR_KARATS` restates it for the "Gram Altın" purity picker, and `ValuationService
-.ValueBullionAsync`'s `purity switch` restates it a third time to pick `GRAM_ALTIN`/`AYAR_22`/
-`AYAR_14`. Falling out of step in either direction is silent: a karat missing from the picker just
-never gets offered, and one missing from the service throws `UnreachableException` only when a stale
-row or a direct API call reaches it.
+`KaratFineness.GoldBarKarats` (24K/22K/14K, invariant 2) is a second, narrower mirror with the same
+failure mode: `shared/valuables/valuable.ts` → `GOLD_BAR_KARATS` restates it for the "Gram Altın" purity
+picker. Falling out of step is silent: a karat missing from the picker just never gets offered.
 
 Both mirrors are pinned, each side of the wire by its own test — by two different methods, because the
 two chains are reachable in different ways.

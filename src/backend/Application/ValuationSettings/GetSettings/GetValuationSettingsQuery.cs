@@ -102,7 +102,9 @@ internal sealed class GetValuationSettingsQueryHandler(
                         shop?.GramPrice,
                         shop is null ? null : shop.LastModified ?? shop.Created,
                         feed?.Price,
-                        feed?.AsOf
+                        feed?.AsOf,
+                        feed?.Provider,
+                        feed?.SourceSymbol
                     )
                 );
             }
@@ -114,5 +116,6 @@ internal sealed class GetValuationSettingsQueryHandler(
     private static ScrapRateDto Row(TenantScrapRate rate) =>
         new(rate.Purity, rate.BuyFineness, rate.SellFineness, rate.PureFineness);
 
-    private static BarRateDto Row(TenantBarRate rate) => new(rate.Purity, rate.PureFineness);
+    private static BarRateDto Row(TenantBarRate rate) =>
+        new(rate.Purity, rate.BuyFineness, rate.SellFineness, rate.PureFineness);
 }

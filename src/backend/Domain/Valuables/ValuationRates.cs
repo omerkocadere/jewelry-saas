@@ -84,11 +84,8 @@ public static class ValuationRates
     /// Fineness to price <paramref name="asset"/>'s scrap against.
     /// </summary>
     /// <remarks>
-    /// <para>Scrap only. Bullion used to arrive here too and was special-cased back out again — a
-    /// stamped bar is assayed, so it carries no milyem spread — but a bar no longer reaches this at
-    /// all: it is priced off the market's own quote for a bar, in
-    /// <c>ValuationService.ValueBullionAsync</c>. The branch that used to sit here would now be a
-    /// second, unreachable statement of that rule, which is worse than none.</para>
+    /// Scrap only. A bar has its own row and its own rule — <see cref="BarPayableFineness"/> — because
+    /// the same hallmark is a different valuable in the two shapes.
     /// </remarks>
     /// <exception cref="InvalidOperationException">
     /// <paramref name="asset"/> carries no purity — it is cash or a coin, neither of which is priced
@@ -139,6 +136,19 @@ public static class ValuationRates
         rate?.PureFineness ?? purity.GetFineness();
 
     /// <summary>
+    /// Fineness to price a gram of bar at <paramref name="purity"/> against on the given
+    /// <paramref name="side"/> — multiplied by the live has rate of its metal, this is the bar's price —
+    /// falling back to the hallmark when <paramref name="rate"/> is <c>null</c>.
+    /// </summary>
+    public static decimal BarPayableFineness(Karat purity, TenantBarRate? rate, ValuationSide side) =>
+        (rate, side) switch
+        {
+            (null, _) => purity.GetFineness(),
+            (_, ValuationSide.Buy) => rate.BuyFineness,
+            _ => rate.SellFineness,
+        };
+
+    /// <summary>
     /// Has grams a gram of bullion at <paramref name="purity"/> counts for — the shop's çarpan, or the
     /// hallmark when it has set none.
     /// </summary>
@@ -153,23 +163,28 @@ public static class ValuationRates
         rate?.PureFineness ?? purity.GetFineness();
 
     /// <summary>
-    /// The bullion çarpanları a tenant starts with: every hallmark a bar is quoted at, each at its own
-    /// hallmark and ready to edit.
+    /// The bullion rows a tenant starts with: every hallmark a bar is held at, all three figures at the
+    /// hallmark, no margin baked in and ready to edit.
     /// </summary>
     /// <remarks>
     /// <para>Gold's three and silver's one (<see cref="KaratFineness.GoldBarKarats"/>,
-    /// <see cref="KaratFineness.SilverBarKarats"/>) — the hallmarks the market prints a bar quote for,
-    /// which is the same closed set <see cref="ValuableRef.IsValid"/> admits. A row for anything else
-    /// would be a setting for an instrument the shop cannot hold.</para>
+    /// <see cref="KaratFineness.SilverBarKarats"/>) — the same closed set <see cref="ValuableRef.IsValid"/>
+    /// admits. A row for anything else would be a setting for an instrument the shop cannot hold.</para>
     ///
-    /// <para>At the hallmark, for <see cref="ScrapPureFineness"/>'s reason: a shop that has set nothing
-    /// counts a bar at exactly what it is made of.</para>
+    /// <para>At the hallmark, for <see cref="DefaultScrapRates"/>'s reason: paid, charged and counted all
+    /// coincide, so a shop that has set nothing trades a bar at exactly what it is made of.</para>
     /// </remarks>
     public static IEnumerable<TenantBarRate> DefaultBarRates() =>
         KaratFineness
             .GoldBarKarats.Concat(KaratFineness.SilverBarKarats)
             .Order()
-            .Select(purity => new TenantBarRate { Purity = purity, PureFineness = purity.GetFineness() });
+            .Select(purity => new TenantBarRate
+            {
+                Purity = purity,
+                BuyFineness = purity.GetFineness(),
+                SellFineness = purity.GetFineness(),
+                PureFineness = purity.GetFineness(),
+            });
 
     /// <summary>
     /// The scrap rates a tenant starts with: every gold karat present, all three figures at the
@@ -177,7 +192,7 @@ public static class ValuationRates
     /// </summary>
     /// <remarks>
     /// <para><b>Gold karats only, because scrap is only gold.</b> A silver purity has no scrap to
-    /// price — the one silver a drawer holds is a bar, priced off the market's quote — so a silver
+    /// price — the one silver a drawer holds is a bar, which has rows of its own — so a silver
     /// row here would be a setting that changes nothing.</para>
     ///
     /// <para><b>The has milyem starts at the hallmark too</b>, which is what makes an unconfigured

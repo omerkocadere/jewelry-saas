@@ -7,6 +7,7 @@
  */
 import type { DisplayCurrency } from './displayCurrency';
 import type { FineMetal } from './fineMetal';
+import type { Provider } from './provider';
 
 export interface ShopFineRateDto {
   metal: FineMetal;
@@ -19,4 +20,7 @@ export interface ShopFineRateDto {
   feedGramPrice: number | null;
   /** @nullable */
   feedAsOf: string | null;
+  feedProvider: null | Provider;
+  /** @nullable */
+  feedSymbol: string | null;
 }

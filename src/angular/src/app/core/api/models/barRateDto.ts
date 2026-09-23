@@ -9,5 +9,7 @@ import type { Karat } from './karat';
 
 export interface BarRateDto {
   purity: Karat;
+  buyFineness: number;
+  sellFineness: number;
   pureFineness: number;
 }

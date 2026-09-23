@@ -1,5 +1,12 @@
-import { DatePipe, formatDate } from '@angular/common';
-import { Component, computed, inject, linkedSignal, LOCALE_ID } from '@angular/core';
+import { DatePipe } from '@angular/common';
+import {
+  Component,
+  computed,
+  inject,
+  linkedSignal,
+  LOCALE_ID,
+  type WritableSignal,
+} from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import {
   applyEach,
@@ -15,6 +22,8 @@ import type {
   DisplayCurrency,
   GetMetalGramRateParams,
   Karat,
+  Provider,
+  SaveValuationSettingsCommand,
   ValuationSettingsDto,
 } from '@core/api/models';
 import { FineMetal, SettlementUnit } from '@core/api/models';
@@ -52,12 +61,12 @@ const MIN_FINENESS = 0.0001;
 const MAX_FINENESS = 1;
 
 /**
- * The ceiling a bullion çarpan may reach, mirroring `ValidationLimits.MaxFineConversion`.
+ * The ceiling a bullion figure may reach, mirroring `ValidationLimits.MaxFineConversion`.
  *
- * <p><b>Above 1, and it is the only box on this sheet that may be.</b> A stamped bar changes hands above
- * its metal content, so a shop that counts a gram altın at 1,002 is right — and a ceiling of 1 would
- * refuse the whole reason the row exists. Two is a digit-slip guard rather than a market view: no bar
- * trades at twice its weight in has.</p>
+ * <p><b>Above 1, and bullion is the only card on this sheet that may go there.</b> A stamped bar
+ * changes hands above its metal content, so a shop that sells a gram altın at 1,005 and counts it at
+ * 1,002 is right — and a ceiling of 1 would refuse the premium outright. Two is a digit-slip guard
+ * rather than a market view: no bar trades at twice its weight in has.</p>
  */
 const MAX_BAR_CONVERSION = 2;
 
@@ -72,6 +81,32 @@ const MAX_BAR_CONVERSION = 2;
  */
 const MIN_COIN_FIGURE = 0.001;
 const MAX_COIN_FIGURE = 999.999;
+
+/**
+ * How old a feed figure may be before the row says so. A day, because the feed moves by the minute on a
+ * trading day: a figure that has not moved since yesterday is a pair the feed stopped publishing.
+ */
+const STALE_FEED_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * The feed symbols this screen has a sentence for. Two writers fill the rates table and they name the
+ * same instruments differently: the production SQL job (`docs/exchange-rates/EXCHANGE-RATE-CONTRACT.md`
+ * — `ALTIN`, `USDPURE`, `DS_EURPURE`, `GUMUSTRY`, `GUMUSUSD`) and `HaremFeedMapper` (`PAREUR`,
+ * `GUMTRY`, `GUMUSD`, and the `GUMUSD/EURUSD` cross it derives). Kept beside the sentences rather than
+ * guessed from the translation file, so a missing sentence is an edit here and never a raw key on
+ * screen.
+ */
+const KNOWN_FEED_SYMBOLS: ReadonlySet<string> = new Set([
+  'ALTIN',
+  'USDPURE',
+  'DS_EURPURE',
+  'PAREUR',
+  'GUMUSTRY',
+  'GUMTRY',
+  'GUMUSUSD',
+  'GUMUSD',
+  'GUMUSD/EURUSD',
+]);
 
 /**
  * One hallmark's three milyem while the sheet is being edited.
@@ -96,9 +131,11 @@ interface CoinRateDraft {
   pureGoldGrams: number | null;
 }
 
-/** One bar hallmark's çarpan while the sheet is being edited. Nullable for `ScrapRateDraft`'s reason. */
+/** One bar hallmark's three figures while the sheet is being edited. Nullable for `ScrapRateDraft`'s reason. */
 interface BarRateDraft {
   readonly purity: Karat;
+  buyFineness: number | null;
+  sellFineness: number | null;
   pureFineness: number | null;
 }
 
@@ -115,15 +152,34 @@ interface FineRateDraft {
   gramPrice: number | null;
 }
 
-/**
- * The form model. An object around the arrays rather than the arrays themselves, because the server keys
- * its field errors `scrapRates[0].buyFineness` and {@link submitToApi} walks that path from the root.
+/*
+ * One model per section, each an object around its array rather than the array itself: the server keys a
+ * field error `scrapRates[0].buyFineness`, and {@link submitToApi} walks that path from the form's root.
  */
-interface BoardSheet {
+interface ScrapSection {
   scrapRates: ScrapRateDraft[];
+}
+interface CoinSection {
   coinRates: CoinRateDraft[];
+}
+interface BarSection {
   barRates: BarRateDraft[];
+}
+interface FineSection {
   fineRates: FineRateDraft[];
+}
+
+/**
+ * A section's edit buffer: re-seeded when <i>its own</i> slice of the server answer changes, and only then.
+ *
+ * <p>Each card saves on its own, and a save reloads the whole answer. Keyed on the slice's content rather
+ * than its identity, the buffer of a card that was not saved sees an equal slice and keeps whatever is
+ * being typed into it — a reload would otherwise wipe the other three cards' unsaved edits. Seeds are
+ * cloned, so the answer a reload restores from is never the one being typed into.</p>
+ */
+function sectionBuffer<T>(seed: () => T): WritableSignal<T> {
+  const source = computed(seed, { equal: (a, b) => JSON.stringify(a) === JSON.stringify(b) });
+  return linkedSignal({ source, computation: (value) => structuredClone(value) });
 }
 
 /** What a hallmark's row shows beside its boxes. */
@@ -152,6 +208,13 @@ interface FineRateRow {
   /** The market's newest figure for this pair at any age, or `null` when it has never quoted one. */
   readonly feedGramPrice: number | null;
   readonly feedAsOf: string | null;
+  /**
+   * Where that figure was read, in words: the provider, the feed's own symbol and what the symbol
+   * quotes — or how it was derived when the feed quotes no such pair. `null` with no figure.
+   */
+  readonly feedSource: string | null;
+  /** The feed has not moved this pair for longer than a day — the figure is history, not a quote. */
+  readonly feedStale: boolean;
   /** When the shop last set its own figure, or `null` when this pair follows the feed. */
   readonly setAt: string | null;
   /**
@@ -162,26 +225,31 @@ interface FineRateRow {
 }
 
 /**
- * The two has altın figures this sheet's çarpanlar meet, and they are deliberately not the same one.
+ * alış ≤ hasa dönüşüm çarpanı ≤ satış — mirrors `SaveValuationSettingsCommandValidator.ForbidLoss`.
  *
- * <ul>
- *   <li><b>Price</b> — always the feed's live has altın <i>alış</i> (bid), as `ValuationService`
- *   quotes it at the counter. A shop's own has fiyatı never reaches a price: trading at the live
- *   market is the product.</li>
- *   <li><b>Has count</b> — a fiş's has total, its profit and the drawer's has value, which `Valuer`
- *   measures at the shop's own has fiyatı when it has one. It is the owner's fixed yardstick for the
- *   day, so the evening's "how much has did we turn" does not move with the market.</li>
- * </ul>
+ * <p>A buying figure over the çarpan pays for more has than the shop counts, a selling one under it takes
+ * in less: either way every trade on that row loses metal, so the sheet will not save it. The refusal
+ * lands on the figure that crossed the line, under its own box, and follows the çarpan as it is typed.</p>
+ *
+ * <p>No `message`: `ValidationMessage` resolves `validation.{kind}` at display time, so the words follow
+ * the language the reader switched to.</p>
  */
-interface RateSources {
-  /** The live quote prices are made from, or `null` while the feed is silent. */
-  readonly feed: { readonly price: string; readonly provider: string } | null;
-  /** The shop's has fiyatı the day is counted in, or `null` when that too follows the feed. */
-  readonly shop: {
-    readonly price: string;
-    /** " · 21.09.2026 19:40" for a saved figure, empty for one still being typed. */
-    readonly since: string;
-  } | null;
+function forbidLoss(
+  buy: SchemaPath<number | null>,
+  pure: SchemaPath<number | null>,
+  sell: SchemaPath<number | null>,
+): void {
+  validate(buy, ({ value, valueOf }) => {
+    const b = value();
+    const p = valueOf(pure);
+    return b !== null && p !== null && b > p ? { kind: 'buyOverPure' } : undefined;
+  });
+
+  validate(sell, ({ value, valueOf }) => {
+    const s = value();
+    const p = valueOf(pure);
+    return s !== null && p !== null && s < p ? { kind: 'sellUnderPure' } : undefined;
+  });
 }
 
 /** The bounds a single scrap milyem carries. One function for the three, because they are one rule. */
@@ -196,6 +264,13 @@ function coinFigureRules(path: SchemaPath<number | null>): void {
   requiredWhenTouched(path);
   min(path, MIN_COIN_FIGURE);
   max(path, MAX_COIN_FIGURE);
+}
+
+/** The bounds a single bullion figure carries. One function for the three, because they are one rule. */
+function barFigureRules(path: SchemaPath<number | null>): void {
+  requiredWhenTouched(path);
+  min(path, MIN_FINENESS);
+  max(path, MAX_BAR_CONVERSION);
 }
 
 /**
@@ -226,18 +301,20 @@ function gramPriceRules(path: SchemaPath<number | null>): void {
  *   at 0,916 has written 26 milyem of profit the moment the metal crossed the counter.</li>
  *   <li><b>Sarrafiye.</b> The same three figures under the same three names, counted per piece rather
  *   than per gram — a çeyrek bought at 1,585 and counted at 1,605. One sheet with scrap because the
- *   jeweler sets them in one sitting and reads them as one board. The one rule scrap does not share:
- *   a coin's alış may not pass its satış (see `SaveValuationSettingsCommandValidator`).</li>
- *   <li><b>Külçe.</b> One figure, because a bar's two prices are published — the market quotes one at
- *   each hallmark it trades. What is left to decide is what the shop counts it as, and a stamped bar
- *   is worth more than its metal, which is why it may pass 1.</li>
+ *   jeweler sets them in one sitting and reads them as one board.</li>
+ *   <li><b>Külçe.</b> The same three figures as scrap, priced the same way — milyem × the live has
+ *   rate of the bar's metal — except that all three may pass 1: a stamped bar is worth more than its
+ *   metal, and the satış milyemi is where the shop charges for that.</li>
  *   <li><b>Has fiyatı.</b> Not a çarpan at all, and not a price either: prices always come off the
  *   live feed. It is the owner's fixed yardstick for the day — a fiş's has equivalent, its profit and
  *   the drawer's has value are counted at it; leave it empty and those follow the feed too.</li>
  * </ul>
  *
- * <p>The whole sheet saves at once, in one command. These numbers are a spread, and landing half an
- * edit leaves the shop trading on a pair nobody chose.</p>
+ * <p><b>No row may be set to lose metal:</b> alış ≤ hasa dönüşüm çarpanı ≤ satış on every row, and hurda
+ * never counted over its mark — see {@link forbidLoss}. A one-off concession belongs on the fiş.</p>
+ *
+ * <p><b>Each section saves on its own</b>, sending only its own rows — the command leaves a section it
+ * was not sent alone. A row's three figures still land together, which is the unit a spread is.</p>
  */
 @Component({
   selector: 'app-valuation-settings',
@@ -286,73 +363,133 @@ export class ValuationSettings {
   protected readonly isLoading = this.resource.isLoading;
   protected readonly isError = computed(() => this.resource.status() === 'error');
 
-  /**
-   * The edit buffer, re-seeded whenever the server answer changes — which is what makes "vazgeç" a
-   * plain `reload()`. Rows are copied rather than shared, so the answer a reload restores from is
-   * never the one being typed into.
-   */
-  private readonly sheet = linkedSignal<BoardSheet>(() => ({
-    scrapRates: (this.saved()?.scrapRates ?? []).map((rate) => ({ ...rate })),
-    coinRates: (this.saved()?.coinRates ?? []).map((rate) => ({ ...rate })),
-    barRates: (this.saved()?.barRates ?? []).map((rate) => ({ ...rate })),
-    fineRates: (this.saved()?.fineRates ?? []).map((rate) => ({
-      metal: rate.metal,
-      currency: rate.currency,
-      gramPrice: rate.gramPrice,
+  private readonly scrapSheet = sectionBuffer<ScrapSection>(() => ({
+    scrapRates: this.saved()?.scrapRates ?? [],
+  }));
+  private readonly coinSheet = sectionBuffer<CoinSection>(() => ({
+    coinRates: this.saved()?.coinRates ?? [],
+  }));
+  private readonly barSheet = sectionBuffer<BarSection>(() => ({
+    barRates: this.saved()?.barRates ?? [],
+  }));
+  // The shop's own figure only: the feed's figures ride the same rows and move by the minute, and a
+  // buffer keyed on them would re-seed — and drop an edit — every time the page reloaded.
+  private readonly fineSheet = sectionBuffer<FineSection>(() => ({
+    fineRates: (this.saved()?.fineRates ?? []).map(({ metal, currency, gramPrice }) => ({
+      metal,
+      currency,
+      gramPrice,
     })),
   }));
 
-  protected readonly sheetForm = form(
-    this.sheet,
-    (path) => {
-      // No ordering rule between the three scrap figures, deliberately — the server has none either.
-      // Buying above the hallmark to win a customer, or selling below it to clear stock, is a
-      // commercial decision the software has no business refusing; `countsOverHallmark` says so out
-      // loud instead.
+  protected readonly scrapForm = form(
+    this.scrapSheet,
+    (path) =>
       applyEach(path.scrapRates, (rate) => {
         finenessRules(rate.buyFineness);
         finenessRules(rate.sellFineness);
         finenessRules(rate.pureFineness);
-      });
+        forbidLoss(rate.buyFineness, rate.pureFineness, rate.sellFineness);
 
+        // Hurda goes to a refinery, which pays for the gold in it and not a milyem more: a çarpan over
+        // the mark books has that will never be paid for. Bars are exempt — they trade above their metal.
+        validate(rate.pureFineness, ({ value, valueOf }) => {
+          const pure = value();
+          const mark = getKaratFinenessMark(valueOf(rate.purity));
+          return pure !== null && Math.round(pure * 1000) > mark
+            ? { kind: 'pureOverHallmark', mark }
+            : undefined;
+        });
+      }),
+    {
+      submission: {
+        // Non-null by now: `submit()` marks the tree touched before reading validity, so a cleared
+        // required box is an invalid form and never reaches the action. The same holds for the next two.
+        action: (field) =>
+          this.save(field, {
+            scrapRates: this.scrapSheet().scrapRates.map((r) => ({
+              purity: r.purity,
+              buyFineness: r.buyFineness ?? 0,
+              sellFineness: r.sellFineness ?? 0,
+              pureFineness: r.pureFineness ?? 0,
+            })),
+          }),
+      },
+    },
+  );
+
+  protected readonly coinForm = form(
+    this.coinSheet,
+    (path) =>
       applyEach(path.coinRates, (rate) => {
         coinFigureRules(rate.buyPureGoldGrams);
         coinFigureRules(rate.sellPureGoldGrams);
         coinFigureRules(rate.pureGoldGrams);
-
-        // Mirrors the server's one ordering rule, which scrap does not have. Buying a piece for more
-        // has than it is sold for loses metal on every round trip of the same coin, with nothing on
-        // screen saying why the drawer keeps shrinking. The hasa dönüşüm çarpanı is deliberately
-        // unbounded against the other two: sitting above the alış is the ordinary case, and that gap
-        // is the profit.
-        //
-        // No `message` here: `ValidationMessage` resolves `validation.coinBuyOverSell` at display
-        // time, so the sentence follows the language the reader switched to rather than the one the
-        // form was built in.
-        validate(rate.buyPureGoldGrams, ({ value, valueOf }) => {
-          const buy = value();
-          const sell = valueOf(rate.sellPureGoldGrams);
-
-          return buy !== null && sell !== null && buy > sell
-            ? { kind: 'coinBuyOverSell' }
-            : undefined;
-        });
-      });
-
-      applyEach(path.barRates, (rate) => {
-        requiredWhenTouched(rate.pureFineness);
-        min(rate.pureFineness, MIN_FINENESS);
-        max(rate.pureFineness, MAX_BAR_CONVERSION);
-      });
-
-      applyEach(path.fineRates, (rate) => gramPriceRules(rate.gramPrice));
+        forbidLoss(rate.buyPureGoldGrams, rate.pureGoldGrams, rate.sellPureGoldGrams);
+      }),
+    {
+      submission: {
+        action: (field) =>
+          this.save(field, {
+            coinRates: this.coinSheet().coinRates.map((r) => ({
+              goldCoinId: r.goldCoinId,
+              code: r.code,
+              buyPureGoldGrams: r.buyPureGoldGrams ?? 0,
+              sellPureGoldGrams: r.sellPureGoldGrams ?? 0,
+              pureGoldGrams: r.pureGoldGrams ?? 0,
+            })),
+          }),
+      },
     },
-    { submission: { action: (field) => this.send(field) } },
   );
 
-  /** One row per scrap hallmark, index-aligned with `sheetForm.scrapRates`. */
+  protected readonly barForm = form(
+    this.barSheet,
+    (path) =>
+      applyEach(path.barRates, (rate) => {
+        barFigureRules(rate.buyFineness);
+        barFigureRules(rate.sellFineness);
+        barFigureRules(rate.pureFineness);
+        forbidLoss(rate.buyFineness, rate.pureFineness, rate.sellFineness);
+      }),
+    {
+      submission: {
+        action: (field) =>
+          this.save(field, {
+            barRates: this.barSheet().barRates.map((r) => ({
+              purity: r.purity,
+              buyFineness: r.buyFineness ?? 0,
+              sellFineness: r.sellFineness ?? 0,
+              pureFineness: r.pureFineness ?? 0,
+            })),
+          }),
+      },
+    },
+  );
+
+  // A has fiyatı is the one box where null goes out as null: it is what "follow the feed" means.
+  protected readonly fineForm = form(
+    this.fineSheet,
+    (path) => applyEach(path.fineRates, (rate) => gramPriceRules(rate.gramPrice)),
+    {
+      submission: {
+        // Copied field by field like the other three: the form tags each row with its own bookkeeping,
+        // and that must not ride out to the server.
+        action: (field) =>
+          this.save(field, {
+            fineRates: this.fineSheet().fineRates.map(({ metal, currency, gramPrice }) => ({
+              metal,
+              currency,
+              gramPrice,
+            })),
+          }),
+      },
+    },
+  );
+
+  /** One row per scrap hallmark, index-aligned with `scrapForm.scrapRates`. */
   protected readonly scrapRows = computed<HallmarkRow[]>(() =>
-    this.sheet().scrapRates.map((draft) => ({
+    this.scrapSheet().scrapRates.map((draft) => ({
       purity: draft.purity,
       name: getKaratLabel(draft.purity),
     })),
@@ -360,7 +497,7 @@ export class ValuationSettings {
 
   /**
    * The feed's live has altın gram rate — the bid, which is what `ValuationService` prices from — for
-   * the "which figure is in force" box and the price preview under each coin.
+   * the price preview under each coin.
    *
    * <p>Its own read rather than a shared one: `LookupData` owns what a session loads once, and a rate
    * is the opposite of that. It quotes in the tenant's own currency, so a shop keeping its books in
@@ -381,47 +518,7 @@ export class ValuationSettings {
   private readonly quoted = valueOr(this.quote, null);
 
   /**
-   * Which has altın figure prices the counter and which one counts the day's has, in words the info
-   * box prints — see {@link RateSources}.
-   *
-   * <p>`undefined` while the feed is still being asked, so the box never flashes "the feed is silent"
-   * on a page that has simply not heard back yet. The shop half reads the edit buffer, so it follows a
-   * has fiyatı as it is typed.</p>
-   */
-  protected readonly rateSources = computed<RateSources | undefined>(() => {
-    if (this.quote.isLoading()) return undefined;
-
-    const currency = this.lookup.preferredCurrency();
-    const quoted = this.quoted();
-    const isGold = (rate: { metal: FineMetal; currency: DisplayCurrency }) =>
-      rate.metal === FineMetal.Gold && rate.currency === currency;
-
-    const feed =
-      quoted?.gramRate != null && quoted.gramRate > 0
-        ? {
-            price: formatMoney(quoted.gramRate, this.locale, currency),
-            provider: quoted.provider ? this.t(`rateProvider.${quoted.provider}`) : '',
-          }
-        : null;
-
-    const typed = this.sheet().fineRates.find(isGold)?.gramPrice ?? null;
-    const saved = this.saved()?.fineRates.find(isGold);
-    // Only a saved figure has a date; one still being typed counts nothing yet.
-    const setAt = saved?.gramPrice === typed ? saved?.setAt : null;
-
-    const shop =
-      typed !== null && typed > 0
-        ? {
-            price: formatMoney(typed, this.locale, currency),
-            since: setAt ? ` · ${formatDate(setAt, 'dd.MM.yyyy HH:mm', this.locale)}` : '',
-          }
-        : null;
-
-    return { feed, shop };
-  });
-
-  /**
-   * One row per coin, index-aligned with `sheetForm.coinRates`.
+   * One row per coin, index-aligned with `coinForm.coinRates`.
    *
    * <p>The price preview reads the edit buffer rather than the server's answer, so it follows the
    * figure being typed instead of the one last saved — which is the whole point of showing it: the
@@ -436,7 +533,7 @@ export class ValuationSettings {
     const price = (figure: number | null): string | null =>
       rate !== null && figure !== null ? formatMoney(figure * rate, this.locale, currency) : null;
 
-    return this.sheet().coinRates.map((draft) => ({
+    return this.coinSheet().coinRates.map((draft) => ({
       id: draft.goldCoinId,
       name: this.t(`goldCoin.${draft.code}`),
       buyPrice: price(draft.buyPureGoldGrams),
@@ -444,16 +541,16 @@ export class ValuationSettings {
     }));
   });
 
-  /** One row per bar hallmark, index-aligned with `sheetForm.barRates`. */
+  /** One row per bar hallmark, index-aligned with `barForm.barRates`. */
   protected readonly barRows = computed<HallmarkRow[]>(() =>
-    this.sheet().barRates.map((draft) => ({
+    this.barSheet().barRates.map((draft) => ({
       purity: draft.purity,
       name: getKaratLabel(draft.purity),
     })),
   );
 
   /**
-   * One row per metal-and-money pair, index-aligned with `sheetForm.fineRates`.
+   * One row per metal-and-money pair, index-aligned with `fineForm.fineRates`.
    *
    * <p>The feed's own figures come off the server answer rather than the edit buffer: they are not the
    * shop's to change, and a drift measured against a number the jeweler had just retyped would measure
@@ -462,7 +559,7 @@ export class ValuationSettings {
   protected readonly fineRateRows = computed<FineRateRow[]>(() => {
     const server = this.saved()?.fineRates ?? [];
 
-    return this.sheet().fineRates.map((draft, index) => {
+    return this.fineSheet().fineRates.map((draft, index) => {
       const answer = server[index];
       const feedGramPrice = answer?.feedGramPrice ?? null;
 
@@ -472,6 +569,10 @@ export class ValuationSettings {
         id: `${draft.metal}-${draft.currency}`,
         feedGramPrice,
         feedAsOf: answer?.feedAsOf ?? null,
+        feedSource:
+          feedGramPrice === null ? null : this.feedSource(answer?.feedProvider, answer?.feedSymbol),
+        feedStale:
+          answer?.feedAsOf != null && Date.now() - Date.parse(answer.feedAsOf) > STALE_FEED_MS,
         setAt: answer?.setAt ?? null,
         deviation:
           draft.gramPrice === null ? null : deviationPercent(feedGramPrice, draft.gramPrice),
@@ -480,39 +581,34 @@ export class ValuationSettings {
   });
 
   /**
-   * Hallmarks whose hasa dönüşüm çarpanı counts more gold than the mark contains.
+   * "Harem Altın · GUMUSD ÷ EURUSD — …": which feed, which of its symbols, and what that symbol quotes.
    *
-   * <p><b>A warning, never a block.</b> An assay can genuinely read a point over the mark, and the
-   * server refuses nothing but a fineness outside 0–1. What the shop must not be is silent about it:
-   * the çarpan is what a fiş's profit and the drawer's has total are made of, so counting 22K at
-   * 0,930 writes 14 milyem of profit on every gram bought and puts gold in the drawer total that no
-   * refinery will ever pay for.</p>
-   *
-   * <p><b>Scrap only.</b> A bar over its hallmark is the ordinary case — the premium the market pays
-   * for a certified piece — so warning about it would cry wolf on the one section where the figure is
-   * meant to sit above the mark.</p>
-   *
-   * <p>Buying or selling over the mark needs no warning either: those are prices, and the fiş already
-   * shows what they cost against the çarpan.</p>
-   *
-   * <p>Live off the edit buffer, so it appears while the figure is being typed rather than after a
-   * save.</p>
+   * <p>A symbol this screen has no sentence for still prints as itself rather than disappearing: an
+   * unexplained name is more use to a jeweler asking "where did this number come from" than silence.</p>
    */
-  protected readonly countsOverHallmark = computed(() =>
-    this.sheet()
-      .scrapRates.filter(
-        (rate) =>
-          rate.pureFineness !== null &&
-          Math.round(rate.pureFineness * 1000) > getKaratFinenessMark(rate.purity),
-      )
-      .map((rate) => getKaratLabel(rate.purity))
-      .join(', '),
-  );
+  private feedSource(
+    provider: Provider | null | undefined,
+    symbol: string | null | undefined,
+  ): string {
+    const from = provider ? this.t(`rateProvider.${provider}`) : '';
+    if (!symbol) {
+      // Rows written before the column existed carry no symbol. Saying so is the honest answer to
+      // "where did this come from" — the provider alone reads as though it were the whole story.
+      const unknown = this.t('valuationSettings.feedSymbol.unrecorded');
+      return from ? `${from} / ${unknown}` : unknown;
+    }
+
+    const known = KNOWN_FEED_SYMBOLS.has(symbol);
+    const what = known
+      ? this.t(`valuationSettings.feedSymbol.${symbol.replace('/', '_')}`)
+      : this.t('valuationSettings.feedSymbol.other', { symbol });
+
+    return from ? `${from} / ${what}` : what;
+  }
 
   /** Clears one pair's has fiyatı, which is how the shop hands it back to the feed. */
   protected clearFineRate(index: number): void {
-    this.sheet.update((sheet) => ({
-      ...sheet,
+    this.fineSheet.update((sheet) => ({
       fineRates: sheet.fineRates.map((rate, at) =>
         at === index ? { ...rate, gramPrice: null } : rate,
       ),
@@ -520,46 +616,18 @@ export class ValuationSettings {
   }
 
   /**
-   * Sends the sheet as it stands.
+   * Saves one section: its own rows, and empty lists for the other three, which the command leaves alone.
    *
    * <p>`submitToApi` rather than a bare call: the server names the row and the field it refused
-   * (`scrapRates[3].pureFineness`), and this is what puts that message under the box that has to
-   * change instead of flattening eleven rows into one toast.</p>
+   * (`scrapRates[3].pureFineness`), and this is what puts that message under the box that has to change
+   * instead of flattening the section into one toast.</p>
    */
-  private async send(field: FieldTree<BoardSheet>) {
-    const sheet = this.sheet();
-
-    // Non-null by the time the action runs on everything but a has fiyatı: `submit()` marks the tree
-    // touched before reading validity, so a cleared required box is an invalid form and never reaches
-    // here. A has fiyatı is the exception on purpose — null is what it means.
-    const scrapRates = sheet.scrapRates.map((draft) => ({
-      purity: draft.purity,
-      buyFineness: draft.buyFineness ?? 0,
-      sellFineness: draft.sellFineness ?? 0,
-      pureFineness: draft.pureFineness ?? 0,
-    }));
-
-    const coinRates = sheet.coinRates.map((draft) => ({
-      goldCoinId: draft.goldCoinId,
-      code: draft.code,
-      buyPureGoldGrams: draft.buyPureGoldGrams ?? 0,
-      sellPureGoldGrams: draft.sellPureGoldGrams ?? 0,
-      pureGoldGrams: draft.pureGoldGrams ?? 0,
-    }));
-
-    const barRates = sheet.barRates.map((draft) => ({
-      purity: draft.purity,
-      pureFineness: draft.pureFineness ?? 0,
-    }));
-
-    const fineRates = sheet.fineRates.map((draft) => ({
-      metal: draft.metal,
-      currency: draft.currency,
-      gramPrice: draft.gramPrice,
-    }));
-
+  private async save<T>(field: FieldTree<T>, part: Partial<SaveValuationSettingsCommand>) {
     const failure = await submitToApi(field, (options) =>
-      this.api.saveValuationSettings({ scrapRates, coinRates, barRates, fineRates }, options),
+      this.api.saveValuationSettings(
+        { scrapRates: [], coinRates: [], barRates: [], fineRates: [], ...part },
+        options,
+      ),
     );
     if (failure) return failure;
 
@@ -568,12 +636,7 @@ export class ValuationSettings {
     return undefined;
   }
 
-  /**
-   * Throws the edits away and asks the server again.
-   *
-   * <p>One method for "vazgeç" and for the load error's retry: the buffer is a `linkedSignal` off the
-   * resource, so re-fetching is what restores it.</p>
-   */
+  /** Asks the server again — after a save, and for the load error's retry. */
   protected reload(): void {
     this.resource.reload();
   }

@@ -15,6 +15,8 @@ public sealed class TenantBarRateConfiguration : IEntityTypeConfiguration<Tenant
         // precision(6,4): a fineness coefficient, sharing TenantScrapRate.PureFineness's scale because
         // it is the same kind of figure read off the same board. A third scale would be a rounding
         // difference between what the shop counts a gram of bar as and what it counts a gram of hurda as.
+        builder.Property(r => r.BuyFineness).HasPrecision(6, 4);
+        builder.Property(r => r.SellFineness).HasPrecision(6, 4);
         builder.Property(r => r.PureFineness).HasPrecision(6, 4);
 
         // NOTE: no standalone TenantId index. EntityIndexConventions skips it when a non-filtered
