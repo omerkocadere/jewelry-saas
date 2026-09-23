@@ -2,7 +2,13 @@ import { formatNumber } from '@angular/common';
 import { computed, inject, Injectable, LOCALE_ID, type Signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { GoldCoinsService } from '@core/api/gold-coins/gold-coins.service';
-import type { GoldCoinDto, Karat, SettlementUnit, ValuableKind } from '@core/api/models';
+import type {
+  GoldCoinDto,
+  Karat,
+  SettlementUnit,
+  ValuableKind,
+  VaultSummaryDto,
+} from '@core/api/models';
 import { injectT } from '@core/i18n';
 import {
   type CurrencyUnit,
@@ -114,6 +120,27 @@ export function defaultPurity(kind: ValuableKind): Karat {
 }
 
 /**
+ * Every valuable of one kind a screen may offer, in the order a jeweler's own board lists them.
+ *
+ * <p>Coins come from the caller — `GoldCoinCatalog.selectableCoins`, never every coin: a coin the shop
+ * has switched off must still name an old drawer row, but offering it would book a new one nobody
+ * quotes. They are sorted by the catalog's display order, which is the order the trade says them in —
+ * çeyrek, yarım, tam — rather than the order their ids happen to be in.</p>
+ */
+export function valuablesOf(kind: ValuableKind, coins: readonly GoldCoinDto[]): ValuableRef[] {
+  switch (kind) {
+    case 'Cash':
+      return CASH_CURRENCIES.map((currency) => valuableRefOf(kind, { currency }));
+    case 'GoldCoin':
+      return [...coins]
+        .sort((a, b) => a.displayOrder - b.displayOrder)
+        .map((coin) => valuableRefOf(kind, { goldCoinId: coin.id }));
+    default:
+      return purityOptionsFor(kind).map((purity) => valuableRefOf(kind, { purity }));
+  }
+}
+
+/**
  * Which valuable — the kind plus the one discriminator that kind needs.
  *
  * Mirrors `Domain/Valuables/ValuableRef.cs`, and is `ValuableRefDto` without `assetKey`: the
@@ -155,6 +182,44 @@ export function isSameValuable(a: ValuableRef, b: ValuableRef): boolean {
 export interface ValuableStock {
   /** On hand, in the kind's own unit — money, grams or pieces. Zero when there is none. */
   quantityOf(ref: ValuableRef): number;
+}
+
+/**
+ * What a drawer's own balance says it holds, before anything on screen is counted against it.
+ *
+ * <p>The one reading of `VaultSummaryDto.holdings` both the counter and the drawer dialogs start from:
+ * the POS takes the basket off it, a withdrawal takes its list off it.</p>
+ */
+export function holdingsOf(vault: VaultSummaryDto | null): ValuableStock {
+  return {
+    quantityOf: (ref) =>
+      vault?.holdings.find((row) => isSameValuable(row.asset, ref))?.quantity ?? 0,
+  };
+}
+
+/**
+ * A valuable entered from the palette, and what it asks of the list it feeds.
+ *
+ * <p>`replace: false` adds {@link quantity} to whatever line this valuable already has — a coin tapped
+ * again is one more coin. `replace: true` makes the line exactly {@link quantity} — a weight or an
+ * amount is typed whole, and typing 5 g over a line of 3 g means "5 g", not "8 g".</p>
+ */
+export interface ValuableEntry {
+  readonly ref: ValuableRef;
+  readonly quantity: number;
+  readonly replace: boolean;
+}
+
+/**
+ * What one unit of each valuable is quoted at, in the money the screen is written in.
+ *
+ * <p>An interface for {@link ValuableStock}'s reason: `shared/` keeps no opinion about where a price
+ * comes from. The POS counter answers it from its price board; the drawer dialogs price nothing and
+ * pass none.</p>
+ */
+export interface ValuablePrices {
+  /** One unit's price, or null while nothing quotes it — never zero, which would be a real price. */
+  priceOf(ref: ValuableRef): number | null;
 }
 
 /**

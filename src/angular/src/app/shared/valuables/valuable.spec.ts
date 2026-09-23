@@ -1,6 +1,6 @@
 import type { DisplayCurrency, SettlementUnit, ValuableKind } from '@core/api/models';
 import { describe, expect, it } from 'vitest';
-import { defaultPurity, isPricedAtPar, purityOptionsFor } from './valuable';
+import { defaultPurity, isPricedAtPar, purityOptionsFor, valuablesOf } from './valuable';
 
 /**
  * The two rules a screen must not decide for itself: which karat a kind opens on, and when money has
@@ -59,5 +59,52 @@ describe('isPricedAtPar', () => {
     expect(par('TRY', 'TRY', 'ScrapGold')).toBe(false);
     expect(par('TRY', 'TRY', 'GoldCoin')).toBe(false);
     expect(par('PureGoldGram', 'TRY', 'Cash')).toBe(false);
+  });
+});
+
+describe('valuablesOf', () => {
+  const coins = [
+    {
+      id: 7,
+      code: 'YARIM_YENI',
+      gramWeight: 3.5,
+      fineness: 0.916,
+      pureGoldGrams: 3.2,
+      displayOrder: 2,
+      isActive: true,
+    },
+    {
+      id: 3,
+      code: 'CEYREK_YENI',
+      gramWeight: 1.75,
+      fineness: 0.916,
+      pureGoldGrams: 1.6,
+      displayOrder: 1,
+      isActive: true,
+    },
+  ];
+
+  it('offers every coin it is handed, in the catalog display order', () => {
+    // The tray reads like the jeweler's own board: çeyrek before yarım, whatever order the ids are in.
+    expect(valuablesOf('GoldCoin', coins).map((ref) => ref.goldCoinId)).toEqual([3, 7]);
+  });
+
+  it('offers a bar at the three hallmarks a bar exists at, and nothing else', () => {
+    expect(valuablesOf('GoldBar', coins).map((ref) => ref.purity)).toEqual(['14K', '22K', '24K']);
+  });
+
+  it('offers only the money a drawer can take in', () => {
+    expect(valuablesOf('Cash', coins).map((ref) => ref.currency)).toEqual(['TRY', 'USD', 'EUR']);
+  });
+
+  it('names each valuable by exactly the one detail its kind carries', () => {
+    const [scrap] = valuablesOf('ScrapGold', coins);
+
+    expect(scrap).toEqual({
+      kind: 'ScrapGold',
+      currency: null,
+      purity: scrap.purity,
+      goldCoinId: null,
+    });
   });
 });

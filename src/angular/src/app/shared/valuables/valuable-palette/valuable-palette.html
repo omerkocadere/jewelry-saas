@@ -1,0 +1,90 @@
+<!-- Three across on a phone — a fourth truncates "Yeni Beşibirlik" — and more as the tray widens. -->
+<div class="grid grid-cols-3 gap-2 @lg:grid-cols-4 @xl:grid-cols-5 @3xl:grid-cols-6">
+  @for (tile of views(); track tile.key) {
+    <!-- The badge sits on the tile's corner, outside it, so it never covers the name: inside a
+         105 px tile it hid the end of "Yeni Çeyrek". It is the button's sibling because the button
+         clips its own content for the ripple. -->
+    <div class="relative">
+      <button
+        pButton
+        type="button"
+        severity="secondary"
+        [outlined]="false"
+        [disabled]="tile.disabled"
+        class="relative flex h-full min-h-20 w-full flex-col items-center justify-center gap-0.5 px-1 py-2"
+        [attr.data-valuable]="tile.key"
+        [attr.aria-label]="tile.name"
+        [attr.aria-pressed]="selected() === null ? null : tile.marked"
+        (click)="picked.emit(tile.ref)"
+      >
+        <!-- A tile with something on the list wears the primary edge, so what is already in the
+             basket reads off the tray at a glance even where the badge is only a tick. Its own layer,
+             not the button's border: PrimeNG animates that border through its hover, press and focus
+             states, and the tile the thumb had just tapped showed no edge for as long as the press
+             lasted — exactly the moment the edge is there to confirm. -->
+        @if (tile.marked) {
+          <span
+            class="border-accent-primary pointer-events-none absolute inset-0 rounded-[inherit] border-2"
+            aria-hidden="true"
+          ></span>
+        }
+        <span class="line-clamp-2 w-full text-center text-base leading-tight font-semibold">
+          {{ tile.title }}
+        </span>
+        @if (tile.price; as price) {
+          <span class="w-full truncate text-center text-sm tabular-nums">{{ price }}</span>
+        }
+        <!-- The count beside the drawer's own icon — "Kasada ne var" wears it too — rather than the
+             word: "Kasada 14 adet" did not fit a third of 375 px and was cut to "Kasada 1…", losing
+             the one figure the line was there for. The words are in the tile's accessible name. -->
+        @if (tile.onHand; as onHand) {
+          <span
+            class="text-muted-color flex w-full items-center justify-center gap-1 text-sm tabular-nums"
+          >
+            <i class="pi pi-inbox shrink-0 text-xs" aria-hidden="true"></i>
+            <span class="truncate">{{ onHand }}</span>
+          </span>
+        }
+      </button>
+
+      @if (tile.added) {
+        <!-- Keyed on its own count so it re-enters — and bumps — on every tap. What it says is in
+             the tile's accessible name. -->
+        @for (count of [tile.added]; track count) {
+          <span
+            animate.enter="palette-bump"
+            class="bg-primary text-primary-contrast pointer-events-none absolute -top-2 -right-2 flex h-6 min-w-6 items-center justify-center rounded-full px-1.5 text-sm font-semibold tabular-nums shadow"
+            aria-hidden="true"
+          >
+            @if (tile.badge; as badge) {
+              {{ badge }}
+            } @else {
+              <i class="pi pi-check text-xs"></i>
+            }
+          </span>
+        }
+      }
+    </div>
+  }
+</div>
+
+@if (hiddenCount() > 0) {
+  <button
+    pButton
+    type="button"
+    severity="secondary"
+    [text]="true"
+    size="small"
+    class="mt-1 self-start"
+    (click)="showHidden.set(!showHidden())"
+  >
+    <i [class]="showHidden() ? 'pi pi-chevron-up' : 'pi pi-chevron-down'" aria-hidden="true"></i>
+    <span>
+      {{
+        showHidden()
+          ? t('valuable.palette.hiddenHide')
+          : t('valuable.palette.hiddenShow', { count: hiddenCount() })
+      }}
+    </span>
+  </button>
+}
