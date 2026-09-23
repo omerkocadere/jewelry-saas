@@ -1,13 +1,15 @@
 <p-card>
-  <div class="flex flex-col gap-3">
+  <div class="flex flex-col gap-4">
     <div class="flex items-baseline justify-between gap-3">
-      <h2 class="text-lg font-semibold">{{ t('assets.inVault') }}</h2>
+      <h2 class="text-base font-semibold">
+        {{ t('assets.inVault') }}<app-explain key="assets.help.vaultRows" />
+      </h2>
       <!-- One line per register the drawers hold. The heading carries no label, so gold alone told a
            silver shop it held "0,000 has" and a cash-only drawer the same. -->
       @if (registers().length > 0) {
         <span class="shrink-0 text-right">
           @for (register of registers(); track register.unitKey) {
-            <span class="text-color block text-lg font-semibold tabular-nums">
+            <span class="block text-base font-semibold tabular-nums">
               {{ register.value | fineGram }} {{ t(register.unitKey) }}
             </span>
           }
@@ -18,14 +20,10 @@
     @if (isEmpty()) {
       <app-empty-state [message]="t('assets.noVault')" />
     } @else {
-      <!-- The metal, in each valuable's own unit with its fine content beside it. -->
       @if (held().length > 0) {
-        <ul class="flex flex-col gap-2">
-          @for (row of held(); track row.key) {
-            <ng-container
-              [ngTemplateOutlet]="assetRow"
-              [ngTemplateOutletContext]="{ $implicit: row }"
-            />
+        <ul class="flex flex-col gap-4">
+          @for (holding of held(); track holding.key) {
+            <li><app-holding-row [holding]="holding" /></li>
           }
         </ul>
       }
@@ -33,57 +31,16 @@
       <!-- Metal that left one drawer and has not been accepted into the next. Absent entirely on the
            ordinary day, which is most of them. -->
       @if (inTransit().length > 0) {
-        <div class="border-surface flex flex-col gap-2 border-t pt-3">
+        <div class="border-surface flex flex-col gap-4 border-t pt-4">
           <h3 class="text-muted-color text-sm font-medium">{{ t('assets.inTransit') }}</h3>
 
-          <ul class="flex flex-col gap-2">
-            @for (row of inTransit(); track row.key) {
-              <ng-container
-                [ngTemplateOutlet]="assetRow"
-                [ngTemplateOutletContext]="{ $implicit: row }"
-              />
+          <ul class="flex flex-col gap-4">
+            @for (holding of inTransit(); track holding.key) {
+              <li><app-holding-row [holding]="holding" /></li>
             }
           </ul>
-        </div>
-      }
-
-      <!-- Money, on its own and one line per currency. Never in the list above and never summed with
-           itself across currencies: lira and dollars share no scale either. -->
-      @if (vault().cash.length > 0) {
-        <div class="border-surface flex flex-col gap-2 border-t pt-3">
-          @for (row of vault().cash; track row.currency) {
-            <div class="flex items-baseline justify-between gap-3">
-              <span class="flex min-w-0 items-center gap-2 text-sm">
-                <i class="pi pi-money-bill text-tender-cash shrink-0" aria-hidden="true"></i>
-                <span class="truncate">{{ t('settlementUnit.' + row.currency) }}</span>
-              </span>
-              <span class="shrink-0 text-sm font-medium tabular-nums">
-                {{ row.amount | settlement: row.currency }}
-              </span>
-            </div>
-          }
         </div>
       }
     }
   </div>
 </p-card>
-
-<!-- One line, drawn for a drawer row and for an envelope alike: they differ by a glyph, and a second
-     copy is how one of them quietly stops printing its fine figure. -->
-<ng-template #assetRow let-row>
-  <li class="flex items-start justify-between gap-3">
-    <span class="flex min-w-0 items-center gap-2">
-      <i class="pi {{ row.icon }} {{ row.tone }} shrink-0" aria-hidden="true"></i>
-      <span class="min-w-0">
-        <span class="block truncate text-sm">{{ row.label }}</span>
-        <span class="text-muted-color block text-sm tabular-nums">{{ row.quantity }}</span>
-      </span>
-    </span>
-
-    <span class="shrink-0 text-sm font-medium tabular-nums">
-      @if (row.fine) {
-        {{ row.fine.value | fineGram }} {{ t(row.fine.unitKey) }}
-      }
-    </span>
-  </li>
-</ng-template>

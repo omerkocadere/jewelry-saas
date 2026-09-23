@@ -262,6 +262,11 @@ the request's `ValuationBoard` exactly as this screen's own rows do (`VaultHoldi
 PRICING-MODES.md). It used to stand on the catalog's çarpan and the plain ayar milyem instead, so a shop
 that had set either read two different figures for one drawer on two screens.
 
+Its drawer rows are **one per valuable, not one per drawer** (`AssetFold.MetalRows` groups by
+`ValuableRef` before dropping noughts): which drawer holds what is the Kasa screen's question, and a çeyrek
+in two drawers used to print as two "Çeyrek" rows. The drawers' cash is not a drawer row at all — the
+screen states it once, on its money card beside the bank.
+
 Which makes the shelf half a cost, so unlike the Kasa screen that endpoint is **not** open to every role:
 it goes through `ProductConfidentiality`, and a caller without `CanSeeProductCost` reads the drawers whole
 and the shelves as counts and grams with no has on them — nor on the total that contains them. The Kasa

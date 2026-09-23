@@ -1,6 +1,5 @@
 using KuyumSmart.Application.BankAccounts.Common;
 using KuyumSmart.Application.Vaults.Common;
-using KuyumSmart.Domain.Common;
 using KuyumSmart.Domain.Products;
 using KuyumSmart.Domain.Valuables;
 using KuyumSmart.Domain.Vaults;
@@ -132,9 +131,7 @@ internal static class AssetFold
         ValuationBoard board
     )
     {
-        // A row that reached zero is kept in the table so the history stays addressable; it is not
-        // worth a line on a screen listing what the shop holds.
-        var held = balances.Where(b => b.Quantity != 0m).Select(b => (b.Asset, b.Quantity));
+        var held = balances.Select(b => (b.Asset, b.Quantity));
 
         var cash = Cash(drawers);
 
@@ -185,10 +182,17 @@ internal static class AssetFold
                 )),
         ];
 
-    /// <summary>Metal rows, in the order a drawer card lists them.</summary>
+    /// <summary>Metal rows, one per valuable, in the order a drawer card lists them.</summary>
     /// <remarks>
-    /// Cash never becomes a row: it is money, and a screen that printed it in a list beside gram
-    /// figures would be inviting the one addition this whole contract refuses.
+    /// <para>Cash never becomes a row: it is money, and a screen that printed it in a list beside gram
+    /// figures would be inviting the one addition this whole contract refuses.</para>
+    ///
+    /// <para><b>One row per valuable, not per drawer.</b> A balance is a drawer's row, and the same çeyrek
+    /// in two drawers printed as "Çeyrek · 14 adet" over "Çeyrek · 5 adet" — two coins, as far as anyone
+    /// reading it could tell. Which drawer holds what is the Kasa screen's question; this one asks what
+    /// the shop holds. Folded before the nought filter, so a valuable is listed by what it adds up to.
+    /// A balance that reached nought is kept in the table so the history stays addressable; it is not
+    /// worth a line on a screen listing what the shop holds.</para>
     /// </remarks>
     private static List<VaultAssetRowDto> MetalRows(
         IEnumerable<(ValuableRef Asset, decimal Quantity)> holdings,
@@ -197,6 +201,9 @@ internal static class AssetFold
         [
             .. holdings
                 .Where(h => h.Asset.Kind != ValuableKind.Cash)
+                .GroupBy(h => h.Asset)
+                .Select(g => (Asset: g.Key, Quantity: g.Sum(h => h.Quantity)))
+                .Where(h => h.Quantity != 0m)
                 .Select(h => new VaultAssetRowDto(
                     ValuableRefDto.From(h.Asset),
                     h.Quantity,

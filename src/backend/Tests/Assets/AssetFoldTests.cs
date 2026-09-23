@@ -149,6 +149,33 @@ public class AssetFoldTests
         Assert.Equal(5m, Assert.Single(assets.Vault.InTransit).Quantity);
     }
 
+    [Fact]
+    public void OneValuableInTwoDrawers_IsOneRow()
+    {
+        // The screen answers "what does the shop hold", not "what does each drawer hold" — that is the
+        // Kasa screen. A row per balance printed "Çeyrek · 14 adet" and "Çeyrek · 5 adet" one above the
+        // other, which reads as two different coins and leaves the owner adding them in their head.
+        var ceyrek = ValuableRef.Coin(CeyrekId);
+
+        var assets = AssetFold.Of(
+            null,
+            [Balance(ceyrek, 14m, vaultId: 1), Balance(ceyrek, 5m, vaultId: 2)],
+            [],
+            [],
+            [],
+            Board,
+            [],
+            [],
+            0
+        );
+
+        var row = Assert.Single(assets.Vault.Rows);
+
+        Assert.Equal(19m, row.Quantity);
+        Assert.Equal(30.590m, row.FineGoldGrams);
+        Assert.Equal(assets.Vault.FineGoldGrams, row.FineGoldGrams);
+    }
+
     // ── What it refuses to add ────────────────────────────────────────────────
 
     [Fact]
