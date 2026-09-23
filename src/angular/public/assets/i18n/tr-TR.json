@@ -1825,6 +1825,7 @@
   "sale.scanError.draft": "{{code}} taslak — önce satışa açman gerekiyor",
   "sale.scanError.archived": "{{code}} arşivlenmiş — önce yeniden aktif et",
   "sale.scanError.binned": "{{code}} çöp kutusunda — önce geri al",
+  "sale.scanError.pickVault": "{{code}} {{store}} mağazasında — önce o mağazanın bir kasasını seç",
   "sale.scanError.wrongStore": "{{code}} bu kasanın mağazasında değil — {{store}} mağazasında",
   "sale.scanFailed": "{{code}} okunamadı, tekrar deneyin",
   "sale.scanPlaceholder": "Barkod okut veya ürün kodu yaz",

@@ -478,10 +478,16 @@ nor un-sell one (`Product.Form.SaleStateNotEditable`), and a sold card's state i
 **The product screen's sell dialog is a one-line fiş.** "Nakit Sat" sends `CompleteSaleDocumentCommand`
 with the piece and one cash tender in the shop's currency, through a drawer in the piece's store, so
 the fiş settles in full. Anything else — card, havale, trade-in, debt — goes to the till: "Satış
-Ekranında Devam Et" opens `/pos?scan=<code>`, which the till feeds through its own scanner once its
-drawer list has loaded, so every refusal a swept barcode gets applies, and then removes from the URL
-with `replaceUrl`. Any screen handing a piece to the till uses that parameter rather than adding a
-basket line itself.
+Ekranında Devam Et" opens `/pos?scan=<code>`, which the till reads through the same lookup a swept
+barcode takes once its drawer list has loaded, so every refusal a scan gets applies, and then removes
+from the URL with `replaceUrl`. Any screen handing a piece to the till uses that parameter rather than
+adding a basket line itself.
+
+**A piece can name the till's drawer** (`SaleDraft.drawerFor`). A piece sells only through a drawer in
+its own store, so a till with no drawer chosen — an admin across two branches opens on none — takes
+that store's default (`defaultDrawerId` over its drawers). A handed-over piece may also move an *empty*
+till from another store's drawer, as the quick sale offers only the piece's store. A scanned piece never
+moves a chosen drawer: the seller is at that counter, and a piece from elsewhere is `wrongStore`.
 
 **The cost travels only on the question, never on a refusal.** `PriceRuling.Limit` carries the line
 that bound — quotable, because the counter could compute it — and is null whenever that line was the

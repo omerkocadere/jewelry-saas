@@ -1825,6 +1825,7 @@
   "sale.scanError.draft": "{{code}} ist noch ein Entwurf — vor dem Verkauf freigeben",
   "sale.scanError.archived": "{{code}} ist archiviert — vor dem Verkauf wieder aktivieren",
   "sale.scanError.binned": "{{code}} liegt im Papierkorb — vor dem Verkauf wiederherstellen",
+  "sale.scanError.pickVault": "{{code}} liegt in {{store}} — wähle zuerst eine Kasse dieser Filiale",
   "sale.scanError.wrongStore": "{{code}} gehört nicht zur Filiale dieser Kasse — es liegt in {{store}}",
   "sale.scanFailed": "{{code}} konnte nicht abgefragt werden — bitte erneut versuchen",
   "sale.scanPlaceholder": "Barcode scannen oder Produktcode eingeben",

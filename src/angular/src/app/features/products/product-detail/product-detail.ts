@@ -488,9 +488,10 @@ export class ProductDetail {
   }
 
   /**
-   * Rings the piece up at the till, as if its barcode had been swept there. The code rides in the
-   * URL rather than a shared store, so the till is the one that looks it up and judges it — sold,
-   * wrong branch, already in the basket — through the same path a reader takes.
+   * Rings the piece up at the till. The code rides in the URL rather than a shared store, so the till
+   * is the one that looks it up and judges it — sold, already in the basket — through the path a
+   * reader takes, and opens an empty till on a drawer of the piece's own store, as the quick sale
+   * does (`SaleDraft.drawerFor`).
    *
    * No `visible.set(false)` first, for the reason {@link goHome} gives.
    */

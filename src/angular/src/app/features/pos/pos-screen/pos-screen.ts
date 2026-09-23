@@ -472,11 +472,10 @@ export class PosScreen {
    * buttons, and a piece read into the basket behind an open dialog is a line the seller never saw
    * arrive — the same failure `product-detail` records at length.</p>
    *
-   * <p><b>And silenced until there is a drawer to sell from.</b> A trigger pulled while the vault
-   * list is still in flight used to be accepted: the lookup ran, and {@link rejectionReason} then
-   * compared the piece against `activeVault()?.storeId`, which is `undefined` — so every scan came
-   * back "başka mağazada", naming the branch the piece is actually in. A till with no drawer cannot
-   * answer a scan at all, and saying nothing is better than saying something false.</p>
+   * <p><b>And silenced until the drawer list has landed.</b> Every piece is judged against the drawers
+   * this seller can sell through — {@link SaleDraft.drawerFor} — and before the list arrives there
+   * are none, so a piece would be refused for a reason that is not true. A list that has landed with
+   * no drawer chosen is different: the piece's own store names one, and the scan goes ahead.</p>
    */
   protected readonly scanner = injectScanner({
     enabled: computed(() => this.gate() === 'ready' && !this.anyDialogOpen()),
@@ -484,18 +483,22 @@ export class PosScreen {
   });
 
   /**
-   * A code handed over by another screen — product detail's "fiş keserek sat" — bound from `?scan=`
-   * by `withComponentInputBinding()`. It is read exactly as a swept barcode is, through
-   * {@link addProduct}, so every refusal a reader gets (sold, wrong branch, already basketed) applies.
+   * A code handed over by another screen — product detail's "satış ekranında devam et" — bound from
+   * `?scan=` by `withComponentInputBinding()`. It goes through {@link addProduct} like a swept
+   * barcode, so every refusal a reader gets (sold, already basketed) applies; the one difference is
+   * that it may move an empty till to the piece's store, see {@link SaleDraft.drawerFor}.
    */
   readonly scan = input<string>();
 
   /**
-   * Feeds {@link scan} to the scanner once the till can answer it, then drops it from the URL.
+   * Hands {@link scan} to {@link addProduct} once the till can answer it, then drops it from the URL.
    *
-   * <p><b>Waits for the drawer list</b>, for the reason {@link scanner} is silenced until then:
-   * {@link rejectionKey} compares the piece's store against the active drawer's, and before the list
-   * lands that is `undefined` and every piece reads as "başka mağazada".</p>
+   * <p><b>Waits for the drawer list</b>, for the reason {@link scanner} is silenced until then.</p>
+   *
+   * <p><b>Not through the scanner's queue.</b> The queue can only say "scanned" or "typed", and a
+   * handed-over piece is neither: it names the piece rather than the counter, which is what lets it
+   * move an empty till to the right store. It arrives once, as the screen opens, so there is no sweep
+   * for it to be queued behind.</p>
    *
    * <p><b>Removed with `replaceUrl`</b>, so a refresh or a Back into this screen does not basket the
    * piece a second time — the parameter is an instruction, not a place.</p>
@@ -505,7 +508,7 @@ export class PosScreen {
     if (!code || this.gate() !== 'ready') return;
 
     untracked(() => {
-      this.scanner.submit(code);
+      void this.addProduct(code, 'handedOver');
       void this.router.navigate([], {
         queryParams: { scan: null },
         queryParamsHandling: 'merge',
@@ -565,8 +568,12 @@ export class PosScreen {
    * than being dropped. Imperative rather than an `rxResource` for the same reason the transfer
    * dialog gives: there is no current value of X here — the result is folded into the basket or
    * turned into a toast and forgotten, and a resource cannot be awaited.</p>
+   *
+   * <p><b>The piece can name the drawer.</b> A till with none chosen takes the piece's own store's,
+   * and a handed-over piece may move an empty till there — written only once the piece is in, so a
+   * refused one leaves the drawer as it was. The rule is {@link SaleDraft.drawerFor}'s.</p>
    */
-  private async addProduct(code: string, source: ScanSource): Promise<void> {
+  private async addProduct(code: string, source: ScanSource | 'handedOver'): Promise<void> {
     try {
       // Suppressed: every failure below is reported here. Without it a 404 on an unknown code hits
       // the seller twice — the interceptor's toast, then this one.
@@ -574,7 +581,11 @@ export class PosScreen {
         this.productsApi.scanProduct(code, undefined, suppressErrors()),
       );
 
-      const rejection = this.rejectionKey(product);
+      const drawer = this.draft.drawerFor(
+        product.storeId,
+        source === 'handedOver' ? 'handedOver' : 'scanned',
+      );
+      const rejection = this.rejectionKey(product, drawer);
       if (rejection !== null) {
         // Named, not a bare refusal: with a reader in hand you are looking at the tray, not the
         // screen, and a line rewritten in place says nothing about which piece bounced. The branch
@@ -607,6 +618,11 @@ export class PosScreen {
         return;
       }
 
+      // Non-null: `rejectionKey` refuses a piece no drawer can take. On an ordinary scan this writes
+      // back the drawer already chosen; it changes only when the piece named one. Not remembered —
+      // the memory is for a drawer picked by hand.
+      this.draft.vaultId.set(drawer!.id);
+
       // Cleared here and nowhere else: the piece is in the basket, so the code has been answered.
       if (source === 'typed') this.typedCode.set('');
     } catch (error) {
@@ -631,14 +647,21 @@ export class PosScreen {
    * never say what it is. The seller was told "satışa uygun değil" and left holding a piece with
    * nothing to act on, while each of those states has a different one-step answer. The state was
    * known right here and thrown away; {@link UNSELLABLE_KEY} is where it goes instead.</p>
+   *
+   * <p><b>"Wrong store" only when there is a store to be wrong about.</b> It used to compare the
+   * piece against `activeVault()?.storeId`, which is `undefined` on a till with no drawer chosen — an
+   * admin's till across two branches opens that way — so every piece was "bu kasanın mağazasında
+   * değil", naming the very store it belonged to. No drawer the piece can name is its own refusal,
+   * and it says what to do.</p>
    */
-  private rejectionKey(product: ProductDto): string | null {
+  private rejectionKey(product: ProductDto, drawer: VaultSummaryDto | null): string | null {
     // By product id, not by code: the same piece is reachable through three different codes.
     if (this.draft.hasProduct(product.id)) return 'sale.scanError.duplicate';
     if (product.state !== 'Active') return UNSELLABLE_KEY[product.state];
+    if (drawer === null) return 'sale.scanError.pickVault';
     // The tenant filter does not narrow to a store, so a seller could otherwise basket stock from
     // a branch they have never set foot in.
-    if (product.storeId !== this.activeVault()?.storeId) return 'sale.scanError.wrongStore';
+    if (product.storeId !== drawer.storeId) return 'sale.scanError.wrongStore';
 
     return null;
   }

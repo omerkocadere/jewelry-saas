@@ -195,12 +195,12 @@ describe('fineGramsOf', () => {
  * answer, and never taken away from them once they have picked one themselves.
  */
 describe('SaleDraft vault selection', () => {
-  const vault = (id: number, isStoreDefault = false): VaultSummaryDto => ({
+  const vault = (id: number, isStoreDefault = false, storeId = 1): VaultSummaryDto => ({
     id,
     name: `Vault ${id}`,
     code: null,
     kind: 'Drawer',
-    storeId: 1,
+    storeId,
     storeName: 'Store',
     isActive: true,
     isStoreDefault,
@@ -259,6 +259,115 @@ describe('SaleDraft vault selection', () => {
     vaults.set([vault(1, true), vault(3)]);
 
     expect(basket.vaultId()).toBe(1);
+  });
+});
+
+/**
+ * Which drawer a piece is sold through. A piece sells only through a drawer in its own store — the
+ * server refuses the rest — so an admin whose till opened on no drawer at all was told "bu kasanın
+ * mağazasında değil" about every piece they scanned or handed over from product detail.
+ */
+describe('SaleDraft drawerFor', () => {
+  const vault = (id: number, storeId: number, isStoreDefault = false): VaultSummaryDto => ({
+    id,
+    name: `Vault ${id}`,
+    code: null,
+    kind: 'Drawer',
+    storeId,
+    storeName: `Store ${storeId}`,
+    isActive: true,
+    isStoreDefault,
+    holdings: [],
+    totalPureGold: 0,
+    isTotalPureGoldComplete: true,
+    totalPureSilver: 0,
+    isTotalPureSilverComplete: true,
+    rates: [],
+    lastMovementAt: null,
+  });
+
+  // An admin across two branches: Avcılar (2) has its kasa and a side drawer, Kuyumcukent (1) its kasa.
+  const AVCILAR_KASA = vault(18, 2, true);
+  const AVCILAR_SIDE = vault(17, 2);
+  const KUYUMCUKENT_KASA = vault(19, 1, true);
+  const acrossTwoStores = () => [AVCILAR_KASA, AVCILAR_SIDE, KUYUMCUKENT_KASA];
+
+  const draftOver = (vaults: () => VaultSummaryDto[], remembered: number | null = null) =>
+    new SaleDraft(signal<DisplayCurrency>('TRY').asReadonly(), vaults, () => remembered);
+
+  const cash: DraftTender = {
+    tenderKind: 'Cash',
+    currency: 'TRY',
+    purity: null,
+    goldCoinId: null,
+    quantity: 100,
+    basis: 'PerUnit',
+    price: 1,
+    card: null,
+    settlementVaultId: null,
+    bankAccountLabel: null,
+    description: null,
+    label: 'Nakit',
+  };
+
+  it('names the piece’s own store kasa when the till has no drawer yet', () => {
+    const basket = draftOver(acrossTwoStores);
+    expect(basket.vaultId()).toBeNull();
+
+    expect(basket.drawerFor(1, 'scanned')?.id).toBe(KUYUMCUKENT_KASA.id);
+    expect(basket.drawerFor(1, 'handedOver')?.id).toBe(KUYUMCUKENT_KASA.id);
+  });
+
+  it('asks and never chooses — the till moves only when the caller writes it', () => {
+    const basket = draftOver(acrossTwoStores);
+
+    basket.drawerFor(1, 'handedOver');
+
+    expect(basket.vaultId()).toBeNull();
+  });
+
+  it('keeps the chosen drawer for a piece from its own store, kasa or not', () => {
+    const basket = draftOver(acrossTwoStores);
+    basket.vaultId.set(AVCILAR_SIDE.id);
+
+    expect(basket.drawerFor(2, 'scanned')?.id).toBe(AVCILAR_SIDE.id);
+    expect(basket.drawerFor(2, 'handedOver')?.id).toBe(AVCILAR_SIDE.id);
+  });
+
+  it('never moves a chosen drawer for a scanned piece from another store', () => {
+    // The seller is standing at that counter; a piece recorded elsewhere is the refusal, not a cue.
+    const basket = draftOver(acrossTwoStores);
+    basket.vaultId.set(AVCILAR_KASA.id);
+
+    expect(basket.drawerFor(1, 'scanned')?.id).toBe(AVCILAR_KASA.id);
+  });
+
+  it('moves an empty till to a handed-over piece’s store', () => {
+    // "Satış ekranında devam et" names the piece, not the counter — as the quick sale does.
+    const basket = draftOver(acrossTwoStores);
+    basket.vaultId.set(AVCILAR_KASA.id);
+
+    expect(basket.drawerFor(1, 'handedOver')?.id).toBe(KUYUMCUKENT_KASA.id);
+  });
+
+  it('keeps the drawer once the basket holds anything, handed over or not', () => {
+    const basket = draftOver(acrossTwoStores);
+    basket.vaultId.set(AVCILAR_KASA.id);
+    basket.addTender(cash);
+
+    expect(basket.drawerFor(1, 'handedOver')?.id).toBe(AVCILAR_KASA.id);
+  });
+
+  it('names none when the piece’s store gives no single answer', () => {
+    const vaults = () => [KUYUMCUKENT_KASA, AVCILAR_KASA, vault(30, 3), vault(31, 3)];
+
+    expect(draftOver(vaults).drawerFor(3, 'scanned')).toBeNull();
+    // The drawer this counter last sold from, when it is one of that store's.
+    expect(draftOver(vaults, 31).drawerFor(3, 'scanned')?.id).toBe(31);
+  });
+
+  it('names none when no drawer of the piece’s store is on the list', () => {
+    expect(draftOver(acrossTwoStores).drawerFor(9, 'handedOver')).toBeNull();
   });
 });
 

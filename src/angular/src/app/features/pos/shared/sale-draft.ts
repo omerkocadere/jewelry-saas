@@ -79,6 +79,9 @@ export interface DraftTender extends SaleTenderInput {
   readonly bankAccountLabel: string | null;
 }
 
+/** How a piece reached the till: scanned or typed there, or handed over by product detail. */
+export type PieceArrival = 'scanned' | 'handedOver';
+
 /**
  * The basket, while the seller is still filling it.
  *
@@ -150,8 +153,8 @@ export class SaleDraft {
    */
   constructor(
     currency: Signal<DisplayCurrency>,
-    vaults: () => readonly VaultSummaryDto[],
-    remembered: () => number | null = () => null,
+    private readonly vaults: () => readonly VaultSummaryDto[],
+    private readonly remembered: () => number | null = () => null,
   ) {
     this.currency = currency;
 
@@ -162,6 +165,42 @@ export class SaleDraft {
           ? previous.value
           : defaultDrawerId(list, remembered()),
     });
+  }
+
+  /**
+   * The drawer a piece from `storeId` would be sold through, or null when none can be named. Asks
+   * only — the caller writes {@link vaultId} once the piece is actually in the basket.
+   *
+   * <p><b>A till with no drawer takes the piece's store.</b> A piece sells only through a drawer in
+   * its own store — the server refuses the rest — so that store is not a guess, it is the only answer
+   * there is; {@link defaultDrawerId} over that store's drawers alone picks within it. This is the
+   * admin across two branches, whose till opens on no drawer: every piece they scanned used to come
+   * back "bu kasanın mağazasında değil", naming the very store it was about to be sold from.</p>
+   *
+   * <p><b>A chosen drawer stays for a scanned piece.</b> The seller is standing at that counter, and
+   * a piece recorded in another store is the refusal, not a cue to ring the sale up somewhere
+   * else.</p>
+   *
+   * <p><b>A handed-over piece may move an empty till.</b> Product detail's "satış ekranında devam et"
+   * names the piece, not the counter — the quick sale it continues offers only the piece's own store's
+   * drawers. Only while the basket is empty: anything already on it was agreed against the drawer on
+   * screen.</p>
+   */
+  drawerFor(storeId: number, arrival: PieceArrival): VaultSummaryDto | null {
+    const list = this.vaults();
+    const chosen = list.find((v) => v.id === this.vaultId()) ?? null;
+
+    if (
+      chosen !== null &&
+      (chosen.storeId === storeId || arrival === 'scanned' || !this.isEmpty())
+    ) {
+      return chosen;
+    }
+
+    const inStore = list.filter((v) => v.storeId === storeId);
+    const id = defaultDrawerId(inStore, this.remembered());
+
+    return inStore.find((v) => v.id === id) ?? chosen;
   }
 
   readonly items = signal<DraftItem[]>([]);
