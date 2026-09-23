@@ -1,3 +1,4 @@
+using KuyumSmart.Application.Common.Extensions;
 using KuyumSmart.Domain.Products;
 using KuyumSmart.Domain.Valuables;
 
@@ -28,7 +29,7 @@ namespace KuyumSmart.Application.Valuables.Common;
 /// two copies of the scoping rule — and the copy is how the rule came to be wrong in both. Scoped, so
 /// a fiş that quotes a line and then values the document reads each table once.</para>
 /// </remarks>
-public sealed class TenantRateSheet(IApplicationDbContext context, ICurrentUser currentUser)
+public sealed class TenantRateSheet(IApplicationDbContext context, ICurrentUser currentUser, TimeProvider timeProvider)
 {
     private Dictionary<Karat, TenantScrapRate>? _scrap;
     private Dictionary<Karat, TenantBarRate>? _bars;
@@ -69,8 +70,8 @@ public sealed class TenantRateSheet(IApplicationDbContext context, ICurrentUser 
             : [];
 
     /// <summary>
-    /// The tenant's own has fiyatları by metal and currency. A pair with no row is simply absent, and
-    /// that pair then reads the feed.
+    /// The tenant's own has fiyatları for today, by metal and currency. A pair with no figure for today
+    /// is simply absent, and that pair then reads the feed.
     /// </summary>
     /// <remarks>
     /// <b>Read here rather than beside the feed</b> because the question is the same one every other
@@ -84,7 +85,8 @@ public sealed class TenantRateSheet(IApplicationDbContext context, ICurrentUser 
         _fine ??= currentUser.TenantId is { } tenantId
             ? await context
                 .TenantFineRates.AsNoTracking()
-                .Where(rate => rate.TenantId == tenantId)
+                // Today's figure only: yesterday's row is read as no row — see TenantFineRate.Day.
+                .Where(rate => rate.TenantId == tenantId && rate.Day == timeProvider.GetShopToday())
                 .ToDictionaryAsync(rate => (rate.Metal, rate.Currency), cancellationToken)
             : [];
 }

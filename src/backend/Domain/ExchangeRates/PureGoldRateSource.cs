@@ -20,7 +20,7 @@ public enum PureGoldRateSource
     Entered = 2,
 
     /// <summary>
-    /// The shop's own has fiyatı, set by its owner and in force until they change or clear it.
+    /// The shop's own has fiyatı, set by its owner for the day — in force on that shop day only.
     /// </summary>
     /// <remarks>
     /// <para><b>Beats the feed, where <see cref="Entered"/> only fills its silence</b> — and the

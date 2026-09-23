@@ -2921,6 +2921,9 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                     b.Property<int>("Currency")
                         .HasColumnType("int");
 
+                    b.Property<DateOnly>("Day")
+                        .HasColumnType("date");
+
                     b.Property<decimal>("GramPrice")
                         .HasPrecision(18, 4)
                         .HasColumnType("decimal(18,4)");

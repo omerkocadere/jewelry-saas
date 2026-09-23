@@ -1,3 +1,4 @@
+using KuyumSmart.Application.Common.Extensions;
 using KuyumSmart.Application.Common.Interfaces;
 using KuyumSmart.Application.Common.Interfaces.Authentication;
 using KuyumSmart.Application.Valuables.Common;
@@ -213,7 +214,7 @@ public class ValuerTests(SqlServerFixture fixture)
 
         var feed = new StubExchangeRateService(gramRate: null, silverGramRate: HasGumusTry);
         var rates = new FineGramRates(feed);
-        var valuer = new Valuer(new TenantRateSheet(db, user), StubGoldCoinCatalog.Holding(coin), rates);
+        var valuer = new Valuer(new TenantRateSheet(db, user, TimeProvider.System), StubGoldCoinCatalog.Holding(coin), rates);
 
         await valuer.BoardAsync(CancellationToken.None);
 
@@ -241,7 +242,7 @@ public class ValuerTests(SqlServerFixture fixture)
         // What the counter typed, declared before anything reads — the obligation BoardAsync names.
         rates.Declare(DisplayCurrency.TRY, TypedHasAltin);
 
-        return new Valuer(new TenantRateSheet(db, user), catalog, rates);
+        return new Valuer(new TenantRateSheet(db, user, TimeProvider.System), catalog, rates);
     }
 
     /// <summary>This shop's own has fiyatı for one register, in lira. Replaced, not added to.</summary>
@@ -261,6 +262,8 @@ public class ValuerTests(SqlServerFixture fixture)
                 Metal = metal,
                 Currency = DisplayCurrency.TRY,
                 GramPrice = gramPrice,
+                // A figure counts only on the day it is for — see TenantFineRate.Day.
+                Day = TimeProvider.System.GetShopToday(),
             }
         );
 

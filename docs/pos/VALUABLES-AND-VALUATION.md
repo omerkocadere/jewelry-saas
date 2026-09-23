@@ -508,49 +508,55 @@ turnover does not move with the market. The sarrafiye price preview reads the fe
 
 ## The shop's own has price
 
-`TenantFineRate` is what the shop says a gram of fine metal costs, per metal and per currency, **and it
-outranks the feed.** Set it and every screen and every fiş values money against it; clear the row and the
-pair goes back to the market. That is the whole mechanism: there is no flag and no second endpoint —
-`GramPrice` arriving as `null` deletes the row, because an absent row already means "read the feed".
+`TenantFineRate` is **günün has fiyatı**: the figure the owner sets in the morning, per metal and per
+currency — "bugün has 7.000". Two rules, both the owner's (2026-09):
 
-**Why a shop figure beats a live quote where a counter-typed one never may.** Three sources can answer,
-and `PureGoldRateSource` names them in order of authority:
+- **It never prices anything.** Alış and satış always come off the live feed (`ValuationService`); the
+  shop trades at the Harem rate, which is the product.
+- **It counts the day's has.** A fiş's has equivalent, its profit and the drawer's has value are measured
+  at it (`Valuer`), so the evening's "how much has did we turn" does not move with the market.
+
+**It is for one day.** `TenantFineRate.Day` is the shop day the figure was set for, and
+`TenantRateSheet.FineRatesAsync` reads only today's rows (`TimeProviderExtensions.GetShopToday` — Turkey's
+clock, not UTC, so the day turns at midnight at the counter). Yesterday's row is read as no row: the pair
+measures has at the feed until the owner sets the new day's figure. No sweep deletes it, and every save
+that writes a figure stamps today, so re-entering yesterday's number is still today's figure. Without the
+rule a forgotten figure counted today's has at yesterday's price — an 11.050 ₺ sale booked as 1,842 g
+where today's rate says 1,625 — with nothing on the counter saying so. Migration `ShopFineRateDay` dated
+every existing row on the day it was last set, which retired them all at once.
+
+`GramPrice` arriving as `null` deletes the row — an absent row already means "the feed".
+
+**Where it sits among the sources.** `PureGoldRateSource` names three, in order of authority for the has
+count:
 
 | Source | Who | When it wins |
 | --- | --- | --- |
-| `Shop` | the owner, on Değerleme Ayarları | always, until they change or clear it |
-| `Feed` | the provider | whenever no shop row covers the pair |
+| `Shop` | the owner, on Değerleme Ayarları | on the day it was set for |
+| `Feed` | the provider | whenever no figure for today covers the pair |
 | `Entered` | whoever is at the counter, on one fiş | in the feed's silence, and nowhere else |
 
 A seller typing a rate is working around an outage; letting that overwrite a live quote would put the
-document's profit in the hands of whoever happened to be at the till. An owner setting the shop's has
-fiyatı is declaring policy, exactly as they declare a çarpan — the trade quotes its own board in the
-morning and works off it all day, and a shop doing that is not mistaken about the market but pricing
-against its own.
+document's profit in the hands of whoever happened to be at the till. An owner setting the day's has
+fiyatı is declaring policy, exactly as they declare a çarpan.
 
 **Composed in one place.** `FineGramRates` answers what the market said, or what the counter typed in its
 silence, and knows nothing of the shop's row; `Valuer` lays the shop's board over it, where the shop's
-çarpanları are already composed. Folding the override into `FineGramRates` would have put a database read
-inside the class that answers for the feed, and given the shop's configuration two homes.
+çarpanları are already composed.
 
 **Both registers, through one door.** `IExchangeRateService.GetMetalGramRateAsync` answers for has altın
-and has gümüş alike, so `FineGramRates` covers both. Silver used to be read straight off the feed beside
-it, which meant neither a typed figure nor a shop figure could ever reach a silver fiş — and a silver
-document rung up during an outage could never report what it earned. A shop that sets its own figures is
-independent of the feed entirely, which is the practical reason this table exists.
+and has gümüş alike, so `FineGramRates` covers both, and a shop that sets its own figures can still count
+has during a feed outage.
 
-**What it costs, and how the model pays for it.** A figure that wins over the market can go stale in a way
-a quote cannot. There is no expiry, because an expiry is a chore every morning for a shop that wanted to
-set a number once. Instead the staleness is made visible:
+**What the settings screen shows beside it:** the date it was set; the market's own newest figure,
+however old (`GetLastKnownMetalGramRateAsync`), with the feed symbol it was read from and a note when it
+has stopped moving; and the drift as a percentage once it passes `DEVIATION_WARNING_PERCENT`.
+`PureGoldRateBounds.IsPlausible` refuses a slipped digit on save, measured against that same last known
+figure.
 
-- the row is dated (`LastModified ?? Created`), and that date rides beside the figure wherever it is
-  printed — the Kasa card marks a shop rate as the shop's rather than letting it read as a quote;
-- the settings screen shows the market's own newest figure next to it, however old
-  (`GetLastKnownMetalGramRateAsync` — the door that answers at any age), and prints the drift as a
-  percentage once it passes `DEVIATION_WARNING_PERCENT`;
-- `PureGoldRateBounds.IsPlausible` refuses a slipped digit on save, measured against that same last known
-  figure. It matters more here than on a fiş: a fiş's typed rate values one document, while a shop figure
-  stays in force and misprices every document until somebody notices.
+**Bullion's default is the hallmark (2026-09, the owner's decision).** A bar with no row buys, sells and
+counts at its stamp — 0,995 for 24K — which is the "nothing set, no margin" rule scrap follows, even
+though it sells a 24K bar under the market's own bar ask. A shop that trades bars sets its satış milyemi.
 
 ---
 

@@ -3,27 +3,20 @@ using KuyumSmart.Domain.ExchangeRates;
 namespace KuyumSmart.Domain.Valuables;
 
 /// <summary>
-/// The shop's own has fiyatı — what it says a gram of fine metal is worth, in force until it says
-/// otherwise.
+/// The shop's own has fiyatı for one day — what it says a gram of fine metal is worth today.
 /// </summary>
 /// <remarks>
-/// <para><b>The trade's own practice, and the one figure on the board that is a price.</b> A kuyumcu
-/// quotes "bugün has 7.000" in the morning and works off it all day; the feed is a convenience, not the
-/// authority they trade against. A row here wins over the feed for its metal and currency — see
-/// <see cref="PureGoldRateSource.Shop"/> for why that beats the counter-typed rate, which only fills
-/// the feed's silence.</para>
+/// <para><b>The trade's own practice.</b> A kuyumcu says "bugün has 7.000" in the morning, and the day's
+/// has turnover is measured against that figure. It never prices anything — the counter always buys
+/// and sells at the live feed — but a fiş's has equivalent, its profit and the drawer's has value are
+/// counted at it, so the evening's "how much has did we turn" does not move with the market.</para>
 ///
-/// <para><b>What it buys is a shop that never stops computing.</b> Without it a silent feed leaves
-/// every fiş's profit "hesaplanmadı", and there is no way at all to type a has gümüş rate — so a silver
-/// fiş rung up during an outage could never report what it earned. A shop that has set its own figures
-/// is independent of the feed entirely.</para>
-///
-/// <para><b>What it costs is that it can go stale, and the model answers that rather than preventing
-/// it.</b> An expiry would mean a chore every morning for a shop that only wanted to set a figure once.
-/// So instead: the row is dated (<see cref="BaseAuditableEntity{T}.LastModified"/>, and who set it),
-/// every screen printing a rate from this source prints that date beside it, the settings screen shows
-/// the feed's own figure next to it for comparison, and clearing the row is one action. A figure that
-/// says how old it is cannot mislead the way an undated constant does.</para>
+/// <para><b>In force on <see cref="Day"/> only.</b> A figure left over from yesterday would count today's
+/// has at yesterday's price — an 11.050 ₺ sale booked as 1,842 g where today's rate says 1,625 — with
+/// nothing on the counter saying so. So a row counts only on the shop day it was set for (see
+/// <c>TimeProviderExtensions.GetShopToday</c>); the next morning it simply stops counting and the has
+/// is measured at the feed until the owner sets the new day's figure. No sweep deletes it: an
+/// out-of-date row is read as no row, which is the whole of the rule.</para>
 ///
 /// <para><b>Per metal and per currency, because a rate is a fact about exactly one pair.</b> A dollar
 /// tender inside a lira fiş converts at the dollar's own has rate, and has gümüş is a different number
@@ -47,4 +40,10 @@ public class TenantFineRate : BaseAuditableEntity<int>, ITenantEntity
     /// be zero is a row that should not exist, and clearing it is how the shop goes back to the feed.
     /// </summary>
     public decimal GramPrice { get; set; }
+
+    /// <summary>
+    /// The shop day this figure is for. Set to today on every save that writes a figure, so re-entering
+    /// yesterday's number is still a figure for today.
+    /// </summary>
+    public DateOnly Day { get; set; }
 }

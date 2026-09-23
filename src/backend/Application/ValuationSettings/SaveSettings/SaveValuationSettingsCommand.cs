@@ -1,3 +1,4 @@
+using KuyumSmart.Application.Common.Extensions;
 using KuyumSmart.Application.Valuables.Common;
 using KuyumSmart.Application.ValuationSettings.Common;
 using KuyumSmart.Domain.Products;
@@ -51,7 +52,11 @@ public sealed record SaveValuationSettingsCommand(
     IReadOnlyList<FineRateInput> FineRates
 ) : ICommand, ITenantScoped;
 
-internal sealed class SaveValuationSettingsCommandHandler(IApplicationDbContext context, ICurrentUser currentUser)
+internal sealed class SaveValuationSettingsCommandHandler(
+    IApplicationDbContext context,
+    ICurrentUser currentUser,
+    TimeProvider timeProvider
+)
     : ICommandHandler<SaveValuationSettingsCommand>
 {
     public async Task<Result> Handle(SaveValuationSettingsCommand request, CancellationToken cancellationToken)
@@ -206,6 +211,8 @@ internal sealed class SaveValuationSettingsCommandHandler(IApplicationDbContext 
         CancellationToken cancellationToken
     )
     {
+        var today = timeProvider.GetShopToday();
+
         var existing = await context
             .TenantFineRates.Where(rate => rate.TenantId == tenantId)
             .ToDictionaryAsync(r => (r.Metal, r.Currency), cancellationToken);
@@ -223,6 +230,9 @@ internal sealed class SaveValuationSettingsCommandHandler(IApplicationDbContext 
                 }
 
                 row.GramPrice = dto.GramPrice!.Value;
+                // Always stamped, value changed or not: re-entering yesterday's number this morning is
+                // still today's figure, and without this it would stay yesterday's and count for nothing.
+                row.Day = today;
                 continue;
             }
 
@@ -235,6 +245,7 @@ internal sealed class SaveValuationSettingsCommandHandler(IApplicationDbContext 
                     Metal = dto.Metal,
                     Currency = dto.Currency,
                     GramPrice = dto.GramPrice!.Value,
+                    Day = today,
                 }
             );
         }

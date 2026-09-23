@@ -77,7 +77,7 @@ public class CompleteSaleMixedKindsTests(SqlServerFixture fixture)
             feed,
             new VaultPosting(db),
             rates,
-            new Valuer(new TenantRateSheet(db, user), catalog, rates),
+            new Valuer(new TenantRateSheet(db, user, TimeProvider.System), catalog, rates),
             new FixedTimeProvider(new DateTimeOffset(2026, 9, 16, 12, 0, 0, TimeSpan.Zero)),
             NullLogger<CompleteSaleDocumentCommandHandler>.Instance
         );

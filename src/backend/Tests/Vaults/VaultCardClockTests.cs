@@ -41,7 +41,7 @@ public class VaultCardClockTests(SqlServerFixture fixture)
 
             var feed = new StubExchangeRateService(gramRate: 7_000m);
             var rates = new FineGramRates(feed);
-            var valuer = new Valuer(new TenantRateSheet(db, user), StubGoldCoinCatalog.Empty, rates);
+            var valuer = new Valuer(new TenantRateSheet(db, user, TimeProvider.System), StubGoldCoinCatalog.Empty, rates);
 
             var vaults = await db.Vaults.AsNoTracking().Where(v => v.Id == kasaId || v.Id == depoId).ToListAsync();
 

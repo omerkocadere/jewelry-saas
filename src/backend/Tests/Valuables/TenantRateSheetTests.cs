@@ -75,7 +75,7 @@ public class TenantRateSheetTests(SqlServerFixture fixture)
 
         var platformAdmin = FakeCurrentUser.SuperAdmin();
         await using var db = fixture.CreateContext(platformAdmin);
-        var sheet = new TenantRateSheet(db, platformAdmin);
+        var sheet = new TenantRateSheet(db, platformAdmin, TimeProvider.System);
 
         Assert.Empty(await sheet.ScrapAsync(CancellationToken.None));
         Assert.Empty(await sheet.CoinsAsync(CancellationToken.None));
@@ -208,7 +208,7 @@ public class TenantRateSheetTests(SqlServerFixture fixture)
     {
         var handler = new GetValuationSettingsQueryHandler(
             db,
-            new TenantRateSheet(db, user),
+            new TenantRateSheet(db, user, TimeProvider.System),
             new StubExchangeRateService(HasAltinTry)
         );
 
@@ -218,7 +218,7 @@ public class TenantRateSheetTests(SqlServerFixture fixture)
     }
 
     private static Task<Result> SaveScrapAsync(IApplicationDbContext db, ICurrentUser user, decimal pureFineness) =>
-        new SaveValuationSettingsCommandHandler(db, user).Handle(
+        new SaveValuationSettingsCommandHandler(db, user, TimeProvider.System).Handle(
             new SaveValuationSettingsCommand(
                 [new ScrapRateDto(Purity, OurBuyFineness, Purity.GetFineness(), pureFineness)],
                 [],
@@ -232,7 +232,7 @@ public class TenantRateSheetTests(SqlServerFixture fixture)
     {
         var coinId = await CoinIdAsync();
 
-        return await new SaveValuationSettingsCommandHandler(db, user).Handle(
+        return await new SaveValuationSettingsCommandHandler(db, user, TimeProvider.System).Handle(
             new SaveValuationSettingsCommand(
                 [],
                 [new CoinRateDto(coinId, CoinCode, pureGoldGrams, pureGoldGrams, pureGoldGrams)],
@@ -247,7 +247,7 @@ public class TenantRateSheetTests(SqlServerFixture fixture)
     {
         await using var db = fixture.CreateContext(user);
 
-        return (await new TenantRateSheet(db, user).ScrapAsync(CancellationToken.None))[Purity].PureFineness;
+        return (await new TenantRateSheet(db, user, TimeProvider.System).ScrapAsync(CancellationToken.None))[Purity].PureFineness;
     }
 
     private async Task<decimal> BoardFinenessAsync(ICurrentUser user)
@@ -256,7 +256,7 @@ public class TenantRateSheetTests(SqlServerFixture fixture)
 
         var feed = new StubExchangeRateService(HasAltinTry);
         var valuer = new Valuer(
-            new TenantRateSheet(db, user),
+            new TenantRateSheet(db, user, TimeProvider.System),
             StubGoldCoinCatalog.Empty,
             new FineGramRates(feed)
         );
@@ -270,7 +270,7 @@ public class TenantRateSheetTests(SqlServerFixture fixture)
         await using var db = fixture.CreateContext(user);
 
         var valuation = new ValuationService(
-            new TenantRateSheet(db, user),
+            new TenantRateSheet(db, user, TimeProvider.System),
             new StubExchangeRateService(HasAltinTry),
             StubGoldCoinCatalog.Empty
         );

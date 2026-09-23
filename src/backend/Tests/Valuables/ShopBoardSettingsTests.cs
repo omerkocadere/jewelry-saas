@@ -1,3 +1,4 @@
+using KuyumSmart.Application.Common.Extensions;
 using FluentValidation.TestHelper;
 using KuyumSmart.Application.Common.Interfaces;
 using KuyumSmart.Application.Common.Interfaces.Authentication;
@@ -177,6 +178,59 @@ public class ShopBoardSettingsTests(SqlServerFixture fixture)
     }
 
     /// <summary>
+    /// <b>A has fiyatı is for one day.</b> Yesterday's figure counts for nothing today: the pair reads the
+    /// feed, and the screen shows it empty, ready for today's figure.
+    /// </summary>
+    [RequiresDockerFact]
+    public async Task YesterdaysHasFiyati_NoLongerCounts()
+    {
+        await ClearAsync();
+        await SetDollarFigureAsync(195m, TimeProvider.System.GetShopToday().AddDays(-1));
+
+        var row = (await SheetAsync()).FineRates.Single(r =>
+            r.Metal == FineMetal.Gold && r.Currency == DisplayCurrency.USD
+        );
+
+        Assert.Null(row.GramPrice);
+        Assert.Null(row.SetAt);
+    }
+
+    /// <summary>
+    /// Typing yesterday's number again this morning is today's figure — the save stamps the day even
+    /// when the price itself did not change, or the row would stay yesterday's and count for nothing.
+    /// </summary>
+    [RequiresDockerFact]
+    public async Task ReEnteringYesterdaysFigure_MakesItTodays()
+    {
+        await ClearAsync();
+        await SetDollarFigureAsync(195m, TimeProvider.System.GetShopToday().AddDays(-1));
+
+        await SaveAsync(fineRates: [new FineRateInput(FineMetal.Gold, DisplayCurrency.USD, 195m)]);
+
+        var row = (await SheetAsync()).FineRates.Single(r =>
+            r.Metal == FineMetal.Gold && r.Currency == DisplayCurrency.USD
+        );
+        Assert.Equal(195m, row.GramPrice);
+    }
+
+    private async Task SetDollarFigureAsync(decimal gramPrice, DateOnly day)
+    {
+        await using var db = fixture.CreateContext();
+
+        db.TenantFineRates.Add(
+            new TenantFineRate
+            {
+                TenantId = Us,
+                Metal = FineMetal.Gold,
+                Currency = DisplayCurrency.USD,
+                GramPrice = gramPrice,
+                Day = day,
+            }
+        );
+        await db.SaveChangesAsync(CancellationToken.None);
+    }
+
+    /// <summary>
     /// <b>Null is the whole of "go back to the market".</b> There is no second endpoint and no flag: a
     /// cleared pair is an absent row, and an absent row reads the feed.
     /// </summary>
@@ -300,7 +354,7 @@ public class ShopBoardSettingsTests(SqlServerFixture fixture)
         var user = FakeCurrentUser.OnTenant(Us);
         await using var db = fixture.CreateContext(user);
 
-        return await new SaveValuationSettingsCommandHandler(db, user).Handle(
+        return await new SaveValuationSettingsCommandHandler(db, user, TimeProvider.System).Handle(
             Command(bars, fineRates),
             CancellationToken.None
         );
@@ -313,7 +367,7 @@ public class ShopBoardSettingsTests(SqlServerFixture fixture)
 
         var handler = new GetValuationSettingsQueryHandler(
             db,
-            new TenantRateSheet(db, user),
+            new TenantRateSheet(db, user, TimeProvider.System),
             new StubExchangeRateService(
                 gramRate: null,
                 lastKnown: FeedHasAltinUsd,

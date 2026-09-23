@@ -108,8 +108,9 @@ internal sealed class Valuer(TenantRateSheet rateSheet, IGoldCoinCatalog coinCat
             // depend on which pairs a shop happens to have configured.
             var market = await fineRates.ForAsync(metal, currency, cancellationToken);
 
-            // The shop's own has fiyatı wins outright. A row that is zero or absent is no answer at all
-            // and leaves the pair on the market, which is how clearing one returns the shop to the feed.
+            // Today's own has fiyatı wins outright — yesterday's never reaches here (TenantFineRate.Day). A
+            // row that is zero or absent is no answer at all and leaves the pair on the market, which is how
+            // clearing one, or a new day, returns the shop to the feed.
             if (shopRates.GetValueOrDefault((metal, currency)) is { GramPrice: > 0m } shop)
                 return new FineRate(shop.GramPrice, PureGoldRateSource.Shop, shop.LastModified ?? shop.Created);
 
