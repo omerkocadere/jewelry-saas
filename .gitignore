@@ -21,6 +21,9 @@ obj/
 # Claude Code local worktrees (session-scoped checkouts, never committed)
 .claude/worktrees/
 
+# Angular CLI build cache (appears wherever ng runs, e.g. the repo root via the angular-cli MCP)
+.angular/
+
 # Playwright MCP output (browser screenshots, console/page dumps from local UI checks)
 .playwright-mcp/
 
