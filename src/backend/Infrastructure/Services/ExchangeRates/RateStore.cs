@@ -92,6 +92,10 @@ public sealed class RateStore(IApplicationDbContext dbContext, TimeProvider time
     // the entity, so a column missing here throws "The required column 'X' was not present" — which
     // surfaces as every pair reading Unavailable, indistinguishable from a dead feed. Adding a column
     // to the entity means adding it here too.
+    //
+    // And to IX_ExchangeRates_Provider_CurrencyCode_QueryDate's INCLUDE (ExchangeRateConfiguration).
+    // That index must cover this query: one column short and every row costs a key lookup, which is
+    // how this read once cost ~750 ms instead of ~20 ms.
     private static readonly string Sql = $"""
         SELECT r.[Id], r.[Provider], r.[CurrencyCode], r.[BuyingPrice], r.[SellingPrice], r.[RateDate], r.[QueryDate], r.[SourceSymbol]
         FROM (VALUES {ProviderValues}) AS p([Provider])

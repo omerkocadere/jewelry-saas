@@ -36,11 +36,12 @@ public class ExchangeRateServiceTests(SqlServerFixture fixture)
         CurrencyCode code,
         decimal buy,
         DateTimeOffset queryDate,
-        DateTimeOffset? rateDate = null
+        DateTimeOffset? rateDate = null,
+        Provider provider = Provider.Harem
     ) =>
         new()
         {
-            Provider = Provider.Harem,
+            Provider = provider,
             CurrencyCode = code,
             BuyingPrice = buy,
             SellingPrice = buy + 10m,
@@ -154,6 +155,30 @@ public class ExchangeRateServiceTests(SqlServerFixture fixture)
         Assert.NotNull(result);
         Assert.Equal(4850m, result.Price);
         Assert.Equal(Now, result.AsOf);
+    }
+
+    /// <summary>
+    /// The read is asked once per provider; the newest priced row across them is the answer, whichever
+    /// feed wrote it — the same row one ORDER BY over the whole table would pick.
+    /// </summary>
+    [RequiresDockerFact]
+    public async Task LastKnown_takes_the_newest_priced_row_across_providers()
+    {
+        var service = await BuildAsync([
+            Row(CurrencyCode.HAS_ALTIN, 4800m, queryDate: Now.AddMinutes(-2)),
+            Row(CurrencyCode.HAS_ALTIN, 4900m, queryDate: Now.AddMinutes(-1), provider: Provider.Secondary),
+            // Newest of all, but unpriced — a provider answering with zero is not a reading.
+            Row(CurrencyCode.HAS_ALTIN, 0m, queryDate: Now),
+        ]);
+
+        var result = await service.GetLastKnownMetalGramRateAsync(
+            SettlementUnit.PureGoldGram,
+            DisplayCurrency.TRY,
+            default
+        );
+
+        Assert.NotNull(result);
+        Assert.Equal(4900m, result.Price);
     }
 
     [RequiresDockerFact]

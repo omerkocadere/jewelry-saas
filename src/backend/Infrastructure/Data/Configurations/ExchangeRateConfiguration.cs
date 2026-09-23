@@ -21,22 +21,18 @@ public sealed class ExchangeRateConfiguration : IEntityTypeConfiguration<Exchang
         // DS_GREMESE_YENI_HAS_satis at twenty-five — without inviting a free-text column.
         builder.Property(r => r.SourceSymbol).HasMaxLength(50);
 
-        // Standalone index for snapshot window filter (WHERE QueryDate >= cutoff).
-        // QueryDate is the third key on the composite index below, so a range predicate
-        // alone can't use that index as a seek. Included columns avoid heap lookups.
-        builder
-            .HasIndex(r => r.QueryDate)
-            .IncludeProperties(r => new
-            {
-                r.Provider,
-                r.CurrencyCode,
-                r.BuyingPrice,
-                r.SellingPrice,
-            });
-
-        // Composite covering index for ROW_NUMBER() OVER (PARTITION BY Provider, CurrencyCode ORDER BY QueryDate DESC).
-        // Column order matches PARTITION BY + ORDER BY so SQL Server uses index seek
-        // with row-goal early termination (top-N-per-partition without a full table scan).
+        // The one index this table carries, serving both of its reads: RateStore.LoadAsync's CROSS APPLY
+        // TOP (n) per (Provider, CurrencyCode), and GetLastKnownMetalGramRateAsync's TOP 1 per provider.
+        // The key is their order — the clustered Id rides along as the tiebreak — so each pair is a
+        // backward seek that stops after n rows.
+        //
+        // Covering, and it has to be: every column either read touches is here. It used to share the
+        // table with (QueryDate) and (CurrencyCode, QueryDate); with RateDate and SourceSymbol left out
+        // of this one, the optimizer costed the Provider-less (CurrencyCode, QueryDate) index alike and
+        // took it — walking a code's whole window through a key lookup per row: 124,169 lookups and
+        // ~750 ms for 140 rows, on every snapshot reload. A second index on this table is a second plan
+        // to be chosen by mistake, and a second write on every feed tick; a new read gets this key
+        // order and a new column goes in this INCLUDE.
         builder
             .HasIndex(r => new
             {
@@ -44,19 +40,12 @@ public sealed class ExchangeRateConfiguration : IEntityTypeConfiguration<Exchang
                 r.CurrencyCode,
                 r.QueryDate,
             })
-            .IncludeProperties(r => new { r.BuyingPrice, r.SellingPrice });
-
-        // The last-known read: WHERE CurrencyCode = @code ORDER BY QueryDate DESC, Id DESC, TOP 1 —
-        // see ExchangeRateService.GetLastKnownMetalGramRateAsync. It names no Provider, so the
-        // composite above cannot seek for it: Provider leads that key, and a scan over a table that
-        // grows by a row per pair per poll is what a screen open during an outage would pay for. Every
-        // screen that asks this is one somebody is standing in front of with a customer waiting.
-        //
-        // (CurrencyCode, QueryDate) ascending, scanned backwards from the end of the code's own range,
-        // is exactly QueryDate DESC then — via the clustered key SQL Server carries at the leaf — Id
-        // DESC, which is the tiebreak the query asks for and RateStore.LoadAsync uses for the same
-        // reason. BuyingPrice is included because the projection reads it and the predicate filters on
-        // it; SellingPrice is not, since this read never looks at it.
-        builder.HasIndex(r => new { r.CurrencyCode, r.QueryDate }).IncludeProperties(r => r.BuyingPrice);
+            .IncludeProperties(r => new
+            {
+                r.BuyingPrice,
+                r.SellingPrice,
+                r.RateDate,
+                r.SourceSymbol,
+            });
     }
 }

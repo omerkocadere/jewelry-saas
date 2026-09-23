@@ -124,12 +124,32 @@ public sealed class ExchangeRateService(
         // (QueryDate, Id) tiebreak matches RateStore.LoadAsync for the same reason: a batch written in
         // one transaction shares a timestamp, and without it the figure shown could flip between two
         // reads of identical data.
-        var row = await dbContext
-            .ExchangeRates.AsNoTracking()
-            .Where(r => r.CurrencyCode == code && r.BuyingPrice > 0m)
+        //
+        // Asked once per provider, then the newest answer wins. Provider leads the snapshot index
+        // (Provider, CurrencyCode, QueryDate), which covers every column read here, so each branch is a
+        // backward seek that stops at its first priced row — and the newest across providers is the
+        // row one ORDER BY over all of them would pick. Written without Provider, this read needed an
+        // index of its own, and that index is what the snapshot query was once planned onto.
+        var newestPerProvider = Enum.GetValues<Provider>()
+            .Select(provider =>
+                dbContext
+                    .ExchangeRates.AsNoTracking()
+                    .Where(r => r.Provider == provider && r.CurrencyCode == code && r.BuyingPrice > 0m)
+                    .OrderByDescending(r => r.QueryDate)
+                    .ThenByDescending(r => r.Id)
+                    .Select(r => new
+                    {
+                        r.Id,
+                        r.BuyingPrice,
+                        r.QueryDate,
+                    })
+                    .Take(1)
+            )
+            .Aggregate(Queryable.Concat);
+
+        var row = await newestPerProvider
             .OrderByDescending(r => r.QueryDate)
             .ThenByDescending(r => r.Id)
-            .Select(r => new { r.BuyingPrice, r.QueryDate })
             .FirstOrDefaultAsync(cancellationToken);
 
         return row is null ? null : new LastKnownMetalRate(row.BuyingPrice, row.QueryDate);

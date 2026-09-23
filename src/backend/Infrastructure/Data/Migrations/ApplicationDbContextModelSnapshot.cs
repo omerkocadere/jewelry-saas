@@ -1200,17 +1200,9 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("QueryDate");
-
-                    SqlServerIndexBuilderExtensions.IncludeProperties(b.HasIndex("QueryDate"), new[] { "Provider", "CurrencyCode", "BuyingPrice", "SellingPrice" });
-
-                    b.HasIndex("CurrencyCode", "QueryDate");
-
-                    SqlServerIndexBuilderExtensions.IncludeProperties(b.HasIndex("CurrencyCode", "QueryDate"), new[] { "BuyingPrice" });
-
                     b.HasIndex("Provider", "CurrencyCode", "QueryDate");
 
-                    SqlServerIndexBuilderExtensions.IncludeProperties(b.HasIndex("Provider", "CurrencyCode", "QueryDate"), new[] { "BuyingPrice", "SellingPrice" });
+                    SqlServerIndexBuilderExtensions.IncludeProperties(b.HasIndex("Provider", "CurrencyCode", "QueryDate"), new[] { "BuyingPrice", "SellingPrice", "RateDate", "SourceSymbol" });
 
                     b.ToTable("ExchangeRates");
                 });
