@@ -63,6 +63,12 @@ const NAV_WIDTH = {
 } as const;
 
 /**
+ * The topbar's height while it is on screen — the `--topbar` custom property's one source, and the
+ * height the topbar itself is drawn at, so the two cannot drift.
+ */
+const TOPBAR_HEIGHT = '3.5rem';
+
+/**
  * AppShell — the layout every authenticated route renders into.
  *
  * The chrome is PrimeNG's `Sidebar`, the compound navigation component: `p-sidebar-layout` wraps an
@@ -125,8 +131,10 @@ const NAV_WIDTH = {
   ],
   templateUrl: './app-shell.html',
   host: {
-    // Publishes the sidebar geometry to the whole subtree — see `railWidth`.
+    // Publishes the sidebar geometry to the whole subtree — see `railWidth` — and the topbar's, for
+    // what sticks under it — see `topbarHeight`.
     '[style.--rail]': 'railWidth()',
+    '[style.--topbar]': 'topbarHeight()',
   },
 })
 export class AppShell {
@@ -281,6 +289,14 @@ export class AppShell {
   protected readonly topbarHidden = computed(
     () => !this.isOffcanvas() && this.navStore.topbarHidden(),
   );
+
+  /**
+   * How much of the viewport's top the topbar covers, published as `--topbar`: zero in compact mode.
+   *
+   * The topbar is sticky, so anything a page pins with `position: sticky` slides under it unless it
+   * sticks that far down — the POS fiş beside the trays is the one that does.
+   */
+  protected readonly topbarHeight = computed(() => (this.topbarHidden() ? '0px' : TOPBAR_HEIGHT));
 
   /** True while the page behind the open off-canvas panel must not move. */
   protected readonly pageLocked = computed(() => this.isOffcanvas() && this.navOpen());
