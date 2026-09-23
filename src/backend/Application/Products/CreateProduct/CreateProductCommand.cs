@@ -62,12 +62,6 @@ public sealed record CreateProductCommand : ICommand<int>, ITenantScoped, ICache
     public int StoreId { get; init; }
     public ProductState State { get; init; } = ProductState.Draft;
 
-    /// <summary>Sale price. Required when <see cref="State"/> is <c>Sold</c>.</summary>
-    public decimal? SoldPrice { get; init; }
-
-    /// <summary>Currency of the sale price. Required when <see cref="State"/> is <c>Sold</c>.</summary>
-    public DisplayCurrency? SoldCurrencyCode { get; init; }
-
     public bool IsPublic { get; init; }
 
     /// <summary>
@@ -191,7 +185,6 @@ internal sealed partial class CreateProductCommandHandler(
                 product.ProductName = request.ProductName.TrimToNull();
                 product.Description = request.Description.TrimToNull();
                 ProductHandlerHelpers.ApplyPricingMode(product, request);
-                ApplySaleMetadata(product, request);
 
                 context.Products.Add(product);
                 await context.SaveChangesAsync(ct); // assigns product.Id
@@ -236,40 +229,6 @@ internal sealed partial class CreateProductCommandHandler(
         LogProductCreated(LogCodes.ProductCreated, tenantId, productId, code, request.Images?.Count ?? 0);
 
         return Result.Success(productId);
-    }
-
-    /// <summary>
-    /// Stamps the sale on a card created already sold, and wipes the stamp on one that is not.
-    /// </summary>
-    /// <remarks>
-    /// <para><b>Through the entity, so this door seals a has like the other three.</b> It used to write
-    /// the <c>Sold*</c> columns by hand, which made it a second copy of <see cref="Product.MarkSold"/>
-    /// with nothing holding the two in step. Runs after <c>ApplyPricingMode</c>, so the seal reads the
-    /// card the row is being created with.</para>
-    ///
-    /// <para><b>The else branch is not redundant:</b> Mapster copies
-    /// <see cref="CreateProductCommand.SoldPrice"/> and its currency by name, so a card created unsold
-    /// arrives carrying half a stamp. <c>ClearSaleStamp</c> rather than <c>ReturnToStock</c> because
-    /// the requested state may be <c>Draft</c>.</para>
-    ///
-    /// <para>For update transitions (correcting an existing sale, clearing a sale) see
-    /// <c>UpdateProductCommandHandler.ApplySaleTransition</c>.</para>
-    /// </remarks>
-    private void ApplySaleMetadata(Product product, CreateProductCommand request)
-    {
-        if (request.State != ProductState.Sold)
-        {
-            product.ClearSaleStamp();
-            return;
-        }
-
-        product.MarkSold(
-            request.SoldPrice!.Value,
-            request.SoldCurrencyCode!.Value,
-            DateTimeOffset.UtcNow,
-            currentUser.UserId,
-            $"{currentUser.FirstName} {currentUser.LastName}".Trim()
-        );
     }
 
     /// <summary>

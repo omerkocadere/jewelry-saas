@@ -102,7 +102,7 @@ internal sealed class SalesWindow
                 continue;
 
             // Keyed on identity, not on the display name. SoldByUserFullName is a snapshot taken at
-            // sale time (MarkAsSoldCommand), so a seller renamed between two sales arrives as two
+            // sale time (Product.MarkSold), so a seller renamed between two sales arrives as two
             // grouped rows and has to be folded back into one here. Deleting a seller does not break
             // that: users are soft-deleted, so SoldByUserId survives and the fold still works. The
             // name fallback is for rows that never had an id — the no-purity bucket, and sales

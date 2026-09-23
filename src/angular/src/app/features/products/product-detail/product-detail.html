@@ -544,9 +544,9 @@
          endpoint draws. -->
     @if (showMarkSoldFeatures() && (p.state === 'Active' || p.state === 'Sold')) {
       @if (p.state === 'Active') {
-        <button pButton severity="success" (click)="confirmMarkAsSold()" class="shrink-0">
+        <button pButton severity="success" (click)="openQuickSale()" class="shrink-0">
           <i class="pi pi-tag"></i>
-          {{ t('productDetail.markAsSold') }}
+          {{ t('productDetail.sell') }}
         </button>
       } @else if (p.soldOnDocument; as fis) {
         <!-- The piece left on a fiş, so the fiş is what hands it back — reverting here would put it
@@ -618,15 +618,15 @@
   (saved)="onProductSaved()"
 />
 
-<!-- Mark As Sold Dialog -->
-@if (product()) {
-  <app-mark-as-sold-dialog
-    [(visible)]="markAsSoldDialogVisible"
-    [productId]="product()!.id"
-    [defaultPrice]="product()!.price"
-    [defaultCurrency]="product()!.currencyCode"
-    [productLabel]="product()!.productName || product()!.code"
-    (saved)="onMarkAsSoldSaved()"
+<!-- Quick cash sale, or on to the till -->
+@if (product(); as p) {
+  <app-quick-sale-dialog
+    [(visible)]="quickSaleVisible"
+    [productId]="p.id"
+    [storeId]="p.storeId"
+    [priced]="p.price > 0"
+    [productLabel]="p.productName || p.code"
+    (saved)="onQuickSaleSaved()"
     (sellAtTill)="sellAtTill()"
   />
 }

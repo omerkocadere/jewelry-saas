@@ -301,9 +301,7 @@ of them keep working unchanged; moving reporting onto `SaleDocument` is its own 
 halfway would leave two half-right answers.
 
 **The sale is reported after the commit, never beside step 2.** `ProductSoldRecorder` carries the
-`ProductsSold` counter and the `PROD-SOLD` log line, and `MarkAsSoldCommand` calls the same one — a
-piece sold at the till and a piece sold from the product screen leave one trail, not two. It runs from
-`Handle`, outside the transaction, because `ExecuteInTransactionAsync` retries its action: incremented
+`ProductsSold` counter and the `PROD-SOLD` log line. It runs from `Handle`, outside the transaction, because `ExecuteInTransactionAsync` retries its action: incremented
 inside, one sale is counted again for every deadlock retried.
 
 **Fine gold is computed server-side, from `PureMetal.GoldOf`.** A client that could send it could tell
@@ -338,11 +336,10 @@ is a balance claiming metal that is not there.
 Products go back to `Active` and their `Sold*` fields clear — the mirror of step 2 above. Left out, the
 ring stays marked sold on a fiş that no longer exists.
 
-**Cancelling is the only way a fiş's piece returns to the shelf.** Two doors would otherwise take it
-back: the product screen's "Müsait Yap" (`MarkAsAvailableCommand`) and the edit form's state dropdown
-(`UpdateProductCommand`). Both write the product row and nothing else, so either one would shelve the
-ring while the drawer went on holding the money and the report went on counting the sale — and the
-shelf is what a seller trusts. Both refuse a product a completed document carries and name it
+**Cancelling is the only way a fiş's piece returns to the shelf.** "Müsait Yap"
+(`MarkAsAvailableCommand`) would otherwise take it back, writing the product row and nothing else — the
+ring shelved while the drawer went on holding the money. It refuses a product a completed document
+carries and names it
 (`Product.SaleCustody.HeldBySaleDocument`, coded for the rule rather than for one of the screens).
 The question and the refusal are asked in one place, `ProductSaleLookup.CustodyRefusalAsync`, after
 whatever check decides the caller may touch the piece at all — and a cancelled document holds nothing.
@@ -415,7 +412,7 @@ and print nothing — matching the reports, which count completed fişler only.
 
 **The sales report counts a sold piece at the has its sale sealed, and there are two seals.**
 `Product.SoldFineValue` is written by `Product.MarkSold` — so by every door a piece leaves the shelf by,
-including the product screen's quick sale, which writes no document at all — and
+including pieces marked sold before every sale had a fiş — and
 `SaleDocumentItem.FineValue` holds the same figure on the document. Both come from one call
 (`FineValuation.OfProduct` is `ProductCost`), and the report reads the row first and the document second
 (`DocumentSeal.PerProduct`), for the sales that predate the column. **A `COALESCE`, never a sum:** a
@@ -473,16 +470,18 @@ with `AcceptLoss`. The software does not overrule the shop's own commercial deci
 `SaveValuationSettingsCommandValidator` and the transfer mode take; it only declines to make them
 silently.
 
-**A piece leaves the shelf by two doors and both must ask.** The till and the product screen's quick
-sale (`MarkAsSoldCommand`) go through `ProductPriceGuard`. The quick sale asked nothing at all for a
-long time, and its endpoint is `AnyTenantRole`: a seller refused a lira under their floor at the
-counter could sell the same piece there for a lira. A control one door enforces is not a control, so a
-third way of selling a piece asks the guard or the setting is decorative again.
+**Selling a piece means sending a fiş.** The price guard lives inside `CompleteSaleDocumentCommand`, so
+any new way of selling a piece sends that command rather than stamping the product. A control one path
+enforces is not a control. The product form edits the card, never the sale: it can neither sell a piece
+nor un-sell one (`Product.Form.SaleStateNotEditable`), and a sold card's state is locked there.
 
-**The product screen's sell dialog offers both doors.** "Fişsiz Kaydet" is the quick sale; "Fiş Keserek
-Sat" opens `/pos?scan=<code>`, which the till feeds through its own scanner once its drawer list has
-loaded — so every refusal a swept barcode gets applies — and then removes from the URL with `replaceUrl`.
-Any screen handing a piece to the till uses that parameter rather than adding a basket line itself.
+**The product screen's sell dialog is a one-line fiş.** "Nakit Sat" sends `CompleteSaleDocumentCommand`
+with the piece and one cash tender in the shop's currency, through a drawer in the piece's store, so
+the fiş settles in full. Anything else — card, havale, trade-in, debt — goes to the till: "Satış
+Ekranında Devam Et" opens `/pos?scan=<code>`, which the till feeds through its own scanner once its
+drawer list has loaded, so every refusal a swept barcode gets applies, and then removes from the URL
+with `replaceUrl`. Any screen handing a piece to the till uses that parameter rather than adding a
+basket line itself.
 
 **The cost travels only on the question, never on a refusal.** `PriceRuling.Limit` carries the line
 that bound — quotable, because the counter could compute it — and is null whenever that line was the

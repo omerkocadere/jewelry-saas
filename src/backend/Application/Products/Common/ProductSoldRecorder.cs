@@ -6,11 +6,9 @@ namespace KuyumSmart.Application.Products.Common;
 /// The counter and the log line that go with a piece leaving the shelf.
 /// </summary>
 /// <remarks>
-/// <para>Two paths sell a product — <c>MarkAsSoldCommand</c> at the product screen and
-/// <c>CompleteSaleDocumentCommand</c> at the till — and only the first ever emitted these. The
-/// <c>kuyumsmart.products.sold</c> counter therefore missed every sale a fiş made, which is most of
-/// them, and a product's transition to <see cref="ProductState.Sold"/> left no log trace at all
-/// unless it happened outside the POS.</para>
+/// <para>Every path that sells a product reports through here, so the
+/// <c>kuyumsmart.products.sold</c> counter and the <c>PROD-SOLD</c> log line count each piece once,
+/// whichever screen sold it.</para>
 ///
 /// <para>Read off the entity rather than taken as parameters: the <c>Sold*</c> stamp moves together
 /// (see <see cref="Product.MarkSold"/>), so the figures reported here are the figures that were

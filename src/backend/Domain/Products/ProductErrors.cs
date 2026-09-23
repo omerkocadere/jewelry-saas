@@ -136,13 +136,6 @@ public static class ProductErrors
             totalCount
         );
 
-    public static Error MarkAsSoldNotActive(int id) =>
-        Error.Validation(
-            "Product.MarkAsSold.NotActive",
-            "Product with ID {0} must be in Active state to be marked as sold.",
-            id
-        );
-
     public static Error MarkAsAvailableNotSold(int id) =>
         Error.Validation(
             "Product.MarkAsAvailable.NotSold",
@@ -193,6 +186,11 @@ public static class ProductErrors
     /// product screen exactly as it does for one sold at the till. The next step is the same at both —
     /// put the piece back in stock — and it is named in the message.</para>
     /// </remarks>
+    public static readonly Error SaleStateNotEditable = Error.Conflict(
+        "Product.Form.SaleStateNotEditable",
+        "A product's sale state is not edited from the product form. Sell it on a fiş; bring it back by cancelling the fiş or with Mark as Available."
+    );
+
     public static readonly Error SealedValuationBasis = Error.Conflict(
         "Product.SaleCustody.SealedValuationBasis",
         "Product is sold; its metal type and pricing mode are sealed with the sale. Return it to stock before changing them."

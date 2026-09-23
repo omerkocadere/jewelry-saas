@@ -24,8 +24,6 @@ public interface IProductFormCommand
     int CategoryId { get; }
     int StoreId { get; }
     ProductState State { get; }
-    decimal? SoldPrice { get; }
-    DisplayCurrency? SoldCurrencyCode { get; }
     bool IsPublic { get; }
     string? CustomBarcode { get; }
     decimal? MeasurementValue { get; }

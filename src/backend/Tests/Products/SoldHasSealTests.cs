@@ -139,23 +139,6 @@ public class SoldHasSealTests
     }
 
     [Fact]
-    public void CorrectingThePrice_LeavesTheSealAndTheRestOfTheStampAlone()
-    {
-        var ring = Ring();
-        Sell(ring);
-        // The likeliest moment for somebody to have edited the card as well as the price.
-        ring.Workmanship = 0.500m;
-
-        ring.CorrectSalePrice(13_500m, DisplayCurrency.USD);
-
-        Assert.Equal(13_500m, ring.SoldPrice);
-        Assert.Equal(DisplayCurrency.USD, ring.SoldCurrencyCode);
-        Assert.Equal(RingHas, ring.SoldFineValue);
-        Assert.Equal(SoldOn, ring.SoldAt);
-        Assert.Equal(4, ring.SoldByUserId);
-    }
-
-    [Fact]
     public void APieceComingBackToStock_LosesTheSealWithTheRestOfTheStamp()
     {
         // The seal belongs to a sale that no longer exists. Left behind it would be read as this

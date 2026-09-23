@@ -239,22 +239,6 @@ public class Product : FullAuditableEntity<int>, ITenantEntity
     }
 
     /// <summary>
-    /// Corrects what an already-sold piece went out for, leaving the rest of the stamp alone.
-    /// </summary>
-    /// <remarks>
-    /// <b>Deliberately not a re-seal.</b> The seller typed the wrong price and is fixing it; when and
-    /// by whom the piece was sold has not changed, and neither has the has it counted for — re-reading
-    /// <see cref="SoldFineValue"/> off today's card is precisely the restatement the seal exists to
-    /// prevent, and a price correction is the likeliest moment for somebody to have edited the card
-    /// too.
-    /// </remarks>
-    public void CorrectSalePrice(decimal price, DisplayCurrency currency)
-    {
-        SoldPrice = price;
-        SoldCurrencyCode = currency;
-    }
-
-    /// <summary>
     /// Puts the piece back on the shelf and clears the sale stamp.
     /// </summary>
     /// <remarks>

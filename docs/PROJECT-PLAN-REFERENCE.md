@@ -82,9 +82,9 @@ keyed by `Error.Code`.
   suffixes via `Suffix()`. `TryParseServable()` **rejects `Source`** — the archival master is never served.
 - **The sale stamp is denormalized on purpose** (`SoldPrice`, `SoldAt`, `SoldByUserId`,
   `SoldByUserFullName`, `SoldFineValue`). Written by `Product.MarkSold` and cleared by
-  `ClearSaleStamp`, so all four doors that sell a piece stamp the same columns: the till, the product
-  screen's quick sale, the edit form's state dropdown and a card created already sold. Undone only by
-  that sale's own undo — `MarkAsAvailableCommand` for a quick sale, cancelling the fiş for a document.
+  `ClearSaleStamp`. A piece is sold only on a fiş (the till, or the product screen's quick sale, which
+  sends one); the product form can neither sell nor un-sell. Undone only by that sale's own undo —
+  cancelling the fiş, or `MarkAsAvailableCommand` for a piece marked sold before every sale had one.
   A receipt should not change when the account does.
 - **`SoldFineValue` is the has the sale counted the piece at**, sealed by `MarkSold` from that card
   through `ProductCost` and never recomputed — the sold-side twin of the figure a fiş writes on its

@@ -182,7 +182,6 @@ export * from './linkAssetToProductParams';
 export * from './loginCommand';
 export * from './loginRequest';
 export * from './mapIdentityApiApiUsersIdentityConfirmEmailParams';
-export * from './markAsSoldCommand';
 export * from './measurementInput';
 export * from './metalGramRateDto';
 export * from './metalType';

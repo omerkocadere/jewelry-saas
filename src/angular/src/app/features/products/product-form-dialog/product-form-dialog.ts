@@ -100,8 +100,6 @@ interface ProductFormModel {
   productName: string;
   description: string;
   state: ProductState;
-  soldPrice: number | null;
-  soldCurrencyCode: DisplayCurrency | null;
   isPublic: boolean;
   measurementValue: number | null;
 }
@@ -279,8 +277,6 @@ export class ProductFormDialog {
         productName: product?.productName ?? '',
         description: product?.description ?? '',
         state: product?.state ?? 'Draft',
-        soldPrice: product?.soldPrice ?? null,
-        soldCurrencyCode: product?.soldCurrencyCode ?? null,
         isPublic: product?.isPublic ?? false,
         measurementValue: product?.measurementValue ?? null,
       };
@@ -423,13 +419,9 @@ export class ProductFormDialog {
       maxLength(path.productName, 200);
       maxLength(path.description, 500);
 
-      hidden(path.soldPrice, { when: ({ valueOf }) => valueOf(path.state) !== 'Sold' });
-      hidden(path.soldCurrencyCode, { when: ({ valueOf }) => valueOf(path.state) !== 'Sold' });
-
-      requiredWhenTouched(path.soldPrice);
-      min(path.soldPrice, 0.01);
-      max(path.soldPrice, MAX_MONEY_AMOUNT);
-      requiredWhenTouched(path.soldCurrencyCode);
+      // The form edits the card, never the sale: a sold card keeps its state, and no other card can
+      // be given it here — the server refuses both (`Product.Form.SaleStateNotEditable`).
+      disabled(path.state, { when: () => this.isSoldCard() });
 
       // The bounds belong to the category, so they are read per evaluation rather than baked in.
       hidden(path.measurementValue, { when: () => !this.showMeasurement() });
@@ -513,7 +505,16 @@ export class ProductFormDialog {
     KARAT_OPTIONS.filter((k) => k.metalType === this.selectedMetalType()),
   );
   protected readonly metalTypeOptions = computed(() => getMetalTypeOptions(this.t));
-  protected readonly stateOptions = computed(() => getProductStateOptions(this.t));
+  /** The card being edited is already sold — its state belongs to its sale, not to this form. */
+  protected readonly isSoldCard = computed(() => this.editing()?.state === 'Sold');
+
+  /**
+   * Every state but Sold, unless the card already is: a piece is sold on a fiş, so the option is only
+   * ever shown as the locked value of a card that went out that way.
+   */
+  protected readonly stateOptions = computed(() =>
+    getProductStateOptions(this.t).filter((o) => o.value !== 'Sold' || this.isSoldCard()),
+  );
   protected readonly pricingModeOptions = computed(() => getPricingModeOptions(this.t));
   /** Fixed currencies available for FixedCost pricing mode. */
   protected readonly currencyOptions = CURRENCY_OPTIONS;
@@ -670,10 +671,6 @@ export class ProductFormDialog {
     append('productName', f.productName);
     append('description', f.description);
     append('state', f.state);
-    if (f.state === 'Sold') {
-      append('soldPrice', f.soldPrice);
-      append('soldCurrencyCode', f.soldCurrencyCode);
-    }
     append('isPublic', f.isPublic);
     if (this.showMeasurement()) {
       append('measurementValue', f.measurementValue);

@@ -65,12 +65,6 @@ public sealed record UpdateProductCommand : ICommand, ITenantScoped, ICacheInval
     public int StoreId { get; init; }
     public ProductState State { get; init; }
 
-    /// <summary>Sale price. Required when <see cref="State"/> is <c>Sold</c>.</summary>
-    public decimal? SoldPrice { get; init; }
-
-    /// <summary>Currency of the sale price. Required when <see cref="State"/> is <c>Sold</c>.</summary>
-    public DisplayCurrency? SoldCurrencyCode { get; init; }
-
     public bool IsPublic { get; init; }
 
     /// <summary>
@@ -147,21 +141,12 @@ internal sealed class UpdateProductCommandHandler(
         if (!storeExists)
             return Result.Failure(ProductErrors.UpdateStoreNotFound);
 
-        // A piece that went out on a fiş comes back by cancelling that fiş, not by editing the card:
-        // clearing the sale stamp here left the document completed and the piece on the shelf, so the
-        // drawer went on holding money for stock the shop was free to sell again. Same question and
-        // same wording as "Müsait Yap" — see ProductSaleLookup.
-        //
-        // Asked only when this save is the one that un-sells the piece, so an ordinary product edit
-        // pays no query; and after the store check, so a stranger to the store is never told which
-        // document holds it.
-        if (
-            UnsellsAPiece(product, request)
-            && await context.CustodyRefusalAsync(request.Id, cancellationToken) is { } refusal
-        )
-        {
-            return Result.Failure(refusal);
-        }
+        // The form edits the card, never the sale: a piece is sold on a fiş and comes back by cancelling
+        // it, or by "Müsait Yap" for one marked sold before every sale had a fiş. Selling here wrote no
+        // drawer movement and asked no price rule; un-selling here left a fiş completed with its piece
+        // back on the shelf.
+        if ((request.State == ProductState.Sold) != (product.State == ProductState.Sold))
+            return Result.Failure(ProductErrors.SaleStateNotEditable);
 
         // The other half of the sale's seal: while the piece is sold, its register and its pricing mode
         // belong to the sale, because the sold side of every report reads the register live off the card
@@ -223,10 +208,9 @@ internal sealed class UpdateProductCommandHandler(
             return Result.Failure(measurementResult.Error);
 
         // ── 6. Apply field changes ─────────────────────────────────────────────
-        // Pricing, sale-state transitions, and general scalar fields — all explicit,
-        // no Mapster involved (Update modifies an existing tracked entity).
+        // Pricing and general scalar fields — all explicit, no Mapster involved (Update modifies an
+        // existing tracked entity). The sale stamp is left alone: the guard above keeps the state.
         ProductHandlerHelpers.ApplyPricingMode(product, request);
-        ApplySaleTransition(product, request);
 
         product.CategoryId = request.CategoryId;
         product.StoreId = request.StoreId;
@@ -299,64 +283,6 @@ internal sealed class UpdateProductCommandHandler(
 
         return Result.Success();
     }
-
-    /// <summary>
-    /// Handles all three sale-state transitions:
-    /// <list type="bullet">
-    ///   <item>Not sold → Sold: stamps the whole sale, seal included.</item>
-    ///   <item>Sold → Sold: corrects price/currency only; the rest of the stamp, and the has it sealed,
-    ///   belong to a sale that has not changed.</item>
-    ///   <item>Sold → Not sold: clears the stamp.</item>
-    /// </list>
-    /// For brand-new products (no prior state) see <c>CreateProductCommandHandler.ApplySaleMetadata</c>.
-    /// </summary>
-    /// <remarks>
-    /// <b>Through the entity, not column by column.</b> This wrote the six <c>Sold*</c> columns by hand
-    /// and so was a second copy of <see cref="Product.MarkSold"/> that the compiler had no way to keep
-    /// in step — the edit form's state dropdown is a door a piece leaves the shelf by, and it would
-    /// have been the one door that sealed no has. Runs after
-    /// <c>ProductHandlerHelpers.ApplyPricingMode</c>, so the seal reads the card as it is being saved
-    /// rather than as it arrived.
-    /// </remarks>
-    private void ApplySaleTransition(Product product, UpdateProductCommand request)
-    {
-        if (UnsellsAPiece(product, request))
-        {
-            // ClearSaleStamp rather than ReturnToStock: the form may be moving the piece to Draft or
-            // Archived, and the handler assigns the requested state itself a few lines below.
-            product.ClearSaleStamp();
-            return;
-        }
-
-        // Not sold → not sold: nothing to stamp and nothing to clear.
-        if (request.State != ProductState.Sold)
-            return;
-
-        if (product.State == ProductState.Sold)
-        {
-            product.CorrectSalePrice(request.SoldPrice!.Value, request.SoldCurrencyCode!.Value);
-            return;
-        }
-
-        product.MarkSold(
-            request.SoldPrice!.Value,
-            request.SoldCurrencyCode!.Value,
-            DateTimeOffset.UtcNow,
-            currentUser.UserId,
-            $"{currentUser.FirstName} {currentUser.LastName}".Trim()
-        );
-    }
-
-    /// <summary>Whether this save is the one that takes a sold piece back off the books.</summary>
-    /// <remarks>
-    /// Named because two places read it and they must agree: the custody guard, which refuses when a
-    /// completed fiş holds the piece, and <see cref="ApplySaleTransition"/>, which wipes the sale stamp.
-    /// Spelled out at both, one of them would eventually be the transition the other did not think it
-    /// was — and the guard reading it wider than the write is a query on every product edit, while
-    /// reading it narrower is the hole this closed.
-    /// </remarks>
-    private static bool UnsellsAPiece(Product product, UpdateProductCommand request) =>
-        product.State == ProductState.Sold && request.State != ProductState.Sold;
 
     // ── Image management ───────────────────────────────────────────────────────
     // S3 side effects are split from the DB transaction: new images upload BEFORE the transaction (via the

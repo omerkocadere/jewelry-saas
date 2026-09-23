@@ -80,7 +80,7 @@ import { ProductLineDialog } from '../product-line-dialog/product-line-dialog';
 import { KindButtons, type KindButton } from '../shared/kind-buttons/kind-buttons';
 import { TenderDialog } from '../tender-dialog/tender-dialog';
 import { BasketLines } from '@features/pos/shared/basket-lines/basket-lines';
-import { CustomerPicker } from '@features/pos/shared/customer-picker/customer-picker';
+import { CustomerPicker } from '@shared/customers/customer-picker/customer-picker';
 import {
   toItemRows,
   toTenderRows,

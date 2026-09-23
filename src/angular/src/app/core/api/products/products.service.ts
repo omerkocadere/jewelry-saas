@@ -27,7 +27,6 @@ import type {
   GetDeletedProductsParams,
   GetProductImageParams,
   GetProductsParams,
-  MarkAsSoldCommand,
   PaginatedListOfDeletedProductDto,
   PaginatedListOfProductSummaryDto,
   ProductDto,
@@ -365,15 +364,6 @@ export class ProductsService {
     formData.append(`categoryId`, createProductCommand.categoryId.toString());
     formData.append(`storeId`, createProductCommand.storeId.toString());
     formData.append(`state`, createProductCommand.state);
-    if (createProductCommand.soldPrice !== undefined && createProductCommand.soldPrice !== null) {
-      formData.append(`soldPrice`, createProductCommand.soldPrice.toString());
-    }
-    if (
-      createProductCommand.soldCurrencyCode !== undefined &&
-      createProductCommand.soldCurrencyCode !== null
-    ) {
-      formData.append(`soldCurrencyCode`, createProductCommand.soldCurrencyCode);
-    }
     formData.append(`isPublic`, createProductCommand.isPublic.toString());
     if (
       createProductCommand.customBarcode !== undefined &&
@@ -565,15 +555,6 @@ export class ProductsService {
     formData.append(`categoryId`, updateProductCommand.categoryId.toString());
     formData.append(`storeId`, updateProductCommand.storeId.toString());
     formData.append(`state`, updateProductCommand.state);
-    if (updateProductCommand.soldPrice !== undefined && updateProductCommand.soldPrice !== null) {
-      formData.append(`soldPrice`, updateProductCommand.soldPrice.toString());
-    }
-    if (
-      updateProductCommand.soldCurrencyCode !== undefined &&
-      updateProductCommand.soldCurrencyCode !== null
-    ) {
-      formData.append(`soldCurrencyCode`, updateProductCommand.soldCurrencyCode);
-    }
     formData.append(`isPublic`, updateProductCommand.isPublic.toString());
     if (
       updateProductCommand.customBarcode !== undefined &&
@@ -764,49 +745,6 @@ export class ProductsService {
     }
 
     return this.http.get<TData>(`/api/Products/categories`, {
-      ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-      observe: 'body',
-    });
-  }
-  /**
-   * Transitions an Active product to Sold state and records the sale price, currency, timestamp, and seller.
-   * @summary Mark product as sold
-   */
-  markAsSold<TData = void>(
-    id: number,
-    markAsSoldCommand: MarkAsSoldCommand,
-    options?: HttpClientBodyOptions,
-  ): Observable<TData>;
-  markAsSold<TData = void>(
-    id: number,
-    markAsSoldCommand: MarkAsSoldCommand,
-    options?: HttpClientEventOptions,
-  ): Observable<HttpEvent<TData>>;
-  markAsSold<TData = void>(
-    id: number,
-    markAsSoldCommand: MarkAsSoldCommand,
-    options?: HttpClientResponseOptions,
-  ): Observable<AngularHttpResponse<TData>>;
-  markAsSold<TData = void>(
-    id: number,
-    markAsSoldCommand: MarkAsSoldCommand,
-    options?: HttpClientObserveOptions,
-  ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
-    if (options?.observe === 'events') {
-      return this.http.patch<TData>(`/api/Products/${id}/sold`, markAsSoldCommand, {
-        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'events',
-      });
-    }
-
-    if (options?.observe === 'response') {
-      return this.http.patch<TData>(`/api/Products/${id}/sold`, markAsSoldCommand, {
-        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'response',
-      });
-    }
-
-    return this.http.patch<TData>(`/api/Products/${id}/sold`, markAsSoldCommand, {
       ...(options as Omit<NonNullable<typeof options>, 'observe'>),
       observe: 'body',
     });

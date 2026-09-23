@@ -89,7 +89,7 @@
   <!-- Product detail drawer — opened by row click above.
 
        Deferred, and this is the only place the component is used, so the compiler turns its import
-       into a dynamic one: `ProductDetail` drags the product form dialog, the mark-as-sold dialog,
+       into a dynamic one: `ProductDetail` drags the product form dialog, the quick-sale dialog,
        the gallery and the scanner behind it — measured at 338 kB raw / 104 kB gzipped over eleven
        chunks — which every TenantAdmin would otherwise fetch and evaluate before the dashboard
        paints, for a drawer that opens only on a row click. Triggered on `selectedProductId` rather

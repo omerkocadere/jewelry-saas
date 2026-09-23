@@ -19,31 +19,22 @@ namespace KuyumSmart.Tests.Products;
 /// Which door hands a sold piece back, and which one refuses to.
 /// </summary>
 /// <remarks>
-/// <para><b>A sold piece is in one of two custodies.</b> It went out <i>loose</i> — the quick sale on
-/// the product screen, where the product row is the entire record — or it went out <i>on a fiş</i>,
-/// where the drawer movement and the customer's ledger are the record and the product row is a
-/// summary of it. "Müsait Yap" is the undo for the first. The second's undo is cancelling the fiş,
+/// <para><b>A sold piece is in one of two custodies.</b> It went out <i>on a fiş</i>, where the
+/// drawer movement and the customer's ledger are the record and the product row is a summary of it —
+/// or it went out <i>loose</i>, marked sold before every sale had a fiş, where the product row is the
+/// entire record. "Müsait Yap" is the undo for the second. The first's undo is cancelling the fiş,
 /// which also brings the money back.</para>
 ///
-/// <para><b>What this pins.</b> Both doors asked only <c>State == Sold</c>, so the product screen's
-/// revert reached straight past a completed fiş: the ring went back on the shelf, the fiş stayed
-/// completed, and the drawer went on holding money for a piece the shop was about to sell again. The
-/// refusal below is the whole fix, and the cancelled-fiş case is the half that would quietly invert
-/// it — a voided document holds nothing, and a piece whose fiş was voided must still be revertible.
-/// </para>
-///
-/// <para><b>Two doors un-sell a piece, and the second one was missed.</b> "Müsait Yap" is the obvious
-/// one; the edit form's state dropdown is the other, and it cleared the sale stamp with nothing asked.
-/// Both now read <c>ProductSaleLookup.CustodyRefusalAsync</c>, so each case below is asserted at both
-/// — a rule enforced at one door and not the other is a rule about the screen, and the shelf a seller
-/// trusts does not care which screen was open.</para>
+/// <para><b>What this pins.</b> "Müsait Yap" refuses a piece a completed fiş holds and names that fiş;
+/// a voided fiş holds nothing. The edit form's state dropdown is no door at all: it can neither sell
+/// a piece nor un-sell one (<c>ProductErrors.SaleStateNotEditable</c>).</para>
 ///
 /// <para><b>And the second thing a sale keeps hold of: the piece's register.</b> Both seals — the
 /// row's <c>SoldFineValue</c> and the fiş leg's <c>FineValue</c> — are bare has figures whose register
 /// is read live off <c>Product.MetalType</c>, so a sold piece's metal and pricing mode may not move
 /// under them (<c>SoldPieceValuationLock</c>). That refusal comes out of the same handler, on the same
-/// card, and is asserted here for the same reason the custody one is: through the whole command, so
-/// the pin covers the call site and not just the rule.</para>
+/// card, and is asserted through the whole command, so the pin covers the call site and not just the
+/// rule.</para>
 ///
 /// <para>Against a real server because the question is a query: which <i>completed</i> document
 /// carries this product. No in-memory provider proves that predicate composes with the tenant filter
@@ -65,6 +56,9 @@ public class ProductSaleCustodyTests(SqlServerFixture fixture)
     /// <summary>The refusal a sold piece earns for the two fields its sale owns.</summary>
     private const string SealedBasis = "Product.SaleCustody.SealedValuationBasis";
 
+    /// <summary>The edit form asked to sell or un-sell a piece.</summary>
+    private const string SaleStateNotEditable = "Product.Form.SaleStateNotEditable";
+
     [RequiresDockerFact]
     public async Task APieceHeldByACompletedFis_IsNotHandedBackFromTheProductScreen()
     {
@@ -76,8 +70,9 @@ public class ProductSaleCustodyTests(SqlServerFixture fixture)
         Assert.Equal(HeldByAFis, result.Error.Code);
     }
 
-    // ── The edit form's state dropdown, the other door that un-sells a piece ───
+    // ── The edit form's state dropdown, which is no door at all ───
 
+    /// <summary>A piece a fiş holds is not un-sold by editing its card.</summary>
     [RequiresDockerFact]
     public async Task APieceHeldByACompletedFis_IsNotUnsoldByEditingTheCard()
     {
@@ -86,46 +81,63 @@ public class ProductSaleCustodyTests(SqlServerFixture fixture)
         var result = await SaveAsAsync(productId, ProductState.Active);
 
         Assert.True(result.IsFailure);
-        Assert.Equal(HeldByAFis, result.Error.Code);
+        Assert.Equal(SaleStateNotEditable, result.Error.Code);
         // Refused before any write: the piece is still sold and still carries its stamp.
         Assert.Equal(ProductState.Sold, await StateOfAsync(productId));
     }
 
-    /// <summary>The refusal names the fiş at this door too, because the next step is the same one.</summary>
-    [RequiresDockerFact]
-    public async Task TheEditFormsRefusalAlsoNamesTheFisToCancel()
-    {
-        var productId = await SeedAsync(SaleDocumentStatus.Completed);
-
-        var result = await SaveAsAsync(productId, ProductState.Active);
-
-        Assert.Contains(FisNo, result.Error.MessageArgs ?? []);
-    }
-
     /// <summary>
-    /// Archiving a piece a fiş holds is the same un-sell, so it is refused the same way.
+    /// Archiving a sold piece is the same un-sell, so it is refused the same way — a guard written
+    /// against <c>Active</c> alone would leave the hole open behind the dropdown's other entries.
     /// </summary>
-    /// <remarks>
-    /// The form offers four states and only one of them is <c>Sold</c>; a guard written against
-    /// <c>Active</c> alone would leave the hole open behind the dropdown's other two entries.
-    /// </remarks>
     [RequiresDockerFact]
-    public async Task ArchivingAPieceAFisHolds_IsTheSameRefusal()
+    public async Task ArchivingASoldPiece_IsTheSameRefusal()
     {
         var productId = await SeedAsync(SaleDocumentStatus.Completed);
 
         var result = await SaveAsAsync(productId, ProductState.Archived);
 
-        Assert.Equal(HeldByAFis, result.Error.Code);
+        Assert.Equal(SaleStateNotEditable, result.Error.Code);
     }
 
     /// <summary>
-    /// Editing a piece a fiş holds is fine — as long as the edit leaves it sold.
+    /// A piece marked sold with no fiş is not un-sold from the form either — "Müsait Yap" is its undo.
+    /// </summary>
+    [RequiresDockerFact]
+    public async Task APieceSoldLoose_IsNotUnsoldByEditingTheCard()
+    {
+        var productId = await SeedAsync(onNoFis: true);
+
+        var result = await SaveAsAsync(productId, ProductState.Active);
+
+        Assert.Equal(SaleStateNotEditable, result.Error.Code);
+        // 5,20 g of 22K at 150 milyem: (0,150 + 0,916) × 5,20 = 5,543 — still sealed.
+        Assert.Equal(5.543m, await SealOfAsync(productId));
+    }
+
+    /// <summary>
+    /// Nor is a piece sold by editing its card: that wrote no fiş, moved no drawer and asked no price
+    /// rule.
+    /// </summary>
+    [RequiresDockerFact]
+    public async Task APieceOnTheShelf_IsNotSoldByEditingTheCard()
+    {
+        var productId = await SeedAsync(onNoFis: true);
+        Assert.True((await HandBackAsync(productId)).IsSuccess);
+
+        var result = await SaveAsAsync(productId, ProductState.Sold);
+
+        Assert.Equal(SaleStateNotEditable, result.Error.Code);
+        Assert.Equal(ProductState.Active, await StateOfAsync(productId));
+        Assert.Null(await SealOfAsync(productId));
+    }
+
+    /// <summary>
+    /// Editing a sold piece is fine — as long as the edit leaves it sold.
     /// </summary>
     /// <remarks>
-    /// The guard asks its question only on the transition that needs it, so correcting a sold piece's
-    /// name or its sale price costs no query and is refused nothing. A guard on every save would have
-    /// made the fiş number the price of renaming a ring.
+    /// A seller renaming a ring that already left the shop is refused nothing, and pays no custody
+    /// query for it.
     /// </remarks>
     [RequiresDockerFact]
     public async Task AnEditThatLeavesThePieceSold_IsNotRefused()
@@ -136,21 +148,6 @@ public class ProductSaleCustodyTests(SqlServerFixture fixture)
 
         Assert.True(result.IsSuccess);
         Assert.Equal(ProductState.Sold, await StateOfAsync(productId));
-    }
-
-    [RequiresDockerFact]
-    public async Task APieceSoldLoose_IsUnsoldByEditingTheCard()
-    {
-        var productId = await SeedAsync(onNoFis: true);
-        // 5,20 g of 22K at 150 milyem: (0,150 + 0,916) × 5,20 = 5,543.
-        Assert.Equal(5.543m, await SealOfAsync(productId));
-
-        var result = await SaveAsAsync(productId, ProductState.Active);
-
-        Assert.True(result.IsSuccess);
-        Assert.Equal(ProductState.Active, await StateOfAsync(productId));
-        // The seal goes with the rest of the stamp: it belongs to a sale that no longer exists.
-        Assert.Null(await SealOfAsync(productId));
     }
 
     // ── The register and the pricing mode, which the sale owns while the piece is sold ───
@@ -196,55 +193,6 @@ public class ProductSaleCustodyTests(SqlServerFixture fixture)
         Assert.Equal(SealedBasis, result.Error.Code);
         Assert.Equal((PricingMode.GramBased, MetalType.Gold), await BasisOfAsync(productId));
         Assert.Equal(5.543m, await SealOfAsync(productId));
-    }
-
-    /// <summary>
-    /// Once the piece is off the books both fields are free again — which is how a mistyped register is
-    /// actually corrected.
-    /// </summary>
-    /// <remarks>
-    /// The same save clears the stamp, so there is no sealed has left for the new register to
-    /// misdescribe: the piece goes back on the shelf, is retyped, and is sold again at whatever the card
-    /// says that time (<c>SoldHasSealTests.SellingAgainAfterAnEdit_SealsWhatTheCardSaysThatTime</c>).
-    /// </remarks>
-    [RequiresDockerFact]
-    public async Task RetypingTheMetalWhileUnsellingThePiece_IsAllowed()
-    {
-        var productId = await SeedAsync(onNoFis: true);
-
-        var result = await SaveAsAsync(productId, ProductState.Active, metal: MetalType.Silver);
-
-        Assert.True(result.IsSuccess);
-        Assert.Equal((PricingMode.GramBased, MetalType.Silver), await BasisOfAsync(productId));
-        Assert.Null(await SealOfAsync(productId));
-    }
-
-    /// <summary>A voided fiş holds neither the piece nor its register.</summary>
-    /// <remarks>
-    /// Two rules meet on this save and both have to let it through: custody, because the document is
-    /// cancelled, and the lock, because the save is taking the piece back off the books anyway.
-    /// </remarks>
-    [RequiresDockerFact]
-    public async Task ACancelledFisFreesTheRegisterToo()
-    {
-        var productId = await SeedAsync(SaleDocumentStatus.Cancelled);
-
-        var result = await SaveAsAsync(productId, ProductState.Active, metal: MetalType.Silver);
-
-        Assert.True(result.IsSuccess);
-        Assert.Equal((PricingMode.GramBased, MetalType.Silver), await BasisOfAsync(productId));
-        Assert.Null(await SealOfAsync(productId));
-    }
-
-    [RequiresDockerFact]
-    public async Task ACancelledFisHoldsNothing_AtTheEditFormToo()
-    {
-        var productId = await SeedAsync(SaleDocumentStatus.Cancelled);
-
-        var result = await SaveAsAsync(productId, ProductState.Active);
-
-        Assert.True(result.IsSuccess);
-        Assert.Equal(ProductState.Active, await StateOfAsync(productId));
     }
 
     /// <summary>The refusal names the fiş, because "no" without a next step leaves the seller stuck.</summary>
@@ -454,9 +402,6 @@ public class ProductSaleCustodyTests(SqlServerFixture fixture)
                 FixedCost = 42_000m,
                 FixedCostCurrency = DisplayCurrency.TRY,
                 State = state,
-                // Required by the form whenever the state is Sold, ignored otherwise.
-                SoldPrice = 42_000m,
-                SoldCurrencyCode = DisplayCurrency.TRY,
             },
             CancellationToken.None
         );
@@ -573,8 +518,8 @@ public class ProductSaleCustodyTests(SqlServerFixture fixture)
             Purity = Karat.Karat22,
             GrossWeight = 5.20m,
             NetWeight = 5.20m,
-            // A complete card, so MarkSold seals a has on it: what the edit form clears when it takes
-            // the piece back is then a figure rather than a null that was always null.
+            // A complete card, so MarkSold seals a has on it: what a refused save must leave in place is
+            // then a figure rather than a null that was always null.
             Workmanship = 0.150m,
             ProfitMargin = 30m,
         };

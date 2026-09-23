@@ -23,7 +23,7 @@ import {
   DrawerScrollBlocker,
   injectModalHistory,
 } from '@core/ui';
-import { MarkAsSoldDialog } from '@features/products/mark-as-sold-dialog/mark-as-sold-dialog';
+import { QuickSaleDialog } from '@features/products/quick-sale-dialog/quick-sale-dialog';
 import { ProductFormDialog } from '@features/products/product-form-dialog/product-form-dialog';
 import { WhatsappButton } from '@shared/ui';
 import { FineGramPipe, GramPipe, SettlementPipe } from '@shared/money';
@@ -91,7 +91,7 @@ type DetailItem =
     FineGramPipe,
     SkeletonModule,
     ProductFormDialog,
-    MarkAsSoldDialog,
+    QuickSaleDialog,
     GalleryModule,
     ChevronLeft,
     ChevronRight,
@@ -236,11 +236,11 @@ export class ProductDetail {
   // Dialog state
   readonly createOrEditDialogVisible = signal(false);
   readonly editProductId = signal<number | null>(null);
-  readonly markAsSoldDialogVisible = signal(false);
+  readonly quickSaleVisible = signal(false);
 
   /** Either of this component's own dialogs is open, and both carry text fields. */
   private readonly ownDialogOpen = computed(
-    () => this.createOrEditDialogVisible() || this.markAsSoldDialogVisible(),
+    () => this.createOrEditDialogVisible() || this.quickSaleVisible(),
   );
 
   /**
@@ -482,9 +482,9 @@ export class ProductDetail {
     this.productSaved.emit();
   }
 
-  confirmMarkAsSold(): void {
+  openQuickSale(): void {
     if (!this.product()) return;
-    this.markAsSoldDialogVisible.set(true);
+    this.quickSaleVisible.set(true);
   }
 
   /**
@@ -501,7 +501,7 @@ export class ProductDetail {
     this.router.navigate(['/pos'], { queryParams: { scan: code } });
   }
 
-  onMarkAsSoldSaved(): void {
+  onQuickSaleSaved(): void {
     this.refetch();
     this.productSaved.emit();
   }

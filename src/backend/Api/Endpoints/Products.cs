@@ -15,7 +15,6 @@ using KuyumSmart.Api.Filters;
 using KuyumSmart.Application.Products.GetProductImage;
 using KuyumSmart.Application.Products.GetProducts;
 using KuyumSmart.Application.Products.MarkAsAvailable;
-using KuyumSmart.Application.Products.MarkAsSold;
 using KuyumSmart.Application.Products.RestoreProduct;
 using KuyumSmart.Application.Products.ScanProduct;
 using KuyumSmart.Application.Products.Search;
@@ -93,10 +92,6 @@ public class Products : IEndpointGroup
             .MapGroup(string.Empty)
             .RequireAuthorization(SecurityExtensions.AnyTenantRolePolicy);
 
-        anyTenantRole
-            .MapPatch(MarkAsSold, "{id:int}/sold")
-            .Produces(StatusCodes.Status204NoContent)
-            .ProducesProblem(StatusCodes.Status404NotFound);
         anyTenantRole
             .MapPatch(MarkAsAvailable, "{id:int}/available")
             .Produces(StatusCodes.Status204NoContent)
@@ -334,21 +329,6 @@ public class Products : IEndpointGroup
     {
         var result = await sender.Send(command);
         return result.Match(zpl => Results.Text(zpl, "application/zpl"), CustomResults.Problem);
-    }
-
-    /// <summary>Mark product as sold</summary>
-    /// <remarks>
-    /// Transitions an Active product to Sold state and records the sale price, currency, timestamp, and seller.
-    /// </remarks>
-    internal static async Task<IResult> MarkAsSold(ISender sender, int id, MarkAsSoldCommand command)
-    {
-        // Body carries SalePrice + CurrencyCode; route value overrides any Id supplied in the body.
-        var commandWithId = command with
-        {
-            Id = id,
-        };
-        var result = await sender.Send(commandWithId);
-        return result.Match(Results.NoContent, CustomResults.Problem);
     }
 
     /// <summary>Mark sold product as available again</summary>

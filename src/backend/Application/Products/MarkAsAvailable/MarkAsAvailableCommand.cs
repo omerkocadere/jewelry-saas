@@ -18,8 +18,8 @@ namespace KuyumSmart.Application.Products.MarkAsAvailable;
 /// - Product becomes available for purchase again and is visible in public listings.
 /// </para>
 ///
-/// <para><b>The undo for one door only.</b> A sold piece went out either loose — through
-/// <c>MarkAsSoldCommand</c>, where the product row is the entire record — or on a fiş, where the
+/// <para><b>The undo for one door only.</b> A sold piece went out either loose — marked sold with no
+/// document, where the product row is the entire record — or on a fiş, where the
 /// drawer movement and the customer's ledger are the record and only <c>CancelSaleDocumentCommand</c>
 /// can take them back out. This command writes the product row and nothing else, so applied to the
 /// second kind it put the ring back on the shelf while the fiş stayed completed: the drawer went on

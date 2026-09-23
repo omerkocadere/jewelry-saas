@@ -119,27 +119,6 @@ public abstract class ProductCommandValidatorBase<TCommand> : AbstractValidator<
             .WithMessage(localizer["Validation.Product.State.Invalid"])
             .WithName(localizer["PropertyName.State"]);
 
-        When(
-            x => x.State == ProductState.Sold,
-            () =>
-            {
-                RuleFor(x => x.SoldPrice)
-                    .NotNull()
-                    .WithMessage(localizer["Validation.SoldPrice.Required"])
-                    .GreaterThanOrEqualTo(0.01m)
-                    .WithMessage(localizer["Validation.SoldPrice.Required"])
-                    .LessThanOrEqualTo(ValidationLimits.MaxTypedAmount)
-                    .WithMessage(localizer.Format("Validation.SoldPrice.Max", ValidationLimits.MaxTypedAmount))
-                    .WithName(localizer["PropertyName.SoldPrice"]);
-
-                RuleFor(x => x.SoldCurrencyCode)
-                    .NotNull()
-                    .IsInEnum()
-                    .WithMessage(localizer[EnumInvalidKey])
-                    .WithName(localizer["PropertyName.SoldCurrencyCode"]);
-            }
-        );
-
         RuleFor(x => x.IsPublic).NotNull().WithName(localizer["PropertyName.IsPublic"]);
 
         When(

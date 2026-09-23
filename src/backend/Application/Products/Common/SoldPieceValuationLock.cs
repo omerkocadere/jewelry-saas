@@ -15,11 +15,10 @@ namespace KuyumSmart.Application.Products.Common;
 /// take it away and the one-column design in <see cref="Product.SoldFineValue"/>'s own docblock stops
 /// holding.</para>
 ///
-/// <para><b>The two edits it refuses, and what each one did.</b> Both were reachable through
-/// <c>PUT /products/{id}</c> with the state left at <see cref="ProductState.Sold"/> — the branch that
-/// calls <see cref="Product.CorrectSalePrice"/>, which deliberately does not re-seal. By then
-/// <see cref="ProductHandlerHelpers.ApplyPricingMode"/> had already rewritten the card, and nothing
-/// asked.</para>
+/// <para><b>The two edits it refuses, and what each one did.</b> Both are reachable through
+/// <c>PUT /products/{id}</c> on a sold card — the form may still rename it or fix its description —
+/// and <see cref="ProductHandlerHelpers.ApplyPricingMode"/> would rewrite the basis with nothing
+/// re-sealing it.</para>
 ///
 /// <list type="bullet">
 ///   <item><b>GramBased → FixedCost.</b> The register becomes <c>null</c>, so the sale's has matches
@@ -33,10 +32,10 @@ namespace KuyumSmart.Application.Products.Common;
 /// </list>
 ///
 /// <para><b>Refused rather than re-sealed.</b> Re-sealing would restate what March earned from the card
-/// as it reads in June, which is exactly what the seal exists to prevent (see
-/// <see cref="Product.CorrectSalePrice"/>). Nothing else can be honest here: the sale happened at one
-/// register, and a piece whose register was typed wrong is corrected by putting it back in stock —
-/// which drops the stamp, the seal and the register together — and selling it again.</para>
+/// as it reads in June, which is exactly what the seal exists to prevent. Nothing else can be honest
+/// here: the sale happened at one register, and a piece whose register was typed wrong is corrected by
+/// putting it back in stock — cancelling its fiş, which drops the stamp, the seal and the register
+/// together — and selling it again.</para>
 ///
 /// <para><b>And so <c>Unvalued</c> still means what it says:</b> "a gram-based sale with no has". A sold
 /// gram-based row cannot become fixed-cost, so a row that sealed a figure keeps the mode that makes the
@@ -57,10 +56,8 @@ internal static class SoldPieceValuationLock
     /// Why this save may not touch the piece's valuation basis, or <c>null</c> when it may.
     /// </summary>
     /// <remarks>
-    /// <para><b>Asked only while the piece stays sold.</b> A save that takes the piece off the books
-    /// clears the stamp — seal, register and all — so it is free to retype the metal in the same
-    /// request; <c>ProductSaleLookup.CustodyRefusalAsync</c> is what decides whether it may un-sell the
-    /// piece at all, and the two questions are independent.</para>
+    /// <para><b>Asked only of a sold piece.</b> The form cannot change the sale state at all
+    /// (<see cref="ProductErrors.SaleStateNotEditable"/>), so a sold card stays sold through the save.</para>
     ///
     /// <para><b>No query, so it costs nothing</b> — both sides are already loaded. It compares the card
     /// against what the save <i>would</i> write, through
