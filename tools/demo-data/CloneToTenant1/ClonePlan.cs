@@ -1,7 +1,7 @@
 namespace KuyumSmart.Tools.CloneToTenant1;
 
-/// <summary>Kaynak magazanin hedefteki karsiligi. <see cref="TargetStoreId"/> null ise magaza acilacak.</summary>
-internal sealed record StoreAssignment(StoreRow Source, int? TargetStoreId, string TargetStoreName, int ProductCount);
+/// <summary>Kaynak magazanin hedefteki karsiligi.</summary>
+internal sealed record StoreAssignment(StoreRow Source, int TargetStoreId, string TargetStoreName, int ProductCount);
 
 /// <summary>Bir kategori icin uretilecek kod araligi.</summary>
 internal sealed record CodeRange(string CategoryCode, string First, string Last, int Count);
@@ -20,9 +20,8 @@ internal sealed record ClonePlan
     /// <summary>Kosu sonunda ProductCodeCounters'a yazilacak degerler.</summary>
     public required IReadOnlyDictionary<int, int> NewCountersByCategory { get; init; }
 
-    /// <summary>Hedefte acilacak magazalar — kaynakta hedeften fazla magaza oldugunda dolar.</summary>
-    public IReadOnlyList<StoreAssignment> StoresToCreate =>
-        [.. StoreAssignments.Where(a => a.TargetStoreId is null)];
+    public IReadOnlyDictionary<int, int> StoreMap =>
+        StoreAssignments.ToDictionary(a => a.Source.Id, a => a.TargetStoreId);
 
     public int ProductCount => SourceProducts.Count;
 }

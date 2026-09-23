@@ -25,4 +25,4 @@ obj/
 .playwright-mcp/
 
 # Demo veri kopyalama aracinin geri-alma durumu (prod'daki Id araligini tasir)
-tools/demo-data/.clone-tenant1-state.json
+tools/demo-data/.clone-tenant1*-state.json

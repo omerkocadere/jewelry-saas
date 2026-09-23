@@ -1,7 +1,7 @@
 namespace KuyumSmart.Tools.CloneToTenant1;
 
 /// <summary>
-/// Products tablosunun 34 kolonu. Kaynak (KuyumSmartTest) ve hedef (KuyumSmart) semalari
+/// Products tablosunun 35 kolonu. Kaynak ve hedef semalari
 /// birebir ayni oldugu icin tek kayit tipi ikisini de temsil eder.
 /// </summary>
 internal sealed record ProductRow
@@ -40,6 +40,7 @@ internal sealed record ProductRow
     public decimal? SoldPrice { get; init; }
     public string? ProductName { get; init; }
     public decimal? MeasurementValue { get; init; }
+    public decimal? SoldFineValue { get; init; }
 }
 
 internal sealed record StoreRow(int Id, string Name, string? Description);
@@ -82,6 +83,10 @@ internal sealed record CloneState
     public required int FirstProductId { get; init; }
     public required int LastProductId { get; init; }
     public required int ProductCount { get; init; }
+    /// <summary>
+    /// Yalnizca eski kosularda dolu: arac eskiden eksik magazayi kendisi aciyordu. Artik acmiyor
+    /// (<see cref="CloneMapper.AssignStores"/>), ama o kosularin geri alinabilmesi icin okunuyor.
+    /// </summary>
     public int? CreatedStoreId { get; init; }
 
     /// <summary>Kosu oncesi ProductCodeCounters degerleri. Anahtar yoksa satir da yoktu.</summary>

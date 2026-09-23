@@ -6,7 +6,8 @@ her demo gününde "Bugün" kartlarını doldurur.
 | Ne yapmak istiyorsun | Araç | Hedef DB / tenant |
 | --- | --- | --- |
 | Prod'dan test'e yeni yedek aldım, ekran görüntüsü alacağım | `run-anonymize-tenant2.ps1` → `01-anonymize-tenant2.sql` | **KuyumSmartTest** / 2 |
-| Anonim veriyi canlı demo tenant'ına taşıyacağım | `CloneToTenant1` (.NET) | **KuyumSmart** / 1 |
+| Anonim veriyi canlı demo tenant'ına taşıyacağım | `CloneToTenant1 --target prod` (.NET) | **KuyumSmart** / 1 |
+| Test ortamında panel bomboş, grafik yok | `run-anonymize-tenant2.ps1` sonra `CloneToTenant1 --target test` | **KuyumSmartTest** / 1 |
 | Bugün demo var, panelin "Bugün" kartları boş | `run-today-tenant1.ps1` → `02-today-tenant1.sql` | **KuyumSmart** / 1 |
 | Test DB'yi sıfırdan kurdum, kurlar boş | `run-seed-exchange-rates.ps1` → `03-seed-exchange-rates.sql` | **KuyumSmartTest** / — |
 | Test DB'de hurda milyemi boş, alış ile satış aynı çıkıyor | `run-seed-valuation-rates.ps1` → `04-seed-valuation-rates.sql` (yalnız altın ayarları; her satırda alış / satış / has milyemi) | **KuyumSmartTest** / 1 |
@@ -182,10 +183,21 @@ yani `NormalizedEmail` Identity'nin `ToUpperInvariant`'ıyla uyuşuyor. Ölçül
 Bu anonimleştirilmiş veriyi **prod'daki tenant 1'e** ekler. Müşteri adayına canlı demo için.
 
 ```powershell
-dotnet run --project tools/demo-data/CloneToTenant1                # planı basar, YAZMAZ
-dotnet run --project tools/demo-data/CloneToTenant1 -- --commit    # yazar (EVET onayı sorar)
-dotnet run --project tools/demo-data/CloneToTenant1 -- --undo      # son koşuyu geri alır
+dotnet run --project tools/demo-data/CloneToTenant1 -- --target prod             # planı basar, YAZMAZ
+dotnet run --project tools/demo-data/CloneToTenant1 -- --target prod --commit    # yazar (EVET onayı sorar)
+dotnet run --project tools/demo-data/CloneToTenant1 -- --target prod --undo      # son koşuyu geri alır
 ```
+
+`--target` zorunlu. `test` aynı kopyayı test DB'deki tenant 1'e (Goldman, tarayıcı testi
+hesapları) yazar — test ortamında panel boş kaldığında bunu çalıştır. İki hedefin geri alma durumu
+ayrı dosyada (`.clone-tenant1-state.json` / `.clone-tenant1-test-state.json`), biri ötekini ezmez;
+geri alınmamış bir koşunun üstüne ikinci kopya reddedilir. Hedef tenant'ın adı da doğrulanır
+(`Goldman`), veritabanı adı tek başına yetmez.
+
+**Satışların has mührü kopyalanırken basılır.** Anonimleştirme satışları `SoldFineValue` kolonundan
+önce yazıldı, yani kaynakta hiçbirinde has yok; öyle kopyalansa panel adetleri doğru, has
+toplamlarını sıfır gösterirdi. Eksik mühür `ProductCost` ile — `Product.MarkSold`'un kendi
+çağrısıyla — basılıyor; araç bunun için `Domain` projesine referans veriyor.
 
 Önce bu klasördeki `run-anonymize-tenant2.ps1`'i çalıştır: kopyalanan tarihler kaynaktaki ne ise odur, o
 gün "Bugün" kartlarının dolu gelmesi buna bağlı. **Ertesi gün ve sonrası için klonu yenilemeye
@@ -207,11 +219,12 @@ gerek yok** — aşağıdaki `run-today-tenant1.ps1` yeter.
 | `Id` | Yeniden atanır. Aralık, `DBCC CHECKIDENT` ile **önceden rezerve edilir** — `ShortCode` Id'yi yazmadan önce bilmek zorunda ve prod canlı |
 | `Code` | **Yeniden üretilir.** `{Kategori.Code}-{sıra:D5}`, tenant 1'in mevcut sırasından devam. `UNIQUE(TenantId, Code)` filtresiz ve iki tenant da `YZK-00001` taşıyor — bu adım atlanamaz |
 | `ShortCode` | Sqids ile `(1, yeniId)` |
-| `StoreId` | Sırayla eşlenir; kaynakta fazla mağaza varsa hedefte açılır |
+| `StoreId` | Sırayla eşlenir; kaynakta fazla mağaza varsa başa dönerek mevcutlara katlanır. **Mağaza açılmaz:** her mağazanın kasası `CreateStoreCommand` ile açılır, ham SQL'le açılan mağaza kasasız kalır. Üçüncü mağaza gerekiyorsa önce uygulamadan aç |
 | `SoldByUserId` + `SoldByUserFullName` | Kaynak satıcılar **satış sayısına göre** hedef kullanıcılara. Düz Id sırası en çok satan kişiyi bir cihaz hesabına bağlıyordu |
 | `CreatedBy` / `LastModifiedBy` / `DeletedBy` | Aynı eşleme — kaynak tenant'ın user id'leri prod'a sızmasın |
 | `CustomBarcode` | `null`'lanır |
-| Kalan 23 kolon | Birebir. İki şema 34/34 kolon, fark yok — üstteki 11 satır dışındaki her şey aynen taşınır |
+| `SoldFineValue` | Kaynakta varsa aynen, yoksa `ProductCost` ile mühürlenir |
+| Kalan 23 kolon | Birebir. İki şema 35/35 kolon, fark yok — üstteki satırlar dışındaki her şey aynen taşınır |
 
 `Categories` **global** ve iki veritabanında Id/Code/Name birebir aynı — kategori eşlemesi yok.
 
@@ -220,15 +233,16 @@ gerek yok** — aşağıdaki `run-today-tenant1.ps1` yeter.
 - Bağlantılar `.env`'den; hedef DB adı `KuyumSmart` değilse durur. Kaynak bağlantıya tek bir yazma
   ifadesi gitmez.
 - **Salt ekleme.** Mevcut hiçbir satır `UPDATE`/`DELETE` edilmez.
-- Tek transaction + commit öncesi **11 değişmez** (`CloneWriter.cs`): eklenen satır sayısı, aralıkta
+- Tek transaction + commit öncesi **12 değişmez** (`CloneWriter.cs`): eklenen satır sayısı, aralıkta
   başka tenant yok, **diğer tenantların ürün sayısı değişmemiş**, hedef tenant toplam ürün sayısı,
   tenant içi kod tekrarı yok, `ShortCode` tekrarı yok, her ürün hedef tenant'ın mağazasında, her
   satıcı hedef tenant'ın kullanıcısı, `SoldAt >= Created`, geleceğe tarih yok, `State` ile `SoldAt`
-  tutarlı. Biri tutmazsa hiçbir değişiklik kalmaz.
+  tutarlı, tam kartlı her satışta has mührü var. Biri tutmazsa hiçbir değişiklik kalmaz.
 - `SqlBulkCopy` `CheckConstraints` ile koşar — varsayılan olarak FK kontrollerini **atlar**, açık
   bırakmak yanlış bir `StoreId`/`CategoryId`'nin sessizce yazılmasını önler.
-- **Geri alınabilir.** Yazılan Id aralığı `.clone-tenant1-state.json`'a (git-ignored) kaydedilir;
-  `--undo` tam olarak onları siler, açılan mağazayı kaldırır ve sayaçları eski değerine döndürür.
+- **Geri alınabilir.** Yazılan Id aralığı hedefin durum dosyasına (git-ignored) kaydedilir;
+  `--undo` tam olarak onları siler ve sayaçları eski değerine döndürür (eski bir koşu mağaza
+  açmışsa onu da kaldırır).
 
 ### Koşudan sonra
 
@@ -239,11 +253,10 @@ etiket bazlı temizliği yeter ve diğer tenantlara dokunmaz:
 ```
 DELETE /api/CacheManagement/tags/t:1:tenant-report
 DELETE /api/CacheManagement/tags/t:1:sales-report
-DELETE /api/CacheManagement/tags/t:1:stores
 ```
 
 SuperAdmin yetkisi gerekiyor (`SuperAdminPolicy`). Panelin SuperAdmin > önbellek ekranından da
-aynı üç etiket temizlenebilir.
+aynı iki etiket temizlenebilir.
 
 ### Kapsam dışı
 
