@@ -5,6 +5,7 @@
   <app-page-header
     [title]="t('cardCommission.title')"
     [subtitle]="t('cardCommission.subtitle')"
+    tagline
     stackUntil="lg"
   >
     <ng-template #actions>
@@ -12,7 +13,7 @@
         pButton
         type="button"
         severity="secondary"
-        [outlined]="true"
+        [text]="true"
         [disabled]="saving()"
         (click)="reload()"
       >

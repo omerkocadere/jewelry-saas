@@ -41,7 +41,7 @@
     <div class="min-w-0">
       <h1 class="text-color text-xl font-semibold sm:text-2xl">{{ title() }}</h1>
       @if (subtitle(); as text) {
-        <p class="text-muted-color mt-1 text-sm">{{ text }}</p>
+        <p [class]="subtitleClass()">{{ text }}</p>
       }
     </div>
   </div>

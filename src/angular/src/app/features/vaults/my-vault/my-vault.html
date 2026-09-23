@@ -1,5 +1,5 @@
 <div class="max-w-9xl mx-auto flex flex-col gap-4">
-  <app-page-header [title]="t('vault.myVaults')" [subtitle]="t('vault.myVaultsSubtitle')">
+  <app-page-header [title]="t('vault.myVaults')" [subtitle]="t('vault.myVaultsSubtitle')" tagline>
     <ng-template #actions>
       <!-- Cash is valued at the live has rate, so its figures move while the screen sits open. The
            button asks again; the cards stay up while it does. -->
@@ -7,7 +7,7 @@
         pButton
         type="button"
         severity="secondary"
-        [outlined]="true"
+        [text]="true"
         iconOnly
         [attr.aria-label]="t('common.refresh')"
         [title]="t('common.refresh')"

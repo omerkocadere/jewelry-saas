@@ -1,5 +1,5 @@
 <div class="max-w-9xl mx-auto flex flex-col gap-4">
-  <app-page-header [title]="t('dashboard.title')" [subtitle]="t('dashboard.subtitle')">
+  <app-page-header [title]="t('dashboard.title')" [subtitle]="t('dashboard.subtitle')" tagline>
     <ng-template #actions>
       <button pButton (click)="refresh()" [disabled]="statsLoading() || healthLoading()">
         <i

@@ -13,6 +13,7 @@
     <app-page-header
       [title]="t('subscriptionView.infoTitle')"
       [subtitle]="t('subscriptionView.infoSubtitle')"
+      tagline
     >
       @if (sessionStore.isTenantAdmin()) {
         <ng-template #actions>

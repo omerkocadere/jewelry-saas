@@ -2,7 +2,7 @@
   <!-- `<ng-template #actions>`, not a bare <button>: PageHeader renders a named TemplateRef, so a
        plain child is projected nowhere and vanishes with no error. That is what happened here — the
        one screen in the app that creates a drawer had no visible way to create one. -->
-  <app-page-header [title]="t('vault.manage')" [subtitle]="t('vault.manageSubtitle')">
+  <app-page-header [title]="t('vault.manage')" [subtitle]="t('vault.manageSubtitle')" tagline>
     <ng-template #actions>
       <button pButton type="button" (click)="openCreate()">
         <i class="pi pi-plus" aria-hidden="true"></i>
@@ -127,7 +127,10 @@
 
           <div class="text-muted-color flex items-center gap-2 text-sm">
             <i class="pi pi-users" aria-hidden="true"></i>
-            <ng-container [ngTemplateOutlet]="staff" [ngTemplateOutletContext]="{ $implicit: row }" />
+            <ng-container
+              [ngTemplateOutlet]="staff"
+              [ngTemplateOutletContext]="{ $implicit: row }"
+            />
           </div>
         </button>
       }
@@ -188,7 +191,10 @@
           <td class="text-muted-color">{{ row.code }}</td>
           <td>{{ row.storeName }}</td>
           <td class="text-center tabular-nums">
-            <ng-container [ngTemplateOutlet]="staff" [ngTemplateOutletContext]="{ $implicit: row }" />
+            <ng-container
+              [ngTemplateOutlet]="staff"
+              [ngTemplateOutletContext]="{ $implicit: row }"
+            />
           </td>
           <td class="text-center">
             <p-tag

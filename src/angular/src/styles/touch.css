@@ -1,119 +1,51 @@
 /*
- * The touch tier.
+ * The touch tier. Nothing here makes a control bigger.
  *
- * Every rule in this file sits inside `@media (pointer: coarse)`, and that is the file's whole
- * reason to exist: it is the one place a size changes for a finger, so "did this move the desktop?"
- * is answered by opening it and seeing that nothing here can. `styles.css` keeps the theme bridge,
- * the base layer and the unconditional overrides; sizing for touch lives here.
+ * On a phone the controls keep the desktop's own sizes: a 35px button, a 35px select. That is the
+ * scale ChatGPT and Claude use too. This file used to step every control up to 44–52px under
+ * `pointer: coarse`, and a phone screen became a stack of slabs with its content pushed below the
+ * fold. What is left is only what a finger needs and the eye cannot see:
  *
- * **Target size never keys on width.** It follows the finger — the `(width < 48rem)` limb this used
- * to carry answered a different question and got it wrong both ways: a tapped 1280px tablet matched
- * nothing, a moused desktop window dragged narrow matched everything.
+ * - **16px text in every field**, so iOS Safari does not zoom the page when one is focused.
+ * - **A 20px glyph in an icon-only button**, so a bare icon still reads at arm's length.
+ * - **A 44px hit area on checkbox, radio and switch**, without growing the box that is drawn.
+ * - **A paginator that fits its row** on a narrow touch screen.
  *
- * A width may still appear, but only ANDed onto `pointer: coarse` and only for a rule about fitting
- * a row into the space it has rather than about how big a target is — the two paginator blocks at
- * the bottom of this file are the only such rules today. The invariant that holds for the whole file
- * is the `and`: nothing here can match a mouse.
+ * Every rule sits inside `@media (pointer: coarse)`, so nothing here can match a mouse. A width may
+ * appear only ANDed onto `coarse`, and only for a rule about fitting a row (the paginator blocks at
+ * the bottom).
  *
  * Unlayered on purpose. PrimeNG is registered in its own `primeng` cascade layer (`app.config.ts`),
- * and unlayered CSS outranks every layered rule regardless of specificity — which is what lets a
- * plain `:root` here beat the theme's own token declarations.
+ * and unlayered CSS outranks every layered rule regardless of specificity.
  *
- * Dokunmatik katman. Buradaki her kural `pointer: coarse` altinda; masaustu etkilenmez.
+ * Dokunmatik katman: hicbir kontrolu buyutmez. Sadece iOS zoom'unu engelleyen 16px yazi, checkbox'in
+ * gorunmez dokunma alani ve dar ekranda paginator.
  */
 
 @media (pointer: coarse) {
-  :root {
-    /* Every input, button, select, textarea, datepicker, inputnumber and autocomplete resolves its
-     * own padding token to these three, so moving them moves all of them. Heights land at 44 / 48 /
-     * 52px. All three tiers sit at 16px because that is iOS Safari's zoom-on-focus threshold, and
-     * `size="small"` is on real inputs in six places. */
-    --p-form-field-sm-font-size: 1rem;
-    --p-form-field-sm-padding-y: 0.5625rem;
-    --p-form-field-sm-padding-x: 0.75rem;
-
-    --p-form-field-font-size: 1rem;
-    --p-form-field-padding-y: 0.6875rem;
-    --p-form-field-padding-x: 0.875rem;
-
-    --p-form-field-lg-font-size: 1rem;
-    --p-form-field-lg-padding-y: 0.8125rem;
-    --p-form-field-lg-padding-x: 1rem;
-
-    /* The single token behind every glyph in the app. PrimeNG's base stylesheet feeds both
-     * `.pi { font-size }` and `.p-icon { width/height }` from it, so the icon font and the library's
-     * own SVG icons grow together. Without it a button grew its padding while the glyph inside
-     * stayed at 14px — nothing else scales them, because the `.p-button-sm .p-button-icon` rule
-     * fires only for the `[pButtonIcon]` directive and every button here writes a plain `<i>`. */
-    --p-icon-size: 1.125rem;
-
-    /*
-     * Popup rows: the profile menu's items, and the options inside every select and autocomplete.
-     *
-     * Aura gives both `0.25rem 0.625rem` — a 29px row, the smallest tap target left in the app once
-     * the fields and the buttons had moved, and the reason the avatar menu still read as a desktop
-     * menu on a phone. They are two separate semantic groups with no shared parent — `navigation`
-     * for anything menu-shaped, `list` for anything select-shaped — so both have to be said; every
-     * popup in the app resolves to one of the two, so saying both is all of them.
-     *
-     * 10 + 24 + 10 = 44px, with the label at 16px so an open option matches the value the closed
-     * select is already showing at that size. The 14px inline padding is the fields' own
-     * `padding-x`, so a dropdown's text sits on the same left edge as the input that opened it.
-     */
-    --p-navigation-item-padding: 0.625rem 0.875rem;
-    --p-navigation-item-label-font-size: 1rem;
-    --p-list-option-padding: 0.625rem 0.875rem;
-    --p-list-option-font-size: 1rem;
-
-    /*
-     * The navigation panel's own rows.
-     *
-     * Aura pins both to a literal `height: 2rem`, which clamps whatever padding asks for — so the
-     * `navigation.item` tier above reaches the sub-rows' padding and then does nothing. A 32px row
-     * is the smallest target left in the app once the fields, buttons and popup rows had moved, and
-     * it is on the one surface a jeweler opens on every screen: below 1024px this panel is the
-     * whole navigation, full-width over the page, with 23 rows stacked in it.
-     *
-     * The label and glyph step up with the row, to the same 16px the fields and popup rows above
-     * already use — a 44px row carrying 15px text reads as a stretched desktop row rather than a
-     * touch one. The icon token only reaches a `pi` glyph because the sidebar preset routes it
-     * there (`kuyum-preset.ts`); without that this would need a selector of its own.
-     *
-     * The 3rem icon rail sizes its rows from `menu.button.icon.only.width` instead, and exists only
-     * above 1024px, so nothing here can squeeze it.
-     */
-    --p-sidebar-menu-button-height: 2.75rem;
-    --p-sidebar-menu-sub-button-height: 2.75rem;
-    --p-sidebar-menu-button-font-size: 1rem;
-    --p-sidebar-menu-sub-button-font-size: 1rem;
-    --p-sidebar-menu-button-icon-size: 1.25rem;
-
-    /* These carry literals instead of the shared padding, so each has to be said out loud. */
-    --p-button-sm-icon-only-width: 2.75rem;
-    --p-button-icon-only-width: 3rem;
-    --p-button-lg-icon-only-width: 3.25rem;
-    --p-paginator-nav-button-width: 2.75rem;
-    --p-paginator-nav-button-height: 2.75rem;
-    --p-datepicker-date-width: 2.75rem;
-    --p-datepicker-date-height: 2.75rem;
-
-    /* ToggleButton — and so SelectButton — is the one control Aura gives the *same* padding at every
-     * size, so `size` moves nothing but its font. That is why the login language switcher stood
-     * shorter than the button beside it. Its inner box carries the tier; the 4px outer frame is
-     * PrimeNG's and stays. */
-    --p-togglebutton-content-sm-padding: 0.3125rem 0.75rem;
-    --p-togglebutton-content-padding: 0.4375rem 0.875rem;
-    --p-togglebutton-content-lg-padding: 0.5625rem 1rem;
+  /* iOS Safari zooms the page when a text box under 16px is focused. Only boxes you type into, so
+   * not the `--p-form-field-*` tokens: Button and ToggleButton read those too. Every PrimeNG text
+   * input (InputText, InputNumber, AutoComplete, DatePicker, Password, a select's filter) is a
+   * `.p-inputtext`. */
+  .p-inputtext,
+  .p-textarea {
+    font-size: 1rem;
   }
 
   /*
-   * An icon-only button has no label to sit beside, so the glyph has to carry the whole 48px box on
-   * its own. `--p-icon-size` above is sized for a glyph next to text and lands at 37% of that box —
-   * visibly lost in it, where Material and iOS both put a touch icon near half its target. Labelled
-   * buttons are left alone: there the icon is proportional to the label, not to the button.
+   * The glyph, not the box. An icon-only button keeps the desktop's 35px square, but at the
+   * desktop's 14px glyph it reads as a speck on a phone held at arm's length. ChatGPT and Claude draw
+   * a 20–24px glyph in a box this size, bare, with no fill. That is what makes their corner icons
+   * look right, and the box never had to grow for it. `small` gets a step less so a card's pencil
+   * stays under the header's. A SelectButton segment holding a glyph (list/grid) takes the same step.
    */
   .p-button-icon-only .pi {
-    font-size: 1.375rem;
+    font-size: 1.25rem;
+  }
+
+  .p-button-icon-only.p-button-sm .pi,
+  .p-selectbutton .pi {
+    font-size: 1.125rem;
   }
 
   /*
@@ -134,15 +66,6 @@
     block-size: max(100%, 2.75rem);
     inset: 50% auto auto 50%;
     translate: -50% -50%;
-  }
-
-  /* A paginator arrow holds a glyph and nothing else, so it carries its 44px target on the glyph
-   * alone — same reasoning as an icon-only button. `--px-icon-size` is PrimeNG's own hook: its base
-   * rule reads `.p-icon { width: var(--px-icon-size, …) }`, so setting it needs no selector
-   * override. */
-  .p-paginator-prev,
-  .p-paginator-next {
-    --px-icon-size: 1.375rem;
   }
 }
 

@@ -4,6 +4,7 @@
   <app-page-header
     [title]="t('aiStudio.title')"
     [subtitle]="t('aiStudio.subtitle')"
+    tagline
     stackUntil="lg"
   >
     <ng-template #actions>
@@ -38,7 +39,7 @@
         <button
           pButton
           severity="secondary"
-          [outlined]="true"
+          [text]="true"
           class="whitespace-nowrap"
           routerLink="/ai-studio/inspirations"
         >
@@ -48,7 +49,7 @@
         <button
           pButton
           severity="secondary"
-          [outlined]="true"
+          [text]="true"
           class="whitespace-nowrap"
           routerLink="/ai-studio/library"
         >
@@ -211,9 +212,7 @@
         class="bg-content border-surface order-2 flex flex-col rounded-2xl border lg:order-1 lg:h-full lg:overflow-hidden lg:min-h-0"
       >
         <!-- Settings body — scrolls on its own; everything except the pinned foot. -->
-        <div
-          class="divide-surface divide-y lg:min-h-0 lg:flex-1 lg:overflow-y-auto"
-        >
+        <div class="divide-surface divide-y lg:min-h-0 lg:flex-1 lg:overflow-y-auto">
           <!-- Source: product mode picks from the product gallery; upload mode is a drag & drop zone. -->
           <section class="p-4">
             <span

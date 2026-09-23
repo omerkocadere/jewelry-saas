@@ -149,9 +149,10 @@ What that means concretely:
   "Looks fine on my monitor" is not verification.
 
 Reach for what already exists — `NavigationStore.isMobile`, `mediaQuerySignal(BREAKPOINT.*)`
-(`@core/utils`), `p-drawer` + `appScrollBlocker`. **Control sizing is already solved and is not your
-job:** `src/styles/touch.css` steps every control to 44 px under `(pointer: coarse)`. See
-`docs/platform/DESIGN-SYSTEM.md` — and never hand a control a bigger `size` for mobile yourself.
+(`@core/utils`), `p-drawer` + `appScrollBlocker`. **Control sizing is not your job:** a phone keeps
+the desktop's control sizes, which is the ChatGPT/Claude scale. Never hand a control a bigger `size`
+for mobile. `src/styles/touch.css` only fixes what a finger needs and the eye cannot see; see
+`docs/platform/DESIGN-SYSTEM.md`.
 
 ## Styling
 

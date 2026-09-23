@@ -25,14 +25,7 @@
           <app-guide-drawer key="sale.guide" [sections]="guideSections()" />
         </span>
 
-        <button
-          data-print="hide"
-          pButton
-          severity="secondary"
-          outlined
-          type="button"
-          (click)="print()"
-        >
+        <button data-print="hide" pButton severity="secondary" text type="button" (click)="print()">
           <i class="pi pi-print" aria-hidden="true"></i>
           <span>{{ t('sale.print') }}</span>
         </button>

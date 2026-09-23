@@ -1,5 +1,5 @@
 <div class="max-w-9xl mx-auto flex flex-col gap-4">
-  <app-page-header [title]="t('daySummary.title')" [subtitle]="t('daySummary.subtitle')">
+  <app-page-header [title]="t('daySummary.title')" [subtitle]="t('daySummary.subtitle')" tagline>
     <ng-template #actions>
       <app-guide-drawer key="daySummary.guide" [sections]="guideSections()" />
     </ng-template>
@@ -85,7 +85,11 @@
       <p-skeleton height="16rem" />
     </div>
   } @else if (isEmptyPeriod()) {
-    <app-empty-state framed [title]="t('daySummary.emptyTitle')" [message]="t('daySummary.empty')" />
+    <app-empty-state
+      framed
+      [title]="t('daySummary.emptyTitle')"
+      [message]="t('daySummary.empty')"
+    />
   } @else if (flow(); as flow) {
     <!-- One column on a phone, two from lg. Money and goods are the same question asked of two
          different substances, so they sit side by side rather than one under the other. -->

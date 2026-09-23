@@ -437,12 +437,11 @@ export const KuyumPreset = definePreset(Aura, {
 
     /*
      * The nav panel, one step up from Aura: an 18px glyph over a 15px label, so a row is found by
-     * its icon instead of read word by word. The touch sizes live in `styles/touch.css`.
+     * its icon instead of read word by word. A phone gets the same row.
      *
      * The `css` line is here because `menuButton.icon.size` reaches nothing on its own — PrimeNG
      * spends it on `.p-sidebar-menu-button svg`, and our icons are PrimeIcons `<i class="pi">` font
-     * glyphs. Routing the glyph back through the token is what keeps it the single knob, and what
-     * lets the touch tier resize these with one variable and no selector of its own.
+     * glyphs. Routing the glyph back through the token is what keeps it the single knob.
      */
     sidebar: {
       menuButton: { icon: { size: '1.125rem' } },

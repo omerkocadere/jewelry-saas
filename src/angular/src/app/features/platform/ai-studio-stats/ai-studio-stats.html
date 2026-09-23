@@ -1,10 +1,14 @@
-<app-page-header [title]="t('platform.aiStats.title')" [subtitle]="t('platform.aiStats.subtitle')">
+<app-page-header
+  [title]="t('platform.aiStats.title')"
+  [subtitle]="t('platform.aiStats.subtitle')"
+  tagline
+>
   <ng-template #actions>
     <button
       pButton
       iconOnly
       severity="secondary"
-      [outlined]="true"
+      [text]="true"
       [attr.aria-label]="t('common.refresh')"
       [pTooltip]="t('common.refresh')"
       (click)="reload()"
@@ -37,7 +41,11 @@
 </div>
 
 @if (error()) {
-  <app-load-error [message]="t('platform.aiStats.loadError')" (retry)="reload()" class="mt-4 block" />
+  <app-load-error
+    [message]="t('platform.aiStats.loadError')"
+    (retry)="reload()"
+    class="mt-4 block"
+  />
 } @else if (loading()) {
   <p-skeleton height="16rem" class="mt-4" />
 } @else {

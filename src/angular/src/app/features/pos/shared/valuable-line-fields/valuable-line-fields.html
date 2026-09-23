@@ -36,7 +36,7 @@
   @if (!pricedAtPar()) {
     <div class="flex flex-col gap-2">
       <!-- Which figure the seller is about to type, said before they type it. Two full-width segments
-           at 375 px: `touch.css` already steps them to 44 px, so nothing here asks for a size.
+           at 375 px, at the control's own size.
 
            `(onChange)` beside `[formField]`, not instead of it: the field write is the form's, and
            the handler only converts the *other* box so the number in it keeps its meaning. -->

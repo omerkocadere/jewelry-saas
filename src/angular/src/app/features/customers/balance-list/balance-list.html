@@ -1,5 +1,9 @@
 <div class="max-w-9xl mx-auto flex flex-col gap-4">
-  <app-page-header [title]="t('currentAccount.title')" [subtitle]="t('currentAccount.subtitle')">
+  <app-page-header
+    [title]="t('currentAccount.title')"
+    [subtitle]="t('currentAccount.subtitle')"
+    tagline
+  >
     <ng-template #actions>
       <app-guide-drawer
         key="currentAccount.guide"

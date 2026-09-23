@@ -97,6 +97,18 @@ adds a second. **Never `[loading]`** — on `pButton` it only adds `p-disabled` 
 so the button stays focusable, Enter still fires it, and no spinner is drawn. PrimeNG 22 has no
 built-in to reach for instead: that input is deprecated and so is the whole `<p-button>` component.
 
+**A page header's action row has two dresses and no third.** The one thing the screen is for is
+`success` when it creates a record ("New product", "Add customer"), `primary` otherwise, and filled
+while it carries a label. Once it is icon-only it is a `text` button too, and only its colour marks it
+(a green "+"). A filled square among bare glyphs was the one box left in a phone header.
+Everything else, the "?" included, is `secondary` + `text`: a bare icon, no border and no fill, the
+way ChatGPT and Claude draw their corner icons. Outlined boxes beside the filled one made a phone
+header read as a row of tiles. A toggle shows "on" as a `warn` outline. Icon-only actions sit on the
+title's row (`stackUntil="never"`), and a fixed subtitle is marked `tagline` so a phone drops it. Leaving is
+`backTo`, never an arrow button among the actions. Choosing between views is a `p-selectbutton`,
+never a `p-buttongroup` of two filled buttons. `danger` stays for a destructive action and a brand
+(`whatsapp`) for its own link.
+
 **A button that drops its label on small screens uses `[iconOnly]`, never `hidden lg:inline`.**
 PrimeNG reads `p-button-icon-only` off its own inputs and never off computed style, so a label that
 is merely `display: none` leaves the button believing it still has one: no square width, and its
@@ -237,14 +249,13 @@ Motion 200–300ms for layout, 400ms+ only for modals. Colour alone never carrie
 and a pen too, so it is the one size rule no media query gets to answer. PrimeNG's `small` icon
 button is 28px and clears it; anything hand-built has to be measured against it.
 
-**On a touch screen every control steps up to 44px, and it is already done for you.** The tier lives
-in `src/styles/touch.css`, every rule in it under `(pointer: coarse)` — it follows the finger, not
-the viewport, so a moused window dragged narrow stays exactly as it is. A width may only be ANDed
-onto `coarse` to narrow a rule about *fitting a row*, never to stand in for it: hiding a control
-because a finger is pointing at it takes it from a tablet that had the room.
-**Never hand a control a bigger `size` for mobile**: write the size the desktop layout wants and let
-the media query do the rest. Checkbox, radio and switch keep their box and take a 44×44 hit area from
-an overflowing input instead — WCAG 2.5.5 measures the target, not the ink.
+**A phone gets the desktop's control sizes: nothing is scaled up for a finger.** A button or select
+is 35px, the scale ChatGPT and Claude use on a phone. A 44–52px touch tier used to sit on top and
+turned every screen into a stack of slabs. **Never hand a control a bigger `size` for mobile.**
+`src/styles/touch.css`, all under `(pointer: coarse)`, now holds only what a finger needs and the eye
+cannot see: 16px field text so iOS Safari does not zoom on focus, a 44×44 hit area on checkbox,
+radio and switch from an overflowing input (WCAG 2.5.5 measures the target, not the ink), and a
+paginator that drops its page links when the row does not fit.
 
 **A component that writes inline styles is out of the stylesheet's reach**, and Toast is the one in
 this app — it binds `position`/`top`/`right` to its host, so `touch.css` cannot touch it and its own

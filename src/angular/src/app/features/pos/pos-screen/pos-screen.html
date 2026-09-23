@@ -12,7 +12,7 @@
   class="max-w-9xl mx-auto flex flex-col gap-4 lg:px-4 transition-[padding-bottom] duration-150"
   [style.padding-bottom.px]="gate() === 'ready' ? barHeight() + 16 : null"
 >
-  <app-page-header [title]="t('sale.posTitle')" [subtitle]="t('sale.posSubtitle')">
+  <app-page-header [title]="t('sale.posTitle')" [subtitle]="t('sale.posSubtitle')" tagline>
     <ng-template #actions>
       <app-guide-drawer
         key="sale.posGuide"
@@ -435,7 +435,10 @@
         [disabled]="!canComplete() || isCompleting()"
         (click)="complete()"
       >
-        <i [class]="isCompleting() ? 'pi pi-spin pi-spinner' : 'pi pi-check'" aria-hidden="true"></i>
+        <i
+          [class]="isCompleting() ? 'pi pi-spin pi-spinner' : 'pi pi-check'"
+          aria-hidden="true"
+        ></i>
         <span>{{ t('sale.complete') }}</span>
       </button>
     </div>

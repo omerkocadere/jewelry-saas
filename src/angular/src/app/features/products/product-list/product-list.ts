@@ -38,7 +38,6 @@ import { currencySymbol, FinePipe, GramPipe, SettlementPipe } from '@shared/mone
 import {
   EmptyState,
   FilterPanel,
-  GuideDrawer,
   ImagePreview,
   InfiniteScrollFooter,
   injectTenantUsers,
@@ -55,11 +54,11 @@ import {
   getProductStateLabel,
   getProductStateOptions,
   getProductStateSeverity,
+  getProductStateStamp,
   getPurityFilterGroups,
   toKaratQueryValue,
 } from '@shared/utils/product-helpers';
 import { ButtonDirective } from 'primeng/button';
-import { ButtonGroup } from 'primeng/buttongroup';
 import { CardModule } from 'primeng/card';
 import { Checkbox } from 'primeng/checkbox';
 import { DatePickerModule } from 'primeng/datepicker';
@@ -68,6 +67,7 @@ import { InputIconModule } from 'primeng/inputicon';
 import { InputNumberModule } from 'primeng/inputnumber';
 import { InputTextModule } from 'primeng/inputtext';
 import { SelectModule } from 'primeng/select';
+import { SelectButton } from 'primeng/selectbutton';
 import { SkeletonModule } from 'primeng/skeleton';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
@@ -132,7 +132,6 @@ type ProductCriteria = Criteria<ReturnType<typeof defaultFilters>>;
 @Component({
   selector: 'app-products-list',
   imports: [
-    GuideDrawer,
     SettlementPipe,
     GramPipe,
     FinePipe,
@@ -143,7 +142,7 @@ type ProductCriteria = Criteria<ReturnType<typeof defaultFilters>>;
     RouterLink,
     TableModule,
     ButtonDirective,
-    ButtonGroup,
+    SelectButton,
     TagModule,
     DatePickerModule,
     Checkbox,
@@ -290,6 +289,7 @@ export class ProductList {
     ...p,
     stateLabel: getProductStateLabel(this.t, p.state),
     stateSeverity: getProductStateSeverity(p.state),
+    stateStamp: getProductStateStamp(p.state),
     editLabel: `${this.t('common.edit')} ${p.code}`,
     deleteLabel: `${this.t('common.delete')} ${p.code}`,
   });
@@ -360,6 +360,12 @@ export class ProductList {
 
   // ── Layout helpers ────────────────────────────────────────────
   readonly viewMode = signal<'table' | 'grid'>('table');
+  // The label is never drawn — the item template shows the glyph — but SelectButton reads it for
+  // each option's accessible name, so an icon-only toggle still announces what it switches to.
+  protected readonly viewOptions = computed(() => [
+    { value: 'table', label: this.t('productList.viewTable'), icon: 'pi pi-list' },
+    { value: 'grid', label: this.t('productList.viewGrid'), icon: 'pi pi-th-large' },
+  ]);
 
   // Switches table/grid view. Grid uses a larger page size (24 vs 10) since it loads
   // via infinite-scroll accumulation rather than per-page paginator clicks — fewer,

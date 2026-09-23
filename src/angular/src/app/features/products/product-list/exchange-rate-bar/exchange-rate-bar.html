@@ -1,4 +1,8 @@
-<div class="flex flex-wrap items-center gap-2">
+<!-- One row on a phone that swipes sideways, never two rows of chips: four rates are a glance at
+     the market, not the page's content, and wrapping them cost a quarter of a 667px screen. -->
+<div
+  class="-mx-4 flex min-w-0 items-center gap-2 overflow-x-auto px-4 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0"
+>
   @if (loading()) {
     @for (i of [0, 1, 2, 3]; track i) {
       <p-skeleton height="1.875rem" width="7rem" class="rounded-lg" />
@@ -8,11 +12,12 @@
   } @else {
     @for (pill of pills(); track pill.pair) {
       <!-- A button, not a div: this is the only way to the explanation behind the number, and on a
-           phone there is no hover to reveal it. `pointer-coarse:min-h-11` because touch.css moves
-           PrimeNG's own tokens and cannot reach hand-built markup. -->
+           phone there is no hover to reveal it. A healthy rate has no border — only a stale or
+           broken one earns an edge, so the eye lands on the pill that needs it. 32px tall: it opens
+           a note, and a quiet chip beside the page's real controls should not match their size. -->
       <button
         type="button"
-        class="flex items-center gap-1.5 px-2.5 py-1 pointer-coarse:min-h-11 rounded-lg border select-none cursor-pointer"
+        class="flex min-h-8 shrink-0 cursor-pointer select-none items-center gap-1.5 rounded-lg border px-2.5 py-1"
         [class]="pill.borderClass"
         [attr.aria-label]="pill.label"
         (click)="detail.toggle($event)"
@@ -40,7 +45,7 @@
     }
 
     @if (timestamp()) {
-      <span class="text-xs text-muted-color ml-auto tabular-nums">
+      <span class="text-xs text-muted-color ml-auto shrink-0 tabular-nums">
         {{ timestamp() | date: 'shortTime' }}
       </span>
     }
