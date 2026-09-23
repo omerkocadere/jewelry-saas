@@ -135,8 +135,9 @@ function toTransactionRow(
 /**
  * A fiş by its register; a hand-typed row by why it was typed; the rest by what wrote them.
  *
- * <p>A hand-typed transaction is one movement, and its type is the whole answer to "why did ₺5.000
- * leave" — "Masraf", "Devir" — where "Elle kayıt" would only say who wrote it.</p>
+ * <p>A hand-typed transaction has one movement type however many valuables it names, and that type
+ * is the whole answer to "why did ₺5.000 leave" — "Masraf", "Devir" — where "Elle kayıt" would only
+ * say who wrote it.</p>
  */
 function kindLabelOf(transaction: VaultTransactionDto, t: TranslateFn): string {
   if (transaction.kind !== null) return t(`sale.kind.${transaction.kind}`);

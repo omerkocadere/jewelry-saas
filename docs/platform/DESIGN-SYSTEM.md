@@ -91,8 +91,11 @@ PrimeNG and Tailwind size in `rem` against the root, so moving it rescales hit a
 <button pButton severity="danger"><i class="pi pi-trash"></i>{{ t('common.delete') }}</button>
 ```
 
-Busy = `[disabled]` + `pi pi-spin pi-spinner`. **Never `[loading]`** — it only adds `p-disabled`
-(`pointer-events: none`), so the button stays focusable and Enter still fires it.
+Busy = `[disabled]` + the button's own icon turning into the spinner:
+`<i [class]="saving() ? 'pi pi-spin pi-spinner' : 'pi pi-check'">` — one element, never an `@if` that
+adds a second. **Never `[loading]`** — on `pButton` it only adds `p-disabled` (`pointer-events: none`),
+so the button stays focusable, Enter still fires it, and no spinner is drawn. PrimeNG 22 has no
+built-in to reach for instead: that input is deprecated and so is the whole `<p-button>` component.
 
 **A button that drops its label on small screens uses `[iconOnly]`, never `hidden lg:inline`.**
 PrimeNG reads `p-button-icon-only` off its own inputs and never off computed style, so a label that

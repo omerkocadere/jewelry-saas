@@ -77,17 +77,31 @@
            drawer is a page action and lives in the header; it belongs to neither basket, and a row in
            only one of them would break the symmetry the seller reads the two panels by. -->
       @if (vaults().length > 1) {
-        <p-floatlabel variant="on">
-          <p-select
-            inputId="posVault"
-            [(ngModel)]="draft.vaultId"
-            [options]="vaults()"
-            optionLabel="name"
-            optionValue="id"
-            fluid
-          />
-          <label for="posVault">{{ t('sale.vault') }}</label>
-        </p-floatlabel>
+        <div class="flex flex-col gap-1">
+          <!-- Split binding: a drawer picked by hand is also remembered for this counter. -->
+          <p-floatlabel variant="on">
+            <p-select
+              inputId="posVault"
+              [ngModel]="draft.vaultId()"
+              (ngModelChange)="chooseVault($event)"
+              [options]="vaultOptions()"
+              optionLabel="label"
+              optionValue="id"
+              fluid
+            />
+            <label for="posVault">{{ t('sale.vault') }}</label>
+          </p-floatlabel>
+
+          <!-- Said here, under the control that answers it, rather than left to the greyed-out
+               buttons below: an empty drawer select reads as a placeholder, not as the reason the
+               selling side will not open. -->
+          @if (draft.vaultId() === null) {
+            <p class="text-accent-warn flex items-center gap-1.5 text-sm">
+              <i class="pi pi-exclamation-circle" aria-hidden="true"></i>
+              {{ t('sale.pickVaultFirst') }}
+            </p>
+          }
+        </div>
       }
 
       <!-- Which basket, on a phone. From `lg` up both are on screen and these become labels.
@@ -134,6 +148,12 @@
                  holds none of arrives greyed, so the refusal lands before the dialog rather than after
                  the fiş. -->
             <app-kind-buttons [options]="itemButtons()" (picked)="openItem($event)" />
+            <!-- Why a button is grey, said once for the grid rather than on each button, whose height
+                 is sized for its own label. With no drawer chosen the reason is the drawer, and the
+                 line under the drawer select already says so. -->
+            @if (activeVault() && hasGreyedItemButton()) {
+              <p class="text-muted-color -mt-2 text-sm">{{ t('sale.greyedNotInVault') }}</p>
+            }
             <!-- The scanner's row, under the kinds so both baskets read the same top-down: what you
                  are adding, then how, then the lines. It is still the control nine lines out of ten
                  come through — the buttons above it are for the metal that has no barcode. -->
@@ -413,9 +433,9 @@
         type="button"
         class="w-full"
         [disabled]="!canComplete() || isCompleting()"
-        [loading]="isCompleting()"
         (click)="complete()"
       >
+        <i [class]="isCompleting() ? 'pi pi-spin pi-spinner' : 'pi pi-check'" aria-hidden="true"></i>
         <span>{{ t('sale.complete') }}</span>
       </button>
     </div>

@@ -49,6 +49,7 @@ internal sealed class GetVaultsQueryHandler(IApplicationDbContext context)
                 v.Currency,
                 v.Iban,
                 v.IsActive,
+                v.IsStoreDefault,
                 v.AssignedUsers.Count
             ))
             .PageByAsync(request, cancellationToken);

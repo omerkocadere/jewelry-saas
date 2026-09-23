@@ -35,6 +35,8 @@ internal sealed class ReviewVaultTransferCommandHandler(
 {
     public async Task<Result> Handle(ReviewVaultTransferCommand request, CancellationToken cancellationToken)
     {
+        var workable = context.Vaults.OfAnyKind().Accessible(currentUser);
+
         var header = await context
             .VaultTransfers.AsNoTracking()
             .Where(t => t.Id == request.TransferId)
@@ -46,9 +48,11 @@ internal sealed class ReviewVaultTransferCommandHandler(
                 t.CreatedBy,
                 SourceName = t.SourceVault!.Name,
                 TargetName = t.TargetVault!.Name,
-                // The receiving side is whoever works the target drawer. Read here rather than in the
-                // transaction because it is an authorization answer, not something being written.
-                MayReceive = t.TargetVault.AssignedUsers.Any(u => u.UserId == currentUser.UserId),
+                // The receiving side is whoever works the target drawer — VaultAccess's rule, inlined,
+                // which is what lets a store's staff accept a transfer into their kasa. Read here rather
+                // than in the transaction because it is an authorization answer, not something being
+                // written.
+                MayReceive = workable.Any(w => w.Id == t.TargetVaultId),
             })
             .FirstOrDefaultAsync(cancellationToken);
 
@@ -58,7 +62,7 @@ internal sealed class ReviewVaultTransferCommandHandler(
         if (header.Status != VaultTransferStatus.Pending)
             return Result.Failure(VaultTransferErrors.NotPending);
 
-        if (!currentUser.IsAnyAdmin && !header.MayReceive)
+        if (!header.MayReceive)
             return Result.Failure(VaultErrors.NotAssigned);
 
         if (header.CreatedBy == currentUser.UserId && !currentUser.IsAnyAdmin)

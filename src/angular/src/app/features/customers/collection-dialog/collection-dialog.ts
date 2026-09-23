@@ -10,6 +10,7 @@ import {
 } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { form, maxLength, min, validate } from '@angular/forms/signals';
+import { BankAccountsService } from '@core/api/bank-accounts/bank-accounts.service';
 import { CurrentAccountsService } from '@core/api/current-accounts/current-accounts.service';
 import type {
   CurrentAccountEntryType,
@@ -19,11 +20,14 @@ import type {
 } from '@core/api/models';
 import { VaultsService } from '@core/api/vaults/vaults.service';
 import { injectT } from '@core/i18n';
+import { SessionStore } from '@core/state';
 import { ToastHelper } from '@core/ui';
 import { valueOr } from '@core/utils/resource-value';
-import { requiredWhenTouched, SIGNAL_FORM, submitToApi } from '@shared/forms';
+import { requiredWhen, requiredWhenTouched, SIGNAL_FORM, submitToApi } from '@shared/forms';
 import { isMetalUnit, settlementUnitOptions } from '@shared/money';
 import { AppDialog } from '@shared/ui';
+import { defaultDrawerId } from '@shared/valuables/default-drawer';
+import { RememberedDrawer } from '@shared/valuables/remembered-drawer';
 import { vaultOptionLabel } from '@shared/valuables/vault-option';
 import { DatePicker } from 'primeng/datepicker';
 import { FloatLabel } from 'primeng/floatlabel';
@@ -43,8 +47,32 @@ const POSTABLE_TYPES: CurrentAccountEntryType[] = [
   'OpeningBalance',
 ];
 
-/** The two that genuinely go either way, and so must be told which. */
+/**
+ * The two that genuinely go either way, and so must be told which. They are also the two that move a
+ * balance with no money changing hands, which is why the counter does not post them — the server
+ * refuses them to anyone who cannot manage the store.
+ */
 const TWO_WAY_TYPES = new Set<CurrentAccountEntryType>(['Adjustment', 'OpeningBalance']);
+
+interface EntryDraft {
+  entryType: CurrentAccountEntryType;
+  unit: SettlementUnit;
+  amount: number | null;
+  direction: LedgerDirection | null;
+  vaultId: number | null;
+  occurredAt: Date;
+  description: string;
+}
+
+const freshDraft = (vaultId: number | null): EntryDraft => ({
+  entryType: 'Collection',
+  unit: 'TRY',
+  amount: null,
+  direction: null,
+  vaultId,
+  occurredAt: new Date(),
+  description: '',
+});
 
 /**
  * Post one movement to a customer's current account: money over the counter, money out, a
@@ -53,6 +81,12 @@ const TWO_WAY_TYPES = new Set<CurrentAccountEntryType>(['Adjustment', 'OpeningBa
  * The amount is always a positive magnitude — direction comes from what kind of movement it is,
  * never from a minus sign. That is the ledger's own rule, and it is here because a sign typed into
  * a box is the single easiest way to reverse a balance in silence.
+ *
+ * <p><b>Money always lands somewhere.</b> A collection or a payment names the drawer it went through
+ * or the bank account a havale reached, and the dialog opens on the store's own kasa, so the seller
+ * standing at the counter sends it without choosing anything. It used to be optional, and ₺100.000
+ * recorded with the box left empty settled a debt and reached no till: the count came out over and
+ * nothing said why.</p>
  */
 @Component({
   selector: 'app-collection-dialog',
@@ -63,6 +97,8 @@ export class CollectionDialog {
   protected readonly locale = inject(LOCALE_ID);
   private readonly api = inject(CurrentAccountsService);
   private readonly vaults = inject(VaultsService);
+  private readonly bankAccounts = inject(BankAccountsService);
+  private readonly session = inject(SessionStore);
   private readonly toast = inject(ToastHelper);
   protected readonly t = injectT();
 
@@ -71,38 +107,19 @@ export class CollectionDialog {
   readonly customerName = input<string>('');
   readonly posted = output<void>();
 
-  private readonly draft = linkedSignal({
-    source: this.visible,
-    computation: () => ({
-      entryType: 'Collection' as CurrentAccountEntryType,
-      unit: 'TRY' as SettlementUnit,
-      amount: null as number | null,
-      direction: null as LedgerDirection | null,
-      vaultId: null as number | null,
-      occurredAt: new Date(),
-      description: '',
-    }),
-  });
-
-  /** Only the two correction types ask for a direction — see {@link TWO_WAY_TYPES}. */
-  protected readonly needsDirection = computed(() => TWO_WAY_TYPES.has(this.draft().entryType));
-
-  /**
-   * Whether this entry could have passed through a till.
-   *
-   * A correction moves no money, and a drawer has no row that means "has gram" — the customer hands
-   * over 22-karat scrap, which is a different fact from the fine grams it settles. The backend
-   * refuses both, so offering the picker for them would be a field that only ever produces an error.
-   */
-  protected readonly canNameVault = computed(
-    () => !this.needsDirection() && !isMetalUnit(this.draft().unit),
-  );
+  // ── Where the money can go ──────────────────────────────────────────────
+  // Both only once the dialog opens: a list fetched behind a closed dialog is a request per screen
+  // that renders one.
 
   private readonly vaultOptions = rxResource({
-    // Only once the dialog opens: a drawer list fetched behind a closed dialog is a request per
-    // screen that renders one.
     params: () => (this.visible() ? {} : undefined),
     stream: () => this.vaults.getVaultOptions(),
+  });
+
+  /** Names only, to every role — a seller records where a havale landed and never reads a balance. */
+  private readonly accountsResource = rxResource({
+    params: () => (this.visible() ? {} : undefined),
+    stream: () => this.bankAccounts.getBankAccounts(),
   });
 
   /**
@@ -110,34 +127,96 @@ export class CollectionDialog {
    * throw lands inside change detection, taking the dialog down instead of leaving the select empty.
    */
   private readonly vaultList = valueOr(this.vaultOptions, []);
+  private readonly accountList = valueOr(this.accountsResource, []);
 
   /**
-   * Where the money went: a drawer this user works, or any of the shop's bank accounts.
-   *
-   * <p><b>The bank half closes a hole rather than adding a convenience.</b> A customer paying a debt
-   * by havale used to be recorded with no drawer named — which was the honest answer while an account
-   * was a name with no balance, and meant ₺200.000 credited to a cari and landing in no tracked place
-   * at all. Worse than a card tender, which at least said which bank. Naming the account now posts it
-   * where it went, so the account's balance moves with the debt it settled.</p>
-   *
-   * <p><b>Assignment gates drawers only.</b> Nobody is "assigned to" Garanti; an account is reached by
-   * being named, the way a card tender names one. The endpoint narrows the list to the caller's own
-   * store, and an account stands in no store — so a seller with a store never sees one here, which is
-   * the visibility the shop asked for.</p>
-   *
-   * <p>Leaving it empty stays valid: a correction that genuinely went nowhere is still a real entry.</p>
+   * The drawers this person works — assigned to, or their own store's kasa. The same answer the post
+   * asks the server for, so a drawer offered here is one the post will take.
    */
-  protected readonly vaultChoices = computed(() =>
-    this.vaultList()
-      .filter((v) => v.isAssigned || v.kind === 'Bank')
-      .map((v) => ({ value: v.id, label: vaultOptionLabel(v) })),
+  private readonly drawers = computed(() =>
+    this.vaultList().filter((v) => v.kind === 'Drawer' && v.canWork),
   );
 
+  private readonly rememberedDrawer = inject(RememberedDrawer);
+
+  /**
+   * Where the dialog opens: the store's kasa, or for an admin across branches the drawer they last sold
+   * from here — the same start the till makes, see {@link defaultDrawerId}.
+   */
+  private readonly startOn = computed(() =>
+    defaultDrawerId(this.drawers(), this.rememberedDrawer.id()),
+  );
+
+  /**
+   * The form's model. A `linkedSignal` on the dialog opening and on the drawer it starts on: a fresh
+   * draft each time the dialog opens, and — because the drawer list lands a moment after that — the
+   * kasa filled in when it does, without touching anything the seller has typed meanwhile or a
+   * drawer they already picked.
+   */
+  private readonly draft = linkedSignal<{ open: boolean; startOn: number | null }, EntryDraft>({
+    source: () => ({ open: this.visible(), startOn: this.startOn() }),
+    computation: (source, previous) =>
+      previous && previous.source.open === source.open
+        ? { ...previous.value, vaultId: previous.value.vaultId ?? source.startOn }
+        : freshDraft(source.startOn),
+  });
+
+  /** Only the two correction types ask for a direction — see {@link TWO_WAY_TYPES}. */
+  protected readonly needsDirection = computed(() => TWO_WAY_TYPES.has(this.draft().entryType));
+
+  /**
+   * Whether money changed hands, and so must name where it went.
+   *
+   * A correction moves no money, and a drawer has no row that means "has gram" — the customer hands
+   * over 22-karat scrap, which is a different fact from the fine grams it settles, and the fiş is
+   * what records it. The backend refuses a drawer for both, so the picker is not offered.
+   */
+  protected readonly canNameVault = computed(
+    () => !this.needsDirection() && !isMetalUnit(this.draft().unit),
+  );
+
+  /**
+   * The drawers first, then the shop's accounts in the entry's own currency. An account holds only
+   * its own money, so a dollar account offered for a lira collection would be a choice that could
+   * only be refused.
+   */
+  protected readonly vaultGroups = computed(() => {
+    const unit = this.draft().unit;
+
+    return [
+      {
+        label: this.t('currentAccount.vaultGroup.drawers'),
+        items: this.drawers().map((v) => ({ value: v.id, label: vaultOptionLabel(v) })),
+      },
+      {
+        label: this.t('currentAccount.vaultGroup.bankAccounts'),
+        items: this.accountList()
+          .filter((a) => a.isActive && a.currency === unit)
+          .map((a) => ({ value: a.id, label: a.name })),
+      },
+    ].filter((group) => group.items.length > 0);
+  });
+
+  /**
+   * The vault the post names — only one still on offer. An account picked before the currency
+   * changed is no longer a place this money can go; sending nothing lets the server say "pick one"
+   * against the field that is now visibly empty.
+   */
+  private readonly namedVaultId = computed(() => {
+    const vaultId = this.draft().vaultId;
+    const offered = this.vaultGroups().some((g) => g.items.some((i) => i.value === vaultId));
+
+    return this.canNameVault() && offered ? vaultId : null;
+  });
+
+  /** Collections and payments for everyone; the supervised pair only for whoever manages the store. */
   protected readonly typeOptions = computed(() =>
-    POSTABLE_TYPES.map((value) => ({
-      value,
-      label: this.t(`currentAccount.entryType.${value}`),
-    })),
+    POSTABLE_TYPES.filter((value) => this.session.canManageStore() || !TWO_WAY_TYPES.has(value)).map(
+      (value) => ({
+        value,
+        label: this.t(`currentAccount.entryType.${value}`),
+      }),
+    ),
   );
 
   protected readonly unitOptions = computed(() => settlementUnitOptions(this.t));
@@ -157,6 +236,10 @@ export class CollectionDialog {
       // from here on; a negative one is direction smuggled into the sign.
       min(path.amount, 0.01);
       maxLength(path.description, 500);
+
+      // The server's rule, mirrored so the seller reads it under the box rather than after a round
+      // trip. Normally already met: the kasa is filled in the moment the list lands.
+      requiredWhen(path.vaultId, () => this.canNameVault(), 'vaultRequired');
 
       // Better a field error than a guess: neither debit nor credit is the safe default for a
       // correction, and the wrong guess reverses a balance with nothing downstream able to notice.
@@ -180,10 +263,8 @@ export class CollectionDialog {
             // payload that claims a direction a Collection does not have reads as a bug later.
             direction: TWO_WAY_TYPES.has(draft.entryType) ? draft.direction : null,
             occurredAt: draft.occurredAt.toISOString(),
-            // Naming a drawer moves it. Left null the money did not go through a till — a bank
-            // transfer against a debt is real money that is at the bank, the same reason a card
-            // tender on a fiş writes no drawer movement.
-            vaultId: this.canNameVault() ? draft.vaultId : null,
+            // Naming a vault moves it — see namedVaultId for what is sent when nothing valid is.
+            vaultId: this.namedVaultId(),
             description: draft.description || null,
           };
 

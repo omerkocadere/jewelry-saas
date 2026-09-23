@@ -34,7 +34,14 @@ public class VaultKindSeamTests
     private static readonly string[] Declarations = ["Drawers()", "BankAccounts()", "OfAnyKind()"];
 
     /// <summary>Writes, which carry their kind in the factory that built the row.</summary>
-    private static readonly string[] Writes = [".Vaults.Add(", ".Vaults.Remove(", ".Vaults.Update("];
+    private static readonly string[] Writes =
+    [
+        ".Vaults.Add(",
+        ".Vaults.AddRange(",
+        ".Vaults.Remove(",
+        ".Vaults.RemoveRange(",
+        ".Vaults.Update(",
+    ];
 
     [Fact]
     public void EveryVaultSetRead_SaysWhichKindsItServes()

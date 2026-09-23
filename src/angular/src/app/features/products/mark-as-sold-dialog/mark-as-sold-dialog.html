@@ -69,6 +69,27 @@
     <!-- A rejected sale that belongs to no single field -->
     <app-field-error [field]="saleForm" />
   </form>
+
+  <!-- The other way to sell this piece. In the body, not the footer: it does not submit this form,
+       and the footer is the standard Cancel + submit pair. The sentence says why there are two —
+       the submit above stamps the product and nothing else. -->
+  <div class="mt-4 flex flex-col gap-2 border-t border-surface pt-4">
+    <p class="m-0 text-sm text-muted-color">
+      {{ t('productDetail.markAsSoldDialog.sellAtTillHint') }}
+    </p>
+    <button
+      pButton
+      type="button"
+      severity="secondary"
+      [outlined]="true"
+      [disabled]="busy()"
+      (click)="sellAtTill.emit()"
+      class="self-stretch sm:self-start"
+    >
+      <i class="pi pi-receipt"></i>
+      {{ t('productDetail.markAsSoldDialog.sellAtTill') }}
+    </button>
+  </div>
 </app-dialog>
 
 <!-- The owner's half of the price policy. Only ever opened for one: the server reaches this refusal

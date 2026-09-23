@@ -41,7 +41,7 @@ import {
 } from '@shared/utils/product-helpers';
 import { AvatarModule } from 'primeng/avatar';
 import { AvatarGroupModule } from 'primeng/avatargroup';
-import { ButtonModule } from 'primeng/button';
+import { ButtonDirective } from 'primeng/button';
 import { Card } from 'primeng/card';
 import { InputTextModule } from 'primeng/inputtext';
 import { MessageModule } from 'primeng/message';
@@ -78,7 +78,7 @@ type ScanBucket = PurityBreakdownDto | CategoryBreakdownDto;
     ProductDetail,
     AvatarModule,
     AvatarGroupModule,
-    ButtonModule,
+    ButtonDirective,
     PopoverModule,
     InputTextModule,
     MessageModule,

@@ -11,7 +11,7 @@ namespace KuyumSmart.Application.Vaults.UpdateVault;
 /// <remarks>
 /// The store can be changed but the contents travel with it, because they physically do — a drawer
 /// carried to the other branch is the same drawer with the same coins in it. Moving stock <i>between</i>
-/// drawers is a transfer, and that arrives with the next phase.
+/// drawers is a transfer. A store's own kasa is the exception: it stays in its store.
 /// </remarks>
 public sealed record UpdateVaultCommand(
     int Id,
@@ -50,6 +50,11 @@ internal sealed class UpdateVaultCommandHandler(
         // reaching here went round the form; Vault refuses rather than quietly filing one in a branch.
         if (vault.Kind is not VaultKind.Drawer)
             return Result.Failure(VaultErrors.NotADrawer);
+
+        // A store's own kasa belongs to that store; Vault.MoveTo refuses the move as well, this says
+        // it in words the admin can act on. Renaming and closing it are allowed like any drawer.
+        if (vault.IsStoreDefault && request.StoreId != vault.StoreId)
+            return Result.Failure(VaultErrors.StoreDefaultStaysInItsStore);
 
         vault.Name = name;
         vault.Code = request.Code?.Trim();

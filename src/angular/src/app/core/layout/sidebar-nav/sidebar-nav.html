@@ -1,145 +1,151 @@
-<p-sidebar-group>
-  <p-sidebar-group-content>
-    <p-sidebar-menu>
-      @for (item of items(); track item.id) {
-        @let badge = badgeOf(item);
+@for (section of sections(); track section[0].id) {
+  <!-- A rule between sections, never above the first: the panel header already closes off the top. -->
+  @if (!$first) {
+    <p-divider [dt]="dividerTokens" />
+  }
+  <p-sidebar-group>
+    <p-sidebar-group-content>
+      <p-sidebar-menu>
+        @for (item of section; track item.id) {
+          @let badge = badgeOf(item);
 
-        @if (item.children?.length) {
-          @if (collapsed()) {
+          @if (item.children?.length) {
+            @if (collapsed()) {
+              <!--
+                A section on the 3rem rail. Not `collapsible`: PrimeNG hides `.p-sidebar-menu-sub`
+                outright in icon mode, so a disclosure here toggles an attribute and shows nothing.
+                This row widens the panel instead and opens itself on the way — see
+                `SidebarNav.openFromRail`. The tooltip is the row's only visible name at this width.
+              -->
+              <p-sidebar-menu-item>
+                <button
+                  type="button"
+                  pSidebarMenuButton
+                  [pTooltip]="item.label"
+                  tooltipPosition="right"
+                  (click)="openFromRail(item)"
+                >
+                  <i [class]="item.icon" aria-hidden="true"></i>
+                  <span>{{ item.label }}</span>
+                </button>
+              </p-sidebar-menu-item>
+            } @else {
+              <!-- A section at full width. `aria-expanded` and `aria-controls` are ours to bind:
+                   pSidebarMenuButton publishes only `data-active`, and the item's own `data-open`
+                   is a styling hook no assistive technology reads. -->
+              <p-sidebar-menu-item
+                collapsible
+                [open]="isOpen(item)"
+                (openChange)="setOpen(item, $event)"
+              >
+                <button
+                  type="button"
+                  pSidebarMenuButton
+                  [attr.aria-expanded]="isOpen(item)"
+                  [attr.aria-controls]="'nav-sub-' + item.id"
+                >
+                  <i [class]="item.icon" aria-hidden="true"></i>
+                  <span class="min-w-0 flex-1 truncate">{{ item.label }}</span>
+                  <i
+                    aria-hidden="true"
+                    class="pi pi-chevron-down shrink-0 text-xs transition-transform duration-200 in-data-open:rotate-180"
+                  ></i>
+                </button>
+
+                <p-sidebar-menu-sub [id]="'nav-sub-' + item.id">
+                  @for (child of item.children; track child.id) {
+                    <p-sidebar-menu-sub-item>
+                      <a
+                        pSidebarMenuSubButton
+                        [routerLink]="child.routerLink"
+                        [isActive]="activeLink() === child.routerLink"
+                        [attr.aria-current]="activeLink() === child.routerLink ? 'page' : null"
+                      >
+                        <span>{{ child.label }}</span>
+                      </a>
+                    </p-sidebar-menu-sub-item>
+                  }
+                </p-sidebar-menu-sub>
+              </p-sidebar-menu-item>
+            }
+          } @else if (item.unavailable) {
             <!--
-              A section on the 3rem rail. Not `collapsible`: PrimeNG hides `.p-sidebar-menu-sub`
-              outright in icon mode, so a disclosure here toggles an attribute and shows nothing.
-              This row widens the panel instead and opens itself on the way — see
-              `SidebarNav.openFromRail`. The tooltip is the row's only visible name at this width.
+              A row that exists but cannot be opened — not in this plan, or not built yet.
+
+              A focusable `<button>`, not an inert `<span>` and not `[disabled]` on the item:
+              `p-sidebar-menu-item [disabled]` emits only `data-disabled`, for which PrimeNG's
+              stylesheet has no rule at all, so the row rendered at full opacity and read as a live
+              link. `aria-disabled` is the attribute PrimeNG *does* dim (`opacity: .5`) and the one
+              assistive technology announces, so it carries both jobs at once.
+
+              `pointer-events-auto!` puts back what that same rule takes away. Without it the row
+              cannot be hovered *or* tapped, and the tooltip is the only place the reason is written —
+              which is precisely the state a touch user was left in. With it, hover, focus and tap all
+              open the explanation, and the button still does nothing because it has no handler.
             -->
             <p-sidebar-menu-item>
               <button
                 type="button"
                 pSidebarMenuButton
-                [pTooltip]="item.label"
+                aria-disabled="true"
+                class="pointer-events-auto! cursor-default"
+                [attr.aria-label]="item.label + ' — ' + reason(item)"
+                [pTooltip]="reason(item)"
+                tooltipEvent="both"
                 tooltipPosition="right"
-                (click)="openFromRail(item)"
-              >
-                <i [class]="item.icon" aria-hidden="true"></i>
-                <span>{{ item.label }}</span>
-              </button>
-            </p-sidebar-menu-item>
-          } @else {
-            <!-- A section at full width. `aria-expanded` and `aria-controls` are ours to bind:
-                 pSidebarMenuButton publishes only `data-active`, and the item's own `data-open`
-                 is a styling hook no assistive technology reads. -->
-            <p-sidebar-menu-item
-              collapsible
-              [open]="isOpen(item)"
-              (openChange)="setOpen(item, $event)"
-            >
-              <button
-                type="button"
-                pSidebarMenuButton
-                [attr.aria-expanded]="isOpen(item)"
-                [attr.aria-controls]="'nav-sub-' + item.id"
               >
                 <i [class]="item.icon" aria-hidden="true"></i>
                 <span class="min-w-0 flex-1 truncate">{{ item.label }}</span>
-                <i
-                  aria-hidden="true"
-                  class="pi pi-chevron-down shrink-0 text-xs transition-transform duration-200 in-data-open:rotate-180"
-                ></i>
-              </button>
-
-              <p-sidebar-menu-sub [id]="'nav-sub-' + item.id">
-                @for (child of item.children; track child.id) {
-                  <p-sidebar-menu-sub-item>
-                    <a
-                      pSidebarMenuSubButton
-                      [routerLink]="child.routerLink"
-                      [isActive]="activeLink() === child.routerLink"
-                      [attr.aria-current]="activeLink() === child.routerLink ? 'page' : null"
-                    >
-                      <span>{{ child.label }}</span>
-                    </a>
-                  </p-sidebar-menu-sub-item>
+                <!-- The at-a-glance half of the reason, for the reader who never opens the tooltip.
+                     Dropped on the rail, where the row is the icon and there is no room beside it. -->
+                @if (!collapsed()) {
+                  <i [class]="unavailableIcon[item.unavailable] + ' shrink-0 text-xs'"></i>
                 }
-              </p-sidebar-menu-sub>
+              </button>
+            </p-sidebar-menu-item>
+          } @else {
+            <p-sidebar-menu-item>
+              <a
+                pSidebarMenuButton
+                [routerLink]="item.routerLink"
+                [isActive]="activeLink() === item.routerLink"
+                [attr.aria-current]="activeLink() === item.routerLink ? 'page' : null"
+                [pTooltip]="item.label"
+                tooltipPosition="right"
+                [tooltipDisabled]="!collapsed()"
+              >
+                <span class="relative flex shrink-0">
+                  <i [class]="item.icon" aria-hidden="true"></i>
+                  <!-- The rail hides `.p-sidebar-menu-badge` outright, so the count degrades to a dot
+                       on the icon rather than disappearing. The number itself survives in the
+                       screen-reader text below, which is why a bare coloured dot is not the only
+                       carrier of the meaning. -->
+                  @if (badge && collapsed()) {
+                    <span
+                      aria-hidden="true"
+                      class="alert-dot bg-accent-error absolute -top-1 -right-1"
+                    ></span>
+                  }
+                </span>
+                <!-- Nested inside the label rather than beside it: `.p-sidebar-menu-button >
+                     span:last-child` is what PrimeNG hangs its ellipsis on, and a sibling would take
+                     that rule away from the text that needs it. -->
+                <span
+                  >{{ item.label }}
+                  @if (badge) {
+                    <span class="sr-only">, {{ badge.ariaLabel }}</span>
+                  }
+                </span>
+              </a>
+              <!-- A sibling of the button, not a child: `.p-sidebar-menu-badge` is positioned against
+                   the item. -->
+              @if (badge) {
+                <p-sidebar-menu-badge>{{ badge.count }}</p-sidebar-menu-badge>
+              }
             </p-sidebar-menu-item>
           }
-        } @else if (item.unavailable) {
-          <!--
-            A row that exists but cannot be opened — not in this plan, or not built yet.
-
-            A focusable `<button>`, not an inert `<span>` and not `[disabled]` on the item:
-            `p-sidebar-menu-item [disabled]` emits only `data-disabled`, for which PrimeNG's
-            stylesheet has no rule at all, so the row rendered at full opacity and read as a live
-            link. `aria-disabled` is the attribute PrimeNG *does* dim (`opacity: .5`) and the one
-            assistive technology announces, so it carries both jobs at once.
-
-            `pointer-events-auto!` puts back what that same rule takes away. Without it the row
-            cannot be hovered *or* tapped, and the tooltip is the only place the reason is written —
-            which is precisely the state a touch user was left in. With it, hover, focus and tap all
-            open the explanation, and the button still does nothing because it has no handler.
-          -->
-          <p-sidebar-menu-item>
-            <button
-              type="button"
-              pSidebarMenuButton
-              aria-disabled="true"
-              class="pointer-events-auto! cursor-default"
-              [attr.aria-label]="item.label + ' — ' + reason(item)"
-              [pTooltip]="reason(item)"
-              tooltipEvent="both"
-              tooltipPosition="right"
-            >
-              <i [class]="item.icon" aria-hidden="true"></i>
-              <span class="min-w-0 flex-1 truncate">{{ item.label }}</span>
-              <!-- The at-a-glance half of the reason, for the reader who never opens the tooltip.
-                   Dropped on the rail, where the row is the icon and there is no room beside it. -->
-              @if (!collapsed()) {
-                <i [class]="unavailableIcon[item.unavailable] + ' shrink-0 text-xs'"></i>
-              }
-            </button>
-          </p-sidebar-menu-item>
-        } @else {
-          <p-sidebar-menu-item>
-            <a
-              pSidebarMenuButton
-              [routerLink]="item.routerLink"
-              [isActive]="activeLink() === item.routerLink"
-              [attr.aria-current]="activeLink() === item.routerLink ? 'page' : null"
-              [pTooltip]="item.label"
-              tooltipPosition="right"
-              [tooltipDisabled]="!collapsed()"
-            >
-              <span class="relative flex shrink-0">
-                <i [class]="item.icon" aria-hidden="true"></i>
-                <!-- The rail hides `.p-sidebar-menu-badge` outright, so the count degrades to a dot
-                     on the icon rather than disappearing. The number itself survives in the
-                     screen-reader text below, which is why a bare coloured dot is not the only
-                     carrier of the meaning. -->
-                @if (badge && collapsed()) {
-                  <span
-                    aria-hidden="true"
-                    class="alert-dot bg-accent-error absolute -top-1 -right-1"
-                  ></span>
-                }
-              </span>
-              <!-- Nested inside the label rather than beside it: `.p-sidebar-menu-button >
-                   span:last-child` is what PrimeNG hangs its ellipsis on, and a sibling would take
-                   that rule away from the text that needs it. -->
-              <span
-                >{{ item.label }}
-                @if (badge) {
-                  <span class="sr-only">, {{ badge.ariaLabel }}</span>
-                }
-              </span>
-            </a>
-            <!-- A sibling of the button, not a child: `.p-sidebar-menu-badge` is positioned against
-                 the item. -->
-            @if (badge) {
-              <p-sidebar-menu-badge>{{ badge.count }}</p-sidebar-menu-badge>
-            }
-          </p-sidebar-menu-item>
         }
-      }
-    </p-sidebar-menu>
-  </p-sidebar-group-content>
-</p-sidebar-group>
+      </p-sidebar-menu>
+    </p-sidebar-group-content>
+  </p-sidebar-group>
+}

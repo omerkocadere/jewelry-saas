@@ -21,6 +21,7 @@ import type {
 } from '@core/api/models';
 import { fineUnitOf } from '@shared/legs/leg-rows';
 import { roundAwayFromZero } from '@shared/money';
+import { defaultDrawerId } from '@shared/valuables/default-drawer';
 import {
   isPricedAtPar,
   isSameValuable,
@@ -94,15 +95,16 @@ export class SaleDraft {
   /**
    * The drawer this fiş is sold out of.
    *
-   * <p>A `linkedSignal` on the vault list, not a plain signal an effect fills in: a seller with one
-   * drawer should never have to pick it, and one with several should get the first as a starting
-   * point they can change. That is exactly the "default from a source, stay writable" shape
-   * `linkedSignal` exists for, rather than a signal an effect reaches into from outside.</p>
+   * <p>A `linkedSignal` on the vault list, not a plain signal an effect fills in: a seller should
+   * never have to pick the store's kasa, and one who works another drawer too gets the kasa as a
+   * starting point they can change ({@link defaultDrawerId}). That is exactly the "default from a
+   * source, stay writable" shape `linkedSignal` exists for, rather than a signal an effect reaches
+   * into from outside.</p>
    *
    * <p>The `previous` branch is what an effect-based fill could not give: a vault picked once stays
    * picked even while the list reloads (a rename, a balance change), and only snaps back to the
-   * first drawer if the one that was chosen is no longer in the list at all — closed, or the seller
-   * lost access to it mid-sale.</p>
+   * default if the one that was chosen is no longer in the list at all — closed, or the seller lost
+   * access to it mid-sale.</p>
    */
   readonly vaultId: WritableSignal<number | null>;
 
@@ -142,7 +144,15 @@ export class SaleDraft {
    */
   readonly currency: Signal<DisplayCurrency>;
 
-  constructor(currency: Signal<DisplayCurrency>, vaults: () => readonly VaultSummaryDto[]) {
+  /**
+   * @param remembered The drawer this person last sold from on this device — the start for an admin
+   *   whose list has no single kasa. See {@link defaultDrawerId}.
+   */
+  constructor(
+    currency: Signal<DisplayCurrency>,
+    vaults: () => readonly VaultSummaryDto[],
+    remembered: () => number | null = () => null,
+  ) {
     this.currency = currency;
 
     this.vaultId = linkedSignal<readonly VaultSummaryDto[], number | null>({
@@ -150,7 +160,7 @@ export class SaleDraft {
       computation: (list, previous) =>
         previous?.value != null && list.some((v) => v.id === previous.value)
           ? previous.value
-          : (list[0]?.id ?? null),
+          : defaultDrawerId(list, remembered()),
     });
   }
 

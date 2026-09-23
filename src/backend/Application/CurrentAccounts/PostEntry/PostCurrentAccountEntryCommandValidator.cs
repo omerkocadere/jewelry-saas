@@ -27,6 +27,20 @@ public class PostCurrentAccountEntryCommandValidator : AbstractValidator<PostCur
             .When(x => x.EntryType.NaturalSign() is null)
             .WithName(localizer["PropertyName.Direction"]);
 
+        // Money that changed hands lands somewhere a count can find it: the drawer it went into, or the
+        // account a havale reached. Left empty, a collection settles the debt and the money reaches no
+        // till — the count comes out over and no screen can say why. Only the two money types, and
+        // only in a currency: a has gram debt settles in metal the fiş records, and a correction moves
+        // nothing at all.
+        RuleFor(x => x.VaultId)
+            .NotNull()
+            .When(x =>
+                x.EntryType is CurrentAccountEntryType.Collection or CurrentAccountEntryType.Payment
+                && !x.Unit.IsMetal()
+            )
+            .WithName(localizer["PropertyName.VaultId"])
+            .WithMessage(localizer["Validation.CurrentAccount.VaultRequired"]);
+
         // A collection into a drawer is cash arriving, and sterling cannot arrive: nothing quotes a has
         // rate for it, so a drawer holding it could never be totalled in has. Refused here, on the unit
         // the counter picked, rather than discovered on the Kasa screen. A payment out is left alone —

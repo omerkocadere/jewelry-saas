@@ -105,8 +105,8 @@
               <i class="pi pi-times" aria-hidden="true"></i>
               {{ t('vaultTransfer.reject') }}
             </button>
-            <button pButton type="button" [loading]="busy()" class="flex-1" (click)="approve()">
-              <i class="pi pi-check" aria-hidden="true"></i>
+            <button pButton type="button" [disabled]="busy()" class="flex-1" (click)="approve()">
+              <i [class]="busy() ? 'pi pi-spin pi-spinner' : 'pi pi-check'" aria-hidden="true"></i>
               {{ t('vaultTransfer.approve') }}
             </button>
           } @else if (canCancel()) {

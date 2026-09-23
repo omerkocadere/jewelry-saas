@@ -9,7 +9,15 @@
     <ng-template #actions>
       <app-guide-drawer
         key="valuationSettings.guide"
-        [sections]="['buyFineness', 'sellFineness', 'pureFineness', 'bullion', 'hasPrice', 'suggestion']"
+        [sections]="[
+          'buyFineness',
+          'sellFineness',
+          'pureFineness',
+          'coins',
+          'bullion',
+          'hasPrice',
+          'suggestion',
+        ]"
       />
     </ng-template>
   </app-page-header>
@@ -17,6 +25,28 @@
   <!-- Says out loud what an untouched sheet costs. A screen full of hallmarks looks configured; it is
        the one state in which the shop earns nothing on metal. -->
   <p-message severity="info" class="w-full">{{ t('valuationSettings.hint') }}</p-message>
+
+  <!-- Which has fiyatı the çarpanlar below turn into money, named rather than implied: "beslemeden"
+       alone does not say whether it is the alış or the satış, has or külçe — and a jeweler checking a
+       quoted price needs exactly that. Follows the has fiyatı box as it is typed. -->
+  @if (rateInForce(); as rate) {
+    <p-message severity="info" class="w-full">
+      @switch (rate.source) {
+        @case ('shop') {
+          {{ t('valuationSettings.rateInForce.shop', { price: rate.price }) }}
+          @if (rate.setAt) {
+            ({{ rate.setAt | date: 'dd.MM.yyyy HH:mm' }})
+          }
+        }
+        @case ('feed') {
+          {{ t('valuationSettings.rateInForce.feed', { price: rate.price, provider: rate.provider }) }}
+        }
+        @case ('none') {
+          {{ t('valuationSettings.rateInForce.none') }}
+        }
+      }
+    </p-message>
+  }
 
   <!-- Live off the edit buffer, so it appears while the figure is being typed rather than after a
        save. Nothing here blocks the save: the shop is allowed this, it just must not be silent. -->
@@ -76,7 +106,7 @@
 
               <div class="grid grid-cols-3 gap-2 sm:contents">
                 <div class="flex min-w-0 flex-col gap-1">
-                  <label [for]="'buy-' + row.purity" class="text-muted-color text-sm sm:sr-only">
+                  <label [for]="'buy-' + row.purity" class="text-muted-color flex min-h-10 items-end text-sm sm:sr-only">
                     {{ t('valuationSettings.buyFineness') }}
                   </label>
                   <p-inputnumber
@@ -98,7 +128,7 @@
                 </div>
 
                 <div class="flex min-w-0 flex-col gap-1">
-                  <label [for]="'sell-' + row.purity" class="text-muted-color text-sm sm:sr-only">
+                  <label [for]="'sell-' + row.purity" class="text-muted-color flex min-h-10 items-end text-sm sm:sr-only">
                     {{ t('valuationSettings.sellFineness') }}
                   </label>
                   <p-inputnumber
@@ -120,11 +150,12 @@
                 </div>
 
                 <div class="flex min-w-0 flex-col gap-1">
-                  <!-- The short name here and the full one in the column heading above: "Hasa
-                       dönüşüm çarpanı" wraps to two lines in a third of a 375 px row and drops its box
-                       below the other two, which is what makes a three-figure spread hard to read. -->
-                  <label [for]="'pure-' + row.purity" class="text-muted-color text-sm sm:sr-only">
-                    {{ t('valuationSettings.pureFinenessShort') }}
+                  <!-- The full name, as the column heading says it: "Hasa dönüşüm çarpanı" takes two
+                       lines in a third of a 375 px row, so all three labels hold two lines' height and
+                       sit on the box — the three boxes stay level, which is what makes a spread
+                       readable at a glance. -->
+                  <label [for]="'pure-' + row.purity" class="text-muted-color flex min-h-10 items-end text-sm sm:sr-only">
+                    {{ t('valuationSettings.pureFineness') }}
                   </label>
                   <p-inputnumber
                     [inputId]="'pure-' + row.purity"
@@ -151,6 +182,124 @@
         <!-- Refusals about the sheet as a whole — a karat that is not gold, the same karat twice —
              belong to the array and to no single box. -->
         <app-field-error [field]="sheetForm.scrapRates" />
+      </div>
+    </p-card>
+
+    <!-- Sarrafiye: the same three figures under the same three names as the scrap card above, counted
+         per piece rather than per gram — so the same columns in the same order, and the same markup
+         from the phone up. -->
+    <p-card>
+      <div class="flex flex-col gap-3">
+        <header>
+          <h2 class="text-lg font-semibold">{{ t('valuationSettings.coins') }}</h2>
+          <p class="text-muted-color text-sm">{{ t('valuationSettings.coinsHint') }}</p>
+        </header>
+
+        <div
+          class="border-surface text-muted-color hidden border-b pb-2 text-sm sm:grid sm:grid-cols-[minmax(0,1fr)_repeat(3,8rem)] sm:gap-3"
+        >
+          <span>{{ t('valuationSettings.coin') }}</span>
+          <span>{{ t('valuationSettings.buyFineness') }}</span>
+          <span>{{ t('valuationSettings.sellFineness') }}</span>
+          <span>{{ t('valuationSettings.pureFineness') }}</span>
+        </div>
+
+        <div class="flex flex-col">
+          @for (rate of sheetForm.coinRates; track $index) {
+            @let row = coinRows()[$index];
+
+            <div
+              class="border-surface flex flex-col gap-2 border-t py-3 first:border-t-0 first:pt-0 sm:grid sm:grid-cols-[minmax(0,1fr)_repeat(3,8rem)] sm:items-start sm:gap-3"
+            >
+              <div class="flex min-w-0 flex-col sm:pt-2">
+                <span class="font-medium">{{ row.name }}</span>
+
+                <!-- What the counter will quote, at today's has rate and at the figure being typed
+                     rather than the one last saved. Quiet when the feed has nothing: a shop can set
+                     its figures perfectly well with the rate down. -->
+                @if (row.buyPrice && row.sellPrice) {
+                  <span class="text-muted-color text-sm tabular-nums">
+                    {{ t('valuationSettings.coinBuyPrice') }} {{ row.buyPrice }} ·
+                    {{ t('valuationSettings.coinSellPrice') }} {{ row.sellPrice }}
+                  </span>
+                }
+              </div>
+
+              <div class="grid grid-cols-3 gap-2 sm:contents">
+                <div class="flex min-w-0 flex-col gap-1">
+                  <label [for]="'coin-buy-' + row.id" class="text-muted-color flex min-h-10 items-end text-sm sm:sr-only">
+                    {{ t('valuationSettings.buyFineness') }}
+                  </label>
+                  <p-inputnumber
+                    [inputId]="'coin-buy-' + row.id"
+                    [formField]="rate.buyPureGoldGrams"
+                    [locale]="locale"
+                    mode="decimal"
+                    [minFractionDigits]="3"
+                    [maxFractionDigits]="3"
+                    [min]="minCoinFigure"
+                    [max]="maxCoinFigure"
+                    fluid
+                    inputStyleClass="text-right tabular-nums"
+                  />
+                  <app-field-error
+                    [field]="rate.buyPureGoldGrams"
+                    [label]="t('valuationSettings.buyFineness')"
+                  />
+                </div>
+
+                <div class="flex min-w-0 flex-col gap-1">
+                  <label [for]="'coin-sell-' + row.id" class="text-muted-color flex min-h-10 items-end text-sm sm:sr-only">
+                    {{ t('valuationSettings.sellFineness') }}
+                  </label>
+                  <p-inputnumber
+                    [inputId]="'coin-sell-' + row.id"
+                    [formField]="rate.sellPureGoldGrams"
+                    [locale]="locale"
+                    mode="decimal"
+                    [minFractionDigits]="3"
+                    [maxFractionDigits]="3"
+                    [min]="minCoinFigure"
+                    [max]="maxCoinFigure"
+                    fluid
+                    inputStyleClass="text-right tabular-nums"
+                  />
+                  <app-field-error
+                    [field]="rate.sellPureGoldGrams"
+                    [label]="t('valuationSettings.sellFineness')"
+                  />
+                </div>
+
+                <div class="flex min-w-0 flex-col gap-1">
+                  <!-- Two lines' height, for the reason the scrap card gives. -->
+                  <label [for]="'coin-pure-' + row.id" class="text-muted-color flex min-h-10 items-end text-sm sm:sr-only">
+                    {{ t('valuationSettings.pureFineness') }}
+                  </label>
+                  <p-inputnumber
+                    [inputId]="'coin-pure-' + row.id"
+                    [formField]="rate.pureGoldGrams"
+                    [locale]="locale"
+                    mode="decimal"
+                    [minFractionDigits]="3"
+                    [maxFractionDigits]="3"
+                    [min]="minCoinFigure"
+                    [max]="maxCoinFigure"
+                    fluid
+                    inputStyleClass="text-right tabular-nums"
+                  />
+                  <app-field-error
+                    [field]="rate.pureGoldGrams"
+                    [label]="t('valuationSettings.pureFineness')"
+                  />
+                </div>
+              </div>
+            </div>
+          }
+        </div>
+
+        <!-- Refusals about the sheet as a whole — a coin the catalog no longer trades, the same coin
+             twice — belong to the array and to no single box. -->
+        <app-field-error [field]="sheetForm.coinRates" />
       </div>
     </p-card>
 
@@ -302,8 +451,8 @@
     </p-card>
   }
 
-  <!-- Under the thumb rather than up in the header: eleven hallmarks and six rates is a page the
-       jeweler scrolls on a phone, and a Kaydet that scrolled away with the title is one they have to
+  <!-- Under the thumb rather than up in the header: eleven hallmarks, fourteen coins and six rates is a
+       page the jeweler scrolls on a phone, and a Kaydet that scrolled away with the title is one they have to
        hunt for after every edit. Sticky rather than fixed: the page body is the app's scroller, so the
        bar rides it and claims no layout. -->
   <div

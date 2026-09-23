@@ -225,13 +225,14 @@ public class ShopBoardSettingsTests(SqlServerFixture fixture)
                 gramRate: null,
                 lastKnown: lastKnown,
                 asOf: lastKnown is null ? null : StubExchangeRateService.QuotedAt
-            )
+            ),
+            StubGoldCoinCatalog.Empty
         );
 
     private static SaveValuationSettingsCommand Command(
         IReadOnlyList<BarRateDto>? bars = null,
         IReadOnlyList<FineRateInput>? fineRates = null
-    ) => new([], bars ?? [], fineRates ?? []);
+    ) => new([], [], bars ?? [], fineRates ?? []);
 
     private async Task<Result> SaveAsync(
         IReadOnlyList<BarRateDto>? bars = null,
@@ -253,6 +254,7 @@ public class ShopBoardSettingsTests(SqlServerFixture fixture)
         await using var db = fixture.CreateContext(user);
 
         var handler = new GetValuationSettingsQueryHandler(
+            db,
             new TenantRateSheet(db, user),
             new StubExchangeRateService(
                 gramRate: null,

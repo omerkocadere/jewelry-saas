@@ -92,7 +92,7 @@ async function render() {
         useValue: {
           getVaultOptions: () =>
             of([
-              { id: 1, name: 'Tezgah', code: null, kind: 'Drawer', storeId: 1, isAssigned: true },
+              { id: 1, name: 'Tezgah', code: null, kind: 'Drawer', storeId: 1, canWork: true, isStoreDefault: true },
             ]),
         } as unknown as VaultsService,
       },

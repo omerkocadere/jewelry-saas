@@ -1,5 +1,5 @@
 import { Component, computed, inject, input, linkedSignal, model, output } from '@angular/core';
-import { form, maxLength } from '@angular/forms/signals';
+import { disabled, form, maxLength } from '@angular/forms/signals';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { valueOr } from '@core/utils/resource-value';
 import { VaultsService } from '@core/api/vaults/vaults.service';
@@ -9,9 +9,9 @@ import { injectT } from '@core/i18n';
 import { ToastHelper } from '@core/ui';
 import { requiredWhenTouched, SIGNAL_FORM, submitToApi } from '@shared/forms';
 import { AppDialog } from '@shared/ui';
+import { Chip } from 'primeng/chip';
 import { FloatLabel } from 'primeng/floatlabel';
 import { InputText } from 'primeng/inputtext';
-import { MultiSelect } from 'primeng/multiselect';
 import { Select } from 'primeng/select';
 import { Textarea } from 'primeng/textarea';
 import { ToggleSwitch } from 'primeng/toggleswitch';
@@ -29,10 +29,10 @@ import { FormsModule } from '@angular/forms';
   selector: 'app-vault-form-dialog',
   imports: [
     AppDialog,
+    Chip,
     FormsModule,
     FloatLabel,
     InputText,
-    MultiSelect,
     Select,
     Textarea,
     ToggleSwitch,
@@ -52,6 +52,12 @@ export class VaultFormDialog {
   readonly saved = output<void>();
 
   protected readonly isEdit = computed(() => this.vault() !== null);
+
+  /**
+   * Its store's own kasa: it stays in that store — the server refuses the move — and everyone in the
+   * store already works it, so the staff list only adds people from elsewhere.
+   */
+  protected readonly isStoreDefault = computed(() => this.vault()?.isStoreDefault ?? false);
 
   // Soft-deleted accounts are filtered out here, unlike the filter dropdowns that keep them: this
   // list *acts* on a user, and handing a drawer to someone who has left is not a thing to offer.
@@ -73,7 +79,7 @@ export class VaultFormDialog {
    */
   private readonly assignedResource = rxResource({
     // `undefined` is the only way to say "fetch nothing yet" — faking it inside `stream` with an
-    // empty observable would report `resolved` for data never fetched, and seed the multiselect
+    // empty observable would report `resolved` for data never fetched, and seed the staff picker
     // empty over a drawer that has staff.
     params: () => {
       const id = this.vault()?.id;
@@ -88,13 +94,27 @@ export class VaultFormDialog {
   private readonly assignedFromServer = valueOr(this.assignedResource, undefined);
 
   /**
-   * Seeded from the fetch, writable by the multiselect in between. A linked signal recomputes with
+   * Seeded from the fetch, writable by the staff picker in between. A linked signal recomputes with
    * its source, so the request resolving after the dialog is already open reseeds it — and closing
    * the dialog (params back to `undefined`) resets it to empty for the next open.
    */
   protected readonly assignedUserIds = linkedSignal(
     () => this.assignedFromServer()?.map((u) => u.userId) ?? [],
   );
+
+  /** The picker's chips. An id with no option — an account deleted since — stays on the drawer
+   *  until someone unticks it, but has no name to show. */
+  protected readonly assignedUsers = computed(() => {
+    const byId = new Map(this.userOptions().map((u) => [u.value, u]));
+
+    return this.assignedUserIds().flatMap((id) => byId.get(id) ?? []);
+  });
+
+  /** A chip's remove button sits inside the picker's box, so the click must not open the list. */
+  protected unassign(event: Event, userId: number): void {
+    event.stopPropagation();
+    this.assignedUserIds.update((ids) => ids.filter((id) => id !== userId));
+  }
 
   /**
    * Editing an existing drawer before its staff list has landed — or after that fetch failed.
@@ -123,6 +143,7 @@ export class VaultFormDialog {
       maxLength(path.code, 20);
       maxLength(path.description, 500);
       requiredWhenTouched(path.storeId);
+      disabled(path.storeId, { when: () => this.isStoreDefault() });
     },
     {
       submission: {

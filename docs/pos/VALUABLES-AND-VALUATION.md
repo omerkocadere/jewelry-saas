@@ -94,12 +94,12 @@ ratio was tried and dropped: it repeated the has/gram-altın mistake one level d
 by an arithmetic nobody in the market agreed to. Each hallmark's `Amount` is exactly its own market
 quote — mapping purity → `CurrencyCode` lives in `ValuationService.ValueBullionAsync`.
 
-On screen the karat follows the kind rather than persisting across a change of kind: `ValuablePicker`
-opens gold on **24K** and silver on **925** (`defaultPurity`, beside the per-kind option lists in
-`valuable.ts`) — fine metal, so an unchanged default is the top of the list rather than a plausible
-middle of it. Carrying the previous kind's karat over is what once offered gram altın at 22K — and
-offered sterling at 22K, which is not a hallmark it has and which only failed at the backend, after
-the weight and the price were typed.
+On screen a karat never outlives its kind. The drawer screens (movement, transfer, count line) pick a
+whole valuable from one list — `features/vaults/valuable-select`, whose value is the kind and its detail
+together (`ValuableKey`, e.g. `ScrapGold:22K`) — so there is no karat to carry over. The POS dialogs,
+where the kind is a button, seed the karat themselves on every open with `defaultPurity`: gold on
+**24K**, a silver bar on **999**. A carried-over karat is what once offered gram altın at 22K, and sterling at
+22K, which only failed at the backend after the weight and the price were typed.
 
 Scrap keeps the other rule: one reference gram rate (has, any hallmark), and the shop's own buying and
 selling milyem as the spread. Laying the market's bid/ask on top of that would charge the same spread
@@ -125,9 +125,10 @@ method that changes and the two sides keep their meaning.
 A sarraf prices a coin the way it prices anything: **in has, not in lira.** A çeyrek is "1,605 has",
 bought at 1,585 and sold at 1,625, and the lira price is whatever that many grams cost today at the
 has altın rate. `TenantCoinRate` carries the three figures per coin — `PureGoldGrams` (what a piece
-counts for on the drawer and the fiş), `BuyPureGoldGrams`, `SellPureGoldGrams` (the two prices). A
-tenant with no row for a coin trades at exactly `GoldCoin.PureGoldGrams`, the catalog's own market
-convention: no margin, no accidental loss.
+counts for on the drawer and the fiş), `BuyPureGoldGrams`, `SellPureGoldGrams` (the two prices). On
+screen they carry scrap's names — hasa dönüşüm çarpanı, alış milyemi, satış milyemi — counted per piece
+rather than per gram. A tenant with no row for a coin trades at exactly `GoldCoin.PureGoldGrams`, the
+catalog's own market convention: no margin, no accidental loss.
 
 This replaced reading a provider's per-piece lira quote (`GoldCoin.RateSymbol`, since removed) plus a
 percentage margin (`TenantCoinMargin`, since removed). That model could not price a coin nobody
@@ -143,9 +144,9 @@ prices and trades on. It is therefore a **stored** column on `GoldCoin`, correct
 `GoldCoinCatalog`/`GoldCoinSeeder` on every startup — not derived from `GramWeight × Fineness`, which
 would silently drift a milyem and a half from what the shop's own sarrafiye sheet says.
 
-**Price and metal move independently, same as scrap.** The shop's has çarpanı moves the price;
-`GoldCoin.PureGoldGrams` (or the tenant's own `PureGoldGrams` override) books the drawer regardless of
-what either side paid for a piece.
+**Price and metal move independently, same as scrap.** The shop's alış and satış milyemi move the
+price; the hasa dönüşüm çarpanı — `GoldCoin.PureGoldGrams`, or the tenant's own `PureGoldGrams`
+override — books the drawer regardless of what either side paid for a piece.
 
 ### 3a. A coin comes back unquoted only when the has altın rate itself is missing
 
@@ -477,28 +478,28 @@ exactly the catalog convention, earning nothing and losing nothing.
 
 **A scrap row equal to the hallmark is deleted, never stored** — it prices identically to no row at
 all, so keeping it would be a second way to say the same thing, and the two would part company the day
-a hallmark constant is corrected. `ValuationSettings` (the Hurda Milyemi screen) returns the complete
-sheet with the fallbacks filled in and takes the complete sheet back, rather than patching rows.
+a hallmark constant is corrected. `ValuationSettings` (Değerleme Ayarları — scrap, sarrafiye, bullion
+and the has fiyatı on one sheet) returns the complete sheet with the fallbacks filled in and takes the
+complete sheet back in one command, rather than patching rows.
 
 **A coin row is different: every row sent is stored, even one that equals the catalog figure.** A
 hallmark is a physical constant; a coin's catalog has is a market convention the seeder itself may
 correct and push out to every database. A shop that typed 1,605 has said 1,605 deliberately — dropping
 the row because it happens to match today's convention would let the next correction silently restate
-what the owner chose. The Sarrafiye screen (`features/products/coin-rates/`) edits every coin at once
-and saves the whole sheet for the same reason the scrap sheet does: the three figures on a row are read
-together, and landing half of a change is a spread nobody chose.
+what the owner chose. Coins are edited and saved with the rest of the sheet for the same reason scrap is:
+the three figures on a row are read together, and landing half of a change is a spread nobody chose.
 
 **Neither reads or writes a provider quote.** Both verbs are `TenantAdmin`, the read included: a
-buying milyem or a buying has çarpanı *is* the shop's margin on every trade, and a seller who could
+buying milyem, for scrap or for a coin, *is* the shop's margin on every trade, and a seller who could
 read it could work out the shop's own margin on their own tickets. The counter never needs either
 directly — pricing goes through `Valuations`, which resolves both server-side and returns a price.
 
-**Nothing constrains a buying figure to sit under its selling one, or under the çarpan.**
-`SaveValuationSettingsCommandValidator` and the Sarrafiye screen's own validation allow a shop to buy
-above the mark to win a customer, or sell below it to clear stock — a commercial decision the software
-has no business refusing. What is refused is a figure that cannot mean anything: a scrap fineness outside
-0–1, a bullion çarpan past twice its weight, a has figure at or below zero, more decimals than the column
-holds, or a duplicate row. The Değerleme Ayarları screen warns, but never blocks, when a **scrap** çarpan
+**Scrap never constrains a buying figure to sit under its selling one, or under the çarpan** — a shop may
+buy above the mark to win a customer, or sell below it to clear stock. **A coin's alış may not pass its
+satış**: the same piece bought and sold back would lose metal on every round trip. Its çarpan is left
+unbounded against both. Beyond that, what `SaveValuationSettingsCommandValidator` refuses is a figure
+that cannot mean anything: a scrap fineness outside 0–1, a bullion çarpan past twice its weight, a has
+figure at or below zero, more decimals than the column holds, or a duplicate row. The Değerleme Ayarları screen warns, but never blocks, when a **scrap** çarpan
 types above the hallmark — a warning, because an assay can genuinely read a point over the mark. It says
 nothing about a bar over its hallmark: there that is the ordinary case, and warning about it would cry
 wolf on the one section where the figure is meant to sit high. Buying or selling over the mark needs no

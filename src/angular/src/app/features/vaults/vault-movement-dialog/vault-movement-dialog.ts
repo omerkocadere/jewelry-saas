@@ -7,28 +7,31 @@ import {
   LOCALE_ID,
   model,
   output,
+  signal,
 } from '@angular/core';
-import { form, maxLength, min } from '@angular/forms/signals';
-import type {
-  Karat,
-  RecordVaultMovementCommand,
-  SettlementUnit,
-  ValuableKind,
-  VaultMovementType,
-  VaultSummaryDto,
-} from '@core/api/models';
+import { form, maxLength, min, validate } from '@angular/forms/signals';
+import type { RecordVaultMovementCommand, VaultMovementType, VaultSummaryDto } from '@core/api/models';
 import { VaultsService } from '@core/api/vaults/vaults.service';
 import { injectT } from '@core/i18n';
 import { ToastHelper } from '@core/ui';
-import { requiredWhen, requiredWhenTouched, SIGNAL_FORM, submitToApi } from '@shared/forms';
+import { requiredWhen, SIGNAL_FORM, submitToApi } from '@shared/forms';
 import { AppDialog } from '@shared/ui';
-import { injectQuantityInput, needsCoin, valuableRefOf } from '@shared/valuables/valuable';
-import { ValuablePicker } from '@shared/valuables/valuable-picker/valuable-picker';
+import { isSameValuable, ValuableNamer } from '@shared/valuables/valuable';
+import { ButtonDirective } from 'primeng/button';
 import { DatePicker } from 'primeng/datepicker';
 import { FloatLabel } from 'primeng/floatlabel';
 import { InputNumber } from 'primeng/inputnumber';
 import { Select } from 'primeng/select';
 import { Textarea } from 'primeng/textarea';
+import { type ValuableKey, valuableFromKey } from '../valuable-select/valuable-key';
+import { ValuableSelect } from '../valuable-select/valuable-select';
+import {
+  injectPickedQuantityInput,
+  linesToSend,
+  stageLine,
+  type ValuableLine,
+  ValuableLineList,
+} from '../valuable-lines/valuable-lines';
 
 /**
  * What a person may record against a drawer by hand. Everything else — a fiş line, a transfer, a
@@ -43,13 +46,18 @@ const RECORDABLE_TYPES: VaultMovementType[] = [
 ];
 
 /**
- * Record one movement against a drawer: what it started with, something put in, something taken out,
- * or something the shop spent.
+ * Record a movement against a drawer: what it started with, something put in, something taken out,
+ * or something the shop spent — one valuable, or several at once.
+ *
+ * <p><b>Several valuables, one movement.</b> "3 çeyrek, 10 yarım, 2 tam" is one opening balance, and
+ * it lands as one transaction in the drawer's history with a line per valuable. Lines are added into a
+ * list above the picker, the same way a transfer is built: at 375 px a repeating grid of selects and
+ * numbers is a form nobody finishes. A single valuable needs no "ekle" — pick it, type the amount and
+ * save.</p>
  *
  * <p><b>A quantity and nothing else.</b> None of these is a trade, so none of them earns or loses the
  * shop anything: there is no price to ask, no rate to type and no value to carry. What the drawer
- * holds is worth what the Kasa screen says it is worth at today's rate. The command is exactly the
- * valuable, how much, which way, when and why — see `RecordVaultMovementCommand`.</p>
+ * holds is worth what the Kasa screen says it is worth at today's rate.</p>
  *
  * <p>This is also how an admin puts a drawer right after a count: a count records the difference and
  * leaves the drawer alone, and the correction is a withdrawal or a deposit typed here, with the reason
@@ -63,12 +71,14 @@ const RECORDABLE_TYPES: VaultMovementType[] = [
   selector: 'app-vault-movement-dialog',
   imports: [
     AppDialog,
+    ButtonDirective,
     DatePicker,
     FloatLabel,
     InputNumber,
     Select,
     Textarea,
-    ValuablePicker,
+    ValuableLineList,
+    ValuableSelect,
     SIGNAL_FORM,
   ],
   templateUrl: './vault-movement-dialog.html',
@@ -76,6 +86,7 @@ const RECORDABLE_TYPES: VaultMovementType[] = [
 export class VaultMovementDialog {
   protected readonly locale = inject(LOCALE_ID);
   private readonly api = inject(VaultsService);
+  private readonly namer = inject(ValuableNamer);
   private readonly toast = inject(ToastHelper);
   protected readonly t = injectT();
 
@@ -88,26 +99,24 @@ export class VaultMovementDialog {
     source: this.visible,
     computation: () => ({
       movementType: 'Deposit' as VaultMovementType,
-      kind: 'Cash' as ValuableKind,
-      currency: 'TRY' as SettlementUnit,
-      purity: '22K' as Karat,
-      goldCoinId: null as number | null,
+      // What the picker holds — the line being written, before "ekle" puts it on the list.
+      valuable: null as ValuableKey | null,
       quantity: null as number | null,
       occurredAt: new Date(),
       description: '',
     }),
   });
 
-  protected readonly kind = computed(() => this.draft().kind);
+  /** The lines added so far. Emptied on every open with the rest of the entry. */
+  protected readonly lines = linkedSignal<boolean, ValuableLine[]>({
+    source: this.visible,
+    computation: () => [],
+  });
 
-  /**
-   * Everything the quantity box needs — currency mode for money, a plain number for anything weighed
-   * or counted.
-   *
-   * Shared with the sale dialog, because a drawer entry and a sale line are the same box asking the
-   * same question about the same substance.
-   */
-  protected readonly quantityInput = injectQuantityInput(this.kind, () => this.draft().currency);
+  /** Set when "ekle" is tapped with nothing to add, or with a valuable already on the list. */
+  protected readonly addError = signal<string | null>(null);
+
+  protected readonly quantityInput = injectPickedQuantityInput(() => this.draft().valuable);
 
   protected readonly typeOptions = computed(() =>
     RECORDABLE_TYPES.map((value) => ({ value, label: this.t(`vault.movementType.${value}`) })),
@@ -116,19 +125,35 @@ export class VaultMovementDialog {
   protected readonly movementForm = form(
     this.draft,
     (path) => {
-      requiredWhenTouched(path.quantity);
+      // The picker is the entry while the list is empty, and half a line once it is not: either way
+      // it must be whole. A picker left empty beside a list is simply not a line.
+      requiredWhen(
+        path.valuable,
+        () => this.lines().length === 0 || this.draft().quantity !== null,
+        'valuableRequired',
+      );
+      requiredWhen(
+        path.quantity,
+        () => this.lines().length === 0 || this.draft().valuable !== null,
+        'required',
+      );
 
       // A positive magnitude only. A zero movement moves nothing and adds a line to the drawer's
       // history; a negative one is direction smuggled into the sign.
       min(path.quantity, 0.01);
       maxLength(path.description, 500);
 
-      // A coin has to be named. Without this the command carries a null id, the backend rejects it,
-      // and the counter reads a server error instead of a field it can fix.
-      //
-      // Gated on touched by `requiredWhen`: PrimeNG paints p-invalid straight from invalid(), so a
-      // bare conditional validate turns the select red the moment the dialog opens on a coin.
-      requiredWhen(path.goldCoinId, () => needsCoin(this.kind()), 'coinRequired');
+      // Said the moment it is picked, not when "kaydet" is pressed.
+      validate(path.valuable, ({ value }) => {
+        const key = value();
+        if (key === null) return undefined;
+
+        const ref = valuableFromKey(key);
+
+        return this.lines().some((line) => isSameValuable(line.ref, ref))
+          ? { kind: 'valuableAlreadyAdded' }
+          : undefined;
+      });
     },
     {
       submission: {
@@ -137,14 +162,12 @@ export class VaultMovementDialog {
           if (!vault) return undefined;
 
           const draft = this.draft();
+          const lines = linesToSend(this.namer, this.lines(), draft.valuable, draft.quantity);
 
           const command: RecordVaultMovementCommand = {
             vaultId: vault.id,
-            ...valuableRefOf(draft.kind, draft),
-            // Non-null by the time the action runs: `submit()` marks the tree touched before reading
-            // validity, so an empty box is an invalid form and never reaches here.
-            quantity: draft.quantity ?? 0,
             movementType: draft.movementType,
+            lines: lines.map(({ ref, quantity }) => ({ ...ref, quantity })),
             occurredAt: draft.occurredAt.toISOString(),
             description: draft.description || null,
           };
@@ -163,4 +186,26 @@ export class VaultMovementDialog {
       },
     },
   );
+
+  protected addLine(): void {
+    const draft = this.draft();
+    const staged = stageLine(this.namer, this.lines(), draft.valuable, draft.quantity);
+
+    if ('error' in staged) {
+      this.addError.set(this.t(staged.error));
+      return;
+    }
+
+    this.addError.set(null);
+    this.lines.update((lines) => [...lines, staged.line]);
+
+    // The picker starts over, untouched, for the next valuable. Keeping the last one would only offer
+    // a line the list already has.
+    this.movementForm.valuable().reset(null);
+    this.movementForm.quantity().reset(null);
+  }
+
+  protected removeLine(index: number): void {
+    this.lines.update((lines) => lines.filter((_, i) => i !== index));
+  }
 }

@@ -20,7 +20,7 @@ import {
   SummaryCard,
   SummaryCardData,
 } from '@shared/ui';
-import { ButtonModule } from 'primeng/button';
+import { ButtonDirective } from 'primeng/button';
 import { MessageModule } from 'primeng/message';
 import { SelectModule } from 'primeng/select';
 import { SkeletonModule } from 'primeng/skeleton';
@@ -48,7 +48,7 @@ import { TodoStrip } from './todo-strip/todo-strip';
 @Component({
   selector: 'app-tenant-dashboard',
   imports: [
-    ButtonModule,
+    ButtonDirective,
     CardGrid,
     ChartCard,
     DistributionTable,

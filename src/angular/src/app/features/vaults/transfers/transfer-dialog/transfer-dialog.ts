@@ -9,17 +9,10 @@ import {
   LOCALE_ID,
 } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
-import { form, maxLength, min } from '@angular/forms/signals';
+import { form, maxLength, min, validate } from '@angular/forms/signals';
 import { VaultTransfersService } from '@core/api/vault-transfers/vault-transfers.service';
 import { VaultsService } from '@core/api/vaults/vaults.service';
-import type {
-  CreateVaultTransferCommand,
-  Karat,
-  SettlementUnit,
-  ValuableKind,
-  VaultOptionDto,
-  VaultTransferLine,
-} from '@core/api/models';
+import type { CreateVaultTransferCommand, VaultOptionDto } from '@core/api/models';
 import { injectT } from '@core/i18n';
 import { ToastHelper } from '@core/ui';
 import { valueOr } from '@core/utils/resource-value';
@@ -30,36 +23,25 @@ import { FloatLabel } from 'primeng/floatlabel';
 import { InputNumber } from 'primeng/inputnumber';
 import { Select } from 'primeng/select';
 import { Textarea } from 'primeng/textarea';
-import { ValuablePicker } from '@shared/valuables/valuable-picker/valuable-picker';
-import {
-  injectQuantityInput,
-  isSameValuable,
-  needsCoin,
-  type ValuableRef,
-  ValuableNamer,
-  valuableRefOf,
-} from '@shared/valuables/valuable';
+import { isSameValuable, ValuableNamer } from '@shared/valuables/valuable';
 import { vaultOptionLabel } from '@shared/valuables/vault-option';
-
-/**
- * A line the seller has added, beside the labels the list shows it under.
- *
- * The wire shape is kept whole in {@link line} rather than spread and stripped back out at submit
- * time: a display field that leaks into the command is a 400 nobody would predict from reading the
- * template it came from.
- */
-interface DraftLine {
-  readonly line: VaultTransferLine;
-  readonly label: string;
-  readonly quantityLabel: string;
-}
+import { type ValuableKey, valuableFromKey } from '../../valuable-select/valuable-key';
+import { ValuableSelect } from '../../valuable-select/valuable-select';
+import {
+  injectPickedQuantityInput,
+  linesToSend,
+  stageLine,
+  type ValuableLine,
+  ValuableLineList,
+} from '../../valuable-lines/valuable-lines';
 
 /**
  * Starts a transfer: two drawers, some lines, and a note.
  *
  * <p><b>Lines are added one at a time into a list, not typed into a grid.</b> At 375 px a repeating
- * row of four selects and a number is a form nobody finishes; one picker plus "ekle" fits the thumb,
- * and what has been added stays readable above it.</p>
+ * row of selects and numbers is a form nobody finishes; one picker plus "ekle" fits the thumb, and
+ * what has been added stays readable above it. A transfer of one valuable needs no "ekle": the line
+ * still in the picker is sent with the rest.</p>
  *
  * <p>The dialog never says whether the transfer will land at once or wait for the other side — that is
  * the tenant's approval mode, and the honest place to learn it is the transfer's own status afterwards
@@ -74,7 +56,8 @@ interface DraftLine {
     InputNumber,
     Select,
     Textarea,
-    ValuablePicker,
+    ValuableLineList,
+    ValuableSelect,
     SIGNAL_FORM,
   ],
   templateUrl: './transfer-dialog.html',
@@ -102,7 +85,7 @@ export class TransferDialog {
   /** Value can only leave a drawer this user works. */
   protected readonly sourceOptions = computed(() =>
     this.allVaults()
-      .filter((v) => v.isAssigned)
+      .filter((v) => v.canWork)
       .map((v) => ({ value: v.id, label: vaultOptionLabel(v) })),
   );
 
@@ -111,21 +94,17 @@ export class TransferDialog {
     computation: () => ({
       sourceVaultId: null as number | null,
       targetVaultId: null as number | null,
-      kind: 'GoldCoin' as ValuableKind,
-      currency: 'TRY' as SettlementUnit,
-      purity: '22K' as Karat,
-      goldCoinId: null as number | null,
+      // What the picker holds — the line being written, before "ekle" puts it on the list.
+      valuable: null as ValuableKey | null,
       quantity: null as number | null,
       description: '',
     }),
   });
 
-  protected readonly lines = linkedSignal<boolean, DraftLine[]>({
+  protected readonly lines = linkedSignal<boolean, ValuableLine[]>({
     source: this.visible,
     computation: () => [],
   });
-
-  protected readonly kind = computed(() => this.draft().kind);
 
   /**
    * Every other drawer in the store. The source is removed rather than left in and refused: an option
@@ -139,14 +118,7 @@ export class TransferDialog {
       .map((v) => ({ value: v.id, label: vaultOptionLabel(v) }));
   });
 
-  /**
-   * Everything the quantity box needs — currency mode for money, a plain number for anything weighed
-   * or counted.
-   *
-   * Shared with the sale dialog, because a drawer entry and a sale line are the same box asking the
-   * same question about the same substance.
-   */
-  protected readonly quantityInput = injectQuantityInput(this.kind, () => this.draft().currency);
+  protected readonly quantityInput = injectPickedQuantityInput(() => this.draft().valuable);
 
   /** Set when "ekle" is tapped with a valuable already on the list. */
   protected readonly addError = signal<string | null>(null);
@@ -159,22 +131,43 @@ export class TransferDialog {
       maxLength(path.description, 500);
       min(path.quantity, 0.01);
 
-      // Gated on touched by `requiredWhen`: PrimeNG paints p-invalid straight from invalid(), so a
-      // bare conditional validate turns the coin select red the moment the dialog opens.
-      requiredWhen(path.goldCoinId, () => needsCoin(this.kind()), 'coinRequired');
+      // The picker is the transfer while the list is empty, and half a line once it is not: either
+      // way it must be whole. A picker left empty beside a list is simply not a line.
+      requiredWhen(
+        path.valuable,
+        () => this.lines().length === 0 || this.draft().quantity !== null,
+        'valuableRequired',
+      );
+      requiredWhen(
+        path.quantity,
+        () => this.lines().length === 0 || this.draft().valuable !== null,
+        'required',
+      );
+
+      // Said the moment it is picked, not when "gönder" is pressed.
+      validate(path.valuable, ({ value }) => {
+        const key = value();
+        if (key === null) return undefined;
+
+        const ref = valuableFromKey(key);
+
+        return this.lines().some((line) => isSameValuable(line.ref, ref))
+          ? { kind: 'valuableAlreadyAdded' }
+          : undefined;
+      });
     },
     {
       submission: {
         action: async (field) => {
           const draft = this.draft();
-          const lines = this.lines();
+          const lines = linesToSend(this.namer, this.lines(), draft.valuable, draft.quantity);
 
           if (!draft.sourceVaultId || !draft.targetVaultId || lines.length === 0) return undefined;
 
           const command: CreateVaultTransferCommand = {
             sourceVaultId: draft.sourceVaultId,
             targetVaultId: draft.targetVaultId,
-            items: lines.map((l) => l.line),
+            items: lines.map(({ ref, quantity }) => ({ ...ref, quantity })),
             occurredAt: null,
             description: draft.description || null,
           };
@@ -192,56 +185,34 @@ export class TransferDialog {
     },
   );
 
-  protected readonly canSubmit = computed(
-    () =>
-      this.lines().length > 0 &&
-      this.draft().sourceVaultId !== null &&
-      this.draft().targetVaultId !== null,
-  );
+  /** Two drawers and at least one line — on the list, or whole in the picker. */
+  protected readonly canSubmit = computed(() => {
+    const draft = this.draft();
+    const picked = draft.valuable !== null && draft.quantity !== null;
+
+    return (
+      (this.lines().length > 0 || picked) &&
+      draft.sourceVaultId !== null &&
+      draft.targetVaultId !== null
+    );
+  });
 
   protected addLine(): void {
     const draft = this.draft();
-    const quantity = draft.quantity;
+    const staged = stageLine(this.namer, this.lines(), draft.valuable, draft.quantity);
 
-    if (!quantity || quantity <= 0) {
-      this.addError.set(this.t('vaultTransfer.quantityRequired'));
+    if ('error' in staged) {
+      this.addError.set(this.t(staged.error));
       return;
     }
-
-    if (needsCoin(draft.kind) && draft.goldCoinId === null) {
-      this.addError.set(this.t('validation.coinRequired'));
-      return;
-    }
-
-    const line: VaultTransferLine = { ...valuableRefOf(draft.kind, draft), quantity };
-
-    // Refused rather than summed: two lines of "3 çeyrek" and "2 çeyrek" is far more often a
-    // double-tap than a deliberate five, and the backend refuses the pair anyway.
-    if (this.lines().some((l) => isSameValuable(l.line, line))) {
-      this.addError.set(this.t('vaultTransfer.duplicateAsset'));
-      return;
-    }
-
-    const asset: ValuableRef = {
-      kind: line.kind,
-      currency: line.currency,
-      purity: line.purity,
-      goldCoinId: line.goldCoinId,
-    };
 
     this.addError.set(null);
-    this.lines.update((current) => [
-      ...current,
-      {
-        line,
-        label: this.namer.label(asset),
-        quantityLabel: this.namer.quantity(asset, line.quantity),
-      },
-    ]);
+    this.lines.update((lines) => [...lines, staged.line]);
 
-    // Only the quantity is cleared. A seller moving three karats of scrap sets the kind once and
-    // types three numbers; resetting the whole picker would make them set it three times.
-    this.draft.update((d) => ({ ...d, quantity: null }));
+    // The picker starts over, untouched, for the next valuable. Keeping the last one would only offer
+    // a line the list already has.
+    this.transferForm.valuable().reset(null);
+    this.transferForm.quantity().reset(null);
   }
 
   protected removeLine(index: number): void {

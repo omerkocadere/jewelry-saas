@@ -1,6 +1,6 @@
 # Customer & Current Account
 
-**Last Updated**: August 24, 2026
+**Last Updated**: September 22, 2026
 
 The customer card, the relationship kept around it, and the running account — cari hesap — that
 records what the customer owes the shop or the shop owes them, in lira and in grams of fine gold at
@@ -49,11 +49,14 @@ A completed fiş posts its residual here as a `Sale` or `Purchase` entry — see
 [POS-SALES-SYSTEM.md](POS-SALES-SYSTEM.md); the document posts **to** this ledger rather than
 replacing it.
 
-**Naming a drawer on a hand-posted entry moves that drawer**, in the same transaction: a collection
-writes a deposit, a payment a withdrawal, sourced as `VaultSourceKind.CurrentAccountEntry` so the
-till can tell it from a deposit somebody merely typed in. Leaving it null means the money never
-passed through a till — a bank transfer against a debt is real money that is at the bank, the same
-reason a card tender on a fiş writes no drawer movement.
+**A collection or a payment in money names where it went, always** — a drawer the seller works, or
+the bank account a havale reached (by name, without an assignment, as a card tender names one) — and
+that vault moves in the same transaction: a collection writes a deposit, a payment a withdrawal,
+sourced as `VaultSourceKind.CurrentAccountEntry` so the till can tell it from a deposit somebody
+merely typed in. The validator refuses one with no vault; the dialog opens on the store's kasa, so the
+rule costs the counter nothing. Left optional, money settled a debt, reached no till, and the count
+came out over with nothing to say why. The cari list names the vault on each line; the statement does
+not — it is the customer's paper.
 
 Two combinations refuse a drawer rather than ignoring one:
 
@@ -232,12 +235,16 @@ Reads and the ordinary writes — the card, notes, dates, measurements, tags, co
 **any tenant role including `StoreStaff`**. The seller at the counter is usually StoreStaff, and a
 flow the person doing the job cannot complete is a broken flow.
 
-Three exceptions: deleting a customer is `TenantAdmin` (it takes their history with it, and the
-open-balance guard is all that stands between a mistake and an erased debt); posting to the ledger is
-`CanManageStore` (opening balances and corrections are supervised — counter collections will arrive
-through the sale document); setting a credit limit is `TenantAdmin`, a risk decision rather than a
-counter one. Editing the **tag vocabulary** is `CanManageStore` too: a tag renamed mid-shift changes
-what every existing chip means.
+A collection and a payment are ordinary counter writes too — the seller is who the customer hands the
+money to. **An opening balance and a correction are supervised** (`CanManageStore`): they move what a
+customer owes with no money changing hands. The endpoint admits every tenant role and the handler
+refuses those two types to the counter (`CurrentAccount.CorrectionIsSupervised`), because only the
+handler sees which type was sent.
+
+Three more exceptions: deleting a customer is `TenantAdmin` (it takes their history with it, and the
+open-balance guard is all that stands between a mistake and an erased debt); setting a credit limit is
+`TenantAdmin`, a risk decision rather than a counter one; editing the **tag vocabulary** is
+`CanManageStore`: a tag renamed mid-shift changes what every existing chip means.
 
 Store scoping does not apply — a customer belongs to the tenant, not to a branch.
 

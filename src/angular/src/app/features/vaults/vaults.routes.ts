@@ -9,10 +9,11 @@ import { recordIdParam } from '@shared/routing/record-id';
  * exactly that reason.
  *
  * No guard on the drawer screens themselves: every tenant role reaches them, which is the same line
- * the backend draws. Which drawers a seller actually sees is settled server-side from `VaultUser` —
- * a many-to-many assignment that cannot ride in a claim, so no route guard could answer it anyway.
- * That covers transfers and counts too: who may start, accept or count is decided from that table,
- * and the tenant's own approval mode, neither of which a route can read.
+ * the backend draws. Which drawers a seller actually sees is settled server-side by `Vault.WorkedBy`
+ * — their store's kasa plus what `VaultUser` assigns them, a many-to-many that cannot ride in a
+ * claim, so no route guard could answer it anyway. That covers transfers and counts too: who may
+ * start, accept or count is decided by that same rule, and the tenant's own approval mode, neither
+ * of which a route can read.
  */
 export const vaultsRoutes: Routes = [
   {

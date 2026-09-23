@@ -20,7 +20,7 @@ import { LabeledOption } from '@shared/types';
 import { EmptyState, FilterPanel, GuideDrawer, LoadError, PageHeader, UserName } from '@shared/ui';
 import { getKaratLabel } from '@shared/utils/product-helpers';
 import { format } from 'date-fns';
-import { ButtonModule } from 'primeng/button';
+import { ButtonDirective } from 'primeng/button';
 import { Card } from 'primeng/card';
 import { DatePickerModule } from 'primeng/datepicker';
 import { MessageModule } from 'primeng/message';
@@ -32,7 +32,7 @@ import { Tooltip } from 'primeng/tooltip';
 @Component({
   selector: 'app-inventory-scan-list',
   imports: [
-    ButtonModule,
+    ButtonDirective,
     Card,
     DatePickerModule,
     DatePipe,

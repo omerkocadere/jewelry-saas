@@ -54,6 +54,27 @@
     "Yeni Kasa" there answers a question nobody asked. One template, used by both the phone list and
     the table's empty row, so the two cannot drift.
   -->
+  <!--
+    Who works a drawer, in the one cell an admin scans. A drawer with nobody on it is one only they can
+    reach, and that is what this screen exists to catch — except the store's own kasa, which everyone
+    in the store works without being assigned, and reading "nobody" there would send the admin to fix
+    something that is not broken. Assignments on a kasa still count: they add someone from elsewhere.
+  -->
+  <ng-template #staff let-row>
+    @if (row.isStoreDefault) {
+      <span>
+        {{ t('vault.wholeStore') }}
+        @if (row.assignedUserCount) {
+          + {{ row.assignedUserCount }}
+        }
+      </span>
+    } @else if (row.assignedUserCount) {
+      <span>{{ t('vault.assignedCount', { count: row.assignedUserCount }) }}</span>
+    } @else {
+      <span class="text-accent-error font-medium">{{ t('vault.noStaff') }}</span>
+    }
+  </ng-template>
+
   <ng-template #noVaults>
     @if (isFiltered()) {
       <app-empty-state icon="pi pi-filter-slash" [message]="t('vault.none')">
@@ -94,18 +115,19 @@
               <div class="text-muted-color text-sm">{{ row.storeName }}</div>
             </div>
 
-            @if (!row.isActive) {
-              <p-tag severity="secondary" [value]="t('vault.closed')" />
-            }
+            <div class="flex shrink-0 flex-wrap justify-end gap-1">
+              @if (row.isStoreDefault) {
+                <p-tag severity="info" [value]="t('vault.storeDefault')" />
+              }
+              @if (!row.isActive) {
+                <p-tag severity="secondary" [value]="t('vault.closed')" />
+              }
+            </div>
           </div>
 
           <div class="text-muted-color flex items-center gap-2 text-sm">
             <i class="pi pi-users" aria-hidden="true"></i>
-            @if (row.assignedUserCount) {
-              <span>{{ t('vault.assignedCount', { count: row.assignedUserCount }) }}</span>
-            } @else {
-              <span class="text-accent-error font-medium">{{ t('vault.noStaff') }}</span>
-            }
+            <ng-container [ngTemplateOutlet]="staff" [ngTemplateOutletContext]="{ $implicit: row }" />
           </div>
         </button>
       }
@@ -155,15 +177,18 @@
 
       <ng-template #body let-row>
         <tr>
-          <td class="font-medium">{{ row.name }}</td>
+          <td class="font-medium">
+            <div class="flex items-center gap-2">
+              {{ row.name }}
+              @if (row.isStoreDefault) {
+                <p-tag severity="info" [value]="t('vault.storeDefault')" />
+              }
+            </div>
+          </td>
           <td class="text-muted-color">{{ row.code }}</td>
           <td>{{ row.storeName }}</td>
           <td class="text-center tabular-nums">
-            @if (row.assignedUserCount) {
-              {{ row.assignedUserCount }}
-            } @else {
-              <span class="text-accent-error font-medium">{{ t('vault.noStaff') }}</span>
-            }
+            <ng-container [ngTemplateOutlet]="staff" [ngTemplateOutletContext]="{ $implicit: row }" />
           </td>
           <td class="text-center">
             <p-tag

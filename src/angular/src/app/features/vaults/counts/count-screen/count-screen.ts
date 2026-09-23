@@ -88,7 +88,7 @@ export class CountScreen {
    */
   protected readonly vaultOptions = computed(() =>
     (this.options.hasValue() ? this.options.value() : [])
-      .filter((v) => v.isAssigned)
+      .filter((v) => v.canWork)
       .map((v) => ({ value: v.id, label: vaultOptionLabel(v) })),
   );
 

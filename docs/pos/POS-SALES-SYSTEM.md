@@ -479,6 +479,11 @@ long time, and its endpoint is `AnyTenantRole`: a seller refused a lira under th
 counter could sell the same piece there for a lira. A control one door enforces is not a control, so a
 third way of selling a piece asks the guard or the setting is decorative again.
 
+**The product screen's sell dialog offers both doors.** "Fişsiz Kaydet" is the quick sale; "Fiş Keserek
+Sat" opens `/pos?scan=<code>`, which the till feeds through its own scanner once its drawer list has
+loaded — so every refusal a swept barcode gets applies — and then removes from the URL with `replaceUrl`.
+Any screen handing a piece to the till uses that parameter rather than adding a basket line itself.
+
 **The cost travels only on the question, never on a refusal.** `PriceRuling.Limit` carries the line
 that bound — quotable, because the counter could compute it — and is null whenever that line was the
 cost. `PriceRuling.Crossed` carries the cost itself and is written by one factory that both policies

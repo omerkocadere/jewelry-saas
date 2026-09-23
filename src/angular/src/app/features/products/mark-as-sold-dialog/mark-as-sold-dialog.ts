@@ -60,6 +60,12 @@ export class MarkAsSoldDialog {
   /** How the piece is named on the loss card — the screen's own label, as at the counter. */
   readonly productLabel = input<string>('');
   readonly saved = output<void>();
+  /**
+   * The seller wants the full sale instead — a fiş, a drawer movement, a customer, a trade-in. This
+   * dialog cannot write any of that (`MarkAsSoldCommand` records no document), so it hands the piece
+   * to the till and lets the parent do the navigating.
+   */
+  readonly sellAtTill = output<void>();
 
   private readonly products = inject(ProductsService);
   private readonly toast = inject(ToastHelper);

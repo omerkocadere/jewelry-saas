@@ -77,6 +77,17 @@
         [label]="isLot() ? t('sale.lineTotal') : t('sale.unitPrice')"
       />
 
+      <!-- What the lot price works out at per unit, directly under the box it is derived from and over
+           the market rate it is compared with — the two read as a pair. Only under "Toplam": under
+           "Birim fiyat" the box already says it. -->
+      @let unitPrice = lotUnitPrice();
+      @if (unitPrice !== null) {
+        <p class="flex flex-wrap items-baseline gap-1 text-sm tabular-nums">
+          <span class="text-muted-color">{{ t('sale.unitPrice') }}:</span>
+          <span class="font-semibold">{{ unitPrice | settlement: currency() }}{{ perUnit() }}</span>
+        </p>
+      }
+
       <!-- The quote behind the pre-filled number, or the reason there is none. A jeweler about to
            argue the price down needs to see what they are arguing against — and in which money, so
            it carries the unit rather than being a bare decimal under a box that now has one.
@@ -102,16 +113,13 @@
   }
 </div>
 
-<!-- The figure the seller did not type. Under `PerUnit` that is what the line comes to; under `Lot`
-     it is the rate their lot price works out at — the only number on this form they cannot do in
-     their head across a counter. Read-only either way: there is one editable price now, and the box
-     above is it. -->
-@if (showTotal() && derived(); as derived) {
+<!-- What the line comes to, whichever figure was typed: the number the basket adds and the customer
+     pays, so it keeps its place and its meaning when the seller switches to "Toplam". -->
+@let total = lineTotal();
+@if (showTotal() && total !== null) {
   <div class="bg-highlight rounded-border mt-4 flex items-center justify-between gap-3 px-3 py-2">
-    <span class="text-muted-color shrink-0 text-sm">{{ derived.label }}</span>
-    <span class="text-lg font-semibold tabular-nums">
-      {{ derived.value | settlement: currency() }}
-    </span>
+    <span class="text-muted-color shrink-0 text-sm">{{ t('sale.lineTotal') }}</span>
+    <span class="text-lg font-semibold tabular-nums">{{ total | settlement: currency() }}</span>
   </div>
 }
 

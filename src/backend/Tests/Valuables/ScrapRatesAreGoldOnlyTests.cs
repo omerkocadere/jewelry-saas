@@ -19,11 +19,12 @@ public class ScrapRatesAreGoldOnlyTests
 {
     private static readonly SaveValuationSettingsCommandValidator Validator = new(
         new FakeLocalizer(),
-        new StubExchangeRateService(gramRate: null)
+        new StubExchangeRateService(gramRate: null),
+        StubGoldCoinCatalog.Empty
     );
 
     private static SaveValuationSettingsCommand Sheet(params Karat[] purities) =>
-        new([.. purities.Select(p => new ScrapRateDto(p, p.GetFineness(), p.GetFineness(), p.GetFineness()))], [], []);
+        new([.. purities.Select(p => new ScrapRateDto(p, p.GetFineness(), p.GetFineness(), p.GetFineness()))], [], [], []);
 
     public static TheoryData<Karat> SilverPurities() => [.. KaratFineness.SilverKarats];
 
@@ -40,7 +41,7 @@ public class ScrapRatesAreGoldOnlyTests
     public async Task APurityOutsideTheEnum_ReadsAsOneMessage()
     {
         var result = await Validator.TestValidateAsync(
-            new SaveValuationSettingsCommand([new((Karat)23, 0.9m, 0.9m, 0.9m)], [], [])
+            new SaveValuationSettingsCommand([new((Karat)23, 0.9m, 0.9m, 0.9m)], [], [], [])
         );
 
         Assert.Single(result.Errors);

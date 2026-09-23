@@ -1,4 +1,5 @@
 using KuyumSmart.Application.CurrentAccounts.Common;
+using KuyumSmart.Application.Vaults.Common;
 using KuyumSmart.Domain.CurrentAccounts;
 using KuyumSmart.Domain.Valuables;
 
@@ -57,10 +58,18 @@ internal sealed class GetCurrentAccountEntriesQueryHandler(IApplicationDbContext
                 e.SourceKind,
                 e.SourceId,
                 e.Description,
-                e.ActorFullName
+                e.ActorFullName,
+                e.VaultId,
+                null
             ))
             .PageByAsync(request, cancellationToken);
 
-        return Result.Success(page);
+        // Named in a second read rather than joined: VaultNames reads closed and deleted vaults too, and
+        // an entry whose drawer has since gone must still say where its money went.
+        var names = await context.VaultNamesAsync(page.Items.Select(e => e.VaultId), cancellationToken);
+
+        return Result.Success(
+            page.Map(e => e with { VaultName = e.VaultId is { } id ? names.GetValueOrDefault(id) : null })
+        );
     }
 }

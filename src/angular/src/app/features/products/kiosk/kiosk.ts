@@ -5,7 +5,7 @@ import { injectT } from '@core/i18n';
 import { injectScanner } from '@core/scanning';
 import { BREAKPOINT, mediaQuerySignal } from '@core/utils/media-query.signal';
 import { ProductDetail } from '@features/products/product-detail/product-detail';
-import { ButtonModule } from 'primeng/button';
+import { ButtonDirective } from 'primeng/button';
 
 /** How long the scan flash stays lit. Purely cosmetic feedback that a code landed. */
 const FLASH_MS = 800;
@@ -20,7 +20,7 @@ const FLASH_MS = 800;
   selector: 'app-kiosk',
   templateUrl: './kiosk.html',
   styleUrl: './kiosk.css',
-  imports: [ProductDetail, ButtonModule, NgOptimizedImage],
+  imports: [ProductDetail, ButtonDirective, NgOptimizedImage],
 })
 export class Kiosk {
   protected readonly t = injectT();

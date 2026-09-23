@@ -1,7 +1,6 @@
 using FluentValidation.TestHelper;
-using KuyumSmart.Application.Common.Interfaces.Services;
-using KuyumSmart.Domain.Common;
-using KuyumSmart.Application.Valuables.SaveCoinRates;
+using KuyumSmart.Application.ValuationSettings.Common;
+using KuyumSmart.Application.ValuationSettings.SaveSettings;
 using KuyumSmart.Application.Valuables.Common;
 using KuyumSmart.Domain.Valuables;
 using KuyumSmart.Tests.TestSupport;
@@ -174,13 +173,16 @@ public class CoinRateTests
 
     // ── The validator ────────────────────────────────────────────────────────
 
-    private static readonly SaveCoinRatesCommandValidator Validator = new(
-        new FakeGoldCoinCatalog(Ceyrek),
-        new FakeLocalizer()
-    );
+    private static SaveValuationSettingsCommandValidator ValidatorFor(GoldCoin coin) =>
+        new(new FakeLocalizer(), new StubExchangeRateService(gramRate: null), StubGoldCoinCatalog.Holding(coin));
 
-    private static SaveCoinRatesCommand Sheet(decimal pure, decimal buy, decimal sell) =>
-        new([new CoinRateDto(Ceyrek.Id, Ceyrek.Code, pure, buy, sell)]);
+    private static readonly SaveValuationSettingsCommandValidator Validator = ValidatorFor(Ceyrek);
+
+    /// <summary>A sheet carrying coins and nothing else — the scrap, bar and has rows have their own tests.</summary>
+    private static SaveValuationSettingsCommand Coins(params CoinRateDto[] coins) => new([], coins, [], []);
+
+    private static SaveValuationSettingsCommand Sheet(decimal pure, decimal buy, decimal sell) =>
+        Coins(new CoinRateDto(Ceyrek.Id, Ceyrek.Code, pure, buy, sell));
 
     [Fact]
     public async Task TheSheetAShopStartsWith_Saves()
@@ -209,7 +211,7 @@ public class CoinRateTests
         // way out.
         var result = await Validator.TestValidateAsync(Sheet(pure, 1.585m, 1.625m));
 
-        result.ShouldHaveValidationErrorFor("Rates[0].PureGoldGrams");
+        result.ShouldHaveValidationErrorFor("CoinRates[0].PureGoldGrams");
     }
 
     [Fact]
@@ -220,7 +222,7 @@ public class CoinRateTests
         // against another.
         var result = await Validator.TestValidateAsync(Sheet(1.6055m, 1.585m, 1.625m));
 
-        result.ShouldHaveValidationErrorFor("Rates[0].PureGoldGrams");
+        result.ShouldHaveValidationErrorFor("CoinRates[0].PureGoldGrams");
     }
 
     [Fact]
@@ -240,13 +242,13 @@ public class CoinRateTests
         // a slipped decimal point, and it lands in the column every coin price multiplies out of.
         var result = await Validator.TestValidateAsync(Sheet(1000m, 1.585m, 1.625m));
 
-        result.ShouldHaveValidationErrorFor("Rates[0].PureGoldGrams");
+        result.ShouldHaveValidationErrorFor("CoinRates[0].PureGoldGrams");
     }
 
     [Fact]
     public async Task ACoinTheCatalogDoesNotHave_IsRefused()
     {
-        var command = new SaveCoinRatesCommand([new CoinRateDto(999, "NOPE", 1.605m, 1.585m, 1.625m)]);
+        var command = Coins(new CoinRateDto(999, "NOPE", 1.605m, 1.585m, 1.625m));
 
         var result = await Validator.TestValidateAsync(command);
 
@@ -265,11 +267,8 @@ public class CoinRateTests
             PureGoldGrams = 6.610m,
             IsActive = false,
         };
-        var validator = new SaveCoinRatesCommandValidator(new FakeGoldCoinCatalog(retired), new FakeLocalizer());
-
-        var result = await validator.TestValidateAsync(
-            new SaveCoinRatesCommand([new CoinRateDto(retired.Id, retired.Code, 6.610m, 6.500m, 6.700m)])
-        );
+        var result = await ValidatorFor(retired)
+            .TestValidateAsync(Coins(new CoinRateDto(retired.Id, retired.Code, 6.610m, 6.500m, 6.700m)));
 
         Assert.Contains(result.Errors, e => e.ErrorMessage == "Valuation.CoinRateUnknownCoin");
     }
@@ -277,31 +276,13 @@ public class CoinRateTests
     [Fact]
     public async Task TwoRowsForOneCoin_AreRefused()
     {
-        var command = new SaveCoinRatesCommand(
-            [
-                new CoinRateDto(Ceyrek.Id, Ceyrek.Code, 1.605m, 1.585m, 1.625m),
-                new CoinRateDto(Ceyrek.Id, Ceyrek.Code, 1.600m, 1.580m, 1.620m),
-            ]
+        var command = Coins(
+            new CoinRateDto(Ceyrek.Id, Ceyrek.Code, 1.605m, 1.585m, 1.625m),
+            new CoinRateDto(Ceyrek.Id, Ceyrek.Code, 1.600m, 1.580m, 1.620m)
         );
 
         var result = await Validator.TestValidateAsync(command);
 
         Assert.Contains(result.Errors, e => e.ErrorMessage == "Valuation.DuplicateCoinRate");
-    }
-
-    /// <summary>The coin catalog, in memory.</summary>
-    private sealed class FakeGoldCoinCatalog(params GoldCoin[] coins) : IGoldCoinCatalog
-    {
-        private readonly Dictionary<int, GoldCoin> _coins = coins.ToDictionary(c => c.Id);
-
-        public Task<IReadOnlyDictionary<int, GoldCoin>> AllAsync(CancellationToken cancellationToken) =>
-            Task.FromResult<IReadOnlyDictionary<int, GoldCoin>>(_coins);
-
-        public Task<Result> EnsureKnownAsync(IEnumerable<int> coinIds, CancellationToken cancellationToken) =>
-            Task.FromResult(
-                coinIds.FirstOrDefault(id => !_coins.ContainsKey(id)) is { } unknown and not 0
-                    ? Result.Failure(ValuableErrors.CoinNotFound(unknown))
-                    : Result.Success()
-            );
     }
 }

@@ -542,11 +542,13 @@
                         [disabled]="linkingAssetId() !== null"
                         (click)="linkToProduct(asset)"
                       >
-                        @if (linkingAssetId() === asset.id) {
-                          <i class="pi pi-spin pi-spinner text-sm"></i>
-                        } @else {
-                          <i class="pi pi-link text-sm"></i>
-                        }
+                        <i
+                          class="text-sm"
+                          [class]="
+                            linkingAssetId() === asset.id ? 'pi pi-spin pi-spinner' : 'pi pi-link'
+                          "
+                          aria-hidden="true"
+                        ></i>
                         {{ t('aiStudio.product.addToProduct') }}
                       </button>
                     }

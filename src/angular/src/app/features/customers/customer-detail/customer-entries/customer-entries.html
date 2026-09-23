@@ -37,8 +37,17 @@
           @if (entry.description) {
             <div class="text-muted-color truncate text-sm">{{ entry.description }}</div>
           }
+          <!-- Where the money went sits beside who took it: a drawer count that comes out over is
+               reconciled from here, and a line that says which kasa answers it without a lookup. -->
           <div class="text-muted-color text-sm">
             {{ entry.occurredAt | date: 'short' }} · {{ entry.actorFullName }}
+            @if (entry.vaultName) {
+              ·
+              <span class="whitespace-nowrap">
+                <i class="pi pi-wallet text-xs" aria-hidden="true"></i>
+                {{ entry.vaultName }}
+              </span>
+            }
           </div>
         </div>
 

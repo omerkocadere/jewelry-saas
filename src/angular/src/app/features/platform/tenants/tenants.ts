@@ -19,7 +19,7 @@ import { UserManagement } from '@features/admin/user-management/user-management'
 import { SIGNAL_FORM } from '@shared/forms';
 import { EmptyState, FilterPanel, PageHeader } from '@shared/ui';
 import { NgxMaskPipe } from 'ngx-mask';
-import { ButtonModule } from 'primeng/button';
+import { ButtonDirective } from 'primeng/button';
 import { Card } from 'primeng/card';
 import { FloatLabelModule } from 'primeng/floatlabel';
 import { InputTextModule } from 'primeng/inputtext';
@@ -35,7 +35,7 @@ import { TenantFormDialog } from './tenant-form-dialog/tenant-form-dialog';
   imports: [
     DatePipe,
     SIGNAL_FORM,
-    ButtonModule,
+    ButtonDirective,
     TableModule,
     TagModule,
     InputTextModule,

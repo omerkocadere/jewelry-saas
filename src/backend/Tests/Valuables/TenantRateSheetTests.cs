@@ -1,8 +1,6 @@
 using KuyumSmart.Application.Common.Interfaces;
 using KuyumSmart.Application.Common.Interfaces.Authentication;
 using KuyumSmart.Application.Valuables.Common;
-using KuyumSmart.Application.Valuables.GetCoinRates;
-using KuyumSmart.Application.Valuables.SaveCoinRates;
 using KuyumSmart.Application.ValuationSettings.Common;
 using KuyumSmart.Application.ValuationSettings.GetSettings;
 using KuyumSmart.Application.ValuationSettings.SaveSettings;
@@ -192,31 +190,38 @@ public class TenantRateSheetTests(SqlServerFixture fixture)
     private async Task<decimal> SavedFinenessAsync(ICurrentUser user)
     {
         await using var db = fixture.CreateContext(user);
+        var settings = await SheetAsync(db, user);
+
+        return settings.ScrapRates.Single(row => row.Purity == Purity).PureFineness;
+    }
+
+    /// <summary>The hasa dönüşüm çarpanı the settings screen shows <paramref name="user"/> for the coin.</summary>
+    private async Task<decimal> SavedCoinHasAsync(ICurrentUser user)
+    {
+        await using var db = fixture.CreateContext(user);
+        var settings = await SheetAsync(db, user);
+
+        return settings.CoinRates.Single(row => row.Code == CoinCode).PureGoldGrams;
+    }
+
+    private static async Task<ValuationSettingsDto> SheetAsync(IApplicationDbContext db, ICurrentUser user)
+    {
         var handler = new GetValuationSettingsQueryHandler(
+            db,
             new TenantRateSheet(db, user),
             new StubExchangeRateService(HasAltinTry)
         );
 
         var settings = await handler.Handle(new GetValuationSettingsQuery(), CancellationToken.None);
 
-        return settings.Value.ScrapRates.Single(row => row.Purity == Purity).PureFineness;
-    }
-
-    /// <summary>The has çarpanı the sarrafiye settings screen shows <paramref name="user"/>.</summary>
-    private async Task<decimal> SavedCoinHasAsync(ICurrentUser user)
-    {
-        await using var db = fixture.CreateContext(user);
-        var handler = new GetCoinRatesQueryHandler(db, new TenantRateSheet(db, user));
-
-        var rates = await handler.Handle(new GetCoinRatesQuery(), CancellationToken.None);
-
-        return rates.Value.Single(row => row.Code == CoinCode).PureGoldGrams;
+        return settings.Value;
     }
 
     private static Task<Result> SaveScrapAsync(IApplicationDbContext db, ICurrentUser user, decimal pureFineness) =>
         new SaveValuationSettingsCommandHandler(db, user).Handle(
             new SaveValuationSettingsCommand(
                 [new ScrapRateDto(Purity, OurBuyFineness, Purity.GetFineness(), pureFineness)],
+                [],
                 [],
                 []
             ),
@@ -227,8 +232,13 @@ public class TenantRateSheetTests(SqlServerFixture fixture)
     {
         var coinId = await CoinIdAsync();
 
-        return await new SaveCoinRatesCommandHandler(db, user).Handle(
-            new SaveCoinRatesCommand([new CoinRateDto(coinId, CoinCode, pureGoldGrams, pureGoldGrams, pureGoldGrams)]),
+        return await new SaveValuationSettingsCommandHandler(db, user).Handle(
+            new SaveValuationSettingsCommand(
+                [],
+                [new CoinRateDto(coinId, CoinCode, pureGoldGrams, pureGoldGrams, pureGoldGrams)],
+                [],
+                []
+            ),
             CancellationToken.None
         );
     }

@@ -1,17 +1,12 @@
-import { Component, computed, inject, input, linkedSignal, model, output } from '@angular/core';
+import { Component, inject, input, linkedSignal, model, output } from '@angular/core';
 import { form } from '@angular/forms/signals';
-import type {
-  AddVaultCountLineCommand,
-  Karat,
-  SettlementUnit,
-  ValuableKind,
-} from '@core/api/models';
+import type { AddVaultCountLineCommand } from '@core/api/models';
 import { VaultCountsService } from '@core/api/vault-counts/vault-counts.service';
 import { injectT } from '@core/i18n';
-import { requiredWhen, SIGNAL_FORM, submitToApi } from '@shared/forms';
+import { requiredWhenTouched, SIGNAL_FORM, submitToApi } from '@shared/forms';
 import { AppDialog } from '@shared/ui';
-import { needsCoin, valuableRefOf } from '@shared/valuables/valuable';
-import { ValuablePicker } from '@shared/valuables/valuable-picker/valuable-picker';
+import { type ValuableKey, valuableFromKey } from '../../valuable-select/valuable-key';
+import { ValuableSelect } from '../../valuable-select/valuable-select';
 
 /**
  * Adds a line for something found in the drawer that the book has no row for.
@@ -23,7 +18,7 @@ import { ValuablePicker } from '@shared/valuables/valuable-picker/valuable-picke
  */
 @Component({
   selector: 'app-count-line-dialog',
-  imports: [AppDialog, ValuablePicker, SIGNAL_FORM],
+  imports: [AppDialog, ValuableSelect, SIGNAL_FORM],
   templateUrl: './count-line-dialog.html',
 })
 export class CountLineDialog {
@@ -36,31 +31,26 @@ export class CountLineDialog {
 
   private readonly draft = linkedSignal({
     source: this.visible,
-    computation: () => ({
-      kind: 'GoldCoin' as ValuableKind,
-      currency: 'TRY' as SettlementUnit,
-      purity: '22K' as Karat,
-      goldCoinId: null as number | null,
-    }),
+    computation: () => ({ valuable: null as ValuableKey | null }),
   });
-
-  protected readonly kind = computed(() => this.draft().kind);
 
   protected readonly lineForm = form(
     this.draft,
     (path) => {
-      // Gated on touched by `requiredWhen`: PrimeNG paints p-invalid straight from invalid(), so a
-      // bare conditional validate turns the coin select red the moment the dialog opens.
-      requiredWhen(path.goldCoinId, () => needsCoin(this.kind()), 'coinRequired');
+      requiredWhenTouched(path.valuable);
     },
     {
       submission: {
         action: async (field) => {
-          const draft = this.draft();
+          const { valuable } = this.draft();
+
+          // Non-null by the time the action runs: `submit()` marks the tree touched before reading
+          // validity, so an empty picker is an invalid form and never reaches here.
+          if (valuable === null) return undefined;
 
           const command: AddVaultCountLineCommand = {
             countId: this.countId(),
-            ...valuableRefOf(draft.kind, draft),
+            ...valuableFromKey(valuable),
           };
 
           const failure = await submitToApi(field, (o) =>

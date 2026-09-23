@@ -42,7 +42,7 @@ import { UsageIndicator } from '@features/admin/subscription/usage-indicator/usa
 import { requiredWhenTouched, SIGNAL_FORM, submitToApi } from '@shared/forms';
 import { SettlementPipe } from '@shared/money';
 import { AppDialog, EmptyState, LoadError, PageHeader } from '@shared/ui';
-import { ButtonModule } from 'primeng/button';
+import { ButtonDirective } from 'primeng/button';
 import { Card } from 'primeng/card';
 import { Checkbox } from 'primeng/checkbox';
 import { FloatLabel } from 'primeng/floatlabel';
@@ -112,7 +112,7 @@ const AI_PLUS_SLUG = 'ai-plus';
   selector: 'app-subscription-view',
   imports: [
     AppDialog,
-    ButtonModule,
+    ButtonDirective,
     Card,
     Checkbox,
     CreditBalanceCard,

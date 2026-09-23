@@ -129,8 +129,8 @@ export const routes: Routes = [
       },
       {
         // No guard: every tenant role reaches it. Which drawers a seller sees is decided server-side
-        // from VaultUser — a many-to-many assignment that cannot ride in a claim, so no route guard
-        // could answer it anyway.
+        // by `Vault.WorkedBy` — their store's kasa plus whatever VaultUser assigns them, a
+        // many-to-many that cannot ride in a claim, so no route guard could answer it anyway.
         path: 'my-vault',
         loadChildren: () => import('./features/vaults/vaults.routes').then((m) => m.vaultsRoutes),
       },

@@ -340,8 +340,8 @@ export class AppShell {
     return badges;
   });
 
-  /** The navigation tree. Rebuilt when who-you-are or the locale changes. */
-  protected readonly menuItems = computed(() =>
+  /** The navigation tree, in sections. Rebuilt when who-you-are or the locale changes. */
+  protected readonly menuSections = computed(() =>
     getMenuItems(this.sessionStore, this.subscriptionStore, this.t),
   );
 
@@ -363,7 +363,7 @@ export class AppShell {
     const path = this.activePath();
     let best: string | undefined;
 
-    for (const { routerLink } of flatten(this.menuItems())) {
+    for (const { routerLink } of flatten(this.menuSections().flat())) {
       // `startsWith(link + '/')`, not `startsWith(link)`: '/sales-summary' is not under '/sales'.
       if (!routerLink || !(path === routerLink || path.startsWith(routerLink + '/'))) continue;
       if (!best || routerLink.length > best.length) best = routerLink;

@@ -96,6 +96,19 @@ public static class VaultErrors
     );
 
     /// <summary>
+    /// A store's own kasa was asked to move to another store.
+    /// </summary>
+    /// <remarks>
+    /// It is that store's, and each store has exactly one: moving it would leave its own store with
+    /// none for the counter to start on and give the other two. A drawer that should stand elsewhere is
+    /// opened there — the other store already has its own kasa.
+    /// </remarks>
+    public static readonly Error StoreDefaultStaysInItsStore = Error.Conflict(
+        "Vault.StoreDefaultStaysInItsStore",
+        "A store's own kasa stays in the store it was opened with."
+    );
+
+    /// <summary>
     /// Raised when DbUpdateConcurrencyException is caught — two sellers moved the same drawer at once
     /// and the second lost the race. Retry, do not merge: the quantity the caller read is stale.
     /// </summary>

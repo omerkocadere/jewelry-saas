@@ -3,13 +3,18 @@
     hareketleri, cari kayitlar. Tenant hic islem yapmamis gibi kalir.
 
     DOKUNULMAZ: urunler, urun gorselleri, musteriler, AI Studio, magazalar, kasalar,
-    kasa yetkileri, hurda milyemi ve sarrafiye carpanlari, banka hesaplari, kart
-    komisyonlari, abonelik, kullanicilar, kategoriler, envanter sayimlari, transfer
-    talepleri.
+    kasa yetkileri, hasa donusum carpanlari (hurda, kulce, sarrafiye) ve gunun has
+    fiyati, banka hesaplari, kart komisyonlari, abonelik, kullanicilar, kategoriler,
+    envanter sayimlari, transfer talepleri.
 
-    SATILMIS URUNLER RAFA DONER. Fisi silinmis bir urun "satildi" isaretli kalirsa
-    vitrinde gorunmez ve hicbir fis onu aciklamaz - uygulamanin iptal akisinin yaptigi
-    seyin (Product.ReturnToStock) aynisi burada elle yapiliyor.
+    FISLE SATILMIS URUNLER RAFA DONER. Fisi silinmis bir urun "satildi" isaretli
+    kalirsa vitrinde gorunmez ve hicbir fis onu aciklamaz - uygulamanin iptal akisinin
+    yaptigi seyin (Product.ReturnToStock) aynisi burada elle yapiliyor.
+
+    FISSIZ SATILMIS URUNLER SATILMIS KALIR. Hizli satis, duzenleme ekrani ya da satilmis
+    olarak acilan kart bir parcayi fis kesmeden satar; o satisin tek kaydi urunun kendi
+    damgasidir ve bu script onu silmez. Rafa dondurseydi, gercekte satilmis bir parca
+    vitrine geri dusurdu.
 
     BILDIRIMLER DE GIDER. Hepsi silinen fis ve transferleri isaret ediyor; kalsalardi
     tiklandiginda hicbir yere gitmeyen satirlar olurlardi.
@@ -43,6 +48,16 @@ BEGIN
 END;
 
 BEGIN TRANSACTION;
+
+-- ── Fisin sattigi parcalar ──────────────────────────────────────────────────
+-- Fisler silinmeden once not edilir; asagida rafa yalnizca bunlar doner. Iptal
+-- edilmis fisin parcasi iptal aninda zaten rafa donmustur, o yuzden sayilmaz.
+DECLARE @SoldOnAFis TABLE (ProductId int PRIMARY KEY);
+INSERT INTO @SoldOnAFis (ProductId)
+SELECT DISTINCT i.ProductId
+FROM SaleDocumentItems i
+INNER JOIN SaleDocuments d ON d.Id = i.SaleDocumentId
+WHERE d.TenantId = @TenantId AND d.CancelledAt IS NULL AND i.ProductId IS NOT NULL;
 
 -- ── Fisler ──────────────────────────────────────────────────────────────────
 -- Satirlarin kendi TenantId'si yok; belgeden gidiliyor.
@@ -81,7 +96,7 @@ DELETE FROM CurrentAccounts        WHERE TenantId = @TenantId;
 -- ── Bildirimler ─────────────────────────────────────────────────────────────
 DELETE FROM Notifications WHERE TenantId = @TenantId;
 
--- ── Satilmis urunler rafa doner (Product.ReturnToStock ile ayni alanlar) ────
+-- ── Fisle satilmis urunler rafa doner (Product.ReturnToStock ile ayni alanlar)
 UPDATE Products
 SET State              = 1,      -- ProductState.Active
     SoldPrice          = NULL,
@@ -92,7 +107,9 @@ SET State              = 1,      -- ProductState.Active
     -- Satisin muhurledigi has. Kalirsa parca raftadir ama bir satisin hasini tasir;
     -- bir sonraki satista da eski rakam okunur.
     SoldFineValue      = NULL
-WHERE TenantId = @TenantId AND SoldAt IS NOT NULL;
+WHERE TenantId = @TenantId
+  AND SoldAt IS NOT NULL
+  AND Id IN (SELECT ProductId FROM @SoldOnAFis);
 
 COMMIT TRANSACTION;
 
@@ -110,7 +127,7 @@ SELECT 'CurrentAccountBalances ' + CAST(COUNT(*) AS varchar(10)) FROM CurrentAcc
 SELECT 'Notifications          ' + CAST(COUNT(*) AS varchar(10)) FROM Notifications WHERE TenantId = @TenantId;
 SELECT '';
 SELECT 'Urunler (duruyor)      ' + CAST(COUNT(*) AS varchar(10)) FROM Products WHERE TenantId = @TenantId;
-SELECT 'Urunler (hala satili)  ' + CAST(COUNT(*) AS varchar(10)) FROM Products WHERE TenantId = @TenantId AND SoldAt IS NOT NULL;
+SELECT 'Fissiz satilmis urun   ' + CAST(COUNT(*) AS varchar(10)) FROM Products WHERE TenantId = @TenantId AND SoldAt IS NOT NULL;
 SELECT 'Musteriler (duruyor)   ' + CAST(COUNT(*) AS varchar(10)) FROM Customers WHERE TenantId = @TenantId;
 SELECT 'Kasalar (duruyor)      ' + CAST(COUNT(*) AS varchar(10)) FROM Vaults WHERE TenantId = @TenantId;
 SELECT 'AI Studio (duruyor)    ' + CAST(COUNT(*) AS varchar(10)) FROM AiStudioAssets WHERE TenantId = @TenantId;

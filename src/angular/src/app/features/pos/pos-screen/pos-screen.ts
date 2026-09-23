@@ -3,9 +3,12 @@ import {
   afterRenderEffect,
   Component,
   computed,
+  effect,
   ElementRef,
   inject,
+  input,
   signal,
+  untracked,
   viewChild,
   LOCALE_ID,
 } from '@angular/core';
@@ -52,6 +55,7 @@ import {
   kindTone,
   ValuableNamer,
 } from '@shared/valuables/valuable';
+import { RememberedDrawer } from '@shared/valuables/remembered-drawer';
 import {
   BelowCostDialog,
   belowCostLosses,
@@ -203,6 +207,9 @@ export class PosScreen {
   // whether "100" means pieces, grams or dollars.
   private readonly namer = inject(ValuableNamer);
 
+  // Declared before `draft`, whose drawer falls back to it.
+  private readonly rememberedDrawer = inject(RememberedDrawer);
+
   /**
    * The basket, denominated in the shop's own money.
    *
@@ -216,8 +223,10 @@ export class PosScreen {
    * run — would capture `undefined`. The closure defers that read until {@link SaleDraft.vaultId}'s
    * `linkedSignal` actually evaluates it, by which point every field is set.</p>
    */
-  protected readonly draft = new SaleDraft(inject(LookupData).preferredCurrency, () =>
-    this.vaults(),
+  protected readonly draft = new SaleDraft(
+    inject(LookupData).preferredCurrency,
+    () => this.vaults(),
+    this.rememberedDrawer.id,
   );
 
   protected readonly basket = signal<Basket>('items');
@@ -254,6 +263,10 @@ export class PosScreen {
       })),
     );
   });
+
+  protected readonly hasGreyedItemButton = computed(() =>
+    this.itemButtons().some((button) => button.disabled),
+  );
 
   /**
    * The tender buttons: substances A–Z, then the two rails.
@@ -324,6 +337,26 @@ export class PosScreen {
   protected readonly activeVault = computed(
     () => this.vaults().find((v) => v.id === this.draft.vaultId()) ?? null,
   );
+
+  /**
+   * The drawers by name, with the store beside each once they span more than one — an admin looking
+   * across two branches has to see which one a sale will be rung up in before it is.
+   */
+  protected readonly vaultOptions = computed(() => {
+    const vaults = this.vaults();
+    const acrossStores = new Set(vaults.map((v) => v.storeId)).size > 1;
+
+    return vaults.map((v) => ({
+      id: v.id,
+      label: acrossStores && v.storeName ? `${v.name} · ${v.storeName}` : v.name,
+    }));
+  });
+
+  /** A drawer picked by hand: this fiş moves through it, and this counter starts on it next time. */
+  protected chooseVault(vaultId: number | null): void {
+    this.draft.vaultId.set(vaultId);
+    this.rememberedDrawer.remember(vaultId);
+  }
 
   /**
    * What the drawer can still hand out — its balances less what the basket has already promised.
@@ -448,6 +481,37 @@ export class PosScreen {
   protected readonly scanner = injectScanner({
     enabled: computed(() => this.gate() === 'ready' && !this.anyDialogOpen()),
     handle: (code, source) => this.addProduct(code, source),
+  });
+
+  /**
+   * A code handed over by another screen — product detail's "fiş keserek sat" — bound from `?scan=`
+   * by `withComponentInputBinding()`. It is read exactly as a swept barcode is, through
+   * {@link addProduct}, so every refusal a reader gets (sold, wrong branch, already basketed) applies.
+   */
+  readonly scan = input<string>();
+
+  /**
+   * Feeds {@link scan} to the scanner once the till can answer it, then drops it from the URL.
+   *
+   * <p><b>Waits for the drawer list</b>, for the reason {@link scanner} is silenced until then:
+   * {@link rejectionKey} compares the piece's store against the active drawer's, and before the list
+   * lands that is `undefined` and every piece reads as "başka mağazada".</p>
+   *
+   * <p><b>Removed with `replaceUrl`</b>, so a refresh or a Back into this screen does not basket the
+   * piece a second time — the parameter is an instruction, not a place.</p>
+   */
+  private readonly takeHandedOverCode = effect(() => {
+    const code = this.scan();
+    if (!code || this.gate() !== 'ready') return;
+
+    untracked(() => {
+      this.scanner.submit(code);
+      void this.router.navigate([], {
+        queryParams: { scan: null },
+        queryParamsHandling: 'merge',
+        replaceUrl: true,
+      });
+    });
   });
 
   /**

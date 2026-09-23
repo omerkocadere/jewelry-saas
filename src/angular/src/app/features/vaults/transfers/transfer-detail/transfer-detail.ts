@@ -79,7 +79,7 @@ export class TransferDetail {
     if (this.session.isAnyAdmin()) return true;
 
     return valueOr(this.vaultOptions, [])().some(
-      (v) => v.id === transfer.targetVaultId && v.isAssigned,
+      (v) => v.id === transfer.targetVaultId && v.canWork,
     );
   });
 

@@ -81,10 +81,12 @@ export function standardAgainst({
  * the price. A lot of 2,60 gr agreed at 10.000 reached the document as 9.999,99, and the lost kuruş
  * turned up on whichever line was filled next.</p>
  *
- * <p>So the basis is a control rather than a guess, and the figure the seller did <i>not</i> type is
- * printed under the box as a read-only result. Under `Lot` that derived unit price is an explanation
- * and need not multiply back — see `LinePricing`, which owns the arithmetic on both sides of the
- * wire.</p>
+ * <p>So the basis is a control rather than a guess. <b>The highlighted row is always the line's
+ * money</b>, whichever figure was typed: it is the number the basket adds and the customer pays, and
+ * a row that switched to the unit price under `Lot` put a per-gram figure where the seller reads the
+ * total. Under `Lot` the unit price the lot works out at is printed under the box instead, beside the
+ * market rate it is argued against. It is an explanation and need not multiply back — see
+ * `LinePricing`, which owns the arithmetic on both sides of the wire.</p>
  *
  * <p><b>Every box here says what it is denominated in.</b> The price is the document's money and the
  * quantity of a cash line is the banknote's, and the two are routinely different — 100 $ at 41,20 ₺.
@@ -243,20 +245,26 @@ export class ValuableLineFields {
       : null;
   });
 
-  /**
-   * The figure the seller did not type: the line's total under `PerUnit`, the unit price under `Lot`.
-   *
-   * <p>Read-only, because there is exactly one editable price now. Printing the one they entered back
-   * at them would say nothing; printing the other is the only thing on this form they cannot work out
-   * in their head at a counter.</p>
-   */
-  protected readonly derived = computed(() => {
-    const pricing = this.pricing();
-    if (pricing === null) return null;
+  /** What the line comes to, whichever figure the seller typed — the highlighted row. */
+  protected readonly lineTotal = computed(() => this.pricing()?.amount ?? null);
 
-    return this.isLot()
-      ? { label: this.t('sale.unitPrice'), value: pricing.unitPrice }
-      : { label: this.t('sale.lineTotal'), value: pricing.amount };
+  /**
+   * One unit's price when the seller typed the lot's, or null under `PerUnit`, where the box already
+   * says it.
+   *
+   * <p>Read-only, because there is exactly one editable price. It is the only number on this form the
+   * seller cannot work out in their head across a counter, and the one the market rate under it is
+   * quoted in.</p>
+   */
+  protected readonly lotUnitPrice = computed(() =>
+    this.isLot() ? (this.pricing()?.unitPrice ?? null) : null,
+  );
+
+  /** " / gr", " / adet" — what one unit is; empty for money, whose symbol already says it. */
+  protected readonly perUnit = computed(() => {
+    const suffix = this.quantityInput.suffix().trim();
+
+    return suffix ? ` / ${suffix}` : '';
   });
 
   /**

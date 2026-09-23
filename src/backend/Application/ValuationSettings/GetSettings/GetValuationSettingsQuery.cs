@@ -5,12 +5,15 @@ using KuyumSmart.Domain.Valuables;
 namespace KuyumSmart.Application.ValuationSettings.GetSettings;
 
 /// <summary>
-/// The shop's own board: what it counts scrap and bullion at, and what it says a gram of fine metal
-/// costs.
+/// The shop's own board: what it buys, sells and counts scrap, sarrafiye and bullion at, and what it
+/// says a gram of fine metal costs.
 /// </summary>
 /// <remarks>
 /// <para>Not cacheable. It is read by one settings screen a few times a year, and a stale rate is a
 /// shop pricing metal against a number it thinks it changed.</para>
+///
+/// <para><b>Active coins only.</b> A retired mintage still has movements pointing at it, but nobody is
+/// setting a multiplier for a coin the shop no longer trades.</para>
 ///
 /// <para><b>The saved rows come through <see cref="TenantRateSheet"/>, never off the context.</b> The
 /// global tenant filter's null-tenant arm returns every shop's rows, which keyed by hallmark is a
@@ -25,8 +28,11 @@ namespace KuyumSmart.Application.ValuationSettings.GetSettings;
 /// </remarks>
 public sealed record GetValuationSettingsQuery : IQuery<ValuationSettingsDto>, ITenantScoped;
 
-internal sealed class GetValuationSettingsQueryHandler(TenantRateSheet rateSheet, IExchangeRateService exchangeRates)
-    : IQueryHandler<GetValuationSettingsQuery, ValuationSettingsDto>
+internal sealed class GetValuationSettingsQueryHandler(
+    IApplicationDbContext context,
+    TenantRateSheet rateSheet,
+    IExchangeRateService exchangeRates
+) : IQueryHandler<GetValuationSettingsQuery, ValuationSettingsDto>
 {
     public async Task<Result<ValuationSettingsDto>> Handle(
         GetValuationSettingsQuery request,
@@ -34,6 +40,7 @@ internal sealed class GetValuationSettingsQueryHandler(TenantRateSheet rateSheet
     )
     {
         var savedScrap = await rateSheet.ScrapAsync(cancellationToken);
+        var savedCoins = await rateSheet.CoinsAsync(cancellationToken);
         var savedBars = await rateSheet.BarsAsync(cancellationToken);
         var savedFine = await rateSheet.FineRatesAsync(cancellationToken);
 
@@ -42,6 +49,32 @@ internal sealed class GetValuationSettingsQueryHandler(TenantRateSheet rateSheet
         var scrapRates = ValuationRates
             .DefaultScrapRates()
             .Select(fallback => Row(savedScrap.GetValueOrDefault(fallback.Purity) ?? fallback))
+            .ToList();
+
+        // Whole entities rather than a projection: the fallback rule is stated once, in ValuationRates,
+        // and it takes the coin. Fourteen rows on a screen a shop opens a few times a year.
+        var coins = await context
+            .GoldCoins.AsNoTracking()
+            .Where(c => c.IsActive)
+            // Code is the stable tiebreaker: DisplayOrder is not unique, and ordering by it alone
+            // reshuffles equal-order rows between requests.
+            .OrderBy(c => c.DisplayOrder)
+            .ThenBy(c => c.Code)
+            .ToListAsync(cancellationToken);
+
+        var coinRates = coins
+            .Select(coin =>
+            {
+                var rate = savedCoins.GetValueOrDefault(coin.Id);
+
+                return new CoinRateDto(
+                    coin.Id,
+                    coin.Code,
+                    ValuationRates.CoinPureGoldGrams(coin, rate),
+                    ValuationRates.CoinPayablePureGoldGrams(coin, rate, ValuationSide.Buy),
+                    ValuationRates.CoinPayablePureGoldGrams(coin, rate, ValuationSide.Sell)
+                );
+            })
             .ToList();
 
         var barRates = ValuationRates
@@ -75,7 +108,7 @@ internal sealed class GetValuationSettingsQueryHandler(TenantRateSheet rateSheet
             }
         }
 
-        return Result.Success(new ValuationSettingsDto(scrapRates, barRates, fineRates));
+        return Result.Success(new ValuationSettingsDto(scrapRates, coinRates, barRates, fineRates));
     }
 
     private static ScrapRateDto Row(TenantScrapRate rate) =>

@@ -12,7 +12,7 @@ namespace KuyumSmart.Domain.Vaults;
 ///
 /// <para><b>One per drawer and source.</b> A transfer has a header at each end; a fiş has one on the
 /// drawer it was rung on and one in every bank account a tender of it settled into; a hand-typed
-/// movement is a transaction of its own, with exactly one line. The database holds all of it — a unique
+/// entry is a transaction of its own, with a line per valuable it names. The database holds all of it — a unique
 /// index over <c>(VaultId, SourceKind, SourceId)</c>, and a check that a header has no source exactly
 /// when it is <see cref="VaultSourceKind.Manual"/>.</para>
 ///

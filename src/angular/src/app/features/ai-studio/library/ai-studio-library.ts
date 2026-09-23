@@ -26,7 +26,7 @@ import {
 import { createBusyTracker } from '@shared/utils/busy-tracker';
 import { IMAGE_MAX_COUNT } from '@shared/utils/image-compression';
 import { AutoComplete, AutoCompleteCompleteEvent } from 'primeng/autocomplete';
-import { ButtonModule } from 'primeng/button';
+import { ButtonDirective } from 'primeng/button';
 import { Card } from 'primeng/card';
 import { Message } from 'primeng/message';
 import { SelectModule } from 'primeng/select';
@@ -61,7 +61,7 @@ const PAGE_SIZE = 24;
   imports: [
     AppDialog,
     AutoComplete,
-    ButtonModule,
+    ButtonDirective,
     Card,
     FilterPanel,
     ImagePreview,

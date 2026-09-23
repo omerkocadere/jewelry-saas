@@ -4,12 +4,13 @@
 
 .DESCRIPTION
     Fisler ve karlari, kasa islemleri, hareketleri ve bakiyeleri, kasa transfer
-    ve sayimlari, cari hesaplar ve hareketleri, bildirimler. Satilmis urunler
-    rafa doner. Tenant hic islem yapmamis gibi kalir.
+    ve sayimlari, cari hesaplar ve hareketleri, bildirimler. Fisle satilmis
+    urunler rafa doner; fissiz satilanlar (hizli satis, duzenleme ekrani)
+    satilmis kalir. Tenant hic islem yapmamis gibi kalir.
 
     DOKUNULMAZ: urunler ve gorselleri, musteriler, AI Studio, magazalar, kasalar,
-    kasa yetkileri, hurda milyemi ve sarrafiye carpanlari, banka hesaplari, kart
-    komisyonlari, abonelik, kullanicilar, kategoriler, envanter sayimlari,
+    kasa yetkileri, hasa donusum carpanlari ve gunun has fiyati, banka hesaplari,
+    kart komisyonlari, abonelik, kullanicilar, kategoriler, envanter sayimlari,
     transfer talepleri.
 
     GERI ALINAMAZ. Yedek almadan calistirma.
@@ -83,7 +84,12 @@ SELECT 'Kasa bakiyeleri        : ' + CAST(COUNT(*) AS varchar(10)) FROM VaultBal
 SELECT 'Cari hesaplar          : ' + CAST(COUNT(*) AS varchar(10)) FROM CurrentAccounts WHERE TenantId = @T;
 SELECT 'Cari hareketler        : ' + CAST(COUNT(*) AS varchar(10)) FROM CurrentAccountEntries WHERE TenantId = @T;
 SELECT 'Bildirimler            : ' + CAST(COUNT(*) AS varchar(10)) FROM Notifications WHERE TenantId = @T;
-SELECT 'Satilmis urun          : ' + CAST(COUNT(*) AS varchar(10)) + ' (rafa donecek)' FROM Products WHERE TenantId = @T AND SoldAt IS NOT NULL;
+SELECT 'Fisle satilmis urun    : ' + CAST(COUNT(*) AS varchar(10)) + ' (rafa donecek)' FROM Products p WHERE p.TenantId = @T AND p.SoldAt IS NOT NULL
+    AND EXISTS (SELECT 1 FROM SaleDocumentItems i JOIN SaleDocuments d ON d.Id = i.SaleDocumentId
+                WHERE i.ProductId = p.Id AND d.TenantId = @T AND d.CancelledAt IS NULL);
+SELECT 'Fissiz satilmis urun   : ' + CAST(COUNT(*) AS varchar(10)) + ' (satilmis kalacak)' FROM Products p WHERE p.TenantId = @T AND p.SoldAt IS NOT NULL
+    AND NOT EXISTS (SELECT 1 FROM SaleDocumentItems i JOIN SaleDocuments d ON d.Id = i.SaleDocumentId
+                    WHERE i.ProductId = p.Id AND d.TenantId = @T AND d.CancelledAt IS NULL);
 SELECT 'Urun (dokunulmaz)      : ' + CAST(COUNT(*) AS varchar(10)) FROM Products WHERE TenantId = @T;
 SELECT 'Musteri (dokunulmaz)   : ' + CAST(COUNT(*) AS varchar(10)) FROM Customers WHERE TenantId = @T;
 SELECT 'AI Studio (dokunulmaz) : ' + CAST(COUNT(*) AS varchar(10)) FROM AiStudioAssets WHERE TenantId = @T;

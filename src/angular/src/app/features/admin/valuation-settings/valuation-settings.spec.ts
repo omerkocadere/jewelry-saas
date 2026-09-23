@@ -2,8 +2,10 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import type { FieldTree } from '@angular/forms/signals';
 import { provideRouter } from '@angular/router';
+import { ExchangeRatesService } from '@core/api/exchange-rates/exchange-rates.service';
 import type {
   BarRateDto,
+  CoinRateDto,
   SaveValuationSettingsCommand,
   ScrapRateDto,
   ShopFineRateDto,
@@ -21,6 +23,20 @@ const SAVED: ScrapRateDto[] = [
   { purity: '14K', buyFineness: 0.585, sellFineness: 0.585, pureFineness: 0.585 },
   { purity: '22K', buyFineness: 0.89, sellFineness: 0.93, pureFineness: 0.916 },
 ];
+
+/** The çeyrek the whole spec §1.3 is written around: bought at 1,585, sold at 1,625, counted at 1,605. */
+const COINS: CoinRateDto[] = [
+  {
+    goldCoinId: 1,
+    code: 'CEYREK_YENI',
+    buyPureGoldGrams: 1.585,
+    sellPureGoldGrams: 1.625,
+    pureGoldGrams: 1.605,
+  },
+];
+
+/** A round has altın gram rate, so the price preview stays checkable by eye. */
+const HAS_GRAM_RATE = 7000;
 
 /** One bar hallmark at its stamp, which is what an unconfigured shop is handed. */
 const BARS: BarRateDto[] = [{ purity: '24K', pureFineness: 0.995 }];
@@ -57,6 +73,13 @@ type Sheet = FieldTree<{
     sellFineness: number | null;
     pureFineness: number | null;
   }[];
+  coinRates: {
+    goldCoinId: number;
+    code: string;
+    buyPureGoldGrams: number | null;
+    sellPureGoldGrams: number | null;
+    pureGoldGrams: number | null;
+  }[];
   barRates: { purity: string; pureFineness: number | null }[];
   fineRates: { metal: string; currency: string; gramPrice: number | null }[];
 }>;
@@ -87,11 +110,18 @@ async function render(saveResult: () => Observable<void> = () => of(undefined)):
           getValuationSettings: () =>
             of({
               scrapRates: SAVED.map((rate) => ({ ...rate })),
+              coinRates: COINS.map((rate) => ({ ...rate })),
               barRates: BARS.map((rate) => ({ ...rate })),
               fineRates: FINE_RATES.map((rate) => ({ ...rate })),
             }),
           saveValuationSettings: save,
         } as unknown as ValuationSettingsService,
+      },
+      {
+        provide: ExchangeRatesService,
+        useValue: {
+          getMetalGramRate: () => of({ gramRate: HAS_GRAM_RATE, provider: 'Harem' }),
+        } as unknown as ExchangeRatesService,
       },
       { provide: ToastHelper, useValue: { success: vi.fn() } },
     ],
@@ -126,7 +156,7 @@ async function render(saveResult: () => Observable<void> = () => of(undefined)):
 }
 
 describe('ValuationSettings', () => {
-  it('saves the whole board — scrap, bullion and the shop has price — as it stands', async () => {
+  it('saves the whole board — scrap, sarrafiye, bullion and the shop has price — as it stands', async () => {
     const { sheet, save, submit } = await render();
 
     sheet.scrapRates[1].pureFineness().value.set(0.9);
@@ -138,12 +168,53 @@ describe('ValuationSettings', () => {
         { purity: '14K', buyFineness: 0.585, sellFineness: 0.585, pureFineness: 0.585 },
         { purity: '22K', buyFineness: 0.89, sellFineness: 0.93, pureFineness: 0.9 },
       ],
+      coinRates: [
+        {
+          goldCoinId: 1,
+          code: 'CEYREK_YENI',
+          buyPureGoldGrams: 1.585,
+          sellPureGoldGrams: 1.625,
+          pureGoldGrams: 1.605,
+        },
+      ],
       barRates: [{ purity: '24K', pureFineness: 0.995 }],
       fineRates: [
         { metal: 'Gold', currency: 'TRY', gramPrice: 5250 },
         { metal: 'Silver', currency: 'TRY', gramPrice: null },
       ],
     });
+  });
+
+  it('refuses a coin bought above its selling figure — the one ordering rule scrap does not have', async () => {
+    const { sheet, save, submit } = await render();
+
+    sheet.coinRates[0].buyPureGoldGrams().value.set(1.7);
+    await submit();
+
+    expect(save).not.toHaveBeenCalled();
+    expect(sheet.coinRates[0].buyPureGoldGrams().errors().map((e) => e.kind)).toContain(
+      'coinBuyOverSell',
+    );
+  });
+
+  it('prices a coin at the has rate the counter uses, from the figure being typed rather than the one saved', async () => {
+    const { sheet, fixture, text } = await render();
+
+    // The shop's own has fiyatı outranks the feed, as it does in Valuer: 1,585 × 5.250 and 1,625 × 5.250.
+    expect(text()).toMatch(/8[.,]321[.,]25/);
+    expect(text()).toMatch(/8[.,]531[.,]25/);
+
+    // Cleared, the pair hands back to the feed: 1,585 × 7.000 and 1,625 × 7.000.
+    sheet.fineRates[0].gramPrice().value.set(null);
+    fixture.detectChanges();
+
+    expect(text()).toMatch(/11[.,]095/);
+    expect(text()).toMatch(/11[.,]375/);
+
+    sheet.coinRates[0].sellPureGoldGrams().value.set(1.63);
+    fixture.detectChanges();
+
+    expect(text()).toMatch(/11[.,]410/);
   });
 
   it('holds a cleared box back rather than sending it as zero', async () => {
@@ -258,6 +329,23 @@ describe('ValuationSettings', () => {
     sheet.fineRates[0].gramPrice().value.set(null);
     fixture.detectChanges();
     expect(text()).not.toContain('valuationSettings.rateDrifted');
+  });
+
+  /**
+   * The page-level answer to "which figure do these çarpanlar multiply": the shop's own has fiyatı
+   * while it has one, the feed's has altın alış once it is cleared — live off the edit buffer.
+   */
+  it('names the has price the çarpanlar are multiplied by', async () => {
+    const { sheet, fixture, text } = await render();
+
+    expect(text()).toContain('valuationSettings.rateInForce.shop');
+    expect(text()).not.toContain('valuationSettings.rateInForce.feed');
+
+    sheet.fineRates[0].gramPrice().value.set(null);
+    fixture.detectChanges();
+
+    expect(text()).toContain('valuationSettings.rateInForce.feed');
+    expect(text()).not.toContain('valuationSettings.rateInForce.shop');
   });
 
   /** Which of the three sources is answering, per pair, with the date a shop figure carries. */

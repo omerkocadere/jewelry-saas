@@ -20,6 +20,7 @@ export interface VaultSummaryDto {
   /** @nullable */
   storeName: string | null;
   isActive: boolean;
+  isStoreDefault: boolean;
   holdings: VaultHoldingDto[];
   totalPureGold: number;
   isTotalPureGoldComplete: boolean;

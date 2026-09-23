@@ -9,14 +9,7 @@
   <form id="vaultCountLineForm" [formRoot]="lineForm" class="mt-2 flex flex-col gap-4">
     <p class="text-muted-color text-sm">{{ t('vaultCount.addLineHint') }}</p>
 
-    <app-valuable-picker
-      idPrefix="countLine"
-      [kind]="lineForm.kind"
-      [currency]="lineForm.currency"
-      [purity]="lineForm.purity"
-      [goldCoinId]="lineForm.goldCoinId"
-      [selectedKind]="kind()"
-    />
+    <app-valuable-select idPrefix="countLine" [field]="lineForm.valuable" />
 
     <!-- The sheet already has a line for this valuable, or the count has closed under them. -->
     <app-field-error [field]="lineForm" />

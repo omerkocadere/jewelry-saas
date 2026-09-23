@@ -50,7 +50,16 @@ const LOCKED = { unavailable: 'module' } as const satisfies Pick<NavItem, 'unava
 const NOT_BUILT = { unavailable: 'notBuilt' } as const satisfies Pick<NavItem, 'unavailable'>;
 
 /**
- * Menu factory — the whole navigation tree.
+ * One block of the sidebar, drawn as its own `p-sidebar-group` with a divider above the next.
+ *
+ * A list of lists rather than a `separator` row inside one list: PrimeNG's Sidebar has no separator
+ * part — its sections *are* groups — so a flag on a row would be a fake item every consumer has to
+ * skip, and the home screen's tiles would have to know to drop it.
+ */
+export type NavSection = readonly NavItem[];
+
+/**
+ * Menu factory — the whole navigation tree, in sections.
  *
  * @param session      who is looking (role and plan modules decide what exists)
  * @param subscription plan state; PaymentOnly users get no menu at all
@@ -67,44 +76,26 @@ export function getMenuItems(
   session: SessionStore,
   subscription: SubscriptionStore,
   t: TranslateFn,
-): NavItem[] {
+): NavSection[] {
   if (subscription.isPaymentOnly()) return [];
 
-  const items: NavItem[] = [
+  const home: NavItem = {
+    id: 'home',
+    label: t('nav.home'),
+    icon: 'pi pi-home',
+    routerLink: '/home',
+  };
+
+  // The counter, in the order it is worked: find the piece, show it to the customer, ring it up.
+  // Every role reaches all three — no gating. What the shop buys and sells sarrafiye at lives in
+  // Değerleme Ayarları, beside the scrap milyem it is the twin of.
+  const counter: NavItem[] = [
     {
-      id: 'home',
-      label: t('nav.home'),
-      icon: 'pi pi-home',
-      routerLink: '/home',
-    },
-    // Stock and what the shop prices it from, under one heading — the same grouping that pulled the
-    // three customer rows together. Ürünler itself keeps no gating: every role opens the catalogue.
-    // Sarrafiye is admin-only, matching its endpoint's TenantAdmin policy and its route's guard, or
-    // the group would show a seller a link that bounces them to /home.
-    {
-      id: 'products-group',
+      id: 'products',
       label: t('nav.products'),
       icon: 'pi pi-tag',
-      children: [
-        {
-          id: 'products',
-          label: t('nav.products'),
-          icon: 'pi pi-tag',
-          description: t('nav.desc.products'),
-          routerLink: '/products',
-        },
-        ...(session.isTenantAdmin()
-          ? [
-              {
-                id: 'coin-rates',
-                label: t('nav.coinRates'),
-                icon: 'pi ki-coin',
-                description: t('nav.desc.coinRates'),
-                routerLink: '/products/coins',
-              },
-            ]
-          : []),
-      ],
+      description: t('nav.desc.products'),
+      routerLink: '/products',
     },
     {
       id: 'kiosk',
@@ -113,8 +104,18 @@ export function getMenuItems(
       description: t('nav.desc.kiosk'),
       routerLink: '/kiosk',
     },
-    // Store-management block — TenantAdmin and StockOfficer only. It sits directly under the kiosk
-    // because that is the order of the day: stock arrives and is transferred, counted and dressed
+    {
+      id: 'pos',
+      label: t('nav.pos'),
+      icon: 'pi pi-shopping-cart',
+      description: t('nav.desc.pos'),
+      routerLink: '/pos',
+    },
+  ];
+
+  const items: NavItem[] = [
+    // Store-management block — TenantAdmin and StockOfficer only. It opens the section under the
+    // counter because that is the order of the day: stock arrives and is transferred, counted and dressed
     // for sale before anything can be rung up.
     // Module-gated items render locked when the plan lacks the module — mirrors the backend
     // ModuleGateBehaviour so users never click into a "module not enabled" error.
@@ -159,7 +160,7 @@ export function getMenuItems(
           },
         ]
       : []),
-    // Beside Ürünler rather than under Kasa: it counts the shelves as well as the drawers, and a
+    // Near Ürünler rather than under Kasa: it counts the shelves as well as the drawers, and a
     // screen answering "mağazada kaç gram altınım var" filed under a drawer heading reads as though
     // it were only about the çekmece.
     //
@@ -176,14 +177,7 @@ export function getMenuItems(
           },
         ]
       : []),
-    // Ringing up a sale is the job; everything below is a look back at it or the ledger it feeds.
-    {
-      id: 'pos',
-      label: t('nav.pos'),
-      icon: 'pi pi-shopping-cart',
-      description: t('nav.desc.pos'),
-      routerLink: '/pos',
-    },
+    // A look back at what the counter rang up, and the ledgers it feeds.
     {
       id: 'sales',
       label: t('nav.sales'),
@@ -449,7 +443,8 @@ export function getMenuItems(
     );
   }
 
-  return items;
+  // Filtered because a section can come out empty, and an empty one would still draw its divider.
+  return [[home], counter, items].filter((section) => section.length > 0);
 }
 
 /** Every entry in the menu, group headers and their children alike, in one flat walk. */

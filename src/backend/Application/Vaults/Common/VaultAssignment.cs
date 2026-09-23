@@ -35,9 +35,9 @@ internal static class VaultAssignment
 
         var requested = userIds.Distinct().ToList();
 
-        // ApplicationUser is Identity's table and carries no global tenant filter, so the tenant is
-        // matched here by hand. Without it a well-formed id from another shop is accepted, and that
-        // user gets a drawer they can read, write and empty.
+        // Matched by hand as well as by the global filter, which ApplicationUser does carry but which
+        // turns into a bypass for a session with no tenant. A well-formed id from another shop that
+        // slipped through would get a drawer they can read, write and empty.
         var valid = await context
             .Users.Where(u => requested.Contains(u.Id) && u.TenantId == tenantId)
             .Select(u => u.Id)

@@ -6,11 +6,13 @@
  * OpenAPI spec version: v1
  */
 import type { BarRateDto } from './barRateDto';
+import type { CoinRateDto } from './coinRateDto';
 import type { ScrapRateDto } from './scrapRateDto';
 import type { ShopFineRateDto } from './shopFineRateDto';
 
 export interface ValuationSettingsDto {
   scrapRates: ScrapRateDto[];
+  coinRates: CoinRateDto[];
   barRates: BarRateDto[];
   fineRates: ShopFineRateDto[];
 }

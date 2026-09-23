@@ -41,26 +41,51 @@
       </div>
     </div>
 
+    <!-- Said in words rather than left to a greyed-out select: an admin who wanted to move it should
+         learn why they cannot, and that the other store already has a kasa of its own. -->
+    @if (isStoreDefault()) {
+      <p class="text-muted-color text-sm">
+        <i class="pi pi-info-circle" aria-hidden="true"></i>
+        {{ t('vault.storeDefaultHint') }}
+      </p>
+    }
+
     <!-- Assigning staff IS the authorization decision — a drawer with nobody on it is one only an
          admin can reach. Shown here rather than behind a second dialog so that is visible when the
          drawer is created, not discovered by a seller who cannot open it. -->
     <div class="flex flex-col gap-2">
+      <!-- Every name as a chip rather than the default comma-joined line, which a phone cuts off
+           after the second name — and who holds this drawer is the one thing to be sure of here. -->
       <p-floatlabel variant="on">
-        <p-multiselect
+        <p-select
           inputId="vaultUsers"
           [(ngModel)]="assignedUserIds"
           [ngModelOptions]="{ standalone: true }"
           [options]="userOptions()"
           optionLabel="label"
           optionValue="value"
+          [multiple]="true"
+          [checkmark]="true"
           [filter]="true"
-          [showToggleAll]="false"
-          display="chip"
           fluid
-        />
+        >
+          <ng-template #selectedItem>
+            <div class="flex flex-wrap gap-1">
+              @for (user of assignedUsers(); track user.value) {
+                <p-chip
+                  [label]="user.label"
+                  [removable]="true"
+                  (onRemove)="unassign($event, user.value)"
+                />
+              }
+            </div>
+          </ng-template>
+        </p-select>
         <label for="vaultUsers">{{ t('vault.assignedUsers') }}</label>
       </p-floatlabel>
-      <small class="text-muted-color">{{ t('vault.assignedUsersHint') }}</small>
+      <small class="text-muted-color">
+        {{ isStoreDefault() ? t('vault.storeDefaultUsersHint') : t('vault.assignedUsersHint') }}
+      </small>
     </div>
 
     <div class="flex flex-col gap-2">

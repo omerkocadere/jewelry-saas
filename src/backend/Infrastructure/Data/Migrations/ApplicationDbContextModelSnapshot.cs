@@ -3032,6 +3032,9 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("bit");
 
+                    b.Property<bool>("IsStoreDefault")
+                        .HasColumnType("bit");
+
                     b.Property<int>("Kind")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("int")
@@ -3065,6 +3068,10 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                         .HasFilter("[IsDeleted] = 0");
 
                     b.HasIndex("TenantId", "StoreId");
+
+                    b.HasIndex(new[] { "TenantId", "StoreId" }, "IX_Vaults_StoreDefault")
+                        .IsUnique()
+                        .HasFilter("[IsStoreDefault] = 1 AND [IsDeleted] = 0");
 
                     b.ToTable("Vaults");
                 });

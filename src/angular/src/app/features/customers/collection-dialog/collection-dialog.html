@@ -84,22 +84,26 @@
       </div>
     }
 
+    <!-- Money always names where it went, and opens on the store's own kasa: the seller at the
+         counter sends it without choosing. No clear button — there is no "nowhere" to pick. A havale
+         names the account it reached, which is why the accounts are listed at all. -->
     @if (canNameVault()) {
       <div class="flex flex-col gap-2">
         <p-floatlabel variant="on">
           <p-select
             inputId="entryVault"
             [formField]="entryForm.vaultId"
-            [options]="vaultChoices()"
+            [options]="vaultGroups()"
+            [group]="true"
+            optionGroupLabel="label"
+            optionGroupChildren="items"
             optionLabel="label"
             optionValue="value"
-            [showClear]="true"
             fluid
           />
           <label for="entryVault">{{ t('currentAccount.vault') }}</label>
         </p-floatlabel>
-        <!-- Optional on purpose: money against a debt may have arrived by bank transfer, and that is
-             at the bank rather than in anybody's till. -->
+        <app-field-error [field]="entryForm.vaultId" [label]="t('currentAccount.vault')" />
         <p class="text-muted-color text-sm">{{ t('currentAccount.vaultHint') }}</p>
       </div>
     }

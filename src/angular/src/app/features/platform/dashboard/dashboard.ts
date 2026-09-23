@@ -18,7 +18,7 @@ import {
   SummaryCard,
   SummaryCardData,
 } from '@shared/ui';
-import { ButtonModule } from 'primeng/button';
+import { ButtonDirective } from 'primeng/button';
 import { CardModule } from 'primeng/card';
 import { SkeletonModule } from 'primeng/skeleton';
 import { TableModule } from 'primeng/table';
@@ -52,7 +52,7 @@ interface HealthStatusDisplay {
     TableModule,
     TagModule,
     SkeletonModule,
-    ButtonModule,
+    ButtonDirective,
     EmptyState,
     PageHeader,
     DatePipe,

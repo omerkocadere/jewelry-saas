@@ -1,20 +1,24 @@
+using KuyumSmart.Application.Vaults.Common;
 using KuyumSmart.Domain.Stores;
 
 namespace KuyumSmart.Application.Stores.DeleteStore;
 
 /// <summary>
-/// Command to soft delete a store.
+/// Soft-deletes a store, and its drawers with it.
 /// </summary>
 /// <remarks>
-/// <para>
-/// <b>Product Check:</b>
-/// A store cannot be deleted if it has products. Products must be deleted
-/// or moved to another store first.
-/// </para>
-/// <para>
-/// <b>Soft Delete:</b>
-/// Sets IsDeleted = true. Store data is preserved for audit purposes.
-/// </para>
+/// <para><b>Refused while it has products</b> — including deleted ones, which still point at it. They
+/// are deleted or moved to another store first.</para>
+///
+/// <para><b>Refused while any of its drawers holds something.</b> Every store has at least one drawer —
+/// its kasa is opened with it — so a store cannot go without its drawers going too, and a drawer is
+/// only removed empty: a balance left behind would stay in the shop's totals with no store to stand
+/// in. <c>VaultConfiguration</c>'s restrict rule does not answer this — it guards a hard delete, and
+/// this one is soft.</para>
+///
+/// <para><b>The drawers are soft-deleted rather than left pointing at a deleted store.</b> Their
+/// movements and counts stay, and every screen that names a vault from history reads deleted ones
+/// (<c>VaultNames</c>), so a fiş rung up in this store still says where its money went.</para>
 /// </remarks>
 public sealed record DeleteStoreCommand(int Id) : ICommand, ITenantScoped, ICacheInvalidating
 {
@@ -27,31 +31,31 @@ internal sealed class DeleteStoreCommandHandler(IApplicationDbContext context, I
 {
     public async Task<Result> Handle(DeleteStoreCommand request, CancellationToken cancellationToken)
     {
-        // SuperAdmin cannot delete stores
         if (currentUser.IsSuperAdmin)
-        {
             return Result.Failure(StoreErrors.SuperAdminForbidden);
-        }
 
         var store = await context.Stores.FirstOrDefaultAsync(s => s.Id == request.Id, cancellationToken);
 
         if (store is null)
-        {
             return Result.Failure(StoreErrors.NotFound(request.Id));
-        }
 
-        // Check if store has any products (including soft-deleted)
         var hasProducts = await context
             .Products.IgnoreQueryFilters()
             .AnyAsync(p => p.StoreId == request.Id, cancellationToken);
 
         if (hasProducts)
-        {
             return Result.Failure(StoreErrors.HasProducts);
-        }
 
-        // Soft delete - SoftDeleteInterceptor will handle setting IsDeleted, DeletedAt, DeletedBy
+        var drawers = await context.Vaults.Drawers().Where(v => v.StoreId == request.Id).ToListAsync(cancellationToken);
+        var drawerIds = drawers.Select(v => v.Id).ToList();
+
+        if (await context.VaultBalances.AnyAsync(b => drawerIds.Contains(b.VaultId) && b.Quantity != 0, cancellationToken))
+            return Result.Failure(StoreErrors.VaultsNotEmpty);
+
+        // Soft deletes, both — SoftDeleteInterceptor turns each Remove into IsDeleted/DeletedAt/DeletedBy.
+        context.Vaults.RemoveRange(drawers);
         context.Stores.Remove(store);
+
         await context.SaveChangesAsync(cancellationToken);
 
         return Result.Success();

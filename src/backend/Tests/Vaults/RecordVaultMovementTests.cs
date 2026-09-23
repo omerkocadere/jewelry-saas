@@ -1,7 +1,11 @@
+using KuyumSmart.Application.Common.Interfaces;
+using KuyumSmart.Application.Common.Interfaces.Authentication;
 using KuyumSmart.Application.Sales.Common;
 using KuyumSmart.Application.Vaults.Common;
 using KuyumSmart.Application.Vaults.GetVaultTransactions;
 using KuyumSmart.Application.Vaults.RecordMovement;
+using KuyumSmart.Domain.Common;
+using KuyumSmart.Domain.Products;
 using KuyumSmart.Domain.Stores;
 using KuyumSmart.Domain.Tenants;
 using KuyumSmart.Domain.Valuables;
@@ -37,25 +41,12 @@ public class RecordVaultMovementTests(SqlServerFixture fixture)
 
             await using (var db = fixture.CreateContext(user))
             {
-                var result = await new RecordVaultMovementCommandHandler(
+                var result = await RecordAsync(
                     db,
                     user,
-                    StubGoldCoinCatalog.Empty,
-                    new VaultPosting(db),
-                    new FixedTimeProvider(Morning)
-                ).Handle(
-                    new RecordVaultMovementCommand(
-                        vaultId,
-                        ValuableKind.Cash,
-                        SettlementUnit.TRY,
-                        Purity: null,
-                        GoldCoinId: null,
-                        Quantity: 1_000m,
-                        VaultMovementType.OpeningBalance,
-                        OccurredAt: null,
-                        Description: "Açılış"
-                    ),
-                    CancellationToken.None
+                    vaultId,
+                    VaultMovementType.OpeningBalance,
+                    Cash(SettlementUnit.TRY, 1_000m)
                 );
 
                 Assert.True(result.IsSuccess);
@@ -85,6 +76,124 @@ public class RecordVaultMovementTests(SqlServerFixture fixture)
             await ClearAsync();
         }
     }
+
+    [RequiresDockerFact]
+    public async Task AnEntryOfSeveralValuables_IsOneTransactionWithALinePerValuable()
+    {
+        var vaultId = await SeedAsync();
+
+        try
+        {
+            var user = new FakeCurrentUser();
+
+            // A drawer's opening float, typed as the jeweler says it: lira, dollars and 22-karat scrap
+            // in one entry.
+            await using (var db = fixture.CreateContext(user))
+            {
+                var result = await RecordAsync(
+                    db,
+                    user,
+                    vaultId,
+                    VaultMovementType.OpeningBalance,
+                    Cash(SettlementUnit.TRY, 1_000m),
+                    Cash(SettlementUnit.USD, 100m),
+                    new VaultMovementLine(ValuableKind.ScrapGold, null, Karat.Karat22, null, 12.50m)
+                );
+
+                Assert.True(result.IsSuccess);
+            }
+
+            await using (var db = fixture.CreateContext(user))
+            {
+                var history = await new GetVaultTransactionsQueryHandler(db, user).Handle(
+                    new GetVaultTransactionsQuery { VaultId = vaultId },
+                    CancellationToken.None
+                );
+
+                var row = Assert.Single(history.Value.Items);
+                Assert.Equal(3, row.Legs.Count);
+                Assert.All(row.Legs, leg => Assert.Equal(LegDirection.In, leg.Direction));
+
+                // Every movement under the one header, and every balance moved.
+                Assert.Equal(3, await db.VaultMovements.CountAsync(m => m.VaultTransactionId == row.Id));
+                Assert.Equal(3, await db.VaultBalances.CountAsync(b => b.VaultId == vaultId));
+            }
+        }
+        finally
+        {
+            await ClearAsync();
+        }
+    }
+
+    [RequiresDockerFact]
+    public async Task ALineTheDrawerCannotCover_RefusesTheWholeEntry()
+    {
+        var vaultId = await SeedAsync();
+
+        try
+        {
+            var user = new FakeCurrentUser();
+
+            await using (var db = fixture.CreateContext(user))
+            {
+                var opened = await RecordAsync(
+                    db,
+                    user,
+                    vaultId,
+                    VaultMovementType.OpeningBalance,
+                    Cash(SettlementUnit.TRY, 1_000m)
+                );
+                Assert.True(opened.IsSuccess);
+            }
+
+            // ₺500 the drawer has, and €10 it has never held. Landing the lira alone would leave the
+            // jeweler working out which half of what they typed is now on the books.
+            await using (var db = fixture.CreateContext(user))
+            {
+                var result = await RecordAsync(
+                    db,
+                    user,
+                    vaultId,
+                    VaultMovementType.Withdrawal,
+                    Cash(SettlementUnit.TRY, 500m),
+                    Cash(SettlementUnit.EUR, 10m)
+                );
+
+                Assert.Equal(VaultErrors.InsufficientQuantity, result.Error);
+            }
+
+            await using (var db = fixture.CreateContext(user))
+            {
+                Assert.Equal(1, await db.VaultTransactions.CountAsync(t => t.VaultId == vaultId));
+                Assert.Equal(1_000m, await db.VaultBalances.Where(b => b.VaultId == vaultId).SumAsync(b => b.Quantity));
+            }
+        }
+        finally
+        {
+            await ClearAsync();
+        }
+    }
+
+    private static VaultMovementLine Cash(SettlementUnit currency, decimal quantity) =>
+        new(ValuableKind.Cash, currency, Purity: null, GoldCoinId: null, quantity);
+
+    private static Task<Result<int>> RecordAsync(
+        IApplicationDbContext db,
+        ICurrentUser user,
+        int vaultId,
+        VaultMovementType type,
+        params VaultMovementLine[] lines
+    ) =>
+        new RecordVaultMovementCommandHandler(
+            db,
+            user,
+            StubGoldCoinCatalog.Empty,
+            new VaultPosting(db),
+            new FixedTimeProvider(Morning)
+        ).Handle(
+            new RecordVaultMovementCommand(vaultId, type, lines, OccurredAt: null, Description: "Açılış"),
+            CancellationToken.None
+        );
 
     private async Task<int> SeedAsync()
     {

@@ -43,12 +43,8 @@ public class SterlingCannotEnterADrawerTests
     ) =>
         new(
             VaultId: 1,
-            Kind: ValuableKind.Cash,
-            Currency: currency,
-            Purity: null,
-            GoldCoinId: null,
-            Quantity: 500m,
             MovementType: type,
+            Lines: [new VaultMovementLine(ValuableKind.Cash, currency, Purity: null, GoldCoinId: null, Quantity: 500m)],
             OccurredAt: null,
             Description: null
         );
@@ -60,7 +56,7 @@ public class SterlingCannotEnterADrawerTests
             Movement(SettlementUnit.GBP)
         );
 
-        result.ShouldHaveValidationErrorFor(x => x.Currency).WithErrorMessage(VaultErrors.CurrencyNotPriceable.Code);
+        result.ShouldHaveValidationErrorFor("Lines[0].Currency").WithErrorMessage(VaultErrors.CurrencyNotPriceable.Code);
     }
 
     [Fact]
@@ -70,7 +66,7 @@ public class SterlingCannotEnterADrawerTests
             Movement(SettlementUnit.TRY)
         );
 
-        result.ShouldNotHaveValidationErrorFor(x => x.Currency);
+        result.ShouldNotHaveValidationErrorFor("Lines[0].Currency");
     }
 
     /// <summary>
@@ -86,7 +82,7 @@ public class SterlingCannotEnterADrawerTests
             Movement(SettlementUnit.GBP, type)
         );
 
-        result.ShouldNotHaveValidationErrorFor(x => x.Currency);
+        result.ShouldNotHaveValidationErrorFor("Lines[0].Currency");
     }
 
     // ── A cari entry that names a drawer ─────────────────────────────────

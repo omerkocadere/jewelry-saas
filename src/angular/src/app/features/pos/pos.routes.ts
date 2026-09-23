@@ -6,8 +6,9 @@ import { recordIdParam } from '@shared/routing/record-id';
  * closure into the initial chunk — see the frontend rules.
  *
  * No role guard either: every tenant role rings up a sale, which is the same line the backend draws. Which
- * drawer a seller may move is settled server-side from `VaultUser`, a many-to-many assignment that
- * cannot ride in a claim, so no route guard could answer it. Cancelling is the one supervisor action
+ * drawer a seller may move is settled server-side by `Vault.WorkedBy` — their store's kasa plus what
+ * `VaultUser` assigns them, a many-to-many that cannot ride in a claim, so no route guard could
+ * answer it. Cancelling is the one supervisor action
  * and it is a button inside the detail screen, gated by the endpoint's own policy.
  */
 export const posRoutes: Routes = [

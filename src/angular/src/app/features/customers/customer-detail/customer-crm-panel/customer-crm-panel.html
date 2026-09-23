@@ -63,9 +63,10 @@
         type="button"
         severity="success"
         class="flex-1 sm:flex-none"
-        [loading]="savingDates()"
+        [disabled]="savingDates()"
         (click)="saveDates()"
       >
+        <i [class]="savingDates() ? 'pi pi-spin pi-spinner' : 'pi pi-check'" aria-hidden="true"></i>
         {{ t('common.save') }}
       </button>
     </div>
@@ -107,9 +108,13 @@
         type="button"
         severity="success"
         class="w-full sm:w-auto"
-        [loading]="savingMeasurements()"
+        [disabled]="savingMeasurements()"
         (click)="saveMeasurements()"
       >
+        <i
+          [class]="savingMeasurements() ? 'pi pi-spin pi-spinner' : 'pi pi-check'"
+          aria-hidden="true"
+        ></i>
         {{ t('common.save') }}
       </button>
     </div>
@@ -137,9 +142,10 @@
         type="button"
         severity="success"
         class="w-full sm:w-auto"
-        [loading]="savingTags()"
+        [disabled]="savingTags()"
         (click)="saveTags()"
       >
+        <i [class]="savingTags() ? 'pi pi-spin pi-spinner' : 'pi pi-check'" aria-hidden="true"></i>
         {{ t('common.save') }}
       </button>
     </div>
@@ -203,9 +209,10 @@
           pButton
           type="button"
           severity="success"
-          [loading]="savingLimit()"
+          [disabled]="savingLimit()"
           (click)="saveCreditLimit()"
         >
+          <i [class]="savingLimit() ? 'pi pi-spin pi-spinner' : 'pi pi-check'" aria-hidden="true"></i>
           {{ t('common.save') }}
         </button>
       </div>

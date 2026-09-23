@@ -55,6 +55,19 @@ public static class CurrentAccountErrors
     /// Nothing physically moved. Both are paper: one fixes a figure, the other records what a customer
     /// walked in owing. A drawer movement behind either would invent money the till never held.
     /// </remarks>
+    /// <summary>
+    /// A seller at the counter tried to post an opening balance or a correction.
+    /// </summary>
+    /// <remarks>
+    /// The counter takes and pays money against a debt — that is what it is there for. A balance a
+    /// customer walked in with, or a correction to one, changes what they owe with no money changing
+    /// hands, and that is supervised: the owner or the stock officer posts it.
+    /// </remarks>
+    public static readonly Error CorrectionIsSupervised = Error.Forbidden(
+        "CurrentAccount.CorrectionIsSupervised",
+        "Opening balances and corrections are posted by a manager."
+    );
+
     public static readonly Error VaultNotForCorrection = Error.Validation(
         "CurrentAccount.VaultNotForCorrection",
         "A correction or opening balance moves no money and cannot name a vault."

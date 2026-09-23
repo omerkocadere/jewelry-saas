@@ -19,7 +19,16 @@ module.exports = defineConfig([
       angular.configs.tsRecommended,
     ],
     processor: angular.processInlineTemplates,
+    // Type information, for `no-deprecated` alone: it is the only rule here that needs it.
+    languageOptions: {
+      parserOptions: { projectService: true, tsconfigRootDir: __dirname },
+    },
     rules: {
+      // A library marks what it is about to remove with `@deprecated`, and nothing else reads that tag
+      // — the build compiles a deprecated import without a word. PrimeNG 22 deprecated MultiSelect
+      // and it sat in two screens until someone went looking. Templates are out of this rule's reach:
+      // a deprecated *input* such as `pButton [loading]` still needs a reviewer.
+      "@typescript-eslint/no-deprecated": "error",
       // `resource.value()` THROWS while the resource is in an error state — Angular 22 raises
       // `ResourceValueError` from inside the value computed, so a `??` or `?.` after it is dead code
       // and the throw lands in change detection, taking the whole view down rather than one cell.

@@ -58,15 +58,15 @@ import {
   getPurityFilterGroups,
   toKaratQueryValue,
 } from '@shared/utils/product-helpers';
-import { ButtonModule } from 'primeng/button';
+import { ButtonDirective } from 'primeng/button';
 import { ButtonGroup } from 'primeng/buttongroup';
 import { CardModule } from 'primeng/card';
+import { Checkbox } from 'primeng/checkbox';
 import { DatePickerModule } from 'primeng/datepicker';
 import { IconFieldModule } from 'primeng/iconfield';
 import { InputIconModule } from 'primeng/inputicon';
 import { InputNumberModule } from 'primeng/inputnumber';
 import { InputTextModule } from 'primeng/inputtext';
-import { MultiSelect } from 'primeng/multiselect';
 import { SelectModule } from 'primeng/select';
 import { SkeletonModule } from 'primeng/skeleton';
 import { TableModule } from 'primeng/table';
@@ -138,15 +138,15 @@ type ProductCriteria = Criteria<ReturnType<typeof defaultFilters>>;
     FinePipe,
     DatePipe,
     SIGNAL_FORM,
-    // Still needed outside the filter form: the column-visibility p-select binds `[ngModel]`.
+    // Still needed outside the filter form: the column picker and its toggle-all bind `[ngModel]`.
     FormsModule,
     RouterLink,
     TableModule,
-    ButtonModule,
+    ButtonDirective,
     ButtonGroup,
     TagModule,
     DatePickerModule,
-    MultiSelect,
+    Checkbox,
     SelectModule,
     InputTextModule,
     InputNumberModule,
@@ -461,6 +461,18 @@ export class ProductList {
   onColumnSelectionChange(keys: string[]): void {
     this.selectedColumnKeys.set(keys);
     this.storage.set(COLUMN_STORAGE_KEY, JSON.stringify(keys));
+  }
+
+  /** The picker's toggle-all, measured against what is offered — never against what was saved. */
+  protected readonly allColumnsShown = computed(
+    () => this.visibleColumnSet().size === this.columnOptions().length,
+  );
+  protected readonly someColumnsShown = computed(
+    () => this.visibleColumnSet().size > 0 && !this.allColumnsShown(),
+  );
+
+  protected showAllColumns(show: boolean): void {
+    this.onColumnSelectionChange(show ? this.columnOptions().map((c) => c.key) : []);
   }
 
   private loadColumnKeys(): string[] {

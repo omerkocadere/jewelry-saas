@@ -27,6 +27,7 @@ describe('vault stock', () => {
     storeId: 1,
     storeName: 'Merkez',
     isActive: true,
+    isStoreDefault: true,
     holdings,
     totalPureGold: 0,
     isTotalPureGoldComplete: true,

@@ -97,6 +97,7 @@ internal static class VaultSummaryMapper
             vault.StoreId,
             vault.Store?.Name,
             vault.IsActive,
+            vault.IsStoreDefault,
             holdings,
             gold.Total,
             gold.IsComplete,

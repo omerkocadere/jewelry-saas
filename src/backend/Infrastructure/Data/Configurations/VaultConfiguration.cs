@@ -29,6 +29,15 @@ public sealed class VaultConfiguration : IEntityTypeConfiguration<Vault>
         // the shop wanted, since only an admin has no store.
         builder.HasIndex(v => new { v.TenantId, v.StoreId });
 
+        // One kasa per store. Named, so it is a second index over the same two columns rather than a
+        // reconfiguration of the plain one above — which every store-filtered vault read seeks on and
+        // which must keep indexing every drawer. Filtered on IsDeleted as the name index is, so a
+        // deleted store's kasa does not stand in the way of anything.
+        builder
+            .HasIndex(v => new { v.TenantId, v.StoreId }, "IX_Vaults_StoreDefault")
+            .IsUnique()
+            .HasFilter("[IsStoreDefault] = 1 AND [IsDeleted] = 0");
+
         builder
             .HasOne(v => v.Store)
             .WithMany()

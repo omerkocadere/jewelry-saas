@@ -47,6 +47,7 @@ describe('vaultContentsView', () => {
     storeId: 1,
     storeName: 'Merkez',
     isActive: true,
+    isStoreDefault: true,
     holdings: [lira, holding({})],
     totalPureGold: 8.311,
     isTotalPureGoldComplete: true,

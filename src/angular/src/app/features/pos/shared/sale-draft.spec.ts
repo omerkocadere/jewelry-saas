@@ -195,7 +195,7 @@ describe('fineGramsOf', () => {
  * answer, and never taken away from them once they have picked one themselves.
  */
 describe('SaleDraft vault selection', () => {
-  const vault = (id: number): VaultSummaryDto => ({
+  const vault = (id: number, isStoreDefault = false): VaultSummaryDto => ({
     id,
     name: `Vault ${id}`,
     code: null,
@@ -203,6 +203,7 @@ describe('SaleDraft vault selection', () => {
     storeId: 1,
     storeName: 'Store',
     isActive: true,
+    isStoreDefault,
     holdings: [],
     totalPureGold: 0,
     isTotalPureGoldComplete: true,
@@ -212,41 +213,50 @@ describe('SaleDraft vault selection', () => {
     lastMovementAt: null,
   });
 
+  const draftOver = (vaults: () => VaultSummaryDto[]) =>
+    new SaleDraft(signal<DisplayCurrency>('TRY').asReadonly(), vaults);
+
   it('starts null while no vault has loaded', () => {
     const vaults = signal<VaultSummaryDto[]>([]);
-    const basket = new SaleDraft(signal<DisplayCurrency>('TRY').asReadonly(), () => vaults());
 
-    expect(basket.vaultId()).toBeNull();
+    expect(draftOver(() => vaults()).vaultId()).toBeNull();
   });
 
-  it('defaults to the first vault once the list arrives, with no seller input', () => {
+  it('starts on the store’s kasa once the list arrives, not on whichever drawer sorts first', () => {
     const vaults = signal<VaultSummaryDto[]>([]);
-    const basket = new SaleDraft(signal<DisplayCurrency>('TRY').asReadonly(), () => vaults());
+    const basket = draftOver(() => vaults());
 
-    vaults.set([vault(1), vault(2)]);
-
-    expect(basket.vaultId()).toBe(1);
-  });
-
-  it('lets the seller override the default and keeps their pick across a reload', () => {
-    const vaults = signal<VaultSummaryDto[]>([vault(1), vault(2)]);
-    const basket = new SaleDraft(signal<DisplayCurrency>('TRY').asReadonly(), () => vaults());
-    expect(basket.vaultId()).toBe(1);
-
-    basket.vaultId.set(2);
-    // A fresh array with the same drawers — the same shape a `vaultsResource.reload()` produces.
-    vaults.set([vault(1), vault(2)]);
+    vaults.set([vault(1), vault(2, true)]);
 
     expect(basket.vaultId()).toBe(2);
   });
 
-  it('falls back to the first vault once the picked one is no longer in the list', () => {
-    const vaults = signal<VaultSummaryDto[]>([vault(1), vault(2)]);
-    const basket = new SaleDraft(signal<DisplayCurrency>('TRY').asReadonly(), () => vaults());
+  it('asks rather than guesses when the list spans two stores', () => {
+    // An admin sees every branch's kasa; the first one alphabetically is not where they are standing.
+    const basket = draftOver(() => [vault(1, true), vault(2, true)]);
+
+    expect(basket.vaultId()).toBeNull();
+  });
+
+  it('lets the seller override the default and keeps their pick across a reload', () => {
+    const vaults = signal<VaultSummaryDto[]>([vault(1, true), vault(2)]);
+    const basket = draftOver(() => vaults());
+    expect(basket.vaultId()).toBe(1);
+
+    basket.vaultId.set(2);
+    // A fresh array with the same drawers — the same shape a `vaultsResource.reload()` produces.
+    vaults.set([vault(1, true), vault(2)]);
+
+    expect(basket.vaultId()).toBe(2);
+  });
+
+  it('falls back to the kasa once the picked drawer is no longer in the list', () => {
+    const vaults = signal<VaultSummaryDto[]>([vault(1, true), vault(2)]);
+    const basket = draftOver(() => vaults());
 
     basket.vaultId.set(2);
     // Vault 2 closed, or the seller lost access to it — same trigger, either way.
-    vaults.set([vault(1), vault(3)]);
+    vaults.set([vault(1, true), vault(3)]);
 
     expect(basket.vaultId()).toBe(1);
   });

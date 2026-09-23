@@ -627,5 +627,6 @@
     [defaultCurrency]="product()!.currencyCode"
     [productLabel]="product()!.productName || product()!.code"
     (saved)="onMarkAsSoldSaved()"
+    (sellAtTill)="sellAtTill()"
   />
 }

@@ -30,6 +30,11 @@ internal sealed record VaultTransferNotificationPayload(
 /// finds two çeyrek missing at closing time should have been told rather than left to discover it on a
 /// count sheet.</para>
 ///
+/// <para><b>"Works" is <see cref="Vault.WorkedBy"/>, read from the users' side</b>: whoever is assigned
+/// to either drawer, and — when either is a store's own kasa — everyone standing in that store. The
+/// predicate itself asks "is this vault theirs" of one known user, and this asks "whose is it" of two
+/// known vaults, so it cannot be the same expression; it is the same two halves.</para>
+///
 /// <para>The actor is always excluded: telling someone about their own tap is noise, and it is the
 /// noise that teaches people to ignore the bell.</para>
 /// </remarks>
@@ -50,16 +55,26 @@ internal static class VaultTransferAudience
             .Distinct()
             .ToListAsync(cancellationToken);
 
+        var kasaStores = context
+            .Vaults.Where(v => (v.Id == sourceVaultId || v.Id == targetVaultId) && v.IsStoreDefault)
+            .Select(v => v.StoreId);
+
         var adminIds = userManager.GetUserIdsByRoleQueryable(Roles.TenantAdmin);
 
         // No explicit tenant filter: the global filter already scopes Users to the current tenant, so
-        // this resolves to this tenant's admins. Same shape as the store-transfer audience.
+        // these resolve to this tenant's store staff and admins. Same shape as the store-transfer
+        // audience.
+        var storeStaff = await context
+            .Users.Where(u => u.StoreId != null && kasaStores.Contains(u.StoreId))
+            .Select(u => u.Id)
+            .ToListAsync(cancellationToken);
+
         var admins = await context
             .Users.Where(u => adminIds.Contains(u.Id))
             .Select(u => u.Id)
             .ToListAsync(cancellationToken);
 
-        return [.. assigned.Concat(admins).Distinct().Where(id => id != actorUserId)];
+        return [.. assigned.Concat(storeStaff).Concat(admins).Distinct().Where(id => id != actorUserId)];
     }
 
     /// <summary>Builds the rows and hands back the serialized payload the SSE publish reuses.</summary>

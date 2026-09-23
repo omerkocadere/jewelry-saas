@@ -101,10 +101,9 @@ The same rule puts the daily intake series (`DailyAdded`, grouped on `Created`) 
 
 **Not in the table:** `Dashboard` uses its 5-min TTL as the freshness bound — coupling every tenant
 mutation to a SuperAdmin-only global tag is noise. QR commands other than `FinalizeQrScan` mutate a live
-session that nothing caches; there is deliberately no `InventoryStocks` tag. **Coin rates
-(`TenantCoinRate`, read by `GetCoinRatesQuery`) and scrap rates (`TenantScrapRate`,
-`GetValuationSettingsQuery`) are not cached either** — a handful of rows, admin-only, read by the
-Sarrafiye and Hurda Milyemi screens on load rather than on every fiş line. No drawer figure is cached:
+session that nothing caches; there is deliberately no `InventoryStocks` tag. **The valuation sheet
+(`GetValuationSettingsQuery` — scrap, coin and bar rates) is not cached either** — a handful of rows,
+admin-only, read by the Değerleme Ayarları screen on load rather than on every fiş line. No drawer figure is cached:
 `VaultSummaryDto` and every Kasa Hareketleri page are live reads, because a stale one is one a seller
 acts on.
 

@@ -30,7 +30,7 @@ import { FineGramPipe, GramPipe, SettlementPipe } from '@shared/money';
 import { getKaratFineness, getKaratLabel } from '@shared/utils/product-helpers';
 import { ProductHasFigures } from '../shared/product-has-figures/product-has-figures';
 import { ProductSaleOutcome } from '../shared/product-sale-outcome/product-sale-outcome';
-import { ButtonModule } from 'primeng/button';
+import { ButtonDirective } from 'primeng/button';
 import { DrawerModule } from 'primeng/drawer';
 import { ChevronLeft } from '@primeicons/angular/chevron-left';
 import { ChevronRight } from '@primeicons/angular/chevron-right';
@@ -95,7 +95,7 @@ type DetailItem =
     GalleryModule,
     ChevronLeft,
     ChevronRight,
-    ButtonModule,
+    ButtonDirective,
     DrawerModule,
     RouterLink,
     DrawerScrollBlocker,
@@ -485,6 +485,20 @@ export class ProductDetail {
   confirmMarkAsSold(): void {
     if (!this.product()) return;
     this.markAsSoldDialogVisible.set(true);
+  }
+
+  /**
+   * Rings the piece up at the till, as if its barcode had been swept there. The code rides in the
+   * URL rather than a shared store, so the till is the one that looks it up and judges it — sold,
+   * wrong branch, already in the basket — through the same path a reader takes.
+   *
+   * No `visible.set(false)` first, for the reason {@link goHome} gives.
+   */
+  sellAtTill(): void {
+    const code = this.product()?.code;
+    if (!code) return;
+
+    this.router.navigate(['/pos'], { queryParams: { scan: code } });
   }
 
   onMarkAsSoldSaved(): void {

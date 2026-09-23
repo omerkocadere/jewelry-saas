@@ -20,6 +20,30 @@ public sealed record ScrapRateDto(
     decimal PureFineness
 );
 
+/// <summary>
+/// One minted coin's alış milyemi, satış milyemi and hasa dönüşüm çarpanı — the same three figures a
+/// scrap karat has, counted in has grams per piece rather than per gram.
+/// </summary>
+/// <param name="Code">
+/// The stable identifier the display name is looked up from, client-side, as <c>goldCoin.{Code}</c> —
+/// the same convention <c>GoldCoinDto</c> follows, and for the same reason: these are proper nouns in
+/// every language.
+/// </param>
+/// <param name="PureGoldGrams">
+/// Hasa dönüşüm çarpanı — what the shop counts one piece as. Decides a fiş's profit, and nothing else.
+/// </param>
+/// <param name="BuyPureGoldGrams">
+/// Alış milyemi. The buying price of one piece is this many grams at the day's has altın rate.
+/// </param>
+/// <param name="SellPureGoldGrams">Satış milyemi, the same way round.</param>
+public sealed record CoinRateDto(
+    int GoldCoinId,
+    string Code,
+    decimal PureGoldGrams,
+    decimal BuyPureGoldGrams,
+    decimal SellPureGoldGrams
+);
+
 /// <summary>The shop's hasa dönüşüm çarpanı for bullion at one hallmark.</summary>
 /// <param name="PureFineness">
 /// Has grams a gram of bar at this hallmark counts for.
@@ -72,17 +96,23 @@ public sealed record ShopFineRateDto(
 public sealed record FineRateInput(FineMetal Metal, DisplayCurrency Currency, decimal? GramPrice);
 
 /// <summary>
-/// The shop's whole board, as one editable sheet: what it counts each valuable at, and what it says a
-/// gram of fine metal costs.
+/// The shop's whole board, as one editable sheet: what it buys, sells and counts each valuable at, and
+/// what it says a gram of fine metal costs.
 /// </summary>
 /// <remarks>
-/// Complete, never sparse: every gold karat and every hallmark a bar is quoted at comes back whether or
-/// not the tenant has saved a row, with the hallmark standing in. A screen that had to distinguish "not
-/// configured" from "configured at the hallmark" would make the jeweler discover a missing row by
-/// finding a price they did not expect.
+/// <para>Complete, never sparse: every gold karat, every coin the shop trades and every hallmark a bar is
+/// quoted at comes back whether or not the tenant has saved a row — the hallmark standing in for a
+/// karat, the catalog convention for a coin. A screen that had to distinguish "not configured" from
+/// "configured at the default" would make the jeweler discover a missing row by finding a price they did
+/// not expect.</para>
+///
+/// <para><b>Scrap and sarrafiye are one sheet.</b> Both are an alış milyemi, a satış milyemi and a hasa
+/// dönüşüm çarpanı — a scrap karat per gram, a coin per piece — and a shop sets them in the same sitting,
+/// so they load and save together.</para>
 /// </remarks>
 public sealed record ValuationSettingsDto(
     IReadOnlyList<ScrapRateDto> ScrapRates,
+    IReadOnlyList<CoinRateDto> CoinRates,
     IReadOnlyList<BarRateDto> BarRates,
     IReadOnlyList<ShopFineRateDto> FineRates
 );

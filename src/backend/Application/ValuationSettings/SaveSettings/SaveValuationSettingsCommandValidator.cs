@@ -20,10 +20,27 @@ namespace KuyumSmart.Application.ValuationSettings.SaveSettings;
 /// <para><b>Four decimals, because that is what the column holds.</b> A board quotes milyem to the
 /// thousandth and shops do use half-milyem steps; a fifth decimal would be rounded away on the way in,
 /// so the shop would save one number and price against another with nothing saying so.</para>
+///
+/// <para><b>Sarrafiye is the one place buying above selling is refused</b>, and it is a real guard.
+/// Unlike scrap — where buying over the hallmark is a commercial decision to win a customer — a coin
+/// bought for more has than it is sold for loses metal on every round trip of the same piece, with
+/// nothing on screen explaining why the drawer keeps shrinking. Its hasa dönüşüm çarpanı is deliberately
+/// <i>not</i> bounded against the other two: sitting above the alış milyemi is the ordinary case (that
+/// gap is the profit booked on a purchase), and above the satış milyemi is a shop selling at a loss it
+/// may well have chosen. A coin's figures carry three decimals, the module's has precision, and stop
+/// short of 1000 has a piece: the heaviest coin minted is a beşibirlik at 33, so past three figures the
+/// number is a slipped decimal point.</para>
 /// </remarks>
 public class SaveValuationSettingsCommandValidator : AbstractValidator<SaveValuationSettingsCommand>
 {
-    public SaveValuationSettingsCommandValidator(ILocalizer localizer, IExchangeRateService exchangeRates)
+    /// <summary>Has grams per piece a real coin cannot reach.</summary>
+    private const decimal MaxCoinPureGoldGrams = 1000m;
+
+    public SaveValuationSettingsCommandValidator(
+        ILocalizer localizer,
+        IExchangeRateService exchangeRates,
+        IGoldCoinCatalog coinCatalog
+    )
     {
         RuleForEach(x => x.ScrapRates)
             .ChildRules(rate =>
@@ -62,6 +79,50 @@ public class SaveValuationSettingsCommandValidator : AbstractValidator<SaveValua
             .Must(rates => rates.Select(r => r.Purity).Distinct().Count() == rates.Count)
             .WithMessage(localizer["Valuation.DuplicateScrapRate"])
             .WithName(localizer["PropertyName.Purity"]);
+
+        RuleForEach(x => x.CoinRates)
+            .ChildRules(rate =>
+            {
+                rate.RuleFor(r => r.PureGoldGrams)
+                    .GreaterThan(0m)
+                    .LessThan(MaxCoinPureGoldGrams)
+                    .PrecisionScale(6, 3, ignoreTrailingZeros: true)
+                    .WithName(localizer["PropertyName.PureFineness"]);
+
+                rate.RuleFor(r => r.BuyPureGoldGrams)
+                    .GreaterThan(0m)
+                    .LessThan(MaxCoinPureGoldGrams)
+                    .PrecisionScale(6, 3, ignoreTrailingZeros: true)
+                    .LessThanOrEqualTo(r => r.SellPureGoldGrams)
+                    .WithMessage(localizer["Valuation.CoinBuyOverSell"])
+                    .WithName(localizer["PropertyName.BuyFineness"]);
+
+                rate.RuleFor(r => r.SellPureGoldGrams)
+                    .GreaterThan(0m)
+                    .LessThan(MaxCoinPureGoldGrams)
+                    .PrecisionScale(6, 3, ignoreTrailingZeros: true)
+                    .WithName(localizer["PropertyName.SellFineness"]);
+            });
+
+        // The catalog read is cached process-wide and the sheet is fourteen rows, so this costs nothing
+        // and catches the two ways an id can be wrong: a coin nobody defined, and one the shop retired.
+        // Both would store a multiplier no screen lists and no price reads.
+        RuleFor(x => x.CoinRates)
+            .MustAsync(
+                async (rates, cancellationToken) =>
+                {
+                    var catalog = await coinCatalog.AllAsync(cancellationToken);
+
+                    return rates.All(r => catalog.TryGetValue(r.GoldCoinId, out var coin) && coin.IsActive);
+                }
+            )
+            .WithMessage(localizer["Valuation.CoinRateUnknownCoin"])
+            .WithName(localizer["PropertyName.Coin"]);
+
+        RuleFor(x => x.CoinRates)
+            .Must(rates => rates.Select(r => r.GoldCoinId).Distinct().Count() == rates.Count)
+            .WithMessage(localizer["Valuation.DuplicateCoinRate"])
+            .WithName(localizer["PropertyName.Coin"]);
 
         RuleForEach(x => x.BarRates)
             .ChildRules(rate =>

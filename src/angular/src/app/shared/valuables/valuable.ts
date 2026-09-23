@@ -4,7 +4,14 @@ import { rxResource } from '@angular/core/rxjs-interop';
 import { GoldCoinsService } from '@core/api/gold-coins/gold-coins.service';
 import type { GoldCoinDto, Karat, SettlementUnit, ValuableKind } from '@core/api/models';
 import { injectT } from '@core/i18n';
-import { type CurrencyUnit, formatGrams, formatMoney, isMetalUnit } from '@shared/money';
+import {
+  type CurrencyUnit,
+  formatGrams,
+  formatMoney,
+  isMetalUnit,
+  isPriceableCurrency,
+  SETTLEMENT_UNITS,
+} from '@shared/money';
 import { KARAT_OPTIONS } from '@shared/utils/product-helpers';
 import type { InputNumberMode } from 'primeng/types/inputnumber';
 
@@ -22,6 +29,13 @@ export const VALUABLE_KINDS: readonly ValuableKind[] = [
   'Cash',
   'SilverBar',
 ] as const;
+
+/**
+ * The currencies cash can be. A metal unit is not a banknote, and sterling is not a drawer's money:
+ * nothing prices it in has, so a sterling cash line is refused wherever it is chosen — see
+ * `isPriceableCurrency`. Listing it only put the refusal one tap after the choice.
+ */
+export const CASH_CURRENCIES: readonly SettlementUnit[] = SETTLEMENT_UNITS.filter(isPriceableCurrency);
 
 /**
  * The kinds a drawer hands over the counter — {@link VALUABLE_KINDS} less hurda.

@@ -34,5 +34,6 @@
   "[csharp]": {
     "editor.defaultFormatter": "csharpier.csharpier-vscode",
     "editor.formatOnSave": true
-  }
+  },
+  "dotnet.defaultSolution": "KuyumSmart.Saas.slnx"
 }

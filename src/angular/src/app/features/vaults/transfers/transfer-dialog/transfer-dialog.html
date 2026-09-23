@@ -48,42 +48,13 @@
       </div>
     </div>
 
-    <!-- What has been added so far, above the picker that adds to it: on a phone the list is what the
-         seller checks before tapping "gönder", so it must not sit below the fold. -->
-    @if (lines().length) {
-      <ul class="border-surface rounded-border divide-surface divide-y border">
-        @for (line of lines(); track line.label; let i = $index) {
-          <li class="flex items-center gap-2 p-2">
-            <span class="min-w-0 flex-1 truncate text-sm">{{ line.label }}</span>
-            <span class="shrink-0 text-sm font-medium tabular-nums">{{ line.quantityLabel }}</span>
-            <button
-              pButton
-              type="button"
-              iconOnly
-              severity="danger"
-              [text]="true"
-              [attr.aria-label]="t('common.remove') + ' ' + line.label"
-              (click)="removeLine(i)"
-            >
-              <i class="pi pi-times" aria-hidden="true"></i>
-            </button>
-          </li>
-        }
-      </ul>
-    }
+    <app-valuable-line-list [lines]="lines()" (remove)="removeLine($event)" />
 
     <div class="border-surface rounded-border flex flex-col gap-4 border border-dashed p-3">
-      <app-valuable-picker
-        idPrefix="transfer"
-        [kind]="transferForm.kind"
-        [currency]="transferForm.currency"
-        [purity]="transferForm.purity"
-        [goldCoinId]="transferForm.goldCoinId"
-        [selectedKind]="kind()"
-      />
+      <app-valuable-select idPrefix="transfer" [field]="transferForm.valuable" />
 
       <div class="flex items-start gap-2">
-        <div class="flex flex-1 flex-col gap-2">
+        <div class="flex min-w-0 flex-1 flex-col gap-2">
           <p-floatlabel variant="on">
             <p-inputnumber
               [locale]="locale"

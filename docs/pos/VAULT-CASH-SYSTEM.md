@@ -1,6 +1,6 @@
 # Vault & Cash System
 
-**Last Updated**: September 17, 2026
+**Last Updated**: September 22, 2026
 
 The places a shop keeps value — the drawers a person opens, and the accounts a card settles into —
 and the immutable history that explains what is in them.
@@ -60,6 +60,16 @@ exempt, and so is adding one.
 The counter keeps the two words apart even though the model keeps one entity: **kasa** means çekmece
 everywhere in the UI, and the bank has its own menu group and its own `/bank` routes.
 
+**Every store has exactly one kasa of its own** (`Vault.IsStoreDefault`). It is opened in the same
+save as the store, by both doors that create one (`StoreKasa`), held to one per store by a filtered
+unique index, and never moved to another store — renamed or closed like any drawer, but a move is
+refused. Everyone standing in the store works it without an assignment (next section), and it is the
+drawer the till and the cari dialog start on (`defaultDrawerId`, frontend). That is what lets money
+always name a drawer at no cost to the counter. An admin who spans stores has no one kasa, so they
+start on the drawer they last picked on that device (`RememberedDrawer`) — and otherwise on nothing,
+never on a guess; the memory never outranks a kasa. A store is deleted only with every drawer in it empty,
+and its drawers are soft-deleted with it — the FK's `Restrict` guards a hard delete, not this one.
+
 **A drawer and a current account are both "accounts", and forcing them into one abstraction leaks.**
 A `VaultBalance` is a physical count — you can open the drawer and check it. A
 `CurrentAccountBalance` is a settlement figure that exists only by agreement. The rules below are the
@@ -86,8 +96,11 @@ types `VaultMovementType` and `VaultSourceKind` already named; none reshaped the
 
 A user belongs to one store at most and the `store_id` claim carries that single value. But two or
 three sellers share one drawer and one seller works several — the relationship is many-to-many, so it
-**cannot ride in the token**, and no route guard or endpoint policy can answer it. Only `VaultUser`
-can, and only if a handler asks.
+**cannot ride in the token**, and no route guard or endpoint policy can answer it. `VaultUser` does,
+with one exception the store owns: its kasa, which everyone whose `store_id` is that store works.
+Both halves are one expression, `Vault.WorkedBy`, composed into SQL by every read that asks — the Kasa
+screen, the pickers' `CanWork`, who may receive a transfer, who is notified of one — so none of them
+restates the rule and none can forget the kasa.
 
 The failure is silent: a handler that forgets gives every seller in the tenant the run of every
 drawer, and the response looks exactly like a correct one. The tenant filter does not narrow to a
@@ -96,16 +109,18 @@ store and narrows to a drawer even less.
 `VaultAccess` is the **single writer** for that rule — `Accessible()` narrows a query, and
 `FindWritableAsync` loads a drawer for writing or says why not. An admin reaches every drawer in the
 tenant: they are who assigns the rest, and a manager locked out of a drawer cannot fix a miscount in
-it.
+it. `FindSettlementTargetAsync` is the one widening: money settling a cari debt may also name **any
+open bank account**, the way a card tender names one — nobody is assigned to Garanti, and naming where
+a havale landed reveals nothing of what is in it.
 
 The three refusals are deliberately distinct, and the middle one is the reason: not in the tenant is
 404; **in the tenant but not assigned is 403**, because the drawer is a real thing the staff name out
 loud and "no such vault" sends a seller looking for a bug instead of to their manager; closed is 409.
 
-`VaultAssignment.ApplyAsync` is the single writer for the other side of the same rule. It matches
-`TenantId` by hand — `ApplicationUser` is Identity's table and carries **no** global tenant filter, so
-without that check a well-formed id from another shop is accepted and that user gets a drawer they can
-read, write and empty. `null` means "leave assignments alone"; an empty list means "remove them all".
+`VaultAssignment.ApplyAsync` is the single writer for the other side of the same rule. It also matches
+`TenantId` by hand: `ApplicationUser` does carry the tenant filter, but that filter turns into a bypass
+whenever the session has no tenant, and a user from another shop handed a drawer can read, write and
+empty it. `null` means "leave assignments alone"; an empty list means "remove them all".
 
 ---
 
@@ -178,7 +193,9 @@ open a day or a decade, and a fiş's legs are never split across a page boundary
 
 **One header per drawer and source.** `VaultPosting.EnsureTransactionAsync` finds the header a source
 already has on a drawer before it opens another — a fiş with three legs on one drawer writes one
-header, not three. A hand-typed movement always gets a transaction of its own, with exactly one line.
+header, not three. A hand-typed entry always gets a transaction of its own, with a line per valuable it
+names — "3 çeyrek, 10 yarım, 2 tam" is one transaction — sharing one movement type, date and note, and
+landing all or nothing (`RecordVaultMovementCommand`).
 A transfer has a header at each end; a fiş has one on the drawer it was rung on **and** one in every
 bank account a tender of it settled into.
 
@@ -422,7 +439,7 @@ What matters after that migration has run:
   script instead (`dotnet ef migrations script 20260913065542_RetireAiStudioAngleBudget --idempotent`)
   and run it with `sqlcmd -I -b`, which has no timeout.
 - **Every tenant starts with sarrafiye priced at the catalog figure** — buy = has = sell, no spread —
-  until its admin sets its own multipliers in Ürünler › Sarrafiye. Scrap's çarpan starts equal to
+  until its admin sets its own figures in Değerleme Ayarları › Sarrafiye. Scrap's çarpan starts equal to
   the buying milyem it already had. Tell the shops, or seed the defaults before deploying.
 - **Bullion starts at its hallmark, and a shop that trades gram altın should not leave it there.** The
   market pays a premium for a certified bar, so 0,995 understates what the shop is holding and gives that
@@ -431,6 +448,10 @@ What matters after that migration has run:
 - **No tenant has a has fiyatı of its own after this migration**, so every shop keeps reading the feed
   exactly as before. A shop that wants to work off its own board — or to keep computing profit through an
   outage, which is the only way a silver fiş can — sets it on the same screen.
+- **Every live store gets a new, empty kasa** (`AddStoreKasa`, named "{store} Kasası", falling back to
+  the store id on a name clash). No existing drawer is promoted, so no assignment changes — but every
+  seller of that store can now work the new one, and the till and the cari dialog start on it. A shop
+  that has no use for it closes it.
 - **The external feed keeps writing the twelve coin-quote codes**; the app reads none of them — see
   [EXCHANGE-RATE-CONTRACT.md](../exchange-rates/EXCHANGE-RATE-CONTRACT.md). The owner deletes the
   stored rows himself, no script, in batches under 5,000 — a bigger one escalates to a table lock.
@@ -444,6 +465,7 @@ What matters after that migration has run:
 | Entities, sign convention, the negative guard, drawer totals | `Domain/Vaults/` |
 | The authorization rule, handlers, DTOs | `Application/Vaults/` (`Common/VaultAccess.cs` first) |
 | The drawer's single writer, values nothing | `Application/Vaults/Common/VaultPosting.cs` |
+| A store's kasa: its name, and the one call both store-creating doors make | `Application/Vaults/Common/StoreKasa.cs` |
 | Kasa Hareketleri: paging, blocks, "Hareket No" | `Application/Vaults/GetVaultTransactions/`, `Application/Vaults/Common/TransactionNumber.cs` |
 | Transfer handlers and the three posting legs | `Application/VaultTransfers/` |
 | Count handlers | `Application/VaultCounts/` |

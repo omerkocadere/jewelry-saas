@@ -12,8 +12,9 @@ import {
   SidebarMenuSubButton,
   SidebarMenuSubItem,
 } from 'primeng/sidebar';
+import { Divider } from 'primeng/divider';
 import { Tooltip } from 'primeng/tooltip';
-import type { NavItem, NavUnavailable } from '../menu-items';
+import type { NavItem, NavSection, NavUnavailable } from '../menu-items';
 
 /** A notification count to hang off a menu row, addressed by that row's `routerLink`. */
 export interface NavBadge {
@@ -31,6 +32,13 @@ const UNAVAILABLE_ICON: Record<NavUnavailable, string> = {
   module: 'pi pi-lock',
   notBuilt: 'pi pi-clock',
 };
+
+/**
+ * No margin of its own. PrimeNG's divider brings `1rem` above and below, and each group already pads
+ * itself — together they opened a gap wider than a row, which reads as the end of the menu rather
+ * than a break inside it.
+ */
+const DIVIDER_TOKENS = { horizontal: { margin: '0' } };
 
 /**
  * SidebarNav — the rows of the navigation panel.
@@ -61,6 +69,7 @@ const UNAVAILABLE_ICON: Record<NavUnavailable, string> = {
   selector: 'app-sidebar-nav',
   imports: [
     RouterLink,
+    Divider,
     Tooltip,
     SidebarGroup,
     SidebarGroupContent,
@@ -81,7 +90,8 @@ const UNAVAILABLE_ICON: Record<NavUnavailable, string> = {
   },
 })
 export class SidebarNav {
-  readonly items = input.required<readonly NavItem[]>();
+  /** One `p-sidebar-group` each, a divider between them — see {@link NavSection}. */
+  readonly sections = input.required<readonly NavSection[]>();
 
   /**
    * The one row the current page belongs to, decided over the whole link set — see
@@ -103,12 +113,14 @@ export class SidebarNav {
 
   protected readonly t = injectT();
   protected readonly unavailableIcon = UNAVAILABLE_ICON;
+  protected readonly dividerTokens = DIVIDER_TOKENS;
 
   /** The group holding the active row, if the active row is in one. */
   private readonly activeGroupId = computed(
     () =>
-      this.items().find((item) => item.children?.some((c) => c.routerLink === this.activeLink()))
-        ?.id,
+      this.sections()
+        .flat()
+        .find((item) => item.children?.some((c) => c.routerLink === this.activeLink()))?.id,
   );
 
   /**

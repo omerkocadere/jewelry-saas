@@ -7,8 +7,8 @@ using KuyumSmart.Domain.Valuables;
 namespace KuyumSmart.Application.ValuationSettings.SaveSettings;
 
 /// <summary>
-/// Sets the shop's own board: what it counts scrap and bullion at, and what it says a gram of fine metal
-/// costs.
+/// Sets the shop's own board: what it buys, sells and counts scrap, sarrafiye and bullion at, and what
+/// it says a gram of fine metal costs.
 /// </summary>
 /// <remarks>
 /// <para><b>A row is all-or-nothing, and the screen sends the sheet whole.</b> These numbers are read
@@ -23,6 +23,12 @@ namespace KuyumSmart.Application.ValuationSettings.SaveSettings;
 /// it would be a second way to say the same thing, and the two would drift the day the hallmark table
 /// is corrected. A has fiyatı follows the same rule from the other direction: <c>null</c> means "follow
 /// the feed", which is what no row means.</para>
+///
+/// <para><b>Sarrafiye is the exception: every coin row sent is stored</b>, even one that equals the
+/// catalog figure. A hallmark is a physical constant, while a coin's catalog has is a market convention
+/// the startup seeder exists to correct and push out to every database. A shop that typed 1,605 has
+/// said 1,605 — dropping the row because it matches today's convention would let the next correction
+/// silently restate what the owner chose.</para>
 ///
 /// <para><b>Scrap and bullion are applied separately although the shape is identical.</b> Folding them
 /// into one generic upsert would take a key selector, a comparison, an assignment and a factory as
@@ -40,6 +46,7 @@ namespace KuyumSmart.Application.ValuationSettings.SaveSettings;
 /// </remarks>
 public sealed record SaveValuationSettingsCommand(
     IReadOnlyList<ScrapRateDto> ScrapRates,
+    IReadOnlyList<CoinRateDto> CoinRates,
     IReadOnlyList<BarRateDto> BarRates,
     IReadOnlyList<FineRateInput> FineRates
 ) : ICommand, ITenantScoped;
@@ -53,6 +60,7 @@ internal sealed class SaveValuationSettingsCommandHandler(IApplicationDbContext 
             return Result.Failure(TenantErrors.MissingContext);
 
         await ApplyScrapAsync(request.ScrapRates, tenantId, cancellationToken);
+        await ApplyCoinsAsync(request.CoinRates, tenantId, cancellationToken);
         await ApplyBarsAsync(request.BarRates, tenantId, cancellationToken);
         await ApplyFineRatesAsync(request.FineRates, tenantId, cancellationToken);
 
@@ -101,6 +109,38 @@ internal sealed class SaveValuationSettingsCommandHandler(IApplicationDbContext 
                     BuyFineness = dto.BuyFineness,
                     SellFineness = dto.SellFineness,
                     PureFineness = dto.PureFineness,
+                }
+            );
+        }
+    }
+
+    private async Task ApplyCoinsAsync(
+        IReadOnlyList<CoinRateDto> rates,
+        int tenantId,
+        CancellationToken cancellationToken
+    )
+    {
+        var existing = await context
+            .TenantCoinRates.Where(rate => rate.TenantId == tenantId)
+            .ToDictionaryAsync(r => r.GoldCoinId, cancellationToken);
+
+        foreach (var dto in rates)
+        {
+            if (existing.TryGetValue(dto.GoldCoinId, out var row))
+            {
+                row.PureGoldGrams = dto.PureGoldGrams;
+                row.BuyPureGoldGrams = dto.BuyPureGoldGrams;
+                row.SellPureGoldGrams = dto.SellPureGoldGrams;
+                continue;
+            }
+
+            context.TenantCoinRates.Add(
+                new TenantCoinRate
+                {
+                    GoldCoinId = dto.GoldCoinId,
+                    PureGoldGrams = dto.PureGoldGrams,
+                    BuyPureGoldGrams = dto.BuyPureGoldGrams,
+                    SellPureGoldGrams = dto.SellPureGoldGrams,
                 }
             );
         }
