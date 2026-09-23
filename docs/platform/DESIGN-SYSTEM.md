@@ -179,7 +179,8 @@ and `modal` **false**, and nothing errors when an opt-out is forgotten.
   will never see.
 - **Help text names what is on screen, never where it sits.** “The top basket”, “the left side”,
   “the figures under it” each pick one breakpoint and are wrong at the others — the two baskets are
-  side by side from `lg` and one at a time behind a toggle below it. Quote the label the reader sees
+  one at a time behind a toggle on a phone, and stacked or side by side on a desk as the width allows,
+  with the fiş in a column of its own. Quote the label the reader sees
   (“Kasanın Verdiği”, “Eşleşme %”); it reads the same at every width.
 - **Every `p-drawer` takes `[blockScroll]="true"` and `appScrollBlocker`.** PrimeNG defaults
   `blockScroll` to **false**, so a drawer that omits it lets the page scroll under the open panel and

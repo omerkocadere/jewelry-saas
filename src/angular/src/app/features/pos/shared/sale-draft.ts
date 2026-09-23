@@ -27,7 +27,9 @@ import {
   isSameValuable,
   kindIcon,
   kindTone,
+  type ValuableEntry,
   type ValuableRef,
+  type ValuableStock,
 } from '@shared/valuables/valuable';
 import { fitsKind, kindOfValuable } from './sale-kind';
 
@@ -205,6 +207,31 @@ export class SaleDraft {
 
   readonly items = signal<DraftItem[]>([]);
   readonly tenders = signal<DraftTender[]>([]);
+
+  /**
+   * How much of each valuable the basket is handing over, across every row of it — the badge on each
+   * tile of the giving tray. A lot row counts: it is still that many çeyrek leaving the drawer.
+   */
+  readonly itemTally = computed(() => tally(this.items(), itemAsset));
+
+  /**
+   * As {@link itemTally}, for what the customer hands over across the counter. A card slip or a wire
+   * is money at a bank, not in the tray the tile stands for, so it is left out.
+   */
+  readonly tenderTally = computed(() => tally(this.tenders(), counterAsset));
+
+  /**
+   * What the row a typed weight or amount would replace holds, per valuable — the plain row
+   * {@link enterItem} lands on, or nothing.
+   *
+   * <p><b>Not the tally.</b> The badge counts every row of a valuable, but a typed amount replaces
+   * one: next to a lot of 12,30 g agreed at ₺20.000, a weight typed on the tile opens a new row. The
+   * amount box opens on, and is capped from, the row it will actually change — measured against the
+   * tally it opened on the lot's grams and let a new row claim what the lot already took.</p>
+   */
+  readonly itemEntryLines = computed(() => entryLines(this.items(), itemAsset));
+
+  readonly tenderEntryLines = computed(() => entryLines(this.tenders(), counterAsset));
 
   readonly itemsTotal = computed(() => sum(this.items().map(lineTotal)));
   // A tender settles the fiş at the figure the seller typed, on a card as much as on cash — the
@@ -485,6 +512,90 @@ export class SaleDraft {
     );
   }
 
+  /**
+   * A valuable the counter is handing over, entered from the palette.
+   *
+   * <p><b>A valuable already on the fiş grows its own line</b> — the first one priced per unit — and
+   * keeps the price it was agreed at: two taps are two çeyrek on one row, not two rows of one, and the
+   * board may have moved between the taps. A lot is passed over, because its price is the whole line
+   * and one more piece on it would change nothing the customer pays.</p>
+   *
+   * <p><b>A new line opens at `price`</b>, the board's figure for one unit. With none — the feed is
+   * down, or nothing quotes this valuable — nothing is added at zero: the answer is `needsPrice`, and
+   * the screen asks the seller for one.</p>
+   *
+   * <p>The fiş kind is asked first, so a silver bar on a gold fiş is refused before anyone is asked to
+   * price it.</p>
+   */
+  enterItem(entry: ValuableEntry, price: number | null, label: string): EntryOutcome {
+    const index = plainLineOf(this.items(), itemAsset, entry.ref);
+
+    if (index !== -1) {
+      this.updateItem(index, grown(this.items()[index], entry));
+      return 'entered';
+    }
+
+    if (!this.admits(kindOfValuable(entry.ref.kind))) return 'wrongKind';
+    if (price === null) return 'needsPrice';
+
+    this.addItem({
+      productId: null,
+      ...entry.ref,
+      quantity: entry.quantity,
+      basis: 'PerUnit',
+      price,
+      labelPrice: null,
+      productKind: null,
+      description: null,
+      label,
+    });
+
+    return 'entered';
+  }
+
+  /**
+   * As {@link enterItem}, for what the customer hands over — booked under the tender of its own
+   * substance, and never onto a card slip or a wire: those are money too, but each has a line on the
+   * bank's statement that counter cash must not be added to.
+   */
+  enterTender(entry: ValuableEntry, price: number | null, label: string): EntryOutcome {
+    const index = plainLineOf(this.tenders(), (line) => counterAsset(line), entry.ref);
+
+    if (index !== -1) {
+      this.updateTender(index, grown(this.tenders()[index], entry));
+      return 'entered';
+    }
+
+    if (!this.admits(kindOfValuable(entry.ref.kind))) return 'wrongKind';
+    if (price === null) return 'needsPrice';
+
+    this.addTender({
+      tenderKind: substanceTender(entry.ref.kind),
+      ...entry.ref,
+      quantity: entry.quantity,
+      basis: 'PerUnit',
+      price,
+      card: null,
+      settlementVaultId: null,
+      bankAccountLabel: null,
+      description: null,
+      label,
+    });
+
+    return 'entered';
+  }
+
+  /** One piece more or less on a counted row — never below one; taking it away is removing it. */
+  stepItem(index: number, delta: 1 | -1): void {
+    const line = this.items()[index];
+    if (line) this.updateItem(index, stepped(line, delta));
+  }
+
+  stepTender(index: number, delta: 1 | -1): void {
+    const line = this.tenders()[index];
+    if (line) this.updateTender(index, stepped(line, delta));
+  }
+
   /** True when this exact product is already in the basket — one row is one physical piece. */
   hasProduct(productId: number): boolean {
     return this.items().some((line) => line.productId === productId);
@@ -509,6 +620,99 @@ interface NetPair {
 /** Every index whose row answers the predicate. */
 function indicesOf<T>(lines: readonly T[], matches: (line: T) => boolean): number[] {
   return lines.flatMap((line, index) => (matches(line) ? [index] : []));
+}
+
+/**
+ * What a palette entry did to the basket: it went in, it needs a price the board could not give, or it
+ * belongs on a fiş of another kind. The basket owns the rule; the screen owns the words.
+ */
+export type EntryOutcome = 'entered' | 'needsPrice' | 'wrongKind';
+
+/** The row a palette entry lands on — the first of this valuable priced per unit — or -1. */
+function plainLineOf<T extends { basis: PriceBasis }>(
+  lines: readonly T[],
+  assetOf: (line: T) => ValuableRef | null,
+  ref: ValuableRef,
+): number {
+  return lines.findIndex((line) => {
+    const asset = assetOf(line);
+
+    return asset !== null && line.basis === 'PerUnit' && isSameValuable(asset, ref);
+  });
+}
+
+/** How much of each valuable a list of rows holds, summed across rows. */
+function tally<T extends { quantity: number }>(
+  lines: readonly T[],
+  assetOf: (line: T) => ValuableRef | null,
+): ValuableStock {
+  return {
+    quantityOf: (ref) =>
+      round(
+        lines.reduce((total, line) => {
+          const asset = assetOf(line);
+
+          return asset !== null && isSameValuable(asset, ref) ? total + line.quantity : total;
+        }, 0),
+      ),
+  };
+}
+
+/** The quantity of the row a palette entry lands on, per valuable — zero where there is none. */
+function entryLines<T extends { quantity: number; basis: PriceBasis }>(
+  lines: readonly T[],
+  assetOf: (line: T) => ValuableRef | null,
+): ValuableStock {
+  return {
+    quantityOf: (ref) => {
+      const index = plainLineOf(lines, assetOf, ref);
+
+      return index === -1 ? 0 : lines[index].quantity;
+    },
+  };
+}
+
+/** What a takings row holds over the counter, or null for a rail — its money is at a bank. */
+function counterAsset(line: DraftTender): ValuableRef | null {
+  return settlesAtABank(line.tenderKind) ? null : tenderAsset(line);
+}
+
+/** A tap adds to the line; a typed weight or amount is the line. */
+function grown<T extends { quantity: number }>(line: T, entry: ValuableEntry): T {
+  return {
+    ...line,
+    quantity: entry.replace ? entry.quantity : round(line.quantity + entry.quantity),
+  };
+}
+
+function stepped<T extends { quantity: number }>(line: T, delta: 1 | -1): T {
+  return { ...line, quantity: Math.max(1, line.quantity + delta) };
+}
+
+/**
+ * The tender a substance is taken under. The inverse of {@link TENDER_SUBSTANCE} on the five
+ * substances, and a total record for its reason: a kind added to the enum cannot build until someone
+ * says what the counter takes it as.
+ */
+const SUBSTANCE_TENDER: Record<ValuableKind, TenderKind> = {
+  ScrapGold: 'ScrapGold',
+  GoldCoin: 'GoldCoin',
+  GoldBar: 'GoldBar',
+  SilverBar: 'SilverBar',
+  Cash: 'Cash',
+};
+
+/** The tender a substance is taken under — see {@link SUBSTANCE_TENDER}. */
+export function substanceTender(kind: ValuableKind): TenderKind {
+  return SUBSTANCE_TENDER[kind];
+}
+
+/**
+ * The substance a tender button opens a tray of, or null for a payment rail — a card or a wire is
+ * money at a bank, asked in its own dialog.
+ */
+export function trayKindOf(kind: TenderKind): ValuableKind | null {
+  return settlesAtABank(kind) ? null : tenderValuableKind(kind);
 }
 
 /**

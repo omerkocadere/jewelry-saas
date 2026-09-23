@@ -1,12 +1,12 @@
-<!-- `w-full sm:w-auto` matches what `PageHeader` does with its actions row: full width under the
-     title on a phone, back on the title's own row from `sm`. Never icon-only — "kasada ne var" is not
-     a gesture anyone would guess from a box icon, and the header has room for the words. -->
+<!-- On the title's own row at every width — the POS header does not stack — so the counter keeps
+     that row for the tray. Never icon-only — "kasada ne var" is not a gesture anyone would guess from
+     a box icon, and the row has room for the words. -->
 <button
   pButton
   type="button"
   severity="secondary"
   [outlined]="true"
-  class="w-full shrink-0 sm:w-auto"
+  class="shrink-0"
   (click)="visible.set(true)"
 >
   <i class="pi pi-inbox" aria-hidden="true"></i>

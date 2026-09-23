@@ -1,5 +1,10 @@
 import type { ValuableKind, VaultSummaryDto } from '@core/api/models';
-import { isSameValuable, type ValuableRef, type ValuableStock } from '@shared/valuables/valuable';
+import {
+  holdingsOf,
+  isSameValuable,
+  type ValuableRef,
+  type ValuableStock,
+} from '@shared/valuables/valuable';
 import { round, type DraftItem } from './sale-draft';
 
 /**
@@ -21,8 +26,10 @@ export function vaultStock(
   vault: VaultSummaryDto | null,
   basket: readonly DraftItem[],
 ): ValuableStock {
+  const held = holdingsOf(vault);
+
   return {
-    quantityOf: (ref) => round(onHand(vault, ref) - promised(basket, ref)),
+    quantityOf: (ref) => round(held.quantityOf(ref) - promised(basket, ref)),
   };
 }
 
@@ -49,11 +56,6 @@ export function kindsInStock(
   }
 
   return kinds;
-}
-
-/** What the drawer's own balance says, before the basket is counted against it. */
-function onHand(vault: VaultSummaryDto | null, ref: ValuableRef): number {
-  return vault?.holdings.find((row) => isSameValuable(row.asset, ref))?.quantity ?? 0;
 }
 
 /** How much of this valuable the basket has already spoken for. */

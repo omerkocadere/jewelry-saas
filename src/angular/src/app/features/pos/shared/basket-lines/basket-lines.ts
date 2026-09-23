@@ -1,6 +1,17 @@
-import { Component, input, output } from '@angular/core';
+import {
+  afterRenderEffect,
+  Component,
+  ElementRef,
+  inject,
+  input,
+  linkedSignal,
+  output,
+  untracked,
+} from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
 import { injectT } from '@core/i18n';
 import { ButtonDirective } from 'primeng/button';
+import { changedRows } from './basket-rows';
 
 /**
  * One basket row, with every decision already made.
@@ -13,7 +24,7 @@ export interface BasketRow {
   /** Position in its basket — what "remove this row" means. */
   readonly index: number;
   readonly label: string;
-  /** The substance under a tender's instrument — "Kart · Türk Lirası". Null on a sell-side row. */
+  /** Where a card or a wire went — "Kart · Kuveyt Türk POS". Null on every other row. */
   readonly sublabel: string | null;
   /**
    * In the unit the row is counted in: "3 adet", "14,20 gr", "$100,00".
@@ -53,6 +64,29 @@ export interface BasketRow {
    * reopen the row to read it back.</p>
    */
   readonly instalments: string | null;
+  /**
+   * The −/+ beside a row counted in pieces and priced per piece — a çeyrek line — or null on every
+   * other row. A weight is typed, not counted; a lot's price is the whole line, so one more piece on it
+   * would change nothing the customer pays; a scanned piece is one piece.
+   *
+   * <p>`canIncrease` is the drawer's say on the giving side — the last çeyrek cannot be promised
+   * twice — and always true on the taking side. `canDecrease` stops at one: taking a row to nothing is
+   * the cross beside it, which says so.</p>
+   */
+  readonly step: { readonly canIncrease: boolean; readonly canDecrease: boolean } | null;
+}
+
+/** A −/+ pressed on a row, by the row's index in its own basket. */
+export interface BasketStep {
+  readonly index: number;
+  readonly delta: 1 | -1;
+}
+
+/** The rows the last change entered, and which change that was — see {@link BasketLines.lit}. */
+interface Lit {
+  readonly rows: readonly number[];
+  /** Moves on every change, so a row lit twice running lights up twice. */
+  readonly seq: number;
 }
 
 /**
@@ -69,11 +103,39 @@ export interface BasketRow {
  */
 @Component({
   selector: 'app-basket-lines',
-  imports: [ButtonDirective],
+  imports: [ButtonDirective, NgTemplateOutlet],
   templateUrl: './basket-lines.html',
+  styles: `
+    /* Held for a beat, then let go: long enough to find among ten lines, gone before the next tap. */
+    @keyframes basket-line-lit {
+      0%,
+      35% {
+        opacity: 1;
+      }
+      100% {
+        opacity: 0;
+      }
+    }
+
+    .basket-line-lit {
+      opacity: 0;
+      animation: basket-line-lit 1.8s ease-out;
+    }
+  `,
 })
 export class BasketLines {
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+
   readonly rows = input.required<readonly BasketRow[]>();
+
+  /**
+   * Whether the line a change lit is scrolled into view.
+   *
+   * <p>Only where the list scrolls inside its own panel — the fiş beside the trays on a desk. Where
+   * the lines sit in the page under a tray, bringing one into view scrolls the page, and the tiles the
+   * thumb is still tapping slide out from under it: the next tap lands on the coin above.</p>
+   */
+  readonly reveal = input(false);
 
   /** The row's index in its own basket — what the caller removes. */
   readonly removed = output<number>();
@@ -88,5 +150,39 @@ export class BasketLines {
    */
   readonly edited = output<number>();
 
+  /** One piece more or less on a row that carries a stepper — see {@link BasketRow.step}. */
+  readonly stepped = output<BasketStep>();
+
   protected readonly t = injectT();
+
+  /**
+   * The rows the last change entered — {@link changedRows} over this change and the one before.
+   *
+   * <p>A linked signal for the one thing a computed cannot give: the previous rows. Nothing writes
+   * to it.</p>
+   */
+  protected readonly lit = linkedSignal<readonly BasketRow[], Lit>({
+    source: this.rows,
+    computation: (rows, previous) => ({
+      rows: changedRows(previous?.source ?? null, rows),
+      seq: (previous?.value.seq ?? 0) + 1,
+    }),
+  });
+
+  constructor() {
+    // A write: it moves the panel's scroll position. The last lit row, because an append is always
+    // the last one and a change that lit several is one the seller is watching anyway. `nearest`
+    // leaves a line already on screen where it is, and the scroll's own easing is the container's
+    // `scroll-behavior`, which is where reduced motion is honoured.
+    afterRenderEffect({
+      write: () => {
+        const { rows } = this.lit();
+        if (rows.length === 0 || !untracked(this.reveal)) return;
+
+        this.host.nativeElement
+          .querySelector(`[data-row="${rows[rows.length - 1]}"]`)
+          ?.scrollIntoView({ block: 'nearest' });
+      },
+    });
+  }
 }

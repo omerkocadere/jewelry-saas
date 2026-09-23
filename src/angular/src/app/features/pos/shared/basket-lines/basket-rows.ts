@@ -1,17 +1,20 @@
-import type { DisplayCurrency, SettlementUnit, ValuableKind } from '@core/api/models';
+import type { DisplayCurrency, PriceBasis, SettlementUnit, ValuableKind } from '@core/api/models';
 import type { TranslateFn } from '@core/i18n';
 import { formatMoney } from '@shared/money';
 import {
+  isCountedInPieces,
   isPricedAtPar,
   quantitySuffixKey,
   ValuableNamer,
   type ValuableRef,
+  type ValuableStock,
 } from '@shared/valuables/valuable';
 import {
   cardSettlement,
   itemAsset,
   pricingOf,
   monthlyInstalmentOf,
+  settlesAtABank,
   tenderAsset,
   tenderValuableKind,
   type CardSettlement,
@@ -34,6 +37,22 @@ export interface BasketRowContext {
   readonly locale: string;
   readonly namer: ValuableNamer;
   readonly t: TranslateFn;
+  /**
+   * What the drawer can still give once the basket is counted — the giving side's cap on "+". The
+   * taking side ignores it: what a drawer receives is never bounded by what it holds.
+   */
+  readonly stock: ValuableStock;
+}
+
+/** The stepper a row counted and priced per piece gets — see {@link BasketRow.step}. */
+function stepOf(
+  asset: ValuableRef | null,
+  line: { quantity: number; basis: PriceBasis },
+  canIncrease: (asset: ValuableRef) => boolean,
+): BasketRow['step'] {
+  if (asset === null || !isCountedInPieces(asset.kind) || line.basis !== 'PerUnit') return null;
+
+  return { canIncrease: canIncrease(asset), canDecrease: line.quantity > 1 };
 }
 
 /**
@@ -62,6 +81,7 @@ export function toItemRows(lines: readonly DraftItem[], context: BasketRowContex
       total: money(pricing.amount, context),
       instalments: null,
       cardNote: null,
+      step: stepOf(asset, line, (held) => context.stock.quantityOf(held) >= 1),
     };
   });
 }
@@ -82,11 +102,15 @@ export function toTenderRows(
       line.card?.bearer ?? null,
     );
 
+    // A rail by its instrument, then where it went: "Kart · Kuveyt Türk POS". Metal and counter cash
+    // by what they are and nothing more — "Sarrafiye · Eski Tam" and "Gram Altın · 14K Gram Altın"
+    // said the kind twice, and on a phone the half that got truncated was the coin.
+    const rail = settlesAtABank(line.tenderKind);
+
     return {
       index,
-      // The instrument, then where it went: "Kart · Kuveyt Türk POS".
-      label: context.t(`sale.tenderKind.${line.tenderKind}`),
-      sublabel: line.bankAccountLabel ?? line.label,
+      label: rail ? context.t(`sale.tenderKind.${line.tenderKind}`) : line.label,
+      sublabel: rail ? (line.bankAccountLabel ?? line.label) : null,
       quantity: quantityOf(tenderAsset(line), line, context),
       rate: rateOf(pricing.unitPrice, tenderValuableKind(line.tenderKind), line.currency, context),
       // What this line settles of the fiş: the figure the seller typed, on a card as much as on
@@ -94,8 +118,80 @@ export function toTenderRows(
       total: money(pricing.amount, context),
       instalments: instalmentNote(line, settlement?.charged ?? pricing.amount, context),
       cardNote: cardNote(settlement, pricing.amount, context),
+      step: rail ? null : stepOf(tenderAsset(line), line, () => true),
     };
   });
+}
+
+/**
+ * The rows the last change entered — appended, or grown in place — by index.
+ *
+ * <p>What a basket lights up, so the line a tap landed on is found at a glance among ten. Compared
+ * on what the row says, not on the objects: every change rebuilds every row.</p>
+ *
+ * <p><b>Nothing on a removal.</b> The rows after a removed one move up an index and so differ from
+ * whatever sat there before; lighting them would point at lines nobody touched. Nothing on the first
+ * paint either — a basket that is already there was not just entered. And the stepper is left out
+ * of the comparison: a "+" greying because the drawer ran dry is not this row changing.</p>
+ */
+export function changedRows(
+  previous: readonly BasketRow[] | null,
+  next: readonly BasketRow[],
+): number[] {
+  if (previous === null || next.length < previous.length) return [];
+
+  return next
+    .filter((row, i) => previous[i] === undefined || says(row) !== says(previous[i]))
+    .map((row) => row.index);
+}
+
+/** Both baskets' rows, as one screen draws them. */
+export interface BasketRows {
+  readonly items: readonly BasketRow[];
+  readonly tenders: readonly BasketRow[];
+}
+
+/** A row named as just entered, and which change named it — so the same row named twice shows twice. */
+export interface Entered {
+  readonly row: BasketRow;
+  readonly seq: number;
+}
+
+/**
+ * The row the last change landed on, in either basket — what a phone confirms above its bar, where
+ * the line itself is under a tray and out of view.
+ *
+ * <p>{@link changedRows}' reading of "entered". A change that entered nothing — a removal, or rows
+ * rebuilt the same — keeps the last one as it was, the same object, so a confirmation already on
+ * screen is not started over.</p>
+ */
+export function lastEntered(
+  previous: BasketRows | null,
+  next: BasketRows,
+  last: Entered | null,
+): Entered | null {
+  const row =
+    lastOf(changedRows(previous?.items ?? null, next.items), next.items) ??
+    lastOf(changedRows(previous?.tenders ?? null, next.tenders), next.tenders);
+
+  return row === null ? last : { row, seq: (last?.seq ?? 0) + 1 };
+}
+
+function lastOf(indexes: readonly number[], rows: readonly BasketRow[]): BasketRow | null {
+  return indexes.length === 0 ? null : rows[indexes[indexes.length - 1]];
+}
+
+/** Everything a row prints, as one comparable value. */
+function says(row: BasketRow): string {
+  return [
+    row.label,
+    row.sublabel,
+    row.quantity,
+    row.rate,
+    row.total,
+    row.cardNote,
+    row.instalments,
+  ].join('\u0000');
 }
 
 /**

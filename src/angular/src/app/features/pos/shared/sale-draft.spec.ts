@@ -5,7 +5,7 @@ import {
   type VaultSummaryDto,
 } from '@core/api/models';
 import { signal } from '@angular/core';
-import { kindIcon } from '@shared/valuables/valuable';
+import { kindIcon, type ValuableRef } from '@shared/valuables/valuable';
 import { describe, expect, it } from 'vitest';
 import {
   cardSettlement,
@@ -1231,5 +1231,201 @@ describe('SaleDraft kinds', () => {
     basket.reset();
 
     expect(basket.residualInMetal()).toBe(false);
+  });
+});
+
+/**
+ * A valuable entered from the palette. A tile tapped again is the same line growing, not a second
+ * row — and the line keeps the price it was agreed at, because the board may have moved since.
+ */
+describe('SaleDraft palette entries', () => {
+  const draft = () => new SaleDraft(signal<DisplayCurrency>('TRY').asReadonly(), () => []);
+
+  const ceyrek = { kind: 'GoldCoin', currency: null, purity: null, goldCoinId: 3 } as const;
+  const bar22 = { kind: 'GoldBar', currency: null, purity: '22K', goldCoinId: null } as const;
+  const silver = { kind: 'SilverBar', currency: null, purity: '999', goldCoinId: null } as const;
+  const lira = { kind: 'Cash', currency: 'TRY', purity: null, goldCoinId: null } as const;
+
+  const tap = (ref: ValuableRef) => ({ ref, quantity: 1, replace: false });
+  const typed = (ref: ValuableRef, quantity: number) => ({ ref, quantity, replace: true });
+
+  it('opens a new line at the price on the board', () => {
+    const basket = draft();
+
+    expect(basket.enterItem(tap(ceyrek), 11_250, 'Yeni Çeyrek')).toBe('entered');
+    expect(basket.items()).toEqual([
+      expect.objectContaining({
+        productId: null,
+        ...ceyrek,
+        quantity: 1,
+        basis: 'PerUnit',
+        price: 11_250,
+        label: 'Yeni Çeyrek',
+      }),
+    ]);
+  });
+
+  it('grows the line on the next tap and keeps the price it was agreed at', () => {
+    const basket = draft();
+    basket.enterItem(tap(ceyrek), 11_250, 'Yeni Çeyrek');
+
+    // The board moved between the two taps; the çeyrek already on the fiş did not.
+    basket.enterItem(tap(ceyrek), 11_400, 'Yeni Çeyrek');
+
+    expect(basket.items()).toHaveLength(1);
+    expect(basket.items()[0]).toMatchObject({ quantity: 2, price: 11_250 });
+  });
+
+  it('makes a weighed line exactly what was typed', () => {
+    const basket = draft();
+    basket.enterItem(typed(bar22, 3), 6_400, '22K Gram Altın');
+
+    basket.enterItem(typed(bar22, 5), 6_400, '22K Gram Altın');
+
+    expect(basket.items()).toHaveLength(1);
+    expect(basket.items()[0].quantity).toBe(5);
+  });
+
+  it('passes over a lot, whose price is the whole line, and opens a line per piece', () => {
+    const basket = draft();
+    basket.enterItem(tap(ceyrek), 11_250, 'Yeni Çeyrek');
+    basket.updateItem(0, { ...basket.items()[0], quantity: 3, basis: 'Lot', price: 33_000 });
+
+    basket.enterItem(tap(ceyrek), 11_250, 'Yeni Çeyrek');
+
+    expect(basket.items().map((line) => [line.basis, line.quantity])).toEqual([
+      ['Lot', 3],
+      ['PerUnit', 1],
+    ]);
+  });
+
+  it('asks for a price rather than adding a new line at nothing', () => {
+    const basket = draft();
+
+    expect(basket.enterItem(tap(ceyrek), null, 'Yeni Çeyrek')).toBe('needsPrice');
+    expect(basket.items()).toEqual([]);
+  });
+
+  it('still grows a line it already has when the board has gone quiet', () => {
+    const basket = draft();
+    basket.enterItem(tap(ceyrek), 11_250, 'Yeni Çeyrek');
+
+    expect(basket.enterItem(tap(ceyrek), null, 'Yeni Çeyrek')).toBe('entered');
+    expect(basket.items()[0].quantity).toBe(2);
+  });
+
+  it('refuses a valuable of another fiş kind before asking for any price', () => {
+    const basket = draft();
+    basket.enterItem(tap(ceyrek), 11_250, 'Yeni Çeyrek');
+
+    expect(basket.enterItem(typed(silver, 10), null, '999 Gümüş Külçe')).toBe('wrongKind');
+    expect(basket.items()).toHaveLength(1);
+  });
+
+  it('takes counter cash as cash — never onto a card slip in the same money', () => {
+    const basket = draft();
+    basket.addTender({
+      tenderKind: 'CreditCard',
+      ...lira,
+      quantity: 1_000,
+      basis: 'PerUnit',
+      price: 1,
+      card: null,
+      settlementVaultId: 4,
+      bankAccountLabel: 'Garanti',
+      description: null,
+      label: 'TL',
+    });
+
+    basket.enterTender(typed(lira, 500), 1, 'TL');
+
+    expect(basket.tenders().map((line) => [line.tenderKind, line.quantity])).toEqual([
+      ['CreditCard', 1_000],
+      ['Cash', 500],
+    ]);
+  });
+
+  it('books a taken valuable under the tender of its own substance', () => {
+    const basket = draft();
+
+    basket.enterTender(typed(bar22, 10), 6_200, '22K Gram Altın');
+
+    expect(basket.tenders()[0]).toMatchObject({ tenderKind: 'GoldBar', ...bar22, price: 6_200 });
+  });
+
+  it('steps a counted line by one, and never below one', () => {
+    const basket = draft();
+    basket.enterItem(tap(ceyrek), 11_250, 'Yeni Çeyrek');
+
+    basket.stepItem(0, 1);
+    expect(basket.items()[0].quantity).toBe(2);
+
+    basket.stepItem(0, -1);
+    basket.stepItem(0, -1);
+    expect(basket.items()[0].quantity).toBe(1);
+  });
+
+  it('names the row a typed amount replaces — a lot beside it is not that row', () => {
+    // 12,30 g of hurda agreed as a lot of ₺20.000: a weight typed on the tile opens a new row, so the
+    // box must start empty and be capped for a new row, not for the lot it will not touch.
+    const basket = draft();
+    const scrap22 = { kind: 'ScrapGold', currency: null, purity: '22K', goldCoinId: null } as const;
+    basket.enterTender(typed(scrap22, 12.3), 5_900, '22K Hurda Altın');
+    basket.updateTender(0, { ...basket.tenders()[0], basis: 'Lot', price: 20_000 });
+
+    expect(basket.tenderTally().quantityOf(scrap22)).toBe(12.3);
+    expect(basket.tenderEntryLines().quantityOf(scrap22)).toBe(0);
+
+    basket.enterTender(typed(scrap22, 3.1), 5_900, '22K Hurda Altın');
+
+    expect(basket.tenderEntryLines().quantityOf(scrap22)).toBe(3.1);
+  });
+
+  it('names the plain row on the giving side the same way', () => {
+    const basket = draft();
+    basket.enterItem(tap(ceyrek), 11_250, 'Yeni Çeyrek');
+    basket.enterItem(tap(ceyrek), 11_250, 'Yeni Çeyrek');
+
+    expect(basket.itemEntryLines().quantityOf(ceyrek)).toBe(2);
+    expect(basket.itemEntryLines().quantityOf(bar22)).toBe(0);
+  });
+
+  it('tallies each valuable across its rows, for the badges on the tray', () => {
+    const basket = draft();
+    basket.enterItem(tap(ceyrek), 11_250, 'Yeni Çeyrek');
+    basket.enterItem(tap(ceyrek), 11_250, 'Yeni Çeyrek');
+    basket.updateItem(0, { ...basket.items()[0], basis: 'Lot', price: 22_000 });
+    basket.enterItem(tap(ceyrek), 11_250, 'Yeni Çeyrek');
+
+    expect(basket.itemTally().quantityOf(ceyrek)).toBe(3);
+    expect(basket.itemTally().quantityOf(bar22)).toBe(0);
+  });
+
+  it('tallies taken cash without the card slips in the same money', () => {
+    const basket = draft();
+    basket.addTender({
+      tenderKind: 'BankTransfer',
+      ...lira,
+      quantity: 2_000,
+      basis: 'PerUnit',
+      price: 1,
+      card: null,
+      settlementVaultId: 4,
+      bankAccountLabel: 'Garanti',
+      description: null,
+      label: 'TL',
+    });
+    basket.enterTender(typed(lira, 500), 1, 'TL');
+
+    expect(basket.tenderTally().quantityOf(lira)).toBe(500);
+  });
+
+  it('steps a taken line the same way', () => {
+    const basket = draft();
+    basket.enterTender(tap(ceyrek), 10_900, 'Yeni Çeyrek');
+
+    basket.stepTender(0, 1);
+
+    expect(basket.tenders()[0].quantity).toBe(2);
   });
 });

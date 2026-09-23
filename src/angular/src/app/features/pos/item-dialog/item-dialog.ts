@@ -11,6 +11,7 @@ import {
   needsCoin,
   ValuableNamer,
   valuableRefOf,
+  type ValuableEntry,
   type ValuableRef,
   type ValuableStock,
 } from '@shared/valuables/valuable';
@@ -21,7 +22,12 @@ import { injectValuableQuote } from '../shared/valuable-quote';
 
 /**
  * One unbarcoded line of what the till is handing out — a coin out of the drawer, a gram of
- * bullion, or notes given as change. Adds one, or corrects one already in the basket.
+ * bullion, or notes given as change — asked in full: which one, how much, and at what price.
+ *
+ * <p><b>Not how a line is added any more.</b> A line goes in from the tray under the kind buttons,
+ * at the board's price, with no dialog. This is where the price is argued: a row in the basket
+ * reopens here to be negotiated, and a tile nothing quotes arrives here through {@link start} so the
+ * seller can type the price the board could not give.</p>
  *
  * <p>Barcoded stock does not come through here: it is scanned straight into the basket on the POS
  * screen, which is how a jeweler actually works — a dialog would put two taps between the scanner
@@ -57,6 +63,16 @@ export class ItemDialog {
    * behind.</p>
    */
   readonly editing = input<DraftItem | null>(null);
+
+  /**
+   * The valuable a new line opens on, and how much of it — a tile the seller tapped while nothing
+   * quoted it.
+   *
+   * <p>The tray adds a line at once when the board has its price. When it has none — the feed is down,
+   * or nothing quotes that coin — the line cannot be added at zero, so it arrives here already naming
+   * the çeyrek and the count, and the seller types only the price.</p>
+   */
+  readonly start = input<ValuableEntry | null>(null);
 
   /**
    * What to put in the quantity box when a *new* money line opens — the amount still outstanding.
@@ -97,8 +113,13 @@ export class ItemDialog {
     // Re-seeded on all three, not only on open: pressing a different kind while the dialog is up has
     // to reset the karat and the price, or a scrap line silently becomes a coin line at scrap's
     // price — and moving to another row has to bring that row's own numbers with it.
-    source: () => ({ visible: this.visible(), kind: this.kind(), editing: this.editing() }),
-    computation: ({ editing }) => {
+    source: () => ({
+      visible: this.visible(),
+      kind: this.kind(),
+      editing: this.editing(),
+      start: this.start(),
+    }),
+    computation: ({ editing, start }) => {
       if (editing !== null) {
         return {
           currency: editing.currency ?? ('TRY' as SettlementUnit),
@@ -116,13 +137,15 @@ export class ItemDialog {
       // amount was never offered, the residual never pre-filled, and the seller retyped a figure
       // already on the screen. `DisplayCurrency` is a subset of `SettlementUnit`, so the document's
       // answer is always a valid one here.
-      const currency: SettlementUnit = this.currency();
+      const currency: SettlementUnit = start?.ref.currency ?? this.currency();
 
       return {
         currency,
-        purity: defaultPurity(this.kind()),
-        goldCoinId: null as number | null,
-        quantity: seededQuantity(this.kind(), currency, this.currency(), this.suggestedQuantity),
+        purity: start?.ref.purity ?? defaultPurity(this.kind()),
+        goldCoinId: start?.ref.goldCoinId ?? null,
+        quantity:
+          start?.quantity ??
+          seededQuantity(this.kind(), currency, this.currency(), this.suggestedQuantity),
         basis: 'PerUnit' as PriceBasis,
         price: null as number | null,
         description: '',

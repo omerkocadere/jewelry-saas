@@ -94,12 +94,13 @@ A bar still exists only at 24K, 22K, 14K and 999 (`KaratFineness.GoldBarKarats`/
 [The Karat Mirror Problem](#the-karat-mirror-problem)); the bar feed symbols are still written and read
 by other screens, just never to price a valuable.
 
-On screen a karat never outlives its kind. The drawer screens (movement, transfer, count line) pick a
-whole valuable from one list — `features/vaults/valuable-select`, whose value is the kind and its detail
-together (`ValuableKey`, e.g. `ScrapGold:22K`) — so there is no karat to carry over. The POS dialogs,
-where the kind is a button, seed the karat themselves on every open with `defaultPurity`: gold on
-**24K**, a silver bar on **999**. A carried-over karat is what once offered gram altın at 22K, and sterling at
-22K, which only failed at the backend after the weight and the price were typed.
+On screen a karat never outlives its kind, and is never guessed. Every screen that picks a valuable —
+both POS baskets and the drawer movement, transfer and count line — picks it from the palette
+(`shared/valuables/valuable-palette`): one tile per whole valuable, so 22K scrap and a 22K bar are two
+tiles and there is no karat to carry over or to default. The POS line dialogs open on the row's or the
+tile's own valuable; only with neither do they seed `defaultPurity` — gold on **24K**, a silver bar on
+**999**. A carried-over karat is what once offered gram altın at 22K, and sterling at 22K, which only
+failed at the backend after the weight and the price were typed.
 
 Scrap and bars share the rule: one reference gram rate, and the shop's own buying and selling milyem
 as the spread. Laying the market's bid/ask on top of that would charge the same spread twice.

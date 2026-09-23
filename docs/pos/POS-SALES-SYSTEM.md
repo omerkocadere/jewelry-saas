@@ -230,12 +230,26 @@ negotiated, and a feed being down must not stop a sale.
 The two baskets are the same list of substances read in two directions, so they share their
 vocabulary, their buttons and their pricing:
 
-- **One grid** (`KindButtons`) — the giving side offers `GIVEN_VALUABLE_KINDS`, the taking side every
-  `ValuableKind` plus the two payment rails (Kart, Havale) **after** them rather than sorted in among
-  them, so the substances the two sides share keep the same relative order.
+- **One grid, one tray** (`CounterTray`) — a kind button opens a tray of that kind's tiles under the
+  grid, and a tap adds the line: a coin per tap, a weight or an amount typed in the box a tile opens.
+  No dialog, and the basket stays on screen. The giving side offers `GIVEN_VALUABLE_KINDS`, the taking
+  side every `ValuableKind` plus the two payment rails (Kart, Havale) **after** them; a rail opens its
+  dialog instead of a tray. The drawer dialogs (movement, transfer, count line) use the same
+  `KindButtons` and palette, so a valuable is picked one way everywhere.
+- **The fiş follows the width, the tiles never move.** The trays only add; both baskets' lines are
+  always read together in the fiş. A phone shows one tray at a time behind a switch with the fiş under
+  it, and folds the settlement into a bar at the bottom; from `lg` both trays are on screen and the
+  fiş — both baskets' lines, the settlement, the button — is a column pinned beside them, one window
+  tall. Lines never go above a tray: each new one would push the tiles down under a thumb mid-tap. For
+  the same reason a changed line is scrolled into view only inside that column
+  (`BasketLines.reveal`), never by scrolling the page; a phone confirms it above its bar instead
+  (`lastEntered`).
+- **One mark per basket** (`BASKET_TONE`) — an arrow for which way the goods move and a decorative
+  `category` hue, the same on the tray, its section of the fiş and the phone's switch. Never red or
+  green: on this screen those are "Kalan"'s, where they say who owes whom.
 - **Hurda is taken, never given.** `GIVEN_VALUABLE_KINDS` is `VALUABLE_KINDS` less ScrapGold: a shop
   takes scrap in to melt it and does not hand it back over the counter, so that button could only ever
-  open a dialog nobody wanted. It still leaves a drawer — to a refinery or
+  open a tray nobody wanted. It still leaves a drawer — to a refinery or
   another branch — as a `Withdrawal` or a `TransferOut`, so nothing is trapped by the shorter list.
   This is the one place the two grids deliberately differ.
 - **One name per substance** (`kindLabelKey`) — a drawer of hurda gümüş cannot be called one thing on
@@ -246,9 +260,17 @@ vocabulary, their buttons and their pricing:
   different objects; keeping them identical without the tone is what made "Gram Altın" and "Gram
   Gümüş" the same picture. Both are `text-*` classes, so a screen that wants its own colour — the
   movements list paints icons muted — takes the shape and leaves the tone.
-- **One quote** (`injectValuableQuote`) — the request, the fifteen-second refresh, the par-money rule
-  and the fill-while-untouched effect. It was written twice and the copies had drifted: only the sell
-  dialog refreshed, so a tender left open was booked at the rate it opened on.
+- **One price board per side** (`GET /api/Valuations/board`, `injectPriceBoard`) — one unit of every
+  valuable a tile can show, through the same `IValuationService` door as the single quote, loaded with
+  the screen and refreshed every fifteen seconds while a tray is open. A failed board is said in the
+  tray with its retry and never toasted — a feed that stays down would toast every refresh. The line
+  dialogs keep the single quote (`injectValuableQuote`) with the same refresh.
+
+**A tap never adds a line at zero.** A tile the board has no price for (feed down, unquoted coin) opens
+the line dialog already naming that valuable and count (`start`), for the seller to price. A tile
+tapped again grows the first per-unit line of that valuable and **keeps the price it was agreed at**
+(`SaleDraft.enterItem` / `enterTender`); a `Lot` line is passed over, and counter cash never lands on a
+card or wire line. Prices are argued on the row — its pencil reopens the dialog.
 
 **A line carries one price and says which figure it is.** `PriceBasis` is `PerUnit` or `Lot`, and
 `LinePricing.Of` derives the other two figures; the client sends the basis and the one number the
@@ -265,21 +287,21 @@ The rule is stated twice — `Domain/Sales/LinePricing.cs` and `priceLine` in `s
 the basket prints its answer a second before the fiş writes its own. Both are pinned against the same
 figures, in `LinePricingTests` and `price-line.spec.ts`.
 
-What genuinely differs stays in the dialogs: the sell side bounds a line by what the drawer holds, the
+What genuinely differs between the sides: the sell side bounds a line by what the drawer holds, the
 buy side carries instalments, whose commission it is, and which account a wire landed in. **Money in
 the document's own currency shows no unit price at all** — a lira against a lira has no rate, the field
 could only ever read 1,00, and being editable it could book 100 lira of cash as 105. It has no basis
 either: there is nothing to choose between.
 
-**The sell side is gated three times, from one source.** `vaultStock(vault, basket)` answers "how much
-is left" for the kind buttons, the picker's coin and karat options and the `exceedsVaultStock`
-validator alike, so the three cannot disagree about the same drawer. It subtracts **what the basket has
+**The sell side is gated from one source.** `vaultStock(vault, basket)` answers "how much is left" for
+the kind buttons, the tray's tiles and amount box, a row's "+", and the dialog's `exceedsVaultStock`
+validator alike, so they cannot disagree about the same drawer. It subtracts **what the basket has
 already promised** from the balance — three çeyrek in the drawer with two in the basket leaves one, and
 checking the raw balance instead re-creates the refusal this exists to prevent.
 
 None of it is the authority: two sellers on one drawer still race, and `InsufficientQuantity` settles
-that. And **the buy side is never gated** — what a drawer receives is not bounded by what it holds,
-which is why `ValuablePicker`'s `stock` is optional and the tender dialog passes none.
+that. And **the buy side is never gated** — what a drawer receives is not bounded by what it holds, so
+the taking tray and the tender dialog are given no stock at all.
 
 ---
 
@@ -580,13 +602,14 @@ a second line for the same product is the same ring sold twice and is refused.
 | Card commission rates | `Domain/Banking/` |
 | Handlers | `Application/Sales/`, `Application/BankAccounts/` |
 | Drawer posting, shared with manual movements | `Application/Vaults/Common/VaultPosting.cs` |
-| Live price for a line | `Application/Valuables/ValueValuable/` |
+| Live price for a line; one unit of everything for the trays | `Application/Valuables/ValueValuable/`, `GetPriceBoard/` |
 | Endpoints | `Api/Endpoints/Sales.cs`, `BankAccounts.cs`, `Valuations.cs` |
 | POS screen, fiş list and detail | `src/angular/src/app/features/pos/` |
 | Basket state and its arithmetic | `features/pos/shared/sale-draft.ts` |
 | Live price, refresh and the par rule, shared by both dialogs | `features/pos/shared/valuable-quote.ts` |
 | Quantity + price fields, shared by both dialogs | `features/pos/shared/valuable-line-fields/` |
-| The kind buttons both baskets open from | `features/pos/shared/kind-buttons/` |
+| A basket's buttons, tray and price board | `features/pos/shared/counter-tray/`, `price-board.ts` |
+| Kind buttons, tiles and the amount box — shared with the drawer dialogs | `shared/valuables/kind-buttons/`, `valuable-palette/`, `valuable-quick-add/` |
 | What the drawer can still give out, and which kinds it still covers | `features/pos/shared/vault-stock.ts` |
 | "Kasada ne var" — the header trigger and the panel it opens | `features/pos/shared/vault-contents-drawer/` |
 
