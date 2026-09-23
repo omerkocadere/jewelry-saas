@@ -26,6 +26,7 @@ import {
   isCountedInPieces,
   isPricedAtPar,
   isSameValuable,
+  NO_STOCK,
   ValuableNamer,
   type ValuableEntry,
   type ValuablePrices,
@@ -33,8 +34,6 @@ import {
   type ValuableStock,
 } from '../valuable';
 import { ValuablePalette } from '../valuable-palette/valuable-palette';
-
-const NOTHING_ADDED: ValuableStock = { quantityOf: () => 0 };
 
 /**
  * The palette plus the one question a tap sometimes still needs: how much.
@@ -76,7 +75,7 @@ export class ValuableQuickAdd {
   readonly kind = input.required<ValuableKind>();
   /** What can still be given, on a screen that is spending — see {@link ValuablePalette.stock}. */
   readonly stock = input<ValuableStock | null>(null);
-  readonly added = input<ValuableStock>(NOTHING_ADDED);
+  readonly added = input<ValuableStock>(NO_STOCK);
 
   /**
    * What the line a typed amount replaces holds, where that is not the whole of {@link added}: the POS

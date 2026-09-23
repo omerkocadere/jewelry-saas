@@ -21,7 +21,7 @@ public class FineGramRatesTests
     private static FineGramRates Rates(decimal? feed, decimal? silverFeed = null) =>
         new(new StubExchangeRateService(feed, silverGramRate: silverFeed));
 
-    private static Task<ResolvedFineRate?> GoldAsync(FineGramRates rates, DisplayCurrency currency) =>
+    private static Task<FineRate?> GoldAsync(FineGramRates rates, DisplayCurrency currency) =>
         rates.ForAsync(FineMetal.Gold, currency, default);
 
     [Fact]
@@ -33,8 +33,8 @@ public class FineGramRatesTests
         var resolved = await GoldAsync(rates, DisplayCurrency.TRY);
 
         // A typed number overruling a live feed is the door this design refuses to leave open.
-        Assert.Equal(7_050m, resolved!.Value.Price);
-        Assert.Equal(PureGoldRateSource.Feed, resolved.Value.Source);
+        Assert.Equal(7_050m, resolved!.Price);
+        Assert.Equal(PureGoldRateSource.Feed, resolved!.Source);
     }
 
     [Fact]
@@ -45,8 +45,8 @@ public class FineGramRatesTests
 
         var resolved = await GoldAsync(rates, DisplayCurrency.TRY);
 
-        Assert.Equal(7_100m, resolved!.Value.Price);
-        Assert.Equal(PureGoldRateSource.Entered, resolved.Value.Source);
+        Assert.Equal(7_100m, resolved!.Price);
+        Assert.Equal(PureGoldRateSource.Entered, resolved!.Source);
     }
 
     [Fact]
@@ -83,8 +83,8 @@ public class FineGramRatesTests
 
         var resolved = await rates.ForAsync(FineMetal.Silver, DisplayCurrency.TRY, default);
 
-        Assert.Equal(60m, resolved!.Value.Price);
-        Assert.Equal(PureGoldRateSource.Feed, resolved.Value.Source);
+        Assert.Equal(60m, resolved!.Price);
+        Assert.Equal(PureGoldRateSource.Feed, resolved!.Source);
     }
 
     /// <summary>
@@ -109,12 +109,12 @@ public class FineGramRatesTests
     public async Task AFedRateCarriesItsMoment_ATypedOneDoesNot()
     {
         var fed = await GoldAsync(Rates(feed: 7_050m), DisplayCurrency.TRY);
-        Assert.Equal(StubExchangeRateService.QuotedAt, fed!.Value.AsOf);
+        Assert.Equal(StubExchangeRateService.QuotedAt, fed!.AsOf);
 
         var typed = Rates(feed: null);
         typed.Declare(DisplayCurrency.TRY, 7_100m);
 
-        Assert.Null((await GoldAsync(typed, DisplayCurrency.TRY))!.Value.AsOf);
+        Assert.Null((await GoldAsync(typed, DisplayCurrency.TRY))!.AsOf);
     }
 
     /// <summary>
@@ -148,7 +148,7 @@ public class FineGramRatesTests
 
         rates.Declare(DisplayCurrency.TRY, 7_100m);
 
-        Assert.Equal(7_100m, (await GoldAsync(rates, DisplayCurrency.TRY))!.Value.Price);
+        Assert.Equal(7_100m, (await GoldAsync(rates, DisplayCurrency.TRY))!.Price);
     }
 
     [Fact]
@@ -159,7 +159,7 @@ public class FineGramRatesTests
 
         rates.Declare(DisplayCurrency.USD, 205m);
 
-        Assert.Equal(205m, (await GoldAsync(rates, DisplayCurrency.USD))!.Value.Price);
+        Assert.Equal(205m, (await GoldAsync(rates, DisplayCurrency.USD))!.Price);
     }
 
     [Fact]

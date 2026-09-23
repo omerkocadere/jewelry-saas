@@ -182,21 +182,24 @@ public class Vault : FullAuditableEntity<int>, ITenantEntity
     }
 
     /// <summary>Moves a drawer to another store.</summary>
-    /// <exception cref="InvalidOperationException">
-    /// This is a bank account, which stands in no store; or it is a store's own kasa, which belongs to
-    /// the store it was opened with.
-    /// </exception>
-    public void MoveTo(int storeId)
+    /// <returns>
+    /// <see cref="VaultErrors.NotADrawer"/> for a bank account, which stands in no store;
+    /// <see cref="VaultErrors.StoreDefaultStaysInItsStore"/> for a store's own kasa, which belongs to the
+    /// store it was opened with — moving it would leave that store with none for the counter to start on
+    /// and give the other two. Nothing changes on a refusal.
+    /// </returns>
+    public Result MoveTo(int storeId)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(storeId);
 
         if (Kind is not VaultKind.Drawer)
-            throw new InvalidOperationException("A bank account stands in no store and cannot be moved to one.");
+            return Result.Failure(VaultErrors.NotADrawer);
 
         if (IsStoreDefault && storeId != StoreId)
-            throw new InvalidOperationException("A store's own kasa stays in the store it was opened with.");
+            return Result.Failure(VaultErrors.StoreDefaultStaysInItsStore);
 
         StoreId = storeId;
+        return Result.Success();
     }
 
     /// <summary>Corrects the account number.</summary>

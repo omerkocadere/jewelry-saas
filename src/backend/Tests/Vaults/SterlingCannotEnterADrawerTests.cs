@@ -1,3 +1,4 @@
+using KuyumSmart.Application.Valuables.Common;
 using FluentValidation.TestHelper;
 using KuyumSmart.Application.CurrentAccounts.PostEntry;
 using KuyumSmart.Application.Sales.Common;
@@ -44,7 +45,7 @@ public class SterlingCannotEnterADrawerTests
         new(
             VaultId: 1,
             MovementType: type,
-            Lines: [new VaultMovementLine(ValuableKind.Cash, currency, Purity: null, GoldCoinId: null, Quantity: 500m)],
+            Lines: [new ValuableLineInput(ValuableKind.Cash, currency, Purity: null, GoldCoinId: null, Quantity: 500m)],
             OccurredAt: null,
             Description: null
         );

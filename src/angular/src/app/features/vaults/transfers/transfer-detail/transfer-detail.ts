@@ -59,6 +59,9 @@ export class TransferDetail {
     stream: () => this.vaults.getVaultOptions(),
   });
 
+  /** Hoisted to a field: `valueOr` builds a computed, and calling it inside another rebuilds one. */
+  private readonly vaultList = valueOr(this.vaultOptions, []);
+
   protected readonly transfer = valueOr<VaultTransferDto, undefined>(this.resource, undefined);
 
   protected readonly isLoading = this.resource.isLoading;
@@ -78,9 +81,7 @@ export class TransferDetail {
     if (!transfer) return false;
     if (this.session.isAnyAdmin()) return true;
 
-    return valueOr(this.vaultOptions, [])().some(
-      (v) => v.id === transfer.targetVaultId && v.canWork,
-    );
+    return this.vaultList().some((v) => v.id === transfer.targetVaultId && v.canWork);
   });
 
   private readonly isInitiator = computed(

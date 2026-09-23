@@ -2,12 +2,17 @@ import { Component, computed, inject, input, LOCALE_ID, model, signal } from '@a
 import { outputFromObservable, toObservable } from '@angular/core/rxjs-interop';
 import type { ValuableKind } from '@core/api/models';
 import { injectT, type TranslateFn } from '@core/i18n';
-import { roundAwayFromZero } from '@shared/money';
-import { KindButtons, type KindButton } from '@shared/valuables/kind-buttons/kind-buttons';
+import {
+  KindButtons,
+  sortedByLabel,
+  valuableKindButton,
+  type KindButton,
+} from '@shared/valuables/kind-buttons/kind-buttons';
 import {
   GoldCoinCatalog,
-  kindIcon,
-  kindTone,
+  kindsWithStock,
+  stockLess,
+  tallyOf,
   VALUABLE_KINDS,
   ValuableNamer,
   valuablesOf,
@@ -17,7 +22,6 @@ import {
 import { ValuableQuickAdd } from '@shared/valuables/valuable-quick-add/valuable-quick-add';
 import {
   enterLine,
-  linesTally,
   stepLine,
   ValuableLineList,
   type LineStep,
@@ -25,23 +29,22 @@ import {
 } from '../valuable-lines/valuable-lines';
 
 /**
- * The kind buttons a drawer screen opens its tiles from: every kind, A–Z by the name on screen,
- * collated so ç, ğ, ı, ö, ş, ü sit beside their bare forms. Given the kinds a drawer holds, the rest
- * are greyed.
+ * The kind buttons a drawer screen opens its tiles from: every kind, A–Z by the name on screen — the
+ * drawer row's own longer name, not the counter's button word. Given the kinds a drawer holds, the
+ * rest are greyed.
  */
 export function drawerKindButtons(
   t: TranslateFn,
   locale: string,
   held: ReadonlySet<ValuableKind> | null = null,
 ): KindButton<ValuableKind>[] {
-  const collator = new Intl.Collator(locale);
-
-  return VALUABLE_KINDS.map((kind) => ({
-    value: kind,
-    label: t(`valuable.kind.${kind}`),
-    icon: `${kindIcon(kind)} ${kindTone(kind)}`,
-    disabled: held !== null && !held.has(kind),
-  })).sort((a, b) => collator.compare(a.label, b.label));
+  return sortedByLabel(
+    VALUABLE_KINDS.map((kind) => ({
+      ...valuableKindButton(kind, t(`valuable.kind.${kind}`)),
+      disabled: held !== null && !held.has(kind),
+    })),
+    locale,
+  );
 }
 
 /**
@@ -87,16 +90,13 @@ export class ValuableEntryPanel {
 
   readonly holdingChange = outputFromObservable(toObservable(this.holding));
 
-  protected readonly added = computed(() => linesTally(this.lines()));
+  protected readonly added = computed(() => tallyOf(this.lines(), (line) => line.ref));
 
   /** What is still there to take once the list is counted — the tiles' cap. */
   protected readonly remaining = computed<ValuableStock | null>(() => {
     const stock = this.stock();
-    const added = this.added();
 
-    return stock === null
-      ? null
-      : { quantityOf: (ref) => roundAwayFromZero(stock.quantityOf(ref) - added.quantityOf(ref), 2) };
+    return stock === null ? null : stockLess(stock, this.added());
   });
 
   /** Every kind; one the drawer holds nothing of is greyed while the entry takes out. */
@@ -114,10 +114,9 @@ export class ValuableEntryPanel {
 
     const coins = this.catalog.selectableCoins();
 
-    return new Set(
-      VALUABLE_KINDS.filter((kind) =>
-        valuablesOf(kind, coins).some((ref) => stock.quantityOf(ref) > 0),
-      ),
+    return kindsWithStock(
+      stock,
+      VALUABLE_KINDS.flatMap((kind) => valuablesOf(kind, coins)),
     );
   });
 

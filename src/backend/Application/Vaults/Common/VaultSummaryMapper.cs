@@ -44,28 +44,10 @@ internal static class VaultSummaryMapper
             cancellationToken
         );
 
-        // The drawer card's "has anyone touched this today?" — one round trip for every card, and per
-        // drawer a correlated MAX, which SQL Server answers as a backward TOP 1 on the movements'
-        // (VaultId, OccurredAt, Id) index: a seek per drawer, whatever its age. A GROUP BY over the
-        // listed drawers' movements gives the same answer by reading every movement they ever had
-        // (measured: 562 logical reads for a 3k and a 60k drawer, against 8 this way).
-        //
-        // Of any kind: these are the cards the caller already chose, drawers or accounts.
-        var lastMovements = await context
-            .Vaults.AsNoTracking()
-            .OfAnyKind()
-            .Where(v => vaultIds.Contains(v.Id))
-            .Select(v => new
-            {
-                VaultId = v.Id,
-                LastAt = context.VaultMovements.Where(m => m.VaultId == v.Id).Max(m => (DateTimeOffset?)m.OccurredAt),
-            })
-            .ToDictionaryAsync(x => x.VaultId, x => x.LastAt, cancellationToken);
-
         var board = await valuer.BoardAsync(cancellationToken);
         var byVault = balances.ToLookup(b => b.VaultId, b => (b.Asset, b.Quantity));
 
-        return [.. vaults.Select(v => Map(v, byVault[v.Id], board, lastMovements.GetValueOrDefault(v.Id)))];
+        return [.. vaults.Select(v => Map(v, byVault[v.Id], board))];
     }
 
     /// <summary>One drawer's card, from what it holds and the board it is measured against.</summary>
@@ -73,8 +55,7 @@ internal static class VaultSummaryMapper
     public static VaultSummaryDto Map(
         Vault vault,
         IEnumerable<(ValuableRef Asset, decimal Quantity)> held,
-        ValuationBoard board,
-        DateTimeOffset? lastMovementAt
+        ValuationBoard board
     )
     {
         // A row that reached zero is kept in the table so the history stays addressable, but "0 çeyrek"
@@ -103,8 +84,7 @@ internal static class VaultSummaryMapper
             gold.IsComplete,
             silver.Total,
             silver.IsComplete,
-            RatesOf(holdings, board),
-            lastMovementAt
+            RatesOf(holdings, board)
         );
     }
 
@@ -116,7 +96,7 @@ internal static class VaultSummaryMapper
         return new VaultHoldingDto(
             ValuableRefDto.From(asset),
             quantity,
-            FineValuation.Of(asset, quantity, metal, board).Fine,
+            FineValuation.Of(asset, quantity, metal, board),
             metal,
             FloatsWithRate: isCash
         );
@@ -126,8 +106,7 @@ internal static class VaultSummaryMapper
     /// The register a drawer row is counted in. Money belongs to no metal, and on this screen it is
     /// has altın — the unit the jeweler reads the drawer in.
     /// </summary>
-    private static FineMetal RegisterOf(ValuableKind kind) =>
-        kind == ValuableKind.SilverBar ? FineMetal.Silver : FineMetal.Gold;
+    private static FineMetal RegisterOf(ValuableKind kind) => kind.ToFineMetal() ?? FineMetal.Gold;
 
     /// <summary>
     /// One register's total, and whether it is every row of that register.

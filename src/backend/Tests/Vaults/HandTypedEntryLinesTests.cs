@@ -1,3 +1,4 @@
+using KuyumSmart.Application.Valuables.Common;
 using FluentValidation.TestHelper;
 using KuyumSmart.Application.Vaults.RecordMovement;
 using KuyumSmart.Domain.Products;
@@ -15,10 +16,10 @@ public class HandTypedEntryLinesTests
 {
     private static readonly RecordVaultMovementCommandValidator Validator = new(new FakeLocalizer());
 
-    private static RecordVaultMovementCommand Entry(params VaultMovementLine[] lines) =>
+    private static RecordVaultMovementCommand Entry(params ValuableLineInput[] lines) =>
         new(VaultId: 1, VaultMovementType.OpeningBalance, lines, OccurredAt: null, Description: null);
 
-    private static VaultMovementLine Coin(int goldCoinId, decimal pieces) =>
+    private static ValuableLineInput Coin(int goldCoinId, decimal pieces) =>
         new(ValuableKind.GoldCoin, Currency: null, Purity: null, goldCoinId, pieces);
 
     [Fact]
@@ -28,7 +29,7 @@ public class HandTypedEntryLinesTests
             Entry(
                 Coin(1, 3),
                 Coin(2, 10),
-                new VaultMovementLine(ValuableKind.ScrapGold, null, Karat.Karat22, null, 12.50m)
+                new ValuableLineInput(ValuableKind.ScrapGold, null, Karat.Karat22, null, 12.50m)
             )
         );
 

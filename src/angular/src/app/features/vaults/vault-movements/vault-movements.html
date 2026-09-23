@@ -109,13 +109,44 @@
     <app-load-error [message]="t('vault.loadError')" (retry)="movements.refresh()" />
   }
 
-  <!-- The two things every block says in its head, the same on a card and in the merged cell. -->
+  <!-- What every block says in its head, the same on a card and in the merged cell: which
+       transaction, what kind, when and by whom, what was typed against it, and its two has sides. Each
+       layout arranges them; the words are these. -->
   <ng-template #numberOf let-row>
     @if (row.link; as link) {
       <a [routerLink]="link.route" class="text-primary hover:underline">{{ row.number }}</a>
     } @else {
       <span>{{ row.number }}</span>
     }
+  </ng-template>
+
+  <!-- A secondary tag is drawn in the same tone as a tinted block, so there it sits on the card's own
+       surface instead. -->
+  <ng-template #kindOf let-row let-tinted="tinted">
+    <p-tag [value]="row.kindLabel" severity="secondary" [class.bg-content]="tinted" />
+    @if (row.isCancelled) {
+      <p-tag [value]="t('vaultMovements.cancelled')" severity="danger" />
+    }
+  </ng-template>
+
+  <!-- The time at the grain its layout reads it — a card sits under its day's heading. -->
+  <ng-template #whenOf let-row let-format="format">
+    <time [attr.datetime]="row.occurredAt">{{ row.occurredAt | date: format }}</time>
+    @if (row.actor) {
+      · {{ row.actor }}
+    }
+  </ng-template>
+
+  <ng-template #noteOf let-row>
+    @if (row.note) {
+      <span class="text-muted-color text-sm wrap-break-word">{{ row.note }}</span>
+    }
+  </ng-template>
+
+  <!-- Under a fully valued metal fiş: the two sides its profit is the difference of. -->
+  <ng-template #totalsOf let-totals>
+    <span>{{ t('sale.outgoing') }} {{ totals.outgoing }}</span>
+    <span>{{ t('sale.incoming') }} {{ totals.incoming }}</span>
   </ng-template>
 
   <!-- What the fiş earned, for a reader the server let see it. A seller's payload, a cancelled fiş
@@ -173,23 +204,15 @@
                     </div>
 
                     <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
-                      <p-tag [value]="row.kindLabel" severity="secondary" />
-                      @if (row.isCancelled) {
-                        <p-tag [value]="t('vaultMovements.cancelled')" severity="danger" />
-                      }
+                      <ng-container *ngTemplateOutlet="kindOf; context: { $implicit: row }" />
                       <span class="text-muted-color text-sm tabular-nums">
-                        <time [attr.datetime]="row.occurredAt">{{
-                          row.occurredAt | date: 'HH:mm'
-                        }}</time>
-                        @if (row.actor) {
-                          · {{ row.actor }}
-                        }
+                        <ng-container
+                          *ngTemplateOutlet="whenOf; context: { $implicit: row, format: 'HH:mm' }"
+                        />
                       </span>
                     </div>
 
-                    @if (row.note) {
-                      <p class="text-muted-color text-sm wrap-break-word">{{ row.note }}</p>
-                    }
+                    <ng-container *ngTemplateOutlet="noteOf; context: { $implicit: row }" />
                   </header>
 
                   <ul class="flex flex-col px-3">
@@ -233,41 +256,7 @@
                             </p>
                           }
 
-                          @for (note of leg.cardNotes; track note) {
-                            <p class="text-muted-color text-sm tabular-nums">{{ note }}</p>
-                          }
-
-                          @if (leg.standardNote) {
-                            <p class="text-muted-color text-sm tabular-nums">
-                              {{ leg.standardNote }}
-                            </p>
-                          }
-
-                          @if (leg.fixedCost; as cost) {
-                            <p class="text-muted-color text-sm tabular-nums">
-                              {{ t('sale.fixedCost.cost') }}
-                              {{ cost.cost | settlement: cost.currency }} ·
-                              {{ t('sale.fixedCost.sale') }}
-                              {{ cost.sale | settlement: cost.currency }} ·
-                              {{ t('sale.fixedCost.profit') }}
-                              <span
-                                class="font-medium whitespace-nowrap"
-                                [class]="signTone(cost.profit)"
-                              >
-                                {{ cost.profit | earning: cost.currency }}
-                              </span>
-                            </p>
-                          }
-
-                          @if (leg.place) {
-                            <p-tag
-                              [value]="leg.place"
-                              icon="pi pi-map-marker"
-                              severity="secondary"
-                              [rounded]="true"
-                              class="mt-1 self-start"
-                            />
-                          }
+                          <app-leg-notes [leg]="leg" />
                         </div>
 
                         <div class="shrink-0 text-right">
@@ -296,13 +285,11 @@
                     }
                   </ul>
 
-                  <!-- Under a fully valued metal fiş: the two sides its profit is the difference of. -->
                   @if (row.totals; as totals) {
                     <footer
                       class="border-surface text-muted-color flex flex-wrap justify-end gap-x-3 border-t px-3 py-2 text-sm tabular-nums"
                     >
-                      <span>{{ t('sale.outgoing') }} {{ totals.outgoing }}</span>
-                      <span>{{ t('sale.incoming') }} {{ totals.incoming }}</span>
+                      <ng-container *ngTemplateOutlet="totalsOf; context: { $implicit: totals }" />
                     </footer>
                   }
                 </article>
@@ -405,28 +392,21 @@
                     </span>
 
                     <span class="flex flex-wrap items-center gap-x-2 gap-y-1">
-                      <p-tag
-                        [value]="row.kindLabel"
-                        severity="secondary"
-                        [class.bg-content]="tinted"
+                      <ng-container
+                        *ngTemplateOutlet="kindOf; context: { $implicit: row, tinted }"
                       />
-                      @if (row.isCancelled) {
-                        <p-tag [value]="t('vaultMovements.cancelled')" severity="danger" />
-                      }
                     </span>
 
                     <span class="text-muted-color text-sm tabular-nums">
-                      <time [attr.datetime]="row.occurredAt">{{
-                        row.occurredAt | date: 'dd.MM.yy HH:mm'
-                      }}</time>
-                      @if (row.actor) {
-                        · {{ row.actor }}
-                      }
+                      <ng-container
+                        *ngTemplateOutlet="
+                          whenOf;
+                          context: { $implicit: row, format: 'dd.MM.yy HH:mm' }
+                        "
+                      />
                     </span>
 
-                    @if (row.note) {
-                      <span class="text-muted-color text-sm wrap-break-word">{{ row.note }}</span>
-                    }
+                    <ng-container *ngTemplateOutlet="noteOf; context: { $implicit: row }" />
 
                     <span class="flex justify-start">
                       <ng-container *ngTemplateOutlet="earningOf; context: { $implicit: row }" />
@@ -434,8 +414,9 @@
 
                     @if (row.totals; as totals) {
                       <span class="text-muted-color flex flex-wrap gap-x-3 text-sm tabular-nums">
-                        <span>{{ t('sale.outgoing') }} {{ totals.outgoing }}</span>
-                        <span>{{ t('sale.incoming') }} {{ totals.incoming }}</span>
+                        <ng-container
+                          *ngTemplateOutlet="totalsOf; context: { $implicit: totals }"
+                        />
                       </span>
                     }
                   </div>
@@ -461,34 +442,7 @@
                         <span class="text-muted-color">· {{ leg.sublabel }}</span>
                       }
                     </span>
-                    @for (note of leg.cardNotes; track note) {
-                      <span class="text-muted-color text-sm tabular-nums">{{ note }}</span>
-                    }
-                    @if (leg.standardNote) {
-                      <span class="text-muted-color text-sm tabular-nums">
-                        {{ leg.standardNote }}
-                      </span>
-                    }
-                    @if (leg.fixedCost; as cost) {
-                      <span class="text-muted-color text-sm tabular-nums">
-                        {{ t('sale.fixedCost.cost') }} {{ cost.cost | settlement: cost.currency }} ·
-                        {{ t('sale.fixedCost.sale') }} {{ cost.sale | settlement: cost.currency }} ·
-                        {{ t('sale.fixedCost.profit') }}
-                        <span class="font-medium whitespace-nowrap" [class]="signTone(cost.profit)">
-                          {{ cost.profit | earning: cost.currency }}
-                        </span>
-                      </span>
-                    }
-                    @if (leg.place) {
-                      <p-tag
-                        [value]="leg.place"
-                        icon="pi pi-map-marker"
-                        severity="secondary"
-                        [rounded]="true"
-                        class="self-start"
-                        [class.bg-content]="tinted"
-                      />
-                    }
+                    <app-leg-notes [leg]="leg" [tinted]="tinted" />
                   </span>
                 </span>
               </td>

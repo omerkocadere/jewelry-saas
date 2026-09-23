@@ -197,7 +197,6 @@
                   [replaces]="draft.itemEntryLines()"
                   [suggestedAmount]="itemSuggestion()"
                   idPrefix="posItems"
-                  [trayKind]="itemTrayKind"
                   [admits]="admitsSubstance"
                   (entered)="enterItem($event)"
                   (holdingChange)="itemsHolding.set($event)"
@@ -339,7 +338,6 @@
                   [replaces]="draft.tenderEntryLines()"
                   [suggestedAmount]="tenderSuggestion()"
                   idPrefix="posTenders"
-                  [trayKind]="tenderTrayKind"
                   [admits]="admitsSubstance"
                   (entered)="enterTender($event)"
                   (dialogPicked)="openRail($event)"
@@ -521,7 +519,7 @@
           (click)="barOpen.set(true)"
         >
           <i class="pi pi-exclamation-circle" aria-hidden="true"></i>
-          <span class="text-sm">{{ hint }}</span>
+          <span class="text-sm">{{ t(hint.key, hint.params) }}</span>
         </button>
       }
 
@@ -610,7 +608,7 @@
     [reveal]="reveal ?? false"
     (edited)="editItem($event)"
     (removed)="removeItem($event)"
-    (stepped)="stepItem($event)"
+    (stepped)="draft.stepItem($event.index, $event.delta)"
   />
 </ng-template>
 
@@ -623,7 +621,7 @@
     [reveal]="reveal ?? false"
     (edited)="editTender($event)"
     (removed)="removeTender($event)"
-    (stepped)="stepTender($event)"
+    (stepped)="draft.stepTender($event.index, $event.delta)"
   />
 </ng-template>
 
@@ -637,8 +635,7 @@
 <ng-template #remaining>
   <span
     class="text-xl font-semibold tabular-nums"
-    [class.text-accent-error]="draft.currentAccountAmount() > 0"
-    [class.text-accent-success]="draft.currentAccountAmount() < 0"
+    [class]="balanceTone(draft.currentAccountAmount())"
   >
     {{ draft.currentAccountAmount() | settlement: draft.currency() }}
   </span>
@@ -651,7 +648,7 @@
   <app-pure-gold-rate
     [currency]="draft.currency()"
     [(enteredRate)]="enteredPureGoldRate"
-    (satisfiedChange)="rateSatisfied.set($event)"
+    (rateInForceChange)="goldRateInForce.set($event)"
     idPrefix="posSaleRate"
   />
 </ng-template>
@@ -701,46 +698,29 @@
     </p>
   }
 
-  <!-- A figure typed in a tray's box and not added is not on the fiş, so the fiş waits for it. -->
-  @if (entryPending()) {
-    <p class="text-accent-warn text-sm">{{ t('valuable.palette.pending') }}</p>
+  <!-- Every reason the button will not go — the same list the folded bar reads its one sentence
+       from, see `PosScreen.blockers`. -->
+  @for (blocker of blockers(); track blocker.key) {
+    <p class="text-sm" [class]="blocker.tone">{{ t(blocker.key, blocker.params) }}</p>
   }
 
-  @if (needsCustomer()) {
-    <p class="text-accent-error text-sm">{{ t('sale.customerRequired') }}</p>
-  }
-
-  <!-- Silver has no rate field to fall back on, so the refusal is said here rather than left to a
-       toast after the tap. See `residualUnpriceable`. -->
-  @if (residualUnpriceable()) {
-    <p class="text-accent-error text-sm">{{ t('sale.residualUnpriceable') }}</p>
-  }
-
-  <!-- A fiş gives one thing and takes another; the same valuable on both sides prices a trade that
-       never happened. See `SaleDraft.givenAndTaken`.
-
-       The refusal carries the fix wherever the fix is exact: change written as two rows is one
-       payment, and leaving that subtraction to a seller with a customer waiting is asking for the
-       second mistake. Absent where netting would have to invent a figure — `SaleDraft.canNet` names
-       those cases, and there the sentence is the whole help there is. -->
-  @if (givenAndTaken(); as assets) {
-    <div class="flex flex-col items-start gap-2">
-      <p class="text-accent-error text-sm">{{ t('sale.givenAndTaken', { assets }) }}</p>
-
-      @if (draft.canNet()) {
-        <button
-          pButton
-          type="button"
-          size="small"
-          severity="secondary"
-          [outlined]="true"
-          (click)="draft.netGivenAndTaken()"
-        >
-          <i class="pi pi-arrows-h" aria-hidden="true"></i>
-          <span>{{ t('sale.netGivenAndTaken') }}</span>
-        </button>
-      }
-    </div>
+  <!-- The given-and-taken refusal, the last of them, carries the fix wherever the fix is exact:
+       change written as two rows is one payment, and leaving that subtraction to a seller with a
+       customer waiting is asking for the second mistake. Absent where netting would have to invent a
+       figure — `SaleDraft.canNet` names those cases, and there the sentence is the whole help. -->
+  @if (givenAndTaken() !== null && draft.canNet()) {
+    <button
+      pButton
+      type="button"
+      size="small"
+      severity="secondary"
+      [outlined]="true"
+      class="self-start"
+      (click)="draft.netGivenAndTaken()"
+    >
+      <i class="pi pi-arrows-h" aria-hidden="true"></i>
+      <span>{{ t('sale.netGivenAndTaken') }}</span>
+    </button>
   }
 </ng-template>
 
@@ -787,7 +767,7 @@
      owner cannot agree twice. -->
 @if (belowCost(); as losing) {
   <app-below-cost-dialog
-    [visible]="belowCostVisible()"
+    [visible]="true"
     (visibleChange)="onBelowCostVisible($event)"
     [question]="t('belowCost.question')"
     [lines]="losing"

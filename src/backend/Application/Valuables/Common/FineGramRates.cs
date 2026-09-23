@@ -3,13 +3,6 @@ using KuyumSmart.Domain.Valuables;
 
 namespace KuyumSmart.Application.Valuables.Common;
 
-/// <summary>The has gram rate a fiş is valued at, where it came from and when.</summary>
-/// <param name="AsOf">
-/// The quote's own moment, or <c>null</c> for a figure somebody at the counter typed — a typed rate
-/// belongs to the person who typed it, and the row already carries who that was.
-/// </param>
-public readonly record struct ResolvedFineRate(decimal Price, PureGoldRateSource Source, DateTimeOffset? AsOf);
-
 /// <summary>
 /// The <b>one</b> owner of the has gram rate a fiş is valued at, for both registers.
 /// </summary>
@@ -39,12 +32,15 @@ public readonly record struct ResolvedFineRate(decimal Price, PureGoldRateSource
 /// what was already valued and would silently do nothing. It throws instead — see
 /// <see cref="Declare"/>.</para>
 ///
+/// <para>A typed figure carries no <see cref="FineRate.AsOf"/>: it belongs to the person who typed it,
+/// and the row already carries who that was.</para>
+///
 /// <para>Scoped to the request: the declaration and the cache both belong to one unit of work.</para>
 /// </remarks>
 internal sealed class FineGramRates(IExchangeRateService exchangeRates)
 {
     private readonly Dictionary<DisplayCurrency, decimal> _declared = [];
-    private readonly Dictionary<(FineMetal Metal, DisplayCurrency Currency), ResolvedFineRate?> _resolved = [];
+    private readonly Dictionary<(FineMetal Metal, DisplayCurrency Currency), FineRate?> _resolved = [];
 
     /// <summary>
     /// Declares the has altın figure to use in the feed's silence. The handler that owns the unit of
@@ -82,7 +78,7 @@ internal sealed class FineGramRates(IExchangeRateService exchangeRates)
     /// The rate this unit of work values <paramref name="metal"/> in <paramref name="currency"/> at, or
     /// <c>null</c> when neither the feed nor a person could answer.
     /// </summary>
-    public async Task<ResolvedFineRate?> ForAsync(
+    public async Task<FineRate?> ForAsync(
         FineMetal metal,
         DisplayCurrency currency,
         CancellationToken cancellationToken
@@ -99,7 +95,7 @@ internal sealed class FineGramRates(IExchangeRateService exchangeRates)
         return resolved;
     }
 
-    private async Task<ResolvedFineRate?> ResolveAsync(
+    private async Task<FineRate?> ResolveAsync(
         FineMetal metal,
         DisplayCurrency currency,
         CancellationToken cancellationToken
@@ -108,11 +104,11 @@ internal sealed class FineGramRates(IExchangeRateService exchangeRates)
         var fed = await exchangeRates.GetMetalGramRateAsync(metal.ToSettlementUnit(), currency, cancellationToken);
 
         if (fed is { Price: > 0m })
-            return new ResolvedFineRate(fed.Price, PureGoldRateSource.Feed, fed.AsOf);
+            return new FineRate(fed.Price, PureGoldRateSource.Feed, fed.AsOf);
 
         // Gold only, matching Declare: nothing types a silver rate.
         return metal == FineMetal.Gold && _declared.TryGetValue(currency, out var declared) && declared > 0m
-            ? new ResolvedFineRate(declared, PureGoldRateSource.Entered, AsOf: null)
+            ? new FineRate(declared, PureGoldRateSource.Entered, AsOf: null)
             : null;
     }
 }

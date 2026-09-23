@@ -8,6 +8,7 @@ import { AppDialog } from '@shared/ui';
 import {
   defaultPurity,
   kindIcon,
+  kindLabelKey,
   needsCoin,
   ValuableNamer,
   valuableRefOf,
@@ -16,7 +17,7 @@ import {
   type ValuableStock,
 } from '@shared/valuables/valuable';
 import { ValuablePicker } from '@shared/valuables/valuable-picker/valuable-picker';
-import { kindLabelKey, seededQuantity, type DraftItem } from '../shared/sale-draft';
+import { seededQuantity, type DraftItem } from '../shared/sale-draft';
 import { ValuableLineFields } from '../shared/valuable-line-fields/valuable-line-fields';
 import { injectValuableQuote } from '../shared/valuable-quote';
 

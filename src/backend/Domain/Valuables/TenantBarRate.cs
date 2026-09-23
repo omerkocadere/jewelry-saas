@@ -26,7 +26,7 @@ namespace KuyumSmart.Domain.Valuables;
 /// exactly nothing on a bar rather than a margin nobody set — see
 /// <see cref="ValuationRates.BarPayableFineness"/>.</para>
 /// </remarks>
-public class TenantBarRate : BaseAuditableEntity<int>, ITenantEntity
+public class TenantBarRate : BaseAuditableEntity<int>, ITenantEntity, IFinenessRate
 {
     public int TenantId { get; set; }
 

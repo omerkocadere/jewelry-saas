@@ -160,10 +160,9 @@ Rules both hold to:
   the same product set so rows reconcile with totals. **One has, on both reports, reached from two sides.**
   The tenant report counts the case in the *valuation* has — `NetWeight × (fineness + Workmanship)`, one
   rule in `StockValuation` (`Application/Products/Common/`), mirroring
-  `ProductCost.PureGoldOf`/`PureSilverOf` in SQL and pinned against it by `StockValuationTests`. The sales
-  report counts a sold piece at the figure its *sale sealed* — `Product.SoldFineValue` on the row, and
-  `SaleDocumentItem.FineValue` on the document for sales predating that column (`DocumentSeal.PerProduct`),
-  coalesced and never summed. Read rather than recomputed, so an edit to a card cannot restate a closed
+  `ProductCost.FineOf` in SQL and pinned against it by `StockValuationTests`. The sales report counts a
+  sold piece at the figure its *sale sealed* — `Product.SoldFineValue` on the row, the same figure the
+  fiş's leg carries. Read rather than recomputed, so an edit to a card cannot restate a closed
   sale (`SalesReportQueryTests`). A shelf piece therefore counts the same before and after it sells.
   `DailyAdded` reads `StockValuation` as well — the stock-flow chart draws it against the sold series, so
   the two bars in a pair have to be the same substance, pinned by `StockFlowPairingTests` (a shop that

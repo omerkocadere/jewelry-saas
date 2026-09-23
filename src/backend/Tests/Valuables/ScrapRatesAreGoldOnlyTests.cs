@@ -24,7 +24,7 @@ public class ScrapRatesAreGoldOnlyTests
     );
 
     private static SaveValuationSettingsCommand Sheet(params Karat[] purities) =>
-        new([.. purities.Select(p => new ScrapRateDto(p, p.GetFineness(), p.GetFineness(), p.GetFineness()))], [], [], []);
+        new([.. purities.Select(p => new FinenessRateDto(p, p.GetFineness(), p.GetFineness(), p.GetFineness()))], [], [], []);
 
     public static TheoryData<Karat> SilverPurities() => [.. KaratFineness.SilverKarats];
 

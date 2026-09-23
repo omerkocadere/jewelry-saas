@@ -31,10 +31,8 @@ namespace KuyumSmart.Application.ValuationSettings.SaveSettings;
 /// said 1,605 — dropping the row because it matches today's convention would let the next correction
 /// silently restate what the owner chose.</para>
 ///
-/// <para><b>Scrap and bullion are applied separately although the shape is identical.</b> Folding them
-/// into one generic upsert would take a key selector, a comparison, an assignment and a factory as
-/// arguments — four delegates of plumbing to save eight lines twice, and a reader would have to hold all
-/// of it to answer "what happens when a shop types the hallmark".</para>
+/// <para><b>Scrap and bullion are two tables saved by one routine.</b> The rows share
+/// <see cref="IFinenessRate"/>, so "what happens when a shop types the hallmark" has one answer.</para>
 ///
 /// <para><b>This shop's rows, said out loud.</b> The global tenant filter reads
 /// <c>CurrentTenantId == null || TenantId == CurrentTenantId</c>, so a request belonging to no shop is
@@ -46,9 +44,9 @@ namespace KuyumSmart.Application.ValuationSettings.SaveSettings;
 /// TenantAdmin policy on the route is not where that belongs.</para>
 /// </remarks>
 public sealed record SaveValuationSettingsCommand(
-    IReadOnlyList<ScrapRateDto> ScrapRates,
+    IReadOnlyList<FinenessRateDto> ScrapRates,
     IReadOnlyList<CoinRateDto> CoinRates,
-    IReadOnlyList<BarRateDto> BarRates,
+    IReadOnlyList<FinenessRateDto> BarRates,
     IReadOnlyList<FineRateInput> FineRates
 ) : ICommand, ITenantScoped;
 
@@ -64,9 +62,9 @@ internal sealed class SaveValuationSettingsCommandHandler(
         if (currentUser.TenantId is not { } tenantId)
             return Result.Failure(TenantErrors.MissingContext);
 
-        await ApplyScrapAsync(request.ScrapRates, tenantId, cancellationToken);
+        await ApplyFinenessRatesAsync(context.TenantScrapRates, request.ScrapRates, tenantId, cancellationToken);
         await ApplyCoinsAsync(request.CoinRates, tenantId, cancellationToken);
-        await ApplyBarsAsync(request.BarRates, tenantId, cancellationToken);
+        await ApplyFinenessRatesAsync(context.TenantBarRates, request.BarRates, tenantId, cancellationToken);
         await ApplyFineRatesAsync(request.FineRates, tenantId, cancellationToken);
 
         await context.SaveChangesAsync(cancellationToken);
@@ -74,14 +72,20 @@ internal sealed class SaveValuationSettingsCommandHandler(
         return Result.Success();
     }
 
-    private async Task ApplyScrapAsync(
-        IReadOnlyList<ScrapRateDto> rates,
+    /// <summary>Saves one hallmark sheet — scrap or bullion — row by row.</summary>
+    /// <remarks>
+    /// A row at the hallmark on all three figures is the fallback itself, so it is removed rather than
+    /// stored (see the class remarks); anything else is written over the shop's row or added as one.
+    /// </remarks>
+    private static async Task ApplyFinenessRatesAsync<TRow>(
+        DbSet<TRow> rows,
+        IReadOnlyList<FinenessRateDto> rates,
         int tenantId,
         CancellationToken cancellationToken
     )
+        where TRow : class, ITenantEntity, IFinenessRate, new()
     {
-        var existing = await context
-            .TenantScrapRates.Where(rate => rate.TenantId == tenantId)
+        var existing = await rows.Where(rate => rate.TenantId == tenantId)
             .ToDictionaryAsync(r => r.Purity, cancellationToken);
 
         foreach (var dto in rates)
@@ -94,28 +98,22 @@ internal sealed class SaveValuationSettingsCommandHandler(
             {
                 if (isDefault)
                 {
-                    context.TenantScrapRates.Remove(row);
+                    rows.Remove(row);
                     continue;
                 }
+            }
+            else
+            {
+                if (isDefault)
+                    continue;
 
-                row.BuyFineness = dto.BuyFineness;
-                row.SellFineness = dto.SellFineness;
-                row.PureFineness = dto.PureFineness;
-                continue;
+                row = new TRow { Purity = dto.Purity };
+                rows.Add(row);
             }
 
-            if (isDefault)
-                continue;
-
-            context.TenantScrapRates.Add(
-                new TenantScrapRate
-                {
-                    Purity = dto.Purity,
-                    BuyFineness = dto.BuyFineness,
-                    SellFineness = dto.SellFineness,
-                    PureFineness = dto.PureFineness,
-                }
-            );
+            row.BuyFineness = dto.BuyFineness;
+            row.SellFineness = dto.SellFineness;
+            row.PureFineness = dto.PureFineness;
         }
     }
 
@@ -146,51 +144,6 @@ internal sealed class SaveValuationSettingsCommandHandler(
                     PureGoldGrams = dto.PureGoldGrams,
                     BuyPureGoldGrams = dto.BuyPureGoldGrams,
                     SellPureGoldGrams = dto.SellPureGoldGrams,
-                }
-            );
-        }
-    }
-
-    private async Task ApplyBarsAsync(
-        IReadOnlyList<BarRateDto> rates,
-        int tenantId,
-        CancellationToken cancellationToken
-    )
-    {
-        var existing = await context
-            .TenantBarRates.Where(rate => rate.TenantId == tenantId)
-            .ToDictionaryAsync(r => r.Purity, cancellationToken);
-
-        foreach (var dto in rates)
-        {
-            var hallmark = dto.Purity.GetFineness();
-            var isDefault =
-                dto.BuyFineness == hallmark && dto.SellFineness == hallmark && dto.PureFineness == hallmark;
-
-            if (existing.TryGetValue(dto.Purity, out var row))
-            {
-                if (isDefault)
-                {
-                    context.TenantBarRates.Remove(row);
-                    continue;
-                }
-
-                row.BuyFineness = dto.BuyFineness;
-                row.SellFineness = dto.SellFineness;
-                row.PureFineness = dto.PureFineness;
-                continue;
-            }
-
-            if (isDefault)
-                continue;
-
-            context.TenantBarRates.Add(
-                new TenantBarRate
-                {
-                    Purity = dto.Purity,
-                    BuyFineness = dto.BuyFineness,
-                    SellFineness = dto.SellFineness,
-                    PureFineness = dto.PureFineness,
                 }
             );
         }

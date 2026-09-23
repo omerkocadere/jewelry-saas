@@ -84,7 +84,7 @@
       @if (unitPrice !== null) {
         <p class="flex flex-wrap items-baseline gap-1 text-sm tabular-nums">
           <span class="text-muted-color">{{ t('sale.unitPrice') }}:</span>
-          <span class="font-semibold">{{ unitPrice | settlement: currency() }}{{ perUnit() }}</span>
+          <span class="font-semibold">{{ unitPrice }}</span>
         </p>
       }
 

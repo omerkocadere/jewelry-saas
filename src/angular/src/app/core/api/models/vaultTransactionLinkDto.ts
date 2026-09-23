@@ -10,5 +10,6 @@ import type { VaultTransactionLinkTarget } from './vaultTransactionLinkTarget';
 export interface VaultTransactionLinkDto {
   target: VaultTransactionLinkTarget;
   id: number;
-  label: string;
+  /** @nullable */
+  label: string | null;
 }

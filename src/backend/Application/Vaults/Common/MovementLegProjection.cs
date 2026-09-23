@@ -33,7 +33,6 @@ internal static class MovementLegProjection
             // Stored signed, drawn as a magnitude and a side like every other leg.
             Direction: movement.Quantity > 0m ? LegDirection.In : LegDirection.Out,
             Asset: ValuableRefDto.From(movement.Asset),
-            ProductId: null,
             ProductCode: null,
             ProductName: null,
             TenderKind: null,
@@ -51,7 +50,6 @@ internal static class MovementLegProjection
             Card: null,
             VaultId: movement.VaultId,
             VaultName: vaultNames.GetValueOrDefault(movement.VaultId),
-            IsReversal: movement.MovementType == VaultMovementType.Reversal,
             ActorFullName: movement.ActorFullName,
             Description: movement.Description
         );

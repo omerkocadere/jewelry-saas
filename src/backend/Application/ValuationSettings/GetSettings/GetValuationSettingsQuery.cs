@@ -113,9 +113,6 @@ internal sealed class GetValuationSettingsQueryHandler(
         return Result.Success(new ValuationSettingsDto(scrapRates, coinRates, barRates, fineRates));
     }
 
-    private static ScrapRateDto Row(TenantScrapRate rate) =>
-        new(rate.Purity, rate.BuyFineness, rate.SellFineness, rate.PureFineness);
-
-    private static BarRateDto Row(TenantBarRate rate) =>
+    private static FinenessRateDto Row(IFinenessRate rate) =>
         new(rate.Purity, rate.BuyFineness, rate.SellFineness, rate.PureFineness);
 }

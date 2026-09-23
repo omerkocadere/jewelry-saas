@@ -37,7 +37,17 @@ public class ProductFineCostTests
             }
         );
 
-        Assert.Equal(new ProductFineCostDto(SettlementUnit.PureGoldGram, Cost: 1.370m, Target: 1.781m), ring.FineCost);
+        // 0,585 × 2,00 = 1,170 of it is the gold in the ring; the 0,200 left is its işçilik.
+        Assert.Equal(
+            new ProductFineCostDto(
+                SettlementUnit.PureGoldGram,
+                Cost: 1.370m,
+                Target: 1.781m,
+                Metal: 1.170m,
+                Workmanship: 0.200m
+            ),
+            ring.FineCost
+        );
     }
 
     [Fact]
@@ -56,7 +66,13 @@ public class ProductFineCostTests
         );
 
         Assert.Equal(
-            new ProductFineCostDto(SettlementUnit.PureSilverGram, Cost: 45.000m, Target: 49.500m),
+            new ProductFineCostDto(
+                SettlementUnit.PureSilverGram,
+                Cost: 45.000m,
+                Target: 49.500m,
+                Metal: 41.625m,
+                Workmanship: 3.375m
+            ),
             bracelet.FineCost
         );
     }

@@ -1,3 +1,4 @@
+using KuyumSmart.Application.Valuables.GetCounterRate;
 using KuyumSmart.Application.Valuables.GetPriceBoard;
 using KuyumSmart.Application.Valuables.ValueValuable;
 
@@ -27,6 +28,11 @@ public sealed class Valuations : IEndpointGroup
             .MapGet(GetPriceBoard, "board")
             .RequireAuthorization(SecurityExtensions.AnyTenantRolePolicy)
             .Produces<IReadOnlyList<BoardPriceDto>>(StatusCodes.Status200OK);
+
+        groupBuilder
+            .MapGet(GetCounterRate, "counter-rate")
+            .RequireAuthorization(SecurityExtensions.AnyTenantRolePolicy)
+            .Produces<CounterRateDto>(StatusCodes.Status200OK);
     }
 
     /// <summary>Price one valuable at the counter's live rates</summary>
@@ -38,6 +44,18 @@ public sealed class Valuations : IEndpointGroup
 
     /// <summary>Price one unit of every valuable the counter's tiles show</summary>
     internal static async Task<IResult> GetPriceBoard([AsParameters] GetPriceBoardQuery query, ISender sender)
+    {
+        var result = await sender.Send(query);
+        return result.Match(Results.Ok, CustomResults.Problem);
+    }
+
+    /// <summary>Get the has gram rate a fiş rung up now would be sealed at</summary>
+    /// <remarks>
+    /// The shop's own has fiyatı for today when it has one, otherwise the feed's — the rate the completing handler
+    /// seals from. A null rate means neither can answer and the counter types one; the feed's last-known reading
+    /// comes with it as a suggestion.
+    /// </remarks>
+    internal static async Task<IResult> GetCounterRate([AsParameters] GetCounterRateQuery query, ISender sender)
     {
         var result = await sender.Send(query);
         return result.Match(Results.Ok, CustomResults.Problem);

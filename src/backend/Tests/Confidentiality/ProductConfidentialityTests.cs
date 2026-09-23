@@ -56,7 +56,13 @@ public class ProductConfidentialityTests
             IsPublic = true,
             Price = 12_467m,
             CurrencyCode = DisplayCurrency.TRY,
-            FineCost = new ProductFineCostDto(SettlementUnit.PureGoldGram, Cost: 1.370m, Target: 1.781m),
+            FineCost = new ProductFineCostDto(
+                SettlementUnit.PureGoldGram,
+                Cost: 1.370m,
+                Target: 1.781m,
+                Metal: 1.170m,
+                Workmanship: 0.200m
+            ),
             ShortCode = "ab12c",
             CustomBarcode = "9781234567897",
             StoreId = 3,
@@ -126,7 +132,7 @@ public class ProductConfidentialityTests
 
         ProductConfidentiality.Redact(dto, showsCost: true);
 
-        Assert.Equal(new ProductFineCostDto(SettlementUnit.PureGoldGram, 1.370m, 1.781m), dto.FineCost);
+        Assert.Equal(new ProductFineCostDto(SettlementUnit.PureGoldGram, 1.370m, 1.781m, 1.170m, 0.200m), dto.FineCost);
         Assert.Equal(1.370m, dto.SoldFineValue);
         Assert.Equal(0.100m, dto.Workmanship);
         Assert.Equal(30m, dto.ProfitMargin);
@@ -245,14 +251,16 @@ public class ProductConfidentialityTests
             Vault: new VaultAssetsDto(
                 FineGoldGrams: 18.320m,
                 FineSilverGrams: 0m,
+                IsFineGoldComplete: true,
+                IsFineSilverComplete: true,
                 Cash: [new CashBalanceDto(SettlementUnit.TRY, 120_000m)],
                 Rows:
                 [
                     new VaultAssetRowDto(
                         ValuableRefDto.From(ValuableRef.ScrapGold(Karat.Karat22)),
                         Quantity: 20m,
-                        FineGoldGrams: 18.320m,
-                        FineSilverGrams: 0m
+                        FineMetal.Gold,
+                        FineGrams: 18.320m
                     ),
                 ],
                 InTransit:
@@ -260,8 +268,8 @@ public class ProductConfidentialityTests
                     new VaultAssetRowDto(
                         ValuableRefDto.From(ValuableRef.ScrapGold(Karat.Karat14)),
                         Quantity: 5m,
-                        FineGoldGrams: 2.925m,
-                        FineSilverGrams: 0m
+                        FineMetal.Gold,
+                        FineGrams: 2.925m
                     ),
                 ]
             ),
@@ -271,16 +279,12 @@ public class ProductConfidentialityTests
                 FineCostSilverGrams: 209.000m,
                 Rows:
                 [
-                    // Both has members filled, which no real row is: a hallmark is one metal, so the
-                    // other reads nought. The allow-list theory probes each member for "did the gate
-                    // clear this", and a nought would be indistinguishable from a withheld figure.
                     new ShelfAssetRowDto(
                         MetalType.Gold,
                         Karat.Karat14,
                         ProductCount: 40,
                         NetWeightGrams: 100m,
-                        FineCostGoldGrams: 68.500m,
-                        FineCostSilverGrams: 209.000m
+                        FineCostGrams: 68.500m
                     ),
                 ],
                 Fixed: new FixedCostStockDto(3, [new StockCostDto(DisplayCurrency.TRY, 45_000m)]),
@@ -300,8 +304,7 @@ public class ProductConfidentialityTests
             assets.Shelf.Rows,
             row =>
             {
-                Assert.Null(row.FineCostGoldGrams);
-                Assert.Null(row.FineCostSilverGrams);
+                Assert.Null(row.FineCostGrams);
             }
         );
 
@@ -322,8 +325,8 @@ public class ProductConfidentialityTests
         // The drawers are whole: hurda, sarrafiye, külçe and cash carry no labour, so there is no cost
         // in them to withhold — spec §1.6, and the reason the Kasa screen shows has to every role.
         Assert.Equal(18.320m, assets.Vault.FineGoldGrams);
-        Assert.Equal(18.320m, Assert.Single(assets.Vault.Rows).FineGoldGrams);
-        Assert.Equal(2.925m, Assert.Single(assets.Vault.InTransit).FineGoldGrams);
+        Assert.Equal(18.320m, Assert.Single(assets.Vault.Rows).FineGrams);
+        Assert.Equal(2.925m, Assert.Single(assets.Vault.InTransit).FineGrams);
         Assert.Equal(120_000m, Assert.Single(assets.Vault.Cash).Amount);
 
         // The shelf keeps what the shop is holding — how many pieces, at which hallmark, weighing what —

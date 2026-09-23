@@ -172,8 +172,9 @@ public class AssetFoldTests
         var row = Assert.Single(assets.Vault.Rows);
 
         Assert.Equal(19m, row.Quantity);
-        Assert.Equal(30.590m, row.FineGoldGrams);
-        Assert.Equal(assets.Vault.FineGoldGrams, row.FineGoldGrams);
+        Assert.Equal(FineMetal.Gold, row.Metal);
+        Assert.Equal(30.590m, row.FineGrams);
+        Assert.Equal(assets.Vault.FineGoldGrams, row.FineGrams);
     }
 
     // ── What it refuses to add ────────────────────────────────────────────────
@@ -296,7 +297,7 @@ public class AssetFoldTests
 
         var silverRow = assets.Shelf.Rows.Single(r => r.Metal == MetalType.Silver);
 
-        Assert.Equal(0m, silverRow.FineCostGoldGrams);
+        Assert.Equal(209.000m, silverRow.FineCostGrams);
     }
 
     [Fact]
@@ -389,7 +390,7 @@ public class AssetFoldTests
         // 9 × 1,111 × 0,585 = 5,849415 → 5,849. Row-by-row it would be 9 × 0,650 = 5,850.
         Assert.Equal(5.849m, assets.Shelf.FineCostGoldGrams);
         Assert.Equal(5.849m, assets.FineGoldGrams);
-        Assert.NotEqual(assets.Shelf.Rows.Sum(r => r.FineCostGoldGrams), assets.Shelf.FineCostGoldGrams);
+        Assert.NotEqual(assets.Shelf.Rows.Sum(r => r.FineCostGrams), assets.Shelf.FineCostGoldGrams);
     }
 
     [Fact]

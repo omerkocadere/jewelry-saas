@@ -40,7 +40,6 @@ public class EarningsConfidentialityTests
             Kind: kind,
             Direction: direction,
             Asset: null,
-            ProductId: null,
             ProductCode: null,
             ProductName: null,
             TenderKind: null,
@@ -58,7 +57,6 @@ public class EarningsConfidentialityTests
             Card: null,
             VaultId: null,
             VaultName: null,
-            IsReversal: false,
             ActorFullName: "Ayşe",
             Description: null
         );
@@ -97,7 +95,6 @@ public class EarningsConfidentialityTests
             [
                 Leg("item:1", LegKind.Product, LegDirection.Out) with
                 {
-                    ProductId = 42,
                     ProductCode = "YZK-001",
                 },
                 Leg("item:2", LegKind.Product, LegDirection.Out) with
@@ -212,14 +209,13 @@ public class EarningsConfidentialityTests
         new(
             Id: 7,
             SourceKind: VaultSourceKind.SaleDocument,
-            SourceId: 418,
             Number: "F-2026-000418",
             OccurredAt: DateTimeOffset.UnixEpoch,
             IsCancelled: false,
             Kind: SaleKind.Gold,
             Profits: [new ProfitAmountDto(SettlementUnit.PureGoldGram, 0.054m)],
             IsProfitUncomputed: false,
-            Link: new VaultTransactionLinkDto(VaultTransactionLinkTarget.SaleDocument, 418, "F-2026-000418"),
+            Link: new VaultTransactionLinkDto(VaultTransactionLinkTarget.SaleDocument, 418, Label: null),
             Legs: Fis().Legs
         );
 
@@ -228,7 +224,6 @@ public class EarningsConfidentialityTests
         new(
             Id: 8,
             SourceKind: VaultSourceKind.VaultTransfer,
-            SourceId: 12,
             Number: "T12",
             OccurredAt: DateTimeOffset.UnixEpoch,
             IsCancelled: false,
@@ -517,7 +512,6 @@ public class EarningsConfidentialityTests
                     nameof(LegDto.Kind),
                     nameof(LegDto.Direction),
                     nameof(LegDto.Asset),
-                    nameof(LegDto.ProductId),
                     nameof(LegDto.ProductCode),
                     nameof(LegDto.ProductName),
                     nameof(LegDto.TenderKind),
@@ -532,7 +526,6 @@ public class EarningsConfidentialityTests
                     nameof(LegDto.Card),
                     nameof(LegDto.VaultId),
                     nameof(LegDto.VaultName),
-                    nameof(LegDto.IsReversal),
                     nameof(LegDto.ActorFullName),
                     nameof(LegDto.Description),
                 ]
@@ -677,7 +670,6 @@ public class EarningsConfidentialityTests
                 [
                     nameof(VaultTransactionDto.Id),
                     nameof(VaultTransactionDto.SourceKind),
-                    nameof(VaultTransactionDto.SourceId),
                     nameof(VaultTransactionDto.Number),
                     nameof(VaultTransactionDto.OccurredAt),
                     nameof(VaultTransactionDto.IsCancelled),

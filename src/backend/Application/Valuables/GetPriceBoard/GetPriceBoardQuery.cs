@@ -10,8 +10,7 @@ namespace KuyumSmart.Application.Valuables.GetPriceBoard;
 /// <c>null</c> when nothing quotes it — the feed is down, or no provider carries it. <b>Never a
 /// zero:</b> a tile that read 0 would hand the next çeyrek over for nothing.
 /// </param>
-/// <param name="RateUsed">The market figure behind the price, or <c>null</c> with it.</param>
-public sealed record BoardPriceDto(ValuableRefDto Valuable, decimal? UnitPrice, decimal? RateUsed);
+public sealed record BoardPriceDto(ValuableRefDto Valuable, decimal? UnitPrice);
 
 /// <summary>
 /// Every valuable the counter's tiles can show, priced for one unit on one side of the trade.
@@ -51,7 +50,7 @@ internal sealed class GetPriceBoardQueryHandler(IValuationService valuation, IGo
             if (quote.IsFailure)
                 return Result.Failure<IReadOnlyList<BoardPriceDto>>(quote.Error);
 
-            board.Add(new BoardPriceDto(ValuableRefDto.From(asset), quote.Value.UnitPrice, quote.Value.RateUsed));
+            board.Add(new BoardPriceDto(ValuableRefDto.From(asset), quote.Value.UnitPrice));
         }
 
         return Result.Success<IReadOnlyList<BoardPriceDto>>(board);

@@ -1,3 +1,5 @@
+using KuyumSmart.Domain.Valuables;
+
 namespace KuyumSmart.Domain.Sales;
 
 /// <summary>
@@ -48,21 +50,15 @@ public static class FixedCostProfit
         IReadOnlyDictionary<DisplayCurrency, decimal?> conversions
     )
     {
+        // The minor unit goes on the converted sale figure and nowhere else. The conversion is the only
+        // step that invents decimals: the cost is already money the shop paid and stored at two places,
+        // so the difference of the two is at two places as well. Rounding the difference instead would
+        // let a line print a profit that is not its sale minus its cost.
         if (documentCurrency == costCurrency)
-            return Round(lineAmount) - cost;
+            return ValuationMath.RoundMoney(lineAmount) - cost;
 
         return conversions.GetValueOrDefault(documentCurrency) is > 0m and { } factor
-            ? Round(lineAmount * factor) - cost
+            ? ValuationMath.RoundMoney(lineAmount * factor) - cost
             : null;
     }
-
-    /// <summary>
-    /// The minor unit, applied to the converted sale figure and nowhere else.
-    /// </summary>
-    /// <remarks>
-    /// The conversion is the only step that invents decimals: the cost is already money the shop paid
-    /// and stored at two places, so the difference of the two is at two places as well. Rounding the
-    /// difference instead would let a line print a profit that is not its sale minus its cost.
-    /// </remarks>
-    private static decimal Round(decimal amount) => Math.Round(amount, 2, MidpointRounding.AwayFromZero);
 }

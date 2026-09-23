@@ -19,7 +19,6 @@ public sealed record ProfitReportDto(
     DateOnly From,
     DateOnly To,
     ProfitTotalsDto Totals,
-    IReadOnlyList<ProfitDayDto> Daily,
     IReadOnlyList<ProfitRankRowDto> BySeller,
     IReadOnlyList<ProfitRankRowDto> ByStore
 );
@@ -38,11 +37,9 @@ public sealed record ProfitTotalsDto(
     IReadOnlyList<ProfitUnitTotalDto> Profits
 );
 
-/// <summary>One day of the period. Days with no sales are absent rather than zero-filled.</summary>
-public sealed record ProfitDayDto(DateOnly Day, int DocumentCount, IReadOnlyList<ProfitUnitTotalDto> Profits);
-
 /// <summary>
-/// One row of a ranking — a seller, a store.
+/// One row of a ranking — a seller, a store — for every one that earned in at least one unit. The
+/// screen ranks each unit on its own, so the rows travel in no particular order.
 /// </summary>
 /// <param name="Id">
 /// <c>null</c> when the dimension has none: a fiş written by a user who has since been removed still
@@ -52,9 +49,8 @@ public sealed record ProfitDayDto(DateOnly Day, int DocumentCount, IReadOnlyList
 /// The name as snapshotted on the document, never joined — a seller who leaves has to keep reading
 /// correctly. Empty for a store, whose name the client already holds.
 /// </param>
-/// <param name="SaleCount">Completed fişler in the slice, computed or not, whatever they earned in.</param>
 /// <param name="Profits">What they earned, one row per unit, each with its own fiş count.</param>
-public sealed record ProfitRankRowDto(int? Id, string Label, int SaleCount, IReadOnlyList<ProfitUnitTotalDto> Profits);
+public sealed record ProfitRankRowDto(int? Id, string Label, IReadOnlyList<ProfitUnitTotalDto> Profits);
 
 /// <summary>What a slice earned in one unit, and how many fişler earned it.</summary>
 /// <param name="DocumentCount">

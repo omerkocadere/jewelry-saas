@@ -54,19 +54,6 @@ internal sealed class Valuer(TenantRateSheet rateSheet, IGoldCoinCatalog coinCat
     public async Task<ValuationBoard> BoardAsync(CancellationToken cancellationToken) =>
         _board ??= await LoadAsync(cancellationToken);
 
-    /// <summary>What <paramref name="quantity"/> of <paramref name="asset"/> counts for in has.</summary>
-    /// <remarks>
-    /// The convenience for callers that value one thing and have no other use for a board. Anything
-    /// valuing a list — a fiş, a drawer — takes the board once and walks it, rather than awaiting per
-    /// line.
-    /// </remarks>
-    public async Task<LegValuation> ValueAsync(
-        ValuableRef asset,
-        decimal quantity,
-        FineMetal metal,
-        CancellationToken cancellationToken
-    ) => FineValuation.Of(asset, quantity, metal, await BoardAsync(cancellationToken));
-
     private async Task<ValuationBoard> LoadAsync(CancellationToken cancellationToken)
     {
         // This tenant's rows and nobody else's — TenantRateSheet says why that needs stating. Every
@@ -114,7 +101,7 @@ internal sealed class Valuer(TenantRateSheet rateSheet, IGoldCoinCatalog coinCat
             if (shopRates.GetValueOrDefault((metal, currency)) is { GramPrice: > 0m } shop)
                 return new FineRate(shop.GramPrice, PureGoldRateSource.Shop, shop.LastModified ?? shop.Created);
 
-            return market is { } quote ? new FineRate(quote.Price, quote.Source, quote.AsOf) : null;
+            return market;
         }
     }
 }

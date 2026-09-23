@@ -54,7 +54,6 @@ describe('vaultContentsView', () => {
     totalPureSilver: 0,
     isTotalPureSilverComplete: true,
     rates: [],
-    lastMovementAt: null,
     ...overrides,
   });
 
@@ -153,9 +152,9 @@ describe('vaultContentsView', () => {
     });
   });
 
-  it('says a drawer with no rows is empty', () => {
-    expect(vaultContentsView(summary({ holdings: [] }), now).isEmpty).toBe(true);
-    expect(vaultContentsView(summary(), now).isEmpty).toBe(false);
+  it('draws a row for every holding and none for an empty drawer', () => {
+    expect(vaultContentsView(summary({ holdings: [] }), now).rows).toEqual([]);
+    expect(vaultContentsView(summary(), now).rows.length).toBe(summary().holdings.length);
   });
 
   describe('rate line', () => {

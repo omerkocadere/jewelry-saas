@@ -1,13 +1,13 @@
 import { Component, input, output } from '@angular/core';
 import { injectT } from '@core/i18n';
-import { roundAwayFromZero } from '@shared/money';
 import {
+  enteredQuantity,
   isCountedInPieces,
   isSameValuable,
+  steppedQuantity,
   type ValuableEntry,
   type ValuableNamer,
   type ValuableRef,
-  type ValuableStock,
 } from '@shared/valuables/valuable';
 import { ButtonDirective } from 'primeng/button';
 
@@ -26,11 +26,13 @@ export interface LineStep {
 }
 
 /**
- * The list after a palette entry — the same rule the POS basket follows.
+ * The list after a palette entry — the same rule the POS basket follows, from the same
+ * {@link enteredQuantity}.
  *
  * <p><b>One line per valuable.</b> A coin tapped again is one more on its own line, in the place it
  * already holds; a weight or an amount is typed whole and replaces the line's. Two lines of the same
- * valuable are what the server refuses, and they are no longer something the screen can build.</p>
+ * valuable are what the server refuses, and they are no longer something the screen can build — which
+ * is also why the palette's badges are simply `tallyOf` over these lines.</p>
  */
 export function enterLine(
   lines: readonly ValuableLine[],
@@ -41,8 +43,7 @@ export function enterLine(
 
   if (index === -1) return [...lines, lineOf(entry.ref, entry.quantity, namer)];
 
-  const current = lines[index].quantity;
-  const quantity = entry.replace ? entry.quantity : roundAwayFromZero(current + entry.quantity, 2);
+  const quantity = enteredQuantity(lines[index].quantity, entry);
 
   return lines.map((line, i) => (i === index ? lineOf(line.ref, quantity, namer) : line));
 }
@@ -55,15 +56,8 @@ export function stepLine(
   namer: ValuableNamer,
 ): ValuableLine[] {
   return lines.map((line, i) =>
-    i === index ? lineOf(line.ref, Math.max(1, line.quantity + delta), namer) : line,
+    i === index ? lineOf(line.ref, steppedQuantity(line.quantity, delta), namer) : line,
   );
-}
-
-/** How much of each valuable the list holds — the badges on the palette's tiles. */
-export function linesTally(lines: readonly ValuableLine[]): ValuableStock {
-  return {
-    quantityOf: (ref) => lines.find((line) => isSameValuable(line.ref, ref))?.quantity ?? 0,
-  };
 }
 
 function lineOf(ref: ValuableRef, quantity: number, namer: ValuableNamer): ValuableLine {

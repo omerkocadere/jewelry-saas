@@ -273,22 +273,6 @@ export class ProductDetail {
     },
   });
 
-  /**
-   * The fine metal actually in the piece: net weight at its hallmark, before any labour — gold in a
-   * gold piece, silver in a silver one.
-   *
-   * <p>Null for anything this cannot answer — a fixed-cost piece, or one missing a field. It mirrors
-   * `ProductCost.PureGoldOf` / `PureSilverOf`'s own condition, because it is the first half of the
-   * figure those return and the two must not disagree about which pieces have one.</p>
-   */
-  protected readonly fineMetalGrams = computed(() => {
-    const p = this.product();
-    if (!p || p.pricingMode === 'FixedCost' || p.metalType == null) return null;
-    if (p.purity == null || p.netWeight == null) return null;
-
-    return getKaratFineness(p.purity) * p.netWeight;
-  });
-
   // Product details computation
   readonly productDetails = computed<DetailItem[]>(() => {
     const p = this.product();

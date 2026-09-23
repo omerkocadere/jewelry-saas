@@ -1,3 +1,4 @@
+using KuyumSmart.Application.Common.Extensions;
 using KuyumSmart.Domain.Stores;
 using KuyumSmart.Domain.Vaults;
 
@@ -76,9 +77,7 @@ internal static class StoreKasa
     internal static string NameFor(string template, string storeName)
     {
         var room = MaxNameLength - (template.Length - "{0}".Length);
-        var store = storeName.Length > room ? storeName[..room].TrimEnd() : storeName;
-
-        return string.Format(template, store);
+        return string.Format(template, storeName.Truncate(room).TrimEnd());
     }
 
     /// <summary>"Avcılar Kasası (2)", shortened first if the number would push it past the column.</summary>
@@ -87,6 +86,6 @@ internal static class StoreKasa
         var suffix = $" ({n})";
         var room = MaxNameLength - suffix.Length;
 
-        return (wanted.Length > room ? wanted[..room].TrimEnd() : wanted) + suffix;
+        return wanted.Truncate(room).TrimEnd() + suffix;
     }
 }

@@ -32,7 +32,7 @@
                     @if (has.amount !== null) {
                       {{ has.amount | fine: has.unit }}
                     } @else {
-                      {{ t('daySummary.fineUnknown', { unit: t('fineUnit.' + has.unit) }) }}
+                      {{ fineUnknown(has.unit) }}
                     }
                   </span>
                 }
@@ -100,9 +100,9 @@
             @for (net of goods().net; track net.unit) {
               <span class="text-color text-lg font-semibold tabular-nums">
                 @if (net.amount !== null) {
-                  {{ net.amount | fine: net.unit : true }}
+                  {{ net.amount | earning: net.unit }}
                 } @else {
-                  {{ t('daySummary.fineUnknown', { unit: t('fineUnit.' + net.unit) }) }}
+                  {{ fineUnknown(net.unit) }}
                 }
               </span>
             }

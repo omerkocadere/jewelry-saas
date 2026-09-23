@@ -1,4 +1,4 @@
-import { DatePipe } from '@angular/common';
+import { DatePipe, NgTemplateOutlet } from '@angular/common';
 import {
   Component,
   computed,
@@ -82,6 +82,39 @@ const MAX_BAR_CONVERSION = 2;
 const MIN_COIN_FIGURE = 0.001;
 const MAX_COIN_FIGURE = 999.999;
 
+/** What one figure's box accepts, and how many decimals it shows and keeps. */
+interface FigureBounds {
+  readonly min: number;
+  readonly max: number;
+  readonly minFractionDigits: number;
+  readonly maxFractionDigits: number;
+}
+
+/**
+ * Every box on the sheet, by the card it sits on.
+ *
+ * <p>One table for the schema and the spinners alike: the rules below validate against these bounds
+ * and the template hands the same row to its box, so a box cannot reach a value the sheet would then
+ * refuse to save. The decimals follow the server: four on a milyem, three on a coin's has grams, and a
+ * has fiyatı shown as money.</p>
+ */
+const BOUNDS = {
+  scrap: { min: MIN_FINENESS, max: MAX_FINENESS, minFractionDigits: 3, maxFractionDigits: 4 },
+  coin: {
+    min: MIN_COIN_FIGURE,
+    max: MAX_COIN_FIGURE,
+    minFractionDigits: 3,
+    maxFractionDigits: 3,
+  },
+  bar: { min: MIN_FINENESS, max: MAX_BAR_CONVERSION, minFractionDigits: 3, maxFractionDigits: 4 },
+  gramPrice: {
+    min: MIN_FINENESS,
+    max: MAX_MONEY_AMOUNT,
+    minFractionDigits: 2,
+    maxFractionDigits: 4,
+  },
+} as const satisfies Record<string, FigureBounds>;
+
 /**
  * How old a feed figure may be before the row says so. A day, because the feed moves by the minute on a
  * trading day: a figure that has not moved since yesterday is a pair the feed stopped publishing.
@@ -109,34 +142,28 @@ const KNOWN_FEED_SYMBOLS: ReadonlySet<string> = new Set([
 ]);
 
 /**
- * One hallmark's three milyem while the sheet is being edited.
+ * One hallmark's three milyem while the sheet is being edited — a scrap row and a bar row alike, which
+ * are the same three figures on a karat.
  *
- * <p>Nullable where `ScrapRateDto` is not: `p-inputnumber` reports a cleared box as `null`, and a
- * model that could not hold one would take an empty field as a zero and send it. Null is what
- * `requiredWhenTouched` refuses, which is the honest place for "a fineness of nothing" to stop.</p>
+ * <p>Nullable where `ScrapRateDto` and `BarRateDto` are not: `p-inputnumber` reports a cleared box as
+ * `null`, and a model that could not hold one would take an empty field as a zero and send it. Null is
+ * what `requiredWhenTouched` refuses, which is the honest place for "a fineness of nothing" to
+ * stop.</p>
  */
-interface ScrapRateDraft {
+interface HallmarkRateDraft {
   readonly purity: Karat;
   buyFineness: number | null;
   sellFineness: number | null;
   pureFineness: number | null;
 }
 
-/** One coin's three figures while the sheet is being edited. Nullable for `ScrapRateDraft`'s reason. */
+/** One coin's three figures while the sheet is being edited. Nullable for `HallmarkRateDraft`'s reason. */
 interface CoinRateDraft {
   readonly goldCoinId: number;
   readonly code: string;
   buyPureGoldGrams: number | null;
   sellPureGoldGrams: number | null;
   pureGoldGrams: number | null;
-}
-
-/** One bar hallmark's three figures while the sheet is being edited. Nullable for `ScrapRateDraft`'s reason. */
-interface BarRateDraft {
-  readonly purity: Karat;
-  buyFineness: number | null;
-  sellFineness: number | null;
-  pureFineness: number | null;
 }
 
 /**
@@ -157,13 +184,13 @@ interface FineRateDraft {
  * field error `scrapRates[0].buyFineness`, and {@link submitToApi} walks that path from the form's root.
  */
 interface ScrapSection {
-  scrapRates: ScrapRateDraft[];
+  scrapRates: HallmarkRateDraft[];
 }
 interface CoinSection {
   coinRates: CoinRateDraft[];
 }
 interface BarSection {
-  barRates: BarRateDraft[];
+  barRates: HallmarkRateDraft[];
 }
 interface FineSection {
   fineRates: FineRateDraft[];
@@ -188,6 +215,27 @@ interface HallmarkRow {
   readonly purity: Karat;
   /** "22K (916)" — the hallmark in the name, so the gap a buying milyem takes reads at a glance. */
   readonly name: string;
+}
+
+/** A hallmark card's rows, index-aligned with its form's array. */
+function hallmarkRows(drafts: readonly HallmarkRateDraft[]): HallmarkRow[] {
+  return drafts.map((draft) => ({ purity: draft.purity, name: getKaratLabel(draft.purity) }));
+}
+
+/**
+ * A hallmark card's rows as the command takes them — scrap and bars alike.
+ *
+ * <p>Non-null by now: `submit()` marks the tree touched before reading validity, so a cleared required
+ * box is an invalid form and never reaches the action. Copied field by field: the form tags each row
+ * with its own bookkeeping, and that must not ride out to the server.</p>
+ */
+function hallmarkRates(drafts: readonly HallmarkRateDraft[]) {
+  return drafts.map((r) => ({
+    purity: r.purity,
+    buyFineness: r.buyFineness ?? 0,
+    sellFineness: r.sellFineness ?? 0,
+    pureFineness: r.pureFineness ?? 0,
+  }));
 }
 
 /** What a coin's row shows beside its boxes — its name, and what today's rate makes of it. */
@@ -252,25 +300,24 @@ function forbidLoss(
   });
 }
 
-/** The bounds a single scrap milyem carries. One function for the three, because they are one rule. */
-function finenessRules(path: SchemaPath<number | null>): void {
-  requiredWhenTouched(path);
-  min(path, MIN_FINENESS);
-  max(path, MAX_FINENESS);
-}
+/**
+ * One row's spread: each of its three figures required and within its card's {@link BOUNDS}, and the
+ * three in the order that loses no metal — see {@link forbidLoss}. The same rule on every card; only
+ * the bounds differ.
+ */
+function spreadRules(
+  buy: SchemaPath<number | null>,
+  pure: SchemaPath<number | null>,
+  sell: SchemaPath<number | null>,
+  bounds: FigureBounds,
+): void {
+  for (const path of [buy, sell, pure]) {
+    requiredWhenTouched(path);
+    min(path, bounds.min);
+    max(path, bounds.max);
+  }
 
-/** The bounds a single sarrafiye figure carries. One function for the three, because they are one rule. */
-function coinFigureRules(path: SchemaPath<number | null>): void {
-  requiredWhenTouched(path);
-  min(path, MIN_COIN_FIGURE);
-  max(path, MAX_COIN_FIGURE);
-}
-
-/** The bounds a single bullion figure carries. One function for the three, because they are one rule. */
-function barFigureRules(path: SchemaPath<number | null>): void {
-  requiredWhenTouched(path);
-  min(path, MIN_FINENESS);
-  max(path, MAX_BAR_CONVERSION);
+  forbidLoss(buy, pure, sell);
 }
 
 /**
@@ -281,8 +328,8 @@ function barFigureRules(path: SchemaPath<number | null>): void {
  * second command and no flag.</p>
  */
 function gramPriceRules(path: SchemaPath<number | null>): void {
-  min(path, MIN_FINENESS);
-  max(path, MAX_MONEY_AMOUNT);
+  min(path, BOUNDS.gramPrice.min);
+  max(path, BOUNDS.gramPrice.max);
 }
 
 /**
@@ -326,6 +373,7 @@ function gramPriceRules(path: SchemaPath<number | null>): void {
     InputNumber,
     LoadError,
     Message,
+    NgTemplateOutlet,
     PageHeader,
     SettlementPipe,
     SIGNAL_FORM,
@@ -343,12 +391,7 @@ export class ValuationSettings {
 
   // The spinners answer to the same bounds the schema validates against, so a box cannot reach a
   // value the sheet would then refuse to save.
-  protected readonly minFineness = MIN_FINENESS;
-  protected readonly maxFineness = MAX_FINENESS;
-  protected readonly minCoinFigure = MIN_COIN_FIGURE;
-  protected readonly maxCoinFigure = MAX_COIN_FIGURE;
-  protected readonly maxBarConversion = MAX_BAR_CONVERSION;
-  protected readonly maxGramPrice = MAX_MONEY_AMOUNT;
+  protected readonly bounds = BOUNDS;
   protected readonly deviationWarningPercent = DEVIATION_WARNING_PERCENT;
 
   // Toast suppressed: the template draws this failure inline with its own retry, and without it the
@@ -386,10 +429,7 @@ export class ValuationSettings {
     this.scrapSheet,
     (path) =>
       applyEach(path.scrapRates, (rate) => {
-        finenessRules(rate.buyFineness);
-        finenessRules(rate.sellFineness);
-        finenessRules(rate.pureFineness);
-        forbidLoss(rate.buyFineness, rate.pureFineness, rate.sellFineness);
+        spreadRules(rate.buyFineness, rate.pureFineness, rate.sellFineness, BOUNDS.scrap);
 
         // Hurda goes to a refinery, which pays for the gold in it and not a milyem more: a çarpan over
         // the mark books has that will never be paid for. Bars are exempt — they trade above their metal.
@@ -403,17 +443,8 @@ export class ValuationSettings {
       }),
     {
       submission: {
-        // Non-null by now: `submit()` marks the tree touched before reading validity, so a cleared
-        // required box is an invalid form and never reaches the action. The same holds for the next two.
         action: (field) =>
-          this.save(field, {
-            scrapRates: this.scrapSheet().scrapRates.map((r) => ({
-              purity: r.purity,
-              buyFineness: r.buyFineness ?? 0,
-              sellFineness: r.sellFineness ?? 0,
-              pureFineness: r.pureFineness ?? 0,
-            })),
-          }),
+          this.save(field, { scrapRates: hallmarkRates(this.scrapSheet().scrapRates) }),
       },
     },
   );
@@ -421,14 +452,12 @@ export class ValuationSettings {
   protected readonly coinForm = form(
     this.coinSheet,
     (path) =>
-      applyEach(path.coinRates, (rate) => {
-        coinFigureRules(rate.buyPureGoldGrams);
-        coinFigureRules(rate.sellPureGoldGrams);
-        coinFigureRules(rate.pureGoldGrams);
-        forbidLoss(rate.buyPureGoldGrams, rate.pureGoldGrams, rate.sellPureGoldGrams);
-      }),
+      applyEach(path.coinRates, (rate) =>
+        spreadRules(rate.buyPureGoldGrams, rate.pureGoldGrams, rate.sellPureGoldGrams, BOUNDS.coin),
+      ),
     {
       submission: {
+        // Non-null for `hallmarkRates`' reason.
         action: (field) =>
           this.save(field, {
             coinRates: this.coinSheet().coinRates.map((r) => ({
@@ -446,23 +475,12 @@ export class ValuationSettings {
   protected readonly barForm = form(
     this.barSheet,
     (path) =>
-      applyEach(path.barRates, (rate) => {
-        barFigureRules(rate.buyFineness);
-        barFigureRules(rate.sellFineness);
-        barFigureRules(rate.pureFineness);
-        forbidLoss(rate.buyFineness, rate.pureFineness, rate.sellFineness);
-      }),
+      applyEach(path.barRates, (rate) =>
+        spreadRules(rate.buyFineness, rate.pureFineness, rate.sellFineness, BOUNDS.bar),
+      ),
     {
       submission: {
-        action: (field) =>
-          this.save(field, {
-            barRates: this.barSheet().barRates.map((r) => ({
-              purity: r.purity,
-              buyFineness: r.buyFineness ?? 0,
-              sellFineness: r.sellFineness ?? 0,
-              pureFineness: r.pureFineness ?? 0,
-            })),
-          }),
+        action: (field) => this.save(field, { barRates: hallmarkRates(this.barSheet().barRates) }),
       },
     },
   );
@@ -473,8 +491,7 @@ export class ValuationSettings {
     (path) => applyEach(path.fineRates, (rate) => gramPriceRules(rate.gramPrice)),
     {
       submission: {
-        // Copied field by field like the other three: the form tags each row with its own bookkeeping,
-        // and that must not ride out to the server.
+        // Copied field by field like the other three — see `hallmarkRates`.
         action: (field) =>
           this.save(field, {
             fineRates: this.fineSheet().fineRates.map(({ metal, currency, gramPrice }) => ({
@@ -488,12 +505,7 @@ export class ValuationSettings {
   );
 
   /** One row per scrap hallmark, index-aligned with `scrapForm.scrapRates`. */
-  protected readonly scrapRows = computed<HallmarkRow[]>(() =>
-    this.scrapSheet().scrapRates.map((draft) => ({
-      purity: draft.purity,
-      name: getKaratLabel(draft.purity),
-    })),
-  );
+  protected readonly scrapRows = computed(() => hallmarkRows(this.scrapSheet().scrapRates));
 
   /**
    * The feed's live has altın gram rate — the bid, which is what `ValuationService` prices from — for
@@ -542,12 +554,7 @@ export class ValuationSettings {
   });
 
   /** One row per bar hallmark, index-aligned with `barForm.barRates`. */
-  protected readonly barRows = computed<HallmarkRow[]>(() =>
-    this.barSheet().barRates.map((draft) => ({
-      purity: draft.purity,
-      name: getKaratLabel(draft.purity),
-    })),
-  );
+  protected readonly barRows = computed(() => hallmarkRows(this.barSheet().barRates));
 
   /**
    * One row per metal-and-money pair, index-aligned with `fineForm.fineRates`.

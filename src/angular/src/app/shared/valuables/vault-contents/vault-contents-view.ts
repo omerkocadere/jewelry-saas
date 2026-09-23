@@ -45,7 +45,6 @@ export interface VaultContentsView {
    */
   readonly shortTotals: readonly TotalLabelKey[];
   readonly rates: readonly RateLine[];
-  readonly isEmpty: boolean;
 }
 
 /**
@@ -80,7 +79,6 @@ export function vaultContentsView(vault: VaultSummaryDto, now: Date): VaultConte
         : []),
     ],
     rates: vault.rates.map((rate) => ({ ...rate, timeFormat: timeFormatOf(rate.asOf, now) })),
-    isEmpty: vault.holdings.length === 0,
   };
 }
 

@@ -76,84 +76,39 @@
                     <span class="font-medium sm:pt-2">{{ row.name }}</span>
 
                     <div class="grid grid-cols-3 gap-2 sm:contents">
-                      <div class="flex min-w-0 flex-col gap-1">
-                        <label
-                          [for]="'buy-' + row.purity"
-                          class="text-muted-color flex min-h-10 items-end text-sm sm:sr-only"
-                        >
-                          {{ t('valuationSettings.buyFineness') }}
-                        </label>
-                        <p-inputnumber
-                          [inputId]="'buy-' + row.purity"
-                          [formField]="rate.buyFineness"
-                          [locale]="locale"
-                          mode="decimal"
-                          [minFractionDigits]="3"
-                          [maxFractionDigits]="4"
-                          [min]="minFineness"
-                          [max]="maxFineness"
-                          fluid
-                          inputStyleClass="text-right tabular-nums"
-                        />
-                        <app-field-error
-                          [field]="rate.buyFineness"
-                          [label]="t('valuationSettings.buyFineness')"
-                        />
-                      </div>
-
-                      <div class="flex min-w-0 flex-col gap-1">
-                        <label
-                          [for]="'sell-' + row.purity"
-                          class="text-muted-color flex min-h-10 items-end text-sm sm:sr-only"
-                        >
-                          {{ t('valuationSettings.sellFineness') }}
-                        </label>
-                        <p-inputnumber
-                          [inputId]="'sell-' + row.purity"
-                          [formField]="rate.sellFineness"
-                          [locale]="locale"
-                          mode="decimal"
-                          [minFractionDigits]="3"
-                          [maxFractionDigits]="4"
-                          [min]="minFineness"
-                          [max]="maxFineness"
-                          fluid
-                          inputStyleClass="text-right tabular-nums"
-                        />
-                        <app-field-error
-                          [field]="rate.sellFineness"
-                          [label]="t('valuationSettings.sellFineness')"
-                        />
-                      </div>
-
-                      <div class="flex min-w-0 flex-col gap-1">
-                        <!-- The full name, as the column heading says it: "Hasa dönüşüm çarpanı" takes two
-                       lines in a third of a 375 px row, so all three labels hold two lines' height and
-                       sit on the box — the three boxes stay level, which is what makes a spread
-                       readable at a glance. -->
-                        <label
-                          [for]="'pure-' + row.purity"
-                          class="text-muted-color flex min-h-10 items-end text-sm sm:sr-only"
-                        >
-                          {{ t('valuationSettings.pureFineness') }}
-                        </label>
-                        <p-inputnumber
-                          [inputId]="'pure-' + row.purity"
-                          [formField]="rate.pureFineness"
-                          [locale]="locale"
-                          mode="decimal"
-                          [minFractionDigits]="3"
-                          [maxFractionDigits]="4"
-                          [min]="minFineness"
-                          [max]="maxFineness"
-                          fluid
-                          inputStyleClass="text-right tabular-nums"
-                        />
-                        <app-field-error
-                          [field]="rate.pureFineness"
-                          [label]="t('valuationSettings.pureFineness')"
-                        />
-                      </div>
+                      <ng-container
+                        *ngTemplateOutlet="
+                          figureBox;
+                          context: {
+                            field: rate.buyFineness,
+                            id: 'buy-' + row.purity,
+                            label: t('valuationSettings.buyFineness'),
+                            bounds: bounds.scrap,
+                          }
+                        "
+                      />
+                      <ng-container
+                        *ngTemplateOutlet="
+                          figureBox;
+                          context: {
+                            field: rate.sellFineness,
+                            id: 'sell-' + row.purity,
+                            label: t('valuationSettings.sellFineness'),
+                            bounds: bounds.scrap,
+                          }
+                        "
+                      />
+                      <ng-container
+                        *ngTemplateOutlet="
+                          figureBox;
+                          context: {
+                            field: rate.pureFineness,
+                            id: 'pure-' + row.purity,
+                            label: t('valuationSettings.pureFineness'),
+                            bounds: bounds.scrap,
+                          }
+                        "
+                      />
                     </div>
                   </div>
                 }
@@ -166,15 +121,7 @@
               <app-field-error class="empty:hidden" [field]="scrapForm" />
             </div>
             <ng-template #footer>
-              <div class="flex justify-end">
-                <button pButton type="submit" [disabled]="scrapForm().submitting()">
-                  <i
-                    [class]="scrapForm().submitting() ? 'pi pi-spin pi-spinner' : 'pi pi-check'"
-                    aria-hidden="true"
-                  ></i>
-                  <span>{{ t('common.save') }}</span>
-                </button>
-              </div>
+              <ng-container *ngTemplateOutlet="saveButton; context: { $implicit: scrapForm }" />
             </ng-template>
           </p-card>
         </form>
@@ -221,81 +168,39 @@
                     </div>
 
                     <div class="grid grid-cols-3 gap-2 sm:contents">
-                      <div class="flex min-w-0 flex-col gap-1">
-                        <label
-                          [for]="'coin-buy-' + row.id"
-                          class="text-muted-color flex min-h-10 items-end text-sm sm:sr-only"
-                        >
-                          {{ t('valuationSettings.buyMultiplier') }}
-                        </label>
-                        <p-inputnumber
-                          [inputId]="'coin-buy-' + row.id"
-                          [formField]="rate.buyPureGoldGrams"
-                          [locale]="locale"
-                          mode="decimal"
-                          [minFractionDigits]="3"
-                          [maxFractionDigits]="3"
-                          [min]="minCoinFigure"
-                          [max]="maxCoinFigure"
-                          fluid
-                          inputStyleClass="text-right tabular-nums"
-                        />
-                        <app-field-error
-                          [field]="rate.buyPureGoldGrams"
-                          [label]="t('valuationSettings.buyMultiplier')"
-                        />
-                      </div>
-
-                      <div class="flex min-w-0 flex-col gap-1">
-                        <label
-                          [for]="'coin-sell-' + row.id"
-                          class="text-muted-color flex min-h-10 items-end text-sm sm:sr-only"
-                        >
-                          {{ t('valuationSettings.sellMultiplier') }}
-                        </label>
-                        <p-inputnumber
-                          [inputId]="'coin-sell-' + row.id"
-                          [formField]="rate.sellPureGoldGrams"
-                          [locale]="locale"
-                          mode="decimal"
-                          [minFractionDigits]="3"
-                          [maxFractionDigits]="3"
-                          [min]="minCoinFigure"
-                          [max]="maxCoinFigure"
-                          fluid
-                          inputStyleClass="text-right tabular-nums"
-                        />
-                        <app-field-error
-                          [field]="rate.sellPureGoldGrams"
-                          [label]="t('valuationSettings.sellMultiplier')"
-                        />
-                      </div>
-
-                      <div class="flex min-w-0 flex-col gap-1">
-                        <!-- Two lines' height, for the reason the scrap card gives. -->
-                        <label
-                          [for]="'coin-pure-' + row.id"
-                          class="text-muted-color flex min-h-10 items-end text-sm sm:sr-only"
-                        >
-                          {{ t('valuationSettings.pureFineness') }}
-                        </label>
-                        <p-inputnumber
-                          [inputId]="'coin-pure-' + row.id"
-                          [formField]="rate.pureGoldGrams"
-                          [locale]="locale"
-                          mode="decimal"
-                          [minFractionDigits]="3"
-                          [maxFractionDigits]="3"
-                          [min]="minCoinFigure"
-                          [max]="maxCoinFigure"
-                          fluid
-                          inputStyleClass="text-right tabular-nums"
-                        />
-                        <app-field-error
-                          [field]="rate.pureGoldGrams"
-                          [label]="t('valuationSettings.pureFineness')"
-                        />
-                      </div>
+                      <ng-container
+                        *ngTemplateOutlet="
+                          figureBox;
+                          context: {
+                            field: rate.buyPureGoldGrams,
+                            id: 'coin-buy-' + row.id,
+                            label: t('valuationSettings.buyMultiplier'),
+                            bounds: bounds.coin,
+                          }
+                        "
+                      />
+                      <ng-container
+                        *ngTemplateOutlet="
+                          figureBox;
+                          context: {
+                            field: rate.sellPureGoldGrams,
+                            id: 'coin-sell-' + row.id,
+                            label: t('valuationSettings.sellMultiplier'),
+                            bounds: bounds.coin,
+                          }
+                        "
+                      />
+                      <ng-container
+                        *ngTemplateOutlet="
+                          figureBox;
+                          context: {
+                            field: rate.pureGoldGrams,
+                            id: 'coin-pure-' + row.id,
+                            label: t('valuationSettings.pureFineness'),
+                            bounds: bounds.coin,
+                          }
+                        "
+                      />
                     </div>
                   </div>
                 }
@@ -308,15 +213,7 @@
               <app-field-error class="empty:hidden" [field]="coinForm" />
             </div>
             <ng-template #footer>
-              <div class="flex justify-end">
-                <button pButton type="submit" [disabled]="coinForm().submitting()">
-                  <i
-                    [class]="coinForm().submitting() ? 'pi pi-spin pi-spinner' : 'pi pi-check'"
-                    aria-hidden="true"
-                  ></i>
-                  <span>{{ t('common.save') }}</span>
-                </button>
-              </div>
+              <ng-container *ngTemplateOutlet="saveButton; context: { $implicit: coinForm }" />
             </ng-template>
           </p-card>
         </form>
@@ -356,81 +253,39 @@
                     <span class="font-medium sm:pt-2">{{ row.name }}</span>
 
                     <div class="grid grid-cols-3 gap-2 sm:contents">
-                      <div class="flex min-w-0 flex-col gap-1">
-                        <label
-                          [for]="'bar-buy-' + row.purity"
-                          class="text-muted-color flex min-h-10 items-end text-sm sm:sr-only"
-                        >
-                          {{ t('valuationSettings.buyFineness') }}
-                        </label>
-                        <p-inputnumber
-                          [inputId]="'bar-buy-' + row.purity"
-                          [formField]="rate.buyFineness"
-                          [locale]="locale"
-                          mode="decimal"
-                          [minFractionDigits]="3"
-                          [maxFractionDigits]="4"
-                          [min]="minFineness"
-                          [max]="maxBarConversion"
-                          fluid
-                          inputStyleClass="text-right tabular-nums"
-                        />
-                        <app-field-error
-                          [field]="rate.buyFineness"
-                          [label]="t('valuationSettings.buyFineness')"
-                        />
-                      </div>
-
-                      <div class="flex min-w-0 flex-col gap-1">
-                        <label
-                          [for]="'bar-sell-' + row.purity"
-                          class="text-muted-color flex min-h-10 items-end text-sm sm:sr-only"
-                        >
-                          {{ t('valuationSettings.sellFineness') }}
-                        </label>
-                        <p-inputnumber
-                          [inputId]="'bar-sell-' + row.purity"
-                          [formField]="rate.sellFineness"
-                          [locale]="locale"
-                          mode="decimal"
-                          [minFractionDigits]="3"
-                          [maxFractionDigits]="4"
-                          [min]="minFineness"
-                          [max]="maxBarConversion"
-                          fluid
-                          inputStyleClass="text-right tabular-nums"
-                        />
-                        <app-field-error
-                          [field]="rate.sellFineness"
-                          [label]="t('valuationSettings.sellFineness')"
-                        />
-                      </div>
-
-                      <div class="flex min-w-0 flex-col gap-1">
-                        <!-- Two lines' height, for the reason the scrap card gives. -->
-                        <label
-                          [for]="'bar-pure-' + row.purity"
-                          class="text-muted-color flex min-h-10 items-end text-sm sm:sr-only"
-                        >
-                          {{ t('valuationSettings.pureFineness') }}
-                        </label>
-                        <p-inputnumber
-                          [inputId]="'bar-pure-' + row.purity"
-                          [formField]="rate.pureFineness"
-                          [locale]="locale"
-                          mode="decimal"
-                          [minFractionDigits]="3"
-                          [maxFractionDigits]="4"
-                          [min]="minFineness"
-                          [max]="maxBarConversion"
-                          fluid
-                          inputStyleClass="text-right tabular-nums"
-                        />
-                        <app-field-error
-                          [field]="rate.pureFineness"
-                          [label]="t('valuationSettings.pureFineness')"
-                        />
-                      </div>
+                      <ng-container
+                        *ngTemplateOutlet="
+                          figureBox;
+                          context: {
+                            field: rate.buyFineness,
+                            id: 'bar-buy-' + row.purity,
+                            label: t('valuationSettings.buyFineness'),
+                            bounds: bounds.bar,
+                          }
+                        "
+                      />
+                      <ng-container
+                        *ngTemplateOutlet="
+                          figureBox;
+                          context: {
+                            field: rate.sellFineness,
+                            id: 'bar-sell-' + row.purity,
+                            label: t('valuationSettings.sellFineness'),
+                            bounds: bounds.bar,
+                          }
+                        "
+                      />
+                      <ng-container
+                        *ngTemplateOutlet="
+                          figureBox;
+                          context: {
+                            field: rate.pureFineness,
+                            id: 'bar-pure-' + row.purity,
+                            label: t('valuationSettings.pureFineness'),
+                            bounds: bounds.bar,
+                          }
+                        "
+                      />
                     </div>
                   </div>
                 }
@@ -441,15 +296,7 @@
               <app-field-error class="empty:hidden" [field]="barForm" />
             </div>
             <ng-template #footer>
-              <div class="flex justify-end">
-                <button pButton type="submit" [disabled]="barForm().submitting()">
-                  <i
-                    [class]="barForm().submitting() ? 'pi pi-spin pi-spinner' : 'pi pi-check'"
-                    aria-hidden="true"
-                  ></i>
-                  <span>{{ t('common.save') }}</span>
-                </button>
-              </div>
+              <ng-container *ngTemplateOutlet="saveButton; context: { $implicit: barForm }" />
             </ng-template>
           </p-card>
         </form>
@@ -489,10 +336,10 @@
                           [formField]="rate.gramPrice"
                           [locale]="locale"
                           mode="decimal"
-                          [minFractionDigits]="2"
-                          [maxFractionDigits]="4"
-                          [min]="minFineness"
-                          [max]="maxGramPrice"
+                          [minFractionDigits]="bounds.gramPrice.minFractionDigits"
+                          [maxFractionDigits]="bounds.gramPrice.maxFractionDigits"
+                          [min]="bounds.gramPrice.min"
+                          [max]="bounds.gramPrice.max"
                           fluid
                           inputStyleClass="text-right tabular-nums"
                         />
@@ -570,19 +417,54 @@
               <app-field-error class="empty:hidden" [field]="fineForm" />
             </div>
             <ng-template #footer>
-              <div class="flex justify-end">
-                <button pButton type="submit" [disabled]="fineForm().submitting()">
-                  <i
-                    [class]="fineForm().submitting() ? 'pi pi-spin pi-spinner' : 'pi pi-check'"
-                    aria-hidden="true"
-                  ></i>
-                  <span>{{ t('common.save') }}</span>
-                </button>
-              </div>
+              <ng-container *ngTemplateOutlet="saveButton; context: { $implicit: fineForm }" />
             </ng-template>
           </p-card>
         </form>
       </div>
     </div>
   }
+
+  <!-- One figure's box: its label, the box, and its error. Drawn from a template rather than written out
+       per box because the sheet has nine of them on three cards, and a spinner bound to other bounds than
+       the schema validates is a box that reaches a value the sheet then refuses to save. No wrapper of
+       its own, so each box stays a direct child of the row's `sm:contents` grid.
+
+       Below `sm` the label sits above its box; from `sm` up the column heading names it and the label is
+       for a screen reader alone. All three labels hold two lines' height and sit on the box: "Hasa
+       dönüşüm çarpanı" takes two lines in a third of a 375 px row, and the three boxes staying level is
+       what makes a spread readable at a glance. -->
+  <ng-template #figureBox let-field="field" let-id="id" let-label="label" let-bounds="bounds">
+    <div class="flex min-w-0 flex-col gap-1">
+      <label [for]="id" class="text-muted-color flex min-h-10 items-end text-sm sm:sr-only">
+        {{ label }}
+      </label>
+      <p-inputnumber
+        [inputId]="id"
+        [formField]="field"
+        [locale]="locale"
+        mode="decimal"
+        [minFractionDigits]="bounds.minFractionDigits"
+        [maxFractionDigits]="bounds.maxFractionDigits"
+        [min]="bounds.min"
+        [max]="bounds.max"
+        fluid
+        inputStyleClass="text-right tabular-nums"
+      />
+      <app-field-error [field]="field" [label]="label" />
+    </div>
+  </ng-template>
+
+  <!-- Each card's own Kaydet, handed its form: it saves that card alone. -->
+  <ng-template #saveButton let-form>
+    <div class="flex justify-end">
+      <button pButton type="submit" [disabled]="form().submitting()">
+        <i
+          [class]="form().submitting() ? 'pi pi-spin pi-spinner' : 'pi pi-check'"
+          aria-hidden="true"
+        ></i>
+        <span>{{ t('common.save') }}</span>
+      </button>
+    </div>
+  </ng-template>
 </div>

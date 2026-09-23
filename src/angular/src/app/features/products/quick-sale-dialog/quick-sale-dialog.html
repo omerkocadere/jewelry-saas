@@ -61,7 +61,9 @@
        attach itself to the signal form's element and claim its submit. -->
   <div class="mt-3 flex flex-col gap-3">
     @if (noDrawer()) {
-      <p-message severity="warn" size="small">{{ t('productDetail.quickSale.noDrawer') }}</p-message>
+      <p-message severity="warn" size="small">{{
+        t('productDetail.quickSale.noDrawer')
+      }}</p-message>
     } @else if (drawers().length > 1) {
       <!-- Only when there is a choice: a lone drawer is preselected, and the counter knows its one
            drawer. Split binding: a drawer picked by hand is also remembered. -->
@@ -111,7 +113,7 @@
      under `isOwner` alone, and staff are stopped by the seller floor first with no way past. -->
 @if (belowCost(); as losing) {
   <app-below-cost-dialog
-    [visible]="belowCostVisible()"
+    [visible]="true"
     (visibleChange)="onBelowCostVisible($event)"
     [question]="t('belowCost.questionProduct')"
     [acceptLabel]="t('belowCost.acceptProduct')"

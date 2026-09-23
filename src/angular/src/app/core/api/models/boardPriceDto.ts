@@ -11,6 +11,4 @@ export interface BoardPriceDto {
   valuable: ValuableRefDto;
   /** @nullable */
   unitPrice: number | null;
-  /** @nullable */
-  rateUsed: number | null;
 }

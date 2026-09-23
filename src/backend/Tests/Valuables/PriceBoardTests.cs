@@ -118,15 +118,10 @@ public class PriceBoardTests
 
         var coin = Assert.Single(result.Value, row => row.Valuable.Kind == ValuableKind.GoldCoin);
         Assert.Equal(11_250m, coin.UnitPrice);
-        Assert.Equal(7_000m, coin.RateUsed);
 
         Assert.All(
             result.Value.Where(row => row.Valuable.Kind != ValuableKind.GoldCoin),
-            row =>
-            {
-                Assert.Null(row.UnitPrice);
-                Assert.Null(row.RateUsed);
-            }
+            row => Assert.Null(row.UnitPrice)
         );
     }
 

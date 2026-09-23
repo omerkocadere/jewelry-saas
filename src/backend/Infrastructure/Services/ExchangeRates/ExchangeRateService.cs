@@ -76,14 +76,6 @@ public sealed class ExchangeRateService(
     }
 
     /// <inheritdoc />
-    public async Task<Quote?> GetQuoteAsync(CurrencyCode symbol, CancellationToken cancellationToken = default)
-    {
-        var rate = await TradedRateAsync(symbol, cancellationToken);
-
-        return rate is null ? null : new Quote(rate.BuyingPrice, rate.SellingPrice, rate.Provider, rate.QueryDate);
-    }
-
-    /// <inheritdoc />
     public async Task<MetalRate?> GetMetalGramRateAsync(
         SettlementUnit metalUnit,
         DisplayCurrency currency,

@@ -1,6 +1,20 @@
-import type { DisplayCurrency, SettlementUnit, ValuableKind } from '@core/api/models';
+import type { DisplayCurrency, SettlementUnit, TenderKind, ValuableKind } from '@core/api/models';
 import { describe, expect, it } from 'vitest';
-import { defaultPurity, isPricedAtPar, purityOptionsFor, valuablesOf } from './valuable';
+import {
+  defaultPurity,
+  enteredQuantity,
+  formatUnitPrice,
+  isPricedAtPar,
+  kindLabelKey,
+  kindsWithStock,
+  purityOptionsFor,
+  steppedQuantity,
+  stockLess,
+  tallyOf,
+  valuablesOf,
+  type ValuableRef,
+  type ValuableStock,
+} from './valuable';
 
 /**
  * The two rules a screen must not decide for itself: which karat a kind opens on, and when money has
@@ -106,5 +120,87 @@ describe('valuablesOf', () => {
       purity: scrap.purity,
       goldCoinId: null,
     });
+  });
+});
+
+/**
+ * The list rules every palette-fed list shares — the POS baskets and the drawer dialogs' lines. Each
+ * had its own copy, and a copy that rounded differently was a badge that disagreed with its line.
+ */
+describe('palette lists', () => {
+  const ceyrek: ValuableRef = { kind: 'GoldCoin', currency: null, purity: null, goldCoinId: 3 };
+  const lira: ValuableRef = { kind: 'Cash', currency: 'TRY', purity: null, goldCoinId: null };
+  const scrap22: ValuableRef = {
+    kind: 'ScrapGold',
+    currency: null,
+    purity: '22K',
+    goldCoinId: null,
+  };
+
+  const stockOf = (...rows: [ValuableRef, number][]): ValuableStock =>
+    tallyOf(
+      rows.map(([ref, quantity]) => ({ ref, quantity })),
+      (row) => row.ref,
+    );
+
+  it('tallies every row of a valuable, rounded as the ledger stores it', () => {
+    const rows = [
+      { ref: scrap22, quantity: 0.1 },
+      { ref: scrap22, quantity: 0.2 },
+      { ref: ceyrek, quantity: 2 },
+      { ref: null, quantity: 1 },
+    ];
+    const tally = tallyOf(rows, (row) => row.ref);
+
+    expect(tally.quantityOf(scrap22)).toBe(0.3);
+    expect(tally.quantityOf(ceyrek)).toBe(2);
+    expect(tally.quantityOf(lira)).toBe(0);
+  });
+
+  it('adds a tap to the line, and makes a typed weight the line', () => {
+    expect(enteredQuantity(2, { ref: ceyrek, quantity: 1, replace: false })).toBe(3);
+    expect(enteredQuantity(3.1, { ref: scrap22, quantity: 5, replace: true })).toBe(5);
+    expect(enteredQuantity(0.1, { ref: scrap22, quantity: 0.2, replace: false })).toBe(0.3);
+  });
+
+  it('steps a counted line by one, never below one', () => {
+    expect(steppedQuantity(2, 1)).toBe(3);
+    expect(steppedQuantity(1, -1)).toBe(1);
+  });
+
+  it('leaves what a list has not yet spoken for, rounded', () => {
+    const left = stockLess(stockOf([scrap22, 7.3]), stockOf([scrap22, 0.2]));
+
+    expect(left.quantityOf(scrap22)).toBe(7.1);
+    expect(left.quantityOf(ceyrek)).toBe(0);
+  });
+
+  it('closes a kind only once nothing of it is left in any of its valuables', () => {
+    const stock = stockOf([ceyrek, 2], [lira, 0]);
+
+    expect([...kindsWithStock(stock, [ceyrek, lira, scrap22])]).toEqual(['GoldCoin']);
+  });
+});
+
+describe('formatUnitPrice', () => {
+  const t = (key: string) => ({ 'valuable.grams': 'gr', 'valuable.pieces': 'adet' })[key] ?? key;
+
+  it('writes what the price is per, with no space before the slash', () => {
+    expect(formatUnitPrice(3846.15, 'ScrapGold', 'TRY', 'en-US', t)).toBe('₺3,846.15/gr');
+    expect(formatUnitPrice(42987.36, 'GoldCoin', 'TRY', 'en-US', t)).toBe('₺42,987.36/adet');
+  });
+
+  it('writes no denominator for money, whose rate is per unit of itself, or for a piece', () => {
+    expect(formatUnitPrice(41.2, 'Cash', 'TRY', 'en-US', t)).toBe('₺41.20');
+    expect(formatUnitPrice(9000, null, 'TRY', 'en-US', t)).toBe('₺9,000.00');
+  });
+});
+
+describe('kindLabelKey', () => {
+  it('names a substance the same on both baskets', () => {
+    // The items basket holds a `ValuableKind` and the tenders basket a `TenderKind`; the same
+    // substance has to reach the same key or one grid calls it something the other does not.
+    expect(kindLabelKey('SilverBar' as ValuableKind)).toBe(kindLabelKey('SilverBar' as TenderKind));
+    expect(kindLabelKey('ScrapGold' as ValuableKind)).toBe('sale.tenderKind.ScrapGold');
   });
 });

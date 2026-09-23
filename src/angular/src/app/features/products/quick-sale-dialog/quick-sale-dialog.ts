@@ -30,6 +30,7 @@ import { CustomerPicker } from '@shared/customers/customer-picker/customer-picke
 import { SIGNAL_FORM, requiredWhenTouched, submitToApi } from '@shared/forms';
 import { BelowCostDialog, belowCostLosses, type BelowCostLine } from '@shared/pricing';
 import { AppDialog } from '@shared/ui';
+import { defaultDrawerId } from '@shared/valuables/default-drawer';
 import { RememberedDrawer } from '@shared/valuables/remembered-drawer';
 import { ButtonDirective } from 'primeng/button';
 import { FloatLabel } from 'primeng/floatlabel';
@@ -55,9 +56,10 @@ interface AgreedSale {
  * dialog hands the piece there instead of growing into a second one (see {@link sellAtTill}).</p>
  *
  * <p><b>The drawer defaults, it is not guessed.</b> Only drawers in the piece's own store are
- * offered, because the server refuses the rest. The one this counter last worked is preselected; with
- * one drawer there is nothing to ask, so no select is shown; with several and none remembered the
- * seller picks.</p>
+ * offered, because the server refuses the rest. Among them the till's own rule picks
+ * (`defaultDrawerId`): the store's kasa, else the only drawer, else the one this counter last sold
+ * from. With one drawer there is nothing to ask, so no select is shown; with several and no answer
+ * the seller picks.</p>
  */
 @Component({
   selector: 'app-quick-sale-dialog',
@@ -117,10 +119,13 @@ export class QuickSaleDialog {
   private readonly vaults = valueOr<VaultSummaryDto[], VaultSummaryDto[]>(this.vaultsResource, []);
 
   /** Drawers the server will let this piece be sold through: this user's, in the piece's store. */
+  private readonly storeDrawers = computed(() =>
+    this.vaults().filter((v) => v.storeId === this.storeId()),
+  );
+
+  /** {@link storeDrawers} as the select's options. */
   protected readonly drawers = computed(() =>
-    this.vaults()
-      .filter((v) => v.storeId === this.storeId())
-      .map((v) => ({ id: v.id, label: v.name })),
+    this.storeDrawers().map((v) => ({ id: v.id, label: v.name })),
   );
 
   /** Loaded, and nothing to sell through — said in words, with the till as the way on. */
@@ -129,18 +134,16 @@ export class QuickSaleDialog {
   );
 
   /**
-   * The remembered drawer when it is one of these, the only one when there is one, otherwise none.
-   * `linkedSignal` so a hand pick holds until the list itself changes.
+   * Where the till would start for this store — see `defaultDrawerId`: the store's kasa, the only
+   * drawer, or the one this counter last sold from; otherwise none, and the seller picks. The same
+   * start the till and the collection dialog make, so a seller moving between them finds the same
+   * drawer already chosen. `linkedSignal` so a hand pick holds until the list itself changes.
    */
-  protected readonly vaultId = linkedSignal<number | null>(() => {
-    const drawers = this.drawers();
-    const remembered = this.rememberedDrawer.id();
+  protected readonly vaultId = linkedSignal<number | null>(() =>
+    defaultDrawerId(this.storeDrawers(), this.rememberedDrawer.id()),
+  );
 
-    if (drawers.some((d) => d.id === remembered)) return remembered;
-    return drawers.length === 1 ? drawers[0].id : null;
-  });
-
-  /** A drawer picked by hand is also this counter's drawer next time — the till's own rule. */
+  /** A drawer picked by hand is also this counter's drawer next time — the till remembers it too. */
   protected chooseDrawer(vaultId: number | null): void {
     this.vaultId.set(vaultId);
     this.rememberedDrawer.remember(vaultId);
@@ -211,7 +214,6 @@ export class QuickSaleDialog {
    * the seller floor refuses staff first, with no way past.
    */
   protected readonly belowCost = signal<BelowCostLine[] | null>(null);
-  protected readonly belowCostVisible = computed(() => this.belowCost() !== null);
 
   /** True while the resend is in flight — the dialog locks all four of its exits on it. */
   private readonly resending = signal(false);

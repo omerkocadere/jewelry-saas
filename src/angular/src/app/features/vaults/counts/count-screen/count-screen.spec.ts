@@ -25,6 +25,7 @@ const LINE: VaultCountLineDto = {
   expectedQuantity: 20,
   countedQuantity: null,
   difference: null,
+  heldAtClose: null,
 };
 
 const SHEET: VaultCountDto = {
@@ -92,7 +93,15 @@ async function render() {
         useValue: {
           getVaultOptions: () =>
             of([
-              { id: 1, name: 'Tezgah', code: null, kind: 'Drawer', storeId: 1, canWork: true, isStoreDefault: true },
+              {
+                id: 1,
+                name: 'Tezgah',
+                code: null,
+                kind: 'Drawer',
+                storeId: 1,
+                canWork: true,
+                isStoreDefault: true,
+              },
             ]),
         } as unknown as VaultsService,
       },

@@ -14,8 +14,6 @@ import type { VaultTransactionLinkDto } from './vaultTransactionLinkDto';
 export interface VaultTransactionDto {
   id: number;
   sourceKind: VaultSourceKind;
-  /** @nullable */
-  sourceId: number | null;
   number: string;
   occurredAt: string;
   isCancelled: boolean;

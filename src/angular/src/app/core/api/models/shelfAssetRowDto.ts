@@ -14,7 +14,5 @@ export interface ShelfAssetRowDto {
   productCount: number;
   netWeightGrams: number;
   /** @nullable */
-  fineCostGoldGrams: number | null;
-  /** @nullable */
-  fineCostSilverGrams: number | null;
+  fineCostGrams: number | null;
 }

@@ -79,7 +79,7 @@ export class GramPipe implements PipeTransform {
 }
 
 /**
- * Fine metal at three decimals, with an optional sign: `{{ row.profit | fineGram: true }}` → `+0,344`.
+ * Fine metal at three decimals, with no unit after it: `{{ row.fineCostGrams | fineGram }}` → `0,344`.
  *
  * <p><b>Three, not the two `gram` prints.</b> A weighed gram is what the scale reads and a jeweler's
  * scale reads two; a *fine* gram is the product of a weight and a milyem — or, for a profit figure, a
@@ -94,17 +94,8 @@ export class GramPipe implements PipeTransform {
 export class FineGramPipe implements PipeTransform {
   private readonly locale = inject(LOCALE_ID);
 
-  /**
-   * @param signed Prefix a gain with `+`, for a column where the direction is the point. Zero gets no
-   *   sign: a cash line settles the fiş and earns nothing, and "+0,000" reads as a gain of none rather
-   *   than as no gain at all.
-   */
-  transform(value: number | null | undefined, signed = false): string {
-    if (!isFiniteAmount(value)) return '';
-
-    const text = formatFineGrams(value, this.locale);
-
-    return signed && value > 0 ? `+${text}` : text;
+  transform(value: number | null | undefined): string {
+    return isFiniteAmount(value) ? formatFineGrams(value, this.locale) : '';
   }
 }
 
@@ -128,29 +119,20 @@ export class EarningPipe implements PipeTransform {
 
 /**
  * A has figure with its metal: `{{ row.fine | fine: row.fineUnit }}` → `1,714 has`,
- * `45,000 has gümüş`; `{{ net.amount | fine: net.unit : true }}` → `+0,351 has`.
+ * `45,000 has gümüş`.
  *
  * <p>The template face of {@link formatFine}. Empty for a missing figure and for a unit that is not a
- * metal, like every pipe here — the caller says what an unknown has reads as.</p>
+ * metal, like every pipe here — the caller says what an unknown has reads as. Unsigned: a has figure
+ * whose direction is the point is an earning, and {@link EarningPipe} is how that is written.</p>
  */
 @Pipe({ name: 'fine' })
 export class FinePipe implements PipeTransform {
   private readonly locale = inject(LOCALE_ID);
   private readonly t = injectT();
 
-  /**
-   * @param signed Prefix a gain with `+`, for a difference whose direction is the point. A loss is
-   *   signed by the formatter; a nought stays unsigned.
-   */
-  transform(
-    value: number | null | undefined,
-    unit: SettlementUnit | null | undefined,
-    signed = false,
-  ): string {
+  transform(value: number | null | undefined, unit: SettlementUnit | null | undefined): string {
     if (!isFiniteAmount(value) || unit == null || !isMetalUnit(unit)) return '';
 
-    const text = formatFine(value, unit, this.locale, this.t);
-
-    return signed && value > 0 ? `+${text}` : text;
+    return formatFine(value, unit, this.locale, this.t);
   }
 }

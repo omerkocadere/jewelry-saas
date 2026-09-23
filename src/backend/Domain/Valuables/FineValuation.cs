@@ -20,6 +20,14 @@ namespace KuyumSmart.Domain.Valuables;
 /// <para><b>No rate is fetched and no tenant is read.</b> Everything variable arrives on the
 /// <see cref="ValuationBoard"/>, which is what lets every figure below be pinned by a test with no
 /// database and no feed behind it.</para>
+///
+/// <para><b>Every answer is grams of the fiş's own metal, rounded to three decimals — or <c>null</c>
+/// when nothing can say</b>: sterling, a coin the catalog does not carry, a currency the feed has no has
+/// rate for. Unvalued has to travel. A fiş's profit is the difference between what came in and what
+/// went out, so one leg nobody can price makes the whole difference meaningless — not smaller by that
+/// leg, meaningless — and zero would quietly report a customer's 200 sterling as having been given
+/// away. Which metal the grams are is not in the answer: it is the fiş's, decided once for the document
+/// and passed into every valuation on it.</para>
 /// </remarks>
 public static class FineValuation
 {
@@ -45,7 +53,7 @@ public static class FineValuation
     /// <exception cref="InvalidOperationException">
     /// <paramref name="asset"/> is made of the other metal, or is not a valid valuable reference.
     /// </exception>
-    public static LegValuation Of(ValuableRef asset, decimal quantity, FineMetal metal, ValuationBoard board)
+    public static decimal? Of(ValuableRef asset, decimal quantity, FineMetal metal, ValuationBoard board)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(quantity);
 
@@ -56,7 +64,7 @@ public static class FineValuation
         if (asset.Kind == ValuableKind.Cash)
             return OfCash(asset.Currency!.Value, quantity, metal, board);
 
-        if (MetalOf(asset.Kind) != metal)
+        if (asset.Kind.ToFineMetal() != metal)
             throw new InvalidOperationException(
                 $"'{asset.AssetKey}' is not made of the metal a {metal} fiş settles in."
             );
@@ -79,8 +87,7 @@ public static class FineValuation
     /// the figure a jeweler recognises. Crossing it through money and back would multiply and divide
     /// by the same number and pay two roundings for it.</para>
     ///
-    /// <para>A gram-based row missing a field comes back <see cref="LegValuation.Unvalued"/> rather
-    /// than zero: an incomplete card leaves the fiş uncomputed, it does not make the piece free. A row
+    /// <para>A gram-based row missing a field comes back unvalued rather than zero: an incomplete card leaves the fiş uncomputed, it does not make the piece free. A row
     /// carrying no metal type at all is the same case — the validator requires one on every write, and
     /// refusing a document over a stale row would close the counter.</para>
     /// </remarks>
@@ -88,23 +95,17 @@ public static class FineValuation
     /// The piece is made of the other metal, or is priced at a fixed cost — which is not measured in
     /// has at all, its profit being money in its own currency (<see cref="Sales.FixedCostProfit"/>).
     /// </exception>
-    public static LegValuation OfProduct(Product product, FineMetal metal) =>
+    public static decimal? OfProduct(Product product, FineMetal metal) =>
         product switch
         {
             { PricingMode: PricingMode.FixedCost } => throw new InvalidOperationException(
                 $"Product {product.Code} is priced at a fixed cost and carries no has value — see FixedCostProfit."
             ),
-            { PricingMode: PricingMode.GramBased, MetalType: { } made } when MetalOf(made) != metal =>
+            { PricingMode: PricingMode.GramBased, MetalType: { } made } when made.ToFineMetal() != metal =>
                 throw new InvalidOperationException(
                     $"Product {product.Code} is {made} and cannot be measured on a {metal} fiş."
                 ),
-            { PricingMode: PricingMode.GramBased, MetalType: Products.MetalType.Gold } => new(
-                ProductCost.PureGoldOf(product)
-            ),
-            { PricingMode: PricingMode.GramBased, MetalType: Products.MetalType.Silver } => new(
-                ProductCost.PureSilverOf(product)
-            ),
-            _ => LegValuation.Unvalued,
+            _ => ProductCost.FineOf(product)?.Grams,
         };
 
     /// <summary>
@@ -120,15 +121,8 @@ public static class FineValuation
     /// has gümüş, and converting its lira at the gold rate would report the shop's silver margin as
     /// gold it never owned.
     /// </remarks>
-    public static LegValuation OfMoney(
-        decimal amount,
-        DisplayCurrency currency,
-        FineMetal metal,
-        ValuationBoard board
-    ) =>
-        board.RateFor(metal, currency) is { Price: > 0m } rate
-            ? new LegValuation(ValuationMath.FineGramsOf(amount, rate.Price))
-            : LegValuation.Unvalued;
+    public static decimal? OfMoney(decimal amount, DisplayCurrency currency, FineMetal metal, ValuationBoard board) =>
+        board.RateFor(metal, currency) is { Price: > 0m } rate ? ValuationMath.FineGramsOf(amount, rate.Price) : null;
 
     /// <summary>
     /// What a fiş leaves on the customer's account counts for.
@@ -152,11 +146,11 @@ public static class FineValuation
     /// A debt that is not zero is carried in the other metal's grams — a gold fiş leaving a has gümüş
     /// balance. The classifier refuses such a document before it is written.
     /// </exception>
-    public static LegValuation OfResidual(SettlementUnit unit, decimal amount, FineMetal metal, ValuationBoard board) =>
+    public static decimal? OfResidual(SettlementUnit unit, decimal amount, FineMetal metal, ValuationBoard board) =>
         unit switch
         {
-            _ when amount == 0m => new LegValuation(0m),
-            _ when unit == metal.ToSettlementUnit() => new LegValuation(ValuationMath.RoundFineGrams(amount)),
+            _ when amount == 0m => 0m,
+            _ when unit == metal.ToSettlementUnit() => ValuationMath.RoundFineGrams(amount),
             _ when unit.IsMetal() => throw new InvalidOperationException(
                 $"A {metal} fiş cannot carry a residual in {unit}."
             ),
@@ -171,42 +165,10 @@ public static class FineValuation
     /// GBP note is worth in gold, and an unvalued leg leaves the whole fiş uncomputed rather than
     /// reported short by one line.
     /// </remarks>
-    private static LegValuation OfCash(SettlementUnit unit, decimal amount, FineMetal metal, ValuationBoard board) =>
-        unit.ToDisplayCurrency() is { } currency ? OfMoney(amount, currency, metal, board) : LegValuation.Unvalued;
+    private static decimal? OfCash(SettlementUnit unit, decimal amount, FineMetal metal, ValuationBoard board) =>
+        unit.ToDisplayCurrency() is { } currency ? OfMoney(amount, currency, metal, board) : null;
 
     /// <summary>The module's fine-gram precision, lifted over "nothing could say".</summary>
-    private static LegValuation Fine(decimal? fineGrams) =>
-        fineGrams is { } grams ? new LegValuation(ValuationMath.RoundFineGrams(grams)) : LegValuation.Unvalued;
-
-    /// <summary>
-    /// The metal a countable valuable is made of, or <c>null</c> for money, which is made of none.
-    /// </summary>
-    /// <remarks>
-    /// <para>A gold valuable inside a silver fiş is not a condition to degrade over: the only way one
-    /// arrives is a caller that skipped <see cref="Sales.SaleKinds"/>, and quietly valuing it at the
-    /// other metal's rate would put silver grams in a gold column with every figure downstream adding
-    /// up.</para>
-    ///
-    /// <para><b>Public because a caller valuing a drawer has to ask before it calls
-    /// <see cref="Of"/></b>, which throws on the wrong register rather than guessing. <c>null</c> for cash
-    /// is the useful half for <c>VaultHoldings</c>: money is made of no metal, so it moves neither total
-    /// there. The Kasa card asks a different question — which column to print money in — and answers it
-    /// itself.</para>
-    /// </remarks>
-    public static FineMetal? MetalOf(ValuableKind kind) =>
-        kind switch
-        {
-            ValuableKind.GoldCoin or ValuableKind.ScrapGold or ValuableKind.GoldBar => FineMetal.Gold,
-            ValuableKind.SilverBar => FineMetal.Silver,
-            _ => null,
-        };
-
-    /// <summary>The register a piece off the shelf settles in, given what it is made of.</summary>
-    /// <remarks>
-    /// The whole distance between the two enums, in one line: <c>MetalType</c> is a material and
-    /// <see cref="FineMetal"/> is a register. Every crossing between them on this side goes through
-    /// here, so "silver jewelry settles in has gümüş" is stated once.
-    /// </remarks>
-    private static FineMetal MetalOf(Products.MetalType metal) =>
-        metal == Products.MetalType.Gold ? FineMetal.Gold : FineMetal.Silver;
+    private static decimal? Fine(decimal? fineGrams) =>
+        fineGrams is { } grams ? ValuationMath.RoundFineGrams(grams) : null;
 }

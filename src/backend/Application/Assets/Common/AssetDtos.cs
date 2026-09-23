@@ -5,19 +5,14 @@ using KuyumSmart.Domain.Valuables;
 namespace KuyumSmart.Application.Assets.Common;
 
 /// <summary>One valuable a drawer is holding, as the stock screen lists it.</summary>
-/// <param name="Quantity">Grams for metal, pieces for coins, money for cash — its own unit.</param>
-/// <param name="FineGoldGrams">
-/// What the shop counts this row at in has altın — the tenant's has çarpanı for a coin, its has milyemi for
-/// hurda, the hallmark for a bar (<c>FineValuation.Of</c>, on the same board a fiş uses). Nought when the
-/// row is made of the other metal.
+/// <param name="Quantity">Grams for metal, pieces for coins — its own unit. Cash is never a row.</param>
+/// <param name="Metal">The register the valuable is made of, and so the one its has is counted in.</param>
+/// <param name="FineGrams">
+/// What the shop counts this row at in <paramref name="Metal"/> — the tenant's has çarpanı for a coin, its
+/// has milyemi for hurda, the hallmark for a bar (<c>FineValuation.Of</c>, on the same board a fiş uses).
+/// Nought for a coin the catalog no longer carries, as the drawer total counts it.
 /// </param>
-/// <param name="FineSilverGrams"><inheritdoc cref="FineGoldGrams"/></param>
-public sealed record VaultAssetRowDto(
-    ValuableRefDto Asset,
-    decimal Quantity,
-    decimal FineGoldGrams,
-    decimal FineSilverGrams
-);
+public sealed record VaultAssetRowDto(ValuableRefDto Asset, decimal Quantity, FineMetal Metal, decimal FineGrams);
 
 /// <summary>One hallmark's worth of stock on the shelves.</summary>
 /// <remarks>
@@ -26,12 +21,12 @@ public sealed record VaultAssetRowDto(
 /// fields null on either side would be two different things forced into one shape, which is the
 /// mistake this whole screen exists to undo.
 /// </remarks>
-/// <param name="FineCostGoldGrams">
-/// Has altın these pieces count for — <c>net gram × (milyem + işçilik)</c>, summed by
-/// <c>StockValuation</c>, which is what a fiş counts them at. <c>null</c> when the caller may not read
-/// what the shop paid; see <see cref="ShelfAssetsDto.FineCostGoldGrams"/>.
+/// <param name="FineCostGrams">
+/// Has these pieces count for in their own <paramref name="Metal"/> — <c>net gram × (milyem + işçilik)</c>,
+/// summed by <c>StockValuation</c>, which is what a fiş counts them at. <c>null</c> means one thing only:
+/// the caller may not read what the shop paid (see <see cref="ShelfAssetsDto.FineCostGoldGrams"/>). A
+/// group nothing could value reads nought and is counted in <see cref="ShelfAssetsDto.IncompleteProductCount"/>.
 /// </param>
-/// <param name="FineCostSilverGrams"><inheritdoc cref="FineCostGoldGrams"/></param>
 /// <param name="NetWeightGrams">
 /// What the scale read, summed. Physics, so no labour in it and visible to every role — and it is not a
 /// way back to the figure above: işçilik varies piece by piece and no weight divulges it.
@@ -41,8 +36,7 @@ public sealed record ShelfAssetRowDto(
     Karat Purity,
     int ProductCount,
     decimal NetWeightGrams,
-    decimal? FineCostGoldGrams,
-    decimal? FineCostSilverGrams
+    decimal? FineCostGrams
 );
 
 /// <summary>Cash of one currency, summed over the drawers.</summary>
@@ -70,9 +64,16 @@ public sealed record CashBalanceDto(SettlementUnit Currency, decimal Amount);
 /// through the confidentiality gate: hurda, sarrafiye, külçe and cash carry no işçilik, so there is no
 /// cost in here to withhold — which is also why this figure may be added to the shelf's has.
 /// </param>
+/// <param name="IsFineGoldComplete">
+/// Whether every gold row held or in transit could be valued — see
+/// <see cref="VaultHoldings.IsFineGoldComplete"/>. The Kasa card reports the same thing.
+/// </param>
+/// <param name="IsFineSilverComplete"><inheritdoc cref="IsFineGoldComplete"/></param>
 public sealed record VaultAssetsDto(
     decimal FineGoldGrams,
     decimal FineSilverGrams,
+    bool IsFineGoldComplete,
+    bool IsFineSilverComplete,
     IReadOnlyList<CashBalanceDto> Cash,
     IReadOnlyList<VaultAssetRowDto> Rows,
     IReadOnlyList<VaultAssetRowDto> InTransit

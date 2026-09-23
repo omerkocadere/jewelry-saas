@@ -118,7 +118,7 @@ public class VaultTransactionPagingTests(SqlServerFixture fixture)
                 7_000m,
                 PureGoldRateSource.Feed,
                 kind == SaleKind.Silver ? 60m : null,
-                settlement.OfResidual(SettlementUnit.TRY, onAccount).Fine
+                settlement.OfResidual(SettlementUnit.TRY, onAccount)
             ),
             new SaleDocumentContext(at, null, "Ayşe")
         );
@@ -247,7 +247,7 @@ public class VaultTransactionPagingTests(SqlServerFixture fixture)
             SaleKind.Gold,
             GoldFis,
             At(14, 10),
-            [SaleDocumentItem.ForProduct(ring, 12_124m, 1.170m, new LegValuation(1.714m))],
+            [SaleDocumentItem.ForProduct(ring, 12_124m, 1.170m, 1.714m)],
             [
                 SaleDocumentTender.Take(
                     TenderKind.ScrapGold,
@@ -337,7 +337,7 @@ public class VaultTransactionPagingTests(SqlServerFixture fixture)
             SaleKind.Gold,
             GoldFis,
             At(14, 14),
-            [SaleDocumentItem.ForProduct(cardRing, 12_000m, 1.170m, new LegValuation(1.714m))],
+            [SaleDocumentItem.ForProduct(cardRing, 12_000m, 1.170m, 1.714m)],
             [Card(12_000m, bank.Id)]
         );
 
@@ -558,8 +558,9 @@ public class VaultTransactionPagingTests(SqlServerFixture fixture)
                 transfer.Legs.Select(l => l.MovementType!.Value)
             );
             Assert.Equal([LegDirection.Out, LegDirection.In], transfer.Legs.Select(l => l.Direction));
-            Assert.Equal(new VaultTransactionLinkDto(VaultTransactionLinkTarget.VaultTransfer, transfer.SourceId!.Value, "Depo"), transfer.Link);
-            Assert.Equal($"T{transfer.SourceId}", transfer.Number);
+            Assert.Equal(VaultTransactionLinkTarget.VaultTransfer, transfer.Link!.Target);
+            Assert.Equal("Depo", transfer.Link.Label);
+            Assert.Equal($"T{transfer.Link.Id}", transfer.Number);
         });
 
     [RequiresDockerFact]
@@ -659,7 +660,9 @@ public class VaultTransactionPagingTests(SqlServerFixture fixture)
             Assert.Equal("2026-00001", a.Number);
             Assert.Equal(SaleKind.Gold, a.Kind);
             Assert.False(a.IsProfitUncomputed);
-            Assert.Equal(new VaultTransactionLinkDto(VaultTransactionLinkTarget.SaleDocument, a.SourceId!.Value, "2026-00001"), a.Link);
+            Assert.Equal(VaultTransactionLinkTarget.SaleDocument, a.Link!.Target);
+            // The number is the row's own; the link carries no second copy of it.
+            Assert.Null(a.Link.Label);
 
             // The piece came off the shelf — no vault.
             var piece = Assert.Single(a.Legs, l => l.Kind == LegKind.Product);
@@ -728,7 +731,6 @@ public class VaultTransactionPagingTests(SqlServerFixture fixture)
                 var movementId = seeded.MovementIds[name];
 
                 Assert.Equal(VaultSourceKind.Manual, row.SourceKind);
-                Assert.Null(row.SourceId);
                 // Numbered by its transaction, which holds this one movement and nothing else.
                 Assert.Equal($"M{seeded[name]}", row.Number);
                 Assert.Null(row.Link);
@@ -836,7 +838,6 @@ public class VaultTransactionPagingTests(SqlServerFixture fixture)
                 page.Items,
                 t =>
                 {
-                    Assert.Equal(99, t.SourceId);
                     Assert.Equal(TransactionNumber.For(t.SourceKind, 99, documentNo: null), t.Number);
                     Assert.Equal($"movement:{written[t.SourceKind]}", Assert.Single(t.Legs).Id);
                 }

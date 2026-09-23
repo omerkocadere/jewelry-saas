@@ -264,7 +264,7 @@ public sealed class SaleDocument : BaseAuditableEntity<int>, ITenantEntity
 
         var profits = ProfitsOf(kind, items, tenders, seal);
 
-        var document = new SaleDocument
+        return new SaleDocument
         {
             DocumentNo = documentNo,
             Status = SaleDocumentStatus.Completed,
@@ -290,18 +290,10 @@ public sealed class SaleDocument : BaseAuditableEntity<int>, ITenantEntity
             SellerId = context.SellerId,
             SellerFullName = context.SellerFullName,
             Notes = notes,
+            Items = [.. items],
+            Tenders = [.. tenders],
+            Profits = [.. profits ?? []],
         };
-
-        foreach (var item in items)
-            document.Items.Add(item);
-
-        foreach (var tender in tenders)
-            document.Tenders.Add(tender);
-
-        foreach (var profit in profits ?? [])
-            document.Profits.Add(profit);
-
-        return document;
     }
 
     /// <summary>

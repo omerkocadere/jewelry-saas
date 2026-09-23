@@ -34,7 +34,6 @@ describe('vault stock', () => {
     totalPureSilver: 0,
     isTotalPureSilverComplete: true,
     rates: [],
-    lastMovementAt: null,
   });
 
   const line = (asset: ValuableRef, quantity: number): DraftItem => ({

@@ -5,7 +5,7 @@ import { injectT } from '@core/i18n';
 import { SellerLimits } from '../seller-limits';
 import { SIGNAL_FORM } from '@shared/forms';
 import { SettlementPipe } from '@shared/money';
-import { injectQuantityInput } from '@shared/valuables/valuable';
+import { formatUnitPrice, injectQuantityInput } from '@shared/valuables/valuable';
 import { priceLine, round } from '../sale-draft';
 import { FloatLabel } from 'primeng/floatlabel';
 import { InputNumber } from 'primeng/inputnumber';
@@ -249,22 +249,19 @@ export class ValuableLineFields {
   protected readonly lineTotal = computed(() => this.pricing()?.amount ?? null);
 
   /**
-   * One unit's price when the seller typed the lot's, or null under `PerUnit`, where the box already
-   * says it.
+   * One unit's price when the seller typed the lot's — "₺6.000,00/gr", spelled as the basket spells it
+   * — or null under `PerUnit`, where the box already says it.
    *
    * <p>Read-only, because there is exactly one editable price. It is the only number on this form the
    * seller cannot work out in their head across a counter, and the one the market rate under it is
    * quoted in.</p>
    */
-  protected readonly lotUnitPrice = computed(() =>
-    this.isLot() ? (this.pricing()?.unitPrice ?? null) : null,
-  );
+  protected readonly lotUnitPrice = computed(() => {
+    const unitPrice = this.isLot() ? (this.pricing()?.unitPrice ?? null) : null;
 
-  /** " / gr", " / adet" — what one unit is; empty for money, whose symbol already says it. */
-  protected readonly perUnit = computed(() => {
-    const suffix = this.quantityInput.suffix().trim();
-
-    return suffix ? ` / ${suffix}` : '';
+    return unitPrice === null
+      ? null
+      : formatUnitPrice(unitPrice, this.kind(), this.currency(), this.locale, this.t);
   });
 
   /**

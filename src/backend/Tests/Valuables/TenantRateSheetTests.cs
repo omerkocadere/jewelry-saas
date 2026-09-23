@@ -8,7 +8,6 @@ using KuyumSmart.Domain.Common;
 using KuyumSmart.Domain.Tenants;
 using KuyumSmart.Domain.Products;
 using KuyumSmart.Domain.Valuables;
-using KuyumSmart.Infrastructure.Services.Valuation;
 using KuyumSmart.Tests.TestSupport;
 using Microsoft.EntityFrameworkCore;
 
@@ -220,7 +219,7 @@ public class TenantRateSheetTests(SqlServerFixture fixture)
     private static Task<Result> SaveScrapAsync(IApplicationDbContext db, ICurrentUser user, decimal pureFineness) =>
         new SaveValuationSettingsCommandHandler(db, user, TimeProvider.System).Handle(
             new SaveValuationSettingsCommand(
-                [new ScrapRateDto(Purity, OurBuyFineness, Purity.GetFineness(), pureFineness)],
+                [new FinenessRateDto(Purity, OurBuyFineness, Purity.GetFineness(), pureFineness)],
                 [],
                 [],
                 []

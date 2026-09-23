@@ -84,7 +84,7 @@ public class FineValuationTests
         };
 
     private static decimal? GoldOf(ValuableRef asset, decimal quantity, ValuationBoard? board = null) =>
-        FineValuation.Of(asset, quantity, FineMetal.Gold, board ?? Board()).Fine;
+        FineValuation.Of(asset, quantity, FineMetal.Gold, board ?? Board());
 
     // ── Metal over the counter ────────────────────────────────────────────────
 
@@ -146,7 +146,7 @@ public class FineValuationTests
     {
         var value = FineValuation.Of(ValuableRef.SilverBar(Karat.Silver999), 100m, FineMetal.Silver, Board());
 
-        Assert.Equal(99.900m, value.Fine);
+        Assert.Equal(99.900m, value);
     }
 
     /// <summary>The silver bar gets its own çarpan too — 999 is a hallmark, not a ceiling.</summary>
@@ -157,7 +157,7 @@ public class FineValuationTests
 
         var value = FineValuation.Of(ValuableRef.SilverBar(Karat.Silver999), 100m, FineMetal.Silver, board);
 
-        Assert.Equal(99.000m, value.Fine);
+        Assert.Equal(99.000m, value);
     }
 
     /// <summary>
@@ -196,7 +196,7 @@ public class FineValuationTests
 
         // 3.000 ₺ ÷ 60 = 50 has gümüş. Never 3.000 ÷ 7.000: a silver fiş's profit is has gümüş and
         // stays there.
-        Assert.Equal(50.000m, value.Fine);
+        Assert.Equal(50.000m, value);
     }
 
     [Fact]
@@ -216,7 +216,7 @@ public class FineValuationTests
     [Fact]
     public void APayout_KeepsItsSignThroughTheConversion()
     {
-        Assert.Equal(-0.286m, FineValuation.OfMoney(-2_000m, DisplayCurrency.TRY, FineMetal.Gold, Board()).Fine);
+        Assert.Equal(-0.286m, FineValuation.OfMoney(-2_000m, DisplayCurrency.TRY, FineMetal.Gold, Board()));
     }
 
     // ── Pieces off the shelf ──────────────────────────────────────────────────
@@ -225,14 +225,14 @@ public class FineValuationTests
     public void AGoldProduct_CountsAtItsMilyemPlusItsLabour()
     {
         // (0,272 + 0,585) × 2,00 = 1,714. No rate in the expression at all.
-        Assert.Equal(1.714m, FineValuation.OfProduct(GoldRing(), FineMetal.Gold).Fine);
+        Assert.Equal(1.714m, FineValuation.OfProduct(GoldRing(), FineMetal.Gold));
     }
 
     [Fact]
     public void ASilverProduct_CountsInHasGumus()
     {
         // (0,120 + 0,925) × 40,00 = 41,800 g of fine silver.
-        Assert.Equal(41.800m, FineValuation.OfProduct(SilverBracelet(), FineMetal.Silver).Fine);
+        Assert.Equal(41.800m, FineValuation.OfProduct(SilverBracelet(), FineMetal.Silver));
     }
 
     [Fact]
@@ -241,7 +241,7 @@ public class FineValuationTests
         var incomplete = GoldRing();
         incomplete.Workmanship = null;
 
-        Assert.Null(FineValuation.OfProduct(incomplete, FineMetal.Gold).Fine);
+        Assert.Null(FineValuation.OfProduct(incomplete, FineMetal.Gold));
     }
 
     [Fact]
@@ -264,7 +264,7 @@ public class FineValuationTests
     [Fact]
     public void AMoneyResidual_ConvertsLikeAnyOtherMoney()
     {
-        Assert.Equal(0.286m, FineValuation.OfResidual(SettlementUnit.TRY, 2_000m, FineMetal.Gold, Board()).Fine);
+        Assert.Equal(0.286m, FineValuation.OfResidual(SettlementUnit.TRY, 2_000m, FineMetal.Gold, Board()));
     }
 
     [Fact]
@@ -274,10 +274,10 @@ public class FineValuationTests
         // nothing on the document needs.
         var value = FineValuation.OfResidual(SettlementUnit.TRY, 0m, FineMetal.Gold, Board(gold: false));
 
-        Assert.Equal(0m, value.Fine);
+        Assert.Equal(0m, value);
 
         // In any register: a zero in the other metal's grams names no debt to refuse.
-        Assert.Equal(0m, FineValuation.OfResidual(SettlementUnit.PureSilverGram, 0m, FineMetal.Gold, Board()).Fine);
+        Assert.Equal(0m, FineValuation.OfResidual(SettlementUnit.PureSilverGram, 0m, FineMetal.Gold, Board()));
     }
 
     [Fact]
@@ -286,7 +286,7 @@ public class FineValuationTests
         // Converted once, at the rate the two of them agreed. Re-deriving it would restate the deal.
         var value = FineValuation.OfResidual(SettlementUnit.PureGoldGram, 12.4m, FineMetal.Gold, Board());
 
-        Assert.Equal(12.400m, value.Fine);
+        Assert.Equal(12.400m, value);
     }
 
     [Fact]
@@ -294,7 +294,7 @@ public class FineValuationTests
     {
         var value = FineValuation.OfResidual(SettlementUnit.PureSilverGram, 45m, FineMetal.Silver, Board());
 
-        Assert.Equal(45.000m, value.Fine);
+        Assert.Equal(45.000m, value);
     }
 
     [Fact]

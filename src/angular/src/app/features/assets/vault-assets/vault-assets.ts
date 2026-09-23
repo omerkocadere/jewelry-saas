@@ -1,12 +1,12 @@
 import { Component, computed, inject, input } from '@angular/core';
 import type { VaultAssetRowDto, VaultAssetsDto } from '@core/api/models';
 import { injectT } from '@core/i18n';
-import { FineGramPipe } from '@shared/money';
-import { EmptyState, Explain } from '@shared/ui';
+import { EmptyState } from '@shared/ui';
 import { ValuableNamer, kindIcon, kindTone } from '@shared/valuables/valuable';
 import { Card } from 'primeng/card';
 import { HoldingRow, type Holding } from '../holding-row/holding-row';
-import { registersHeld, withShares } from '../register-figures';
+import { registerFigure, withShares } from '../register-figures';
+import { RegisterHeading } from '../register-heading/register-heading';
 
 /**
  * What the drawers hold in metal, and whatever metal is walking between two counters.
@@ -27,7 +27,7 @@ import { registersHeld, withShares } from '../register-figures';
  */
 @Component({
   selector: 'app-vault-assets',
-  imports: [Card, EmptyState, Explain, FineGramPipe, HoldingRow],
+  imports: [Card, EmptyState, HoldingRow, RegisterHeading],
   templateUrl: './vault-assets.html',
 })
 export class VaultAssets {
@@ -36,16 +36,12 @@ export class VaultAssets {
 
   readonly vault = input.required<VaultAssetsDto>();
 
-  /** The has the drawers add up to, one line per register they hold. */
-  protected readonly registers = computed(() =>
-    registersHeld(this.vault().fineGoldGrams, this.vault().fineSilverGrams),
-  );
-
   /**
    * The held rows and the envelopes, measured as one section: the drawer totals include what is in
-   * flight, so the two lists share those totals out between them.
+   * flight, so the two lists share those totals out between them. The envelopes are drawn only when a
+   * transfer is actually in flight, which is far from every day.
    */
-  private readonly lists = computed(() => {
+  protected readonly lists = computed(() => {
     const vault = this.vault();
     const held = vault.rows.map((row) => this.toHolding(row, false));
     const moving = vault.inTransit.map((row) => this.toHolding(row, true));
@@ -57,15 +53,8 @@ export class VaultAssets {
     return { held: measured.slice(0, held.length), inTransit: measured.slice(held.length) };
   });
 
-  protected readonly held = computed(() => this.lists().held);
-
-  /** Drawn only when a transfer is actually in flight, which is far from every day. */
-  protected readonly inTransit = computed(() => this.lists().inTransit);
-
   /** No metal held or in flight — the drawers' cash is the money card's to state. */
-  protected readonly isEmpty = computed(
-    () => this.vault().rows.length === 0 && this.vault().inTransit.length === 0,
-  );
+  protected readonly isEmpty = computed(() => holdsNoMetal(this.vault()));
 
   private toHolding(row: VaultAssetRowDto, inTransit: boolean): Omit<Holding, 'share'> {
     const kind = row.asset.kind;
@@ -75,9 +64,9 @@ export class VaultAssets {
       icon: inTransit ? 'pi-arrows-h text-muted-color' : `${kindIcon(kind)} ${kindTone(kind)}`,
       label: this.namer.label(row.asset),
       detail: this.namer.quantity(row.asset, row.quantity),
-      // Silver holds no fine gold and gold no fine silver, so a row states the one figure it has; a
-      // nought under the other would read as worthless rather than as metal it does not measure.
-      fine: registersHeld(row.fineGoldGrams, row.fineSilverGrams)[0] ?? null,
+      // A nought — a coin the catalog no longer carries — states no figure rather than a worthless one,
+      // the rule `registersHeld` applies to a heading.
+      fine: row.fineGrams ? registerFigure(row.fineGrams, row.metal) : null,
     };
   }
 }
@@ -90,5 +79,10 @@ export class VaultAssets {
  * other.
  */
 export function vaultIsEmpty(vault: VaultAssetsDto): boolean {
-  return vault.rows.length === 0 && vault.inTransit.length === 0 && vault.cash.length === 0;
+  return holdsNoMetal(vault) && vault.cash.length === 0;
+}
+
+/** No metal in any drawer, and none walking between two — this card's half of {@link vaultIsEmpty}. */
+function holdsNoMetal(vault: VaultAssetsDto): boolean {
+  return vault.rows.length === 0 && vault.inTransit.length === 0;
 }

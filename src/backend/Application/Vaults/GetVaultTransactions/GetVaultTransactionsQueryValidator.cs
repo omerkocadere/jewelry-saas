@@ -6,19 +6,7 @@ public sealed class GetVaultTransactionsQueryValidator : AbstractValidator<GetVa
     {
         RuleFor(x => x.VaultId).GreaterThan(0).WithName(localizer["PropertyName.VaultId"]);
 
-        RuleFor(x => x.PageNumber)
-            .GreaterThan(0)
-            .When(x => x.PageNumber.HasValue)
-            .WithMessage(localizer["Validation.PageNumber.Invalid"])
-            .WithName(localizer["PropertyName.PageNumber"]);
-
-        // The paging base caps a larger size silently; saying so here is kinder than a page that is
-        // shorter than the one asked for.
-        RuleFor(x => x.PageSize)
-            .InclusiveBetween(1, QueryParamsBase.MaxPageSize)
-            .When(x => x.PageSize.HasValue)
-            .WithMessage(localizer.Format("Validation.PageSize.Range", 1, QueryParamsBase.MaxPageSize))
-            .WithName(localizer["PropertyName.PageSize"]);
+        this.ApplyPagingRules(localizer);
 
         // Transaction time is the only order a history of blocks has: a leg-level column would sort
         // the rows inside a block, and a profit is not a property every transaction has.

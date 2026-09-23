@@ -319,14 +319,13 @@ internal sealed class GetVaultTransactionsQueryHandler(IApplicationDbContext con
             return new VaultTransactionDto(
                 Id: head.Id,
                 SourceKind: head.SourceKind,
-                SourceId: head.SourceId,
                 Number: TransactionNumber.For(head.SourceKind, head.NumberedBy, document.DocumentNo),
                 OccurredAt: head.OccurredAt,
                 IsCancelled: document.Status == SaleDocumentStatus.Cancelled,
                 Kind: document.Kind,
                 Profits: ProfitAmountDto.ListOf(document.Profits),
                 IsProfitUncomputed: document.IsProfitUncomputed,
-                Link: new VaultTransactionLinkDto(VaultTransactionLinkTarget.SaleDocument, document.Id, document.DocumentNo),
+                Link: new VaultTransactionLinkDto(VaultTransactionLinkTarget.SaleDocument, document.Id, Label: null),
                 Legs: SaleLegProjection.Of(document, VaultNames)
             );
         }
@@ -340,7 +339,6 @@ internal sealed class GetVaultTransactionsQueryHandler(IApplicationDbContext con
             return new VaultTransactionDto(
                 Id: head.Id,
                 SourceKind: head.SourceKind,
-                SourceId: head.SourceId,
                 Number: TransactionNumber.For(head.SourceKind, head.NumberedBy, documentNo: null),
                 OccurredAt: head.OccurredAt,
                 IsCancelled: transfer?.WasReturnedToSource ?? false,

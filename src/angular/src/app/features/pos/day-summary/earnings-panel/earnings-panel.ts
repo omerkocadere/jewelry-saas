@@ -62,12 +62,16 @@ export class EarningsPanel {
 
   protected readonly totals = computed(() => this.report()?.totals ?? null);
 
-  /** One tile per unit the period earned in, each with its title already in words. */
+  /**
+   * One tile per unit the period earned in, each with its unit named and its title already in words —
+   * the name once, for the tile and for the ranking toggle's option alike.
+   */
   protected readonly tiles = computed(() =>
-    earningTiles(this.totals()?.profits ?? []).map((tile) => ({
-      ...tile,
-      title: this.t('reports.profit.unitProfit', { unit: unitName(tile.unit, this.t) }),
-    })),
+    earningTiles(this.totals()?.profits ?? []).map((tile) => {
+      const name = unitName(tile.unit, this.t);
+
+      return { ...tile, name, title: this.t('reports.profit.unitProfit', { unit: name }) };
+    }),
   );
 
   /**
@@ -95,7 +99,7 @@ export class EarningsPanel {
   protected readonly rankingUnit = computed(() => this.ranking().unit);
 
   protected readonly unitOptions = computed(() =>
-    this.tiles().map((tile) => ({ value: tile.unit, label: unitName(tile.unit, this.t) })),
+    this.tiles().map((tile) => ({ value: tile.unit, label: tile.name })),
   );
 
   protected readonly bySeller = computed(() => this.report()?.bySeller ?? []);

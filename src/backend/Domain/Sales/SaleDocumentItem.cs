@@ -101,19 +101,19 @@ public sealed class SaleDocumentItem : BaseEntity<int>
     private SaleDocumentItem() { }
 
     /// <summary>A barcoded piece off the shelf, measured in the fiş's own metal.</summary>
-    /// <param name="fine">
+    /// <param name="fineValue">
     /// What the piece counts for in has — <c>FineSettlement.OfProduct</c>, which reads the piece's own
-    /// milyem and işçilik and needs no rate at all.
+    /// milyem and işçilik and needs no rate at all. <c>null</c> when nothing can say.
     /// </param>
     public static SaleDocumentItem ForProduct(
         Product product,
         decimal unitPrice,
         decimal pureGoldGrams,
-        LegValuation fine
+        decimal? fineValue
     )
     {
         var item = NewProduct(product, unitPrice, pureGoldGrams);
-        item.FineValue = fine.Fine;
+        item.FineValue = fineValue;
         return item;
     }
 
@@ -158,12 +158,12 @@ public sealed class SaleDocumentItem : BaseEntity<int>
     /// What the line came to and which half of it the counter agreed. Carrying the resolved triple
     /// rather than a quantity and a price is what lets "bu partiye 10.000" reach the fiş as 10.000.
     /// </param>
-    /// <param name="fine">What the valuable counts for in the fiş's own metal.</param>
+    /// <param name="fineValue">What the valuable counts for in the fiş's own metal, or <c>null</c>.</param>
     public static SaleDocumentItem ForValuable(
         ValuableRef asset,
         LinePricing pricing,
         decimal pureGoldGrams,
-        LegValuation fine,
+        decimal? fineValue,
         string? description = null
     )
     {
@@ -180,7 +180,7 @@ public sealed class SaleDocumentItem : BaseEntity<int>
             UnitPrice = pricing.UnitPrice,
             LineTotal = pricing.Amount,
             PureGoldGrams = pureGoldGrams,
-            FineValue = fine.Fine,
+            FineValue = fineValue,
             Description = description,
         };
     }

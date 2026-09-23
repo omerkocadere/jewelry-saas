@@ -7,8 +7,7 @@ import type { KindButton } from '@shared/valuables/kind-buttons/kind-buttons';
 import { GoldCoinCatalog, type ValuableStock } from '@shared/valuables/valuable';
 import { providePrimeNG } from 'primeng/config';
 import { type Observable, of, Subject, throwError } from 'rxjs';
-import { beforeEach, describe, expect, it } from 'vitest';
-import { trayKindOf } from '../sale-draft';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { FieldTree } from '@angular/forms/signals';
 import { By } from '@angular/platform-browser';
 import { ValuableQuickAdd } from '@shared/valuables/valuable-quick-add/valuable-quick-add';
@@ -30,12 +29,14 @@ const BOARD: BoardPriceDto[] = [
   {
     valuable: { kind: 'GoldCoin', currency: null, purity: null, goldCoinId: 3, assetKey: 'COIN:3' },
     unitPrice: 10_900,
-    rateUsed: 6_800,
   },
 ];
 
 /** What the board answers — swapped by a test to take the feed down. */
 let boardAnswer: () => Observable<BoardPriceDto[]> = () => of(BOARD);
+
+/** How many times the board has been asked. */
+let boardAsks = 0;
 
 /** The open amount box's field, reached the way its template reaches it. */
 function amountField(fixture: ComponentFixture<unknown>) {
@@ -59,7 +60,6 @@ const button = (value: TenderKind): KindButton<TenderKind> => ({
     currency="TRY"
     [added]="added"
     idPrefix="test"
-    [trayKind]="trayKind"
     [admits]="admits"
     (entered)="entries.push($event)"
     (dialogPicked)="dialogs.push($event)"
@@ -69,7 +69,6 @@ const button = (value: TenderKind): KindButton<TenderKind> => ({
 class HostComponent {
   readonly buttons = signal([button('GoldCoin'), button('SilverBar'), button('CreditCard')]);
   readonly added: ValuableStock = { quantityOf: () => 0 };
-  readonly trayKind = trayKindOf;
   readonly admits = (kind: string) => kind !== 'SilverBar';
   readonly entries: PricedEntry[] = [];
   readonly dialogs: TenderKind[] = [];
@@ -100,13 +99,22 @@ describe('CounterTray', () => {
 
   beforeEach(async () => {
     boardAnswer = () => of(BOARD);
+    boardAsks = 0;
 
     await TestBed.configureTestingModule({
       imports: [HostComponent],
       providers: [
         providePrimeNG({}),
         provideTranslocoTesting(),
-        { provide: ValuationsService, useValue: { getPriceBoard: () => boardAnswer() } },
+        {
+          provide: ValuationsService,
+          useValue: {
+            getPriceBoard: () => {
+              boardAsks++;
+              return boardAnswer();
+            },
+          },
+        },
         {
           provide: GoldCoinCatalog,
           useValue: {
@@ -189,10 +197,30 @@ describe('CounterTray', () => {
     expect(host.holding).toBe(false);
   });
 
-  it('says when the prices could not be fetched, and fetches them again on request', async () => {
-    // Every tap would otherwise open the price dialog with no word of why.
-    boardAnswer = () => throwError(() => new Error('board down'));
+  it('asks the board again on opening only once its answer is older than a refresh', async () => {
+    // Loaded with the counter. A tray opened a moment later prices from that answer.
+    expect(boardAsks).toBe(1);
     await press('GoldCoin');
+    expect(boardAsks).toBe(1);
+
+    // Closed and opened again once that answer has aged past a refresh: asked again as it opens.
+    await press('GoldCoin');
+    const now = Date.now();
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(now + 60_000);
+
+    await press('GoldCoin');
+    expect(boardAsks).toBe(2);
+
+    clock.mockRestore();
+  });
+
+  it('says when the prices could not be fetched, and fetches them again on request', async () => {
+    // Every tap would otherwise open the price dialog with no word of why. The tray opens a minute
+    // after the counter did, so it re-asks the board as it opens — and the feed has gone down since.
+    boardAnswer = () => throwError(() => new Error('board down'));
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 60_000);
+    await press('GoldCoin');
+    clock.mockRestore();
     expect(fixture.nativeElement.querySelector('app-load-error')).not.toBeNull();
 
     // Still said while the retry is on its way: a sentence that blinks out for every refresh, every

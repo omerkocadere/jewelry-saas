@@ -64,9 +64,10 @@ public class StoreKasaNameTests
         // other store two — which the unique index would then refuse at save, as a 500.
         var kasa = Vault.OpenStoreDefault(new Store { Id = 3, Name = "Avcılar" }, "Avcılar Kasası");
 
-        Assert.Throws<InvalidOperationException>(() => kasa.MoveTo(4));
+        Assert.Equal(VaultErrors.StoreDefaultStaysInItsStore, kasa.MoveTo(4).Error);
+        Assert.Equal(3, kasa.StoreId);
 
-        kasa.MoveTo(3);
+        Assert.True(kasa.MoveTo(3).IsSuccess);
         Assert.Equal(3, kasa.StoreId);
     }
 

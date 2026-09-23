@@ -1,4 +1,5 @@
 using KuyumSmart.Application.Sales.Common;
+using KuyumSmart.Application.Valuables.Common;
 using KuyumSmart.Domain.ExchangeRates;
 using KuyumSmart.Domain.Sales;
 using KuyumSmart.Domain.Valuables;
@@ -184,47 +185,21 @@ public class CompleteSaleDocumentCommandValidator : AbstractValidator<CompleteSa
 /// has been bounded by <see cref="ValidationLimits.MaxTypedAmount"/> all along. The fiş is the only
 /// place a rate can be typed — a movement and a cari entry earn nothing and ask for none.</para>
 ///
-/// <para>Three rules rather than one, because three different things can be wrong with a number and a
-/// counter that is told the wrong one retypes the same figure. The last-known read costs a single
-/// indexed row and only runs when a rate was actually typed — which is to say, only while the feed is
-/// down. It is the same figure the counter is shown under the field, so the client's ±10% notice and
-/// the server's refusal are measured against one number.</para>
+/// <para>The rules are <see cref="TypedGramRateRules"/>, shared with the shop's own has fiyatı. The
+/// last-known figure they measure against is the same one the counter is shown under the field, so the
+/// client's ±10% notice and the server's refusal are measured against one number.</para>
 /// </remarks>
 internal sealed class EnteredPureGoldRateValidator : AbstractValidator<EnteredPureGoldRate>
 {
     public EnteredPureGoldRateValidator(ILocalizer localizer, IExchangeRateService exchangeRates)
     {
-        // Zero is not a rate: it is used as a divisor, and a fiş valued at zero loses every figure on
-        // it. Below zero is not a number anybody typed on purpose.
-        RuleFor(x => x.Rate)
-            .GreaterThan(0m)
-            .WithName(localizer["PropertyName.Rate"])
-            .WithMessage(localizer["Validation.Rate.Positive"]);
-
-        // The same ceiling every typed decimal in the app has, and for the same reason: past it the
-        // figure is a paste or a stuck key, and it lands in a column nothing rewrites.
-        RuleFor(x => x.Rate)
-            .LessThanOrEqualTo(ValidationLimits.MaxTypedAmount)
-            .WithName(localizer["PropertyName.Rate"])
-            .WithMessage(localizer.Format("Validation.Price.Max", ValidationLimits.MaxTypedAmount));
-
-        // And the half a ceiling cannot catch: a slipped digit downwards. See PureGoldRateBounds for
-        // why this refuses only the absurd and leaves the merely surprising to the counter.
-        RuleFor(x => x.Rate)
-            .MustAsync(
-                async (entry, rate, cancellationToken) =>
-                {
-                    var lastKnown = await exchangeRates.GetLastKnownMetalGramRateAsync(
-                        SettlementUnit.PureGoldGram,
-                        entry.Currency,
-                        cancellationToken
-                    );
-
-                    return PureGoldRateBounds.IsPlausible(rate, lastKnown?.Price);
-                }
-            )
-            .WithName(localizer["PropertyName.Rate"])
-            .WithMessage(localizer["Validation.Rate.Implausible"]);
+        this.ApplyTypedGramRateRules(
+            x => x.Rate,
+            _ => SettlementUnit.PureGoldGram,
+            x => x.Currency,
+            localizer,
+            exchangeRates
+        );
     }
 }
 

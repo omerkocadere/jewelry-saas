@@ -29,10 +29,8 @@ public record SalesReportDto
     /// </summary>
     /// <remarks>
     /// <para><b>The valuation has, read off a seal and not recomputed.</b> A gram-priced piece counts for
-    /// <c>net gram × (milyem + işçilik)</c>, sealed the moment the piece left the shop:
-    /// <c>Product.SoldFineValue</c> on the row, whichever door it left by, and
-    /// <c>SaleDocumentItem.FineValue</c> on the document for sales that predate that column — see
-    /// <c>DocumentSeal</c>. So a ring the dashboard counted at 1,714 g on the shelf is counted at 1,714 g
+    /// <c>net gram × (milyem + işçilik)</c>, sealed on <c>Product.SoldFineValue</c> the moment the piece
+    /// left the shop on its fiş. So a ring the dashboard counted at 1,714 g on the shelf is counted at 1,714 g
     /// here once it sells, and an edit to its card next month cannot restate a closed sale.</para>
     ///
     /// <para><b>Sums what is valued, counts what could not be.</b> A sale with no seal behind it lowers no

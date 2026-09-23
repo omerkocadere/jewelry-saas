@@ -56,6 +56,10 @@ public static class DependencyInjection
         // reading, or the difference between its two sides is a profit nobody made.
         services.AddScoped<Valuables.Common.Valuer>();
 
+        // Counter valuation: the live rate and the shop's own milyem spread and coin premiums, through
+        // the rate sheet above. Scoped with it.
+        services.AddScoped<IValuationService, Valuables.Common.ValuationService>();
+
         services.AddScoped<TenantProvisioningService>();
         services.AddScoped<SubscriptionStatusChangeNotifier>();
         services.AddScoped<AiStudioAssetEventNotifier>();

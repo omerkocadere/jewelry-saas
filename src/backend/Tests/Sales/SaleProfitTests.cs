@@ -146,7 +146,7 @@ public class SaleProfitTests
                 PureGoldRate: settlement.Board.RateFor(FineMetal.Gold, currency)?.Price,
                 PureGoldRateSource: settlement.Board.RateFor(FineMetal.Gold, currency)?.Source,
                 PureSilverRate: kind == SaleKind.Silver ? settlement.RateIn(currency)?.Price : null,
-                CurrentAccountFineValue: settlement.OfResidual(left.Unit, left.Amount).Fine
+                CurrentAccountFineValue: settlement.OfResidual(left.Unit, left.Amount)
             ),
             context: Counter
         );

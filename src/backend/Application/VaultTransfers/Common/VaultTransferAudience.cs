@@ -49,32 +49,27 @@ internal static class VaultTransferAudience
         CancellationToken cancellationToken
     )
     {
-        var assigned = await context
-            .VaultUsers.Where(u => u.VaultId == sourceVaultId || u.VaultId == targetVaultId)
-            .Select(u => u.UserId)
-            .Distinct()
-            .ToListAsync(cancellationToken);
-
         var kasaStores = context
             .Vaults.Where(v => (v.Id == sourceVaultId || v.Id == targetVaultId) && v.IsStoreDefault)
             .Select(v => v.StoreId);
 
         var adminIds = userManager.GetUserIdsByRoleQueryable(Roles.TenantAdmin);
 
+        // One round trip: the three audiences are a UNION, which also drops whoever is in two of them.
         // No explicit tenant filter: the global filter already scopes Users to the current tenant, so
         // these resolve to this tenant's store staff and admins. Same shape as the store-transfer
         // audience.
-        var storeStaff = await context
-            .Users.Where(u => u.StoreId != null && kasaStores.Contains(u.StoreId))
-            .Select(u => u.Id)
+        var recipients = await context
+            .VaultUsers.Where(u => u.VaultId == sourceVaultId || u.VaultId == targetVaultId)
+            .Select(u => u.UserId)
+            .Union(
+                context
+                    .Users.Where(u => (u.StoreId != null && kasaStores.Contains(u.StoreId)) || adminIds.Contains(u.Id))
+                    .Select(u => u.Id)
+            )
             .ToListAsync(cancellationToken);
 
-        var admins = await context
-            .Users.Where(u => adminIds.Contains(u.Id))
-            .Select(u => u.Id)
-            .ToListAsync(cancellationToken);
-
-        return [.. assigned.Concat(storeStaff).Concat(admins).Distinct().Where(id => id != actorUserId)];
+        return [.. recipients.Where(id => id != actorUserId)];
     }
 
     /// <summary>Builds the rows and hands back the serialized payload the SSE publish reuses.</summary>

@@ -41,7 +41,7 @@
 
     <!-- Sales nothing sealed a has for, said out loud rather than summed as nought — the sold-side
          twin of the note under the stock cards. A watch is not one of them: it earns money, not has. -->
-    @if (unvaluedSales() > 0) {
+    @if (sales().unvaluedSaleCount > 0) {
       <p class="text-sm text-muted-color flex items-center gap-1.5">
         <i class="pi pi-info-circle text-xs"></i>
         {{ t('reports.unvaluedSalesNote', { count: unvaluedSalesLabel() }) }}

@@ -10,6 +10,12 @@ namespace KuyumSmart.Domain.Vaults;
 /// Every gold row at what the shop counts it at, summed. The one total that means anything across rows —
 /// çeyrek, hurda and külçe are only comparable once each is has.
 /// </param>
+/// <param name="IsFineGoldComplete">
+/// Whether every gold row could be valued. A coin the catalog no longer carries has no has figure; it
+/// adds nothing to <paramref name="FineGoldGrams"/>, and this is what says the total is short by it —
+/// the Kasa card's rule, per register, so a drawer's silver is not marked short over a gold coin.
+/// </param>
+/// <param name="IsFineSilverComplete"><inheritdoc cref="IsFineGoldComplete"/></param>
 /// <param name="Cash">
 /// Never folded into the metal totals and never summed across currencies. Lira and grams share no
 /// scale, and neither do lira and dollars; a total over either pair is a number in no unit at all, and
@@ -18,6 +24,8 @@ namespace KuyumSmart.Domain.Vaults;
 public readonly record struct VaultHoldings(
     decimal FineGoldGrams,
     decimal FineSilverGrams,
+    bool IsFineGoldComplete,
+    bool IsFineSilverComplete,
     IReadOnlyDictionary<SettlementUnit, decimal> Cash
 )
 {
@@ -35,10 +43,12 @@ public readonly record struct VaultHoldings(
     ///
     /// <para><b>Nothing is stored.</b> A corrected çarpan or milyem then fixes every figure at once,
     /// instead of only the rows written after the correction. A coin the catalog no longer carries comes
-    /// back unvalued and contributes nothing, rather than being counted at a guessed weight.</para>
+    /// back unvalued and contributes nothing, rather than being counted at a guessed weight — and its
+    /// register is marked incomplete, so the screen says the total is short instead of printing a smaller
+    /// one as though it were whole.</para>
     ///
     /// <para><b>Cash contributes exactly nothing to either metal total, by construction</b> —
-    /// <see cref="FineValuation.MetalOf"/> answers <c>null</c> for it, so neither register is asked. That is
+    /// <see cref="ValuableKindExtensions.ToFineMetal"/> answers <c>null</c> for it, so neither register is asked. That is
     /// what makes this fold the only drawer figure a shelf total may be added to: a has total that values
     /// cash at today's gold rate — the Kasa card's — is right for "what is all of this worth" and wrong
     /// under a heading reading "how much gold do I have".</para>
@@ -47,6 +57,8 @@ public readonly record struct VaultHoldings(
     {
         decimal gold = 0;
         decimal silver = 0;
+        var goldComplete = true;
+        var silverComplete = true;
         var cash = new Dictionary<SettlementUnit, decimal>();
 
         foreach (var (asset, quantity) in holdings)
@@ -57,17 +69,23 @@ public readonly record struct VaultHoldings(
                 continue;
             }
 
-            switch (FineValuation.MetalOf(asset.Kind))
+            if (asset.Kind.ToFineMetal() is not { } metal)
+                continue;
+
+            var fine = FineValuation.Of(asset, quantity, metal, board);
+
+            if (metal == FineMetal.Gold)
             {
-                case FineMetal.Gold:
-                    gold += FineValuation.Of(asset, quantity, FineMetal.Gold, board).Fine ?? 0m;
-                    break;
-                case FineMetal.Silver:
-                    silver += FineValuation.Of(asset, quantity, FineMetal.Silver, board).Fine ?? 0m;
-                    break;
+                gold += fine ?? 0m;
+                goldComplete &= fine is not null;
+            }
+            else
+            {
+                silver += fine ?? 0m;
+                silverComplete &= fine is not null;
             }
         }
 
-        return new VaultHoldings(gold, silver, cash);
+        return new VaultHoldings(gold, silver, goldComplete, silverComplete, cash);
     }
 }

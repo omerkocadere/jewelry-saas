@@ -109,7 +109,7 @@ public class StockFlowPairingTests(SqlServerFixture fixture)
                 customerId: null,
                 DisplayCurrency.TRY,
                 SaleKind.Gold,
-                [SaleDocumentItem.ForProduct(ring, 12_000m, RingMetal, new LegValuation(RingHas))],
+                [SaleDocumentItem.ForProduct(ring, 12_000m, RingMetal, RingHas)],
                 [FisLines.Taken(12_000m)],
                 LedgerResidual.InMoney(SettlementUnit.TRY, 0m),
                 new SaleSeal(7_000m, PureGoldRateSource.Feed, null, 0m),

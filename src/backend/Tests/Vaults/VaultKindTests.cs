@@ -61,7 +61,8 @@ public class VaultKindTests
     {
         var account = Vault.OpenBankAccount("Garanti TL", SettlementUnit.TRY);
 
-        Assert.Throws<InvalidOperationException>(() => account.MoveTo(1));
+        Assert.Equal(VaultErrors.NotADrawer, account.MoveTo(1).Error);
+        Assert.Null(account.StoreId);
     }
 
     [Fact]

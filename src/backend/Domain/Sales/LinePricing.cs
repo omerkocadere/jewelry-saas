@@ -1,3 +1,5 @@
+using KuyumSmart.Domain.Valuables;
+
 namespace KuyumSmart.Domain.Sales;
 
 /// <summary>
@@ -69,18 +71,16 @@ public readonly record struct LinePricing
 
         if (basis is PriceBasis.Lot)
         {
-            var amount = Round(price);
+            var amount = ValuationMath.RoundMoney(price);
 
-            return new LinePricing(quantity, Round(amount / quantity), amount);
+            return new LinePricing(quantity, ValuationMath.RoundMoney(amount / quantity), amount);
         }
 
-        var unitPrice = Round(price);
+        var unitPrice = ValuationMath.RoundMoney(price);
 
-        return new LinePricing(quantity, unitPrice, Round(unitPrice * quantity));
+        return new LinePricing(quantity, unitPrice, ValuationMath.RoundMoney(unitPrice * quantity));
     }
 
     /// <summary>A single piece off the shelf, whose price is its own and whose quantity is never chosen.</summary>
     public static LinePricing ForOnePiece(decimal price) => Of(PriceBasis.PerUnit, 1m, price);
-
-    private static decimal Round(decimal value) => Math.Round(value, 2, MidpointRounding.AwayFromZero);
 }

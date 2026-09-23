@@ -1,7 +1,12 @@
 import type { LegDto, ValuableRefDto, VaultTransactionDto } from '@core/api/models';
 import type { ValuableNamer } from '@shared/valuables/valuable';
 import { describe, expect, it } from 'vitest';
-import { groupByDay, toTransactionRows, type TransactionRowContext } from './transaction-rows';
+import {
+  groupByDay,
+  toTransactionRows,
+  type TransactionRow,
+  type TransactionRowContext,
+} from './transaction-rows';
 
 /**
  * A drawer's history as blocks: one row per transaction, its legs as the fiş screen draws them, and
@@ -51,7 +56,6 @@ function leg(overrides: Partial<LegDto>): LegDto {
     kind: 'Product',
     direction: 'Out',
     asset: null,
-    productId: 42,
     productCode: 'YZK-001',
     productName: 'Yüzük',
     tenderKind: null,
@@ -69,7 +73,6 @@ function leg(overrides: Partial<LegDto>): LegDto {
     card: null,
     vaultId: null,
     vaultName: null,
-    isReversal: false,
     actorFullName: 'Ayşe',
     description: null,
     ...overrides,
@@ -83,7 +86,6 @@ const scrapIn = leg({
   kind: 'Tender',
   direction: 'In',
   asset: scrap14,
-  productId: null,
   productCode: null,
   productName: null,
   tenderKind: 'ScrapGold',
@@ -100,7 +102,6 @@ const cashIn = leg({
   kind: 'Tender',
   direction: 'In',
   asset: lira,
-  productId: null,
   productCode: null,
   productName: null,
   tenderKind: 'Cash',
@@ -117,14 +118,13 @@ function fis(overrides: Partial<VaultTransactionDto> = {}): VaultTransactionDto 
   return {
     id: 418,
     sourceKind: 'SaleDocument',
-    sourceId: 77,
     number: '2026-00001',
     occurredAt: '2026-09-07T11:47:00+00:00',
     isCancelled: false,
     kind: 'Gold',
     profits: [{ unit: 'PureGoldGram', amount: 0.054 }],
     isProfitUncomputed: false,
-    link: { target: 'SaleDocument', id: 77, label: '2026-00001' },
+    link: { target: 'SaleDocument', id: 77, label: null },
     legs: [ring, scrapIn, cashIn],
     ...overrides,
   };
@@ -137,7 +137,6 @@ function movementLeg(overrides: Partial<LegDto>): LegDto {
     kind: 'VaultMovement',
     direction: 'Out',
     asset: lira,
-    productId: null,
     productCode: null,
     productName: null,
     movementType: 'Expense',
@@ -157,7 +156,6 @@ function movement(overrides: Partial<VaultTransactionDto>): VaultTransactionDto 
   return {
     id: 9,
     sourceKind: 'Manual',
-    sourceId: null,
     number: 'M9',
     occurredAt: '2026-09-07T12:00:00+00:00',
     isCancelled: false,
@@ -328,7 +326,6 @@ describe('toTransactionRows', () => {
       [
         movement({
           sourceKind: 'VaultTransfer',
-          sourceId: 7,
           number: 'T7',
           isCancelled: true,
           link: { target: 'VaultTransfer', id: 7, label: 'Depo' },
@@ -338,7 +335,6 @@ describe('toTransactionRows', () => {
               id: 'movement:2',
               direction: 'In',
               movementType: 'Reversal',
-              isReversal: true,
               description: 'Sevk',
             }),
           ],
@@ -362,7 +358,6 @@ describe('toTransactionRows', () => {
       [
         movement({
           sourceKind: 'CurrentAccountEntry',
-          sourceId: 31,
           number: 'C31',
           link: { target: 'CustomerStatement', id: 5, label: 'Ahmet Yılmaz' },
           legs: [movementLeg({ direction: 'In', movementType: 'Deposit' })],
@@ -379,11 +374,22 @@ describe('toTransactionRows', () => {
 
   it('names a count by what wrote it, since a count has no screen to open', () => {
     const [, count] = toTransactionRows(
-      [movement({}), movement({ id: 10, sourceKind: 'VaultCount', sourceId: 4, number: 'S4' })],
+      [movement({}), movement({ id: 10, sourceKind: 'VaultCount', number: 'S4' })],
       context,
     );
 
     expect(count).toMatchObject({ kindLabel: 'vaultMovements.kind.VaultCount', link: null });
+  });
+
+  it('draws a transaction once, and hands back the same row for it on every later page', () => {
+    // A phone's history grows a page at a time; "load more" must not redraw the pages before it.
+    const drawn = new WeakMap<VaultTransactionDto, TransactionRow>();
+    const first = fis();
+    const [once] = toTransactionRows([first], context, drawn);
+    const [again, next] = toTransactionRows([first, fis({ id: 419 })], context, drawn);
+
+    expect(again).toBe(once);
+    expect(next.id).toBe(419);
   });
 });
 
@@ -392,7 +398,7 @@ describe('groupByDay', () => {
   const ISTANBUL = '+0300';
 
   const at = (id: number, occurredAt: string) =>
-    toTransactionRows([movement({ id, occurredAt })], context)[0];
+    toTransactionRows([movement({ id, occurredAt })], { ...context, timeZone: ISTANBUL })[0];
 
   const ids = (days: ReturnType<typeof groupByDay>) => days.map((d) => d.rows.map((r) => r.id));
 
@@ -404,22 +410,18 @@ describe('groupByDay', () => {
       at(1, '2026-09-07T09:00:00+00:00'),
     ];
 
-    expect(ids(groupByDay(newest, 'en-US', ISTANBUL))).toEqual([[3], [2, 1]]);
-    expect(ids(groupByDay([...newest].reverse(), 'en-US', ISTANBUL))).toEqual([[1, 2], [3]]);
+    expect(ids(groupByDay(newest))).toEqual([[3], [2, 1]]);
+    expect(ids(groupByDay([...newest].reverse()))).toEqual([[1, 2], [3]]);
   });
 
   it("files a transaction under the reader's own calendar day, not the UTC one", () => {
     // The server writes UTC. 22:30 UTC on the 7th is 01:30 on the 8th in Istanbul: the same shop
     // morning as the 08:00 sale, and a different day from the 23:00 one the evening before.
-    const days = groupByDay(
-      [
-        at(1, '2026-09-07T20:00:00+00:00'),
-        at(2, '2026-09-07T22:30:00+00:00'),
-        at(3, '2026-09-08T05:00:00+00:00'),
-      ],
-      'en-US',
-      ISTANBUL,
-    );
+    const days = groupByDay([
+      at(1, '2026-09-07T20:00:00+00:00'),
+      at(2, '2026-09-07T22:30:00+00:00'),
+      at(3, '2026-09-08T05:00:00+00:00'),
+    ]);
 
     expect(days.map((d) => d.key)).toEqual(['2026-09-07', '2026-09-08']);
     expect(ids(days)).toEqual([[1], [2, 3]]);

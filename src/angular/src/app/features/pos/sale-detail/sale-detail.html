@@ -133,8 +133,7 @@
             </dt>
             <dd
               class="shrink-0 text-xl font-semibold tabular-nums"
-              [class.text-accent-error]="s.currentAccountAmount > 0"
-              [class.text-accent-success]="s.currentAccountAmount < 0"
+              [class]="balanceTone(s.currentAccountAmount)"
             >
               {{ s.currentAccountAmount | settlement: s.currency }}
             </dd>

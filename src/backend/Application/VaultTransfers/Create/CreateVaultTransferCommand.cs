@@ -1,3 +1,4 @@
+using KuyumSmart.Application.Valuables.Common;
 using KuyumSmart.Application.Common.Interfaces.Services;
 using KuyumSmart.Application.Vaults.Common;
 using KuyumSmart.Application.VaultTransfers.Common;
@@ -7,18 +8,6 @@ using KuyumSmart.Domain.Valuables;
 using KuyumSmart.Domain.Vaults;
 
 namespace KuyumSmart.Application.VaultTransfers.Create;
-
-/// <summary>One valuable to move, and how much of it.</summary>
-public sealed record VaultTransferLine(
-    ValuableKind Kind,
-    SettlementUnit? Currency,
-    Karat? Purity,
-    int? GoldCoinId,
-    decimal Quantity
-)
-{
-    internal ValuableRef Asset => ValuableRef.From(Kind, Currency, Purity, GoldCoinId);
-}
 
 /// <summary>
 /// Moves value from one drawer to another.
@@ -36,7 +25,7 @@ public sealed record VaultTransferLine(
 public sealed record CreateVaultTransferCommand(
     int SourceVaultId,
     int TargetVaultId,
-    IReadOnlyList<VaultTransferLine> Items,
+    IReadOnlyList<ValuableLineInput> Items,
     DateTimeOffset? OccurredAt,
     string? Description
 ) : ICommand<int>, ITenantScoped;

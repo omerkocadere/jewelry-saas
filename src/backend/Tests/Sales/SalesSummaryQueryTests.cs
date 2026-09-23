@@ -164,7 +164,7 @@ public class SalesSummaryQueryTests(SqlServerFixture fixture)
                 "2026-00001",
                 Monday,
                 SaleKind.Gold,
-                [SaleDocumentItem.ForProduct(shop.Ring, 12_000m, 1.170m, new LegValuation(1.714m))],
+                [SaleDocumentItem.ForProduct(shop.Ring, 12_000m, 1.170m, 1.714m)],
                 [HurdaIn(10_000m), LiraIn(2_000m, GoldFis)]
             ),
             Close(
@@ -172,7 +172,7 @@ public class SalesSummaryQueryTests(SqlServerFixture fixture)
                 "2026-00002",
                 Monday,
                 SaleKind.Silver,
-                [SaleDocumentItem.ForProduct(shop.Bracelet, 3_000m, 0m, new LegValuation(45.000m))],
+                [SaleDocumentItem.ForProduct(shop.Bracelet, 3_000m, 0m, 45.000m)],
                 [LiraIn(3_000m, SilverFis)]
             ),
             Close(
@@ -195,7 +195,7 @@ public class SalesSummaryQueryTests(SqlServerFixture fixture)
                 "2026-00004",
                 Tuesday,
                 SaleKind.Gold,
-                [SaleDocumentItem.ForProduct(shop.Unvalued, 5_000m, 0m, LegValuation.Unvalued)],
+                [SaleDocumentItem.ForProduct(shop.Unvalued, 5_000m, 0m, null)],
                 [LiraIn(5_000m, GoldFis)]
             ),
             Close(

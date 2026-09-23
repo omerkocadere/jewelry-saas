@@ -50,7 +50,7 @@ public class ShopBoardSettingsTests(SqlServerFixture fixture)
     {
         await ClearAsync();
 
-        Assert.True((await SaveAsync(bars: [new BarRateDto(Bar, 0.9900m, 1.0050m, 1.0020m)])).IsSuccess);
+        Assert.True((await SaveAsync(bars: [new FinenessRateDto(Bar, 0.9900m, 1.0050m, 1.0020m)])).IsSuccess);
 
         var row = (await SheetAsync()).BarRates.Single(r => r.Purity == Bar);
         Assert.Equal((0.9900m, 1.0050m, 1.0020m), (row.BuyFineness, row.SellFineness, row.PureFineness));
@@ -64,10 +64,10 @@ public class ShopBoardSettingsTests(SqlServerFixture fixture)
     public async Task ABullionRowAtTheHallmark_IsNotStoredAtAll()
     {
         await ClearAsync();
-        await SaveAsync(bars: [new BarRateDto(Bar, 0.9900m, 1.0050m, 1.0020m)]);
+        await SaveAsync(bars: [new FinenessRateDto(Bar, 0.9900m, 1.0050m, 1.0020m)]);
 
         var hallmark = Bar.GetFineness();
-        await SaveAsync(bars: [new BarRateDto(Bar, hallmark, hallmark, hallmark)]);
+        await SaveAsync(bars: [new FinenessRateDto(Bar, hallmark, hallmark, hallmark)]);
 
         await using var db = fixture.CreateContext();
         Assert.False(await db.TenantBarRates.IgnoreQueryFilters().AnyAsync(r => r.TenantId == Us && r.Purity == Bar));
@@ -89,7 +89,7 @@ public class ShopBoardSettingsTests(SqlServerFixture fixture)
     public async Task ABullionCarpanPastTheDigitSlipCeiling_IsRefused()
     {
         var result = await Validator()
-            .TestValidateAsync(Command(bars: [new BarRateDto(Bar, 0.99m, 1.005m, 10.02m)]));
+            .TestValidateAsync(Command(bars: [new FinenessRateDto(Bar, 0.99m, 1.005m, 10.02m)]));
 
         Assert.NotEmpty(result.Errors);
     }
@@ -100,7 +100,7 @@ public class ShopBoardSettingsTests(SqlServerFixture fixture)
     public async Task ABullionBoughtAboveItsCarpan_IsRefused()
     {
         var result = await Validator()
-            .TestValidateAsync(Command(bars: [new BarRateDto(Bar, 1.003m, 1.005m, 1.002m)]));
+            .TestValidateAsync(Command(bars: [new FinenessRateDto(Bar, 1.003m, 1.005m, 1.002m)]));
 
         Assert.Contains(result.Errors, e => e.ErrorMessage == "Valuation.BuyOverPure");
     }
@@ -109,7 +109,7 @@ public class ShopBoardSettingsTests(SqlServerFixture fixture)
     public async Task ABullionSoldUnderItsCarpan_IsRefused()
     {
         var result = await Validator()
-            .TestValidateAsync(Command(bars: [new BarRateDto(Bar, 0.990m, 1.001m, 1.002m)]));
+            .TestValidateAsync(Command(bars: [new FinenessRateDto(Bar, 0.990m, 1.001m, 1.002m)]));
 
         Assert.Contains(result.Errors, e => e.ErrorMessage == "Valuation.SellUnderPure");
     }
@@ -124,7 +124,7 @@ public class ShopBoardSettingsTests(SqlServerFixture fixture)
     public async Task AScrapRowThatLosesMetal_IsRefused(double buy, double sell, double pure, string error)
     {
         var command = new SaveValuationSettingsCommand(
-            [new ScrapRateDto(Karat.Karat22, (decimal)buy, (decimal)sell, (decimal)pure)],
+            [new FinenessRateDto(Karat.Karat22, (decimal)buy, (decimal)sell, (decimal)pure)],
             [],
             [],
             []
@@ -140,7 +140,7 @@ public class ShopBoardSettingsTests(SqlServerFixture fixture)
     {
         // The ordinary sheet: bought under the çarpan, sold over it, counted at the mark.
         var command = new SaveValuationSettingsCommand(
-            [new ScrapRateDto(Karat.Karat22, 0.890m, 0.930m, 0.916m)],
+            [new FinenessRateDto(Karat.Karat22, 0.890m, 0.930m, 0.916m)],
             [],
             [],
             []
@@ -153,7 +153,7 @@ public class ShopBoardSettingsTests(SqlServerFixture fixture)
     public async Task ABullionCarpanForAHallmarkNoBarIsQuotedAt_IsRefused()
     {
         var result = await Validator()
-            .TestValidateAsync(Command(bars: [new BarRateDto(Karat.Karat18, 0.750m, 0.750m, 0.750m)]));
+            .TestValidateAsync(Command(bars: [new FinenessRateDto(Karat.Karat18, 0.750m, 0.750m, 0.750m)]));
 
         Assert.Contains(result.Errors, e => e.ErrorMessage == "Valuation.BarRateNotQuoted");
     }
@@ -342,12 +342,12 @@ public class ShopBoardSettingsTests(SqlServerFixture fixture)
         );
 
     private static SaveValuationSettingsCommand Command(
-        IReadOnlyList<BarRateDto>? bars = null,
+        IReadOnlyList<FinenessRateDto>? bars = null,
         IReadOnlyList<FineRateInput>? fineRates = null
     ) => new([], [], bars ?? [], fineRates ?? []);
 
     private async Task<Result> SaveAsync(
-        IReadOnlyList<BarRateDto>? bars = null,
+        IReadOnlyList<FinenessRateDto>? bars = null,
         IReadOnlyList<FineRateInput>? fineRates = null
     )
     {

@@ -167,7 +167,7 @@ public class Customer360QueryTests(SqlServerFixture fixture)
                 "2026-00001",
                 mehmet.Id,
                 SaleKind.Gold,
-                [SaleDocumentItem.ForProduct(ring, 12_000m, 1.170m, new LegValuation(1.714m))],
+                [SaleDocumentItem.ForProduct(ring, 12_000m, 1.170m, 1.714m)],
                 [LiraIn(12_000m, GoldFis)]
             ),
             Close(
@@ -175,7 +175,7 @@ public class Customer360QueryTests(SqlServerFixture fixture)
                 "2026-00002",
                 mehmet.Id,
                 SaleKind.Silver,
-                [SaleDocumentItem.ForProduct(bracelet, 3_000m, 0m, new LegValuation(45.000m))],
+                [SaleDocumentItem.ForProduct(bracelet, 3_000m, 0m, 45.000m)],
                 [LiraIn(3_000m, SilverFis)]
             ),
             Close(
@@ -222,7 +222,7 @@ public class Customer360QueryTests(SqlServerFixture fixture)
                 "2026-00005",
                 ahmet.Id,
                 SaleKind.Gold,
-                [SaleDocumentItem.ForProduct(otherRing, 20_000m, 2.000m, new LegValuation(2.857m))],
+                [SaleDocumentItem.ForProduct(otherRing, 20_000m, 2.000m, 2.857m)],
                 [LiraIn(20_000m, GoldFis)]
             ),
             Close(
@@ -231,8 +231,8 @@ public class Customer360QueryTests(SqlServerFixture fixture)
                 zeynep.Id,
                 SaleKind.Gold,
                 [
-                    SaleDocumentItem.ForProduct(zeynepsRing, 12_000m, 1.170m, new LegValuation(1.714m)),
-                    SaleDocumentItem.ForProduct(unvalued, 5_000m, 0m, LegValuation.Unvalued),
+                    SaleDocumentItem.ForProduct(zeynepsRing, 12_000m, 1.170m, 1.714m),
+                    SaleDocumentItem.ForProduct(unvalued, 5_000m, 0m, null),
                 ],
                 [LiraIn(17_000m, GoldFis)]
             )

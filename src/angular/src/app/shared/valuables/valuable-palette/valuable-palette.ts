@@ -4,12 +4,13 @@ import { injectT } from '@core/i18n';
 import { formatMoney } from '@shared/money';
 import { ButtonDirective } from 'primeng/button';
 import {
+  formatUnitPrice,
   GoldCoinCatalog,
   isCountedInPieces,
   isPricedAtPar,
   isSameValuable,
   needsPurity,
-  quantitySuffixKey,
+  NO_STOCK,
   ValuableNamer,
   valuablesOf,
   type ValuablePrices,
@@ -18,9 +19,6 @@ import {
 } from '../valuable';
 import { valuableKey } from '../valuable-key';
 import { paletteTiles, type PaletteTile } from './palette-tiles';
-
-/** A list nothing has been added to yet — the default for a screen that keeps no tally. */
-const NOTHING_ADDED: ValuableStock = { quantityOf: () => 0 };
 
 /** One tile as the template draws it — every string already formatted. */
 interface TileView {
@@ -106,8 +104,11 @@ export class ValuablePalette {
    */
   readonly stock = input<ValuableStock | null>(null);
 
-  /** What the list this palette feeds already holds, drawn as a badge on each tile. */
-  readonly added = input<ValuableStock>(NOTHING_ADDED);
+  /**
+   * What the list this palette feeds already holds, drawn as a badge on each tile — nothing, on a
+   * screen that keeps no tally.
+   */
+  readonly added = input<ValuableStock>(NO_STOCK);
 
   /**
    * What the line a typed weight or amount replaces holds, where that is not the whole of
@@ -180,6 +181,9 @@ export class ValuablePalette {
    * One unit's price, per gram where the unit is a gram — "₺6.400,00/gr", so a bar's figure is never
    * read as the day's has rate. Nothing for money at par, whose price is its face; "fiyat yok" where a
    * pricing screen has no quote, so the seller knows the tap will ask them for one.
+   *
+   * <p><b>A coin's tile drops the "/adet"</b> the basket prints: the tile is one coin, so the figure on
+   * it is already the price of one — the per-gram reading is the one a weight needs spelled out.</p>
    */
   private priceLabel(tile: PaletteTile): string | null {
     if (
@@ -191,9 +195,8 @@ export class ValuablePalette {
 
     if (tile.price === null) return this.t('valuable.palette.noPrice');
 
-    const price = formatMoney(tile.price, this.locale, this.currency());
-    const per = quantitySuffixKey(tile.ref.kind);
-
-    return per === null || isCountedInPieces(tile.ref.kind) ? price : `${price}/${this.t(per)}`;
+    return isCountedInPieces(tile.ref.kind)
+      ? formatMoney(tile.price, this.locale, this.currency())
+      : formatUnitPrice(tile.price, tile.ref.kind, this.currency(), this.locale, this.t);
   }
 }

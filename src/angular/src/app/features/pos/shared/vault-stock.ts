@@ -1,11 +1,12 @@
 import type { ValuableKind, VaultSummaryDto } from '@core/api/models';
 import {
   holdingsOf,
-  isSameValuable,
-  type ValuableRef,
+  kindsWithStock,
+  stockLess,
+  tallyOf,
   type ValuableStock,
 } from '@shared/valuables/valuable';
-import { round, type DraftItem } from './sale-draft';
+import { itemAsset, type DraftItem } from './sale-draft';
 
 /**
  * What the drawer can still hand out: what it holds, less what the basket has already promised.
@@ -26,11 +27,7 @@ export function vaultStock(
   vault: VaultSummaryDto | null,
   basket: readonly DraftItem[],
 ): ValuableStock {
-  const held = holdingsOf(vault);
-
-  return {
-    quantityOf: (ref) => round(held.quantityOf(ref) - promised(basket, ref)),
-  };
+  return stockLess(holdingsOf(vault), tallyOf(basket, itemAsset));
 }
 
 /**
@@ -45,37 +42,10 @@ export function kindsInStock(
   vault: VaultSummaryDto | null,
   basket: readonly DraftItem[],
 ): ReadonlySet<ValuableKind> {
-  const kinds = new Set<ValuableKind>();
+  if (vault === null) return new Set();
 
-  if (vault === null) return kinds;
-
-  const stock = vaultStock(vault, basket);
-
-  for (const { asset } of vault.holdings) {
-    if (stock.quantityOf(asset) > 0) kinds.add(asset.kind);
-  }
-
-  return kinds;
-}
-
-/** How much of this valuable the basket has already spoken for. */
-function promised(basket: readonly DraftItem[], ref: ValuableRef): number {
-  let total = 0;
-
-  for (const line of basket) {
-    // `kind === null` is the same fact as `productId !== null` — a barcoded line carries no valuable
-    // — but both are tested because the type says they are two independent nullables.
-    if (line.productId !== null || line.kind === null) continue;
-
-    const asset: ValuableRef = {
-      kind: line.kind,
-      currency: line.currency,
-      purity: line.purity,
-      goldCoinId: line.goldCoinId,
-    };
-
-    if (isSameValuable(asset, ref)) total += line.quantity;
-  }
-
-  return total;
+  return kindsWithStock(
+    vaultStock(vault, basket),
+    vault.holdings.map((row) => row.asset),
+  );
 }

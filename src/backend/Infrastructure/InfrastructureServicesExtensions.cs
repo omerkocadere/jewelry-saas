@@ -32,10 +32,6 @@ internal static class InfrastructureServicesExtensions
         services.AddScoped<RateStore>();
         services.AddScoped<IExchangeRateService, ExchangeRateService>();
 
-        // Counter valuation: live rate + the tenant's own milyem spread and coin premiums.
-        // Scoped — reads the tenant-filtered DbContext.
-        services.AddScoped<IValuationService, ValuationService>();
-
         // Scoped so the per-request memo has a lifetime; the catalog itself lives in HybridCache,
         // which is Singleton, so the DB read happens once per TTL window across all requests.
         services.AddScoped<IGoldCoinCatalog, GoldCoinCatalogReader>();

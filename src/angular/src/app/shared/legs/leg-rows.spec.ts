@@ -41,7 +41,6 @@ function leg(overrides: Partial<LegDto>): LegDto {
     kind: 'Product',
     direction: 'Out',
     asset: null,
-    productId: 42,
     productCode: 'YZK-001',
     productName: 'Yüzük',
     tenderKind: null,
@@ -59,7 +58,6 @@ function leg(overrides: Partial<LegDto>): LegDto {
     card: null,
     vaultId: null,
     vaultName: null,
-    isReversal: false,
     actorFullName: 'Ayşe',
     description: null,
     ...overrides,
@@ -70,7 +68,6 @@ const tender = (overrides: Partial<LegDto>): LegDto =>
   leg({
     kind: 'Tender',
     direction: 'In',
-    productId: null,
     productCode: null,
     productName: null,
     vaultId: DRAWER,
@@ -220,7 +217,6 @@ describe('toLegRows', () => {
           kind: 'VaultMovement',
           direction: 'Out',
           asset: cash.asset,
-          productId: null,
           productCode: null,
           productName: null,
           movementType: 'Expense',
@@ -361,7 +357,7 @@ describe('toLegRows', () => {
       assetKey: 'COIN:1',
     };
     const drawerItem = (asset: LegDto['asset']) =>
-      leg({ kind: 'DrawerItem', asset, productId: null, vaultId: DRAWER });
+      leg({ kind: 'DrawerItem', asset, vaultId: DRAWER });
 
     const rows = toLegRows(
       [drawerItem(coin as LegDto['asset']), drawerItem(cash.asset), drawerItem(scrap.asset)],
@@ -470,7 +466,7 @@ describe('fixed-cost figures', () => {
   });
 
   it('adds up what the pieces cost and fetched, per currency and never across, euro first', () => {
-    const change = leg({ kind: 'DrawerItem', asset: cash.asset, productId: null, fineValue: null });
+    const change = leg({ kind: 'DrawerItem', asset: cash.asset, fineValue: null });
 
     expect(fixedCostTotals(toLegRows([strap, watch, watch, change], metal))).toEqual([
       { currency: 'EUR', cost: 200, sale: 400 },

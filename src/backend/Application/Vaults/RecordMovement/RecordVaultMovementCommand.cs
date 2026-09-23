@@ -1,25 +1,10 @@
+using KuyumSmart.Application.Valuables.Common;
 using KuyumSmart.Application.Vaults.Common;
 using KuyumSmart.Domain.Products;
 using KuyumSmart.Domain.Valuables;
 using KuyumSmart.Domain.Vaults;
 
 namespace KuyumSmart.Application.Vaults.RecordMovement;
-
-/// <summary>One valuable to record by hand, and how much of it.</summary>
-/// <param name="Quantity">
-/// A positive magnitude. Direction comes from the command's movement type, never from a sign — see
-/// <see cref="VaultMovement.Create"/>.
-/// </param>
-public sealed record VaultMovementLine(
-    ValuableKind Kind,
-    SettlementUnit? Currency,
-    Karat? Purity,
-    int? GoldCoinId,
-    decimal Quantity
-)
-{
-    internal ValuableRef Asset => ValuableRef.From(Kind, Currency, Purity, GoldCoinId);
-}
 
 /// <summary>
 /// Records a movement against a drawer by hand — what it started with, what was put in, what was taken
@@ -58,7 +43,7 @@ public sealed record VaultMovementLine(
 public sealed record RecordVaultMovementCommand(
     int VaultId,
     VaultMovementType MovementType,
-    IReadOnlyList<VaultMovementLine> Lines,
+    IReadOnlyList<ValuableLineInput> Lines,
     DateTimeOffset? OccurredAt,
     string? Description
 ) : ICommand<int>, ITenantScoped;
@@ -108,6 +93,9 @@ internal sealed class RecordVaultMovementCommandHandler(
             currentUser.FullName,
             request.Description?.Trim()
         );
+
+        // An opening balance typed from the palette is easily twenty lines.
+        await vaultPosting.LoadBalancesAsync([request.VaultId], cancellationToken);
 
         foreach (var line in request.Lines)
         {

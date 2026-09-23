@@ -1,8 +1,9 @@
 import { computed, inject, linkedSignal, type ResourceStatus, type Signal } from '@angular/core';
-import { rxResource, takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
+import { rxResource } from '@angular/core/rxjs-interop';
 import type { BoardPriceDto, DisplayCurrency, ValuationSide } from '@core/api/models';
 import { ValuationsService } from '@core/api/valuations/valuations.service';
 import { suppressErrors } from '@core/interceptors';
+import { reloadWhile } from '@core/utils/reload-while';
 import { valueOr } from '@core/utils/resource-value';
 import {
   isPricedAtPar,
@@ -10,21 +11,16 @@ import {
   type ValuablePrices,
   type ValuableRef,
 } from '@shared/valuables/valuable';
-import { EMPTY, interval } from 'rxjs';
-import { map, startWith, switchMap } from 'rxjs/operators';
+import { map } from 'rxjs/operators';
+import { QUOTE_REFRESH_MS } from './valuable-quote';
 
 /**
- * How often an open tray re-asks the board — the single quote's own cadence, for its reason: gold
- * moves in ten minutes, and a tile left on screen must not sell at the price it opened on.
+ * How old an answer may be and still price a tap while its refresh is in flight. Two refresh periods
+ * — the board keeps the single quote's cadence ({@link QUOTE_REFRESH_MS}), for its reason: a tile left
+ * on screen must not sell at the price it opened on. The steady refresh of an open tray never trips
+ * it, and a tray reopened after a long while always does.
  */
-const BOARD_REFRESH_MS = 15_000;
-
-/**
- * How old an answer may be and still price a tap while its refresh is in flight. Two refresh periods:
- * the steady refresh of an open tray never trips it, and a tray reopened after a long while always
- * does.
- */
-const STALE_AFTER_MS = 2 * BOARD_REFRESH_MS;
+const STALE_AFTER_MS = 2 * QUOTE_REFRESH_MS;
 
 /**
  * Reads a board answer as prices.
@@ -95,9 +91,10 @@ interface BoardAnswer {
  * <p><b>Loaded at once, not on the first tap.</b> A tap adds its line immediately only if the price is
  * already here; fetching on open would put the first çeyrek of every fiş behind a round trip.</p>
  *
- * <p><b>Re-asked the moment a tray opens</b> and every fifteen seconds while it stays open, by
- * `reload` rather than a new request, so the figures on the tiles never blink out while they are
- * re-confirmed. A closed tray re-asks nothing.</p>
+ * <p><b>Re-asked as a tray opens on an answer older than a refresh</b>, and every fifteen seconds
+ * while it stays open, by `reload` rather than a new request, so the figures on the tiles never blink
+ * out while they are re-confirmed. A tray closed and opened again a moment later keeps the answer it
+ * was just given; a closed tray re-asks nothing.</p>
  *
  * <p><b>A failure is the tray's to say, not a toast's.</b> The tray shows it in place with its retry
  * ({@link PriceBoard.failed}), so the request claims its own errors — and it has to: a feed that stays
@@ -133,14 +130,17 @@ export function injectPriceBoard(params: PriceBoardParams): PriceBoard {
         : status === 'error',
   });
 
-  // `startWith`: the tray opening is itself a reason to re-ask — the board on screen may have been
-  // loaded minutes ago, when the counter first opened.
-  toObservable(params.active)
-    .pipe(
-      switchMap((open) => (open ? interval(BOARD_REFRESH_MS).pipe(startWith(-1)) : EMPTY)),
-      takeUntilDestroyed(),
-    )
-    .subscribe(() => board.reload());
+  // The tray opening is itself a reason to re-ask — the board on screen may have been loaded minutes
+  // ago, when the counter first opened — but only when that is so: a tray closed and reopened on an
+  // answer seconds old keeps it. No answer at all is re-asked, which retries a failed board; over the
+  // first load, still in flight, `reload` does nothing.
+  reloadWhile(params.active, board, QUOTE_REFRESH_MS, {
+    immediate: () => {
+      const answeredAt = answer()?.answeredAt;
+
+      return answeredAt === undefined || Date.now() - answeredAt > QUOTE_REFRESH_MS;
+    },
+  });
 
   return {
     priceOf: (ref: ValuableRef) => prices().priceOf(ref),

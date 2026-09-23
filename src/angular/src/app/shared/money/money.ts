@@ -64,22 +64,6 @@ export function isMetalUnit(unit: SettlementUnit): unit is MetalUnit {
   return METAL_UNITS.has(unit);
 }
 
-/**
- * True for the money the pricing engine can put a has gram rate against.
- *
- * <p>The client half of `SettlementUnitExtensions.CanBeValuedInHas`. Sterling is the one unit a
- * balance may be carried in that no rate pair covers, so nothing can say what a sterling banknote is
- * worth in has — and a drawer refuses money it cannot value. Offering it as a cash valuable only
- * moves that refusal one tap later.</p>
- *
- * <p>A type guard, because narrowing to {@link DisplayCurrency} is what lets a caller hand the unit
- * to the rate feed at all. Named here because a second screen was about to spell the same three-way
- * comparison out for itself, and the fourth door is the one that forgets it.</p>
- */
-export function isPriceableCurrency(unit: SettlementUnit): unit is DisplayCurrency {
-  return unit === 'TRY' || unit === 'USD' || unit === 'EUR';
-}
-
 // ── Formatting ──────────────────────────────────────────────────────────────
 
 /**
@@ -142,14 +126,6 @@ export function formatFineGrams(value: number, locale: string): string {
 export const NEGLIGIBLE_FINE_GRAMS = 0.0005;
 
 /**
- * Whether a fine-gram figure is big enough to be worth printing — see
- * {@link NEGLIGIBLE_FINE_GRAMS}. Narrows, so a caller can use it as a guard.
- */
-export function isMaterialFineGrams(value: number | null | undefined): value is number {
-  return isFiniteAmount(value) && Math.abs(value) >= NEGLIGIBLE_FINE_GRAMS;
-}
-
-/**
  * Moves the decimal point by `places`, through the number's own decimal spelling.
  *
  * <p><b>Not `value * 10 ** places`.</b> That multiplication is where binary floating point loses
@@ -199,7 +175,7 @@ export function roundAwayFromZero(value: number, decimals: number): number {
  * in. The server sends one row per unit and never adds them; this is the order every screen stacks
  * them in, so "Altın kârı" is never second on one screen and first on the next.</p>
  */
-export const EARNING_UNITS: readonly SettlementUnit[] = [
+const EARNING_UNITS: readonly SettlementUnit[] = [
   'PureGoldGram',
   'PureSilverGram',
   'EUR',
@@ -380,9 +356,14 @@ export const CURRENCY_OPTIONS: FlagOption<DisplayCurrency>[] = (
  * sterling ended up on a picker whose every submission the validator refused.</p>
  *
  * <p>Sterling is absent deliberately: a balance may be <i>carried</i> in it, but `IExchangeRateService`
- * has no pair for it, so nothing can say what it is worth in has and it cannot enter a drawer at all.</p>
+ * has no pair for it, so nothing can say what it is worth in has and it cannot enter a drawer at all.
+ * That is also why it is the list of cash a drawer holds (`valuablesOf`): offering a sterling banknote
+ * would only move the refusal one tap later.</p>
+ *
+ * <p>Typed {@link DisplayCurrency}, which is what the server's rule says these are — so a caller can
+ * hand one to the rate feed, and still pass it anywhere a {@link SettlementUnit} is wanted.</p>
  */
-export const SETTLEMENT_UNITS_VALUED_IN_HAS: readonly SettlementUnit[] = CURRENCY_OPTIONS.map(
+export const SETTLEMENT_UNITS_VALUED_IN_HAS: readonly DisplayCurrency[] = CURRENCY_OPTIONS.map(
   (option) => option.value,
 );
 

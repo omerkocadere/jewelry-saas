@@ -593,12 +593,7 @@
        host — no data, but a box appearing where none did before, which is the hint the whole gesture
        exists to withhold. Their press now does nothing at all. -->
   @if (peeking() && p.fineCost) {
-    <app-product-has-figures
-      [figures]="p.fineCost"
-      [metal]="fineMetalGrams()"
-      [price]="p.price"
-      [currency]="p.currencyCode"
-    />
+    <app-product-has-figures [figures]="p.fineCost" [price]="p.price" [currency]="p.currencyCode" />
   }
 
   <!-- What it sold for, who rang it, what it earned, and the fiş that says so — admin only, and

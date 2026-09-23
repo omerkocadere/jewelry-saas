@@ -5,11 +5,10 @@
  * KuyumSmart Jewelry Management System API - Comprehensive endpoints for product management, inventory tracking, and business operations
  * OpenAPI spec version: v1
  */
-import type { Karat } from './karat';
+import type { DisplayCurrency } from './displayCurrency';
+import type { FineMetal } from './fineMetal';
 
-export interface BarRateDto {
-  purity: Karat;
-  buyFineness: number;
-  sellFineness: number;
-  pureFineness: number;
-}
+export type GetCounterRateParams = {
+  Metal: FineMetal;
+  Currency: DisplayCurrency;
+};

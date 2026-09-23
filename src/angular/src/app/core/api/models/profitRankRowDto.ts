@@ -11,6 +11,5 @@ export interface ProfitRankRowDto {
   /** @nullable */
   id: number | null;
   label: string;
-  saleCount: number;
   profits: ProfitUnitTotalDto[];
 }

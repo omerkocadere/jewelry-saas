@@ -29,14 +29,8 @@ import { Explain } from '@shared/ui';
 export class ProductHasFigures {
   protected readonly t = injectT();
 
-  /** Cost and target, with the metal they are counted in. */
+  /** Cost and target, with the metal they are counted in and the two parts the cost is made of. */
   readonly figures = input<ProductFineCostDto | null | undefined>(null);
-
-  /**
-   * The metal half of the cost — net weight at its hallmark, before labour, in the same metal as
-   * {@link figures}.
-   */
-  readonly metal = input<number | null | undefined>(null);
 
   /** The money the lira equivalent is printed in — the tenant's display currency. */
   readonly currency = input<DisplayCurrency>('TRY');
@@ -51,21 +45,17 @@ export class ProductHasFigures {
   });
 
   /**
-   * What the cost is made of: the metal in the piece, and the labour as the rest.
-   *
-   * <p>Labour is a subtraction, not its own product of weight and milyem, so the two parts always add
-   * back to the cost printed above them. Rounded separately they can differ from it by a thousandth,
-   * and a jeweler checking the line by hand would be right to distrust the whole block.</p>
+   * What the cost is made of: the metal in the piece, and the labour as the rest — both worked out by
+   * the server, which adds them back to the cost exactly (`ProductFineCostDto.Workmanship`).
    */
   protected readonly costParts = computed(() => {
     const figures = this.figures();
-    const metal = this.metal();
-    if (!figures || metal === null || metal === undefined) return null;
+    if (!figures) return null;
 
     return {
-      metal,
+      metal: figures.metal,
       metalKey: `productDetail.costMetal.${figures.unit}`,
-      workmanship: figures.cost - metal,
+      workmanship: figures.workmanship,
     };
   });
 }

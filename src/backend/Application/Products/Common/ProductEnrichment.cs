@@ -80,20 +80,18 @@ public static class ProductEnrichment
     /// was written — which is how the scan path came to answer it differently from the other two.</para>
     /// </remarks>
     public static void EnrichFineCost(ProductBaseDto dto, decimal profitMargin) =>
-        dto.FineCost = FineCostOf(dto) is (var unit, var cost)
-            ? new ProductFineCostDto(unit, cost, ProductCost.TargetFineOf(cost, profitMargin))
-            : null;
-
-    private static (SettlementUnit Unit, decimal Cost)? FineCostOf(ProductBaseDto dto) =>
-        (
-            ProductCost.PureGoldOf(dto.PricingMode, dto.MetalType, dto.Purity, dto.NetWeight, dto.Workmanship),
-            ProductCost.PureSilverOf(dto.PricingMode, dto.MetalType, dto.Purity, dto.NetWeight, dto.Workmanship)
-        ) switch
-        {
-            ({ } gold, _) => (SettlementUnit.PureGoldGram, gold),
-            (_, { } silver) => (SettlementUnit.PureSilverGram, silver),
-            _ => null,
-        };
+        dto.FineCost =
+            ProductCost.FineOf(dto.PricingMode, dto.MetalType, dto.Purity, dto.NetWeight, dto.Workmanship)
+                is (var metal, var cost)
+            && ProductCost.MetalShareOf(dto.Purity, dto.NetWeight) is { } inMetal
+                ? new ProductFineCostDto(
+                    metal.ToSettlementUnit(),
+                    cost,
+                    ProductCost.TargetFineOf(cost, profitMargin),
+                    inMetal,
+                    cost - inMetal
+                )
+                : null;
 
     /// <summary>The rate this product's pricing mode is denominated against.</summary>
     private static decimal? RateFor(ProductBaseDto product, PriceCalculationContext ctx) =>

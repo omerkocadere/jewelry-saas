@@ -1,14 +1,13 @@
 import { Component, computed, inject, input, LOCALE_ID } from '@angular/core';
 import type { SaleKind } from '@core/api/models';
 import { injectT } from '@core/i18n';
-import { fineUnitOf, fixedCostTotals, legTotals, type LegRow } from '@shared/legs/leg-rows';
 import {
-  compareEarningUnits,
-  EarningPipe,
-  formatFine,
-  SettlementPipe,
-  signToneClass,
-} from '@shared/money';
+  fineUnitOf,
+  fixedCostTotals,
+  formattedLegTotals,
+  type LegRow,
+} from '@shared/legs/leg-rows';
+import { compareEarningUnits, EarningPipe, SettlementPipe, signToneClass } from '@shared/money';
 import { Explain, type ShownEarning } from '@shared/ui';
 
 /**
@@ -66,17 +65,10 @@ export class SaleEarnings {
     const unit = fineUnitOf(this.kind());
     if (unit === null) return null;
 
-    const { outgoing, incoming } = legTotals(this.rows());
-    const fine = (value: number | null) =>
-      value === null ? null : formatFine(value, unit, this.locale, this.t);
+    const { outgoing, incoming } = formattedLegTotals(this.rows(), unit, this.locale, this.t);
     const stored = this.profits().find((p) => p.unit === unit);
 
-    return {
-      unit,
-      outgoing: fine(outgoing),
-      incoming: fine(incoming),
-      profit: stored?.amount ?? null,
-    };
+    return { unit, outgoing, incoming, profit: stored?.amount ?? null };
   });
 
   /**

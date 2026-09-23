@@ -2,9 +2,10 @@ import type { DisplayCurrency, PriceBasis, SettlementUnit, ValuableKind } from '
 import type { TranslateFn } from '@core/i18n';
 import { formatMoney } from '@shared/money';
 import {
+  formatUnitPrice,
   isCountedInPieces,
   isPricedAtPar,
-  quantitySuffixKey,
+  kindLabelKey,
   ValuableNamer,
   type ValuableRef,
   type ValuableStock,
@@ -109,7 +110,7 @@ export function toTenderRows(
 
     return {
       index,
-      label: rail ? context.t(`sale.tenderKind.${line.tenderKind}`) : line.label,
+      label: rail ? context.t(kindLabelKey(line.tenderKind)) : line.label,
       sublabel: rail ? (line.bankAccountLabel ?? line.label) : null,
       quantity: quantityOf(tenderAsset(line), line, context),
       rate: rateOf(pricing.unitPrice, tenderValuableKind(line.tenderKind), line.currency, context),
@@ -261,10 +262,11 @@ function quantityOf(
 }
 
 /**
- * The rate beside a quantity, or null when there is none worth printing.
+ * The rate beside a quantity, with what it is per — or null when there is none worth printing.
  *
  * A lira against a lira is 1, every time — see {@link isPricedAtPar}. "1.000,00 ₺ × 1,00 ₺" is the
  * same figure twice with a multiplication sign between them, and it is the commonest row there is.
+ * Why the "/gr" is written at all is {@link formatUnitPrice}'s story.
  */
 function rateOf(
   unitPrice: number,
@@ -274,13 +276,7 @@ function rateOf(
 ): string | null {
   if (kind !== null && isPricedAtPar(kind, currency, context.currency)) return null;
 
-  // "10,00 gr × ₺6.000,00" was read as the day's gold price — a jeweler seeing a bare figure beside
-  // a weight assumes the has rate, and on this fiş the two were ₺6.000 and ₺7.000. The denominator
-  // says which one it is: it is what the seller agreed per gram on the scale, not per gram of has.
-  const per = kind === null ? null : quantitySuffixKey(kind);
-  const price = money(unitPrice, context);
-
-  return per === null ? price : `${price}/${context.t(per)}`;
+  return formatUnitPrice(unitPrice, kind, context.currency, context.locale, context.t);
 }
 
 /** The document's money — the same rule the `settlement` pipe renders the totals with. */

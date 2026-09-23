@@ -159,15 +159,21 @@ a customer settling it with 22K jewelry brings `13 ÷ 0.916 = 14.19` g of metal.
 that unit therefore divides by the **has** gram rate (`HAS_ALTIN`), never by a bar quote
 (`GRAM_ALTIN`): a bar quote is the price of a manufactured product, not of the metal.
 
-**Both the preview and the write go through `IExchangeRateService.GetMetalGramRateAsync`.** That is
-the whole reason it exists. They did not: the POS screen previewed the conversion off a 24K *bar*
-quote's ask while `CompleteSaleDocumentCommand` wrote it off the *has* bid — 0.6% apart, so a
-100.000 TL residual read out loud as **13,981 g** and landed in the ledger as **14,069 g**. The
-seller agreed one number with the customer and the shop recorded another.
+**The preview and the write read one board.** The till asks `GET /api/Valuations/counter-rate`
+(`GetCounterRateQuery`), which answers off `Valuer.BoardAsync` — the board `CompleteSaleDocumentCommand`
+seals from: the shop's own has fiyatı for today, else the feed's has rate. They used to come apart twice
+over. First the POS previewed the conversion off a 24K *bar* quote's ask while the handler wrote it off
+the *has* bid — 0.6% apart, so a 100.000 TL residual read out loud as **13,981 g** and landed in the ledger
+as **14,069 g**. Then the till asked the feed alone while the fiş was sealed at the shop's own has fiyatı,
+and asked the counter to type a rate in an outage that figure already covered.
 
-The preview is still only a preview — the handler re-fetches at completion, because a rate the client
-sent would record what the shop was *told* it was quoted. What is now guaranteed is the
-**instrument**, not the instant.
+`PureGoldRate` holds the has altın answer and reports the rate in force (`rateInForceChange`) — the
+board's, or in its absence what the counter typed — which is what the residual preview divides by; only a
+residual carried in silver fetches the silver pair of its own. The typed figure alone is ever declared.
+
+The preview is still only a preview — the handler reads the board again at completion, because a rate the
+client sent would record what the shop was *told* it was quoted. What is guaranteed is the **source**,
+not the instant.
 
 ### 4. Quantity is always positive
 
@@ -596,7 +602,7 @@ so the shop's margin never becomes gold in a drawer and the drawer never quietly
 ### `IValuationService` — the adapter
 
 `Application/Common/Interfaces/Services/IValuationService.cs`, implemented by
-`Infrastructure/Services/Valuation/ValuationService.cs` (Scoped).
+`Application/Valuables/Common/ValuationService.cs` (Scoped), beside `Valuer` — it does no I/O of its own.
 
 Resolves the inputs the maths cannot know — the live gram rate, the tenant's scrap fineness and coin
 has multipliers (through `TenantRateSheet`, read once per scope) — and does **no arithmetic of its

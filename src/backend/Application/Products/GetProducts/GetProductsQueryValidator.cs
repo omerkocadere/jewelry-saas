@@ -6,23 +6,11 @@ public class GetProductsQueryValidator : AbstractValidator<GetProductsQuery>
 {
     public GetProductsQueryValidator(ILocalizer localizer)
     {
-        RuleFor(x => x.PageNumber)
-            .GreaterThan(0)
-            .When(x => x.PageNumber.HasValue)
-            .WithMessage(localizer["Validation.PageNumber.Invalid"])
-            .WithName(localizer["PropertyName.PageNumber"]);
-
-        RuleFor(x => x.PageSize)
-            .InclusiveBetween(1, 100)
-            .When(x => x.PageSize.HasValue)
-            .WithMessage(localizer.Format("Validation.PageSize.Range", 1, 100))
-            .WithName(localizer["PropertyName.PageSize"]);
+        this.ApplyPagingRules(localizer);
 
         // One `When` for the chain: FluentValidation applies a condition to every validator defined
         // before it unless told otherwise.
-        RuleFor(x => x.ProductCode)
-            .ProductCodeFilter(localizer)
-            .When(x => !string.IsNullOrWhiteSpace(x.ProductCode));
+        RuleFor(x => x.ProductCode).ProductCodeFilter(localizer).When(x => !string.IsNullOrWhiteSpace(x.ProductCode));
 
         RuleFor(x => x.ProductName)
             .MaximumLength(200)

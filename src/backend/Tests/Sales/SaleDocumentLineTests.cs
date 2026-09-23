@@ -31,7 +31,7 @@ public class SaleDocumentLineTests
             NetWeight = 12.10m,
         };
 
-        var item = SaleDocumentItem.ForProduct(product, unitPrice: 100_000m, pureGoldGrams: 11.08m, LegValuation.Unvalued);
+        var item = SaleDocumentItem.ForProduct(product, unitPrice: 100_000m, pureGoldGrams: 11.08m, null);
 
         // Snapshotted, not joined: the fiş must still print March's weight after the product is
         // edited or trashed.
@@ -75,7 +75,7 @@ public class SaleDocumentLineTests
             ValuableRef.Coin(3),
             LinePricing.Of(PriceBasis.PerUnit, quantity: 2m, price: 12_500m),
             pureGoldGrams: 3.213328m,
-            LegValuation.Unvalued
+            null
         );
 
         Assert.Equal(25_000m, item.LineTotal);
@@ -89,7 +89,7 @@ public class SaleDocumentLineTests
         // 22-karat dollars. No price, no fine weight, no place on a count sheet.
         var nonsense = ValuableRef.From(ValuableKind.Cash, SettlementUnit.TRY, Karat.Karat22, null);
 
-        Assert.Throws<ArgumentException>(() => SaleDocumentItem.ForValuable(nonsense, LinePricing.Of(PriceBasis.PerUnit, 1m, 1m), 0m, LegValuation.Unvalued));
+        Assert.Throws<ArgumentException>(() => SaleDocumentItem.ForValuable(nonsense, LinePricing.Of(PriceBasis.PerUnit, 1m, 1m), 0m, null));
     }
 
     // ── Tenders ──────────────────────────────────────────────────────────────

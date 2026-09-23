@@ -35,4 +35,25 @@ public static class FineMetalExtensions
     /// </remarks>
     public static SettlementUnit ToSettlementUnit(this FineMetal metal) =>
         metal == FineMetal.Gold ? SettlementUnit.PureGoldGram : SettlementUnit.PureSilverGram;
+
+    /// <summary>
+    /// The metal a balance carried in grams names, or <c>null</c> for money, which names none — the
+    /// inverse of <see cref="ToSettlementUnit"/>.
+    /// </summary>
+    public static FineMetal? ToFineMetal(this SettlementUnit unit) =>
+        unit switch
+        {
+            SettlementUnit.PureGoldGram => FineMetal.Gold,
+            SettlementUnit.PureSilverGram => FineMetal.Silver,
+            _ => null,
+        };
+
+    /// <summary>The register a piece off the shelf settles in, given what it is made of.</summary>
+    /// <remarks>
+    /// The whole distance between the two enums, in one line: <see cref="Products.MetalType"/> is a
+    /// material and <see cref="FineMetal"/> is a register. Every crossing between them goes through here,
+    /// so "silver jewelry settles in has gümüş" is stated once.
+    /// </remarks>
+    public static FineMetal ToFineMetal(this Products.MetalType metal) =>
+        metal == Products.MetalType.Gold ? FineMetal.Gold : FineMetal.Silver;
 }

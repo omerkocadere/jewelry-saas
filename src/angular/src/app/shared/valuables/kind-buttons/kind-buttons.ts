@@ -8,7 +8,9 @@ import {
   output,
   untracked,
 } from '@angular/core';
+import type { ValuableKind } from '@core/api/models';
 import { ButtonDirective } from 'primeng/button';
+import { kindIcon, kindTone } from '../valuable';
 
 /** One button in the grid: what it picks, what it says, the icon over the label, and whether it may
  *  be pressed at all. */
@@ -18,6 +20,52 @@ export interface KindButton<T extends string> {
   readonly icon: string;
   /** Greyed and unpressable — the sell grid marks a substance the drawer holds none of. */
   readonly disabled?: boolean;
+}
+
+/**
+ * A kind of valuable as a button: the label the caller chose, over the kind's own glyph in its metal's
+ * tone — {@link kindIcon} and {@link kindTone}, which are meant to be worn together. The label is the
+ * caller's because the counter says "Hurda" on a 105 px button where a drawer row says "Hurda Altın".
+ */
+export function valuableKindButton(kind: ValuableKind, label: string): KindButton<ValuableKind> {
+  return { value: kind, label, icon: `${kindIcon(kind)} ${kindTone(kind)}` };
+}
+
+/**
+ * The buttons A–Z by the label on screen, in the reader's own language.
+ *
+ * <p>Collated rather than compared with `<`: Turkish orders ç, ğ, ı, ö, ş, ü after their bare forms
+ * rather than after z, so codepoint order would put "Çeyrek" past every unaccented word. And sorted
+ * here rather than listed in order, because "alphabetical" is a different order in each of the three
+ * languages — "Nakit" sits sixth in Turkish and "Cash" first in English.</p>
+ *
+ * <p>A copy, never the caller's array sorted in place.</p>
+ */
+export function sortedByLabel<T extends string>(
+  buttons: readonly KindButton<T>[],
+  locale: string,
+): KindButton<T>[] {
+  const collator = collatorFor(locale);
+
+  return [...buttons].sort((a, b) => collator.compare(a.label, b.label));
+}
+
+/**
+ * One collator per locale, kept: every grid re-sorts whenever a basket changes what it greys, and a
+ * collator is costly to build and free to reuse. The locale is fixed for the tab (`setLanguage()`
+ * reloads), so this holds one entry in practice.
+ */
+const COLLATORS = new Map<string, Intl.Collator>();
+
+function collatorFor(locale: string): Intl.Collator {
+  let collator = COLLATORS.get(locale);
+
+  if (!collator) {
+    collator = new Intl.Collator(locale);
+    COLLATORS.set(locale, collator);
+  }
+
+  return collator;
 }
 
 /**

@@ -265,7 +265,7 @@ internal sealed class CompleteSaleDocumentCommandHandler(
             .Distinct()
             .ToList();
 
-        await context.VaultBalances.Where(b => touched.Contains(b.VaultId)).LoadAsync(cancellationToken);
+        await vaultPosting.LoadBalancesAsync(touched, cancellationToken);
 
         var itemsResult = await BuildItemsAsync(request, products, coins, settlement, cancellationToken);
         if (itemsResult.IsFailure)
@@ -318,7 +318,7 @@ internal sealed class CompleteSaleDocumentCommandHandler(
             PureGoldRate: pureGoldRate,
             PureGoldRateSource: goldRate?.Source,
             PureSilverRate: kind == SaleKind.Silver ? settlement.RateIn(request.Currency)?.Price : null,
-            CurrentAccountFineValue: settlement.OfResidual(residual.Unit, residual.Amount).Fine
+            CurrentAccountFineValue: settlement.OfResidual(residual.Unit, residual.Amount)
         );
 
         var tenantId = currentUser.TenantId!.Value;
@@ -388,16 +388,14 @@ internal sealed class CompleteSaleDocumentCommandHandler(
         foreach (var tender in tenders)
         {
             // The account a card settles into gets the fiş as a transaction of its own; one account
-            // taking two tenders of it finds the one the first opened.
-            var landsIn = tender.SettlementVaultId is { } accountId
-                ? await vaultPosting.EnsureTransactionAsync(
-                    accountId,
-                    VaultSourceKind.SaleDocument,
-                    document.Id,
-                    occurredAt,
-                    cancellationToken
-                )
-                : rungOn;
+            // taking two tenders of it finds the one the first opened, and cash finds rungOn.
+            var landsIn = await vaultPosting.EnsureTransactionAsync(
+                tender.SettlementVaultId ?? request.VaultId,
+                VaultSourceKind.SaleDocument,
+                document.Id,
+                occurredAt,
+                cancellationToken
+            );
 
             var movement = VaultMovement.Create(
                 landsIn,
@@ -484,7 +482,7 @@ internal sealed class CompleteSaleDocumentCommandHandler(
         if (totals.IsSettled)
             return Result.Success(LedgerResidual.InMoney(money, 0m));
 
-        if (!unit.IsMetal())
+        if (unit.ToFineMetal() is not { } metal)
         {
             // Another currency would need a second conversion and a second rate, and the document's
             // own totals would no longer explain the entry. Refused rather than converted.
@@ -492,8 +490,6 @@ internal sealed class CompleteSaleDocumentCommandHandler(
                 ? Result.Success(LedgerResidual.InMoney(money, totals.CurrentAccountAmount))
                 : Result.Failure<LedgerResidual>(SaleErrors.ResidualCurrencyMismatch);
         }
-
-        var metal = unit == SettlementUnit.PureSilverGram ? FineMetal.Silver : FineMetal.Gold;
 
         if (board.RateFor(metal, request.Currency) is not { Price: > 0m } rate)
         {

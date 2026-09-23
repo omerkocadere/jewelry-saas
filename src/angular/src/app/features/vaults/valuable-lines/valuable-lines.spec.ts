@@ -1,6 +1,6 @@
-import type { ValuableNamer, ValuableRef } from '@shared/valuables/valuable';
+import { tallyOf, type ValuableNamer, type ValuableRef } from '@shared/valuables/valuable';
 import { describe, expect, it } from 'vitest';
-import { enterLine, linesTally, stepLine, type ValuableLine } from './valuable-lines';
+import { enterLine, stepLine, type ValuableLine } from './valuable-lines';
 
 const ceyrek: ValuableRef = { kind: 'GoldCoin', currency: null, purity: null, goldCoinId: 3 };
 const yarim: ValuableRef = { kind: 'GoldCoin', currency: null, purity: null, goldCoinId: 7 };
@@ -19,9 +19,7 @@ describe('vault entry lines', () => {
   it('opens a line for a valuable the list does not have yet, named for the list', () => {
     const lines = enterLine([], tap(ceyrek), namer);
 
-    expect(lines).toEqual([
-      { ref: ceyrek, quantity: 1, label: 'GoldCoin:3', quantityLabel: '1' },
-    ]);
+    expect(lines).toEqual([{ ref: ceyrek, quantity: 1, label: 'GoldCoin:3', quantityLabel: '1' }]);
   });
 
   it('grows a coin line on every tap, in the place it already holds', () => {
@@ -56,8 +54,9 @@ describe('vault entry lines', () => {
 
   it('tallies what the list holds of each valuable', () => {
     const lines = enterLine(enterLine([], tap(ceyrek), namer), tap(ceyrek), namer);
+    const tally = tallyOf(lines, (line) => line.ref);
 
-    expect(linesTally(lines).quantityOf(ceyrek)).toBe(2);
-    expect(linesTally(lines).quantityOf(bar22)).toBe(0);
+    expect(tally.quantityOf(ceyrek)).toBe(2);
+    expect(tally.quantityOf(bar22)).toBe(0);
   });
 });

@@ -38,7 +38,7 @@
                 <span class="tabular-nums">{{ part.share | percent: '1.0-1' }}</span>
               </dt>
               <dd class="text-base font-semibold tabular-nums">
-                {{ part.value | fineGram }} {{ t(goldUnitKey) }}
+                {{ part.value | fine: 'PureGoldGram' }}
               </dd>
             </div>
           }
@@ -52,7 +52,7 @@
             {{ t('assets.silver') }}<app-explain key="assets.help.silver" />
           </h2>
           <p class="shrink-0 text-base font-semibold tabular-nums">
-            {{ assets().fineSilverGrams | fineGram }} {{ t(silverUnitKey) }}
+            {{ assets().fineSilverGrams | fine: 'PureSilverGram' }}
           </p>
         </div>
       }

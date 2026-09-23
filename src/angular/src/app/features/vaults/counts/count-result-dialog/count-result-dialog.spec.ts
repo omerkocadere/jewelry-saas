@@ -37,6 +37,8 @@ function line(
     expectedQuantity: expected,
     countedQuantity: counted,
     difference,
+    // The server's own figure: counted less the difference — see `VaultCountLine.HeldAtClose`.
+    heldAtClose: counted !== null && difference !== null ? counted - difference : null,
   };
 }
 

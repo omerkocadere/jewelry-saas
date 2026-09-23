@@ -274,8 +274,6 @@ public class ExchangeRateServiceTests(SqlServerFixture fixture)
         Assert.Equal(51.1m, conversions[DisplayCurrency.USD]);
         Assert.Equal(57.2m, conversions[DisplayCurrency.EUR]);
 
-        Assert.Equal(4840m, (await service.GetQuoteAsync(CurrencyCode.GRAM_ALTIN))?.Buy);
-
         Assert.Equal(
             4850m,
             (await service.GetMetalGramRateAsync(SettlementUnit.PureGoldGram, DisplayCurrency.TRY))?.Price

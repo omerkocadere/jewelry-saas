@@ -5,12 +5,12 @@
  * KuyumSmart Jewelry Management System API - Comprehensive endpoints for product management, inventory tracking, and business operations
  * OpenAPI spec version: v1
  */
-import type { VaultTransferLine } from './vaultTransferLine';
+import type { ValuableLineInput } from './valuableLineInput';
 
 export interface CreateVaultTransferCommand {
   sourceVaultId: number;
   targetVaultId: number;
-  items: VaultTransferLine[];
+  items: ValuableLineInput[];
   /** @nullable */
   occurredAt: string | null;
   /** @nullable */

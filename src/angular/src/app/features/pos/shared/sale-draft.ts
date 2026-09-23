@@ -19,14 +19,18 @@ import type {
   ValuableKind,
   VaultSummaryDto,
 } from '@core/api/models';
+import type { ScanSource } from '@core/scanning';
 import { fineUnitOf } from '@shared/legs/leg-rows';
 import { roundAwayFromZero } from '@shared/money';
 import { defaultDrawerId } from '@shared/valuables/default-drawer';
 import {
+  enteredQuantity,
   isPricedAtPar,
   isSameValuable,
   kindIcon,
   kindTone,
+  steppedQuantity,
+  tallyOf,
   type ValuableEntry,
   type ValuableRef,
   type ValuableStock,
@@ -81,8 +85,11 @@ export interface DraftTender extends SaleTenderInput {
   readonly bankAccountLabel: string | null;
 }
 
-/** How a piece reached the till: scanned or typed there, or handed over by product detail. */
-export type PieceArrival = 'scanned' | 'handedOver';
+/**
+ * How a piece reached the till: swept by the reader or typed there — the scanner's own
+ * {@link ScanSource} — or handed over by product detail.
+ */
+export type PieceArrival = ScanSource | 'handedOver';
 
 /**
  * The basket, while the seller is still filling it.
@@ -194,7 +201,7 @@ export class SaleDraft {
 
     if (
       chosen !== null &&
-      (chosen.storeId === storeId || arrival === 'scanned' || !this.isEmpty())
+      (chosen.storeId === storeId || arrival !== 'handedOver' || !this.isEmpty())
     ) {
       return chosen;
     }
@@ -212,13 +219,13 @@ export class SaleDraft {
    * How much of each valuable the basket is handing over, across every row of it — the badge on each
    * tile of the giving tray. A lot row counts: it is still that many çeyrek leaving the drawer.
    */
-  readonly itemTally = computed(() => tally(this.items(), itemAsset));
+  readonly itemTally = computed(() => tallyOf(this.items(), itemAsset));
 
   /**
    * As {@link itemTally}, for what the customer hands over across the counter. A card slip or a wire
    * is money at a bank, not in the tray the tile stands for, so it is left out.
    */
-  readonly tenderTally = computed(() => tally(this.tenders(), counterAsset));
+  readonly tenderTally = computed(() => tallyOf(this.tenders(), counterAsset));
 
   /**
    * What the row a typed weight or amount would replace holds, per valuable — the plain row
@@ -559,7 +566,7 @@ export class SaleDraft {
    * bank's statement that counter cash must not be added to.
    */
   enterTender(entry: ValuableEntry, price: number | null, label: string): EntryOutcome {
-    const index = plainLineOf(this.tenders(), (line) => counterAsset(line), entry.ref);
+    const index = plainLineOf(this.tenders(), counterAsset, entry.ref);
 
     if (index !== -1) {
       this.updateTender(index, grown(this.tenders()[index], entry));
@@ -569,8 +576,9 @@ export class SaleDraft {
     if (!this.admits(kindOfValuable(entry.ref.kind))) return 'wrongKind';
     if (price === null) return 'needsPrice';
 
+    // A substance is taken under the tender spelled like it: every valuable kind is a tender kind.
     this.addTender({
-      tenderKind: substanceTender(entry.ref.kind),
+      tenderKind: entry.ref.kind,
       ...entry.ref,
       quantity: entry.quantity,
       basis: 'PerUnit',
@@ -641,23 +649,6 @@ function plainLineOf<T extends { basis: PriceBasis }>(
   });
 }
 
-/** How much of each valuable a list of rows holds, summed across rows. */
-function tally<T extends { quantity: number }>(
-  lines: readonly T[],
-  assetOf: (line: T) => ValuableRef | null,
-): ValuableStock {
-  return {
-    quantityOf: (ref) =>
-      round(
-        lines.reduce((total, line) => {
-          const asset = assetOf(line);
-
-          return asset !== null && isSameValuable(asset, ref) ? total + line.quantity : total;
-        }, 0),
-      ),
-  };
-}
-
 /** The quantity of the row a palette entry lands on, per valuable — zero where there is none. */
 function entryLines<T extends { quantity: number; basis: PriceBasis }>(
   lines: readonly T[],
@@ -677,34 +668,13 @@ function counterAsset(line: DraftTender): ValuableRef | null {
   return settlesAtABank(line.tenderKind) ? null : tenderAsset(line);
 }
 
-/** A tap adds to the line; a typed weight or amount is the line. */
+/** A tap adds to the line; a typed weight or amount is the line — the drawer dialogs' rule too. */
 function grown<T extends { quantity: number }>(line: T, entry: ValuableEntry): T {
-  return {
-    ...line,
-    quantity: entry.replace ? entry.quantity : round(line.quantity + entry.quantity),
-  };
+  return { ...line, quantity: enteredQuantity(line.quantity, entry) };
 }
 
 function stepped<T extends { quantity: number }>(line: T, delta: 1 | -1): T {
-  return { ...line, quantity: Math.max(1, line.quantity + delta) };
-}
-
-/**
- * The tender a substance is taken under. The inverse of {@link TENDER_SUBSTANCE} on the five
- * substances, and a total record for its reason: a kind added to the enum cannot build until someone
- * says what the counter takes it as.
- */
-const SUBSTANCE_TENDER: Record<ValuableKind, TenderKind> = {
-  ScrapGold: 'ScrapGold',
-  GoldCoin: 'GoldCoin',
-  GoldBar: 'GoldBar',
-  SilverBar: 'SilverBar',
-  Cash: 'Cash',
-};
-
-/** The tender a substance is taken under — see {@link SUBSTANCE_TENDER}. */
-export function substanceTender(kind: ValuableKind): TenderKind {
-  return SUBSTANCE_TENDER[kind];
+  return { ...line, quantity: steppedQuantity(line.quantity, delta) };
 }
 
 /**
@@ -984,9 +954,8 @@ function sum(values: number[]): number {
  * outright. A purchase fiş residual of −2,345 read −2,34 under the seller's thumb and was written as
  * −2,35 by the fiş.</p>
  *
- * Exported for {@link ./vault-stock}, which subtracts basket quantities from drawer balances and
- * needs the identical rule: every quantity the backend stores is `(18,2)` or `(9,2)`, so a remainder
- * left at 7.100000000000001 would refuse a line for 7,10 that the drawer can cover exactly.
+ * Exported for the line dialogs, which print a line's figures a second before the basket adds them
+ * and have to round them the same way.
  */
 export function round(value: number): number {
   return roundAwayFromZero(value, 2);
@@ -1141,20 +1110,6 @@ const PAYMENT_RAIL_TONES: Partial<Record<TenderKind, string>> = {
  */
 export function tenderTone(kind: TenderKind): string {
   return PAYMENT_RAIL_TONES[kind] ?? kindTone(tenderValuableKind(kind));
-}
-
-/**
- * What a counter calls a substance on a button — "Hurda", "Sarrafiye", "Gram Altın".
- *
- * <p>Both baskets read it, so the same thing cannot be called two names depending on which side of
- * the counter it is on. It is deliberately not `valuable.kind.*`: that is the longer form a drawer
- * row reads by, and it does not fit a 105 px button.</p>
- *
- * <p>One key set serves both because every {@link ValuableKind} is spelled exactly like its
- * {@link TenderKind} — `tenderValuableKind` is the identity on all five substances.</p>
- */
-export function kindLabelKey(kind: ValuableKind | TenderKind): string {
-  return `sale.tenderKind.${kind}`;
 }
 
 /**

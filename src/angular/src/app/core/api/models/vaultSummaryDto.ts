@@ -27,6 +27,4 @@ export interface VaultSummaryDto {
   totalPureSilver: number;
   isTotalPureSilverComplete: boolean;
   rates: PureGoldRateQuoteDto[];
-  /** @nullable */
-  lastMovementAt: string | null;
 }

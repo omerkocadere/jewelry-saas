@@ -5,13 +5,13 @@
  * KuyumSmart Jewelry Management System API - Comprehensive endpoints for product management, inventory tracking, and business operations
  * OpenAPI spec version: v1
  */
-import type { VaultMovementLine } from './vaultMovementLine';
+import type { ValuableLineInput } from './valuableLineInput';
 import type { VaultMovementType } from './vaultMovementType';
 
 export interface RecordVaultMovementCommand {
   vaultId: number;
   movementType: VaultMovementType;
-  lines: VaultMovementLine[];
+  lines: ValuableLineInput[];
   /** @nullable */
   occurredAt: string | null;
   /** @nullable */

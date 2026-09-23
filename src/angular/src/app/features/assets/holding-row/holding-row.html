@@ -11,7 +11,7 @@
 
     @if (row.fine; as fine) {
       <p class="shrink-0 text-sm font-semibold tabular-nums">
-        {{ fine.value | fineGram }} {{ t(fine.unitKey) }}
+        {{ fine.value | fine: fine.unit }}
       </p>
     }
   </div>

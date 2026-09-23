@@ -294,13 +294,13 @@ public class AssetsQueryTests(SqlServerFixture fixture)
         // the same "two numbers, one label" defect the shelf half was just moved off.
         var coin = Assert.Single(assets.Vault.Rows, r => r.Asset.Kind == ValuableKind.GoldCoin);
         Assert.Equal(2m, coin.Quantity);
-        Assert.Equal(OurCeyrekHas * 2m, coin.FineGoldGrams);
+        Assert.Equal(OurCeyrekHas * 2m, coin.FineGrams);
 
         var hurda = Assert.Single(assets.Vault.Rows, r => r.Asset.Kind == ValuableKind.ScrapGold);
-        Assert.Equal(OurScrapFineness * 20m, hurda.FineGoldGrams);
+        Assert.Equal(OurScrapFineness * 20m, hurda.FineGrams);
 
         // The rows add up to the total printed over them, and neither is the catalog's answer.
-        Assert.Equal(DrawerHas, assets.Vault.Rows.Sum(r => r.FineGoldGrams));
+        Assert.Equal(DrawerHas, assets.Vault.Rows.Sum(r => r.FineGrams));
         Assert.Equal(DrawerHas, assets.Vault.FineGoldGrams);
         Assert.NotEqual(DrawerAtCatalog, assets.Vault.FineGoldGrams);
     }
@@ -316,7 +316,7 @@ public class AssetsQueryTests(SqlServerFixture fixture)
         var karat14 = Assert.Single(assets.Shelf.Rows, r => r.Purity == Karat.Karat14);
         Assert.Equal(2, karat14.ProductCount);
         Assert.Equal(5.00m, karat14.NetWeightGrams);
-        Assert.Equal(RingHas, karat14.FineCostGoldGrams);
+        Assert.Equal(RingHas, karat14.FineCostGrams);
 
         // Said out loud instead, and never added to anything.
         Assert.Equal(1, assets.Shelf.IncompleteProductCount);
@@ -343,7 +343,7 @@ public class AssetsQueryTests(SqlServerFixture fixture)
         // The gate is in the handler, not only in the pure function beside it.
         Assert.Null(assets.Shelf.FineCostGoldGrams);
         Assert.Null(assets.Shelf.FineCostSilverGrams);
-        Assert.All(assets.Shelf.Rows, row => Assert.Null(row.FineCostGoldGrams));
+        Assert.All(assets.Shelf.Rows, row => Assert.Null(row.FineCostGrams));
 
         // The headline too — it contains the shelf, and the drawer beside it is visible, so leaving it
         // would hand the hidden half back as one subtraction.

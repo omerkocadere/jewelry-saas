@@ -48,6 +48,9 @@ public static class SaleKindExtensions
             SaleKind.Silver => FineMetal.Silver,
             _ => null,
         };
+
+    /// <summary>The kind of fiş that settles in <paramref name="metal"/> — the inverse of <see cref="ToFineMetal"/>.</summary>
+    public static SaleKind ToSaleKind(this FineMetal metal) => metal == FineMetal.Gold ? SaleKind.Gold : SaleKind.Silver;
 }
 
 /// <summary>
@@ -109,20 +112,13 @@ public static class SaleKinds
         (mode, metal) switch
         {
             (PricingMode.FixedCost, _) => SaleKind.FixedCost,
-            (PricingMode.GramBased, MetalType.Gold) => SaleKind.Gold,
-            (PricingMode.GramBased, MetalType.Silver) => SaleKind.Silver,
+            (PricingMode.GramBased, { } made) => made.ToFineMetal().ToSaleKind(),
             _ => null,
         };
 
     /// <summary>What an unbarcoded valuable — off the drawer or over the counter — requires.</summary>
     /// <remarks>Money is made of no metal and requires nothing.</remarks>
-    public static SaleKind? OfValuable(ValuableKind kind) =>
-        kind switch
-        {
-            ValuableKind.GoldCoin or ValuableKind.ScrapGold or ValuableKind.GoldBar => SaleKind.Gold,
-            ValuableKind.SilverBar => SaleKind.Silver,
-            _ => null,
-        };
+    public static SaleKind? OfValuable(ValuableKind kind) => kind.ToFineMetal()?.ToSaleKind();
 
     /// <summary>
     /// What a tender requires — read off its substance, not off the button the seller pressed.
@@ -141,11 +137,5 @@ public static class SaleKinds
     /// This is what refuses a gold fiş that would leave a has gümüş balance, and a watch sold on a
     /// gold-gram account.
     /// </remarks>
-    public static SaleKind? OfResidualUnit(SettlementUnit unit) =>
-        unit switch
-        {
-            SettlementUnit.PureGoldGram => SaleKind.Gold,
-            SettlementUnit.PureSilverGram => SaleKind.Silver,
-            _ => null,
-        };
+    public static SaleKind? OfResidualUnit(SettlementUnit unit) => unit.ToFineMetal()?.ToSaleKind();
 }

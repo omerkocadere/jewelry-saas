@@ -21,7 +21,6 @@ import {
   PageHeader,
   ProfitAmounts,
   readDocumentEarning,
-  shownEarning,
   timestampedFileName,
   type ShownEarning,
 } from '@shared/ui';
@@ -229,7 +228,7 @@ export class SaleList {
   protected readonly rows = computed<SaleRow[]>(() =>
     this.sales.accumulatedItems().map((sale) => {
       const style = SaleList.styles[badgeOf(sale)];
-      const profit = shownEarning(readDocumentEarning(sale));
+      const profit = readDocumentEarning(sale);
 
       return {
         sale,

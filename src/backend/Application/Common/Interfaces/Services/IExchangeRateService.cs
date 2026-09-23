@@ -20,7 +20,7 @@ public interface IExchangeRateService
     /// </summary>
     /// <remarks>
     /// <para><b>Diagnostics, not pricing.</b> Callers that just want the number use
-    /// <see cref="GetMetalRatesAsync"/> or <see cref="GetQuoteAsync"/>; this exists for the screens
+    /// <see cref="GetMetalRatesAsync"/> or <see cref="GetMetalGramRateAsync"/>; this exists for the screens
     /// that have to explain why there is no number.</para>
     ///
     /// <para>"No usable rate" is an answer rather than a failure — it comes back as a
@@ -58,23 +58,6 @@ public interface IExchangeRateService
     );
 
     /// <summary>
-    /// Both sides of the current quote for <paramref name="symbol"/>, or <c>null</c> when no provider
-    /// has a usable one.
-    /// </summary>
-    /// <remarks>
-    /// <para><b>Null is an ordinary answer, not a failure.</b> The row may be missing, stale past the
-    /// freshness window, or zeroed by the provider — outcomes a shop sees often. The counter's
-    /// response is the same for all three: no price is offered and the seller types one.</para>
-    ///
-    /// <para>Used for anything the shop trades as a finished article at the market's price — a stamped
-    /// bar, a gram of silver — where the market's own bid and ask are the two prices. A minted coin is
-    /// not one of them: it is priced from the shop's has multipliers at the has altın rate. Scrap goes through
-    /// <see cref="GetMetalRatesAsync"/> instead: there the shop's own buying and selling fineness
-    /// supply the spread, and applying the market's on top would charge it twice.</para>
-    /// </remarks>
-    Task<Quote?> GetQuoteAsync(CurrencyCode symbol, CancellationToken cancellationToken = default);
-
-    /// <summary>
     /// The gram rate money converts into <paramref name="metalUnit"/> at — has altın for
     /// <see cref="SettlementUnit.PureGoldGram"/>, fine silver for <see cref="SettlementUnit.PureSilverGram"/>.
     /// </summary>
@@ -88,8 +71,7 @@ public interface IExchangeRateService
     /// customer never agreed to.</para>
     ///
     /// <para><b>Has, not bullion.</b> <see cref="SettlementUnit.PureGoldGram"/> is fine gold by
-    /// definition, so a gram bar's own quote is the wrong instrument no matter how close it trades.
-    /// Callers that want a bar's price want <see cref="GetQuoteAsync"/>.</para>
+    /// definition, so a gram bar's own quote is the wrong instrument no matter how close it trades.</para>
     ///
     /// <para><c>null</c> is an ordinary answer — the feed is down or the rate is anomalous. A caller
     /// writing a ledger entry must refuse; a caller drawing a preview leaves the figure blank.</para>

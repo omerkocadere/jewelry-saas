@@ -46,3 +46,29 @@ public enum ValuableKind
     /// </remarks>
     SilverBar = 6,
 }
+
+/// <summary>Bridges <see cref="ValuableKind"/> to the register its grams are counted in.</summary>
+public static class ValuableKindExtensions
+{
+    /// <summary>
+    /// The metal a countable valuable is made of, or <c>null</c> for money, which is made of none.
+    /// </summary>
+    /// <remarks>
+    /// <para><b>The one table.</b> Which fiş a valuable may sit on, which drawer total it adds to, which
+    /// transfer total counts it — every one of those asks this, so a new kind is one arm here and no
+    /// caller can be left counting it in the wrong column.</para>
+    ///
+    /// <para>A gold valuable inside a silver fiş is not a condition to degrade over: the only way one
+    /// arrives is a caller that skipped <see cref="Sales.SaleKinds"/>, and quietly valuing it at the
+    /// other metal's rate would put silver grams in a gold column with every figure downstream adding
+    /// up. <c>null</c> for cash is the useful half for <see cref="Vaults.VaultHoldings"/>: money is made
+    /// of no metal, so it moves neither total there.</para>
+    /// </remarks>
+    public static FineMetal? ToFineMetal(this ValuableKind kind) =>
+        kind switch
+        {
+            ValuableKind.GoldCoin or ValuableKind.ScrapGold or ValuableKind.GoldBar => FineMetal.Gold,
+            ValuableKind.SilverBar => FineMetal.Silver,
+            _ => null,
+        };
+}

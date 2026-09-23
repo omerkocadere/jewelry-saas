@@ -40,44 +40,9 @@
             </p>
           }
 
-          @for (note of row.cardNotes; track note) {
-            <p class="text-muted-color text-sm tabular-nums">{{ note }}</p>
-          }
-
-          <!-- What the shop's own rules said, when the counter agreed otherwise. Not a margin, so it
-               stays visible to whoever rang the sale — but it does not go on paper: a receipt that
-               prints "standart alış 10.374" beside a line taken at 10.000 hands the customer a
-               written record of the discount to argue from. -->
-          @if (row.standardNote) {
-            <p data-print="hide" class="text-muted-color text-sm tabular-nums">
-              {{ row.standardNote }}
-            </p>
-          }
-
-          <!-- A fixed-cost piece, in the currency it was bought in. The shop's cost never reaches the
-               customer's copy. -->
-          @if (row.fixedCost; as cost) {
-            <p data-print="hide" class="text-muted-color text-sm tabular-nums">
-              {{ t('sale.fixedCost.cost') }} {{ cost.cost | settlement: cost.currency }} ·
-              {{ t('sale.fixedCost.sale') }} {{ cost.sale | settlement: cost.currency }} ·
-              {{ t('sale.fixedCost.profit') }}
-              <span class="font-medium" [class]="signTone(cost.profit)">
-                {{ cost.profit | earning: cost.currency }}
-              </span>
-            </p>
-          }
-
-          <!-- A leg that never touched this fiş's drawer says where it is instead: the shelf, the
-               bank account a card landed in, the customer's account. -->
-          @if (row.place) {
-            <p-tag
-              [value]="row.place"
-              icon="pi pi-map-marker"
-              severity="secondary"
-              [rounded]="true"
-              class="mt-1 self-start"
-            />
-          }
+          <!-- A card's terms, the shop's standard, a piece's cost and where the leg is — the last three
+               of which never reach the customer's copy. See LegNotes. -->
+          <app-leg-notes [leg]="row" />
         </div>
 
         <div class="shrink-0 text-right">

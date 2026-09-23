@@ -432,16 +432,13 @@ not folded in as an expense.
 never rewritten, but the fiş detail, the fiş list and Kasa Hareketleri all check the cancellation first
 and print nothing — matching the reports, which count completed fişler only.
 
-**The sales report counts a sold piece at the has its sale sealed, and there are two seals.**
-`Product.SoldFineValue` is written by `Product.MarkSold` — so by every door a piece leaves the shelf by,
-including pieces marked sold before every sale had a fiş — and
-`SaleDocumentItem.FineValue` holds the same figure on the document. Both come from one call
-(`FineValuation.OfProduct` is `ProductCost`), and the report reads the row first and the document second
-(`DocumentSeal.PerProduct`), for the sales that predate the column. **A `COALESCE`, never a sum:** a
-piece sold at the till carries both, with one number, so adding them would double every fiş sale. They
-can never disagree either — `MarkAsAvailableCommand` refuses a piece a completed document holds, so the
-only road back to the shelf is cancelling the fiş, which drops the leg from the subquery (completed
-documents only) and clears the row's seal together.
+**The sales report counts a sold piece at the has its sale sealed, read off the piece's own row.**
+`Product.SoldFineValue` is written by `Product.MarkSold` when the fiş is completed, and
+`SaleDocumentItem.FineValue` holds the same figure on the document — both come from one call
+(`FineValuation.OfProduct` is `ProductCost.FineOf`). The report reads the row alone, with no join: the
+`CoverWorkmanshipAndSealSoldHasOnTheRow` migration copied the leg's figure onto every sold row that
+predated the column. The two cannot disagree — `MarkAsAvailableCommand` refuses a piece a completed
+document holds, so the only road back to the shelf is cancelling the fiş, which clears the row's seal.
 
 Neither is recomputed from the card, so an edit to that card cannot restate a closed sale. A sale with no
 seal is counted, never valued at nought: `SalesReportDto.UnvaluedSaleCount` covers a sale predating both

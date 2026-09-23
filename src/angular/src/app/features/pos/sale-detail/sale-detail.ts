@@ -9,15 +9,8 @@ import { SessionStore } from '@core/state';
 import { ConfirmDialogHelper } from '@core/ui';
 import { valueOr } from '@core/utils/resource-value';
 import { fineUnitOf, toLegRows } from '@shared/legs/leg-rows';
-import { formatFine, formatMoney, SettlementPipe } from '@shared/money';
-import {
-  GuideDrawer,
-  LoadError,
-  PageHeader,
-  readDocumentEarning,
-  shownEarning,
-  whatsappUrl,
-} from '@shared/ui';
+import { balanceToneClass, formatFine, formatMoney, SettlementPipe } from '@shared/money';
+import { GuideDrawer, LoadError, PageHeader, readDocumentEarning, whatsappUrl } from '@shared/ui';
 import { ValuableNamer } from '@shared/valuables/valuable';
 import { ButtonDirective } from 'primeng/button';
 import { Card } from 'primeng/card';
@@ -149,7 +142,7 @@ export class SaleDetail {
   protected readonly profit = computed(() => {
     const s = this.sale();
 
-    return s === null ? null : shownEarning(readDocumentEarning(s));
+    return s === null ? null : readDocumentEarning(s);
   });
 
   /**
@@ -208,6 +201,9 @@ export class SaleDetail {
    * printed page loses — and this is the number the customer came for. Null when the fiş settled:
    * "nothing outstanding" is better said by the row not being there.</p>
    */
+  /** The colour "Kalan" is drawn in — the cari screens' own rule: positive, the customer owes. */
+  protected readonly balanceTone = balanceToneClass;
+
   protected readonly residualDirection = computed(() => {
     const amount = this.sale()?.currentAccountAmount ?? 0;
     if (amount > 0) return this.t('sale.customerOwes');

@@ -14,7 +14,7 @@ namespace KuyumSmart.Domain.Valuables;
 /// <para>Shaped after <c>TenantCategorySetting</c>: a flat per-tenant override row keyed by what it
 /// overrides, with no parent settings entity above it.</para>
 /// </remarks>
-public class TenantScrapRate : BaseAuditableEntity<int>, ITenantEntity
+public class TenantScrapRate : BaseAuditableEntity<int>, ITenantEntity, IFinenessRate
 {
     public int TenantId { get; set; }
 

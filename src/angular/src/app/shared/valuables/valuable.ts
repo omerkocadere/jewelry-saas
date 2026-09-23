@@ -6,17 +6,18 @@ import type {
   GoldCoinDto,
   Karat,
   SettlementUnit,
+  TenderKind,
   ValuableKind,
   VaultSummaryDto,
 } from '@core/api/models';
-import { injectT } from '@core/i18n';
+import { injectT, type TranslateFn } from '@core/i18n';
 import {
   type CurrencyUnit,
   formatGrams,
   formatMoney,
   isMetalUnit,
-  isPriceableCurrency,
-  SETTLEMENT_UNITS,
+  roundAwayFromZero,
+  SETTLEMENT_UNITS_VALUED_IN_HAS,
 } from '@shared/money';
 import { KARAT_OPTIONS } from '@shared/utils/product-helpers';
 import type { InputNumberMode } from 'primeng/types/inputnumber';
@@ -35,14 +36,6 @@ export const VALUABLE_KINDS: readonly ValuableKind[] = [
   'Cash',
   'SilverBar',
 ] as const;
-
-/**
- * The currencies cash can be. A metal unit is not a banknote, and sterling is not a drawer's money:
- * nothing prices it in has, so a sterling cash line is refused wherever it is chosen — see
- * `isPriceableCurrency`. Listing it only put the refusal one tap after the choice.
- */
-export const CASH_CURRENCIES: readonly SettlementUnit[] =
-  SETTLEMENT_UNITS.filter(isPriceableCurrency);
 
 /**
  * The kinds a drawer hands over the counter — {@link VALUABLE_KINDS} less hurda.
@@ -126,11 +119,15 @@ export function defaultPurity(kind: ValuableKind): Karat {
  * has switched off must still name an old drawer row, but offering it would book a new one nobody
  * quotes. They are sorted by the catalog's display order, which is the order the trade says them in —
  * çeyrek, yarım, tam — rather than the order their ids happen to be in.</p>
+ *
+ * <p>Cash is the money a drawer can value — {@link SETTLEMENT_UNITS_VALUED_IN_HAS}. A metal unit is not
+ * a banknote, and sterling is not a drawer's money: nothing prices it in has, so a sterling cash line
+ * would be refused wherever it was chosen, one tap after the choice.</p>
  */
 export function valuablesOf(kind: ValuableKind, coins: readonly GoldCoinDto[]): ValuableRef[] {
   switch (kind) {
     case 'Cash':
-      return CASH_CURRENCIES.map((currency) => valuableRefOf(kind, { currency }));
+      return SETTLEMENT_UNITS_VALUED_IN_HAS.map((currency) => valuableRefOf(kind, { currency }));
     case 'GoldCoin':
       return [...coins]
         .sort((a, b) => a.displayOrder - b.displayOrder)
@@ -208,6 +205,79 @@ export interface ValuableEntry {
   readonly ref: ValuableRef;
   readonly quantity: number;
   readonly replace: boolean;
+}
+
+/** Nothing of anything — the stock of a list nothing has been added to yet. */
+export const NO_STOCK: ValuableStock = { quantityOf: () => 0 };
+
+/**
+ * How much of each valuable a list of rows holds, summed across rows and rounded the way the ledger
+ * stores a quantity.
+ *
+ * <p><b>One reading for every list that feeds a palette</b> — the POS baskets, the drawer dialogs'
+ * lines, what a basket has promised out of a drawer. Each had its own loop, and a list whose rule
+ * differed by a rounding was a tile badge that disagreed with the line under it.</p>
+ *
+ * @param assetOf What a row is made of, or null for a row that is no valuable — a barcoded piece, a
+ *   card slip — and so counts towards nothing.
+ */
+export function tallyOf<T extends { readonly quantity: number }>(
+  lines: readonly T[],
+  assetOf: (line: T) => ValuableRef | null,
+): ValuableStock {
+  return {
+    quantityOf: (ref) =>
+      roundAwayFromZero(
+        lines.reduce((total, line) => {
+          const asset = assetOf(line);
+
+          return asset !== null && isSameValuable(asset, ref) ? total + line.quantity : total;
+        }, 0),
+        2,
+      ),
+  };
+}
+
+/**
+ * What a line holds once a palette entry lands on it: a tap adds to the line, a typed weight or
+ * amount is the line — see {@link ValuableEntry.replace}.
+ */
+export function enteredQuantity(current: number, entry: ValuableEntry): number {
+  return entry.replace ? entry.quantity : roundAwayFromZero(current + entry.quantity, 2);
+}
+
+/** One piece more or less on a counted line — never below one; taking a line away is its cross. */
+export function steppedQuantity(quantity: number, delta: 1 | -1): number {
+  return Math.max(1, quantity + delta);
+}
+
+/**
+ * What is left of `stock` once `taken` is counted against it — what a drawer can still give once a
+ * basket or a list has spoken for part of it.
+ *
+ * <p>Rounded, because every quantity the backend stores is `(18,2)`: a remainder left at
+ * 7.100000000000001 would refuse a line for 7,10 that the drawer covers exactly.</p>
+ */
+export function stockLess(stock: ValuableStock, taken: ValuableStock): ValuableStock {
+  return {
+    quantityOf: (ref) => roundAwayFromZero(stock.quantityOf(ref) - taken.quantityOf(ref), 2),
+  };
+}
+
+/**
+ * The kinds among `refs` that `stock` still holds any of — the kind grid's gate.
+ *
+ * <p>Deliberately coarser than the stock itself: a kind covers a whole family — every karat of scrap,
+ * every minted coin — so "no 24K scrap" is emphatically not "no scrap". Only a kind with nothing left
+ * in any of its valuables is closed off, which is the one case where pressing its button could open a
+ * tray with no reachable tile in it. Which valuables to ask about is the caller's: the counter asks
+ * its drawer's own rows, a drawer dialog the tiles a tray can offer.</p>
+ */
+export function kindsWithStock(
+  stock: ValuableStock,
+  refs: readonly ValuableRef[],
+): ReadonlySet<ValuableKind> {
+  return new Set(refs.filter((ref) => stock.quantityOf(ref) > 0).map((ref) => ref.kind));
 }
 
 /**
@@ -359,6 +429,50 @@ export function quantitySuffixKey(kind: ValuableKind): string | null {
   if (needsCurrency(kind)) return null;
 
   return isCountedInPieces(kind) ? 'valuable.pieces' : 'valuable.grams';
+}
+
+/** What a unit price is per — "/gr", "/adet" — or nothing for money, whose rate is per unit of itself. */
+export function perUnitSuffix(kind: ValuableKind, t: TranslateFn): string {
+  const key = quantitySuffixKey(kind);
+
+  return key === null ? '' : `/${t(key)}`;
+}
+
+/**
+ * One unit's agreed price with what it is per — "₺3.846,15/gr", "₺42.987,36/adet", "₺41,20".
+ *
+ * <p><b>The denominator is written because a bare figure beside a weight is read as the day's has
+ * rate</b>, and on a hurda line the two are routinely a thousand lira apart: "10,00 gr × ₺6.000,00" was
+ * read as the gold price when it was what the seller agreed per gram on the scale. The basket, the fiş
+ * and the line dialog all print this, and one of them had drifted to "₺6.000,00 / gr" — so it is spelled
+ * once, here, with no spaces.</p>
+ *
+ * @param kind What the price is per, or null for a barcoded piece, whose price is the piece's.
+ */
+export function formatUnitPrice(
+  price: number,
+  kind: ValuableKind | null,
+  currency: CurrencyUnit,
+  locale: string,
+  t: TranslateFn,
+): string {
+  const money = formatMoney(price, locale, currency);
+
+  return kind === null ? money : `${money}${perUnitSuffix(kind, t)}`;
+}
+
+/**
+ * What a counter calls a substance on a button — "Hurda", "Sarrafiye", "Gram Altın".
+ *
+ * <p>Both baskets, the fiş and the day's goods read it, so the same thing cannot be called two names
+ * depending on which screen it is on. It is deliberately not `valuable.kind.*`: that is the longer form
+ * a drawer row reads by, and it does not fit a 105 px button.</p>
+ *
+ * <p>One key set serves both enums because every {@link ValuableKind} is spelled exactly like its
+ * {@link TenderKind} — the substance of a tender is the identity on all five.</p>
+ */
+export function kindLabelKey(kind: ValuableKind | TenderKind): string {
+  return `sale.tenderKind.${kind}`;
 }
 
 /**

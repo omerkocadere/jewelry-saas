@@ -1,7 +1,7 @@
-import { Component, signal, viewChild } from '@angular/core';
+import { Component, computed, signal, viewChild } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { ExchangeRatesService } from '@core/api/exchange-rates/exchange-rates.service';
-import type { DisplayCurrency, MetalGramRateDto } from '@core/api/models';
+import type { CounterRateDto, DisplayCurrency } from '@core/api/models';
+import { ValuationsService } from '@core/api/valuations/valuations.service';
 import { LanguageManager } from '@core/i18n';
 import { provideTranslocoTesting } from '@core/i18n/transloco-testing';
 import { formatMoney } from '@shared/money';
@@ -14,19 +14,37 @@ import { needsEntry, PureGoldRate } from './pure-gold-rate';
 describe('pure gold rate', () => {
   it('is a display while the feed can answer', () => {
     expect(
-      needsEntry({ gramRate: 7000, provider: 'Harem', lastKnown: 7000, lastKnownAsOf: null }),
+      needsEntry({
+        gramRate: 7000,
+        source: 'Feed',
+        asOf: null,
+        lastKnown: 7000,
+        lastKnownAsOf: null,
+      }),
     ).toBe(false);
   });
 
   it('becomes an input the moment the feed goes silent', () => {
     expect(
-      needsEntry({ gramRate: null, provider: null, lastKnown: 7000, lastKnownAsOf: null }),
+      needsEntry({
+        gramRate: null,
+        source: null,
+        asOf: null,
+        lastKnown: 7000,
+        lastKnownAsOf: null,
+      }),
     ).toBe(true);
   });
 
   it('still asks when nothing was ever recorded', () => {
     expect(
-      needsEntry({ gramRate: null, provider: null, lastKnown: null, lastKnownAsOf: null }),
+      needsEntry({
+        gramRate: null,
+        source: null,
+        asOf: null,
+        lastKnown: null,
+        lastKnownAsOf: null,
+      }),
     ).toBe(true);
   });
 
@@ -65,7 +83,7 @@ const STUB_LANGUAGE = { currentDateFnsLocale: () => undefined } as unknown as La
   template: `<app-pure-gold-rate
     [currency]="currency()"
     [(enteredRate)]="enteredRate"
-    (satisfiedChange)="satisfied.set($event)"
+    (rateInForceChange)="rateInForce.set($event)"
   />`,
 })
 class HostComponent {
@@ -74,14 +92,23 @@ class HostComponent {
 
   readonly currency = signal<DisplayCurrency>('TRY');
   readonly enteredRate = signal<number | null>(null);
-  /** Seeded to the opposite of every assertion below, so a control that never reports fails them. */
-  readonly satisfied = signal<boolean | null>(null);
+  /**
+   * What the control last reported. `undefined` until it reports at all, so a control that never
+   * reports fails every assertion below rather than passing the "none in force" ones by default.
+   */
+  readonly rateInForce = signal<number | null | undefined>(undefined);
+
+  /** Whether the fiş has a rate to be sealed at, as the POS reads it off the report. */
+  readonly satisfied = computed(() => {
+    const rate = this.rateInForce();
+    return rate === undefined ? null : rate !== null;
+  });
 }
 
 /** Configures `HostComponent` against a stubbed feed serving `stream`. Does not render yet — the
  *  loading-window spec needs to assert *before* the request settles, so rendering is the caller's
  *  own step. */
-async function configure(stream: Observable<MetalGramRateDto>): Promise<void> {
+async function configure(stream: Observable<CounterRateDto>): Promise<void> {
   await TestBed.configureTestingModule({
     imports: [HostComponent],
     providers: [
@@ -91,15 +118,15 @@ async function configure(stream: Observable<MetalGramRateDto>): Promise<void> {
       // A stub rather than provideHttpClientTesting: nothing here tests the request itself, only
       // what the component does with the answer.
       {
-        provide: ExchangeRatesService,
-        useValue: { getMetalGramRate: () => stream } as unknown as ExchangeRatesService,
+        provide: ValuationsService,
+        useValue: { getCounterRate: () => stream } as unknown as ValuationsService,
       },
     ],
   }).compileComponents();
 }
 
 /** Renders `HostComponent` and waits for the stubbed feed to resolve. */
-async function renderResolved(dto: MetalGramRateDto): Promise<ComponentFixture<HostComponent>> {
+async function renderResolved(dto: CounterRateDto): Promise<ComponentFixture<HostComponent>> {
   await configure(of(dto));
 
   const fixture = TestBed.createComponent(HostComponent);
@@ -118,7 +145,8 @@ describe('PureGoldRate — only what a person typed ever leaves', () => {
   it('leaves the model empty while the feed answers', async () => {
     const fixture = await renderResolved({
       gramRate: 7000,
-      provider: 'Harem',
+      source: 'Feed',
+      asOf: null,
       lastKnown: 7000,
       lastKnownAsOf: null,
     });
@@ -129,7 +157,8 @@ describe('PureGoldRate — only what a person typed ever leaves', () => {
   it('never seeds the model from `lastKnown` when the feed goes silent', async () => {
     const fixture = await renderResolved({
       gramRate: null,
-      provider: null,
+      source: null,
+      asOf: null,
       lastKnown: 7000,
       lastKnownAsOf: null,
     });
@@ -143,7 +172,8 @@ describe('PureGoldRate — only what a person typed ever leaves', () => {
   it('renders the feed while it answers, even after a parent writes over the model', async () => {
     const fixture = await renderResolved({
       gramRate: 7000,
-      provider: 'Harem',
+      source: 'Feed',
+      asOf: null,
       lastKnown: 7000,
       lastKnownAsOf: null,
     });
@@ -160,9 +190,10 @@ describe('PureGoldRate — only what a person typed ever leaves', () => {
 });
 
 /** The feed answering nothing at all — the state that puts the input on screen. */
-const SILENT: MetalGramRateDto = {
+const SILENT: CounterRateDto = {
   gramRate: null,
-  provider: null,
+  source: null,
+  asOf: null,
   lastKnown: 7000,
   lastKnownAsOf: null,
 };
@@ -191,7 +222,7 @@ describe('PureGoldRate — a typed figure belongs to one currency and one silenc
   // is history — and leaving it would let a feed that goes quiet again a minute later re-arm the
   // submit button on a figure nobody has looked at since.
   it('drops what was typed once the feed comes back', async () => {
-    const feed = new BehaviorSubject<MetalGramRateDto>(SILENT);
+    const feed = new BehaviorSubject<CounterRateDto>(SILENT);
     await configure(feed);
 
     const fixture = TestBed.createComponent(HostComponent);
@@ -204,7 +235,7 @@ describe('PureGoldRate — a typed figure belongs to one currency and one silenc
     await fixture.whenStable();
     expect(fixture.componentInstance.enteredRate()).toBe(7100);
 
-    feed.next({ gramRate: 7050, provider: 'Harem', lastKnown: 7050, lastKnownAsOf: null });
+    feed.next({ gramRate: 7050, source: 'Feed', asOf: null, lastKnown: 7050, lastKnownAsOf: null });
     fixture.detectChanges();
     await fixture.whenStable();
     fixture.detectChanges();
@@ -218,7 +249,8 @@ describe('PureGoldRate — what the parent is told about its submit gate', () =>
   it('reports satisfied off the feed alone', async () => {
     const fixture = await renderResolved({
       gramRate: 7000,
-      provider: 'Harem',
+      source: 'Feed',
+      asOf: null,
       lastKnown: 7000,
       lastKnownAsOf: null,
     });
@@ -231,7 +263,8 @@ describe('PureGoldRate — what the parent is told about its submit gate', () =>
   it('reports unsatisfied while the feed is silent and nobody has typed', async () => {
     const fixture = await renderResolved({
       gramRate: null,
-      provider: null,
+      source: null,
+      asOf: null,
       lastKnown: 7000,
       lastKnownAsOf: null,
     });
@@ -242,7 +275,8 @@ describe('PureGoldRate — what the parent is told about its submit gate', () =>
   it('reports satisfied once the counter types one', async () => {
     const fixture = await renderResolved({
       gramRate: null,
-      provider: null,
+      source: null,
+      asOf: null,
       lastKnown: 7000,
       lastKnownAsOf: null,
     });
@@ -252,6 +286,36 @@ describe('PureGoldRate — what the parent is told about its submit gate', () =>
     await fixture.whenStable();
 
     expect(fixture.componentInstance.satisfied()).toBe(true);
+  });
+});
+
+describe('PureGoldRate — the rate the fiş is sealed at, not the feed alone', () => {
+  // The finding this pins: the till read the feed while the fiş was sealed at the shop's own has
+  // fiyatı, so "kalan ≈ x has" was worked out at one rate and written at another.
+  it("reports the shop's own has fiyatı as the rate in force, and says whose it is", async () => {
+    const fixture = await renderResolved({
+      gramRate: 6800,
+      source: 'Shop',
+      asOf: null,
+      lastKnown: null,
+      lastKnownAsOf: null,
+    });
+
+    expect(fixture.componentInstance.rateInForce()).toBe(6800);
+    expect(textOf(fixture)).toContain(formatMoney(6800, 'en-US', 'TRY'));
+    expect(textOf(fixture)).toContain('rate.shopRate');
+    // A figure in force needs no hand: the counter is not asked to type a rate the server ignores.
+    expect(textOf(fixture)).not.toContain('rate.feedDown');
+  });
+
+  it('reports what the counter typed as the rate in force while nothing else is', async () => {
+    const fixture = await renderResolved(SILENT);
+
+    fixture.componentInstance.enteredRate.set(7100);
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(fixture.componentInstance.rateInForce()).toBe(7100);
   });
 });
 

@@ -3,6 +3,7 @@ import type { DisplayCurrency, LegDto, LegKind, SaleKind, ValuableRefDto } from 
 import type { TranslateFn } from '@core/i18n';
 import {
   compareEarningUnits,
+  fineMetalUnit,
   formatFine,
   formatMoney,
   isMetalUnit,
@@ -10,7 +11,12 @@ import {
   type CurrencyUnit,
   type MetalUnit,
 } from '@shared/money';
-import { isPricedAtPar, quantitySuffixKey, type ValuableNamer } from '@shared/valuables/valuable';
+import {
+  formatUnitPrice,
+  isPricedAtPar,
+  kindLabelKey,
+  type ValuableNamer,
+} from '@shared/valuables/valuable';
 
 /**
  * Which way a leg crossed the counter, from the shop's side.
@@ -152,14 +158,7 @@ export interface LegRowContext {
  * never has altın; a watch has no has value at all.</p>
  */
 export function fineUnitOf(kind: SaleKind): MetalUnit | null {
-  switch (kind) {
-    case 'Gold':
-      return 'PureGoldGram';
-    case 'Silver':
-      return 'PureSilverGram';
-    case 'FixedCost':
-      return null;
-  }
+  return kind === 'FixedCost' ? null : fineMetalUnit(kind);
 }
 
 /**
@@ -218,9 +217,11 @@ function labelOf(leg: LegDto, { namer, t }: LegRowContext): string {
     case 'Product':
       return leg.productName ? `${leg.productCode} · ${leg.productName}` : (leg.productCode ?? '');
     case 'Tender':
-      return isMoneyTender(leg) || leg.asset === null
-        ? t(`sale.tenderKind.${leg.tenderKind}`)
-        : namer.label(leg.asset);
+      if (leg.tenderKind !== null && (isMoneyTender(leg) || leg.asset === null)) {
+        return t(kindLabelKey(leg.tenderKind));
+      }
+
+      return leg.asset ? namer.label(leg.asset) : '';
     case 'Receivable':
       return t('legs.receivable');
     case 'Payable':
@@ -327,15 +328,18 @@ function quantityOf(leg: LegDto, { namer }: LegRowContext): string | null {
   return leg.asset === null ? null : namer.quantity(leg.asset, leg.quantity);
 }
 
-/** What the counter agreed per unit, with the unit it was per — or null where there is no rate. */
+/**
+ * What the counter agreed per unit, with the unit it was per — "/gr", "/adet", or nothing for foreign
+ * money, whose rate is per unit of itself. Null where there is no rate.
+ */
 function unitPriceOf(
   leg: LegDto,
   currency: CurrencyUnit | null,
-  context: LegRowContext,
+  { locale, t }: LegRowContext,
 ): string | null {
   if (leg.asset === null || leg.unitPrice === null || currency === null) return null;
 
-  return `${formatMoney(leg.unitPrice, context.locale, currency)}${perUnit(leg.asset, context)}`;
+  return formatUnitPrice(leg.unitPrice, leg.asset.kind, currency, locale, t);
 }
 
 /**
@@ -352,13 +356,6 @@ function standardNoteOf(
   }
 
   return `${t('sale.standardBuy')}: ${formatMoney(leg.standardAmount, locale, currency)}`;
-}
-
-/** "/gr", "/adet", or nothing for foreign money, whose rate is per unit of itself. */
-function perUnit(asset: ValuableRefDto, { t }: LegRowContext): string {
-  const key = quantitySuffixKey(asset.kind);
-
-  return key === null ? '' : `/${t(key)}`;
 }
 
 function cardNotesOf(
@@ -445,6 +442,32 @@ export function legTotals(rows: readonly LegRow[]): LegTotals {
     outgoing: fineSum(rows.filter((row) => row.direction === 'out')),
     incoming: fineSum(rows.filter((row) => row.direction === 'in')),
   };
+}
+
+/** {@link LegTotals} written out in the fiş's own metal — "1,714 has" — each side null without a total. */
+export interface FormattedLegTotals {
+  readonly outgoing: string | null;
+  readonly incoming: string | null;
+}
+
+/**
+ * {@link legTotals}, each side with its metal: what a fiş's has subtraction prints under the legs.
+ *
+ * <p>The fiş and a drawer's history both write Çıkan and Giren this way, and each had its own copy of
+ * the sum-then-format. Whether a side without a total prints a word or the block prints nothing is the
+ * caller's to decide.</p>
+ */
+export function formattedLegTotals(
+  rows: readonly LegRow[],
+  metal: MetalUnit,
+  locale: string,
+  t: TranslateFn,
+): FormattedLegTotals {
+  const { outgoing, incoming } = legTotals(rows);
+  const fine = (value: number | null) =>
+    value === null ? null : formatFine(value, metal, locale, t);
+
+  return { outgoing: fine(outgoing), incoming: fine(incoming) };
 }
 
 function fineSum(rows: readonly LegRow[]): number | null {

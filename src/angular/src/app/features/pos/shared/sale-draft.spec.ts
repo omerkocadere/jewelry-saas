@@ -13,7 +13,6 @@ import {
   fineGramsOf,
   monthlyInstalmentOf,
   settlesAtABank,
-  kindLabelKey,
   round,
   tenderIcon,
   tenderTone,
@@ -113,15 +112,6 @@ describe('tenderTone', () => {
   });
 });
 
-describe('kindLabelKey', () => {
-  it('names a substance the same on both baskets', () => {
-    // The items basket holds a `ValuableKind` and the tenders basket a `TenderKind`; the same
-    // substance has to reach the same key or one grid calls it something the other does not.
-    expect(kindLabelKey('SilverBar' as ValuableKind)).toBe(kindLabelKey('SilverBar' as TenderKind));
-    expect(kindLabelKey('ScrapGold' as ValuableKind)).toBe('sale.tenderKind.ScrapGold');
-  });
-});
-
 /**
  * The one rule in this file that has a second copy on the other side of the wire.
  *
@@ -210,7 +200,6 @@ describe('SaleDraft vault selection', () => {
     totalPureSilver: 0,
     isTotalPureSilverComplete: true,
     rates: [],
-    lastMovementAt: null,
   });
 
   const draftOver = (vaults: () => VaultSummaryDto[]) =>
@@ -283,7 +272,6 @@ describe('SaleDraft drawerFor', () => {
     totalPureSilver: 0,
     isTotalPureSilverComplete: true,
     rates: [],
-    lastMovementAt: null,
   });
 
   // An admin across two branches: Avcılar (2) has its kasa and a side drawer, Kuyumcukent (1) its kasa.
@@ -314,7 +302,7 @@ describe('SaleDraft drawerFor', () => {
     const basket = draftOver(acrossTwoStores);
     expect(basket.vaultId()).toBeNull();
 
-    expect(basket.drawerFor(1, 'scanned')?.id).toBe(KUYUMCUKENT_KASA.id);
+    expect(basket.drawerFor(1, 'reader')?.id).toBe(KUYUMCUKENT_KASA.id);
     expect(basket.drawerFor(1, 'handedOver')?.id).toBe(KUYUMCUKENT_KASA.id);
   });
 
@@ -330,16 +318,17 @@ describe('SaleDraft drawerFor', () => {
     const basket = draftOver(acrossTwoStores);
     basket.vaultId.set(AVCILAR_SIDE.id);
 
-    expect(basket.drawerFor(2, 'scanned')?.id).toBe(AVCILAR_SIDE.id);
+    expect(basket.drawerFor(2, 'reader')?.id).toBe(AVCILAR_SIDE.id);
     expect(basket.drawerFor(2, 'handedOver')?.id).toBe(AVCILAR_SIDE.id);
   });
 
-  it('never moves a chosen drawer for a scanned piece from another store', () => {
+  it('never moves a chosen drawer for a scanned or typed piece from another store', () => {
     // The seller is standing at that counter; a piece recorded elsewhere is the refusal, not a cue.
     const basket = draftOver(acrossTwoStores);
     basket.vaultId.set(AVCILAR_KASA.id);
 
-    expect(basket.drawerFor(1, 'scanned')?.id).toBe(AVCILAR_KASA.id);
+    expect(basket.drawerFor(1, 'reader')?.id).toBe(AVCILAR_KASA.id);
+    expect(basket.drawerFor(1, 'typed')?.id).toBe(AVCILAR_KASA.id);
   });
 
   it('moves an empty till to a handed-over piece’s store', () => {
@@ -361,9 +350,9 @@ describe('SaleDraft drawerFor', () => {
   it('names none when the piece’s store gives no single answer', () => {
     const vaults = () => [KUYUMCUKENT_KASA, AVCILAR_KASA, vault(30, 3), vault(31, 3)];
 
-    expect(draftOver(vaults).drawerFor(3, 'scanned')).toBeNull();
+    expect(draftOver(vaults).drawerFor(3, 'reader')).toBeNull();
     // The drawer this counter last sold from, when it is one of that store's.
-    expect(draftOver(vaults, 31).drawerFor(3, 'scanned')?.id).toBe(31);
+    expect(draftOver(vaults, 31).drawerFor(3, 'reader')?.id).toBe(31);
   });
 
   it('names none when no drawer of the piece’s store is on the list', () => {

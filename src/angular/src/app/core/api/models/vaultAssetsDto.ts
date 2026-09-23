@@ -11,6 +11,8 @@ import type { VaultAssetRowDto } from './vaultAssetRowDto';
 export interface VaultAssetsDto {
   fineGoldGrams: number;
   fineSilverGrams: number;
+  isFineGoldComplete: boolean;
+  isFineSilverComplete: boolean;
   cash: CashBalanceDto[];
   rows: VaultAssetRowDto[];
   inTransit: VaultAssetRowDto[];

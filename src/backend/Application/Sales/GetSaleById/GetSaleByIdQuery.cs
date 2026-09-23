@@ -18,6 +18,9 @@ internal sealed class GetSaleByIdQueryHandler(IApplicationDbContext context, ICu
             .SaleDocuments.AsNoTracking()
             .Include(d => d.Items)
             .Include(d => d.Tenders)
+            // Items, tenders and the owned profit rows are three independent collections: joined, a
+            // ten-line fiş with four tenders and two profit rows comes back as eighty wide rows.
+            .AsSplitQuery()
             .FirstOrDefaultAsync(d => d.Id == request.Id, cancellationToken);
 
         if (document is null)

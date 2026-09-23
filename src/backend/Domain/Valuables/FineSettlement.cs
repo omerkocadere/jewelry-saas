@@ -16,8 +16,8 @@ namespace KuyumSmart.Domain.Valuables;
 /// nobody made. Threaded as a pair through building a line, a tender and a residual, there is one
 /// place for both to be decided and no call site free to decide differently.</para>
 ///
-/// <para><b>A fixed-cost fiş answers <see cref="LegValuation.Unvalued"/> to everything, and that is
-/// the truth rather than a gap.</b> A watch carries no has and neither does the money it was paid for
+/// <para><b>A fixed-cost fiş answers unvalued (<c>null</c>) to everything, and that is the truth
+/// rather than a gap.</b> A watch carries no has and neither does the money it was paid for
 /// on that document; the fiş's profit is <see cref="Sales.FixedCostProfit"/>'s answer, folded from the
 /// lines, and nothing on it consults a has figure. Stating it here once is what keeps
 /// "fixed cost has no has value" out of every caller.</para>
@@ -25,16 +25,15 @@ namespace KuyumSmart.Domain.Valuables;
 public sealed record FineSettlement(FineMetal? Metal, ValuationBoard Board)
 {
     /// <inheritdoc cref="FineValuation.Of"/>
-    public LegValuation Of(ValuableRef asset, decimal quantity) =>
-        Metal is { } metal ? FineValuation.Of(asset, quantity, metal, Board) : LegValuation.Unvalued;
+    public decimal? Of(ValuableRef asset, decimal quantity) =>
+        Metal is { } metal ? FineValuation.Of(asset, quantity, metal, Board) : null;
 
     /// <inheritdoc cref="FineValuation.OfProduct"/>
-    public LegValuation OfProduct(Product product) =>
-        Metal is { } metal ? FineValuation.OfProduct(product, metal) : LegValuation.Unvalued;
+    public decimal? OfProduct(Product product) => Metal is { } metal ? FineValuation.OfProduct(product, metal) : null;
 
     /// <inheritdoc cref="FineValuation.OfResidual"/>
-    public LegValuation OfResidual(SettlementUnit unit, decimal amount) =>
-        Metal is { } metal ? FineValuation.OfResidual(unit, amount, metal, Board) : LegValuation.Unvalued;
+    public decimal? OfResidual(SettlementUnit unit, decimal amount) =>
+        Metal is { } metal ? FineValuation.OfResidual(unit, amount, metal, Board) : null;
 
     /// <summary>The gram rate this document's money converts at, or <c>null</c> when nothing quotes it.</summary>
     public FineRate? RateIn(DisplayCurrency currency) => Metal is { } metal ? Board.RateFor(metal, currency) : null;

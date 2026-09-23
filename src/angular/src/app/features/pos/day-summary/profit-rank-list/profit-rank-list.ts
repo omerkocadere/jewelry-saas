@@ -39,8 +39,6 @@ export class ProfitRankList {
    */
   readonly labels = input<ReadonlyMap<number, string> | null>(null);
 
-  readonly emptyMessage = input.required<string>();
-
   /** A loss is drawn as one; the figure carries its sign either way. */
   protected readonly signTone = signToneClass;
 

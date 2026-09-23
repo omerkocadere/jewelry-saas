@@ -1,7 +1,8 @@
 import { computed, effect, inject, untracked, type Signal } from '@angular/core';
-import { rxResource, takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
+import { rxResource } from '@angular/core/rxjs-interop';
 import type { DisplayCurrency, Karat, SettlementUnit, ValuableKind } from '@core/api/models';
 import { ValuationsService } from '@core/api/valuations/valuations.service';
+import { reloadWhile } from '@core/utils/reload-while';
 import { valueOr } from '@core/utils/resource-value';
 import { toKaratQueryValue } from '@shared/utils/product-helpers';
 import {
@@ -10,11 +11,10 @@ import {
   needsCoin,
   needsCurrency,
 } from '@shared/valuables/valuable';
-import { EMPTY, interval } from 'rxjs';
-import { switchMap } from 'rxjs/operators';
 
 /**
- * How often the quote refetches while a dialog sits open on the same selection.
+ * How often a price on screen is asked again while it stays open — a line dialog's quote, and a
+ * counter tray's board.
  *
  * A seller who leaves a dialog open mid-conversation and only then presses "ekle" would otherwise
  * submit whatever price loaded when it first opened — gold moves in ten minutes, and nothing else
@@ -23,9 +23,10 @@ import { switchMap } from 'rxjs/operators';
  *
  * <p>It used to live in the sell dialog alone. The buy dialog, written from the same shape a week
  * later, never got it — so the shop's own price refreshed and the customer's did not. That is the
- * argument for this file existing at all.</p>
+ * argument for this file existing at all, and for the board keeping this cadence rather than its
+ * own.</p>
  */
-const QUOTE_REFRESH_MS = 15_000;
+export const QUOTE_REFRESH_MS = 15_000;
 
 /** What identifies the valuable being priced. Each one a signal: all of them move while a dialog is open. */
 export interface ValuableQuoteParams {
@@ -169,7 +170,8 @@ export function injectValuableQuote(
   const quoted = valueOr(quote, null);
 
   /*
-   * Keeps the quote fresh while a dialog sits open on one selection.
+   * Keeps the quote fresh while a dialog sits open on one selection — and only then: the POS keeps
+   * both dialogs mounted between opens.
    *
    * `reload`, not a new request. The tick used to be read inside `params`, so every fifteenth second
    * was a fresh request — status `loading`, which by contract carries no value. Everything derived
@@ -177,23 +179,8 @@ export function injectValuableQuote(
    * box and the gain beside it, once a quarter-minute, over an answer that had not changed.
    * `reloading` holds the previous value while the next one is fetched, so nothing on screen moves
    * unless the number itself does.
-   *
-   * A subscription rather than an effect over a signal, because a timer is an event and not state.
-   * Routed through `toSignal` it needed three workarounds for that mismatch: a running count to
-   * survive signal equality (`interval` emits 0 first, which against an initial 0 is no change at
-   * all, so the first refresh landed on the thirtieth second), an `effect` reading a value only to
-   * discard it, and `untracked` around the reload so the effect did not subscribe to whatever the
-   * resource touches. The stream simply calls the method.
-   *
-   * `switchMap` tears the interval down when `visible` flips false rather than leaving it running
-   * for the lifetime of the POS screen, which keeps both dialogs mounted between opens.
    */
-  toObservable(params.visible)
-    .pipe(
-      switchMap((open) => (open ? interval(QUOTE_REFRESH_MS) : EMPTY)),
-      takeUntilDestroyed(),
-    )
-    .subscribe(() => quote.reload());
+  reloadWhile(params.visible, quote, QUOTE_REFRESH_MS);
 
   effect(() => {
     // Par money is pinned rather than merely hidden, and over a touched field at that: a rate typed

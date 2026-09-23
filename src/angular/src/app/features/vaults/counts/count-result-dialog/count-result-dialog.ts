@@ -15,7 +15,7 @@ import { Skeleton } from 'primeng/skeleton';
 interface DifferenceRow {
   readonly id: number;
   readonly label: string;
-  /** What the drawer held when the sheet closed — counted less the difference. */
+  /** What the drawer held when the sheet closed — the server's `heldAtClose`. */
   readonly held: string;
   readonly counted: string;
   /** Signed, with an explicit `+` on a surplus so the two directions read apart without colour. */
@@ -41,10 +41,10 @@ interface CountResult {
  * the screen that person reads it from — so it opens on its own the moment a sheet closes, and again
  * from any closed sheet in the history.</p>
  *
- * <p><b>The held figure is derived, not the frozen expectation.</b> The difference is measured against
- * the live balance at close, and a sale can land while the sheet is open; printing the expectation
- * from when the sheet was opened would show three numbers that do not add up. Counted less the
- * difference is what the drawer held at close, by the server's own arithmetic.</p>
+ * <p><b>The held figure is the one at close, not the frozen expectation.</b> The difference is
+ * measured against the live balance at close, and a sale can land while the sheet is open; printing
+ * the expectation from when the sheet was opened would show three numbers that do not add up. The
+ * server names that figure itself (`heldAtClose`), so the screen does not reverse its subtraction.</p>
  */
 @Component({
   selector: 'app-count-result-dialog',
@@ -102,7 +102,7 @@ export class CountResultDialog {
   }
 
   private differenceRow(line: VaultCountLineDto): DifferenceRow {
-    // Both non-null here: a line only carries a non-zero difference once it was counted and closed.
+    // All non-null here: a line only carries a non-zero difference once it was counted and closed.
     const counted = line.countedQuantity ?? 0;
     const difference = line.difference ?? 0;
     const signed = this.namer.quantity(line.asset, difference);
@@ -110,7 +110,7 @@ export class CountResultDialog {
     return {
       id: line.id,
       label: this.namer.label(line.asset),
-      held: this.namer.quantity(line.asset, counted - difference),
+      held: this.namer.quantity(line.asset, line.heldAtClose ?? 0),
       counted: this.namer.quantity(line.asset, counted),
       difference: difference > 0 ? `+${signed}` : signed,
       isShort: difference < 0,

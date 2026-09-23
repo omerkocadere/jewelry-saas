@@ -9,7 +9,7 @@ const lira: ValuableRef = { kind: 'Cash', currency: 'TRY', purity: null, goldCoi
 const dollar: ValuableRef = { kind: 'Cash', currency: 'USD', purity: null, goldCoinId: null };
 
 function row(ref: ValuableRef, unitPrice: number | null): BoardPriceDto {
-  return { valuable: { ...ref, assetKey: 'unused' }, unitPrice, rateUsed: unitPrice };
+  return { valuable: { ...ref, assetKey: 'unused' }, unitPrice };
 }
 
 describe('boardPrices', () => {

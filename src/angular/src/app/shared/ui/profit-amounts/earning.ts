@@ -1,26 +1,22 @@
 import type { ProfitAmountDto, SaleDocumentStatus } from '@core/api/models';
 
 /**
- * What a screen may say about a fiş's profit.
+ * What a screen prints about a fiş's profit: a figure per unit, or the word that there is none.
  *
- * <p><b>Four states, and the payload names all four.</b> A reader who may not see earnings gets
+ * <p><b>Four states arrive, and two of them are drawn.</b> A reader who may not see earnings gets
  * `isProfitUncomputed: null` — withheld is its own value, never `false` — and the screen prints no
  * profit and no placeholder for one. A cancelled fiş earned nothing: the document keeps what it once
  * stored, but the reports count completed fişler only, so no screen prints it either — the "İptal"
- * tag already says why. A fiş with a leg nobody could value says so rather than printing a partial
+ * tag already says why. Both of those read as <code>null</code>: every screen draws them the same way,
+ * which is not at all. A fiş with a leg nobody could value says so rather than printing a partial
  * figure. Everything else carries one figure per unit, for `ProfitAmounts` to print.</p>
  *
  * <p><b>Read off the payload, never the role</b>, so the screen cannot disagree with what arrived:
  * `EarningsConfidentiality` decides on the server, and hiding a figure here is only an honest UI.</p>
  */
-export type SaleEarning =
-  | { readonly state: 'withheld' }
-  | { readonly state: 'cancelled' }
+export type ShownEarning =
   | { readonly state: 'uncomputed' }
   | { readonly state: 'computed'; readonly profits: readonly ProfitAmountDto[] };
-
-/** The two states a screen draws a profit block for — a figure, or the word that there is none. */
-export type ShownEarning = Extract<SaleEarning, { state: 'computed' | 'uncomputed' }>;
 
 /**
  * The profit fields a drawer's history carries on every transaction.
@@ -43,29 +39,23 @@ export interface DocumentEarningFields {
 }
 
 /**
- * See {@link SaleEarning}.
+ * The profit block a fiş prints, or null when it prints none — see {@link ShownEarning}.
  *
  * <p><b>Withheld is read first.</b> A reader who may not see earnings learns nothing about them,
  * cancelled or not; the cancellation is on the tag they can already read.</p>
  */
-export function readEarning(fields: EarningFields): SaleEarning {
-  if (fields.isProfitUncomputed === null) return { state: 'withheld' };
-  if (fields.isCancelled) return { state: 'cancelled' };
+export function readEarning(fields: EarningFields): ShownEarning | null {
+  if (fields.isProfitUncomputed === null || fields.isCancelled) return null;
   if (fields.isProfitUncomputed) return { state: 'uncomputed' };
 
   return { state: 'computed', profits: fields.profits ?? [] };
 }
 
 /** {@link readEarning} for a fiş, which says it was cancelled by its status. */
-export function readDocumentEarning(document: DocumentEarningFields): SaleEarning {
+export function readDocumentEarning(document: DocumentEarningFields): ShownEarning | null {
   return readEarning({
     isCancelled: document.status === 'Cancelled',
     isProfitUncomputed: document.isProfitUncomputed,
     profits: document.profits,
   });
-}
-
-/** The earning when a screen draws a block for it; null when it prints nothing at all. */
-export function shownEarning(earning: SaleEarning): ShownEarning | null {
-  return earning.state === 'computed' || earning.state === 'uncomputed' ? earning : null;
 }

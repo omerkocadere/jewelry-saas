@@ -32,7 +32,7 @@ internal static class FisLines
             ValuableRef.Cash(SettlementUnit.TRY),
             LinePricing.Of(PriceBasis.PerUnit, amount, 1m),
             pureGoldGrams: 0m,
-            LegValuation.Unvalued
+            null
         );
 
     /// <summary>Lira taken in — or, with <paramref name="pureGoldGrams"/>, 22K hurda settled for that much.</summary>

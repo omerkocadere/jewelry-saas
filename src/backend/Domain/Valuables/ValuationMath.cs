@@ -98,6 +98,36 @@ public static class ValuationMath
         Math.Round(fineGrams, 3, MidpointRounding.AwayFromZero);
 
     /// <summary>
+    /// Money's minor unit: two decimals, away from zero — the rounding the till mirrors with
+    /// <c>roundAwayFromZero(x, 2)</c>.
+    /// </summary>
+    /// <remarks>
+    /// One rule for every figure a customer or a ledger reads in money. Written per class it was four
+    /// private copies, and a fifth that rounded to even would print a kuruş the counter never charged.
+    /// </remarks>
+    public static decimal RoundMoney(decimal amount) => Math.Round(amount, 2, MidpointRounding.AwayFromZero);
+
+    /// <summary>The sum, or <c>null</c> the moment one term cannot say what it was worth.</summary>
+    /// <remarks>
+    /// The fold every has total meets: one leg nobody can price makes the difference meaningless, not
+    /// smaller by that leg, so an unknown term makes the total unknown rather than being read as zero.
+    /// </remarks>
+    public static decimal? SumOrNull(this IEnumerable<decimal?> terms)
+    {
+        var total = 0m;
+
+        foreach (var term in terms)
+        {
+            if (term is not { } value)
+                return null;
+
+            total += value;
+        }
+
+        return total;
+    }
+
+    /// <summary>
     /// Values scrap gold (hurda) held by weight, priced per gram against the shop's own milyem.
     /// </summary>
     /// <param name="grams">Weight on the scale.</param>
@@ -231,8 +261,8 @@ public static class ValuationMath
     /// </remarks>
     private static ValuationResult Line(decimal unitPrice, decimal quantity, decimal pureGrams, decimal? rateUsed)
     {
-        var rounded = Math.Round(unitPrice, 2, MidpointRounding.AwayFromZero);
+        var rounded = RoundMoney(unitPrice);
 
-        return new(rounded, Math.Round(rounded * quantity, 2, MidpointRounding.AwayFromZero), pureGrams, rateUsed);
+        return new(rounded, RoundMoney(rounded * quantity), pureGrams, rateUsed);
     }
 }

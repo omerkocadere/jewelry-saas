@@ -102,14 +102,12 @@ public sealed record LegCardDto(
 /// Where the leg landed or left from — the drawer, or the bank account a card settled in. <c>null</c>
 /// for a piece off the shelf and for a residual, which live on no drawer ("Raf", "Cari").
 /// </param>
-/// <param name="IsReversal">A movement written by a cancellation.</param>
 /// <param name="ActorFullName">Who did it — the seller on a fiş, the operator on a movement.</param>
 public sealed record LegDto(
     string Id,
     LegKind Kind,
     LegDirection Direction,
     ValuableRefDto? Asset,
-    int? ProductId,
     string? ProductCode,
     string? ProductName,
     TenderKind? TenderKind,
@@ -127,7 +125,6 @@ public sealed record LegDto(
     LegCardDto? Card,
     int? VaultId,
     string? VaultName,
-    bool IsReversal,
     string? ActorFullName,
     string? Description
 );
@@ -177,7 +174,6 @@ internal static class SaleLegProjection
             Kind: item.ProductId is null ? LegKind.DrawerItem : LegKind.Product,
             Direction: LegDirection.Out,
             Asset: item.Asset is { } asset ? ValuableRefDto.From(asset) : null,
-            ProductId: item.ProductId,
             ProductCode: item.ProductCode,
             ProductName: item.ProductName,
             TenderKind: null,
@@ -195,7 +191,6 @@ internal static class SaleLegProjection
             Card: null,
             VaultId: vaultId,
             VaultName: NameOf(vaultId, vaultNames),
-            IsReversal: false,
             ActorFullName: document.SellerFullName,
             Description: item.Description
         );
@@ -215,7 +210,6 @@ internal static class SaleLegProjection
             Kind: LegKind.Tender,
             Direction: LegDirection.In,
             Asset: ValuableRefDto.From(tender.Asset),
-            ProductId: null,
             ProductCode: null,
             ProductName: null,
             TenderKind: tender.TenderKind,
@@ -241,7 +235,6 @@ internal static class SaleLegProjection
                 : null,
             VaultId: vaultId,
             VaultName: NameOf(vaultId, vaultNames),
-            IsReversal: false,
             ActorFullName: document.SellerFullName,
             Description: tender.Description
         );
@@ -265,7 +258,6 @@ internal static class SaleLegProjection
             Kind: owed ? LegKind.Receivable : LegKind.Payable,
             Direction: owed ? LegDirection.In : LegDirection.Out,
             Asset: null,
-            ProductId: null,
             ProductCode: null,
             ProductName: null,
             TenderKind: null,
@@ -283,7 +275,6 @@ internal static class SaleLegProjection
             Card: null,
             VaultId: null,
             VaultName: null,
-            IsReversal: false,
             ActorFullName: document.SellerFullName,
             Description: null
         );

@@ -66,7 +66,4 @@ internal class StubExchangeRateService(
         DisplayCurrency target,
         CancellationToken cancellationToken = default
     ) => throw new NotSupportedException();
-
-    public Task<Quote?> GetQuoteAsync(CurrencyCode symbol, CancellationToken cancellationToken = default) =>
-        throw new NotSupportedException();
 }

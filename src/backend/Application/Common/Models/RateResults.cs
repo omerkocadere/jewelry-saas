@@ -6,8 +6,7 @@ namespace KuyumSmart.Application.Common.Models;
 /// <param name="Price">Validated <c>BuyingPrice</c> in the currency determined by the query context.</param>
 /// <param name="Source">The feed this came from.</param>
 /// <param name="AsOf">
-/// When the row was written — the quote's own <c>QueryDate</c>, the same field
-/// <see cref="Quote.AsOf"/> carries.
+/// When the row was written — the quote's own <c>QueryDate</c>.
 ///
 /// <para><b>A rate without its moment cannot be shown, only used.</b> The Kasa screen prints the has
 /// rate a drawer's contents are valued at, and a jeweler reading 7.000 ₺ needs to know whether

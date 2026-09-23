@@ -7,6 +7,7 @@ import { KindButtons, type KindButton } from '@shared/valuables/kind-buttons/kin
 import type { ValuableEntry, ValuableStock } from '@shared/valuables/valuable';
 import { ValuableQuickAdd } from '@shared/valuables/valuable-quick-add/valuable-quick-add';
 import { injectPriceBoard } from '../price-board';
+import { trayKindOf } from '../sale-draft';
 
 /** A palette entry and the board's price for one unit of it — null when nothing quotes it. */
 export interface PricedEntry {
@@ -19,8 +20,8 @@ export interface PricedEntry {
  *
  * <p><b>A button opens a tray, not a dialog.</b> The tray stays open while the seller taps — two
  * çeyrek, a yarım, 5 gr of 22 ayar — and closes when its button is pressed again. Nothing covers the
- * basket, so every tap is seen landing in it. A button with no tray — a card, a wire — is handed back
- * to the caller, which opens the dialog those always need.</p>
+ * basket, so every tap is seen landing in it. A button with no tray — a card, a wire, which
+ * `trayKindOf` names — is handed back to the caller, which opens the dialog those always need.</p>
  *
  * <p><b>The prices come with the tray.</b> Its side of the board is loaded as the counter opens and
  * kept fresh while a tray is open, so a tap adds its line at once. Each entry leaves with the board's
@@ -59,14 +60,11 @@ export class CounterTray<T extends ValuableKind | TenderKind> {
   /** Keeps the two baskets' amount boxes apart — both trays are on screen from `lg` up. */
   readonly idPrefix = input.required<string>();
 
-  /** The substance a button opens a tray of, or null for a button that opens its own dialog. */
-  readonly trayKind = input.required<(kind: T) => ValuableKind | null>();
-
   /**
    * Whether a substance may join the fiş at all. Asked as its button is pressed, so a silver tray
    * never opens on a gold fiş; the caller says why.
    */
-  readonly admits = input<(kind: ValuableKind) => boolean>(() => true);
+  readonly admits = input.required<(kind: ValuableKind) => boolean>();
 
   readonly entered = output<PricedEntry>();
 
@@ -89,7 +87,7 @@ export class CounterTray<T extends ValuableKind | TenderKind> {
   protected readonly openKind = computed(() => {
     const open = this.open();
 
-    return open === null ? null : this.trayKind()(open);
+    return open === null ? null : trayKindOf(open);
   });
 
   /** What the open box last reported — read only while a tray is open. */
@@ -115,7 +113,7 @@ export class CounterTray<T extends ValuableKind | TenderKind> {
       return;
     }
 
-    const substance = this.trayKind()(kind);
+    const substance = trayKindOf(kind);
 
     if (substance === null) {
       this.dialogPicked.emit(kind);

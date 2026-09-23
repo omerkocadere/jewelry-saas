@@ -170,7 +170,7 @@ internal static class SaleFlow
                     g.Key.Metal?.ToSettlementUnit(),
                     g.Sum(l => l.LineCount),
                     g.Sum(l => l.Amount),
-                    g.Key.Metal is null ? null : SumOrNull(g.Select(l => l.Fine))
+                    g.Key.Metal is null ? null : g.Select(l => l.Fine).SumOrNull()
                 ))
                 .OrderByDescending(r => r.Amount),
         ];
@@ -180,13 +180,9 @@ internal static class SaleFlow
             .. rows.Where(r => r.FineUnit is not null)
                 .GroupBy(r => r.FineUnit!.Value)
                 .OrderBy(g => g.Key)
-                .Select(g => new FineTotalDto(g.Key, SumOrNull(g.Select(r => r.Fine)))),
+                .Select(g => new FineTotalDto(g.Key, g.Select(r => r.Fine).SumOrNull())),
         ];
 
         return new GoodsSideDto(rows.Sum(r => r.Amount), fine, rows);
     }
-
-    /// <summary>The sum, or <c>null</c> as soon as any term is unknown.</summary>
-    private static decimal? SumOrNull(IEnumerable<decimal?> values) =>
-        values.Aggregate((decimal?)0m, (sum, value) => sum is null || value is null ? null : sum + value);
 }

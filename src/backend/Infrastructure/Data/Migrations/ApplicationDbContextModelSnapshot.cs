@@ -1817,7 +1817,7 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
 
                     b.HasIndex("TenantId", "Created");
 
-                    SqlServerIndexBuilderExtensions.IncludeProperties(b.HasIndex("TenantId", "Created"), new[] { "IsDeleted", "StoreId", "PricingMode", "MetalType", "Purity", "NetWeight" });
+                    SqlServerIndexBuilderExtensions.IncludeProperties(b.HasIndex("TenantId", "Created"), new[] { "IsDeleted", "StoreId", "PricingMode", "MetalType", "Purity", "NetWeight", "Workmanship" });
 
                     b.HasIndex("TenantId", "CreatedBy");
 

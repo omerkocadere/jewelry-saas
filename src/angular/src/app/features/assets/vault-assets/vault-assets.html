@@ -1,28 +1,33 @@
 <p-card>
   <div class="flex flex-col gap-4">
-    <div class="flex items-baseline justify-between gap-3">
-      <h2 class="text-base font-semibold">
-        {{ t('assets.inVault') }}<app-explain key="assets.help.vaultRows" />
-      </h2>
-      <!-- One line per register the drawers hold. The heading carries no label, so gold alone told a
-           silver shop it held "0,000 has" and a cash-only drawer the same. -->
-      @if (registers().length > 0) {
-        <span class="shrink-0 text-right">
-          @for (register of registers(); track register.unitKey) {
-            <span class="block text-base font-semibold tabular-nums">
-              {{ register.value | fineGram }} {{ t(register.unitKey) }}
-            </span>
-          }
-        </span>
-      }
-    </div>
+    <app-register-heading
+      [title]="t('assets.inVault')"
+      helpKey="assets.help.vaultRows"
+      [gold]="vault().fineGoldGrams"
+      [silver]="vault().fineSilverGrams"
+    />
 
+    <!-- A valuable with no has figure — a coin the catalog no longer carries — adds nothing above, and
+         says so, as the Kasa card does, rather than printing a smaller total as though it were whole. -->
+    @if (!vault().isFineGoldComplete || !vault().isFineSilverComplete) {
+      <p
+        class="bg-accent-warn-surface border-accent-warn-surface-edge rounded-border flex items-start gap-2 border p-3 text-sm"
+      >
+        <i
+          class="pi pi-exclamation-triangle text-accent-warn mt-0.5 shrink-0"
+          aria-hidden="true"
+        ></i>
+        <span>{{ t('assets.drawerIncomplete') }}</span>
+      </p>
+    }
+
+    @let rows = lists();
     @if (isEmpty()) {
       <app-empty-state [message]="t('assets.noVault')" />
     } @else {
-      @if (held().length > 0) {
+      @if (rows.held.length > 0) {
         <ul class="flex flex-col gap-4">
-          @for (holding of held(); track holding.key) {
+          @for (holding of rows.held; track holding.key) {
             <li><app-holding-row [holding]="holding" /></li>
           }
         </ul>
@@ -30,12 +35,12 @@
 
       <!-- Metal that left one drawer and has not been accepted into the next. Absent entirely on the
            ordinary day, which is most of them. -->
-      @if (inTransit().length > 0) {
+      @if (rows.inTransit.length > 0) {
         <div class="border-surface flex flex-col gap-4 border-t pt-4">
           <h3 class="text-muted-color text-sm font-medium">{{ t('assets.inTransit') }}</h3>
 
           <ul class="flex flex-col gap-4">
-            @for (holding of inTransit(); track holding.key) {
+            @for (holding of rows.inTransit; track holding.key) {
               <li><app-holding-row [holding]="holding" /></li>
             }
           </ul>

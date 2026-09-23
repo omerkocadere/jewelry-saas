@@ -15,4 +15,6 @@ export interface VaultCountLineDto {
   countedQuantity: number | null;
   /** @nullable */
   difference: number | null;
+  /** @nullable */
+  heldAtClose: number | null;
 }

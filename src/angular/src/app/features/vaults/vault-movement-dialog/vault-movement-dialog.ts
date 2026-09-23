@@ -97,13 +97,18 @@ export class VaultMovementDialog {
   );
 
   /**
+   * Whether this movement takes out of the drawer — its own signal, so a keystroke in the description
+   * or a new date settles here as "no change" and never reaches {@link stock}, which would otherwise
+   * rebuild the holdings and every kind button off them on each one.
+   */
+  private readonly takesOut = computed(() => TAKES_OUT.has(this.draft().movementType));
+
+  /**
    * What the drawer can give, while this movement takes out of it. A withdrawal of a çeyrek the
    * drawer does not hold is greyed before it is tapped rather than refused after "kaydet"; what is
    * put in is never capped by what is already there.
    */
-  protected readonly stock = computed(() =>
-    TAKES_OUT.has(this.draft().movementType) ? holdingsOf(this.vault()) : null,
-  );
+  protected readonly stock = computed(() => (this.takesOut() ? holdingsOf(this.vault()) : null));
 
   /** A figure typed in the entry's box and not yet added — see `ValuableEntryPanel.holdingChange`. */
   protected readonly holding = signal(false);

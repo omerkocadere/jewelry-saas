@@ -15,12 +15,17 @@ namespace KuyumSmart.Application.VaultCounts.Common;
 /// while the sheet is open and on an uncounted line. Not the same as counted minus expected: the drawer
 /// can move while the sheet is open. Recorded only — nothing moves the drawer by it.
 /// </param>
+/// <param name="HeldAtClose">
+/// What the drawer held when the sheet closed — the figure <paramref name="Difference"/> is measured
+/// against. Null wherever <paramref name="Difference"/> is.
+/// </param>
 public sealed record VaultCountLineDto(
     int Id,
     ValuableRefDto Asset,
     decimal ExpectedQuantity,
     decimal? CountedQuantity,
-    decimal? Difference
+    decimal? Difference,
+    decimal? HeldAtClose
 );
 
 /// <summary>A count sheet and every line on it.</summary>

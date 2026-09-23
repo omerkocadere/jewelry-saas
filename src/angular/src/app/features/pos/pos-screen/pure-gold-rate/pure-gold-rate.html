@@ -38,8 +38,11 @@
   <div class="flex items-center justify-between gap-3">
     <span class="text-muted-color text-sm">{{ t('rate.transaction') }}</span>
     <span class="text-sm tabular-nums">
-      {{ feedRate() | settlement: currency() }}
+      {{ boardRate() | settlement: currency() }}
       <span class="text-muted-color">{{ t('rate.perGram') }}</span>
+      @if (isShopRate()) {
+        <span class="text-muted-color">· {{ t('rate.shopRate') }}</span>
+      }
     </span>
   </div>
 }

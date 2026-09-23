@@ -133,6 +133,11 @@ public class VaultHoldingsTests
         var holdings = VaultHoldings.Of([(ValuableRef.Coin(goldCoinId: 999), 5m)], Board);
 
         Assert.Equal(0m, holdings.FineGoldGrams);
+
+        // And the gold total says it is short, rather than reading as a whole figure that is smaller —
+        // the silver one, which the coin never touched, stays whole.
+        Assert.False(holdings.IsFineGoldComplete);
+        Assert.True(holdings.IsFineSilverComplete);
     }
 
     [Fact]
@@ -141,6 +146,7 @@ public class VaultHoldingsTests
         var holdings = VaultHoldings.Of([], Board);
 
         Assert.Equal(0m, holdings.FineGoldGrams);
+        Assert.True(holdings.IsFineGoldComplete);
         Assert.Empty(holdings.Cash);
     }
 }

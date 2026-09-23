@@ -161,8 +161,14 @@ export class CollectionDialog {
         : freshDraft(source.startOn),
   });
 
+  // The three fields the rest of the dialog is derived from, each its own signal: a keystroke in the
+  // amount or the description changes none of them, so nothing below is rebuilt for it.
+  private readonly entryType = computed(() => this.draft().entryType);
+  private readonly unit = computed(() => this.draft().unit);
+  private readonly vaultId = computed(() => this.draft().vaultId);
+
   /** Only the two correction types ask for a direction — see {@link TWO_WAY_TYPES}. */
-  protected readonly needsDirection = computed(() => TWO_WAY_TYPES.has(this.draft().entryType));
+  protected readonly needsDirection = computed(() => TWO_WAY_TYPES.has(this.entryType()));
 
   /**
    * Whether money changed hands, and so must name where it went.
@@ -172,7 +178,7 @@ export class CollectionDialog {
    * what records it. The backend refuses a drawer for both, so the picker is not offered.
    */
   protected readonly canNameVault = computed(
-    () => !this.needsDirection() && !isMetalUnit(this.draft().unit),
+    () => !this.needsDirection() && !isMetalUnit(this.unit()),
   );
 
   /**
@@ -181,7 +187,7 @@ export class CollectionDialog {
    * only be refused.
    */
   protected readonly vaultGroups = computed(() => {
-    const unit = this.draft().unit;
+    const unit = this.unit();
 
     return [
       {
@@ -203,7 +209,7 @@ export class CollectionDialog {
    * against the field that is now visibly empty.
    */
   private readonly namedVaultId = computed(() => {
-    const vaultId = this.draft().vaultId;
+    const vaultId = this.vaultId();
     const offered = this.vaultGroups().some((g) => g.items.some((i) => i.value === vaultId));
 
     return this.canNameVault() && offered ? vaultId : null;
@@ -211,12 +217,12 @@ export class CollectionDialog {
 
   /** Collections and payments for everyone; the supervised pair only for whoever manages the store. */
   protected readonly typeOptions = computed(() =>
-    POSTABLE_TYPES.filter((value) => this.session.canManageStore() || !TWO_WAY_TYPES.has(value)).map(
-      (value) => ({
-        value,
-        label: this.t(`currentAccount.entryType.${value}`),
-      }),
-    ),
+    POSTABLE_TYPES.filter(
+      (value) => this.session.canManageStore() || !TWO_WAY_TYPES.has(value),
+    ).map((value) => ({
+      value,
+      label: this.t(`currentAccount.entryType.${value}`),
+    })),
   );
 
   protected readonly unitOptions = computed(() => settlementUnitOptions(this.t));

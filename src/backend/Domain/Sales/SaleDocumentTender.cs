@@ -249,7 +249,7 @@ public sealed class SaleDocumentTender : BaseEntity<int>
         // What actually reached the shop, valued in the fiş's own metal. Asked of SettledQuantity and
         // not of the quantity the seller typed: a store-borne card's commission never arrives, so it
         // never counts as has taken in, and the fee lowers the fiş's profit by itself.
-        tender.FineValue = settlement.Of(tender.Asset, tender.SettledQuantity).Fine;
+        tender.FineValue = settlement.Of(tender.Asset, tender.SettledQuantity);
 
         return tender;
     }
@@ -333,8 +333,8 @@ public readonly record struct CardSettlement(decimal Amount, decimal Charged, de
 
         return card.Bearer switch
         {
-            CommissionBearer.Customer when remaining > 0 => new(amount, Round(amount / remaining), amount),
-            CommissionBearer.Store => new(amount, amount, Round(amount * remaining)),
+            CommissionBearer.Customer when remaining > 0 => new(amount, ValuationMath.RoundMoney(amount / remaining), amount),
+            CommissionBearer.Store => new(amount, amount, ValuationMath.RoundMoney(amount * remaining)),
             _ => new(amount, amount, amount),
         };
     }
@@ -347,7 +347,5 @@ public readonly record struct CardSettlement(decimal Amount, decimal Charged, de
     /// quotient of two equal numbers — and guarded against a zero line, whose ratio has no answer.
     /// </remarks>
     public decimal Landed(decimal figure) =>
-        Net == Amount || Amount == 0m ? figure : Round(figure * Net / Amount);
-
-    private static decimal Round(decimal value) => Math.Round(value, 2, MidpointRounding.AwayFromZero);
+        Net == Amount || Amount == 0m ? figure : ValuationMath.RoundMoney(figure * Net / Amount);
 }

@@ -11,4 +11,6 @@ export interface ProductFineCostDto {
   unit: SettlementUnit;
   cost: number;
   target: number;
+  metal: number;
+  workmanship: number;
 }

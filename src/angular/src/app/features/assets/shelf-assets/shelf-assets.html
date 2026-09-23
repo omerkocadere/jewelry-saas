@@ -1,21 +1,13 @@
 <p-card>
   <div class="flex flex-col gap-4">
-    <div class="flex items-baseline justify-between gap-3">
-      <h2 class="text-base font-semibold">
-        {{ t('assets.onShelf') }}<app-explain key="assets.help.shelfRows" />
-      </h2>
-      <!-- One line per register the case holds, and nothing at all for a reader who may not see what
-           the shop paid — the figure spends each piece's işçilik. The rows keep their pieces and grams. -->
-      @if (registers().length > 0) {
-        <span class="shrink-0 text-right">
-          @for (register of registers(); track register.unitKey) {
-            <span class="block text-base font-semibold tabular-nums">
-              {{ register.value | fineGram }} {{ t(register.unitKey) }}
-            </span>
-          }
-        </span>
-      }
-    </div>
+    <!-- Nothing at all for a reader who may not see what the shop paid — the figure spends each
+         piece's işçilik. The rows keep their pieces and grams. -->
+    <app-register-heading
+      [title]="t('assets.onShelf')"
+      helpKey="assets.help.shelfRows"
+      [gold]="shelf().fineCostGoldGrams"
+      [silver]="shelf().fineCostSilverGrams"
+    />
 
     @if (isEmpty()) {
       <app-empty-state [message]="t('assets.noShelf')" />
@@ -48,8 +40,8 @@
       </div>
     }
 
-    <!-- A fault, not a category: these pieces hold real metal the totals above are short by. The one
-         warn panel on the screen, because it is the one line with something for the owner to do. -->
+    <!-- A fault, not a category: these pieces hold real metal the totals above are short by. A warn
+         panel, because it is a line with something for the owner to do. -->
     @if (shelf().incompleteProductCount > 0) {
       <p
         class="bg-accent-warn-surface border-accent-warn-surface-edge rounded-border flex items-start gap-2 border p-3 text-sm"

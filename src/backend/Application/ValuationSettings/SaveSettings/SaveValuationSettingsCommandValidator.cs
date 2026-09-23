@@ -1,4 +1,5 @@
 using System.Linq.Expressions;
+using KuyumSmart.Application.Valuables.Common;
 using KuyumSmart.Domain.ExchangeRates;
 using KuyumSmart.Domain.Products;
 using KuyumSmart.Domain.Valuables;
@@ -57,25 +58,7 @@ public class SaveValuationSettingsCommandValidator : AbstractValidator<SaveValua
                     .WithMessage(localizer["Valuation.ScrapRateNotGold"])
                     .WithName(localizer["PropertyName.Purity"]);
 
-                // Exclusive of zero: a fineness of nothing prices metal at nothing, and a shop that
-                // typed it would pay a customer zero for their gold.
-                rate.RuleFor(r => r.BuyFineness)
-                    .GreaterThan(0m)
-                    .LessThanOrEqualTo(1m)
-                    .PrecisionScale(5, 4, ignoreTrailingZeros: true)
-                    .WithName(localizer["PropertyName.BuyFineness"]);
-
-                rate.RuleFor(r => r.SellFineness)
-                    .GreaterThan(0m)
-                    .LessThanOrEqualTo(1m)
-                    .PrecisionScale(5, 4, ignoreTrailingZeros: true)
-                    .WithName(localizer["PropertyName.SellFineness"]);
-
-                rate.RuleFor(r => r.PureFineness)
-                    .GreaterThan(0m)
-                    .LessThanOrEqualTo(1m)
-                    .PrecisionScale(5, 4, ignoreTrailingZeros: true)
-                    .WithName(localizer["PropertyName.PureFineness"]);
+                FinenessFigures(rate, max: 1m, localizer);
 
                 ForbidLoss(rate, r => r.BuyFineness, r => r.PureFineness, r => r.SellFineness, localizer);
 
@@ -84,7 +67,7 @@ public class SaveValuationSettingsCommandValidator : AbstractValidator<SaveValua
                 rate.RuleFor(r => r.PureFineness)
                     .Must((r, pure) => pure <= r.Purity.GetFineness())
                     .When(r => KaratFineness.GoldKarats.Contains(r.Purity))
-                    .WithMessage(r => localizer.Format("Valuation.PureOverHallmark", (int)Math.Round(r.Purity.GetFineness() * 1000m)))
+                    .WithMessage(r => localizer.Format("Valuation.PureOverHallmark", r.Purity.GetMark()))
                     .WithName(localizer["PropertyName.PureFineness"]);
             });
 
@@ -153,23 +136,7 @@ public class SaveValuationSettingsCommandValidator : AbstractValidator<SaveValua
 
                 // Above 1 is allowed here and nowhere else on this sheet — see
                 // ValidationLimits.MaxFineConversion. A bar carries a premium over its metal; hurda does not.
-                rate.RuleFor(r => r.BuyFineness)
-                    .GreaterThan(0m)
-                    .LessThanOrEqualTo(ValidationLimits.MaxFineConversion)
-                    .PrecisionScale(5, 4, ignoreTrailingZeros: true)
-                    .WithName(localizer["PropertyName.BuyFineness"]);
-
-                rate.RuleFor(r => r.SellFineness)
-                    .GreaterThan(0m)
-                    .LessThanOrEqualTo(ValidationLimits.MaxFineConversion)
-                    .PrecisionScale(5, 4, ignoreTrailingZeros: true)
-                    .WithName(localizer["PropertyName.SellFineness"]);
-
-                rate.RuleFor(r => r.PureFineness)
-                    .GreaterThan(0m)
-                    .LessThanOrEqualTo(ValidationLimits.MaxFineConversion)
-                    .PrecisionScale(5, 4, ignoreTrailingZeros: true)
-                    .WithName(localizer["PropertyName.PureFineness"]);
+                FinenessFigures(rate, max: ValidationLimits.MaxFineConversion, localizer);
 
                 ForbidLoss(rate, r => r.BuyFineness, r => r.PureFineness, r => r.SellFineness, localizer);
             });
@@ -185,6 +152,35 @@ public class SaveValuationSettingsCommandValidator : AbstractValidator<SaveValua
             .Must(rates => rates.Select(r => (r.Metal, r.Currency)).Distinct().Count() == rates.Count)
             .WithMessage(localizer["Valuation.DuplicateFineRate"])
             .WithName(localizer["PropertyName.Rate"]);
+    }
+
+    /// <summary>
+    /// A hallmark row's three figures, each in (0, <paramref name="max"/>] at the four decimals the column
+    /// holds.
+    /// </summary>
+    /// <remarks>
+    /// Exclusive of zero: a fineness of nothing prices metal at nothing, and a shop that typed it would pay
+    /// a customer zero for their gold. The ceiling is the one thing scrap and bullion disagree on.
+    /// </remarks>
+    private static void FinenessFigures(AbstractValidator<Common.FinenessRateDto> rate, decimal max, ILocalizer localizer)
+    {
+        rate.RuleFor(r => r.BuyFineness)
+            .GreaterThan(0m)
+            .LessThanOrEqualTo(max)
+            .PrecisionScale(5, 4, ignoreTrailingZeros: true)
+            .WithName(localizer["PropertyName.BuyFineness"]);
+
+        rate.RuleFor(r => r.SellFineness)
+            .GreaterThan(0m)
+            .LessThanOrEqualTo(max)
+            .PrecisionScale(5, 4, ignoreTrailingZeros: true)
+            .WithName(localizer["PropertyName.SellFineness"]);
+
+        rate.RuleFor(r => r.PureFineness)
+            .GreaterThan(0m)
+            .LessThanOrEqualTo(max)
+            .PrecisionScale(5, 4, ignoreTrailingZeros: true)
+            .WithName(localizer["PropertyName.PureFineness"]);
     }
 
     /// <summary>
@@ -234,35 +230,20 @@ internal sealed class FineRateInputValidator : AbstractValidator<Common.FineRate
         RuleFor(x => x.Metal).IsInEnum().WithName(localizer["PropertyName.Metal"]);
         RuleFor(x => x.Currency).IsInEnum().WithName(localizer["PropertyName.Currency"]);
 
-        // Zero is not a rate: it divides money into has, and a board carrying it would lose every figure
-        // on every fiş measured against it. Refused rather than read as "clear this" — clearing is null,
-        // and a shop that typed a zero meant something else.
+        // Zero is refused rather than read as "clear this" — clearing is null, and a shop that typed a zero
+        // meant something else. The digit-slip bound matters more here than on a fiş: a shop figure wins
+        // over the feed and stays in force, so a slip misprices every document until somebody notices.
+        this.ApplyTypedGramRateRules(
+            x => x.GramPrice,
+            x => x.Metal.ToSettlementUnit(),
+            x => x.Currency,
+            localizer,
+            exchangeRates
+        );
+
         RuleFor(x => x.GramPrice)
-            .GreaterThan(0m)
-            .LessThanOrEqualTo(ValidationLimits.MaxTypedAmount)
-            .WithMessage(localizer.Format("Validation.Price.Max", ValidationLimits.MaxTypedAmount))
             .PrecisionScale(18, 4, ignoreTrailingZeros: true)
             .When(x => x.GramPrice is not null)
             .WithName(localizer["PropertyName.Rate"]);
-
-        // And the half a ceiling cannot catch: a slipped digit downwards. See PureGoldRateBounds for why
-        // this refuses only the absurd. It matters more here than on a fiş — a shop figure wins over the
-        // feed and stays in force, so a slip here misprices every document until somebody notices.
-        RuleFor(x => x.GramPrice)
-            .MustAsync(
-                async (entry, price, cancellationToken) =>
-                {
-                    var lastKnown = await exchangeRates.GetLastKnownMetalGramRateAsync(
-                        entry.Metal.ToSettlementUnit(),
-                        entry.Currency,
-                        cancellationToken
-                    );
-
-                    return PureGoldRateBounds.IsPlausible(price!.Value, lastKnown?.Price);
-                }
-            )
-            .When(x => x.GramPrice is > 0m)
-            .WithName(localizer["PropertyName.Rate"])
-            .WithMessage(localizer["Validation.Rate.Implausible"]);
     }
 }

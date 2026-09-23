@@ -1,19 +1,22 @@
 using System.Diagnostics;
 using KuyumSmart.Application.Common.Interfaces.Services;
-using KuyumSmart.Application.Valuables.Common;
 using KuyumSmart.Domain.ExchangeRates;
 using KuyumSmart.Domain.Products;
 using KuyumSmart.Domain.Valuables;
 
-namespace KuyumSmart.Infrastructure.Services.Valuation;
+namespace KuyumSmart.Application.Valuables.Common;
 
 /// <summary>
 /// Resolves the live rate and the tenant's own buying/selling rates, then hands the arithmetic to
 /// <see cref="ValuationMath"/>.
 /// </summary>
 /// <remarks>
-/// Deliberately does no arithmetic of its own — the maths is pinned by tests that need no database
-/// and no rate feed, and keeping it that way is what makes them worth having.
+/// <para>Deliberately does no arithmetic of its own — the maths is pinned by tests that need no database
+/// and no rate feed, and keeping it that way is what makes them worth having.</para>
+///
+/// <para>Application, beside <see cref="Valuer"/>, because it does no I/O of its own either: the feed,
+/// the coin catalog and the shop's rows all arrive through their own seams. The money price and the has
+/// count of a valuable are the two halves of one question and live in one layer.</para>
 /// </remarks>
 internal sealed class ValuationService(
     TenantRateSheet rateSheet,

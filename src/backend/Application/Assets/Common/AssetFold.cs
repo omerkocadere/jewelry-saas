@@ -140,6 +140,8 @@ internal static class AssetFold
             // the shelf to exactly this figure.
             ValuationMath.RoundFineGrams(drawers.FineGoldGrams + carried.FineGoldGrams),
             ValuationMath.RoundFineGrams(drawers.FineSilverGrams + carried.FineSilverGrams),
+            drawers.IsFineGoldComplete && carried.IsFineGoldComplete,
+            drawers.IsFineSilverComplete && carried.IsFineSilverComplete,
             cash,
             MetalRows(held, board),
             MetalRows(inTransit, board)
@@ -204,34 +206,22 @@ internal static class AssetFold
                 .GroupBy(h => h.Asset)
                 .Select(g => (Asset: g.Key, Quantity: g.Sum(h => h.Quantity)))
                 .Where(h => h.Quantity != 0m)
+                .Select(h => (h.Asset, h.Quantity, Metal: h.Asset.Kind.ToFineMetal()!.Value))
                 .Select(h => new VaultAssetRowDto(
                     ValuableRefDto.From(h.Asset),
                     h.Quantity,
-                    Fine(h, FineMetal.Gold, board),
-                    Fine(h, FineMetal.Silver, board)
+                    h.Metal,
+                    // Nought for a coin the catalog dropped, as the drawer total above counts it.
+                    FineValuation.Of(h.Asset, h.Quantity, h.Metal, board) ?? 0m
                 ))
                 .OrderBy(r => r.Asset.Kind)
                 .ThenBy(r => r.Asset.AssetKey, StringComparer.Ordinal),
         ];
 
-    /// <summary>One row's has in <paramref name="metal"/>, or nought when it is made of the other one.</summary>
-    /// <remarks>
-    /// Asked per register rather than per row so the row and the total cannot disagree: both go through
-    /// <see cref="FineValuation.Of"/> on the same board. Nought rather than null for the other metal, as the
-    /// rows have always carried — a 925 bar moves the silver total alone, and <c>null</c> on these two
-    /// members would be indistinguishable from a coin the catalog dropped.
-    /// </remarks>
-    private static decimal Fine((ValuableRef Asset, decimal Quantity) held, FineMetal metal, ValuationBoard board) =>
-        FineValuation.MetalOf(held.Asset.Kind) == metal
-            ? ValuationMath.RoundFineGrams(FineValuation.Of(held.Asset, held.Quantity, metal, board).Fine ?? 0m)
-            : 0m;
-
     /// <summary>The shelf rows, at the precision they are read.</summary>
     /// <remarks>
-    /// A hallmark is gold or silver, never both, so the other metal is zero rather than null: the
-    /// screen prints one figure per row and a 925 row moves the silver total alone. <c>null</c> on these
-    /// two members is reserved for one thing — withheld — which is why an unvalued group reads nought
-    /// here and is reported through <c>ShelfAssetsDto.IncompleteProductCount</c> instead.
+    /// <c>null</c> on a row's has is reserved for one thing — withheld — which is why an unvalued group
+    /// reads nought here and is reported through <c>ShelfAssetsDto.IncompleteProductCount</c> instead.
     /// </remarks>
     private static List<ShelfAssetRowDto> ShelfRows(IEnumerable<ShelfGroup> shelf) =>
         [
@@ -241,8 +231,7 @@ internal static class AssetFold
                     g.Purity,
                     g.ProductCount,
                     g.NetWeightGrams,
-                    ValuationMath.RoundFineGrams(g.Metal == MetalType.Gold ? g.Fine ?? 0m : 0m),
-                    ValuationMath.RoundFineGrams(g.Metal == MetalType.Silver ? g.Fine ?? 0m : 0m)
+                    ValuationMath.RoundFineGrams(g.Fine ?? 0m)
                 ))
                 .OrderBy(r => r.Metal)
                 .ThenBy(r => r.Purity),

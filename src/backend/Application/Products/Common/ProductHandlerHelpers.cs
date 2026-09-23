@@ -48,12 +48,12 @@ internal static class ProductHandlerHelpers
     {
         product.PricingMode = request.PricingMode;
         product.ProfitMargin = request.ProfitMargin;
+        product.MetalType = RegisterOf(request);
 
         if (request.PricingMode == PricingMode.FixedCost)
         {
             product.FixedCostInfo = new FixedCostInfo(request.FixedCost!.Value, request.FixedCostCurrency!.Value);
             // GramBased fields are meaningless for fixed-cost products — always null them out.
-            product.MetalType = RegisterOf(request);
             product.Purity = null;
             product.GrossWeight = null;
             product.NetWeight = null;
@@ -61,7 +61,6 @@ internal static class ProductHandlerHelpers
         }
         else // GramBased
         {
-            product.MetalType = RegisterOf(request);
             product.Purity = request.Purity;
             product.GrossWeight = request.GrossWeight!.Value;
             product.NetWeight = request.NetWeight!.Value;

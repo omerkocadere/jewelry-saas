@@ -79,10 +79,11 @@ public sealed record GetProfitReportQuery(DateOnly? From = null, DateOnly? To = 
 }
 
 /// <remarks>
-/// <para><b>Two reads per slice, and that is the shape of the question.</b> How many fişler a slice
-/// holds is a count of documents; what they earned is a sum over their profit rows, grouped by unit as
-/// well. One query over the joined rows would drop every uncomputed fiş — it has no rows to join — and
-/// count a fiş that earned in two currencies twice.</para>
+/// <para><b>Two reads for the headline, and that is the shape of the question.</b> How many fişler the
+/// period holds is a count of documents; what they earned is a sum over their profit rows, grouped by
+/// unit as well. One query over the joined rows would drop every uncomputed fiş — it has no rows to
+/// join — and count a fiş that earned in two currencies twice. A ranking needs only the second read: it
+/// lists who earned, one unit at a time, and a row that earned nothing has nothing to rank.</para>
 ///
 /// <para><b>A unit's own count comes with its sum.</b> A document has at most one profit row per unit
 /// (the table's key), so counting a unit's rows counts exactly the fişler that earned in it.</para>
@@ -122,11 +123,10 @@ internal sealed class GetProfitReportQueryHandler(
         // Sequential, never Task.WhenAll: IApplicationDbContext is scoped and not thread-safe, and
         // two aggregates racing on one connection fail in ways that look like data problems.
         var totals = await TotalsAsync(documents, cancellationToken);
-        var daily = await DailyAsync(documents, cancellationToken);
         var bySeller = await BySellerAsync(documents, cancellationToken);
         var byStore = await ByStoreAsync(documents, cancellationToken);
 
-        return Result.Success(new ProfitReportDto(from, to, totals, daily, bySeller, byStore));
+        return Result.Success(new ProfitReportDto(from, to, totals, bySeller, byStore));
     }
 
     private static async Task<ProfitTotalsDto> TotalsAsync(
@@ -158,75 +158,6 @@ internal sealed class GetProfitReportQueryHandler(
     }
 
     /// <remarks>
-    /// Grouped on the date parts rather than <c>OccurredAt.Date</c>: a <c>DateTimeOffset</c>'s
-    /// <c>.Date</c> does not translate, and the sales report next door already spells it this way.
-    /// </remarks>
-    private static async Task<IReadOnlyList<ProfitDayDto>> DailyAsync(
-        IQueryable<SaleDocument> documents,
-        CancellationToken cancellationToken
-    )
-    {
-        var counts = await documents
-            .GroupBy(d => new
-            {
-                d.OccurredAt.Year,
-                d.OccurredAt.Month,
-                d.OccurredAt.Day,
-            })
-            .Select(g => new
-            {
-                g.Key.Year,
-                g.Key.Month,
-                g.Key.Day,
-                DocumentCount = g.Count(),
-            })
-            .ToListAsync(cancellationToken);
-
-        var sums = await documents
-            .SelectMany(
-                d => d.Profits,
-                (d, p) => new
-                {
-                    d.OccurredAt.Year,
-                    d.OccurredAt.Month,
-                    d.OccurredAt.Day,
-                    p.Unit,
-                    p.Amount,
-                }
-            )
-            .GroupBy(r => new
-            {
-                r.Year,
-                r.Month,
-                r.Day,
-                r.Unit,
-            })
-            .Select(g => new
-            {
-                g.Key.Year,
-                g.Key.Month,
-                g.Key.Day,
-                g.Key.Unit,
-                Amount = g.Sum(r => r.Amount),
-                Count = g.Count(),
-            })
-            .ToListAsync(cancellationToken);
-
-        var byDay = sums.ToLookup(s => new DateOnly(s.Year, s.Month, s.Day), s => (s.Unit, s.Amount, s.Count));
-
-        return
-        [
-            .. counts
-                .Select(c =>
-                {
-                    var day = new DateOnly(c.Year, c.Month, c.Day);
-                    return new ProfitDayDto(day, c.DocumentCount, Rows(byDay[day]));
-                })
-                .OrderBy(d => d.Day),
-        ];
-    }
-
-    /// <remarks>
     /// <para>Grouped on the <b>snapshot</b> name beside the id, so a seller who has left still reads as
     /// themselves — the fiş carries the name for exactly this reason, and joining to the user table
     /// would drop their rows the day the account is removed.</para>
@@ -240,26 +171,17 @@ internal sealed class GetProfitReportQueryHandler(
         CancellationToken cancellationToken
     )
     {
-        var counts = await documents
-            .GroupBy(d => new { d.SellerId, d.SellerFullName })
-            .Select(g => new
-            {
-                g.Key.SellerId,
-                g.Key.SellerFullName,
-                SaleCount = g.Count(),
-            })
-            .ToListAsync(cancellationToken);
-
         var sums = await documents
             .SelectMany(
                 d => d.Profits,
-                (d, p) => new
-                {
-                    d.SellerId,
-                    d.SellerFullName,
-                    p.Unit,
-                    p.Amount,
-                }
+                (d, p) =>
+                    new
+                    {
+                        d.SellerId,
+                        d.SellerFullName,
+                        p.Unit,
+                        p.Amount,
+                    }
             )
             .GroupBy(r => new
             {
@@ -277,16 +199,16 @@ internal sealed class GetProfitReportQueryHandler(
             })
             .ToListAsync(cancellationToken);
 
-        var bySeller = sums.ToLookup(s => (s.SellerId, s.SellerFullName), s => (s.Unit, s.Amount, s.Count));
-
-        return Ranked(
-            counts.Select(c => new ProfitRankRowDto(
-                c.SellerId,
-                c.SellerFullName,
-                c.SaleCount,
-                Rows(bySeller[(c.SellerId, c.SellerFullName)])
-            ))
-        );
+        return
+        [
+            .. sums.GroupBy(s => (s.SellerId, s.SellerFullName))
+                .OrderBy(g => g.Key.SellerId)
+                .Select(g => new ProfitRankRowDto(
+                    g.Key.SellerId,
+                    g.Key.SellerFullName,
+                    Rows(g.Select(s => (s.Unit, s.Amount, s.Count)))
+                )),
+        ];
     }
 
     /// <remarks>
@@ -298,20 +220,16 @@ internal sealed class GetProfitReportQueryHandler(
         CancellationToken cancellationToken
     )
     {
-        var counts = await documents
-            .GroupBy(d => d.StoreId)
-            .Select(g => new { StoreId = g.Key, SaleCount = g.Count() })
-            .ToListAsync(cancellationToken);
-
         var sums = await documents
             .SelectMany(
                 d => d.Profits,
-                (d, p) => new
-                {
-                    d.StoreId,
-                    p.Unit,
-                    p.Amount,
-                }
+                (d, p) =>
+                    new
+                    {
+                        d.StoreId,
+                        p.Unit,
+                        p.Amount,
+                    }
             )
             .GroupBy(r => new { r.StoreId, r.Unit })
             .Select(g => new
@@ -323,23 +241,20 @@ internal sealed class GetProfitReportQueryHandler(
             })
             .ToListAsync(cancellationToken);
 
-        var byStore = sums.ToLookup(s => s.StoreId, s => (s.Unit, s.Amount, s.Count));
-
-        return Ranked(
-            counts.Select(c => new ProfitRankRowDto(c.StoreId, string.Empty, c.SaleCount, Rows(byStore[c.StoreId])))
-        );
+        return
+        [
+            .. sums.GroupBy(s => s.StoreId)
+                .OrderBy(g => g.Key)
+                .Select(g => new ProfitRankRowDto(
+                    g.Key,
+                    string.Empty,
+                    Rows(g.Select(s => (s.Unit, s.Amount, s.Count)))
+                )),
+        ];
     }
 
     /// <summary>One slice's per-unit sums, in a fixed unit order so a screen never reshuffles them.</summary>
     private static IReadOnlyList<ProfitUnitTotalDto> Rows(
         IEnumerable<(SettlementUnit Unit, decimal Amount, int Count)> sums
     ) => [.. sums.OrderBy(s => s.Unit).Select(s => new ProfitUnitTotalDto(s.Unit, s.Amount, s.Count))];
-
-    /// <summary>Busiest first.</summary>
-    /// <remarks>
-    /// <b>Ranked by fişler, not by profit</b>: a row earning in two units has no single figure to sort
-    /// on, and choosing one unit to rank by would bury a seller who sold only watches.
-    /// </remarks>
-    private static IReadOnlyList<ProfitRankRowDto> Ranked(IEnumerable<ProfitRankRowDto> rows) =>
-        [.. rows.OrderByDescending(r => r.SaleCount).ThenBy(r => r.Id)];
 }

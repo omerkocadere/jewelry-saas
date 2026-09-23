@@ -3,10 +3,10 @@ import type { Field } from '@angular/forms/signals';
 import type { Karat, SettlementUnit, ValuableKind } from '@core/api/models';
 import { injectT } from '@core/i18n';
 import { SIGNAL_FORM } from '@shared/forms';
+import { SETTLEMENT_UNITS_VALUED_IN_HAS } from '@shared/money';
 import { FloatLabel } from 'primeng/floatlabel';
 import { Select } from 'primeng/select';
 import {
-  CASH_CURRENCIES,
   GoldCoinCatalog,
   needsCoin,
   needsCurrency,
@@ -73,8 +73,9 @@ export class ValuablePicker {
   protected readonly needsCoin = computed(() => needsCoin(this.selectedKind()));
   protected readonly needsPurity = computed(() => needsPurity(this.selectedKind()));
 
+  /** The money a drawer can value — see `valuablesOf`, which offers cash from the same list. */
   protected readonly currencyOptions = computed(() =>
-    CASH_CURRENCIES.map((value) =>
+    SETTLEMENT_UNITS_VALUED_IN_HAS.map((value) =>
       this.gateOnStock(value, this.t(`settlementUnit.${value}`), {
         kind: 'Cash',
         currency: value,

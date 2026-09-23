@@ -1,3 +1,4 @@
+using KuyumSmart.Application.Valuables.Common;
 using KuyumSmart.Domain.Valuables;
 using KuyumSmart.Domain.Vaults;
 
@@ -31,24 +32,12 @@ public class RecordVaultMovementCommandValidator : AbstractValidator<RecordVault
     }
 }
 
-/// <summary>One valuable of a hand-typed movement.</summary>
-internal sealed class VaultMovementLineValidator : AbstractValidator<VaultMovementLine>
+/// <summary>One valuable of a hand-typed movement: every line's rules, and the one only a movement has.</summary>
+internal sealed class VaultMovementLineValidator : AbstractValidator<ValuableLineInput>
 {
     public VaultMovementLineValidator(ILocalizer localizer, VaultMovementType movementType)
     {
-        // A positive magnitude only. Direction travels in the movement type, never in the sign, and a
-        // zero movement moves no quantity while adding a line to the drawer's history.
-        RuleFor(x => x.Quantity).GreaterThan(0).WithName(localizer["PropertyName.Quantity"]);
-
-        // Exactly one discriminator, and of the right family for its kind. Without this a row can
-        // claim to be 22-karat US dollars, and nothing downstream — has conversion, the morning count —
-        // has an answer for it.
-        RuleFor(x => x.Kind).IsInEnum().WithName(localizer["PropertyName.Kind"]);
-
-        RuleFor(x => x)
-            .Must(x => x.Asset.IsValid())
-            .WithName(localizer["PropertyName.Kind"])
-            .WithMessage(localizer["Valuable.InvalidReference"]);
+        Include(new ValuableLineInputValidator(localizer));
 
         // Sterling cannot be put into a drawer: nothing quotes a has rate for it, so a drawer holding
         // it could never be totalled in has. Refused on the line's currency, where the counter picked

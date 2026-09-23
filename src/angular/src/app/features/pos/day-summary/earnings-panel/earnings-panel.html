@@ -64,14 +64,12 @@
         [title]="t('reports.profit.bySeller')"
         [rows]="bySeller()"
         [unit]="unit"
-        [emptyMessage]="t('reports.profit.noRows')"
       />
       <app-profit-rank-list
         [title]="t('reports.profit.byStore')"
         [rows]="byStore()"
         [unit]="unit"
         [labels]="stores()"
-        [emptyMessage]="t('reports.profit.noRows')"
       />
     </div>
   }

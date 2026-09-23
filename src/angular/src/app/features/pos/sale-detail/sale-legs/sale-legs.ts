@@ -1,7 +1,7 @@
 import { Component, input } from '@angular/core';
 import { injectT } from '@core/i18n';
+import { LegNotes } from '@shared/legs/leg-notes';
 import type { LegRow } from '@shared/legs/leg-rows';
-import { EarningPipe, SettlementPipe, signToneClass } from '@shared/money';
 import { Tag } from 'primeng/tag';
 
 /**
@@ -21,7 +21,7 @@ import { Tag } from 'primeng/tag';
  */
 @Component({
   selector: 'app-sale-legs',
-  imports: [EarningPipe, SettlementPipe, Tag],
+  imports: [LegNotes, Tag],
   templateUrl: './sale-legs.html',
 })
 export class SaleLegs {
@@ -31,7 +31,4 @@ export class SaleLegs {
   readonly heading = input.required<string>();
 
   readonly rows = input.required<readonly LegRow[]>();
-
-  /** A piece's profit is a verdict, so it is the one figure on the row that carries a colour. */
-  protected readonly signTone = signToneClass;
 }

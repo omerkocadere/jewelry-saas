@@ -1,6 +1,5 @@
 import { Component, computed, input } from '@angular/core';
-import { injectT } from '@core/i18n';
-import { FineGramPipe } from '@shared/money';
+import { FinePipe } from '@shared/money';
 import { MeterGroup } from 'primeng/metergroup';
 import { REGISTER_METER_COLOR, type RegisterFigure } from '../register-figures';
 
@@ -41,12 +40,11 @@ const MIN_VISIBLE_PERCENT = 1;
  */
 @Component({
   selector: 'app-holding-row',
-  imports: [FineGramPipe, MeterGroup],
+  imports: [FinePipe, MeterGroup],
   host: { class: 'flex items-start gap-3' },
   templateUrl: './holding-row.html',
 })
 export class HoldingRow {
-  protected readonly t = injectT();
   protected readonly meterTokens = ROW_METER_TOKENS;
 
   readonly holding = input.required<Holding>();

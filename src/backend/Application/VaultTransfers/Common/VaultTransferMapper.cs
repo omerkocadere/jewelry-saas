@@ -95,17 +95,12 @@ internal static class VaultTransferMapper
             row.ReviewedAt,
             row.ReviewNote,
             lines.Count,
-            PureGoldOf(lines, board),
+            // A metal line needs no rate, so it always has a value — save a coin the board does not
+            // carry, which the write path refused when the transfer was made. Such a line counts
+            // nothing, as it does on the Kasa's stock screen, rather than turning a stale catalog into a
+            // 500 on a list the seller can do nothing about.
+            VaultHoldings.Of(lines, board).FineGoldGrams,
             [.. lines.Select(l => new VaultTransferItemDto(ValuableRefDto.From(l.Asset), l.Quantity))]
         );
     }
-
-    private static decimal PureGoldOf(IEnumerable<(ValuableRef Asset, decimal Quantity)> lines, ValuationBoard board) =>
-        lines
-            .Where(l => l.Asset.Kind is ValuableKind.GoldCoin or ValuableKind.ScrapGold or ValuableKind.GoldBar)
-            // A metal line needs no rate, so it always has a value — save a coin the board does not
-            // carry, which the write path refused when the transfer was made. Such a line counts
-            // nothing, as it always has here, rather than turning a stale catalog into a 500 on a list
-            // the seller can do nothing about.
-            .Sum(l => FineValuation.Of(l.Asset, l.Quantity, FineMetal.Gold, board).Fine ?? 0m);
 }

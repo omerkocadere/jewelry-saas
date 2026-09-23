@@ -115,9 +115,10 @@ public sealed class ProductConfiguration : IEntityTypeConfiguration<Product>
         //                    use (TenantId, X) for a query that omits TenantId — standalone is required.
         // ============================================================
         // (TenantId, Created) also carries the dashboard's daily intake series, which groups on the
-        // creation date and sums pure metal — so it includes what that weight needs. Measured on the
-        // test database: the intake aggregation cost 286 logical reads (a full clustered scan) with a
-        // bare key and 26 when it only had to count. The INCLUDE is what lets it do both at once.
+        // creation date and sums each piece's has — (milyem + işçilik) × net gram — so it includes every
+        // column that figure reads, Workmanship among them. Measured on the test database: the intake
+        // aggregation cost 286 logical reads (a full clustered scan) with a bare key and 26 when it only
+        // had to count. The INCLUDE is what lets it do both at once.
         // Unfiltered, unlike the SoldAt index: every product has a Created, so there is no subset to
         // narrow to.
         builder
@@ -130,6 +131,7 @@ public sealed class ProductConfiguration : IEntityTypeConfiguration<Product>
                 p.MetalType,
                 p.Purity,
                 p.NetWeight,
+                p.Workmanship,
             });
 
         builder.HasIndex(p => p.Created);

@@ -31,6 +31,7 @@ import { SettlementPipe } from '@shared/money';
 import { AppDialog, Explain } from '@shared/ui';
 import {
   defaultPurity,
+  kindLabelKey,
   needsCoin,
   ValuableNamer,
   valuableRefOf,
@@ -47,7 +48,6 @@ import { Skeleton } from 'primeng/skeleton';
 import {
   allowsInstalments,
   cardSettlement,
-  kindLabelKey,
   lineTotalOf,
   monthlyInstalmentOf,
   settlesAtABank,

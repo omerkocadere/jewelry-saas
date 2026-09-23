@@ -12,9 +12,8 @@ const t = ((key: string) => key) as TranslateFn;
 const row = (
   id: number,
   label: string,
-  saleCount: number,
   profits: ProfitRankRowDto['profits'],
-): ProfitRankRowDto => ({ id, label, saleCount, profits });
+): ProfitRankRowDto => ({ id, label, profits });
 
 describe('earningTiles', () => {
   it('draws one tile per unit, the two metals first', () => {
@@ -54,12 +53,12 @@ describe('unitName', () => {
 });
 
 describe('rankByUnit', () => {
-  const ayse = row(1, 'Ayşe', 2, [
+  const ayse = row(1, 'Ayşe', [
     { unit: 'PureGoldGram', amount: 0.054, documentCount: 1 },
     { unit: 'EUR', amount: 100, documentCount: 1 },
   ]);
-  const mehmet = row(2, 'Mehmet', 5, [{ unit: 'PureGoldGram', amount: 0.398, documentCount: 3 }]);
-  const zeynep = row(3, 'Zeynep', 1, [{ unit: 'PureSilverGram', amount: 5, documentCount: 1 }]);
+  const mehmet = row(2, 'Mehmet', [{ unit: 'PureGoldGram', amount: 0.398, documentCount: 3 }]);
+  const zeynep = row(3, 'Zeynep', [{ unit: 'PureSilverGram', amount: 5, documentCount: 1 }]);
 
   it('ranks by what each earned in the unit asked about, most first', () => {
     const ranked = rankByUnit([ayse, mehmet, zeynep], 'PureGoldGram');
@@ -77,8 +76,8 @@ describe('rankByUnit', () => {
 
   it('puts the one with more fişler in that unit first among equal earners', () => {
     // Quiet wrote more fişler in all, but Busy earned its lira on more of them.
-    const quiet = row(4, 'Quiet', 9, [{ unit: 'TRY', amount: 50, documentCount: 1 }]);
-    const busy = row(5, 'Busy', 2, [{ unit: 'TRY', amount: 50, documentCount: 2 }]);
+    const quiet = row(4, 'Quiet', [{ unit: 'TRY', amount: 50, documentCount: 1 }]);
+    const busy = row(5, 'Busy', [{ unit: 'TRY', amount: 50, documentCount: 2 }]);
 
     expect(rankByUnit([quiet, busy], 'TRY').map((r) => r.row.label)).toEqual(['Busy', 'Quiet']);
   });

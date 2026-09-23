@@ -2,11 +2,11 @@ import { PercentPipe } from '@angular/common';
 import { Component, computed, input } from '@angular/core';
 import type { AssetsDto } from '@core/api/models';
 import { injectT } from '@core/i18n';
-import { FineGramPipe } from '@shared/money';
+import { FineGramPipe, FinePipe, fineUnitKey } from '@shared/money';
 import { Explain } from '@shared/ui';
 import { Card } from 'primeng/card';
 import { MeterGroup } from 'primeng/metergroup';
-import { REGISTER_METER_COLOR, registerUnitKey } from '../register-figures';
+import { REGISTER_METER_COLOR } from '../register-figures';
 
 /** The shelves' part of the bar — the same gold every row bar on the screen is drawn in. */
 const SHELF_GOLD = REGISTER_METER_COLOR.Gold;
@@ -36,13 +36,13 @@ const SPLIT_METER_TOKENS = { meters: { size: '0.5rem' } };
  */
 @Component({
   selector: 'app-metal-summary',
-  imports: [Card, Explain, FineGramPipe, MeterGroup, PercentPipe],
+  imports: [Card, Explain, FineGramPipe, FinePipe, MeterGroup, PercentPipe],
   templateUrl: './metal-summary.html',
 })
 export class MetalSummary {
   protected readonly t = injectT();
-  protected readonly goldUnitKey = registerUnitKey('Gold');
-  protected readonly silverUnitKey = registerUnitKey('Silver');
+  /** The headline's unit, drawn apart from its figure in a lighter weight — the only split one. */
+  protected readonly goldUnitKey = fineUnitKey('PureGoldGram');
   protected readonly meterTokens = SPLIT_METER_TOKENS;
 
   readonly assets = input.required<AssetsDto>();

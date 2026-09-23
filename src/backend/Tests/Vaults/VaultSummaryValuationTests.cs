@@ -51,7 +51,7 @@ public class VaultSummaryValuationTests
     private static readonly ValuableRef SilverBar = ValuableRef.SilverBar(Karat.Silver999);
 
     private static VaultSummaryDto Summary(params (ValuableRef Asset, decimal Quantity)[] held) =>
-        VaultSummaryMapper.Map(Vault.OpenDrawer("Çekmece 1", storeId: 1), held, Board, lastMovementAt: null);
+        VaultSummaryMapper.Map(Vault.OpenDrawer("Çekmece 1", storeId: 1), held, Board);
 
     private static VaultHoldingDto Row(VaultSummaryDto summary, ValuableRef asset) =>
         Assert.Single(summary.Holdings, h => h.Asset.AssetKey == asset.AssetKey);
@@ -200,8 +200,7 @@ public class VaultSummaryValuationTests
         var summary = VaultSummaryMapper.Map(
             Vault.OpenDrawer("Çekmece 1", storeId: 1),
             [(Lira, 2_000m)],
-            ownBoard,
-            lastMovementAt: null
+            ownBoard
         );
 
         Assert.Equal(
@@ -258,13 +257,11 @@ public class VaultSummaryValuationTests
     [Fact]
     public void TheDrawersOwnFields_AreCarriedThrough()
     {
-        var at = ReadAt.AddHours(-1);
-        var summary = VaultSummaryMapper.Map(Vault.OpenDrawer("Çekmece 1", storeId: 4, code: "C1"), [], Board, at);
+        var summary = VaultSummaryMapper.Map(Vault.OpenDrawer("Çekmece 1", storeId: 4, code: "C1"), [], Board);
 
         Assert.Equal("Çekmece 1", summary.Name);
         Assert.Equal("C1", summary.Code);
         Assert.Equal(4, summary.StoreId);
         Assert.Equal(VaultKind.Drawer, summary.Kind);
-        Assert.Equal(at, summary.LastMovementAt);
     }
 }

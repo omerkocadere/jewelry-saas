@@ -1,12 +1,13 @@
 import { Component, computed, inject, input, LOCALE_ID } from '@angular/core';
 import type { ShelfAssetRowDto, ShelfAssetsDto } from '@core/api/models';
 import { injectT } from '@core/i18n';
-import { FineGramPipe, formatGrams, SettlementPipe } from '@shared/money';
+import { formatGrams, SettlementPipe } from '@shared/money';
 import { EmptyState, Explain } from '@shared/ui';
 import { getKaratLabel } from '@shared/utils/product-helpers';
 import { Card } from 'primeng/card';
 import { HoldingRow, type Holding } from '../holding-row/holding-row';
-import { registerFigure, registersHeld, withShares } from '../register-figures';
+import { registerFigure, withShares } from '../register-figures';
+import { RegisterHeading } from '../register-heading/register-heading';
 
 /**
  * What the shelves hold: metal by hallmark, and the stock that is not metal at all.
@@ -33,7 +34,7 @@ import { registerFigure, registersHeld, withShares } from '../register-figures';
  */
 @Component({
   selector: 'app-shelf-assets',
-  imports: [Card, EmptyState, Explain, FineGramPipe, HoldingRow, SettlementPipe],
+  imports: [Card, EmptyState, Explain, HoldingRow, RegisterHeading, SettlementPipe],
   templateUrl: './shelf-assets.html',
 })
 export class ShelfAssets {
@@ -41,11 +42,6 @@ export class ShelfAssets {
   private readonly locale = inject(LOCALE_ID);
 
   readonly shelf = input.required<ShelfAssetsDto>();
-
-  /** The has the case adds up to, one line per register it holds. */
-  protected readonly registers = computed(() =>
-    registersHeld(this.shelf().fineCostGoldGrams, this.shelf().fineCostSilverGrams),
-  );
 
   protected readonly holdings = computed(() => {
     const shelf = this.shelf();
@@ -68,9 +64,9 @@ export class ShelfAssets {
   );
 
   private toHolding(row: ShelfAssetRowDto): Omit<Holding, 'share'> {
-    // Read off the row's declared metal rather than off whichever figure is non-zero: a hallmark whose
-    // every piece is missing a field holds real pieces and a has of nought, and that nought is honest.
-    const has = row.metal === 'Gold' ? row.fineCostGoldGrams : row.fineCostSilverGrams;
+    // A hallmark whose every piece is missing a field holds real pieces and a has of nought, and that
+    // nought is honest; only a withheld figure is null.
+    const has = row.fineCostGrams;
     const pieces = this.t('assets.pieces', { count: row.productCount });
     const grams = `${formatGrams(row.netWeightGrams, this.locale)} ${this.t('common.gramUnit')}`;
 

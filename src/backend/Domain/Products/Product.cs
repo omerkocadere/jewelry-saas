@@ -235,7 +235,7 @@ public class Product : FullAuditableEntity<int>, ITenantEntity
         SoldAt = soldAt;
         SoldByUserId = sellerId;
         SoldByUserFullName = sellerFullName;
-        SoldFineValue = ProductCost.PureGoldOf(this) ?? ProductCost.PureSilverOf(this);
+        SoldFineValue = ProductCost.FineOf(this)?.Grams;
     }
 
     /// <summary>

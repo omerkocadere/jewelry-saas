@@ -29,7 +29,7 @@ namespace KuyumSmart.Application.Valuables.Common;
 /// two copies of the scoping rule — and the copy is how the rule came to be wrong in both. Scoped, so
 /// a fiş that quotes a line and then values the document reads each table once.</para>
 /// </remarks>
-public sealed class TenantRateSheet(IApplicationDbContext context, ICurrentUser currentUser, TimeProvider timeProvider)
+internal sealed class TenantRateSheet(IApplicationDbContext context, ICurrentUser currentUser, TimeProvider timeProvider)
 {
     private Dictionary<Karat, TenantScrapRate>? _scrap;
     private Dictionary<Karat, TenantBarRate>? _bars;
@@ -41,33 +41,18 @@ public sealed class TenantRateSheet(IApplicationDbContext context, ICurrentUser 
     /// back through <see cref="ValuationRates"/> to the hallmark itself, never to zero.
     /// </summary>
     public async Task<IReadOnlyDictionary<Karat, TenantScrapRate>> ScrapAsync(CancellationToken cancellationToken) =>
-        _scrap ??= currentUser.TenantId is { } tenantId
-            ? await context
-                .TenantScrapRates.AsNoTracking()
-                .Where(rate => rate.TenantId == tenantId)
-                .ToDictionaryAsync(rate => rate.Purity, cancellationToken)
-            : [];
+        _scrap ??= await LoadAsync(context.TenantScrapRates, rate => rate.Purity, cancellationToken);
 
     /// <summary>
     /// The tenant's bullion rows by hallmark. A hallmark with no row is simply absent — callers fall
     /// back through <see cref="ValuationRates.BarPureFineness"/> to the hallmark itself.
     /// </summary>
     public async Task<IReadOnlyDictionary<Karat, TenantBarRate>> BarsAsync(CancellationToken cancellationToken) =>
-        _bars ??= currentUser.TenantId is { } tenantId
-            ? await context
-                .TenantBarRates.AsNoTracking()
-                .Where(rate => rate.TenantId == tenantId)
-                .ToDictionaryAsync(rate => rate.Purity, cancellationToken)
-            : [];
+        _bars ??= await LoadAsync(context.TenantBarRates, rate => rate.Purity, cancellationToken);
 
     /// <summary>The tenant's coin rows by coin id. A coin with no row is simply absent.</summary>
     public async Task<IReadOnlyDictionary<int, TenantCoinRate>> CoinsAsync(CancellationToken cancellationToken) =>
-        _coins ??= currentUser.TenantId is { } tenantId
-            ? await context
-                .TenantCoinRates.AsNoTracking()
-                .Where(rate => rate.TenantId == tenantId)
-                .ToDictionaryAsync(rate => rate.GoldCoinId, cancellationToken)
-            : [];
+        _coins ??= await LoadAsync(context.TenantCoinRates, rate => rate.GoldCoinId, cancellationToken);
 
     /// <summary>
     /// The tenant's own has fiyatları for today, by metal and currency. A pair with no figure for today
@@ -82,11 +67,25 @@ public sealed class TenantRateSheet(IApplicationDbContext context, ICurrentUser 
     public async Task<
         IReadOnlyDictionary<(FineMetal Metal, DisplayCurrency Currency), TenantFineRate>
     > FineRatesAsync(CancellationToken cancellationToken) =>
-        _fine ??= currentUser.TenantId is { } tenantId
-            ? await context
-                .TenantFineRates.AsNoTracking()
-                // Today's figure only: yesterday's row is read as no row — see TenantFineRate.Day.
-                .Where(rate => rate.TenantId == tenantId && rate.Day == timeProvider.GetShopToday())
-                .ToDictionaryAsync(rate => (rate.Metal, rate.Currency), cancellationToken)
+        _fine ??= await LoadAsync(
+            // Today's figure only: yesterday's row is read as no row — see TenantFineRate.Day.
+            context.TenantFineRates.Where(rate => rate.Day == timeProvider.GetShopToday()),
+            rate => (rate.Metal, rate.Currency),
+            cancellationToken
+        );
+
+    /// <summary>
+    /// This tenant's rows of <paramref name="rows"/>, keyed — or none at all for a request with no tenant
+    /// of its own. The class remarks say why the predicate is written out; this is the one place it is.
+    /// </summary>
+    private async Task<Dictionary<TKey, TRate>> LoadAsync<TRate, TKey>(
+        IQueryable<TRate> rows,
+        Func<TRate, TKey> keyOf,
+        CancellationToken cancellationToken
+    )
+        where TRate : class, ITenantEntity
+        where TKey : notnull =>
+        currentUser.TenantId is { } tenantId
+            ? await rows.AsNoTracking().Where(rate => rate.TenantId == tenantId).ToDictionaryAsync(keyOf, cancellationToken)
             : [];
 }

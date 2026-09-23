@@ -18,12 +18,10 @@ namespace KuyumSmart.Tests.Reports;
 /// so about the ones nothing could value.
 /// </summary>
 /// <remarks>
-/// <para><b>Against a real server, because the figure is a coalesce over a grouped left join.</b> The
-/// report reads <c>Product.SoldFineValue</c> first and <c>SaleDocumentItem.FineValue</c> through
-/// <c>DocumentSeal.PerProduct</c> second — a subquery that has to keep a sale with no seal, drop a
-/// cancelled document's leg, and never double a sale by matching twice or by adding the two seals
-/// together. None of that is visible client-side, and <c>SalesProjectionTests</c> only reads the SQL
-/// rather than running it.</para>
+/// <para><b>Against a real server, because the figure is a seal read in SQL.</b> The report reads
+/// <c>Product.SoldFineValue</c> — which has to keep a sale with no seal, never count a cancelled
+/// document's leg, and never double a sale the fiş also recorded. None of that is visible client-side,
+/// and <c>SalesProjectionTests</c> only reads the SQL rather than running it.</para>
 ///
 /// <para><b>The fixture is built so that reading the card instead would fail.</b> The ring's card now
 /// says 2,170 g and its sale sealed 1,714: somebody edited the işçilik afterwards, which is exactly
@@ -203,8 +201,8 @@ public class SalesReportQueryTests(SqlServerFixture fixture)
                     "2026-00001",
                     SaleKind.Gold,
                     [
-                        SaleDocumentItem.ForProduct(ring, 12_000m, 1.170m, new LegValuation(RingSealed)),
-                        SaleDocumentItem.ForProduct(bracelet, 80_000m, 9.160m, new LegValuation(BraceletSealed)),
+                        SaleDocumentItem.ForProduct(ring, 12_000m, 1.170m, RingSealed),
+                        SaleDocumentItem.ForProduct(bracelet, 80_000m, 9.160m, BraceletSealed),
                     ]
                 ),
                 Fis(
@@ -212,7 +210,7 @@ public class SalesReportQueryTests(SqlServerFixture fixture)
                     vault.Id,
                     "2026-00002",
                     SaleKind.Silver,
-                    [SaleDocumentItem.ForProduct(chain, 3_000m, 0m, new LegValuation(ChainSealed))]
+                    [SaleDocumentItem.ForProduct(chain, 3_000m, 0m, ChainSealed)]
                 )
             );
 
@@ -222,7 +220,7 @@ public class SalesReportQueryTests(SqlServerFixture fixture)
                 vault.Id,
                 "2026-00003",
                 SaleKind.Gold,
-                [SaleDocumentItem.ForProduct(rerung, 11_000m, 1.170m, new LegValuation(RingSealed))]
+                [SaleDocumentItem.ForProduct(rerung, 11_000m, 1.170m, RingSealed)]
             );
             cancelled.Cancel(SoldOn, null, "Ayşe");
             db.SaleDocuments.Add(cancelled);

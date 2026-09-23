@@ -172,8 +172,7 @@ public sealed record VaultSummaryDto(
     bool IsTotalPureGoldComplete,
     decimal TotalPureSilver,
     bool IsTotalPureSilverComplete,
-    IReadOnlyList<PureGoldRateQuoteDto> Rates,
-    DateTimeOffset? LastMovementAt
+    IReadOnlyList<PureGoldRateQuoteDto> Rates
 );
 
 /// <summary>A user assigned to a drawer.</summary>

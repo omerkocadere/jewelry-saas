@@ -4,17 +4,27 @@ using KuyumSmart.Domain.Valuables;
 
 namespace KuyumSmart.Application.ValuationSettings.Common;
 
-/// <summary>The shop's three milyem figures for scrap at one gold karat.</summary>
+/// <summary>
+/// The shop's three milyem figures for one hallmark — a scrap karat per gram, or a bar per gram.
+/// </summary>
 /// <param name="BuyFineness">
-/// What the shop pays on. A jeweler takes 22K in at around 890‰ rather than its 916‰ hallmark, and
-/// that gap is the margin on metal.
+/// Alış milyemi — what the shop pays on. A jeweler takes 22K hurda in at around 890‰ rather than its
+/// 916‰ hallmark, and that gap is the margin on metal. The buying price of a gram is this × the live has
+/// rate.
 /// </param>
+/// <param name="SellFineness">Satış milyemi, the same way round.</param>
 /// <param name="PureFineness">
 /// What the shop <i>counts</i> a gram as — its hasa dönüşüm çarpanı. A fiş earns the has difference
-/// between what crossed the counter each way, so this figure decides the profit while the two above only
-/// decide the money. Buying under it books the margin the moment the chain arrives.
+/// between what crossed the counter each way, so this figure decides the profit and the drawer's has
+/// total while the two above only decide the money.
 /// </param>
-public sealed record ScrapRateDto(
+/// <remarks>
+/// <b>A scrap figure stops at 1; a bar's may exceed it.</b> Hurda goes to a refinery that pays for the
+/// gold in it and not a milyem more, while a stamped gram altın changes hands above its metal content
+/// because the market pays for a certified, resaleable bar — so a shop that sells one at its 995
+/// hallmark gives that premium away.
+/// </remarks>
+public sealed record FinenessRateDto(
     Karat Purity,
     decimal BuyFineness,
     decimal SellFineness,
@@ -44,20 +54,6 @@ public sealed record CoinRateDto(
     decimal BuyPureGoldGrams,
     decimal SellPureGoldGrams
 );
-
-/// <summary>The shop's three figures for bullion at one hallmark — the same three a scrap karat has.</summary>
-/// <param name="BuyFineness">Alış milyemi. The buying price of a gram of bar is this × the live has rate.</param>
-/// <param name="SellFineness">Satış milyemi, the same way round.</param>
-/// <param name="PureFineness">
-/// Hasa dönüşüm çarpanı — what the shop counts a gram of bar as. Decides a fiş's profit and the drawer's
-/// has total, and takes no part in the price.
-/// </param>
-/// <remarks>
-/// <b>All three may exceed 1, unlike a scrap milyem.</b> A stamped gram altın changes hands above its
-/// metal content because the market pays for a certified, resaleable bar, so a shop that sells one at its
-/// 995 hallmark gives that premium away.
-/// </remarks>
-public sealed record BarRateDto(Karat Purity, decimal BuyFineness, decimal SellFineness, decimal PureFineness);
 
 /// <summary>
 /// The shop's own has fiyatı for one register and money, beside the feed's own figure for it.
@@ -119,8 +115,8 @@ public sealed record FineRateInput(FineMetal Metal, DisplayCurrency Currency, de
 /// so they load and save together.</para>
 /// </remarks>
 public sealed record ValuationSettingsDto(
-    IReadOnlyList<ScrapRateDto> ScrapRates,
+    IReadOnlyList<FinenessRateDto> ScrapRates,
     IReadOnlyList<CoinRateDto> CoinRates,
-    IReadOnlyList<BarRateDto> BarRates,
+    IReadOnlyList<FinenessRateDto> BarRates,
     IReadOnlyList<ShopFineRateDto> FineRates
 );

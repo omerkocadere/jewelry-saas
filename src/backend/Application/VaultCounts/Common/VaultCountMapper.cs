@@ -22,12 +22,7 @@ internal static class VaultCountMapper
         if (counts.Count == 0)
             return [];
 
-        var vaultIds = counts.Select(c => c.VaultId).Distinct().ToList();
-        var vaultNames = await context
-            .Vaults.AsNoTracking()
-            .OfAnyKind()
-            .Where(v => vaultIds.Contains(v.Id))
-            .ToDictionaryAsync(v => v.Id, v => v.Name, cancellationToken);
+        var vaultNames = await context.VaultNamesAsync(counts.Select(c => (int?)c.VaultId), cancellationToken);
 
         // Resolved separately, with the soft-delete filter lifted: a sheet opened by someone who has
         // since left must still say who opened it.
@@ -64,7 +59,8 @@ internal static class VaultCountMapper
                         ValuableRefDto.From(l.Asset),
                         l.ExpectedQuantity,
                         l.CountedQuantity,
-                        l.Difference
+                        l.Difference,
+                        l.HeldAtClose
                     )),
             ]
         );

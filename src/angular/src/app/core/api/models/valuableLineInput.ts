@@ -9,7 +9,7 @@ import type { Karat } from './karat';
 import type { SettlementUnit } from './settlementUnit';
 import type { ValuableKind } from './valuableKind';
 
-export interface VaultTransferLine {
+export interface ValuableLineInput {
   kind: ValuableKind;
   currency: null | SettlementUnit;
   purity: null | Karat;

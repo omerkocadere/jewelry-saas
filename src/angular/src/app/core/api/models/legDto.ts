@@ -20,8 +20,6 @@ export interface LegDto {
   direction: LegDirection;
   asset: null | ValuableRefDto;
   /** @nullable */
-  productId: number | null;
-  /** @nullable */
   productCode: string | null;
   /** @nullable */
   productName: string | null;
@@ -49,7 +47,6 @@ export interface LegDto {
   vaultId: number | null;
   /** @nullable */
   vaultName: string | null;
-  isReversal: boolean;
   /** @nullable */
   actorFullName: string | null;
   /** @nullable */

@@ -49,6 +49,18 @@ public sealed class VaultCountLine : BaseAuditableEntity<int>, ITenantEntity
     /// </remarks>
     public decimal? Difference { get; private set; }
 
+    /// <summary>
+    /// What the drawer held when the sheet closed: counted less the difference. <c>null</c> wherever
+    /// either is.
+    /// </summary>
+    /// <remarks>
+    /// Named here rather than rebuilt by each reader, because it is <i>not</i> the frozen
+    /// <see cref="ExpectedQuantity"/> — a sale can land while the sheet is open — and a screen that
+    /// reached for the expectation instead would print three numbers that do not add up. Derived, so
+    /// never stored.
+    /// </remarks>
+    public decimal? HeldAtClose => CountedQuantity - Difference;
+
     private VaultCountLine() { }
 
     public static VaultCountLine Open(ValuableRef asset, decimal expectedQuantity)

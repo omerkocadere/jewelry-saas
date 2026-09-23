@@ -22,7 +22,6 @@ import { NavigationStore, SessionStore } from '@core/state';
 import { InfiniteScroll, TableState, TableStateDirective } from '@core/ui';
 import { valueOr } from '@core/utils/resource-value';
 import { SIGNAL_FORM } from '@shared/forms';
-import { EarningPipe, SettlementPipe, signToneClass } from '@shared/money';
 import {
   EmptyState,
   Explain,
@@ -33,16 +32,17 @@ import {
   PageHeader,
   ProfitAmounts,
 } from '@shared/ui';
+import { LegNotes } from '@shared/legs/leg-notes';
 import { formatDay } from '@shared/utils/date-range';
 import { toKaratQueryValue } from '@shared/utils/product-helpers';
-import { ValuableNamer } from '@shared/valuables/valuable';
+import { GoldCoinCatalog, ValuableNamer } from '@shared/valuables/valuable';
 import { Card } from 'primeng/card';
 import { DatePicker } from 'primeng/datepicker';
 import { FloatLabel } from 'primeng/floatlabel';
 import { Select } from 'primeng/select';
 import { TableModule } from 'primeng/table';
 import { Tag } from 'primeng/tag';
-import { groupByDay, toTransactionRows } from './transaction-rows';
+import { groupByDay, toTransactionRows, type TransactionRow } from './transaction-rows';
 
 /**
  * Every movement type, in the order the contract declares them.
@@ -99,7 +99,6 @@ const PAGE_SIZES: readonly number[] = [PAGE_SIZE, 25, 50];
     Card,
     DatePicker,
     DatePipe,
-    EarningPipe,
     EmptyState,
     Explain,
     FilterPanel,
@@ -107,13 +106,13 @@ const PAGE_SIZES: readonly number[] = [PAGE_SIZE, 25, 50];
     GuideDrawer,
     InfiniteScroll,
     InfiniteScrollFooter,
+    LegNotes,
     LoadError,
     NgTemplateOutlet,
     PageHeader,
     ProfitAmounts,
     RouterLink,
     Select,
-    SettlementPipe,
     SIGNAL_FORM,
     TableModule,
     TableStateDirective,
@@ -125,6 +124,7 @@ const PAGE_SIZES: readonly number[] = [PAGE_SIZE, 25, 50];
 export class VaultMovements {
   private readonly api = inject(VaultsService);
   private readonly namer = inject(ValuableNamer);
+  private readonly catalog = inject(GoldCoinCatalog);
   private readonly locale = inject(LOCALE_ID);
   private readonly session = inject(SessionStore);
   protected readonly nav = inject(NavigationStore);
@@ -132,9 +132,6 @@ export class VaultMovements {
   protected readonly t = injectT();
   // A copy: the paginator's input is typed as a mutable array, and it never writes to it.
   protected readonly pageSizes = [...PAGE_SIZES];
-
-  /** A fixed-cost piece's profit is a verdict, so it is the one figure on a leg that carries a colour. */
-  protected readonly signTone = signToneClass;
 
   /** From the route. `numberAttribute` because a route param arrives as a string. */
   readonly id = input.required({ transform: numberAttribute });
@@ -300,23 +297,38 @@ export class VaultMovements {
   ]);
 
   /**
+   * The rows already drawn, per transaction — kept across "load more" (see `toTransactionRows`).
+   *
+   * <p>A fresh map whenever something a row is drawn from changes besides the transaction itself: the
+   * drawer, which decides every leg's place, and the coin catalog, which names every coin. The locale
+   * and the language are fixed for the tab (switching reloads), and what the reader may see arrives in
+   * each transaction's own payload.</p>
+   */
+  private readonly drawn = computed(() => {
+    this.id();
+    this.catalog.byId();
+
+    return new WeakMap<VaultTransactionDto, TransactionRow>();
+  });
+
+  /**
    * The page as the screen draws it — every decision already made. See `transaction-rows.ts`.
    *
    * <p>A `computed` over the page (or, on a phone, everything scrolled so far) rather than methods
    * the template calls per leg: those would re-run on every change-detection pass and could not be
-   * tested without rendering the screen.</p>
+   * tested without rendering the screen. Only a transaction not drawn before is drawn — a phone that
+   * has scrolled ten pages draws the eleventh, not all eleven.</p>
    */
   protected readonly transactions = computed(() =>
-    toTransactionRows(this.movements.visibleItems(), {
-      vaultId: this.id(),
-      locale: this.locale,
-      namer: this.namer,
-      t: this.t,
-    }),
+    toTransactionRows(
+      this.movements.visibleItems(),
+      { vaultId: this.id(), locale: this.locale, namer: this.namer, t: this.t },
+      this.drawn(),
+    ),
   );
 
   /** The same blocks cut into days — the phone's headings. See `groupByDay`. */
-  protected readonly days = computed(() => groupByDay(this.transactions(), this.locale));
+  protected readonly days = computed(() => groupByDay(this.transactions()));
 
   constructor() {
     // Accumulating on a phone, paged on a desk — the same split every other list in the app makes.

@@ -1,3 +1,4 @@
+using KuyumSmart.Application.Valuables.Common;
 using KuyumSmart.Application.Common.Interfaces;
 using KuyumSmart.Application.Common.Interfaces.Authentication;
 using KuyumSmart.Application.Sales.Common;
@@ -97,7 +98,7 @@ public class RecordVaultMovementTests(SqlServerFixture fixture)
                     VaultMovementType.OpeningBalance,
                     Cash(SettlementUnit.TRY, 1_000m),
                     Cash(SettlementUnit.USD, 100m),
-                    new VaultMovementLine(ValuableKind.ScrapGold, null, Karat.Karat22, null, 12.50m)
+                    new ValuableLineInput(ValuableKind.ScrapGold, null, Karat.Karat22, null, 12.50m)
                 );
 
                 Assert.True(result.IsSuccess);
@@ -174,7 +175,7 @@ public class RecordVaultMovementTests(SqlServerFixture fixture)
         }
     }
 
-    private static VaultMovementLine Cash(SettlementUnit currency, decimal quantity) =>
+    private static ValuableLineInput Cash(SettlementUnit currency, decimal quantity) =>
         new(ValuableKind.Cash, currency, Purity: null, GoldCoinId: null, quantity);
 
     private static Task<Result<int>> RecordAsync(
@@ -182,7 +183,7 @@ public class RecordVaultMovementTests(SqlServerFixture fixture)
         ICurrentUser user,
         int vaultId,
         VaultMovementType type,
-        params VaultMovementLine[] lines
+        params ValuableLineInput[] lines
     ) =>
         new RecordVaultMovementCommandHandler(
             db,

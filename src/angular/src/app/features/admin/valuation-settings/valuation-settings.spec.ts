@@ -4,10 +4,9 @@ import type { FieldTree } from '@angular/forms/signals';
 import { provideRouter } from '@angular/router';
 import { ExchangeRatesService } from '@core/api/exchange-rates/exchange-rates.service';
 import type {
-  BarRateDto,
   CoinRateDto,
   SaveValuationSettingsCommand,
-  ScrapRateDto,
+  FinenessRateDto,
   ShopFineRateDto,
 } from '@core/api/models';
 import { ValuationSettingsService } from '@core/api/valuation-settings/valuation-settings.service';
@@ -19,7 +18,7 @@ import { describe, expect, it, vi, type Mock } from 'vitest';
 import { ValuationSettings } from './valuation-settings';
 
 /** The two rows these cases need — 22K is the one a shop argues about, 14K the one it forgets. */
-const SAVED: ScrapRateDto[] = [
+const SAVED: FinenessRateDto[] = [
   { purity: '14K', buyFineness: 0.585, sellFineness: 0.585, pureFineness: 0.585 },
   { purity: '22K', buyFineness: 0.89, sellFineness: 0.93, pureFineness: 0.916 },
 ];
@@ -39,7 +38,7 @@ const COINS: CoinRateDto[] = [
 const HAS_GRAM_RATE = 7000;
 
 /** One bar hallmark at its stamp, which is what an unconfigured shop is handed. */
-const BARS: BarRateDto[] = [
+const BARS: FinenessRateDto[] = [
   { purity: '24K', buyFineness: 0.995, sellFineness: 0.995, pureFineness: 0.995 },
 ];
 

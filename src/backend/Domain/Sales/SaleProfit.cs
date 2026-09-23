@@ -63,7 +63,7 @@ public static class SaleProfitMath
     /// exact and a fourth rounding here could only move it.
     /// </remarks>
     public static decimal? Profit(IEnumerable<decimal?> incoming, IEnumerable<decimal?> outgoing) =>
-        Total(incoming) is { } arrived && Total(outgoing) is { } left ? arrived - left : null;
+        incoming.SumOrNull() is { } arrived && outgoing.SumOrNull() is { } left ? arrived - left : null;
 
     /// <summary>
     /// What a fixed-cost fiş earned, one row per currency its pieces were costed in.
@@ -93,22 +93,6 @@ public static class SaleProfitMath
         }
 
         return [.. byUnit.OrderBy(row => row.Key).Select(row => new SaleProfitAmount(row.Key, row.Value))];
-    }
-
-    /// <summary>The sum, or <c>null</c> the moment one leg cannot say what it was worth.</summary>
-    private static decimal? Total(IEnumerable<decimal?> legs)
-    {
-        var total = 0m;
-
-        foreach (var leg in legs)
-        {
-            if (leg is not { } fine)
-                return null;
-
-            total += fine;
-        }
-
-        return total;
     }
 }
 

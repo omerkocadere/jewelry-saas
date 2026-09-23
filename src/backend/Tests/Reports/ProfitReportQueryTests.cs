@@ -184,7 +184,7 @@ public class ProfitReportQueryTests(SqlServerFixture fixture)
                 settlement.Board.RateFor(FineMetal.Gold, DisplayCurrency.TRY)?.Price,
                 settlement.Board.RateFor(FineMetal.Gold, DisplayCurrency.TRY)?.Source,
                 kind == SaleKind.Silver ? settlement.RateIn(DisplayCurrency.TRY)?.Price : null,
-                settlement.OfResidual(SettlementUnit.TRY, 0m).Fine
+                settlement.OfResidual(SettlementUnit.TRY, 0m)
             ),
             new SaleDocumentContext(new DateTimeOffset(day.ToDateTime(new TimeOnly(10, 0)), TimeSpan.Zero), null, seller)
         );
@@ -308,20 +308,18 @@ public class ProfitReportQueryTests(SqlServerFixture fixture)
     /// </summary>
     /// <remarks>
     /// The failure this pins is the tempting single query — documents joined to their profit rows and
-    /// counted — which would call Monday three fişler and Ayşe three sales.
+    /// counted — which would call the period six fişler.
     /// </remarks>
     [RequiresDockerFact]
     public async Task AFisEarningInTwoCurrencies_CountsOnce_AndFeedsBothSums()
     {
         var report = await ReportAsync();
 
-        var monday = report.Daily.Single(d => d.Day == Monday);
-        Assert.Equal(2, monday.DocumentCount);
-        Assert.Contains(new ProfitUnitTotalDto(SettlementUnit.TRY, 300.00m, 1), monday.Profits);
-        Assert.Contains(new ProfitUnitTotalDto(SettlementUnit.EUR, 100.00m, 1), monday.Profits);
+        Assert.Equal(5, report.Totals.DocumentCount);
+        Assert.Contains(new ProfitUnitTotalDto(SettlementUnit.TRY, 300.00m, 1), report.Totals.Profits);
+        Assert.Contains(new ProfitUnitTotalDto(SettlementUnit.EUR, 100.00m, 1), report.Totals.Profits);
 
         var ayse = report.BySeller.Single(s => s.Label == "Ayşe");
-        Assert.Equal(2, ayse.SaleCount);
         Assert.Equal(3, ayse.Profits.Count);
     }
 
@@ -345,38 +343,11 @@ public class ProfitReportQueryTests(SqlServerFixture fixture)
     }
 
     [RequiresDockerFact]
-    public async Task EachDay_CarriesItsOwnUnits()
+    public async Task EachSeller_CarriesTheirOwnUnits()
     {
         var report = await ReportAsync();
 
-        Assert.Equal(new[] { (Monday, 2), (Tuesday, 3) }, report.Daily.Select(d => (d.Day, d.DocumentCount)));
-
-        Assert.Equal(
-            new ProfitUnitTotalDto[]
-            {
-                new(SettlementUnit.TRY, 300.00m, 1),
-                new(SettlementUnit.EUR, 100.00m, 1),
-                new(SettlementUnit.PureGoldGram, 0.053m, 1),
-            },
-            report.Daily[0].Profits
-        );
-        Assert.Equal(
-            new ProfitUnitTotalDto[]
-            {
-                new(SettlementUnit.PureGoldGram, 0.020m, 1),
-                new(SettlementUnit.PureSilverGram, 5.000m, 1),
-            },
-            report.Daily[1].Profits
-        );
-    }
-
-    [RequiresDockerFact]
-    public async Task EachSeller_CarriesTheirOwnUnits_BusiestFirst()
-    {
-        var report = await ReportAsync();
-
-        Assert.Equal(new[] { "Mehmet", "Ayşe" }, report.BySeller.Select(s => s.Label));
-        Assert.Equal(new[] { 3, 2 }, report.BySeller.Select(s => s.SaleCount));
+        Assert.Equal(new[] { "Ayşe", "Mehmet" }, report.BySeller.Select(s => s.Label).Order());
 
         Assert.Equal(
             new ProfitUnitTotalDto[]
@@ -384,7 +355,7 @@ public class ProfitReportQueryTests(SqlServerFixture fixture)
                 new(SettlementUnit.PureGoldGram, 0.020m, 1),
                 new(SettlementUnit.PureSilverGram, 5.000m, 1),
             },
-            report.BySeller[0].Profits
+            report.BySeller.Single(s => s.Label == "Mehmet").Profits
         );
         Assert.Equal(
             new ProfitUnitTotalDto[]
@@ -393,7 +364,7 @@ public class ProfitReportQueryTests(SqlServerFixture fixture)
                 new(SettlementUnit.EUR, 100.00m, 1),
                 new(SettlementUnit.PureGoldGram, 0.053m, 1),
             },
-            report.BySeller[1].Profits
+            report.BySeller.Single(s => s.Label == "Ayşe").Profits
         );
     }
 
@@ -411,12 +382,10 @@ public class ProfitReportQueryTests(SqlServerFixture fixture)
         var report = await ReportAsync();
 
         var mehmet = report.BySeller.Single(s => s.Label == "Mehmet");
-        Assert.Equal(3, mehmet.SaleCount);
         Assert.Equal(1, mehmet.Profits.Single(p => p.Unit == SettlementUnit.PureGoldGram).DocumentCount);
         Assert.Equal(1, mehmet.Profits.Single(p => p.Unit == SettlementUnit.PureSilverGram).DocumentCount);
 
         Assert.Equal(2, report.Totals.Profits.Single(p => p.Unit == SettlementUnit.PureGoldGram).DocumentCount);
-        Assert.Equal(5, report.ByStore.Single().SaleCount);
     }
 
     [RequiresDockerFact]
@@ -425,7 +394,6 @@ public class ProfitReportQueryTests(SqlServerFixture fixture)
         var report = await ReportAsync();
 
         var store = Assert.Single(report.ByStore);
-        Assert.Equal(5, store.SaleCount);
         Assert.Equal(Everything, store.Profits);
     }
 }

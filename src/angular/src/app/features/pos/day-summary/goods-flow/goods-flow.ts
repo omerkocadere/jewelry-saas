@@ -6,12 +6,13 @@ import type {
   GoodsKind,
   GoodsRowDto,
   GoodsSideDto,
+  SettlementUnit,
 } from '@core/api/models';
 import { injectT, type TranslateFn } from '@core/i18n';
 import { SessionStore } from '@core/state';
-import { FinePipe, SettlementPipe } from '@shared/money';
+import { EarningPipe, FinePipe, fineUnitKey, isMetalUnit, SettlementPipe } from '@shared/money';
 import { EmptyState, Explain } from '@shared/ui';
-import { kindIcon, kindTone } from '@shared/valuables/valuable';
+import { kindIcon, kindLabelKey, kindTone } from '@shared/valuables/valuable';
 import { Card } from 'primeng/card';
 
 /**
@@ -42,9 +43,9 @@ function toRow(row: GoodsRowDto, t: TranslateFn) {
     key: `${row.kind}:${row.fineUnit ?? 'none'}`,
     icon: goodsIcon(row.kind),
     tone: goodsTone(row.kind),
-    // `sale.tenderKind.*` for the four substances rather than a second translation of them: the same
-    // metal must not be "Hurda Altın" on the POS and something else here.
-    label: t(row.kind === 'Product' ? 'daySummary.goodsProduct' : `sale.tenderKind.${row.kind}`),
+    // The counter's own word for the four substances rather than a second translation of them: the
+    // same metal must not be "Hurda Altın" on the POS and something else here.
+    label: t(row.kind === 'Product' ? 'daySummary.goodsProduct' : kindLabelKey(row.kind)),
     register:
       row.kind === 'Product' ? t(`daySummary.goodsRegister.${row.fineUnit ?? 'fixedCost'}`) : null,
     row,
@@ -81,7 +82,7 @@ function toSide(key: string, label: string, side: GoodsSideDto, t: TranslateFn) 
  */
 @Component({
   selector: 'app-goods-flow',
-  imports: [Card, EmptyState, Explain, FinePipe, RouterLink, SettlementPipe],
+  imports: [Card, EarningPipe, EmptyState, Explain, FinePipe, RouterLink, SettlementPipe],
   templateUrl: './goods-flow.html',
 })
 export class GoodsFlow {
@@ -133,4 +134,15 @@ export class GoodsFlow {
 
     return goods.sold.rows.length === 0 && goods.bought.rows.length === 0;
   });
+
+  /**
+   * "Has altın hesaplanmadı" — a register with an unvalued line, named the way every has figure on the
+   * card names its register. The server only ever totals has in a metal; anything else is named as it
+   * came rather than turned into a key the catalog does not hold.
+   */
+  protected fineUnknown(unit: SettlementUnit): string {
+    return this.t('daySummary.fineUnknown', {
+      unit: isMetalUnit(unit) ? this.t(fineUnitKey(unit)) : unit,
+    });
+  }
 }

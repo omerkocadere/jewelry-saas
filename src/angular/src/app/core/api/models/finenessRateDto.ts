@@ -7,7 +7,7 @@
  */
 import type { Karat } from './karat';
 
-export interface ScrapRateDto {
+export interface FinenessRateDto {
   purity: Karat;
   buyFineness: number;
   sellFineness: number;

@@ -166,45 +166,32 @@ internal sealed class GetTenantReportQueryHandler(IApplicationDbContext dbContex
                 g.Key.MetalType,
                 g.Key.Purity,
                 ProductCount = g.Count(),
-                FineGold = g.Sum(x => x.FineGold),
-                FineSilver = g.Sum(x => x.FineSilver),
-                GrossGold = g.Sum(x => x.GrossGold),
-                GrossSilver = g.Sum(x => x.GrossSilver),
+                // The group key already fixes the metal, so the other metal's column is null on every
+                // row of the group and the coalesce reads the one that is filled.
+                Fine = g.Sum(x => x.FineGold ?? x.FineSilver),
+                Gross = g.Sum(x => x.GrossGold ?? x.GrossSilver),
             })
             .ToListAsync(cancellationToken);
 
-        var goldPurityData = purityData.Where(g => g.MetalType == MetalType.Gold).ToList();
-        var silverPurityData = purityData.Where(g => g.MetalType == MetalType.Silver).ToList();
-
-        var goldPurityDistribution = goldPurityData
-            .Select(g => new PurityDistributionDto
-            {
-                Purity = (int)g.Purity!.Value,
-                ProductCount = g.ProductCount,
-                FineCostGrams = FineTotal.Of(g.FineGold),
-                GrossWeightGrams = g.GrossGold ?? 0m,
-            })
-            .OrderBy(p => p.Purity)
-            .ToList();
-
-        var silverPurityDistribution = silverPurityData
-            .Select(g => new PurityDistributionDto
-            {
-                Purity = (int)g.Purity!.Value,
-                ProductCount = g.ProductCount,
-                FineCostGrams = FineTotal.Of(g.FineSilver),
-                GrossWeightGrams = g.GrossSilver ?? 0m,
-            })
-            .OrderBy(p => p.Purity)
-            .ToList();
+        List<PurityDistributionDto> DistributionOf(MetalType metal) =>
+        [
+            .. purityData
+                .Where(g => g.MetalType == metal)
+                .Select(g => new PurityDistributionDto
+                {
+                    Purity = (int)g.Purity!.Value,
+                    ProductCount = g.ProductCount,
+                    FineCostGrams = FineTotal.Of(g.Fine),
+                    GrossWeightGrams = g.Gross ?? 0m,
+                })
+                .OrderBy(p => p.Purity),
+        ];
 
         // Rounded from the raw per-piece sums rather than from the rows above, so the headline carries
         // one rounding rather than one per purity level.
-        var totalFineCostGoldGrams = FineTotal.Of(goldPurityData.Sum(g => g.FineGold));
-        var totalFineCostSilverGrams = FineTotal.Of(silverPurityData.Sum(g => g.FineSilver));
+        decimal FineTotalOf(MetalType metal) => FineTotal.Of(purityData.Where(g => g.MetalType == metal).Sum(g => g.Fine));
 
-        var totalGrossGoldGrams = goldPurityData.Sum(g => g.GrossGold ?? 0m);
-        var totalGrossSilverGrams = silverPurityData.Sum(g => g.GrossSilver ?? 0m);
+        decimal GrossTotalOf(MetalType metal) => purityData.Where(g => g.MetalType == metal).Sum(g => g.Gross ?? 0m);
 
         // ============================================================
         // Category Distribution
@@ -459,14 +446,14 @@ internal sealed class GetTenantReportQueryHandler(IApplicationDbContext dbContex
             new TenantReportDto
             {
                 TotalProducts = totalProducts,
-                TotalFineCostGoldGrams = totalFineCostGoldGrams,
-                TotalFineCostSilverGrams = totalFineCostSilverGrams,
+                TotalFineCostGoldGrams = FineTotalOf(MetalType.Gold),
+                TotalFineCostSilverGrams = FineTotalOf(MetalType.Silver),
                 TotalFixedCostProducts = totalFixedCostProducts,
-                TotalGrossGoldGrams = totalGrossGoldGrams,
-                TotalGrossSilverGrams = totalGrossSilverGrams,
+                TotalGrossGoldGrams = GrossTotalOf(MetalType.Gold),
+                TotalGrossSilverGrams = GrossTotalOf(MetalType.Silver),
                 TotalIncompleteProducts = totalIncompleteProducts,
-                GoldPurityDistribution = goldPurityDistribution,
-                SilverPurityDistribution = silverPurityDistribution,
+                GoldPurityDistribution = DistributionOf(MetalType.Gold),
+                SilverPurityDistribution = DistributionOf(MetalType.Silver),
                 CategoryDistribution = categoryDistribution,
                 RecentSalesDays = recentSalesDays,
                 StoreDistribution = storeDistribution,

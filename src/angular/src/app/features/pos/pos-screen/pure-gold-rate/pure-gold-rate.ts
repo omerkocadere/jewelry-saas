@@ -10,9 +10,8 @@ import {
 } from '@angular/core';
 import { outputFromObservable, rxResource, toObservable } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
-import { ExchangeRatesService } from '@core/api/exchange-rates/exchange-rates.service';
-import type { DisplayCurrency, GetMetalGramRateParams, MetalGramRateDto } from '@core/api/models';
-import { SettlementUnit } from '@core/api/models';
+import type { CounterRateDto, DisplayCurrency, GetCounterRateParams } from '@core/api/models';
+import { ValuationsService } from '@core/api/valuations/valuations.service';
 import { injectT, LanguageManager } from '@core/i18n';
 import { formatRelativeTime, injectMinuteTick } from '@core/utils/relative-time';
 import { valueOr } from '@core/utils/resource-value';
@@ -27,16 +26,16 @@ import { InputNumber } from 'primeng/inputnumber';
 import { Message } from 'primeng/message';
 
 /**
- * Whether the transaction rate has to come from the counter's own hand rather than the feed.
+ * Whether the transaction rate has to come from the counter's own hand.
  *
- * <p>Every hall the feed cannot answer collapses to the same true/false. `dto === null` covers the
+ * <p>Every case nothing can answer collapses to the same true/false. `dto === null` covers the
  * request itself having no answer yet — loading, or failed outright; see `valueOr`, which reduces
  * both of those to `null` because `resource.value()` throws while errored. `dto.gramRate === null`
- * covers the feed responding but having nothing usable — silent for this currency, or one it has
- * never quoted at all. Only a non-null `gramRate` is the feed genuinely answering; every other case
- * is the human's turn to type it.</p>
+ * covers the server answering with nothing in force — no has fiyatı set by the shop for today, and
+ * the feed silent for this currency. Only a non-null `gramRate` is a rate the fiş would be sealed at;
+ * every other case is the human's turn to type it.</p>
  */
-export function needsEntry(dto: MetalGramRateDto | null): boolean {
+export function needsEntry(dto: CounterRateDto | null): boolean {
   return dto === null || dto.gramRate === null;
 }
 
@@ -67,10 +66,15 @@ export function isRateRefusal(code: string | undefined): boolean {
 }
 
 /**
- * The fiş's has altın rate: a quiet read-out while the gram-rate feed can answer, a required input
- * the instant it goes silent — and quiet again, never the alarm, for the moment in between where the
- * feed simply has not answered yet (first mount, or a currency switch still in flight). See
- * `needsInput`.
+ * The fiş's has altın rate: a quiet read-out while a rate is in force, a required input the instant
+ * none is — and quiet again, never the alarm, for the moment in between where the server simply has
+ * not answered yet (first mount, or a currency switch still in flight). See `needsInput`.
+ *
+ * <p><b>The rate the fiş will be sealed at, not the feed's.</b> It asks the counter-rate endpoint,
+ * which answers off the same board the completing handler seals from: the shop's own has fiyatı for
+ * today when there is one, the feed otherwise. Asking the feed alone read out one rate while the fiş
+ * was sealed at another, and asked the counter to type a rate in an outage the shop's own figure
+ * already covered — one the server would then ignore.</p>
  *
  * <p><b>The one place a person types a rate.</b> A fiş's profit is the has that came in less the has
  * that went out, and every money line on it is turned into has at this rate; with the feed down the
@@ -78,22 +82,22 @@ export function isRateRefusal(code: string | undefined): boolean {
  * waiting. Nothing else in the app asks for a rate — a drawer movement or a cari collection is not a
  * trade and has nothing to value — so this lives with its only consumer, the POS screen.</p>
  *
- * <p><b>The feed's own figure never leaves this component.</b> `enteredRate` carries what a person
- * typed and nothing else; the read-out draws `feedRate()` internally. The two used to be one model,
+ * <p><b>The rate in force never reaches the declaration.</b> `enteredRate` carries what a person
+ * typed and nothing else; the read-out draws `boardRate()` internally. The two used to be one model,
  * and that conflation is what let a healthy screen post the feed's own number back as a
  * <i>declaration</i>: with the server's freshness window lapsed but the client still holding what it
  * fetched on mount, the handler found no feed rate, fell back to the client's figure and stamped it
  * `Entered` — on a number nobody typed, with no input ever shown. The design refused exactly that
  * ("o zaman kimsenin yazmadığı bir rakam Entered diye kaydedilirdi"). Gating the send on the input
- * being visible would only have <i>checked</i> that bug; a model that cannot hold the feed's figure
+ * being visible would only have <i>checked</i> that bug; a model that cannot hold the board's figure
  * makes it unrepresentable.</p>
  *
  * <p><b>Two channels, two directions, on purpose.</b> `enteredRate` is a `model` because the POS keeps
  * the typed figure in a signal of its own — the one the complete command reads — and a two-way
- * binding is what keeps that copy the control's value. `satisfiedChange` is an output because the
- * parent must never write it: whether this control has what a write needs is derived from state only
- * this component can see, and a parent re-deriving it is how the feed's own figure once leaked back
- * out as a declaration.</p>
+ * binding is what keeps that copy the control's value. `rateInForceChange` is an output because the
+ * parent must never write it: which rate the fiş will be sealed at is derived from state only this
+ * component holds. The parent reads it to preview a residual in grams and to know the fiş can be
+ * sealed at all — never to declare it.</p>
  */
 @Component({
   selector: 'app-pure-gold-rate',
@@ -104,7 +108,7 @@ export function isRateRefusal(code: string | undefined): boolean {
   host: { class: 'flex flex-col gap-1' },
 })
 export class PureGoldRate {
-  private readonly exchangeRates = inject(ExchangeRatesService);
+  private readonly valuations = inject(ValuationsService);
   private readonly language = inject(LanguageManager);
   protected readonly locale = inject(LOCALE_ID);
   protected readonly t = injectT();
@@ -120,10 +124,10 @@ export class PureGoldRate {
 
   /**
    * The figure a person typed at this counter, and nothing else. `null` whenever nobody has —
-   * including every moment the feed is answering, which is most of them.
+   * including every moment a rate is in force, which is most of them.
    *
    * <p>This is what the POS puts on the wire, as the fiş command's `enteredPureGoldRates` entry.
-   * It is never seeded from the feed and never seeded from history: the last-known figure and its
+   * It is never seeded from the board and never seeded from history: the last-known figure and its
    * age are drawn as a muted caption under the input, worded as history ("Son bilinen: …"), so that
    * confirming a stale number stays a deliberate act rather than a field the counter tabs past. See
    * the class docblock for what the old two-meaning model cost.</p>
@@ -134,15 +138,12 @@ export class PureGoldRate {
   private readonly tick = injectMinuteTick();
 
   private readonly quote = rxResource({
-    params: (): GetMetalGramRateParams => ({
-      Unit: SettlementUnit.PureGoldGram,
-      Currency: this.currency(),
-    }),
-    stream: ({ params }) => this.exchangeRates.getMetalGramRate(params),
+    params: (): GetCounterRateParams => ({ Metal: 'Gold', Currency: this.currency() }),
+    stream: ({ params }) => this.valuations.getCounterRate(params),
   });
 
   /**
-   * The feed's answer, or `null` while it is loading, has failed, or has nothing for this currency.
+   * The server's answer, or `null` while it is loading or has failed.
    * `resource.value()` throws in the error state, so this — not `quote.value()` — is the only safe
    * read; see `valueOr`. A refresh keeps the previous answer (`reload()` leaves the value in place),
    * so this does not blink to `null` once a minute.
@@ -165,10 +166,13 @@ export class PureGoldRate {
   protected readonly isLoading = computed(() => this.quote.status() === 'loading');
 
   /**
-   * The feed's own figure once it has genuinely answered — `null` otherwise. The read-out renders
-   * this and it never leaves the component; see the class docblock.
+   * The rate in force once the server has genuinely answered — the shop's own has fiyatı or the
+   * feed's — and `null` otherwise. The read-out renders this; it never reaches `enteredRate`.
    */
-  protected readonly feedRate = computed(() => this.quoted()?.gramRate ?? null);
+  protected readonly boardRate = computed(() => this.quoted()?.gramRate ?? null);
+
+  /** Whether the figure in force is the shop's own, which the read-out names. */
+  protected readonly isShopRate = computed(() => this.quoted()?.source === 'Shop');
 
   /**
    * Whether the screen must show the required-input state right now.
@@ -182,24 +186,21 @@ export class PureGoldRate {
   protected readonly needsInput = computed(() => !this.isLoading() && needsEntry(this.quoted()));
 
   /**
-   * Whether this control holds the figure a write needs: the feed answered, or somebody typed one.
+   * The rate the fiş will be sealed at: the one in force, or in its absence the one somebody typed —
+   * the server's own order. `null` while neither exists.
    *
-   * <p>The only question the parent asks, and the one it cannot answer for itself — the feed's figure
-   * is deliberately invisible to it. Read as "no" through the first fetch, which is what keeps the
-   * complete button disabled until the screen knows what rate the fiş will carry rather than letting
-   * the tap discover it.</p>
+   * <p>Read as "none" through the first fetch, which is what keeps the complete button disabled until
+   * the screen knows what rate the fiş will carry rather than letting the tap discover it.</p>
    */
-  private readonly satisfied = computed(
-    () => this.feedRate() !== null || this.enteredRate() !== null,
-  );
+  private readonly rateInForce = computed(() => this.boardRate() ?? this.enteredRate());
 
-  /** {@link satisfied}, for the parent's submit gate. See the class docblock for why it is an output. */
-  readonly satisfiedChange = outputFromObservable(toObservable(this.satisfied));
+  /** {@link rateInForce}, for the parent. See the class docblock for why it is an output. */
+  readonly rateInForceChange = outputFromObservable(toObservable(this.rateInForce));
 
   /**
-   * Asks the feed again, for a parent whose write was just refused because nothing could price it.
+   * Asks again, for a parent whose write was just refused because nothing could price it.
    *
-   * <p>The quote is fetched when {@link currency} changes and at no other time, so a screen drawn
+   * <p>The rate is fetched when {@link currency} changes and at no other time, so a screen drawn
    * while the feed was healthy keeps its read-out through an outage that begins afterwards: the
    * counter taps, the server refuses, and the retry meets the identical screen with no field on it.
    * A counter that cannot get past its own screen is the one thing this control exists to
@@ -251,15 +252,15 @@ export class PureGoldRate {
     // `currency` tracked: a rate typed for lira is not the dollar's, and the field would otherwise
     // carry it across the switch on a control that no longer says which currency it means.
     //
-    // `feedRate` tracked, and non-null is what matters: the moment the feed can speak it is the only
-    // authority — the server ignores a declared figure outright — so a number typed during the
+    // `boardRate` tracked, and non-null is what matters: the moment a rate is in force it is the
+    // only authority — the server ignores a declared figure outright — so a number typed during the
     // outage is history, not this write's rate. Leaving it would also let a feed that goes quiet
     // again a minute later re-arm the submit button on a figure nobody has looked at since.
     //
     // Everything after is `untracked`, so writing the model here never re-triggers this.
     effect(() => {
       this.currency();
-      this.feedRate();
+      this.boardRate();
 
       untracked(() => {
         if (this.enteredRate() !== null) this.enteredRate.set(null);

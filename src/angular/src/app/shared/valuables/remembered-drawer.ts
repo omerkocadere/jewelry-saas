@@ -1,4 +1,4 @@
-import { computed, inject, Injectable, signal } from '@angular/core';
+import { computed, inject, linkedSignal, Service } from '@angular/core';
 import { SessionStore } from '@core/state/session.store';
 import { injectLocalStorage } from '@core/utils/local-storage';
 
@@ -15,13 +15,10 @@ const KEY_PREFIX = 'ks-counter-drawer:';
  * <p>Browser storage is a convenience and nothing more: when it is empty or blocked the counter starts
  * with no drawer and asks, which is exactly what it did before anything was remembered.</p>
  */
-@Injectable({ providedIn: 'root' })
+@Service()
 export class RememberedDrawer {
   private readonly storage = injectLocalStorage();
   private readonly session = inject(SessionStore);
-
-  /** Bumped on every write, so {@link id} reads the storage again. */
-  private readonly written = signal(0);
 
   private readonly key = computed(() => {
     const userId = this.session.user()?.id;
@@ -29,20 +26,25 @@ export class RememberedDrawer {
     return userId ? `${KEY_PREFIX}${userId}` : null;
   });
 
-  /** The remembered drawer's id, or null when nothing is remembered for whoever is signed in. */
-  readonly id = computed(() => {
-    this.written();
+  /**
+   * What storage holds for whoever is signed in: read again when that person changes, and written
+   * through by {@link remember}, so what was just stored is what the next read says.
+   */
+  private readonly stored = linkedSignal(() => {
     const key = this.key();
-    const stored = key === null ? null : Number(this.storage.get(key));
+    const stored = key === null ? Number.NaN : Number(this.storage.get(key));
 
-    return stored !== null && Number.isInteger(stored) && stored > 0 ? stored : null;
+    return Number.isInteger(stored) && stored > 0 ? stored : null;
   });
+
+  /** The remembered drawer's id, or null when nothing is remembered for whoever is signed in. */
+  readonly id = this.stored.asReadonly();
 
   remember(vaultId: number | null): void {
     const key = this.key();
     if (key === null || vaultId === null) return;
 
     this.storage.set(key, String(vaultId));
-    this.written.update((n) => n + 1);
+    this.stored.set(vaultId);
   }
 }

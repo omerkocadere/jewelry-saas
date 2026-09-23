@@ -3,6 +3,7 @@ import { RouterLink } from '@angular/router';
 import type { VaultRailTakingsDto } from '@core/api/models';
 import { injectT } from '@core/i18n';
 import { SettlementPipe } from '@shared/money';
+import { kindLabelKey } from '@shared/valuables/valuable';
 import { tenderIcon, tenderTone } from '../sale-draft';
 
 /**
@@ -38,6 +39,7 @@ export class RailTakings {
 
   protected readonly icon = tenderIcon;
   protected readonly tone = tenderTone;
+  protected readonly labelKey = kindLabelKey;
 
   /**
    * This drawer's rails for the day, or null when it has none.

@@ -113,6 +113,18 @@ internal sealed class VaultPosting(IApplicationDbContext context)
         return opened;
     }
 
+    /// <summary>
+    /// Tracks every balance row of <paramref name="vaultIds"/>, in one query, so the <c>Local</c> lookup
+    /// in <see cref="ApplyAsync"/> hits for each line that follows.
+    /// </summary>
+    /// <remarks>
+    /// Called by every writer that posts more than one line, before its first. Left out, each distinct
+    /// valuable costs its own round trip while the transaction holds write locks on a drawer the next
+    /// seller is waiting on — a ten-line fiş, ten of them.
+    /// </remarks>
+    public Task LoadBalancesAsync(IReadOnlyCollection<int> vaultIds, CancellationToken cancellationToken) =>
+        context.VaultBalances.Where(b => vaultIds.Contains(b.VaultId)).LoadAsync(cancellationToken);
+
     /// <summary>Puts one movement into its drawer, as a line of its transaction.</summary>
     /// <returns>
     /// <see cref="VaultErrors.BankHoldsOnlyItsOwnMoney"/> when the vault cannot hold the valuable at

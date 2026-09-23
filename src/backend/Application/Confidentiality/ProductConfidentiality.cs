@@ -102,16 +102,7 @@ public static class ProductConfidentiality
                 {
                     FineCostGoldGrams = null,
                     FineCostSilverGrams = null,
-                    Rows =
-                    [
-                        .. dto.Shelf.Rows.Select(row =>
-                            row with
-                            {
-                                FineCostGoldGrams = null,
-                                FineCostSilverGrams = null,
-                            }
-                        ),
-                    ],
+                    Rows = [.. dto.Shelf.Rows.Select(row => row with { FineCostGrams = null })],
                     Fixed = dto.Shelf.Fixed with { Cost = [] },
                 },
             };

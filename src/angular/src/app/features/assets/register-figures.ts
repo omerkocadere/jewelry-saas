@@ -1,10 +1,19 @@
 import type { MetalType } from '@core/api/models';
+import { fineMetalUnit, type MetalUnit } from '@shared/money';
 
-/** A has figure, the metal it is has of, and the unit word naming that register. */
+/** A has figure, the metal it is has of, and the unit naming that register. */
 export interface RegisterFigure {
   readonly value: number;
   readonly metal: MetalType;
-  readonly unitKey: string;
+  /**
+   * The unit the has prints under — never the other register's.
+   *
+   * <p>Has gümüş never converts into has altın, so every figure on this screen has to say which of the
+   * two it is. A bare "gr" would not: a hallmark row already prints the scale weight in grams beside its
+   * has, and the two are different quantities. The `fine` pipe writes the figure and this unit's word as
+   * one, the same spelling a fiş and a drawer card use.</p>
+   */
+  readonly unit: MetalUnit;
 }
 
 /** Each register's total in one section — what a row's share of that section is measured against. */
@@ -22,19 +31,8 @@ export const REGISTER_METER_COLOR: Readonly<Record<MetalType, string>> = {
   Silver: 'var(--p-app-tender-silver)',
 };
 
-/**
- * The unit a register's has prints under — never the other's.
- *
- * <p>Has gümüş never converts into has altın, so every figure on this screen has to say which of the
- * two it is. A bare "gr" would not: a hallmark row already prints the scale weight in grams beside its
- * has, and the two are different quantities.</p>
- */
-export function registerUnitKey(metal: MetalType): string {
-  return metal === 'Gold' ? 'fineUnit.PureGoldGram' : 'fineUnit.PureSilverGram';
-}
-
 export function registerFigure(value: number, metal: MetalType): RegisterFigure {
-  return { value, metal, unitKey: registerUnitKey(metal) };
+  return { value, metal, unit: fineMetalUnit(metal) };
 }
 
 /**

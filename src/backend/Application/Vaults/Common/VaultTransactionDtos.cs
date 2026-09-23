@@ -25,10 +25,11 @@ public enum VaultTransactionLinkTarget
 /// <see cref="VaultTransactionLinkTarget"/>.
 /// </param>
 /// <param name="Label">
-/// What the reader sees beside the number: the fiş number, the drawer at the other end of a transfer,
-/// the customer's name. "Transfer · Depo" answers where it went; "T418" alone does not.
+/// What the reader sees beside the number: the drawer at the other end of a transfer, the customer's
+/// name. "Transfer · Depo" answers where it went; "T418" alone does not. <c>null</c> for a fiş, whose
+/// number is the row's own and would only say the same thing twice.
 /// </param>
-public sealed record VaultTransactionLinkDto(VaultTransactionLinkTarget Target, int Id, string Label);
+public sealed record VaultTransactionLinkDto(VaultTransactionLinkTarget Target, int Id, string? Label);
 
 /// <summary>
 /// One transaction on a drawer's history — a fiş, a transfer, a cari entry or a movement typed in by
@@ -79,7 +80,6 @@ public sealed record VaultTransactionLinkDto(VaultTransactionLinkTarget Target, 
 public sealed record VaultTransactionDto(
     int Id,
     VaultSourceKind SourceKind,
-    int? SourceId,
     string Number,
     DateTimeOffset OccurredAt,
     bool IsCancelled,

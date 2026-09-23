@@ -1,17 +1,22 @@
 import { formatDate } from '@angular/common';
 import type { LegDto, VaultTransactionDto, VaultTransactionLinkDto } from '@core/api/models';
 import type { TranslateFn } from '@core/i18n';
-import { fineUnitOf, legTotals, toLegRows, type LegRow } from '@shared/legs/leg-rows';
-import { formatFine, signToneClass, type MetalUnit } from '@shared/money';
-import { readEarning, shownEarning, type ShownEarning } from '@shared/ui';
-import type { ValuableNamer } from '@shared/valuables/valuable';
+import {
+  fineUnitOf,
+  formattedLegTotals,
+  toLegRows,
+  type LegRow,
+  type LegRowContext,
+} from '@shared/legs/leg-rows';
+import { signToneClass, type MetalUnit } from '@shared/money';
+import { readEarning, type ShownEarning } from '@shared/ui';
 
 /** Where a transaction's number leads, already spelled as this app's route. */
 export interface TransactionLink {
   readonly route: readonly unknown[];
   /**
    * Who or where is at the other end — the drawer a transfer went to, the customer a cari entry is
-   * for. Null on a fiş, whose link label is its number and would only repeat it.
+   * for. Null on a fiş: the server sends no label for one, since its number is the row's own.
    */
   readonly counterpart: string | null;
 }
@@ -55,6 +60,12 @@ export interface TransactionRow {
   /** What kind of transaction it is, in the shop's words — "Altın fişi", "Transfer", "Masraf". */
   readonly kindLabel: string;
   readonly occurredAt: string;
+  /**
+   * `yyyy-MM-dd` in the reader's own time zone — the day the phone files the card under, and nothing a
+   * reader sees. Worked out with the row, so filing a page of rows under their days costs no date
+   * formatting at all — see {@link groupByDay}.
+   */
+  readonly dayKey: string;
   readonly isCancelled: boolean;
   /**
    * What the fiş earned — a figure per unit, or that it could not be worked out — or null, when the
@@ -76,18 +87,22 @@ export interface TransactionRow {
   readonly totals: TransactionTotals | null;
 }
 
-/** What the mapper needs from the screen. */
-export interface TransactionRowContext {
-  /** The drawer the history is about. A leg anywhere else names its place. */
-  readonly vaultId: number;
-  readonly locale: string;
-  readonly namer: ValuableNamer;
-  readonly t: TranslateFn;
+/**
+ * What the mapper needs from the screen: a leg's own context, less the metal — each transaction says
+ * its own, and a drawer's history lists gold, silver and fixed-cost fişler side by side.
+ */
+export interface TransactionRowContext extends Omit<LegRowContext, 'metal'> {
+  /**
+   * The zone {@link TransactionRow.dayKey} is worked out in: an offset such as `'+0300'`, as
+   * `formatDate` takes it. Omitted — as the screen omits it, and as its date pipe does — it is the
+   * reader's own; a test pins one so the day it expects does not depend on where the test runs.
+   */
+  readonly timeZone?: string;
 }
 
 /** One calendar day of the history — the phone's heading over the cards under it. */
 export interface TransactionDay {
-  /** `yyyy-MM-dd` in the reader's own time zone — the grouping key, nothing a reader sees. */
+  /** The rows' own {@link TransactionRow.dayKey}. */
   readonly key: string;
   /** A timestamp from that day, for the heading's own date formatting. */
   readonly occurredAt: string;
@@ -101,12 +116,28 @@ export interface TransactionDay {
  * and keeps each one's legs in the order it reads; the legs come from `shared/legs/leg-rows.ts`, the
  * same rows the fiş screen draws; and the profit is the fiş's stored figure, printed through
  * `ProfitAmounts` — never a subtraction of the legs.</p>
+ *
+ * <p><b>`drawn` keeps what was already drawn.</b> A phone's history grows a page at a time and never
+ * changes the transactions it already holds, so a row drawn once is drawn for good — "load more"
+ * draws only the page that arrived, not every page before it again. The map belongs to the caller,
+ * who hands over a fresh one whenever something a row is drawn from — the drawer, the coin names —
+ * changes.</p>
  */
 export function toTransactionRows(
   transactions: readonly VaultTransactionDto[],
   context: TransactionRowContext,
+  drawn = new WeakMap<VaultTransactionDto, TransactionRow>(),
 ): TransactionRow[] {
-  return transactions.map((transaction) => toTransactionRow(transaction, context));
+  return transactions.map((transaction) => {
+    let row = drawn.get(transaction);
+
+    if (row === undefined) {
+      row = toTransactionRow(transaction, context);
+      drawn.set(transaction, row);
+    }
+
+    return row;
+  });
 }
 
 function toTransactionRow(
@@ -115,14 +146,17 @@ function toTransactionRow(
 ): TransactionRow {
   const metal = transaction.kind === null ? null : fineUnitOf(transaction.kind);
   const rows = toLegRows(transaction.legs, { ...context, metal });
-  const profit = shownEarning(readEarning(transaction));
+  const profit = readEarning(transaction);
 
   return {
     id: transaction.id,
     number: transaction.number,
-    link: linkOf(transaction.link, transaction.number),
+    link: linkOf(transaction.link),
     kindLabel: kindLabelOf(transaction, context.t),
     occurredAt: transaction.occurredAt,
+    // The day the reader's own date pipe would print: the server writes UTC, so the date part of the
+    // ISO string is the UTC day, and a sale at 01:30 in Istanbul would be filed under the day before.
+    dayKey: formatDate(transaction.occurredAt, 'yyyy-MM-dd', context.locale, context.timeZone),
     isCancelled: transaction.isCancelled,
     profit,
     actor: transaction.legs.find((leg) => leg.actorFullName)?.actorFullName ?? null,
@@ -156,10 +190,10 @@ function kindLabelOf(transaction: VaultTransactionDto, t: TranslateFn): string {
  * <p>The server sends a target and an id, never a URL — and the id is the thing to <b>open</b>, which
  * on a collection is the customer rather than the ledger entry the movement came from.</p>
  */
-function linkOf(link: VaultTransactionLinkDto | null, number: string): TransactionLink | null {
+function linkOf(link: VaultTransactionLinkDto | null): TransactionLink | null {
   if (link === null) return null;
 
-  const counterpart = link.label === number ? null : link.label;
+  const counterpart = link.label ?? null;
 
   switch (link.target) {
     case 'SaleDocument':
@@ -197,6 +231,7 @@ function withDirection(row: LegRow): TransactionLeg {
   };
 }
 
+/** Both sides or nothing: one side's total beside a blank would be half a subtraction. */
 function totalsOf(
   rows: readonly LegRow[],
   metal: MetalUnit | null,
@@ -204,14 +239,9 @@ function totalsOf(
 ): TransactionTotals | null {
   if (metal === null) return null;
 
-  const { outgoing, incoming } = legTotals(rows);
+  const { outgoing, incoming } = formattedLegTotals(rows, metal, locale, t);
 
-  if (outgoing === null || incoming === null) return null;
-
-  return {
-    outgoing: formatFine(outgoing, metal, locale, t),
-    incoming: formatFine(incoming, metal, locale, t),
-  };
+  return outgoing === null || incoming === null ? null : { outgoing, incoming };
 }
 
 /**
@@ -219,23 +249,14 @@ function totalsOf(
  *
  * <p>One pass, no sorting: re-ordering here would undo the order the reader asked the server for.</p>
  *
- * <p><b>The day is the reader's own</b>, worked out the way the heading's date pipe works it out. The
- * server writes UTC, so the date part of the ISO string is the UTC day: a sale at 01:30 in Istanbul
- * is the previous UTC day, and would have been filed under a heading that names another date.</p>
- *
- * @param timeZone An offset such as `'+0300'`, as `formatDate` takes it. Omitted — as the screen
- *   omits it, and as its date pipe does — it is the reader's own; a test pins one so the day it
- *   expects does not depend on where the test runs.
+ * <p><b>The day is the reader's own</b> — each row's {@link TransactionRow.dayKey}, worked out the
+ * way the heading's date pipe works it out.</p>
  */
-export function groupByDay(
-  rows: readonly TransactionRow[],
-  locale: string,
-  timeZone?: string,
-): TransactionDay[] {
+export function groupByDay(rows: readonly TransactionRow[]): TransactionDay[] {
   const days: { key: string; occurredAt: string; rows: TransactionRow[] }[] = [];
 
   for (const row of rows) {
-    const key = formatDate(row.occurredAt, 'yyyy-MM-dd', locale, timeZone);
+    const key = row.dayKey;
     const open = days.at(-1);
 
     if (open?.key === key) {

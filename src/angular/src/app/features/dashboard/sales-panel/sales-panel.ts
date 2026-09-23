@@ -228,18 +228,16 @@ export class SalesPanel {
   );
 
   /**
-   * Sales in the displayed year that nothing sealed a has for, so they are in none of the figures above.
+   * How many sales in the displayed year nothing sealed a has for, so they are in none of the figures
+   * above — formatted here because Transloco interpolates raw values.
    *
    * Every sale seals the piece's has when it leaves the shop — on the product row whichever door it
    * leaves by, and on the fiş for sales made before that column existed. What is left here is a sale
    * older than either, or one whose card nobody finished: no ayar, gram or işçilik, and so nothing to
    * compute. Stated rather than summed as nought — the same shape the stock cards use.
    */
-  protected readonly unvaluedSales = computed(() => this.sales().unvaluedSaleCount);
-
-  // Transloco interpolates raw values, so the count is formatted here rather than in the template.
   protected readonly unvaluedSalesLabel = computed(() =>
-    formatNumber(this.unvaluedSales(), this.locale, '1.0-0'),
+    formatNumber(this.sales().unvaluedSaleCount, this.locale, '1.0-0'),
   );
 
   protected readonly dimensionOptions = computed(() =>
