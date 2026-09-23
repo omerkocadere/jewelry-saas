@@ -505,6 +505,13 @@ nothing about a bar over its hallmark: there that is the ordinary case, and warn
 wolf on the one section where the figure is meant to sit high. Buying or selling over the mark needs no
 warning either: those are prices, and the fiş already shows the gap once the metal crosses the counter.
 
+**A çarpan meets two has figures, and the screen names both.** A **price** is always çarpan × the
+feed's live has altın **alış (bid)** — `ValuationService`, never the satış, never the `KULCEALTIN` bar,
+and never the shop's has fiyatı: trading at the live Harem rate is the product. The **has count** — a
+fiş's has equivalent and profit, the drawer's has value — is `Valuer`'s, measured at the shop's own
+günün has fiyatı when it has one: the figure the owner fixes in the morning so the evening's has
+turnover does not move with the market. The sarrafiye price preview reads the feed for that reason.
+
 ---
 
 ## The shop's own has price

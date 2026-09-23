@@ -197,18 +197,13 @@ describe('ValuationSettings', () => {
     );
   });
 
-  it('prices a coin at the has rate the counter uses, from the figure being typed rather than the one saved', async () => {
+  it('prices a coin at the live feed rate, from the figure being typed rather than the one saved', async () => {
     const { sheet, fixture, text } = await render();
 
-    // The shop's own has fiyatı outranks the feed, as it does in Valuer: 1,585 × 5.250 and 1,625 × 5.250.
-    expect(text()).toMatch(/8[.,]321[.,]25/);
-    expect(text()).toMatch(/8[.,]531[.,]25/);
-
-    // Cleared, the pair hands back to the feed: 1,585 × 7.000 and 1,625 × 7.000.
-    sheet.fineRates[0].gramPrice().value.set(null);
-    fixture.detectChanges();
-
+    // 1,585 × 7.000 and 1,625 × 7.000 — the fixture's own has fiyatı of 5.250 counts has, it never
+    // prices: the counter quotes off the live feed alone.
     expect(text()).toMatch(/11[.,]095/);
+    expect(text()).not.toMatch(/8[.,]321/);
     expect(text()).toMatch(/11[.,]375/);
 
     sheet.coinRates[0].sellPureGoldGrams().value.set(1.63);
@@ -332,19 +327,20 @@ describe('ValuationSettings', () => {
   });
 
   /**
-   * The page-level answer to "which figure do these çarpanlar multiply": the shop's own has fiyatı
-   * while it has one, the feed's has altın alış once it is cleared — live off the edit buffer.
+   * Two facts, never one: a price always comes off the live feed, and the day's has is counted at the
+   * shop's own has fiyatı while it has one — which clearing the box hands back to the feed.
    */
-  it('names the has price the çarpanlar are multiplied by', async () => {
+  it('names the figure prices come from apart from the one the day’s has is counted at', async () => {
     const { sheet, fixture, text } = await render();
 
+    expect(text()).toContain('valuationSettings.rateInForce.feed');
     expect(text()).toContain('valuationSettings.rateInForce.shop');
-    expect(text()).not.toContain('valuationSettings.rateInForce.feed');
 
     sheet.fineRates[0].gramPrice().value.set(null);
     fixture.detectChanges();
 
     expect(text()).toContain('valuationSettings.rateInForce.feed');
+    expect(text()).toContain('valuationSettings.rateInForce.hasFollowsFeed');
     expect(text()).not.toContain('valuationSettings.rateInForce.shop');
   });
 

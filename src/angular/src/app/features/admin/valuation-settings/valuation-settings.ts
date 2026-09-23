@@ -1,4 +1,4 @@
-import { DatePipe } from '@angular/common';
+import { DatePipe, formatDate } from '@angular/common';
 import { Component, computed, inject, linkedSignal, LOCALE_ID } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import {
@@ -162,14 +162,27 @@ interface FineRateRow {
 }
 
 /**
- * The has altın gram price the çarpanlar on this sheet are multiplied by right now — the same answer
- * `Valuer` composes at the counter: the shop's own has fiyatı when it has one, otherwise the feed's
- * live has altın <i>alış</i> (bid) quote, and nothing at all when the feed has gone quiet.
+ * The two has altın figures this sheet's çarpanlar meet, and they are deliberately not the same one.
+ *
+ * <ul>
+ *   <li><b>Price</b> — always the feed's live has altın <i>alış</i> (bid), as `ValuationService`
+ *   quotes it at the counter. A shop's own has fiyatı never reaches a price: trading at the live
+ *   market is the product.</li>
+ *   <li><b>Has count</b> — a fiş's has total, its profit and the drawer's has value, which `Valuer`
+ *   measures at the shop's own has fiyatı when it has one. It is the owner's fixed yardstick for the
+ *   day, so the evening's "how much has did we turn" does not move with the market.</li>
+ * </ul>
  */
-type HasRateInForce =
-  | { readonly source: 'shop'; readonly price: string; readonly setAt: string | null }
-  | { readonly source: 'feed'; readonly price: string; readonly provider: string }
-  | { readonly source: 'none' };
+interface RateSources {
+  /** The live quote prices are made from, or `null` while the feed is silent. */
+  readonly feed: { readonly price: string; readonly provider: string } | null;
+  /** The shop's has fiyatı the day is counted in, or `null` when that too follows the feed. */
+  readonly shop: {
+    readonly price: string;
+    /** " · 21.09.2026 19:40" for a saved figure, empty for one still being typed. */
+    readonly since: string;
+  } | null;
+}
 
 /** The bounds a single scrap milyem carries. One function for the three, because they are one rule. */
 function finenessRules(path: SchemaPath<number | null>): void {
@@ -218,8 +231,9 @@ function gramPriceRules(path: SchemaPath<number | null>): void {
  *   <li><b>Külçe.</b> One figure, because a bar's two prices are published — the market quotes one at
  *   each hallmark it trades. What is left to decide is what the shop counts it as, and a stamped bar
  *   is worth more than its metal, which is why it may pass 1.</li>
- *   <li><b>Has fiyatı.</b> Not a çarpan at all but a price, and the one figure here that outranks the
- *   market. Set it and the shop trades off its own board; leave it empty and the feed answers.</li>
+ *   <li><b>Has fiyatı.</b> Not a çarpan at all, and not a price either: prices always come off the
+ *   live feed. It is the owner's fixed yardstick for the day — a fiş's has equivalent, its profit and
+ *   the drawer's has value are counted at it; leave it empty and those follow the feed too.</li>
  * </ul>
  *
  * <p>The whole sheet saves at once, in one command. These numbers are a spread, and landing half an
@@ -345,8 +359,8 @@ export class ValuationSettings {
   );
 
   /**
-   * The feed's live has altın gram rate — the bid, which is what `ExchangeRateService` prices from —
-   * for the "which figure is in force" box and the price preview under each coin.
+   * The feed's live has altın gram rate — the bid, which is what `ValuationService` prices from — for
+   * the "which figure is in force" box and the price preview under each coin.
    *
    * <p>Its own read rather than a shared one: `LookupData` owns what a session loads once, and a rate
    * is the opposite of that. It quotes in the tenant's own currency, so a shop keeping its books in
@@ -367,60 +381,43 @@ export class ValuationSettings {
   private readonly quoted = valueOr(this.quote, null);
 
   /**
-   * The has altın gram price the sheet's çarpanlar are multiplied by, as a number.
-   *
-   * <p>The shop's own figure wins over the feed exactly as it does in `Valuer`, and it is read off the
-   * edit buffer, so typing a has fiyatı moves the box and the coin preview before Kaydet — the same
-   * rule the preview already follows for the çarpanlar themselves.</p>
-   */
-  private readonly hasGramPrice = computed(() => {
-    const currency = this.lookup.preferredCurrency();
-    const shop = this.sheet().fineRates.find(
-      (rate) => rate.metal === FineMetal.Gold && rate.currency === currency,
-    )?.gramPrice;
-
-    if (shop != null && shop > 0) return { source: 'shop' as const, price: shop };
-
-    const feed = this.quoted()?.gramRate ?? null;
-    return feed !== null && feed > 0 ? { source: 'feed' as const, price: feed } : null;
-  });
-
-  /**
-   * Which has fiyatı the counter multiplies these çarpanlar by, in words the info box prints.
+   * Which has altın figure prices the counter and which one counts the day's has, in words the info
+   * box prints — see {@link RateSources}.
    *
    * <p>`undefined` while the feed is still being asked, so the box never flashes "the feed is silent"
-   * on a page that has simply not heard back yet.</p>
+   * on a page that has simply not heard back yet. The shop half reads the edit buffer, so it follows a
+   * has fiyatı as it is typed.</p>
    */
-  protected readonly rateInForce = computed<HasRateInForce | undefined>(() => {
-    const currency = this.lookup.preferredCurrency();
-    const inForce = this.hasGramPrice();
-
-    if (inForce?.source === 'shop') {
-      const saved = this.saved()?.fineRates.find(
-        (rate) => rate.metal === FineMetal.Gold && rate.currency === currency,
-      );
-
-      return {
-        source: 'shop',
-        price: formatMoney(inForce.price, this.locale, currency),
-        // Only a saved figure has a date; one being typed is not in force at the counter yet.
-        setAt: saved?.gramPrice === inForce.price ? (saved.setAt ?? null) : null,
-      };
-    }
-
+  protected readonly rateSources = computed<RateSources | undefined>(() => {
     if (this.quote.isLoading()) return undefined;
 
-    if (inForce?.source === 'feed') {
-      const provider = this.quoted()?.provider;
+    const currency = this.lookup.preferredCurrency();
+    const quoted = this.quoted();
+    const isGold = (rate: { metal: FineMetal; currency: DisplayCurrency }) =>
+      rate.metal === FineMetal.Gold && rate.currency === currency;
 
-      return {
-        source: 'feed',
-        price: formatMoney(inForce.price, this.locale, currency),
-        provider: provider ? this.t(`rateProvider.${provider}`) : '',
-      };
-    }
+    const feed =
+      quoted?.gramRate != null && quoted.gramRate > 0
+        ? {
+            price: formatMoney(quoted.gramRate, this.locale, currency),
+            provider: quoted.provider ? this.t(`rateProvider.${quoted.provider}`) : '',
+          }
+        : null;
 
-    return { source: 'none' };
+    const typed = this.sheet().fineRates.find(isGold)?.gramPrice ?? null;
+    const saved = this.saved()?.fineRates.find(isGold);
+    // Only a saved figure has a date; one still being typed counts nothing yet.
+    const setAt = saved?.gramPrice === typed ? saved?.setAt : null;
+
+    const shop =
+      typed !== null && typed > 0
+        ? {
+            price: formatMoney(typed, this.locale, currency),
+            since: setAt ? ` · ${formatDate(setAt, 'dd.MM.yyyy HH:mm', this.locale)}` : '',
+          }
+        : null;
+
+    return { feed, shop };
   });
 
   /**
@@ -431,7 +428,9 @@ export class ValuationSettings {
    * jeweler sees the money the counter will quote before pressing Kaydet.</p>
    */
   protected readonly coinRows = computed<CoinRow[]>(() => {
-    const rate = this.hasGramPrice()?.price ?? null;
+    // The feed's live figure and never the shop's has fiyatı: that one counts has, it does not price
+    // anything — `ValuationService` quotes a coin off the feed alone.
+    const rate = this.quoted()?.gramRate ?? null;
     const currency = this.lookup.preferredCurrency();
 
     const price = (figure: number | null): string | null =>

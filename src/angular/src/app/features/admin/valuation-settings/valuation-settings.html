@@ -26,25 +26,28 @@
        the one state in which the shop earns nothing on metal. -->
   <p-message severity="info" class="w-full">{{ t('valuationSettings.hint') }}</p-message>
 
-  <!-- Which has fiyatı the çarpanlar below turn into money, named rather than implied: "beslemeden"
-       alone does not say whether it is the alış or the satış, has or külçe — and a jeweler checking a
-       quoted price needs exactly that. Follows the has fiyatı box as it is typed. -->
-  @if (rateInForce(); as rate) {
+  <!-- The two has figures the çarpanlar below meet, named rather than implied. A price always comes
+       off the live feed — "beslemeden" alone would not say alış or satış, has or külçe, and a jeweler
+       checking a quote needs exactly that — while the day's has is counted at the shop's own figure.
+       Two lines because they are two facts, and running them together is how they got confused. -->
+  @if (rateSources(); as rates) {
     <p-message severity="info" class="w-full">
-      @switch (rate.source) {
-        @case ('shop') {
-          {{ t('valuationSettings.rateInForce.shop', { price: rate.price }) }}
-          @if (rate.setAt) {
-            ({{ rate.setAt | date: 'dd.MM.yyyy HH:mm' }})
+      <div class="flex flex-col gap-1">
+        <span>
+          @if (rates.feed; as feed) {
+            {{ t('valuationSettings.rateInForce.feed', { price: feed.price, provider: feed.provider }) }}
+          } @else {
+            {{ t('valuationSettings.rateInForce.none') }}
           }
-        }
-        @case ('feed') {
-          {{ t('valuationSettings.rateInForce.feed', { price: rate.price, provider: rate.provider }) }}
-        }
-        @case ('none') {
-          {{ t('valuationSettings.rateInForce.none') }}
-        }
-      }
+        </span>
+        <span>
+          @if (rates.shop; as shop) {
+            {{ t('valuationSettings.rateInForce.shop', { price: shop.price, since: shop.since }) }}
+          } @else {
+            {{ t('valuationSettings.rateInForce.hasFollowsFeed') }}
+          }
+        </span>
+      </div>
     </p-message>
   }
 
