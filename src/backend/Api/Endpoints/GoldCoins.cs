@@ -15,8 +15,8 @@ public sealed class GoldCoins : IEndpointGroup
             .Produces<IReadOnlyList<GoldCoinDto>>(StatusCodes.Status200OK);
     }
 
-    [EndpointSummary("The minted-coin catalog (sarrafiye)")]
-    private static async Task<IResult> GetGoldCoins(ISender sender)
+    /// <summary>The minted-coin catalog (sarrafiye)</summary>
+    internal static async Task<IResult> GetGoldCoins(ISender sender)
     {
         var result = await sender.Send(new GetGoldCoinsQuery());
         return result.Match(Results.Ok, CustomResults.Problem);

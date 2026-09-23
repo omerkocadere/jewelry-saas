@@ -6,6 +6,9 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * Request body for approve and reject operations.
+ */
 export interface ReviewTransferRequestBody {
   /** @nullable */
   reviewNote: string | null;

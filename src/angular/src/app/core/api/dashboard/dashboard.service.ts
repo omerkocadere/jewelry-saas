@@ -56,7 +56,6 @@ type HttpClientObserveOptions = HttpClientOptions & {
 export class DashboardService {
   private readonly http = inject(HttpClient);
   /**
-   * SuperAdmin dashboard endpoints.
    * @summary Get dashboard statistics
    */
   getDashboardStatistics<TData = DashboardStatisticsDto>(

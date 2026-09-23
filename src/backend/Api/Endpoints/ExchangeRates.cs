@@ -14,37 +14,34 @@ public class ExchangeRates : IEndpointGroup
     public static void Map(RouteGroupBuilder groupBuilder)
     {
         groupBuilder
-            .MapGet(GetStatus, "status")
-            .WithName("GetExchangeRateStatus")
-            .WithSummary("Get current exchange rate status")
-            .WithDescription(
-                "Returns a unified exchange rate snapshot (Gold, Silver, USD, EUR) with provider validity, "
-                    + "health status, and per-provider diagnostics. "
-                    + "Accessible to any authenticated user."
-            )
+            .MapGet(GetExchangeRateStatus, "status")
             .Produces<ExchangeRateStatusDto>(StatusCodes.Status200OK)
             .RequireAuthorization();
 
         groupBuilder
             .MapGet(GetMetalGramRate, "gram-rate")
-            .WithName("GetMetalGramRate")
-            .WithSummary("Get the rate money converts into grams of fine metal at")
-            .WithDescription(
-                "Returns the has-altın (or fine-silver) gram rate in the requested currency — the same "
-                    + "figure the sale handler converts a metal-denominated residual at, so the counter "
-                    + "previews the exact number that will be written. Null price means no usable rate."
-            )
             .Produces<MetalGramRateDto>(StatusCodes.Status200OK)
             .RequireAuthorization(SecurityExtensions.AnyTenantRolePolicy);
     }
 
-    private static async Task<IResult> GetStatus(ISender sender, CancellationToken cancellationToken)
+    /// <summary>Get current exchange rate status</summary>
+    /// <remarks>
+    /// Returns a unified exchange rate snapshot (Gold, Silver, USD, EUR) with provider validity, health status, and
+    /// per-provider diagnostics. Accessible to any authenticated user.
+    /// </remarks>
+    internal static async Task<IResult> GetExchangeRateStatus(ISender sender, CancellationToken cancellationToken)
     {
         var result = await sender.Send(new GetExchangeRateStatusQuery(), cancellationToken);
         return result.Match(Results.Ok, CustomResults.Problem);
     }
 
-    private static async Task<IResult> GetMetalGramRate(
+    /// <summary>Get the rate money converts into grams of fine metal at</summary>
+    /// <remarks>
+    /// Returns the has-altın (or fine-silver) gram rate in the requested currency — the same figure the sale handler
+    /// converts a metal-denominated residual at, so the counter previews the exact number that will be written. Null
+    /// price means no usable rate.
+    /// </remarks>
+    internal static async Task<IResult> GetMetalGramRate(
         [AsParameters] GetMetalGramRateQuery query,
         ISender sender,
         CancellationToken cancellationToken

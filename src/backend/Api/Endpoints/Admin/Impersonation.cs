@@ -13,7 +13,6 @@ public class Impersonation : IEndpointGroup
     {
         groupBuilder
             .MapPost(ImpersonateUser, "{userId:int}")
-            .WithSummary("Login as another user — sets impersonated cookie with impersonator_id claim")
             .Produces(StatusCodes.Status204NoContent)
             .Produces<ProblemDetails>(StatusCodes.Status404NotFound)
             .RequireAuthorization(SecurityExtensions.SuperAdminPolicy);
@@ -23,20 +22,21 @@ public class Impersonation : IEndpointGroup
         // ExitImpersonationCommandHandler checks ICurrentUser.ImpersonatorId.
         groupBuilder
             .MapPost(ExitImpersonation, "exit")
-            .WithSummary("Exit impersonation — restore SuperAdmin session via impersonator_id claim")
             .Produces(StatusCodes.Status204NoContent)
             .Produces<ProblemDetails>(StatusCodes.Status404NotFound)
             .Produces<ProblemDetails>(StatusCodes.Status409Conflict)
             .RequireAuthorization();
     }
 
-    private static async Task<IResult> ImpersonateUser(ISender sender, int userId)
+    /// <summary>Login as another user — sets impersonated cookie with impersonator_id claim</summary>
+    internal static async Task<IResult> ImpersonateUser(ISender sender, int userId)
     {
         var result = await sender.Send(new ImpersonateUserCommand(userId));
         return result.Match(Results.NoContent, CustomResults.Problem);
     }
 
-    private static async Task<IResult> ExitImpersonation(ISender sender)
+    /// <summary>Exit impersonation — restore SuperAdmin session via impersonator_id claim</summary>
+    internal static async Task<IResult> ExitImpersonation(ISender sender)
     {
         var result = await sender.Send(new ExitImpersonationCommand());
         return result.Match(Results.NoContent, CustomResults.Problem);

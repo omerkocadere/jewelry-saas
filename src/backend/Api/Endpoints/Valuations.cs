@@ -23,8 +23,8 @@ public sealed class Valuations : IEndpointGroup
             .ProducesProblem(StatusCodes.Status503ServiceUnavailable);
     }
 
-    [EndpointSummary("Price one valuable at the counter's live rates")]
-    private static async Task<IResult> ValueValuable([AsParameters] ValueValuableQuery query, ISender sender)
+    /// <summary>Price one valuable at the counter's live rates</summary>
+    internal static async Task<IResult> ValueValuable([AsParameters] ValueValuableQuery query, ISender sender)
     {
         var result = await sender.Send(query);
         return result.Match(Results.Ok, CustomResults.Problem);

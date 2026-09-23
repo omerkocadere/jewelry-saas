@@ -34,15 +34,15 @@ public sealed class CardCommissions : IEndpointGroup
             .ProducesProblem(StatusCodes.Status404NotFound);
     }
 
-    [EndpointSummary("Every active terminal's commission sheet, empty rows and all")]
-    private static async Task<IResult> GetCardCommissions(ISender sender)
+    /// <summary>Every active terminal's commission sheet, empty rows and all</summary>
+    internal static async Task<IResult> GetCardCommissions(ISender sender)
     {
         var result = await sender.Send(new GetCardCommissionsQuery());
         return result.Match(Results.Ok, CustomResults.Problem);
     }
 
-    [EndpointSummary("Replace the commission sheets for the terminals named")]
-    private static async Task<IResult> SaveCardCommissions(SaveCardCommissionsCommand command, ISender sender)
+    /// <summary>Replace the commission sheets for the terminals named</summary>
+    internal static async Task<IResult> SaveCardCommissions(SaveCardCommissionsCommand command, ISender sender)
     {
         var result = await sender.Send(command);
         return result.Match(Results.NoContent, CustomResults.Problem);

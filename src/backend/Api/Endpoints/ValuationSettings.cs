@@ -45,29 +45,29 @@ public sealed class ValuationSettings : IEndpointGroup
             .ProducesProblem(StatusCodes.Status404NotFound);
     }
 
-    [EndpointSummary("The shop's scrap milyem, complete with defaults")]
-    private static async Task<IResult> GetValuationSettings(ISender sender)
+    /// <summary>The shop's scrap milyem, complete with defaults</summary>
+    internal static async Task<IResult> GetValuationSettings(ISender sender)
     {
         var result = await sender.Send(new GetValuationSettingsQuery());
         return result.Match(Results.Ok, CustomResults.Problem);
     }
 
-    [EndpointSummary("Replace the whole scrap rate sheet")]
-    private static async Task<IResult> SaveValuationSettings(SaveValuationSettingsCommand command, ISender sender)
+    /// <summary>Replace the whole scrap rate sheet</summary>
+    internal static async Task<IResult> SaveValuationSettings(SaveValuationSettingsCommand command, ISender sender)
     {
         var result = await sender.Send(command);
         return result.Match(Results.NoContent, CustomResults.Problem);
     }
 
-    [EndpointSummary("The shop's sarrafiye has multipliers, complete with catalog defaults")]
-    private static async Task<IResult> GetCoinRates(ISender sender)
+    /// <summary>The shop's sarrafiye has multipliers, complete with catalog defaults</summary>
+    internal static async Task<IResult> GetCoinRates(ISender sender)
     {
         var result = await sender.Send(new GetCoinRatesQuery());
         return result.Match(Results.Ok, CustomResults.Problem);
     }
 
-    [EndpointSummary("Replace the whole sarrafiye sheet")]
-    private static async Task<IResult> SaveCoinRates(SaveCoinRatesCommand command, ISender sender)
+    /// <summary>Replace the whole sarrafiye sheet</summary>
+    internal static async Task<IResult> SaveCoinRates(SaveCoinRatesCommand command, ISender sender)
     {
         var result = await sender.Send(command);
         return result.Match(Results.NoContent, CustomResults.Problem);

@@ -147,8 +147,8 @@ public sealed class AiStudio : IEndpointGroup
             .ProducesProblem(StatusCodes.Status409Conflict); // product image limit reached
     }
 
-    [EndpointSummary("Queue an AI Studio render job from an uploaded source image")]
-    private static async Task<IResult> CreateJob(
+    /// <summary>Queue an AI Studio render job from an uploaded source image</summary>
+    internal static async Task<IResult> CreateJob(
         IFormFile file,
         [AsParameters] CreateAiStudioJobRequest request,
         IMediator mediator,
@@ -179,8 +179,8 @@ public sealed class AiStudio : IEndpointGroup
         return result.Match(CreatedJob, CustomResults.Problem);
     }
 
-    [EndpointSummary("Queue an AI Studio render job from an existing product image (no re-upload)")]
-    private static async Task<IResult> CreateJobFromProduct(
+    /// <summary>Queue an AI Studio render job from an existing product image (no re-upload)</summary>
+    internal static async Task<IResult> CreateJobFromProduct(
         CreateAiStudioJobFromProductRequest request,
         IMediator mediator,
         CancellationToken cancellationToken
@@ -207,8 +207,8 @@ public sealed class AiStudio : IEndpointGroup
         return result.Match(CreatedJob, CustomResults.Problem);
     }
 
-    [EndpointSummary("Queue an iterate-edit job: one instructed change on a finished variation")]
-    private static async Task<IResult> CreateEditJob(
+    /// <summary>Queue an iterate-edit job: one instructed change on a finished variation</summary>
+    internal static async Task<IResult> CreateEditJob(
         CreateAiStudioEditJobCommand command,
         IMediator mediator,
         CancellationToken cancellationToken
@@ -218,8 +218,8 @@ public sealed class AiStudio : IEndpointGroup
         return result.Match(CreatedJob, CustomResults.Problem);
     }
 
-    [EndpointSummary("Queue a Print/4K upscale job: the same image pixel-upscaled to a print-grade master")]
-    private static async Task<IResult> CreateUpscaleJob(
+    /// <summary>Queue a Print/4K upscale job: the same image pixel-upscaled to a print-grade master</summary>
+    internal static async Task<IResult> CreateUpscaleJob(
         CreateAiStudioUpscaleJobCommand command,
         IMediator mediator,
         CancellationToken cancellationToken
@@ -232,36 +232,36 @@ public sealed class AiStudio : IEndpointGroup
     /// <summary>Shared 201 response — Render/product-path/Edit/Upscale all poll the same "jobs/{id}" resource.</summary>
     private static IResult CreatedJob(int id) => Results.Created($"/api/ai-studio/jobs/{id}", id);
 
-    [EndpointSummary("Get one library asset's display summary (signed URL + channel)")]
-    private static async Task<IResult> GetAsset(int id, IMediator mediator, CancellationToken cancellationToken)
+    /// <summary>Get one library asset's display summary (signed URL + channel)</summary>
+    internal static async Task<IResult> GetAsset(int id, IMediator mediator, CancellationToken cancellationToken)
     {
         var result = await mediator.Send(new GetAiStudioAssetQuery(id), cancellationToken);
         return result.Match(Results.Ok, CustomResults.Problem);
     }
 
-    [EndpointSummary("Get an AI Studio render job's status and variation URLs")]
-    private static async Task<IResult> GetJob(int id, IMediator mediator, CancellationToken cancellationToken)
+    /// <summary>Get an AI Studio render job's status and variation URLs</summary>
+    internal static async Task<IResult> GetJob(int id, IMediator mediator, CancellationToken cancellationToken)
     {
         var result = await mediator.Send(new GetAiStudioJobQuery(id), cancellationToken);
         return result.Match(Results.Ok, CustomResults.Problem);
     }
 
-    [EndpointSummary("Get the caller's in-flight render job so a reloaded page can resume polling")]
-    private static async Task<IResult> GetActiveJob(IMediator mediator, CancellationToken cancellationToken)
+    /// <summary>Get the caller's in-flight render job so a reloaded page can resume polling</summary>
+    internal static async Task<IResult> GetActiveJob(IMediator mediator, CancellationToken cancellationToken)
     {
         var result = await mediator.Send(new GetActiveAiStudioJobQuery(), cancellationToken);
         return result.Match(job => job is null ? Results.NoContent() : Results.Ok(job), CustomResults.Problem);
     }
 
-    [EndpointSummary("Get the create-flow catalog: publishing channels plus the allowed variation range")]
-    private static async Task<IResult> GetRenderCatalog(IMediator mediator, CancellationToken cancellationToken)
+    /// <summary>Get the create-flow catalog: publishing channels plus the allowed variation range</summary>
+    internal static async Task<IResult> GetRenderCatalog(IMediator mediator, CancellationToken cancellationToken)
     {
         var result = await mediator.Send(new GetAiStudioRenderCatalogQuery(), cancellationToken);
         return result.Match(Results.Ok, CustomResults.Problem);
     }
 
-    [EndpointSummary("List the tenant's rendered variation library (paged)")]
-    private static async Task<IResult> GetLibrary(
+    /// <summary>List the tenant's rendered variation library (paged)</summary>
+    internal static async Task<IResult> GetLibrary(
         [AsParameters] GetAiStudioLibraryQuery query,
         IMediator mediator,
         CancellationToken cancellationToken
@@ -271,8 +271,8 @@ public sealed class AiStudio : IEndpointGroup
         return result.Match(Results.Ok, CustomResults.Problem);
     }
 
-    [EndpointSummary("Download a rendered variation at full resolution as JPEG (0 credits)")]
-    private static async Task<IResult> DownloadAsset(int id, IMediator mediator, CancellationToken cancellationToken)
+    /// <summary>Download a rendered variation at full resolution as JPEG (0 credits)</summary>
+    internal static async Task<IResult> DownloadAsset(int id, IMediator mediator, CancellationToken cancellationToken)
     {
         var result = await mediator.Send(new DownloadAiStudioAssetQuery(id), cancellationToken);
         // No range processing: every byte of this response is synthesised per request (S3 fetch → decode →
@@ -281,15 +281,15 @@ public sealed class AiStudio : IEndpointGroup
         return result.Match(file => Results.File(file.Content, file.ContentType, file.FileName), CustomResults.Problem);
     }
 
-    [EndpointSummary("Delete a rendered variation from the library")]
-    private static async Task<IResult> DeleteAsset(int id, IMediator mediator, CancellationToken cancellationToken)
+    /// <summary>Delete a rendered variation from the library</summary>
+    internal static async Task<IResult> DeleteAsset(int id, IMediator mediator, CancellationToken cancellationToken)
     {
         var result = await mediator.Send(new DeleteAiStudioAssetCommand(id), cancellationToken);
         return result.Match(Results.NoContent, CustomResults.Problem);
     }
 
-    [EndpointSummary("Mark or unmark a rendered variation as a favorite")]
-    private static async Task<IResult> SetAssetFavorite(
+    /// <summary>Mark or unmark a rendered variation as a favorite</summary>
+    internal static async Task<IResult> SetAssetFavorite(
         int id,
         bool isFavorite,
         IMediator mediator,
@@ -300,8 +300,8 @@ public sealed class AiStudio : IEndpointGroup
         return result.Match(Results.NoContent, CustomResults.Problem);
     }
 
-    [EndpointSummary("Copy a rendered variation into a product's image gallery (0 credits)")]
-    private static async Task<IResult> LinkAssetToProduct(
+    /// <summary>Copy a rendered variation into a product's image gallery (0 credits)</summary>
+    internal static async Task<IResult> LinkAssetToProduct(
         int id,
         int productId,
         IMediator mediator,
@@ -336,13 +336,14 @@ public sealed record CreateAiStudioJobRequest(
     int? SourceInspirationId = null
 );
 
-/// <summary>
-/// JSON body of the product-path create endpoint ("üründen üret") — same creative levers as the upload endpoint.
+/// <summary>JSON body of the product-path create endpoint — the same creative levers as the upload endpoint.</summary>
+/// <remarks>
 /// Kept separate from <see cref="CreateAiStudioJobCommand"/>: <c>Command.Source</c> is a <c>Stream</c>, which has
 /// no JSON representation, and a non-nullable enum property is always emitted as required in a JSON schema
 /// regardless of its C# default — neither works for a JSON body, so the levers here stay nullable and ride
-/// straight through to the command (see <see cref="AiStudio.CreateJobFromProduct"/>).
-/// </summary>
+/// straight through to the command (see <see cref="AiStudio.CreateJobFromProduct"/>). Only the summary above
+/// reaches the OpenAPI schema; this remark stays in the code.
+/// </remarks>
 public sealed record CreateAiStudioJobFromProductRequest(
     int ProductImageId,
     int VariationCount,

@@ -165,14 +165,14 @@ public class Products : IEndpointGroup
             .Produces<BulkDeleteResultDto>(StatusCodes.Status200OK);
     }
 
-    [EndpointSummary("Scan barcode — unified ShortCode / CustomBarcode / ProductCode lookup")]
-    [EndpointDescription(
-        "Resolves a ShortCode, a CustomBarcode or a product Code alike. codeType sets how far the lookup "
-            + "reaches, not how the value is read: OwnTenant (default) stays inside the caller's own stock, "
-            + "and AnyTenant additionally resolves another tenant's publicly visible product by ShortCode — "
-            + "which is what the public product page needs and no authenticated stock screen should ask for."
-    )]
-    private static async Task<IResult> ScanProduct(
+    /// <summary>Scan barcode — unified ShortCode / CustomBarcode / ProductCode lookup</summary>
+    /// <remarks>
+    /// Resolves a ShortCode, a CustomBarcode or a product Code alike. codeType sets how far the lookup reaches, not how
+    /// the value is read: OwnTenant (default) stays inside the caller's own stock, and AnyTenant additionally resolves
+    /// another tenant's publicly visible product by ShortCode — which is what the public product page needs and no
+    /// authenticated stock screen should ask for.
+    /// </remarks>
+    internal static async Task<IResult> ScanProduct(
         ISender sender,
         string code,
         ScanCodeType codeType = ScanCodeType.OwnTenant
@@ -182,15 +182,15 @@ public class Products : IEndpointGroup
         return result.Match(Results.Ok, CustomResults.Problem);
     }
 
-    [EndpointSummary("Get a product's primary image by ShortCode — redirects to the signed CDN URL")]
-    [EndpointDescription(
-        "Built for the RFID handheld terminal, which maps a scanned EPC to a ShortCode using the product "
-            + "list returned by RFID_GetProductSnapshot. Responds 302 to a CloudFront signed URL; the signature "
-            + "is pinned to end-of-UTC-day, so the target stays stable and cacheable for the whole day. "
-            + "Any standard HTTP client (OkHttp, Glide, HttpURLConnection) follows the redirect automatically. "
-            + "size accepts small (160px), medium (640px, default) or large (1600px), in any casing."
-    )]
-    private static async Task<IResult> GetProductImage(ISender sender, string shortCode, string? size = null)
+    /// <summary>Get a product's primary image by ShortCode — redirects to the signed CDN URL</summary>
+    /// <remarks>
+    /// Built for the RFID handheld terminal, which maps a scanned EPC to a ShortCode using the product list returned by
+    /// RFID_GetProductSnapshot. Responds 302 to a CloudFront signed URL; the signature is pinned to end-of-UTC-day, so
+    /// the target stays stable and cacheable for the whole day. Any standard HTTP client (OkHttp, Glide,
+    /// HttpURLConnection) follows the redirect automatically. size accepts small (160px), medium (640px, default) or
+    /// large (1600px), in any casing.
+    /// </remarks>
+    internal static async Task<IResult> GetProductImage(ISender sender, string shortCode, string? size = null)
     {
         // size stays a raw string all the way into the handler. Binding it as the enum directly would
         // make the contract case-sensitive (minimal-API enum binding has no ignoreCase, and an enum
@@ -200,40 +200,40 @@ public class Products : IEndpointGroup
         return result.Match(url => Results.Redirect(url), CustomResults.Problem);
     }
 
-    [EndpointSummary("Get product list (paginated)")]
-    private static async Task<IResult> GetProducts(ISender sender, [AsParameters] GetProductsQuery query)
+    /// <summary>Get product list (paginated)</summary>
+    internal static async Task<IResult> GetProducts(ISender sender, [AsParameters] GetProductsQuery query)
     {
         var result = await sender.Send(query);
         return result.Match(Results.Ok, CustomResults.Problem);
     }
 
-    [EndpointSummary("Search products in the current tenant (autocomplete)")]
-    [EndpointDescription(
-        "Returns up to 10 products matching the optional search term, with each product's "
-            + "current image count. Used by the AI Studio 'link asset to product' picker."
-    )]
-    private static async Task<IResult> SearchProducts(ISender sender, string? term)
+    /// <summary>Search products in the current tenant (autocomplete)</summary>
+    /// <remarks>
+    /// Returns up to 10 products matching the optional search term, with each product's current image count. Used by
+    /// the AI Studio 'link asset to product' picker.
+    /// </remarks>
+    internal static async Task<IResult> SearchProducts(ISender sender, string? term)
     {
         var result = await sender.Send(new SearchProductsQuery(term));
         return result.Match(Results.Ok, CustomResults.Problem);
     }
 
-    [EndpointSummary("Get product details by ID")]
-    private static async Task<IResult> GetProductById(ISender sender, int id)
+    /// <summary>Get product details by ID</summary>
+    internal static async Task<IResult> GetProductById(ISender sender, int id)
     {
         var result = await sender.Send(new GetProductByIdQuery(id));
         return result.Match(Results.Ok, CustomResults.Problem);
     }
 
-    [EndpointSummary("Create a new product")]
-    private static async Task<IResult> CreateProduct(ISender sender, [FromForm] CreateProductCommand command)
+    /// <summary>Create a new product</summary>
+    internal static async Task<IResult> CreateProduct(ISender sender, [FromForm] CreateProductCommand command)
     {
         var result = await sender.Send(command);
         return result.Match(id => Results.Created($"/api/products/{id}", id), CustomResults.Problem);
     }
 
-    [EndpointSummary("Update an existing product (including images)")]
-    private static async Task<IResult> UpdateProduct(ISender sender, int id, [FromForm] UpdateProductCommand command)
+    /// <summary>Update an existing product (including images)</summary>
+    internal static async Task<IResult> UpdateProduct(ISender sender, int id, [FromForm] UpdateProductCommand command)
     {
         // Produce a new immutable command with the route Id applied (record `with` expression)
         var commandWithId = command with
@@ -245,39 +245,40 @@ public class Products : IEndpointGroup
         return result.Match(() => Results.NoContent(), CustomResults.Problem);
     }
 
-    [EndpointSummary("Move product to trash (soft delete)")]
-    private static async Task<IResult> DeleteProduct(ISender sender, int id)
+    /// <summary>Move product to trash (soft delete)</summary>
+    internal static async Task<IResult> DeleteProduct(ISender sender, int id)
     {
         var result = await sender.Send(new DeleteProductCommand(id));
         return result.Match(() => Results.NoContent(), CustomResults.Problem);
     }
 
-    [EndpointSummary("Get products in trash")]
-    private static async Task<IResult> GetDeletedProducts(ISender sender, [AsParameters] GetDeletedProductsQuery query)
+    /// <summary>Get products in trash</summary>
+    internal static async Task<IResult> GetDeletedProducts(ISender sender, [AsParameters] GetDeletedProductsQuery query)
     {
         var result = await sender.Send(query);
         return result.Match(Results.Ok, CustomResults.Problem);
     }
 
-    [EndpointSummary("Restore product from trash")]
-    private static async Task<IResult> RestoreProduct(ISender sender, int id)
+    /// <summary>Restore product from trash</summary>
+    internal static async Task<IResult> RestoreProduct(ISender sender, int id)
     {
         var result = await sender.Send(new RestoreProductCommand(id));
         return result.Match(Results.NoContent, CustomResults.Problem);
     }
 
-    [EndpointSummary("Permanently delete product from trash")]
-    private static async Task<IResult> PermanentDeleteProduct(ISender sender, int id)
+    /// <summary>Permanently delete product from trash</summary>
+    internal static async Task<IResult> PermanentDeleteProduct(ISender sender, int id)
     {
         var result = await sender.Send(new BulkPermanentDeleteProductsCommand([id]));
         return result.Match(Results.NoContent, CustomResults.Problem);
     }
 
-    [EndpointSummary("Bulk permanently delete products from trash")]
-    [EndpointDescription(
-        "Permanently deletes multiple products from trash in a single operation. Uses POST because some proxies strip DELETE request bodies."
-    )]
-    private static async Task<IResult> BulkPermanentDeleteProducts(
+    /// <summary>Bulk permanently delete products from trash</summary>
+    /// <remarks>
+    /// Permanently deletes multiple products from trash in a single operation. Uses POST because some proxies strip
+    /// DELETE request bodies.
+    /// </remarks>
+    internal static async Task<IResult> BulkPermanentDeleteProducts(
         ISender sender,
         BulkPermanentDeleteProductsCommand command
     )
@@ -286,15 +287,15 @@ public class Products : IEndpointGroup
         return result.Match(Results.Ok, CustomResults.Problem);
     }
 
-    [EndpointSummary("Empty trash — permanently delete all trashed products")]
-    private static async Task<IResult> EmptyTrash(ISender sender, EmptyTrashCommand command)
+    /// <summary>Empty trash — permanently delete all trashed products</summary>
+    internal static async Task<IResult> EmptyTrash(ISender sender, EmptyTrashCommand command)
     {
         var result = await sender.Send(command);
         return result.Match(Results.Ok, CustomResults.Problem);
     }
 
-    [EndpointSummary("Export filtered products as Excel or CSV (max 10 000 rows, includes audit columns)")]
-    private static async Task<IResult> ExportProducts(ISender sender, [AsParameters] GetProductsExportQuery query)
+    /// <summary>Export filtered products as Excel or CSV (max 10 000 rows, includes audit columns)</summary>
+    internal static async Task<IResult> ExportProducts(ISender sender, [AsParameters] GetProductsExportQuery query)
     {
         var result = await sender.Send(query);
         var today = DateOnly.FromDateTime(DateTime.Today);
@@ -304,18 +305,18 @@ public class Products : IEndpointGroup
         );
     }
 
-    [EndpointSummary("Get all categories")]
-    private static async Task<IResult> GetCategories(ISender sender)
+    /// <summary>Get all categories</summary>
+    internal static async Task<IResult> GetCategories(ISender sender)
     {
         var result = await sender.Send(new GetCategoriesQuery());
         return result.Match(Results.Ok, CustomResults.Problem);
     }
 
-    [EndpointSummary("Generate bulk thermal-label PDF for selected products")]
-    [EndpointDescription(
-        "Generates a multi-page PDF with thermal labels for the specified product IDs. Returns application/pdf."
-    )]
-    private static async Task<IResult> GenerateLabels(ISender sender, GenerateProductLabelsPdfCommand command)
+    /// <summary>Generate bulk thermal-label PDF for selected products</summary>
+    /// <remarks>
+    /// Generates a multi-page PDF with thermal labels for the specified product IDs. Returns application/pdf.
+    /// </remarks>
+    internal static async Task<IResult> GenerateLabels(ISender sender, GenerateProductLabelsPdfCommand command)
     {
         var result = await sender.Send(command);
         return result.Match(
@@ -324,21 +325,22 @@ public class Products : IEndpointGroup
         );
     }
 
-    [EndpointSummary("Generate raw ZPL payload for direct printing via Zebra Browser Print")]
-    [EndpointDescription(
-        "Returns a ready-to-send ZPL batch (printer config + one label block per product) using the tenant's ZPL template when configured."
-    )]
-    private static async Task<IResult> GenerateZplLabels(ISender sender, GenerateProductLabelsZplCommand command)
+    /// <summary>Generate raw ZPL payload for direct printing via Zebra Browser Print</summary>
+    /// <remarks>
+    /// Returns a ready-to-send ZPL batch (printer config + one label block per product) using the tenant's ZPL template
+    /// when configured.
+    /// </remarks>
+    internal static async Task<IResult> GenerateZplLabels(ISender sender, GenerateProductLabelsZplCommand command)
     {
         var result = await sender.Send(command);
         return result.Match(zpl => Results.Text(zpl, "application/zpl"), CustomResults.Problem);
     }
 
-    [EndpointSummary("Mark product as sold")]
-    [EndpointDescription(
-        "Transitions an Active product to Sold state and records the sale price, currency, timestamp, and seller."
-    )]
-    private static async Task<IResult> MarkAsSold(ISender sender, int id, MarkAsSoldCommand command)
+    /// <summary>Mark product as sold</summary>
+    /// <remarks>
+    /// Transitions an Active product to Sold state and records the sale price, currency, timestamp, and seller.
+    /// </remarks>
+    internal static async Task<IResult> MarkAsSold(ISender sender, int id, MarkAsSoldCommand command)
     {
         // Body carries SalePrice + CurrencyCode; route value overrides any Id supplied in the body.
         var commandWithId = command with
@@ -349,31 +351,33 @@ public class Products : IEndpointGroup
         return result.Match(Results.NoContent, CustomResults.Problem);
     }
 
-    [EndpointSummary("Mark sold product as available again")]
-    [EndpointDescription(
-        "Reverts a Sold product back to Active state, e.g. when a sale is cancelled or an item is returned."
-    )]
-    private static async Task<IResult> MarkAsAvailable(ISender sender, int id)
+    /// <summary>Mark sold product as available again</summary>
+    /// <remarks>
+    /// Reverts a Sold product back to Active state, e.g. when a sale is cancelled or an item is returned.
+    /// </remarks>
+    internal static async Task<IResult> MarkAsAvailable(ISender sender, int id)
     {
         var result = await sender.Send(new MarkAsAvailableCommand(id));
         return result.Match(Results.NoContent, CustomResults.Problem);
     }
 
-    [EndpointSummary("Bulk move products to trash (soft delete)")]
-    [EndpointDescription(
-        "Soft-deletes multiple products in a single operation, moving them to trash. Products already in trash are silently skipped."
-    )]
-    private static async Task<IResult> BulkSoftDeleteProducts(ISender sender, BulkDeleteProductsCommand command)
+    /// <summary>Bulk move products to trash (soft delete)</summary>
+    /// <remarks>
+    /// Soft-deletes multiple products in a single operation, moving them to trash. Products already in trash are
+    /// silently skipped.
+    /// </remarks>
+    internal static async Task<IResult> BulkSoftDeleteProducts(ISender sender, BulkDeleteProductsCommand command)
     {
         var result = await sender.Send(command);
         return result.Match(Results.Ok, CustomResults.Problem);
     }
 
-    [EndpointSummary("Bulk move products to a different store")]
-    [EndpointDescription(
-        "Moves multiple products to a specified store within the same tenant. Fails if the target store or any product is not found."
-    )]
-    private static async Task<IResult> BulkMoveProductsToStore(ISender sender, BulkMoveProductsToStoreCommand command)
+    /// <summary>Bulk move products to a different store</summary>
+    /// <remarks>
+    /// Moves multiple products to a specified store within the same tenant. Fails if the target store or any product is
+    /// not found.
+    /// </remarks>
+    internal static async Task<IResult> BulkMoveProductsToStore(ISender sender, BulkMoveProductsToStoreCommand command)
     {
         var result = await sender.Send(command);
         return result.Match(Results.Ok, CustomResults.Problem);

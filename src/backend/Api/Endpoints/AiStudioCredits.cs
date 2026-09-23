@@ -62,15 +62,15 @@ public sealed class AiStudioCredits : IEndpointGroup
             .Produces<PaginatedList<CreditTransactionDto>>(StatusCodes.Status200OK);
     }
 
-    [EndpointSummary("List AI Studio credit packages")]
-    private static async Task<IResult> GetPackages(IMediator mediator, bool activeOnly = false)
+    /// <summary>List AI Studio credit packages</summary>
+    internal static async Task<IResult> GetPackages(IMediator mediator, bool activeOnly = false)
     {
         var result = await mediator.Send(new GetCreditPackagesQuery(activeOnly));
         return result.Match(Results.Ok, CustomResults.Problem);
     }
 
-    [EndpointSummary("Record a manual credit purchase for a tenant")]
-    private static async Task<IResult> CreatePurchase(CreateCreditPurchaseCommand command, IMediator mediator)
+    /// <summary>Record a manual credit purchase for a tenant</summary>
+    internal static async Task<IResult> CreatePurchase(CreateCreditPurchaseCommand command, IMediator mediator)
     {
         var result = await mediator.Send(command);
         return result.Match(
@@ -79,8 +79,8 @@ public sealed class AiStudioCredits : IEndpointGroup
         );
     }
 
-    [EndpointSummary("Gift AI Studio credits to a tenant (no payment)")]
-    private static async Task<IResult> CreateGrant(GrantAiStudioCreditsCommand command, IMediator mediator)
+    /// <summary>Gift AI Studio credits to a tenant (no payment)</summary>
+    internal static async Task<IResult> CreateGrant(GrantAiStudioCreditsCommand command, IMediator mediator)
     {
         var result = await mediator.Send(command);
         return result.Match(
@@ -89,15 +89,15 @@ public sealed class AiStudioCredits : IEndpointGroup
         );
     }
 
-    [EndpointSummary("Get a tenant's credit balance")]
-    private static async Task<IResult> GetBalance(int tenantId, IMediator mediator)
+    /// <summary>Get a tenant's credit balance</summary>
+    internal static async Task<IResult> GetBalance(int tenantId, IMediator mediator)
     {
         var result = await mediator.Send(new GetCreditBalanceQuery(tenantId));
         return result.Match(Results.Ok, CustomResults.Problem);
     }
 
-    [EndpointSummary("Get a tenant's credit ledger (paged)")]
-    private static async Task<IResult> GetLedger([AsParameters] GetCreditLedgerQuery query, IMediator mediator)
+    /// <summary>Get a tenant's credit ledger (paged)</summary>
+    internal static async Task<IResult> GetLedger([AsParameters] GetCreditLedgerQuery query, IMediator mediator)
     {
         var result = await mediator.Send(query);
         return result.Match(Results.Ok, CustomResults.Problem);

@@ -40,22 +40,22 @@ public sealed class SubscriptionPlans : IEndpointGroup
             .RequireAuthorization(SecurityExtensions.SuperAdminPolicy);
     }
 
-    [EndpointSummary("List all subscription plans")]
-    private static async Task<IResult> GetAll(IMediator mediator, bool activeOnly = false)
+    /// <summary>List all subscription plans</summary>
+    internal static async Task<IResult> GetAll(IMediator mediator, bool activeOnly = false)
     {
         var result = await mediator.Send(new GetAllSubscriptionPlansQuery(activeOnly));
         return result.Match(Results.Ok, CustomResults.Problem);
     }
 
-    [EndpointSummary("Create a new subscription plan")]
-    private static async Task<IResult> Create(CreateSubscriptionPlanCommand command, IMediator mediator)
+    /// <summary>Create a new subscription plan</summary>
+    internal static async Task<IResult> Create(CreateSubscriptionPlanCommand command, IMediator mediator)
     {
         var result = await mediator.Send(command);
         return result.Match(id => Results.Created($"/api/SubscriptionPlans/{id}", id), CustomResults.Problem);
     }
 
-    [EndpointSummary("Update an existing subscription plan")]
-    private static async Task<IResult> Update(int id, UpdateSubscriptionPlanCommand command, IMediator mediator)
+    /// <summary>Update an existing subscription plan</summary>
+    internal static async Task<IResult> Update(int id, UpdateSubscriptionPlanCommand command, IMediator mediator)
     {
         if (id != command.Id)
             return Results.BadRequest();
@@ -66,8 +66,8 @@ public sealed class SubscriptionPlans : IEndpointGroup
 
     public sealed record SetActiveRequest(bool IsActive);
 
-    [EndpointSummary("Activate or deactivate a subscription plan")]
-    private static async Task<IResult> SetActive(int id, SetActiveRequest request, IMediator mediator)
+    /// <summary>Activate or deactivate a subscription plan</summary>
+    internal static async Task<IResult> SetActive(int id, SetActiveRequest request, IMediator mediator)
     {
         var result = await mediator.Send(new SetSubscriptionPlanActiveCommand(id, request.IsActive));
         return result.Match(Results.NoContent, CustomResults.Problem);

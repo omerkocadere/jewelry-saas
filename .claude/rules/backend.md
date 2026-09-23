@@ -100,6 +100,18 @@ the URL prefix (`Products` → `/api/Products`), overridable via `static virtual
 for nested paths. `MapEndpoints()` auto-discovers them. Use **named static methods, not lambdas** —
 lambdas produce unusable OpenAPI operation names, which breaks the generated client.
 
+**OpenAPI metadata is the handler's XML doc comment** (.NET 10 source generator, `GenerateDocumentationFile`):
+
+- **operationId = method name** — name the handler for the client (`GetExchangeRateStatus`, not `GetStatus`).
+- `/// <summary>` → summary (keep it on one line) · `/// <remarks>` → description · `/// <returns>` → the 200's
+  description. A handler's `<remarks>` is published, so rationale goes in `//` inside the body.
+- **Handlers are `internal static`.** The generator skips private members without a word; the `Map*` overloads
+  in `EndpointRouteBuilderExtensions` refuse a private one at startup.
+- Never `[EndpointSummary]` / `[EndpointDescription]` / `.WithSummary()` / `.WithDescription()` / `.WithName()` —
+  the XML comment overwrites the first four silently, and the name comes from the method.
+- On a request/response type only `<summary>` reaches the schema; developer notes go in `<remarks>`.
+- The generator publishes the comment's raw XML, so keep `&`, `<`, `>` out of published text (`&amp;` ships literally).
+
 **Authorization** — named constants from `SecurityExtensions`, never inline role strings:
 
 | Policy                             | Allowed                              | Use for                                            |

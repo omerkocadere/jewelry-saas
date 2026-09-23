@@ -91,43 +91,43 @@ public sealed class Vaults : IEndpointGroup
             .ProducesProblem(StatusCodes.Status409Conflict);
     }
 
-    [EndpointSummary("Every drawer this user may work, with what is in each")]
-    private static async Task<IResult> GetMyVaults(ISender sender)
+    /// <summary>Every drawer this user may work, with what is in each</summary>
+    internal static async Task<IResult> GetMyVaults(ISender sender)
     {
         var result = await sender.Send(new GetMyVaultsQuery());
         return result.Match(Results.Ok, CustomResults.Problem);
     }
 
-    [EndpointSummary("Every open drawer this user could address, names only")]
-    private static async Task<IResult> GetVaultOptions(ISender sender)
+    /// <summary>Every open drawer this user could address, names only</summary>
+    internal static async Task<IResult> GetVaultOptions(ISender sender)
     {
         var result = await sender.Send(new GetVaultOptionsQuery());
         return result.Match(Results.Ok, CustomResults.Problem);
     }
 
-    [EndpointSummary("One drawer and its contents")]
-    private static async Task<IResult> GetVaultSummary(int vaultId, ISender sender)
+    /// <summary>One drawer and its contents</summary>
+    internal static async Task<IResult> GetVaultSummary(int vaultId, ISender sender)
     {
         var result = await sender.Send(new GetVaultSummaryQuery(vaultId));
         return result.Match(Results.Ok, CustomResults.Problem);
     }
 
-    [EndpointSummary("Every valuable this drawer has ever held, with what is in it now")]
-    private static async Task<IResult> GetVaultAssets(int vaultId, ISender sender)
+    /// <summary>Every valuable this drawer has ever held, with what is in it now</summary>
+    internal static async Task<IResult> GetVaultAssets(int vaultId, ISender sender)
     {
         var result = await sender.Send(new GetVaultAssetsQuery(vaultId));
         return result.Match(Results.Ok, CustomResults.Problem);
     }
 
-    [EndpointSummary("One drawer's history, a transaction at a time")]
-    private static async Task<IResult> GetTransactions([AsParameters] GetVaultTransactionsQuery query, ISender sender)
+    /// <summary>One drawer's history, a transaction at a time</summary>
+    internal static async Task<IResult> GetTransactions([AsParameters] GetVaultTransactionsQuery query, ISender sender)
     {
         var result = await sender.Send(query);
         return result.Match(Results.Ok, CustomResults.Problem);
     }
 
-    [EndpointSummary("Record an opening balance, deposit, withdrawal or expense")]
-    private static async Task<IResult> RecordMovement(
+    /// <summary>Record an opening balance, deposit, withdrawal or expense</summary>
+    internal static async Task<IResult> RecordMovement(
         int vaultId,
         RecordVaultMovementCommand command,
         ISender sender
@@ -140,30 +140,30 @@ public sealed class Vaults : IEndpointGroup
         return result.Match(id => Results.Created((string?)null, id), CustomResults.Problem);
     }
 
-    [EndpointSummary("Every drawer in the tenant")]
-    private static async Task<IResult> GetVaults([AsParameters] GetVaultsQuery query, ISender sender)
+    /// <summary>Every drawer in the tenant</summary>
+    internal static async Task<IResult> GetVaults([AsParameters] GetVaultsQuery query, ISender sender)
     {
         var result = await sender.Send(query);
         return result.Match(Results.Ok, CustomResults.Problem);
     }
 
-    [EndpointSummary("Who is assigned to a drawer")]
-    private static async Task<IResult> GetVaultUsers(int vaultId, ISender sender)
+    /// <summary>Who is assigned to a drawer</summary>
+    internal static async Task<IResult> GetVaultUsers(int vaultId, ISender sender)
     {
         var result = await sender.Send(new GetVaultUsersQuery(vaultId));
         return result.Match(Results.Ok, CustomResults.Problem);
     }
 
-    [EndpointSummary("Open a drawer")]
-    private static async Task<IResult> CreateVault(CreateVaultCommand command, ISender sender)
+    /// <summary>Open a drawer</summary>
+    internal static async Task<IResult> CreateVault(CreateVaultCommand command, ISender sender)
     {
         var result = await sender.Send(command);
 
         return result.Match(id => Results.Created($"/api/Vaults/{id}", id), CustomResults.Problem);
     }
 
-    [EndpointSummary("Rename, move, close or reassign a drawer")]
-    private static async Task<IResult> UpdateVault(int id, UpdateVaultCommand command, ISender sender)
+    /// <summary>Rename, move, close or reassign a drawer</summary>
+    internal static async Task<IResult> UpdateVault(int id, UpdateVaultCommand command, ISender sender)
     {
         var result = await sender.Send(command with { Id = id });
         return result.Match(Results.NoContent, CustomResults.Problem);

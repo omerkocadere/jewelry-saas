@@ -127,7 +127,6 @@ function filterParams(
 export class AiStudioStatsService {
   private readonly http = inject(HttpClient);
   /**
-   * SuperAdmin AI Studio like-rate statistics.
    * @summary Get AI Studio like-rate statistics per card dimension
    */
   getAiStudioLikeStats<TData = AiStudioLikeStatRow[]>(
