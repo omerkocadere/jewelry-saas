@@ -1,3 +1,4 @@
+using KuyumSmart.Application.Valuables.GetPriceBoard;
 using KuyumSmart.Application.Valuables.ValueValuable;
 
 namespace KuyumSmart.Api.Endpoints;
@@ -21,10 +22,22 @@ public sealed class Valuations : IEndpointGroup
             .Produces<ValuationDto>(StatusCodes.Status200OK)
             // The rate feed is down and this valuable cannot be priced without it.
             .ProducesProblem(StatusCodes.Status503ServiceUnavailable);
+
+        groupBuilder
+            .MapGet(GetPriceBoard, "board")
+            .RequireAuthorization(SecurityExtensions.AnyTenantRolePolicy)
+            .Produces<IReadOnlyList<BoardPriceDto>>(StatusCodes.Status200OK);
     }
 
     /// <summary>Price one valuable at the counter's live rates</summary>
     internal static async Task<IResult> ValueValuable([AsParameters] ValueValuableQuery query, ISender sender)
+    {
+        var result = await sender.Send(query);
+        return result.Match(Results.Ok, CustomResults.Problem);
+    }
+
+    /// <summary>Price one unit of every valuable the counter's tiles show</summary>
+    internal static async Task<IResult> GetPriceBoard([AsParameters] GetPriceBoardQuery query, ISender sender)
     {
         var result = await sender.Send(query);
         return result.Match(Results.Ok, CustomResults.Problem);

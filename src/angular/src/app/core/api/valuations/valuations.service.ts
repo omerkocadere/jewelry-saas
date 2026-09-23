@@ -12,7 +12,12 @@ import { Injectable, inject } from '@angular/core';
 
 import type { Observable } from 'rxjs';
 
-import type { ValuationDto, ValueValuableParams } from '../models';
+import type {
+  BoardPriceDto,
+  GetPriceBoardParams,
+  ValuationDto,
+  ValueValuableParams,
+} from '../models';
 
 import type { HttpHeaders, HttpResponse as AngularHttpResponse } from '@angular/common/http';
 
@@ -164,6 +169,49 @@ export class ValuationsService {
     }
 
     return this.http.get<TData>(`/api/Valuations`, {
+      ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      observe: 'body',
+      params: filteredParams,
+    });
+  }
+  /**
+   * @summary Price one unit of every valuable the counter's tiles show
+   */
+  getPriceBoard<TData = BoardPriceDto[]>(
+    params: GetPriceBoardParams,
+    options?: HttpClientBodyOptions,
+  ): Observable<TData>;
+  getPriceBoard<TData = BoardPriceDto[]>(
+    params: GetPriceBoardParams,
+    options?: HttpClientEventOptions,
+  ): Observable<HttpEvent<TData>>;
+  getPriceBoard<TData = BoardPriceDto[]>(
+    params: GetPriceBoardParams,
+    options?: HttpClientResponseOptions,
+  ): Observable<AngularHttpResponse<TData>>;
+  getPriceBoard<TData = BoardPriceDto[]>(
+    params: GetPriceBoardParams,
+    options?: HttpClientObserveOptions,
+  ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    const filteredParams = filterParams({ ...params, ...options?.params }, new Set<string>([]));
+
+    if (options?.observe === 'events') {
+      return this.http.get<TData>(`/api/Valuations/board`, {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+        params: filteredParams,
+      });
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.get<TData>(`/api/Valuations/board`, {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+        params: filteredParams,
+      });
+    }
+
+    return this.http.get<TData>(`/api/Valuations/board`, {
       ...(options as Omit<NonNullable<typeof options>, 'observe'>),
       observe: 'body',
       params: filteredParams,
