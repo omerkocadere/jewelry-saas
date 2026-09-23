@@ -1,0 +1,126 @@
+import { Component, signal } from '@angular/core';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import type { GoldCoinDto } from '@core/api/models';
+import { provideTranslocoTesting } from '@core/i18n/transloco-testing';
+import { GoldCoinCatalog, isSameValuable, type ValuableRef, type ValuableStock } from '@shared/valuables/valuable';
+import { providePrimeNG } from 'primeng/config';
+import { beforeEach, describe, expect, it } from 'vitest';
+import type { ValuableLine } from '../valuable-lines/valuable-lines';
+import type { FieldTree } from '@angular/forms/signals';
+import { By } from '@angular/platform-browser';
+import { ValuableQuickAdd } from '@shared/valuables/valuable-quick-add/valuable-quick-add';
+import { ValuableEntryPanel } from './valuable-entry';
+
+const COINS: GoldCoinDto[] = [
+  { id: 3, code: 'CEYREK_YENI', gramWeight: 1.75, fineness: 0.916, pureGoldGrams: 1.605, displayOrder: 1, isActive: true },
+];
+
+/** The open amount box's field, reached the way its template reaches it. */
+function amountField(fixture: ComponentFixture<unknown>) {
+  const quickAdd = fixture.debugElement.query(By.directive(ValuableQuickAdd))
+    .componentInstance as unknown as { amountForm: FieldTree<{ amount: number | null }> };
+
+  return quickAdd.amountForm.amount();
+}
+
+const ceyrek: ValuableRef = { kind: 'GoldCoin', currency: null, purity: null, goldCoinId: 3 };
+
+@Component({
+  imports: [ValuableEntryPanel],
+  template: `<app-valuable-entry
+    [(lines)]="lines"
+    [stock]="stock()"
+    idPrefix="test"
+    (holdingChange)="holding = $event"
+  />`,
+})
+class HostComponent {
+  readonly lines = signal<readonly ValuableLine[]>([]);
+  readonly stock = signal<ValuableStock | null>(null);
+  holding = false;
+}
+
+describe('ValuableEntryPanel', () => {
+  let fixture: ComponentFixture<HostComponent>;
+  let host: HostComponent;
+
+  const kindButton = (label: string): HTMLButtonElement =>
+    fixture.nativeElement.querySelector(`app-kind-buttons button[aria-label="${label}"]`);
+  const tile = (key: string): HTMLButtonElement =>
+    fixture.nativeElement.querySelector(`button[data-valuable="${key}"]`);
+  const amountOf = () => amountField(fixture);
+
+  async function settle(): Promise<void> {
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+  }
+
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({
+      imports: [HostComponent],
+      providers: [
+        providePrimeNG({}),
+        provideTranslocoTesting(),
+        {
+          provide: GoldCoinCatalog,
+          useValue: {
+            coins: signal(COINS),
+            selectableCoins: signal(COINS),
+            byId: signal(new Map(COINS.map((coin) => [coin.id, coin]))),
+          },
+        },
+      ],
+    }).compileComponents();
+
+    fixture = TestBed.createComponent(HostComponent);
+    host = fixture.componentInstance;
+    await settle();
+  });
+
+  it('adds a line per valuable as its tiles are tapped', async () => {
+    kindButton('valuable.kind.GoldCoin').click();
+    await settle();
+
+    tile('GoldCoin:3').click();
+    tile('GoldCoin:3').click();
+    await settle();
+
+    expect(host.lines().map((line) => [line.ref, line.quantity])).toEqual([[ceyrek, 2]]);
+  });
+
+  it('greys a kind the drawer holds none of, when the entry takes something out', async () => {
+    host.stock.set({ quantityOf: (ref) => (isSameValuable(ref, ceyrek) ? 1 : 0) });
+    await settle();
+
+    expect(kindButton('valuable.kind.GoldCoin').disabled).toBe(false);
+    expect(kindButton('valuable.kind.GoldBar').disabled).toBe(true);
+  });
+
+  it('stops a tile once the list has taken all the drawer holds', async () => {
+    host.stock.set({ quantityOf: (ref) => (isSameValuable(ref, ceyrek) ? 1 : 0) });
+    await settle();
+    kindButton('valuable.kind.GoldCoin').click();
+    await settle();
+
+    tile('GoldCoin:3').click();
+    await settle();
+
+    expect(tile('GoldCoin:3').disabled).toBe(true);
+    expect(host.lines()[0].quantity).toBe(1);
+  });
+
+  it('tells the dialog, and says so under the list, while an amount waits in the box', async () => {
+    kindButton('valuable.kind.GoldBar').click();
+    await settle();
+    tile('GoldBar:22K').click();
+    await settle();
+
+    amountOf().value.set(50);
+    await settle();
+
+    expect(host.holding).toBe(true);
+    expect(fixture.nativeElement.textContent).toContain('valuable.palette.pending');
+  });
+});
+
