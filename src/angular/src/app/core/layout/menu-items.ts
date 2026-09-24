@@ -4,13 +4,12 @@ import { SessionStore, SubscriptionStore } from '@core/state';
 /**
  * Why a row is in the menu but cannot be opened.
  *
- * Two reasons, and the user has to be able to tell them apart: `module` is a feature this tenant
- * could buy, `notBuilt` is one nobody has yet. Carried as the reason rather than as a pre-rendered
- * badge or tooltip string, so the *presentation* of "unavailable" — dimming, the lock glyph, the
- * explanation, where each of those survives on a 3rem rail — is decided once in `SidebarNav` and
- * not spread across this factory.
+ * Today only `module`: a feature this tenant could buy. Carried as the reason rather than as a
+ * pre-rendered badge or tooltip string, so the *presentation* of "unavailable" — dimming, the lock
+ * glyph, the explanation, where each of those survives on a 3rem rail — is decided once in
+ * `SidebarNav` and not spread across this factory.
  */
-export type NavUnavailable = 'module' | 'notBuilt';
+export type NavUnavailable = 'module';
 
 /**
  * A navigation entry — one row of the sidebar, and the source of the home screen's quick-access
@@ -45,9 +44,6 @@ export interface NavItem {
 
 /** A feature that exists in the product but is not in this tenant's plan. */
 const LOCKED = { unavailable: 'module' } as const satisfies Pick<NavItem, 'unavailable'>;
-
-/** A feature that is not built yet. Same inert row; the reason — and so the wording — differs. */
-const NOT_BUILT = { unavailable: 'notBuilt' } as const satisfies Pick<NavItem, 'unavailable'>;
 
 /**
  * One block of the sidebar, drawn as its own `p-sidebar-group` with a divider above the next.
@@ -144,19 +140,12 @@ export function getMenuItems(
             routerLink: '/ai-studio',
             ...(session.hasModule('AiStudio') ? {} : LOCKED),
           },
+          // The page is not built yet, so the row has no `routerLink`: it looks like any other and a
+          // tap does nothing. Give it a `routerLink` the day `/invoices` exists.
           {
-            id: 'e-invoice',
-            label: t('nav.eInvoice'),
+            id: 'invoices',
+            label: t('nav.invoices'),
             icon: 'pi pi-file-edit',
-            description: t('nav.desc.eInvoice'),
-            ...NOT_BUILT,
-          },
-          {
-            id: 'e-commerce',
-            label: t('nav.eCommerce'),
-            icon: 'pi pi-shopping-cart',
-            description: t('nav.desc.eCommerce'),
-            ...NOT_BUILT,
           },
         ]
       : []),

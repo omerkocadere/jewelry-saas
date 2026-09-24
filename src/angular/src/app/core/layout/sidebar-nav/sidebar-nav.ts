@@ -30,7 +30,6 @@ export interface NavBadge {
 /** Trailing glyph for an inert row — the one part of "unavailable" that survives with no text. */
 const UNAVAILABLE_ICON: Record<NavUnavailable, string> = {
   module: 'pi pi-lock',
-  notBuilt: 'pi pi-clock',
 };
 
 /**
@@ -164,8 +163,8 @@ export class SidebarNav {
   }
 
   /** Why an inert row cannot be opened — the tooltip, and the tail of its accessible name. */
-  protected reason(item: NavItem): string {
-    return item.unavailable === 'module' ? this.t('nav.moduleLocked') : this.t('nav.inactive');
+  protected reason(): string {
+    return this.t('nav.moduleLocked');
   }
 
   protected badgeOf(item: NavItem): NavBadge | undefined {
