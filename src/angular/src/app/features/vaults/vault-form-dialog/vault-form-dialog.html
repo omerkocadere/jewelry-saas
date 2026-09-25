@@ -71,12 +71,12 @@
         >
           <ng-template #selectedItem>
             <div class="flex flex-wrap gap-1">
+              <!-- The name is projected rather than passed as [label] so a leaver carries the same
+                   trash mark every other screen gives them; text-xs is the chip label's own size. -->
               @for (user of assignedUsers(); track user.value) {
-                <p-chip
-                  [label]="user.label"
-                  [removable]="true"
-                  (onRemove)="unassign($event, user.value)"
-                />
+                <p-chip [removable]="true" (onRemove)="unassign($event, user.value)">
+                  <app-user-name class="text-xs" [name]="user.label" [deleted]="user.deleted" />
+                </p-chip>
               }
             </div>
           </ng-template>

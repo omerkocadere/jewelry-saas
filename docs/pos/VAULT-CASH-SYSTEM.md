@@ -121,7 +121,9 @@ loud and "no such vault" sends a seller looking for a bug instead of to their ma
 `VaultAssignment.ApplyAsync` is the single writer for the other side of the same rule. It also matches
 `TenantId` by hand: `ApplicationUser` does carry the tenant filter, but that filter turns into a bypass
 whenever the session has no tenant, and a user from another shop handed a drawer can read, write and
-empty it. `null` means "leave assignments alone"; an empty list means "remove them all".
+empty it. `null` means "leave assignments alone"; an empty list means "remove them all". Only a
+**newcomer** is checked: a row already on the drawer is kept as sent, so a leaver the form sends back
+stays until someone unticks them instead of refusing every save of that drawer.
 
 ---
 

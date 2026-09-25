@@ -8,7 +8,7 @@ import { LookupData } from '@core/data/lookup-data';
 import { injectT } from '@core/i18n';
 import { ToastHelper } from '@core/ui';
 import { requiredWhenTouched, SIGNAL_FORM, submitToApi } from '@shared/forms';
-import { AppDialog } from '@shared/ui';
+import { AppDialog, UserName } from '@shared/ui';
 import { Chip } from 'primeng/chip';
 import { FloatLabel } from 'primeng/floatlabel';
 import { InputText } from 'primeng/inputtext';
@@ -36,6 +36,7 @@ import { FormsModule } from '@angular/forms';
     Select,
     Textarea,
     ToggleSwitch,
+    UserName,
     SIGNAL_FORM,
   ],
   templateUrl: './vault-form-dialog.html',
@@ -102,12 +103,20 @@ export class VaultFormDialog {
     () => this.assignedFromServer()?.map((u) => u.userId) ?? [],
   );
 
-  /** The picker's chips. An id with no option — an account deleted since — stays on the drawer
-   *  until someone unticks it, but has no name to show. */
+  /**
+   * The picker's chips. An account deleted since has no option to pick, so its name comes from the
+   * server's list, marked — it stays on the drawer until someone unticks it, and they can only untick
+   * what they can see. Dropping it here left it on every save, invisible and unremovable.
+   */
   protected readonly assignedUsers = computed(() => {
-    const byId = new Map(this.userOptions().map((u) => [u.value, u]));
+    const live = new Map(this.userOptions().map((u) => [u.value, u.label]));
+    const held = new Map((this.assignedFromServer() ?? []).map((u) => [u.userId, u]));
 
-    return this.assignedUserIds().flatMap((id) => byId.get(id) ?? []);
+    return this.assignedUserIds().map((id) => ({
+      value: id,
+      label: held.get(id)?.fullName ?? live.get(id) ?? '',
+      deleted: held.get(id)?.isDeleted ?? false,
+    }));
   });
 
   /** A chip's remove button sits inside the picker's box, so the click must not open the list. */
