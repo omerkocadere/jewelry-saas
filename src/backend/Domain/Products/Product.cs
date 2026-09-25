@@ -210,10 +210,10 @@ public class Product : FullAuditableEntity<int>, ITenantEntity
     /// produces a revenue figure that is quietly wrong — and half-set is indistinguishable from
     /// correct at every point after the write.</para>
     ///
-    /// <para><b>The has is sealed here rather than passed in, so no door can forget it and none can
-    /// pass a different figure.</b> Four doors sell a piece — the till, the product screen's quick
-    /// sale, the edit form's state dropdown and a card created already sold — and the has they seal is
-    /// one expression over the piece's own card: <see cref="ProductCost"/>, which is the same call
+    /// <para><b>The has is sealed here rather than passed in, so no caller can forget it or pass a
+    /// different figure.</b> One door sells a piece — a fiş, which the till and the product screen's
+    /// quick sale both complete; neither form can type a piece sold — and the has it seals is one
+    /// expression over the piece's own card: <see cref="ProductCost"/>, which is the same call
     /// <c>FineValuation.OfProduct</c> makes to value that piece's leg on a fiş. Gold answers in has
     /// altın and silver in has gümüş, and exactly one of the two ever answers at all, so the
     /// <c>??</c> below picks the piece's own register rather than mixing them.</para>

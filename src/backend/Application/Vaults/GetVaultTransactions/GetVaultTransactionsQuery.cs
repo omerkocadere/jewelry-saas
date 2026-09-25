@@ -133,8 +133,9 @@ internal sealed class GetVaultTransactionsQueryHandler(IApplicationDbContext con
     /// </summary>
     /// <remarks>
     /// <para><b>Headers are selected, ordered, counted and paged — never movements.</b> A page is a
-    /// range of <c>(VaultId, OccurredAt, Id)</c> read in either direction and stopped after one page, so
-    /// what it costs does not grow with the drawer's age, and nothing is grouped. A block comes back
+    /// range of <c>(VaultId, OccurredAt, Id)</c> read in either direction, and nothing is grouped. It is
+    /// offset paging: the count and the skip walk that one drawer's headers along the index, which a
+    /// shop's volume keeps cheap, but no movement is read until the page is chosen. A block comes back
     /// whole because the handler loads it by its header afterwards.</para>
     ///
     /// <para><b>A filter selects the transactions with at least one matching movement</b>, every filter

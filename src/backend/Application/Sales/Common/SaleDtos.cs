@@ -65,7 +65,7 @@ public sealed record FineTotalDto(SettlementUnit Unit, decimal? Amount);
 /// </param>
 /// <param name="PureGoldRate">
 /// The has gram rate the document was sealed at. <c>null</c> where the feed had nothing to say when
-/// the fiş was rung up, and for a reader who may not see earnings.
+/// the fiş was rung up. Every role reads it — a rate is public (see <c>EarningsConfidentiality</c>).
 /// <para>On a list it is the figure that dates every other one: two fişler an hour apart are not
 /// comparable in metal until the reader knows gold moved ₺45 between them.</para>
 /// </param>
@@ -106,16 +106,16 @@ public sealed record SaleDocumentListItemDto(
 /// <param name="CurrentAccountUnitAmount">The figure posted to the ledger, in <paramref name="CurrentAccountUnit"/>.</param>
 /// <param name="CurrentAccountRate">The fine-gram price it was converted at; null when nothing was converted.</param>
 /// <param name="PureGoldRate">
-/// The has altın gram rate the document was sealed at. <c>null</c> when the feed had nothing to say,
-/// and for a reader who may not see earnings.
+/// The has altın gram rate the document was sealed at. <c>null</c> when the feed had nothing to say.
+/// Every role reads it — a rate is public (see <c>EarningsConfidentiality</c>).
 /// </param>
 /// <param name="PureGoldRateSource">
 /// Where <paramref name="PureGoldRate"/> came from, so a hand-typed rate is never mistaken for the
 /// feed's. <c>null</c> exactly where the rate is.
 /// </param>
 /// <param name="PureSilverRate">
-/// The has gümüş gram rate a silver fiş was sealed at; <c>null</c> on every other kind, during an
-/// outage, and for a reader who may not see earnings.
+/// The has gümüş gram rate a silver fiş was sealed at; <c>null</c> on every other kind and during an
+/// outage. Every role reads it, as it does the gold one.
 /// </param>
 /// <param name="Profits">
 /// What the fiş made, one row per unit. Empty when it could not be computed — and for a reader who

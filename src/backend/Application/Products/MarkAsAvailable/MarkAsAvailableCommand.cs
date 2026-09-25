@@ -64,8 +64,9 @@ internal sealed class MarkAsAvailableCommandHandler(IApplicationDbContext contex
         // sold". Costs one indexed read on the only path that reaches here — a seller reverting a
         // sale, which is rare beside the reads this same lookup serves on every product screen.
         //
-        // The question and its wording live in ProductSaleLookup, because the edit form's state
-        // dropdown is the other door that un-sells a piece and has to refuse it identically.
+        // The question and its wording live in ProductSaleLookup, beside the custody every product
+        // screen reads. This is the only hand that un-sells a piece: the edit form refuses any change
+        // to the sale state outright (ProductErrors.SaleStateNotEditable).
         if (await context.CustodyRefusalAsync(request.Id, cancellationToken) is { } refusal)
         {
             return Result.Failure(refusal);

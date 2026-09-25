@@ -227,7 +227,7 @@ export class ReportsService {
   /**
    * Returns what completed sale documents earned over a period - each document's has in less its has out - summed
    * per unit (fine gold, fine silver, or a fixed-cost piece's own currency) and never across units: totals with the
-   * number of documents whose profit could not be computed, and breakdowns by day, seller and store. From/To default
+   * number of documents whose profit could not be computed, and breakdowns by seller and store. From/To default
    * to today. Optionally filter by VaultId - a drawer belongs to exactly one store, so it narrows further than a
    * store filter would. Requires TenantAdmin or SuperAdmin role.
    * @summary Get the period's transaction profit, per unit

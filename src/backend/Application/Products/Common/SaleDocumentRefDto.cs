@@ -10,7 +10,7 @@ namespace KuyumSmart.Application.Products.Common;
 /// which is the point: the seller who may revert a sale is precisely the one who has to be told that
 /// this one is not theirs to revert.</para>
 ///
-/// <para><b>Null means the piece went out loose</b> — the quick sale on the product screen, where the
-/// product row is the entire record and "Müsait Yap" is the whole undo.</para>
+/// <para><b>Null means no fiş holds the piece</b> — one sold before every sale went through a fiş,
+/// where the product row is the entire record and "Müsait Yap" is the whole undo.</para>
 /// </remarks>
 public sealed record SaleDocumentRefDto(int DocumentId, string DocumentNo);
