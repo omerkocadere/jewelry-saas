@@ -1,10 +1,11 @@
 namespace KuyumSmart.Domain.Vaults;
 
-/// <summary>What kind of document a drawer movement came from.</summary>
+/// <summary>What wrote a drawer transaction.</summary>
 /// <remarks>
-/// Paired with <see cref="VaultMovement.SourceId"/> rather than a foreign key per source: the sources
-/// live in different aggregates and a nullable FK per kind would grow a column every time a new one
-/// appears. Same shape as <c>CurrentAccountSourceKind</c>.
+/// Paired with <see cref="VaultTransaction.SourceId"/> rather than a foreign key per source: the
+/// sources live in different aggregates and a nullable FK per kind would grow a column every time a new
+/// one appears. Same shape as <c>CurrentAccountSourceKind</c>. It is the transaction's, never a
+/// movement's — a line takes its source from the header it belongs to.
 /// </remarks>
 public enum VaultSourceKind
 {
@@ -17,7 +18,14 @@ public enum VaultSourceKind
     /// <summary>A transfer between two drawers.</summary>
     VaultTransfer = 2,
 
-    /// <summary>A count session that found a difference.</summary>
+    /// <summary>A count session. Retired as a writer: nothing records it any more.</summary>
+    /// <remarks>
+    /// A count used to settle its differences into the drawer with movements of its own; it now records
+    /// the difference on the sheet and moves nothing, so no new transaction carries this kind. The
+    /// member stays, and its number stays reserved, because rows written before that change still
+    /// hold 3 — dropping it would leave them naming nothing, and reusing it would make them name
+    /// something they were not.
+    /// </remarks>
     VaultCount = 3,
 
     /// <summary>

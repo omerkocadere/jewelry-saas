@@ -5,17 +5,10 @@ using KuyumSmart.Domain.Sales;
 namespace KuyumSmart.Tests.Products;
 
 /// <summary>
-/// The shop's price rules for a barcoded piece, which until now only one of the two selling doors
-/// asked.
+/// The shop's price rules for a barcoded piece — the label and cost lines a fiş judges its price
+/// against.
 /// </summary>
 /// <remarks>
-/// <para><b>The hole this closes.</b> <c>MarkAsSoldCommand</c> — the quick sale on the product screen
-/// — wrote <c>Product.MarkSold</c> straight from the price in the box, with no cost check, no seller
-/// floor and no question, behind <c>AnyTenantRolePolicy</c>. A seller refused a lira under their floor
-/// at the till could sell the same ₺12.306 bracelet for ₺1 from the product screen. A control one
-/// screen enforces and another does not is not a control, so both doors now ask
-/// <see cref="ProductPriceGuard"/>.</para>
-///
 /// <para>The reference ring is <c>ProductCostTests</c>' own: 14 ayar, 2,00 gr, 100 milyem işçilik, 30%
 /// margin. <c>(0,100 + 0,585) × 2,00 = 1,370</c> has, which at a ₺7.000 gram is <b>₺9.590</b> of cost
 /// and <b>₺12.467</b> of label.</para>

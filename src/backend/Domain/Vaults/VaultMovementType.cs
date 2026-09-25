@@ -6,6 +6,12 @@ namespace KuyumSmart.Domain.Vaults;
 /// <see cref="SaleTender"/> and whatever left the drawer as a <see cref="SaleItemOut"/>. That covers a
 /// purchase too — the shop buying scrap is scrap in and cash out — so there is no separate purchase
 /// type to keep in step with it.
+///
+/// <para><b>Value 6 is reserved, not free.</b> It was a count adjustment, and a count no longer writes
+/// to the drawer — it records what was counted and the difference, and a real shortage is corrected by
+/// hand. Nothing stores 6 after the migration, and nothing ever will: reusing it would make the rows
+/// written before that change name something they were not, exactly as
+/// <see cref="VaultSourceKind.VaultCount"/> keeps its own number.</para>
 /// </remarks>
 public enum VaultMovementType
 {
@@ -24,8 +30,7 @@ public enum VaultMovementType
     /// <summary>Left for another drawer.</summary>
     TransferOut = 5,
 
-    /// <summary>A count found more or less than the book said. Goes either way.</summary>
-    CountAdjustment = 6,
+    // 6 was the count adjustment. Retired, and the number stays reserved — see the remarks above.
 
     /// <summary>Cash out for something the shop spent.</summary>
     Expense = 7,
@@ -61,8 +66,7 @@ public static class VaultMovementTypeExtensions
 {
     /// <summary>
     /// <c>+1</c> when the type can only add to the drawer, <c>-1</c> when it can only take away,
-    /// <c>null</c> for the two that genuinely go both ways —
-    /// <see cref="VaultMovementType.CountAdjustment"/> and <see cref="VaultMovementType.Reversal"/>.
+    /// <c>null</c> for <see cref="VaultMovementType.Reversal"/>, the one that genuinely goes both ways.
     /// </summary>
     public static int? NaturalSign(this VaultMovementType type) =>
         type switch
@@ -82,12 +86,13 @@ public static class VaultMovementTypeExtensions
 
     /// <summary>
     /// Whether a person may record this type directly, rather than it arriving as the consequence of a
-    /// document, a transfer or a count.
+    /// document or a transfer.
     /// </summary>
     /// <remarks>
-    /// The three that are left are the ones only a person knows: what the drawer started with, money
-    /// put in, money taken out. A tender typed straight onto a drawer would be value with no document
-    /// behind it — nothing to show the customer, and nothing to reverse when the document is cancelled.
+    /// The four that are left are the ones only a person knows: what the drawer started with, money put
+    /// in, money taken out, and money the shop spent. A tender typed straight onto a drawer would be value
+    /// with no document behind it — nothing to show the customer, and nothing to reverse when the
+    /// document is cancelled.
     /// </remarks>
     public static bool IsRecordableByHand(this VaultMovementType type) =>
         type

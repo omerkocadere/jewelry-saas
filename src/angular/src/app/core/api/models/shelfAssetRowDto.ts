@@ -13,6 +13,6 @@ export interface ShelfAssetRowDto {
   purity: Karat;
   productCount: number;
   netWeightGrams: number;
-  pureGoldGrams: number;
-  pureSilverGrams: number;
+  /** @nullable */
+  fineCostGrams: number | null;
 }

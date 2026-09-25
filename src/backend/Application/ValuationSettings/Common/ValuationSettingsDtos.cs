@@ -1,43 +1,122 @@
+using KuyumSmart.Domain.ExchangeRates;
 using KuyumSmart.Domain.Products;
+using KuyumSmart.Domain.Valuables;
 
 namespace KuyumSmart.Application.ValuationSettings.Common;
 
-/// <summary>The shop's milyem spread on scrap at one purity.</summary>
-/// <param name="BuyFineness">
-/// What the shop pays on. A jeweler takes 22K in at around 890‰ rather than its 916‰ hallmark, and
-/// that gap is the margin on metal.
-/// </param>
-public sealed record ScrapRateDto(Karat Purity, decimal BuyFineness, decimal SellFineness);
-
 /// <summary>
-/// The shop's margin over the market quote for one minted coin, per side, as a percentage.
+/// The shop's three milyem figures for one hallmark — a scrap karat per gram, or a bar per gram.
 /// </summary>
-/// <param name="BuyMarginPercent">How far under the provider's bid the shop buys. Non-negative.</param>
-/// <param name="SellMarginPercent">How far over the provider's ask the shop sells. Non-negative.</param>
-/// <param name="IsQuoted">
-/// Whether any provider quotes this coin at all. False for reşat and hamit — no margin the shop sets
-/// will ever apply to them, because there is no quote to apply it to, and the screen has to say so
-/// rather than show two live-looking fields.
+/// <param name="BuyFineness">
+/// Alış milyemi — what the shop pays on. A jeweler takes 22K hurda in at around 890‰ rather than its
+/// 916‰ hallmark, and that gap is the margin on metal. The buying price of a gram is this × the live has
+/// rate.
 /// </param>
-public sealed record CoinMarginDto(
-    int GoldCoinId,
-    string Code,
-    decimal GramWeight,
-    decimal BuyMarginPercent,
-    decimal SellMarginPercent,
-    bool IsQuoted
+/// <param name="SellFineness">Satış milyemi, the same way round.</param>
+/// <param name="PureFineness">
+/// What the shop <i>counts</i> a gram as — its hasa dönüşüm çarpanı. A fiş earns the has difference
+/// between what crossed the counter each way, so this figure decides the profit and the drawer's has
+/// total while the two above only decide the money.
+/// </param>
+/// <remarks>
+/// <b>A scrap figure stops at 1; a bar's may exceed it.</b> Hurda goes to a refinery that pays for the
+/// gold in it and not a milyem more, while a stamped gram altın changes hands above its metal content
+/// because the market pays for a certified, resaleable bar — so a shop that sells one at its 995
+/// hallmark gives that premium away.
+/// </remarks>
+public sealed record FinenessRateDto(
+    Karat Purity,
+    decimal BuyFineness,
+    decimal SellFineness,
+    decimal PureFineness
 );
 
 /// <summary>
-/// Everything the counter prices metal against, as one editable sheet.
+/// One minted coin's alış milyemi, satış milyemi and hasa dönüşüm çarpanı — the same three figures a
+/// scrap karat has, counted in has grams per piece rather than per gram.
+/// </summary>
+/// <param name="Code">
+/// The stable identifier the display name is looked up from, client-side, as <c>goldCoin.{Code}</c> —
+/// the same convention <c>GoldCoinDto</c> follows, and for the same reason: these are proper nouns in
+/// every language.
+/// </param>
+/// <param name="PureGoldGrams">
+/// Hasa dönüşüm çarpanı — what the shop counts one piece as. Decides a fiş's profit, and nothing else.
+/// </param>
+/// <param name="BuyPureGoldGrams">
+/// Alış milyemi. The buying price of one piece is this many grams at the day's has altın rate.
+/// </param>
+/// <param name="SellPureGoldGrams">Satış milyemi, the same way round.</param>
+public sealed record CoinRateDto(
+    int GoldCoinId,
+    string Code,
+    decimal PureGoldGrams,
+    decimal BuyPureGoldGrams,
+    decimal SellPureGoldGrams
+);
+
+/// <summary>
+/// The shop's own has fiyatı for one register and money, beside the feed's own figure for it.
+/// </summary>
+/// <param name="GramPrice">
+/// What the shop says a gram of fine metal is worth, or <c>null</c> when it has set nothing and the pair
+/// follows the feed.
+/// </param>
+/// <param name="SetAt">When the shop last set it, or <c>null</c> when it has not.</param>
+/// <param name="FeedGramPrice">
+/// The newest figure the feed has for this pair at any age, or <c>null</c> when it has never quoted one.
+/// <b>Shown, never used.</b> It is what lets the screen say how far the shop's own figure has drifted —
+/// the answer to a shop price going stale without a chore every morning — and what tells a jeweler
+/// whether clearing the row would leave them with a price at all.
+/// </param>
+/// <param name="FeedAsOf">When that feed figure was read.</param>
+/// <param name="FeedProvider">The feed that published it, or <c>null</c> alongside a null figure.</param>
+/// <param name="FeedSymbol">
+/// The feed's own name for the instrument the figure was read off — <c>ALTIN</c>, <c>USDPURE</c>,
+/// <c>GUMTRY</c> — or the two a derived cross came out of (<c>GUMUSD/EURUSD</c>: the feed quotes no
+/// silver in euro, so it is silver's dollar bid over the euro's dollar ask). What lets the screen say
+/// where a figure like "€1,33" came from rather than asking the jeweler to take it on trust.
+/// </param>
+public sealed record ShopFineRateDto(
+    FineMetal Metal,
+    DisplayCurrency Currency,
+    decimal? GramPrice,
+    DateTimeOffset? SetAt,
+    decimal? FeedGramPrice,
+    DateTimeOffset? FeedAsOf,
+    Provider? FeedProvider,
+    string? FeedSymbol
+);
+
+/// <summary>One has fiyatı as the screen saves it.</summary>
+/// <param name="GramPrice">
+/// <c>null</c> clears the shop's figure and returns the pair to the feed. That is the whole of "go back
+/// to the market", and it is why this is a nullable field rather than a second command.
+/// </param>
+/// <remarks>
+/// Narrower than <see cref="ShopFineRateDto"/> on purpose: the feed's figure is the screen's context, not
+/// the shop's to write, and a save shape that carried it could be made to look as though it had been.
+/// </remarks>
+public sealed record FineRateInput(FineMetal Metal, DisplayCurrency Currency, decimal? GramPrice);
+
+/// <summary>
+/// The shop's whole board, as one editable sheet: what it buys, sells and counts each valuable at, and
+/// what it says a gram of fine metal costs.
 /// </summary>
 /// <remarks>
-/// Complete, never sparse: every purity and every active coin is returned whether or not the tenant
-/// has saved a row for it, with the hallmark and zero standing in. A screen that had to distinguish
-/// "not configured" from "configured at the hallmark" would make the jeweler discover a missing row
-/// by finding a price they did not expect.
+/// <para>Complete, never sparse: every gold karat, every coin the shop trades and every hallmark a bar is
+/// quoted at comes back whether or not the tenant has saved a row — the hallmark standing in for a
+/// karat, the catalog convention for a coin. A screen that had to distinguish "not configured" from
+/// "configured at the default" would make the jeweler discover a missing row by finding a price they did
+/// not expect.</para>
+///
+/// <para><b>Scrap and sarrafiye are one sheet.</b> Both are an alış milyemi, a satış milyemi and a hasa
+/// dönüşüm çarpanı — a scrap karat per gram, a coin per piece — and a shop sets them in the same sitting,
+/// so they load and save together.</para>
 /// </remarks>
 public sealed record ValuationSettingsDto(
-    IReadOnlyList<ScrapRateDto> ScrapRates,
-    IReadOnlyList<CoinMarginDto> CoinMargins
+    IReadOnlyList<FinenessRateDto> ScrapRates,
+    IReadOnlyList<CoinRateDto> CoinRates,
+    IReadOnlyList<FinenessRateDto> BarRates,
+    IReadOnlyList<ShopFineRateDto> FineRates
 );

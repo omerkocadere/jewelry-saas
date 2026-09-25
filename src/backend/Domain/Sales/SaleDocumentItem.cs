@@ -58,63 +58,141 @@ public sealed class SaleDocumentItem : BaseEntity<int>
     /// <summary>Fine gold leaving on this line, in grams at nominal fineness. Zero for cash.</summary>
     public decimal PureGoldGrams { get; private set; }
 
-    // ── What the line earned, in fine gold. See LineCosting. ──────────────────
     /// <summary>
-    /// What this line should have been worth to the shop, in grams of has — the piece's own cost for a
-    /// barcoded product, the shop's standard selling value for anything out of the drawer.
+    /// What this line was worth in the fiş's own metal — the has that left the shop on it.
     /// </summary>
     /// <remarks>
-    /// <b>Null is not zero.</b> Null means nothing could establish a basis — no rate, or nothing quotes
-    /// this valuable — and the line is then left out of every profit figure and counted in
-    /// <c>SaleDocument.UncostedLineCount</c>. Zero would report the whole line total as profit.
+    /// <para><b>Not the price, and that is the whole model.</b> A ring is its own <c>(işçilik +
+    /// milyem) × net gram</c>, a çeyrek its has çarpanı, 2,60 gr of 14 ayar hurda the shop's own has
+    /// milyemi, a banknote its amount over the day's gram rate. What the counter agreed to sell it for
+    /// decides what the customer owes and never enters here.</para>
+    ///
+    /// <para><b>Null is not zero.</b> Null means nothing could say — no gram rate for that money, a
+    /// coin the catalog no longer carries — and one such leg leaves the whole document uncomputed
+    /// (<c>SaleDocument.IsProfitUncomputed</c>). Zero would report the line as having been given away.
+    /// Null also on a fixed-cost line, which carries no has at all and earns money instead.</para>
     /// </remarks>
-    public decimal? CostPureGoldGrams { get; private set; }
+    public decimal? FineValue { get; private set; }
+
+    // ── A fixed-cost piece: a watch, an accessory. Null throughout otherwise. ─
+    /// <summary>What the piece cost the shop, in <see cref="CostCurrency"/>, snapshotted at sale time.</summary>
+    /// <remarks>
+    /// Copied off the product rather than joined back, for the reason the weights are: an edit to the
+    /// card must not restate what a closed fiş earned.
+    /// </remarks>
+    public decimal? CostAmount { get; private set; }
+
+    /// <summary>The money <see cref="CostAmount"/> and <see cref="Profit"/> are counted in.</summary>
+    public DisplayCurrency? CostCurrency { get; private set; }
 
     /// <summary>
-    /// What the piece was meant to fetch, in grams of has: cost plus the product's target margin,
-    /// snapshotted here so a later edit to the product cannot restate a closed fiş.
+    /// What this line earned, in <see cref="CostCurrency"/>: the sale converted into the cost's own
+    /// money, less the cost. <c>null</c> when nothing quoted the cross-rate.
     /// </summary>
     /// <remarks>
-    /// Null on a drawer line — the market quote it was priced against already is the target, and
-    /// <c>SaleProfitTotals.Of</c> folds <see cref="CostPureGoldGrams"/> in its place.
+    /// A watch bought for 100 € and sold for 200 € made 100 €, whichever lira changed hands — see
+    /// <see cref="FixedCostProfit"/> for why the answer is in the cost's currency and not the
+    /// document's.
     /// </remarks>
-    public decimal? TargetPureGoldGrams { get; private set; }
-
-    /// <summary>What the line actually fetched, in grams of has: <see cref="LineTotal"/> at the fiş's rate.</summary>
-    public decimal? RealizedPureGoldGrams { get; private set; }
-
-    /// <summary>
-    /// <see cref="RealizedPureGoldGrams"/> − <see cref="CostPureGoldGrams"/>. The line's own answer to
-    /// "what did we make on this".
-    /// </summary>
-    /// <remarks>
-    /// <b>Stored rather than subtracted on read</b>, for the same reason <c>SaleDocumentTender.ChargedAmount</c>
-    /// is: the report sums it in SQL, and a subtraction written there would round in the database while
-    /// every figure beside it rounded in C#.
-    /// </remarks>
-    public decimal? ProfitPureGoldGrams { get; private set; }
+    public decimal? Profit { get; private set; }
 
     public string? Description { get; private set; }
 
     private SaleDocumentItem() { }
 
-    /// <summary>A barcoded product off the shelf.</summary>
-    /// <param name="costing">
-    /// The piece's own cost and target in has, plus the fiş's rate. <see cref="LineCosting.None"/> when
-    /// no rate was available — the sale still completes, it simply reports no profit.
+    /// <summary>A barcoded piece off the shelf, measured in the fiş's own metal.</summary>
+    /// <param name="fineValue">
+    /// What the piece counts for in has — <c>FineSettlement.OfProduct</c>, which reads the piece's own
+    /// milyem and işçilik and needs no rate at all. <c>null</c> when nothing can say.
     /// </param>
     public static SaleDocumentItem ForProduct(
         Product product,
         decimal unitPrice,
         decimal pureGoldGrams,
-        LineCosting costing
+        decimal? fineValue
     )
+    {
+        var item = NewProduct(product, unitPrice, pureGoldGrams);
+        item.FineValue = fineValue;
+        return item;
+    }
+
+    /// <summary>
+    /// A piece priced at a fixed cost — a watch, an accessory — which earns money rather than metal.
+    /// </summary>
+    /// <param name="conversions">
+    /// Factors <b>into the piece's own cost currency</b>, keyed by the currency they convert from, as
+    /// <c>IExchangeRateService.GetConversionRatesAsync</c> returns them. Never read when the document
+    /// is written in that same currency, which is the ordinary case.
+    /// </param>
+    /// <remarks>
+    /// <b>The profit is worked out in here rather than handed in</b>, for the reason the line total is
+    /// derived rather than sent: it is a function of <see cref="LineTotal"/>, which this method sets
+    /// two statements earlier, and a caller free to supply it is a caller free to supply one that
+    /// disagrees with the line it sits on.
+    /// </remarks>
+    public static SaleDocumentItem ForFixedCostProduct(
+        Product product,
+        decimal unitPrice,
+        DisplayCurrency documentCurrency,
+        IReadOnlyDictionary<DisplayCurrency, decimal?> conversions
+    )
+    {
+        var item = NewProduct(product, unitPrice, pureGoldGrams: 0m);
+
+        // A card with no cost on it leaves the line — and so the fiş — uncomputed rather than
+        // reporting the whole sale as earnings.
+        if (product.FixedCostInfo is not { } cost)
+            return item;
+
+        item.CostAmount = cost.Cost;
+        item.CostCurrency = cost.Currency;
+        item.Profit = FixedCostProfit.Of(item.LineTotal, documentCurrency, cost.Cost, cost.Currency, conversions);
+
+        return item;
+    }
+
+    /// <summary>An unbarcoded valuable out of the drawer — coins, bullion, or cash given as change.</summary>
+    /// <exception cref="ArgumentException"><paramref name="asset"/> does not describe a valuable.</exception>
+    /// <param name="pricing">
+    /// What the line came to and which half of it the counter agreed. Carrying the resolved triple
+    /// rather than a quantity and a price is what lets "bu partiye 10.000" reach the fiş as 10.000.
+    /// </param>
+    /// <param name="fineValue">What the valuable counts for in the fiş's own metal, or <c>null</c>.</param>
+    public static SaleDocumentItem ForValuable(
+        ValuableRef asset,
+        LinePricing pricing,
+        decimal pureGoldGrams,
+        decimal? fineValue,
+        string? description = null
+    )
+    {
+        if (!asset.IsValid())
+            throw new ArgumentException($"'{asset.AssetKey}' is not a valid valuable reference.", nameof(asset));
+
+        return new SaleDocumentItem
+        {
+            Kind = asset.Kind,
+            Currency = asset.Currency,
+            Purity = asset.Purity,
+            GoldCoinId = asset.GoldCoinId,
+            Quantity = pricing.Quantity,
+            UnitPrice = pricing.UnitPrice,
+            LineTotal = pricing.Amount,
+            PureGoldGrams = pureGoldGrams,
+            FineValue = fineValue,
+            Description = description,
+        };
+    }
+
+    /// <summary>The snapshot both product factories take, so neither can copy a different set of columns.</summary>
+    private static SaleDocumentItem NewProduct(Product product, decimal unitPrice, decimal pureGoldGrams)
     {
         // A Product row is one physical piece — there is no quantity to choose, and so no basis to
         // choose either: the price of the piece and the total of the line are the same figure.
         var pricing = LinePricing.ForOnePiece(unitPrice);
 
-        var item = new SaleDocumentItem
+        return new SaleDocumentItem
         {
             ProductId = product.Id,
             ProductCode = product.Code,
@@ -127,60 +205,5 @@ public sealed class SaleDocumentItem : BaseEntity<int>
             LineTotal = pricing.Amount,
             PureGoldGrams = pureGoldGrams,
         };
-
-        item.Cost(costing);
-        return item;
     }
-
-    /// <summary>An unbarcoded valuable out of the drawer — coins, bullion, or cash given as change.</summary>
-    /// <exception cref="ArgumentException"><paramref name="asset"/> does not describe a valuable.</exception>
-    /// <param name="pricing">
-    /// What the line came to and which half of it the counter agreed. Carrying the resolved triple
-    /// rather than a quantity and a price is what lets "bu partiye 10.000" reach the fiş as 10.000.
-    /// </param>
-    public static SaleDocumentItem ForValuable(
-        ValuableRef asset,
-        LinePricing pricing,
-        decimal pureGoldGrams,
-        LineCosting costing,
-        string? description = null
-    )
-    {
-        if (!asset.IsValid())
-            throw new ArgumentException($"'{asset.AssetKey}' is not a valid valuable reference.", nameof(asset));
-
-        var item = new SaleDocumentItem
-        {
-            Kind = asset.Kind,
-            Currency = asset.Currency,
-            Purity = asset.Purity,
-            GoldCoinId = asset.GoldCoinId,
-            Quantity = pricing.Quantity,
-            UnitPrice = pricing.UnitPrice,
-            LineTotal = pricing.Amount,
-            PureGoldGrams = pureGoldGrams,
-            Description = description,
-        };
-
-        item.Cost(costing);
-        return item;
-    }
-
-    /// <summary>
-    /// Works out what the line realised and earned, from its own total and the fiş's rate.
-    /// </summary>
-    /// <remarks>
-    /// Private and called from both factories rather than exposed: the realised figure is
-    /// <c>LineTotal ÷ rate</c> and <see cref="LineTotal"/> is set two statements earlier, so a caller
-    /// that could supply it could supply one that disagrees with the line it sits on.
-    /// </remarks>
-    private void Cost(LineCosting costing)
-    {
-        CostPureGoldGrams = costing.Cost;
-        TargetPureGoldGrams = costing.Target;
-        RealizedPureGoldGrams = SaleProfitMath.InPureGold(LineTotal, costing.PureGoldRate);
-        ProfitPureGoldGrams =
-            RealizedPureGoldGrams is { } realized && costing.Cost is { } cost ? realized - cost : null;
-    }
-
 }

@@ -37,22 +37,29 @@ public static class DependencyInjection
         // Application services (business logic only, no infrastructure dependencies)
         services.AddScoped<ISubscriptionLimitService, SubscriptionLimitService>();
 
-        // Scoped so that VaultPosting and the fiş handler share one instance: both read the rate for
-        // the same unit of work, and two instances would mean two answers.
-        services.AddScoped<Vaults.Common.PureGoldRates>();
+        // Scoped so that the fiş handler's declaration and the Valuer's board read one instance: a rate
+        // typed at the counter has to reach the board it was typed for, and two instances would mean
+        // two answers.
+        services.AddScoped<Valuables.Common.FineGramRates>();
 
         // The drawer's single writer. Scoped, because it holds the DbContext it queues into and the
-        // positions it has already advanced on this unit of work.
+        // vaults it has already looked up on this unit of work.
         services.AddScoped<Vaults.Common.VaultPosting>();
 
-        // The mirror of the writer: turns the ledger back into what it cost. Scoped for the DbContext
-        // it reads through, and shared so the position report and the command that resets a cost can
-        // never disagree about the number one of them is overwriting.
-        services.AddScoped<Vaults.Common.VaultPositionReader>();
+        // This shop's milyem and çarpan rows, scoped to its tenant explicitly — see the type for why
+        // the global filter cannot answer that question. Shared by the board builder and the POS
+        // quote path so the two cannot scope it differently, and read once per request.
+        services.AddScoped<Valuables.Common.TenantRateSheet>();
 
-        // Gives a tenant that traded before the position table existed the rows it would have.
-        // One-off, from a Hangfire startup job — see HangfireExtensions.
-        services.AddScoped<Vaults.Common.IVaultPositionSeeder, Vaults.Common.VaultPositionSeeder>();
+        // The shop's multipliers and the day's rates, read once and frozen into a board. Scoped for
+        // the same reason FineGramRates is: every leg of one document has to be measured against one
+        // reading, or the difference between its two sides is a profit nobody made.
+        services.AddScoped<Valuables.Common.Valuer>();
+
+        // Counter valuation: the live rate and the shop's own milyem spread and coin premiums, through
+        // the rate sheet above. Scoped with it.
+        services.AddScoped<IValuationService, Valuables.Common.ValuationService>();
+
         services.AddScoped<TenantProvisioningService>();
         services.AddScoped<SubscriptionStatusChangeNotifier>();
         services.AddScoped<AiStudioAssetEventNotifier>();

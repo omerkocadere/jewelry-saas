@@ -20,6 +20,13 @@ public interface ICurrentUser
     bool IsStockOfficer { get; }
     bool IsAnyAdmin => IsTenantAdmin || IsSuperAdmin;
 
+    /// <summary>
+    /// The roles behind <c>CanManageStorePolicy</c>, for a handler whose endpoint admits the counter
+    /// but whose request carries a part the counter may not do — a supervised correction among
+    /// ordinary collections. Mirrors <c>SessionStore.canManageStore</c> name for name.
+    /// </summary>
+    bool CanManageStore => IsTenantAdmin || IsStockOfficer;
+
     // ── What a role may see of the shop's money ───────────────────────────────
     //
     // Named rules rather than a role test at each site, because "is this person an admin" is not the

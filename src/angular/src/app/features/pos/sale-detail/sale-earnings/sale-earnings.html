@@ -1,0 +1,74 @@
+<!--
+  The subtraction, written the way a jeweler would write it on the back of the fiş: the two sides,
+  a rule, and the difference. 375 px first: label left, figure right, one pair a line — the densest
+  honest shape a phone has room for, and it reads the same at every width.
+-->
+<section
+  class="bg-content border-surface rounded-border flex h-full flex-col gap-3 border p-4"
+  [attr.aria-label]="t('sale.earnings.title')"
+>
+  <h2 class="text-lg font-semibold">
+    {{ t('sale.earnings.title') }}<app-explain key="sale.help.earnings" />
+  </h2>
+
+  @if (metal(); as m) {
+    <dl class="flex flex-col gap-1.5">
+      <div class="flex items-baseline justify-between gap-3">
+        <dt class="text-muted-color">{{ t('sale.outgoing') }}</dt>
+        <dd class="tabular-nums">{{ m.outgoing ?? t('sale.uncomputed') }}</dd>
+      </div>
+
+      <div class="flex items-baseline justify-between gap-3">
+        <dt class="text-muted-color">{{ t('sale.incoming') }}</dt>
+        <dd class="tabular-nums">{{ m.incoming ?? t('sale.uncomputed') }}</dd>
+      </div>
+
+      <div class="border-surface flex items-baseline justify-between gap-3 border-t pt-2">
+        <dt class="font-medium">{{ t('sale.earnings.result') }}</dt>
+        <dd class="text-xl font-semibold tabular-nums" [class]="signTone(m.profit)">
+          @if (m.profit !== null) {
+            {{ m.profit | earning: m.unit }}
+          } @else {
+            {{ t('sale.uncomputed') }}
+          }
+        </dd>
+      </div>
+    </dl>
+
+    @if (m.profit === null) {
+      <p class="text-muted-color text-sm">
+        <i class="pi pi-info-circle mr-1" aria-hidden="true"></i>{{ t('sale.profitUncomputed') }}
+      </p>
+    }
+  } @else {
+    @for (line of fixedCost(); track line.unit) {
+      <!-- One subtraction per currency the pieces were bought in, never added across. -->
+      <dl
+        class="border-surface flex flex-col gap-1.5 border-t pt-3 first-of-type:border-t-0 first-of-type:pt-0"
+      >
+        <div class="flex items-baseline justify-between gap-3">
+          <dt class="text-muted-color">{{ t('sale.fixedCost.cost') }}</dt>
+          <dd class="tabular-nums">{{ line.cost | settlement: line.unit }}</dd>
+        </div>
+
+        <div class="flex items-baseline justify-between gap-3">
+          <dt class="text-muted-color">{{ t('sale.fixedCost.sale') }}</dt>
+          <dd class="tabular-nums">{{ line.sale | settlement: line.unit }}</dd>
+        </div>
+
+        <div class="border-surface flex items-baseline justify-between gap-3 border-t pt-2">
+          <dt class="font-medium">{{ t('sale.earnings.result') }}</dt>
+          <dd class="text-xl font-semibold tabular-nums" [class]="signTone(line.profit)">
+            {{ line.profit | earning: line.unit }}
+          </dd>
+        </div>
+      </dl>
+    } @empty {
+      <!-- A piece whose profit could not be worked out: the whole block says so, rather than
+           totalling the pieces that could. -->
+      <p class="text-muted-color text-sm">
+        <i class="pi pi-info-circle mr-1" aria-hidden="true"></i>{{ t('sale.profitUncomputed') }}
+      </p>
+    }
+  }
+</section>

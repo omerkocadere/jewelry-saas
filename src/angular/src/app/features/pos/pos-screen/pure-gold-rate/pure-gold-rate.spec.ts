@@ -1,0 +1,401 @@
+import { Component, computed, signal, viewChild } from '@angular/core';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import type { CounterRateDto, DisplayCurrency } from '@core/api/models';
+import { ValuationsService } from '@core/api/valuations/valuations.service';
+import { LanguageManager } from '@core/i18n';
+import { provideTranslocoTesting } from '@core/i18n/transloco-testing';
+import { formatMoney } from '@shared/money';
+import { providePrimeNG } from 'primeng/config';
+import { BehaviorSubject, NEVER, of, switchMap, throwError, timer, type Observable } from 'rxjs';
+import { describe, expect, it, vi } from 'vitest';
+import { deviationPercent } from '@shared/money';
+import { needsEntry, PureGoldRate } from './pure-gold-rate';
+
+describe('pure gold rate', () => {
+  it('is a display while the feed can answer', () => {
+    expect(
+      needsEntry({
+        gramRate: 7000,
+        source: 'Feed',
+        asOf: null,
+        lastKnown: 7000,
+        lastKnownAsOf: null,
+      }),
+    ).toBe(false);
+  });
+
+  it('becomes an input the moment the feed goes silent', () => {
+    expect(
+      needsEntry({
+        gramRate: null,
+        source: null,
+        asOf: null,
+        lastKnown: 7000,
+        lastKnownAsOf: null,
+      }),
+    ).toBe(true);
+  });
+
+  it('still asks when nothing was ever recorded', () => {
+    expect(
+      needsEntry({
+        gramRate: null,
+        source: null,
+        asOf: null,
+        lastKnown: null,
+        lastKnownAsOf: null,
+      }),
+    ).toBe(true);
+  });
+
+  // valueOr's own fallback for "the request itself has no answer yet" — loading, or failed
+  // outright. The component gates this behind `!isLoading()` before it ever reaches the outage
+  // banner (see the component spec below), but the pure function has to say "type it" for that
+  // gate to have anything worth guarding.
+  it('asks when the request itself has no answer yet', () => {
+    expect(needsEntry(null)).toBe(true);
+  });
+
+  it('measures how far a typed figure is from the last known one', () => {
+    expect(deviationPercent(7000, 7350)).toBe(5);
+    expect(deviationPercent(7000, 70000)).toBe(900);
+  });
+
+  // Both cases above type high, which leaves Math.abs unpinned — remove it and these still pass
+  // while a rate that halved returns -50, fails `>= 10`, and draws no warning at all.
+  it('measures a drop the same way it measures a rise', () => {
+    expect(deviationPercent(7000, 6650)).toBe(5);
+  });
+
+  // The warning fires above a threshold; there must be no such thing as dividing by zero here.
+  it('has nothing to compare against when nothing is known', () => {
+    expect(deviationPercent(null, 7000)).toBeNull();
+    expect(deviationPercent(0, 7000)).toBeNull();
+  });
+});
+
+/** Enough of {@link LanguageManager} to format the last-known caption without touching
+ *  localStorage or navigator.language. */
+const STUB_LANGUAGE = { currentDateFnsLocale: () => undefined } as unknown as LanguageManager;
+
+@Component({
+  imports: [PureGoldRate],
+  template: `<app-pure-gold-rate
+    [currency]="currency()"
+    [(enteredRate)]="enteredRate"
+    (rateInForceChange)="rateInForce.set($event)"
+  />`,
+})
+class HostComponent {
+  /** The control itself: `refresh()` is what a parent calls after a refusal, and what these drive. */
+  readonly rate = viewChild.required(PureGoldRate);
+
+  readonly currency = signal<DisplayCurrency>('TRY');
+  readonly enteredRate = signal<number | null>(null);
+  /**
+   * What the control last reported. `undefined` until it reports at all, so a control that never
+   * reports fails every assertion below rather than passing the "none in force" ones by default.
+   */
+  readonly rateInForce = signal<number | null | undefined>(undefined);
+
+  /** Whether the fiş has a rate to be sealed at, as the POS reads it off the report. */
+  readonly satisfied = computed(() => {
+    const rate = this.rateInForce();
+    return rate === undefined ? null : rate !== null;
+  });
+}
+
+/** Configures `HostComponent` against a stubbed feed serving `stream`. Does not render yet — the
+ *  loading-window spec needs to assert *before* the request settles, so rendering is the caller's
+ *  own step. */
+async function configure(stream: Observable<CounterRateDto>): Promise<void> {
+  await TestBed.configureTestingModule({
+    imports: [HostComponent],
+    providers: [
+      providePrimeNG({}),
+      provideTranslocoTesting(),
+      { provide: LanguageManager, useValue: STUB_LANGUAGE },
+      // A stub rather than provideHttpClientTesting: nothing here tests the request itself, only
+      // what the component does with the answer.
+      {
+        provide: ValuationsService,
+        useValue: { getCounterRate: () => stream } as unknown as ValuationsService,
+      },
+    ],
+  }).compileComponents();
+}
+
+/** Renders `HostComponent` and waits for the stubbed feed to resolve. */
+async function renderResolved(dto: CounterRateDto): Promise<ComponentFixture<HostComponent>> {
+  await configure(of(dto));
+
+  const fixture = TestBed.createComponent(HostComponent);
+  fixture.detectChanges();
+  await fixture.whenStable();
+  fixture.detectChanges();
+  return fixture;
+}
+
+describe('PureGoldRate — only what a person typed ever leaves', () => {
+  // The finding this component was rewritten for. The model used to mirror `gramRate`, so a healthy
+  // screen posted the feed's own number back as a *declaration*: with the server's freshness window
+  // lapsed a moment later, the handler found no feed rate, fell back to that figure and stamped it
+  // `Entered` — on a number nobody typed. Making the model unable to hold the feed's figure is what
+  // makes that unrepresentable rather than merely checked.
+  it('leaves the model empty while the feed answers', async () => {
+    const fixture = await renderResolved({
+      gramRate: 7000,
+      source: 'Feed',
+      asOf: null,
+      lastKnown: 7000,
+      lastKnownAsOf: null,
+    });
+
+    expect(fixture.componentInstance.enteredRate()).toBeNull();
+  });
+
+  it('never seeds the model from `lastKnown` when the feed goes silent', async () => {
+    const fixture = await renderResolved({
+      gramRate: null,
+      source: null,
+      asOf: null,
+      lastKnown: 7000,
+      lastKnownAsOf: null,
+    });
+
+    expect(fixture.componentInstance.enteredRate()).toBeNull();
+  });
+
+  // The display branch renders `feedRate()`, never the model — a caller may already be writing a
+  // restored draft into it while the feed still answers, and that draft must never appear under
+  // "İşlem kuru" dressed up as the feed's own figure.
+  it('renders the feed while it answers, even after a parent writes over the model', async () => {
+    const fixture = await renderResolved({
+      gramRate: 7000,
+      source: 'Feed',
+      asOf: null,
+      lastKnown: 7000,
+      lastKnownAsOf: null,
+    });
+
+    // The clearing effect tracks `currency` and `feedRate`, neither of which this write moves, so it
+    // does not re-fire and the value survives to be rendered — or, as asserted, not rendered.
+    fixture.componentInstance.enteredRate.set(9999);
+    fixture.detectChanges();
+
+    const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
+    expect(text).toContain(formatMoney(7000, 'en-US', 'TRY'));
+    expect(text).not.toContain(formatMoney(9999, 'en-US', 'TRY'));
+  });
+});
+
+/** The feed answering nothing at all — the state that puts the input on screen. */
+const SILENT: CounterRateDto = {
+  gramRate: null,
+  source: null,
+  asOf: null,
+  lastKnown: 7000,
+  lastKnownAsOf: null,
+};
+
+describe('PureGoldRate — a typed figure belongs to one currency and one silence', () => {
+  it('drops a figure typed for the currency before it', async () => {
+    const fixture = await renderResolved(SILENT);
+
+    fixture.componentInstance.enteredRate.set(7100);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(fixture.componentInstance.enteredRate()).toBe(7100);
+
+    fixture.componentInstance.currency.set('USD');
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    // A lira rate is not the dollar's. Carrying it across would put a figure nobody typed for this
+    // currency on the wire, stamped `Entered`.
+    expect(fixture.componentInstance.enteredRate()).toBeNull();
+  });
+
+  // The design's own ruling on the race: "besleme kazanır". Once it can speak it is the only
+  // authority and the server ignores a declared figure outright, so a number typed during the outage
+  // is history — and leaving it would let a feed that goes quiet again a minute later re-arm the
+  // submit button on a figure nobody has looked at since.
+  it('drops what was typed once the feed comes back', async () => {
+    const feed = new BehaviorSubject<CounterRateDto>(SILENT);
+    await configure(feed);
+
+    const fixture = TestBed.createComponent(HostComponent);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    fixture.componentInstance.enteredRate.set(7100);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(fixture.componentInstance.enteredRate()).toBe(7100);
+
+    feed.next({ gramRate: 7050, source: 'Feed', asOf: null, lastKnown: 7050, lastKnownAsOf: null });
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.enteredRate()).toBeNull();
+    expect(fixture.componentInstance.satisfied()).toBe(true);
+  });
+});
+
+describe('PureGoldRate — what the parent is told about its submit gate', () => {
+  it('reports satisfied off the feed alone', async () => {
+    const fixture = await renderResolved({
+      gramRate: 7000,
+      source: 'Feed',
+      asOf: null,
+      lastKnown: 7000,
+      lastKnownAsOf: null,
+    });
+
+    expect(fixture.componentInstance.satisfied()).toBe(true);
+  });
+
+  // The parent cannot answer this for itself: the feed's figure is deliberately invisible to it, and
+  // the model it *can* see is null in both the healthy case and the unanswered one.
+  it('reports unsatisfied while the feed is silent and nobody has typed', async () => {
+    const fixture = await renderResolved({
+      gramRate: null,
+      source: null,
+      asOf: null,
+      lastKnown: 7000,
+      lastKnownAsOf: null,
+    });
+
+    expect(fixture.componentInstance.satisfied()).toBe(false);
+  });
+
+  it('reports satisfied once the counter types one', async () => {
+    const fixture = await renderResolved({
+      gramRate: null,
+      source: null,
+      asOf: null,
+      lastKnown: 7000,
+      lastKnownAsOf: null,
+    });
+
+    fixture.componentInstance.enteredRate.set(7100);
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(fixture.componentInstance.satisfied()).toBe(true);
+  });
+});
+
+describe('PureGoldRate — the rate the fiş is sealed at, not the feed alone', () => {
+  // The finding this pins: the till read the feed while the fiş was sealed at the shop's own has
+  // fiyatı, so "kalan ≈ x has" was worked out at one rate and written at another.
+  it("reports the shop's own has fiyatı as the rate in force, and says whose it is", async () => {
+    const fixture = await renderResolved({
+      gramRate: 6800,
+      source: 'Shop',
+      asOf: null,
+      lastKnown: null,
+      lastKnownAsOf: null,
+    });
+
+    expect(fixture.componentInstance.rateInForce()).toBe(6800);
+    expect(textOf(fixture)).toContain(formatMoney(6800, 'en-US', 'TRY'));
+    expect(textOf(fixture)).toContain('rate.shopRate');
+    // A figure in force needs no hand: the counter is not asked to type a rate the server ignores.
+    expect(textOf(fixture)).not.toContain('rate.feedDown');
+  });
+
+  it('reports what the counter typed as the rate in force while nothing else is', async () => {
+    const fixture = await renderResolved(SILENT);
+
+    fixture.componentInstance.enteredRate.set(7100);
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(fixture.componentInstance.rateInForce()).toBe(7100);
+  });
+});
+
+/** Everything the component has drawn, for the "is the field still there" assertions. */
+function textOf(fixture: ComponentFixture<HostComponent>): string {
+  return (fixture.nativeElement as HTMLElement).textContent ?? '';
+}
+
+describe('PureGoldRate — a refresh over a failed request keeps the field on screen', () => {
+  // The one state `isLoading() && !hasValue()` got wrong. Reloading from 'error' is allowed,
+  // `isLoading()` covers 'reloading', and `hasValue()` stays false while the error stands — so both
+  // terms were true and the template flipped out of the input state into "Kur alınıyor…" for the
+  // length of every failed request, tearing the <p-inputnumber> out of the DOM and taking focus and
+  // the phone's keyboard with it. `status() === 'loading'` is the distinction Angular already draws:
+  // a fresh request, never a reload.
+  //
+  // The retry is `refresh()`, which is the only thing that re-asks: a refused write sends the
+  // control back to its feed, and that is exactly the moment the counter is mid-sale with the
+  // keyboard open.
+  it('keeps the input mounted while a failing feed is retried', async () => {
+    // The request has to take *time* to fail, or there is no window to assert in: a synchronously
+    // erroring stream is back in 'error' within one microtask, and the flash this pins lasts exactly
+    // as long as a real request to an unreachable feed does.
+    const ROUND_TRIP_MS = 200;
+    const unreachable = timer(ROUND_TRIP_MS).pipe(
+      switchMap(() => throwError(() => new Error('the feed is unreachable'))),
+    );
+
+    vi.useFakeTimers();
+
+    try {
+      await configure(unreachable);
+
+      const fixture = TestBed.createComponent(HostComponent);
+      fixture.detectChanges();
+      await vi.advanceTimersByTimeAsync(ROUND_TRIP_MS);
+      fixture.detectChanges();
+
+      // A failed first load already asks for the figure — the counter types one and carries on.
+      const input = () => (fixture.nativeElement as HTMLElement).querySelector('#pureGoldRateRate');
+      expect(textOf(fixture)).toContain('rate.feedDown');
+      expect(input()).not.toBeNull();
+
+      fixture.componentInstance.enteredRate.set(7100);
+      fixture.detectChanges();
+
+      // The refusal sends it back to the feed: the retry is in flight and the feed is still down.
+      // The resource is 'reloading' with no value — what the old `isLoading() && !hasValue()` read
+      // as "loading".
+      fixture.componentInstance.rate().refresh();
+      fixture.detectChanges();
+      fixture.detectChanges();
+
+      expect(textOf(fixture)).not.toContain('rate.loading');
+      expect(textOf(fixture)).toContain('rate.feedDown');
+      expect(input()).not.toBeNull();
+      expect(fixture.componentInstance.enteredRate()).toBe(7100);
+
+      // And it is still there once the retry has failed too.
+      await vi.advanceTimersByTimeAsync(ROUND_TRIP_MS);
+      fixture.detectChanges();
+
+      expect(input()).not.toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
+
+describe('PureGoldRate — the loading window is quiet, never the alarm', () => {
+  it('does not show the outage banner while the first fetch is still in flight', async () => {
+    // NEVER: the request never resolves, holding the resource in `loading` for the assertion —
+    // deliberately not awaiting `whenStable()`, which would hang forever against this stream.
+    await configure(NEVER);
+
+    const fixture = TestBed.createComponent(HostComponent);
+    fixture.detectChanges();
+
+    const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
+    expect(text).not.toContain('rate.feedDown');
+    expect(text).toContain('rate.loading');
+  });
+});

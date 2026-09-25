@@ -115,9 +115,10 @@ public sealed class ProductConfiguration : IEntityTypeConfiguration<Product>
         //                    use (TenantId, X) for a query that omits TenantId — standalone is required.
         // ============================================================
         // (TenantId, Created) also carries the dashboard's daily intake series, which groups on the
-        // creation date and sums pure metal — so it includes what that weight needs. Measured on the
-        // test database: the intake aggregation cost 286 logical reads (a full clustered scan) with a
-        // bare key and 26 when it only had to count. The INCLUDE is what lets it do both at once.
+        // creation date and sums each piece's has — (milyem + işçilik) × net gram — so it includes every
+        // column that figure reads, Workmanship among them. Measured on the test database: the intake
+        // aggregation cost 286 logical reads (a full clustered scan) with a bare key and 26 when it only
+        // had to count. The INCLUDE is what lets it do both at once.
         // Unfiltered, unlike the SoldAt index: every product has a Created, so there is no subset to
         // narrow to.
         builder
@@ -130,6 +131,7 @@ public sealed class ProductConfiguration : IEntityTypeConfiguration<Product>
                 p.MetalType,
                 p.Purity,
                 p.NetWeight,
+                p.Workmanship,
             });
 
         builder.HasIndex(p => p.Created);
@@ -141,11 +143,16 @@ public sealed class ProductConfiguration : IEntityTypeConfiguration<Product>
         builder.HasIndex(p => p.LastModifiedBy);
 
         // ============================================================
-        // Sale metadata — populated by MarkAsSoldCommand. Indexed for tenant-scoped reports
-        // and the "filter by seller" UI in the product list.
+        // The sale stamp — written by every door a piece leaves the shelf by (Product.MarkSold).
+        // Indexed for tenant-scoped reports and the "filter by seller" UI in the product list.
         // ============================================================
         builder.Property(p => p.SoldCurrencyCode).IsRequired(false);
         builder.Property(p => p.SoldByUserFullName).HasMaxLength(200);
+
+        // (12, 3) like every other computed fine-metal figure — SaleDocument.PureGoldOut is the
+        // reference. Not the (9, 2) of a weighed gram: nobody weighed this, it is a product of a
+        // weight and a fineness, and the module rounds has to three places.
+        builder.Property(p => p.SoldFineValue).HasPrecision(12, 3);
 
         // FK to ApplicationUser. SetNull on delete: a user removal must not orphan the sale record;
         // the denormalised SoldByUserFullName preserves the historical seller name regardless.
@@ -162,6 +169,9 @@ public sealed class ProductConfiguration : IEntityTypeConfiguration<Product>
         // cost 286 logical reads — exactly the 284 pages of Products — and the sales report pays
         // that once per aggregation. The covering leaf is ~93 bytes/row over the sold rows only,
         // about 19 pages.
+        //
+        // SoldFineValue is on the list because the report's measure is read from it — a sold row that
+        // had to be fetched from the clustered index for its has would give the index back nothing.
         //
         // The filter is safe because every consumer's predicate is `SoldAt >= x`, and SQL's
         // `NULL >= x` is UNKNOWN — a query that can see a row through this index has already
@@ -181,6 +191,7 @@ public sealed class ProductConfiguration : IEntityTypeConfiguration<Product>
                 p.StoreId,
                 p.SoldByUserId,
                 p.SoldByUserFullName,
+                p.SoldFineValue,
                 p.Created,
             })
             .HasFilter("[SoldAt] IS NOT NULL");

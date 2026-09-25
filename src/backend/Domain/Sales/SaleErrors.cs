@@ -27,6 +27,21 @@ public static class SaleErrors
     );
 
     /// <summary>
+    /// The basket mixes kinds a single document cannot settle in — gold with silver, metal with a
+    /// fixed-cost piece, or a watch paid for in hurda.
+    /// </summary>
+    /// <remarks>
+    /// <b>A fiş earns one number, in one unit.</b> Has altın and has gümüş are different metals and a
+    /// watch's margin is money; adding any two of them produces a figure with no unit at all. The POS
+    /// warns before the seller gets here, so this is the backstop for a client that did not — and for
+    /// the debt a document leaves, which names a unit of its own.
+    /// </remarks>
+    public static readonly Error MixedKinds = Error.Validation(
+        "Sale.MixedKinds",
+        "A document settles in one unit: gold, silver, or a fixed-cost piece's own currency. Split it."
+    );
+
+    /// <summary>
     /// A barcoded product is not in a state that can be sold, and the code says which state.
     /// </summary>
     /// <remarks>

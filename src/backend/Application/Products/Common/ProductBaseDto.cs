@@ -148,25 +148,22 @@ public abstract class ProductBaseDto : ISellerUserName
     public DisplayCurrency CurrencyCode { get; set; } = DisplayCurrency.TRY;
 
     /// <summary>
-    /// What the piece cost the shop, in grams of fine gold (has) — <c>(İşçilik + Milyem) × NetGram</c>.
+    /// What the piece cost the shop and what its label is set to fetch, in the has of its own metal.
     /// </summary>
     /// <remarks>
-    /// <para>Not persisted — computed at query time, like <see cref="Price"/>. A gram-based gold piece
-    /// answers this without any rate at all; a silver or fixed-cost piece is converted through its money
-    /// cost at the day's has rate, which is why it can be <c>null</c> when the feed is down.</para>
+    /// <para>Not persisted — computed at query time, like <see cref="Price"/>, and rate-free: the same
+    /// <c>(İşçilik + Milyem) × NetGram</c> the piece's fiş counts it at, so the card never prints a has
+    /// the fiş does not.</para>
     ///
-    /// <para><b>Confidential:</b> derived from <c>Workmanship</c> / <c>FixedCost</c>, so it is nulled
-    /// wherever they are. Publishing it would hand a stranger the cost those fields are redacted to
-    /// protect, one division apart.</para>
+    /// <para><b><c>null</c> for a fixed-cost piece.</b> A watch has no has: its cost is money, in its own
+    /// currency (<see cref="FixedCost"/>), and so is its profit. It used to be divided by the gold rate
+    /// into a has figure, and a silver piece's money cost the same way — gold the shop never owned, and
+    /// the one conversion between registers the profit model rules out.</para>
+    ///
+    /// <para><b>Confidential:</b> derived from <c>Workmanship</c> and the margin, so it is nulled wherever
+    /// they are. Publishing it would hand a stranger the cost those fields are redacted to protect.</para>
     /// </remarks>
-    public decimal? CostPureGoldGrams { get; set; }
-
-    /// <summary>
-    /// What the piece is meant to fetch, in grams of fine gold: <see cref="CostPureGoldGrams"/> plus the
-    /// target margin. The label figure a realised sale is later measured against.
-    /// </summary>
-    /// <remarks><b>Confidential</b>, for the same reason as <see cref="CostPureGoldGrams"/>.</remarks>
-    public decimal? TargetPureGoldGrams { get; set; }
+    public ProductFineCostDto? FineCost { get; set; }
 
     /// <summary>
     /// Alphanumeric short code for public product access via QR codes and share links
@@ -196,12 +193,30 @@ public abstract class ProductBaseDto : ISellerUserName
     public string? TenantName { get; set; }
 
     // ============================================================
-    // Sale metadata — populated only when State == Sold (via MarkAsSoldCommand).
+    // The sale stamp — populated only when State == Sold, by whichever door sold the piece.
     // Cleared back to null when the product reverts to Active via MarkAsAvailableCommand.
     // ============================================================
 
     /// <summary>Final sale price agreed at checkout. <c>null</c> until the product is sold.</summary>
     public decimal? SoldPrice { get; set; }
+
+    /// <summary>
+    /// The has this piece counted for when it left the shop, in the has of its own metal — sealed at
+    /// that moment and never recomputed. <c>null</c> until it is sold, and for a sale nothing could
+    /// value.
+    /// </summary>
+    /// <remarks>
+    /// <para><b>Not <see cref="FineCost"/>.</b> That figure is read off the card as it stands today and
+    /// is what the piece would cost if it were still on the shelf; this one is what its sale counted it
+    /// at. On a piece sold months ago whose işçilik has since been edited the two differ, and only this
+    /// one matches what the sales report and the fiş say.</para>
+    ///
+    /// <para><b>Confidential</b> — see <c>ProductConfidentiality</c>. It spends işçilik, which beside a
+    /// purity and a weight <i>is</i> the cost, so it is withheld exactly where <see cref="FineCost"/>
+    /// and <see cref="Workmanship"/> are. A seller who could read it on a sold card would have the cost
+    /// of every piece they had ever rung up.</para>
+    /// </remarks>
+    public decimal? SoldFineValue { get; set; }
 
     /// <summary>Currency in which <see cref="SoldPrice"/> is denominated. <c>null</c> until the product is sold.</summary>
     public DisplayCurrency? SoldCurrencyCode { get; set; }

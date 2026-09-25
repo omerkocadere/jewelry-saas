@@ -1,12 +1,14 @@
 import type { Routes } from '@angular/router';
+import { recordIdParam } from '@shared/routing/record-id';
 
 /**
  * No barrel import in this file. A lazy `*.routes.ts` that pulls one drags the barrel's whole static
  * closure into the initial chunk — see the frontend rules.
  *
- * No guard either: every tenant role rings up a sale, which is the same line the backend draws. Which
- * drawer a seller may move is settled server-side from `VaultUser`, a many-to-many assignment that
- * cannot ride in a claim, so no route guard could answer it. Cancelling is the one supervisor action
+ * No role guard either: every tenant role rings up a sale, which is the same line the backend draws. Which
+ * drawer a seller may move is settled server-side by `Vault.WorkedBy` — their store's kasa plus what
+ * `VaultUser` assigns them, a many-to-many that cannot ride in a claim, so no route guard could
+ * answer it. Cancelling is the one supervisor action
  * and it is a button inside the detail screen, gated by the endpoint's own policy.
  */
 export const posRoutes: Routes = [
@@ -39,6 +41,7 @@ export const salesRoutes: Routes = [
   },
   {
     path: ':id',
+    canMatch: [recordIdParam()],
     loadComponent: () => import('./sale-detail/sale-detail').then((m) => m.SaleDetail),
     title: 'saleDetail',
   },

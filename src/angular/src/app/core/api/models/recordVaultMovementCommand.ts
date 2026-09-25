@@ -5,31 +5,15 @@
  * KuyumSmart Jewelry Management System API - Comprehensive endpoints for product management, inventory tracking, and business operations
  * OpenAPI spec version: v1
  */
-import type { Karat } from './karat';
-import type { SettlementUnit } from './settlementUnit';
-import type { ValuableKind } from './valuableKind';
-import type { VaultDirection } from './vaultDirection';
+import type { ValuableLineInput } from './valuableLineInput';
 import type { VaultMovementType } from './vaultMovementType';
 
 export interface RecordVaultMovementCommand {
   vaultId: number;
-  kind: ValuableKind;
-  currency: null | SettlementUnit;
-  purity: null | Karat;
-  /** @nullable */
-  goldCoinId: number | null;
-  quantity: number;
   movementType: VaultMovementType;
-  direction: null | VaultDirection;
-  /** @nullable */
-  unitPrice: number | null;
-  /** @nullable */
-  amount: number | null;
-  valuationCurrency: null | SettlementUnit;
+  lines: ValuableLineInput[];
   /** @nullable */
   occurredAt: string | null;
   /** @nullable */
   description: string | null;
-  /** @nullable */
-  enteredPureGoldRate?: number | null;
 }

@@ -20,7 +20,12 @@ internal sealed class CancelVaultCountCommandHandler(
 {
     public async Task<Result> Handle(CancelVaultCountCommand request, CancellationToken cancellationToken)
     {
-        var countResult = await VaultCountAccess.FindOpenAsync(context, currentUser, request.CountId, cancellationToken);
+        var countResult = await VaultCountAccess.FindOpenAsync(
+            context,
+            currentUser,
+            request.CountId,
+            cancellationToken
+        );
         if (countResult.IsFailure)
             return Result.Failure(countResult.Error);
 
@@ -34,7 +39,7 @@ internal sealed class CancelVaultCountCommandHandler(
         catch (DbUpdateConcurrencyException)
         {
             // The other seller sharing this drawer closed the sheet while this one was cancelling it.
-            return Result.Failure(VaultErrors.BalanceChanged);
+            return Result.Failure(VaultCountErrors.Changed);
         }
 
         return Result.Success();

@@ -67,29 +67,29 @@ public sealed class VaultCounts : IEndpointGroup
             .ProducesProblem(StatusCodes.Status409Conflict);
     }
 
-    [EndpointSummary("Counts on the drawers this user may work")]
-    private static async Task<IResult> GetCounts([AsParameters] GetVaultCountsQuery query, ISender sender)
+    /// <summary>Counts on the drawers this user may work</summary>
+    internal static async Task<IResult> GetCounts([AsParameters] GetVaultCountsQuery query, ISender sender)
     {
         var result = await sender.Send(query);
         return result.Match(Results.Ok, CustomResults.Problem);
     }
 
-    [EndpointSummary("One count sheet and every line on it")]
-    private static async Task<IResult> GetCount(int countId, ISender sender)
+    /// <summary>One count sheet and every line on it</summary>
+    internal static async Task<IResult> GetCount(int countId, ISender sender)
     {
         var result = await sender.Send(new GetVaultCountQuery(countId));
         return result.Match(Results.Ok, CustomResults.Problem);
     }
 
-    [EndpointSummary("Open a count sheet, pre-filled with what the book says the drawer holds")]
-    private static async Task<IResult> StartCount(StartVaultCountCommand command, ISender sender)
+    /// <summary>Open a count sheet, pre-filled with what the book says the drawer holds</summary>
+    internal static async Task<IResult> StartCount(StartVaultCountCommand command, ISender sender)
     {
         var result = await sender.Send(command);
         return result.Match(id => Results.Created($"/api/VaultCounts/{id}", id), CustomResults.Problem);
     }
 
-    [EndpointSummary("Write what was found onto one or more lines")]
-    private static async Task<IResult> RecordLines(
+    /// <summary>Write what was found onto one or more lines</summary>
+    internal static async Task<IResult> RecordLines(
         int countId,
         RecordVaultCountLinesCommand command,
         ISender sender
@@ -99,22 +99,22 @@ public sealed class VaultCounts : IEndpointGroup
         return result.Match(Results.NoContent, CustomResults.Problem);
     }
 
-    [EndpointSummary("Add a line for something found that the book has no row for")]
-    private static async Task<IResult> AddLine(int countId, AddVaultCountLineCommand command, ISender sender)
+    /// <summary>Add a line for something found that the book has no row for</summary>
+    internal static async Task<IResult> AddLine(int countId, AddVaultCountLineCommand command, ISender sender)
     {
         var result = await sender.Send(command with { CountId = countId });
         return result.Match(id => Results.Created($"/api/VaultCounts/{countId}/lines/{id}", id), CustomResults.Problem);
     }
 
-    [EndpointSummary("Settle the sheet: write an adjustment for every counted line that disagrees")]
-    private static async Task<IResult> CloseCount(int countId, CloseVaultCountCommand command, ISender sender)
+    /// <summary>Close the sheet: record how far every counted line is from the drawer</summary>
+    internal static async Task<IResult> CloseCount(int countId, ISender sender)
     {
-        var result = await sender.Send(command with { CountId = countId });
+        var result = await sender.Send(new CloseVaultCountCommand(countId));
         return result.Match(Results.NoContent, CustomResults.Problem);
     }
 
-    [EndpointSummary("Abandon the sheet — nothing is written")]
-    private static async Task<IResult> CancelCount(int countId, ISender sender)
+    /// <summary>Abandon the sheet — nothing is written</summary>
+    internal static async Task<IResult> CancelCount(int countId, ISender sender)
     {
         var result = await sender.Send(new CancelVaultCountCommand(countId));
         return result.Match(Results.NoContent, CustomResults.Problem);

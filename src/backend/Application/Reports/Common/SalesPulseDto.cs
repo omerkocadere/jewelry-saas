@@ -12,8 +12,18 @@ public record SalesDayDto
 {
     public DateOnly Date { get; init; }
     public int SaleCount { get; init; }
-    public decimal PureGoldGrams { get; init; }
-    public decimal PureSilverGrams { get; init; }
+
+    /// <inheritdoc cref="SalesReportDto.TotalFineValueGoldGrams"/>
+    /// <remarks>
+    /// <b>The whole history, so further back than the twelve months
+    /// <see cref="SalesReportDto.UnvaluedSaleCount"/> covers.</b> The older the day, the likelier it is
+    /// that nothing sealed a has for what sold on it, and this series reports that day as quieter than
+    /// it was rather than as unvalued.
+    /// </remarks>
+    public decimal FineValueGoldGrams { get; init; }
+
+    /// <inheritdoc cref="FineValueGoldGrams"/>
+    public decimal FineValueSilverGrams { get; init; }
 }
 
 /// <summary>
@@ -32,8 +42,8 @@ public record SalesHourDto
     public int Hour { get; init; }
 
     public int SaleCount { get; init; }
-    public decimal PureGoldGrams { get; init; }
-    public decimal PureSilverGrams { get; init; }
+    public decimal FineValueGoldGrams { get; init; }
+    public decimal FineValueSilverGrams { get; init; }
 }
 
 /// <summary>The best single day, week or month on record, in one metric.</summary>
@@ -43,8 +53,8 @@ public record SalesRecordDto
     public DateOnly Start { get; init; }
 
     public int SaleCount { get; init; }
-    public decimal PureGoldGrams { get; init; }
-    public decimal PureSilverGrams { get; init; }
+    public decimal FineValueGoldGrams { get; init; }
+    public decimal FineValueSilverGrams { get; init; }
 }
 
 /// <summary>One metric's three records. Each is null until the shop has traded at all.</summary>
@@ -79,8 +89,8 @@ public record SalesRecordsDto
 public record PulseTotalsDto
 {
     public int SaleCount { get; init; }
-    public decimal PureGoldGrams { get; init; }
-    public decimal PureSilverGrams { get; init; }
+    public decimal FineValueGoldGrams { get; init; }
+    public decimal FineValueSilverGrams { get; init; }
 }
 
 /// <summary>
@@ -130,11 +140,37 @@ public record SalesPeriodStartsDto
 }
 
 /// <summary>One day's stock intake — the inventory-side mirror of <see cref="SalesDayDto"/>.</summary>
-/// <remarks>Sparse, for the same reason.</remarks>
+/// <remarks>
+/// <para>Sparse, for the same reason.</para>
+///
+/// <para><b>The same substance as the series it is drawn against, which is the whole point of the
+/// chart.</b> The client plots this opposite <see cref="SalesDayDto"/> as "what came in against what went
+/// out": the sold side is what each fiş sealed its pieces at and this side is what <c>StockValuation</c>
+/// says the day's intake counts for — both <c>net gram × (milyem + işçilik)</c>. Measured in nominal metal
+/// here instead, a shop that took in exactly what it sold would read as emptying out by its own labour
+/// bill every week, on the chart whose whole job is to answer whether it is.</para>
+///
+/// <para><b>Read off the cards rather than off a seal, and it has to be</b> — nothing has valued a piece
+/// the shop has only just taken in. So this side moves if a card is edited, where the sold side cannot;
+/// that asymmetry is the price of having a figure for intake at all, and it is the intake half of the
+/// same figure the case is counted in.</para>
+/// </remarks>
 public record InventoryDayDto
 {
     public DateOnly Date { get; init; }
     public int ProductCount { get; init; }
-    public decimal PureGoldGrams { get; init; }
-    public decimal PureSilverGrams { get; init; }
+
+    /// <summary>
+    /// Has altın taken in that day: each piece's <c>net gram × (milyem + işçilik)</c>, summed.
+    /// </summary>
+    /// <remarks>
+    /// A card missing a field contributes nothing rather than a nought — <c>SUM</c> skips it — so a day
+    /// whose intake nobody finished reads quieter than it was. How many such cards the shop has is
+    /// <see cref="TenantReportDto.TotalIncompleteProducts"/>, over active stock; this series is not
+    /// counted there because it spans every state.
+    /// </remarks>
+    public decimal FineCostGoldGrams { get; init; }
+
+    /// <inheritdoc cref="FineCostGoldGrams"/>
+    public decimal FineCostSilverGrams { get; init; }
 }

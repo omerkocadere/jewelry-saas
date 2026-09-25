@@ -15,6 +15,11 @@ public sealed class TenantScrapRateConfiguration : IEntityTypeConfiguration<Tena
         builder.Property(r => r.BuyFineness).HasPrecision(6, 4);
         builder.Property(r => r.SellFineness).HasPrecision(6, 4);
 
+        // The has milyem shares their precision: it is the same kind of figure read off the same
+        // board, and a third scale here would be a rounding difference between what the shop pays for
+        // metal and what it counts the metal as.
+        builder.Property(r => r.PureFineness).HasPrecision(6, 4);
+
         // NOTE: the standalone TenantId index is added automatically by EntityIndexConventions.
     }
 }

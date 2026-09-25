@@ -3,13 +3,13 @@
   @let items = displayItems();
   @let gridList = gridItems();
   <!-- Modern SaaS Header: Title + Primary Action -->
-  <app-page-header [title]="t('productList.title')" [subtitle]="t('productList.subtitle')">
+  <app-page-header
+    [title]="t('productList.title')"
+    [subtitle]="t('productList.subtitle')"
+    tagline
+    stackUntil="never"
+  >
     <ng-template #actions>
-      <app-guide-drawer
-        key="productList.guide"
-        [sections]="['state', 'weight', 'visibility', 'bulk', 'trash']"
-      />
-
       @if (sessionStore.canManageStore()) {
         <!-- The move dialog is pre-seeded from the table selection, so the same
              mixed/unauthorized-store guard that disables "move to store" must apply here too. -->
@@ -21,6 +21,7 @@
           <button
             pButton
             severity="secondary"
+            [text]="true"
             [iconOnly]="!actionLabelsVisible()"
             [attr.aria-label]="scanTransferLabel"
             [disabled]="hasUnauthorizedStoreProducts() || hasMixedStores()"
@@ -36,6 +37,7 @@
         <button
           pButton
           severity="success"
+          [text]="true"
           [iconOnly]="!actionLabelsVisible()"
           [attr.aria-label]="newProductLabel"
           (click)="openCreateDialog()"
@@ -51,24 +53,39 @@
 
   <!-- Exchange Rate Bar + View Controls: same row -->
   <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-    <app-exchange-rate-bar />
+    <app-exchange-rate-bar class="block w-full min-w-0 sm:w-auto" />
     <div class="flex items-center gap-2 ml-auto">
       @if (mode === 'table') {
-        <!-- MultiSelect, not Select: the toggle-all checkbox and the fixed label are its own. -->
+        <!-- Says "Sütunlar" whatever is ticked: twenty column names would not fit the box, and what
+             the box is for is opening the list. -->
         @let columnToggle = t('productList.columnToggle');
-        <p-multiselect
+        <p-select
           [ngModel]="selectedColumnKeys()"
           (ngModelChange)="onColumnSelectionChange($event)"
           [options]="columnOptions()"
           optionLabel="label"
           optionValue="key"
-          [maxSelectedLabels]="0"
-          [selectedItemsLabel]="columnToggle"
+          [multiple]="true"
+          [checkmark]="true"
+          [filter]="true"
           [placeholder]="columnToggle"
           [ariaLabel]="columnToggle"
-          [filter]="true"
           [style]="{ 'min-width': '160px' }"
-        />
+        >
+          <ng-template #selectedItem>{{ columnToggle }}</ng-template>
+          <ng-template #header let-headerClass="class">
+            <div [class]="headerClass" class="flex items-center gap-2">
+              <p-checkbox
+                inputId="columnToggleAll"
+                [ngModel]="allColumnsShown()"
+                (ngModelChange)="showAllColumns($event)"
+                [binary]="true"
+                [indeterminate]="someColumnsShown()"
+              />
+              <label for="columnToggleAll" class="text-sm">{{ t('common.selectAll') }}</label>
+            </div>
+          </ng-template>
+        </p-select>
       }
       @let trashLabel = t('productList.trash');
       <button
@@ -84,32 +101,21 @@
           <span class="whitespace-nowrap">{{ trashLabel }}</span>
         }
       </button>
-      <p-buttongroup>
-        <button
-          pButton
-          iconOnly
-          [severity]="mode === 'table' ? 'primary' : 'secondary'"
-          [pTooltip]="t('productList.viewTable')"
-          tooltipPosition="top"
-          [attr.aria-label]="t('productList.viewTable')"
-          [attr.aria-pressed]="mode === 'table'"
-          (click)="setView('table')"
-        >
-          <i class="pi pi-list"></i>
-        </button>
-        <button
-          pButton
-          iconOnly
-          [severity]="mode === 'grid' ? 'primary' : 'secondary'"
-          [pTooltip]="t('productList.viewGrid')"
-          tooltipPosition="top"
-          [attr.aria-label]="t('productList.viewGrid')"
-          [attr.aria-pressed]="mode === 'grid'"
-          (click)="setView('grid')"
-        >
-          <i class="pi pi-th-large"></i>
-        </button>
-      </p-buttongroup>
+      <!-- A choice between two views is a SelectButton, not two filled buttons: a primary-filled
+           half beside a secondary one shouted louder than the page's own "new product". -->
+      <p-selectbutton
+        [options]="viewOptions()"
+        [ngModel]="mode"
+        (ngModelChange)="setView($event)"
+        optionLabel="label"
+        optionValue="value"
+        [allowEmpty]="false"
+        size="small"
+      >
+        <ng-template #item let-option>
+          <i [class]="option.icon" aria-hidden="true"></i>
+        </ng-template>
+      </p-selectbutton>
     </div>
   </div>
 
@@ -677,17 +683,16 @@
             @if (isColVisible('measurementValue')) {
               <td class="text-right">{{ product.measurementValue ?? '—' }}</td>
             }
-            <!-- What the piece cost, in the unit its cost is actually kept in: has for a weighed
-                 piece, money for a fixed-cost one. The unit is printed on every cell, so the two
-                 never have to be told apart by position. Previously this column showed `fixedCost`
-                 alone and stood empty on every gram-based row — which is all but one of them. -->
+            <!-- What the piece cost, in the unit its cost is actually kept in: has for a gold
+                 piece, has gümüş for a silver one, money for a fixed-cost one — the unit its fiş counts
+                 it in. The unit is printed on every cell, so they never have to be told apart by
+                 position. Previously this column showed `fixedCost` alone and stood empty on every
+                 gram-based row — which is all but one of them. -->
             @if (isColVisible('cost')) {
               <td class="text-right">
-                @if (
-                  product.costPureGoldGrams !== null && product.costPureGoldGrams !== undefined
-                ) {
+                @if (product.fineCost; as fine) {
                   <span class="whitespace-nowrap tabular-nums">
-                    {{ product.costPureGoldGrams | fineGram }} {{ t('sale.hasShort') }}
+                    {{ fine.cost | fine: fine.unit }}
                   </span>
                 } @else if (product.fixedCost !== null && product.fixedCost !== undefined) {
                   <span class="whitespace-nowrap tabular-nums">{{
@@ -912,11 +917,11 @@
                 <!-- Visibility & Status Badges — kept above the z-2 image (z-3) so they stay visible, with
                      pointer-events-none so clicks fall through to the image preview rather than being blocked. -->
                 <div class="absolute top-3 left-3 z-3 pointer-events-none flex flex-col gap-2">
-                  <p-tag
-                    [value]="product.stateLabel"
-                    [severity]="product.stateSeverity"
-                    class="text-[10px] px-2 py-0.5 shadow-sm rounded-md font-medium"
-                  />
+                  <span
+                    class="rounded-md px-2 py-0.5 text-sm font-medium text-white shadow-sm"
+                    [class]="product.stateStamp"
+                    >{{ product.stateLabel }}</span
+                  >
                 </div>
                 <div class="absolute top-3 right-3 z-3 pointer-events-none">
                   <span
@@ -931,6 +936,66 @@
                     ></i>
                   </span>
                 </div>
+                <!--
+                  Edit and delete sit on the photo's bottom corner — never over the card body, where
+                  on a 2-column phone grid they covered the price. `text` glyphs (the row-actions rule:
+                  info pencil, danger bin) on a 40% black circle, so they read on a white bench as well
+                  as a black one. Black, not a theme colour: it darkens a photo, same in both schemes.
+                  Revealed on hover, but forced visible where the pointer cannot hover: Tailwind v4
+                  gates `hover:` behind `@media (hover: hover)`, so on a touch screen `group-hover`
+                  never fires and the base `opacity-0` would leave both actions unreachable.
+                -->
+                @if (!sessionStore.isStoreStaff()) {
+                  <div
+                    class="absolute bottom-2 right-2 z-3 flex gap-1.5 opacity-0 group-hover:opacity-100 focus-within:opacity-100 [@media(hover:none)]:opacity-100 transition-opacity duration-200"
+                  >
+                    <span
+                      class="inline-flex"
+                      [pTooltip]="
+                        !canEditProduct(product)
+                          ? t('products.cannotEditOtherStore')
+                          : t('common.edit')
+                      "
+                      tooltipPosition="top"
+                    >
+                      <button
+                        pButton
+                        iconOnly
+                        [rounded]="true"
+                        [text]="true"
+                        size="small"
+                        severity="info"
+                        class="bg-black/40"
+                        [disabled]="!canEditProduct(product)"
+                        [attr.aria-label]="product.editLabel"
+                        (click)="openEditDialog(product.id)"
+                      >
+                        <i class="pi pi-pencil"></i>
+                      </button>
+                    </span>
+                    @if (sessionStore.isAnyAdmin()) {
+                      <span
+                        class="inline-flex"
+                        [pTooltip]="t('common.delete')"
+                        tooltipPosition="top"
+                      >
+                        <button
+                          pButton
+                          iconOnly
+                          [rounded]="true"
+                          [text]="true"
+                          size="small"
+                          severity="danger"
+                          class="bg-black/40"
+                          [attr.aria-label]="product.deleteLabel"
+                          (click)="confirmDelete(product)"
+                        >
+                          <i class="pi pi-trash"></i>
+                        </button>
+                      </span>
+                    }
+                  </div>
+                }
               </div>
 
               <!-- Card Body -->
@@ -974,58 +1039,6 @@
                   </div>
                 </div>
               </div>
-
-              <!--
-                Action overlay (edit/delete for non-StoreStaff). Revealed on hover, but forced
-                visible where the pointer cannot hover: Tailwind v4 gates `hover:` behind
-                `@media (hover: hover)`, so on a touch screen `group-hover` never fires and the
-                base `opacity-0` would leave both actions unreachable.
-              -->
-              @if (!sessionStore.isStoreStaff()) {
-                <div
-                  class="absolute bottom-4 right-4 flex gap-1.5 opacity-0 group-hover:opacity-100 focus-within:opacity-100 [@media(hover:none)]:opacity-100 transition-opacity duration-200 z-10"
-                >
-                  <span
-                    class="inline-flex"
-                    [pTooltip]="
-                      !canEditProduct(product)
-                        ? t('products.cannotEditOtherStore')
-                        : t('common.edit')
-                    "
-                    tooltipPosition="top"
-                  >
-                    <button
-                      pButton
-                      iconOnly
-                      [rounded]="true"
-                      [raised]="true"
-                      size="small"
-                      severity="info"
-                      [disabled]="!canEditProduct(product)"
-                      [attr.aria-label]="product.editLabel"
-                      (click)="openEditDialog(product.id)"
-                    >
-                      <i class="pi pi-pencil"></i>
-                    </button>
-                  </span>
-                  @if (sessionStore.isAnyAdmin()) {
-                    <span class="inline-flex" [pTooltip]="t('common.delete')" tooltipPosition="top">
-                      <button
-                        pButton
-                        iconOnly
-                        [rounded]="true"
-                        [raised]="true"
-                        size="small"
-                        severity="danger"
-                        [attr.aria-label]="product.deleteLabel"
-                        (click)="confirmDelete(product)"
-                      >
-                        <i class="pi pi-trash"></i>
-                      </button>
-                    </span>
-                  }
-                </div>
-              }
             </div>
           }
         </div>

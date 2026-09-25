@@ -1,3 +1,4 @@
+using KuyumSmart.Application.Confidentiality;
 using KuyumSmart.Application.Sales.Common;
 using KuyumSmart.Application.Vaults.Common;
 using KuyumSmart.Domain.Sales;
@@ -46,17 +47,21 @@ internal sealed class GetSalesQueryHandler(IApplicationDbContext context, ICurre
         // takings. Admins see the lot; everyone else sees the drawers they are assigned to.
         var reachable = context.Vaults.AsNoTracking().OfAnyKind().Accessible(currentUser).Select(v => v.Id);
 
-        // What the shop makes is the owner's business, and the rule is SaleConfidentiality's — the same
+        // What the shop makes is the owner's business, and the rule is EarningsConfidentiality's — the same
         // one the fiş screen reads through, applied over the built row rather than written into the
         // projection. The two used to disagree: the profit column was gated here with a ternary while
         // the rate and its source were emitted unconditionally, so a seller's list published a figure
         // the fiş screen withholds. Enforced on the wire, never on the screen: hiding a column in a
         // template is an honest UI and the payload is one fetch away in any browser.
-        var showsProfit = currentUser.CanSeeEarnings;
+        var showsEarnings = currentUser.CanSeeEarnings;
 
-        var page = await context
+        var documents = context
             .SaleDocuments.AsNoTracking()
-            .ApplySaleFilters(request, reachable, context.Customers)
+            .ApplySaleFilters(request, reachable, context.Customers);
+
+        // Counted on the documents rather than on the projection: every row below carries correlated
+        // reads — a customer, a drawer, its line counts, its profit rows — that a COUNT has no use for.
+        var page = await documents
             .OrderByDescending(d => d.OccurredAt)
             .ThenByDescending(d => d.Id)
             .Select(d => new SaleDocumentListItemDto(
@@ -75,12 +80,14 @@ internal sealed class GetSalesQueryHandler(IApplicationDbContext context, ICurre
                 d.PureGoldIn,
                 d.SellerFullName,
                 d.Items.Count + d.Tenders.Count,
-                d.ItemProfitPureGold + d.TenderProfitPureGold,
+                d.Kind,
+                d.Profits.OrderBy(p => p.Unit).Select(p => new ProfitAmountDto(p.Unit, p.Amount)).ToList(),
+                d.IsProfitUncomputed,
                 d.PureGoldRate,
                 d.PureGoldRateSource
             ))
-            .PageByAsync(request, cancellationToken);
+            .PageByAsync(request, documents, cancellationToken);
 
-        return Result.Success(page.Map(row => SaleConfidentiality.Redact(row, showsProfit)));
+        return Result.Success(page.Map(row => EarningsConfidentiality.Redact(row, showsEarnings)));
     }
 }

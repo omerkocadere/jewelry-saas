@@ -24,11 +24,46 @@ public record SalesReportDto
     /// <summary>Units sold in the last 12 months.</summary>
     public int TotalSaleCount { get; init; }
 
-    /// <summary>Pure gold sold in the last 12 months, in grams (NetWeight × fineness).</summary>
-    public decimal TotalPureGoldGrams { get; init; }
+    /// <summary>
+    /// Has altın sold in the last 12 months, in grams — <b>what each sale counted its piece at</b>.
+    /// </summary>
+    /// <remarks>
+    /// <para><b>The valuation has, read off a seal and not recomputed.</b> A gram-priced piece counts for
+    /// <c>net gram × (milyem + işçilik)</c>, sealed on <c>Product.SoldFineValue</c> the moment the piece
+    /// left the shop on its fiş. So a ring the dashboard counted at 1,714 g on the shelf is counted at 1,714 g
+    /// here once it sells, and an edit to its card next month cannot restate a closed sale.</para>
+    ///
+    /// <para><b>Sums what is valued, counts what could not be.</b> A sale with no seal behind it lowers no
+    /// total instead of pulling one down as though the piece had been given away;
+    /// <see cref="UnvaluedSaleCount"/> says how many such sales there are, and is never an addend.</para>
+    /// </remarks>
+    public decimal TotalFineValueGoldGrams { get; init; }
 
-    /// <summary>Pure silver sold in the last 12 months, in grams.</summary>
-    public decimal TotalPureSilverGrams { get; init; }
+    /// <summary>Has gümüş sold in the last 12 months, in grams.</summary>
+    /// <remarks>
+    /// <inheritdoc cref="TotalFineValueGoldGrams" path="/remarks"/>
+    /// <para>Its own register, never converted into the gold one: no rate crosses between them.</para>
+    /// </remarks>
+    public decimal TotalFineValueSilverGrams { get; init; }
+
+    /// <summary>
+    /// Metal pieces sold in the last 12 months that nothing sealed a has for, so they are in no total on
+    /// this response.
+    /// </summary>
+    /// <remarks>
+    /// <para><b>A gap stated, never a zero summed</b> — the sold-side twin of
+    /// <c>TenantReportDto.TotalIncompleteProducts</c>, and like it never an addend. Two things land here:
+    /// a sale from before anything sealed a has, and a sale of a card nobody finished — a missing purity,
+    /// weight or işçilik, which leaves <c>Product.SoldFineValue</c> and a fiş's own leg equally unvalued,
+    /// since both are one call to <c>ProductCost</c>. A piece rung up at the product screen is no longer
+    /// one of them: that door seals the figure on the product row. A watch is not one either — it carries
+    /// no has by its nature and earns money instead.</para>
+    ///
+    /// <para><b>The twelve-month window only</b>, matching every scalar total here. The all-time
+    /// <see cref="Records"/> and the unbounded <see cref="Daily"/> series reach further back, where
+    /// unsealed sales are commoner, and understate to exactly that extent.</para>
+    /// </remarks>
+    public int UnvaluedSaleCount { get; init; }
 
     /// <summary>
     /// Mean shelf life in days (sale date − creation date) over the last 12 months.
@@ -108,8 +143,12 @@ public record SalesMonthDto
     public int Month { get; init; }
 
     public int SaleCount { get; init; }
-    public decimal PureGoldGrams { get; init; }
-    public decimal PureSilverGrams { get; init; }
+
+    /// <inheritdoc cref="SalesReportDto.TotalFineValueGoldGrams"/>
+    public decimal FineValueGoldGrams { get; init; }
+
+    /// <inheritdoc cref="SalesReportDto.TotalFineValueSilverGrams"/>
+    public decimal FineValueSilverGrams { get; init; }
 }
 
 /// <summary>
@@ -144,11 +183,13 @@ public record SalesSeriesDto
     /// <summary>Units sold in the last 12 months.</summary>
     public int TotalSaleCount { get; init; }
 
-    /// <summary>Pure gold sold in the last 12 months, in grams.</summary>
-    public decimal TotalPureGoldGrams { get; init; }
+    /// <summary>Has altın sold in the last 12 months, in grams.</summary>
+    /// <remarks><inheritdoc cref="SalesReportDto.TotalFineValueGoldGrams" path="/remarks"/></remarks>
+    public decimal TotalFineValueGoldGrams { get; init; }
 
-    /// <summary>Pure silver sold in the last 12 months, in grams.</summary>
-    public decimal TotalPureSilverGrams { get; init; }
+    /// <summary>Has gümüş sold in the last 12 months, in grams.</summary>
+    /// <remarks><inheritdoc cref="SalesReportDto.TotalFineValueGoldGrams" path="/remarks"/></remarks>
+    public decimal TotalFineValueSilverGrams { get; init; }
 
     /// <summary>Mean shelf life in days over the last 12 months. Null when this row sold nothing then.</summary>
     public double? AverageDaysToSell { get; init; }
@@ -157,8 +198,8 @@ public record SalesSeriesDto
     public List<int> MonthlySaleCounts { get; init; } = [];
 
     /// <inheritdoc cref="MonthlySaleCounts"/>
-    public List<decimal> MonthlyPureGoldGrams { get; init; } = [];
+    public List<decimal> MonthlyFineValueGoldGrams { get; init; } = [];
 
     /// <inheritdoc cref="MonthlySaleCounts"/>
-    public List<decimal> MonthlyPureSilverGrams { get; init; } = [];
+    public List<decimal> MonthlyFineValueSilverGrams { get; init; } = [];
 }

@@ -35,7 +35,7 @@ import {
   IMAGE_MAX_COUNT,
   validateImageFile,
 } from '@shared/utils/image-compression';
-import { ButtonModule } from 'primeng/button';
+import { ButtonDirective } from 'primeng/button';
 import { Card } from 'primeng/card';
 import { CheckboxModule } from 'primeng/checkbox';
 import { ArrowsH } from '@primeicons/angular/arrows-h';
@@ -97,7 +97,7 @@ function parsePositiveId(raw: string | undefined): number | null {
     AiStudioGuide,
     AppDialog,
     ArrowsH,
-    ButtonModule,
+    ButtonDirective,
     Card,
     ChannelPicker,
     CheckboxModule,

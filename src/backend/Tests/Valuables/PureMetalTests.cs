@@ -33,10 +33,12 @@ public class PureMetalTests
     }
 
     [Fact]
-    public void Grams_MatchesTheSalesReportConvention()
+    public void Grams_MatchesTheHandMirroredQueryConvention()
     {
-        // The sales report computes NetWeight × fineness inline. This helper must agree with it to
-        // the last digit, or vault totals and report totals drift apart on the same metal.
+        // A query cannot call this — GetFineness() is a dictionary lookup EF will not translate — so the
+        // fineness table is mirrored inline as a ternary chain wherever SQL needs it (StockValuation,
+        // PriceSortExpression). This helper must agree with that mirror to the last digit, or vault
+        // totals and report totals drift apart on the same metal.
         Assert.Equal(28.25m * KaratFineness.Karat22Fineness, PureMetal.Grams(Karat.Karat22, 28.25m));
     }
 
@@ -52,28 +54,5 @@ public class PureMetalTests
     public void Grams_OfNothing_IsZero()
     {
         Assert.Equal(0m, PureMetal.Grams(Karat.Karat22, 0m));
-    }
-
-    [Theory]
-    // Çeyrek ziynet: 1.7540 g at 916‰.
-    [InlineData(1.7540, 0.916, 1, 1.606664)]
-    // Two of them — what the customer in the Nasip call handed over.
-    [InlineData(1.7540, 0.916, 2, 3.213328)]
-    // Beşibirlik: five full coins.
-    [InlineData(36.080, 0.916, 1, 33.049280)]
-    public void Grams_ForCoins_MultipliesWeightFinenessAndCount(
-        decimal gramWeight,
-        decimal fineness,
-        decimal count,
-        decimal expected
-    )
-    {
-        Assert.Equal(expected, PureMetal.Grams(gramWeight, fineness, count));
-    }
-
-    [Fact]
-    public void Grams_ForCoins_DefaultsToASingleCoin()
-    {
-        Assert.Equal(PureMetal.Grams(1.7540m, 0.916m, 1m), PureMetal.Grams(1.7540m, 0.916m));
     }
 }

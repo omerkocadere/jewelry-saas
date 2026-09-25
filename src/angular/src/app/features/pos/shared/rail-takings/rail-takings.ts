@@ -3,6 +3,7 @@ import { RouterLink } from '@angular/router';
 import type { VaultRailTakingsDto } from '@core/api/models';
 import { injectT } from '@core/i18n';
 import { SettlementPipe } from '@shared/money';
+import { kindLabelKey } from '@shared/valuables/valuable';
 import { tenderIcon, tenderTone } from '../sale-draft';
 
 /**
@@ -19,7 +20,7 @@ import { tenderIcon, tenderTone } from '../sale-draft';
  * line — and the second line is where the bank's name is.</p>
  *
  * <p><b>Presentational: it owns no request.</b> It used to hold its own resource keyed by a vault id,
- * which is fine for the counter drawer — one drawer, opened on a tap — and wrong for "Kasam", where
+ * which is fine for the counter drawer — one drawer, opened on a tap — and wrong for the Kasa screen, where
  * the block is rendered once per card in a list. Six drawers meant six summary requests, each running
  * three aggregates on the server: eighteen round trips to paint one screen. The hosts now ask
  * `getVaultRailTakings` once and hand each card its own slice.</p>
@@ -38,6 +39,7 @@ export class RailTakings {
 
   protected readonly icon = tenderIcon;
   protected readonly tone = tenderTone;
+  protected readonly labelKey = kindLabelKey;
 
   /**
    * This drawer's rails for the day, or null when it has none.

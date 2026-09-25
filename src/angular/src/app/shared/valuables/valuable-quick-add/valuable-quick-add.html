@@ -1,0 +1,69 @@
+<app-valuable-palette
+  [kind]="kind()"
+  [stock]="stock()"
+  [added]="added()"
+  [replaces]="line()"
+  [prices]="prices()"
+  [currency]="currency()"
+  [selected]="open()"
+  (picked)="pick($event)"
+/>
+
+@if (open()) {
+  <!-- Under the tray it belongs to, not in a dialog: the basket stays on screen while a weight is
+       typed. The tinted panel says "this is the one being entered" without a second border colour.
+       Enter is taken here and never allowed through — inside a drawer dialog it would submit the
+       whole movement. -->
+  <div
+    data-amount
+    class="bg-accent-primary-surface border-accent-primary-surface-edge rounded-border flex items-start gap-2 border p-3"
+  >
+    <div class="flex min-w-0 flex-1 flex-col gap-1">
+      <p-floatlabel variant="on">
+        <p-inputnumber
+          [locale]="locale"
+          [inputId]="amountId()"
+          [formField]="amountForm.amount"
+          [mode]="quantityInput.mode()"
+          [currency]="quantityInput.currency() ?? currency()"
+          currencyDisplay="narrowSymbol"
+          [minFractionDigits]="quantityInput.fractionDigits()"
+          [maxFractionDigits]="quantityInput.fractionDigits()"
+          [min]="0"
+          [suffix]="quantityInput.suffix()"
+          fluid
+          (keydown.enter)="$event.preventDefault(); confirm()"
+        />
+        <label [for]="amountId()">{{ openLabel() }}</label>
+      </p-floatlabel>
+      <app-field-error [field]="amountForm.amount" [label]="openLabel()" />
+      @if (capLabel(); as cap) {
+        <p class="text-muted-color text-sm tabular-nums">{{ cap }}</p>
+      }
+    </div>
+
+    <button
+      pButton
+      data-add
+      type="button"
+      class="shrink-0"
+      [disabled]="!filled()"
+      (click)="confirm()"
+    >
+      <i class="pi pi-check" aria-hidden="true"></i>
+      <span>{{ isUpdate() ? t('valuable.palette.update') : t('common.add') }}</span>
+    </button>
+    <button
+      pButton
+      type="button"
+      severity="secondary"
+      [text]="true"
+      iconOnly
+      class="shrink-0"
+      [attr.aria-label]="t('common.close')"
+      (click)="close()"
+    >
+      <i class="pi pi-times" aria-hidden="true"></i>
+    </button>
+  </div>
+}

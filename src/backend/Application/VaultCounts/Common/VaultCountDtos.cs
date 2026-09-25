@@ -8,23 +8,24 @@ namespace KuyumSmart.Application.VaultCounts.Common;
 /// <param name="CountedQuantity">
 /// <c>null</c> means <b>not counted</b>, never "none there". A line counted as genuinely empty is an
 /// explicit <c>0</c>, and the screen has to keep the two apart — an uncounted line is left alone at
-/// close, a zeroed one writes the whole row off.
+/// close, a zeroed one reports the whole row missing.
 /// </param>
-/// <param name="AppliedDifference">
-/// What the close actually wrote, signed. Null while the sheet is open, and on a line that came out
-/// even. Not the same as counted minus expected: the drawer can move while the sheet is open.
+/// <param name="Difference">
+/// What was counted less what the drawer held at close, signed; zero on a line that came out even. Null
+/// while the sheet is open and on an uncounted line. Not the same as counted minus expected: the drawer
+/// can move while the sheet is open. Recorded only — nothing moves the drawer by it.
 /// </param>
-/// <param name="PureGoldGrams">
-/// The fine gold in <see cref="CountedQuantity"/>, or in the expected figure while the line is
-/// uncounted — so the sheet's headline gram total means something before every row is filled in.
+/// <param name="HeldAtClose">
+/// What the drawer held when the sheet closed — the figure <paramref name="Difference"/> is measured
+/// against. Null wherever <paramref name="Difference"/> is.
 /// </param>
 public sealed record VaultCountLineDto(
     int Id,
     ValuableRefDto Asset,
     decimal ExpectedQuantity,
     decimal? CountedQuantity,
-    decimal? AppliedDifference,
-    decimal PureGoldGrams
+    decimal? Difference,
+    decimal? HeldAtClose
 );
 
 /// <summary>A count sheet and every line on it.</summary>

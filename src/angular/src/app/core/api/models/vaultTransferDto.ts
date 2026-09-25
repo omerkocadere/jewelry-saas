@@ -31,6 +31,6 @@ export interface VaultTransferDto {
   /** @nullable */
   reviewNote: string | null;
   itemCount: number;
-  totalPureGoldGrams: number;
+  totalPureGold: number;
   items: VaultTransferItemDto[];
 }

@@ -36,14 +36,16 @@ export class Home {
   protected readonly isTenantAdmin = this.sessionStore.isTenantAdmin;
 
   readonly quickActions = computed<QuickAction[]>(() =>
-    // Flatten the sidebar tree (a group contributes its children, a leaf itself), then keep only
-    // the rows that actually go somewhere other than this page. `children?.length ? … : [item]`
-    // rather than `children ?? [item]`: the latter would drop a group that has an empty `children`.
+    // Flatten the sidebar tree (sections run together; a group contributes its children, a leaf
+    // itself), then keep only the rows that actually go somewhere other than this page.
+    // `children?.length ? … : [item]` rather than `children ?? [item]`: the latter would drop a
+    // group that has an empty `children`.
     //
     // `unavailable` is what excludes a module the plan does not include. The sidebar renders those
     // rows dimmed, with a lock and the reason on them; a tile carries none of that, so an included
     // one would be an ordinary card that navigates straight into a "module not enabled" error.
     getMenuItems(this.sessionStore, this.subscriptionStore, this.t)
+      .flat()
       .flatMap((item) => (item.children?.length ? item.children : [item]))
       .filter((item) => !item.unavailable && item.routerLink && item.routerLink !== '/home')
       .map((item) => ({

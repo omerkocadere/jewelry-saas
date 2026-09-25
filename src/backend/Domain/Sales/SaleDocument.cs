@@ -1,5 +1,4 @@
 using System.ComponentModel.DataAnnotations;
-using KuyumSmart.Domain.Common;
 using KuyumSmart.Domain.ExchangeRates;
 using KuyumSmart.Domain.Valuables;
 
@@ -13,7 +12,7 @@ namespace KuyumSmart.Domain.Sales;
 /// <para><b>One shape for sale, purchase and both.</b> A jeweler's counter does not separate them —
 /// "100.000'lik seti aldı, 30.000'lik hurda verdi, 50.000 nakit verdi" is one conversation and has to
 /// be one document. Two entities would mean the residual is computed twice, from two sides, and the
-/// two answers would eventually disagree. What the document turned out to be is read off
+/// two answers would eventually disagree. Whether it was a sale or a purchase is read off
 /// <see cref="Items"/> and <see cref="Tenders"/>, never stored beside them.</para>
 ///
 /// <para><b>Not soft-deletable, on purpose.</b> A mistake is <see cref="Cancel"/>led, which writes the
@@ -94,20 +93,54 @@ public sealed class SaleDocument : BaseAuditableEntity<int>, ITenantEntity
     /// <summary>Fine gold that came in, in grams at nominal fineness.</summary>
     public decimal PureGoldIn { get; private set; }
 
-    // ── What the fiş earned, in fine gold. See SaleProfitTotals. ──────────────
+    // ── What the fiş is, and what it earned ───────────────────────────────────
     /// <summary>
-    /// The has gram rate this document was sealed at, in <see cref="Currency"/>. Every profit figure
-    /// below and on every line was computed against this one number.
+    /// The register this document balances in, and therefore what <see cref="Profits"/> is a number of.
+    /// </summary>
+    /// <remarks>
+    /// Stored rather than read back off the lines, unlike <see cref="Totals"/>: it is what
+    /// <c>SaleKinds.Of</c> decided at the counter over every leg including the residual, and a reader
+    /// re-deriving it from the items alone would call a fiş of nothing but banknotes a gold one for
+    /// the right reason and a silver-residual one for the wrong one.
+    /// </remarks>
+    public SaleKind Kind { get; private set; }
+
+    /// <summary>
+    /// What this fiş earned: one row per unit, and never two units added together.
+    /// </summary>
+    /// <remarks>
+    /// One row on a metal fiş — has altın or has gümüş — and one per cost currency on a fixed-cost
+    /// one, because a basket holding a 100 € watch and a ₺50 chain earned both and neither converts
+    /// into the other. <b>Empty means the figure could not be computed</b>, which
+    /// <see cref="IsProfitUncomputed"/> says out loud; empty never means zero.
+    /// </remarks>
+    public ICollection<SaleProfitAmount> Profits { get; private set; } = [];
+
+    /// <summary>
+    /// A leg of this fiş could not be valued, so it reports no profit at all.
+    /// </summary>
+    /// <remarks>
+    /// <para><b>A flag rather than an inference from an empty collection</b>, because the two are read
+    /// in SQL: the profit report counts these documents over a period without joining to the rows, and
+    /// "how many of the week's fişler have no figure" is the sentence that stops a quiet week being
+    /// read as a bad one.</para>
+    ///
+    /// <para>The sale itself always completes. A price two parties agreed does not depend on a feed
+    /// being up, and refusing the fiş would close the counter over an outage.</para>
+    /// </remarks>
+    public bool IsProfitUncomputed { get; private set; }
+
+    /// <summary>
+    /// The has altın gram rate this document was sealed at, in <see cref="Currency"/>.
     /// </summary>
     /// <remarks>
     /// <para><b>One rate for the whole fiş.</b> Asking twice would let the item side and the tender
     /// side be priced off two different instants, and the document's own arithmetic would stop adding
     /// up — for a difference of a few kuruş nobody agreed to.</para>
     ///
-    /// <para><c>null</c> means the feed had nothing to say when the sale was rung up. The sale still
-    /// completed: a price the two parties agreed does not depend on a rate being available, and
-    /// refusing the fiş would put the counter out of business over an outage. Every profit column here
-    /// is then zero and the screen says so rather than showing a nought.</para>
+    /// <para>Sealed on every kind of fiş, not only a gold one: it is what dates the document, and the
+    /// Kasa screen reads a drawer in has altın whatever was sold. <c>null</c> when the feed had
+    /// nothing to say.</para>
     /// </remarks>
     public decimal? PureGoldRate { get; private set; }
 
@@ -115,87 +148,34 @@ public sealed class SaleDocument : BaseAuditableEntity<int>, ITenantEntity
     /// Where <see cref="PureGoldRate"/> came from. <c>null</c> whenever the rate is.
     /// </summary>
     /// <remarks>
-    /// So that a typed rate is never taken for one the feed gave. Every kâr figure on this fiş is
-    /// computed from that number, and whoever reads them is entitled to know when they rest on a
-    /// figure somebody wrote down.
+    /// So that a typed rate is never taken for one the feed gave. Whoever reads a figure computed from
+    /// that number is entitled to know when it rests on one somebody wrote down.
     /// </remarks>
     public PureGoldRateSource? PureGoldRateSource { get; private set; }
 
-    /// <summary>What the goods cost the shop, in grams of has.</summary>
-    /// <remarks>
-    /// Stored rather than read back as <c>Realized − ItemProfit</c>: that identity holds only while
-    /// every line is costed, and an uncosted line lands in the first term and in neither of the others.
-    /// See <see cref="UncostedLineCount"/>.
-    /// </remarks>
-    public decimal CostPureGold { get; private set; }
-
-    /// <summary>What the goods were meant to fetch, in grams of has — the label figure, snapshotted.</summary>
-    /// <remarks>
-    /// Over the same lines as <see cref="CostPureGold"/>: a drawer line has no label and counts at its
-    /// cost, so <c>Target − Cost</c> is what the labels planned and nothing else. See <c>SaleProfitTotals</c>.
-    /// </remarks>
-    public decimal TargetPureGold { get; private set; }
-
-    /// <summary>What the goods actually fetched, in grams of has.</summary>
-    public decimal RealizedPureGold { get; private set; }
-
-    /// <summary>Profit from what was sold: realised less cost, over every costed item line.</summary>
-    public decimal ItemProfitPureGold { get; private set; }
-
     /// <summary>
-    /// Profit from what was taken in — a hurda bought under the shop's own milyem, a dollar taken under
-    /// the market. Zero for money in the document's own currency.
-    /// </summary>
-    public decimal TenderProfitPureGold { get; private set; }
-
-    /// <summary>
-    /// The part of <see cref="ItemProfitPureGold"/> that came off the drawer rather than the shelf.
+    /// The has gümüş gram rate, sealed on a silver fiş and on nothing else.
     /// </summary>
     /// <remarks>
-    /// <para>A payout of cash the rate moved under, a çeyrek sold above what the drawer held it at.
-    /// Real earnings, and the fiş counts them — but nobody labelled them, so they must not reach
-    /// <c>SaleProfitTotals.TargetVariance</c>, which asks how the shop did against its own price list.
-    /// </para>
+    /// The rate a silver document's every money leg was converted at. There is nowhere at the counter
+    /// to type one — the entry field quotes has altın and nothing else — so a silver fiş rung up while
+    /// the feed was silent carries <c>null</c> here and reports no profit rather than a guessed one.
+    /// </remarks>
+    public decimal? PureSilverRate { get; private set; }
+
+    /// <summary>
+    /// What this fiş left on the customer's account, in the document's own metal.
+    /// </summary>
+    /// <remarks>
+    /// <para><b>Signed the way the ledger signs:</b> positive is a receivable, which is has arriving,
+    /// and negative is a payable, which is has leaving. Sealed at the moment of the fiş, because a
+    /// debt is settled months later at whatever gold costs then and that later story must not restate
+    /// this one.</para>
     ///
-    /// <para><b>Stored rather than re-derived</b>, for the reason <see cref="CostPureGold"/> is: the
-    /// profit report sums it in SQL to read the variance over a period, and a per-line predicate
-    /// written there would need the lines joined back in.</para>
+    /// <para><c>null</c> on a fixed-cost fiş, which measures nothing in has — and on a metal fiş whose
+    /// residual nobody could value, which is a missing leg and therefore an uncomputed document.</para>
     /// </remarks>
-    public decimal DrawerProfitPureGold { get; private set; }
-
-    /// <summary>
-    /// The gold this fiş took in above what the shop booked it at — the milyem it keeps and has not
-    /// earned. Zero on a fiş that took in no metal.
-    /// </summary>
-    /// <remarks>
-    /// <para><b>Not part of any profit figure here, and never to be added to one.</b>
-    /// <see cref="TenderProfitPureGold"/> is what the counter negotiated below the shop's own
-    /// standard, and it is money the moment the fiş closes. This is the gap between that standard and
-    /// the hallmark, which earns nothing until the metal leaves and which meanwhile covers the
-    /// refinery and the assay — a shop that counted it as profit would be spending the same milyem on
-    /// its margin and on its losses.</para>
-    ///
-    /// <para><b>Stored rather than derived from the tenders</b>, for the reason
-    /// <see cref="UncostedLineCount"/> is: the profit report reads document columns and never joins to
-    /// the lines, which is what keeps a month's headline one grouped read.</para>
-    /// </remarks>
-    public decimal FinenessSurplusPureGold { get; private set; }
-
-    /// <summary>
-    /// Lines this document could not cost, and which therefore appear in none of the figures above.
-    /// </summary>
-    /// <remarks>
-    /// Carried here so a report can say "3 lines are not in this number" without joining to the lines
-    /// to discover it — and so that a small profit is never read as a complete one.
-    /// </remarks>
-    public short UncostedLineCount { get; private set; }
-
-    /// <summary>Every source of profit on this fiş, added up.</summary>
-    /// <remarks>
-    /// Derived rather than stored, unlike <see cref="CostPureGold"/>: both terms exclude exactly the
-    /// same lines, so the addition has no hole to fall into.
-    /// </remarks>
-    public decimal TotalProfitPureGold => ItemProfitPureGold + TenderProfitPureGold;
+    public decimal? CurrentAccountFineValue { get; private set; }
 
     /// <summary>When the deal was struck — not when the row was written.</summary>
     public DateTimeOffset OccurredAt { get; private set; }
@@ -223,6 +203,23 @@ public sealed class SaleDocument : BaseAuditableEntity<int>, ITenantEntity
 
     private SaleDocument() { }
 
+    /// <summary>
+    /// Closes the fiş: attaches its legs, and folds its totals and what it earned out of them.
+    /// </summary>
+    /// <param name="kind">
+    /// What <c>SaleKinds.Of</c> made of the whole basket — every item, every tender and, when anything
+    /// is left on account, the register it is carried in. Decided by the caller because it takes the
+    /// products' pricing modes, which only the handler has loaded.
+    /// </param>
+    /// <param name="items">What left the shop. Each carries its own has value, or its own money profit.</param>
+    /// <param name="tenders">What arrived. Each carries the has of what actually landed.</param>
+    /// <param name="seal">The day's rates, and what the residual came to in has.</param>
+    /// <remarks>
+    /// <b>The totals and the profit are folded here, from the lines this method attaches.</b> Both are
+    /// facts about those lines, so the only place that can state them without being handed a figure to
+    /// trust is the document itself, holding both sides. A caller free to pass either in is a caller
+    /// free to pass one its own lines contradict — see <see cref="SaleTotals.Of"/>.
+    /// </remarks>
     /// <exception cref="InvalidOperationException">
     /// The document does not settle and names no customer. Veresiye with nobody's name on it is a
     /// debt the shop cannot collect; the handler returns a field error long before this, and this is
@@ -234,9 +231,11 @@ public sealed class SaleDocument : BaseAuditableEntity<int>, ITenantEntity
         int vaultId,
         int? customerId,
         DisplayCurrency currency,
-        SaleTotals totals,
+        SaleKind kind,
+        IReadOnlyCollection<SaleDocumentItem> items,
+        IReadOnlyCollection<SaleDocumentTender> tenders,
         LedgerResidual residual,
-        SaleProfitTotals profit,
+        SaleSeal seal,
         SaleDocumentContext context,
         string? notes = null
     )
@@ -244,6 +243,8 @@ public sealed class SaleDocument : BaseAuditableEntity<int>, ITenantEntity
         ArgumentException.ThrowIfNullOrWhiteSpace(documentNo);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(storeId);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(vaultId);
+
+        var totals = SaleTotals.Of(items, tenders);
 
         if (!totals.IsSettled && customerId is null)
         {
@@ -261,6 +262,8 @@ public sealed class SaleDocument : BaseAuditableEntity<int>, ITenantEntity
             );
         }
 
+        var profits = ProfitsOf(kind, items, tenders, seal);
+
         return new SaleDocument
         {
             DocumentNo = documentNo,
@@ -269,29 +272,59 @@ public sealed class SaleDocument : BaseAuditableEntity<int>, ITenantEntity
             VaultId = vaultId,
             CustomerId = customerId,
             Currency = currency,
+            Kind = kind,
             ItemsTotal = totals.ItemsTotal,
             TendersTotal = totals.TendersTotal,
             CurrentAccountAmount = totals.CurrentAccountAmount,
             CurrentAccountUnit = residual.Unit,
             CurrentAccountUnitAmount = residual.Amount,
             CurrentAccountRate = residual.RateUsed,
+            CurrentAccountFineValue = seal.CurrentAccountFineValue,
             PureGoldOut = totals.PureGoldOut,
             PureGoldIn = totals.PureGoldIn,
-            PureGoldRate = profit.PureGoldRate,
-            PureGoldRateSource = profit.RateSource,
-            CostPureGold = profit.Cost,
-            TargetPureGold = profit.Target,
-            RealizedPureGold = profit.Realized,
-            ItemProfitPureGold = profit.ItemProfit,
-            DrawerProfitPureGold = profit.DrawerProfit,
-            TenderProfitPureGold = profit.TenderProfit,
-            FinenessSurplusPureGold = profit.FinenessSurplus,
-            UncostedLineCount = profit.UncostedLineCount,
+            PureGoldRate = seal.PureGoldRate,
+            PureGoldRateSource = seal.PureGoldRateSource,
+            PureSilverRate = seal.PureSilverRate,
+            IsProfitUncomputed = profits is null,
             OccurredAt = context.OccurredAt,
             SellerId = context.SellerId,
             SellerFullName = context.SellerFullName,
             Notes = notes,
+            Items = [.. items],
+            Tenders = [.. tenders],
+            Profits = [.. profits ?? []],
         };
+    }
+
+    /// <summary>
+    /// The one rule, applied to whichever register this fiş settles in.
+    /// </summary>
+    /// <returns>
+    /// One row for a metal fiş, one per cost currency for a fixed-cost one, and <c>null</c> when a leg
+    /// could not be valued — which is not a smaller profit but no profit at all.
+    /// </returns>
+    /// <remarks>
+    /// <b>The residual rides on the incoming side carrying its own sign</b>, which is how a receivable
+    /// is has arriving and a payable has leaving without either being a case of its own: the ledger
+    /// already decided which way the debt points, and deciding again here would be a second opinion
+    /// about one fact.
+    /// </remarks>
+    private static IReadOnlyList<SaleProfitAmount>? ProfitsOf(
+        SaleKind kind,
+        IReadOnlyCollection<SaleDocumentItem> items,
+        IReadOnlyCollection<SaleDocumentTender> tenders,
+        SaleSeal seal
+    )
+    {
+        if (kind.ToFineMetal() is not { } metal)
+            return SaleProfitMath.FixedCostProfits(items);
+
+        return SaleProfitMath.Profit(
+            incoming: [.. tenders.Select(tender => tender.FineValue), seal.CurrentAccountFineValue],
+            outgoing: [.. items.Select(item => item.FineValue)]
+        ) is { } fine
+            ? [new SaleProfitAmount(metal.ToSettlementUnit(), fine)]
+            : null;
     }
 
     /// <summary>The document's own arithmetic, for a caller that needs to reverse it.</summary>

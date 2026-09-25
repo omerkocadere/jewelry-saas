@@ -96,8 +96,8 @@ public static class KaratFineness
     /// The one hallmark a silver bar (gümüş külçe) may be held at. Narrower than
     /// <see cref="GoldBarKarats"/> because the market is narrower: the provider quotes exactly one
     /// silver instrument, <c>GUMUS_TL</c> — a gram of fine silver — and there is no 925 ingot trade to
-    /// price against. Sterling reaches the counter as jewelry or as scrap, and both of those already
-    /// have a home.
+    /// price against. Sterling reaches the counter as jewelry, which is barcoded stock and already has
+    /// a home.
     /// </summary>
     public static readonly FrozenSet<Karat> SilverBarKarats = FrozenSet.Create(Karat.Silver999);
 
@@ -135,12 +135,12 @@ public static class KaratExtensions
         return fineness;
     }
 
+    /// <summary>The hallmark number stamped on the piece — 585 for 14K, 925 for sterling.</summary>
+    public static int GetMark(this Karat karat) => (int)Math.Round(karat.GetFineness() * 1000m);
+
     /// <summary>Returns a human-readable display string (e.g. "14K (585)" for gold, "925" for silver).</summary>
-    public static string GetDisplayString(this Karat karat)
-    {
-        var mark = (int)Math.Round(karat.GetFineness() * 1000);
-        return KaratFineness.GoldKarats.Contains(karat) ? $"{(int)karat}K ({mark})" : $"{mark}";
-    }
+    public static string GetDisplayString(this Karat karat) =>
+        KaratFineness.GoldKarats.Contains(karat) ? $"{(int)karat}K ({karat.GetMark()})" : $"{karat.GetMark()}";
 
     /// <summary>Returns the compact label string used on ZPL thermal labels (e.g. "14K" for gold, "925" for silver).</summary>
     public static string ToLabelString(this Karat karat)

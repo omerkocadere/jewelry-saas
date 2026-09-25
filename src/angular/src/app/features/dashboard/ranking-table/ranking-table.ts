@@ -20,8 +20,8 @@ export interface RankingRow {
    */
   isDeleted: boolean;
   saleCount: number;
-  pureGoldGrams: number;
-  pureSilverGrams: number;
+  fineValueGoldGrams: number;
+  fineValueSilverGrams: number;
   /**
    * This row's share of everything sold in the window, 0-100, **measured in the caller's currently
    * selected `metric`** — a share of units when it's `count`, a share of grams when it's `gold` or
@@ -74,11 +74,11 @@ const LEADER_LINE: Record<
   count: { key: 'reports.rankingLeader', quantity: (row) => String(row.saleCount) },
   gold: {
     key: 'reports.rankingLeaderWeight',
-    quantity: (row, locale) => formatGrams(row.pureGoldGrams, locale),
+    quantity: (row, locale) => formatGrams(row.fineValueGoldGrams, locale),
   },
   silver: {
     key: 'reports.rankingLeaderWeight',
-    quantity: (row, locale) => formatGrams(row.pureSilverGrams, locale),
+    quantity: (row, locale) => formatGrams(row.fineValueSilverGrams, locale),
   },
 };
 

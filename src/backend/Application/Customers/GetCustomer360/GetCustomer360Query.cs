@@ -1,5 +1,7 @@
-﻿using KuyumSmart.Application.CurrentAccounts.Common;
+﻿using KuyumSmart.Application.Confidentiality;
+using KuyumSmart.Application.CurrentAccounts.Common;
 using KuyumSmart.Application.Customers.Common;
+using KuyumSmart.Application.Sales.Common;
 using KuyumSmart.Domain.Customers;
 using KuyumSmart.Domain.Sales;
 using KuyumSmart.Domain.Valuables;
@@ -53,8 +55,8 @@ internal sealed class GetCustomer360QueryHandler(
         // TotalPurchases sums only documents in the tenant's preferred currency — the sales summary's
         // own rule, for the same reason: a sum across currencies is a number in no unit, and stamping
         // one currency's symbol on it made the wrong magnitude look authoritative. The DTO names the
-        // currency so the label cannot lie. Grams, the count and the last date still span every
-        // document — grams are one unit, and "how many times / how recently" has no currency.
+        // currency so the label cannot lie. The has, the count and the last date still span every
+        // document — has is counted in metal, and "how many times / how recently" has no currency.
         var currency = await context.GetPreferredCurrencyAsync(currentUser, cancellationToken);
 
         var trade = await context
@@ -65,17 +67,45 @@ internal sealed class GetCustomer360QueryHandler(
             {
                 Total = g.Sum(d => d.Currency == currency ? d.ItemsTotal : 0m),
                 Count = g.Count(),
-                // What left the shop to them. PureGoldIn is metal they sold *to* the shop, which is
-                // the opposite trade and must not add to what they bought.
-                PureGold = g.Sum(d => d.PureGoldOut),
                 LastAt = g.Max(d => (DateTimeOffset?)d.OccurredAt),
             })
             .FirstOrDefaultAsync(cancellationToken);
 
         var totalPurchases = trade?.Total ?? 0m;
         var documentCount = trade?.Count ?? 0;
-        var pureGoldGrams = trade?.PureGold ?? 0m;
         var lastPurchaseAt = trade?.LastAt;
+
+        // What left the shop to them, as goods: the fişler' own item lines, money handed back excluded,
+        // per register. Metal they sold *to* the shop arrives as tenders — the opposite trade — and
+        // must not add to what they bought. A watch carries no has, so fixed-cost fişler are out. One
+        // unvalued line leaves its register unknown rather than partly summed.
+        var goods = await context
+            .SaleDocuments.AsNoTracking()
+            .Where(d =>
+                d.CustomerId == request.CustomerId
+                && d.Status == SaleDocumentStatus.Completed
+                && d.Kind != SaleKind.FixedCost
+            )
+            .SelectMany(d => d.Items.Where(i => i.Kind != ValuableKind.Cash), (d, i) => new { d.Kind, i.FineValue })
+            .GroupBy(x => x.Kind)
+            .Select(g => new
+            {
+                Kind = g.Key,
+                Fine = g.Sum(x => x.FineValue),
+                Unvalued = g.Count(x => x.FineValue == null),
+            })
+            .ToListAsync(cancellationToken);
+
+        List<FineTotalDto> hasBought =
+        [
+            .. goods
+                .Where(g => g.Kind.ToFineMetal() is not null)
+                .OrderBy(g => g.Kind)
+                .Select(g => new FineTotalDto(
+                    g.Kind.ToFineMetal()!.Value.ToSettlementUnit(),
+                    g.Unvalued == 0 ? g.Fine ?? 0m : null
+                )),
+        ];
 
         var today = timeProvider.GetUtcToday();
         var window = SpecialDateWindow.Occurrences(today, request.UpcomingDays).ToHashSet();
@@ -92,17 +122,22 @@ internal sealed class GetCustomer360QueryHandler(
             .OrderBy(d => d.DaysUntil)
             .ToList();
 
+        // Built in full and then gated. The card is opened at the counter, mid-sale, and a piece's has
+        // gives away its işçilik — what a seller may read off it is EarningsConfidentiality's to say.
         return Result.Success(
-            new Customer360Dto(
-                customer.Id,
-                customer.FullName,
-                currency,
-                totalPurchases,
-                pureGoldGrams,
-                documentCount,
-                lastPurchaseAt,
-                customer.Balances,
-                upcoming
+            EarningsConfidentiality.Redact(
+                new Customer360Dto(
+                    customer.Id,
+                    customer.FullName,
+                    currency,
+                    totalPurchases,
+                    hasBought,
+                    documentCount,
+                    lastPurchaseAt,
+                    customer.Balances,
+                    upcoming
+                ),
+                currentUser.CanSeeEarnings
             )
         );
     }

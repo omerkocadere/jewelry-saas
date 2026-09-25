@@ -1,12 +1,12 @@
-<!-- `w-full sm:w-auto` matches what `PageHeader` does with its actions row: full width under the
-     title on a phone, back on the title's own row from `sm`. Never icon-only — "kasada ne var" is not
-     a gesture anyone would guess from a box icon, and the header has room for the words. -->
+<!-- On the title's own row at every width — the POS header does not stack — so the counter keeps
+     that row for the tray. Never icon-only — "kasada ne var" is not a gesture anyone would guess from
+     a box icon, and the row has room for the words. -->
 <button
   pButton
   type="button"
   severity="secondary"
   [outlined]="true"
-  class="w-full shrink-0 sm:w-auto"
+  class="shrink-0"
   (click)="visible.set(true)"
 >
   <i class="pi pi-inbox" aria-hidden="true"></i>
@@ -25,15 +25,21 @@
   [blockScroll]="true"
   styleClass="w-full sm:w-md"
   [closeButtonProps]="closeButtonProps"
+  [ariaCloseLabel]="t('common.close')"
 >
   <ng-template #closeicon><i class="pi pi-times text-lg"></i></ng-template>
 
-  <!-- The empty drawer says so from inside `VaultContents`, so there is no branch here. -->
-  <div class="flex flex-col gap-3">
-    <app-vault-contents [vault]="vault()" />
+  <!-- An empty drawer says so from inside `VaultContents`; no drawer at all is said here, or the panel
+       opens blank on an admin who has not picked one yet. -->
+  @if (vault()) {
+    <div class="flex flex-col gap-3">
+      <app-vault-contents [vault]="vault()" />
 
-    <!-- Today's card and havale, and which account each landed in. Shared with "Kasam" so the two
-         screens cannot come to different answers about the same day. -->
-    <app-rail-takings [takings]="rails()" [failed]="railsFailed()" />
-  </div>
+      <!-- Today's card and havale, and which account each landed in. Shared with the Kasa screen so
+           the two cannot come to different answers about the same day. -->
+      <app-rail-takings [takings]="rails()" [failed]="railsFailed()" />
+    </div>
+  } @else {
+    <p class="text-muted-color text-sm">{{ t('sale.pickVaultFirst') }}</p>
+  }
 </p-drawer>

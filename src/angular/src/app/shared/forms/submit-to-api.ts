@@ -35,10 +35,10 @@ import { lastValueFrom, Observable } from 'rxjs';
  * It returns errors rather than throwing them, so callers never need a try/catch.
  *
  * `onUnhandled` is the escape hatch for a caller that can act on a failure this function decides the
- * *form* has nothing to say about — a 409 the screen can recover from rather than merely report. The
- * has-gram rate controls are the case: a write refused because nothing could price the line is
- * fixable on the spot, but only if the screen asks the feed again and opens the input. Swallowed
- * here, every retry failed identically.
+ * *form* has nothing to say about — a refusal the screen can recover from rather than merely report.
+ * The below-cost refusal on marking a piece sold is the case: it carries the losing lines, and the
+ * dialog turns them into a confirmation the seller can accept. Swallowed here, every retry failed
+ * identically.
  *
  * `call` is a factory rather than a ready-made Observable because the request has to carry
  * `SUPPRESS_ERRORS` set to `'fields'`, and an `HttpContext` can only be set while the request is

@@ -10,7 +10,7 @@ import { ResetPasswordDialog } from '@features/admin/user-management/reset-passw
 import { UserFormDialog } from '@features/admin/user-management/user-form-dialog/user-form-dialog';
 import { SIGNAL_FORM } from '@shared/forms';
 import { EmptyState, FilterPanel, PageHeader } from '@shared/ui';
-import { ButtonModule } from 'primeng/button';
+import { ButtonDirective } from 'primeng/button';
 import { Card } from 'primeng/card';
 import { FloatLabelModule } from 'primeng/floatlabel';
 import { InputTextModule } from 'primeng/inputtext';
@@ -31,7 +31,7 @@ type EnrichedUser = UserProfileDto & {
   imports: [
     SIGNAL_FORM,
     TableModule,
-    ButtonModule,
+    ButtonDirective,
     TagModule,
     Tooltip,
     InputTextModule,

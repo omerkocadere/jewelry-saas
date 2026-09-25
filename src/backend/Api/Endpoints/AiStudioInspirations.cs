@@ -68,8 +68,8 @@ public sealed class AiStudioInspirations : IEndpointGroup
             .ProducesProblem(StatusCodes.Status404NotFound);
     }
 
-    [EndpointSummary("Browse the curated inspiration gallery (paged; all, newest or favorites)")]
-    private static async Task<IResult> GetInspirations(
+    /// <summary>Browse the curated inspiration gallery (paged; all, newest or favorites)</summary>
+    internal static async Task<IResult> GetInspirations(
         [AsParameters] GetAiStudioInspirationsQuery query,
         IMediator mediator,
         CancellationToken cancellationToken
@@ -79,8 +79,8 @@ public sealed class AiStudioInspirations : IEndpointGroup
         return result.Match(Results.Ok, CustomResults.Problem);
     }
 
-    [EndpointSummary("Star or unstar a gallery inspiration for the current tenant")]
-    private static async Task<IResult> SetInspirationFavorite(
+    /// <summary>Star or unstar a gallery inspiration for the current tenant</summary>
+    internal static async Task<IResult> SetInspirationFavorite(
         int id,
         SetFavoriteRequest request,
         IMediator mediator,
@@ -94,8 +94,8 @@ public sealed class AiStudioInspirations : IEndpointGroup
         return result.Match(Results.NoContent, CustomResults.Problem);
     }
 
-    [EndpointSummary("Promote a library variation into the inspiration gallery")]
-    private static async Task<IResult> PromoteAsset(
+    /// <summary>Promote a library variation into the inspiration gallery</summary>
+    internal static async Task<IResult> PromoteAsset(
         PromoteAssetToInspirationCommand command,
         IMediator mediator,
         CancellationToken cancellationToken
@@ -108,8 +108,8 @@ public sealed class AiStudioInspirations : IEndpointGroup
         );
     }
 
-    [EndpointSummary("List every inspiration for curation, including de-listed ones")]
-    private static async Task<IResult> GetInspirationsForCuration(
+    /// <summary>List every inspiration for curation, including de-listed ones</summary>
+    internal static async Task<IResult> GetInspirationsForCuration(
         [AsParameters] GetAiStudioInspirationsForCurationQuery query,
         IMediator mediator,
         CancellationToken cancellationToken
@@ -119,8 +119,8 @@ public sealed class AiStudioInspirations : IEndpointGroup
         return result.Match(Results.Ok, CustomResults.Problem);
     }
 
-    [EndpointSummary("Edit a curated inspiration's title, note and ordering")]
-    private static async Task<IResult> UpdateInspiration(
+    /// <summary>Edit a curated inspiration's title, note and ordering</summary>
+    internal static async Task<IResult> UpdateInspiration(
         int id,
         UpdateAiStudioInspirationCommand command,
         IMediator mediator,
@@ -134,8 +134,8 @@ public sealed class AiStudioInspirations : IEndpointGroup
         return result.Match(Results.NoContent, CustomResults.Problem);
     }
 
-    [EndpointSummary("List or de-list a curated inspiration")]
-    private static async Task<IResult> SetInspirationActive(
+    /// <summary>List or de-list a curated inspiration</summary>
+    internal static async Task<IResult> SetInspirationActive(
         int id,
         SetActiveRequest request,
         IMediator mediator,
@@ -149,8 +149,8 @@ public sealed class AiStudioInspirations : IEndpointGroup
         return result.Match(Results.NoContent, CustomResults.Problem);
     }
 
-    [EndpointSummary("Remove a curated inspiration from the gallery")]
-    private static async Task<IResult> DeleteInspiration(
+    /// <summary>Remove a curated inspiration from the gallery</summary>
+    internal static async Task<IResult> DeleteInspiration(
         int id,
         IMediator mediator,
         CancellationToken cancellationToken

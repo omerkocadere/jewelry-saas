@@ -24,5 +24,6 @@ export interface VaultDto {
   /** @nullable */
   iban: string | null;
   isActive: boolean;
+  isStoreDefault: boolean;
   assignedUserCount: number;
 }

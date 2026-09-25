@@ -65,8 +65,7 @@ public class Users : IEndpointGroup
         var anonGroup = groupBuilder.MapGroup(string.Empty).AllowAnonymous();
 
         anonGroup
-            .MapPost(Register, "register")
-            .WithName("RegisterUser")
+            .MapPost(RegisterUser, "register")
             .Produces(StatusCodes.Status201Created)
             .ProducesProblem(StatusCodes.Status409Conflict)
             .ProducesProblem(StatusCodes.Status429TooManyRequests)
@@ -75,8 +74,7 @@ public class Users : IEndpointGroup
         anonGroup.MapPost(Logout, "logout");
 
         anonGroup
-            .MapPost(Login, "login")
-            .WithName("LoginUser")
+            .MapPost(LoginUser, "login")
             .Produces(StatusCodes.Status204NoContent)
             .ProducesProblem(StatusCodes.Status429TooManyRequests)
             .RequireRateLimiting(RateLimitPolicies.Login);
@@ -144,48 +142,49 @@ public class Users : IEndpointGroup
             .ProducesProblem(StatusCodes.Status409Conflict);
     }
 
-    [EndpointSummary("Register a new user with store")]
-    [EndpointDescription(
-        "Creates a new user account with their first store. After registration, client should call /identity/login?useCookies=true to establish a session."
-    )]
-    private static async Task<IResult> Register(RegisterUserCommand command, ISender sender)
+    /// <summary>Register a new user with store</summary>
+    /// <remarks>
+    /// Creates a new user account with their first store. Registration does not sign the user in; call
+    /// POST /api/Users/login afterwards to establish a session.
+    /// </remarks>
+    internal static async Task<IResult> RegisterUser(RegisterUserCommand command, ISender sender)
     {
         var result = await sender.Send(command);
         return result.Match(Results.Created, CustomResults.Problem);
     }
 
-    [EndpointSummary("Search users in the current tenant (autocomplete)")]
-    [EndpointDescription(
-        "Returns up to 20 users matching the optional search term. "
-            + "Scoped to the caller's tenant; SuperAdmins see users across all tenants."
-    )]
-    private static async Task<IResult> SearchUsers(ISender sender, string? term)
+    /// <summary>Search users in the current tenant (autocomplete)</summary>
+    /// <remarks>
+    /// Returns up to 20 users matching the optional search term. Scoped to the caller's tenant; SuperAdmins see users
+    /// across all tenants.
+    /// </remarks>
+    internal static async Task<IResult> SearchUsers(ISender sender, string? term)
     {
         var result = await sender.Send(new SearchUsersQuery(term));
         return result.Match(Results.Ok, CustomResults.Problem);
     }
 
-    [EndpointSummary("Get current user profile")]
-    [EndpointDescription(
-        "Retrieves the current user's profile including FirstName, LastName, and Roles for frontend session management."
-    )]
-    private static async Task<IResult> GetProfile(ISender sender)
+    /// <summary>Get current user profile</summary>
+    /// <remarks>
+    /// Retrieves the current user's profile including FirstName, LastName, and Roles for frontend session management.
+    /// </remarks>
+    internal static async Task<IResult> GetProfile(ISender sender)
     {
         var result = await sender.Send(new GetUserProfileQuery());
         return result.Match(Results.Ok, CustomResults.Problem);
     }
 
-    [EndpointSummary("Update current user profile")]
-    [EndpointDescription("Updates the current user's profile information.")]
-    private static async Task<IResult> UpdateProfile(UpdateUserProfileCommand command, ISender sender)
+    /// <summary>Update current user profile</summary>
+    /// <remarks>Updates the current user's profile information.</remarks>
+    internal static async Task<IResult> UpdateProfile(UpdateUserProfileCommand command, ISender sender)
     {
         var result = await sender.Send(command);
         return result.Match(Results.NoContent, CustomResults.Problem);
     }
 
-    [EndpointSummary("Update current user's preferred language")]
-    [EndpointDescription("Updates only the preferred display language without requiring full profile data.")]
-    private static async Task<IResult> UpdateLanguage(UpdateUserLanguageCommand command, ISender sender)
+    /// <summary>Update current user's preferred language</summary>
+    /// <remarks>Updates only the preferred display language without requiring full profile data.</remarks>
+    internal static async Task<IResult> UpdateLanguage(UpdateUserLanguageCommand command, ISender sender)
     {
         var result = await sender.Send(command);
         return result.Match(Results.NoContent, CustomResults.Problem);
@@ -193,87 +192,90 @@ public class Users : IEndpointGroup
 
     // ===== USER MANAGEMENT HANDLERS =====
 
-    [EndpointSummary("Get users for specific tenant")]
-    [EndpointDescription(
-        "Retrieves all users belonging to a specific tenant. Accessible by roles that can manage store operations. "
-            + "Pass includeDeleted=true to also return soft-deleted accounts, flagged with isDeleted — "
-            + "the 'filter by user' pickers need them so a departed colleague stays selectable."
-    )]
-    private static async Task<IResult> GetUsersByTenant(int tenantId, bool? includeDeleted, ISender sender)
+    /// <summary>Get users for specific tenant</summary>
+    /// <remarks>
+    /// Retrieves all users belonging to a specific tenant. Accessible by roles that can manage store operations. Pass
+    /// includeDeleted=true to also return soft-deleted accounts, flagged with isDeleted — the 'filter by user' pickers
+    /// need them so a departed colleague stays selectable.
+    /// </remarks>
+    internal static async Task<IResult> GetUsersByTenant(int tenantId, bool? includeDeleted, ISender sender)
     {
         var result = await sender.Send(new GetUsersByTenantQuery(tenantId, includeDeleted ?? false));
         return result.Match(Results.Ok, CustomResults.Problem);
     }
 
-    [EndpointSummary("Create new user")]
-    [EndpointDescription(
-        "Creates a new user account. SuperAdmin can create users for any tenant, TenantAdmin can create users for their own tenant."
-    )]
-    private static async Task<IResult> CreateUser(CreateUserCommand command, ISender sender)
+    /// <summary>Create new user</summary>
+    /// <remarks>
+    /// Creates a new user account. SuperAdmin can create users for any tenant, TenantAdmin can create users for their
+    /// own tenant.
+    /// </remarks>
+    internal static async Task<IResult> CreateUser(CreateUserCommand command, ISender sender)
     {
         var result = await sender.Send(command);
         return result.Match(userId => Results.Created($"/api/users/{userId}", userId), CustomResults.Problem);
     }
 
-    [EndpointSummary("Update user details")]
-    [EndpointDescription("Updates user information. Accessible by SuperAdmin and TenantAdmin users.")]
-    private static async Task<IResult> UpdateUser(string id, UpdateUserCommand command, ISender sender)
+    /// <summary>Update user details</summary>
+    /// <remarks>Updates user information. Accessible by SuperAdmin and TenantAdmin users.</remarks>
+    internal static async Task<IResult> UpdateUser(string id, UpdateUserCommand command, ISender sender)
     {
         var updatedCommand = command with { UserId = id };
         var result = await sender.Send(updatedCommand);
         return result.Match(Results.NoContent, CustomResults.Problem);
     }
 
-    [EndpointSummary("Delete user")]
-    [EndpointDescription(
-        "Deletes a user account. Prevents deletion of the last admin user of a tenant. Accessible by SuperAdmin and TenantAdmin users."
-    )]
-    private static async Task<IResult> DeleteUser(string id, ISender sender)
+    /// <summary>Delete user</summary>
+    /// <remarks>
+    /// Deletes a user account. Prevents deletion of the last admin user of a tenant. Accessible by SuperAdmin and
+    /// TenantAdmin users.
+    /// </remarks>
+    internal static async Task<IResult> DeleteUser(string id, ISender sender)
     {
         var result = await sender.Send(new DeleteUserCommand(id));
         return result.Match(Results.NoContent, CustomResults.Problem);
     }
 
-    [EndpointSummary("Reset user password")]
-    [EndpointDescription(
-        "Resets a user's password and logs them out from all devices. Accessible by SuperAdmin and TenantAdmin users."
-    )]
-    private static async Task<IResult> ResetUserPassword(string id, ResetUserPasswordCommand command, ISender sender)
+    /// <summary>Reset user password</summary>
+    /// <remarks>
+    /// Resets a user's password and logs them out from all devices. Accessible by SuperAdmin and TenantAdmin users.
+    /// </remarks>
+    internal static async Task<IResult> ResetUserPassword(string id, ResetUserPasswordCommand command, ISender sender)
     {
         var updatedCommand = command with { UserId = id };
         var result = await sender.Send(updatedCommand);
         return result.Match(Results.NoContent, CustomResults.Problem);
     }
 
-    [EndpointSummary("Logout current user")]
-    [EndpointDescription("Clears the authentication cookie server-side to log out the current user.")]
-    private static async Task<Ok> Logout(SignInManager<ApplicationUser> signInManager)
+    /// <summary>Logout current user</summary>
+    /// <remarks>Clears the authentication cookie server-side to log out the current user.</remarks>
+    internal static async Task<Ok> Logout(SignInManager<ApplicationUser> signInManager)
     {
         await signInManager.SignOutAsync();
         return TypedResults.Ok();
     }
 
-    [EndpointSummary("Login")]
-    [EndpointDescription(
-        "Validates credentials, increments SessionVersion (invalidating other active sessions), and sets a persistent auth cookie."
-    )]
-    private static async Task<IResult> Login(LoginCommand command, ISender sender)
+    /// <summary>Login</summary>
+    /// <remarks>
+    /// Validates credentials, increments SessionVersion (invalidating other active sessions), and sets a persistent
+    /// auth cookie.
+    /// </remarks>
+    internal static async Task<IResult> LoginUser(LoginCommand command, ISender sender)
     {
         var result = await sender.Send(command);
         return result.Match(Results.NoContent, CustomResults.Problem);
     }
 
-    [EndpointSummary("Get all users across all tenants")]
-    [EndpointDescription("Retrieves paginated list of all users across all tenants. Accessible by SuperAdmin only.")]
-    private static async Task<IResult> GetAllUsers(ISender sender, [AsParameters] GetAllUsersQuery query)
+    /// <summary>Get all users across all tenants</summary>
+    /// <remarks>Retrieves paginated list of all users across all tenants. Accessible by SuperAdmin only.</remarks>
+    internal static async Task<IResult> GetAllUsers(ISender sender, [AsParameters] GetAllUsersQuery query)
     {
         var result = await sender.Send(query);
         return result.Match(Results.Ok, CustomResults.Problem);
     }
 
-    [EndpointSummary("Create a new SuperAdmin user")]
-    [EndpointDescription("Creates a new SuperAdmin user account. Accessible by SuperAdmin only.")]
-    private static async Task<IResult> CreateSuperAdmin(CreateSuperAdminCommand command, ISender sender)
+    /// <summary>Create a new SuperAdmin user</summary>
+    /// <remarks>Creates a new SuperAdmin user account. Accessible by SuperAdmin only.</remarks>
+    internal static async Task<IResult> CreateSuperAdmin(CreateSuperAdminCommand command, ISender sender)
     {
         var result = await sender.Send(command);
         return result.Match(userId => Results.Created($"/api/users/{userId}", userId), CustomResults.Problem);

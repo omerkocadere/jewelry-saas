@@ -88,8 +88,8 @@ public class SalesWindowTests
         var series = Assert.Single(window.BuildSeries([Cell(2026, 8, 1, "Ring", count: 3)], ordinal: false));
 
         Assert.Equal(SalesWindow.MonthCount, series.MonthlySaleCounts.Count);
-        Assert.Equal(SalesWindow.MonthCount, series.MonthlyPureGoldGrams.Count);
-        Assert.Equal(SalesWindow.MonthCount, series.MonthlyPureSilverGrams.Count);
+        Assert.Equal(SalesWindow.MonthCount, series.MonthlyFineValueGoldGrams.Count);
+        Assert.Equal(SalesWindow.MonthCount, series.MonthlyFineValueSilverGrams.Count);
         Assert.Equal(3, series.MonthlySaleCounts[^1]);
         Assert.Equal(3, series.MonthlySaleCounts.Sum());
     }
@@ -121,7 +121,7 @@ public class SalesWindowTests
 
         Assert.Equal(7, series.MonthlySaleCounts.Sum());
         Assert.Equal(2, series.TotalSaleCount);
-        Assert.Equal(4m, series.TotalPureGoldGrams);
+        Assert.Equal(4m, series.TotalFineValueGoldGrams);
         Assert.Equal(20d, series.AverageDaysToSell);
     }
 

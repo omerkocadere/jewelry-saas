@@ -14,7 +14,9 @@ public sealed class CurrentAccountEntryConfiguration : IEntityTypeConfiguration<
         // table exists to serve.
         builder.HasIndex(e => new { e.CurrentAccountId, e.Unit, e.OccurredAt });
 
-        // Opening a sale document has to find the entries it produced, to reverse them on cancel.
-        builder.HasIndex(e => new { e.TenantId, e.SourceKind, e.SourceId }).HasFilter("[SourceId] IS NOT NULL");
+        // Cancelling a fiş has to find the entries it produced, to reverse them. Led by the source rather
+        // than the tenant: the tenant filter is an OR that also admits a SuperAdmin, so a leading TenantId
+        // is never sought on — measured, that shape was a scan of the whole index.
+        builder.HasIndex(e => new { e.SourceKind, e.SourceId }).HasFilter("[SourceId] IS NOT NULL");
     }
 }

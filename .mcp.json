@@ -2,13 +2,13 @@
   "mcpServers": {
     "angular-cli": {
       "type": "stdio",
-      "command": "npx",
+      "command": "node",
       "args": [
-        "-y",
-        "@angular/cli@latest",
+        "src/angular/node_modules/@angular/cli/bin/ng.js",
         "mcp"
       ],
-      "env": {}
+      "env": {},
+      "timeout": 120000
     },
     "apexcharts": {
       "type": "stdio",

@@ -37,29 +37,29 @@ public sealed class CustomerTags : IEndpointGroup
             .ProducesProblem(StatusCodes.Status409Conflict);
     }
 
-    [EndpointSummary("List the tenant's customer tags")]
-    private static async Task<IResult> GetCustomerTags(ISender sender)
+    /// <summary>List the tenant's customer tags</summary>
+    internal static async Task<IResult> GetCustomerTags(ISender sender)
     {
         var result = await sender.Send(new GetCustomerTagsQuery());
         return result.Match(Results.Ok, CustomResults.Problem);
     }
 
-    [EndpointSummary("Create a customer tag")]
-    private static async Task<IResult> CreateCustomerTag(CreateCustomerTagCommand command, ISender sender)
+    /// <summary>Create a customer tag</summary>
+    internal static async Task<IResult> CreateCustomerTag(CreateCustomerTagCommand command, ISender sender)
     {
         var result = await sender.Send(command);
         return result.Match(id => Results.Created($"/api/CustomerTags/{id}", id), CustomResults.Problem);
     }
 
-    [EndpointSummary("Rename or recolour a customer tag")]
-    private static async Task<IResult> UpdateCustomerTag(int id, UpdateCustomerTagCommand command, ISender sender)
+    /// <summary>Rename or recolour a customer tag</summary>
+    internal static async Task<IResult> UpdateCustomerTag(int id, UpdateCustomerTagCommand command, ISender sender)
     {
         var result = await sender.Send(command with { Id = id });
         return result.Match(Results.NoContent, CustomResults.Problem);
     }
 
-    [EndpointSummary("Delete a customer tag (refused while customers still carry it)")]
-    private static async Task<IResult> DeleteCustomerTag(int id, ISender sender)
+    /// <summary>Delete a customer tag (refused while customers still carry it)</summary>
+    internal static async Task<IResult> DeleteCustomerTag(int id, ISender sender)
     {
         var result = await sender.Send(new DeleteCustomerTagCommand(id));
         return result.Match(Results.NoContent, CustomResults.Problem);

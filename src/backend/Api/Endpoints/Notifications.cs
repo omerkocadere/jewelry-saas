@@ -43,52 +43,50 @@ public sealed class Notifications : IEndpointGroup
             .RequireAuthorization();
     }
 
-    [EndpointSummary("Get notifications for the current user")]
-    [EndpointDescription(
-        "Returns the 50 most recent notifications for the authenticated user, ordered by newest first."
-    )]
-    private static async Task<IResult> GetNotifications(ISender sender)
+    /// <summary>Get notifications for the current user</summary>
+    /// <remarks>Returns the 50 most recent notifications for the authenticated user, ordered by newest first.</remarks>
+    internal static async Task<IResult> GetNotifications(ISender sender)
     {
         var result = await sender.Send(new GetNotificationsQuery());
         return result.Match(Results.Ok, CustomResults.Problem);
     }
 
-    [EndpointSummary("Mark all notifications as read")]
-    [EndpointDescription("Sets IsRead=true and ReadAt=now for all unread notifications belonging to the current user.")]
-    private static async Task<IResult> MarkNotificationsRead(ISender sender)
+    /// <summary>Mark all notifications as read</summary>
+    /// <remarks>Sets IsRead=true and ReadAt=now for all unread notifications belonging to the current user.</remarks>
+    internal static async Task<IResult> MarkNotificationsRead(ISender sender)
     {
         var result = await sender.Send(new MarkNotificationsReadCommand());
         return result.Match(() => Results.NoContent(), CustomResults.Problem);
     }
 
-    [EndpointSummary("Mark a single notification as read")]
-    [EndpointDescription(
-        "Sets IsRead=true and ReadAt=now for the specified notification. Returns 404 if the notification does not belong to the current user."
-    )]
-    private static async Task<IResult> MarkNotificationRead(int id, ISender sender)
+    /// <summary>Mark a single notification as read</summary>
+    /// <remarks>
+    /// Sets IsRead=true and ReadAt=now for the specified notification. Returns 404 if the notification does not belong
+    /// to the current user.
+    /// </remarks>
+    internal static async Task<IResult> MarkNotificationRead(int id, ISender sender)
     {
         var result = await sender.Send(new MarkNotificationReadCommand(id));
         return result.Match(() => Results.NoContent(), CustomResults.Problem);
     }
 
-    [EndpointSummary("Delete all notifications for the current user")]
-    [EndpointDescription(
-        "Permanently removes every notification belonging to the authenticated user (bell 'clear all')."
-    )]
-    private static async Task<IResult> DeleteNotifications(ISender sender)
+    /// <summary>Delete all notifications for the current user</summary>
+    /// <remarks>
+    /// Permanently removes every notification belonging to the authenticated user (bell 'clear all').
+    /// </remarks>
+    internal static async Task<IResult> DeleteNotifications(ISender sender)
     {
         var result = await sender.Send(new DeleteNotificationsCommand());
         return result.Match(() => Results.NoContent(), CustomResults.Problem);
     }
 
-    [EndpointSummary("Stream real-time notifications (SSE)")]
-    [EndpointDescription(
-        "Opens a Server-Sent Events stream for the current user. "
-            + "The first event is always 'initial-state' carrying the user's recent notifications as a JSON array. "
-            + "Subsequent 'notification' events deliver real-time pushes. "
-            + "A 'ping' keepalive event is sent every 30 s to prevent proxy idle-timeout disconnects."
-    )]
-    private static async Task<IResult> StreamNotifications(
+    /// <summary>Stream real-time notifications (SSE)</summary>
+    /// <remarks>
+    /// Opens a Server-Sent Events stream for the current user. The first event is always 'initial-state' carrying the
+    /// user's recent notifications as a JSON array. Subsequent 'notification' events deliver real-time pushes. A 'ping'
+    /// keepalive event is sent every 30 s to prevent proxy idle-timeout disconnects.
+    /// </remarks>
+    internal static async Task<IResult> StreamNotifications(
         ICurrentUser currentUser,
         INotificationEventBus notificationEventBus,
         ISender sender,

@@ -3,16 +3,16 @@
   reads icon-only from its own input and not from computed style, so a label hidden by a class leaves
   the button padded for text that is not there. The icon is what may drop; the word never is.
 
-  Both wear the header's one shape: outlined secondary, the same height as the buttons beside them.
-  The bare "?" was `text rounded` and floated at its own size in a row of outlined pills, reading as
-  something that had wandered in from another screen rather than as the row's first control.
+  Both wear the header's secondary dress: a `text` button, no border and no fill, the same box as the
+  buttons beside it. Only the screen's one real action is filled; an outlined "?" beside it was a
+  second box competing for the eye on a phone.
 -->
 @if (label(); as triggerLabel) {
   <button
     pButton
     type="button"
     severity="secondary"
-    [outlined]="true"
+    [text]="true"
     class="whitespace-nowrap"
     (click)="visible.set(true)"
   >
@@ -24,7 +24,7 @@
     pButton
     type="button"
     severity="secondary"
-    [outlined]="true"
+    [text]="true"
     iconOnly
     [attr.aria-label]="title()"
     [title]="title()"
@@ -36,7 +36,8 @@
 
 <!--
   Full width on a phone, capped once there is room. `appScrollBlocker` stops the page behind it
-  scrolling under the reader's thumb.
+  scrolling under the reader's thumb. `ariaCloseLabel` names the X — Drawer, like Dialog, reads only
+  its own input and has no locale fallback.
 -->
 <p-drawer
   appScrollBlocker
@@ -46,6 +47,7 @@
   [blockScroll]="true"
   styleClass="w-full sm:w-2xl"
   [closeButtonProps]="closeButtonProps"
+  [ariaCloseLabel]="t('common.close')"
 >
   <ng-template #closeicon><i class="pi pi-times text-lg"></i></ng-template>
 

@@ -3,7 +3,7 @@
      it sitting over the last row of whichever section renders last (Detailed Statistics today).
      `sm:pb-24` because the pill only wraps to two stacked rows below that breakpoint. -->
 <div class="max-w-9xl mx-auto flex flex-col gap-4 pb-36 sm:pb-24">
-  <app-page-header [title]="t('reports.title')" [subtitle]="t('reports.subtitle')">
+  <app-page-header [title]="t('reports.title')" [subtitle]="t('reports.subtitle')" tagline>
     <ng-template #actions>
       <!-- No `showClear`. The list's own first entry is "Tüm Mağazalar", so the X was a second way
            to say the same thing — and the two disagreed: the option carries `undefined`, the X wrote
@@ -27,7 +27,7 @@
         pButton
         iconOnly
         severity="secondary"
-        [outlined]="true"
+        [text]="true"
         [attr.aria-label]="t('common.refresh')"
         [pTooltip]="t('common.refresh')"
         tooltipPosition="bottom"
@@ -194,10 +194,10 @@
         <app-purity-table
           [title]="t('reports.tableByGoldPurity')"
           [rows]="goldPurityTableData()"
-          [pureColumnLabel]="t('reports.columnPureGold')"
+          [fineCostColumnLabel]="t('reports.columnPureGold')"
           [totalProducts]="goldPurityTotalProducts()"
           [totalGrossGrams]="report()!.totalGrossGoldGrams"
-          [totalPureGrams]="report()!.totalPureGoldGrams"
+          [totalFineCostGrams]="report()!.totalFineCostGoldGrams"
         />
 
         <!-- Silver Purity Table (only shown when silver products exist) -->
@@ -205,10 +205,10 @@
           <app-purity-table
             [title]="t('reports.tableBySilverPurity')"
             [rows]="silverPurityTableData()"
-            [pureColumnLabel]="t('reports.columnPureSilver')"
+            [fineCostColumnLabel]="t('reports.columnPureSilver')"
             [totalProducts]="silverPurityTotalProducts()"
             [totalGrossGrams]="report()!.totalGrossSilverGrams"
-            [totalPureGrams]="report()!.totalPureSilverGrams"
+            [totalFineCostGrams]="report()!.totalFineCostSilverGrams"
           />
         }
 
@@ -222,8 +222,8 @@
           [totalProducts]="report()!.totalProducts"
           [totalGrossGold]="report()!.totalGrossGoldGrams"
           [totalGrossSilver]="report()!.totalGrossSilverGrams"
-          [totalPureGold]="report()!.totalPureGoldGrams"
-          [totalPureSilver]="report()!.totalPureSilverGrams"
+          [totalFineCostGold]="report()!.totalFineCostGoldGrams"
+          [totalFineCostSilver]="report()!.totalFineCostSilverGrams"
         />
 
         <!-- Store Table (Only visible when viewing all stores) -->
@@ -237,8 +237,8 @@
             [totalProducts]="report()!.totalProducts"
             [totalGrossGold]="report()!.totalGrossGoldGrams"
             [totalGrossSilver]="report()!.totalGrossSilverGrams"
-            [totalPureGold]="report()!.totalPureGoldGrams"
-            [totalPureSilver]="report()!.totalPureSilverGrams"
+            [totalFineCostGold]="report()!.totalFineCostGoldGrams"
+            [totalFineCostSilver]="report()!.totalFineCostSilverGrams"
           />
         }
       </div>

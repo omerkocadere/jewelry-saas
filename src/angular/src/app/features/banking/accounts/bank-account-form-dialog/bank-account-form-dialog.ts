@@ -5,7 +5,7 @@ import { BankAccountsService } from '@core/api/bank-accounts/bank-accounts.servi
 import { injectT } from '@core/i18n';
 import { ToastHelper } from '@core/ui';
 import { SIGNAL_FORM, requiredWhenTouched, submitToApi } from '@shared/forms';
-import { SEALABLE_SETTLEMENT_UNITS } from '@shared/money';
+import { SETTLEMENT_UNITS_VALUED_IN_HAS } from '@shared/money';
 import { AppDialog } from '@shared/ui';
 import { FloatLabel } from 'primeng/floatlabel';
 import { InputText } from 'primeng/inputtext';
@@ -39,7 +39,7 @@ export class BankAccountFormDialog {
   );
 
   protected readonly currencyOptions = computed(() =>
-    SEALABLE_SETTLEMENT_UNITS.map((value) => ({ value, label: this.t(`settlementUnit.${value}`) })),
+    SETTLEMENT_UNITS_VALUED_IN_HAS.map((value) => ({ value, label: this.t(`settlementUnit.${value}`) })),
   );
 
   private readonly draft = linkedSignal({

@@ -6,7 +6,7 @@ namespace KuyumSmart.Tools.CloneToTenant1;
 internal sealed record WriteResult(CloneState State, TransformResult Transform);
 
 /// <summary>
-/// Hedef veritabanina (prod) yazan tek sinif. Butun yazma isi tek transaction icinde;
+/// Hedef veritabanina yazan tek sinif. Butun yazma isi tek transaction icinde;
 /// sondaki degismezlerden biri bile tutmazsa hicbir degisiklik kalmaz.
 /// </summary>
 internal sealed class CloneWriter(string connectionString, int tenantId)
@@ -16,7 +16,7 @@ internal sealed class CloneWriter(string connectionString, int tenantId)
     /// atar ve serbest kalan araligi dondurur.
     /// <para>
     /// Neden onceden: ShortCode, (TenantId, ProductId) ciftini kodluyor — Id'yi yazmadan once
-    /// bilmek zorundayiz. Prod canli oldugu icin araligi rezerve etmeden yazmak, es zamanli bir
+    /// bilmek zorundayiz. Hedef canli oldugu icin araligi rezerve etmeden yazmak, es zamanli bir
     /// urun eklemesiyle ayni Id'ye oynamak demek.
     /// </para>
     /// <para>
@@ -58,12 +58,7 @@ internal sealed class CloneWriter(string connectionString, int tenantId)
     }
 
     /// <summary>
-    /// Magazalari acar, satirlari donusturur, yazar ve dogrular — hepsi tek transaction icinde.
-    /// <para>
-    /// Donusturme transaction'in ICINDE, cunku acilan magazanin Id'si ancak INSERT'ten sonra
-    /// belli oluyor ve satirlar o Id'yi tasimak zorunda. Once yazip sonra StoreId'yi duzeltmek,
-    /// gecici de olsa baska bir tenant'in magazasina referans veren satirlar birakirdi.
-    /// </para>
+    /// Satirlari donusturur, yazar ve dogrular — hepsi tek transaction icinde.
     /// </summary>
     public async Task<WriteResult> WriteAsync(
         ClonePlan plan,
@@ -79,11 +74,9 @@ internal sealed class CloneWriter(string connectionString, int tenantId)
 
         try
         {
-            var (storeMap, createdStoreId) = await CreateMissingStoresAsync(connection, transaction, plan);
-
             var transform = mapper.Transform(
                 plan.SourceProducts,
-                storeMap,
+                plan.StoreMap,
                 userMap,
                 before.CategoriesById,
                 before.CodeSequenceByCategory,
@@ -107,7 +100,6 @@ internal sealed class CloneWriter(string connectionString, int tenantId)
                 FirstProductId = firstId,
                 LastProductId = lastId,
                 ProductCount = rows.Count,
-                CreatedStoreId = createdStoreId,
                 PreviousCountersByCategory = new Dictionary<int, int>(before.ExistingCountersByCategory),
             };
 
@@ -118,45 +110,6 @@ internal sealed class CloneWriter(string connectionString, int tenantId)
             await transaction.RollbackAsync();
             throw;
         }
-    }
-
-    /// <summary>Eksik magazalari acar ve kaynak magaza Id'sinden hedef magaza Id'sine tam eslemeyi dondurur.</summary>
-    private async Task<(Dictionary<int, int> StoreMap, int? CreatedStoreId)> CreateMissingStoresAsync(
-        SqlConnection connection,
-        SqlTransaction transaction,
-        ClonePlan plan
-    )
-    {
-        var storeMap = new Dictionary<int, int>();
-        int? createdStoreId = null;
-
-        foreach (var assignment in plan.StoreAssignments)
-        {
-            if (assignment.TargetStoreId is { } existing)
-            {
-                storeMap[assignment.Source.Id] = existing;
-                continue;
-            }
-
-            const string sql = """
-                INSERT INTO Stores (Name, Description, TenantId, Created, IsDeleted)
-                OUTPUT INSERTED.Id
-                VALUES (@name, @description, @tenantId, SYSDATETIMEOFFSET(), 0);
-                """;
-
-            await using var command = new SqlCommand(sql, connection, transaction);
-            command.Parameters.AddWithValue("@name", assignment.TargetStoreName);
-            command.Parameters.AddWithValue("@description", (object?)assignment.Source.Description ?? DBNull.Value);
-            command.Parameters.AddWithValue("@tenantId", tenantId);
-
-            var newStoreId = Convert.ToInt32(await command.ExecuteScalarAsync());
-            storeMap[assignment.Source.Id] = newStoreId;
-            createdStoreId = newStoreId;
-
-            Console.WriteLine($"  Magaza acildi: '{assignment.TargetStoreName}' (Id {newStoreId})");
-        }
-
-        return (storeMap, createdStoreId);
     }
 
     private static async Task BulkInsertProductsAsync(
@@ -225,6 +178,7 @@ internal sealed class CloneWriter(string connectionString, int tenantId)
         table.Columns.Add("SoldPrice", typeof(decimal));
         table.Columns.Add("ProductName", typeof(string));
         table.Columns.Add("MeasurementValue", typeof(decimal));
+        table.Columns.Add("SoldFineValue", typeof(decimal));
 
         foreach (var row in rows)
         {
@@ -262,7 +216,8 @@ internal sealed class CloneWriter(string connectionString, int tenantId)
                 Db(row.SoldCurrencyCode),
                 Db(row.SoldPrice),
                 Db(row.ProductName),
-                Db(row.MeasurementValue)
+                Db(row.MeasurementValue),
+                Db(row.SoldFineValue)
             );
         }
 
@@ -302,7 +257,7 @@ internal sealed class CloneWriter(string connectionString, int tenantId)
 
     /// <summary>
     /// Commit oncesi son kontrol. Herhangi biri tutmazsa cagiran taraf transaction'i geri alir,
-    /// yani prod'da tek satir degismez.
+    /// yani hedefte tek satir degismez.
     /// </summary>
     private async Task VerifyInvariantsAsync(
         SqlConnection connection,
@@ -365,6 +320,13 @@ internal sealed class CloneWriter(string connectionString, int tenantId)
             (
                 "gelecege tarihli satir yok",
                 $"SELECT COUNT(*) FROM Products WHERE {range} AND (Created > SYSDATETIMEOFFSET() OR SoldAt > SYSDATETIMEOFFSET())",
+                0
+            ),
+            (
+                // Tam bir gram kartinin satisi muhursuz kalamaz — MarkSold'un yazacagi deger
+                // CloneMapper.SealSale'de uretiliyor. Eksik alanli kart mesru olarak bos kalir.
+                "tam kartli satista has muhru var",
+                $"SELECT COUNT(*) FROM Products WHERE {range} AND SoldAt IS NOT NULL AND SoldFineValue IS NULL AND PricingMode = 0 AND MetalType IS NOT NULL AND Purity IS NOT NULL AND NetWeight IS NOT NULL AND Workmanship IS NOT NULL",
                 0
             ),
             (

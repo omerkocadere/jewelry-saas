@@ -1,38 +1,36 @@
 <div class="max-w-9xl mx-auto flex flex-col gap-4">
-  <!-- Modern SaaS Header: Title + Back action — shared <app-page-header> keeps the header layout
-       identical to product-list and every other feature page. -->
-  <app-page-header [title]="t('aiStudio.library.title')" [subtitle]="subtitle()">
+  <!-- The way back to the studio is the header's own arrow, not a filled button among the actions:
+       leaving is not something you do to the library. None for a curator — /ai-studio bounces them. -->
+  <app-page-header
+    [title]="t('aiStudio.library.title')"
+    [subtitle]="subtitle()"
+    [backTo]="isSuperAdmin() ? undefined : '/ai-studio'"
+  >
     <ng-template #actions>
       <!-- Both hidden for a curator: the star writes the OWNING tenant's flag (meaningless coming
            from us), and /ai-studio bounces them to /home, so the link would be dead. -->
       @if (!isSuperAdmin()) {
+        <!-- A filter toggle, so outlined like the rest of the row; "on" is the warn outline and the
+             filled star, never a filled block that outweighs the screen's real action. -->
         <button
           pButton
+          type="button"
           [severity]="favoritesOnly() ? 'warn' : 'secondary'"
+          [outlined]="true"
           [attr.aria-pressed]="favoritesOnly()"
           (click)="toggleFavoritesFilter()"
         >
-          <i [class]="favoritesOnly() ? 'pi pi-star-fill' : 'pi pi-star'"></i>
+          <i [class]="favoritesOnly() ? 'pi pi-star-fill' : 'pi pi-star'" aria-hidden="true"></i>
           {{ t('aiStudio.library.favoritesOnly') }}
         </button>
-        <a routerLink="/ai-studio/inspirations">
-          <button pButton severity="secondary">
-            <i class="pi pi-star"></i>
-            {{ t('aiStudio.inspirations.open') }}
-          </button>
-        </a>
-        <a routerLink="/ai-studio">
-          <button pButton>
-            <i class="pi pi-arrow-left"></i>
-            {{ t('aiStudio.backToCreate') }}
-          </button>
+        <a pButton severity="secondary" [text]="true" routerLink="/ai-studio/inspirations">
+          <i class="pi pi-star" aria-hidden="true"></i>
+          {{ t('aiStudio.inspirations.open') }}
         </a>
       } @else {
-        <a routerLink="/platform/ai-studio-inspirations">
-          <button pButton>
-            <i class="pi pi-star"></i>
-            {{ t('aiStudioInspirations.title') }}
-          </button>
+        <a pButton routerLink="/platform/ai-studio-inspirations">
+          <i class="pi pi-star" aria-hidden="true"></i>
+          {{ t('aiStudioInspirations.title') }}
         </a>
       }
     </ng-template>

@@ -4,6 +4,7 @@ import type { DisplayCurrency, MoneyFlowDto, TenderTotalDto } from '@core/api/mo
 import { injectT } from '@core/i18n';
 import { SettlementPipe } from '@shared/money';
 import { EmptyState, Explain } from '@shared/ui';
+import { kindLabelKey } from '@shared/valuables/valuable';
 import { tenderIcon, tenderTone } from '../../shared/sale-draft';
 import { Card } from 'primeng/card';
 
@@ -42,6 +43,7 @@ export class MoneyFlow {
   /** Icon and colour by instrument, shared with the POS baskets so a rail reads the same everywhere. */
   protected readonly icon = tenderIcon;
   protected readonly tone = tenderTone;
+  protected readonly labelKey = kindLabelKey;
 
   readonly money = input.required<MoneyFlowDto>();
 

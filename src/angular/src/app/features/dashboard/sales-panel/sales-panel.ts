@@ -1,4 +1,4 @@
-import { formatDate } from '@angular/common';
+import { formatDate, formatNumber } from '@angular/common';
 import { Component, computed, inject, input, linkedSignal, LOCALE_ID, signal } from '@angular/core';
 import type {
   SalesMonthDto,
@@ -11,6 +11,7 @@ import type {
 import { LookupData } from '@core/data/lookup-data';
 import { injectT } from '@core/i18n';
 import {
+  CardGrid,
   ChartCard,
   deltaBadge,
   HeatmapConfig,
@@ -19,7 +20,6 @@ import {
   SummaryCardData,
 } from '@shared/ui';
 import { MessageModule } from 'primeng/message';
-import { CardGrid } from '../card-grid';
 import { ChartSeriesRow, foldForChart } from '../chart-series-fold';
 import { metalOfPurity, purityLabel } from '../purity-label';
 import { PulseStrip } from '../pulse-strip/pulse-strip';
@@ -88,15 +88,15 @@ const REFERENCE_MONDAY = toDayNumber('2026-08-10');
 
 const MONTH_VALUE: Record<SalesMetric, (m: SalesMonthDto) => number> = {
   count: (m) => m.saleCount,
-  gold: (m) => m.pureGoldGrams,
-  silver: (m) => m.pureSilverGrams,
+  gold: (m) => m.fineValueGoldGrams,
+  silver: (m) => m.fineValueSilverGrams,
 };
 
 /** A dimension row's window total in the selected metric — what the ranking table's shares divide by. */
 const SERIES_TOTAL: Record<SalesMetric, (s: SalesSeriesDto) => number> = {
   count: (s) => s.totalSaleCount,
-  gold: (s) => s.totalPureGoldGrams,
-  silver: (s) => s.totalPureSilverGrams,
+  gold: (s) => s.totalFineValueGoldGrams,
+  silver: (s) => s.totalFineValueSilverGrams,
 };
 
 const DIMENSION_SERIES: Record<SalesDimension, (r: SalesReportDto) => SalesSeriesDto[]> = {
@@ -108,8 +108,8 @@ const DIMENSION_SERIES: Record<SalesDimension, (r: SalesReportDto) => SalesSerie
 
 const CHART_SERIES_MONTHS: Record<SalesMetric, (r: ChartSeriesRow) => number[]> = {
   count: (r) => r.monthlySaleCounts,
-  gold: (r) => r.monthlyPureGoldGrams,
-  silver: (r) => r.monthlyPureSilverGrams,
+  gold: (r) => r.monthlyFineValueGoldGrams,
+  silver: (r) => r.monthlyFineValueSilverGrams,
 };
 
 /** Which of the three record sets the calendar's tiles read — see {@link SalesPanel.records}. */
@@ -217,11 +217,27 @@ export class SalesPanel {
   /** Metal rows are dropped app-wide for a jeweler who holds none, rather than shown as zeros. */
   protected readonly hasSilver = computed(
     () =>
-      this.sales().totalPureSilverGrams > 0 || (this.inventory()?.totalPureSilverGrams ?? 0) > 0,
+      this.sales().totalFineValueSilverGrams > 0 ||
+      (this.inventory()?.totalFineCostSilverGrams ?? 0) > 0,
   );
 
   protected readonly hasGold = computed(
-    () => this.sales().totalPureGoldGrams > 0 || (this.inventory()?.totalPureGoldGrams ?? 0) > 0,
+    () =>
+      this.sales().totalFineValueGoldGrams > 0 ||
+      (this.inventory()?.totalFineCostGoldGrams ?? 0) > 0,
+  );
+
+  /**
+   * How many sales in the displayed year nothing sealed a has for, so they are in none of the figures
+   * above — formatted here because Transloco interpolates raw values.
+   *
+   * Every sale seals the piece's has when it leaves the shop — on the product row whichever door it
+   * leaves by, and on the fiş for sales made before that column existed. What is left here is a sale
+   * older than either, or one whose card nobody finished: no ayar, gram or işçilik, and so nothing to
+   * compute. Stated rather than summed as nought — the same shape the stock cards use.
+   */
+  protected readonly unvaluedSalesLabel = computed(() =>
+    formatNumber(this.sales().unvaluedSaleCount, this.locale, '1.0-0'),
   );
 
   protected readonly dimensionOptions = computed(() =>
@@ -330,6 +346,10 @@ export class SalesPanel {
     const report = this.sales();
     const badgeLabel = this.t('reports.vsPreviousYear');
     const window = this.t('reports.last12Months');
+    // The two has cards spend each piece's işçilik, exactly as the stock cards do on the other half
+    // of this dashboard — a jeweler comparing "satılan has altın" against what a fiş or a rate board
+    // says has to know which of the two figures it is. Said on the card, not left to the guide.
+    const withWorkmanship = this.t('reports.hasIncludesWorkmanship');
 
     const card = (
       title: string,
@@ -337,9 +357,16 @@ export class SalesPanel {
       metric: SalesMetric,
       icon: string,
       iconColor: SummaryCardData['iconColor'],
+      caveat?: string,
     ): SummaryCardData => {
       const before = this.previous().reduce((sum, m) => sum + MONTH_VALUE[metric](m), 0);
       const change = percentChange(value, before);
+
+      // No baseline, no percentage: a jump from zero is not "+100%", it is a first year — and then
+      // the window takes the caption instead, which is the more useful of the two. A caveat about
+      // what the figure measures outranks neither and joins whatever is there, the way the stock
+      // cards' own subtitle carries both halves.
+      const caption = [caveat, change === null ? window : undefined].filter(Boolean);
 
       return {
         title,
@@ -347,10 +374,8 @@ export class SalesPanel {
         valueKind: valueKindOf(metric),
         icon,
         iconColor,
-        // No baseline, no percentage: a jump from zero is not "+100%", it is a first year — and
-        // then the window takes the caption instead, which is the more useful of the two.
         badge: deltaBadge(change, badgeLabel),
-        subtitle: change === null ? window : undefined,
+        subtitle: caption.length > 0 ? caption.join(' · ') : undefined,
       };
     };
 
@@ -365,10 +390,11 @@ export class SalesPanel {
         ? [
             card(
               this.t('reports.soldGold'),
-              report.totalPureGoldGrams,
+              report.totalFineValueGoldGrams,
               'gold',
               'pi-chart-bar',
               'teal',
+              withWorkmanship,
             ),
           ]
         : []),
@@ -376,10 +402,11 @@ export class SalesPanel {
         ? [
             card(
               this.t('reports.soldSilver'),
-              report.totalPureSilverGrams,
+              report.totalFineValueSilverGrams,
               'silver',
               'pi-chart-bar',
               'pink',
+              withWorkmanship,
             ),
           ]
         : []),
@@ -749,8 +776,8 @@ export class SalesPanel {
       // rides the same DTO the other three dimensions use, and a category cannot resign.
       isDeleted: this.dimension() === 'seller' && row.isDeleted,
       saleCount: row.totalSaleCount,
-      pureGoldGrams: row.totalPureGoldGrams,
-      pureSilverGrams: row.totalPureSilverGrams,
+      fineValueGoldGrams: row.totalFineValueGoldGrams,
+      fineValueSilverGrams: row.totalFineValueSilverGrams,
       salesSharePercent: share(salesValue(row), soldTotal),
       // Zero, not null, for a row the inventory side knows nothing about: a category that sold out
       // holds none of the case, which is a fact worth printing. Null is reserved for "this dimension

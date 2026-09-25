@@ -32,7 +32,7 @@
                   class="pi {{ icon(row.tenderKind) }} {{ tone(row.tenderKind) }} shrink-0"
                   aria-hidden="true"
                 ></i>
-                <span class="truncate">{{ t('sale.tenderKind.' + row.tenderKind) }}</span>
+                <span class="truncate">{{ t(labelKey(row.tenderKind)) }}</span>
               </span>
 
               @if (row.byBank.length === 1) {

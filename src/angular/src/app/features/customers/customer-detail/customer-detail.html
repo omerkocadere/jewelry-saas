@@ -139,13 +139,27 @@
               {{ s.totalPurchases | settlement: s.currency }}
             </div>
           </div>
-          <div>
-            <div class="text-muted-color text-sm">{{ t('customer.pureGoldBought') }}</div>
-            <div class="text-lg font-semibold tabular-nums">
-              {{ s.pureGoldGramsBought | fineGram }}
-              <span class="text-sm">{{ t('sale.hasShort') }}</span>
+          <!-- The has of what they bought, as those fişler valued it — the same has the profit was
+               worked out from — per metal. A piece's has gives away its işçilik, so the server sends
+               it to admins only and the cell is not drawn for anyone else. -->
+          @if (session.canSeeEarnings()) {
+            <div>
+              <div class="text-muted-color text-sm">{{ t('customer.hasBought') }}</div>
+              <div class="text-lg font-semibold tabular-nums">
+                @for (has of s.hasBought; track has.unit) {
+                  <span class="block">
+                    @if (has.amount !== null) {
+                      {{ has.amount | fine: has.unit }}
+                    } @else {
+                      {{ t('sale.uncomputed') }}
+                    }
+                  </span>
+                } @empty {
+                  —
+                }
+              </div>
             </div>
-          </div>
+          }
           <div>
             <div class="text-muted-color text-sm">{{ t('customer.documentCount') }}</div>
             <div class="text-lg font-semibold tabular-nums">{{ s.documentCount }}</div>

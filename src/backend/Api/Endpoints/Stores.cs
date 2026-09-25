@@ -30,36 +30,36 @@ public class Stores : IEndpointGroup
             .ProducesProblem(StatusCodes.Status409Conflict);
     }
 
-    [EndpointSummary("Get stores for current tenant")]
-    private static async Task<IResult> GetStores(ISender sender)
+    /// <summary>Get stores for current tenant</summary>
+    internal static async Task<IResult> GetStores(ISender sender)
     {
         var result = await sender.Send(new GetStoresQuery());
         return result.Match(Results.Ok, CustomResults.Problem);
     }
 
-    [EndpointSummary("Get store details by ID")]
-    private static async Task<IResult> GetStoreById(int id, ISender sender)
+    /// <summary>Get store details by ID</summary>
+    internal static async Task<IResult> GetStoreById(int id, ISender sender)
     {
         var result = await sender.Send(new GetStoreByIdQuery(id));
         return result.Match(Results.Ok, CustomResults.Problem);
     }
 
-    [EndpointSummary("Create a new store")]
-    private static async Task<IResult> CreateStore(CreateStoreCommand command, ISender sender)
+    /// <summary>Create a new store</summary>
+    internal static async Task<IResult> CreateStore(CreateStoreCommand command, ISender sender)
     {
         var result = await sender.Send(command);
         return result.Match(id => Results.Created($"/api/stores/{id}", id), CustomResults.Problem);
     }
 
-    [EndpointSummary("Update an existing store")]
-    private static async Task<IResult> UpdateStore(int id, UpdateStoreCommand command, ISender sender)
+    /// <summary>Update an existing store</summary>
+    internal static async Task<IResult> UpdateStore(int id, UpdateStoreCommand command, ISender sender)
     {
         var result = await sender.Send(command with { Id = id });
         return result.Match(Results.NoContent, CustomResults.Problem);
     }
 
-    [EndpointSummary("Delete a store (soft delete)")]
-    private static async Task<IResult> DeleteStore(int id, ISender sender)
+    /// <summary>Delete a store (soft delete)</summary>
+    internal static async Task<IResult> DeleteStore(int id, ISender sender)
     {
         var result = await sender.Send(new DeleteStoreCommand(id));
         return result.Match(Results.NoContent, CustomResults.Problem);

@@ -161,9 +161,9 @@ describe('pickLeader', () => {
       sellerId,
       sellerName,
       categoryId,
-      day: { saleCount: 0, pureGoldGrams: 0, pureSilverGrams: 0 },
-      week: { saleCount: 0, pureGoldGrams: 0, pureSilverGrams: 0 },
-      month: { saleCount: 0, pureGoldGrams: 0, pureSilverGrams: 0 },
+      day: { saleCount: 0, fineValueGoldGrams: 0, fineValueSilverGrams: 0 },
+      week: { saleCount: 0, fineValueGoldGrams: 0, fineValueSilverGrams: 0 },
+      month: { saleCount: 0, fineValueGoldGrams: 0, fineValueSilverGrams: 0 },
     };
 
     return { row, totals: { count, gold, silver: 0 } };

@@ -10,6 +10,7 @@ import type { DisplayCurrency } from './displayCurrency';
 import type { Karat } from './karat';
 import type { MetalType } from './metalType';
 import type { PricingMode } from './pricingMode';
+import type { ProductFineCostDto } from './productFineCostDto';
 import type { ProductImageDto } from './productImageDto';
 import type { ProductState } from './productState';
 
@@ -52,10 +53,7 @@ export interface ProductSummaryDto {
   isPublic: boolean;
   price: number;
   currencyCode: DisplayCurrency;
-  /** @nullable */
-  costPureGoldGrams?: number | null;
-  /** @nullable */
-  targetPureGoldGrams?: number | null;
+  fineCost?: null | ProductFineCostDto;
   /** @nullable */
   shortCode?: string | null;
   /** @nullable */
@@ -66,6 +64,8 @@ export interface ProductSummaryDto {
   tenantName?: string | null;
   /** @nullable */
   soldPrice?: number | null;
+  /** @nullable */
+  soldFineValue?: number | null;
   soldCurrencyCode?: null | DisplayCurrency;
   /** @nullable */
   soldAt?: string | null;

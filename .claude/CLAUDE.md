@@ -144,9 +144,9 @@ password, three roles**, so anything role-dependent is testable without asking:
 
 | Env key | Role | Reaches |
 | --- | --- | --- |
-| `KUYUMSMART_TENANTADMIN_EMAIL` | `TenantAdmin` | everything in the tenant, incl. cost, profit and Kasa Pozisyonu |
+| `KUYUMSMART_TENANTADMIN_EMAIL` | `TenantAdmin` | everything in the tenant, incl. cost and profit |
 | `KUYUMSMART_STOCKOFFICER_EMAIL` | `StockOfficer` | store-scoped stock and transfers; no cost, no profit |
-| `KUYUMSMART_STORESTAFF_EMAIL` | `StoreStaff` | the counter only; no cost, no profit, only its own vaults |
+| `KUYUMSMART_STORESTAFF_EMAIL` | `StoreStaff` | the counter only; no cost, no profit, its store's kasa and its own vaults |
 | `KUYUMSMART_SUPERADMIN_EMAIL` / `_PASSWORD` | `SuperAdmin` | `/platform` screens and impersonation |
 
 The three tenant accounts share `KUYUMSMART_SHARED_PASSWORD`; SuperAdmin keeps its own.

@@ -7,17 +7,17 @@
   the whole reason a jeweler can check the arithmetic at a glance. From `sm:` the pair stands up into
   a column, matching the label-over-value spec sheet above it.
 -->
-@if (!hidden()) {
+@if (figures(); as f) {
   <dl class="border-surface grid gap-x-4 gap-y-2 border-t pt-3 text-sm sm:grid-cols-3">
     <div class="flex items-baseline justify-between gap-2 sm:block">
       <dt class="text-muted-color">
         {{ t('productDetail.hasCost') }}<app-explain key="productDetail.help.hasCost" />
       </dt>
       <dd class="text-right font-medium tabular-nums sm:text-left">
-        {{ cost() | fineGram }} {{ t('sale.hasShort') }}
+        {{ f.cost | fine: f.unit }}
         @if (costParts(); as parts) {
           <span class="text-muted-color block text-xs font-normal">
-            {{ parts.metal | fineGram }} {{ t('productDetail.hasCostMetal') }} +
+            {{ parts.metal | fineGram }} {{ t(parts.metalKey) }} +
             {{ parts.workmanship | fineGram }} {{ t('productDetail.hasCostWorkmanship') }}
           </span>
         }
@@ -30,7 +30,7 @@
         }}<app-explain key="productDetail.help.hasTargetProfit" />
       </dt>
       <dd class="font-medium tabular-nums">
-        {{ targetProfit() | fineGram }} {{ t('sale.hasShort') }}
+        {{ targetProfit() | fine: f.unit }}
       </dd>
     </div>
 
@@ -39,7 +39,7 @@
         {{ t('productDetail.hasTarget') }}<app-explain key="productDetail.help.hasTarget" />
       </dt>
       <dd class="font-medium tabular-nums">
-        {{ target() | fineGram }} {{ t('sale.hasShort') }}
+        {{ f.target | fine: f.unit }}
         @if (price()) {
           <span class="text-muted-color font-normal">
             · {{ price() | settlement: currency() }}

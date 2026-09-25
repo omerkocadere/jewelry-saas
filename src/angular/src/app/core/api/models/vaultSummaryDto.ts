@@ -5,8 +5,8 @@
  * KuyumSmart Jewelry Management System API - Comprehensive endpoints for product management, inventory tracking, and business operations
  * OpenAPI spec version: v1
  */
-import type { CashBalanceDto } from './cashBalanceDto';
-import type { VaultBalanceDto } from './vaultBalanceDto';
+import type { PureGoldRateQuoteDto } from './pureGoldRateQuoteDto';
+import type { VaultHoldingDto } from './vaultHoldingDto';
 import type { VaultKind } from './vaultKind';
 
 export interface VaultSummaryDto {
@@ -20,10 +20,11 @@ export interface VaultSummaryDto {
   /** @nullable */
   storeName: string | null;
   isActive: boolean;
-  balances: VaultBalanceDto[];
-  cashByCurrency: CashBalanceDto[];
-  totalPureGoldGrams: number;
-  totalPureSilverGrams: number;
-  /** @nullable */
-  lastMovementAt: string | null;
+  isStoreDefault: boolean;
+  holdings: VaultHoldingDto[];
+  totalPureGold: number;
+  isTotalPureGoldComplete: boolean;
+  totalPureSilver: number;
+  isTotalPureSilverComplete: boolean;
+  rates: PureGoldRateQuoteDto[];
 }

@@ -8,13 +8,14 @@
 import type { CurrentAccountBalanceDto } from './currentAccountBalanceDto';
 import type { CustomerSpecialDateDto } from './customerSpecialDateDto';
 import type { DisplayCurrency } from './displayCurrency';
+import type { FineTotalDto } from './fineTotalDto';
 
 export interface Customer360Dto {
   customerId: number;
   fullName: string;
   currency: DisplayCurrency;
   totalPurchases: number;
-  pureGoldGramsBought: number;
+  hasBought: FineTotalDto[];
   documentCount: number;
   /** @nullable */
   lastPurchaseAt: string | null;

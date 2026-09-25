@@ -75,7 +75,7 @@ export class VaultContentsDrawer {
    * This drawer's slice of the answer.
    *
    * <p>The endpoint answers for every drawer the user can reach, which is one request either way and
-   * lets "Kasam" draw its whole list from a single call. Here it costs a `find` over a handful of rows
+   * lets the Kasa screen draw its whole list from a single call. Here it costs a `find` over a handful of rows
    * — cheaper than a second endpoint for the same question asked one drawer at a time.</p>
    */
   protected readonly rails = computed(() => {

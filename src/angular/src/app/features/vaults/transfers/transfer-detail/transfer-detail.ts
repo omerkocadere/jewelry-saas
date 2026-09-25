@@ -9,7 +9,7 @@ import { suppressErrors } from '@core/interceptors';
 import { SessionStore } from '@core/state/session.store';
 import { ConfirmDialogHelper, runBusy, ToastHelper } from '@core/ui';
 import { valueOr } from '@core/utils/resource-value';
-import { FineGramPipe } from '@shared/money';
+import { FinePipe } from '@shared/money';
 import { LoadError, PageHeader } from '@shared/ui';
 import { ValuableNamer } from '@shared/valuables/valuable';
 import { ButtonDirective } from 'primeng/button';
@@ -29,7 +29,7 @@ import { transferSeverity } from '../transfer-status';
  */
 @Component({
   selector: 'app-transfer-detail',
-  imports: [ButtonDirective, DatePipe, FineGramPipe, LoadError, PageHeader, Skeleton, Tag, Card],
+  imports: [ButtonDirective, DatePipe, FinePipe, LoadError, PageHeader, Skeleton, Tag, Card],
   templateUrl: './transfer-detail.html',
 })
 export class TransferDetail {
@@ -59,6 +59,9 @@ export class TransferDetail {
     stream: () => this.vaults.getVaultOptions(),
   });
 
+  /** Hoisted to a field: `valueOr` builds a computed, and calling it inside another rebuilds one. */
+  private readonly vaultList = valueOr(this.vaultOptions, []);
+
   protected readonly transfer = valueOr<VaultTransferDto, undefined>(this.resource, undefined);
 
   protected readonly isLoading = this.resource.isLoading;
@@ -78,9 +81,7 @@ export class TransferDetail {
     if (!transfer) return false;
     if (this.session.isAnyAdmin()) return true;
 
-    return valueOr(this.vaultOptions, [])().some(
-      (v) => v.id === transfer.targetVaultId && v.isAssigned,
-    );
+    return this.vaultList().some((v) => v.id === transfer.targetVaultId && v.canWork);
   });
 
   private readonly isInitiator = computed(

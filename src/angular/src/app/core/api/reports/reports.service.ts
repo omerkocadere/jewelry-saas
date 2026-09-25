@@ -134,7 +134,8 @@ function filterParams(
 export class ReportsService {
   private readonly http = inject(HttpClient);
   /**
-   * Returns aggregated product statistics by purity, category, and store. Optionally filter by StoreId. Requires TenantAdmin or SuperAdmin role.
+   * Returns aggregated product statistics by purity, category, and store. Optionally filter by StoreId. Requires
+   * TenantAdmin or SuperAdmin role.
    * @summary Get tenant report dashboard statistics
    */
   getTenantReport<TData = TenantReportDto>(
@@ -178,7 +179,9 @@ export class ReportsService {
     });
   }
   /**
-   * Returns a 24-month sales trend plus month-by-dimension breakdowns for purity, category, store and seller. The last 12 months are meant to be plotted and the 12 before them exist for the year-over-year comparison. Optionally filter by StoreId. Requires TenantAdmin or SuperAdmin role.
+   * Returns a 24-month sales trend plus month-by-dimension breakdowns for purity, category, store and seller. The
+   * last 12 months are meant to be plotted and the 12 before them exist for the year-over-year comparison.
+   * Optionally filter by StoreId. Requires TenantAdmin or SuperAdmin role.
    * @summary Get tenant sales analytics
    */
   getSalesReport<TData = SalesReportDto>(
@@ -222,8 +225,12 @@ export class ReportsService {
     });
   }
   /**
-   * Returns what the shop actually earned over a period, in grams of fine gold (has): cost, target and realised totals, the shortfall against the price list, and breakdowns by day, product, seller and store. Reads completed sale documents, so it covers both the profit on what was sold and the gain on metal taken in. From/To default to today. Optionally filter by VaultId - a drawer belongs to exactly one store, so it narrows further than a store filter would. Requires TenantAdmin or SuperAdmin role.
-   * @summary Get realised profit in fine gold
+   * Returns what completed sale documents earned over a period - each document's has in less its has out - summed
+   * per unit (fine gold, fine silver, or a fixed-cost piece's own currency) and never across units: totals with the
+   * number of documents whose profit could not be computed, and breakdowns by seller and store. From/To default
+   * to today. Optionally filter by VaultId - a drawer belongs to exactly one store, so it narrows further than a
+   * store filter would. Requires TenantAdmin or SuperAdmin role.
+   * @summary Get the period's transaction profit, per unit
    */
   getProfitReport<TData = ProfitReportDto>(
     params?: GetProfitReportParams,

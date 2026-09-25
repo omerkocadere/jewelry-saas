@@ -3,8 +3,7 @@ using System.ComponentModel.DataAnnotations;
 namespace KuyumSmart.Domain.Vaults;
 
 /// <summary>
-/// Counting a drawer: what the book says, what is physically there, and the movement that settles the
-/// difference.
+/// Counting a drawer: what the book says, what is physically there, and the difference between them.
 /// </summary>
 /// <remarks>
 /// <para><b>The morning check and the evening count are the same thing.</b> Opening the day is a count
@@ -13,13 +12,14 @@ namespace KuyumSmart.Domain.Vaults;
 /// "gün açılışı"; the row says <see cref="VaultCount"/>.</para>
 ///
 /// <para><b>One open count per drawer.</b> Enforced by a filtered unique index, not by a check in a
-/// handler: two sheets open at once are two people counting a moving target, and whichever closes
-/// second writes an adjustment against a balance the first already corrected.</para>
+/// handler: two sheets open at once are two people counting the same drawer, and the shop would be
+/// left with two different answers to one question.</para>
 ///
-/// <para>Closing writes <see cref="VaultMovementType.CountAdjustment"/> movements and nothing else. It
-/// never sets a balance directly — a drawer whose quantity changed with no movement explaining it is
-/// exactly what the ledger promises cannot happen, and a count is the one operation most tempted to
-/// do it.</para>
+/// <para><b>Closing writes nothing to the drawer.</b> It records, per line, what was counted and how
+/// far that is from what the drawer held at that moment — and stops there. A count cannot tell two
+/// missing grams that were lost from two that were rung up wrong or never there, and moving the drawer
+/// on that guess would bury the question under a movement nobody decided on. A real shortage or
+/// surplus is the admin's to correct by hand, with a movement that says what happened.</para>
 /// </remarks>
 public sealed class VaultCount : BaseAuditableEntity<int>, ITenantEntity
 {
@@ -44,15 +44,20 @@ public sealed class VaultCount : BaseAuditableEntity<int>, ITenantEntity
 
     /// <summary>
     /// Optimistic concurrency token. Two sellers sharing a drawer both close the sheet on their own
-    /// phone; without this the second close writes a second set of adjustments against a balance the
-    /// first already corrected, and doubles every difference.
+    /// phone; without this both closes succeed, and the second overwrites the differences the first
+    /// recorded with figures measured against a drawer that may have moved in between.
     /// </summary>
     [Timestamp]
     public byte[] RowVersion { get; private set; } = [];
 
     private VaultCount() { }
 
-    public static VaultCount Open(int vaultId, DateTimeOffset startedAt, string? notes, IReadOnlyList<VaultCountLine> lines)
+    public static VaultCount Open(
+        int vaultId,
+        DateTimeOffset startedAt,
+        string? notes,
+        IReadOnlyList<VaultCountLine> lines
+    )
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(vaultId);
 
@@ -74,45 +79,30 @@ public sealed class VaultCount : BaseAuditableEntity<int>, ITenantEntity
     }
 
     /// <summary>
-    /// Works out what a close should write for one line, given what the drawer holds <i>now</i>, and
-    /// stamps that answer onto the line.
+    /// Records how far one line's count is from what the drawer holds <i>now</i> — see
+    /// <see cref="VaultCountLine.Difference"/>.
     /// </summary>
     /// <param name="liveQuantity">
     /// The balance at close time, not <see cref="VaultCountLine.ExpectedQuantity"/>. <b>This is the
-    /// trap.</b> A sale can settle while the sheet is open, and adjusting by the difference the sheet
-    /// showed would undo that sale — the drawer would end up holding what it held before the customer
-    /// walked in. The point of a count is to leave the drawer holding what was physically counted, and
-    /// only the live figure gets there.
+    /// trap.</b> A sale can settle while the sheet is open, and measuring against the figure the sheet
+    /// showed would report that sale as a shortage — the seller counted correctly, and the sheet would
+    /// say the drawer is missing what the customer walked out with. Only the live figure compares like
+    /// with like.
     /// </param>
-    /// <returns>
-    /// The signed adjustment the caller must now write as a movement, or <c>null</c> when the line was
-    /// not counted or already agrees. Null means write nothing: a zero movement moves no balance and
-    /// only adds a line to the history.
-    /// </returns>
-    /// <remarks>
-    /// Deciding and recording are one call because they are one fact. Split in two, a caller can write
-    /// the movement and forget the stamp, and the sheet then reports a difference that reconciles with
-    /// nothing in the drawer.
-    /// </remarks>
     /// <exception cref="InvalidOperationException">
     /// The line belongs to another sheet. A programmer error, and one that would settle a drawer
     /// against figures counted somewhere else — no seller can act on it, so it throws rather than
     /// returning a refusal.
     /// </exception>
-    public decimal? Settle(VaultCountLine line, decimal liveQuantity)
+    public void Settle(VaultCountLine line, decimal liveQuantity)
     {
         if (!Lines.Contains(line))
             throw new InvalidOperationException($"Line {line.Id} does not belong to count {Id}.");
 
-        var difference = line.CountedQuantity is { } counted && counted != liveQuantity
-            ? counted - liveQuantity
-            : (decimal?)null;
-
-        line.Settle(difference);
-        return difference;
+        line.Settle(line.CountedQuantity - liveQuantity);
     }
 
-    /// <summary>Marks the sheet settled. The caller has already written the adjustments.</summary>
+    /// <summary>Marks the sheet closed. The caller has already settled every line.</summary>
     /// <returns><c>false</c> when the sheet is no longer open — the caller turns that into a 409.</returns>
     public bool Close(int userId, DateTimeOffset closedAt)
     {

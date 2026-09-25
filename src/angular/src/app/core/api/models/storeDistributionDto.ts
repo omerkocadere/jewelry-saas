@@ -10,8 +10,8 @@ export interface StoreDistributionDto {
   storeId: number;
   storeName: string;
   productCount: number;
-  pureGoldGrams: number;
-  pureSilverGrams: number;
+  fineCostGoldGrams: number;
+  fineCostSilverGrams: number;
   grossGoldGrams: number;
   grossSilverGrams: number;
 }

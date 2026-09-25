@@ -1,3 +1,4 @@
+using KuyumSmart.Application.Valuables.Common;
 using KuyumSmart.Application.Common.Interfaces.Services;
 using KuyumSmart.Application.Vaults.Common;
 using KuyumSmart.Application.VaultTransfers.Common;
@@ -7,18 +8,6 @@ using KuyumSmart.Domain.Valuables;
 using KuyumSmart.Domain.Vaults;
 
 namespace KuyumSmart.Application.VaultTransfers.Create;
-
-/// <summary>One valuable to move, and how much of it.</summary>
-public sealed record VaultTransferLine(
-    ValuableKind Kind,
-    SettlementUnit? Currency,
-    Karat? Purity,
-    int? GoldCoinId,
-    decimal Quantity
-)
-{
-    internal ValuableRef Asset => ValuableRef.From(Kind, Currency, Purity, GoldCoinId);
-}
 
 /// <summary>
 /// Moves value from one drawer to another.
@@ -36,15 +25,10 @@ public sealed record VaultTransferLine(
 public sealed record CreateVaultTransferCommand(
     int SourceVaultId,
     int TargetVaultId,
-    IReadOnlyList<VaultTransferLine> Items,
+    IReadOnlyList<ValuableLineInput> Items,
     DateTimeOffset? OccurredAt,
     string? Description
-) : ICommand<int>, ITenantScoped, ICacheInvalidating
-{
-    // Writes vault movements, so the position replay behind them is now stale. It is the first
-    // cached figure a drawer movement can invalidate — every other drawer figure is read live.
-    IReadOnlyCollection<string> ICacheInvalidating.InvalidationTags => [CacheTags.VaultPosition];
-}
+) : ICommand<int>, ITenantScoped;
 
 internal sealed class CreateVaultTransferCommandHandler(
     IApplicationDbContext context,
@@ -186,8 +170,8 @@ internal sealed class CreateVaultTransferCommandHandler(
 
         context.VaultTransfers.Add(transfer);
 
-        // Saved before the movements so the transfer has an id: every movement points back at it, and
-        // a movement whose SourceId is zero is one no cancellation can ever find to reverse.
+        // Saved before the movements so the transfer has an id: the transaction at each end points
+        // back at it, and one naming source 0 is one no cancellation can ever find to send back.
         await context.SaveChangesAsync(cancellationToken);
 
         var posted = await VaultTransferPosting.PostAsync(

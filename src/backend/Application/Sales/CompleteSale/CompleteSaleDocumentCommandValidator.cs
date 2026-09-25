@@ -1,4 +1,6 @@
 using KuyumSmart.Application.Sales.Common;
+using KuyumSmart.Application.Valuables.Common;
+using KuyumSmart.Domain.ExchangeRates;
 using KuyumSmart.Domain.Sales;
 using KuyumSmart.Domain.Valuables;
 using KuyumSmart.Domain.Vaults;
@@ -14,9 +16,8 @@ public class CompleteSaleDocumentCommandValidator : AbstractValidator<CompleteSa
         RuleFor(x => x.Currency).IsInEnum().WithName(localizer["PropertyName.Currency"]);
 
         // Undefined past this, IsMetal() reads any out-of-range value as metal (it is
-        // `unit >= SettlementUnit.PureGoldGram`), and ResolveResidualAsync would hand it straight to
-        // GetMetalGramRateAsync — which now throws for a code it cannot map, rather than the silent
-        // "priced as gold" a cast-in value used to fall through to.
+        // `unit >= SettlementUnit.PureGoldGram`), and ResolveResidual would size the debt as grams of
+        // a metal the value does not name — silently, at the gold rate.
         RuleFor(x => x.CurrentAccountUnit).IsInEnum().WithName(localizer["PropertyName.Unit"]);
 
         RuleFor(x => x.Notes).MaximumLength(1000).WithName(localizer["PropertyName.Notes"]);
@@ -24,19 +25,18 @@ public class CompleteSaleDocumentCommandValidator : AbstractValidator<CompleteSa
         RuleForEach(x => x.Items).SetValidator(new SaleItemInputValidator(localizer));
         RuleForEach(x => x.Tenders).SetValidator(new SaleTenderInputValidator(localizer));
 
-        // A document that gives and takes the same valuable describes no exchange, and the drawer
-        // books a gain on it anyway — see SaleLines.GivenAndTaken for what that costs. Refused here
-        // rather than repaired downstream: the arithmetic is right, and it is the document that is
-        // describing something that did not happen.
+        // A document that gives and takes the same valuable describes an exchange that did not
+        // happen — see SaleLines.GivenAndTaken for what that costs. Refused here rather than repaired
+        // downstream: the arithmetic is right, and it is the document that is wrong.
         RuleFor(x => x)
             .Must(x => SaleLines.GivenAndTaken(x.Items, x.Tenders).Count == 0)
             .WithName(localizer["PropertyName.Items"])
             .WithMessage(localizer["Sale.ValuableGivenAndTaken"]);
 
-        // What a typed has gram rate is allowed to be — see TypedPureGoldRateRule, which is the same
-        // rule a hand-posted movement and a cari entry apply. A child validator because each entry
-        // carries its own currency, and the bound is measured against that currency's last known
-        // rate. Absence is valid — while the feed can speak this list is never sent.
+        // What a typed has gram rate is allowed to be — see EnteredPureGoldRateValidator. A child
+        // validator because each entry carries its own currency, and the bound is measured against that
+        // currency's last known rate. Absence is valid — while the feed can speak this list is never
+        // sent.
         RuleForEach(x => x.EnteredPureGoldRates)
             .SetValidator(new EnteredPureGoldRateValidator(localizer, exchangeRates))
             .When(x => x.EnteredPureGoldRates is not null);
@@ -120,18 +120,16 @@ public class CompleteSaleDocumentCommandValidator : AbstractValidator<CompleteSa
                 .WithName(localizer["PropertyName.TenderKind"])
                 .WithMessage(localizer["Valuable.InvalidReference"]);
 
-            // Sterling money cannot be taken at all, because nothing can put a has gram rate against
-            // it: the tender would reach VaultPosting as an arrival, fail to seal and bring the whole
-            // fiş down with ArrivalNotCosted, a 409 whose message names no line. Said here so the
-            // refusal arrives against the tender that caused it.
+            // Sterling money cannot be taken at all. Every tender lands in a vault — the drawer, or the
+            // account a card or a havale settles in — and nothing quotes a has rate for sterling, so a
+            // vault holding it could never be totalled in has. Said here so the refusal arrives
+            // against the tender that caused it.
             //
-            // A sterling card used to be exempt, on the grounds that its money was at the bank and
-            // wrote no drawer movement. It writes one now — into the account it settles in, which is a
-            // holding like any other — so the exemption would only have moved the 409 rather than
-            // avoided it. There is no sterling account to settle into either: Vault.OpenBankAccount
+            // A card or a havale is no exception: its money lands in a bank account, which is a vault
+            // like the till. There is no sterling account to settle into either — Vault.OpenBankAccount
             // refuses the currency for the same reason this rule does.
             RuleFor(x => x.Currency)
-                .Must(unit => unit!.Value.CanBeSealedInHas())
+                .Must(unit => unit!.Value.CanBeValuedInHas())
                 .When(x => x.Currency is not null && x.TenderKind.ToValuableKind() == ValuableKind.Cash)
                 .WithName(localizer["PropertyName.Currency"])
                 .WithMessage(localizer[VaultErrors.CurrencyNotPriceable.Code]);
@@ -177,11 +175,32 @@ public class CompleteSaleDocumentCommandValidator : AbstractValidator<CompleteSa
     }
 }
 
-/// <summary>The bounds on one typed has gram rate, for a fiş that carries a list of them.</summary>
+/// <summary>
+/// The bounds on one has gram rate typed at the counter, for a fiş that carries a list of them.
+/// </summary>
+/// <remarks>
+/// <para><b>The one figure on a fiş that nothing downstream can check.</b> A rate typed while the feed
+/// is silent values every money leg of the document, and so its profit, and converts a residual into a
+/// metal debt the customer owes. None of it is rewritten afterwards, and every money field beside it
+/// has been bounded by <see cref="ValidationLimits.MaxTypedAmount"/> all along. The fiş is the only
+/// place a rate can be typed — a movement and a cari entry earn nothing and ask for none.</para>
+///
+/// <para>The rules are <see cref="TypedGramRateRules"/>, shared with the shop's own has fiyatı. The
+/// last-known figure they measure against is the same one the counter is shown under the field, so the
+/// client's ±10% notice and the server's refusal are measured against one number.</para>
+/// </remarks>
 internal sealed class EnteredPureGoldRateValidator : AbstractValidator<EnteredPureGoldRate>
 {
-    public EnteredPureGoldRateValidator(ILocalizer localizer, IExchangeRateService exchangeRates) =>
-        this.MustCarryATypedPureGoldRate(x => (decimal?)x.Rate, x => x.Currency, exchangeRates, localizer);
+    public EnteredPureGoldRateValidator(ILocalizer localizer, IExchangeRateService exchangeRates)
+    {
+        this.ApplyTypedGramRateRules(
+            x => x.Rate,
+            _ => SettlementUnit.PureGoldGram,
+            x => x.Currency,
+            localizer,
+            exchangeRates
+        );
+    }
 }
 
 /// <summary>The bounds on a card's own three figures.</summary>

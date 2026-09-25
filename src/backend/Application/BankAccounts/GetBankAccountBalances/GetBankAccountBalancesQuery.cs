@@ -45,7 +45,7 @@ internal sealed class GetBankAccountBalancesQueryHandler(IApplicationDbContext c
 
         var ids = accounts.Select(a => a.Row.VaultId).ToList();
 
-        var balances = await VaultLedgerReads.RowsAsync(
+        var balances = await VaultBalanceRows.RowsAsync(
             context.VaultBalances.AsNoTracking().Where(b => ids.Contains(b.VaultId)),
             cancellationToken
         );

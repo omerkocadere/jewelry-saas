@@ -1,74 +1,118 @@
+using KuyumSmart.Application.Valuables.Common;
 using KuyumSmart.Application.ValuationSettings.Common;
 using KuyumSmart.Domain.Valuables;
 
 namespace KuyumSmart.Application.ValuationSettings.GetSettings;
 
 /// <summary>
-/// The shop's buying and selling rates for metal — the milyem spread on scrap and the margin over the
-/// market quote on coins.
+/// The shop's own board: what it buys, sells and counts scrap, sarrafiye and bullion at, and what it
+/// says a gram of fine metal costs.
 /// </summary>
 /// <remarks>
-/// Not cacheable. It is read by one settings screen a few times a year, and a stale rate is a shop
-/// pricing metal against a number it thinks it changed.
+/// <para>Not cacheable. It is read by one settings screen a few times a year, and a stale rate is a
+/// shop pricing metal against a number it thinks it changed.</para>
+///
+/// <para><b>Active coins only.</b> A retired mintage still has movements pointing at it, but nobody is
+/// setting a multiplier for a coin the shop no longer trades.</para>
+///
+/// <para><b>The saved rows come through <see cref="TenantRateSheet"/>, never off the context.</b> The
+/// global tenant filter's null-tenant arm returns every shop's rows, which keyed by hallmark is a
+/// duplicate-key throw — see that class for the rule in full. TenantAdmin-only endpoints keep a null
+/// tenant out today; the sheet is what makes that a property of the read rather than of the route.</para>
+///
+/// <para><b>The feed's figures come back beside the shop's, and are never used to price anything
+/// here.</b> A shop figure outranks the feed, so it is the one number on the board that can go stale
+/// while looking fine. Printing what the market says next to it is how the screen lets a jeweler see
+/// that at a glance — and <c>GetLastKnownMetalGramRateAsync</c> is the right door for it: it answers at
+/// any age, where the pricing door refuses a stale row.</para>
 /// </remarks>
 public sealed record GetValuationSettingsQuery : IQuery<ValuationSettingsDto>, ITenantScoped;
 
-internal sealed class GetValuationSettingsQueryHandler(IApplicationDbContext context)
-    : IQueryHandler<GetValuationSettingsQuery, ValuationSettingsDto>
+internal sealed class GetValuationSettingsQueryHandler(
+    IApplicationDbContext context,
+    TenantRateSheet rateSheet,
+    IExchangeRateService exchangeRates
+) : IQueryHandler<GetValuationSettingsQuery, ValuationSettingsDto>
 {
     public async Task<Result<ValuationSettingsDto>> Handle(
         GetValuationSettingsQuery request,
         CancellationToken cancellationToken
     )
     {
-        var saved = await context.TenantScrapRates.AsNoTracking().ToDictionaryAsync(r => r.Purity, cancellationToken);
+        var savedScrap = await rateSheet.ScrapAsync(cancellationToken);
+        var savedCoins = await rateSheet.CoinsAsync(cancellationToken);
+        var savedBars = await rateSheet.BarsAsync(cancellationToken);
+        var savedFine = await rateSheet.FineRatesAsync(cancellationToken);
 
-        // Every purity, in the order ValuationRates lists them — the defaults are the fallback the
+        // Every hallmark, in the order ValuationRates lists them — the defaults are the fallback the
         // pricing path already applies, so the sheet shows exactly what the counter would charge.
         var scrapRates = ValuationRates
             .DefaultScrapRates()
-            .Select(fallback =>
-                saved.TryGetValue(fallback.Purity, out var rate)
-                    ? new ScrapRateDto(rate.Purity, rate.BuyFineness, rate.SellFineness)
-                    : new ScrapRateDto(fallback.Purity, fallback.BuyFineness, fallback.SellFineness)
-            )
+            .Select(fallback => Row(savedScrap.GetValueOrDefault(fallback.Purity) ?? fallback))
             .ToList();
 
-        var margins = await context.TenantCoinMargins.AsNoTracking().ToDictionaryAsync(m => m.GoldCoinId, cancellationToken);
-
-        // Active coins only: a retired mintage still has movements pointing at it, but nobody is
-        // setting a price for a coin the shop no longer trades.
-        //
-        // RateSymbol comes along so the screen can say which coins a margin will never reach: reşat
-        // and hamit are quoted by no provider, so there is nothing for a percentage to widen.
+        // Whole entities rather than a projection: the fallback rule is stated once, in ValuationRates,
+        // and it takes the coin. Fourteen rows on a screen a shop opens a few times a year.
         var coins = await context
             .GoldCoins.AsNoTracking()
             .Where(c => c.IsActive)
+            // Code is the stable tiebreaker: DisplayOrder is not unique, and ordering by it alone
+            // reshuffles equal-order rows between requests.
             .OrderBy(c => c.DisplayOrder)
-            .Select(c => new
-            {
-                c.Id,
-                c.Code,
-                c.GramWeight,
-                c.RateSymbol,
-            })
+            .ThenBy(c => c.Code)
             .ToListAsync(cancellationToken);
 
-        var coinMargins = coins
-            .Select(c =>
-                margins.TryGetValue(c.Id, out var margin)
-                    ? new CoinMarginDto(
-                        c.Id,
-                        c.Code,
-                        c.GramWeight,
-                        margin.BuyMarginPercent,
-                        margin.SellMarginPercent,
-                        c.RateSymbol is not null
-                    )
-                    : new CoinMarginDto(c.Id, c.Code, c.GramWeight, 0m, 0m, c.RateSymbol is not null)
-            )
+        var coinRates = coins
+            .Select(coin =>
+            {
+                var rate = savedCoins.GetValueOrDefault(coin.Id);
+
+                return new CoinRateDto(
+                    coin.Id,
+                    coin.Code,
+                    ValuationRates.CoinPureGoldGrams(coin, rate),
+                    ValuationRates.CoinPayablePureGoldGrams(coin, rate, ValuationSide.Buy),
+                    ValuationRates.CoinPayablePureGoldGrams(coin, rate, ValuationSide.Sell)
+                );
+            })
             .ToList();
 
-        return Result.Success(new ValuationSettingsDto(scrapRates, coinMargins));
+        var barRates = ValuationRates
+            .DefaultBarRates()
+            .Select(fallback => Row(savedBars.GetValueOrDefault(fallback.Purity) ?? fallback))
+            .ToList();
+
+        var fineRates = new List<ShopFineRateDto>();
+
+        foreach (var metal in Enum.GetValues<FineMetal>())
+        {
+            foreach (var currency in Enum.GetValues<DisplayCurrency>())
+            {
+                var shop = savedFine.GetValueOrDefault((metal, currency));
+                var feed = await exchangeRates.GetLastKnownMetalGramRateAsync(
+                    metal.ToSettlementUnit(),
+                    currency,
+                    cancellationToken
+                );
+
+                fineRates.Add(
+                    new ShopFineRateDto(
+                        metal,
+                        currency,
+                        shop?.GramPrice,
+                        shop is null ? null : shop.LastModified ?? shop.Created,
+                        feed?.Price,
+                        feed?.AsOf,
+                        feed?.Provider,
+                        feed?.SourceSymbol
+                    )
+                );
+            }
+        }
+
+        return Result.Success(new ValuationSettingsDto(scrapRates, coinRates, barRates, fineRates));
     }
+
+    private static FinenessRateDto Row(IFinenessRate rate) =>
+        new(rate.Purity, rate.BuyFineness, rate.SellFineness, rate.PureFineness);
 }

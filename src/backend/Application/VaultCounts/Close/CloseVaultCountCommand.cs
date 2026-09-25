@@ -1,124 +1,70 @@
 using KuyumSmart.Application.VaultCounts.Common;
 using KuyumSmart.Application.Vaults.Common;
-using KuyumSmart.Domain.Valuables;
 using KuyumSmart.Domain.Vaults;
 
 namespace KuyumSmart.Application.VaultCounts.Close;
 
 /// <summary>
-/// Settles a count sheet: every counted line that disagrees with the drawer gets an adjustment, and
-/// the drawer ends up holding what was physically counted.
+/// Closes a count sheet: every counted line records how far it is from what the drawer holds.
 /// </summary>
 /// <remarks>
-/// <para>Writes <see cref="VaultMovementType.CountAdjustment"/> movements and nothing else. It never
-/// sets a balance directly — a drawer whose quantity changed with no movement explaining it is exactly
-/// what the ledger promises cannot happen, and a count is the operation most tempted to do it.</para>
+/// <para><b>Writes nothing to the drawer.</b> The sheet is the finding — counted, expected, and the
+/// difference at the moment of closing — and correcting a real shortage is the admin's decision, made
+/// by hand with a movement that says what happened. See <see cref="VaultCount"/>.</para>
 ///
 /// <para>An <b>uncounted line is left alone.</b> A drawer carries thirty asset rows and a seller counts
-/// the ten that matter; reading the other twenty as zero would write off the whole drawer on the
+/// the ten that matter; reading the other twenty as zero would report the whole drawer missing on the
 /// strength of what nobody looked at.</para>
+///
+/// <para><b>The drawer holds still while the sheet closes.</b> Each difference is measured against the
+/// balance at the close, and a sale landing between that read and the save would leave the sheet
+/// measured against a drawer that no longer exists — and, across two rows, against half of one fiş. So
+/// the balances are read under an update lock inside the close's own transaction
+/// (<see cref="VaultBalanceRows.HeldFor"/>): a sale on this drawer waits the few milliseconds until the
+/// sheet is saved, then goes through against balances the close never touched. Only this drawer: the
+/// read seeks its own rows, so every other drawer and every other shop carries on. Nothing is refused —
+/// failing the close whenever a balance moved would put a busy counter's evening close in a retry
+/// loop.</para>
 /// </remarks>
-public sealed record CloseVaultCountCommand(int CountId, string? Notes)
-    : ICommand,
-        ITenantScoped,
-        ICacheInvalidating
-{
-    // Writes vault movements, so the position replay behind them is now stale. It is the first
-    // cached figure a drawer movement can invalidate — every other drawer figure is read live.
-    IReadOnlyCollection<string> ICacheInvalidating.InvalidationTags => [CacheTags.VaultPosition];
-}
+public sealed record CloseVaultCountCommand(int CountId) : ICommand, ITenantScoped;
 
 internal sealed class CloseVaultCountCommandHandler(
     IApplicationDbContext context,
     ICurrentUser currentUser,
-    VaultPosting vaultPosting,
     TimeProvider timeProvider
 ) : ICommandHandler<CloseVaultCountCommand>
 {
-    public async Task<Result> Handle(CloseVaultCountCommand request, CancellationToken cancellationToken)
-    {
-        // Read once outside only to answer "may you, and is there anything to settle" — nothing loaded
-        // here is mutated. Everything the write touches is loaded again inside the transaction.
-        var check = await VaultCountAccess.FindOpenAsync(context, currentUser, request.CountId, cancellationToken);
-        if (check.IsFailure)
-            return Result.Failure(check.Error);
-
-        if (!check.Value.Lines.Any(l => l.CountedQuantity is not null))
-            return Result.Failure(VaultCountErrors.NothingCounted);
-
-        return await context.ExecuteInTransactionAsync(ct => WriteAsync(request, ct), cancellationToken);
-    }
+    public Task<Result> Handle(CloseVaultCountCommand request, CancellationToken cancellationToken) =>
+        context.ExecuteInTransactionAsync(ct => CloseAsync(request.CountId, ct), cancellationToken);
 
     /// <remarks>
-    /// <b>Everything is loaded in here, not before.</b> <c>ExecuteInTransactionAsync</c> clears the
-    /// change tracker before each attempt, so an entity read outside is detached by the time this runs
-    /// — and detachment is asymmetric: rows this method <c>Add</c>s still save, while every
-    /// <i>mutation</i> writes nothing at all, silently. Here that would be a drawer full of adjustment
-    /// movements behind balances that never moved, and a sheet still marked open.
+    /// Everything is read in here: <c>ExecuteInTransactionAsync</c> clears the change tracker before each
+    /// attempt, so a sheet loaded outside would be detached by now and its close would save nothing.
     /// </remarks>
-    private async Task<Result> WriteAsync(CloseVaultCountCommand request, CancellationToken cancellationToken)
+    private async Task<Result> CloseAsync(int countId, CancellationToken cancellationToken)
     {
-        var count = await context
-            .VaultCounts.Include(c => c.Lines)
-            .FirstOrDefaultAsync(c => c.Id == request.CountId, cancellationToken);
+        var countResult = await VaultCountAccess.FindOpenAsync(context, currentUser, countId, cancellationToken);
+        if (countResult.IsFailure)
+            return Result.Failure(countResult.Error);
 
-        if (count is null)
-            return Result.Failure(VaultCountErrors.NotFound(request.CountId));
+        var count = countResult.Value;
 
-        var now = timeProvider.GetUtcNow();
+        if (!count.Lines.Any(l => l.CountedQuantity is not null))
+            return Result.Failure(VaultCountErrors.NothingCounted);
 
-        // Tracked, and deliberately so: VaultPosting finds these same instances in Local and applies the
-        // movement to them. A second, untracked read would let EF insert a duplicate against the unique
-        // index or apply only the last movement.
-        var live = await context
-            .VaultBalances.Where(b => b.VaultId == count.VaultId)
-            .ToDictionaryAsync(b => b.Asset, cancellationToken);
-
-        // The tenant's position rows go with them, and for the same reason: VaultPositions.ForAsync
-        // reads Local first, so without this each distinct valuable on the sheet costs a seek of its
-        // own — a twenty-five line count, twenty-five of them. One row per valuable per tenant, so
-        // the whole set is a few dozen rows.
-        await context.VaultAssetPositions.LoadAsync(cancellationToken);
-
-        var movementContext = new VaultMovementContext(
-            now,
-            currentUser.UserId,
-            currentUser.FullName,
-            VaultSourceKind.VaultCount,
-            count.Id,
-            Description: request.Notes?.Trim() ?? count.Notes
+        var rows = await VaultBalanceRows.RowsAsync(
+            VaultBalanceRows.HeldFor(context, count.VaultId),
+            cancellationToken
         );
+        var held = rows.ToDictionary(r => r.Asset, r => r.Quantity);
+
+        // Read after the balances, because it names the moment they describe.
+        var closedAt = timeProvider.GetUtcNow();
 
         foreach (var line in count.Lines)
-        {
-            var held = live.TryGetValue(line.Asset, out var balance) ? balance.Quantity : 0m;
+            count.Settle(line, held.GetValueOrDefault(line.Asset));
 
-            // Against the live balance, never against the line's frozen expected figure. A sale can
-            // settle while the sheet is open, and adjusting by the difference the sheet showed would
-            // undo that sale — the drawer would end up holding what it held before the customer walked
-            // in. The point of a count is to leave it holding what was physically counted.
-            var difference = count.Settle(line, held);
-
-            if (difference is not { } delta)
-                continue;
-
-            var movement = VaultMovement.Create(
-                count.VaultId,
-                line.Asset,
-                Math.Abs(delta),
-                VaultMovementType.CountAdjustment,
-                movementContext,
-                delta > 0 ? VaultDirection.In : VaultDirection.Out
-            );
-
-            var posted = await vaultPosting.ApplyAsync(movement, MovementBasis.Market, cancellationToken);
-            if (posted.IsFailure)
-                return posted;
-        }
-
-        // Only after every line is settled: a sheet marked closed with adjustments still unwritten is
-        // the one state nothing downstream could recover from.
-        if (!count.Close(currentUser.UserId!.Value, now))
+        if (!count.Close(currentUser.UserId!.Value, closedAt))
             return Result.Failure(VaultCountErrors.NotOpen);
 
         try
@@ -127,10 +73,9 @@ internal sealed class CloseVaultCountCommandHandler(
         }
         catch (DbUpdateConcurrencyException)
         {
-            // Either the sheet moved — the other seller sharing this drawer closed it on their own
-            // phone — or a balance did. Retry, do not merge: the quantities this read are stale, and
-            // merging would double every difference.
-            return Result.Failure(VaultErrors.BalanceChanged);
+            // The sheet's own row version: the other seller sharing this drawer closed or cancelled it
+            // first. Reload and read what they recorded rather than overwriting it.
+            return Result.Failure(VaultCountErrors.Changed);
         }
 
         return Result.Success();

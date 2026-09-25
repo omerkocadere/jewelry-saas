@@ -1,0 +1,61 @@
+<p-card class="h-full" [pt]="{ body: { class: 'h-full' }, content: { class: 'h-full' } }">
+  @if (assets().fineGoldGrams === null) {
+    <p class="text-muted-color flex items-start gap-2 text-sm">
+      <i class="pi pi-lock mt-0.5 shrink-0" aria-hidden="true"></i>
+      {{ t('assets.shelfHasHidden') }}
+    </p>
+  } @else {
+    <div class="flex h-full flex-col gap-4">
+      <div class="flex flex-col gap-1">
+        <h2 class="text-muted-color text-sm font-normal">
+          {{ t('assets.gold') }}<app-explain key="assets.help.gold" />
+        </h2>
+        <p class="flex items-baseline gap-2">
+          <span class="text-2xl font-semibold tabular-nums">
+            {{ assets().fineGoldGrams | fineGram }}
+          </span>
+          <span class="text-muted-color text-base">{{ t(goldUnitKey) }}</span>
+        </p>
+      </div>
+
+      <!-- The bar is hidden from assistive tech — PrimeNG announces it as a bare percentage — and the
+           list under it states both halves in words, which is what a screen reader reads instead. -->
+      @if (split(); as parts) {
+        <p-metergroup [value]="meter()" [dt]="meterTokens" aria-hidden="true">
+          <ng-template #label></ng-template>
+        </p-metergroup>
+
+        <dl class="grid grid-cols-2 gap-4">
+          @for (part of parts; track part.key) {
+            <div class="flex min-w-0 flex-col gap-0.5">
+              <dt class="text-muted-color flex items-center gap-2 text-sm">
+                <span
+                  class="size-2.5 shrink-0 rounded-full"
+                  [style.background]="part.color"
+                  aria-hidden="true"
+                ></span>
+                <span class="truncate">{{ part.label }}</span>
+                <span class="tabular-nums">{{ part.share | percent: '1.0-1' }}</span>
+              </dt>
+              <dd class="text-base font-semibold tabular-nums">
+                {{ part.value | fine: 'PureGoldGram' }}
+              </dd>
+            </div>
+          }
+        </dl>
+      }
+
+      <!-- Absent in a shop that carries no silver rather than a nought under a heading. -->
+      @if (assets().fineSilverGrams) {
+        <div class="border-surface mt-auto flex items-baseline justify-between gap-3 border-t pt-4">
+          <h2 class="text-muted-color text-sm font-normal">
+            {{ t('assets.silver') }}<app-explain key="assets.help.silver" />
+          </h2>
+          <p class="shrink-0 text-base font-semibold tabular-nums">
+            {{ assets().fineSilverGrams | fine: 'PureSilverGram' }}
+          </p>
+        </div>
+      }
+    </div>
+  }
+</p-card>

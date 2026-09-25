@@ -5,12 +5,11 @@ namespace KuyumSmart.Domain.Vaults;
 /// hold, and in nothing else.
 /// </summary>
 /// <remarks>
-/// <para><b>One entity, because cost is already indifferent to it.</b> <c>VaultAssetPosition</c> is
-/// keyed by tenant and valuable with no vault in its key: quantity lives in a place, cost belongs to
-/// the shop. A lira at the bank and a lira in the çekmece are the same <c>CASH:TRY</c> and share one
-/// carrying cost, which is the whole reason money at a bank can be a holding at all rather than a
-/// second ledger nobody reconciles. Everything the drawer machinery does — the seal, the never-negative
-/// balance, the movement history, transfers, counts — applies unchanged.</para>
+/// <para><b>One entity, because a holding is a holding.</b> A lira at the bank and a lira in the
+/// çekmece are the same <c>CASH:TRY</c>, worth the same has, and the shop owns both — which is the
+/// whole reason money at a bank can be a vault at all rather than a second ledger nobody reconciles.
+/// Everything the drawer machinery does — the never-negative balance, the movement history,
+/// transfers, counts — applies unchanged.</para>
 ///
 /// <para><b>What the kind decides.</b> A drawer sits in a store and holds anything a counter trades;
 /// a bank account sits in no store and holds only money, in its own currency. Both rules are enforced
@@ -26,7 +25,7 @@ public enum VaultKind
     /// </summary>
     /// <remarks>
     /// Reconciled against a statement rather than counted, which is the same operation:
-    /// <c>VaultCount</c> takes what the shop says is there and writes the difference.
+    /// <c>VaultCount</c> takes what the shop says is there and records the difference.
     /// </remarks>
     Bank = 2,
 }

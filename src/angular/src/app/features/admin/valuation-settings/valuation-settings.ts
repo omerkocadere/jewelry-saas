@@ -1,12 +1,46 @@
-import { Component, computed, inject, linkedSignal, LOCALE_ID, signal } from '@angular/core';
+import { DatePipe, NgTemplateOutlet } from '@angular/common';
+import {
+  Component,
+  computed,
+  inject,
+  linkedSignal,
+  LOCALE_ID,
+  type WritableSignal,
+} from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
-import { FormsModule } from '@angular/forms';
-import type { CoinMarginDto, Karat, ScrapRateDto } from '@core/api/models';
+import {
+  applyEach,
+  form,
+  max,
+  min,
+  validate,
+  type FieldTree,
+  type SchemaPath,
+} from '@angular/forms/signals';
+import { ExchangeRatesService } from '@core/api/exchange-rates/exchange-rates.service';
+import type {
+  DisplayCurrency,
+  GetMetalGramRateParams,
+  Karat,
+  Provider,
+  SaveValuationSettingsCommand,
+  ValuationSettingsDto,
+} from '@core/api/models';
+import { FineMetal, SettlementUnit } from '@core/api/models';
 import { ValuationSettingsService } from '@core/api/valuation-settings/valuation-settings.service';
+import { MAX_MONEY_AMOUNT } from '@core/constants/money.constants';
+import { LookupData } from '@core/data/lookup-data';
 import { injectT } from '@core/i18n';
 import { suppressErrors } from '@core/interceptors';
-import { runBusy, ToastHelper } from '@core/ui';
+import { ToastHelper } from '@core/ui';
 import { valueOr } from '@core/utils/resource-value';
+import { requiredWhenTouched, SIGNAL_FORM, submitToApi } from '@shared/forms';
+import {
+  DEVIATION_WARNING_PERCENT,
+  deviationPercent,
+  formatMoney,
+  SettlementPipe,
+} from '@shared/money';
 import { GuideDrawer, LoadError, PageHeader } from '@shared/ui';
 import { getKaratFinenessMark, getKaratLabel } from '@shared/utils/product-helpers';
 import { ButtonDirective } from 'primeng/button';
@@ -14,195 +48,603 @@ import { Card } from 'primeng/card';
 import { InputNumber } from 'primeng/inputnumber';
 import { Message } from 'primeng/message';
 import { Skeleton } from 'primeng/skeleton';
-import { lastValueFrom } from 'rxjs';
 
 /**
- * The shop's margin on metal: the milyem it buys and sells scrap at, and how far outside the market
- * quote it trades each coin.
+ * The smallest and largest milyem a scrap box can hold, mirroring
+ * `SaveValuationSettingsCommandValidator`.
+ *
+ * <p>The server refuses `<= 0` and `> 1` and keeps four decimals. The floor is one ten-thousandth
+ * rather than a bare "above zero" because that is the smallest positive figure a four-decimal box
+ * can produce; a fineness of nothing would pay a customer nothing for their gold.</p>
+ */
+const MIN_FINENESS = 0.0001;
+const MAX_FINENESS = 1;
+
+/**
+ * The ceiling a bullion figure may reach, mirroring `ValidationLimits.MaxFineConversion`.
+ *
+ * <p><b>Above 1, and bullion is the only card on this sheet that may go there.</b> A stamped bar
+ * changes hands above its metal content, so a shop that sells a gram altın at 1,005 and counts it at
+ * 1,002 is right — and a ceiling of 1 would refuse the premium outright. Two is a digit-slip guard
+ * rather than a market view: no bar trades at twice its weight in has.</p>
+ */
+const MAX_BAR_CONVERSION = 2;
+
+/**
+ * The smallest and largest figure a sarrafiye box can hold, mirroring the coin rules of
+ * `SaveValuationSettingsCommandValidator`.
+ *
+ * <p>A coin's three figures are has grams per <i>piece</i>, not a milyem on a gram, so they run far
+ * past 1: a çeyrek counts 1,605, a beşibirlik 33. The server refuses `<= 0` and `>= 1000` and keeps
+ * three decimals; the floor is the smallest positive figure a three-decimal box can produce and the
+ * ceiling the largest, because past three figures the number is a slipped decimal point.</p>
+ */
+const MIN_COIN_FIGURE = 0.001;
+const MAX_COIN_FIGURE = 999.999;
+
+/** What one figure's box accepts, and how many decimals it shows and keeps. */
+interface FigureBounds {
+  readonly min: number;
+  readonly max: number;
+  readonly minFractionDigits: number;
+  readonly maxFractionDigits: number;
+}
+
+/**
+ * Every box on the sheet, by the card it sits on.
+ *
+ * <p>One table for the schema and the spinners alike: the rules below validate against these bounds
+ * and the template hands the same row to its box, so a box cannot reach a value the sheet would then
+ * refuse to save. The decimals follow the server: four on a milyem, three on a coin's has grams, and a
+ * has fiyatı shown as money.</p>
+ */
+const BOUNDS = {
+  scrap: { min: MIN_FINENESS, max: MAX_FINENESS, minFractionDigits: 3, maxFractionDigits: 4 },
+  coin: {
+    min: MIN_COIN_FIGURE,
+    max: MAX_COIN_FIGURE,
+    minFractionDigits: 3,
+    maxFractionDigits: 3,
+  },
+  bar: { min: MIN_FINENESS, max: MAX_BAR_CONVERSION, minFractionDigits: 3, maxFractionDigits: 4 },
+  gramPrice: {
+    min: MIN_FINENESS,
+    max: MAX_MONEY_AMOUNT,
+    minFractionDigits: 2,
+    maxFractionDigits: 4,
+  },
+} as const satisfies Record<string, FigureBounds>;
+
+/**
+ * How old a feed figure may be before the row says so. A day, because the feed moves by the minute on a
+ * trading day: a figure that has not moved since yesterday is a pair the feed stopped publishing.
+ */
+const STALE_FEED_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * The feed symbols this screen has a sentence for. Two writers fill the rates table and they name the
+ * same instruments differently: the production SQL job (`docs/exchange-rates/EXCHANGE-RATE-CONTRACT.md`
+ * — `ALTIN`, `USDPURE`, `DS_EURPURE`, `GUMUSTRY`, `GUMUSUSD`) and `HaremFeedMapper` (`PAREUR`,
+ * `GUMTRY`, `GUMUSD`, and the `GUMUSD/EURUSD` cross it derives). Kept beside the sentences rather than
+ * guessed from the translation file, so a missing sentence is an edit here and never a raw key on
+ * screen.
+ */
+const KNOWN_FEED_SYMBOLS: ReadonlySet<string> = new Set([
+  'ALTIN',
+  'USDPURE',
+  'DS_EURPURE',
+  'PAREUR',
+  'GUMUSTRY',
+  'GUMTRY',
+  'GUMUSUSD',
+  'GUMUSD',
+  'GUMUSD/EURUSD',
+]);
+
+/**
+ * One hallmark's three milyem while the sheet is being edited — a scrap row and a bar row alike, which
+ * are the same three figures on a karat.
+ *
+ * <p>Nullable where `ScrapRateDto` and `BarRateDto` are not: `p-inputnumber` reports a cleared box as
+ * `null`, and a model that could not hold one would take an empty field as a zero and send it. Null is
+ * what `requiredWhenTouched` refuses, which is the honest place for "a fineness of nothing" to
+ * stop.</p>
+ */
+interface HallmarkRateDraft {
+  readonly purity: Karat;
+  buyFineness: number | null;
+  sellFineness: number | null;
+  pureFineness: number | null;
+}
+
+/** One coin's three figures while the sheet is being edited. Nullable for `HallmarkRateDraft`'s reason. */
+interface CoinRateDraft {
+  readonly goldCoinId: number;
+  readonly code: string;
+  buyPureGoldGrams: number | null;
+  sellPureGoldGrams: number | null;
+  pureGoldGrams: number | null;
+}
+
+/**
+ * One metal-and-money pair's has fiyatı while the sheet is being edited.
+ *
+ * <p><b>Null is a value here, not a gap.</b> It is what "follow the feed" is written as, all the way
+ * through to the column: an absent row reads the market. So this box carries no `required` and an empty
+ * one is a complete answer — the opposite of every other box on the sheet.</p>
+ */
+interface FineRateDraft {
+  readonly metal: FineMetal;
+  readonly currency: DisplayCurrency;
+  gramPrice: number | null;
+}
+
+/*
+ * One model per section, each an object around its array rather than the array itself: the server keys a
+ * field error `scrapRates[0].buyFineness`, and {@link submitToApi} walks that path from the form's root.
+ */
+interface ScrapSection {
+  scrapRates: HallmarkRateDraft[];
+}
+interface CoinSection {
+  coinRates: CoinRateDraft[];
+}
+interface BarSection {
+  barRates: HallmarkRateDraft[];
+}
+interface FineSection {
+  fineRates: FineRateDraft[];
+}
+
+/**
+ * A section's edit buffer: re-seeded when <i>its own</i> slice of the server answer changes, and only then.
+ *
+ * <p>Each card saves on its own, and a save reloads the whole answer. Keyed on the slice's content rather
+ * than its identity, the buffer of a card that was not saved sees an equal slice and keeps whatever is
+ * being typed into it — a reload would otherwise wipe the other three cards' unsaved edits. Seeds are
+ * cloned, so the answer a reload restores from is never the one being typed into.</p>
+ */
+function sectionBuffer<T>(seed: () => T): WritableSignal<T> {
+  const source = computed(seed, { equal: (a, b) => JSON.stringify(a) === JSON.stringify(b) });
+  return linkedSignal({ source, computation: (value) => structuredClone(value) });
+}
+
+/** What a hallmark's row shows beside its boxes. */
+interface HallmarkRow {
+  /** The karat, so the `<label for>` pairs stay unique across a sheet of eleven rows. */
+  readonly purity: Karat;
+  /** "22K (916)" — the hallmark in the name, so the gap a buying milyem takes reads at a glance. */
+  readonly name: string;
+}
+
+/** A hallmark card's rows, index-aligned with its form's array. */
+function hallmarkRows(drafts: readonly HallmarkRateDraft[]): HallmarkRow[] {
+  return drafts.map((draft) => ({ purity: draft.purity, name: getKaratLabel(draft.purity) }));
+}
+
+/**
+ * A hallmark card's rows as the command takes them — scrap and bars alike.
+ *
+ * <p>Non-null by now: `submit()` marks the tree touched before reading validity, so a cleared required
+ * box is an invalid form and never reaches the action. Copied field by field: the form tags each row
+ * with its own bookkeeping, and that must not ride out to the server.</p>
+ */
+function hallmarkRates(drafts: readonly HallmarkRateDraft[]) {
+  return drafts.map((r) => ({
+    purity: r.purity,
+    buyFineness: r.buyFineness ?? 0,
+    sellFineness: r.sellFineness ?? 0,
+    pureFineness: r.pureFineness ?? 0,
+  }));
+}
+
+/** What a coin's row shows beside its boxes — its name, and what today's rate makes of it. */
+interface CoinRow {
+  /** The coin's own id, so the three `<label for>` pairs survive a sheet that gains a coin. */
+  readonly id: number;
+  readonly name: string;
+  readonly buyPrice: string | null;
+  readonly sellPrice: string | null;
+}
+
+/** What a has fiyatı row shows beside its box. */
+interface FineRateRow {
+  readonly metal: FineMetal;
+  readonly currency: DisplayCurrency;
+  /** Unique across the six rows, for the `<label for>` pair. */
+  readonly id: string;
+  /** The market's newest figure for this pair at any age, or `null` when it has never quoted one. */
+  readonly feedGramPrice: number | null;
+  readonly feedAsOf: string | null;
+  /**
+   * Where that figure was read, in words: the provider, the feed's own symbol and what the symbol
+   * quotes — or how it was derived when the feed quotes no such pair. `null` with no figure.
+   */
+  readonly feedSource: string | null;
+  /** The feed has not moved this pair for longer than a day — the figure is history, not a quote. */
+  readonly feedStale: boolean;
+  /** When the shop last set its own figure, or `null` when this pair follows the feed. */
+  readonly setAt: string | null;
+  /**
+   * How far the shop's figure sits from the market's, as a percentage — `null` when there is nothing
+   * to compare, either because the shop set no figure or the feed has never quoted one.
+   */
+  readonly deviation: number | null;
+}
+
+/**
+ * alış ≤ hasa dönüşüm çarpanı ≤ satış — mirrors `SaveValuationSettingsCommandValidator.ForbidLoss`.
+ *
+ * <p>A buying figure over the çarpan pays for more has than the shop counts, a selling one under it takes
+ * in less: either way every trade on that row loses metal, so the sheet will not save it. The refusal
+ * lands on the figure that crossed the line, under its own box, and follows the çarpan as it is typed.</p>
+ *
+ * <p>No `message`: `ValidationMessage` resolves `validation.{kind}` at display time, so the words follow
+ * the language the reader switched to.</p>
+ */
+function forbidLoss(
+  buy: SchemaPath<number | null>,
+  pure: SchemaPath<number | null>,
+  sell: SchemaPath<number | null>,
+): void {
+  validate(buy, ({ value, valueOf }) => {
+    const b = value();
+    const p = valueOf(pure);
+    return b !== null && p !== null && b > p ? { kind: 'buyOverPure' } : undefined;
+  });
+
+  validate(sell, ({ value, valueOf }) => {
+    const s = value();
+    const p = valueOf(pure);
+    return s !== null && p !== null && s < p ? { kind: 'sellUnderPure' } : undefined;
+  });
+}
+
+/**
+ * One row's spread: each of its three figures required and within its card's {@link BOUNDS}, and the
+ * three in the order that loses no metal — see {@link forbidLoss}. The same rule on every card; only
+ * the bounds differ.
+ */
+function spreadRules(
+  buy: SchemaPath<number | null>,
+  pure: SchemaPath<number | null>,
+  sell: SchemaPath<number | null>,
+  bounds: FigureBounds,
+): void {
+  for (const path of [buy, sell, pure]) {
+    requiredWhenTouched(path);
+    min(path, bounds.min);
+    max(path, bounds.max);
+  }
+
+  forbidLoss(buy, pure, sell);
+}
+
+/**
+ * The bounds a has fiyatı carries — and deliberately no `required`.
+ *
+ * <p>`min` and `max` pass a `null` through untouched (Angular's own validators return early on it), so
+ * an empty box is valid and means "follow the feed". That is the whole of clearing one: there is no
+ * second command and no flag.</p>
+ */
+function gramPriceRules(path: SchemaPath<number | null>): void {
+  min(path, BOUNDS.gramPrice.min);
+  max(path, BOUNDS.gramPrice.max);
+}
+
+/**
+ * The shop's own board: what it counts each valuable at, and what it says a gram of fine metal costs.
  *
  * <p><b>Why this screen exists at all.</b> A jeweler takes 22K scrap in at around 890‰, not its 916‰
- * hallmark, and that 26‰ gap is the profit on the trade. Until these are set the pricing path falls
- * back to the hallmark on both sides, which is a shop buying and selling metal at exactly what it is
- * worth — correct arithmetic, and no margin.</p>
+ * hallmark, and sells it on above what it paid. Until these are set every figure falls back to the
+ * hallmark, which is a shop buying and selling metal at exactly what it is worth — correct
+ * arithmetic, and no margin.</p>
  *
- * <p><b>Coins work the other way round.</b> Their price comes from the market, not from the gold in
- * them, so the two figures here widen the provider's spread rather than build a price. Zero is a
- * working default: the shop then trades at exactly what the market quotes. Coins no provider carries
- * — reşat and hamit — take no margin at all, because there is no quote for one to widen.</p>
+ * <p><b>Four sections, and they answer different questions.</b></p>
+ * <ul>
+ *   <li><b>Hurda.</b> Alış and satış are prices — multiplied by the day's has altın gram rate they are
+ *   the lira the counter quotes. The hasa dönüşüm çarpanı is what the metal <i>is</i>: it decides the
+ *   drawer's has total and a fiş's profit, and nothing else. A shop buying 22K at 0,890 and counting it
+ *   at 0,916 has written 26 milyem of profit the moment the metal crossed the counter.</li>
+ *   <li><b>Sarrafiye.</b> The same three figures under the same three names, counted per piece rather
+ *   than per gram — a çeyrek bought at 1,585 and counted at 1,605. One sheet with scrap because the
+ *   jeweler sets them in one sitting and reads them as one board.</li>
+ *   <li><b>Külçe.</b> The same three figures as scrap, priced the same way — milyem × the live has
+ *   rate of the bar's metal — except that all three may pass 1: a stamped bar is worth more than its
+ *   metal, and the satış milyemi is where the shop charges for that.</li>
+ *   <li><b>Has fiyatı.</b> Not a çarpan at all, and not a price either: prices always come off the
+ *   live feed. It is the owner's fixed yardstick for the day — a fiş's has equivalent, its profit and
+ *   the drawer's has value are counted at it; leave it empty and those follow the feed too.</li>
+ * </ul>
  *
- * <p>The whole sheet saves at once. These numbers are a spread, and landing half an edit leaves the
- * shop trading on a pair nobody chose.</p>
+ * <p><b>No row may be set to lose metal:</b> alış ≤ hasa dönüşüm çarpanı ≤ satış on every row, and hurda
+ * never counted over its mark — see {@link forbidLoss}. A one-off concession belongs on the fiş.</p>
+ *
+ * <p><b>Each section saves on its own</b>, sending only its own rows — the command leaves a section it
+ * was not sent alone. A row's three figures still land together, which is the unit a spread is.</p>
  */
 @Component({
   selector: 'app-valuation-settings',
   imports: [
     ButtonDirective,
-    FormsModule,
+    Card,
+    DatePipe,
     GuideDrawer,
     InputNumber,
     LoadError,
     Message,
+    NgTemplateOutlet,
     PageHeader,
+    SettlementPipe,
+    SIGNAL_FORM,
     Skeleton,
-    Card,
   ],
   templateUrl: './valuation-settings.html',
 })
 export class ValuationSettings {
   private readonly api = inject(ValuationSettingsService);
+  private readonly exchangeRates = inject(ExchangeRatesService);
+  private readonly lookup = inject(LookupData);
   private readonly toast = inject(ToastHelper);
   protected readonly locale = inject(LOCALE_ID);
   protected readonly t = injectT();
 
-  // Toast suppressed: the template shows a failure inline, and without this the same failure would
-  // hit the user twice.
+  // The spinners answer to the same bounds the schema validates against, so a box cannot reach a
+  // value the sheet would then refuse to save.
+  protected readonly bounds = BOUNDS;
+  protected readonly deviationWarningPercent = DEVIATION_WARNING_PERCENT;
+
+  // Toast suppressed: the template draws this failure inline with its own retry, and without it the
+  // same failure would reach the jeweler twice.
   private readonly resource = rxResource({
     params: () => ({}),
     stream: () => this.api.getValuationSettings(suppressErrors()),
   });
 
-  /**
-   * The server's answer, or nothing while it loads or after it fails.
-   *
-   * Through `valueOr` rather than `resource.value()?.…`: an errored resource throws from `value()`,
-   * so the optional chain never runs. These two feed `linkedSignal`s that re-run on every reload,
-   * which is exactly when a failure arrives — and the throw would land in change detection and take
-   * the page down instead of showing the error panel `isError` is here for.
-   */
-  private readonly settings = valueOr(this.resource, undefined);
+  private readonly saved = valueOr<ValuationSettingsDto, null>(this.resource, null);
 
   protected readonly isLoading = this.resource.isLoading;
   protected readonly isError = computed(() => this.resource.status() === 'error');
 
-  protected reload(): void {
-    this.resource.reload();
+  private readonly scrapSheet = sectionBuffer<ScrapSection>(() => ({
+    scrapRates: this.saved()?.scrapRates ?? [],
+  }));
+  private readonly coinSheet = sectionBuffer<CoinSection>(() => ({
+    coinRates: this.saved()?.coinRates ?? [],
+  }));
+  private readonly barSheet = sectionBuffer<BarSection>(() => ({
+    barRates: this.saved()?.barRates ?? [],
+  }));
+  // The shop's own figure only: the feed's figures ride the same rows and move by the minute, and a
+  // buffer keyed on them would re-seed — and drop an edit — every time the page reloaded.
+  private readonly fineSheet = sectionBuffer<FineSection>(() => ({
+    fineRates: (this.saved()?.fineRates ?? []).map(({ metal, currency, gramPrice }) => ({
+      metal,
+      currency,
+      gramPrice,
+    })),
+  }));
+
+  protected readonly scrapForm = form(
+    this.scrapSheet,
+    (path) =>
+      applyEach(path.scrapRates, (rate) => {
+        spreadRules(rate.buyFineness, rate.pureFineness, rate.sellFineness, BOUNDS.scrap);
+
+        // Hurda goes to a refinery, which pays for the gold in it and not a milyem more: a çarpan over
+        // the mark books has that will never be paid for. Bars are exempt — they trade above their metal.
+        validate(rate.pureFineness, ({ value, valueOf }) => {
+          const pure = value();
+          const mark = getKaratFinenessMark(valueOf(rate.purity));
+          return pure !== null && Math.round(pure * 1000) > mark
+            ? { kind: 'pureOverHallmark', mark }
+            : undefined;
+        });
+      }),
+    {
+      submission: {
+        action: (field) =>
+          this.save(field, { scrapRates: hallmarkRates(this.scrapSheet().scrapRates) }),
+      },
+    },
+  );
+
+  protected readonly coinForm = form(
+    this.coinSheet,
+    (path) =>
+      applyEach(path.coinRates, (rate) =>
+        spreadRules(rate.buyPureGoldGrams, rate.pureGoldGrams, rate.sellPureGoldGrams, BOUNDS.coin),
+      ),
+    {
+      submission: {
+        // Non-null for `hallmarkRates`' reason.
+        action: (field) =>
+          this.save(field, {
+            coinRates: this.coinSheet().coinRates.map((r) => ({
+              goldCoinId: r.goldCoinId,
+              code: r.code,
+              buyPureGoldGrams: r.buyPureGoldGrams ?? 0,
+              sellPureGoldGrams: r.sellPureGoldGrams ?? 0,
+              pureGoldGrams: r.pureGoldGrams ?? 0,
+            })),
+          }),
+      },
+    },
+  );
+
+  protected readonly barForm = form(
+    this.barSheet,
+    (path) =>
+      applyEach(path.barRates, (rate) =>
+        spreadRules(rate.buyFineness, rate.pureFineness, rate.sellFineness, BOUNDS.bar),
+      ),
+    {
+      submission: {
+        action: (field) => this.save(field, { barRates: hallmarkRates(this.barSheet().barRates) }),
+      },
+    },
+  );
+
+  // A has fiyatı is the one box where null goes out as null: it is what "follow the feed" means.
+  protected readonly fineForm = form(
+    this.fineSheet,
+    (path) => applyEach(path.fineRates, (rate) => gramPriceRules(rate.gramPrice)),
+    {
+      submission: {
+        // Copied field by field like the other three — see `hallmarkRates`.
+        action: (field) =>
+          this.save(field, {
+            fineRates: this.fineSheet().fineRates.map(({ metal, currency, gramPrice }) => ({
+              metal,
+              currency,
+              gramPrice,
+            })),
+          }),
+      },
+    },
+  );
+
+  /** One row per scrap hallmark, index-aligned with `scrapForm.scrapRates`. */
+  protected readonly scrapRows = computed(() => hallmarkRows(this.scrapSheet().scrapRates));
+
+  /**
+   * The feed's live has altın gram rate — the bid, which is what `ValuationService` prices from — for
+   * the price preview under each coin.
+   *
+   * <p>Its own read rather than a shared one: `LookupData` owns what a session loads once, and a rate
+   * is the opposite of that. It quotes in the tenant's own currency, so a shop keeping its books in
+   * euro reads euro prices rather than a lira figure it would have to convert in its head.</p>
+   *
+   * <p>Errors are left to the interceptor, and the preview simply goes quiet: a shop can set its
+   * figures perfectly well with the feed down, and a second error panel here would say the sheet
+   * failed to load when it did not.</p>
+   */
+  private readonly quote = rxResource({
+    params: (): GetMetalGramRateParams => ({
+      Unit: SettlementUnit.PureGoldGram,
+      Currency: this.lookup.preferredCurrency(),
+    }),
+    stream: ({ params }) => this.exchangeRates.getMetalGramRate(params),
+  });
+
+  private readonly quoted = valueOr(this.quote, null);
+
+  /**
+   * One row per coin, index-aligned with `coinForm.coinRates`.
+   *
+   * <p>The price preview reads the edit buffer rather than the server's answer, so it follows the
+   * figure being typed instead of the one last saved — which is the whole point of showing it: the
+   * jeweler sees the money the counter will quote before pressing Kaydet.</p>
+   */
+  protected readonly coinRows = computed<CoinRow[]>(() => {
+    // The feed's live figure and never the shop's has fiyatı: that one counts has, it does not price
+    // anything — `ValuationService` quotes a coin off the feed alone.
+    const rate = this.quoted()?.gramRate ?? null;
+    const currency = this.lookup.preferredCurrency();
+
+    const price = (figure: number | null): string | null =>
+      rate !== null && figure !== null ? formatMoney(figure * rate, this.locale, currency) : null;
+
+    return this.coinSheet().coinRates.map((draft) => ({
+      id: draft.goldCoinId,
+      name: this.t(`goldCoin.${draft.code}`),
+      buyPrice: price(draft.buyPureGoldGrams),
+      sellPrice: price(draft.sellPureGoldGrams),
+    }));
+  });
+
+  /** One row per bar hallmark, index-aligned with `barForm.barRates`. */
+  protected readonly barRows = computed(() => hallmarkRows(this.barSheet().barRates));
+
+  /**
+   * One row per metal-and-money pair, index-aligned with `fineForm.fineRates`.
+   *
+   * <p>The feed's own figures come off the server answer rather than the edit buffer: they are not the
+   * shop's to change, and a drift measured against a number the jeweler had just retyped would measure
+   * nothing. The drift itself reads the buffer, so it moves while the figure is being typed.</p>
+   */
+  protected readonly fineRateRows = computed<FineRateRow[]>(() => {
+    const server = this.saved()?.fineRates ?? [];
+
+    return this.fineSheet().fineRates.map((draft, index) => {
+      const answer = server[index];
+      const feedGramPrice = answer?.feedGramPrice ?? null;
+
+      return {
+        metal: draft.metal,
+        currency: draft.currency,
+        id: `${draft.metal}-${draft.currency}`,
+        feedGramPrice,
+        feedAsOf: answer?.feedAsOf ?? null,
+        feedSource:
+          feedGramPrice === null ? null : this.feedSource(answer?.feedProvider, answer?.feedSymbol),
+        feedStale:
+          answer?.feedAsOf != null && Date.now() - Date.parse(answer.feedAsOf) > STALE_FEED_MS,
+        setAt: answer?.setAt ?? null,
+        deviation:
+          draft.gramPrice === null ? null : deviationPercent(feedGramPrice, draft.gramPrice),
+      };
+    });
+  });
+
+  /**
+   * "Harem Altın · GUMUSD ÷ EURUSD — …": which feed, which of its symbols, and what that symbol quotes.
+   *
+   * <p>A symbol this screen has no sentence for still prints as itself rather than disappearing: an
+   * unexplained name is more use to a jeweler asking "where did this number come from" than silence.</p>
+   */
+  private feedSource(
+    provider: Provider | null | undefined,
+    symbol: string | null | undefined,
+  ): string {
+    const from = provider ? this.t(`rateProvider.${provider}`) : '';
+    if (!symbol) {
+      // Rows written before the column existed carry no symbol. Saying so is the honest answer to
+      // "where did this come from" — the provider alone reads as though it were the whole story.
+      const unknown = this.t('valuationSettings.feedSymbol.unrecorded');
+      return from ? `${from} / ${unknown}` : unknown;
+    }
+
+    const known = KNOWN_FEED_SYMBOLS.has(symbol);
+    const what = known
+      ? this.t(`valuationSettings.feedSymbol.${symbol.replace('/', '_')}`)
+      : this.t('valuationSettings.feedSymbol.other', { symbol });
+
+    return from ? `${from} / ${what}` : what;
   }
-  protected readonly saving = signal(false);
 
-  /**
-   * The edit buffer, re-seeded whenever the server answer changes.
-   *
-   * Copies rather than binding the resource's own arrays: `p-inputnumber` writes through on every
-   * keystroke, and mutating the resource value in place would make "discard and reload" impossible.
-   */
-  protected readonly scrapRates = linkedSignal<ScrapRateDto[]>(() =>
-    (this.settings()?.scrapRates ?? []).map((r) => ({ ...r })),
-  );
-
-  protected readonly coinMargins = linkedSignal<CoinMarginDto[]>(() =>
-    (this.settings()?.coinMargins ?? []).map((m) => ({ ...m })),
-  );
-
-  /**
-   * Coins split by whether anyone quotes them.
-   *
-   * <p>Kept apart rather than flagged in place: a margin field beside a coin that has no quote is a
-   * control that does nothing, and a jeweler who types into it has been misled. The unquoted ones get
-   * a line of explanation instead of two inputs.</p>
-   */
-  protected readonly quotedCoins = computed(() => this.coinMargins().filter((m) => m.isQuoted));
-  protected readonly unquotedCoins = computed(() => this.coinMargins().filter((m) => !m.isQuoted));
-
-  /** Gold and silver are two trades; a shop that buys neither should not scroll past the other. */
-  protected readonly goldRates = computed(() =>
-    this.scrapRates().filter((r) => !this.isSilver(r.purity)),
-  );
-  protected readonly silverRates = computed(() =>
-    this.scrapRates().filter((r) => this.isSilver(r.purity)),
-  );
-
-  /** `925` and friends are silver; everything at or under 24 is a gold karat. */
-  private isSilver(purity: string): boolean {
-    return Number(purity.replace('K', '')) > 24;
+  /** Clears one pair's has fiyatı, which is how the shop hands it back to the feed. */
+  protected clearFineRate(index: number): void {
+    this.fineSheet.update((sheet) => ({
+      fineRates: sheet.fineRates.map((rate, at) =>
+        at === index ? { ...rate, gramPrice: null } : rate,
+      ),
+    }));
   }
 
-  protected readonly karatLabel = getKaratLabel;
-
   /**
-   * The hallmark, in milyem — 916 for 22K.
+   * Saves one section: its own rows, and empty lists for the other three, which the command leaves alone.
    *
-   * <p>Printed beside each row so the gap the shop is taking is visible by comparison. The buying
-   * figure alone says nothing: 0,890 is a good margin against 916 and a loss against 875, and the
-   * jeweler should not have to remember which purity they are looking at.</p>
+   * <p>`submitToApi` rather than a bare call: the server names the row and the field it refused
+   * (`scrapRates[3].pureFineness`), and this is what puts that message under the box that has to change
+   * instead of flattening the section into one toast.</p>
    */
-  protected readonly hallmark = getKaratFinenessMark;
-
-  /**
-   * Writes one fineness back through the signal, replacing the row rather than mutating it.
-   *
-   * <p><b>Why not `[(ngModel)]` straight onto the row.</b> A banana box here writes into an object
-   * that happens to live inside the array, and the array's reference never changes — so
-   * `scrapRates()` never notifies and nothing derived from it can ever recompute. The sheet worked
-   * only because nothing was derived: `goldRates` filters on `purity`, which no edit touches, and
-   * `save()` reads the buffer once at submit. The first derived value added to this screen
-   * ({@link buysOverHallmark}) sat silent through every keystroke, which is how the shape showed
-   * itself. Replacing the row is what makes the edit buffer a signal in fact and not just in type.</p>
-   *
-   * <p>A cleared field reads as null from `p-inputnumber`; it lands as 0 and the server's validator
-   * refuses it, which is the honest place for "a fineness of nothing" to be caught.</p>
-   */
-  protected setScrapFineness(purity: Karat, side: 'buy' | 'sell', value: number | null): void {
-    this.scrapRates.update((rows) =>
-      rows.map((row) =>
-        row.purity === purity
-          ? {
-              ...row,
-              ...(side === 'buy' ? { buyFineness: value ?? 0 } : { sellFineness: value ?? 0 }),
-            }
-          : row,
+  private async save<T>(field: FieldTree<T>, part: Partial<SaveValuationSettingsCommand>) {
+    const failure = await submitToApi(field, (options) =>
+      this.api.saveValuationSettings(
+        { scrapRates: [], coinRates: [], barRates: [], fineRates: [], ...part },
+        options,
       ),
     );
+    if (failure) return failure;
+
+    this.toast.success(this.t('valuationSettings.saved'));
+    this.reload();
+    return undefined;
   }
 
-  /**
-   * Hallmarks whose buying milyem pays for more metal than the mark contains.
-   *
-   * <p><b>A warning, never a block.</b> The server refuses a fineness outside 0–1 and nothing else,
-   * deliberately: a shop may buy over the hallmark to win a customer, and that is a commercial
-   * decision. What it must not do is stay quiet, because the fiş reports a purchase's earnings as
-   * <c>book value − paid</c> — so a book value above the metal prints a gain on a trade that lost
-   * metal, and the drawer is short by the difference with nothing on screen saying so.</p>
-   *
-   * <p>Buying only. Selling above the hallmark is the ordinary margin on a sale, not a shortfall.</p>
-   */
-  protected readonly buysOverHallmark = computed(() =>
-    this.scrapRates()
-      .filter((r) => Math.round(r.buyFineness * 1000) > this.hallmark(r.purity))
-      .map((r) => this.karatLabel(r.purity))
-      .join(', '),
-  );
-
-  protected coinName(code: string): string {
-    return this.t(`goldCoin.${code}`);
-  }
-
-  /**
-   * Sends the sheet as it stands.
-   *
-   * <p>`lastValueFrom`, not a resource: this is a command, and a resource would abort the write if
-   * the user navigated away mid-save, leaving the server state unknown.</p>
-   */
-  protected async save(): Promise<void> {
-    if (this.saving()) return;
-
-    await runBusy(
-      this.saving,
-      () =>
-        lastValueFrom(
-          this.api.saveValuationSettings({
-            scrapRates: this.scrapRates(),
-            coinMargins: this.coinMargins(),
-          }),
-        ),
-      () => {
-        this.toast.success(this.t('valuationSettings.saved'));
-        this.resource.reload();
-      },
-    );
-  }
-
-  /** Throws away the edits and shows what the server holds. */
-  protected discard(): void {
+  /** Asks the server again — after a save, and for the load error's retry. */
+  protected reload(): void {
     this.resource.reload();
   }
 }

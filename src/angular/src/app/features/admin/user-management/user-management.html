@@ -10,7 +10,7 @@
   </app-dialog>
 } @else {
   <div class="max-w-9xl mx-auto flex flex-col gap-4">
-    <app-page-header [title]="t('users.title')" [subtitle]="t('users.subtitle')">
+    <app-page-header [title]="t('users.title')" [subtitle]="t('users.subtitle')" tagline>
       <ng-template #actions>
         <button pButton (click)="openCreateDialog()">
           <i class="pi pi-plus"></i>

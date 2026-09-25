@@ -15,17 +15,33 @@ import { ButtonDirective } from 'primeng/button';
 /** Where a back arrow points — anything `routerLink` accepts. */
 export type BackTarget = string | readonly unknown[];
 
-const ROW_BASE = 'flex flex-col items-start justify-between gap-3';
-const ACTIONS_BASE = 'flex flex-wrap items-center gap-2 w-full mt-2';
+const ROW_BASE = 'flex justify-between gap-3';
+const ACTIONS_BASE = 'flex flex-wrap items-center gap-2';
+
+/** Whole class strings per `stackUntil` — see {@link PageHeader.rowClass} for why none is assembled. */
+const ROW_CLASS = {
+  sm: `${ROW_BASE} flex-col items-start sm:flex-row sm:items-center`,
+  lg: `${ROW_BASE} flex-col items-start lg:flex-row lg:items-center`,
+  never: `${ROW_BASE} flex-row items-center`,
+} as const;
+const ACTIONS_CLASS = {
+  sm: `${ACTIONS_BASE} w-full mt-2 sm:w-auto sm:mt-0`,
+  lg: `${ACTIONS_BASE} w-full mt-2 lg:w-auto lg:mt-0`,
+  never: `${ACTIONS_BASE} shrink-0 flex-nowrap`,
+} as const;
 
 /**
  * The title block every screen opens with, and the one place the shape of a header is decided.
  *
- * <p><b>Its action row is a row of buttons of one shape.</b> Same size, same radius, sitting on one
- * centre line; only fill and severity vary — filled for the one thing the screen is for, outlined
- * secondary for everything else, the "?" included. A borderless control beside an outlined one reads
- * as a different kind of thing, which is what the row looked like when the guide trigger and the
- * export button each picked their own dress.</p>
+ * <p><b>Its action row is a row of buttons of one size.</b> Same box, same radius, one centre line;
+ * only the dress varies. The one thing the screen is for is filled, everything else, the "?"
+ * included, is a `text` button with no border or fill, the way ChatGPT and Claude draw their corner
+ * icons. Three outlined or filled 48px boxes in a row is what made a phone header look like a row of
+ * tiles.</p>
+ *
+ * <p>A `tagline` subtitle stays off a phone. It says what the title already says, and on a 667px
+ * screen it costs a row the reader scrolls past on every visit. A subtitle that carries data (a
+ * customer's name, a category) is not a tagline and always shows.</p>
  */
 @Component({
   selector: 'app-page-header',
@@ -40,6 +56,9 @@ export class PageHeader {
 
   readonly title = input.required<string>();
   readonly subtitle = input<string>();
+
+  /** The subtitle is a fixed line about the screen, not data — so it is dropped below `sm`. */
+  readonly tagline = input(false, { transform: booleanAttribute });
   readonly actionsTemplate = contentChild<TemplateRef<unknown>>('actions');
 
   /**
@@ -68,24 +87,26 @@ export class PageHeader {
   /**
    * Viewport at which the title and the actions stop sharing a row. `sm` (default) suits one or two
    * short actions. Pass `lg` when the action row is long enough that sharing a 640px row would squeeze
-   * it — the actions then take their own full-width row until 1024px instead of being crushed.
+   * it — the actions then take their own full-width row until 1024px instead of being crushed. Pass
+   * `never` when the actions are icon-only on a phone and fit beside the title. They then sit on the
+   * title's own row the way a phone app's corner icons do, and the page saves a row.
    */
-  readonly stackUntil = input<'sm' | 'lg'>('sm');
+  readonly stackUntil = input<'sm' | 'lg' | 'never'>('sm');
 
   /**
    * Only the responsive half varies, and every prefixed class name is written out whole: Tailwind scans
    * source text, so one assembled from a breakpoint variable (`${bp}:flex-row`) is never generated and
    * silently does nothing. The unprefixed half is shared, so the two variants cannot drift apart.
    */
-  protected readonly rowClass = computed(
-    () =>
-      `${ROW_BASE} ${this.stackUntil() === 'lg' ? 'lg:flex-row lg:items-center' : 'sm:flex-row sm:items-center'}`,
+  protected readonly subtitleClass = computed(() =>
+    this.tagline()
+      ? 'text-muted-color mt-1 hidden text-sm sm:block'
+      : 'text-muted-color mt-1 text-sm',
   );
 
-  protected readonly actionsClass = computed(
-    () =>
-      `${ACTIONS_BASE} ${this.stackUntil() === 'lg' ? 'lg:w-auto lg:mt-0' : 'sm:w-auto sm:mt-0'}`,
-  );
+  protected readonly rowClass = computed(() => ROW_CLASS[this.stackUntil()]);
+
+  protected readonly actionsClass = computed(() => ACTIONS_CLASS[this.stackUntil()]);
 
   protected goBack(fallback: BackTarget): void {
     if (globalThis.history.length > 1) {

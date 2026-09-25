@@ -1,8 +1,10 @@
 import { Routes } from '@angular/router';
 
 /**
- * Product feature routes
- * Organized under /products namespace
+ * Product feature routes, under `/products`.
+ *
+ * No barrel import in this file. A lazy `*.routes.ts` that pulls one drags the barrel's whole static
+ * closure into the initial chunk — see the frontend rules.
  */
 export const productRoutes: Routes = [
   {

@@ -1,3 +1,4 @@
+using KuyumSmart.Application.Confidentiality;
 using KuyumSmart.Application.Products.Common;
 using KuyumSmart.Domain.Products;
 
@@ -106,15 +107,11 @@ internal sealed class ScanProductQueryHandler(
             dto.AccessWarnings = GetOwnerWarnings(dto);
 
         // Fetched rather than fetched-and-stripped, unlike the enrichment above: this one costs a
-        // query, and an anonymous scan of a sold piece is the common case on this endpoint.
-        //
-        // Two gates in one call. Ownership decides whether the shop's own facts are answered at all —
-        // which fiş holds the piece is none of a stranger's business. Within the shop, the figures
-        // are narrower than ownership on purpose: a seller belongs to the tenant and still may not see
-        // what the shop made on the piece in their hand. They are told the document, and that is the
-        // half they need to hand it back.
+        // query, and an anonymous scan of a sold piece is the common case on this endpoint. Ownership
+        // decides whether it is answered at all — which fiş holds the piece is none of a stranger's
+        // business, and it is every seller's, who needs it to hand the piece back.
         if (isOwner)
-            await context.FillSaleAsync(dto, currentUser.CanSeeEarnings, cancellationToken);
+            await context.FillSaleAsync(dto, cancellationToken);
 
         // Two gates, because there are two questions. Ownership decides what a stranger sees — the
         // barcode, the sale block, the name of whoever rang it up.
@@ -128,10 +125,7 @@ internal sealed class ScanProductQueryHandler(
     /// Tenant-scoped lookup on CustomBarcode then product Code. Tenant isolation is enforced by the
     /// EF Core global query filter.
     /// </summary>
-    private async Task<Result<ProductDto>> LookupTenantScopedAsync(
-        string code,
-        CancellationToken cancellationToken
-    )
+    private async Task<Result<ProductDto>> LookupTenantScopedAsync(string code, CancellationToken cancellationToken)
     {
         if (!currentUser.IsAuthenticated)
             return Result.Failure<ProductDto>(ProductErrors.ScanRequiresAuthentication);
@@ -176,7 +170,7 @@ internal sealed class ScanProductQueryHandler(
         // Filled unconditionally, then stripped by ProductConfidentiality once both callers have set
         // the flags it reads. Gating here would read as the tighter rule and be the looser one: this
         // method runs before either caller knows who is asking.
-        ProductEnrichment.EnrichPureGoldCost(dto, dto.ProfitMargin ?? 0, priceCtx);
+        ProductEnrichment.EnrichFineCost(dto, dto.ProfitMargin ?? 0);
         ProductEnrichment.EnrichMetalRateDisplay(dto, priceCtx);
         ProductEnrichment.EnrichCategoryName(dto, localizer);
         ProductEnrichment.EnrichDetailImages(dto, cfSigningService);
@@ -210,10 +204,12 @@ internal sealed class ScanProductQueryHandler(
         dto.SoldByUserId = null;
         dto.SoldByUserFullName = null;
 
-        // Belt and braces: the caller above never fills this for a non-owner. It is repeated here
-        // because this method is the one place a reader checks to learn what a stranger may see, and
-        // a field absent from it reads as a field that was considered and cleared.
-        dto.SaleOutcome = null;
+        // Belt and braces: the caller above never fills the first for a non-owner, and the cost gate
+        // has already taken the second — a stranger shows no cost, and the has a sale sealed is one.
+        // Both are repeated here because this method is the one place a reader checks to learn what a
+        // stranger may see, and a field absent from it reads as a field that was considered and cleared.
+        dto.SoldOnDocument = null;
+        dto.SoldFineValue = null;
     }
 
     private List<string> GetOwnerWarnings(ProductDto dto)

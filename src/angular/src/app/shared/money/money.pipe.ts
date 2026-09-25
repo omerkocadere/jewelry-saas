@@ -1,10 +1,20 @@
 import { inject, LOCALE_ID, Pipe, type PipeTransform } from '@angular/core';
 import type { DisplayCurrency, SettlementUnit } from '@core/api/models';
-import { formatFineGrams, formatGrams, formatSettlement, isFiniteAmount } from './money';
+import { injectT } from '@core/i18n';
+import {
+  formatEarning,
+  formatFine,
+  formatFineGrams,
+  formatGrams,
+  formatSettlement,
+  isFiniteAmount,
+  isMetalUnit,
+} from './money';
 
 /**
- * The template bindings over `money.ts`. Three, because they answer three different questions:
- * what a figure is worth, what a scale read, and how much fine metal a calculation produced.
+ * The template bindings over `money.ts`. Five, because they answer five different questions:
+ * what a figure is worth, what a scale read, how much fine metal a calculation produced, what that
+ * has is in words, and what a fiş earned.
  *
  * <p>There were three: an `appCurrency` that took a {@link DisplayCurrency} and produced, byte for
  * byte, what {@link SettlementPipe} produces for the same figure. Two names for one output is a
@@ -69,7 +79,7 @@ export class GramPipe implements PipeTransform {
 }
 
 /**
- * Fine metal at three decimals, with an optional sign: `{{ row.profit | fineGram: true }}` → `+0,344`.
+ * Fine metal at three decimals, with no unit after it: `{{ row.fineCostGrams | fineGram }}` → `0,344`.
  *
  * <p><b>Three, not the two `gram` prints.</b> A weighed gram is what the scale reads and a jeweler's
  * scale reads two; a *fine* gram is the product of a weight and a milyem — or, for a profit figure, a
@@ -84,16 +94,45 @@ export class GramPipe implements PipeTransform {
 export class FineGramPipe implements PipeTransform {
   private readonly locale = inject(LOCALE_ID);
 
-  /**
-   * @param signed Prefix a gain with `+`, for a column where the direction is the point. Zero gets no
-   *   sign: a cash line settles the fiş and earns nothing, and "+0,000" reads as a gain of none rather
-   *   than as no gain at all.
-   */
-  transform(value: number | null | undefined, signed = false): string {
-    if (!isFiniteAmount(value)) return '';
+  transform(value: number | null | undefined): string {
+    return isFiniteAmount(value) ? formatFineGrams(value, this.locale) : '';
+  }
+}
 
-    const text = formatFineGrams(value, this.locale);
+/**
+ * What something earned, in its own unit and signed: `{{ p.amount | earning: p.unit }}` →
+ * `+0,054 has`, `+5,000 has gümüş`, `+100,00 €`.
+ *
+ * <p>The template face of {@link formatEarning}, which the list rows and tiles call directly — one
+ * spelling of a profit whichever side of a binding it is built on. Pure: the language is fixed for
+ * the tab, since switching it reloads the app.</p>
+ */
+@Pipe({ name: 'earning' })
+export class EarningPipe implements PipeTransform {
+  private readonly locale = inject(LOCALE_ID);
+  private readonly t = injectT();
 
-    return signed && value > 0 ? `+${text}` : text;
+  transform(value: number | null | undefined, unit: SettlementUnit): string {
+    return isFiniteAmount(value) ? formatEarning(value, unit, this.locale, this.t) : '';
+  }
+}
+
+/**
+ * A has figure with its metal: `{{ row.fine | fine: row.fineUnit }}` → `1,714 has`,
+ * `45,000 has gümüş`.
+ *
+ * <p>The template face of {@link formatFine}. Empty for a missing figure and for a unit that is not a
+ * metal, like every pipe here — the caller says what an unknown has reads as. Unsigned: a has figure
+ * whose direction is the point is an earning, and {@link EarningPipe} is how that is written.</p>
+ */
+@Pipe({ name: 'fine' })
+export class FinePipe implements PipeTransform {
+  private readonly locale = inject(LOCALE_ID);
+  private readonly t = injectT();
+
+  transform(value: number | null | undefined, unit: SettlementUnit | null | undefined): string {
+    if (!isFiniteAmount(value) || unit == null || !isMetalUnit(unit)) return '';
+
+    return formatFine(value, unit, this.locale, this.t);
   }
 }

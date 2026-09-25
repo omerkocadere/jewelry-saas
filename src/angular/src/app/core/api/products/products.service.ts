@@ -27,7 +27,6 @@ import type {
   GetDeletedProductsParams,
   GetProductImageParams,
   GetProductsParams,
-  MarkAsSoldCommand,
   PaginatedListOfDeletedProductDto,
   PaginatedListOfProductSummaryDto,
   ProductDto,
@@ -150,7 +149,10 @@ function filterParams(
 export class ProductsService {
   private readonly http = inject(HttpClient);
   /**
-   * Resolves a ShortCode, a CustomBarcode or a product Code alike. codeType sets how far the lookup reaches, not how the value is read: OwnTenant (default) stays inside the caller's own stock, and AnyTenant additionally resolves another tenant's publicly visible product by ShortCode — which is what the public product page needs and no authenticated stock screen should ask for.
+   * Resolves a ShortCode, a CustomBarcode or a product Code alike. codeType sets how far the lookup reaches, not how
+   * the value is read: OwnTenant (default) stays inside the caller's own stock, and AnyTenant additionally resolves
+   * another tenant's publicly visible product by ShortCode — which is what the public product page needs and no
+   * authenticated stock screen should ask for.
    * @summary Scan barcode — unified ShortCode / CustomBarcode / ProductCode lookup
    */
   scanProduct<TData = ProductDto>(
@@ -198,7 +200,11 @@ export class ProductsService {
     });
   }
   /**
-   * Built for the RFID handheld terminal, which maps a scanned EPC to a ShortCode using the product list returned by RFID_GetProductSnapshot. Responds 302 to a CloudFront signed URL; the signature is pinned to end-of-UTC-day, so the target stays stable and cacheable for the whole day. Any standard HTTP client (OkHttp, Glide, HttpURLConnection) follows the redirect automatically. size accepts small (160px), medium (640px, default) or large (1600px), in any casing.
+   * Built for the RFID handheld terminal, which maps a scanned EPC to a ShortCode using the product list returned by
+   * RFID_GetProductSnapshot. Responds 302 to a CloudFront signed URL; the signature is pinned to end-of-UTC-day, so
+   * the target stays stable and cacheable for the whole day. Any standard HTTP client (OkHttp, Glide,
+   * HttpURLConnection) follows the redirect automatically. size accepts small (160px), medium (640px, default) or
+   * large (1600px), in any casing.
    * @summary Get a product's primary image by ShortCode — redirects to the signed CDN URL
    */
   getProductImage<TData = unknown>(
@@ -358,15 +364,6 @@ export class ProductsService {
     formData.append(`categoryId`, createProductCommand.categoryId.toString());
     formData.append(`storeId`, createProductCommand.storeId.toString());
     formData.append(`state`, createProductCommand.state);
-    if (createProductCommand.soldPrice !== undefined && createProductCommand.soldPrice !== null) {
-      formData.append(`soldPrice`, createProductCommand.soldPrice.toString());
-    }
-    if (
-      createProductCommand.soldCurrencyCode !== undefined &&
-      createProductCommand.soldCurrencyCode !== null
-    ) {
-      formData.append(`soldCurrencyCode`, createProductCommand.soldCurrencyCode);
-    }
     formData.append(`isPublic`, createProductCommand.isPublic.toString());
     if (
       createProductCommand.customBarcode !== undefined &&
@@ -404,7 +401,8 @@ export class ProductsService {
     });
   }
   /**
-   * Returns up to 10 products matching the optional search term, with each product's current image count. Used by the AI Studio 'link asset to product' picker.
+   * Returns up to 10 products matching the optional search term, with each product's current image count. Used by
+   * the AI Studio 'link asset to product' picker.
    * @summary Search products in the current tenant (autocomplete)
    */
   searchProducts<TData = ProductSearchDto[]>(
@@ -557,15 +555,6 @@ export class ProductsService {
     formData.append(`categoryId`, updateProductCommand.categoryId.toString());
     formData.append(`storeId`, updateProductCommand.storeId.toString());
     formData.append(`state`, updateProductCommand.state);
-    if (updateProductCommand.soldPrice !== undefined && updateProductCommand.soldPrice !== null) {
-      formData.append(`soldPrice`, updateProductCommand.soldPrice.toString());
-    }
-    if (
-      updateProductCommand.soldCurrencyCode !== undefined &&
-      updateProductCommand.soldCurrencyCode !== null
-    ) {
-      formData.append(`soldCurrencyCode`, updateProductCommand.soldCurrencyCode);
-    }
     formData.append(`isPublic`, updateProductCommand.isPublic.toString());
     if (
       updateProductCommand.customBarcode !== undefined &&
@@ -761,49 +750,6 @@ export class ProductsService {
     });
   }
   /**
-   * Transitions an Active product to Sold state and records the sale price, currency, timestamp, and seller.
-   * @summary Mark product as sold
-   */
-  markAsSold<TData = void>(
-    id: number,
-    markAsSoldCommand: MarkAsSoldCommand,
-    options?: HttpClientBodyOptions,
-  ): Observable<TData>;
-  markAsSold<TData = void>(
-    id: number,
-    markAsSoldCommand: MarkAsSoldCommand,
-    options?: HttpClientEventOptions,
-  ): Observable<HttpEvent<TData>>;
-  markAsSold<TData = void>(
-    id: number,
-    markAsSoldCommand: MarkAsSoldCommand,
-    options?: HttpClientResponseOptions,
-  ): Observable<AngularHttpResponse<TData>>;
-  markAsSold<TData = void>(
-    id: number,
-    markAsSoldCommand: MarkAsSoldCommand,
-    options?: HttpClientObserveOptions,
-  ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
-    if (options?.observe === 'events') {
-      return this.http.patch<TData>(`/api/Products/${id}/sold`, markAsSoldCommand, {
-        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'events',
-      });
-    }
-
-    if (options?.observe === 'response') {
-      return this.http.patch<TData>(`/api/Products/${id}/sold`, markAsSoldCommand, {
-        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'response',
-      });
-    }
-
-    return this.http.patch<TData>(`/api/Products/${id}/sold`, markAsSoldCommand, {
-      ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-      observe: 'body',
-    });
-  }
-  /**
    * Reverts a Sold product back to Active state, e.g. when a sale is cancelled or an item is returned.
    * @summary Mark sold product as available again
    */
@@ -882,7 +828,8 @@ export class ProductsService {
     }) as Observable<Blob>;
   }
   /**
-   * Returns a ready-to-send ZPL batch (printer config + one label block per product) using the tenant's ZPL template when configured.
+   * Returns a ready-to-send ZPL batch (printer config + one label block per product) using the tenant's ZPL template
+   * when configured.
    * @summary Generate raw ZPL payload for direct printing via Zebra Browser Print
    */
   generateZplLabels(
@@ -921,7 +868,8 @@ export class ProductsService {
     });
   }
   /**
-   * Moves multiple products to a specified store within the same tenant. Fails if the target store or any product is not found.
+   * Moves multiple products to a specified store within the same tenant. Fails if the target store or any product is
+   * not found.
    * @summary Bulk move products to a different store
    */
   bulkMoveProductsToStore<TData = BulkMoveResultDto>(
@@ -1007,7 +955,8 @@ export class ProductsService {
     });
   }
   /**
-   * Soft-deletes multiple products in a single operation, moving them to trash. Products already in trash are silently skipped.
+   * Soft-deletes multiple products in a single operation, moving them to trash. Products already in trash are
+   * silently skipped.
    * @summary Bulk move products to trash (soft delete)
    */
   bulkSoftDeleteProducts<TData = BulkDeleteResultDto>(
@@ -1084,7 +1033,8 @@ export class ProductsService {
     });
   }
   /**
-   * Permanently deletes multiple products from trash in a single operation. Uses POST because some proxies strip DELETE request bodies.
+   * Permanently deletes multiple products from trash in a single operation. Uses POST because some proxies strip
+   * DELETE request bodies.
    * @summary Bulk permanently delete products from trash
    */
   bulkPermanentDeleteProducts<TData = BulkDeleteResultDto>(

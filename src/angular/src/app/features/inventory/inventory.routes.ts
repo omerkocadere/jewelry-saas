@@ -1,4 +1,5 @@
-import { Routes } from '@angular/router';
+import type { Routes } from '@angular/router';
+import { recordIdParam } from '@shared/routing/record-id';
 
 export const inventoryRoutes: Routes = [
   {
@@ -14,11 +15,13 @@ export const inventoryRoutes: Routes = [
   },
   {
     path: 'qr-scan/:scanId',
+    canMatch: [recordIdParam('scanId')],
     loadComponent: () => import('./qr-scan/qr-scan').then((m) => m.QrScan),
     title: 'inventoryQrScan',
   },
   {
     path: ':id',
+    canMatch: [recordIdParam()],
     loadComponent: () =>
       import('./inventory-scan-report/inventory-scan-report').then((m) => m.InventoryScanReport),
     title: 'inventoryReport',

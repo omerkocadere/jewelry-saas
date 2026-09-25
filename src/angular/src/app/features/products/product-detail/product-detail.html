@@ -16,6 +16,7 @@
     [blockScroll]="true"
     [closeOnEscape]="false"
     [closeButtonProps]="closeButtonProps"
+    [ariaCloseLabel]="t('common.close')"
     [pt]="{
       root: { class: 'h-dvh!', style: { borderRight: 'none', boxShadow: 'none' } },
       header: { class: 'h-14 bg-content shrink-0 border-none' },
@@ -523,7 +524,9 @@
        when they do not: at 375 px a five-figure price at `text-5xl` leaves about 60 px for a button
        that needs 140, and `flex-1` on the price kept it pinned on the line with its label sliced off
        ("Müsai"). Wrapping rather than shrinking the price — the figure is what the screen is for. -->
-  <div class="flex flex-wrap items-end justify-between gap-x-4 gap-y-3 border-t border-surface pt-4">
+  <div
+    class="flex flex-wrap items-end justify-between gap-x-4 gap-y-3 border-t border-surface pt-4"
+  >
     <div class="min-w-0">
       <p class="text-sm text-muted-color uppercase tracking-widest mb-2 font-medium">
         {{ t('productDetail.priceLabel') }}
@@ -541,9 +544,9 @@
          endpoint draws. -->
     @if (showMarkSoldFeatures() && (p.state === 'Active' || p.state === 'Sold')) {
       @if (p.state === 'Active') {
-        <button pButton severity="success" (click)="confirmMarkAsSold()" class="shrink-0">
+        <button pButton severity="success" (click)="openQuickSale()" class="shrink-0">
           <i class="pi pi-tag"></i>
-          {{ t('productDetail.markAsSold') }}
+          {{ t('productDetail.sell') }}
         </button>
       } @else if (p.soldOnDocument; as fis) {
         <!-- The piece left on a fiş, so the fiş is what hands it back — reverting here would put it
@@ -579,7 +582,8 @@
     }
   </div>
 
-  <!-- What it cost us and what the label was set to earn, in has. The server withholds it from
+  <!-- What it cost us and what the label was set to earn, in the has of the piece's own metal (none
+       for a fixed-cost piece, whose cost is money). The server withholds it from
        anyone but an owner, so this draws nothing at all for a seller; for an owner it stays covered
        until the price is held, because a customer at the counter can read this screen.
        Unmounted rather than faded: an element kept in the DOM at zero opacity reserves its space, so
@@ -588,14 +592,8 @@
   <!-- The cost has to be there as well as asked for. Without it a seller's press mounted an empty
        host — no data, but a box appearing where none did before, which is the hint the whole gesture
        exists to withhold. Their press now does nothing at all. -->
-  @if (peeking() && p.costPureGoldGrams !== null && p.costPureGoldGrams !== undefined) {
-    <app-product-has-figures
-      [cost]="p.costPureGoldGrams"
-      [metal]="fineMetalGrams()"
-      [target]="p.targetPureGoldGrams"
-      [price]="p.price"
-      [currency]="p.currencyCode"
-    />
+  @if (peeking() && p.fineCost) {
+    <app-product-has-figures [figures]="p.fineCost" [price]="p.price" [currency]="p.currencyCode" />
   }
 
   <!-- What it sold for, who rang it, what it earned, and the fiş that says so — admin only, and
@@ -615,14 +613,15 @@
   (saved)="onProductSaved()"
 />
 
-<!-- Mark As Sold Dialog -->
-@if (product()) {
-  <app-mark-as-sold-dialog
-    [(visible)]="markAsSoldDialogVisible"
-    [productId]="product()!.id"
-    [defaultPrice]="product()!.price"
-    [defaultCurrency]="product()!.currencyCode"
-    [productLabel]="product()!.productName || product()!.code"
-    (saved)="onMarkAsSoldSaved()"
+<!-- Quick cash sale, or on to the till -->
+@if (product(); as p) {
+  <app-quick-sale-dialog
+    [(visible)]="quickSaleVisible"
+    [productId]="p.id"
+    [storeId]="p.storeId"
+    [priced]="p.price > 0"
+    [productLabel]="p.productName || p.code"
+    (saved)="onQuickSaleSaved()"
+    (sellAtTill)="sellAtTill()"
   />
 }

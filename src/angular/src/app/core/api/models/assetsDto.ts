@@ -12,8 +12,10 @@ import type { VaultAssetsDto } from './vaultAssetsDto';
 export interface AssetsDto {
   /** @nullable */
   storeId: number | null;
-  pureGoldGrams: number;
-  pureSilverGrams: number;
+  /** @nullable */
+  fineGoldGrams: number | null;
+  /** @nullable */
+  fineSilverGrams: number | null;
   vault: VaultAssetsDto;
   bank: BankBalanceDto[];
   shelf: ShelfAssetsDto;

@@ -57,16 +57,5 @@ public class SaleTotalsTests
 
         Assert.Equal(0m, totals.CurrentAccountAmount);
         Assert.True(totals.IsSettled);
-        Assert.Equal(0.995m, totals.NetPureGold);
-    }
-
-    [Fact]
-    public void PureGoldMovesBothWays_AndTheNetIsWhatTheShopGained()
-    {
-        // 3.21 g of çeyrek in, 12.40 g of set out. The shop is 9.19 g of has lighter, which is the
-        // number a jeweler actually runs their business on.
-        var totals = new SaleTotals(100_000m, 100_000m, PureGoldOut: 12.40m, PureGoldIn: 3.21m);
-
-        Assert.Equal(-9.19m, totals.NetPureGold);
     }
 }

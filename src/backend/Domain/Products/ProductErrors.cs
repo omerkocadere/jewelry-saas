@@ -52,7 +52,11 @@ public static class ProductErrors
     );
 
     public static Error ImageSizeInvalid(string size) =>
-        Error.Validation("Product.Image.SizeInvalid", "'{0}' is not a valid image size. Use small, medium or large.", size);
+        Error.Validation(
+            "Product.Image.SizeInvalid",
+            "'{0}' is not a valid image size. Use small, medium or large.",
+            size
+        );
 
     public static readonly Error CategoryNotFound = Error.NotFound(
         "Product.Update.CategoryNotFound",
@@ -132,13 +136,6 @@ public static class ProductErrors
             totalCount
         );
 
-    public static Error MarkAsSoldNotActive(int id) =>
-        Error.Validation(
-            "Product.MarkAsSold.NotActive",
-            "Product with ID {0} must be in Active state to be marked as sold.",
-            id
-        );
-
     public static Error MarkAsAvailableNotSold(int id) =>
         Error.Validation(
             "Product.MarkAsAvailable.NotSold",
@@ -159,13 +156,58 @@ public static class ProductErrors
     /// <para>The fiş number rides along because a refusal without a next step leaves the seller
     /// holding the piece with nothing to do — the lesson already written into
     /// <c>Sale.Product.NotSellable.Sold</c>, which points the other way down this same road.</para>
+    ///
+    /// <para><b>Coded <c>SaleCustody</c>, not <c>MarkAsAvailable</c>.</b> Two doors return it —
+    /// "Müsait Yap" and the edit form's state dropdown — so naming one of them in the code would tell
+    /// anyone reading a log or branching on it that the rule belongs to a screen. It belongs to the
+    /// piece; the question and the refusal live in <c>ProductSaleLookup</c>.</para>
     /// </remarks>
     public static Error HeldBySaleDocument(string documentNo) =>
         Error.Conflict(
-            "Product.MarkAsAvailable.HeldBySaleDocument",
+            "Product.SaleCustody.HeldBySaleDocument",
             "Product went out on sale document {0}; cancel that document to return it to stock.",
             documentNo
         );
+
+    /// <summary>
+    /// A sold piece's metal and pricing mode belong to the sale, so they may not be edited under it.
+    /// </summary>
+    /// <remarks>
+    /// <para><b>Conflict, not validation.</b> Nothing is wrong with the card the seller typed — a
+    /// gram-based gold ring is a perfectly good card. What is wrong is the piece: it is sold, and those
+    /// two fields are the register and the existence of the has its sale sealed. The reasoning lives in
+    /// <c>SoldPieceValuationLock</c>.</para>
+    ///
+    /// <para><b>Under <c>SaleCustody</c> with <see cref="HeldBySaleDocument"/>,</b> because it is the
+    /// second of the same kind of refusal: the sale has custody of part of the card until the piece
+    /// comes back, and a log reader branching on the feature gets both.</para>
+    ///
+    /// <para>No fiş number rides along, and none could: the rule holds for a piece sold loose at the
+    /// product screen exactly as it does for one sold at the till. The next step is the same at both —
+    /// put the piece back in stock — and it is named in the message.</para>
+    /// </remarks>
+    public static readonly Error SaleStateNotEditable = Error.Conflict(
+        "Product.Form.SaleStateNotEditable",
+        "A product's sale state is not edited from the product form. Sell it on a fiş; bring it back by cancelling the fiş or with Mark as Available."
+    );
+
+    public static readonly Error SealedValuationBasis = Error.Conflict(
+        "Product.SaleCustody.SealedValuationBasis",
+        "Product is sold; its metal type and pricing mode are sealed with the sale. Return it to stock before changing them."
+    );
+
+    /// <summary>
+    /// A sold piece's store was changed on its card.
+    /// </summary>
+    /// <remarks>
+    /// The piece left from one store, on that store's fiş and through that store's drawer, and the sales
+    /// report reads the store live off the card. Moving the card would move the sale into another
+    /// store's series, months after it happened.
+    /// </remarks>
+    public static readonly Error SealedStore = Error.Conflict(
+        "Product.SaleCustody.SealedStore",
+        "Product is sold; the store it was sold from is sealed with the sale. Return it to stock before moving it."
+    );
 
     public static Error BulkPermanentDeleteNotAllInTrash(IEnumerable<int> missingIds) =>
         Error.Validation(

@@ -48,71 +48,9 @@
       </div>
     </div>
 
-    <!-- What has been added so far, above the picker that adds to it: on a phone the list is what the
-         seller checks before tapping "gönder", so it must not sit below the fold. -->
-    @if (lines().length) {
-      <ul class="border-surface rounded-border divide-surface divide-y border">
-        @for (line of lines(); track line.label; let i = $index) {
-          <li class="flex items-center gap-2 p-2">
-            <span class="min-w-0 flex-1 truncate text-sm">{{ line.label }}</span>
-            <span class="shrink-0 text-sm font-medium tabular-nums">{{ line.quantityLabel }}</span>
-            <button
-              pButton
-              type="button"
-              iconOnly
-              severity="danger"
-              [text]="true"
-              [attr.aria-label]="t('common.remove') + ' ' + line.label"
-              (click)="removeLine(i)"
-            >
-              <i class="pi pi-times" aria-hidden="true"></i>
-            </button>
-          </li>
-        }
-      </ul>
-    }
-
-    <div class="border-surface rounded-border flex flex-col gap-4 border border-dashed p-3">
-      <app-valuable-picker
-        idPrefix="transfer"
-        [kind]="transferForm.kind"
-        [currency]="transferForm.currency"
-        [purity]="transferForm.purity"
-        [goldCoinId]="transferForm.goldCoinId"
-        [selectedKind]="kind()"
-      />
-
-      <div class="flex items-start gap-2">
-        <div class="flex flex-1 flex-col gap-2">
-          <p-floatlabel variant="on">
-            <p-inputnumber
-              [locale]="locale"
-              inputId="transferQuantity"
-              [formField]="transferForm.quantity"
-              [mode]="quantityInput.mode()"
-              [currency]="quantityInput.currency() ?? 'TRY'"
-              currencyDisplay="narrowSymbol"
-              [minFractionDigits]="quantityInput.fractionDigits()"
-              [maxFractionDigits]="quantityInput.fractionDigits()"
-              [min]="0"
-              [suffix]="quantityInput.suffix()"
-              fluid
-            />
-            <label for="transferQuantity">{{ t('vault.quantity') }}</label>
-          </p-floatlabel>
-          <app-field-error [field]="transferForm.quantity" [label]="t('vault.quantity')" />
-        </div>
-
-        <button pButton type="button" severity="secondary" (click)="addLine()">
-          <i class="pi pi-plus" aria-hidden="true"></i>
-          {{ t('common.add') }}
-        </button>
-      </div>
-
-      @if (addError(); as message) {
-        <p class="text-accent-error text-sm">{{ message }}</p>
-      }
-    </div>
+    <!-- The valuables, the counter's way: a kind button opens its tiles, a coin is a tap, a weight is
+         typed, and what has been added is listed under them. -->
+    <app-valuable-entry [(lines)]="lines" idPrefix="transfer" (holdingChange)="holding.set($event)" />
 
     <div class="flex flex-col gap-2">
       <p-floatlabel variant="on">

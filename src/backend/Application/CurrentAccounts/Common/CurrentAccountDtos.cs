@@ -9,6 +9,12 @@ namespace KuyumSmart.Application.CurrentAccounts.Common;
 /// and alacak columns; a movement list does not, because a running list reads better with one column
 /// and a sign.
 /// </param>
+/// <param name="VaultName">
+/// The drawer or bank account the money went through — or, for a fiş's veresiye, the drawer the fiş
+/// was rung up at. The shop's own list, not the statement: the customer is handed the statement and
+/// has no use for which çekmece took their money, while the shop reconciling a count has every use for
+/// it. Closed and deleted vaults still name themselves.
+/// </param>
 public sealed record CurrentAccountEntryDto(
     int Id,
     DateTimeOffset OccurredAt,
@@ -18,7 +24,9 @@ public sealed record CurrentAccountEntryDto(
     CurrentAccountSourceKind SourceKind,
     int? SourceId,
     string? Description,
-    string ActorFullName
+    string ActorFullName,
+    int? VaultId,
+    string? VaultName
 );
 
 /// <summary>One line of an account statement, in the columns a Turkish ledger prints.</summary>

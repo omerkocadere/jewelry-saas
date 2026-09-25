@@ -1,5 +1,5 @@
 import { Component, input, output } from '@angular/core';
-import { ButtonModule } from 'primeng/button';
+import { ButtonDirective } from 'primeng/button';
 import { Skeleton } from 'primeng/skeleton';
 
 /**
@@ -9,7 +9,7 @@ import { Skeleton } from 'primeng/skeleton';
  */
 @Component({
   selector: 'app-mode-banner',
-  imports: [ButtonModule, Skeleton],
+  imports: [ButtonDirective, Skeleton],
   templateUrl: './mode-banner.html',
 })
 export class ModeBanner {

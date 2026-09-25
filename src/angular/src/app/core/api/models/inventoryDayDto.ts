@@ -9,6 +9,6 @@
 export interface InventoryDayDto {
   date: string;
   productCount: number;
-  pureGoldGrams: number;
-  pureSilverGrams: number;
+  fineCostGoldGrams: number;
+  fineCostSilverGrams: number;
 }

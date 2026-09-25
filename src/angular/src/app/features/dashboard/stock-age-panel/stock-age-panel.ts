@@ -74,7 +74,7 @@ export class StockAgePanel {
     this.buckets().map((bucket, index) => ({
       label: this.bandLabel(bucket),
       productCount: bucket.productCount,
-      pureGoldGrams: bucket.pureGoldGrams,
+      fineCostGoldGrams: bucket.fineCostGoldGrams,
       // Undefined past the palette rather than reusing the last stop: a fifth band drawn in the
       // same red as the fourth would read as one band, which is worse than PrimeNG's own default.
       color: BAND_COLORS.at(index),

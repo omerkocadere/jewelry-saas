@@ -11,6 +11,6 @@ export interface StockAgeBucketDto {
   /** @nullable */
   toDays?: number | null;
   productCount: number;
-  pureGoldGrams: number;
-  pureSilverGrams: number;
+  fineCostGoldGrams: number;
+  fineCostSilverGrams: number;
 }

@@ -16,7 +16,7 @@ import { SessionStore } from '@core/state';
 import { TableState, ToastHelper } from '@core/ui';
 import { EmptyState } from '@shared/ui';
 import { requiredWhenTouched, SIGNAL_FORM, submitToApi } from '@shared/forms';
-import { ButtonModule } from 'primeng/button';
+import { ButtonDirective } from 'primeng/button';
 import { FloatLabel } from 'primeng/floatlabel';
 import { InputText } from 'primeng/inputtext';
 import { Select } from 'primeng/select';
@@ -41,7 +41,7 @@ import { CreditWalletStore } from './credit-wallet.store';
     CreditPackages,
     DatePipe,
     DecimalPipe,
-    ButtonModule,
+    ButtonDirective,
     FloatLabel,
     InputText,
     Select,

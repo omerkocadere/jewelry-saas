@@ -37,12 +37,12 @@
           <th scope="col" class="text-right" pSortableColumn="saleCount">
             {{ t('reports.columnSaleCount') }} <p-sorticon field="saleCount" />
           </th>
-          <th scope="col" class="text-right" pSortableColumn="pureGoldGrams">
-            {{ t('reports.columnPureGold') }} <p-sorticon field="pureGoldGrams" />
+          <th scope="col" class="text-right" pSortableColumn="fineValueGoldGrams">
+            {{ t('reports.columnPureGold') }} <p-sorticon field="fineValueGoldGrams" />
           </th>
           @if (hasSilver()) {
-            <th scope="col" class="text-right" pSortableColumn="pureSilverGrams">
-              {{ t('reports.columnPureSilver') }} <p-sorticon field="pureSilverGrams" />
+            <th scope="col" class="text-right" pSortableColumn="fineValueSilverGrams">
+              {{ t('reports.columnPureSilver') }} <p-sorticon field="fineValueSilverGrams" />
             </th>
           }
           <th scope="col" class="text-right" pSortableColumn="salesSharePercent">
@@ -79,9 +79,9 @@
             <app-user-name [name]="item.label" [deleted]="item.isDeleted" fallback="" />
           </td>
           <td class="text-right tabular-nums">{{ item.saleCount | number }}</td>
-          <td class="text-right tabular-nums">{{ item.pureGoldGrams | fineGram }}</td>
+          <td class="text-right tabular-nums">{{ item.fineValueGoldGrams | fineGram }}</td>
           @if (hasSilver()) {
-            <td class="text-right tabular-nums">{{ item.pureSilverGrams | fineGram }}</td>
+            <td class="text-right tabular-nums">{{ item.fineValueSilverGrams | fineGram }}</td>
           }
           <td class="text-right tabular-nums">{{ item.salesSharePercent | number: '1.0-1' }}%</td>
           @if (hasStockShare()) {

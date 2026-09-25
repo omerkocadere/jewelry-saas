@@ -7,7 +7,7 @@ import type { AiStudioLikeStatRow, JewelryType, StatsDimension } from '@core/api
 import { injectT } from '@core/i18n';
 import { suppressErrors } from '@core/interceptors';
 import { EmptyState, LoadError, PageHeader } from '@shared/ui';
-import { ButtonModule } from 'primeng/button';
+import { ButtonDirective } from 'primeng/button';
 import { SelectButton } from 'primeng/selectbutton';
 import { Skeleton } from 'primeng/skeleton';
 import { TableModule } from 'primeng/table';
@@ -31,7 +31,7 @@ const JEWELRY_TYPES: JewelryType[] = ['Ring', 'Necklace', 'Earring', 'Bracelet',
 @Component({
   selector: 'app-ai-studio-stats',
   imports: [
-    ButtonModule,
+    ButtonDirective,
     DecimalPipe,
     EmptyState,
     FormsModule,

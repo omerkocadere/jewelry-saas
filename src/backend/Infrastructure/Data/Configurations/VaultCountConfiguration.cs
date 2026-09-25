@@ -11,9 +11,9 @@ public sealed class VaultCountConfiguration : IEntityTypeConfiguration<VaultCoun
         builder.Property(c => c.Notes).HasMaxLength(1000);
 
         // At most one open sheet per drawer, in the database rather than in a handler: two sheets open
-        // at once are two people counting a moving target, and whichever closes second writes an
-        // adjustment against a balance the first already corrected. A check-then-insert loses that
-        // race; a filtered unique index does not.
+        // at once are two people counting the same drawer, and the shop is left with two different
+        // answers to one question. A check-then-insert loses that race; a filtered unique index does
+        // not.
         builder
             .HasIndex(c => c.VaultId)
             .HasFilter($"[{nameof(VaultCount.Status)}] = {(int)VaultCountStatus.Open}")

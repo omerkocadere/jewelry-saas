@@ -1,75 +1,257 @@
-using KuyumSmart.Application.ValuationSettings.Common;
+using System.Linq.Expressions;
+using KuyumSmart.Application.Valuables.Common;
+using KuyumSmart.Domain.ExchangeRates;
+using KuyumSmart.Domain.Products;
+using KuyumSmart.Domain.Valuables;
 
 namespace KuyumSmart.Application.ValuationSettings.SaveSettings;
 
 /// <summary>
-/// Guards the two numbers the shop's margin is made of.
+/// Guards the three numbers the shop's margin on metal is made of.
 /// </summary>
 /// <remarks>
-/// <para>Deliberately not a guard on which side is larger. A shop that wants to buy above the
-/// hallmark to win a customer, or sell below it to clear stock, is making a commercial decision the
-/// software has no business refusing. What is refused is a figure that cannot mean anything: a
-/// fineness outside 0–1, a duplicate row, or a margin so large it is a typo.</para>
+/// <para><b>No setting that loses the shop metal is saved: alış ≤ hasa dönüşüm çarpanı ≤ satış, on every
+/// row of every family.</b> A buying figure over the çarpan pays a customer for more has than the shop
+/// then counts — every purchase books a loss. A selling figure under it takes in less has than the piece
+/// counted for — every sale books one. Both used to be allowed as "a commercial decision"; the owner's
+/// rule is that the board may not be set to lose, and a one-off concession belongs on the fiş, where the
+/// seller types the agreed price and the profit shows it. The ordering also covers alış ≤ satış, which is
+/// why that rule has no line of its own.</para>
 ///
-/// <para><b>Coin margins are non-negative, and that one is a real guard.</b> Each column already says
-/// which way it widens the spread; a negative value would quietly narrow it instead, putting the shop
-/// inside the wholesale spread on every piece — an outcome nobody sets on purpose and nothing on
-/// screen would explain.</para>
+/// <para><b>Scrap may not be counted over its hallmark.</b> Hurda goes to a refinery, which pays for the
+/// gold in it and not a milyem more; a çarpan over the mark books profit and has that will never be paid
+/// for, and the loss surfaces the day the metal is sold. A bar is the exception — it trades above its
+/// metal as a certified piece — so its figures are bounded only by the digit-slip ceiling.</para>
+///
+/// <para><b>A scrap rate is for a gold karat.</b> Scrap is only gold, so a milyem for a silver purity
+/// would be saved, listed nowhere and priced against nothing — a row the sheet never sent and the
+/// counter can never use.</para>
+///
+/// <para><b>Four decimals, because that is what the column holds.</b> A board quotes milyem to the
+/// thousandth and shops do use half-milyem steps; a fifth decimal would be rounded away on the way in,
+/// so the shop would save one number and price against another with nothing saying so.</para>
+///
+/// <para>A coin's figures carry three decimals, the module's has precision, and stop short of 1000 has a
+/// piece: the heaviest coin minted is a beşibirlik at 33, so past three figures the number is a slipped
+/// decimal point.</para>
 /// </remarks>
 public class SaveValuationSettingsCommandValidator : AbstractValidator<SaveValuationSettingsCommand>
 {
-    /// <summary>A shop takes a few percent over the market. Past this it is a mistyped figure.</summary>
-    private const decimal MaxMarginPercent = 100m;
+    /// <summary>Has grams per piece a real coin cannot reach.</summary>
+    private const decimal MaxCoinPureGoldGrams = 1000m;
 
-    public SaveValuationSettingsCommandValidator(ILocalizer localizer)
+    public SaveValuationSettingsCommandValidator(
+        ILocalizer localizer,
+        IExchangeRateService exchangeRates,
+        IGoldCoinCatalog coinCatalog
+    )
     {
         RuleForEach(x => x.ScrapRates)
             .ChildRules(rate =>
             {
-                rate.RuleFor(r => r.Purity).IsInEnum().WithName(localizer["PropertyName.Purity"]);
+                // Stop at the first failure: a value outside the enum is not a gold karat either, and
+                // one bad field should read as one message.
+                rate.RuleFor(r => r.Purity)
+                    .Cascade(CascadeMode.Stop)
+                    .IsInEnum()
+                    .Must(KaratFineness.GoldKarats.Contains)
+                    .WithMessage(localizer["Valuation.ScrapRateNotGold"])
+                    .WithName(localizer["PropertyName.Purity"]);
 
-                // Exclusive of zero: a fineness of nothing prices metal at nothing, and a shop that
-                // typed it would pay a customer zero for their gold.
-                rate.RuleFor(r => r.BuyFineness)
-                    .GreaterThan(0m)
-                    .LessThanOrEqualTo(1m)
-                    .WithName(localizer["PropertyName.BuyFineness"]);
+                FinenessFigures(rate, max: 1m, localizer);
 
-                rate.RuleFor(r => r.SellFineness)
-                    .GreaterThan(0m)
-                    .LessThanOrEqualTo(1m)
-                    .WithName(localizer["PropertyName.SellFineness"]);
+                ForbidLoss(rate, r => r.BuyFineness, r => r.PureFineness, r => r.SellFineness, localizer);
+
+                // Only once the karat is known to be gold: GetFineness has nothing to say about a value
+                // outside the enum, and the purity rule above already says what is wrong with it.
+                rate.RuleFor(r => r.PureFineness)
+                    .Must((r, pure) => pure <= r.Purity.GetFineness())
+                    .When(r => KaratFineness.GoldKarats.Contains(r.Purity))
+                    .WithMessage(r => localizer.Format("Valuation.PureOverHallmark", r.Purity.GetMark()))
+                    .WithName(localizer["PropertyName.PureFineness"]);
             });
 
+        // NotNull leads each sheet's chain and stops it: a body that leaves a list out binds it as null,
+        // and the list-wide rules below would dereference it — a 500 where the caller is owed a 400.
+        // The screen always sends all four, empty or not.
         RuleFor(x => x.ScrapRates)
+            .Cascade(CascadeMode.Stop)
+            .NotNull()
             .Must(rates => rates.Select(r => r.Purity).Distinct().Count() == rates.Count)
             .WithMessage(localizer["Valuation.DuplicateScrapRate"])
             .WithName(localizer["PropertyName.Purity"]);
 
-        RuleForEach(x => x.CoinMargins)
-            .ChildRules(margin =>
+        RuleForEach(x => x.CoinRates)
+            .ChildRules(rate =>
             {
-                // Exclusive of 100 on the buy side, and that bound is arithmetic rather than taste:
-                // ValuationMath.Coin prices a purchase at quote × (1 − margin/100), so exactly 100
-                // offers the customer zero for their çeyrek. It passed InclusiveBetween, priced at
-                // 0,00, and pre-filled that into the POS as a genuine quote — IsQuoted is true, so
-                // the nullable-price design that exists to stop a coin leaving for nothing never
-                // saw it. Selling has no such edge: 100 doubles the price, which is merely dear.
-                margin
-                    .RuleFor(m => m.BuyMarginPercent)
-                    .GreaterThanOrEqualTo(0m)
-                    .LessThan(MaxMarginPercent)
-                    .WithName(localizer["PropertyName.BuyMargin"]);
+                rate.RuleFor(r => r.PureGoldGrams)
+                    .GreaterThan(0m)
+                    .LessThan(MaxCoinPureGoldGrams)
+                    .PrecisionScale(6, 3, ignoreTrailingZeros: true)
+                    .WithName(localizer["PropertyName.PureFineness"]);
 
-                margin
-                    .RuleFor(m => m.SellMarginPercent)
-                    .InclusiveBetween(0m, MaxMarginPercent)
-                    .WithName(localizer["PropertyName.SellMargin"]);
+                rate.RuleFor(r => r.BuyPureGoldGrams)
+                    .GreaterThan(0m)
+                    .LessThan(MaxCoinPureGoldGrams)
+                    .PrecisionScale(6, 3, ignoreTrailingZeros: true)
+                    .WithName(localizer["PropertyName.BuyFineness"]);
+
+                rate.RuleFor(r => r.SellPureGoldGrams)
+                    .GreaterThan(0m)
+                    .LessThan(MaxCoinPureGoldGrams)
+                    .PrecisionScale(6, 3, ignoreTrailingZeros: true)
+                    .WithName(localizer["PropertyName.SellFineness"]);
+
+                ForbidLoss(rate, r => r.BuyPureGoldGrams, r => r.PureGoldGrams, r => r.SellPureGoldGrams, localizer);
             });
 
-        RuleFor(x => x.CoinMargins)
-            .Must(margins => margins.Select(m => m.GoldCoinId).Distinct().Count() == margins.Count)
-            .WithMessage(localizer["Valuation.DuplicateCoinMargin"])
+        // The catalog read is cached process-wide and the sheet is fourteen rows, so this costs nothing
+        // and catches the two ways an id can be wrong: a coin nobody defined, and one the shop retired.
+        // Both would store a multiplier no screen lists and no price reads.
+        RuleFor(x => x.CoinRates)
+            .Cascade(CascadeMode.Stop)
+            .NotNull()
+            .Must(rates => rates.Select(r => r.GoldCoinId).Distinct().Count() == rates.Count)
+            .WithMessage(localizer["Valuation.DuplicateCoinRate"])
+            .MustAsync(
+                async (rates, cancellationToken) =>
+                {
+                    var catalog = await coinCatalog.AllAsync(cancellationToken);
+
+                    return rates.All(r => catalog.TryGetValue(r.GoldCoinId, out var coin) && coin.IsActive);
+                }
+            )
+            .WithMessage(localizer["Valuation.CoinRateUnknownCoin"])
             .WithName(localizer["PropertyName.Coin"]);
+
+        RuleForEach(x => x.BarRates)
+            .ChildRules(rate =>
+            {
+                // A bar exists only at 14K, 22K, 24K and 999. Figures for anything else would be a setting
+                // for an instrument the shop cannot hold.
+                rate.RuleFor(r => r.Purity)
+                    .Cascade(CascadeMode.Stop)
+                    .IsInEnum()
+                    .Must(purity =>
+                        KaratFineness.GoldBarKarats.Contains(purity) || KaratFineness.SilverBarKarats.Contains(purity)
+                    )
+                    .WithMessage(localizer["Valuation.BarRateNotQuoted"])
+                    .WithName(localizer["PropertyName.Purity"]);
+
+                // Above 1 is allowed here and nowhere else on this sheet — see
+                // ValidationLimits.MaxFineConversion. A bar carries a premium over its metal; hurda does not.
+                FinenessFigures(rate, max: ValidationLimits.MaxFineConversion, localizer);
+
+                ForbidLoss(rate, r => r.BuyFineness, r => r.PureFineness, r => r.SellFineness, localizer);
+            });
+
+        RuleFor(x => x.BarRates)
+            .Cascade(CascadeMode.Stop)
+            .NotNull()
+            .Must(rates => rates.Select(r => r.Purity).Distinct().Count() == rates.Count)
+            .WithMessage(localizer["Valuation.DuplicateBarRate"])
+            .WithName(localizer["PropertyName.Purity"]);
+
+        RuleForEach(x => x.FineRates).SetValidator(new FineRateInputValidator(localizer, exchangeRates));
+
+        RuleFor(x => x.FineRates)
+            .Cascade(CascadeMode.Stop)
+            .NotNull()
+            .Must(rates => rates.Select(r => (r.Metal, r.Currency)).Distinct().Count() == rates.Count)
+            .WithMessage(localizer["Valuation.DuplicateFineRate"])
+            .WithName(localizer["PropertyName.Rate"]);
+    }
+
+    /// <summary>
+    /// A hallmark row's three figures, each in (0, <paramref name="max"/>] at the four decimals the column
+    /// holds.
+    /// </summary>
+    /// <remarks>
+    /// Exclusive of zero: a fineness of nothing prices metal at nothing, and a shop that typed it would pay
+    /// a customer zero for their gold. The ceiling is the one thing scrap and bullion disagree on.
+    /// </remarks>
+    private static void FinenessFigures(AbstractValidator<Common.FinenessRateDto> rate, decimal max, ILocalizer localizer)
+    {
+        rate.RuleFor(r => r.BuyFineness)
+            .GreaterThan(0m)
+            .LessThanOrEqualTo(max)
+            .PrecisionScale(5, 4, ignoreTrailingZeros: true)
+            .WithName(localizer["PropertyName.BuyFineness"]);
+
+        rate.RuleFor(r => r.SellFineness)
+            .GreaterThan(0m)
+            .LessThanOrEqualTo(max)
+            .PrecisionScale(5, 4, ignoreTrailingZeros: true)
+            .WithName(localizer["PropertyName.SellFineness"]);
+
+        rate.RuleFor(r => r.PureFineness)
+            .GreaterThan(0m)
+            .LessThanOrEqualTo(max)
+            .PrecisionScale(5, 4, ignoreTrailingZeros: true)
+            .WithName(localizer["PropertyName.PureFineness"]);
+    }
+
+    /// <summary>
+    /// alış ≤ hasa dönüşüm çarpanı ≤ satış — the one ordering every family shares. See the class remarks.
+    /// </summary>
+    /// <remarks>
+    /// Each refusal lands on the figure that crossed the line — the alış when it passes the çarpan, the
+    /// satış when it falls under it — so the screen puts the message under the box to change. One rule for
+    /// three row shapes rather than three copies of it: a family written out on its own is a family that
+    /// one day gets the ordering wrong.
+    /// </remarks>
+    private static void ForbidLoss<T>(
+        InlineValidator<T> rate,
+        Expression<Func<T, decimal>> buy,
+        Func<T, decimal> pure,
+        Expression<Func<T, decimal>> sell,
+        ILocalizer localizer
+    )
+    {
+        rate.RuleFor(buy)
+            .Must((r, value) => value <= pure(r))
+            .WithMessage(localizer["Valuation.BuyOverPure"])
+            .WithName(localizer["PropertyName.BuyFineness"]);
+
+        rate.RuleFor(sell)
+            .Must((r, value) => value >= pure(r))
+            .WithMessage(localizer["Valuation.SellUnderPure"])
+            .WithName(localizer["PropertyName.SellFineness"]);
+    }
+}
+
+/// <summary>
+/// Guards the one figure on this sheet that outranks the market.
+/// </summary>
+/// <remarks>
+/// <para><b>A cleared pair is valid and is the whole of "follow the feed".</b> Every rule below is
+/// skipped for a <c>null</c> price, so a shop can hand back a row it no longer wants without reaching for
+/// a second endpoint.</para>
+///
+/// <para>A child validator because the digit-slip bound is measured against <i>this</i> pair's own last
+/// known rate — has gümüş in lira and has altın in dollars have nothing to say about each other.</para>
+/// </remarks>
+internal sealed class FineRateInputValidator : AbstractValidator<Common.FineRateInput>
+{
+    public FineRateInputValidator(ILocalizer localizer, IExchangeRateService exchangeRates)
+    {
+        RuleFor(x => x.Metal).IsInEnum().WithName(localizer["PropertyName.Metal"]);
+        RuleFor(x => x.Currency).IsInEnum().WithName(localizer["PropertyName.Currency"]);
+
+        // Zero is refused rather than read as "clear this" — clearing is null, and a shop that typed a zero
+        // meant something else. The digit-slip bound matters more here than on a fiş: a shop figure wins
+        // over the feed and stays in force, so a slip misprices every document until somebody notices.
+        this.ApplyTypedGramRateRules(
+            x => x.GramPrice,
+            x => x.Metal.ToSettlementUnit(),
+            x => x.Currency,
+            localizer,
+            exchangeRates
+        );
+
+        RuleFor(x => x.GramPrice)
+            .PrecisionScale(18, 4, ignoreTrailingZeros: true)
+            .When(x => x.GramPrice is not null)
+            .WithName(localizer["PropertyName.Rate"]);
     }
 }

@@ -1,6 +1,8 @@
 using KuyumSmart.Application.Common.Interfaces.Authentication;
+using KuyumSmart.Application.Common.Interfaces.Services;
 using KuyumSmart.Application.Products.Common;
 using KuyumSmart.Application.Products.MarkAsAvailable;
+using KuyumSmart.Application.Products.UpdateProduct;
 using KuyumSmart.Domain.Common;
 using KuyumSmart.Domain.Products;
 using KuyumSmart.Domain.Sales;
@@ -17,18 +19,22 @@ namespace KuyumSmart.Tests.Products;
 /// Which door hands a sold piece back, and which one refuses to.
 /// </summary>
 /// <remarks>
-/// <para><b>A sold piece is in one of two custodies.</b> It went out <i>loose</i> — the quick sale on
-/// the product screen, where the product row is the entire record — or it went out <i>on a fiş</i>,
-/// where the drawer movement and the customer's ledger are the record and the product row is a
-/// summary of it. "Müsait Yap" is the undo for the first. The second's undo is cancelling the fiş,
+/// <para><b>A sold piece is in one of two custodies.</b> It went out <i>on a fiş</i>, where the
+/// drawer movement and the customer's ledger are the record and the product row is a summary of it —
+/// or it went out <i>loose</i>, marked sold before every sale had a fiş, where the product row is the
+/// entire record. "Müsait Yap" is the undo for the second. The first's undo is cancelling the fiş,
 /// which also brings the money back.</para>
 ///
-/// <para><b>What this pins.</b> Both doors ask only <c>State == Sold</c>, so the product screen's
-/// revert reached straight past a completed fiş: the ring went back on the shelf, the fiş stayed
-/// completed, and the drawer went on holding money for a piece the shop was about to sell again. The
-/// refusal below is the whole fix, and the cancelled-fiş case is the half that would quietly invert
-/// it — a voided document holds nothing, and a piece whose fiş was voided must still be revertible.
-/// </para>
+/// <para><b>What this pins.</b> "Müsait Yap" refuses a piece a completed fiş holds and names that fiş;
+/// a voided fiş holds nothing. The edit form's state dropdown is no door at all: it can neither sell
+/// a piece nor un-sell one (<c>ProductErrors.SaleStateNotEditable</c>).</para>
+///
+/// <para><b>And the second thing a sale keeps hold of: the piece's register.</b> Both seals — the
+/// row's <c>SoldFineValue</c> and the fiş leg's <c>FineValue</c> — are bare has figures whose register
+/// is read live off <c>Product.MetalType</c>, so a sold piece's metal and pricing mode may not move
+/// under them (<c>SoldPieceValuationLock</c>). That refusal comes out of the same handler, on the same
+/// card, and is asserted through the whole command, so the pin covers the call site and not just the
+/// rule.</para>
 ///
 /// <para>Against a real server because the question is a query: which <i>completed</i> document
 /// carries this product. No in-memory provider proves that predicate composes with the tenant filter
@@ -44,6 +50,15 @@ public class ProductSaleCustodyTests(SqlServerFixture fixture)
 
     private const string FisNo = "2026-00042";
 
+    /// <summary>The one code both doors return, so one wording covers one rule.</summary>
+    private const string HeldByAFis = "Product.SaleCustody.HeldBySaleDocument";
+
+    /// <summary>The refusal a sold piece earns for the two fields its sale owns.</summary>
+    private const string SealedBasis = "Product.SaleCustody.SealedValuationBasis";
+
+    /// <summary>The edit form asked to sell or un-sell a piece.</summary>
+    private const string SaleStateNotEditable = "Product.Form.SaleStateNotEditable";
+
     [RequiresDockerFact]
     public async Task APieceHeldByACompletedFis_IsNotHandedBackFromTheProductScreen()
     {
@@ -52,7 +67,161 @@ public class ProductSaleCustodyTests(SqlServerFixture fixture)
         var result = await HandBackAsync(productId);
 
         Assert.True(result.IsFailure);
-        Assert.Equal("Product.MarkAsAvailable.HeldBySaleDocument", result.Error.Code);
+        Assert.Equal(HeldByAFis, result.Error.Code);
+    }
+
+    // ── The edit form's state dropdown, which is no door at all ───
+
+    /// <summary>A piece a fiş holds is not un-sold by editing its card.</summary>
+    [RequiresDockerFact]
+    public async Task APieceHeldByACompletedFis_IsNotUnsoldByEditingTheCard()
+    {
+        var productId = await SeedAsync(SaleDocumentStatus.Completed);
+
+        var result = await SaveAsAsync(productId, ProductState.Active);
+
+        Assert.True(result.IsFailure);
+        Assert.Equal(SaleStateNotEditable, result.Error.Code);
+        // Refused before any write: the piece is still sold and still carries its stamp.
+        Assert.Equal(ProductState.Sold, await StateOfAsync(productId));
+    }
+
+    /// <summary>
+    /// Archiving a sold piece is the same un-sell, so it is refused the same way — a guard written
+    /// against <c>Active</c> alone would leave the hole open behind the dropdown's other entries.
+    /// </summary>
+    [RequiresDockerFact]
+    public async Task ArchivingASoldPiece_IsTheSameRefusal()
+    {
+        var productId = await SeedAsync(SaleDocumentStatus.Completed);
+
+        var result = await SaveAsAsync(productId, ProductState.Archived);
+
+        Assert.Equal(SaleStateNotEditable, result.Error.Code);
+    }
+
+    /// <summary>
+    /// A piece marked sold with no fiş is not un-sold from the form either — "Müsait Yap" is its undo.
+    /// </summary>
+    [RequiresDockerFact]
+    public async Task APieceSoldLoose_IsNotUnsoldByEditingTheCard()
+    {
+        var productId = await SeedAsync(onNoFis: true);
+
+        var result = await SaveAsAsync(productId, ProductState.Active);
+
+        Assert.Equal(SaleStateNotEditable, result.Error.Code);
+        // 5,20 g of 22K at 150 milyem: (0,150 + 0,916) × 5,20 = 5,543 — still sealed.
+        Assert.Equal(5.543m, await SealOfAsync(productId));
+    }
+
+    /// <summary>
+    /// Nor is a piece sold by editing its card: that wrote no fiş, moved no drawer and asked no price
+    /// rule.
+    /// </summary>
+    [RequiresDockerFact]
+    public async Task APieceOnTheShelf_IsNotSoldByEditingTheCard()
+    {
+        var productId = await SeedAsync(onNoFis: true);
+        Assert.True((await HandBackAsync(productId)).IsSuccess);
+
+        var result = await SaveAsAsync(productId, ProductState.Sold);
+
+        Assert.Equal(SaleStateNotEditable, result.Error.Code);
+        Assert.Equal(ProductState.Active, await StateOfAsync(productId));
+        Assert.Null(await SealOfAsync(productId));
+    }
+
+    /// <summary>
+    /// Editing a sold piece is fine — as long as the edit leaves it sold.
+    /// </summary>
+    /// <remarks>
+    /// A seller renaming a ring that already left the shop is refused nothing, and pays no custody
+    /// query for it.
+    /// </remarks>
+    [RequiresDockerFact]
+    public async Task AnEditThatLeavesThePieceSold_IsNotRefused()
+    {
+        var productId = await SeedAsync(SaleDocumentStatus.Completed);
+
+        var result = await SaveAsAsync(productId, ProductState.Sold);
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal(ProductState.Sold, await StateOfAsync(productId));
+    }
+
+    // ── The register and the pricing mode, which the sale owns while the piece is sold ───
+
+    /// <summary>
+    /// Retyping a sold piece's metal would print its gold sale in the has gümüş register.
+    /// </summary>
+    /// <remarks>
+    /// The sealed figure is a bare number of grams; the column it lands in is read live off the card.
+    /// 5,543 g sealed at 916 milyem does not become has gümüş because somebody corrected a dropdown,
+    /// and no rate converts the one register into the other, so there is nothing to recompute.
+    /// </remarks>
+    [RequiresDockerFact]
+    public async Task RetypingTheMetalOfASoldPiece_IsRefused()
+    {
+        var productId = await SeedAsync(onNoFis: true);
+
+        var result = await SaveAsAsync(productId, ProductState.Sold, metal: MetalType.Silver);
+
+        Assert.True(result.IsFailure);
+        Assert.Equal(SealedBasis, result.Error.Code);
+        // Refused before any write: the card still says what the sale was made from.
+        Assert.Equal((PricingMode.GramBased, MetalType.Gold), await BasisOfAsync(productId));
+        Assert.Equal(5.543m, await SealOfAsync(productId));
+    }
+
+    /// <summary>
+    /// Moving a sold piece to a fixed cost is the worse of the two edits, because it is silent.
+    /// </summary>
+    /// <remarks>
+    /// The register becomes <c>null</c>, so the sale's has matches neither metal and leaves every total
+    /// — and <c>Unvalued</c> stays <c>false</c>, because it asks for a gram-based row and the mode moved
+    /// too. The report would lose the figure without reporting that it had lost anything.
+    /// </remarks>
+    [RequiresDockerFact]
+    public async Task MovingASoldPieceToFixedCost_IsRefused()
+    {
+        var productId = await SeedAsync(onNoFis: true);
+
+        var result = await SaveAsAsync(productId, ProductState.Sold, mode: PricingMode.FixedCost);
+
+        Assert.True(result.IsFailure);
+        Assert.Equal(SealedBasis, result.Error.Code);
+        Assert.Equal((PricingMode.GramBased, MetalType.Gold), await BasisOfAsync(productId));
+        Assert.Equal(5.543m, await SealOfAsync(productId));
+    }
+
+    /// <summary>
+    /// Moving a sold piece to another store would move its sale into that store's history.
+    /// </summary>
+    /// <remarks>
+    /// The sales report groups by the card's store, read live; the piece left from Avcılar, on
+    /// Avcılar's fiş, and that is where the sale stays.
+    /// </remarks>
+    [RequiresDockerFact]
+    public async Task MovingASoldPieceToAnotherStore_IsRefused()
+    {
+        var productId = await SeedAsync(onNoFis: true);
+        var soldFrom = await StoreOfAsync(productId);
+
+        int otherStore;
+        await using (var db = fixture.CreateContext())
+        {
+            var store = new Store { TenantId = Tenant, Name = "Beylikdüzü" };
+            db.Stores.Add(store);
+            await db.SaveChangesAsync();
+            otherStore = store.Id;
+        }
+
+        var result = await SaveAsAsync(productId, ProductState.Sold, store: otherStore);
+
+        Assert.True(result.IsFailure);
+        Assert.Equal(ProductErrors.SealedStore.Code, result.Error.Code);
+        Assert.Equal(soldFrom, await StoreOfAsync(productId));
     }
 
     /// <summary>The refusal names the fiş, because "no" without a next step leaves the seller stuck.</summary>
@@ -96,63 +265,30 @@ public class ProductSaleCustodyTests(SqlServerFixture fixture)
     }
 
     /// <summary>
-    /// The money reads off the same custody the refusal does.
+    /// The detail and scan screens read custody off the same query the refusal does.
     /// </summary>
     /// <remarks>
-    /// Characterisation, not a new rule: the outcome lookup already answered "which fiş owns this
-    /// piece" and the guard now asks it too. Pinned here so the two cannot drift apart — one of them
-    /// forgetting the cancelled clause is the failure this file exists to prevent.
+    /// Pinned so the two cannot drift apart — one of them forgetting the cancelled clause is the
+    /// failure this file exists to prevent.
     /// </remarks>
     [RequiresDockerFact]
-    public async Task TheOutcomeIsReadFromTheFisThatHoldsThePiece()
+    public async Task TheScreensAreToldWhichFisHoldsThePiece()
     {
         var productId = await SeedAsync(SaleDocumentStatus.Completed);
 
-        var dto = await SaleFactsAsync(productId, showsEarnings: true);
+        var dto = await SaleFactsAsync(productId);
 
-        Assert.Equal(FisNo, dto.SaleOutcome?.DocumentNo);
+        Assert.Equal(FisNo, dto.SoldOnDocument?.DocumentNo);
     }
 
     [RequiresDockerFact]
-    public async Task ACancelledFisReportsNothingAtAll()
+    public async Task TheScreensAreToldNothingOfACancelledFis()
     {
         var productId = await SeedAsync(SaleDocumentStatus.Cancelled);
 
-        var dto = await SaleFactsAsync(productId, showsEarnings: true);
+        var dto = await SaleFactsAsync(productId);
 
-        Assert.Null(dto.SaleOutcome);
         Assert.Null(dto.SoldOnDocument);
-    }
-
-    /// <summary>
-    /// The seller is told which fiş holds the piece, and nothing about what it made.
-    /// </summary>
-    /// <remarks>
-    /// The whole reason custody is a field of its own. Folded into the outcome it would travel only
-    /// to the roles that may see the shop's margin — leaving the counter, who may press "Müsait Yap"
-    /// and may not see a profit, facing a button with no way to know it is the wrong one.
-    /// </remarks>
-    [RequiresDockerFact]
-    public async Task ASellerWhoMayNotSeeTheMoney_IsStillToldWhichFisHoldsThePiece()
-    {
-        var productId = await SeedAsync(SaleDocumentStatus.Completed);
-
-        var dto = await SaleFactsAsync(productId, showsEarnings: false);
-
-        Assert.Equal(FisNo, dto.SoldOnDocument?.DocumentNo);
-        Assert.Null(dto.SaleOutcome);
-    }
-
-    /// <summary>The owner is told both, and the fiş comes out of the outcome's own query.</summary>
-    [RequiresDockerFact]
-    public async Task TheOwnerIsToldBothTheFisAndTheMoney()
-    {
-        var productId = await SeedAsync(SaleDocumentStatus.Completed);
-
-        var dto = await SaleFactsAsync(productId, showsEarnings: true);
-
-        Assert.Equal(FisNo, dto.SoldOnDocument?.DocumentNo);
-        Assert.Equal(dto.SaleOutcome?.DocumentId, dto.SoldOnDocument?.DocumentId);
     }
 
     [RequiresDockerFact]
@@ -160,18 +296,22 @@ public class ProductSaleCustodyTests(SqlServerFixture fixture)
     {
         var productId = await SeedAsync(onNoFis: true);
 
-        var dto = await SaleFactsAsync(productId, showsEarnings: false);
+        var dto = await SaleFactsAsync(productId);
 
         Assert.Null(dto.SoldOnDocument);
     }
 
-    private async Task<ProductDto> SaleFactsAsync(int productId, bool showsEarnings)
+    /// <summary>
+    /// Custody for every role: a document number cannot be turned back into a cost, and the seller
+    /// who may press "Müsait Yap" is exactly who has to be told the piece is handed back by the fiş.
+    /// </summary>
+    private async Task<ProductDto> SaleFactsAsync(int productId)
     {
         await using var db = fixture.CreateContext();
 
         var dto = new ProductDto { Id = productId, State = ProductState.Sold };
 
-        await db.FillSaleAsync(dto, showsEarnings, CancellationToken.None);
+        await db.FillSaleAsync(dto, CancellationToken.None);
 
         return dto;
     }
@@ -191,7 +331,7 @@ public class ProductSaleCustodyTests(SqlServerFixture fixture)
 
         var result = await HandBackAsync(productId, Seller.OfTheStoreHolding(await StoreOfAsync(productId)));
 
-        Assert.Equal("Product.MarkAsAvailable.HeldBySaleDocument", result.Error.Code);
+        Assert.Equal(HeldByAFis, result.Error.Code);
     }
 
     /// <summary>
@@ -228,6 +368,93 @@ public class ProductSaleCustodyTests(SqlServerFixture fixture)
         return await handler.Handle(new MarkAsAvailableCommand(productId), CancellationToken.None);
     }
 
+    /// <summary>
+    /// The edit form saving this piece into <paramref name="state"/> — everything else unchanged unless
+    /// <paramref name="mode"/>, <paramref name="metal"/> or <paramref name="store"/> retypes a field the
+    /// sale owns.
+    /// </summary>
+    /// <remarks>
+    /// <para>The whole command rather than the guard alone: what is being pinned is that the refusal sits
+    /// ahead of the writes in a handler that does a dozen other things, and that it is asked on exactly
+    /// the transitions that need it. A test against either helper would pass with its call site
+    /// deleted.</para>
+    ///
+    /// <para>A retyped metal brings that metal's hallmark with it, because the form does: a 22 ayar mark
+    /// under <c>Silver</c> is a card the validator refuses, and a test that saved one would be pinning a
+    /// state no user can reach.</para>
+    /// </remarks>
+    private async Task<Result> SaveAsAsync(
+        int productId,
+        ProductState state,
+        PricingMode? mode = null,
+        MetalType? metal = null,
+        int? store = null
+    )
+    {
+        await using var db = fixture.CreateContext();
+
+        var product = await db
+            .Products.Where(p => p.Id == productId)
+            .Select(p => new
+            {
+                p.Code,
+                p.CategoryId,
+                p.StoreId,
+                p.Purity,
+                p.GrossWeight,
+                p.NetWeight,
+                p.Workmanship,
+                p.PricingMode,
+                p.MetalType,
+                p.ProfitMargin,
+            })
+            .SingleAsync();
+
+        var requestedMode = mode ?? product.PricingMode;
+        var requestedMetal = metal ?? product.MetalType;
+
+        var handler = new UpdateProductCommandHandler(db, new FakeCurrentUser(), new NoImages());
+
+        return await handler.Handle(
+            new UpdateProductCommand
+            {
+                Id = productId,
+                Code = product.Code,
+                CategoryId = product.CategoryId,
+                StoreId = store ?? product.StoreId,
+                PricingMode = requestedMode,
+                Purity = requestedMetal == MetalType.Silver ? Karat.Silver925 : product.Purity,
+                GrossWeight = product.GrossWeight,
+                NetWeight = product.NetWeight,
+                Workmanship = product.Workmanship,
+                MetalType = requestedMetal,
+                ProfitMargin = product.ProfitMargin,
+                // Required by the form whenever the mode is FixedCost, ignored otherwise.
+                FixedCost = 42_000m,
+                FixedCostCurrency = DisplayCurrency.TRY,
+                State = state,
+            },
+            CancellationToken.None
+        );
+    }
+
+    /// <summary>No request in this file carries an image, so every member is unreachable.</summary>
+    private sealed class NoImages : IProductImageService
+    {
+        public Task<Result<string>> UploadProductImageAsync(
+            int tenantId,
+            int productId,
+            Stream imageStream,
+            string fileName,
+            CancellationToken cancellationToken = default
+        ) => throw new NotSupportedException();
+
+        public Task DeleteProductImagesAsync(List<string> imageKeys, CancellationToken cancellationToken = default) =>
+            throw new NotSupportedException();
+
+        public string SourceObjectKey(string imageKey) => throw new NotSupportedException();
+    }
+
     /// <summary>A StoreStaff on <see cref="Tenant"/>, assigned to one store.</summary>
     private sealed class Seller : ICurrentUser
     {
@@ -255,6 +482,28 @@ public class ProductSaleCustodyTests(SqlServerFixture fixture)
         await using var db = fixture.CreateContext();
 
         return await db.Products.Where(p => p.Id == productId).Select(p => p.State).SingleAsync();
+    }
+
+    /// <summary>The has the piece's sale sealed, which a piece back on the shelf must not carry.</summary>
+    private async Task<decimal?> SealOfAsync(int productId)
+    {
+        await using var db = fixture.CreateContext();
+
+        return await db.Products.Where(p => p.Id == productId).Select(p => p.SoldFineValue).SingleAsync();
+    }
+
+    /// <summary>
+    /// The pair the sealed has is meaningless without: whether there is a has at all, and which
+    /// register it is in.
+    /// </summary>
+    private async Task<(PricingMode Mode, MetalType? Metal)> BasisOfAsync(int productId)
+    {
+        await using var db = fixture.CreateContext();
+
+        return await db
+            .Products.Where(p => p.Id == productId)
+            .Select(p => ValueTuple.Create(p.PricingMode, p.MetalType))
+            .SingleAsync();
     }
 
     /// <summary>
@@ -300,6 +549,10 @@ public class ProductSaleCustodyTests(SqlServerFixture fixture)
             Purity = Karat.Karat22,
             GrossWeight = 5.20m,
             NetWeight = 5.20m,
+            // A complete card, so MarkSold seals a has on it: what a refused save must leave in place is
+            // then a figure rather than a null that was always null.
+            Workmanship = 0.150m,
+            ProfitMargin = 30m,
         };
         product.MarkSold(42_000m, DisplayCurrency.TRY, Now, sellerId: null, sellerFullName: "Test User");
         db.Products.Add(product);
@@ -314,13 +567,14 @@ public class ProductSaleCustodyTests(SqlServerFixture fixture)
             vault.Id,
             customerId: null,
             DisplayCurrency.TRY,
-            new SaleTotals(42_000m, 42_000m, 4.626m, 0m),
+            SaleKind.Gold,
+            [SaleDocumentItem.ForProduct(product, 42_000m, 4.626m, null)],
+            [FisLines.Taken(42_000m)],
             LedgerResidual.InMoney(SettlementUnit.TRY, 0m),
-            SaleProfitTotals.None,
+            new SaleSeal(null, null, null, CurrentAccountFineValue: 0m),
             new SaleDocumentContext(Now, null, "Test User")
         );
         fis.TenantId = Tenant;
-        fis.Items.Add(SaleDocumentItem.ForProduct(product, 42_000m, 4.626m, new LineCosting(null, null, null)));
 
         if (status == SaleDocumentStatus.Cancelled)
             fis.Cancel(Now, null, "Test User");

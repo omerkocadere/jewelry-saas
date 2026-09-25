@@ -1,4 +1,6 @@
+using KuyumSmart.Application.Common.Interfaces.Authentication;
 using KuyumSmart.Infrastructure.Data;
+using KuyumSmart.Infrastructure.Data.Interceptors;
 using Microsoft.EntityFrameworkCore;
 using Testcontainers.MsSql;
 
@@ -31,8 +33,9 @@ public sealed class SqlServerFixture : IAsyncLifetime
     // Same major version as the shared server the app runs on (SQL Server 2022), pinned to a tag so a
     // green run today means the same thing tomorrow. The module's own readiness check waits until the
     // server answers a query, not merely until the port opens.
-    private readonly MsSqlContainer _container = new MsSqlBuilder("mcr.microsoft.com/mssql/server:2022-CU26-GDR1-ubuntu-22.04")
-        .Build();
+    private readonly MsSqlContainer _container = new MsSqlBuilder(
+        "mcr.microsoft.com/mssql/server:2022-CU26-GDR1-ubuntu-22.04"
+    ).Build();
 
     /// <summary>
     /// Starts the container.
@@ -52,14 +55,34 @@ public sealed class SqlServerFixture : IAsyncLifetime
     }
 
     /// <summary>A context on the container's database. The caller disposes it.</summary>
-    public ApplicationDbContext CreateContext()
+    /// <param name="asUser">
+    /// Whose session the context's global filters answer for. Defaults to <see cref="FakeCurrentUser"/>
+    /// — a TenantAdmin on tenant 1 — which is what every test that only seeds and reads back wants.
+    /// A tenant-isolation test needs the other shop, and a SuperAdmin one needs no shop at all, and
+    /// neither can be expressed by a fixture that decides this for them.
+    /// </param>
+    /// <remarks>
+    /// Carries the app's own <see cref="TenantEntityInterceptor"/>, so a handler that adds rows — a
+    /// drawer movement, a balance opened on first arrival — stamps them with the session's shop exactly
+    /// as it does in production. Rows a test seeds with an explicit tenant keep it.
+    /// </remarks>
+    public ApplicationDbContext CreateContext(ICurrentUser? asUser = null)
     {
+        var user = asUser ?? new FakeCurrentUser();
+
         var options = new DbContextOptionsBuilder<ApplicationDbContext>()
-            .UseSqlServer(_container.GetConnectionString())
+            .UseSqlServer(ConnectionString)
+            .AddInterceptors(new TenantEntityInterceptor(user))
             .Options;
 
-        return new ApplicationDbContext(options, new FakeCurrentUser());
+        return new ApplicationDbContext(options, user);
     }
+
+    /// <summary>
+    /// The container's connection string, for a test that needs a raw second connection — asking a
+    /// context for it would leave that context undisposed.
+    /// </summary>
+    public string ConnectionString => _container.GetConnectionString();
 
     public Task DisposeAsync() => _container.DisposeAsync().AsTask();
 }

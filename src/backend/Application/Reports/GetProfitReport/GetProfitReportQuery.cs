@@ -7,13 +7,12 @@ using KuyumSmart.Domain.Valuables;
 namespace KuyumSmart.Application.Reports.GetProfitReport;
 
 /// <summary>
-/// What the shop actually earned over a period, in has — by day, by product, by seller and by store.
+/// What the shop earned over a period — by day, by seller and by store, each summed per unit.
 /// </summary>
 /// <remarks>
-/// <para><b>Reads <c>SaleDocuments</c>, not <c>Products.Sold*</c>.</b> The sales analytics on the
-/// dashboard run off the product table and always have; profit cannot, because half of it is not on a
-/// product at all — a hurda bought under the shop's own milyem earns money without any piece being
-/// sold. Two sources, two questions, and neither is a worse version of the other.</para>
+/// <para><b>Reads <c>SaleDocuments</c>, not <c>Products.Sold*</c>.</b> Profit is a figure of the whole
+/// fiş — the has that came in less the has that went out — and a hurda bought well earns it without
+/// any piece being sold. The product table cannot answer that question.</para>
 ///
 /// <para>Selects through <see cref="ISaleFilter"/> like the fiş list, the export and the summary, so
 /// none of the four can disagree about which fişler a day holds.</para>
@@ -31,9 +30,6 @@ public sealed record GetProfitReportQuery(DateOnly? From = null, DateOnly? To = 
         ITenantScoped,
         ISaleFilter
 {
-    /// <summary>How many products the ranking carries. Beyond this nobody reads, and the payload grows.</summary>
-    internal const int RankedProducts = 20;
-
     /// <summary>
     /// Written by hand, and every filter is in it. The interface default is <c>GetType().Name</c>,
     /// which would serve one caller's March figures to the next caller asking about today — the
@@ -82,6 +78,23 @@ public sealed record GetProfitReportQuery(DateOnly? From = null, DateOnly? To = 
     public GetProfitReportQuery ForDay(DateOnly today) => this with { From = From ?? today, To = To ?? today };
 }
 
+/// <remarks>
+/// <para><b>Two reads for the headline, and that is the shape of the question.</b> How many fişler the
+/// period holds is a count of documents; what they earned is a sum over their profit rows, grouped by
+/// unit as well. One query over the joined rows would drop every uncomputed fiş — it has no rows to
+/// join — and count a fiş that earned in two currencies twice. A ranking needs only the second read: it
+/// lists who earned, one unit at a time, and a row that earned nothing has nothing to rank.</para>
+///
+/// <para><b>A unit's own count comes with its sum.</b> A document has at most one profit row per unit
+/// (the table's key), so counting a unit's rows counts exactly the fişler that earned in it.</para>
+///
+/// <para>Every figure is read off the document and its own profit rows, never off the lines: the fold
+/// happened at write time precisely so a headline is a grouped read.</para>
+///
+/// <para>Aggregates are projected to anonymous types and mapped after materialisation: EF rewrites
+/// aggregates projected straight into a record constructor as <c>AsQueryable()</c> calls and refuses
+/// to translate.</para>
+/// </remarks>
 internal sealed class GetProfitReportQueryHandler(
     IApplicationDbContext context,
     ICurrentUser currentUser,
@@ -110,155 +123,38 @@ internal sealed class GetProfitReportQueryHandler(
         // Sequential, never Task.WhenAll: IApplicationDbContext is scoped and not thread-safe, and
         // two aggregates racing on one connection fail in ways that look like data problems.
         var totals = await TotalsAsync(documents, cancellationToken);
-        var daily = await DailyAsync(documents, cancellationToken);
-        var byProduct = await ByProductAsync(documents, GetProfitReportQuery.RankedProducts, cancellationToken);
         var bySeller = await BySellerAsync(documents, cancellationToken);
         var byStore = await ByStoreAsync(documents, cancellationToken);
-        var byTender = await ByTenderAsync(documents, cancellationToken);
 
-        return Result.Success(new ProfitReportDto(from, to, totals, daily, byProduct, bySeller, byStore, byTender));
+        return Result.Success(new ProfitReportDto(from, to, totals, bySeller, byStore));
     }
 
-    /// <remarks>
-    /// One pass over the documents. Everything here is a document column — the per-line detail is
-    /// folded at write time precisely so this query never has to join to read a headline.
-    /// </remarks>
     private static async Task<ProfitTotalsDto> TotalsAsync(
         IQueryable<SaleDocument> documents,
         CancellationToken cancellationToken
     )
     {
-        // Projected to an anonymous type and mapped after materialisation: EF rewrites aggregates
-        // projected straight into a record constructor as AsQueryable() calls and refuses to translate.
-        var row = await documents
+        var counts = await documents
             .GroupBy(_ => 1)
-            .Select(g => new
-            {
-                DocumentCount = g.Count(),
-                UnsealedDocumentCount = g.Count(d => d.PureGoldRate == null),
-                UncostedLineCount = g.Sum(d => (int)d.UncostedLineCount),
-                Cost = g.Sum(d => d.CostPureGold),
-                Target = g.Sum(d => d.TargetPureGold),
-                Realized = g.Sum(d => d.RealizedPureGold),
-                ItemProfit = g.Sum(d => d.ItemProfitPureGold),
-                DrawerProfit = g.Sum(d => d.DrawerProfitPureGold),
-                TenderProfit = g.Sum(d => d.TenderProfitPureGold),
-                FinenessSurplus = g.Sum(d => d.FinenessSurplusPureGold),
-            })
+            .Select(g => new { DocumentCount = g.Count(), Uncomputed = g.Count(d => d.IsProfitUncomputed) })
             .FirstOrDefaultAsync(cancellationToken);
 
-        if (row is null)
-            return new ProfitTotalsDto(0, 0, 0, 0m, 0m, 0m, 0m, 0m, 0m, 0m, 0m, 0m, 0m);
-
-        var targetProfit = SaleProfitMath.TargetProfit(row.Cost, row.Target);
+        var sums = await documents
+            .SelectMany(d => d.Profits)
+            .GroupBy(p => p.Unit)
+            .Select(g => new
+            {
+                Unit = g.Key,
+                Amount = g.Sum(p => p.Amount),
+                Count = g.Count(),
+            })
+            .ToListAsync(cancellationToken);
 
         return new ProfitTotalsDto(
-            row.DocumentCount,
-            row.UnsealedDocumentCount,
-            row.UncostedLineCount,
-            row.Cost,
-            row.Target,
-            row.Realized,
-            row.ItemProfit,
-            row.DrawerProfit,
-            row.TenderProfit,
-            row.ItemProfit + row.TenderProfit,
-            targetProfit,
-            // Labelled lines only, both sides. Target − Cost already leaves a drawer line out —
-            // the fold reads its cost in place of its absent target — so counting its gain in the
-            // profit term alone would report a discounted ring as beating the shop's price list.
-            SaleProfitMath.TargetVariance(row.Cost, row.Target, row.ItemProfit - row.DrawerProfit),
-            row.FinenessSurplus
+            counts?.DocumentCount ?? 0,
+            counts?.Uncomputed ?? 0,
+            Rows(sums.Select(s => (s.Unit, s.Amount, s.Count)))
         );
-    }
-
-    /// <remarks>
-    /// Grouped on the date parts rather than <c>OccurredAt.Date</c>: a <c>DateTimeOffset</c>'s
-    /// <c>.Date</c> does not translate, and the sales report next door already spells it this way.
-    /// </remarks>
-    private static async Task<IReadOnlyList<ProfitDayDto>> DailyAsync(
-        IQueryable<SaleDocument> documents,
-        CancellationToken cancellationToken
-    )
-    {
-        var rows = await documents
-            .GroupBy(d => new
-            {
-                d.OccurredAt.Year,
-                d.OccurredAt.Month,
-                d.OccurredAt.Day,
-            })
-            .Select(g => new
-            {
-                g.Key.Year,
-                g.Key.Month,
-                g.Key.Day,
-                DocumentCount = g.Count(),
-                ItemProfit = g.Sum(d => d.ItemProfitPureGold),
-                TenderProfit = g.Sum(d => d.TenderProfitPureGold),
-            })
-            .ToListAsync(cancellationToken);
-
-        return
-        [
-            .. rows.Select(r => new ProfitDayDto(
-                    new DateOnly(r.Year, r.Month, r.Day),
-                    r.DocumentCount,
-                    r.ItemProfit,
-                    r.TenderProfit
-                ))
-                .OrderBy(d => d.Day),
-        ];
-    }
-
-    /// <remarks>
-    /// <para>The one ranking that has to reach the lines, because a product is a property of a line and
-    /// not of the fiş. Grouped on the <b>snapshot</b> name, so a piece that has since been renamed or
-    /// trashed still reads as what it was sold as — the same reason the line carries the snapshot at
-    /// all.</para>
-    ///
-    /// <para>Ordered by profit and capped: a shop with nine thousand SKUs does not want nine thousand
-    /// rows, and the question being asked is "which pieces made us money".</para>
-    /// </remarks>
-    private static async Task<IReadOnlyList<ProfitRankRowDto>> ByProductAsync(
-        IQueryable<SaleDocument> documents,
-        int take,
-        CancellationToken cancellationToken
-    )
-    {
-        var rows = await documents
-            .SelectMany(d => d.Items)
-            .Where(i => i.ProductId != null && i.ProfitPureGoldGrams != null)
-            .GroupBy(i => new
-            {
-                i.ProductId,
-                i.ProductCode,
-                i.ProductName,
-            })
-            .Select(g => new
-            {
-                g.Key.ProductId,
-                g.Key.ProductCode,
-                g.Key.ProductName,
-                SaleCount = g.Count(),
-                Profit = g.Sum(i => i.ProfitPureGoldGrams ?? 0m),
-            })
-            .OrderByDescending(r => r.Profit)
-            .Take(take)
-            .ToListAsync(cancellationToken);
-
-        return
-        [
-            .. rows.Select(r => new ProfitRankRowDto(
-                r.ProductId,
-                // Code first: it is what a jeweler reads a shelf by, and two pieces may share a name.
-                string.IsNullOrWhiteSpace(r.ProductName)
-                    ? r.ProductCode ?? string.Empty
-                    : $"{r.ProductCode} · {r.ProductName}",
-                r.SaleCount,
-                r.Profit
-            )),
-        ];
     }
 
     /// <remarks>
@@ -275,66 +171,43 @@ internal sealed class GetProfitReportQueryHandler(
         CancellationToken cancellationToken
     )
     {
-        var rows = await documents
-            .GroupBy(d => new { d.SellerId, d.SellerFullName })
+        var sums = await documents
+            .SelectMany(
+                d => d.Profits,
+                (d, p) =>
+                    new
+                    {
+                        d.SellerId,
+                        d.SellerFullName,
+                        p.Unit,
+                        p.Amount,
+                    }
+            )
+            .GroupBy(r => new
+            {
+                r.SellerId,
+                r.SellerFullName,
+                r.Unit,
+            })
             .Select(g => new
             {
                 g.Key.SellerId,
                 g.Key.SellerFullName,
-                SaleCount = g.Count(),
-                Profit = g.Sum(d => d.ItemProfitPureGold + d.TenderProfitPureGold),
+                g.Key.Unit,
+                Amount = g.Sum(r => r.Amount),
+                Count = g.Count(),
             })
             .ToListAsync(cancellationToken);
 
         return
         [
-            .. rows.Select(r => new ProfitRankRowDto(r.SellerId, r.SellerFullName, r.SaleCount, r.Profit))
-                .OrderByDescending(r => r.Profit),
-        ];
-    }
-
-    /// <remarks>
-    /// <para>Grouped on the four ledger columns rather than on <c>AssetKey</c>, so the client gets the
-    /// same shape it names every other valuable by.</para>
-    ///
-    /// <para><b>Only lines that took a position are counted.</b> Money in the fiş's own currency
-    /// settles it at face and earns nothing by design — that is the shop owner's <c>NG = 0,0000</c> —
-    /// and a list padded with rows of nought would bury the hurda that is the question being asked.</para>
-    /// </remarks>
-    private static async Task<IReadOnlyList<ProfitTenderRowDto>> ByTenderAsync(
-        IQueryable<SaleDocument> documents,
-        CancellationToken cancellationToken
-    )
-    {
-        var rows = await documents
-            .SelectMany(d => d.Tenders)
-            .Where(t => t.ProfitPureGoldGrams != null && t.ProfitPureGoldGrams != 0m)
-            .GroupBy(t => new
-            {
-                t.Kind,
-                t.Currency,
-                t.Purity,
-                t.GoldCoinId,
-            })
-            .Select(g => new
-            {
-                g.Key.Kind,
-                g.Key.Currency,
-                g.Key.Purity,
-                g.Key.GoldCoinId,
-                TenderCount = g.Count(),
-                Profit = g.Sum(t => t.ProfitPureGoldGrams ?? 0m),
-            })
-            .ToListAsync(cancellationToken);
-
-        return
-        [
-            .. rows.Select(r => new ProfitTenderRowDto(
-                    ValuableRefDto.From(ValuableRef.From(r.Kind, r.Currency, r.Purity, r.GoldCoinId)),
-                    r.TenderCount,
-                    r.Profit
-                ))
-                .OrderByDescending(r => r.Profit),
+            .. sums.GroupBy(s => (s.SellerId, s.SellerFullName))
+                .OrderBy(g => g.Key.SellerId)
+                .Select(g => new ProfitRankRowDto(
+                    g.Key.SellerId,
+                    g.Key.SellerFullName,
+                    Rows(g.Select(s => (s.Unit, s.Amount, s.Count)))
+                )),
         ];
     }
 
@@ -347,20 +220,41 @@ internal sealed class GetProfitReportQueryHandler(
         CancellationToken cancellationToken
     )
     {
-        var rows = await documents
-            .GroupBy(d => d.StoreId)
+        var sums = await documents
+            .SelectMany(
+                d => d.Profits,
+                (d, p) =>
+                    new
+                    {
+                        d.StoreId,
+                        p.Unit,
+                        p.Amount,
+                    }
+            )
+            .GroupBy(r => new { r.StoreId, r.Unit })
             .Select(g => new
             {
-                StoreId = g.Key,
-                SaleCount = g.Count(),
-                Profit = g.Sum(d => d.ItemProfitPureGold + d.TenderProfitPureGold),
+                g.Key.StoreId,
+                g.Key.Unit,
+                Amount = g.Sum(r => r.Amount),
+                Count = g.Count(),
             })
             .ToListAsync(cancellationToken);
 
         return
         [
-            .. rows.Select(r => new ProfitRankRowDto(r.StoreId, string.Empty, r.SaleCount, r.Profit))
-                .OrderByDescending(r => r.Profit),
+            .. sums.GroupBy(s => s.StoreId)
+                .OrderBy(g => g.Key)
+                .Select(g => new ProfitRankRowDto(
+                    g.Key,
+                    string.Empty,
+                    Rows(g.Select(s => (s.Unit, s.Amount, s.Count)))
+                )),
         ];
     }
+
+    /// <summary>One slice's per-unit sums, in a fixed unit order so a screen never reshuffles them.</summary>
+    private static IReadOnlyList<ProfitUnitTotalDto> Rows(
+        IEnumerable<(SettlementUnit Unit, decimal Amount, int Count)> sums
+    ) => [.. sums.OrderBy(s => s.Unit).Select(s => new ProfitUnitTotalDto(s.Unit, s.Amount, s.Count))];
 }

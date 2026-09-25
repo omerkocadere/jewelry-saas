@@ -8,7 +8,7 @@ import { suppressErrors } from '@core/interceptors';
 import { ConfirmDialogHelper, ToastHelper } from '@core/ui';
 import { EmptyState, LoadError, PageHeader } from '@shared/ui';
 import { createBusyTracker } from '@shared/utils/busy-tracker';
-import { ButtonModule } from 'primeng/button';
+import { ButtonDirective } from 'primeng/button';
 import { MessageModule } from 'primeng/message';
 import { SkeletonModule } from 'primeng/skeleton';
 import { TagModule } from 'primeng/tag';
@@ -31,7 +31,7 @@ import { lastValueFrom } from 'rxjs';
   selector: 'app-ai-studio-directions',
   templateUrl: './ai-studio-directions.html',
   imports: [
-    ButtonModule,
+    ButtonDirective,
     EmptyState,
     FormsModule,
     LoadError,

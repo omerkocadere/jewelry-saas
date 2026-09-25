@@ -34,11 +34,10 @@ import { ProductDetail } from '@features/products/product-detail/product-detail'
 import { ProductLabelDialog } from '@features/products/product-list/product-label-dialog/product-label-dialog';
 import { TransferCreateDialog } from '@features/transfers/transfer-create-dialog/transfer-create-dialog';
 import { SIGNAL_FORM } from '@shared/forms';
-import { currencySymbol, FineGramPipe, GramPipe, SettlementPipe } from '@shared/money';
+import { currencySymbol, FinePipe, GramPipe, SettlementPipe } from '@shared/money';
 import {
   EmptyState,
   FilterPanel,
-  GuideDrawer,
   ImagePreview,
   InfiniteScrollFooter,
   injectTenantUsers,
@@ -55,19 +54,20 @@ import {
   getProductStateLabel,
   getProductStateOptions,
   getProductStateSeverity,
+  getProductStateStamp,
   getPurityFilterGroups,
   toKaratQueryValue,
 } from '@shared/utils/product-helpers';
-import { ButtonModule } from 'primeng/button';
-import { ButtonGroup } from 'primeng/buttongroup';
+import { ButtonDirective } from 'primeng/button';
 import { CardModule } from 'primeng/card';
+import { Checkbox } from 'primeng/checkbox';
 import { DatePickerModule } from 'primeng/datepicker';
 import { IconFieldModule } from 'primeng/iconfield';
 import { InputIconModule } from 'primeng/inputicon';
 import { InputNumberModule } from 'primeng/inputnumber';
 import { InputTextModule } from 'primeng/inputtext';
-import { MultiSelect } from 'primeng/multiselect';
 import { SelectModule } from 'primeng/select';
+import { SelectButton } from 'primeng/selectbutton';
 import { SkeletonModule } from 'primeng/skeleton';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
@@ -132,21 +132,20 @@ type ProductCriteria = Criteria<ReturnType<typeof defaultFilters>>;
 @Component({
   selector: 'app-products-list',
   imports: [
-    GuideDrawer,
     SettlementPipe,
     GramPipe,
-    FineGramPipe,
+    FinePipe,
     DatePipe,
     SIGNAL_FORM,
-    // Still needed outside the filter form: the column-visibility p-select binds `[ngModel]`.
+    // Still needed outside the filter form: the column picker and its toggle-all bind `[ngModel]`.
     FormsModule,
     RouterLink,
     TableModule,
-    ButtonModule,
-    ButtonGroup,
+    ButtonDirective,
+    SelectButton,
     TagModule,
     DatePickerModule,
-    MultiSelect,
+    Checkbox,
     SelectModule,
     InputTextModule,
     InputNumberModule,
@@ -290,6 +289,7 @@ export class ProductList {
     ...p,
     stateLabel: getProductStateLabel(this.t, p.state),
     stateSeverity: getProductStateSeverity(p.state),
+    stateStamp: getProductStateStamp(p.state),
     editLabel: `${this.t('common.edit')} ${p.code}`,
     deleteLabel: `${this.t('common.delete')} ${p.code}`,
   });
@@ -360,6 +360,12 @@ export class ProductList {
 
   // ── Layout helpers ────────────────────────────────────────────
   readonly viewMode = signal<'table' | 'grid'>('table');
+  // The label is never drawn — the item template shows the glyph — but SelectButton reads it for
+  // each option's accessible name, so an icon-only toggle still announces what it switches to.
+  protected readonly viewOptions = computed(() => [
+    { value: 'table', label: this.t('productList.viewTable'), icon: 'pi pi-list' },
+    { value: 'grid', label: this.t('productList.viewGrid'), icon: 'pi pi-th-large' },
+  ]);
 
   // Switches table/grid view. Grid uses a larger page size (24 vs 10) since it loads
   // via infinite-scroll accumulation rather than per-page paginator clicks — fewer,
@@ -461,6 +467,18 @@ export class ProductList {
   onColumnSelectionChange(keys: string[]): void {
     this.selectedColumnKeys.set(keys);
     this.storage.set(COLUMN_STORAGE_KEY, JSON.stringify(keys));
+  }
+
+  /** The picker's toggle-all, measured against what is offered — never against what was saved. */
+  protected readonly allColumnsShown = computed(
+    () => this.visibleColumnSet().size === this.columnOptions().length,
+  );
+  protected readonly someColumnsShown = computed(
+    () => this.visibleColumnSet().size > 0 && !this.allColumnsShown(),
+  );
+
+  protected showAllColumns(show: boolean): void {
+    this.onColumnSelectionChange(show ? this.columnOptions().map((c) => c.key) : []);
   }
 
   private loadColumnKeys(): string[] {

@@ -48,7 +48,9 @@ public static class ObservabilityExtensions
     /// streams) is demoted to <see cref="LogEventLevel.Debug"/> to keep the
     /// <see cref="LogEventLevel.Information"/> stream signal-rich; everything else stays Information.
     /// </summary>
+    /// <param name="httpContext">The completed request; its status code, path and response content type decide the level.</param>
     /// <param name="elapsedMs">Request duration in ms, supplied by Serilog — not used here.</param>
+    /// <param name="ex">The unhandled exception the request ended with, if any.</param>
     private static LogEventLevel ResolveRequestLogLevel(HttpContext httpContext, double elapsedMs, Exception? ex)
     {
         // Failures surface at Error regardless of route — a 5xx (including an unhealthy health probe)

@@ -25,7 +25,7 @@ import { injectT } from '@core/i18n';
 import { SessionStore } from '@core/state';
 import { FileDownloadHelper, ToastHelper } from '@core/ui';
 import { AppDialog } from '@shared/ui';
-import { ButtonModule } from 'primeng/button';
+import { ButtonDirective } from 'primeng/button';
 import { InputNumberModule } from 'primeng/inputnumber';
 import { MessageModule } from 'primeng/message';
 import { SelectModule } from 'primeng/select';
@@ -34,7 +34,7 @@ import { filter } from 'rxjs';
 @Component({
   selector: 'app-product-label-dialog',
   templateUrl: './product-label-dialog.html',
-  imports: [AppDialog, FormsModule, ButtonModule, SelectModule, InputNumberModule, MessageModule],
+  imports: [AppDialog, FormsModule, ButtonDirective, SelectModule, InputNumberModule, MessageModule],
 })
 export class ProductLabelDialog {
   /** Feeds p-inputnumber so number parsing follows the app locale, not the browser's. */

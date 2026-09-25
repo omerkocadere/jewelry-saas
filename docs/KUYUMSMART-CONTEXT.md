@@ -279,7 +279,9 @@ LinkedIn Sayfa Detayları:
 
 **Orta dönem:** POS/kasa (hızlı satış, taksitli POS, müşteriden alım ve **KARMA usulü** satış+alış tek belge, gün sonu kasa denkliği, yeni nesil ÖKC — aggregator bulut API'siyle) · gelişmiş müşteri CRM — segmentasyon, kampanya, hatırlatma _(temel müşteri kaydı ve satış geçmişi zaten canlıdır)_ · yerleşik e-ticaret — sepet/checkout, sipariş→satış→fatura, SEO ürün sayfaları _(gezilebilir online katalog zaten canlıdır)_ · taksitli/layaway · tedarikçi ve alım yönetimi · online ödeme (Iyzico/Stripe/PayTR) · kâr-zarar ve mağaza pozisyon raporu · ürün bazlı fiyat geçmişi grafiği · Google/Meta reklam pikseli · muhasebe entegrasyonu (Logo/Mikro/SAP, e-defter, mali müşavir).
 
-**Değerlendiriliyor (uzun vade, taahhüt yok):** MASAK/AML + KYC + banka entegrasyonu — Türkiye'ye özgü regüle alanlar. Uygulama, erişim hakkı ve hukuki uyum gerektirir. Değerlendirme sırası: KYC → MASAK → banka.
+**MASAK ve KVKK uyumu:** kuyumcunun yasal yükümlülükleri ve uygulama tasarımı → [compliance/MASAK-KVKK.md](compliance/MASAK-KVKK.md).
+
+**Değerlendiriliyor (uzun vade, taahhüt yok):** banka entegrasyonu — regüle alan; erişim hakkı ve hukuki uyum gerektirir.
 
 ---
 

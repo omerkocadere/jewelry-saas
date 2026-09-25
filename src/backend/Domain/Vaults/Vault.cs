@@ -1,3 +1,4 @@
+using System.Linq.Expressions;
 using KuyumSmart.Domain.Stores;
 using KuyumSmart.Domain.Valuables;
 
@@ -11,20 +12,21 @@ namespace KuyumSmart.Domain.Vaults;
 /// here. That split is what keeps the existing transfer and inventory flows untouched: a shop can run
 /// seven drawers inside one store without any of them becoming a location a product can be in.</para>
 ///
-/// <para><b>Who may use a drawer is a row, not a claim.</b> A user belongs to one store at most and
-/// the <c>store_id</c> claim carries that single value — but two or three sellers share one drawer and
-/// one seller may work several, so the relationship is many-to-many and cannot ride in the token.
-/// <see cref="VaultUser"/> is the only answer, and every handler that touches a drawer has to ask it.
-/// The tenant filter does not narrow to a store, and narrows to a drawer even less.</para>
+/// <para><b>Who may use a drawer is a row, with one exception the store itself owns.</b> A user
+/// belongs to one store at most and the <c>store_id</c> claim carries that single value — but two or
+/// three sellers share one drawer and one seller may work several, so the relationship is many-to-many
+/// and cannot ride in the token. <see cref="VaultUser"/> answers it. The exception is the store's own
+/// kasa (<see cref="IsStoreDefault"/>), which everyone standing in that store works. Both halves are
+/// <see cref="WorkedBy"/>, and every handler that touches a drawer has to ask it: the tenant filter
+/// does not narrow to a store, and narrows to a drawer even less.</para>
 ///
 /// <para><b>A bank account is one of these rather than a lookup beside them.</b> It was a lookup —
 /// a name a card tender pointed at, with no balance and no movements — on the reasoning that the shop
-/// already has its balance at the bank and a second copy would drift. What that left out is that the
-/// shop's money has one cost in fine gold wherever it sits: half a jeweler's turnover arrives by card,
-/// and while it reached no movement, half the shop's lira sat outside the model that prices every
-/// payout. Bringing it in needed no new arithmetic, because <c>VaultAssetPosition</c> never asked which
-/// drawer a valuable was in. The drift the old note feared is real and is answered the way a drawer
-/// answers it: by counting — <c>VaultCount</c> against a statement.</para>
+/// already has its balance at the bank and a second copy would drift. What that left out is that half
+/// a jeweler's turnover arrives by card: while it reached no movement, half the shop's lira existed as
+/// fiş rows and nowhere else, and no screen could say what the shop holds. As a vault an account has
+/// a balance, a history and a has value like any drawer. The drift the old note feared is real and is
+/// answered the way a drawer answers it: by counting — <c>VaultCount</c> against a statement.</para>
 ///
 /// <para><b>The invariants are here, not in the handlers.</b> A drawer has a store and a bank account
 /// has none; a bank account has a currency and holds only that money. Three writers set these fields
@@ -78,6 +80,24 @@ public class Vault : FullAuditableEntity<int>, ITenantEntity
     /// </summary>
     public bool IsActive { get; set; } = true;
 
+    /// <summary>
+    /// Whether this is its store's own kasa: the drawer every seller in the store works, and the one
+    /// money lands in unless somebody names another.
+    /// </summary>
+    /// <remarks>
+    /// <para><b>Why a store has one at all.</b> Money handed over the counter has to land somewhere the
+    /// drawer count can find it. While a collection could name no drawer, a customer's ₺100.000 settled
+    /// their debt and reached no till — the count came out ₺100.000 over and nothing on any screen said
+    /// why. A kasa that exists from the moment the store does, that every seller in it can post to and
+    /// that every picker starts on, is what lets "a drawer is required" cost the counter nothing.</para>
+    ///
+    /// <para><b>Set once, by <see cref="OpenStoreDefault"/>, and never moved.</b> One per store is held
+    /// by a unique index; a kasa carried to another branch would leave its own store without one and
+    /// give the other two. It can still be closed — a closed kasa is simply not offered, and nothing
+    /// then starts on it.</para>
+    /// </remarks>
+    public bool IsStoreDefault { get; private set; }
+
     public virtual ICollection<VaultUser> AssignedUsers { get; set; } = [];
 
     public virtual ICollection<VaultBalance> Balances { get; set; } = [];
@@ -100,15 +120,38 @@ public class Vault : FullAuditableEntity<int>, ITenantEntity
         };
     }
 
+    /// <summary>Opens the kasa a store starts with — see <see cref="IsStoreDefault"/>.</summary>
+    /// <remarks>
+    /// Takes the store rather than its id: the kasa is opened in the same unit of work as the store,
+    /// before the store has an id, and the navigation is what lets one save write both. A store that
+    /// already has one is named by it as well, so the kasa knows where it stands before it is saved.
+    /// The tenant is the store's own — set by hand when a tenant is being provisioned, and left for the
+    /// tenant interceptor to fill otherwise, exactly as it is for the store.
+    /// </remarks>
+    public static Vault OpenStoreDefault(Store store, string name)
+    {
+        ArgumentNullException.ThrowIfNull(store);
+
+        return new Vault
+        {
+            Kind = VaultKind.Drawer,
+            Name = name,
+            Store = store,
+            StoreId = store.Id > 0 ? store.Id : null,
+            TenantId = store.TenantId,
+            IsStoreDefault = true,
+        };
+    }
+
     /// <summary>
     /// Opens an account at a bank — somewhere a card settles and a havale lands.
     /// </summary>
     /// <exception cref="ArgumentException">
-    /// <paramref name="currency"/> is a metal, or a money nothing can price in fine gold. Both would
-    /// make the account unable to take anything: an arrival that cannot be sealed is refused by
-    /// <c>VaultPosting</c>, and one that slipped through would make <c>CarryingUnitCost</c> answer
-    /// nothing for that valuable for good. Sterling is the case that exists — a debt may be carried in
-    /// it, and it cannot enter a holding.
+    /// <paramref name="currency"/> is a metal, or a money nothing can give a has value. Both would make
+    /// the account unable to take anything: every door money comes in by refuses a money that cannot
+    /// be valued in has (<see cref="SettlementUnitExtensions.CanBeValuedInHas"/>), so the account could
+    /// never hold its own currency. Sterling is the case that exists — a debt may be carried in it, and
+    /// it cannot enter a holding.
     /// </exception>
     public static Vault OpenBankAccount(
         string name,
@@ -120,10 +163,10 @@ public class Vault : FullAuditableEntity<int>, ITenantEntity
         if (!currency.IsCurrency())
             throw new ArgumentException($"{currency} is a metal, and a bank account holds money.", nameof(currency));
 
-        if (!currency.CanBeSealedInHas())
+        if (!currency.CanBeValuedInHas())
         {
             throw new ArgumentException(
-                $"Nothing can price {currency} in fine gold, so an account in it could never take a movement.",
+                $"Nothing can value {currency} in fine gold, so an account in it could never take a movement.",
                 nameof(currency)
             );
         }
@@ -139,15 +182,24 @@ public class Vault : FullAuditableEntity<int>, ITenantEntity
     }
 
     /// <summary>Moves a drawer to another store.</summary>
-    /// <exception cref="InvalidOperationException">This is a bank account, which stands in no store.</exception>
-    public void MoveTo(int storeId)
+    /// <returns>
+    /// <see cref="VaultErrors.NotADrawer"/> for a bank account, which stands in no store;
+    /// <see cref="VaultErrors.StoreDefaultStaysInItsStore"/> for a store's own kasa, which belongs to the
+    /// store it was opened with — moving it would leave that store with none for the counter to start on
+    /// and give the other two. Nothing changes on a refusal.
+    /// </returns>
+    public Result MoveTo(int storeId)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(storeId);
 
         if (Kind is not VaultKind.Drawer)
-            throw new InvalidOperationException("A bank account stands in no store and cannot be moved to one.");
+            return Result.Failure(VaultErrors.NotADrawer);
+
+        if (IsStoreDefault && storeId != StoreId)
+            return Result.Failure(VaultErrors.StoreDefaultStaysInItsStore);
 
         StoreId = storeId;
+        return Result.Success();
     }
 
     /// <summary>Corrects the account number.</summary>
@@ -172,10 +224,23 @@ public class Vault : FullAuditableEntity<int>, ITenantEntity
     public bool Holds(ValuableRef asset) =>
         Kind is VaultKind.Drawer || (asset.Kind is ValuableKind.Cash && asset.Currency == Currency);
 
-    /// <summary>True when <paramref name="userId"/> is assigned to this vault.</summary>
+    /// <summary>
+    /// Whether the user <paramref name="userId"/>, standing in <paramref name="storeId"/>, works a
+    /// vault: they are assigned to it, or it is their own store's kasa.
+    /// </summary>
     /// <remarks>
-    /// Requires <see cref="AssignedUsers"/> to have been loaded. Handlers that hold only an id ask the
-    /// database directly instead — this is for the paths that already have the vault in hand.
+    /// <para><b>An expression, because this is the rule and it is read in SQL.</b> Every read that
+    /// narrows vaults to a person — the Kasa screen, the pickers, who may receive a transfer, who may
+    /// post to a drawer — composes this one predicate into its query, so there is no second copy for
+    /// one of them to have forgotten the store's kasa in.</para>
+    ///
+    /// <para><b>Admins are not in it.</b> They reach every vault by a separate, wider rule that the
+    /// caller applies first; this is the answer for everybody else. A null user matches no assignment
+    /// and a null store matches no kasa, so an anonymous caller — or a SuperAdmin, who carries neither —
+    /// works nothing.</para>
     /// </remarks>
-    public bool IsAssignedTo(int? userId) => userId is { } id && AssignedUsers.Any(u => u.UserId == id);
+    public static Expression<Func<Vault, bool>> WorkedBy(int? userId, int? storeId) =>
+        v =>
+            v.AssignedUsers.Any(u => u.UserId == userId)
+            || (v.IsStoreDefault && storeId != null && v.StoreId == storeId);
 }

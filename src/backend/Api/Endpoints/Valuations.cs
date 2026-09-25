@@ -1,3 +1,5 @@
+using KuyumSmart.Application.Valuables.GetCounterRate;
+using KuyumSmart.Application.Valuables.GetPriceBoard;
 using KuyumSmart.Application.Valuables.ValueValuable;
 
 namespace KuyumSmart.Api.Endpoints;
@@ -21,10 +23,39 @@ public sealed class Valuations : IEndpointGroup
             .Produces<ValuationDto>(StatusCodes.Status200OK)
             // The rate feed is down and this valuable cannot be priced without it.
             .ProducesProblem(StatusCodes.Status503ServiceUnavailable);
+
+        groupBuilder
+            .MapGet(GetPriceBoard, "board")
+            .RequireAuthorization(SecurityExtensions.AnyTenantRolePolicy)
+            .Produces<IReadOnlyList<BoardPriceDto>>(StatusCodes.Status200OK);
+
+        groupBuilder
+            .MapGet(GetCounterRate, "counter-rate")
+            .RequireAuthorization(SecurityExtensions.AnyTenantRolePolicy)
+            .Produces<CounterRateDto>(StatusCodes.Status200OK);
     }
 
-    [EndpointSummary("Price one valuable at the counter's live rates")]
-    private static async Task<IResult> ValueValuable([AsParameters] ValueValuableQuery query, ISender sender)
+    /// <summary>Price one valuable at the counter's live rates</summary>
+    internal static async Task<IResult> ValueValuable([AsParameters] ValueValuableQuery query, ISender sender)
+    {
+        var result = await sender.Send(query);
+        return result.Match(Results.Ok, CustomResults.Problem);
+    }
+
+    /// <summary>Price one unit of every valuable the counter's tiles show</summary>
+    internal static async Task<IResult> GetPriceBoard([AsParameters] GetPriceBoardQuery query, ISender sender)
+    {
+        var result = await sender.Send(query);
+        return result.Match(Results.Ok, CustomResults.Problem);
+    }
+
+    /// <summary>Get the has gram rate a fiş rung up now would be sealed at</summary>
+    /// <remarks>
+    /// The shop's own has fiyatı for today when it has one, otherwise the feed's — the rate the completing handler
+    /// seals from. A null rate means neither can answer and the counter types one; the feed's last-known reading
+    /// comes with it as a suggestion.
+    /// </remarks>
+    internal static async Task<IResult> GetCounterRate([AsParameters] GetCounterRateQuery query, ISender sender)
     {
         var result = await sender.Send(query);
         return result.Match(Results.Ok, CustomResults.Problem);

@@ -48,12 +48,12 @@ internal static class ProductHandlerHelpers
     {
         product.PricingMode = request.PricingMode;
         product.ProfitMargin = request.ProfitMargin;
+        product.MetalType = RegisterOf(request);
 
         if (request.PricingMode == PricingMode.FixedCost)
         {
             product.FixedCostInfo = new FixedCostInfo(request.FixedCost!.Value, request.FixedCostCurrency!.Value);
             // GramBased fields are meaningless for fixed-cost products — always null them out.
-            product.MetalType = null;
             product.Purity = null;
             product.GrossWeight = null;
             product.NetWeight = null;
@@ -61,7 +61,6 @@ internal static class ProductHandlerHelpers
         }
         else // GramBased
         {
-            product.MetalType = request.MetalType;
             product.Purity = request.Purity;
             product.GrossWeight = request.GrossWeight!.Value;
             product.NetWeight = request.NetWeight!.Value;
@@ -70,6 +69,21 @@ internal static class ProductHandlerHelpers
             product.FixedCostInfo = null;
         }
     }
+
+    /// <summary>
+    /// The register (<see cref="Product.MetalType"/>) this form would leave on the card — <c>null</c>
+    /// for a fixed-cost piece, which is made of no register at all.
+    /// </summary>
+    /// <remarks>
+    /// Named rather than spelled out inside <see cref="ApplyPricingMode"/> because
+    /// <c>SoldPieceValuationLock</c> has to compare what a save <i>would</i> write against what the
+    /// sale sealed, and the form happily carries a stale <c>MetalType</c> under
+    /// <see cref="PricingMode.FixedCost"/> — the mode picker leaves the metal dropdown's value behind.
+    /// Read off the request there and the lock would refuse a fixed-cost piece for a change
+    /// <see cref="ApplyPricingMode"/> was about to discard.
+    /// </remarks>
+    internal static MetalType? RegisterOf(IProductFormCommand request) =>
+        request.PricingMode == PricingMode.FixedCost ? null : request.MetalType;
 
     /// <summary>
     /// Atomically increments (or creates) the sequence counter for a tenant + category pair and

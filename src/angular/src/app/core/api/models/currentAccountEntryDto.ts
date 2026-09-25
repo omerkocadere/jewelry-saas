@@ -21,4 +21,8 @@ export interface CurrentAccountEntryDto {
   /** @nullable */
   description: string | null;
   actorFullName: string;
+  /** @nullable */
+  vaultId: number | null;
+  /** @nullable */
+  vaultName: string | null;
 }

@@ -3,8 +3,9 @@ using KuyumSmart.Domain.Products;
 namespace KuyumSmart.Domain.Valuables;
 
 /// <summary>
-/// Resolves the rates <see cref="ValuationMath"/> needs from a tenant's configuration, and says what
-/// happens when the tenant has not configured any.
+/// Resolves what a tenant's configuration means — the rates <see cref="ValuationMath"/> prices
+/// against, and the hasa dönüşüm çarpanı every valuable is counted at — and says what happens when the
+/// tenant has configured neither.
 /// </summary>
 /// <remarks>
 /// <b>The fallback is the hallmark itself.</b> A shop that has not set its rates must still be able
@@ -14,6 +15,58 @@ namespace KuyumSmart.Domain.Valuables;
 /// </remarks>
 public static class ValuationRates
 {
+    /// <summary>
+    /// The shop's hasa dönüşüm çarpanı for every countable valuable — the table
+    /// <see cref="ValuationBoard.FineConversions"/> is built from.
+    /// </summary>
+    /// <param name="scrap">The tenant's scrap rows by hallmark. A hallmark with no row is absent.</param>
+    /// <param name="bars">The tenant's bullion rows by hallmark. A hallmark with no row is absent.</param>
+    /// <param name="coins">The whole minted-coin catalog, by id.</param>
+    /// <param name="coinRates">The tenant's coin rows by coin id. A coin with no row is absent.</param>
+    /// <remarks>
+    /// <para><b>The one place every fallback is spent.</b> Three families, three sources for the
+    /// multiplier, one answer per valuable: an unset hallmark counts at the hallmark, an unset coin at
+    /// the catalog convention. Resolved here rather than at the board's accessor so the arithmetic that
+    /// reads the board decides nothing, and so "what does an unconfigured shop count this at" is
+    /// answered once instead of once per family.</para>
+    ///
+    /// <para><b>Every hallmark the market trades, whether or not the shop has a row.</b> The closed
+    /// sets are walked rather than the tenant's rows, which is what lets the board answer for a
+    /// hallmark the shop has never touched — and what makes an absent key mean "nothing can speak for
+    /// this valuable" rather than "the shop has not got round to it".</para>
+    ///
+    /// <para><b>Scrap and bullion at one hallmark are two different valuables.</b> 22K hurda and a 22K
+    /// bar have their own rows and their own keys: the scrap is bought under its mark for refining, the
+    /// bar is certified and carries a premium, and one figure for both was the reason the bar had none
+    /// of its own.</para>
+    ///
+    /// <para><b>Cash is not here.</b> A banknote's has is a price, not a çarpan — see
+    /// <see cref="ValuationBoard.FineConversions"/>.</para>
+    /// </remarks>
+    public static IReadOnlyDictionary<ValuableRef, decimal> FineConversions(
+        IReadOnlyDictionary<Karat, TenantScrapRate> scrap,
+        IReadOnlyDictionary<Karat, TenantBarRate> bars,
+        IReadOnlyDictionary<int, GoldCoin> coins,
+        IReadOnlyDictionary<int, TenantCoinRate> coinRates
+    )
+    {
+        var conversions = new Dictionary<ValuableRef, decimal>();
+
+        foreach (var purity in KaratFineness.GoldKarats)
+            conversions[ValuableRef.ScrapGold(purity)] = ScrapPureFineness(purity, scrap.GetValueOrDefault(purity));
+
+        foreach (var purity in KaratFineness.GoldBarKarats)
+            conversions[ValuableRef.GoldBar(purity)] = BarPureFineness(purity, bars.GetValueOrDefault(purity));
+
+        foreach (var purity in KaratFineness.SilverBarKarats)
+            conversions[ValuableRef.SilverBar(purity)] = BarPureFineness(purity, bars.GetValueOrDefault(purity));
+
+        foreach (var (id, coin) in coins)
+            conversions[ValuableRef.Coin(id)] = CoinPureGoldGrams(coin, coinRates.GetValueOrDefault(id));
+
+        return conversions;
+    }
+
     /// <summary>
     /// Fineness to price against for <paramref name="purity"/> on the given
     /// <paramref name="side"/>, falling back to the hallmark when <paramref name="rate"/> is
@@ -31,11 +84,8 @@ public static class ValuationRates
     /// Fineness to price <paramref name="asset"/>'s scrap against.
     /// </summary>
     /// <remarks>
-    /// <para>Scrap only. Bullion used to arrive here too and was special-cased back out again — a
-    /// stamped bar is assayed, so it carries no milyem spread — but a bar no longer reaches this at
-    /// all: it is priced off the market's own quote for a bar, in
-    /// <c>ValuationService.ValueBullionAsync</c>. The branch that used to sit here would now be a
-    /// second, unreachable statement of that rule, which is worse than none.</para>
+    /// Scrap only. A bar has its own row and its own rule — <see cref="BarPayableFineness"/> — because
+    /// the same hallmark is a different valuable in the two shapes.
     /// </remarks>
     /// <exception cref="InvalidOperationException">
     /// <paramref name="asset"/> carries no purity — it is cash or a coin, neither of which is priced
@@ -50,36 +100,116 @@ public static class ValuationRates
     }
 
     /// <summary>
-    /// How far outside the market quote the shop trades this coin on the given
-    /// <paramref name="side"/>, or zero when the tenant has set nothing.
+    /// Has grams one piece of <paramref name="coin"/> counts for — the tenant's own figure, or the
+    /// catalog convention when it has set none.
     /// </summary>
     /// <remarks>
-    /// Zero means the shop prices at exactly what the market quotes — a working default, not a broken
-    /// one, and the same reasoning as the hallmark fallback above: never a margin the shop did not
-    /// agree to, and never accidentally at a loss.
+    /// The coin's counterpart to <see cref="PayableFineness"/>'s hallmark fallback, and the same
+    /// reasoning: a shop that has configured nothing trades at exactly what the market says a çeyrek
+    /// is, which earns it nothing and costs it nothing.
     /// </remarks>
-    public static decimal MarginPercent(TenantCoinMargin? margin, ValuationSide side) =>
-        (margin, side) switch
+    public static decimal CoinPureGoldGrams(GoldCoin coin, TenantCoinRate? rate) =>
+        rate?.PureGoldGrams ?? coin.PureGoldGrams;
+
+    /// <summary>
+    /// Has grams one piece of <paramref name="coin"/> is priced against on the given
+    /// <paramref name="side"/> — multiplied by the has altın gram rate, this is the piece's price.
+    /// </summary>
+    public static decimal CoinPayablePureGoldGrams(GoldCoin coin, TenantCoinRate? rate, ValuationSide side) =>
+        (rate, side) switch
         {
-            (null, _) => 0m,
-            (_, ValuationSide.Buy) => margin.BuyMarginPercent,
-            _ => margin.SellMarginPercent,
+            (null, _) => coin.PureGoldGrams,
+            (_, ValuationSide.Buy) => rate.BuyPureGoldGrams,
+            _ => rate.SellPureGoldGrams,
         };
 
     /// <summary>
-    /// The scrap rates a tenant starts with: every purity present, both sides at the hallmark, no
-    /// margin baked in and ready to edit.
+    /// Has grams a gram of scrap at <paramref name="purity"/> counts for — the shop's has milyemi, or
+    /// the hallmark when it has set none.
     /// </summary>
     /// <remarks>
-    /// Every purity rather than only the gold ones — a shop that buys silver scrap should not have
-    /// to discover a missing row to find out it cannot.
+    /// The scrap arm of the hallmark fallback, and the reason it is a fallback rather than a default:
+    /// paid, charged and counted all coincide at the hallmark, so an unconfigured shop's purchase earns
+    /// exactly nothing instead of a margin the jeweler never chose.
+    /// </remarks>
+    public static decimal ScrapPureFineness(Karat purity, TenantScrapRate? rate) =>
+        rate?.PureFineness ?? purity.GetFineness();
+
+    /// <summary>
+    /// Fineness to price a gram of bar at <paramref name="purity"/> against on the given
+    /// <paramref name="side"/> — multiplied by the live has rate of its metal, this is the bar's price —
+    /// falling back to the hallmark when <paramref name="rate"/> is <c>null</c>.
+    /// </summary>
+    public static decimal BarPayableFineness(Karat purity, TenantBarRate? rate, ValuationSide side) =>
+        (rate, side) switch
+        {
+            (null, _) => purity.GetFineness(),
+            (_, ValuationSide.Buy) => rate.BuyFineness,
+            _ => rate.SellFineness,
+        };
+
+    /// <summary>
+    /// Has grams a gram of bullion at <paramref name="purity"/> counts for — the shop's çarpan, or the
+    /// hallmark when it has set none.
+    /// </summary>
+    /// <remarks>
+    /// <b>Its own rule rather than <see cref="ScrapPureFineness"/>'s, because a bar is not scrap.</b>
+    /// The same hallmark means a different thing in the two shapes: hurda at 22K is bought under its
+    /// mark to be refined, while a certified 22K bar is resaleable as it stands and trades above its
+    /// metal content. Sharing one figure is what left the bar counting at its hallmark for want of
+    /// anywhere to say otherwise.
+    /// </remarks>
+    public static decimal BarPureFineness(Karat purity, TenantBarRate? rate) =>
+        rate?.PureFineness ?? purity.GetFineness();
+
+    /// <summary>
+    /// The bullion rows a tenant starts with: every hallmark a bar is held at, all three figures at the
+    /// hallmark, no margin baked in and ready to edit.
+    /// </summary>
+    /// <remarks>
+    /// <para>Gold's three and silver's one (<see cref="KaratFineness.GoldBarKarats"/>,
+    /// <see cref="KaratFineness.SilverBarKarats"/>) — the same closed set <see cref="ValuableRef.IsValid"/>
+    /// admits. A row for anything else would be a setting for an instrument the shop cannot hold.</para>
+    ///
+    /// <para>At the hallmark, for <see cref="DefaultScrapRates"/>'s reason: paid, charged and counted all
+    /// coincide, so a shop that has set nothing trades a bar at exactly what it is made of.</para>
+    /// </remarks>
+    public static IEnumerable<TenantBarRate> DefaultBarRates() =>
+        KaratFineness
+            .GoldBarKarats.Concat(KaratFineness.SilverBarKarats)
+            .Order()
+            .Select(purity => new TenantBarRate
+            {
+                Purity = purity,
+                BuyFineness = purity.GetFineness(),
+                SellFineness = purity.GetFineness(),
+                PureFineness = purity.GetFineness(),
+            });
+
+    /// <summary>
+    /// The scrap rates a tenant starts with: every gold karat present, all three figures at the
+    /// hallmark, no margin baked in and ready to edit.
+    /// </summary>
+    /// <remarks>
+    /// <para><b>Gold karats only, because scrap is only gold.</b> A silver purity has no scrap to
+    /// price — the one silver a drawer holds is a bar, which has rows of its own — so a silver
+    /// row here would be a setting that changes nothing.</para>
+    ///
+    /// <para><b>The has milyem starts at the hallmark too</b>, which is what makes an unconfigured
+    /// shop's purchase earn exactly nothing: paid, charged and counted all coincide, so the has
+    /// difference a fiş reports is zero rather than a figure the jeweler never chose.</para>
+    ///
+    /// <para>Every gold karat rather than the common ones: a shop that takes 8K in should not have to
+    /// discover a missing row to find out it can.</para>
     /// </remarks>
     public static IEnumerable<TenantScrapRate> DefaultScrapRates() =>
-        Enum.GetValues<Karat>()
+        KaratFineness
+            .GoldKarats.Order()
             .Select(purity => new TenantScrapRate
             {
                 Purity = purity,
                 BuyFineness = purity.GetFineness(),
                 SellFineness = purity.GetFineness(),
+                PureFineness = purity.GetFineness(),
             });
 }

@@ -1,12 +1,13 @@
 # Vault & Cash System
 
-**Last Updated**: September 11, 2026
+**Last Updated**: September 22, 2026
 
 The places a shop keeps value — the drawers a person opens, and the accounts a card settles into —
 and the immutable history that explains what is in them.
 
 > For `ValuableRef`, the coin catalog and the fineness arithmetic, see
-> [VALUABLES-AND-VALUATION.md](VALUABLES-AND-VALUATION.md).
+> [VALUABLES-AND-VALUATION.md](VALUABLES-AND-VALUATION.md). For what a fiş earned and how it is
+> computed, see [POS-SALES-SYSTEM.md](POS-SALES-SYSTEM.md) § What a fiş earned.
 
 ---
 
@@ -16,15 +17,14 @@ and the immutable history that explains what is in them.
 2. [Authorization is a row, not a claim](#authorization-is-a-row-not-a-claim)
 3. [The drawer's invariant](#the-drawers-invariant)
 4. [The Ledger](#the-ledger)
-5. [What the drawers cost](#what-the-drawers-cost)
+5. [Kasa Hareketleri pages by transaction](#kasa-hareketleri-pages-by-transaction)
 6. [What totals and what does not](#what-totals-and-what-does-not)
-7. [The running balance on the history](#the-running-balance-on-the-history)
-8. [Physical stock and cost are two screens](#physical-stock-and-cost-are-two-screens)
-9. [Moving value between drawers](#moving-value-between-drawers)
-10. [Counting a drawer](#counting-a-drawer)
-11. [Worked Example](#worked-example)
-12. [Things that will bite](#things-that-will-bite)
-13. [Where things live](#where-things-live)
+7. [Moving value between drawers](#moving-value-between-drawers)
+8. [Counting a drawer](#counting-a-drawer)
+9. [Worked Example](#worked-example)
+10. [Things that will bite](#things-that-will-bite)
+11. [Deploying this model](#deploying-this-model)
+12. [Where things live](#where-things-live)
 
 ---
 
@@ -38,13 +38,12 @@ weighed or tallied, and that have no barcode.
 `TransferRequest`. That split is what lets vaults exist at all without disturbing the transfer and
 inventory flows.
 
-**A bank account is a `Vault` of kind `Bank`, and that is not a stretch of the abstraction.**
-`VaultAssetPosition` is keyed by tenant and valuable with **no vault in its key** — quantity lives in
-a place, cost belongs to the shop — so a lira at Garanti and a lira in the çekmece were always the
-same `CASH:TRY` sharing one carrying cost. What was missing was the movement: card and havale money
-reached no ledger at all, so a shop taking half its turnover on card priced every payout against the
-average of the till alone. Bringing it in needed no new arithmetic; the seal, the never-negative
-balance, transfers and counts all applied unchanged.
+**A bank account is a `Vault` of kind `Bank`, and that is not a stretch of the abstraction.** A card or
+a havale settles into a vault like any drawer's cash: same seal-free ledger, same balance, same
+tenant-wide holding. What was missing before this model existed was the movement itself — card and
+havale money reached no ledger at all, so a shop taking half its turnover on card had no screen that
+could say what it held there. Bringing it in needed no new machinery: the never-negative balance,
+transfers and counts all apply unchanged.
 
 Two things differ and `Vault` enforces both itself: a drawer stands in a store and an account stands
 in none (`StoreId` is nullable, and the null is what keeps an account out of the same-store transfer
@@ -55,13 +54,22 @@ have no public setters, because three writers set them and the fourth would be t
 **Every read that returns a _set_ of vaults says which kinds it serves.** `.Drawers()`,
 `.BankAccounts()` or `.OfAnyKind()` (`Application/Vaults/Common/VaultKinds.cs`); the third filters
 nothing and exists to be written, so "I meant both" is a sentence somebody typed rather than what
-happens when they type nothing. The split used to be remembered at each call site and was forgotten at
-three, none of which failed loudly — a drawer-management screen listing accounts, a picker whose own
-docblock said "every open drawer", a rule applied in the browser. `VaultKindSeamTests` holds the rule
-now; naming one vault by id is exempt, and so is adding one.
+happens when they type nothing. `VaultKindSeamTests` holds the rule now; naming one vault by id is
+exempt, and so is adding one.
 
 The counter keeps the two words apart even though the model keeps one entity: **kasa** means çekmece
 everywhere in the UI, and the bank has its own menu group and its own `/bank` routes.
+
+**Every store has exactly one kasa of its own** (`Vault.IsStoreDefault`). It is opened in the same
+save as the store, by both doors that create one (`StoreKasa`), held to one per store by a filtered
+unique index, and never moved to another store — renamed or closed like any drawer, but a move is
+refused. Everyone standing in the store works it without an assignment (next section), and it is the
+drawer the till and the cari dialog start on (`defaultDrawerId`, frontend). That is what lets money
+always name a drawer at no cost to the counter. An admin who spans stores has no one kasa, so they
+start on the drawer they last picked on that device (`RememberedDrawer`) — and otherwise on nothing,
+never on a guess; the memory never outranks a kasa. A store is deleted only with every drawer in it empty and
+no transfer into or out of them pending (`Store.Delete.TransferPending` — a pending transfer's value is in
+neither drawer), and its drawers are soft-deleted with it — the FK's `Restrict` guards a hard delete, not this one.
 
 **A drawer and a current account are both "accounts", and forcing them into one abstraction leaks.**
 A `VaultBalance` is a physical count — you can open the drawer and check it. A
@@ -89,8 +97,11 @@ types `VaultMovementType` and `VaultSourceKind` already named; none reshaped the
 
 A user belongs to one store at most and the `store_id` claim carries that single value. But two or
 three sellers share one drawer and one seller works several — the relationship is many-to-many, so it
-**cannot ride in the token**, and no route guard or endpoint policy can answer it. Only `VaultUser`
-can, and only if a handler asks.
+**cannot ride in the token**, and no route guard or endpoint policy can answer it. `VaultUser` does,
+with one exception the store owns: its kasa, which everyone whose `store_id` is that store works.
+Both halves are one expression, `Vault.WorkedBy`, composed into SQL by every read that asks — the Kasa
+screen, the pickers' `CanWork`, who may receive a transfer, who is notified of one — so none of them
+restates the rule and none can forget the kasa.
 
 The failure is silent: a handler that forgets gives every seller in the tenant the run of every
 drawer, and the response looks exactly like a correct one. The tenant filter does not narrow to a
@@ -99,16 +110,20 @@ store and narrows to a drawer even less.
 `VaultAccess` is the **single writer** for that rule — `Accessible()` narrows a query, and
 `FindWritableAsync` loads a drawer for writing or says why not. An admin reaches every drawer in the
 tenant: they are who assigns the rest, and a manager locked out of a drawer cannot fix a miscount in
-it.
+it. `FindSettlementTargetAsync` is the one widening: money settling a cari debt may also name **any
+open bank account**, the way a card tender names one — nobody is assigned to Garanti, and naming where
+a havale landed reveals nothing of what is in it.
 
 The three refusals are deliberately distinct, and the middle one is the reason: not in the tenant is
 404; **in the tenant but not assigned is 403**, because the drawer is a real thing the staff name out
 loud and "no such vault" sends a seller looking for a bug instead of to their manager; closed is 409.
 
-`VaultAssignment.ApplyAsync` is the single writer for the other side of the same rule. It matches
-`TenantId` by hand — `ApplicationUser` is Identity's table and carries **no** global tenant filter, so
-without that check a well-formed id from another shop is accepted and that user gets a drawer they can
-read, write and empty. `null` means "leave assignments alone"; an empty list means "remove them all".
+`VaultAssignment.ApplyAsync` is the single writer for the other side of the same rule. It also matches
+`TenantId` by hand: `ApplicationUser` does carry the tenant filter, but that filter turns into a bypass
+whenever the session has no tenant, and a user from another shop handed a drawer can read, write and
+empty it. `null` means "leave assignments alone"; an empty list means "remove them all". Only a
+**newcomer** is checked: a row already on the drawer is kept as sent, so a leaver the form sends back
+stays until someone unticks them instead of refusing every save of that drawer.
 
 ---
 
@@ -138,9 +153,12 @@ Zero is allowed. An empty drawer is an ordinary drawer.
 the movement type rather than of the caller — a flipped sign does not fail, it produces a drawer
 balance that is a perfectly valid number and wrong.
 
-`VaultMovementTypeExtensions.NaturalSign()` fixes the direction of every type except
-`CountAdjustment`, which returns `null` and makes the caller say: one direction writes off metal that
-is physically there, the other invents metal that is not.
+`VaultMovementTypeExtensions.NaturalSign()` fixes the direction of every type except `Reversal`, which
+returns `null` and makes the caller say which way: undoing a tender puts metal back, undoing an item
+takes it out, and neither is the safe guess for an undo. `CountAdjustment` used to be the same kind of
+gap and is retired now — value 6 is deliberately unused, because a count no longer writes to the
+drawer at all (see *Counting a drawer*); the enum keeps the hole so every stored int keeps meaning
+what it meant.
 
 `IsRecordableByHand()` refuses everything a document produces. A tender typed straight onto a drawer
 would be value with nothing behind it and nothing to reverse when the document is cancelled. The
@@ -151,6 +169,14 @@ A document supplies **two** movement types, not one: whatever the customer hande
 buying scrap is scrap in and cash out — which is why there is no separate purchase type to keep in
 step.
 
+**A movement carries a quantity and nothing else — no price, no rate, no cost.** What a leg was worth
+lives on the fiş that produced it (`SaleDocument.Profits`); every other write into this ledger — a
+transfer, a deposit, a cari collection — earns nothing, so a quantity is the whole of what there is to
+say. `VaultPosting` (`Application/Vaults/Common/VaultPosting.cs`) is the drawer's single writer and
+values nothing: it finds or opens the transaction a movement belongs to, checks the drawer may hold
+the valuable (`Vault.Holds`), applies the movement to the balance, and queues both for the same
+`SaveChanges`.
+
 Movements are never edited or deleted; a mistake is corrected by recording the opposite movement.
 `ActorFullName` is snapshotted, never joined: the history has to keep reading after the seller leaves
 and their user row is soft-deleted.
@@ -160,138 +186,46 @@ the quantity the caller read is stale, and merging would invent metal.
 
 ---
 
-## Every movement is stamped in has
+## Kasa Hareketleri pages by transaction
 
-`VaultMovement` seals the has gram rate and two figures derived from it, at write time, because a rate
-cannot be recovered afterwards — the same reason `SaleDocument.CurrentAccountRate` exists.
+**A `VaultTransaction` is the header; a `VaultMovement` is a line.** A fiş that moves three valuables
+through one drawer is one block with one number, shown whole — not three loose movements a reader has
+to match up by hand. `Kasa Hareketleri` (`GetVaultTransactionsQuery`, `GET /api/Vaults/{vaultId}/transactions`)
+pages, filters and sorts by these headers and never by movement, so a page costs the same on a drawer
+open a day or a decade, and a fiş's legs are never split across a page boundary.
 
-**The two figures differ, and confusing them is the trap.** `PureGoldValue` is what was **paid**, and
-never the fine gold the metal carries — that is `PureMetal`'s answer, which `VaultHoldings` totals.
-`CostBasisPureGold` is what a position measures against: the shop's **own** valuation rather than the
-money that changed hands, because scrap taken under its milyem has already booked that discount as
-tender profit on the fiş, and carrying the paid figure would earn it a second time when the metal
-leaves. It is meaningful only on the way in — nothing acquires a cost by leaving.
+**One header per drawer and source.** `VaultPosting.EnsureTransactionAsync` finds the header a source
+already has on a drawer before it opens another — a fiş with three legs on one drawer writes one
+header, not three. A hand-typed entry always gets a transaction of its own, with a line per valuable it
+names — "3 çeyrek, 10 yarım, 2 tam" is one transaction — sharing one movement type, date and note, and
+landing all or nothing (`RecordVaultMovementCommand`).
+A transfer has a header at each end; a fiş has one on the drawer it was rung on **and** one in every
+bank account a tender of it settled into.
 
-**`VaultPosting` applies the seal, and asks whether the vault may hold the valuable at all**
-(`Vault.Holds`) — which is why it is an injected service rather than a static helper: it is the
-drawer's single writer, so a new posting path inherits both without anyone deciding to. Asked at the
-callers instead, the kind rule was written at two of the six. Callers name which of three seals they
-mean with `MovementBasis`; a bare nullable rate could not tell "look one up" from "the original had
-none", and the second silently became the first.
+**A fiş always has a header on its own register vault, even one that moved nothing there.** A fiş paid
+wholly by card writes no movement on the drawer it was rung on — the money lands in a bank vault
+instead — and that drawer still lists the fiş, with no legs against it. Every completed fiş has a
+transaction on its register vault for that reason, whatever it moved.
 
-**A reversal carries the original's seal, its absence included.** Today's rate would book an exchange
-gain on a transaction that, once cancelled, never took a position.
+**A fiş block is read from its document, whole**, never from movements — a fiş's profit is the
+difference of its own items, tenders and residual, not of the part that happened to touch this drawer.
+Everything else (a transfer, a cari entry, a hand-typed row) reads its own movements on this drawer.
+`SaleLegProjection.Of` and `MovementLegProjection.Of` build the two shapes; both produce the same
+`LegDto` list the fiş screen draws.
 
-Null when the movement has no `Amount` or no `ValuationCurrency`, and for any currency the feed carries
-no pair for — **on the way out only. Sterling therefore cannot arrive at all**, and is refused by the
-validator (`VaultErrors.CurrencyNotPriceable`) against the field the counter picked it in, rather than
-by the drawer as a 409 with nothing on screen to fix. **Nothing enters a drawer uncosted:** an arrival
-that cannot be sealed fails the command (`VaultErrors.ArrivalNotCosted`) rather than being written,
-because one such row makes `CarryingUnitCost` refuse for that valuable for good and nothing rewrites a
-sealed movement afterwards. A transfer is exempt because the replay skips it, and a carried seal is
-exempt because otherwise a fiş written before this rule could never be cancelled.
+**What a seller may not read is withheld by `EarningsConfidentiality`**, applied over the built DTO,
+never inline in the handler: the fiş's profit rows, whether they could be computed, the sealed gold
+and silver rates, and every leg's `FineValue` — because a fiş's profit is nothing but the difference of
+its legs' has values, so leaving those standing would leave the profit one subtraction away. A
+transaction that is not a fiş earns nothing and carries no profit to withhold. See
+[ROLES-AND-VISIBILITY.md](../auth/ROLES-AND-VISIBILITY.md).
 
-**A count is exempt too, and it is the one exemption that admits an uncosted arrival.** A surplus
-enters at the average the drawer already holds, so a shop holding none of that valuable has no average
-to enter it at. Demanding a figure refused the whole sheet over a line nothing could cost — a 409
-naming nothing on it — and the documented cure was unreachable in both directions:
-`ResetVaultCostBasis` will not name a cost for something the drawers do not hold, which is precisely
-the state the refused count was there to end. Entering it at zero is the door this whole model exists
-to close, since found metal would then book as pure profit the moment it left. So the count is written,
-the valuable is marked unsealed, the position screen says so, and an anchor is now reachable because
-the drawer holds something to cost.
-
-**All three copies of the transfer exemption are keyed on `SourceKind`, and they have to be the same
-spelling** — the guard above, `VaultPositionMath.Apply`'s skip, and `VaultMovementConfiguration`'s
-check constraint. (The count's exemption is a separate thing and narrower: it is written on the
-movement type, and only on `CostedWhenArriving`. A count still carries a value — `Adjust` writes a
-zero, because it sold to nobody — so `ValuedWhenPriced` asks nothing of it.)
-A transfer has three legs and only two are called `TransferIn`/`TransferOut`: a refused or cancelled
-one returns to the source as a `Reversal` — crediting the source with *receiving* value it had itself
-sent would double the day's incoming metal — and that leg carries no `Amount`. Exempting by movement
-type therefore missed it, and a transfer containing a coin or scrap could not be cancelled at all:
-`ArrivalNotCosted`, on the cancel button, with nothing on screen to fix. Cash escaped only by accident,
-through the self-pricing in `VaultMovement.Create`. What makes a transfer neutral is that it is a
-transfer.
-
-**One reader decides what rate a write is sealed at** — `PureGoldRates`, scoped to the request, so a
-fiş and the drawer movements it writes cannot carry different figures. The feed outranks everything
-while it can answer inside its freshness window; a rate a person typed is used only in its silence and
-is stamped `PureGoldRateSource.Entered`, because a hand-entered figure that reads like the feed's is a
-profit column nobody can audit. **A rate outside the window may be shown and never priced:**
-`GetLastKnownMetalGramRateAsync` exists for the screen to offer a suggestion with its age, and no write
-path may read it.
-
-**A typed rate is bounded, because nothing downstream can check it.** `TypedPureGoldRateRule` applies
-one rule at all three doors that accept one — the fiş, a hand-posted movement, a cari entry — and
-`PureGoldRateBounds` is the band: above zero, under `ValidationLimits.MaxTypedAmount`, and within a
-factor of four of the last known rate for that currency. Deliberately absurd rather than tight: a real
-rate can move and the counter is who judges a surprising figure, so what is refused is only what no
-rate could be. `1` typed for `7.000` on a ₺60.000 fiş settled in has posted a sixty-thousand-gram debt
-to a cari, and every figure downstream added up. The validator measures against the same last-known
-number the counter is shown under the field, so the client's ±10% notice and this refusal cannot
-disagree about what "far" means.
-
----
-
-## What the drawers cost
-
-`VaultAssetPosition` holds what each valuable is held at, per tenant, on a weighted average.
-`VaultPosting` advances it as it writes each movement — the drawer's cost has a live row the way its
-quantity always did — and `VaultPositionMath.Replay` is the fold of the same `Apply` step, used to
-rebuild or verify a row rather than to answer a read. `VaultCostBasis` is the separate thing: what a
-human declared, append-only.
-
-It is a running total like the quantity beside it, so it carries a `RowVersion` for the same reason
-`VaultBalance` does — and needs it more. A drawer that loses a race reports a quantity a jeweler can
-walk over and count; a cost that loses one is wrong in grams nobody can weigh, and every payout
-measured against it books the wrong kâr until somebody replays the ledger. The cost reset is the
-writer that makes this concrete: it declares a basis from a snapshot it read a moment earlier, and a
-fiş completing in between would be overwritten by it. Like every other writer here it answers with
-409 `Vault.Conflict.BalanceChanged` rather than merging.
-
-Six rules decide every figure:
-
-- **Per tenant, never per drawer.** Carrying metal from the depo to the çekmece is not trade, so
-  `TransferIn`/`TransferOut` leave the replay and the basis is held across every drawer. Per drawer,
-  the receiving side "buys" at today's rate while the sending side "sells". Quantity lives in a drawer;
-  cost belongs to the shop.
-- **A reversal puts back exactly what was relieved**, carried on its seal. An outgoing movement records
-  what the average gave up (`CostBasisPureGold`) and what it therefore earned; the reversal restores
-  both, negated. Without that record a cancellation balanced the drawer while the average drifted, once
-  per voided fiş — which is why cancelled documents used to be dropped from the replay whole.
-- **Only an arrival can leave a position incomplete.** Metal going out is relieved at an average
-  already in has, so a payout written during a feed outage still knows what it took — only its own
-  profit goes unanswered. Counting it as unsealed instead left every later sale of that valuable
-  uncosted over a figure the drawer had all along.
-- **The first anchor books nothing.** Declaring what the shop already holds is an opening balance;
-  every later one books the difference as realised, signed. Absorbing it instead would let a good month
-  be erased by typing a bigger number, and nothing downstream would disagree.
-- **A count is not a trade.** It changes how many there are, never what one cost, so a surplus enters
-  at the drawer's own average and a shortage leaves at it — neither needs a rate, both halves being in
-  has already. A surplus entering at nothing would book found metal as profit and let a shop
-  manufacture a good month by recording badly; a shortage fetches nothing, so it books the loss. Where
-  the average is itself unknown the surplus is **refused** rather than entered uncosted, and the only
-  cure is `ResetVaultCostBasis` — a jeweler telling the drawer what it holds.
-- **Metal in transit still counts as held, and the writer asks it as well as the screen.** A pending
-  transfer is in no drawer's contents by design, but the shop owns it; leaving it out contradicts the
-  first rule, and because the replay skips both transfer legs the position disagrees with the drawers
-  for as long as somebody is walking between two counters. The screen reports that as unreconciled;
-  the writer refuses outright — no fiş line of that valuable books profit, and a count surplus cannot
-  be closed. `VaultLedgerReads.HeldAsync` is the one read both go through.
-
-An anchor is append-only — superseding one is how a period closes, and the history is the only thing
-that explains where a period's profit went. **Declaring one moves the live position to it**, unsealed
-count included — the repair the position screen offers a jeweler looking at a dash. The position is
-reconciled against the drawers' own balances and reports the disagreement rather than a figure nobody
-can check; `VaultPositionSeeder` is for a tenant that has no rows at all, not the route by which a
-declaration takes effect.
-
-**What the shop earned is not on the position.** A movement carries its own
-`RealizedProfitPureGold` — what the drawer gave up less what it got, read in the direction of travel —
-so a gain can be summed in SQL, attributed to a fiş, and read on the row a jeweler is looking at. An
-accumulator on the position would be a second answer to a question the ledger already answers, and the
-screen showing it was the second "kâr" a jeweler could not reconcile with the day's.
+**"Hareket No"** (`TransactionNumber.For`): a fiş's own `DocumentNo` — the number on the paper in the
+customer's hand; everything else a fixed letter plus an id it already has — `T` transfer, `S` count,
+`C` cari entry, each by its source's id, so a transfer reads the same at both ends; `M` a hand-typed
+movement, by its own transaction's id. The switch is exhaustive over every `VaultSourceKind` on
+purpose, count included, even though a count no longer writes a movement and so never actually
+produces a row here — the numbering must not throw over a kind nobody expected to see.
 
 ---
 
@@ -309,70 +243,37 @@ point:
   weight. A wrong number under the headline figure is worse than a missing one.
 
 **Fine grams are recomputed on every read, never stored per movement.** A stored copy would be a
-second answer to the same question, free to drift; recomputing means a corrected coin weight fixes
-every drawer at once instead of only the rows written after it. The **price** is the opposite — it was
-negotiated, nothing can re-derive it, so `UnitPrice` / `Amount` / `ValuationCurrency` are snapshotted
-on the movement.
+second answer to the same question, free to drift; recomputing means a corrected coin weight or a
+corrected çarpan fixes every drawer at once instead of only the rows written after it.
 
----
+The Kasa screen (`GetVaultSummaryQuery`, menu **Kasa**) reads every drawer this way: has altın total
+first, a separate has gümüş total when the drawer holds silver, cash floating with today's rate — which
+is the shop's own has fiyatı where it has set one, and the card says so beside the figure, because a
+quote is as old as its stamp while a shop's decision stays in force until somebody changes it — and
+`IsTotalPureGoldComplete` / `IsTotalPureSilverComplete` false whenever a holding **of that
+register** has no rate to be valued at — "kur yok" rather than a short figure presented as the whole
+drawer. Per register, because an unvalued sterling note shortens the drawer's gold and leaves its
+silver bars exactly right; one flag warned over both and was wrong about one of them every time. Open
+to every role: a drawer holds no shelf stock, so nothing here can be subtracted from anything to reach
+a workmanship, and no figure on this screen can rebuild a fiş's profit on its own.
 
-## The running balance on the history
+**`GET /api/Assets` (Varlıklarım) answers a different question** — what the shop holds across drawers
+*and* shelves together, in the has a fiş would count it at. It is the one place a drawer's metal is folded
+into a shelf total, and it may be because both sides answer that same question: the drawers go through
+the request's `ValuationBoard` exactly as this screen's own rows do (`VaultHoldings.Of` →
+`FineValuation.Of`), and a shelf piece counts at its net gram × (milyem + işçilik) (`StockValuation`, see
+PRICING-MODES.md). It used to stand on the catalog's çarpan and the plain ayar milyem instead, so a shop
+that had set either read two different figures for one drawer on two screens.
 
-`VaultMovementDto.BalanceAfter` answers "why does this drawer hold what it holds" — the arithmetic is
-`RunningBalance`, and four rules govern when it may be shown at all.
+Its drawer rows are **one per valuable, not one per drawer** (`AssetFold.MetalRows` groups by
+`ValuableRef` before dropping noughts): which drawer holds what is the Kasa screen's question, and a çeyrek
+in two drawers used to print as two "Çeyrek" rows. The drawers' cash is not a drawer row at all — the
+screen states it once, on its money card beside the bank.
 
-**Counted back from the drawer, never replayed forward.** `VaultPosting` is the only writer that moves
-a balance, so for one drawer and one valuable `VaultBalance.Quantity` *is* the sum of every movement. A
-forward replay agrees whenever nothing is wrong and produces a plausible different number when
-something is — and the screen would be showing the replay. (`VaultPositionRowDto.ReconcilesWithLedger`
-exists because the *tenant-wide* replay can legitimately disagree; a single-drawer count-back cannot.)
-
-**"Newer" is absolute, and spelled as the full sort order** — `OccurredAt > x || (OccurredAt == x &&
-Id > y)`. Two movements on a multi-line fiş share a second, and comparing the timestamp alone drops
-one. Absolute rather than page-relative is what keeps the column exact on page nine and under a date
-range alike: the rows a March filter hides still moved the drawer.
-
-**Null unless the query names exactly one valuable, and the server decides that.** Down a mixed list
-the column reads ₺32.000, then 5 adet, then 9,99 gr — three units that look like a series and are not.
-A screen must not be able to ask for a figure that would be meaningless.
-
-**Null under a movement-type filter.** A type filter punches holes in the order and the rows it hides
-moved the drawer all the same. A date range does not: it is contiguous in the sort order.
-
-**Nothing rounds.** Quantities are `(18,2)` on both tables and decimal subtraction is exact; the
-module's three-decimal `Round` is for computed fine-metal grams, and a jeweler checking this column
-against the till is counting kuruş.
-
-> **The picker's options come from `VaultBalances`, not a DISTINCT over the movements.** `VaultPosting`
-> opens a balance row for any valuable it has never seen, and a row that reaches zero is kept — so that
-> table already *is* every valuable the drawer has ever held, at one index seek. `VaultSummaryDto`
-> cannot serve it: that shape drops cash and drops zero rows, and a valuable that emptied is usually
-> the one somebody is hunting.
-
----
-
-## Physical stock and cost are two screens
-
-`GET /api/Assets` answers "mağazada toplam kaç gram altınım var" — the drawers **and** the shelves,
-which nothing added together before. `GET /api/Vaults/position` answers what it cost. They are
-separate for three reasons, and merging them re-creates all three:
-
-- **Scope.** `VaultCostBasis` is per tenant by design (see *What the drawers cost*), so cost cannot be
-  narrowed to a branch. Physical stock can, and is.
-- **Visibility.** Physical stock is what a seller already sees drawer by drawer and product by product;
-  a cost basis is the shop's margin from the other end, and stays behind `adminGuard`.
-- **Arithmetic.** A product's cost in has carries its işçilik and the metal inside it does not — the
-  reference ring cost 5,131 has and holds 4,626. On one screen the two invite a subtraction that prints
-  a permanent loss equal to the shop's own labour, on every piece it has ever made.
-
-**The physical total may only be added to a metal-only fold** — `VaultHoldings.OfAssets`, where cash
-contributes zero by construction. `VaultPositionTotalsDto.MarketPureGold` converts cash at today's gold
-price, so adding shelf metal to *that* yields a figure that is part gold and part money under a heading
-reading "elimdeki altın".
-
-**A pending transfer is in the totals and on its own rows.** The shop owns it; no drawer holds it.
-Folded into the matching drawer row the screen would print 25 gr where the çekmece card prints 20, and
-neither figure would be wrong.
+Which makes the shelf half a cost, so unlike the Kasa screen that endpoint is **not** open to every role:
+it goes through `ProductConfidentiality`, and a caller without `CanSeeProductCost` reads the drawers whole
+and the shelves as counts and grams with no has on them — nor on the total that contains them. The Kasa
+screen stays open because nothing in a drawer hides a workmanship.
 
 ---
 
@@ -400,6 +301,9 @@ cannot hold.
 The reviewer is whoever works the **target** drawer, and never the person who started it — that is
 what the strict mode is for. Admins are exempt; they are who the rule is enforced on behalf of.
 
+A refusal or a cancellation returns the value as a `Reversal`, never a `TransferIn` — crediting the
+source with *receiving* value it had itself sent would double the day's incoming metal.
+
 ---
 
 ## Counting a drawer
@@ -411,59 +315,53 @@ for one act, one of which would eventually get the sign wrong.
 **An uncounted line is not a line counted as zero.** A drawer carries a dozen asset rows and a seller
 counts the ones that matter; reading the rest as zero writes off the whole drawer on the strength of
 what nobody looked at. `VaultCountLine.CountedQuantity` is null for "nobody looked" and `0` for "the
-seller looked and it was empty", the close acts on only the second, and the screen says so in words
-because the two are one keystroke apart.
+seller looked and it was empty", and the screen says so in words because the two are one keystroke
+apart.
 
 **The close settles against the live balance, never against the sheet's frozen expectation.** A sale
-can complete while a sheet is open; adjusting by the difference the sheet showed would undo that sale
-and leave the drawer holding what it held before the customer walked in. The point of a count is to
-leave the drawer holding what was physically counted, and only the live figure gets there — which is
-also why `AppliedDifference` is recorded rather than recomputed from `ExpectedQuantity`.
+can complete while a sheet is open; comparing against the figure the sheet showed instead would report
+that sale as a shortage — the seller counted correctly, and the sheet would say the drawer is missing
+what the customer walked out with. `VaultCount.Settle` measures each line against the balance at close
+time, held for this drawer alone under an update lock so a sale in flight waits the few milliseconds
+rather than racing the close.
 
-**Closing writes `CountAdjustment` movements and never sets a balance directly.** A count is the
-operation most tempted to, and a quantity that changed with no movement explaining it is exactly what
-the ledger promises cannot happen.
-
-**A surplus enters at the average, and says so when there is none.** A count changes how many there
-are, never what one cost, so the average does not move. Where the shop holds none of that valuable
-there is no average: the movement carries no cost, the position counts it as an unsealed arrival, and
-the figures for that valuable are withheld until somebody declares one. The sheet still closes — see
-*Nothing enters a drawer uncosted* above for why refusing it had no cure behind it.
+**Closing writes nothing to the drawer.** The sheet is the finding — counted, expected, and the
+difference at the moment of closing — and stops there. A count cannot tell two missing grams that were
+lost from two that were rung up wrong or never there, and moving the drawer on that guess would bury
+the question under a movement nobody decided on. `CloseVaultCountCommand` records the difference on
+every line and writes no `VaultMovement`; the count-result dialog shows what closed, and a real
+shortage or surplus is the admin's to correct **by hand**, with an ordinary deposit, withdrawal or
+opening-balance movement that says what happened. Nothing here is costed or valued — a count changes
+how many there are, never what one is worth.
 
 ---
 
 ## Worked Example
 
-Two drawers and a count, run against live balances.
+One drawer, a sale that crosses it, and a count that finds a difference.
 
-**A transfer, while it is still pending.** The safe holds 38,25 g of 22K scrap; 10 g are sent to the
-counter drawer, which is empty.
+**A sale.** The counter drawer holds 38,25 g of 22K scrap and 62.400,00 ₺. A customer buys a ring for
+12.000 ₺, paying 10.000 ₺ cash and 2,60 g of 14K hurda for the rest. Completing the fiş writes one
+`VaultTransaction` on this drawer with two `SaleTender` lines — cash and hurda — and no `SaleItemOut`,
+because the ring is a product and never touches a drawer. The 22K scrap balance is untouched at
+38,25 g; a new 14K row opens at 2,60 g; cash moves to 72.400,00 ₺. Kasa Hareketleri lists the
+transaction once, under the fiş's `DocumentNo`, with both legs and — for an admin — the fiş's profit;
+a seller sees the same block with no profit and no leg has values.
 
-| | Safe | Counter | In transit |
-| --- | --- | --- | --- |
-| Before | 38,25 g | — | — |
-| Transfer created | **28,25 g** | — | 10 g |
-| Target accepts | 28,25 g | **10 g** | — |
-
-The value leaves the source when the transfer is *created*, not when it is accepted — the jeweler who
-carried it to the counter no longer has it in the safe. `Pending` is that in-transit state, and it is
-the whole reason the entity exists rather than a movement pair.
-
-A refusal returns the 10 g as a `Reversal`, never a `TransferIn`. Crediting the safe with *receiving*
-value it had itself sent would inflate the day's incoming metal by twice the transfer.
-
-**A count that corrects one row and leaves the rest alone.** The sheet is opened on a drawer holding
-62.400 TL and 68,25 g of scrap. The counter weighs the scrap at 68,00 g and does not count the cash.
+**A count that corrects one row and leaves the rest alone.** The sheet is opened on the same drawer,
+its 22K scrap still at 38,25 g. The counter weighs it at 38,00 g (0,25 g short) and does not count the
+cash or the new 14K row.
 
 | Row | Sheet | Live at close | Written |
 | --- | --- | --- | --- |
-| 22K scrap | 68,00 g counted | 68,25 g | `CountAdjustment` **−0,25 g** |
-| Cash TRY | not counted | 62.400,00 | *nothing* |
+| 22K scrap | 38,00 g counted | 38,25 g | *nothing* — sheet records **−0,25 g** |
+| Cash TRY | not counted | 72.400,00 | *nothing* |
 
 Two rules are doing the work. An uncounted row is `null`, never zero — treating it as zero would empty
 the drawer of every valuable nobody got to. And the difference is taken against the balance **at close
-time**, not against the figure the sheet snapshotted: a sale can settle while the sheet is open, and
-adjusting by the older difference would undo that sale.
+time**, not against the figure the sheet snapshotted. Closing the sheet writes nothing to the drawer
+either way; if the admin decides the 0,25 g is really gone, they record it themselves as a withdrawal,
+with their own note of why.
 
 ---
 
@@ -485,27 +383,86 @@ adjusting by the older difference would undo that sale.
   binding** — the request is rejected with 400 before any property initialiser runs. Make such a filter
   nullable and default it in the handler.
 - **`AssetKey` cannot be computed in SQL.** It is a switch over four columns, translatable only as a
-  CASE chain nobody would keep in step with `ValuableRef`. Movement lists fill it after
+  CASE chain nobody would keep in step with `ValuableRef`. Movement and leg lists fill it after
   materialisation, from the one implementation.
 - **Returning a refused transfer as a `TransferIn` instead of a `Reversal`.** It balances, and it
   credits the source drawer with receiving value it never sent anywhere — inflating the day's incoming
   metal by the whole transfer. Same reasoning as a cancelled fiş; `VaultTransferPosting` is the one
   place all three legs are built.
 - **One open count per drawer is a filtered unique index, not a handler check.** Two sheets open at
-  once are two people counting a moving target, and whichever closes second writes adjustments against
-  a balance the first already corrected. The handler checks too, but only so the caller reads a
+  once are two people counting a moving target, and whichever closes second writes a settlement against
+  a balance the first already read. The handler checks too, but only so the caller reads a
   sentence instead of a constraint violation — it loses the race, and losing it is fine.
 - **`ngModel` inside a `<form>` without `name` or `standalone` throws NG01352 and silently never writes
   back.** The control paints the figure the user typed while the model stays empty, so the button that
   reads it appears to do nothing. Any add-a-line control that is not a field of the surrounding form
   needs `[ngModelOptions]="{ standalone: true }"`.
-- **Drawer figures are not cached** — every one changes with each collection, sale and transfer, and
-  one thirty seconds stale is one a seller will act on. The two exceptions are the coin catalog
-  (`CacheTags.GoldCoins`) and the position report (`CacheTags.VaultPosition`), which answers a cost
-  question rather than a counter one and is read by an owner. **Every command that
-  writes a movement must invalidate that tag** — sales, cancellations, transfers, counts, collections
-  and hand-typed movements all do, and one that forgets shows a stale position with nothing on screen
-  to suggest it.
+- **Nothing in this module is cached, and none of its commands invalidate a tag.** Every drawer read is
+  live — a balance, a summary, a transaction page — because one thirty seconds stale is one a seller
+  will act on. `CacheTags.GoldCoins` is the coin catalog's own global exception and has nothing to do
+  with a drawer's figures. Completing or cancelling a **fiş** is the one write here that does carry
+  cache tags (`SalesReport`, `TenantReport`, `ProfitReport`), because it also moves `Product.Sold*` and
+  the profit report; see [CACHE-SYSTEM.md](../platform/CACHE-SYSTEM.md).
+
+---
+
+## Deploying this model
+
+This replaced the old carrying-cost/vault-position model in one migration, on live production data.
+What matters after that migration has run:
+
+- **Count the scrap-silver lines before running it, per tenant.** The migration deletes them and does
+  **not** touch the totals stored on the documents they belonged to. A completed fiş that carried one
+  afterwards prints legs that no longer add up to its own `ItemsTotal` / `TendersTotal`, and any past
+  day's summary — which sums the legs — restates by what was removed.
+
+  ```sql
+  -- ValuableKind.ScrapSilver = 5 · TenderKind.ScrapSilver = 7 · SaleDocumentStatus.Completed = 1
+  SELECT d.[TenantId], COUNT(*) AS Lines
+    FROM [SaleDocumentItems] i JOIN [SaleDocuments] d ON d.[Id] = i.[SaleDocumentId]
+   WHERE i.[Kind] = 5 AND d.[Status] = 1 GROUP BY d.[TenantId];
+
+  SELECT d.[TenantId], COUNT(*) AS Tenders
+    FROM [SaleDocumentTenders] t JOIN [SaleDocuments] d ON d.[Id] = t.[SaleDocumentId]
+   WHERE (t.[TenderKind] = 7 OR t.[Kind] = 5) AND d.[Status] = 1 GROUP BY d.[TenantId];
+  ```
+
+  No rows: nothing to weigh up. Any row means that tenant's completed fişler and their own stored
+  totals will disagree afterwards, and the migration does not reconcile them: a completed document's
+  totals were sealed when it was written, and a migration that quietly restated a past fiş — one the
+  customer holds a copy of — would be the worse of the two answers. Decide per tenant before running
+  it: reset that tenant's trading history first (`tools/demo-data/run-reset-trading-history.ps1`), or
+  accept that those fişler and those days restate, and tell the shop.
+- **A full backup first, and a real one.** The migration's `Down()` throws — restoring the backup is
+  the only way back. Its own data guards `THROW` and abort the whole migration on data they cannot
+  reconcile (a movement pairing its source kind and id wrongly, a sourced movement naming no saved
+  source), rather than silently carrying the inconsistency forward. It runs in one transaction, so a
+  failed run commits nothing: fix the data and run it again.
+- **Downtime, not a rolling deploy.** Old code cannot run against the new schema and the new code
+  cannot run against the old one: stop the app pool (it also stops Hangfire), run the migration, deploy
+  the new build, start it again.
+- **Name the database explicitly.** `dotnet ef database update` without a Development environment
+  selects `ProdConnection` — pass `--connection` so the target is never implied. EF's 30-second command
+  timeout is enough at today's sizes; if `VaultMovements` holds roughly 500k rows or more, generate the
+  script instead (`dotnet ef migrations script 20260913065542_RetireAiStudioAngleBudget --idempotent`)
+  and run it with `sqlcmd -I -b`, which has no timeout.
+- **Every tenant starts with sarrafiye priced at the catalog figure** — buy = has = sell, no spread —
+  until its admin sets its own figures in Değerleme Ayarları › Sarrafiye. Scrap's çarpan starts equal to
+  the buying milyem it already had. Tell the shops, or seed the defaults before deploying.
+- **Bullion starts at its hallmark, and a shop that trades gram altın should not leave it there.** The
+  market pays a premium for a certified bar, so 0,995 understates what the shop is holding and gives that
+  premium away on the first sale. Değerleme Ayarları › Külçe is where it is set; nothing breaks until it
+  is, the shop simply earns nothing on the bar's own margin.
+- **No tenant has a has fiyatı of its own after this migration**, so every shop keeps reading the feed
+  exactly as before. A shop that wants to work off its own board — or to keep computing profit through an
+  outage, which is the only way a silver fiş can — sets it on the same screen.
+- **Every live store gets a new, empty kasa** (`AddStoreKasa`, named "{store} Kasası", falling back to
+  the store id on a name clash). No existing drawer is promoted, so no assignment changes — but every
+  seller of that store can now work the new one, and the till and the cari dialog start on it. A shop
+  that has no use for it closes it.
+- **The external feed keeps writing the twelve coin-quote codes**; the app reads none of them — see
+  [EXCHANGE-RATE-CONTRACT.md](../exchange-rates/EXCHANGE-RATE-CONTRACT.md). The owner deletes the
+  stored rows himself, no script, in batches under 5,000 — a bigger one escalates to a table lock.
 
 ---
 
@@ -515,11 +472,15 @@ adjusting by the older difference would undo that sale.
 | --- | --- |
 | Entities, sign convention, the negative guard, drawer totals | `Domain/Vaults/` |
 | The authorization rule, handlers, DTOs | `Application/Vaults/` (`Common/VaultAccess.cs` first) |
+| The drawer's single writer, values nothing | `Application/Vaults/Common/VaultPosting.cs` |
+| A store's kasa: its name, and the one call both store-creating doors make | `Application/Vaults/Common/StoreKasa.cs` |
+| Kasa Hareketleri: paging, blocks, "Hareket No" | `Application/Vaults/GetVaultTransactions/`, `Application/Vaults/Common/TransactionNumber.cs` |
 | Transfer handlers and the three posting legs | `Application/VaultTransfers/` |
 | Count handlers | `Application/VaultCounts/` |
-| Routes and policies | `Api/Endpoints/Vaults.cs`, `VaultTransfers.cs`, `VaultCounts.cs` |
+| Physical stock across drawers and shelves (Varlıklarım) | `Application/Assets/` |
+| Routes and policies | `Api/Endpoints/Vaults.cs`, `VaultTransfers.cs`, `VaultCounts.cs`, `Assets.cs` |
 | Screens | `angular/src/app/features/vaults/` |
-| A drawer's contents, rendered the same on "Kasam" and at the counter | `shared/valuables/vault-contents/` |
+| A drawer's contents, rendered the same on "Kasa" and at the counter | `shared/valuables/vault-contents/` |
 | Tests | `Tests/Vaults/` |
 
 The endpoint policies decide only which **kind** of operation a role may attempt; which drawer it
@@ -532,5 +493,5 @@ compiled into the route would apply the strictest shop's rule to every shop.
 **The drawer screen renders the same cards at every width.** Not a mobile fallback: a drawer's
 contents are a handful of unlike rows — pieces, grams, lira — and a table of them needs a column per
 unit with one number in each. Directions print as a signed quantity rather than a word, because the
-movement type already names the direction for every type but a count adjustment, and colour alone
-never carries meaning.
+movement type already names the direction for every type but a reversal, and colour alone never
+carries meaning.

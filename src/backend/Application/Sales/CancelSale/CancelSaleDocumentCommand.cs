@@ -21,7 +21,7 @@ namespace KuyumSmart.Application.Sales.CancelSale;
 public sealed record CancelSaleDocumentCommand(int Id, string? Reason) : ICommand, ITenantScoped, ICacheInvalidating
 {
     IReadOnlyCollection<string> ICacheInvalidating.InvalidationTags =>
-        [CacheTags.SalesReport, CacheTags.TenantReport, CacheTags.ProfitReport, CacheTags.VaultPosition];
+        [CacheTags.SalesReport, CacheTags.TenantReport, CacheTags.ProfitReport];
 }
 
 internal sealed class CancelSaleDocumentCommandHandler(
@@ -92,13 +92,18 @@ internal sealed class CancelSaleDocumentCommandHandler(
         CancellationToken ct
     )
     {
-        var originals = await context
-            .VaultMovements.Where(m =>
-                m.SourceKind == VaultSourceKind.SaleDocument
-                && m.SourceId == document.Id
-                && m.MovementType != VaultMovementType.Reversal
-            )
+        // The fiş's transaction on every drawer and account it touched, with the lines it wrote there.
+        // Loaded together, so each line knows its transaction and its reversal lands in the same one.
+        var transactions = await context
+            .VaultTransactions.Include(t => t.Movements)
+            .Where(t => t.SourceKind == VaultSourceKind.SaleDocument && t.SourceId == document.Id)
             .ToListAsync(ct);
+
+        // Materialised before posting: each reversal joins its transaction's Movements as it is added.
+        var originals = transactions
+            .SelectMany(t => t.Movements)
+            .Where(m => m.MovementType != VaultMovementType.Reversal)
+            .ToList();
 
         if (originals.Count == 0)
             return Result.Success();
@@ -107,49 +112,19 @@ internal sealed class CancelSaleDocumentCommandHandler(
             at,
             currentUser.UserId,
             currentUser.FullName,
-            VaultSourceKind.SaleDocument,
-            document.Id,
             Description: reason ?? document.DocumentNo
         );
 
-        // The drawers' balances, tracked and in one query, so VaultPosting's Local lookup hits for
-        // every reversal below. Left out, each distinct valuable on the fiş costs its own round trip
-        // while the transaction holds write locks on a drawer the next seller is waiting on — the
-        // same reason CompleteSaleDocumentCommand and VaultTransferPosting preload theirs, and the
-        // same reason ReverseLedgerEntriesAsync preloads the balances it is about to move.
-        //
-        // Read off the movements rather than off document.VaultId: what has to come back out is
-        // wherever it actually went, which is what these rows record.
+        // The drawers' balances, off the lines rather than off document.VaultId: what has to come back
+        // out is wherever it actually went, which is what these rows record.
         var vaultIds = originals.Select(m => m.VaultId).Distinct().ToList();
-        await context.VaultBalances.Where(b => vaultIds.Contains(b.VaultId)).LoadAsync(ct);
-        // The tenant's position rows go with them, and for the same reason: VaultPositions.ForAsync
-        // reads Local first, so without this each distinct valuable costs a second seek of its own —
-        // the one table the preloads had been leaving out. One row per valuable per tenant, so the
-        // whole set is a few dozen rows.
-        await context.VaultAssetPositions.LoadAsync(ct);
-
+        await vaultPosting.LoadBalancesAsync(vaultIds, ct);
 
         foreach (var original in originals)
         {
-            var reversal = VaultMovement.Create(
-                original.VaultId,
-                original.Asset,
-                Math.Abs(original.Quantity),
-                VaultMovementType.Reversal,
-                movementContext with { UnitPrice = original.UnitPrice, Amount = original.Amount, Currency = original.ValuationCurrency },
-                // Whichever way the original went, this goes the other.
-                original.Quantity > 0 ? VaultDirection.Out : VaultDirection.In
-            );
-
-            // Sealed with the ORIGINAL movement's own figures, not today's. A reversal undoes a
-            // position the shop took at a moment in the past; valuing it at today's rate would book an
-            // exchange gain on a transaction that, once cancelled, never took a position at all — and
-            // the drawer's cost basis would drift by the difference every time a fiş was voided.
-            //
-            // Carrying the seal also carries its ABSENCE: a rate passed as a bare nullable read as
-            // "look one up", so reversing a movement written during a feed outage used to stamp the
-            // reversal at today's rate and give the drawer a basis its other half never had.
-            var posted = await vaultPosting.ApplyAsync(reversal, MovementBasis.CarriedFrom(original), ct);
+            // The same quantity the other way, and nothing else: the fiş's profit goes with the
+            // cancelled document, so the drawer has only its metal to give back.
+            var posted = await vaultPosting.ApplyAsync(original.Reverse(movementContext), ct);
 
             // The drawer has already spent what the fiş put into it. Cancelling would drive the
             // balance negative, which is metal that is not there — the shop has to settle it as its

@@ -64,19 +64,16 @@ public interface IApplicationDbContext
     // Valuables — the shared vocabulary for unbarcoded valuables (cash, coins, scrap, bullion)
     DbSet<GoldCoin> GoldCoins { get; }
     DbSet<TenantScrapRate> TenantScrapRates { get; }
-    DbSet<TenantCoinMargin> TenantCoinMargins { get; }
+    DbSet<TenantCoinRate> TenantCoinRates { get; }
+    DbSet<TenantBarRate> TenantBarRates { get; }
+    DbSet<TenantFineRate> TenantFineRates { get; }
 
     // Vaults (kasa/depo/çekmece) — the drawers those valuables physically sit in
     DbSet<Vault> Vaults { get; }
     DbSet<VaultUser> VaultUsers { get; }
     DbSet<VaultBalance> VaultBalances { get; }
+    DbSet<VaultTransaction> VaultTransactions { get; }
     DbSet<VaultMovement> VaultMovements { get; }
-
-    /// <summary>Declared cost anchors, append-only — see <see cref="VaultCostBasis"/>.</summary>
-    DbSet<VaultCostBasis> VaultCostBases { get; }
-
-    /// <summary>What the ledger says each valuable is held at now — see <see cref="VaultAssetPosition"/>.</summary>
-    DbSet<VaultAssetPosition> VaultAssetPositions { get; }
     DbSet<VaultTransfer> VaultTransfers { get; }
     DbSet<VaultTransferItem> VaultTransferItems { get; }
     DbSet<VaultCount> VaultCounts { get; }

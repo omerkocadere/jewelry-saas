@@ -1,72 +1,134 @@
+<!-- A row reads like a line of a receipt: what it is, what it comes to and the way to change it on
+     top, how it adds up underneath across the whole row. The totals line up down the basket, since
+     every row's buttons are the same width, and the working line gets the full width: squeezed into
+     the name's column beside the total and the buttons, a coin row's "− 2 adet + × ₺42.987,36/adet"
+     had 192 of the 225 px it needs on a phone and broke into three lines.
+
+     A row with nothing to add — most cash, havale and product rows — is one line: an empty working
+     line under every one of them is a half-row of nothing. -->
 <ul class="flex flex-col">
   @for (row of rows(); track row.index) {
-    <li class="border-surface flex items-center gap-2 border-b py-2 last:border-b-0">
-      <!-- Name and total on one line, details under the name. A row with nothing to add — most cash,
-           havale and product rows — is therefore one line, not two: stacking the figure under the
-           name left an empty half-row on every one of them. -->
-      <div class="min-w-0 flex-1">
-        <p class="truncate text-sm font-medium">
-          {{ row.label }}
-          @if (row.sublabel) {
-            <span class="text-muted-color font-normal">· {{ row.sublabel }}</span>
-          }
-        </p>
+    @let isLit = lit().rows.includes(row.index);
+    @let working = row.quantity || row.instalments;
+    <!-- `isolate` so the light can sit under the row's text without falling behind the panel. -->
+    <li
+      class="border-surface relative isolate grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 border-b py-2 last:border-b-0"
+      [attr.data-row]="row.index"
+      [attr.data-lit]="isLit ? '' : null"
+    >
+      <!-- The line the last tap landed on, lit and let go. Keyed on the change, so the same line
+           tapped again lights again. Out of the grid's flow: it takes no cell. -->
+      @for (tick of isLit ? [lit().seq] : []; track tick) {
+        <span
+          class="basket-line-lit bg-accent-primary-surface rounded-border pointer-events-none absolute -inset-x-2 inset-y-0 -z-10"
+          aria-hidden="true"
+        ></span>
+      }
 
-        <!-- Drawn only when it has something to say: a par-money row's quantity is its total, and an
-             empty <p> would still take a line's height under every cash row. -->
-        @if (row.quantity || row.instalments) {
-          <p class="text-muted-color text-sm tabular-nums">
-            @if (row.quantity) {
-              {{ row.quantity }}
-              @if (row.rate) {
-                × {{ row.rate }}
-              }
-            }
-            @if (row.instalments) {
-              @if (row.quantity) {
-                ·
-              }
-              {{ row.instalments }}
-            }
-          </p>
+      <p class="min-w-0 truncate text-sm font-medium">
+        {{ row.label }}
+        @if (row.sublabel) {
+          <span class="text-muted-color font-normal">· {{ row.sublabel }}</span>
         }
-
-        <!-- Its own line, not a third clause on the one above. What the terminal was given is a
-             different fact from how the run divides, and joined by a dot the two read as one
-             sentence — then wrapped mid-figure on a phone, which is where a jeweler reads it. -->
-        @if (row.cardNote) {
-          <p class="text-muted-color text-sm tabular-nums">{{ row.cardNote }}</p>
-        }
+      </p>
+      <div class="flex items-center justify-end gap-1">
+        <span class="text-sm font-semibold whitespace-nowrap tabular-nums">{{ row.total }}</span>
+        <ng-container [ngTemplateOutlet]="actions" [ngTemplateOutletContext]="{ $implicit: row }" />
       </div>
 
-      <span class="shrink-0 text-sm font-semibold tabular-nums">{{ row.total }}</span>
+      @if (working) {
+        <!-- A counted row carries its −/+ around the quantity itself, so "one more çeyrek" is a tap
+             on the number it changes rather than a trip back to the tray. Small text buttons, as the
+             row's own two are: the row is a line of type, and filled 35 px squares would make it a
+             toolbar. The minus is pulled left by its own padding, so its glyph sits flush under the
+             name. -->
+        <div
+          class="text-muted-color col-span-2 flex min-w-0 flex-wrap items-center gap-x-1 text-sm tabular-nums"
+        >
+          @if (row.step; as step) {
+            <button
+              pButton
+              type="button"
+              severity="secondary"
+              [text]="true"
+              size="small"
+              iconOnly
+              class="-ml-2"
+              [disabled]="!step.canDecrease"
+              [attr.aria-label]="t('valuable.stepDown', { name: row.label })"
+              (click)="stepped.emit({ index: row.index, delta: -1 })"
+            >
+              <i class="pi pi-minus" aria-hidden="true"></i>
+            </button>
+          }
+          @if (row.quantity) {
+            <span class="whitespace-nowrap">{{ row.quantity }}</span>
+          }
+          @if (row.step; as step) {
+            <button
+              pButton
+              type="button"
+              severity="secondary"
+              [text]="true"
+              size="small"
+              iconOnly
+              [disabled]="!step.canIncrease"
+              [attr.aria-label]="t('valuable.stepUp', { name: row.label })"
+              (click)="stepped.emit({ index: row.index, delta: 1 })"
+            >
+              <i class="pi pi-plus" aria-hidden="true"></i>
+            </button>
+          }
+          <!-- Kept whole: wrapped at its space, the "×" was left alone at the end of one line and
+               the figure it multiplies by started the next. -->
+          @if (row.quantity && row.rate) {
+            <span class="whitespace-nowrap">× {{ row.rate }}</span>
+          }
+          @if (row.instalments) {
+            @if (row.quantity) {
+              <span>·</span>
+            }
+            <span>{{ row.instalments }}</span>
+          }
+        </div>
+      }
 
-      <!-- Correct, then discard: the pencil sits before the cross because that is the order a
-           seller reaches for them, and putting the destructive one last keeps it away from the
-           thumb travelling up the list. Both are icon-only, so `aria-label` is the whole name. -->
-      <button
-        pButton
-        type="button"
-        severity="info"
-        [text]="true"
-        class="shrink-0"
-        [attr.aria-label]="t('sale.editLine')"
-        (click)="edited.emit(row.index)"
-      >
-        <i class="pi pi-pencil" aria-hidden="true"></i>
-      </button>
-
-      <button
-        pButton
-        type="button"
-        severity="danger"
-        [text]="true"
-        class="shrink-0"
-        [attr.aria-label]="t('common.remove')"
-        (click)="removed.emit(row.index)"
-      >
-        <i class="pi pi-times" aria-hidden="true"></i>
-      </button>
+      <!-- Its own line, not a third clause on the one above. What the terminal was given is a
+           different fact from how the run divides, and joined by a dot the two read as one
+           sentence — then wrapped mid-figure on a phone, which is where a jeweler reads it. -->
+      @if (row.cardNote) {
+        <p class="text-muted-color col-span-2 text-sm tabular-nums">{{ row.cardNote }}</p>
+      }
     </li>
   }
 </ul>
+
+<!-- Correct, then discard: the pencil sits before the cross because that is the order a seller
+     reaches for them, and putting the destructive one last keeps it away from the thumb travelling up
+     the list. Both are icon-only, so `aria-label` is the whole name. -->
+<ng-template #actions let-row>
+  <button
+    pButton
+    type="button"
+    severity="info"
+    [text]="true"
+    size="small"
+    iconOnly
+    [attr.aria-label]="t('sale.editLine')"
+    (click)="edited.emit(row.index)"
+  >
+    <i class="pi pi-pencil" aria-hidden="true"></i>
+  </button>
+  <button
+    pButton
+    type="button"
+    severity="danger"
+    [text]="true"
+    size="small"
+    iconOnly
+    [attr.aria-label]="t('common.remove')"
+    (click)="removed.emit(row.index)"
+  >
+    <i class="pi pi-times" aria-hidden="true"></i>
+  </button>
+</ng-template>

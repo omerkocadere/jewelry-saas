@@ -19,8 +19,8 @@ public class SalesCalendarTests
         {
             Date = DateOnly.Parse(date, CultureInfo.InvariantCulture),
             SaleCount = count,
-            PureGoldGrams = gold,
-            PureSilverGrams = silver,
+            FineValueGoldGrams = gold,
+            FineValueSilverGrams = silver,
         };
 
     // ============================================================
@@ -121,7 +121,10 @@ public class SalesCalendarTests
         var calendar = new SalesCalendar(Thursday);
 
         Assert.Equal(TimeSpan.Zero, calendar.HourlyStart.TimeOfDay);
-        Assert.Equal(SalesCalendar.HourlyDays - 1, calendar.Today.DayNumber - DateOnly.FromDateTime(calendar.HourlyStart.UtcDateTime).DayNumber);
+        Assert.Equal(
+            SalesCalendar.HourlyDays - 1,
+            calendar.Today.DayNumber - DateOnly.FromDateTime(calendar.HourlyStart.UtcDateTime).DayNumber
+        );
     }
 
     // ============================================================
@@ -179,8 +182,8 @@ public class SalesCalendarTests
         var day = SalesCalendar.BuildRecords(days).ByCount.Day!;
 
         Assert.Equal(4, day.SaleCount);
-        Assert.Equal(42.5m, day.PureGoldGrams);
-        Assert.Equal(3m, day.PureSilverGrams);
+        Assert.Equal(42.5m, day.FineValueGoldGrams);
+        Assert.Equal(3m, day.FineValueSilverGrams);
     }
 
     [Fact]

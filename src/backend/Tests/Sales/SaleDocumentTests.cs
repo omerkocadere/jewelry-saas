@@ -1,6 +1,8 @@
 using KuyumSmart.Domain.Common;
+using KuyumSmart.Domain.ExchangeRates;
 using KuyumSmart.Domain.Sales;
 using KuyumSmart.Domain.Valuables;
+using KuyumSmart.Tests.TestSupport;
 
 namespace KuyumSmart.Tests.Sales;
 
@@ -16,10 +18,12 @@ public class SaleDocumentTests
         SellerFullName: "Ömer Koçadere"
     );
 
+    /// <summary>A fiş whose lines come to <paramref name="given"/> out and <paramref name="taken"/> in.</summary>
     private static SaleDocument Complete(
-        SaleTotals totals,
+        decimal given,
+        decimal taken,
         int? customerId = null,
-        LedgerResidual? residual = null
+        decimal pureGoldIn = 0m
     ) =>
         SaleDocument.Complete(
             documentNo: "FIS-2026-00001",
@@ -27,33 +31,47 @@ public class SaleDocumentTests
             vaultId: 2,
             customerId: customerId,
             currency: DisplayCurrency.TRY,
-            totals: totals,
-            // Defaults to the money residual, which is what a fiş carried before grams were an option.
-            residual: residual
-                ?? LedgerResidual.InMoney(SettlementUnit.TRY, totals.CurrentAccountAmount),
-            profit: SaleProfitTotals.None,
+            kind: SaleKind.Gold,
+            items: [FisLines.Given(given)],
+            tenders: [FisLines.Taken(taken, pureGoldIn)],
+            residual: LedgerResidual.InMoney(SettlementUnit.TRY, given - taken),
+            seal: new SaleSeal(7_000m, PureGoldRateSource.Entered, PureSilverRate: null, CurrentAccountFineValue: 0m),
             context: Counter
         );
 
     [Fact]
     public void ACompletedDocument_KeepsItsOwnArithmetic()
     {
-        var document = Complete(new SaleTotals(100_000m, 80_000m, 0m, 34.55m), customerId: 4);
+        var document = Complete(100_000m, 80_000m, customerId: 4, pureGoldIn: 34.55m);
 
         Assert.Equal(SaleDocumentStatus.Completed, document.Status);
         Assert.Equal(100_000m, document.ItemsTotal);
         Assert.Equal(80_000m, document.TendersTotal);
 
-        // Stored, not recomputed on read: the totals are what the two parties agreed at the counter,
-        // and a later change to a price list must not restate a closed fiş.
+        // Folded from the lines at completion and stored, not recomputed on read: the totals are what
+        // the two parties agreed at the counter, and a later change to a price list must not restate a
+        // closed fiş.
         Assert.Equal(20_000m, document.CurrentAccountAmount);
         Assert.Equal(34.55m, document.PureGoldIn);
     }
 
     [Fact]
+    public void TheSeal_IsKeptAsTheCounterMadeIt()
+    {
+        var document = Complete(1_000m, 1_000m);
+
+        // What sealed it and where the figure came from travel as one — a typed rate is never read as
+        // the feed's.
+        Assert.Equal(SaleKind.Gold, document.Kind);
+        Assert.Equal(7_000m, document.PureGoldRate);
+        Assert.Equal(PureGoldRateSource.Entered, document.PureGoldRateSource);
+        Assert.Null(document.PureSilverRate);
+    }
+
+    [Fact]
     public void TheSeller_IsSnapshotted()
     {
-        var document = Complete(new SaleTotals(1_000m, 1_000m, 0m, 0m));
+        var document = Complete(1_000m, 1_000m);
 
         // Denormalised on purpose: the fiş has to keep reading correctly after the seller leaves and
         // their user row is soft-deleted.
@@ -67,15 +85,13 @@ public class SaleDocumentTests
         // Veresiye with nobody's name on it is a debt the shop cannot collect. The handler returns a
         // field error long before this; the guard is here because it is the invariant, and a second
         // caller would otherwise get to skip it.
-        var owing = new SaleTotals(100_000m, 80_000m, 0m, 0m);
-
-        Assert.Throws<InvalidOperationException>(() => Complete(owing, customerId: null));
+        Assert.Throws<InvalidOperationException>(() => Complete(100_000m, 80_000m, customerId: null));
     }
 
     [Fact]
     public void APaidUpDocument_NeedsNoCustomer()
     {
-        var document = Complete(new SaleTotals(1_000m, 1_000m, 0m, 0m), customerId: null);
+        var document = Complete(1_000m, 1_000m, customerId: null);
 
         Assert.Null(document.CustomerId);
     }
@@ -83,7 +99,7 @@ public class SaleDocumentTests
     [Fact]
     public void CancellingRecordsWhoAndWhen()
     {
-        var document = Complete(new SaleTotals(1_000m, 1_000m, 0m, 0m));
+        var document = Complete(1_000m, 1_000m);
         var at = new DateTimeOffset(2026, 8, 24, 9, 0, 0, TimeSpan.FromHours(3));
 
         Assert.True(document.Cancel(at, userId: 9, userFullName: "Kısmet Hanım"));
@@ -99,7 +115,7 @@ public class SaleDocumentTests
         // Not an exception: two sellers hitting cancel is a race, not a programming error. The false
         // is what the handler turns into a 409 — and what stops a second set of reversing movements
         // from being written against a drawer.
-        var document = Complete(new SaleTotals(1_000m, 1_000m, 0m, 0m));
+        var document = Complete(1_000m, 1_000m);
         var first = new DateTimeOffset(2026, 8, 24, 9, 0, 0, TimeSpan.FromHours(3));
 
         Assert.True(document.Cancel(first, 9, "Kısmet Hanım"));

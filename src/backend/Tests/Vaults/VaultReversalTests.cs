@@ -17,10 +17,12 @@ public class VaultReversalTests
     private static readonly VaultMovementContext Context = new(
         new DateTimeOffset(2026, 8, 24, 9, 0, 0, TimeSpan.FromHours(3)),
         ActorId: 7,
-        ActorFullName: "Ömer Koçadere",
-        SourceKind: VaultSourceKind.SaleDocument,
-        SourceId: 12
+        ActorFullName: "Ömer Koçadere"
     );
+
+    /// <summary>Fiş 12's transaction on a drawer.</summary>
+    private static VaultTransaction Fis12(int vaultId = 1) =>
+        VaultTransaction.Open(vaultId, VaultSourceKind.SaleDocument, 12, Context.OccurredAt);
 
     [Fact]
     public void AReversal_HasNoDirectionOfItsOwn()
@@ -34,7 +36,7 @@ public class VaultReversalTests
     public void AReversalWithNoDirection_IsRefused()
     {
         Assert.Throws<ArgumentNullException>(() =>
-            VaultMovement.Create(1, ValuableRef.ScrapGold(Karat.Karat22), 34.55m, VaultMovementType.Reversal, Context)
+            VaultMovement.Create(Fis12(), ValuableRef.ScrapGold(Karat.Karat22), 34.55m, VaultMovementType.Reversal, Context)
         );
     }
 
@@ -44,7 +46,7 @@ public class VaultReversalTests
     public void AReversal_GoesTheWayItIsTold(VaultDirection direction, decimal expected)
     {
         var movement = VaultMovement.Create(
-            1,
+            Fis12(),
             ValuableRef.ScrapGold(Karat.Karat22),
             34.55m,
             VaultMovementType.Reversal,
@@ -63,13 +65,34 @@ public class VaultReversalTests
         Assert.False(VaultMovementType.Reversal.IsRecordableByHand());
     }
 
+    [Theory]
+    [InlineData(VaultMovementType.SaleTender, 34.55)]
+    [InlineData(VaultMovementType.SaleItemOut, -34.55)]
+    public void ReversingAMovement_IsTheOppositeQuantity(VaultMovementType type, decimal original)
+    {
+        // A movement carries nothing but a quantity, so the opposite quantity is the whole undo: same
+        // transaction, same drawer, same valuable, the other way — whichever way the original went.
+        var fis = Fis12(vaultId: 7);
+        var movement = VaultMovement.Create(fis, ValuableRef.ScrapGold(Karat.Karat22), 34.55m, type, Context);
+
+        var reversal = movement.Reverse(Context with { Description = "İptal" });
+
+        Assert.Equal(original, movement.Quantity);
+        Assert.Equal(-original, reversal.Quantity);
+        Assert.Equal(VaultMovementType.Reversal, reversal.MovementType);
+        Assert.Equal(movement.VaultId, reversal.VaultId);
+        Assert.Equal(movement.Asset, reversal.Asset);
+        Assert.Same(fis, reversal.Transaction);
+        Assert.Equal("İptal", reversal.Description);
+    }
+
     [Fact]
     public void ReversingAMovement_UndoesItExactly()
     {
         var balance = VaultBalance.Open(1, ValuableRef.ScrapGold(Karat.Karat22));
 
         var original = VaultMovement.Create(
-            1,
+            Fis12(),
             ValuableRef.ScrapGold(Karat.Karat22),
             34.55m,
             VaultMovementType.SaleTender,
@@ -79,16 +102,7 @@ public class VaultReversalTests
         Assert.True(balance.TryApply(original));
         Assert.Equal(34.55m, balance.Quantity);
 
-        var reversal = VaultMovement.Create(
-            1,
-            ValuableRef.ScrapGold(Karat.Karat22),
-            34.55m,
-            VaultMovementType.Reversal,
-            Context,
-            VaultDirection.Out
-        );
-
-        Assert.True(balance.TryApply(reversal));
+        Assert.True(balance.TryApply(original.Reverse(Context)));
         Assert.Equal(0m, balance.Quantity);
     }
 }

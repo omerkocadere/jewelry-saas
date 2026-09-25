@@ -55,20 +55,9 @@ public class ValuableRefTests
     [InlineData(Karat.Silver925)]
     public void SilverBar_ExistsAt999Only(Karat purity)
     {
-        // Sterling reaches the counter as jewelry or as scrap, and both already have a home. There is
-        // no 925 ingot market to price one against — the provider quotes a single silver instrument.
+        // Sterling reaches the counter as jewelry, which already has a home. There is no 925 ingot
+        // market to price one against — the provider quotes a single silver instrument.
         Assert.False(ValuableRef.SilverBar(purity).IsValid());
-    }
-
-    [Fact]
-    public void SilverBar_AndSilverScrap_DoNotCollapseOntoOneKey()
-    {
-        // A drawer holding both must count them apart: one is bought under the shop's milyem, the
-        // other at the market's own bid. One key for both would merge the two balances.
-        Assert.NotEqual(
-            ValuableRef.ScrapSilver(Karat.Silver999).AssetKey,
-            ValuableRef.SilverBar(Karat.Silver999).AssetKey
-        );
     }
 
     [Fact]
@@ -110,9 +99,11 @@ public class ValuableRefTests
     }
 
     [Fact]
-    public void ScrapSilver_RejectsAGoldPurity()
+    public void SilverBar_RejectsTheGoldMarkThatReadsLikeIt()
     {
-        var invalid = new ValuableRef { Kind = ValuableKind.ScrapSilver, Purity = Karat.Karat22 };
+        // 24K and 999 sit in one enum and read alike on a stamp; a silver bar at 24K is a gold rule
+        // applied to silver.
+        var invalid = new ValuableRef { Kind = ValuableKind.SilverBar, Purity = Karat.Karat24 };
 
         Assert.False(invalid.IsValid());
     }
@@ -147,7 +138,7 @@ public class ValuableRefTests
             ValuableRef.Cash(SettlementUnit.GBP),
             ValuableRef.ScrapGold(Karat.Karat21),
             ValuableRef.GoldBar(Karat.Karat24),
-            ValuableRef.ScrapSilver(Karat.Silver925),
+            ValuableRef.SilverBar(Karat.Silver999),
             ValuableRef.Coin(1),
         ];
 
@@ -165,7 +156,7 @@ public class ValuableRefTests
             ValuableRef.Cash(SettlementUnit.USD).AssetKey,
             ValuableRef.ScrapGold(Karat.Karat22).AssetKey,
             ValuableRef.GoldBar(Karat.Karat22).AssetKey,
-            ValuableRef.ScrapSilver(Karat.Silver925).AssetKey,
+            ValuableRef.SilverBar(Karat.Silver999).AssetKey,
             ValuableRef.Coin(1).AssetKey,
             ValuableRef.Coin(2).AssetKey,
         ];
@@ -179,7 +170,7 @@ public class ValuableRefTests
         Assert.Equal("CASH:TRY", ValuableRef.Cash(SettlementUnit.TRY).AssetKey);
         Assert.Equal("SCRAP:22", ValuableRef.ScrapGold(Karat.Karat22).AssetKey);
         Assert.Equal("BAR:24", ValuableRef.GoldBar(Karat.Karat24).AssetKey);
-        Assert.Equal("SLVR:925", ValuableRef.ScrapSilver(Karat.Silver925).AssetKey);
+        Assert.Equal("SBAR:999", ValuableRef.SilverBar(Karat.Silver999).AssetKey);
         Assert.Equal("COIN:7", ValuableRef.Coin(7).AssetKey);
     }
 

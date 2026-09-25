@@ -1,31 +1,35 @@
 import { Component, computed, input } from '@angular/core';
-import type { ProfitRankRowDto } from '@core/api/models';
+import type { ProfitRankRowDto, SettlementUnit } from '@core/api/models';
 import { injectT } from '@core/i18n';
-import { FineGramPipe, signToneClass } from '@shared/money';
+import { EarningPipe, signToneClass } from '@shared/money';
 import { EmptyState } from '@shared/ui';
 import { Card } from 'primeng/card';
+import { rankByUnit } from '../earnings-panel/earning-units';
 
 /**
- * One ranking block — products, sellers or stores — biggest earner first.
+ * One ranking block — sellers or stores — by what each earned in one unit, most first, each with the
+ * number of fişler that earned it.
  *
- * <p><b>A list, not a table, at every width.</b> A row here is a name and two numbers; a `p-table`
- * would buy column headers and cost the page its ability to fit a phone, which is the screen a shop
- * owner actually checks the day's takings on. The bar under each row carries the comparison a header
- * row would not have given anyway.</p>
+ * <p><b>One unit at a time.</b> A seller's gold and a seller's euros are two figures that cannot be
+ * put in one order, so the panel above picks the unit and this ranks by it (see {@link rankByUnit}).</p>
+ *
+ * <p><b>A list, not a table, at every width.</b> A row here is a name, a figure and a count; a
+ * `p-table` would buy column headers and cost the page its ability to fit a phone, which is the
+ * screen a shop owner actually checks the day's takings on.</p>
  */
 @Component({
   selector: 'app-profit-rank-list',
-  imports: [EmptyState, FineGramPipe, Card],
+  imports: [Card, EarningPipe, EmptyState],
   templateUrl: './profit-rank-list.html',
 })
 export class ProfitRankList {
-  /** Positive is better — the ordinary rule, and the inverse of a balance's colouring. */
-  protected readonly signTone = signToneClass;
-
   protected readonly t = injectT();
 
   readonly title = input.required<string>();
   readonly rows = input.required<readonly ProfitRankRowDto[]>();
+
+  /** The unit the rows are ranked by and printed in. */
+  readonly unit = input.required<SettlementUnit>();
 
   /**
    * Names the server left blank — stores, whose names the client already holds.
@@ -35,22 +39,15 @@ export class ProfitRankList {
    */
   readonly labels = input<ReadonlyMap<number, string> | null>(null);
 
-  readonly emptyMessage = input.required<string>();
-
-  /** The biggest profit on the list, so every bar is drawn against the same scale. */
-  private readonly peak = computed(() =>
-    this.rows().reduce((max, row) => Math.max(max, Math.abs(row.profit)), 0),
-  );
+  /** A loss is drawn as one; the figure carries its sign either way. */
+  protected readonly signTone = signToneClass;
 
   protected readonly view = computed(() =>
-    this.rows().map((row) => ({
+    rankByUnit(this.rows(), this.unit()).map(({ row, amount, documentCount }) => ({
       key: `${row.id ?? 'none'}-${row.label}`,
       label: this.labelOf(row),
-      saleCount: row.saleCount,
-      profit: row.profit,
-      // A loss draws nothing: the bar answers "how much of the total came from here", and a negative
-      // share is not a length. The figure beside it already says so, in red.
-      width: this.peak() > 0 && row.profit > 0 ? `${(row.profit / this.peak()) * 100}%` : '0%',
+      documentCount,
+      amount,
     })),
   );
 

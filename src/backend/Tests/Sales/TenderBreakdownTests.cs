@@ -42,7 +42,7 @@ public class TenderBreakdownTests
         int lineCount = 1
     ) => new(TenderKind.CreditCard, bankAccountId, lineCount, amount, charged, net);
 
-    /// <summary>The figures <c>SettleCard</c> produces for a store-borne line, at the PR's own rate.</summary>
+    /// <summary>The figures <see cref="CardSettlement"/> produces for a store-borne line, at the PR's own rate.</summary>
     private static TenderBankRow StoreBorne(int? bank, decimal goods = 1_000m, decimal net = 975m) =>
         Card(bank, amount: goods, charged: goods, net: net);
 

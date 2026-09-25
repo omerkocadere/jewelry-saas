@@ -7,7 +7,7 @@ import { injectT } from '@core/i18n';
 import { suppressErrors } from '@core/interceptors';
 import { ConfirmDialogHelper, ToastHelper } from '@core/ui';
 import { AppDialog, EmptyState, LoadError, PageHeader } from '@shared/ui';
-import { ButtonModule } from 'primeng/button';
+import { ButtonDirective } from 'primeng/button';
 import { CardModule } from 'primeng/card';
 import { InputNumberModule } from 'primeng/inputnumber';
 import { MessageModule } from 'primeng/message';
@@ -22,7 +22,7 @@ import { lastValueFrom } from 'rxjs';
   templateUrl: './cache-management.html',
   imports: [
     AppDialog,
-    ButtonModule,
+    ButtonDirective,
     CardModule,
     EmptyState,
     FormsModule,

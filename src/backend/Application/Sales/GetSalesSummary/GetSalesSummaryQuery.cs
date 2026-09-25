@@ -1,3 +1,4 @@
+using KuyumSmart.Application.Confidentiality;
 using KuyumSmart.Application.Sales.Common;
 using KuyumSmart.Application.Vaults.Common;
 using KuyumSmart.Domain.Sales;
@@ -12,8 +13,17 @@ namespace KuyumSmart.Application.Sales.GetSalesSummary;
 /// it took, and a purchase fills them the other way round from a sale. Reported as "satış" and
 /// "tahsilat", a day of one ring sold for ₺42.000 and one hurda bought for ₺60.000 came back as
 /// ₺102.000 against ₺102.000 — two totals each mixing lira with metal, neither of which happened. The
-/// split now runs money/goods first and gives four figures instead: ₺42.000 taken, ₺60.000 paid,
-/// 4,626 has sold, 9,990 bought. <c>SaleFlow</c> holds the rule and is tested without a database.</para>
+/// split now runs money/goods first and gives four figures instead: ₺42.000 taken, ₺60.000 paid, the
+/// has of the ring sold and the has of the hurda bought. <c>SaleFlow</c> holds the rule and is tested
+/// without a database.</para>
+///
+/// <para><b>Has is the valuation the profit was worked out from</b> — each line's stored
+/// <c>FineValue</c>, per register (has altın on gold fişler, has gümüş on silver ones) — so the goods
+/// panel and the earnings tiles beside it speak of one "has". A line nobody could value leaves its
+/// group unknown rather than partly summed. <b>The endpoint is open to every tenant role, and a
+/// product's has gives away its işçilik</b>, so the summary is built in full and handed to
+/// <c>EarningsConfidentiality</c>, which takes every has off it for a reader who may not see earnings;
+/// counts and money stay for everyone.</para>
 ///
 /// <para><b>Three money figures per instrument, and the gaps between them are the point.</b>
 /// <c>Amount</c> settles the fişler — the goods price the customer agreed to. <c>Charged</c> is what
@@ -37,8 +47,7 @@ namespace KuyumSmart.Application.Sales.GetSalesSummary;
 /// <para>Selects through <see cref="ISaleFilter"/> like the list and the export, so the three cannot
 /// disagree about which fişler a period holds — narrowed once, to the tenant's preferred currency,
 /// because a sum across currencies is a number in no unit. <b>Every figure obeys that one narrowing,
-/// grams included.</b> The grams used to span every document while the money did not, so a row's two
-/// numbers could be counted over different sets of fişler with nothing saying so;
+/// has included</b>, so a row's two numbers are always counted over the same fişler;
 /// <c>OtherCurrencyDocumentCount</c> is the honest remainder the screen shows instead.</para>
 /// </remarks>
 public sealed record GetSalesSummaryQuery : IQuery<SalesSummaryDto>, ITenantScoped, ISaleFilter
@@ -109,22 +118,34 @@ internal sealed class GetSalesSummaryQueryHandler(
             })
             .FirstOrDefaultAsync(cancellationToken);
 
-        // Read from the lines rather than from the document's own ItemsTotal / PureGoldOut columns.
-        // Those two are folds of exactly these lines — CompleteSaleDocumentCommand builds them that
-        // way — but they are folded before the money/goods split, so a document total cannot tell the
-        // ₺60.000 handed over for a hurda apart from a ring sold for the same.
+        // Read from the lines rather than from the document's own ItemsTotal column: it is a fold of
+        // exactly these lines, but folded before the money/goods split, so a document total cannot
+        // tell the ₺60.000 handed over for a hurda apart from a ring sold for the same.
         //
-        // Grouped on the line's own Kind, which is null for a barcoded product: a line is a product or
-        // a valuable, never both, so the null arm is the product arm.
+        // Grouped on the line's own Kind, which is null for a barcoded product — a line is a product or
+        // a valuable, never both, so the null arm is the product arm — and on the fiş's kind, which is
+        // the register the line's has is in. Unvalued lines are counted rather than summed as nought:
+        // one of them makes the whole group unknown.
         var itemGroups = await counted
-            .SelectMany(d => d.Items)
-            .GroupBy(i => i.Kind)
+            .SelectMany(
+                d => d.Items,
+                (d, i) => new
+                {
+                    FisKind = d.Kind,
+                    LineKind = i.Kind,
+                    i.LineTotal,
+                    i.FineValue,
+                }
+            )
+            .GroupBy(x => new { x.FisKind, x.LineKind })
             .Select(g => new
             {
-                Kind = g.Key,
+                g.Key.FisKind,
+                g.Key.LineKind,
                 LineCount = g.Count(),
-                Amount = g.Sum(i => i.LineTotal),
-                PureGoldGrams = g.Sum(i => i.PureGoldGrams),
+                Amount = g.Sum(x => x.LineTotal),
+                Fine = g.Sum(x => x.FineValue),
+                Unvalued = g.Count(x => x.FineValue == null),
             })
             .ToListAsync(cancellationToken);
 
@@ -141,65 +162,86 @@ internal sealed class GetSalesSummaryQueryHandler(
         // whose Select calls a record constructor — it rewrites the aggregates as AsQueryable() calls
         // and gives up. The shapes are mapped after materialisation instead.
         var tenderGroups = await counted
-            .SelectMany(d => d.Tenders)
-            .GroupBy(t => new { t.TenderKind, t.SettlementVaultId })
+            .SelectMany(
+                d => d.Tenders,
+                (d, t) => new
+                {
+                    FisKind = d.Kind,
+                    t.TenderKind,
+                    t.SettlementVaultId,
+                    t.LineAmount,
+                    t.ChargedAmount,
+                    t.NetAmount,
+                    t.FineValue,
+                }
+            )
+            .GroupBy(x => new
+            {
+                x.TenderKind,
+                x.SettlementVaultId,
+                x.FisKind,
+            })
             .Select(g => new
             {
                 g.Key.TenderKind,
                 g.Key.SettlementVaultId,
+                g.Key.FisKind,
                 LineCount = g.Count(),
-                Amount = g.Sum(t => t.LineAmount),
-                Charged = g.Sum(t => t.ChargedAmount),
-                Net = g.Sum(t => t.NetAmount),
-                PureGoldGrams = g.Sum(t => t.PureGoldGrams),
+                Amount = g.Sum(x => x.LineAmount),
+                Charged = g.Sum(x => x.ChargedAmount),
+                Net = g.Sum(x => x.NetAmount),
+                Fine = g.Sum(x => x.FineValue),
+                Unvalued = g.Count(x => x.FineValue == null),
             })
             .ToListAsync(cancellationToken);
 
-        // One row per distinct sealed rate rather than one per fiş: the rate only moves when the feed
-        // does, so a month of trading folds to a handful of rows and the weighting itself stays in
-        // SealedHasRate, where it is pinned without a database. Read off the currency-narrowed set like
-        // every other figure here — a has rate is quoted in one money or it is quoted in none.
-        var rateGroups = await counted
-            .GroupBy(d => d.PureGoldRate)
-            .Select(g => new { Rate = g.Key, PureGoldGrams = g.Sum(d => d.PureGoldOut + d.PureGoldIn) })
-            .ToListAsync(cancellationToken);
-
-        var bankNames = await context.BankAccountNamesAsync(
+        var bankNames = await context.VaultNamesAsync(
             tenderGroups.Select(r => r.SettlementVaultId),
             cancellationToken
         );
 
+        // The one place a group's has is decided: known only when every line in it was valued. Who may
+        // read it is not decided here — see the return.
+        static decimal? FineOf(decimal? sum, int unvalued) => unvalued == 0 ? sum ?? 0m : null;
+
         var (paid, sold) = SaleFlow.SplitItems(
-            itemGroups.Select(r => new ItemLineGroup(r.Kind, r.LineCount, r.Amount, r.PureGoldGrams))
+            itemGroups.Select(r => new ItemLineGroup(
+                r.LineKind,
+                r.FisKind.ToFineMetal(),
+                r.LineCount,
+                r.Amount,
+                FineOf(r.Fine, r.Unvalued)
+            ))
         );
 
         var (received, bought) = SaleFlow.SplitTenders(
             tenderGroups.Select(r => new TenderLineGroup(
                 r.TenderKind,
                 r.SettlementVaultId,
+                r.FisKind.ToFineMetal(),
                 r.LineCount,
                 r.Amount,
                 r.Charged,
                 r.Net,
-                r.PureGoldGrams
+                FineOf(r.Fine, r.Unvalued)
             )),
             bankNames
         );
 
+        // Built in full and then gated: a product's has is its işçilik plus its metal, this endpoint is
+        // read at the counter, and what a seller may read is EarningsConfidentiality's to say.
         return Result.Success(
-            new SalesSummaryDto(
-                from,
-                to,
-                currency,
-                documentCounts?.DocumentCount ?? 0,
-                documentCounts?.OtherCurrencyDocumentCount ?? 0,
-                new MoneyFlowDto(received, paid, received.Amount - paid.Amount, documentCounts?.OnAccount ?? 0m),
-                new GoodsFlowDto(
-                    sold,
-                    bought,
-                    bought.PureGoldGrams - sold.PureGoldGrams,
-                    SealedHasRate.Average(rateGroups.Select(r => new SealedRateGroup(r.Rate, r.PureGoldGrams)))
-                )
+            EarningsConfidentiality.Redact(
+                new SalesSummaryDto(
+                    from,
+                    to,
+                    currency,
+                    documentCounts?.DocumentCount ?? 0,
+                    documentCounts?.OtherCurrencyDocumentCount ?? 0,
+                    new MoneyFlowDto(received, paid, received.Amount - paid.Amount, documentCounts?.OnAccount ?? 0m),
+                    new GoodsFlowDto(sold, bought, SaleFlow.Net(sold, bought))
+                ),
+                currentUser.CanSeeEarnings
             )
         );
     }

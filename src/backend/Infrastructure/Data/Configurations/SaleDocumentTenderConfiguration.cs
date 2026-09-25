@@ -16,12 +16,17 @@ public sealed class SaleDocumentTenderConfiguration : IEntityTypeConfiguration<S
         // the decimals. (18,4) covers both without a second column.
         builder.Property(t => t.RateUsed).HasPrecision(18, 4);
 
+        // A unit price can be a kur — a lira priced in dollars is 0,0243 — so it keeps the four decimals
+        // ValuationMath.RoundUnitPrice rounds it to. The line's amount stays money, (18,2).
+        builder.Property(t => t.UnitPrice).HasPrecision(18, 4);
+
         builder.Property(t => t.CommissionRate).HasPrecision(6, 2);
 
         // Money, so (18,2) — this one is read off a screen and negotiated against.
         builder.Property(t => t.StandardAmount).HasPrecision(18, 2);
-        builder.Property(t => t.PureGoldValue).HasPrecision(12, 3);
-        builder.Property(t => t.ProfitPureGoldGrams).HasPrecision(12, 3);
+
+        // What actually landed, in the fiş's own metal. (12,3) like every other fine-gram figure.
+        builder.Property(t => t.FineValue).HasPrecision(12, 3);
         builder.Property(t => t.Description).HasMaxLength(500);
 
         // The day's takings split by instrument — "şu kadar nakit oluştu, şu kadar banka havalesi".

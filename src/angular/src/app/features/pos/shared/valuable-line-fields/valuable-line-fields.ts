@@ -4,8 +4,8 @@ import type { DisplayCurrency, PriceBasis, SettlementUnit, ValuableKind } from '
 import { injectT } from '@core/i18n';
 import { SellerLimits } from '../seller-limits';
 import { SIGNAL_FORM } from '@shared/forms';
-import { SettlementPipe } from '@shared/money';
-import { injectQuantityInput } from '@shared/valuables/valuable';
+import { roundAwayFromZero, SettlementPipe, UNIT_PRICE_DECIMALS } from '@shared/money';
+import { formatUnitPrice, injectQuantityInput } from '@shared/valuables/valuable';
 import { priceLine, round } from '../sale-draft';
 import { FloatLabel } from 'primeng/floatlabel';
 import { InputNumber } from 'primeng/inputnumber';
@@ -81,10 +81,12 @@ export function standardAgainst({
  * the price. A lot of 2,60 gr agreed at 10.000 reached the document as 9.999,99, and the lost kuruş
  * turned up on whichever line was filled next.</p>
  *
- * <p>So the basis is a control rather than a guess, and the figure the seller did <i>not</i> type is
- * printed under the box as a read-only result. Under `Lot` that derived unit price is an explanation
- * and need not multiply back — see `LinePricing`, which owns the arithmetic on both sides of the
- * wire.</p>
+ * <p>So the basis is a control rather than a guess. <b>The highlighted row is always the line's
+ * money</b>, whichever figure was typed: it is the number the basket adds and the customer pays, and
+ * a row that switched to the unit price under `Lot` put a per-gram figure where the seller reads the
+ * total. Under `Lot` the unit price the lot works out at is printed under the box instead, beside the
+ * market rate it is argued against. It is an explanation and need not multiply back — see
+ * `LinePricing`, which owns the arithmetic on both sides of the wire.</p>
  *
  * <p><b>Every box here says what it is denominated in.</b> The price is the document's money and the
  * quantity of a cash line is the banknote's, and the two are routinely different — 100 $ at 41,20 ₺.
@@ -205,6 +207,20 @@ export class ValuableLineFields {
   protected readonly isLot = computed(() => this.basis()().value() === 'Lot');
 
   /**
+   * The places a unit price is typed to: a kur's four for money, the kuruş for a gram or a coin.
+   *
+   * <p>A lira on a dollar fiş is $0,0243; a box that stopped at two decimals could not take it, and
+   * the till quoted $0,02. A gram of hurda is priced to the kuruş, and two more places there would
+   * only invite a figure nobody negotiates in.</p>
+   */
+  private readonly unitPriceDigits = computed(() =>
+    this.kind() === 'Cash' ? UNIT_PRICE_DECIMALS : 2,
+  );
+
+  /** The price box's places: a lot is money, whatever it is a lot of. */
+  protected readonly priceDigits = computed(() => (this.isLot() ? 2 : this.unitPriceDigits()));
+
+  /**
    * Re-states the price in what the new basis means, instead of letting the number change meaning
    * under the seller.
    *
@@ -223,7 +239,11 @@ export class ValuableLineFields {
     // Nothing to convert with, and nothing to convert: an untouched line will be typed over anyway.
     if (quantity === null || price === null || quantity <= 0) return;
 
-    this.price()().value.set(basis === 'Lot' ? round(price * quantity) : round(price / quantity));
+    this.price()().value.set(
+      basis === 'Lot'
+        ? round(price * quantity)
+        : roundAwayFromZero(price / quantity, this.unitPriceDigits()),
+    );
     this.price()().markAsDirty();
   }
 
@@ -243,20 +263,23 @@ export class ValuableLineFields {
       : null;
   });
 
-  /**
-   * The figure the seller did not type: the line's total under `PerUnit`, the unit price under `Lot`.
-   *
-   * <p>Read-only, because there is exactly one editable price now. Printing the one they entered back
-   * at them would say nothing; printing the other is the only thing on this form they cannot work out
-   * in their head at a counter.</p>
-   */
-  protected readonly derived = computed(() => {
-    const pricing = this.pricing();
-    if (pricing === null) return null;
+  /** What the line comes to, whichever figure the seller typed — the highlighted row. */
+  protected readonly lineTotal = computed(() => this.pricing()?.amount ?? null);
 
-    return this.isLot()
-      ? { label: this.t('sale.unitPrice'), value: pricing.unitPrice }
-      : { label: this.t('sale.lineTotal'), value: pricing.amount };
+  /**
+   * One unit's price when the seller typed the lot's — "₺6.000,00/gr", spelled as the basket spells it
+   * — or null under `PerUnit`, where the box already says it.
+   *
+   * <p>Read-only, because there is exactly one editable price. It is the only number on this form the
+   * seller cannot work out in their head across a counter, and the one the market rate under it is
+   * quoted in.</p>
+   */
+  protected readonly lotUnitPrice = computed(() => {
+    const unitPrice = this.isLot() ? (this.pricing()?.unitPrice ?? null) : null;
+
+    return unitPrice === null
+      ? null
+      : formatUnitPrice(unitPrice, this.kind(), this.currency(), this.locale, this.t);
   });
 
   /**
@@ -295,14 +318,14 @@ export class ValuableLineFields {
   }
 
   /**
-   * What the shop's own figure is called here — the same word the fiş and its earnings ladder use.
+   * What the shop's own figure is called here — the same word the fiş uses under a hurda.
    *
    * <p>It was "Standart değer" on both sides, which is a third name for a thing already called
    * "Standart alışın" one screen later. The figure is not one concept anyway: buying, it is the most
    * the shop will pay; selling, it is what its own board asks.</p>
    */
   protected readonly standardLabel = computed(() =>
-    this.t(this.buying() ? 'sale.basis.book' : 'sale.basis.standardSale'),
+    this.t(this.buying() ? 'sale.standardBuy' : 'sale.standardSell'),
   );
 
   private readonly limits = inject(SellerLimits);

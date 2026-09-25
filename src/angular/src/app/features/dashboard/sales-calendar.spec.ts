@@ -14,7 +14,7 @@ import {
 } from './sales-calendar';
 
 function day(date: string, count = 1, gold = 0, silver = 0): SalesDayDto {
-  return { date, saleCount: count, pureGoldGrams: gold, pureSilverGrams: silver };
+  return { date, saleCount: count, fineValueGoldGrams: gold, fineValueSilverGrams: silver };
 }
 
 /** 2026-08-13 is a Thursday, so week arithmetic has to move backwards to reach Monday. */
@@ -185,8 +185,8 @@ describe('calendarGrid', () => {
 
 describe('localHours', () => {
   const hourly: SalesHourDto[] = [
-    { hour: 6, saleCount: 10, pureGoldGrams: 1, pureSilverGrams: 0 },
-    { hour: 22, saleCount: 4, pureGoldGrams: 2, pureSilverGrams: 0 },
+    { hour: 6, saleCount: 10, fineValueGoldGrams: 1, fineValueSilverGrams: 0 },
+    { hour: 22, saleCount: 4, fineValueGoldGrams: 2, fineValueSilverGrams: 0 },
   ];
 
   it('shifts UTC into the reader zone — Istanbul reads 06:00 UTC as 09:00', () => {

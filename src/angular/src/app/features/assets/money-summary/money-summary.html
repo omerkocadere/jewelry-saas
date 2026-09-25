@@ -1,0 +1,55 @@
+<p-card class="h-full">
+  <div class="flex flex-col gap-4">
+    <h2 class="text-muted-color text-sm font-normal">{{ t('assets.money') }}</h2>
+
+    <div class="divide-surface flex flex-col divide-y">
+      @if (cash().length > 0) {
+        <section class="flex flex-col gap-2 py-4 first:pt-0 last:pb-0">
+          <h3 class="text-sm font-medium">
+            {{ t('assets.inVault') }}<app-explain key="assets.help.cash" />
+          </h3>
+          @for (row of cash(); track row.currency) {
+            <div class="flex items-baseline justify-between gap-3">
+              <span class="flex min-w-0 items-center gap-3 text-sm">
+                <i class="pi pi-money-bill text-tender-cash shrink-0" aria-hidden="true"></i>
+                <span class="truncate">{{ t('settlementUnit.' + row.currency) }}</span>
+              </span>
+              <span class="shrink-0 text-base font-semibold tabular-nums">
+                {{ row.amount | settlement: row.currency }}
+              </span>
+            </div>
+          }
+        </section>
+      }
+
+      <!-- Absent for anyone with a store, since an account stands in no branch. The whole row is the
+           link, marked by a chevron rather than a coloured name: on a phone there is no hover to
+           discover an affordance with. -->
+      @if (bank().length > 0) {
+        <section class="flex flex-col gap-1 py-4 first:pt-0 last:pb-0">
+          <h3 class="text-sm font-medium">
+            {{ t('assets.atBank') }}<app-explain key="assets.help.bank" />
+          </h3>
+          @for (row of bank(); track row.vaultId) {
+            <a
+              [routerLink]="['/bank/accounts', row.vaultId]"
+              class="hover:bg-emphasis rounded-border -mx-2 flex items-center gap-3 px-2 py-1.5"
+            >
+              <i class="pi pi-building-columns text-muted-color shrink-0" aria-hidden="true"></i>
+              <span class="min-w-0 flex-1 truncate text-sm">{{ row.name }}</span>
+              <!-- Muted at nought rather than missing, so the accounts holding something are the ones
+                   in full contrast. -->
+              <span
+                class="shrink-0 text-base font-semibold tabular-nums"
+                [class]="row.amount === 0 ? 'text-muted-color' : 'text-color'"
+              >
+                {{ row.amount | settlement: row.currency }}
+              </span>
+              <i class="pi pi-angle-right text-muted-color shrink-0 text-xs" aria-hidden="true"></i>
+            </a>
+          }
+        </section>
+      }
+    </div>
+  </div>
+</p-card>

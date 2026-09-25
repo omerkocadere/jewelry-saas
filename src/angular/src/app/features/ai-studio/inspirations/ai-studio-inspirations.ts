@@ -10,7 +10,7 @@ import { suppressErrors } from '@core/interceptors';
 import { InfiniteScroll, TableState } from '@core/ui';
 import { SIGNAL_FORM } from '@shared/forms';
 import { ImagePreview, InfiniteScrollFooter, LoadError, PageHeader } from '@shared/ui';
-import { ButtonModule } from 'primeng/button';
+import { ButtonDirective } from 'primeng/button';
 import { Card } from 'primeng/card';
 import { SelectModule } from 'primeng/select';
 import { SelectButton } from 'primeng/selectbutton';
@@ -58,7 +58,7 @@ const VIEW_BY_MODE: Record<GalleryMode, AiStudioInspirationView> = {
 @Component({
   selector: 'app-ai-studio-inspirations',
   imports: [
-    ButtonModule,
+    ButtonDirective,
     Card,
     FormsModule,
     ImagePreview,

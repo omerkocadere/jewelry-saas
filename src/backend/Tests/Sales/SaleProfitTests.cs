@@ -1,528 +1,763 @@
+using KuyumSmart.Application.Sales.Common;
+using KuyumSmart.Application.Sales.CompleteSale;
 using KuyumSmart.Domain.Common;
 using KuyumSmart.Domain.ExchangeRates;
 using KuyumSmart.Domain.Products;
 using KuyumSmart.Domain.Sales;
 using KuyumSmart.Domain.Valuables;
+using KuyumSmart.Tests.TestSupport;
 
 namespace KuyumSmart.Tests.Sales;
 
 /// <summary>
-/// What a fiş actually earned, in has — the shop owner's two scenarios, pinned end to end.
+/// İşlem kârı: the has of everything that came in, less the has of everything that went out.
 /// </summary>
 /// <remarks>
-/// <para>The piece throughout is the one the requirement was written around: <b>14 ayar, 2,00 gr net,
-/// 100 milyem işçilik, %30 hedef kâr</b>, with has at <b>7.000 ₺</b>. Its cost is 1,370 has and its
-/// label is 1,781 — figures a jeweler checks by hand, which is why they are written out rather than
-/// computed in the test.</para>
+/// <para>Every figure here is one the shop owner supplied, on the shop's own board — has altın
+/// <b>7.000 ₺</b>, 14 ayar counted at <b>570</b> milyem, a çeyrek at <b>1,605</b> has (bought at
+/// 1,585, sold at 1,625), has gümüş <b>60 ₺</b>, and a euro at <b>45 ₺</b>. They are written out rather
+/// than computed in the test because a jeweler checks them by hand, and because a profit is a
+/// difference: a milyem astray on one side turns 0,054 into 0,028 with nothing on screen looking
+/// wrong.</para>
 ///
-/// <para><b>The two scenarios differ only in how the same sale was paid for, and that is the point.</b>
-/// Twelve thousand lira in cash, or two thousand plus a hurda: the ring earns 0,344 has either way. A
-/// tender that takes a position of its own — metal, foreign currency — earns its own figure beside it,
-/// and never by moving the first one.</para>
+/// <para>Documents are closed through <see cref="SaleDocument.Complete"/>, the one place the fold
+/// happens, with lines built the way the handler builds them.</para>
 /// </remarks>
 public class SaleProfitTests
 {
-    private const decimal HasRate = 7_000m;
+    private const int CeyrekId = 7;
 
-    /// <summary>14 ayar, 2,00 gr, 100 milyem işçilik, %30.</summary>
-    private static Product TheRing =>
+    private static readonly DateTimeOffset ReadAt = new(2026, 9, 16, 11, 32, 0, TimeSpan.Zero);
+
+    private static readonly SaleDocumentContext Counter = new(ReadAt, SellerId: 1, SellerFullName: "Muhammet");
+
+    /// <summary>The shop's board, as the Valuer would hand it over.</summary>
+    private static ValuationBoard Board(bool goldInTry = true) =>
+        new()
+        {
+            GoldRates = goldInTry
+                ? new Dictionary<DisplayCurrency, FineRate>
+                {
+                    [DisplayCurrency.TRY] = new(7_000m, PureGoldRateSource.Feed, ReadAt),
+                }
+                : new Dictionary<DisplayCurrency, FineRate>(),
+            SilverRates = new Dictionary<DisplayCurrency, FineRate>
+            {
+                [DisplayCurrency.TRY] = new(60m, PureGoldRateSource.Feed, ReadAt),
+            },
+            FineConversions = Boards.Conversions(
+                scrap: new Dictionary<Karat, decimal> { [Karat.Karat14] = 0.570m },
+                coins: new Dictionary<int, decimal> { [CeyrekId] = 1.605m }
+            ),
+        };
+
+    private static FineSettlement Gold(ValuationBoard? board = null) => new(FineMetal.Gold, board ?? Board());
+
+    private static FineSettlement Silver => new(FineMetal.Silver, Board());
+
+    private static FineSettlement FixedCost => new(null, Board());
+
+    /// <summary>14 ayar, 2,00 gr net — the stock card's has is <c>(işçilik + 0,585) × 2,00</c>.</summary>
+    private static Product Ring(decimal workmanship) =>
         new()
         {
             Id = 1,
             Code = "YZK-00001",
-            ProductName = "14 Ayar Altın Yüzük",
+            ProductName = "14 Ayar Yüzük",
             PricingMode = PricingMode.GramBased,
             MetalType = MetalType.Gold,
             Purity = Karat.Karat14,
             GrossWeight = 2.00m,
             NetWeight = 2.00m,
-            Workmanship = 0.100m,
-            ProfitMargin = 30.00m,
+            Workmanship = workmanship,
+            ProfitMargin = 30m,
         };
 
-    /// <summary>The ring, sold for <paramref name="price"/>, costed the way the handler costs it.</summary>
-    private static SaleDocumentItem RingSoldFor(decimal price)
-    {
-        var cost = ProductCost.PureGoldOf(TheRing);
+    /// <summary>Has 1,714 — <c>(0,272 + 0,585) × 2,00</c>.</summary>
+    private static Product Ring1714 => Ring(0.272m);
 
-        return SaleDocumentItem.ForProduct(
-            TheRing,
-            unitPrice: price,
-            pureGoldGrams: PureMetal.GoldOf(TheRing),
-            new LineCosting(HasRate, cost, ProductCost.TargetPureGoldOf(cost, TheRing.ProfitMargin))
+    /// <summary>Has 1,370 — <c>(0,100 + 0,585) × 2,00</c>.</summary>
+    private static Product Ring1370 => Ring(0.100m);
+
+    private static SaleDocumentItem ProductOut(Product product, decimal price, FineSettlement settlement) =>
+        SaleDocumentItem.ForProduct(product, price, PureMetal.GoldOf(product), settlement.OfProduct(product));
+
+    private static SaleDocumentItem ValuableOut(
+        ValuableRef asset,
+        decimal quantity,
+        decimal price,
+        FineSettlement settlement
+    ) =>
+        SaleDocumentItem.ForValuable(
+            asset,
+            LinePricing.Of(PriceBasis.PerUnit, quantity, price),
+            pureGoldGrams: 0m,
+            settlement.Of(asset, quantity)
         );
-    }
 
-    private static SaleDocumentTender CashOf(decimal amount) =>
+    private static SaleDocumentTender Cash(decimal amount, FineSettlement settlement, SaleTenderCardTerms? card = null) =>
         SaleDocumentTender.Take(
-            TenderKind.Cash,
-            ValuableRef.From(ValuableKind.Cash, SettlementUnit.TRY, null, null),
+            card is null ? TenderKind.Cash : TenderKind.CreditCard,
+            ValuableRef.Cash(SettlementUnit.TRY),
             LinePricing.Of(PriceBasis.PerUnit, quantity: amount, price: 1m),
             pureGoldGrams: 0m,
-            // Money in the document's own currency is worth its face. ValuationService answers exactly
-            // this — Cash(amount, rate: 1) — so the tender settles the fiş and earns nothing.
-            costing: new TenderCosting(HasRate, amount)
+            settlement,
+            standardAmount: amount,
+            card: card,
+            bankAccountId: card is null ? null : 9
         );
 
-    // ── The piece ─────────────────────────────────────────────────────────────
-
-    [Fact]
-    public void TheLabelFigures_AreTheOnesTheShopOwnerWroteDown()
-    {
-        var item = RingSoldFor(12_000m);
-
-        Assert.Equal(1.370m, item.CostPureGoldGrams);
-        Assert.Equal(1.781m, item.TargetPureGoldGrams);
-
-        // Hedef kâr is the gap, never a third stored column.
-        Assert.Equal(0.411m, item.TargetPureGoldGrams - item.CostPureGoldGrams);
-    }
-
-    // ── Senaryo 1: the whole 12.000 in cash ───────────────────────────────────
-
-    [Fact]
-    public void ARingSoldUnderItsLabel_StillTurnsAProfit()
-    {
-        var item = RingSoldFor(12_000m);
-
-        // 12.000 ÷ 7.000. The fiş fell 0,067 has short of its target and is still 0,344 ahead of cost —
-        // the distinction the whole feature exists to draw.
-        Assert.Equal(1.714m, item.RealizedPureGoldGrams);
-        Assert.Equal(0.344m, item.ProfitPureGoldGrams);
-    }
-
-    [Fact]
-    public void CashSettlesTheFisAndEarnsNothing()
-    {
-        var cash = CashOf(12_000m);
-
-        Assert.Equal(0m, cash.ProfitPureGoldGrams);
-
-        // Sealed all the same: what the 12.000 was worth in metal the moment it came in. Whatever the
-        // shop later makes or loses on that cash is a separate story and must not restate this sale.
-        Assert.Equal(1.714m, cash.PureGoldValue);
-    }
-
-    [Fact]
-    public void AllCashFis_EarnsExactlyWhatTheRingEarned()
-    {
-        var totals = SaleProfitTotals.Of(HasRate, [RingSoldFor(12_000m)], [CashOf(12_000m)]);
-
-        Assert.Equal(1.370m, totals.Cost);
-        Assert.Equal(1.781m, totals.Target);
-        Assert.Equal(1.714m, totals.Realized);
-        Assert.Equal(0.344m, totals.ItemProfit);
-        Assert.Equal(0m, totals.TenderProfit);
-        Assert.Equal(0.344m, totals.TotalProfit);
-        Assert.Equal(0, totals.UncostedLineCount);
-    }
-
-    // ── Senaryo 2: 2.000 cash + 2,60 gr hurda ─────────────────────────────────
-
-    /// <summary>
-    /// The standard value the counter shows before anyone negotiates: 2,60 gr of 14 ayar hurda at the
-    /// shop's own 570 milyem, at 7.000 the gram.
-    /// </summary>
-    [Fact]
-    public void TheStandardScrapValue_IsTheShopsOwnMilyemTimesTheRate()
-    {
-        var quoted = ValuationMath.Scrap(
-            grams: 2.60m,
-            payableFineness: 0.570m,
-            gramRate: HasRate,
-            pureGoldGrams: PureMetal.GoldGrams(Karat.Karat14, 2.60m)
-        );
-
-        // "Bu hurdanın standart alış değeri: 10.374,00 ₺" — the figure the seller reads and argues from.
-        Assert.Equal(10_374m, quoted.Amount);
-    }
-
-    [Fact]
-    public void ScrapTakenBelowTheShopsOwnMilyem_EarnsItsOwnProfit()
-    {
-        // The seller agrees "hurdayı 10.000'e sayalım". What they actually type is a gram price, so the
-        // line lands a kuruş under the round number — 3.846,15 × 2,60 = 9.999,99. That is the counter,
-        // not a rounding bug, and the gain is unaffected at three decimals.
-        var scrap = SaleDocumentTender.Take(
+    /// <summary>2,60 gr of 14 ayar hurda, settled for <paramref name="agreed"/> as a lot.</summary>
+    private static SaleDocumentTender Scrap(decimal agreed, FineSettlement settlement) =>
+        SaleDocumentTender.Take(
             TenderKind.ScrapGold,
             ValuableRef.ScrapGold(Karat.Karat14),
-            LinePricing.Of(PriceBasis.PerUnit, quantity: 2.60m, price: 3_846.15m),
-            pureGoldGrams: PureMetal.GoldGrams(Karat.Karat14, 2.60m),
-            costing: new TenderCosting(HasRate, 10_374m)
+            LinePricing.Of(PriceBasis.Lot, quantity: 2.60m, price: agreed),
+            PureMetal.GoldGrams(Karat.Karat14, 2.60m),
+            settlement,
+            standardAmount: 10_374m
         );
 
-        Assert.Equal(9_999.99m, scrap.LineAmount);
-        Assert.Equal(10_374m, scrap.StandardAmount);
-
-        // 374,01 ÷ 7.000. A second, independent source of profit on the same fiş.
-        Assert.Equal(0.053m, scrap.ProfitPureGoldGrams);
-    }
-
-    [Fact]
-    public void HowItWasPaidDoesNotMoveWhatTheSaleEarned()
+    /// <summary>Closes the fiş exactly as the handler does: totals from the lines, residual valued on the board.</summary>
+    private static SaleDocument Close(
+        SaleKind kind,
+        FineSettlement settlement,
+        SaleDocumentItem[] items,
+        SaleDocumentTender[] tenders,
+        LedgerResidual? residual = null,
+        DisplayCurrency currency = DisplayCurrency.TRY
+    )
     {
-        var ring = RingSoldFor(12_000m);
+        var totals = SaleTotals.Of(items, tenders);
 
-        var mixed = SaleProfitTotals.Of(
-            HasRate,
-            [ring],
-            [
-                CashOf(2_000m),
-                SaleDocumentTender.Take(
-                    TenderKind.ScrapGold,
-                    ValuableRef.ScrapGold(Karat.Karat14),
-                    LinePricing.Of(PriceBasis.PerUnit, quantity: 2.60m, price: 3_846.15m),
-                    pureGoldGrams: PureMetal.GoldGrams(Karat.Karat14, 2.60m),
-                    costing: new TenderCosting(HasRate, 10_374m)
-                ),
-            ]
-        );
+        var left = residual ?? LedgerResidual.InMoney(currency.ToSettlementUnit(), totals.CurrentAccountAmount);
 
-        // Identical to the all-cash fiş. The ring's profit is a fact about the ring.
-        Assert.Equal(0.344m, mixed.ItemProfit);
-
-        // And the hurda's gain rides beside it rather than inside it.
-        Assert.Equal(0.053m, mixed.TenderProfit);
-        Assert.Equal(0.397m, mixed.TotalProfit);
-    }
-
-    // ── The milyem kept but not earned ────────────────────────────────────────
-
-    /// <summary>
-    /// <b>A hurda holds more gold than the shop books it at, and that gap is not the fiş's profit.</b>
-    ///
-    /// <para>14 ayar comes in at 585 milyem and the shop's own buying rate is 570. Over 2,60 grams that
-    /// is 1,521 has of metal against 1,482 booked — 0,039 the drawer is carrying and the fiş has not
-    /// earned. It becomes profit the day the metal leaves; until then it covers the refinery and the
-    /// assay risk, which is exactly why it is not counted twice.</para>
-    /// </summary>
-    [Fact]
-    public void ScrapTakenIn_HoldsMoreGoldThanTheShopBookedItAt()
-    {
-        var scrap = SaleDocumentTender.Take(
-            TenderKind.ScrapGold,
-            ValuableRef.ScrapGold(Karat.Karat14),
-            LinePricing.Of(PriceBasis.PerUnit, quantity: 2.60m, price: 3_846.15m),
-            pureGoldGrams: PureMetal.GoldGrams(Karat.Karat14, 2.60m),
-            costing: new TenderCosting(HasRate, 10_374m)
-        );
-
-        // 2,60 × 0,585 içinde, 10.374 ÷ 7.000 kitapta.
-        Assert.Equal(1.521m, scrap.PureGoldGrams);
-        Assert.Equal(0.039m, scrap.FinenessSurplusPureGold(HasRate));
-    }
-
-    /// <summary>Money is not metal: it has no hallmark to exceed its book value by.</summary>
-    [Fact]
-    public void Money_CarriesNoSurplus()
-    {
-        Assert.Equal(0m, CashOf(12_000m).FinenessSurplusPureGold(HasRate));
-    }
-
-    /// <summary>
-    /// The fold carries it beside the profit and never inside it — the mixed fiş still earns 0,397.
-    /// </summary>
-    [Fact]
-    public void TheSurplus_RidesBesideTheProfitRatherThanInsideIt()
-    {
-        var mixed = SaleProfitTotals.Of(
-            HasRate,
-            [RingSoldFor(12_000m)],
-            [
-                CashOf(2_000m),
-                SaleDocumentTender.Take(
-                    TenderKind.ScrapGold,
-                    ValuableRef.ScrapGold(Karat.Karat14),
-                    LinePricing.Of(PriceBasis.PerUnit, quantity: 2.60m, price: 3_846.15m),
-                    pureGoldGrams: PureMetal.GoldGrams(Karat.Karat14, 2.60m),
-                    costing: new TenderCosting(HasRate, 10_374m)
-                ),
-            ]
-        );
-
-        Assert.Equal(0.039m, mixed.FinenessSurplus);
-
-        // Untouched: the two figures answer different questions and neither may move the other.
-        Assert.Equal(0.397m, mixed.TotalProfit);
-    }
-
-    /// <summary>No rate, no surplus — the same silence every other figure keeps.</summary>
-    [Fact]
-    public void WithNoRate_TheSurplusIsNotInventedEither()
-    {
-        var totals = SaleProfitTotals.Of(
-            pureGoldRate: null,
-            [SaleDocumentItem.ForProduct(TheRing, 12_000m, PureMetal.GoldOf(TheRing), LineCosting.None)],
-            []
-        );
-
-        Assert.Equal(0m, totals.FinenessSurplus);
-    }
-
-    /// <summary>
-    /// <b>The document keeps it, like every other headline figure.</b>
-    ///
-    /// <para>The profit report reads document columns and never joins to the lines — that is what
-    /// makes a month's headline one grouped read. A surplus computable only from the tenders would
-    /// have forced the first join into that query, and the first join is how a report starts timing
-    /// out on the shop with the most sales.</para>
-    /// </summary>
-    [Fact]
-    public void TheDocument_KeepsTheSurplusRatherThanLeavingItInTheLines()
-    {
-        var document = SaleDocument.Complete(
-            documentNo: "FIS-2026-00001",
+        return SaleDocument.Complete(
+            documentNo: "F-2026-000418",
             storeId: 1,
             vaultId: 2,
-            customerId: null,
-            currency: DisplayCurrency.TRY,
-            totals: new SaleTotals(12_000m, 12_000m, 1.170m, 1.521m),
-            residual: LedgerResidual.InMoney(SettlementUnit.TRY, 0m),
-            profit: SaleProfitTotals.Of(
-                HasRate,
-                [RingSoldFor(12_000m)],
-                [
-                    CashOf(2_000m),
-                    SaleDocumentTender.Take(
-                        TenderKind.ScrapGold,
-                        ValuableRef.ScrapGold(Karat.Karat14),
-                        LinePricing.Of(PriceBasis.PerUnit, quantity: 2.60m, price: 3_846.15m),
-                        pureGoldGrams: PureMetal.GoldGrams(Karat.Karat14, 2.60m),
-                        costing: new TenderCosting(HasRate, 10_374m)
-                    ),
-                ]
+            customerId: totals.IsSettled ? null : 5,
+            currency: currency,
+            kind: kind,
+            items: items,
+            tenders: tenders,
+            residual: left,
+            seal: new SaleSeal(
+                PureGoldRate: settlement.Board.RateFor(FineMetal.Gold, currency)?.Price,
+                PureGoldRateSource: settlement.Board.RateFor(FineMetal.Gold, currency)?.Source,
+                PureSilverRate: kind == SaleKind.Silver ? settlement.RateIn(currency)?.Price : null,
+                CurrentAccountFineValue: settlement.OfResidual(left.Unit, left.Amount)
             ),
-            context: new SaleDocumentContext(
-                OccurredAt: DateTimeOffset.UnixEpoch,
-                SellerId: 1,
-                SellerFullName: "Ömer Koçadere"
-            ),
-            notes: null
+            context: Counter
+        );
+    }
+
+    private static (SettlementUnit Unit, decimal Amount) Only(SaleDocument document)
+    {
+        Assert.False(document.IsProfitUncomputed);
+        var row = Assert.Single(document.Profits);
+        return (row.Unit, row.Amount);
+    }
+
+    // ── #1 and #2: a ring against hurda and cash ──────────────────────────────
+
+    [Fact]
+    public void Example1_ARingAgainstHurdaAndCash_Earns0054()
+    {
+        var gold = Gold();
+
+        // Out: the ring, 1,714. In: 2,60 gr × 0,570 = 1,482, and 2.000 ÷ 7.000 = 0,286.
+        var document = Close(
+            SaleKind.Gold,
+            gold,
+            [ProductOut(Ring1714, 12_000m, gold)],
+            [Cash(2_000m, gold), Scrap(10_000m, gold)]
         );
 
-        Assert.Equal(0.039m, document.FinenessSurplusPureGold);
-        Assert.Equal(0.397m, document.TotalProfitPureGold);
+        Assert.Equal(1.714m, document.Items.Single().FineValue);
+        Assert.Equal(new decimal?[] { 0.286m, 1.482m }, document.Tenders.Select(t => t.FineValue));
+        Assert.Equal((SettlementUnit.PureGoldGram, 0.054m), Only(document));
     }
 
-    // ── When the feed is down ─────────────────────────────────────────────────
-
-    [Fact]
-    public void WithNoRate_NothingIsSealedAndNothingIsInvented()
+    [Theory]
+    [InlineData(12_000, 10_000)]
+    [InlineData(9_000, 7_000)]
+    public void Example1_TheAgreedPriceNeverEntersTheProfit(int ringPrice, int scrapAgreed)
     {
-        var item = SaleDocumentItem.ForProduct(TheRing, 12_000m, PureMetal.GoldOf(TheRing), LineCosting.None);
+        // Whatever the ring was sold for, the shop received 1,768 has of stuff for a 1,714 ring.
+        var gold = Gold();
 
-        Assert.Null(item.RealizedPureGoldGrams);
-        Assert.Null(item.ProfitPureGoldGrams);
-
-        // The line total is untouched: a price two parties agreed does not depend on a feed.
-        Assert.Equal(12_000m, item.LineTotal);
-    }
-
-    [Fact]
-    public void WithNoRate_TheFoldIsEmptyRatherThanZeroed()
-    {
-        var totals = SaleProfitTotals.Of(
-            pureGoldRate: null,
-            [SaleDocumentItem.ForProduct(TheRing, 12_000m, PureMetal.GoldOf(TheRing), LineCosting.None)],
-            []
+        var document = Close(
+            SaleKind.Gold,
+            gold,
+            [ProductOut(Ring1714, ringPrice, gold)],
+            [Cash(2_000m, gold), Scrap(scrapAgreed, gold)]
         );
 
-        // Null rather than 0 is what lets the screen say "kâr hesaplanamadı" instead of "kâr: 0,000",
-        // which reads as a sale that made nothing.
-        Assert.Null(totals.PureGoldRate);
-        Assert.Equal(0m, totals.TotalProfit);
+        Assert.Equal(0m, document.CurrentAccountAmount);
+        Assert.Equal((SettlementUnit.PureGoldGram, 0.054m), Only(document));
     }
 
     [Fact]
-    public void AnUnquotedLine_IsCountedRatherThanSilentlyDropped()
+    public void Example2_TheSameFisWithA1370Ring_Earns0398()
     {
-        // A çeyrek the drawer cannot account for: it sells, it just cannot be scored. Left uncounted,
-        // a fiş of five such lines would report a confident 0,000 profit.
-        var unquoted = SaleDocumentItem.ForValuable(
-            ValuableRef.Coin(3),
-            LinePricing.Of(PriceBasis.PerUnit, quantity: 1m, price: 12_500m),
+        var gold = Gold();
+
+        var document = Close(
+            SaleKind.Gold,
+            gold,
+            [ProductOut(Ring1370, 12_000m, gold)],
+            [Cash(2_000m, gold), Scrap(10_000m, gold)]
+        );
+
+        Assert.Equal((SettlementUnit.PureGoldGram, 0.398m), Only(document));
+    }
+
+    // ── A card's commission ───────────────────────────────────────────────────
+
+    [Fact]
+    public void AStoreBorneCard_LowersTheProfitByWhatNeverArrived()
+    {
+        // ₺2.000 on a card at 2,5% the shop bears: ₺1.950 lands, 0,279 has — not 0,286. The shop
+        // absorbs the ₺50 rather than chasing the customer for it, so the fiş closes at what landed.
+        var gold = Gold();
+        var card = Cash(2_000m, gold, new SaleTenderCardTerms(1, 2.5m, CommissionBearer.Store));
+
+        var document = Close(SaleKind.Gold, gold, [ProductOut(Ring1714, 11_950m, gold)], [card, Scrap(10_000m, gold)]);
+
+        Assert.Equal(1_950m, card.SettledQuantity);
+        Assert.Equal(0.279m, card.FineValue);
+        Assert.Equal(0m, document.CurrentAccountAmount);
+        Assert.Equal((SettlementUnit.PureGoldGram, 0.047m), Only(document));
+    }
+
+    [Fact]
+    public void AStoreBorneCut_LeftOnTheCustomersAccount_ComesBackAsAReceivable()
+    {
+        // The same card with the ring left at ₺12.000: the ₺50 the bank kept stays open on the
+        // customer's account, and a receivable is has arriving — so the shop is made whole again.
+        var gold = Gold();
+        var card = Cash(2_000m, gold, new SaleTenderCardTerms(1, 2.5m, CommissionBearer.Store));
+
+        var document = Close(SaleKind.Gold, gold, [ProductOut(Ring1714, 12_000m, gold)], [card, Scrap(10_000m, gold)]);
+
+        Assert.Equal(50m, document.CurrentAccountAmount);
+        Assert.Equal(0.007m, document.CurrentAccountFineValue);
+        Assert.Equal((SettlementUnit.PureGoldGram, 0.054m), Only(document));
+    }
+
+    [Fact]
+    public void ACustomerBorneCard_LandsInFull_AndEarnsWhatCashWould()
+    {
+        var gold = Gold();
+        var card = Cash(2_000m, gold, new SaleTenderCardTerms(1, 2.5m, CommissionBearer.Customer));
+
+        var document = Close(SaleKind.Gold, gold, [ProductOut(Ring1714, 12_000m, gold)], [card, Scrap(10_000m, gold)]);
+
+        Assert.Equal(0.286m, card.FineValue);
+        Assert.Equal((SettlementUnit.PureGoldGram, 0.054m), Only(document));
+    }
+
+    // ── #3 and #4: sarrafiye both ways ────────────────────────────────────────
+
+    [Fact]
+    public void Example3_ACeyrekSoldFor11375_Earns0020()
+    {
+        // In: 11.375 ÷ 7.000 = 1,625 (the satış çarpanı). Out: the çeyrek at its has 1,605.
+        var gold = Gold();
+
+        var document = Close(
+            SaleKind.Gold,
+            gold,
+            [ValuableOut(ValuableRef.Coin(CeyrekId), 1m, 11_375m, gold)],
+            [Cash(11_375m, gold)]
+        );
+
+        Assert.Equal((SettlementUnit.PureGoldGram, 0.020m), Only(document));
+    }
+
+    [Fact]
+    public void Example4_ACeyrekBoughtFor11095_Earns0020()
+    {
+        // In: the çeyrek at 1,605. Out: 11.095 ÷ 7.000 = 1,585 (the alış çarpanı).
+        var gold = Gold();
+
+        var coin = SaleDocumentTender.Take(
+            TenderKind.GoldCoin,
+            ValuableRef.Coin(CeyrekId),
+            LinePricing.Of(PriceBasis.PerUnit, 1m, 11_095m),
             pureGoldGrams: 1.606664m,
-            LineCosting.FromVault(HasRate, unitCarryingCost: null, quantity: 1m)
+            gold
         );
 
-        var totals = SaleProfitTotals.Of(HasRate, [RingSoldFor(12_000m), unquoted], []);
-
-        Assert.Equal(1, totals.UncostedLineCount);
-        Assert.Equal(0.344m, totals.ItemProfit);
-    }
-
-    [Fact]
-    public void ADrawerLineIsMeasuredAgainstWhatTheDrawerPaid()
-    {
-        // Two çeyrek the drawer holds at 1,550 has apiece, sold at 11.000 each. What the shop's own
-        // board would have asked for them does not enter this: a gain is what a sale fetched over what
-        // the metal cost, and a board is a plan.
-        var coins = SaleDocumentItem.ForValuable(
-            ValuableRef.Coin(3),
-            LinePricing.Of(PriceBasis.PerUnit, quantity: 2m, price: 11_000m),
-            pureGoldGrams: 3.213328m,
-            LineCosting.FromVault(HasRate, unitCarryingCost: 1.550m, quantity: 2m)
+        var document = Close(
+            SaleKind.Gold,
+            gold,
+            [ValuableOut(ValuableRef.Cash(SettlementUnit.TRY), 11_095m, 1m, gold)],
+            [coin]
         );
 
-        Assert.Equal(22_000m, coins.LineTotal);
-
-        // Held at 2 × 1,550 = 3,100; realised 22.000 ÷ 7.000 = 3,143.
-        Assert.Equal(3.100m, coins.CostPureGoldGrams);
-        Assert.Equal(3.143m, coins.RealizedPureGoldGrams);
-        Assert.Equal(0.043m, coins.ProfitPureGoldGrams);
-
-        // No target: the drawer bought this, it was never labelled.
-        Assert.Null(coins.TargetPureGoldGrams);
+        Assert.Equal(1.605m, coin.FineValue);
+        Assert.Equal((SettlementUnit.PureGoldGram, 0.020m), Only(document));
     }
 
+    // ── #5: silver ────────────────────────────────────────────────────────────
+
     [Fact]
-    public void ADrawerLineWithNoCarryingValue_IsCountedRatherThanZeroed()
+    public void Example5_ASilverFis_EarnsHasGumus()
     {
-        // The drawer holds metal the position cannot account for. Null, never zero: zero would report
-        // the whole 22.000 ₺ as profit.
-        var coins = SaleDocumentItem.ForValuable(
-            ValuableRef.Coin(3),
-            LinePricing.Of(PriceBasis.PerUnit, quantity: 2m, price: 11_000m),
-            pureGoldGrams: 3.213328m,
-            LineCosting.FromVault(HasRate, unitCarryingCost: null, quantity: 2m)
+        // A 925 bracelet of 45 g net with 75 milyem of işçilik: (0,075 + 0,925) × 45 = 45,000 has
+        // gümüş out. ₺3.000 in at GUMUS_TL 60 = 50,000 has gümüş.
+        var bracelet = new Product
+        {
+            Id = 2,
+            Code = "BLZ-00001",
+            PricingMode = PricingMode.GramBased,
+            MetalType = MetalType.Silver,
+            Purity = Karat.Silver925,
+            GrossWeight = 45m,
+            NetWeight = 45m,
+            Workmanship = 0.075m,
+        };
+
+        var silver = Silver;
+
+        var document = Close(
+            SaleKind.Silver,
+            silver,
+            [SaleDocumentItem.ForProduct(bracelet, 3_000m, 0m, silver.OfProduct(bracelet))],
+            [Cash(3_000m, silver)]
         );
 
-        Assert.Null(coins.CostPureGoldGrams);
-        Assert.Null(coins.ProfitPureGoldGrams);
-        Assert.Equal(3.143m, coins.RealizedPureGoldGrams);
+        Assert.Equal(45.000m, document.Items.Single().FineValue);
+        Assert.Equal(50.000m, document.Tenders.Single().FineValue);
+        Assert.Equal((SettlementUnit.PureSilverGram, 5.000m), Only(document));
 
-        Assert.Equal(1, SaleProfitTotals.Of(HasRate, [coins], []).UncostedLineCount);
+        // Sealed on a silver fiş: every lira on it was converted at this.
+        Assert.Equal(60m, document.PureSilverRate);
+        Assert.Equal(SaleKind.Silver, document.Kind);
     }
 
-    // ── What the drawer's own money did ───────────────────────────────────────
+    [Fact]
+    public void AGoldFis_SealsNoSilverRate()
+    {
+        var gold = Gold();
 
-    /// <summary>The lira a hurda alımı counts out, held at the rate the drawer took it in at.</summary>
-    /// <remarks>
-    /// This is the figure the shop owner's old system printed as <c>maliyet 6,99 has</c> beside a
-    /// 50.000 ₺ payout, and the one this app used to leave at face value — which reported every payout
-    /// as earning exactly nothing, on a line where the trade knows better.
-    /// </remarks>
-    private static SaleDocumentItem CashPaidOut(decimal amount, decimal? unitCarryingCost) =>
-        SaleDocumentItem.ForValuable(
-            ValuableRef.From(ValuableKind.Cash, SettlementUnit.TRY, null, null),
-            LinePricing.Of(PriceBasis.PerUnit, quantity: amount, price: 1m),
-            pureGoldGrams: 0m,
-            LineCosting.FromVault(HasRate, unitCarryingCost, amount)
+        var document = Close(SaleKind.Gold, gold, [ProductOut(Ring1714, 12_000m, gold)], [Cash(12_000m, gold)]);
+
+        Assert.Null(document.PureSilverRate);
+        Assert.Equal(7_000m, document.PureGoldRate);
+    }
+
+    // ── #6: a fixed-cost piece ────────────────────────────────────────────────
+
+    private static readonly Dictionary<DisplayCurrency, decimal?> TryIntoEuro = new()
+    {
+        [DisplayCurrency.TRY] = 1m / 45m,
+    };
+
+    private static readonly Dictionary<DisplayCurrency, decimal?> Nothing = [];
+
+    private static Product Watch(decimal cost = 100m, DisplayCurrency currency = DisplayCurrency.EUR) =>
+        new()
+        {
+            Id = 3,
+            Code = "SAT-00001",
+            ProductName = "Saat",
+            PricingMode = PricingMode.FixedCost,
+            FixedCostInfo = new FixedCostInfo(cost, currency),
+            ProfitMargin = 100m,
+        };
+
+    [Fact]
+    public void Example6_AWatchBoughtFor100EuroAndSoldFor200_Earns100Euro()
+    {
+        var watch = SaleDocumentItem.ForFixedCostProduct(Watch(), 200m, DisplayCurrency.EUR, Nothing);
+
+        var document = Close(
+            SaleKind.FixedCost,
+            FixedCost,
+            [watch],
+            [
+                SaleDocumentTender.Take(
+                    TenderKind.Cash,
+                    ValuableRef.Cash(SettlementUnit.EUR),
+                    LinePricing.Of(PriceBasis.PerUnit, 200m, 1m),
+                    0m,
+                    FixedCost
+                ),
+            ],
+            currency: DisplayCurrency.EUR
         );
 
-    [Fact]
-    public void CashPaidOutEarnsWhatTheRateDidWhileTheShopHeldIt()
-    {
-        // 50.000 ₺ that came in when has stood at 7.153 — 6,990 has, so 0,0001398 a lira — paid out on
-        // a day has stands at 7.000. The shop's money bought more metal then than metal costs now.
-        var cash = CashPaidOut(50_000m, unitCarryingCost: 0.0001398m);
-
-        Assert.Equal(6.990m, cash.CostPureGoldGrams);
-        Assert.Equal(7.143m, cash.RealizedPureGoldGrams);
-        Assert.Equal(0.153m, cash.ProfitPureGoldGrams);
-
-        // Money the drawer bought at no label, so nothing to fall short of.
-        Assert.Null(cash.TargetPureGoldGrams);
+        Assert.Equal(100m, watch.CostAmount);
+        Assert.Equal(DisplayCurrency.EUR, watch.CostCurrency);
+        Assert.Equal(100.00m, watch.Profit);
+        Assert.Equal((SettlementUnit.EUR, 100.00m), Only(document));
     }
 
     [Fact]
-    public void CashPaidOutAfterGoldRose_BooksALoss()
+    public void Example6_SoldFor9000LiraAtFortyFive_StillEarns100Euro()
     {
-        // The mirror, and the reason this line is worth booking at all: the same lira came in at 6.800
-        // and buys less metal now. A shop that only ever booked the good direction would be reporting
-        // half a position.
-        var cash = CashPaidOut(50_000m, unitCarryingCost: 0.000147m);
+        // 9.000 ₺ is 200 € at 45, whatever lira changed hands.
+        var watch = SaleDocumentItem.ForFixedCostProduct(Watch(), 9_000m, DisplayCurrency.TRY, TryIntoEuro);
 
-        Assert.Equal(7.350m, cash.CostPureGoldGrams);
-        Assert.Equal(7.143m, cash.RealizedPureGoldGrams);
-        Assert.Equal(-0.207m, cash.ProfitPureGoldGrams);
+        var document = Close(SaleKind.FixedCost, FixedCost, [watch], [Cash(9_000m, FixedCost)]);
+
+        Assert.Equal((SettlementUnit.EUR, 100.00m), Only(document));
+
+        // Nothing on a fixed-cost fiş is measured in has.
+        Assert.Null(watch.FineValue);
+        Assert.Null(document.Tenders.Single().FineValue);
+        Assert.Null(document.CurrentAccountFineValue);
     }
 
-    // ── Against the labels ────────────────────────────────────────────────────
+    [Fact]
+    public void Example6_ACardCommissionNeverEntersAFixedCostProfit()
+    {
+        var watch = SaleDocumentItem.ForFixedCostProduct(Watch(), 9_000m, DisplayCurrency.TRY, TryIntoEuro);
+        var card = Cash(9_000m, FixedCost, new SaleTenderCardTerms(1, 2.5m, CommissionBearer.Store));
+
+        var document = Close(SaleKind.FixedCost, FixedCost, [watch], [card]);
+
+        Assert.Equal((SettlementUnit.EUR, 100.00m), Only(document));
+    }
 
     [Fact]
-    public void DrawerProfitIsExcludedFromTheTargetVariance()
+    public void Example6_AEuroAndALiraPiece_ReportTwoRowsAndNeverAddThem()
     {
-        // A labelled ring and an unlabelled payout on one fiş. The ring fell 0,067 short of its label;
-        // the cash earned 0,153 on a rate that moved while the shop held it. The two must not cancel —
-        // a variance that netted them would report a discounted ring as beating its price list.
-        var totals = SaleProfitTotals.Of(
-            HasRate,
-            [RingSoldFor(12_000m), CashPaidOut(50_000m, unitCarryingCost: 0.0001398m)],
-            []
+        var watch = SaleDocumentItem.ForFixedCostProduct(Watch(), 9_000m, DisplayCurrency.TRY, TryIntoEuro);
+        var strap = SaleDocumentItem.ForFixedCostProduct(
+            Watch(cost: 500m, currency: DisplayCurrency.TRY),
+            800m,
+            DisplayCurrency.TRY,
+            Nothing
         );
 
-        Assert.Equal(0.153m, totals.DrawerProfit);
-        Assert.Equal(0.497m, totals.ItemProfit);
+        var document = Close(SaleKind.FixedCost, FixedCost, [watch, strap], [Cash(9_800m, FixedCost)]);
 
-        // The ring alone is measured against the ring's label: 0,344 made against 0,411 planned.
-        Assert.Equal(-0.067m, totals.TargetVariance);
+        Assert.False(document.IsProfitUncomputed);
+        Assert.Equal(
+            new[] { (SettlementUnit.TRY, 300.00m), (SettlementUnit.EUR, 100.00m) },
+            document.Profits.Select(p => (p.Unit, p.Amount))
+        );
     }
 
     [Fact]
-    public void TheThreeSourcesAddUpToTheTotal()
+    public void AFixedCostFis_GivingChangeBack_EarnsWhatThePieceEarned()
     {
-        // The shop owner's three letters: AS off the shelf, what the drawer paid out, HG on metal
-        // taken in. Nothing else earns, and nothing is counted twice.
-        var scrap = SaleDocumentTender.Take(
+        // ₺10.000 handed over for a ₺9.000 watch, ₺1.000 counted back: the change settles the sale
+        // and is not a line the shop earned on.
+        var watch = SaleDocumentItem.ForFixedCostProduct(Watch(), 9_000m, DisplayCurrency.TRY, TryIntoEuro);
+
+        var document = Close(
+            SaleKind.FixedCost,
+            FixedCost,
+            [watch, ValuableOut(ValuableRef.Cash(SettlementUnit.TRY), 1_000m, 1m, FixedCost)],
+            [Cash(10_000m, FixedCost)]
+        );
+
+        Assert.Equal((SettlementUnit.EUR, 100.00m), Only(document));
+    }
+
+    [Fact]
+    public void AFixedCostFis_WithNoCrossRate_IsUncomputed()
+    {
+        var watch = SaleDocumentItem.ForFixedCostProduct(Watch(), 9_000m, DisplayCurrency.TRY, Nothing);
+
+        var document = Close(SaleKind.FixedCost, FixedCost, [watch], [Cash(9_000m, FixedCost)]);
+
+        Assert.Null(watch.Profit);
+        Assert.True(document.IsProfitUncomputed);
+        Assert.Empty(document.Profits);
+    }
+
+    [Fact]
+    public void AFixedCostPieceWithNoCostOnItsCard_IsUncomputedRatherThanPureProfit()
+    {
+        var bare = Watch();
+        bare.FixedCostInfo = null;
+
+        var line = SaleDocumentItem.ForFixedCostProduct(bare, 9_000m, DisplayCurrency.TRY, TryIntoEuro);
+
+        var document = Close(SaleKind.FixedCost, FixedCost, [line], [Cash(9_000m, FixedCost)]);
+
+        Assert.Null(line.CostAmount);
+        Assert.True(document.IsProfitUncomputed);
+    }
+
+    // ── Veresiye ──────────────────────────────────────────────────────────────
+
+    [Fact]
+    public void AReceivable_IsHasComingIn()
+    {
+        // A 1,714 ring for ₺12.000: ₺7.000 in cash (1,000) and ₺5.000 on account (0,714).
+        var gold = Gold();
+
+        var document = Close(SaleKind.Gold, gold, [ProductOut(Ring1714, 12_000m, gold)], [Cash(7_000m, gold)]);
+
+        Assert.Equal(5_000m, document.CurrentAccountAmount);
+        Assert.Equal(0.714m, document.CurrentAccountFineValue);
+        Assert.Equal((SettlementUnit.PureGoldGram, 0.000m), Only(document));
+    }
+
+    [Fact]
+    public void APayable_IsHasGoingOut()
+    {
+        // A hurda bought for ₺10.374: ₺5.374 counted out (0,768) and ₺5.000 owed (0,714), against
+        // 1,482 of scrap in.
+        var gold = Gold();
+
+        var document = Close(
+            SaleKind.Gold,
+            gold,
+            [ValuableOut(ValuableRef.Cash(SettlementUnit.TRY), 5_374m, 1m, gold)],
+            [Scrap(10_374m, gold)]
+        );
+
+        Assert.Equal(-5_000m, document.CurrentAccountAmount);
+        Assert.Equal(-0.714m, document.CurrentAccountFineValue);
+        Assert.Equal((SettlementUnit.PureGoldGram, 0.000m), Only(document));
+    }
+
+    [Fact]
+    public void ADebtAlreadyInHasGrams_IsCountedAsIs()
+    {
+        // ₺5.000 carried in grams at 6.250 is 0,800 has, and that is what the two of them agreed. Re-
+        // deriving it at the board's 7.000 would say 0,714 and restate the deal.
+        var gold = Gold();
+        var residual = LedgerResidual.InMetal(SettlementUnit.PureGoldGram, 5_000m, 6_250m);
+
+        var document = Close(
+            SaleKind.Gold,
+            gold,
+            [ProductOut(Ring1714, 12_000m, gold)],
+            [Cash(7_000m, gold)],
+            residual
+        );
+
+        Assert.Equal(0.800m, document.CurrentAccountFineValue);
+        Assert.Equal((SettlementUnit.PureGoldGram, 0.086m), Only(document));
+    }
+
+    // ── What cannot be valued ─────────────────────────────────────────────────
+
+    [Fact]
+    public void ACashLegWithNoRate_LeavesTheWholeFisUncomputed()
+    {
+        // The ring is still 1,714 — no rate in it — but nothing can say what the lira were worth.
+        var outage = Gold(Board(goldInTry: false));
+
+        var document = Close(SaleKind.Gold, outage, [ProductOut(Ring1714, 12_000m, outage)], [Cash(12_000m, outage)]);
+
+        Assert.Equal(1.714m, document.Items.Single().FineValue);
+        Assert.Null(document.Tenders.Single().FineValue);
+        Assert.True(document.IsProfitUncomputed);
+        Assert.Empty(document.Profits);
+
+        // The sale itself stands, sealed with no rate.
+        Assert.Equal(SaleDocumentStatus.Completed, document.Status);
+        Assert.Null(document.PureGoldRate);
+        Assert.Null(document.PureGoldRateSource);
+    }
+
+    [Fact]
+    public void ABarterDuringAnOutage_NeedsNoRate_AndIsComputed()
+    {
+        // 2,60 gr of hurda in (1,482) for a çeyrek out (1,605), not a lira on the fiş — nothing here
+        // is priced by the feed, so its silence costs the document nothing.
+        var outage = Gold(Board(goldInTry: false));
+
+        var hurda = SaleDocumentTender.Take(
             TenderKind.ScrapGold,
             ValuableRef.ScrapGold(Karat.Karat14),
-            LinePricing.Of(PriceBasis.PerUnit, quantity: 2.60m, price: 3_846.15m),
-            pureGoldGrams: PureMetal.GoldGrams(Karat.Karat14, 2.60m),
-            costing: new TenderCosting(HasRate, 10_374m)
+            LinePricing.Of(PriceBasis.Lot, 2.60m, 11_375m),
+            PureMetal.GoldGrams(Karat.Karat14, 2.60m),
+            outage
         );
 
-        var totals = SaleProfitTotals.Of(
-            HasRate,
-            [RingSoldFor(12_000m), CashPaidOut(50_000m, unitCarryingCost: 0.0001398m)],
-            [scrap]
+        var document = Close(
+            SaleKind.Gold,
+            outage,
+            [ValuableOut(ValuableRef.Coin(CeyrekId), 1m, 11_375m, outage)],
+            [hurda]
         );
 
-        var labelled = totals.ItemProfit - totals.DrawerProfit;
-
-        Assert.Equal(0.344m, labelled);
-        Assert.Equal(0.153m, totals.DrawerProfit);
-        Assert.Equal(0.053m, totals.TenderProfit);
-        Assert.Equal(labelled + totals.DrawerProfit + totals.TenderProfit, totals.TotalProfit);
+        Assert.Equal(0m, document.CurrentAccountFineValue);
+        Assert.Equal((SettlementUnit.PureGoldGram, -0.123m), Only(document));
     }
 
     [Fact]
-    public void ADayOfOneSaleAndOnePurchase_IsMeasuredAgainstTheRingsLabelAlone()
+    public void AnUnvaluedResidual_LeavesTheWholeFisUncomputed()
     {
-        // The hurda alımı pays out lira the drawer took in at today's own rate, so it earns nothing
-        // and the day is the ring's story alone.
-        var sale = SaleProfitTotals.Of(HasRate, [RingSoldFor(12_000m)], [CashOf(12_000m)]);
-        var purchase = SaleProfitTotals.Of(HasRate, [CashPaidOut(60_000m, 8.571m / 60_000m)], []);
+        var outage = Gold(Board(goldInTry: false));
+        var ring = ProductOut(Ring1714, 12_000m, outage);
 
-        Assert.Equal(0m, purchase.ItemProfit);
+        var document = SaleDocument.Complete(
+            "F-2026-000419",
+            1,
+            2,
+            customerId: 5,
+            DisplayCurrency.TRY,
+            SaleKind.Gold,
+            [ring],
+            [],
+            LedgerResidual.InMoney(SettlementUnit.TRY, 12_000m),
+            new SaleSeal(null, null, null, CurrentAccountFineValue: null),
+            Counter
+        );
 
-        // The report sums the sealed columns over the day and reads the gap once, exactly like this.
-        var targetProfit = sale.Target + purchase.Target - (sale.Cost + purchase.Cost);
-        var labelled = sale.ItemProfit - sale.DrawerProfit + purchase.ItemProfit - purchase.DrawerProfit;
-
-        // The ring's own 0,411 — the cash paid out for the hurda has no label to fall short of.
-        Assert.Equal(0.411m, targetProfit);
-        Assert.Equal(-0.067m, labelled - targetProfit);
+        Assert.True(document.IsProfitUncomputed);
+        Assert.Empty(document.Profits);
     }
 
-    /// <summary>
-    /// A rate and where it came from are one fact and travel as one. Handed to
-    /// <c>SaleDocument.Complete</c> as two arguments they could be passed out of step — a fiş stamped
-    /// <c>Feed</c> over a figure somebody typed — and nothing downstream could tell.
-    /// </summary>
-    [Fact]
-    public void TheRateCarriesWhereItCameFrom()
+    // ── Which kind of fiş — all four leg sources ──────────────────────────────
+
+    private static readonly Dictionary<int, Product> Shelf = new()
     {
-        var typed = SaleProfitTotals.Of(HasRate, [RingSoldFor(12_000m)], [], PureGoldRateSource.Entered);
+        [1] = Ring1714,
+        [3] = Watch(),
+        [4] = new Product
+        {
+            Id = 4,
+            Code = "BLZ-00002",
+            PricingMode = PricingMode.GramBased,
+            MetalType = MetalType.Silver,
+            Purity = Karat.Silver925,
+            NetWeight = 10m,
+            Workmanship = 0.050m,
+        },
+    };
 
-        Assert.Equal(HasRate, typed.PureGoldRate);
-        Assert.Equal(PureGoldRateSource.Entered, typed.RateSource);
+    private static SaleItemInput ShelfItem(int productId) =>
+        new(productId, null, null, null, null, 1m, PriceBasis.PerUnit, 1_000m, null);
 
-        // No rate is no provenance either: there is nothing left for a source to be a fact about, and a
-        // document reporting one would say the rate had an origin while showing no rate.
-        var outage = SaleProfitTotals.Of(null, [RingSoldFor(12_000m)], [], PureGoldRateSource.Entered);
+    private static SaleTenderInput CashIn(decimal amount) =>
+        new(TenderKind.Cash, SettlementUnit.TRY, null, null, amount, PriceBasis.PerUnit, 1m, null, null, null);
 
-        Assert.Null(outage.PureGoldRate);
-        Assert.Null(outage.RateSource);
+    private static CompleteSaleDocumentCommand Fis(
+        SaleItemInput[] items,
+        SaleTenderInput[] tenders,
+        SettlementUnit? residualUnit = null
+    ) => new(2, 5, DisplayCurrency.TRY, residualUnit, null, null, items, tenders);
+
+    private static Result<SaleKind> Classify(CompleteSaleDocumentCommand command) =>
+        CompleteSaleDocumentCommandHandler.Classify(command, Shelf);
+
+    [Fact]
+    public void AFisWhoseOnlySilverIsTheResidual_IsASilverFis_NotAGoldOne()
+    {
+        // Banknotes in and a has gümüş debt left behind. With the residual forgotten this reads as a
+        // money-only fiş — a gold one — and its lira would be valued at the gold rate.
+        var kind = Classify(Fis([], [CashIn(3_000m)], SettlementUnit.PureSilverGram));
+
+        Assert.Equal(SaleKind.Silver, kind.Value);
+    }
+
+    [Fact]
+    public void APaidUpSilverFis_IgnoresAGramToggleLeftOverFromTheLastSale()
+    {
+        // A ₺1.000 bracelet paid ₺1.000 in cash, with the POS still set to "has altın" from the fiş
+        // before. Nothing is left on account, so the toggle names no debt and constrains nothing.
+        var kind = Classify(Fis([ShelfItem(4)], [CashIn(1_000m)], SettlementUnit.PureGoldGram));
+
+        Assert.Equal(SaleKind.Silver, kind.Value);
+    }
+
+    [Fact]
+    public void APaidUpFis_IsJudgedOnWhatLands_NotOnWhatWasTyped()
+    {
+        // ₺1.000 typed on a 2,5% card the shop bears lands ₺975 — exactly the bracelet's agreed price,
+        // so this fiş settles and the stale gram toggle is ignored like any other.
+        var card = new SaleTenderInput(
+            TenderKind.CreditCard,
+            SettlementUnit.TRY,
+            null,
+            null,
+            1_000m,
+            PriceBasis.PerUnit,
+            1m,
+            new SaleTenderCardInput(1, 2.5m, CommissionBearer.Store),
+            9,
+            null
+        );
+        var bracelet = new SaleItemInput(4, null, null, null, null, 1m, PriceBasis.PerUnit, 975m, null);
+
+        var kind = Classify(Fis([bracelet], [card], SettlementUnit.PureGoldGram));
+
+        Assert.Equal(SaleKind.Silver, kind.Value);
+    }
+
+    [Fact]
+    public void TheSameSilverFis_LeavingAHasAltinDebt_IsRefused()
+    {
+        // ₺500 of the ₺1.000 left on account in has altın: now the register names a real debt, in the
+        // wrong metal.
+        var kind = Classify(Fis([ShelfItem(4)], [CashIn(500m)], SettlementUnit.PureGoldGram));
+
+        Assert.Equal(SaleErrors.MixedKinds, kind.Error);
+    }
+
+    [Fact]
+    public void AGoldRingLeavingAHasGumusDebt_IsRefused()
+    {
+        var kind = Classify(Fis([ShelfItem(1)], [CashIn(500m)], SettlementUnit.PureSilverGram));
+
+        Assert.Equal(SaleErrors.MixedKinds, kind.Error);
+    }
+
+    [Fact]
+    public void AGoldRingAndASilverBracelet_AreRefused()
+    {
+        var kind = Classify(Fis([ShelfItem(1), ShelfItem(4)], [CashIn(2_000m)]));
+
+        Assert.Equal(SaleErrors.MixedKinds, kind.Error);
+    }
+
+    [Fact]
+    public void AWatchPaidForInHurda_IsRefused()
+    {
+        var hurda = new SaleTenderInput(
+            TenderKind.ScrapGold,
+            null,
+            Karat.Karat14,
+            null,
+            2.60m,
+            PriceBasis.Lot,
+            1_000m,
+            null,
+            null,
+            null
+        );
+
+        var kind = Classify(Fis([ShelfItem(3)], [hurda]));
+
+        Assert.Equal(SaleErrors.MixedKinds, kind.Error);
+    }
+
+    [Fact]
+    public void ADrawerCeyrekBesideAWatch_IsRefused()
+    {
+        var ceyrek = new SaleItemInput(null, ValuableKind.GoldCoin, null, null, CeyrekId, 1m, PriceBasis.PerUnit, 11_375m, null);
+
+        var kind = Classify(Fis([ShelfItem(3), ceyrek], [CashIn(12_375m)]));
+
+        Assert.Equal(SaleErrors.MixedKinds, kind.Error);
+    }
+
+    [Fact]
+    public void AWatchSettledInLiraOnAccount_IsAFixedCostFis()
+    {
+        var kind = Classify(Fis([ShelfItem(3)], [CashIn(500m)], SettlementUnit.TRY));
+
+        Assert.Equal(SaleKind.FixedCost, kind.Value);
+    }
+
+    [Fact]
+    public void AFisOfNothingButMoney_IsAGoldFis()
+    {
+        var change = new SaleItemInput(null, ValuableKind.Cash, SettlementUnit.TRY, null, null, 400m, PriceBasis.PerUnit, 1m, null);
+
+        Assert.Equal(SaleKind.Gold, Classify(Fis([change], [CashIn(400m)])).Value);
     }
 }

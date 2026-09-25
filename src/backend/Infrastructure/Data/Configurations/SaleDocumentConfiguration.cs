@@ -40,23 +40,38 @@ public sealed class SaleDocumentConfiguration : IEntityTypeConfiguration<SaleDoc
         builder.Property(d => d.PureGoldOut).HasPrecision(12, 3);
         builder.Property(d => d.PureGoldIn).HasPrecision(12, 3);
 
-        // The seal, at the same (18,4) as every other rate on this document.
+        // The seals, at the same (18,4) as every other rate on this document.
         builder.Property(d => d.PureGoldRate).HasPrecision(18, 4);
+        builder.Property(d => d.PureSilverRate).HasPrecision(18, 4);
 
         // The enum, stored as an int. No default: an older row has no rate, and so no source either.
         builder.Property(d => d.PureGoldRateSource).HasConversion<int>();
 
-        builder.Property(d => d.CostPureGold).HasPrecision(12, 3);
-        builder.Property(d => d.TargetPureGold).HasPrecision(12, 3);
-        builder.Property(d => d.RealizedPureGold).HasPrecision(12, 3);
-        builder.Property(d => d.ItemProfitPureGold).HasPrecision(12, 3);
-        builder.Property(d => d.DrawerProfitPureGold).HasPrecision(12, 3);
-        builder.Property(d => d.TenderProfitPureGold).HasPrecision(12, 3);
-        builder.Property(d => d.FinenessSurplusPureGold).HasPrecision(12, 3);
+        // What the residual came to in the document's own metal. Signed, and (12,3) like every other
+        // fine-gram figure.
+        builder.Property(d => d.CurrentAccountFineValue).HasPrecision(12, 3);
 
-        // Derived from the two above and mapped nowhere — a stored copy would be a third figure that
-        // can disagree with them.
-        builder.Ignore(d => d.TotalProfitPureGold);
+        // Gold, so an existing fiş reads as what it was: every one of them predates the silver and
+        // fixed-cost registers. HasSentinel alongside, or the CLR default (0, not a member at all)
+        // becomes unsettable and EF warns.
+        builder.Property(d => d.Kind).HasDefaultValue(SaleKind.Gold).HasSentinel(SaleKind.Gold);
+
+        // One row per unit, keyed by the document and the unit itself: a fiş earns one figure in any
+        // given register, so the pair is the natural identity and makes the rows immutable members of
+        // the document rather than things that could be moved between fişler.
+        builder.OwnsMany(
+            d => d.Profits,
+            profits =>
+            {
+                profits.ToTable("SaleDocumentProfits");
+                profits.WithOwner().HasForeignKey("SaleDocumentId");
+                profits.HasKey("SaleDocumentId", nameof(SaleProfitAmount.Unit));
+
+                // (18,3): has to the milligram, money to the kuruş, in one column — the same reason
+                // CurrentAccountUnitAmount is written this way.
+                profits.Property(p => p.Amount).HasPrecision(18, 3);
+            }
+        );
 
         // The number is on the customer's paper copy — it has to find exactly one document.
         builder.HasIndex(d => new { d.TenantId, d.DocumentNo }).IsUnique();
@@ -67,8 +82,8 @@ public sealed class SaleDocumentConfiguration : IEntityTypeConfiguration<SaleDoc
         // "What has this customer bought" — the 360 screen's sales tab.
         builder.HasIndex(d => new { d.TenantId, d.CustomerId }).HasFilter("[CustomerId] IS NOT NULL");
 
-        // The day's takings for one drawer, broken down by tender. Cards and transfers never reach a
-        // VaultMovement, so this index is the only way to that number.
+        // The fişler rung on one drawer: the day's takings by tender, and the profit report's drawer
+        // filter.
         builder.HasIndex(d => new { d.VaultId, d.OccurredAt });
 
         builder.Property(d => d.RowVersion).IsRowVersion();

@@ -1,6 +1,4 @@
-using KuyumSmart.Application.Vaults.Common;
 using KuyumSmart.Domain.Sales;
-using KuyumSmart.Domain.Vaults;
 
 namespace KuyumSmart.Application.Sales.Common;
 
@@ -33,33 +31,6 @@ internal sealed record TenderBankRow(
 /// </remarks>
 internal static class TenderBreakdown
 {
-    /// <summary>Names for the accounts a period's rails landed in, keyed by id.</summary>
-    /// <remarks>
-    /// A second round trip rather than a join, because the join would have to be an outer one: a card
-    /// booked before the tender named its terminal has no account at all, and an inner join would drop
-    /// exactly those rows — leaving a breakdown that quietly fails to add up to the total above it.
-    /// </remarks>
-    public static async Task<Dictionary<int, string>> BankAccountNamesAsync(
-        this IApplicationDbContext context,
-        IEnumerable<int?> bankAccountIds,
-        CancellationToken cancellationToken
-    )
-    {
-        var ids = bankAccountIds.OfType<int>().Distinct().ToList();
-
-        if (ids.Count == 0)
-            return [];
-
-        // WithDeleted, as on the fiş: an account closed since the money arrived must still name itself,
-        // or a period that reconciled last week reads as landing nowhere today.
-        return await context
-            .Vaults.AsNoTracking()
-            .WithDeleted()
-            .OfAnyKind()
-            .Where(v => ids.Contains(v.Id))
-            .ToDictionaryAsync(v => v.Id, v => v.Name, cancellationToken);
-    }
-
     /// <summary>Folds the groups back to one row per instrument, biggest first.</summary>
     /// <remarks>
     /// Ordered here rather than on each screen. "Which instrument carried the day" is the question

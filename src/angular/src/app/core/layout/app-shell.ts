@@ -63,6 +63,12 @@ const NAV_WIDTH = {
 } as const;
 
 /**
+ * The topbar's height while it is on screen — the `--topbar` custom property's one source, and the
+ * height the topbar itself is drawn at, so the two cannot drift.
+ */
+const TOPBAR_HEIGHT = '3.5rem';
+
+/**
  * AppShell — the layout every authenticated route renders into.
  *
  * The chrome is PrimeNG's `Sidebar`, the compound navigation component: `p-sidebar-layout` wraps an
@@ -125,8 +131,10 @@ const NAV_WIDTH = {
   ],
   templateUrl: './app-shell.html',
   host: {
-    // Publishes the sidebar geometry to the whole subtree — see `railWidth`.
+    // Publishes the sidebar geometry to the whole subtree — see `railWidth` — and the topbar's, for
+    // what sticks under it — see `topbarHeight`.
     '[style.--rail]': 'railWidth()',
+    '[style.--topbar]': 'topbarHeight()',
   },
 })
 export class AppShell {
@@ -282,6 +290,14 @@ export class AppShell {
     () => !this.isOffcanvas() && this.navStore.topbarHidden(),
   );
 
+  /**
+   * How much of the viewport's top the topbar covers, published as `--topbar`: zero in compact mode.
+   *
+   * The topbar is sticky, so anything a page pins with `position: sticky` slides under it unless it
+   * sticks that far down — the POS fiş beside the trays is the one that does.
+   */
+  protected readonly topbarHeight = computed(() => (this.topbarHidden() ? '0px' : TOPBAR_HEIGHT));
+
   /** True while the page behind the open off-canvas panel must not move. */
   protected readonly pageLocked = computed(() => this.isOffcanvas() && this.navOpen());
 
@@ -340,8 +356,8 @@ export class AppShell {
     return badges;
   });
 
-  /** The navigation tree. Rebuilt when who-you-are or the locale changes. */
-  protected readonly menuItems = computed(() =>
+  /** The navigation tree, in sections. Rebuilt when who-you-are or the locale changes. */
+  protected readonly menuSections = computed(() =>
     getMenuItems(this.sessionStore, this.subscriptionStore, this.t),
   );
 
@@ -350,7 +366,7 @@ export class AppShell {
    *
    * **Longest match wins, and that is the whole design.** The obvious alternative — a
    * `routerLinkActive` per row — cannot express this: it matches by prefix, so `/my-vault/manage`
-   * lit "Kasam" *and* "Kasa Yönetimi", and the usual fix (mark the shorter link `exact`) buys the
+   * lit "Kasa" *and* "Kasa Yönetimi", and the usual fix (mark the shorter link `exact`) buys the
    * first row's silence by making `/customers/123` light nothing at all. Which row is active is a
    * fact about the *set* of links, so it is decided once, here, over the whole set — and
    * `/products/42` still lights "Ürünler", the row the user actually navigated through.
@@ -363,7 +379,7 @@ export class AppShell {
     const path = this.activePath();
     let best: string | undefined;
 
-    for (const { routerLink } of flatten(this.menuItems())) {
+    for (const { routerLink } of flatten(this.menuSections().flat())) {
       // `startsWith(link + '/')`, not `startsWith(link)`: '/sales-summary' is not under '/sales'.
       if (!routerLink || !(path === routerLink || path.startsWith(routerLink + '/'))) continue;
       if (!best || routerLink.length > best.length) best = routerLink;

@@ -56,7 +56,7 @@ type HttpClientObserveOptions = HttpClientOptions & {
 export class ValuationSettingsService {
   private readonly http = inject(HttpClient);
   /**
-   * @summary The shop's scrap milyem and coin premiums, complete with defaults
+   * @summary The shop's whole valuation sheet, complete with defaults
    */
   getValuationSettings<TData = ValuationSettingsDto>(
     options?: HttpClientBodyOptions,
@@ -90,7 +90,7 @@ export class ValuationSettingsService {
     });
   }
   /**
-   * @summary Replace the whole rate sheet
+   * @summary Replace the whole valuation sheet
    */
   saveValuationSettings<TData = void>(
     saveValuationSettingsCommand: SaveValuationSettingsCommand,

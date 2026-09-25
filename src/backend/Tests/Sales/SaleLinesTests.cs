@@ -9,14 +9,13 @@ namespace KuyumSmart.Tests.Sales;
 /// What a fiş may not be: a document that gives and takes the same thing.
 /// </summary>
 /// <remarks>
-/// <para><b>The figure this protects.</b> ₺1.000 out and ₺1.000 back on one fiş leaves the drawer
-/// exactly where it started and books 0,012 Has of earnings — the outgoing leg relieved at the
-/// average, the returning leg lifting that same average back. It reaches the profit report through
-/// <c>SaleDocument.DrawerProfitPureGold</c>, so a shop could read a better day out of a transaction
-/// that never happened.</para>
+/// <para><b>What this protects.</b> ₺1.000 out and ₺1.000 back on one fiş leaves the drawer exactly
+/// where it started, and puts both legs on the fiş and in the drawer's history as though a trade had
+/// happened — a thousand lira given and a thousand taken, on a document no counter could hand a
+/// customer.</para>
 ///
-/// <para>Nothing in the arithmetic is wrong, and <c>VaultPositionMathTests</c> proves the total is
-/// bounded. What is wrong is the document: it describes an exchange that no counter performs.</para>
+/// <para>Nothing in the arithmetic is wrong. What is wrong is the document: it describes an exchange
+/// that no counter performs.</para>
 /// </remarks>
 public class SaleLinesTests
 {

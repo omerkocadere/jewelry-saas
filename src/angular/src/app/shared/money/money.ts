@@ -1,5 +1,5 @@
 import { formatNumber } from '@angular/common';
-import type { DisplayCurrency, SettlementUnit } from '@core/api/models';
+import type { DisplayCurrency, FineMetal, SettlementUnit } from '@core/api/models';
 import type { TranslateFn } from '@core/i18n';
 import type { FlagOption } from '@shared/types';
 
@@ -64,22 +64,6 @@ export function isMetalUnit(unit: SettlementUnit): unit is MetalUnit {
   return METAL_UNITS.has(unit);
 }
 
-/**
- * True for the money the pricing engine can put a has gram rate against.
- *
- * <p>The client half of `SettlementUnitExtensions.CanBeSealedInHas`. Sterling is the one unit a
- * balance may be carried in that no rate pair covers, so nothing can say what a sterling banknote
- * cost in has — and a drawer refuses an arrival it cannot value. Offering it as a cash valuable
- * only moves that refusal one tap later.</p>
- *
- * <p>A type guard, because narrowing to {@link DisplayCurrency} is what lets a caller hand the unit
- * to the rate feed at all. Named here because a second screen was about to spell the same three-way
- * comparison out for itself, and the fourth door is the one that forgets it.</p>
- */
-export function isPriceableCurrency(unit: SettlementUnit): unit is DisplayCurrency {
-  return unit === 'TRY' || unit === 'USD' || unit === 'EUR';
-}
-
 // ── Formatting ──────────────────────────────────────────────────────────────
 
 /**
@@ -142,11 +126,127 @@ export function formatFineGrams(value: number, locale: string): string {
 export const NEGLIGIBLE_FINE_GRAMS = 0.0005;
 
 /**
- * Whether a fine-gram figure is big enough to be worth printing — see
- * {@link NEGLIGIBLE_FINE_GRAMS}. Narrows, so a caller can use it as a guard.
+ * Moves the decimal point by `places`, through the number's own decimal spelling.
+ *
+ * <p><b>Not `value * 10 ** places`.</b> That multiplication is where binary floating point loses
+ * the boundary: `2.345 * 100` is `234.49999999999997`, so `Math.round` sees a number just under the
+ * half and rounds down, while the backend's `decimal` sees exactly `234.5` and rounds up. Going via
+ * `toString()` asks JavaScript for the shortest decimal that round-trips — "2.345" — and re-parses
+ * "2.345e2", which lands on exactly 234.5. That is the same figure C#'s `decimal` is working with,
+ * which is the whole point.</p>
+ *
+ * <p>The exponent is folded rather than appended: a value already in exponential form stringifies as
+ * `"1e-7"`, and `"1e-7e2"` parses to `NaN`.</p>
  */
-export function isMaterialFineGrams(value: number | null | undefined): value is number {
-  return isFiniteAmount(value) && Math.abs(value) >= NEGLIGIBLE_FINE_GRAMS;
+function shiftPoint(value: number, places: number): number {
+  const [mantissa, exponent = '0'] = value.toString().split('e');
+
+  return Number(`${mantissa}e${Number(exponent) + places}`);
+}
+
+/**
+ * `decimals` places, halves away from zero — the rule `Math.Round(…, MidpointRounding.AwayFromZero)`
+ * applies on the backend, and the one `ValuationMath` rounds every has figure by.
+ *
+ * <p>`Math.round` alone rounds halves toward +∞, which agrees with away-from-zero on positives and
+ * disagrees on every negative one: it turns −2.345 into −2.34 where the backend gives −2.35. A
+ * purchase fiş's residual is negative and so is a losing fiş's profit, so the sign is folded out
+ * first and back in after.</p>
+ *
+ * <p>Here rather than in the basket that first needed it: a fiş's has totals are the same kind of
+ * figure, added on a different screen, and two copies of this rule are two chances for the counter
+ * and the receipt to disagree in the third decimal.</p>
+ */
+export function roundAwayFromZero(value: number, decimals: number): number {
+  if (!Number.isFinite(value)) return value;
+
+  const shifted = shiftPoint(value, decimals);
+  const rounded = shifted < 0 ? -Math.round(-shifted) : Math.round(shifted);
+
+  return shiftPoint(rounded, -decimals);
+}
+
+/**
+ * The places a unit price keeps — `ValuationMath.RoundUnitPrice` on the backend.
+ *
+ * <p>Wider than money's two because a unit price can be a kur: a lira priced in dollars is 0,0243,
+ * and two decimals made it 0,02 — every lira taken on a dollar fiş counted 18% short. A gram or a
+ * coin is priced to the kuruş and never reaches the extra places.</p>
+ */
+export const UNIT_PRICE_DECIMALS = 4;
+
+// ── Earnings ────────────────────────────────────────────────────────────────
+
+/**
+ * The units a fiş can earn in, in the order a jeweler reads them: the two metals, then money.
+ *
+ * <p>A gold fiş earns has altın, a silver one has gümüş, and a watch earns the currency it was bought
+ * in. The server sends one row per unit and never adds them; this is the order every screen stacks
+ * them in, so "Altın kârı" is never second on one screen and first on the next.</p>
+ */
+const EARNING_UNITS: readonly SettlementUnit[] = [
+  'PureGoldGram',
+  'PureSilverGram',
+  'EUR',
+  'USD',
+  'TRY',
+  'GBP',
+] as const;
+
+/** Orders two units the way {@link EARNING_UNITS} does. */
+export function compareEarningUnits(a: SettlementUnit, b: SettlementUnit): number {
+  return EARNING_UNITS.indexOf(a) - EARNING_UNITS.indexOf(b);
+}
+
+/**
+ * The unit a has figure in this register is written in.
+ *
+ * <p>The client half of `FineMetalExtensions.ToSettlementUnit`. The server says which register a
+ * figure is in with {@link FineMetal}; every formatter here speaks {@link MetalUnit}, and this is the
+ * one crossing between the two.</p>
+ */
+export function fineMetalUnit(metal: FineMetal): MetalUnit {
+  return metal === 'Gold' ? 'PureGoldGram' : 'PureSilverGram';
+}
+
+/**
+ * What a has figure is a number of — "has" for gold, "has gümüş" for silver.
+ *
+ * <p>The two are never the same word. A silver fiş that printed "5,000 has" would read as five grams
+ * of gold to anyone who did not open it, which is ninety times the money.</p>
+ */
+export function fineUnitKey(metal: MetalUnit): string {
+  return `fineUnit.${metal}`;
+}
+
+/** A has figure with its metal: `1,714 has`, `5,000 has gümüş`. */
+export function formatFine(
+  value: number,
+  metal: MetalUnit,
+  locale: string,
+  t: TranslateFn,
+): string {
+  return `${formatFineGrams(value, locale)} ${t(fineUnitKey(metal))}`;
+}
+
+/**
+ * What something earned, signed, in its own unit: `+0,054 has`, `−5,000 has gümüş`, `+100,00 €`.
+ *
+ * <p><b>The one spelling of a profit.</b> The fiş, the fiş list, the day's tiles and the rankings all
+ * print through this, so a fiş's figure and the total it feeds cannot be written two ways. A plus is
+ * written because a profit is read as a verdict; a minus comes from the formatter itself.</p>
+ */
+export function formatEarning(
+  value: number,
+  unit: SettlementUnit,
+  locale: string,
+  t: TranslateFn,
+): string {
+  const sign = value > 0 ? '+' : '';
+
+  return isMetalUnit(unit)
+    ? `${sign}${formatFine(value, unit, locale, t)}`
+    : `${sign}${formatMoney(value, locale, unit)}`;
 }
 
 /**
@@ -172,13 +272,13 @@ export function formatSettlement(
 /**
  * Money renders a row at a time — a basket, a balance list, a day's tenders — so the formatters are
  * kept rather than rebuilt: constructing one costs ~34µs against ~0.5µs to reuse. The locale is
- * fixed for the tab (`setLanguage()` reloads) and the app deals in four currencies, so this holds at
- * most four entries.
+ * fixed for the tab (`setLanguage()` reloads) and the app deals in four currencies at two widths —
+ * money and a kur — so this holds at most eight entries.
  */
 const FORMATTERS = new Map<string, Intl.NumberFormat>();
 
-function formatter(locale: string, currency: string): Intl.NumberFormat {
-  const key = `${locale}|${currency}`;
+function formatter(locale: string, currency: string, maxFractionDigits = 2): Intl.NumberFormat {
+  const key = `${locale}|${currency}|${maxFractionDigits}`;
   let cached = FORMATTERS.get(key);
 
   if (!cached) {
@@ -187,7 +287,7 @@ function formatter(locale: string, currency: string): Intl.NumberFormat {
       currency,
       currencyDisplay: 'narrowSymbol',
       minimumFractionDigits: 2,
-      maximumFractionDigits: 2,
+      maximumFractionDigits: maxFractionDigits,
     });
     FORMATTERS.set(key, cached);
   }
@@ -211,6 +311,16 @@ function formatter(locale: string, currency: string): Intl.NumberFormat {
  */
 export function formatMoney(value: number, locale: string, currency: CurrencyUnit): string {
   return formatter(locale, currency).format(value);
+}
+
+/**
+ * One unit of money priced in another — a kur: `41,2537 ₺`, `$0.0243`.
+ *
+ * <p>Up to {@link UNIT_PRICE_DECIMALS} places and never fewer than money's two, so a whole-kuruş kur
+ * reads like any other price and a lira in dollars does not print as $0.02.</p>
+ */
+export function formatRate(value: number, locale: string, currency: CurrencyUnit): string {
+  return formatter(locale, currency, UNIT_PRICE_DECIMALS).format(value);
 }
 
 /**
@@ -260,14 +370,19 @@ export const CURRENCY_OPTIONS: FlagOption<DisplayCurrency>[] = (
  * The settlement units a drawer can accept — what a bank account may be denominated in.
  *
  * <p><b>Derived from {@link CURRENCY_OPTIONS}, not listed again.</b> The server's rule is
- * `SettlementUnitExtensions.CanBeSealedInHas`, defined as "this unit has a `DisplayCurrency`" — so
- * the sealable units are exactly the display currencies, and restating them by hand is how sterling
- * ended up on a picker whose every submission the validator refused.</p>
+ * `SettlementUnitExtensions.CanBeValuedInHas`, defined as "this unit has a `DisplayCurrency`" — so
+ * the units a drawer can value are exactly the display currencies, and restating them by hand is how
+ * sterling ended up on a picker whose every submission the validator refused.</p>
  *
  * <p>Sterling is absent deliberately: a balance may be <i>carried</i> in it, but `IExchangeRateService`
- * has no pair for it, so nothing can say what it cost in has and it cannot enter a drawer at all.</p>
+ * has no pair for it, so nothing can say what it is worth in has and it cannot enter a drawer at all.
+ * That is also why it is the list of cash a drawer holds (`valuablesOf`): offering a sterling banknote
+ * would only move the refusal one tap later.</p>
+ *
+ * <p>Typed {@link DisplayCurrency}, which is what the server's rule says these are — so a caller can
+ * hand one to the rate feed, and still pass it anywhere a {@link SettlementUnit} is wanted.</p>
  */
-export const SEALABLE_SETTLEMENT_UNITS: readonly SettlementUnit[] = CURRENCY_OPTIONS.map(
+export const SETTLEMENT_UNITS_VALUED_IN_HAS: readonly DisplayCurrency[] = CURRENCY_OPTIONS.map(
   (option) => option.value,
 );
 

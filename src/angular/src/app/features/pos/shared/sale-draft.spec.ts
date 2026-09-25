@@ -5,7 +5,7 @@ import {
   type VaultSummaryDto,
 } from '@core/api/models';
 import { signal } from '@angular/core';
-import { kindIcon } from '@shared/valuables/valuable';
+import { kindIcon, type ValuableRef } from '@shared/valuables/valuable';
 import { describe, expect, it } from 'vitest';
 import {
   cardSettlement,
@@ -13,7 +13,6 @@ import {
   fineGramsOf,
   monthlyInstalmentOf,
   settlesAtABank,
-  kindLabelKey,
   round,
   tenderIcon,
   tenderTone,
@@ -33,7 +32,6 @@ describe('tenderValuableKind', () => {
     ['ScrapGold', 'ScrapGold'],
     ['GoldCoin', 'GoldCoin'],
     ['GoldBar', 'GoldBar'],
-    ['ScrapSilver', 'ScrapSilver'],
     ['SilverBar', 'SilverBar'],
   ] as const)('%s is booked as %s', (tender, substance) => {
     expect(tenderValuableKind(tender)).toBe(substance);
@@ -67,8 +65,9 @@ describe('tenderValuableKind', () => {
 describe('tenderIcon', () => {
   it('gives a substance the icon its own metal already has', () => {
     // One drawer of gold cannot show a coin on one basket and something else on the other.
+    expect(tenderIcon('GoldBar')).toBe(kindIcon('GoldBar'));
+    expect(tenderIcon('ScrapGold')).toBe(kindIcon('ScrapGold'));
     expect(tenderIcon('GoldBar')).toBe(tenderIcon('SilverBar'));
-    expect(tenderIcon('ScrapGold')).toBe(tenderIcon('ScrapSilver'));
   });
 
   it('gives the payment rails their own', () => {
@@ -86,16 +85,12 @@ describe('tenderTone', () => {
   it('separates the two metals that share a shape', () => {
     expect(tenderIcon('GoldBar')).toBe(tenderIcon('SilverBar'));
     expect(tenderTone('GoldBar')).not.toBe(tenderTone('SilverBar'));
-
-    expect(tenderIcon('ScrapGold')).toBe(tenderIcon('ScrapSilver'));
-    expect(tenderTone('ScrapGold')).not.toBe(tenderTone('ScrapSilver'));
   });
 
   it('gives one metal one tone, whatever shape it arrives in', () => {
     // A drawer of gold reads as gold whether it walked in as hurda, as a coin or as a bar.
     expect(tenderTone('ScrapGold')).toBe(tenderTone('GoldBar'));
     expect(tenderTone('GoldCoin')).toBe(tenderTone('GoldBar'));
-    expect(tenderTone('ScrapSilver')).toBe(tenderTone('SilverBar'));
   });
 
   it('gives each of the three money buttons its own tone', () => {
@@ -114,15 +109,6 @@ describe('tenderTone', () => {
     for (const tender of Object.values(TenderKind)) {
       expect(tenderTone(tender)).not.toBe('');
     }
-  });
-});
-
-describe('kindLabelKey', () => {
-  it('names a substance the same on both baskets', () => {
-    // The items basket holds a `ValuableKind` and the tenders basket a `TenderKind`; the same
-    // substance has to reach the same key or one grid calls it something the other does not.
-    expect(kindLabelKey('SilverBar' as ValuableKind)).toBe(kindLabelKey('SilverBar' as TenderKind));
-    expect(kindLabelKey('ScrapSilver' as ValuableKind)).toBe('sale.tenderKind.ScrapSilver');
   });
 });
 
@@ -199,58 +185,178 @@ describe('fineGramsOf', () => {
  * answer, and never taken away from them once they have picked one themselves.
  */
 describe('SaleDraft vault selection', () => {
-  const vault = (id: number): VaultSummaryDto => ({
+  const vault = (id: number, isStoreDefault = false, storeId = 1): VaultSummaryDto => ({
     id,
     name: `Vault ${id}`,
     code: null,
     kind: 'Drawer',
-    storeId: 1,
+    storeId,
     storeName: 'Store',
     isActive: true,
-    balances: [],
-    cashByCurrency: [],
-    totalPureGoldGrams: 0,
-    totalPureSilverGrams: 0,
-    lastMovementAt: null,
+    isStoreDefault,
+    holdings: [],
+    totalPureGold: 0,
+    isTotalPureGoldComplete: true,
+    totalPureSilver: 0,
+    isTotalPureSilverComplete: true,
+    rates: [],
   });
+
+  const draftOver = (vaults: () => VaultSummaryDto[]) =>
+    new SaleDraft(signal<DisplayCurrency>('TRY').asReadonly(), vaults);
 
   it('starts null while no vault has loaded', () => {
     const vaults = signal<VaultSummaryDto[]>([]);
-    const basket = new SaleDraft(signal<DisplayCurrency>('TRY').asReadonly(), () => vaults());
 
-    expect(basket.vaultId()).toBeNull();
+    expect(draftOver(() => vaults()).vaultId()).toBeNull();
   });
 
-  it('defaults to the first vault once the list arrives, with no seller input', () => {
+  it('starts on the store’s kasa once the list arrives, not on whichever drawer sorts first', () => {
     const vaults = signal<VaultSummaryDto[]>([]);
-    const basket = new SaleDraft(signal<DisplayCurrency>('TRY').asReadonly(), () => vaults());
+    const basket = draftOver(() => vaults());
 
-    vaults.set([vault(1), vault(2)]);
-
-    expect(basket.vaultId()).toBe(1);
-  });
-
-  it('lets the seller override the default and keeps their pick across a reload', () => {
-    const vaults = signal<VaultSummaryDto[]>([vault(1), vault(2)]);
-    const basket = new SaleDraft(signal<DisplayCurrency>('TRY').asReadonly(), () => vaults());
-    expect(basket.vaultId()).toBe(1);
-
-    basket.vaultId.set(2);
-    // A fresh array with the same drawers — the same shape a `vaultsResource.reload()` produces.
-    vaults.set([vault(1), vault(2)]);
+    vaults.set([vault(1), vault(2, true)]);
 
     expect(basket.vaultId()).toBe(2);
   });
 
-  it('falls back to the first vault once the picked one is no longer in the list', () => {
-    const vaults = signal<VaultSummaryDto[]>([vault(1), vault(2)]);
-    const basket = new SaleDraft(signal<DisplayCurrency>('TRY').asReadonly(), () => vaults());
+  it('asks rather than guesses when the list spans two stores', () => {
+    // An admin sees every branch's kasa; the first one alphabetically is not where they are standing.
+    const basket = draftOver(() => [vault(1, true), vault(2, true)]);
+
+    expect(basket.vaultId()).toBeNull();
+  });
+
+  it('lets the seller override the default and keeps their pick across a reload', () => {
+    const vaults = signal<VaultSummaryDto[]>([vault(1, true), vault(2)]);
+    const basket = draftOver(() => vaults());
+    expect(basket.vaultId()).toBe(1);
+
+    basket.vaultId.set(2);
+    // A fresh array with the same drawers — the same shape a `vaultsResource.reload()` produces.
+    vaults.set([vault(1, true), vault(2)]);
+
+    expect(basket.vaultId()).toBe(2);
+  });
+
+  it('falls back to the kasa once the picked drawer is no longer in the list', () => {
+    const vaults = signal<VaultSummaryDto[]>([vault(1, true), vault(2)]);
+    const basket = draftOver(() => vaults());
 
     basket.vaultId.set(2);
     // Vault 2 closed, or the seller lost access to it — same trigger, either way.
-    vaults.set([vault(1), vault(3)]);
+    vaults.set([vault(1, true), vault(3)]);
 
     expect(basket.vaultId()).toBe(1);
+  });
+});
+
+/**
+ * Which drawer a piece is sold through. A piece sells only through a drawer in its own store — the
+ * server refuses the rest — so an admin whose till opened on no drawer at all was told "bu kasanın
+ * mağazasında değil" about every piece they scanned or handed over from product detail.
+ */
+describe('SaleDraft drawerFor', () => {
+  const vault = (id: number, storeId: number, isStoreDefault = false): VaultSummaryDto => ({
+    id,
+    name: `Vault ${id}`,
+    code: null,
+    kind: 'Drawer',
+    storeId,
+    storeName: `Store ${storeId}`,
+    isActive: true,
+    isStoreDefault,
+    holdings: [],
+    totalPureGold: 0,
+    isTotalPureGoldComplete: true,
+    totalPureSilver: 0,
+    isTotalPureSilverComplete: true,
+    rates: [],
+  });
+
+  // An admin across two branches: Avcılar (2) has its kasa and a side drawer, Kuyumcukent (1) its kasa.
+  const AVCILAR_KASA = vault(18, 2, true);
+  const AVCILAR_SIDE = vault(17, 2);
+  const KUYUMCUKENT_KASA = vault(19, 1, true);
+  const acrossTwoStores = () => [AVCILAR_KASA, AVCILAR_SIDE, KUYUMCUKENT_KASA];
+
+  const draftOver = (vaults: () => VaultSummaryDto[], remembered: number | null = null) =>
+    new SaleDraft(signal<DisplayCurrency>('TRY').asReadonly(), vaults, () => remembered);
+
+  const cash: DraftTender = {
+    tenderKind: 'Cash',
+    currency: 'TRY',
+    purity: null,
+    goldCoinId: null,
+    quantity: 100,
+    basis: 'PerUnit',
+    price: 1,
+    card: null,
+    settlementVaultId: null,
+    bankAccountLabel: null,
+    description: null,
+    label: 'Nakit',
+  };
+
+  it('names the piece’s own store kasa when the till has no drawer yet', () => {
+    const basket = draftOver(acrossTwoStores);
+    expect(basket.vaultId()).toBeNull();
+
+    expect(basket.drawerFor(1, 'reader')?.id).toBe(KUYUMCUKENT_KASA.id);
+    expect(basket.drawerFor(1, 'handedOver')?.id).toBe(KUYUMCUKENT_KASA.id);
+  });
+
+  it('asks and never chooses — the till moves only when the caller writes it', () => {
+    const basket = draftOver(acrossTwoStores);
+
+    basket.drawerFor(1, 'handedOver');
+
+    expect(basket.vaultId()).toBeNull();
+  });
+
+  it('keeps the chosen drawer for a piece from its own store, kasa or not', () => {
+    const basket = draftOver(acrossTwoStores);
+    basket.vaultId.set(AVCILAR_SIDE.id);
+
+    expect(basket.drawerFor(2, 'reader')?.id).toBe(AVCILAR_SIDE.id);
+    expect(basket.drawerFor(2, 'handedOver')?.id).toBe(AVCILAR_SIDE.id);
+  });
+
+  it('never moves a chosen drawer for a scanned or typed piece from another store', () => {
+    // The seller is standing at that counter; a piece recorded elsewhere is the refusal, not a cue.
+    const basket = draftOver(acrossTwoStores);
+    basket.vaultId.set(AVCILAR_KASA.id);
+
+    expect(basket.drawerFor(1, 'reader')?.id).toBe(AVCILAR_KASA.id);
+    expect(basket.drawerFor(1, 'typed')?.id).toBe(AVCILAR_KASA.id);
+  });
+
+  it('moves an empty till to a handed-over piece’s store', () => {
+    // "Satış ekranında devam et" names the piece, not the counter — as the quick sale does.
+    const basket = draftOver(acrossTwoStores);
+    basket.vaultId.set(AVCILAR_KASA.id);
+
+    expect(basket.drawerFor(1, 'handedOver')?.id).toBe(KUYUMCUKENT_KASA.id);
+  });
+
+  it('keeps the drawer once the basket holds anything, handed over or not', () => {
+    const basket = draftOver(acrossTwoStores);
+    basket.vaultId.set(AVCILAR_KASA.id);
+    basket.addTender(cash);
+
+    expect(basket.drawerFor(1, 'handedOver')?.id).toBe(AVCILAR_KASA.id);
+  });
+
+  it('names none when the piece’s store gives no single answer', () => {
+    const vaults = () => [KUYUMCUKENT_KASA, AVCILAR_KASA, vault(30, 3), vault(31, 3)];
+
+    expect(draftOver(vaults).drawerFor(3, 'reader')).toBeNull();
+    // The drawer this counter last sold from, when it is one of that store's.
+    expect(draftOver(vaults, 31).drawerFor(3, 'reader')?.id).toBe(31);
+  });
+
+  it('names none when no drawer of the piece’s store is on the list', () => {
+    expect(draftOver(acrossTwoStores).drawerFor(9, 'handedOver')).toBeNull();
   });
 });
 
@@ -272,6 +378,7 @@ describe('SaleDraft editing', () => {
     basis: 'PerUnit',
     price,
     labelPrice: price,
+    productKind: 'Gold',
     description: null,
     label: `P-${productId}`,
   });
@@ -378,6 +485,7 @@ describe('SaleDraft coalescing', () => {
     basis: 'PerUnit',
     price,
     labelPrice: price,
+    productKind: 'Gold',
     description: null,
     label: `P-${productId}`,
   });
@@ -392,6 +500,7 @@ describe('SaleDraft coalescing', () => {
     basis: 'PerUnit',
     price: 4000,
     labelPrice: null,
+    productKind: null,
     description: null,
     label: 'Hurda Altın · 22 Ayar',
     ...over,
@@ -733,11 +842,10 @@ describe('what a card tender settles', () => {
 /**
  * What a fiş may not be: a document that gives and takes the same thing.
  *
- * <p>₺1.000 out and ₺1.000 back leaves the drawer exactly where it started and books 0,012 Has of
- * earnings — the leg going out relieved at the average, the leg coming back lifting that same
- * average. It reaches the profit report through `SaleDocument.DrawerProfitPureGold`, so a shop could
- * read a better day out of a transaction that never happened. The server holds the same rule; this
- * one only spares the seller a refusal after the basket is built.</p>
+ * <p>₺1.000 out and ₺1.000 back leaves the drawer exactly where it started while the fiş and the
+ * drawer's history each show two trades — a record nobody can read without working out that nothing
+ * was exchanged. The server holds the same rule; this one only spares the seller a refusal after the
+ * basket is built.</p>
  */
 describe('SaleDraft givenAndTaken', () => {
   const draft = () => new SaleDraft(signal<DisplayCurrency>('TRY').asReadonly(), () => []);
@@ -752,6 +860,7 @@ describe('SaleDraft givenAndTaken', () => {
     basis: 'Lot',
     price: 1_000,
     labelPrice: 1_000,
+    productKind: null,
     description: null,
     label: kind,
   });
@@ -802,8 +911,8 @@ describe('SaleDraft givenAndTaken', () => {
 
   /**
    * A card settles at a bank rather than in the çekmece, but the shop's bank money and its till money
-   * are one position with one carrying cost — so cash out against a card in is the same wash as cash
-   * out against cash in, and is refused as one.
+   * are one holding — so cash out against a card in is the same wash as cash out against cash in, and
+   * is refused as one.
    */
   it.each(['CreditCard', 'BankTransfer'] as const)(
     'catches a %s tender against cash paid out',
@@ -871,6 +980,7 @@ describe('SaleDraft netGivenAndTaken', () => {
     basis,
     price: basis === 'Lot' ? amount : 1,
     labelPrice: null,
+    productKind: null,
     description: null,
     label: 'Nakit',
   });
@@ -983,5 +1093,328 @@ describe('SaleDraft netGivenAndTaken', () => {
     basket.addItem(paysOut(1_000));
 
     expect(basket.canNet()).toBe(false);
+  });
+});
+
+/**
+ * The counter's mirror of `Sale.MixedKinds`: a basket is a gold, a silver or a fixed-cost fiş, and a
+ * line of another kind is refused at the moment it is added rather than by the server at the end.
+ * The residual follows the same kind — has altın on a gold fiş, has gümüş on a silver one, money on a
+ * fixed-cost one — and is sent only while there is a residual at all.
+ */
+describe('SaleDraft kinds', () => {
+  const draft = () => new SaleDraft(signal<DisplayCurrency>('TRY').asReadonly(), () => []);
+
+  const piece = (
+    productId: number,
+    productKind: DraftItem['productKind'],
+    price = 1_000,
+  ): DraftItem => ({
+    productId,
+    kind: null,
+    currency: null,
+    purity: null,
+    goldCoinId: null,
+    quantity: 1,
+    basis: 'PerUnit',
+    price,
+    labelPrice: price,
+    productKind,
+    description: null,
+    label: `P-${productId}`,
+  });
+
+  const takes = (tenderKind: TenderKind, quantity = 1_000): DraftTender => ({
+    tenderKind,
+    currency: tenderKind === 'Cash' ? 'TRY' : null,
+    purity: tenderKind === 'ScrapGold' ? '14K' : tenderKind === 'SilverBar' ? '999' : null,
+    goldCoinId: null,
+    quantity,
+    basis: 'Lot',
+    price: quantity,
+    card: null,
+    settlementVaultId: null,
+    bankAccountLabel: null,
+    description: null,
+    label: tenderKind,
+  });
+
+  it('has no kind while it holds nothing but money, and takes any line then', () => {
+    const basket = draft();
+    basket.addTender(takes('Cash'));
+
+    expect(basket.kind()).toBeNull();
+    expect(basket.addItem(piece(1, 'Silver'))).toBe(true);
+    expect(basket.kind()).toBe('Silver');
+  });
+
+  it('refuses a silver piece on a gold fiş, and leaves the basket as it was', () => {
+    const basket = draft();
+    basket.addItem(piece(1, 'Gold'));
+
+    expect(basket.addItem(piece(2, 'Silver'))).toBe(false);
+    expect(basket.items().map((line) => line.productId)).toEqual([1]);
+  });
+
+  it('refuses a hurda on a watch fiş, and a çeyrek handed over with it', () => {
+    const basket = draft();
+    basket.addItem(piece(1, 'FixedCost'));
+
+    expect(basket.addTender(takes('ScrapGold'))).toBe(false);
+    expect(basket.admits('Gold')).toBe(false);
+    // Money settles a watch like anything else.
+    expect(basket.addTender(takes('CreditCard'))).toBe(true);
+  });
+
+  it('reads a tender by what it is made of: a silver ingot makes a silver fiş', () => {
+    const basket = draft();
+    basket.addTender(takes('SilverBar'));
+
+    expect(basket.kind()).toBe('Silver');
+    expect(basket.addItem(piece(1, 'Gold'))).toBe(false);
+  });
+
+  it('frees the basket again once the only line of a kind is removed', () => {
+    const basket = draft();
+    basket.addItem(piece(1, 'Gold'));
+    basket.removeItem(0);
+
+    expect(basket.addItem(piece(2, 'FixedCost'))).toBe(true);
+  });
+
+  it('carries a gold fiş residual in has altın and a silver one in has gümüş', () => {
+    const gold = draft();
+    gold.addItem(piece(1, 'Gold'));
+    gold.residualInMetal.set(true);
+
+    const silver = draft();
+    silver.addItem(piece(2, 'Silver'));
+    silver.residualInMetal.set(true);
+
+    expect(gold.currentAccountUnit()).toBe('PureGoldGram');
+    expect(silver.currentAccountUnit()).toBe('PureSilverGram');
+  });
+
+  it('carries a fixed-cost fiş residual in money, whatever the toggle says', () => {
+    const basket = draft();
+    basket.addItem(piece(1, 'FixedCost'));
+    basket.residualInMetal.set(true);
+
+    expect(basket.residualMetal()).toBeNull();
+    expect(basket.currentAccountUnit()).toBeNull();
+  });
+
+  it('sends no register once the fiş settles, even with the toggle left on', () => {
+    const basket = draft();
+    basket.addItem(piece(1, 'Gold', 1_000));
+    basket.residualInMetal.set(true);
+    basket.addTender(takes('Cash', 1_000));
+
+    expect(basket.isSettled()).toBe(true);
+    expect(basket.currentAccountUnit()).toBeNull();
+  });
+
+  it('forgets the toggle with the rest of the basket', () => {
+    const basket = draft();
+    basket.residualInMetal.set(true);
+    basket.reset();
+
+    expect(basket.residualInMetal()).toBe(false);
+  });
+});
+
+/**
+ * A valuable entered from the palette. A tile tapped again is the same line growing, not a second
+ * row — and the line keeps the price it was agreed at, because the board may have moved since.
+ */
+describe('SaleDraft palette entries', () => {
+  const draft = () => new SaleDraft(signal<DisplayCurrency>('TRY').asReadonly(), () => []);
+
+  const ceyrek = { kind: 'GoldCoin', currency: null, purity: null, goldCoinId: 3 } as const;
+  const bar22 = { kind: 'GoldBar', currency: null, purity: '22K', goldCoinId: null } as const;
+  const silver = { kind: 'SilverBar', currency: null, purity: '999', goldCoinId: null } as const;
+  const lira = { kind: 'Cash', currency: 'TRY', purity: null, goldCoinId: null } as const;
+
+  const tap = (ref: ValuableRef) => ({ ref, quantity: 1, replace: false });
+  const typed = (ref: ValuableRef, quantity: number) => ({ ref, quantity, replace: true });
+
+  it('opens a new line at the price on the board', () => {
+    const basket = draft();
+
+    expect(basket.enterItem(tap(ceyrek), 11_250, 'Yeni Çeyrek')).toBe('entered');
+    expect(basket.items()).toEqual([
+      expect.objectContaining({
+        productId: null,
+        ...ceyrek,
+        quantity: 1,
+        basis: 'PerUnit',
+        price: 11_250,
+        label: 'Yeni Çeyrek',
+      }),
+    ]);
+  });
+
+  it('grows the line on the next tap and keeps the price it was agreed at', () => {
+    const basket = draft();
+    basket.enterItem(tap(ceyrek), 11_250, 'Yeni Çeyrek');
+
+    // The board moved between the two taps; the çeyrek already on the fiş did not.
+    basket.enterItem(tap(ceyrek), 11_400, 'Yeni Çeyrek');
+
+    expect(basket.items()).toHaveLength(1);
+    expect(basket.items()[0]).toMatchObject({ quantity: 2, price: 11_250 });
+  });
+
+  it('makes a weighed line exactly what was typed', () => {
+    const basket = draft();
+    basket.enterItem(typed(bar22, 3), 6_400, '22K Gram Altın');
+
+    basket.enterItem(typed(bar22, 5), 6_400, '22K Gram Altın');
+
+    expect(basket.items()).toHaveLength(1);
+    expect(basket.items()[0].quantity).toBe(5);
+  });
+
+  it('passes over a lot, whose price is the whole line, and opens a line per piece', () => {
+    const basket = draft();
+    basket.enterItem(tap(ceyrek), 11_250, 'Yeni Çeyrek');
+    basket.updateItem(0, { ...basket.items()[0], quantity: 3, basis: 'Lot', price: 33_000 });
+
+    basket.enterItem(tap(ceyrek), 11_250, 'Yeni Çeyrek');
+
+    expect(basket.items().map((line) => [line.basis, line.quantity])).toEqual([
+      ['Lot', 3],
+      ['PerUnit', 1],
+    ]);
+  });
+
+  it('asks for a price rather than adding a new line at nothing', () => {
+    const basket = draft();
+
+    expect(basket.enterItem(tap(ceyrek), null, 'Yeni Çeyrek')).toBe('needsPrice');
+    expect(basket.items()).toEqual([]);
+  });
+
+  it('still grows a line it already has when the board has gone quiet', () => {
+    const basket = draft();
+    basket.enterItem(tap(ceyrek), 11_250, 'Yeni Çeyrek');
+
+    expect(basket.enterItem(tap(ceyrek), null, 'Yeni Çeyrek')).toBe('entered');
+    expect(basket.items()[0].quantity).toBe(2);
+  });
+
+  it('refuses a valuable of another fiş kind before asking for any price', () => {
+    const basket = draft();
+    basket.enterItem(tap(ceyrek), 11_250, 'Yeni Çeyrek');
+
+    expect(basket.enterItem(typed(silver, 10), null, '999 Gümüş Külçe')).toBe('wrongKind');
+    expect(basket.items()).toHaveLength(1);
+  });
+
+  it('takes counter cash as cash — never onto a card slip in the same money', () => {
+    const basket = draft();
+    basket.addTender({
+      tenderKind: 'CreditCard',
+      ...lira,
+      quantity: 1_000,
+      basis: 'PerUnit',
+      price: 1,
+      card: null,
+      settlementVaultId: 4,
+      bankAccountLabel: 'Garanti',
+      description: null,
+      label: 'TL',
+    });
+
+    basket.enterTender(typed(lira, 500), 1, 'TL');
+
+    expect(basket.tenders().map((line) => [line.tenderKind, line.quantity])).toEqual([
+      ['CreditCard', 1_000],
+      ['Cash', 500],
+    ]);
+  });
+
+  it('books a taken valuable under the tender of its own substance', () => {
+    const basket = draft();
+
+    basket.enterTender(typed(bar22, 10), 6_200, '22K Gram Altın');
+
+    expect(basket.tenders()[0]).toMatchObject({ tenderKind: 'GoldBar', ...bar22, price: 6_200 });
+  });
+
+  it('steps a counted line by one, and never below one', () => {
+    const basket = draft();
+    basket.enterItem(tap(ceyrek), 11_250, 'Yeni Çeyrek');
+
+    basket.stepItem(0, 1);
+    expect(basket.items()[0].quantity).toBe(2);
+
+    basket.stepItem(0, -1);
+    basket.stepItem(0, -1);
+    expect(basket.items()[0].quantity).toBe(1);
+  });
+
+  it('names the row a typed amount replaces — a lot beside it is not that row', () => {
+    // 12,30 g of hurda agreed as a lot of ₺20.000: a weight typed on the tile opens a new row, so the
+    // box must start empty and be capped for a new row, not for the lot it will not touch.
+    const basket = draft();
+    const scrap22 = { kind: 'ScrapGold', currency: null, purity: '22K', goldCoinId: null } as const;
+    basket.enterTender(typed(scrap22, 12.3), 5_900, '22K Hurda Altın');
+    basket.updateTender(0, { ...basket.tenders()[0], basis: 'Lot', price: 20_000 });
+
+    expect(basket.tenderTally().quantityOf(scrap22)).toBe(12.3);
+    expect(basket.tenderEntryLines().quantityOf(scrap22)).toBe(0);
+
+    basket.enterTender(typed(scrap22, 3.1), 5_900, '22K Hurda Altın');
+
+    expect(basket.tenderEntryLines().quantityOf(scrap22)).toBe(3.1);
+  });
+
+  it('names the plain row on the giving side the same way', () => {
+    const basket = draft();
+    basket.enterItem(tap(ceyrek), 11_250, 'Yeni Çeyrek');
+    basket.enterItem(tap(ceyrek), 11_250, 'Yeni Çeyrek');
+
+    expect(basket.itemEntryLines().quantityOf(ceyrek)).toBe(2);
+    expect(basket.itemEntryLines().quantityOf(bar22)).toBe(0);
+  });
+
+  it('tallies each valuable across its rows, for the badges on the tray', () => {
+    const basket = draft();
+    basket.enterItem(tap(ceyrek), 11_250, 'Yeni Çeyrek');
+    basket.enterItem(tap(ceyrek), 11_250, 'Yeni Çeyrek');
+    basket.updateItem(0, { ...basket.items()[0], basis: 'Lot', price: 22_000 });
+    basket.enterItem(tap(ceyrek), 11_250, 'Yeni Çeyrek');
+
+    expect(basket.itemTally().quantityOf(ceyrek)).toBe(3);
+    expect(basket.itemTally().quantityOf(bar22)).toBe(0);
+  });
+
+  it('tallies taken cash without the card slips in the same money', () => {
+    const basket = draft();
+    basket.addTender({
+      tenderKind: 'BankTransfer',
+      ...lira,
+      quantity: 2_000,
+      basis: 'PerUnit',
+      price: 1,
+      card: null,
+      settlementVaultId: 4,
+      bankAccountLabel: 'Garanti',
+      description: null,
+      label: 'TL',
+    });
+    basket.enterTender(typed(lira, 500), 1, 'TL');
+
+    expect(basket.tenderTally().quantityOf(lira)).toBe(500);
+  });
+
+  it('steps a taken line the same way', () => {
+    const basket = draft();
+    basket.enterTender(tap(ceyrek), 10_900, 'Yeni Çeyrek');
+
+    basket.stepTender(0, 1);
+
+    expect(basket.tenders()[0].quantity).toBe(2);
   });
 });

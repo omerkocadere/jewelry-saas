@@ -62,7 +62,7 @@ export class SessionStore {
   /** What a piece cost: workmanship, margin, fixed cost, and the has figures derived from them. */
   readonly canSeeProductCost = computed(() => this.isAnyAdmin() || this.isStockOfficer());
 
-  /** What the shop made: a fiş's profit columns, a drawer's cost basis, the profit report. */
+  /** What the shop made: a fiş's profit and the has value of each of its lines, the profit report. */
   readonly canSeeEarnings = this.isAnyAdmin;
 
   /**

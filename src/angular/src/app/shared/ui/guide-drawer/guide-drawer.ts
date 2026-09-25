@@ -22,9 +22,10 @@ import { DrawerModule } from 'primeng/drawer';
  *
  * @example A guide of plain topics — the ordinary case.
  * ```html
- * <app-guide-drawer key="vaultPosition.guide" [sections]="['scale', 'cost', 'unit']" />
+ * <app-guide-drawer key="vaultCount.guide" [sections]="['blankIsNotZero', 'fixByHand']" />
  * ```
- * resolves `vaultPosition.guide.title`, `.intro`, then `.scaleTitle` / `.scaleBody` and so on.
+ * resolves `vaultCount.guide.title`, `.intro`, then `.blankIsNotZeroTitle` / `.blankIsNotZeroBody`
+ * and so on.
  *
  * @example A guide whose topics carry more than a paragraph, projecting its own sections.
  * ```html

@@ -13,7 +13,7 @@ namespace KuyumSmart.Infrastructure.Services.ExchangeRates;
 /// </summary>
 /// <remarks>
 /// <para><b>One database read serves a whole request, and usually a burst of them.</b> A product list
-/// prices dozens of rows and the status screen asks about twenty-six instruments; each of those used
+/// prices dozens of rows and the status screen asks about fourteen instruments; each of those used
 /// to be a question. Instead the newest readings for every pair are loaded once into an immutable
 /// snapshot, memoised for the request and shared process-wide for
 /// <see cref="ExchangeRateOptions.SnapshotCacheTtlSeconds"/>, and every method here answers from it.</para>
@@ -59,7 +59,7 @@ public sealed class ExchangeRateService(
         return new MetalRatesResult(AsMetalRate(gold), AsMetalRate(silver));
 
         static MetalRate? AsMetalRate(ExchangeRate? rate) =>
-            rate is null ? null : new MetalRate(rate.BuyingPrice, rate.Provider);
+            rate is null ? null : new MetalRate(rate.BuyingPrice, rate.Provider, rate.QueryDate);
     }
 
     public async Task<IReadOnlyDictionary<DisplayCurrency, decimal?>> GetConversionRatesAsync(
@@ -73,14 +73,6 @@ public sealed class ExchangeRateService(
             factors[source] = source == target ? 1.0m : await ConversionFactorAsync(source, target, cancellationToken);
 
         return factors;
-    }
-
-    /// <inheritdoc />
-    public async Task<Quote?> GetQuoteAsync(CurrencyCode symbol, CancellationToken cancellationToken = default)
-    {
-        var rate = await TradedRateAsync(symbol, cancellationToken);
-
-        return rate is null ? null : new Quote(rate.BuyingPrice, rate.SellingPrice, rate.Provider, rate.QueryDate);
     }
 
     /// <inheritdoc />
@@ -98,7 +90,7 @@ public sealed class ExchangeRateService(
 
         var rate = await TradedRateAsync(code, cancellationToken);
 
-        return rate is null ? null : new MetalRate(rate.BuyingPrice, rate.Provider);
+        return rate is null ? null : new MetalRate(rate.BuyingPrice, rate.Provider, rate.QueryDate);
     }
 
     /// <inheritdoc />
@@ -124,15 +116,44 @@ public sealed class ExchangeRateService(
         // (QueryDate, Id) tiebreak matches RateStore.LoadAsync for the same reason: a batch written in
         // one transaction shares a timestamp, and without it the figure shown could flip between two
         // reads of identical data.
-        var row = await dbContext
-            .ExchangeRates.AsNoTracking()
-            .Where(r => r.CurrencyCode == code && r.BuyingPrice > 0m)
+        //
+        // Asked once per provider, then the newest answer wins. Provider leads the snapshot index
+        // (Provider, CurrencyCode, QueryDate), which covers every column read here, so each branch is a
+        // backward seek that stops at its first priced row — and the newest across providers is the
+        // row one ORDER BY over all of them would pick. Written without Provider, this read needed an
+        // index of its own, and that index is what the snapshot query was once planned onto.
+        var newestPerProvider = Enum.GetValues<Provider>()
+            .Select(provider =>
+                dbContext
+                    .ExchangeRates.AsNoTracking()
+                    .Where(r => r.Provider == provider && r.CurrencyCode == code && r.BuyingPrice > 0m)
+                    .OrderByDescending(r => r.QueryDate)
+                    .ThenByDescending(r => r.Id)
+                    .Select(r => new
+                    {
+                        r.Id,
+                        r.BuyingPrice,
+                        r.QueryDate,
+                        r.Provider,
+                        r.SourceSymbol,
+                    })
+                    .Take(1)
+            )
+            .Aggregate(Queryable.Concat);
+
+        var row = await newestPerProvider
             .OrderByDescending(r => r.QueryDate)
             .ThenByDescending(r => r.Id)
-            .Select(r => new { r.BuyingPrice, r.QueryDate })
             .FirstOrDefaultAsync(cancellationToken);
 
-        return row is null ? null : new LastKnownMetalRate(row.BuyingPrice, row.QueryDate);
+        return row is null
+            ? null
+            : new LastKnownMetalRate(
+                FeedUnits.PerGram(row.SourceSymbol, row.BuyingPrice),
+                row.QueryDate,
+                row.Provider,
+                row.SourceSymbol
+            );
     }
 
     // -------------------------------------------------------------------------

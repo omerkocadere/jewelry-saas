@@ -1,5 +1,3 @@
-using KuyumSmart.Domain.ExchangeRates;
-
 namespace KuyumSmart.Domain.Valuables;
 
 /// <summary>
@@ -12,8 +10,9 @@ namespace KuyumSmart.Domain.Valuables;
 /// admit. Same shape as <c>Category</c> — global rather than tenant-scoped, with the display name
 /// localized client-side from <c>Code</c>.</para>
 ///
-/// <para>Per-tenant buy/sell margins live separately, on the tenant's valuation settings — a coin's
-/// weight is a fact, what a given shop takes over the market is a policy.</para>
+/// <para>Per-tenant has multipliers live separately, on <see cref="TenantCoinRate"/> — how much has a
+/// shop books, pays and charges for a piece is policy, and the figures here are only the market
+/// convention it starts from.</para>
 /// </remarks>
 public class GoldCoin : BaseEntity<int>
 {
@@ -34,48 +33,47 @@ public class GoldCoin : BaseEntity<int>
     public bool IsActive { get; set; } = true;
 
     /// <summary>
-    /// The instrument a price provider quotes this coin under, or <c>null</c> when none does.
+    /// Has grams one piece counts for — the figure the market trades this coin on.
     /// </summary>
     /// <remarks>
-    /// <para><b>Null is ordinary.</b> Reşat and hamit are quoted by no provider, and so is any coin a
-    /// shop adds itself. Those price at whatever the seller types — which is the same answer the
-    /// counter gets during a provider outage, so it is one path rather than a special case.</para>
+    /// <para><b>Stored, and deliberately not <see cref="GramWeight"/> × <see cref="Fineness"/>.</b>
+    /// That product is what the metal in the piece assays to (1.606664 g for a çeyrek); the market
+    /// settles a çeyrek at 1.605, and every jeweler in the country quotes, counts and settles on the
+    /// market's figure. Deriving it put the drawer a milyem and a half off the number the shop's own
+    /// sarrafiye sheet says, on every coin it holds.</para>
     ///
-    /// <para>Kept on the coin rather than in a lookup table because it is one fact about one coin, and
-    /// every caller that needs the quote is already holding this row.</para>
+    /// <para>This is the catalog convention only. A shop that trades on its own figures overrides all
+    /// three sides in <see cref="TenantCoinRate"/>, and a missing row means exactly this value.</para>
     /// </remarks>
-    public CurrencyCode? RateSymbol { get; set; }
-
-    /// <summary>Fine gold in one piece, in grams. Not a column — derived from the two above.</summary>
-    public decimal PureGoldGrams => PureMetal.Grams(GramWeight, Fineness);
+    public decimal PureGoldGrams { get; set; }
 
     /// <summary>True when this row already says everything <paramref name="spec"/> does.</summary>
     /// <remarks>
     /// The pair to <see cref="ApplySpec"/>, and the two list the same fields on purpose: a seeder that
-    /// compares four and copies five re-writes an unchanged row every restart, and one that compares
-    /// five and copies four never fixes the one it missed.
+    /// compares three and copies four re-writes an unchanged row every restart, and one that compares
+    /// four and copies three never fixes the one it missed.
     /// </remarks>
     public bool MatchesSpec(GoldCoin spec) =>
         GramWeight == spec.GramWeight
         && Fineness == spec.Fineness
-        && DisplayOrder == spec.DisplayOrder
-        && RateSymbol == spec.RateSymbol;
+        && PureGoldGrams == spec.PureGoldGrams
+        && DisplayOrder == spec.DisplayOrder;
 
     /// <summary>Copies the mint specification onto this row.</summary>
     /// <remarks>
     /// <para><see cref="IsActive"/> is deliberately not among them: a shop that retired a coin it does
     /// not trade should not have it reappear on every restart.</para>
     ///
-    /// <para><see cref="RateSymbol"/> <i>is</i>, and has to be — it says which instrument a provider
-    /// quotes this coin under. When that changes (a provider starts carrying reşat, or renames a
-    /// symbol) every existing database has to learn it, or those shops keep typing prices by hand with
-    /// nothing on screen saying why.</para>
+    /// <para><see cref="PureGoldGrams"/> <i>is</i>, and has to be — it is the market's settlement
+    /// figure for the piece, and a correction to it has to reach databases that already hold the row
+    /// or those shops keep booking coins at a has weight the market stopped using. A tenant that has
+    /// set its own multipliers is untouched: those live on <see cref="TenantCoinRate"/>.</para>
     /// </remarks>
     public void ApplySpec(GoldCoin spec)
     {
         GramWeight = spec.GramWeight;
         Fineness = spec.Fineness;
+        PureGoldGrams = spec.PureGoldGrams;
         DisplayOrder = spec.DisplayOrder;
-        RateSymbol = spec.RateSymbol;
     }
 }

@@ -27,8 +27,8 @@ namespace KuyumSmart.Application.Sales.GetVaultRailTakings;
 /// <para><b>The rails have a balance of their own now, and it is on another screen.</b> A card settles
 /// into a bank account, which is a vault, so its money has a balance the way a çekmece's does — just
 /// not on <i>this</i> card, which belongs to a drawer somebody stands at. What is at the bank is asked
-/// on Varlıklarım and priced on Kasa Pozisyonu; what came through this drawer's terminal today is
-/// asked here.</para>
+/// on Varlıklarım and Banka Hesapları (<c>GetBankAccountBalancesQuery</c>); what came through this
+/// drawer's terminal today is asked here.</para>
 /// </remarks>
 public sealed record GetVaultRailTakingsQuery : IQuery<IReadOnlyList<VaultRailTakingsDto>>, ITenantScoped;
 
@@ -99,7 +99,7 @@ internal sealed class GetVaultRailTakingsQueryHandler(
         // one per (drawer, instrument, account) for a single day, which is nothing to fetch.
         var rails = grouped.Where(r => r.TenderKind.SettlesAtABank()).ToList();
 
-        var bankNames = await context.BankAccountNamesAsync(rails.Select(r => r.SettlementVaultId), cancellationToken);
+        var bankNames = await context.VaultNamesAsync(rails.Select(r => r.SettlementVaultId), cancellationToken);
 
         var takings = rails
             .GroupBy(r => r.VaultId)

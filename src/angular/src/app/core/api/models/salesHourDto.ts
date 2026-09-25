@@ -9,6 +9,6 @@
 export interface SalesHourDto {
   hour: number;
   saleCount: number;
-  pureGoldGrams: number;
-  pureSilverGrams: number;
+  fineValueGoldGrams: number;
+  fineValueSilverGrams: number;
 }

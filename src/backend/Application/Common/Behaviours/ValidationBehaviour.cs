@@ -16,8 +16,8 @@ public sealed class ValidationBehaviour<TRequest, TResponse>(IEnumerable<IValida
         var context = new ValidationContext<TRequest>(request);
 
         // Sequential, never Task.WhenAll — the same rule the query handlers follow, and for the same
-        // reason. A validator may inject services, and some of them read: TypedPureGoldRateRule asks
-        // the exchange rates for the last known figure before it will accept a hand-typed one. Two
+        // reason. A validator may inject services, and some of them read: EnteredPureGoldRateValidator
+        // asks the exchange rates for the last known figure before it will accept a hand-typed one. Two
         // validators for one request type would then run two reads concurrently on a scoped, single-
         // threaded DbContext, which fails as "a second operation was started" — a startling error a
         // long way from its cause, and one that only appears the day somebody splits a validator in

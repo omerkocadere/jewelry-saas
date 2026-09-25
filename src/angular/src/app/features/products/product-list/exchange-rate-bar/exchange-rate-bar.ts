@@ -22,7 +22,7 @@ interface RatePill {
 const PILL_STYLES = {
   healthy: {
     dotClass: 'bg-accent-success',
-    borderClass: 'border-surface bg-content',
+    borderClass: 'border-transparent bg-content',
     valueClass: 'text-color',
   },
   fallback: {

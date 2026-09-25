@@ -9,6 +9,7 @@ import { injectT } from '@core/i18n';
 import { suppressErrors } from '@core/interceptors';
 import { formatGrams } from '@shared/money';
 import {
+  CardGrid,
   ChartCard,
   ChartCardConfig,
   ChartDataPoint,
@@ -19,12 +20,11 @@ import {
   SummaryCard,
   SummaryCardData,
 } from '@shared/ui';
-import { ButtonModule } from 'primeng/button';
+import { ButtonDirective } from 'primeng/button';
 import { MessageModule } from 'primeng/message';
 import { SelectModule } from 'primeng/select';
 import { SkeletonModule } from 'primeng/skeleton';
 import { Tooltip } from 'primeng/tooltip';
-import { CardGrid } from './card-grid';
 import { DistributionTable } from './distribution-table/distribution-table';
 import { purityLabel } from './purity-label';
 import { PurityTable } from './purity-table/purity-table';
@@ -48,7 +48,7 @@ import { TodoStrip } from './todo-strip/todo-strip';
 @Component({
   selector: 'app-tenant-dashboard',
   imports: [
-    ButtonModule,
+    ButtonDirective,
     CardGrid,
     ChartCard,
     DistributionTable,
@@ -198,7 +198,7 @@ export class TenantDashboard {
       },
       {
         title: this.t('reports.totalPureGold'),
-        value: r.totalPureGoldGrams,
+        value: r.totalFineCostGoldGrams,
         valueKind: 'weight',
         subtitle: this.t('reports.grossWeightSubtitle', {
           value: this.grams(r.totalGrossGoldGrams),
@@ -208,11 +208,11 @@ export class TenantDashboard {
       },
       // A store that carries no silver gets no silver card: an all-zero row reads as a broken
       // figure rather than as "none", and it costs a quarter of the strip to say nothing.
-      ...(r.totalPureSilverGrams
+      ...(r.totalFineCostSilverGrams
         ? [
             {
               title: this.t('reports.totalPureSilver'),
-              value: r.totalPureSilverGrams,
+              value: r.totalFineCostSilverGrams,
               valueKind: 'weight' as const,
               subtitle: this.t('reports.grossWeightSubtitle', {
                 value: this.grams(r.totalGrossSilverGrams),

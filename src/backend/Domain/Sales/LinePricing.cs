@@ -1,3 +1,5 @@
+using KuyumSmart.Domain.Valuables;
+
 namespace KuyumSmart.Domain.Sales;
 
 /// <summary>
@@ -9,10 +11,10 @@ namespace KuyumSmart.Domain.Sales;
 /// case of the other.</para>
 ///
 /// <para><b>The line has to know which one it was.</b> Storing only the unit price and multiplying it
-/// back is lossless in the first case and lossy in the second: 10.000 over 2,60 gr is 3.846,1538…,
-/// which a two-decimal price flattens to 3.846,15 and multiplies back to 9.999,99. The kuruş does not
+/// back is lossless in the first case and lossy in the second: $250 for 10.301 ₺ is 0,024269… a lira,
+/// which a four-decimal price flattens to 0,0243 and multiplies back to $250,31. The cent does not
 /// vanish quietly either — the basket hands the remainder to whatever line is filled next, so a cash
-/// line the seller entered as 2.000 lands on the fiş as 2.000,01.</para>
+/// line the seller entered as a round figure lands on the fiş a cent off.</para>
 /// </remarks>
 public enum PriceBasis
 {
@@ -32,8 +34,10 @@ public enum PriceBasis
 /// <c>SaleDocumentTender</c>, and again in the basket on the seller's phone. Four copies of one rule
 /// is four chances to round differently, and the fiş is the document that has to add up.</para>
 ///
-/// <para><b>Two decimals, away from zero</b> — the money rule the whole ledger stores by. It is stated
-/// here and nowhere else in this file's neighbours.</para>
+/// <para><b>Away from zero: the amount to the kuruş, the unit price to four decimals</b> —
+/// <see cref="ValuationMath.RoundMoney"/> and <see cref="ValuationMath.RoundUnitPrice"/>. The unit price
+/// is wider because it can be a kur: a lira priced in dollars is 0,0243, and two decimals made it 0,02.
+/// Stated here and nowhere else in this file's neighbours.</para>
 /// </remarks>
 public readonly record struct LinePricing
 {
@@ -69,18 +73,16 @@ public readonly record struct LinePricing
 
         if (basis is PriceBasis.Lot)
         {
-            var amount = Round(price);
+            var amount = ValuationMath.RoundMoney(price);
 
-            return new LinePricing(quantity, Round(amount / quantity), amount);
+            return new LinePricing(quantity, ValuationMath.RoundUnitPrice(amount / quantity), amount);
         }
 
-        var unitPrice = Round(price);
+        var unitPrice = ValuationMath.RoundUnitPrice(price);
 
-        return new LinePricing(quantity, unitPrice, Round(unitPrice * quantity));
+        return new LinePricing(quantity, unitPrice, ValuationMath.RoundMoney(unitPrice * quantity));
     }
 
     /// <summary>A single piece off the shelf, whose price is its own and whose quantity is never chosen.</summary>
     public static LinePricing ForOnePiece(decimal price) => Of(PriceBasis.PerUnit, 1m, price);
-
-    private static decimal Round(decimal value) => Math.Round(value, 2, MidpointRounding.AwayFromZero);
 }

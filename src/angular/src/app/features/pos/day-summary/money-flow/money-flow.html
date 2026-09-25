@@ -40,7 +40,7 @@
                       ></i>
                       <span class="min-w-0">
                         <span class="block truncate text-sm">{{
-                          t('sale.tenderKind.' + row.tenderKind)
+                          t(labelKey(row.tenderKind))
                         }}</span>
                         <span class="text-muted-color block text-sm tabular-nums">
                           {{ t('sale.paymentCount', { count: row.lineCount }) }}

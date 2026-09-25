@@ -2,14 +2,12 @@ using KuyumSmart.Application.Vaults.Common;
 using KuyumSmart.Application.Vaults.CreateVault;
 using KuyumSmart.Application.Vaults.GetMyVaults;
 using KuyumSmart.Application.Vaults.GetVaultAssets;
-using KuyumSmart.Application.Vaults.GetVaultMovements;
-using KuyumSmart.Application.Vaults.GetVaultPosition;
 using KuyumSmart.Application.Vaults.GetVaultOptions;
 using KuyumSmart.Application.Vaults.GetVaults;
 using KuyumSmart.Application.Vaults.GetVaultSummary;
+using KuyumSmart.Application.Vaults.GetVaultTransactions;
 using KuyumSmart.Application.Vaults.GetVaultUsers;
 using KuyumSmart.Application.Vaults.RecordMovement;
-using KuyumSmart.Application.Vaults.ResetCostBasis;
 using KuyumSmart.Application.Vaults.UpdateVault;
 
 namespace KuyumSmart.Api.Endpoints;
@@ -55,9 +53,12 @@ public sealed class Vaults : IEndpointGroup
             .ProducesProblem(StatusCodes.Status403Forbidden)
             .ProducesProblem(StatusCodes.Status404NotFound);
 
+        // The drawer's history, a transaction at a time. Open to the counter like the drawer itself;
+        // what a seller may read of each fiş is withheld in the handler.
         counter
-            .MapGet(GetMovements, "{vaultId:int}/movements")
-            .Produces<PaginatedList<VaultMovementDto>>(StatusCodes.Status200OK)
+            .MapGet(GetTransactions, "{vaultId:int}/transactions")
+            .Produces<PaginatedList<VaultTransactionDto>>(StatusCodes.Status200OK)
+            .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status403Forbidden)
             .ProducesProblem(StatusCodes.Status404NotFound);
 
@@ -71,18 +72,6 @@ public sealed class Vaults : IEndpointGroup
             .ProducesProblem(StatusCodes.Status409Conflict);
 
         admin.MapGet(GetVaults, string.Empty).Produces<PaginatedList<VaultDto>>(StatusCodes.Status200OK);
-
-        // The shop's position, across every drawer — cost belongs to the tenant, not to a çekmece.
-        // Admin-only for the same reason ProfitMargin is: what the shop paid is its own margin seen
-        // from the other end.
-        admin.MapGet(GetPosition, "position").Produces<VaultPositionDto>(StatusCodes.Status200OK);
-
-        admin
-            .MapPost(ResetCostBasis, "position/cost-basis")
-            .Produces<VaultCostResetDto>(StatusCodes.Status200OK)
-            // Nothing held to give a cost to. A state conflict, not a bad request: the same figure
-            // is accepted the moment any of the valuable is in a drawer.
-            .ProducesProblem(StatusCodes.Status409Conflict);
 
         admin
             .MapGet(GetVaultUsers, "{vaultId:int}/users")
@@ -102,43 +91,43 @@ public sealed class Vaults : IEndpointGroup
             .ProducesProblem(StatusCodes.Status409Conflict);
     }
 
-    [EndpointSummary("Every drawer this user may work, with what is in each")]
-    private static async Task<IResult> GetMyVaults(ISender sender)
+    /// <summary>Every drawer this user may work, with what is in each</summary>
+    internal static async Task<IResult> GetMyVaults(ISender sender)
     {
         var result = await sender.Send(new GetMyVaultsQuery());
         return result.Match(Results.Ok, CustomResults.Problem);
     }
 
-    [EndpointSummary("Every open drawer this user could address, names only")]
-    private static async Task<IResult> GetVaultOptions(ISender sender)
+    /// <summary>Every open drawer this user could address, names only</summary>
+    internal static async Task<IResult> GetVaultOptions(ISender sender)
     {
         var result = await sender.Send(new GetVaultOptionsQuery());
         return result.Match(Results.Ok, CustomResults.Problem);
     }
 
-    [EndpointSummary("One drawer and its contents")]
-    private static async Task<IResult> GetVaultSummary(int vaultId, ISender sender)
+    /// <summary>One drawer and its contents</summary>
+    internal static async Task<IResult> GetVaultSummary(int vaultId, ISender sender)
     {
         var result = await sender.Send(new GetVaultSummaryQuery(vaultId));
         return result.Match(Results.Ok, CustomResults.Problem);
     }
 
-    [EndpointSummary("Every valuable this drawer has ever held, with what is in it now")]
-    private static async Task<IResult> GetVaultAssets(int vaultId, ISender sender)
+    /// <summary>Every valuable this drawer has ever held, with what is in it now</summary>
+    internal static async Task<IResult> GetVaultAssets(int vaultId, ISender sender)
     {
         var result = await sender.Send(new GetVaultAssetsQuery(vaultId));
         return result.Match(Results.Ok, CustomResults.Problem);
     }
 
-    [EndpointSummary("One drawer's movement history")]
-    private static async Task<IResult> GetMovements([AsParameters] GetVaultMovementsQuery query, ISender sender)
+    /// <summary>One drawer's history, a transaction at a time</summary>
+    internal static async Task<IResult> GetTransactions([AsParameters] GetVaultTransactionsQuery query, ISender sender)
     {
         var result = await sender.Send(query);
         return result.Match(Results.Ok, CustomResults.Problem);
     }
 
-    [EndpointSummary("Record an opening balance, deposit, withdrawal or expense")]
-    private static async Task<IResult> RecordMovement(
+    /// <summary>Record an opening balance, deposit, withdrawal or expense</summary>
+    internal static async Task<IResult> RecordMovement(
         int vaultId,
         RecordVaultMovementCommand command,
         ISender sender
@@ -146,50 +135,35 @@ public sealed class Vaults : IEndpointGroup
     {
         var result = await sender.Send(command with { VaultId = vaultId });
 
-        return result.Match(
-            id => Results.Created($"/api/Vaults/{vaultId}/movements/{id}", id),
-            CustomResults.Problem
-        );
+        // The body is the transaction the history now lists. No Location: a transaction is read as a
+        // row of its drawer's history, not at an address of its own.
+        return result.Match(id => Results.Created((string?)null, id), CustomResults.Problem);
     }
 
-    [EndpointSummary("What every drawer holds, what it cost, and what it is worth today")]
-    private static async Task<IResult> GetPosition(ISender sender)
-    {
-        var result = await sender.Send(new GetVaultPositionQuery());
-        return result.Match(Results.Ok, CustomResults.Problem);
-    }
-
-    [EndpointSummary("Declare what one valuable is held at, booking the difference as earned")]
-    private static async Task<IResult> ResetCostBasis(ResetVaultCostBasisCommand command, ISender sender)
-    {
-        var result = await sender.Send(command);
-        return result.Match(Results.Ok, CustomResults.Problem);
-    }
-
-    [EndpointSummary("Every drawer in the tenant")]
-    private static async Task<IResult> GetVaults([AsParameters] GetVaultsQuery query, ISender sender)
+    /// <summary>Every drawer in the tenant</summary>
+    internal static async Task<IResult> GetVaults([AsParameters] GetVaultsQuery query, ISender sender)
     {
         var result = await sender.Send(query);
         return result.Match(Results.Ok, CustomResults.Problem);
     }
 
-    [EndpointSummary("Who is assigned to a drawer")]
-    private static async Task<IResult> GetVaultUsers(int vaultId, ISender sender)
+    /// <summary>Who is assigned to a drawer</summary>
+    internal static async Task<IResult> GetVaultUsers(int vaultId, ISender sender)
     {
         var result = await sender.Send(new GetVaultUsersQuery(vaultId));
         return result.Match(Results.Ok, CustomResults.Problem);
     }
 
-    [EndpointSummary("Open a drawer")]
-    private static async Task<IResult> CreateVault(CreateVaultCommand command, ISender sender)
+    /// <summary>Open a drawer</summary>
+    internal static async Task<IResult> CreateVault(CreateVaultCommand command, ISender sender)
     {
         var result = await sender.Send(command);
 
         return result.Match(id => Results.Created($"/api/Vaults/{id}", id), CustomResults.Problem);
     }
 
-    [EndpointSummary("Rename, move, close or reassign a drawer")]
-    private static async Task<IResult> UpdateVault(int id, UpdateVaultCommand command, ISender sender)
+    /// <summary>Rename, move, close or reassign a drawer</summary>
+    internal static async Task<IResult> UpdateVault(int id, UpdateVaultCommand command, ISender sender)
     {
         var result = await sender.Send(command with { Id = id });
         return result.Match(Results.NoContent, CustomResults.Problem);

@@ -12,7 +12,8 @@ internal sealed class SourceReader(string connectionString, int tenantId)
         FixedCost, FixedCostCurrency, ProfitMargin, State, TrashedAt, IsPublic, ShortCode,
         CustomBarcode, Description, TenantId, StoreId, CategoryId, Created, CreatedBy,
         LastModified, LastModifiedBy, IsDeleted, DeletedAt, DeletedBy, SoldAt,
-        SoldByUserFullName, SoldByUserId, SoldCurrencyCode, SoldPrice, ProductName, MeasurementValue
+        SoldByUserFullName, SoldByUserId, SoldCurrencyCode, SoldPrice, ProductName, MeasurementValue,
+        SoldFineValue
         """;
 
     public async Task<IReadOnlyList<ProductRow>> ReadProductsAsync()
@@ -68,6 +69,7 @@ internal sealed class SourceReader(string connectionString, int tenantId)
                     SoldPrice = reader.GetNullable<decimal>("SoldPrice"),
                     ProductName = reader.GetNullableString("ProductName"),
                     MeasurementValue = reader.GetNullable<decimal>("MeasurementValue"),
+                    SoldFineValue = reader.GetNullable<decimal>("SoldFineValue"),
                 }
             );
         }

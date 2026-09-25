@@ -10,6 +10,4 @@ import type { ValuableRefDto } from './valuableRefDto';
 export interface VaultAssetOptionDto {
   asset: ValuableRefDto;
   quantity: number;
-  pureGoldGrams: number;
-  pureSilverGrams: number;
 }

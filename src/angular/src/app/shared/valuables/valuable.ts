@@ -3,14 +3,23 @@ import { computed, inject, Injectable, LOCALE_ID, type Signal } from '@angular/c
 import { rxResource } from '@angular/core/rxjs-interop';
 import { GoldCoinsService } from '@core/api/gold-coins/gold-coins.service';
 import type {
-  DisplayCurrency,
   GoldCoinDto,
   Karat,
   SettlementUnit,
+  TenderKind,
   ValuableKind,
+  VaultSummaryDto,
 } from '@core/api/models';
-import { injectT } from '@core/i18n';
-import { type CurrencyUnit, formatGrams, formatMoney, isMetalUnit } from '@shared/money';
+import { injectT, type TranslateFn } from '@core/i18n';
+import {
+  type CurrencyUnit,
+  formatGrams,
+  formatMoney,
+  formatRate,
+  isMetalUnit,
+  roundAwayFromZero,
+  SETTLEMENT_UNITS_VALUED_IN_HAS,
+} from '@shared/money';
 import { KARAT_OPTIONS } from '@shared/utils/product-helpers';
 import type { InputNumberMode } from 'primeng/types/inputnumber';
 
@@ -26,33 +35,27 @@ export const VALUABLE_KINDS: readonly ValuableKind[] = [
   'GoldCoin',
   'GoldBar',
   'Cash',
-  'ScrapSilver',
   'SilverBar',
 ] as const;
 
-/** True when the kind is scrap — metal taken by weight to be melted, not an object with a price. */
-function isScrap(kind: ValuableKind): boolean {
-  return kind === 'ScrapGold' || kind === 'ScrapSilver';
-}
-
 /**
- * The kinds a drawer hands over the counter — {@link VALUABLE_KINDS} less the two scraps.
+ * The kinds a drawer hands over the counter — {@link VALUABLE_KINDS} less hurda.
  *
  * <p><b>Hurda only ever moves one way at a till.</b> A shop takes scrap in to melt it; it does not
- * hand scrap back to a customer, so the two buttons that offered it on the giving side could only
- * ever open a dialog nobody wanted. The taking side keeps both — that is where hurda belongs, and it
- * is the substance that walks in the door most.</p>
+ * hand scrap back to a customer, so a button that offered it on the giving side could only ever open
+ * a dialog nobody wanted. The taking side keeps it — that is where hurda belongs, and it is the
+ * substance that walks in the door most.</p>
  *
  * <p>Scrap still leaves a drawer, just never through a fiş: it goes to a refinery or another branch
  * as a withdrawal or a transfer, which is what those movement types are for. Nothing is trapped by
  * this list.</p>
  */
 export const GIVEN_VALUABLE_KINDS: readonly ValuableKind[] = VALUABLE_KINDS.filter(
-  (kind) => !isScrap(kind),
+  (kind) => kind !== 'ScrapGold',
 );
 
 /**
- * The karats each metal kind may be held at. Mirrors `KaratFineness.GoldKarats` / `SilverKarats`.
+ * The karats gold may be held at. Mirrors `KaratFineness.GoldKarats`.
  *
  * <p>Derived from {@link KARAT_OPTIONS} rather than restated: that list is the app's one hallmark
  * table, and `product-helpers.spec.ts` already asserts no `Karat` enum member is missing from it.
@@ -63,22 +66,17 @@ export const GOLD_KARATS: readonly Karat[] = KARAT_OPTIONS.filter(
   (k) => k.metalType === 'Gold',
 ).map((k) => k.value);
 
-export const SILVER_KARATS: readonly Karat[] = KARAT_OPTIONS.filter(
-  (k) => k.metalType === 'Silver',
-).map((k) => k.value);
-
 /**
- * Bar hallmarks the market quotes directly — `GRAM_ALTIN` / `AYAR_22` / `AYAR_14`. Mirrors
- * `KaratFineness.GoldBarKarats`. Narrower than {@link GOLD_KARATS}: scrap prices at any hallmark off
- * the shop's own milyem, but a bar has no honest price at 8K/10K/18K/21K — the market prints no quote
- * for one, and deriving it by fineness ratio was the exact bug this list exists to prevent.
+ * The hallmarks a gold bar exists at. Mirrors `KaratFineness.GoldBarKarats`. Narrower than
+ * {@link GOLD_KARATS}: scrap comes in at any hallmark, but nobody mints a bar at 8K/10K/18K/21K, and
+ * the valuation sheet carries a bar row — its own alış and satış milyemi — for these three only.
  */
 export const GOLD_BAR_KARATS: readonly Karat[] = ['14K', '22K', '24K'] as const;
 
 /**
  * The one hallmark a silver bar exists at. Mirrors `KaratFineness.SilverBarKarats` — the provider
  * quotes a single silver instrument (`GUMUS_TL`, a gram of fine silver), so there is no 925 ingot to
- * price. Sterling reaches the counter as jewelry or as hurda, and both already have a home.
+ * price. Sterling reaches the counter as jewelry, which is barcoded stock and already has a home.
  */
 export const SILVER_BAR_KARATS: readonly Karat[] = ['999'] as const;
 
@@ -87,7 +85,6 @@ export const SILVER_BAR_KARATS: readonly Karat[] = ['999'] as const;
  * shop's own milyem prices at any hallmark; the kinds that can't are listed.
  */
 const PURITY_OPTIONS_BY_KIND: Partial<Record<ValuableKind, readonly Karat[]>> = {
-  ScrapSilver: SILVER_KARATS,
   GoldBar: GOLD_BAR_KARATS,
   SilverBar: SILVER_BAR_KARATS,
 };
@@ -97,24 +94,48 @@ export function purityOptionsFor(kind: ValuableKind): readonly Karat[] {
 }
 
 /**
- * The karat a kind opens on: **fine metal**, which is 24K for anything gold and 925 for silver.
+ * The karat a kind opens on: **fine metal**, which is 24K for anything gold and 999 for a silver bar.
  *
  * Gold opens at the top of its own list rather than at the hallmark that walks in most often. 22K
  * would be right more of the time and wrong invisibly — a 14K chain booked at 22K looks exactly like
- * a 14K chain booked correctly, and the fiş is the only place it ever shows. Silver is 925 because
- * sterling is what a shop takes; 999 is bullion, and it is picked deliberately.
+ * a 14K chain booked correctly, and the fiş is the only place it ever shows. A silver bar has 999 and
+ * nothing else, so its default is also its only option.
  *
  * Sits beside {@link PURITY_OPTIONS_BY_KIND} because every default has to be a member of its own
  * kind's option list — a kind added to one and not the other would open on a karat its own select
  * cannot show.
  */
 const DEFAULT_PURITY_BY_KIND: Partial<Record<ValuableKind, Karat>> = {
-  ScrapSilver: '925',
   SilverBar: '999',
 };
 
 export function defaultPurity(kind: ValuableKind): Karat {
   return DEFAULT_PURITY_BY_KIND[kind] ?? '24K';
+}
+
+/**
+ * Every valuable of one kind a screen may offer, in the order a jeweler's own board lists them.
+ *
+ * <p>Coins come from the caller — `GoldCoinCatalog.selectableCoins`, never every coin: a coin the shop
+ * has switched off must still name an old drawer row, but offering it would book a new one nobody
+ * quotes. They are sorted by the catalog's display order, which is the order the trade says them in —
+ * çeyrek, yarım, tam — rather than the order their ids happen to be in.</p>
+ *
+ * <p>Cash is the money a drawer can value — {@link SETTLEMENT_UNITS_VALUED_IN_HAS}. A metal unit is not
+ * a banknote, and sterling is not a drawer's money: nothing prices it in has, so a sterling cash line
+ * would be refused wherever it was chosen, one tap after the choice.</p>
+ */
+export function valuablesOf(kind: ValuableKind, coins: readonly GoldCoinDto[]): ValuableRef[] {
+  switch (kind) {
+    case 'Cash':
+      return SETTLEMENT_UNITS_VALUED_IN_HAS.map((currency) => valuableRefOf(kind, { currency }));
+    case 'GoldCoin':
+      return [...coins]
+        .sort((a, b) => a.displayOrder - b.displayOrder)
+        .map((coin) => valuableRefOf(kind, { goldCoinId: coin.id }));
+    default:
+      return purityOptionsFor(kind).map((purity) => valuableRefOf(kind, { purity }));
+  }
 }
 
 /**
@@ -162,9 +183,120 @@ export interface ValuableStock {
 }
 
 /**
+ * What a drawer's own balance says it holds, before anything on screen is counted against it.
+ *
+ * <p>The one reading of `VaultSummaryDto.holdings` both the counter and the drawer dialogs start from:
+ * the POS takes the basket off it, a withdrawal takes its list off it.</p>
+ */
+export function holdingsOf(vault: VaultSummaryDto | null): ValuableStock {
+  return {
+    quantityOf: (ref) =>
+      vault?.holdings.find((row) => isSameValuable(row.asset, ref))?.quantity ?? 0,
+  };
+}
+
+/**
+ * A valuable entered from the palette, and what it asks of the list it feeds.
+ *
+ * <p>`replace: false` adds {@link quantity} to whatever line this valuable already has — a coin tapped
+ * again is one more coin. `replace: true` makes the line exactly {@link quantity} — a weight or an
+ * amount is typed whole, and typing 5 g over a line of 3 g means "5 g", not "8 g".</p>
+ */
+export interface ValuableEntry {
+  readonly ref: ValuableRef;
+  readonly quantity: number;
+  readonly replace: boolean;
+}
+
+/** Nothing of anything — the stock of a list nothing has been added to yet. */
+export const NO_STOCK: ValuableStock = { quantityOf: () => 0 };
+
+/**
+ * How much of each valuable a list of rows holds, summed across rows and rounded the way the ledger
+ * stores a quantity.
+ *
+ * <p><b>One reading for every list that feeds a palette</b> — the POS baskets, the drawer dialogs'
+ * lines, what a basket has promised out of a drawer. Each had its own loop, and a list whose rule
+ * differed by a rounding was a tile badge that disagreed with the line under it.</p>
+ *
+ * @param assetOf What a row is made of, or null for a row that is no valuable — a barcoded piece, a
+ *   card slip — and so counts towards nothing.
+ */
+export function tallyOf<T extends { readonly quantity: number }>(
+  lines: readonly T[],
+  assetOf: (line: T) => ValuableRef | null,
+): ValuableStock {
+  return {
+    quantityOf: (ref) =>
+      roundAwayFromZero(
+        lines.reduce((total, line) => {
+          const asset = assetOf(line);
+
+          return asset !== null && isSameValuable(asset, ref) ? total + line.quantity : total;
+        }, 0),
+        2,
+      ),
+  };
+}
+
+/**
+ * What a line holds once a palette entry lands on it: a tap adds to the line, a typed weight or
+ * amount is the line — see {@link ValuableEntry.replace}.
+ */
+export function enteredQuantity(current: number, entry: ValuableEntry): number {
+  return entry.replace ? entry.quantity : roundAwayFromZero(current + entry.quantity, 2);
+}
+
+/** One piece more or less on a counted line — never below one; taking a line away is its cross. */
+export function steppedQuantity(quantity: number, delta: 1 | -1): number {
+  return Math.max(1, quantity + delta);
+}
+
+/**
+ * What is left of `stock` once `taken` is counted against it — what a drawer can still give once a
+ * basket or a list has spoken for part of it.
+ *
+ * <p>Rounded, because every quantity the backend stores is `(18,2)`: a remainder left at
+ * 7.100000000000001 would refuse a line for 7,10 that the drawer covers exactly.</p>
+ */
+export function stockLess(stock: ValuableStock, taken: ValuableStock): ValuableStock {
+  return {
+    quantityOf: (ref) => roundAwayFromZero(stock.quantityOf(ref) - taken.quantityOf(ref), 2),
+  };
+}
+
+/**
+ * The kinds among `refs` that `stock` still holds any of — the kind grid's gate.
+ *
+ * <p>Deliberately coarser than the stock itself: a kind covers a whole family — every karat of scrap,
+ * every minted coin — so "no 24K scrap" is emphatically not "no scrap". Only a kind with nothing left
+ * in any of its valuables is closed off, which is the one case where pressing its button could open a
+ * tray with no reachable tile in it. Which valuables to ask about is the caller's: the counter asks
+ * its drawer's own rows, a drawer dialog the tiles a tray can offer.</p>
+ */
+export function kindsWithStock(
+  stock: ValuableStock,
+  refs: readonly ValuableRef[],
+): ReadonlySet<ValuableKind> {
+  return new Set(refs.filter((ref) => stock.quantityOf(ref) > 0).map((ref) => ref.kind));
+}
+
+/**
+ * What one unit of each valuable is quoted at, in the money the screen is written in.
+ *
+ * <p>An interface for {@link ValuableStock}'s reason: `shared/` keeps no opinion about where a price
+ * comes from. The POS counter answers it from its price board; the drawer dialogs price nothing and
+ * pass none.</p>
+ */
+export interface ValuablePrices {
+  /** One unit's price, or null while nothing quotes it — never zero, which would be a real price. */
+  priceOf(ref: ValuableRef): number | null;
+}
+
+/**
  * The shape a kind gets, so a drawer reads at a glance on a phone.
  *
- * <p>Four of these are PrimeIcons and two are ours. The split is not arbitrary: PrimeIcons has a real
+ * <p>Two of these glyphs are PrimeIcons and two are ours. The split is not arbitrary: PrimeIcons has a real
  * banknote and a real hammer, so cash and hurda use them, but it has no ingot and no minted coin —
  * the glyphs that stood in for those were a bookmark and a filled dot. The `ki-*` two are drawn in
  * PrimeIcons' own grammar so the grid reads as one set; see `src/styles/valuable-icons.css` for the
@@ -184,7 +316,6 @@ const KIND_ICONS: Record<ValuableKind, string> = {
   GoldCoin: 'ki-coin',
   ScrapGold: 'pi-hammer',
   GoldBar: 'ki-ingot',
-  ScrapSilver: 'pi-hammer',
   SilverBar: 'ki-ingot',
 };
 
@@ -218,7 +349,6 @@ const KIND_TONES: Record<ValuableKind, string> = {
   GoldCoin: 'text-tender-gold',
   ScrapGold: 'text-tender-gold',
   GoldBar: 'text-tender-gold',
-  ScrapSilver: 'text-tender-silver',
   SilverBar: 'text-tender-silver',
 };
 
@@ -302,6 +432,54 @@ export function quantitySuffixKey(kind: ValuableKind): string | null {
   return isCountedInPieces(kind) ? 'valuable.pieces' : 'valuable.grams';
 }
 
+/** What a unit price is per — "/gr", "/adet" — or nothing for money, whose rate is per unit of itself. */
+export function perUnitSuffix(kind: ValuableKind, t: TranslateFn): string {
+  const key = quantitySuffixKey(kind);
+
+  return key === null ? '' : `/${t(key)}`;
+}
+
+/**
+ * One unit's agreed price with what it is per — "₺3.846,15/gr", "₺42.987,36/adet", "₺41,2537".
+ *
+ * <p><b>Money is priced as a kur</b>, through {@link formatRate}: a lira on a dollar fiş is $0,0243,
+ * and at money's two places it read $0,02.</p>
+ *
+ * <p><b>The denominator is written because a bare figure beside a weight is read as the day's has
+ * rate</b>, and on a hurda line the two are routinely a thousand lira apart: "10,00 gr × ₺6.000,00" was
+ * read as the gold price when it was what the seller agreed per gram on the scale. The basket, the fiş
+ * and the line dialog all print this, and one of them had drifted to "₺6.000,00 / gr" — so it is spelled
+ * once, here, with no spaces.</p>
+ *
+ * @param kind What the price is per, or null for a barcoded piece, whose price is the piece's.
+ */
+export function formatUnitPrice(
+  price: number,
+  kind: ValuableKind | null,
+  currency: CurrencyUnit,
+  locale: string,
+  t: TranslateFn,
+): string {
+  const money =
+    kind === 'Cash' ? formatRate(price, locale, currency) : formatMoney(price, locale, currency);
+
+  return kind === null ? money : `${money}${perUnitSuffix(kind, t)}`;
+}
+
+/**
+ * What a counter calls a substance on a button — "Hurda", "Sarrafiye", "Gram Altın".
+ *
+ * <p>Both baskets, the fiş and the day's goods read it, so the same thing cannot be called two names
+ * depending on which screen it is on. It is deliberately not `valuable.kind.*`: that is the longer form
+ * a drawer row reads by, and it does not fit a 105 px button.</p>
+ *
+ * <p>One key set serves both enums because every {@link ValuableKind} is spelled exactly like its
+ * {@link TenderKind} — the substance of a tender is the identity on all five.</p>
+ */
+export function kindLabelKey(kind: ValuableKind | TenderKind): string {
+  return `sale.tenderKind.${kind}`;
+}
+
 /**
  * The currency a quantity box should print itself in, or <c>null</c> for a plain number.
  *
@@ -366,6 +544,9 @@ export interface QuantityInput {
  * True when the valuable is money already denominated in the currency the document is quoted in — a
  * lira line on a lira fiş, which is most of them.
  *
+ * `quotedIn` is any money rather than only the three a fiş can be rung up in: a recorded leg names its
+ * own money, and a currency is at par with itself whichever one it is.
+ *
  * There is no rate between a currency and itself. The backend says so outright
  * (`ValuationService.ValueCashAsync` returns `rate: 1`), so a unit price field here can only ever be
  * shown at 1 — and, being editable, could be typed at 1,05, booking 100 lira of cash as 105 lira of
@@ -375,7 +556,7 @@ export interface QuantityInput {
 export function isPricedAtPar(
   kind: ValuableKind,
   currency: SettlementUnit | null,
-  quotedIn: DisplayCurrency,
+  quotedIn: CurrencyUnit,
 ): boolean {
   // Nullable because `ValuableRef.currency` is: every kind but `Cash` carries null there, and the
   // callers that ask this about a whole basket row would otherwise have to assert a value they know

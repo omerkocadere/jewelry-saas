@@ -12,11 +12,11 @@ export interface SalesSeriesDto {
   isDeleted: boolean;
   label: string;
   totalSaleCount: number;
-  totalPureGoldGrams: number;
-  totalPureSilverGrams: number;
+  totalFineValueGoldGrams: number;
+  totalFineValueSilverGrams: number;
   /** @nullable */
   averageDaysToSell?: number | null;
   monthlySaleCounts: number[];
-  monthlyPureGoldGrams: number[];
-  monthlyPureSilverGrams: number[];
+  monthlyFineValueGoldGrams: number[];
+  monthlyFineValueSilverGrams: number[];
 }

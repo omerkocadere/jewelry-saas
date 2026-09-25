@@ -3,7 +3,7 @@ using Microsoft.Data.SqlClient;
 namespace KuyumSmart.Tools.CloneToTenant1;
 
 /// <summary>
-/// Hedef veritabanindaki (prod) tenant 1 durumunu okur. Yalnizca SELECT.
+/// Hedef veritabanindaki tenant durumunu okur. Yalnizca SELECT.
 /// Diger tenantlarin verisine tek bir sorgu bile gitmez; tek istisna, commit oncesi
 /// "digerlerinin urun sayisi degismedi" kontrolu icin okunan toplam sayidir.
 /// </summary>

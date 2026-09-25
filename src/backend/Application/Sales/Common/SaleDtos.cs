@@ -5,41 +5,73 @@ using KuyumSmart.Domain.Valuables;
 
 namespace KuyumSmart.Application.Sales.Common;
 
+/// <summary>What a fiş earned in one unit — has altın, has gümüş, or a piece's own currency.</summary>
+/// <remarks>
+/// Units are never added to each other: a document or a period earning in two of them carries two of
+/// these, and a screen prints them side by side.
+/// </remarks>
+public sealed record ProfitAmountDto(SettlementUnit Unit, decimal Amount)
+{
+    /// <summary>A document's stored profit rows, in unit order — the order every screen prints them in.</summary>
+    public static IReadOnlyList<ProfitAmountDto> ListOf(IEnumerable<SaleProfitAmount> profits) =>
+        [.. profits.OrderBy(p => p.Unit).Select(p => new ProfitAmountDto(p.Unit, p.Amount))];
+}
+
+/// <summary>
+/// A has figure in one metal — has altın or has gümüş — as the fiş's own legs valued it.
+/// </summary>
+/// <param name="Unit"><see cref="SettlementUnit.PureGoldGram"/> or <see cref="SettlementUnit.PureSilverGram"/>.</param>
+/// <param name="Amount">
+/// The sum of the lines' stored <c>FineValue</c>, the valuation the fiş's profit was worked out from.
+/// <c>null</c> when any line behind it could not be valued — never a partial sum. A reader who may not
+/// see earnings gets no entry at all (<c>EarningsConfidentiality</c>).
+/// </param>
+/// <remarks>
+/// <b>One meaning of "has" on every screen.</b> This is the figure the profit is the difference of,
+/// never the nominal fine metal a hallmark implies: a piece's has includes its işçilik, a hurda's is
+/// counted at the shop's has milyem, and a screen that printed the other number beside the profit
+/// would show two different "has" for the same goods.
+/// </remarks>
+public sealed record FineTotalDto(SettlementUnit Unit, decimal? Amount);
+
 /// <summary>One fiş as the list shows it.</summary>
 /// <param name="CurrentAccountAmount">
 /// Positive: the customer owes. Negative: the shop owes. Zero on every fiş that closed, which is most
 /// of them — so a list draws it where a fiş left something open and nowhere else.
 /// </param>
 /// <param name="PureGoldOut">
-/// With <paramref name="PureGoldIn"/>, the only pair here that says which way the deal went.
-/// <paramref name="ItemsTotal"/> and <paramref name="TendersTotal"/> do not: on a settled fiş they are
-/// equal, and they are equal on a ring sold for ₺42.000 and on a hurda bought for ₺60.000 alike,
-/// because the cash the shop hands over is an item like any other. The metal is what differs.
+/// With <paramref name="PureGoldIn"/>, the only pair here that says which way the gold went — the
+/// fine gold that physically crossed, at hallmark. <paramref name="ItemsTotal"/> and
+/// <paramref name="TendersTotal"/> cannot: on a settled fiş they are equal, on a ring sold for
+/// ₺42.000 and on a hurda bought for ₺60.000 alike.
+/// <para><b>A direction, never a figure on screen.</b> The list reads the pair for its "Altın aldın /
+/// verdin / Takas / Para" chip and prints neither number; every has a screen prints is the valuation
+/// the profit was worked out from (<see cref="FineTotalDto"/>).</para>
 /// </param>
 /// <param name="LineCount">
 /// Items and tenders together — how big the fiş is, which nothing else here says. One ring paid in
 /// cash and five pieces settled four ways read identically without it.
 /// </param>
-/// <param name="TotalProfitPureGold">
-/// What the fiş made, in grams of has — the figure the whole document exists to produce, and the one
-/// an owner scans a list for.
-/// <para><b><c>null</c> for anyone who may not see earnings</b>, which is every role but the admins.
-/// Withheld here rather than hidden on screen: the payload is one fetch away in any browser, and this
-/// endpoint is read by the counter. The card draws the metal that moved instead — a fact the seller is
-/// already told by the fiş in their hand.</para>
+/// <param name="Kind">Gold, silver or fixed-cost — the register <paramref name="Profits"/> is in.</param>
+/// <param name="Profits">
+/// What the fiş made, one row per unit — the figure an owner scans a list for.
+/// <para><b>Empty for anyone who may not see earnings</b>, with <paramref name="IsProfitUncomputed"/>
+/// null beside it. Withheld on the wire rather than hidden on screen: this endpoint is read by the
+/// counter, and the payload is one fetch away in any browser.</para>
+/// </param>
+/// <param name="IsProfitUncomputed">
+/// <c>true</c> when a leg could not be valued and the fiş reports no profit; <c>null</c> when the
+/// reader may not know either way.
 /// </param>
 /// <param name="PureGoldRate">
-/// The has gram rate the document was sealed at — what an ounce of the day's news actually cost the
-/// counter. <c>null</c> where the feed had nothing to say when the fiş was rung up.
+/// The has gram rate the document was sealed at. <c>null</c> where the feed had nothing to say when
+/// the fiş was rung up. Every role reads it — a rate is public (see <c>EarningsConfidentiality</c>).
 /// <para>On a list it is the figure that dates every other one: two fişler an hour apart are not
 /// comparable in metal until the reader knows gold moved ₺45 between them.</para>
 /// </param>
 /// <param name="PureGoldRateSource">
 /// Where <paramref name="PureGoldRate"/> came from — the feed, or somebody at the counter who typed
-/// it because the feed had nothing to say. Travels beside the rate rather than folded into it: the
-/// two numbers alone cannot tell a reader which is which, and a hand-entered rate must never be
-/// mistaken for the feed's. <c>null</c> exactly where <paramref name="PureGoldRate"/> is — nothing
-/// sealed the document, so there is no source to name either.
+/// it because the feed had nothing to say. <c>null</c> exactly where <paramref name="PureGoldRate"/> is.
 /// </param>
 public sealed record SaleDocumentListItemDto(
     int Id,
@@ -57,110 +89,45 @@ public sealed record SaleDocumentListItemDto(
     decimal PureGoldIn,
     string SellerFullName,
     int LineCount,
-    decimal? TotalProfitPureGold,
+    SaleKind Kind,
+    IReadOnlyList<ProfitAmountDto> Profits,
+    bool? IsProfitUncomputed,
     decimal? PureGoldRate,
     PureGoldRateSource? PureGoldRateSource
 );
 
-/// <summary>One line of what the customer took away.</summary>
-/// <param name="Asset">Null for a barcoded piece — the product columns carry it instead.</param>
-/// <param name="CostPureGoldGrams">
-/// What this line should have been worth to the shop, in grams of has — the piece's own cost for a
-/// barcoded product, the shop's standard selling value for anything out of the drawer. <c>null</c>
-/// when nothing could establish a basis, and <c>null</c> for a caller who may not see margins.
-/// </param>
-/// <param name="TargetPureGoldGrams">
-/// The label figure in has: cost plus the product's target margin, snapshotted at sale time.
-/// <c>null</c> on a drawer line, whose market quote already is the target.
-/// </param>
-/// <param name="ProfitPureGoldGrams">
-/// <paramref name="RealizedPureGoldGrams"/> − <paramref name="CostPureGoldGrams"/>. What the line made.
-/// </param>
-public sealed record SaleItemDto(
-    int Id,
-    int? ProductId,
-    string? ProductCode,
-    string? ProductName,
-    ValuableRefDto? Asset,
-    decimal Quantity,
-    decimal UnitPrice,
-    decimal LineTotal,
-    decimal PureGoldGrams,
-    decimal? CostPureGoldGrams,
-    decimal? TargetPureGoldGrams,
-    decimal? RealizedPureGoldGrams,
-    decimal? ProfitPureGoldGrams,
-    string? Description
-);
-
-/// <summary>One line of what the customer handed over.</summary>
-/// <param name="LineAmount">
-/// What the customer agreed to pay for the goods on this line, and therefore what it settles of the
-/// fiş — <c>UnitPrice × Quantity</c>, the figure the seller typed, on a card as much as on cash. A
-/// commission moves the two figures below it around; it never moves this one.
-/// </param>
-/// <param name="ChargedAmount">
-/// What the terminal was charged, which is what the customer's card statement will say. Above
-/// <paramref name="LineAmount"/> on a <i>customer</i>-borne card, where the fee rides on top of the
-/// goods price, and equal to it everywhere else.
-/// </param>
-/// <param name="NetAmount">
-/// What the shop keeps once the bank has taken its cut. Below <paramref name="LineAmount"/> on a
-/// <i>store</i>-borne card, where the gap is precisely the fee the shop agreed to absorb, and equal
-/// to it everywhere else.
-/// <para>The bank's cut is <c>ChargedAmount − NetAmount</c> on every card, whoever bore it. It is
-/// <b>not</b> <c>ChargedAmount − LineAmount</c>, which is zero on exactly the store-borne lines whose
-/// cost the reader went looking for. One equation ties all three together:
-/// <c>SaleDocumentTender.SettleCard</c>.</para>
-/// </param>
-/// <param name="StandardAmount">
-/// What this tender is worth at the shop's own rates, in money — "bu hurdanın standart alış değeri
-/// 10.374,00 ₺". Face value for money in the document's own currency, which is why cash earns nothing.
-/// </param>
-/// <param name="StandardPureGoldGrams">
-/// <paramref name="StandardAmount"/> in grams of has at the fiş's sealed rate — the "book" rung of
-/// the earnings ladder, and what the shortfall warning is measured against.
-/// <para>Computed here rather than on the screen, where it had been <c>standardAmount / rate</c> in a
-/// double with its own <c>Math.round</c>: that spelling rounds negatives toward +∞ where every has
-/// figure in the module rounds away from zero, so a milligram-boundary comparison against a
-/// server-computed figure could fire a warning the fiş itself did not agree with.</para>
-/// <para>Withheld from a seller alongside <paramref name="PureGoldValue"/>, and it has to be: divided
-/// into the surviving <paramref name="StandardAmount"/> it gives back the sealed rate, which would
-/// rebuild the very figure that redaction hides.</para>
-/// </param>
-/// <param name="PureGoldValue">
-/// <paramref name="LineAmount"/> in grams of has at the fiş's sealed rate — what the money that came
-/// in was worth in metal at the moment it came in.
-/// </param>
-/// <param name="ProfitPureGoldGrams">
-/// <c>(StandardAmount − LineAmount) ÷ rate</c>: what the shop gained by taking this tender below its
-/// standard value. Zero on money in the document's own currency — how a sale was paid for never moves
-/// what the sale earned.
-/// </param>
-public sealed record SaleTenderDto(
-    int Id,
-    TenderKind TenderKind,
-    ValuableRefDto Asset,
-    decimal Quantity,
-    decimal UnitPrice,
-    decimal LineAmount,
-    decimal ChargedAmount,
-    decimal NetAmount,
-    decimal PureGoldGrams,
-    decimal? StandardAmount,
-    decimal? StandardPureGoldGrams,
-    decimal? PureGoldValue,
-    decimal? ProfitPureGoldGrams,
-    decimal? RateUsed,
-    int? Instalments,
-    decimal? CommissionRate,
-    CommissionBearer? CommissionBearer,
-    int? SettlementVaultId,
-    string? BankAccountName,
-    string? Description
-);
-
 /// <summary>A fiş in full.</summary>
+/// <param name="CustomerPhoneNumber">
+/// For the "send the fiş" button — carried here rather than fetched by the receipt screen. It comes off
+/// the same customer row <paramref name="CustomerName"/> does, so it is free.
+/// </param>
+/// <param name="Kind">Gold, silver or fixed-cost — the register <paramref name="Profits"/> is in.</param>
+/// <param name="CurrentAccountUnit">The register the residual was carried in — the document's money, or fine grams.</param>
+/// <param name="CurrentAccountUnitAmount">The figure posted to the ledger, in <paramref name="CurrentAccountUnit"/>.</param>
+/// <param name="CurrentAccountRate">The fine-gram price it was converted at; null when nothing was converted.</param>
+/// <param name="PureGoldRate">
+/// The has altın gram rate the document was sealed at. <c>null</c> when the feed had nothing to say.
+/// Every role reads it — a rate is public (see <c>EarningsConfidentiality</c>).
+/// </param>
+/// <param name="PureGoldRateSource">
+/// Where <paramref name="PureGoldRate"/> came from, so a hand-typed rate is never mistaken for the
+/// feed's. <c>null</c> exactly where the rate is.
+/// </param>
+/// <param name="PureSilverRate">
+/// The has gümüş gram rate a silver fiş was sealed at; <c>null</c> on every other kind and during an
+/// outage. Every role reads it, as it does the gold one.
+/// </param>
+/// <param name="Profits">
+/// What the fiş made, one row per unit. Empty when it could not be computed — and for a reader who
+/// may not see earnings, where <paramref name="IsProfitUncomputed"/> is <c>null</c> to say so.
+/// </param>
+/// <param name="IsProfitUncomputed">
+/// <c>true</c> when a leg could not be valued; <c>null</c> when the reader may not know either way.
+/// </param>
+/// <param name="Legs">
+/// Everything that crossed the counter, in the order the fiş reads: what left, what arrived, and what
+/// was left on the account. See <see cref="LegDto"/>.
+/// </param>
 public sealed record SaleDocumentDto(
     int Id,
     string DocumentNo,
@@ -171,60 +138,25 @@ public sealed record SaleDocumentDto(
     string VaultName,
     int? CustomerId,
     string? CustomerName,
-    /// <summary>
-    /// For the "send the fiş" button — carried here rather than fetched by the receipt screen.
-    /// </summary>
-    /// <remarks>
-    /// It comes off the same customer row <see cref="CustomerName"/> does, so it is free. Left out,
-    /// the receipt had to call <c>getCustomerById</c> for it, which is a projection over tags,
-    /// special dates and measurements — three correlated subqueries, to read one string.
-    /// </remarks>
     string? CustomerPhoneNumber,
     DisplayCurrency Currency,
+    SaleKind Kind,
     decimal ItemsTotal,
     decimal TendersTotal,
     decimal CurrentAccountAmount,
-    /// <summary>The register the residual was carried in — the document's money, or fine grams.</summary>
     SettlementUnit CurrentAccountUnit,
-    /// <summary>The figure posted to the ledger, in <paramref name="CurrentAccountUnit"/>.</summary>
     decimal CurrentAccountUnitAmount,
-    /// <summary>The fine-gram price it was converted at; null when nothing was converted.</summary>
     decimal? CurrentAccountRate,
-    decimal PureGoldOut,
-    decimal PureGoldIn,
-    /// <summary>
-    /// The has gram rate the whole document was sealed at. <c>null</c> means the feed had nothing to
-    /// say when the fiş was rung up — the sale went through and there is simply no profit to report,
-    /// which the screen says rather than printing a nought.
-    /// </summary>
     decimal? PureGoldRate,
-    /// <summary>
-    /// Where <see cref="PureGoldRate"/> came from — the feed, or somebody at the counter who typed it
-    /// because the feed had nothing to say. Kept beside the rate rather than folded into it: the fiş
-    /// screen can then say "rate entered by hand" so a reader knows that fiş's profit figures rest on
-    /// a number somebody typed, and a hand-entered rate can never be mistaken for the feed's.
-    /// <c>null</c> exactly where <see cref="PureGoldRate"/> is.
-    /// </summary>
     PureGoldRateSource? PureGoldRateSource,
-    decimal CostPureGold,
-    decimal TargetPureGold,
-    decimal RealizedPureGold,
-    decimal ItemProfitPureGold,
-    decimal TenderProfitPureGold,
-    decimal TotalProfitPureGold,
-    /// <summary>
-    /// The gold this fiş took in above what the shop booked it at — kept, not earned. Never a term of
-    /// any figure above it; a screen printing the two together must say which is which.
-    /// </summary>
-    decimal FinenessSurplusPureGold,
-    /// <summary>Lines that could not be costed and appear in none of the figures above.</summary>
-    short UncostedLineCount,
+    decimal? PureSilverRate,
+    IReadOnlyList<ProfitAmountDto> Profits,
+    bool? IsProfitUncomputed,
     string SellerFullName,
     string? Notes,
     DateTimeOffset? CancelledAt,
     string? CancelledByFullName,
-    IReadOnlyList<SaleItemDto> Items,
-    IReadOnlyList<SaleTenderDto> Tenders
+    IReadOnlyList<LegDto> Legs
 );
 
 /// <summary>
@@ -316,35 +248,45 @@ public sealed record TenderTotalDto(
 /// </remarks>
 public sealed record VaultRailTakingsDto(int VaultId, DisplayCurrency Currency, IReadOnlyList<TenderTotalDto> ByTender);
 
-/// <summary>One kind of goods over a period — the pieces, the hurda, the sarrafiye.</summary>
-/// <param name="Amount">What these lines came to in money, in the period's currency.</param>
-/// <param name="PureGoldGrams">
-/// The fine gold in them, at nominal fineness. <b>Zero on silver</b>, which holds none — so a screen
-/// prints it only where there is something to print, or a silver counter reads as worthless.
+/// <summary>One kind of goods in one register over a period — the gold pieces, the hurda, the silver bars.</summary>
+/// <param name="FineUnit">
+/// The has the row is counted in: has altın for the lines of gold fişler, has gümüş for silver ones.
+/// <c>null</c> for the pieces of fixed-cost fişler, which carry no has at all — their profit is money,
+/// and it is on the money tiles.
 /// </param>
-public sealed record GoodsRowDto(GoodsKind Kind, int LineCount, decimal Amount, decimal PureGoldGrams);
+/// <param name="Amount">What these lines came to in money, in the period's currency.</param>
+/// <param name="Fine">
+/// The has of these lines, as valued on their fişler. <c>null</c> when <paramref name="FineUnit"/> is,
+/// when any line in the row could not be valued, and for a reader who may not see earnings.
+/// </param>
+/// <remarks>
+/// A product row is split by register because a gold ring, a silver bracelet and a watch are three
+/// different questions; one "Ürün" row adding their has would add grams of two metals.
+/// </remarks>
+public sealed record GoodsRowDto(GoodsKind Kind, SettlementUnit? FineUnit, int LineCount, decimal Amount, decimal? Fine);
 
 /// <summary>One direction of goods over a period: everything sold, or everything bought.</summary>
+/// <param name="Fine">
+/// The side's has, one entry per register its rows are in, gold first. An entry is <c>null</c> when
+/// any row of that register is. Empty for a reader who may not see earnings.
+/// </param>
 /// <remarks>
-/// <paramref name="Amount"/> and <paramref name="PureGoldGrams"/> are summed from
-/// <paramref name="Rows"/> rather than aggregated separately, so the breakdown always adds up to the
-/// heading above it — a total the rows contradict sends the reader hunting a line that is not missing.
+/// <paramref name="Amount"/> and <paramref name="Fine"/> are summed from <paramref name="Rows"/> rather
+/// than aggregated separately, so the breakdown always adds up to the heading above it — a total the
+/// rows contradict sends the reader hunting a line that is not missing.
 /// </remarks>
-public sealed record GoodsSideDto(decimal Amount, decimal PureGoldGrams, IReadOnlyList<GoodsRowDto> Rows);
+public sealed record GoodsSideDto(decimal Amount, IReadOnlyList<FineTotalDto> Fine, IReadOnlyList<GoodsRowDto> Rows);
 
-/// <summary>Goods across the counter over a period, and how the shop's metal position moved.</summary>
-/// <param name="NetPureGold">
-/// <c>Bought − Sold</c> in fine grams: how much heavier the shop is. <b>Not a profit and not a
-/// verdict</b> — a shop that sells gold runs this negative every good day.
+/// <summary>Goods across the counter over a period, and how their has moved.</summary>
+/// <param name="Net">
+/// <c>Bought − Sold</c> in has, per register that moved, gold first: how much heavier in goods the shop
+/// is. A register missing on one side counts as nothing crossed that way; a <c>null</c> on either side
+/// makes it <c>null</c>. Empty for a reader who may not see earnings.
+/// <para><b>Not the profit.</b> The day's işlem kârı also counts the has of the money taken and paid
+/// out, and of what was left on account, so the two are different figures — a shop that sells gold
+/// for cash runs this negative on its best days.</para>
 /// </param>
-/// <param name="PureGoldRate">
-/// What a gram of has was rung up at over this period — the shop's own sealed rates, weighed by
-/// the metal each moved. <b>The reference the two sides are read against</b>: without it, a per-side
-/// rate is a price with nothing to be a price relative to. <c>null</c> when no priced metal moved.
-/// <para>Never today's quote, which would judge August’s trades at September’s price the moment the
-/// reader picks a range wider than a day. <c>SealedHasRate</c> holds the rule.</para>
-/// </param>
-public sealed record GoodsFlowDto(GoodsSideDto Sold, GoodsSideDto Bought, decimal NetPureGold, decimal? PureGoldRate);
+public sealed record GoodsFlowDto(GoodsSideDto Sold, GoodsSideDto Bought, IReadOnlyList<FineTotalDto> Net);
 
 /// <summary>What the shop was paid over a period, and how it arrived.</summary>
 /// <param name="Amount">

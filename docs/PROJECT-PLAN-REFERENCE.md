@@ -31,7 +31,8 @@ specialist docs — this file points, it does not restate them.
 | **Fineness mark (‰)** | Hallmark value in per-mille (`585`)                               |
 | **PricingMode**       | `GramBased` (metal-weight formula) or `FixedCost` (cost + margin) |
 | **ShortCode**         | Sqids-encoded URL-safe id for QR product links                    |
-| **Has / pure weight** | `NetWeight × fineness` — metal content, as against the scale reading |
+| **Pure / nominal weight** | `NetWeight × fineness` — the metal inside the piece, as against the scale reading |
+| **Valuation has**     | `NetWeight × (fineness + Workmanship)` — what a fiş counts the piece at (`ProductCost`) |
 
 ## Stack
 
@@ -79,10 +80,25 @@ keyed by `Error.Code`.
   expression. Gold `Karat8`–`Karat24`, silver `Silver800`–`Silver999`, `None` for FixedCost.
 - **`ProductImageVariant`** (`Small` `Medium` `Large` `Source`) is the single source of truth for S3 key
   suffixes via `Suffix()`. `TryParseServable()` **rejects `Source`** — the archival master is never served.
-- **The sale snapshot is denormalized on purpose** (`SoldPrice`, `SoldAt`, `SoldByUserId`,
-  `SoldByUserFullName`). Written by `MarkAsSoldCommand` or `CompleteSaleDocumentCommand`, and cleared
-  only by that sale's own undo — `MarkAsAvailableCommand` for a quick sale, cancelling the fiş for a
-  document. A receipt should not change when the account does.
+- **The sale stamp is denormalized on purpose** (`SoldPrice`, `SoldAt`, `SoldByUserId`,
+  `SoldByUserFullName`, `SoldFineValue`). Written by `Product.MarkSold` and cleared by
+  `ClearSaleStamp`. A piece is sold only on a fiş (the till, or the product screen's quick sale, which
+  sends one); the product form can neither sell nor un-sell. Undone only by that sale's own undo —
+  cancelling the fiş, or `MarkAsAvailableCommand` for a piece marked sold before every sale had one.
+  A receipt should not change when the account does.
+- **`SoldFineValue` is the has the sale counted the piece at**, sealed by `MarkSold` from that card
+  through `ProductCost` and never recomputed — the sold-side twin of the figure a fiş writes on its
+  leg, and the same call. Its register is `MetalType`; there is no second column, because that is
+  where the fiş-sealed figure's register is read from too. A price correction on an already-sold row
+  (`CorrectSalePrice`) deliberately does not re-seal. **Confidential** — it spends işçilik, so
+  `ProductConfidentiality` withholds it wherever it withholds `FineCost`.
+- **A sold piece's `MetalType` and `PricingMode` are frozen** (`SoldPieceValuationLock`, returning
+  `Product.SaleCustody.SealedValuationBasis`). Both seals are bare has figures and the reports read the
+  register live off the card, so freezing it is what makes that live read equivalent to a sealed one:
+  retyping a sold gold piece as silver printed its has in the other register, and moving it to
+  `FixedCost` dropped the figure out of both while `UnvaluedSaleCount` still read the sale as valued.
+  Correct a mistyped register by putting the piece back in stock — which clears the stamp, the seal and
+  the register together — and selling it again.
 - **`HasDefaultValue(true)` on a `bool` makes `false` the sentinel**, so EF drops it from the INSERT
   and the row can never be created with the non-default value. Let the C# initializer carry the
   default instead.
@@ -140,9 +156,24 @@ Rules both hold to:
 
 - **Filter on `SoldAt`, never `State == Sold`** — trash and restore move `State` without clearing sale
   metadata, so a state filter erases last March's sale the day someone trashes that product.
-- **Two weight bases everywhere**: gross (scale reading) and pure (`NetWeight × fineness`), over the same
-  product set so rows reconcile with totals. Gross unrounded, pure rounded to 3.
-  `TotalWeightlessProducts` counts actives outside it.
+- **Two weight bases everywhere**: gross (scale reading, unrounded) and a metal figure rounded to 3, over
+  the same product set so rows reconcile with totals. **One has, on both reports, reached from two sides.**
+  The tenant report counts the case in the *valuation* has — `NetWeight × (fineness + Workmanship)`, one
+  rule in `StockValuation` (`Application/Products/Common/`), mirroring
+  `ProductCost.FineOf` in SQL and pinned against it by `StockValuationTests`. The sales report counts a
+  sold piece at the figure its *sale sealed* — `Product.SoldFineValue` on the row, the same figure the
+  fiş's leg carries. Read rather than recomputed, so an edit to a card cannot restate a closed
+  sale (`SalesReportQueryTests`). A shelf piece therefore counts the same before and after it sells.
+  `DailyAdded` reads `StockValuation` as well — the stock-flow chart draws it against the sold series, so
+  the two bars in a pair have to be the same substance, pinned by `StockFlowPairingTests` (a shop that
+  takes in what it sells reads flat). `AssetsDto` reads it for its shelves and the request's own
+  `ValuationBoard` for its drawers — one hasa dönüşüm çarpanı per valuable, plus the day's has rate, which
+  is what the Kasa card, a transfer and a fiş read.
+- **Both reports state what they could not value, and never sum it as nought.**
+  `TotalIncompleteProducts` counts the gram-priced actives with no metal, ayar, weight or işçilik on file;
+  `UnvaluedSaleCount` counts the metal sales *neither* seal could value — a sale predating both, or a card
+  nobody finished, which leaves the row and the leg equally unvalued because they are one call.
+  Neither is ever an addend. A fixed-cost piece is in neither: a watch carries no has by its nature.
 - **24 buckets, 12 plotted** — the older 12 exist only as year-ago comparators. Every scalar total covers
   the displayed 12.
 - **Sums of days, never averages** — cells carry `SumDays` (`EF.Functions.DateDiffDay`) and divide once at
@@ -174,6 +205,9 @@ Endpoint groups implement `IEndpointGroup`; the class name becomes the prefix (`
 
 - **Named static methods, never lambdas** — lambdas produce unusable OpenAPI operation names, which breaks
   the generated client.
+- **OpenAPI metadata is the handler's XML doc comment**: the method name is the operationId, `<summary>` the
+  summary, `<remarks>` the description. Handlers are `internal static` — the generator skips private ones, and
+  the `Map*` overloads refuse them at startup. No `[EndpointSummary]` or `.With*` metadata calls.
 - `[FromForm]` endpoints **must** call `.DisableAntiforgery()` — the app deliberately omits
   `UseAntiforgery()` (CSRF is handled by `SameSite=Lax`).
 - Every endpoint ends `result.Match(Results.Ok, CustomResults.Problem)`.

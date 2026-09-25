@@ -18,7 +18,7 @@ import {
   PageHeader,
 } from '@shared/ui';
 import { createBusyTracker } from '@shared/utils/busy-tracker';
-import { ButtonModule } from 'primeng/button';
+import { ButtonDirective } from 'primeng/button';
 import { InputNumberModule } from 'primeng/inputnumber';
 import { InputTextModule } from 'primeng/inputtext';
 import { MessageModule } from 'primeng/message';
@@ -46,7 +46,7 @@ import { lastValueFrom } from 'rxjs';
   templateUrl: './ai-studio-inspiration-admin.html',
   imports: [
     AppDialog,
-    ButtonModule,
+    ButtonDirective,
     EmptyState,
     FilterPanel,
     ImagePreview,

@@ -34,9 +34,6 @@ export interface UpdateProductCommand {
   categoryId: number;
   storeId: number;
   state: ProductState;
-  /** @nullable */
-  soldPrice?: number | null;
-  soldCurrencyCode?: null | DisplayCurrency;
   isPublic: boolean;
   /** @nullable */
   customBarcode?: string | null;

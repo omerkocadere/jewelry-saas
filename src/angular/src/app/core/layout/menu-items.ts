@@ -4,13 +4,12 @@ import { SessionStore, SubscriptionStore } from '@core/state';
 /**
  * Why a row is in the menu but cannot be opened.
  *
- * Two reasons, and the user has to be able to tell them apart: `module` is a feature this tenant
- * could buy, `notBuilt` is one nobody has yet. Carried as the reason rather than as a pre-rendered
- * badge or tooltip string, so the *presentation* of "unavailable" — dimming, the lock glyph, the
- * explanation, where each of those survives on a 3rem rail — is decided once in `SidebarNav` and
- * not spread across this factory.
+ * Today only `module`: a feature this tenant could buy. Carried as the reason rather than as a
+ * pre-rendered badge or tooltip string, so the *presentation* of "unavailable" — dimming, the lock
+ * glyph, the explanation, where each of those survives on a 3rem rail — is decided once in
+ * `SidebarNav` and not spread across this factory.
  */
-export type NavUnavailable = 'module' | 'notBuilt';
+export type NavUnavailable = 'module';
 
 /**
  * A navigation entry — one row of the sidebar, and the source of the home screen's quick-access
@@ -46,11 +45,17 @@ export interface NavItem {
 /** A feature that exists in the product but is not in this tenant's plan. */
 const LOCKED = { unavailable: 'module' } as const satisfies Pick<NavItem, 'unavailable'>;
 
-/** A feature that is not built yet. Same inert row; the reason — and so the wording — differs. */
-const NOT_BUILT = { unavailable: 'notBuilt' } as const satisfies Pick<NavItem, 'unavailable'>;
+/**
+ * One block of the sidebar, drawn as its own `p-sidebar-group` with a divider above the next.
+ *
+ * A list of lists rather than a `separator` row inside one list: PrimeNG's Sidebar has no separator
+ * part — its sections *are* groups — so a flag on a row would be a fake item every consumer has to
+ * skip, and the home screen's tiles would have to know to drop it.
+ */
+export type NavSection = readonly NavItem[];
 
 /**
- * Menu factory — the whole navigation tree.
+ * Menu factory — the whole navigation tree, in sections.
  *
  * @param session      who is looking (role and plan modules decide what exists)
  * @param subscription plan state; PaymentOnly users get no menu at all
@@ -67,16 +72,20 @@ export function getMenuItems(
   session: SessionStore,
   subscription: SubscriptionStore,
   t: TranslateFn,
-): NavItem[] {
+): NavSection[] {
   if (subscription.isPaymentOnly()) return [];
 
-  const items: NavItem[] = [
-    {
-      id: 'home',
-      label: t('nav.home'),
-      icon: 'pi pi-home',
-      routerLink: '/home',
-    },
+  const home: NavItem = {
+    id: 'home',
+    label: t('nav.home'),
+    icon: 'pi pi-home',
+    routerLink: '/home',
+  };
+
+  // The counter, in the order it is worked: find the piece, show it to the customer, ring it up.
+  // Every role reaches all three — no gating. What the shop buys and sells sarrafiye at lives in
+  // Değerleme Ayarları, beside the scrap milyem it is the twin of.
+  const counter: NavItem[] = [
     {
       id: 'products',
       label: t('nav.products'),
@@ -91,8 +100,18 @@ export function getMenuItems(
       description: t('nav.desc.kiosk'),
       routerLink: '/kiosk',
     },
-    // Store-management block — TenantAdmin and StockOfficer only. It sits directly under the kiosk
-    // because that is the order of the day: stock arrives and is transferred, counted and dressed
+    {
+      id: 'pos',
+      label: t('nav.pos'),
+      icon: 'pi pi-shopping-cart',
+      description: t('nav.desc.pos'),
+      routerLink: '/pos',
+    },
+  ];
+
+  const items: NavItem[] = [
+    // Store-management block — TenantAdmin and StockOfficer only. It opens the section under the
+    // counter because that is the order of the day: stock arrives and is transferred, counted and dressed
     // for sale before anything can be rung up.
     // Module-gated items render locked when the plan lacks the module — mirrors the backend
     // ModuleGateBehaviour so users never click into a "module not enabled" error.
@@ -121,23 +140,16 @@ export function getMenuItems(
             routerLink: '/ai-studio',
             ...(session.hasModule('AiStudio') ? {} : LOCKED),
           },
+          // The page is not built yet, so the row has no `routerLink`: it looks like any other and a
+          // tap does nothing. Give it a `routerLink` the day `/invoices` exists.
           {
-            id: 'e-invoice',
-            label: t('nav.eInvoice'),
+            id: 'invoices',
+            label: t('nav.invoices'),
             icon: 'pi pi-file-edit',
-            description: t('nav.desc.eInvoice'),
-            ...NOT_BUILT,
-          },
-          {
-            id: 'e-commerce',
-            label: t('nav.eCommerce'),
-            icon: 'pi pi-shopping-cart',
-            description: t('nav.desc.eCommerce'),
-            ...NOT_BUILT,
           },
         ]
       : []),
-    // Beside Ürünler rather than under Kasa: it counts the shelves as well as the drawers, and a
+    // Near Ürünler rather than under Kasa: it counts the shelves as well as the drawers, and a
     // screen answering "mağazada kaç gram altınım var" filed under a drawer heading reads as though
     // it were only about the çekmece.
     //
@@ -154,14 +166,7 @@ export function getMenuItems(
           },
         ]
       : []),
-    // Ringing up a sale is the job; everything below is a look back at it or the ledger it feeds.
-    {
-      id: 'pos',
-      label: t('nav.pos'),
-      icon: 'pi pi-shopping-cart',
-      description: t('nav.desc.pos'),
-      routerLink: '/pos',
-    },
+    // A look back at what the counter rang up, and the ledgers it feeds.
     {
       id: 'sales',
       label: t('nav.sales'),
@@ -235,27 +240,15 @@ export function getMenuItems(
           description: t('nav.desc.vaultCounts'),
           routerLink: '/my-vault/counts',
         },
-        // What the drawers cost and what they are worth. Gated on the same predicate as the route's
-        // own `adminGuard`, or the row would show a seller a link that bounces them to /home.
-        ...(session.isTenantAdmin()
-          ? [
-              {
-                id: 'vault-position',
-                label: t('nav.vaultPosition'),
-                icon: 'pi pi-chart-line',
-                description: t('nav.desc.vaultPosition'),
-                routerLink: '/my-vault/position',
-              },
-            ]
-          : []),
       ],
     },
   ];
 
-  // The bank, beside the drawers and not inside them. A bank account is a Vault in the model — one
-  // carrying cost wherever money is kept — and it is not a kasa at the counter, which is the word this
-  // group exists to keep separate. Admin-only by the same predicate as its route's `adminGuard`, or
-  // the group would show a seller links that bounce them to /home.
+  // The bank, beside the drawers and not inside them. A bank account is a Vault in the model —
+  // a lira at the bank and a lira in the çekmece are one holding, on one ledger — and it is not a
+  // kasa at the counter, which is the word this group exists to keep separate. Admin-only by the
+  // same predicate as its route's `adminGuard`, or the group would show a seller links that bounce
+  // them to /home.
   if (session.isTenantAdmin()) {
     items.push({
       id: 'banking',
@@ -439,7 +432,8 @@ export function getMenuItems(
     );
   }
 
-  return items;
+  // Filtered because a section can come out empty, and an empty one would still draw its divider.
+  return [[home], counter, items].filter((section) => section.length > 0);
 }
 
 /** Every entry in the menu, group headers and their children alike, in one flat walk. */

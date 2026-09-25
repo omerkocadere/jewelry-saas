@@ -12,7 +12,7 @@ namespace KuyumSmart.Application.BankAccounts.GetBankAccounts;
 ///
 /// <para><b>Names only, never balances.</b> This is what every tenant role reads to fill the settlement
 /// picker on a card tender, and naming the account money lands in is a different question from knowing
-/// how much is in it. The balance lives behind <c>GetVaultPosition</c> and its admin policy.</para>
+/// how much is in it. The balance lives behind <c>GetBankAccountBalances</c> and its admin policy.</para>
 /// </remarks>
 public sealed record GetBankAccountsQuery : IQuery<IReadOnlyList<BankAccountDto>>, ITenantScoped, ICacheableQuery
 {

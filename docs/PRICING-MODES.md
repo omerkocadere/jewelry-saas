@@ -21,10 +21,14 @@ Both modes share `ProfitMargin` as the markup percentage. The key difference is 
 
 ### Cost and target in fine gold
 
-`ProductCost.PureGoldOf` answers a piece's cost in has with **no rate in the expression**:
-`(İşçilik + Milyem) × NetGram`. Only gram-based **gold** answers rate-free; silver and fixed-cost
-pieces cross from their money cost at the day's has rate, and come back `null` while the feed is down —
-never zero, which would report a piece that cost nothing.
+`ProductCost.PureGoldOf`/`PureSilverOf` answer a gram-based piece's cost in its own fine metal with
+**no rate in the expression**: `(İşçilik + Milyem) × NetGram`, has altın for gold and has gümüş for
+silver alike — a 925 bracelet of 40 g with 120 milyem of labour carries `(0.120 + 0.925) × 40 = 41.800`
+g of fine silver, whatever gold or silver costs today. **A fixed-cost piece has no has value at all** —
+it earns money in its own currency (`FixedCostProfit`, see POS-SALES-SYSTEM.md § What a fiş earned),
+never grams of anything. `ProductCost.MoneyOf` is the one that needs a rate — the metal gram rate for a
+gram-based piece, or the cross-rate into the display currency for a fixed-cost one — and comes back
+`null` while the feed is down, never zero, which would report a piece that cost nothing.
 
 > **Confidential, and the set is one list in `ProductConfidentiality`** — cost, target, `Workmanship`,
 > `ProfitMargin`, `FixedCost`, `FixedCostCurrency` — applied by every read path on the way out, gated on
@@ -42,6 +46,40 @@ never zero, which would report a piece that cost nothing.
 > and the name of whoever rang it up — and `ScanProductQuery.NullConfidentialFields` keeps only that.
 >
 > What a seller uses instead of the cost is the shop's latitude; see POS-SALES-SYSTEM.md.
+
+**Aggregated, this is "Has Altın" — one figure, on every screen that prints those two words.**
+`StockValuation` (`Application/Products/Common/`) sums the same `(İşçilik + Milyem) × NetGram` over
+active stock, mirrored into SQL and pinned against `ProductCost` piece for piece, and both readers
+compose on it: `GetTenantReportQuery` for the dashboard and `GetAssetsQuery` for the Varlıklarım
+screen's shelf half. A drawer's valuables carry no işçilik, so they need no second *rule* — but they do
+need the tenant's own figures, and Varlıklarım reads them off the request's `ValuationBoard`
+(`VaultHoldings.Of` → `FineValuation.Of`), the same board the Kasa card, a transfer and a fiş read: a
+çeyrek, hurda and a bar each at the shop's own çarpan for it, the hallmark or the catalog standing in
+where it has set none. Both halves therefore
+answer "what would a fiş count this at", which is what lets them be added under one heading.
+
+**Because it spends işçilik it is a cost, and every screen showing it is gated.** The dashboard is
+TenantAdmin/SuperAdmin at the endpoint; Varlıklarım routes its answer through
+`ProductConfidentiality.Redact(AssetsDto, …)`, which withholds the shelf's has, each hallmark row's has,
+what fixed-cost stock cost, and the headline containing them — the headline too, because the drawer half
+stays visible and one subtraction would give the hidden half straight back. Withheld is `null`, never
+nought.
+
+**Still never printed: both figures for the same pieces.** A piece's has and the physical metal inside it
+differ by the shop's own labour (5,131 against 4,626 on the fixture ring), so a screen showing the pair
+invites a subtraction that reads as a permanent loss. No screen does.
+
+**Sold pieces are counted at the same has, read rather than recomputed.** Every sale seals the figure
+when the piece leaves the shop: `Product.SoldFineValue` on the row, written by whichever door sold it,
+and `SaleDocumentItem.FineValue` on the document for sales predating that column. The sales report
+coalesces the two and never sums them — so an edit to a card cannot restate a closed sale, and a piece
+sold at the till, which carries both, is counted once. A sale neither seal could value is reported as
+unvalued (`SalesReportDto.UnvaluedSaleCount`) rather than summed as nought; see POS-SALES-SYSTEM.md
+§ What a fiş earned.
+
+The sealed figure is a cost like every other has that spends işçilik, so `ProductConfidentiality`
+withholds `ProductBaseDto.SoldFineValue` wherever it withholds `FineCost` — the product card prints it
+only for a reader who may see a cost.
 
 ---
 
@@ -497,4 +535,4 @@ The handler explicitly clears opposing-mode fields on every update — the clien
 
 ---
 
-_Last verified against codebase: April 2026_
+_Last verified against codebase: September 2026_

@@ -31,9 +31,11 @@ import { SettlementPipe } from '@shared/money';
 import { AppDialog, Explain } from '@shared/ui';
 import {
   defaultPurity,
+  kindLabelKey,
   needsCoin,
   ValuableNamer,
   valuableRefOf,
+  type ValuableEntry,
   type ValuableRef,
 } from '@shared/valuables/valuable';
 import { ValuablePicker } from '@shared/valuables/valuable-picker/valuable-picker';
@@ -46,7 +48,6 @@ import { Skeleton } from 'primeng/skeleton';
 import {
   allowsInstalments,
   cardSettlement,
-  kindLabelKey,
   lineTotalOf,
   monthlyInstalmentOf,
   settlesAtABank,
@@ -55,7 +56,7 @@ import {
   type DraftTender,
 } from '../shared/sale-draft';
 import { ValuableLineFields } from '../shared/valuable-line-fields/valuable-line-fields';
-import { injectValuableQuote } from '@shared/valuables/valuable-quote';
+import { injectValuableQuote } from '../shared/valuable-quote';
 
 /**
  * The run every terminal takes, whatever its sheet says.
@@ -92,8 +93,13 @@ const UNCONFIGURED_RUNS = [2, 3, 6, 9, 12] as const;
 type CardStage = 'loading' | 'noTerminal' | 'chooseTerminal' | 'terms';
 
 /**
- * Adds one line to what the till is taking in — notes, a card slip, a wire, or metal over the
- * counter.
+ * One line of what the till is taking in, asked in full — notes, a card slip, a wire, or metal over
+ * the counter.
+ *
+ * <p><b>Where a tender needs more than a tap.</b> Metal and counter cash go in from the tray under the
+ * kind buttons at the board's price. This dialog is what a card and a wire always open, because each
+ * names an account and a card its terms; it is where a taken line is reopened to argue its price; and
+ * it is where a tile nothing quotes arrives, through {@link start}, for the seller to price by hand.</p>
  *
  * <p>The kind is the icon the seller pressed, so it is never asked again; the picker is left with
  * the one detail that kind still needs.</p>
@@ -145,6 +151,12 @@ export class TenderDialog {
    * behind.</p>
    */
   readonly editing = input<DraftTender | null>(null);
+
+  /**
+   * The valuable a new line opens on, and how much of it — a tile tapped while nothing quoted it. See
+   * the twin in `ItemDialog`.
+   */
+  readonly start = input<ValuableEntry | null>(null);
 
   /**
    * What to put in the amount box when a *new* money tender opens — what the customer still owes.
@@ -215,8 +227,13 @@ export class TenderDialog {
     // Re-seeded on all three, not only on open: pressing a different icon while the dialog is up
     // has to reset the karat and the price, or a scrap line silently becomes a coin line at
     // scrap's price — and moving to another row has to bring that row's own numbers with it.
-    source: () => ({ visible: this.visible(), kind: this.tenderKind(), editing: this.editing() }),
-    computation: ({ editing }) => {
+    source: () => ({
+      visible: this.visible(),
+      kind: this.tenderKind(),
+      editing: this.editing(),
+      start: this.start(),
+    }),
+    computation: ({ editing, start }) => {
       if (editing !== null) {
         return {
           currency: editing.currency ?? ('TRY' as SettlementUnit),
@@ -236,20 +253,17 @@ export class TenderDialog {
       // The fiş's own money, not a hard-coded lira — see the twin note in `ItemDialog`. A USD shop
       // opened every tender in TRY, which is never at par with its own document, so the box that is
       // meant to arrive holding what the customer still owes always came up empty.
-      const currency: SettlementUnit = this.currency();
+      const currency: SettlementUnit = start?.ref.currency ?? this.currency();
 
       return {
         currency,
-        // The kind is fixed by the icon the seller pressed, so it names the karat outright — a gram
-        // altın tender opens on 24K, sterling on 925. See `defaultPurity`.
-        purity: defaultPurity(this.valuableKind()),
-        goldCoinId: null as number | null,
-        quantity: seededQuantity(
-          this.valuableKind(),
-          currency,
-          this.currency(),
-          this.suggestedQuantity,
-        ),
+        // A tile names the karat; otherwise the kind names it outright — a gram altın tender opens on
+        // 24K, a silver bar on 999. See `defaultPurity`.
+        purity: start?.ref.purity ?? defaultPurity(this.valuableKind()),
+        goldCoinId: start?.ref.goldCoinId ?? null,
+        quantity:
+          start?.quantity ??
+          seededQuantity(this.valuableKind(), currency, this.currency(), this.suggestedQuantity),
         basis: 'PerUnit' as PriceBasis,
         price: null as number | null,
         instalments: 1 as number | null,

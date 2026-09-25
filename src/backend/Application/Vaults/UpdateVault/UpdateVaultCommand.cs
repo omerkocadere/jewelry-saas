@@ -11,7 +11,7 @@ namespace KuyumSmart.Application.Vaults.UpdateVault;
 /// <remarks>
 /// The store can be changed but the contents travel with it, because they physically do — a drawer
 /// carried to the other branch is the same drawer with the same coins in it. Moving stock <i>between</i>
-/// drawers is a transfer, and that arrives with the next phase.
+/// drawers is a transfer. A store's own kasa is the exception: it stays in its store.
 /// </remarks>
 public sealed record UpdateVaultCommand(
     int Id,
@@ -42,20 +42,20 @@ internal sealed class UpdateVaultCommandHandler(
         if (await context.Vaults.OfAnyKind().AnyAsync(v => v.Id != request.Id && v.Name == name, cancellationToken))
             return Result.Failure(VaultErrors.NameAlreadyExists(name));
 
-        // Refused before anything is written, not after. Nothing persisted either way — the bail is
-        // ahead of SaveChanges — but a handler that mutates a tracked entity and then declines leaves
-        // the unit of work holding changes it never meant to make, and the next writer inherits them.
-        //
-        // Only a drawer stands in a store. This screen lists drawers only (`GetVaults`), so an account
-        // reaching here went round the form; Vault refuses rather than quietly filing one in a branch.
-        if (vault.Kind is not VaultKind.Drawer)
-            return Result.Failure(VaultErrors.NotADrawer);
+        // First, before any other field is written. Nothing persists either way — the bail is ahead of
+        // SaveChanges — but a handler that mutates a tracked entity and then declines leaves the unit
+        // of work holding changes it never meant to make, and the next writer inherits them. MoveTo
+        // changes nothing when it refuses: an account (this screen lists drawers only, so one reaching
+        // here went round the form), or a store's own kasa leaving its store. Renaming and closing a
+        // kasa are allowed like any drawer.
+        var moved = vault.MoveTo(request.StoreId);
+        if (moved.IsFailure)
+            return moved;
 
         vault.Name = name;
         vault.Code = request.Code?.Trim();
         vault.Description = request.Description?.Trim();
         vault.IsActive = request.IsActive;
-        vault.MoveTo(request.StoreId);
 
         var assignment = await VaultAssignment.ApplyAsync(
             context,

@@ -1,33 +1,44 @@
-import { Component, computed, inject, input, linkedSignal, model, output } from '@angular/core';
+import {
+  Component,
+  computed,
+  inject,
+  input,
+  linkedSignal,
+  LOCALE_ID,
+  model,
+  output,
+} from '@angular/core';
 import { form } from '@angular/forms/signals';
-import type {
-  AddVaultCountLineCommand,
-  Karat,
-  SettlementUnit,
-  ValuableKind,
-} from '@core/api/models';
+import type { AddVaultCountLineCommand, ValuableKind } from '@core/api/models';
 import { VaultCountsService } from '@core/api/vault-counts/vault-counts.service';
 import { injectT } from '@core/i18n';
-import { requiredWhen, SIGNAL_FORM, submitToApi } from '@shared/forms';
+import { SIGNAL_FORM, submitToApi } from '@shared/forms';
 import { AppDialog } from '@shared/ui';
-import { needsCoin, valuableRefOf } from '@shared/valuables/valuable';
-import { ValuablePicker } from '@shared/valuables/valuable-picker/valuable-picker';
+import { KindButtons } from '@shared/valuables/kind-buttons/kind-buttons';
+import type { ValuableRef } from '@shared/valuables/valuable';
+import { ValuablePalette } from '@shared/valuables/valuable-palette/valuable-palette';
+import { drawerKindButtons } from '../../valuable-entry/valuable-entry';
 
 /**
  * Adds a line for something found in the drawer that the book has no row for.
  *
  * <p>The surplus case, and the reason a count sheet is not simply the balance list. Two çeyrek
- * somebody put in the drawer and never booked are the whole point of counting; without this the only
- * way to record them is a manual deposit, which says the shop received them today rather than that a
- * count found them.</p>
+ * somebody put in the drawer and never booked are the whole point of counting; this row is where the
+ * count records finding them. Like every difference a count finds, it leaves the drawer alone — the
+ * admin books the çeyrek in with a manual deposit once they have decided where they came from.</p>
+ *
+ * <p>Picked the counter's way — kind button, then the tile — with the tile pressed until "ekle"
+ * confirms it. Only the valuable is asked: how many were found is typed on the sheet itself, beside
+ * every other line.</p>
  */
 @Component({
   selector: 'app-count-line-dialog',
-  imports: [AppDialog, ValuablePicker, SIGNAL_FORM],
+  imports: [AppDialog, KindButtons, ValuablePalette, SIGNAL_FORM],
   templateUrl: './count-line-dialog.html',
 })
 export class CountLineDialog {
   private readonly api = inject(VaultCountsService);
+  private readonly locale = inject(LOCALE_ID);
   protected readonly t = injectT();
 
   readonly visible = model.required<boolean>();
@@ -36,44 +47,46 @@ export class CountLineDialog {
 
   private readonly draft = linkedSignal({
     source: this.visible,
-    computation: () => ({
-      kind: 'GoldCoin' as ValuableKind,
-      currency: 'TRY' as SettlementUnit,
-      purity: '22K' as Karat,
-      goldCoinId: null as number | null,
-    }),
+    computation: () => ({ valuable: null as ValuableRef | null }),
   });
 
-  protected readonly kind = computed(() => this.draft().kind);
+  /** The kind whose tiles are open — closed again on every open of the dialog. */
+  protected readonly open = linkedSignal<boolean, ValuableKind | null>({
+    source: this.visible,
+    computation: () => null,
+  });
 
-  protected readonly lineForm = form(
-    this.draft,
-    (path) => {
-      // Gated on touched by `requiredWhen`: PrimeNG paints p-invalid straight from invalid(), so a
-      // bare conditional validate turns the coin select red the moment the dialog opens.
-      requiredWhen(path.goldCoinId, () => needsCoin(this.kind()), 'coinRequired');
-    },
-    {
-      submission: {
-        action: async (field) => {
-          const draft = this.draft();
+  protected readonly buttons = computed(() => drawerKindButtons(this.t, this.locale));
 
-          const command: AddVaultCountLineCommand = {
-            countId: this.countId(),
-            ...valuableRefOf(draft.kind, draft),
-          };
+  protected readonly picked = computed(() => this.draft().valuable);
 
-          const failure = await submitToApi(field, (o) =>
-            this.api.addLine(this.countId(), command, o),
-          );
+  protected readonly lineForm = form(this.draft, () => undefined, {
+    submission: {
+      action: async (field) => {
+        const { valuable } = this.draft();
 
-          if (failure) return failure;
+        if (valuable === null) return undefined;
 
-          this.visible.set(false);
-          this.added.emit();
-          return undefined;
-        },
+        const command: AddVaultCountLineCommand = { countId: this.countId(), ...valuable };
+
+        const failure = await submitToApi(field, (o) =>
+          this.api.addLine(this.countId(), command, o),
+        );
+
+        if (failure) return failure;
+
+        this.visible.set(false);
+        this.added.emit();
+        return undefined;
       },
     },
-  );
+  });
+
+  protected pick(kind: ValuableKind): void {
+    this.open.update((open) => (open === kind ? null : kind));
+  }
+
+  protected choose(ref: ValuableRef): void {
+    this.draft.set({ valuable: ref });
+  }
 }

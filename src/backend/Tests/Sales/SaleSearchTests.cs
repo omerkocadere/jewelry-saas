@@ -1,6 +1,7 @@
 using KuyumSmart.Application.Sales.Common;
 using KuyumSmart.Domain.Common;
 using KuyumSmart.Domain.Customers;
+using KuyumSmart.Domain.ExchangeRates;
 using KuyumSmart.Domain.Sales;
 using KuyumSmart.Domain.Stores;
 using KuyumSmart.Domain.Tenants;
@@ -35,10 +36,10 @@ public class SaleSearchTests(SqlServerFixture fixture)
     /// <see cref="FakeCurrentUser"/>'s tenant, stamped by hand on every row seeded below.
     /// </summary>
     /// <remarks>
-    /// The fixture builds its context straight from <c>DbContextOptions</c>, so the interceptor that
-    /// assigns <c>TenantId</c> in the running app is not in the chain here. Left to default, every row
-    /// lands on tenant 0 — which fails on the store's foreign key, and would otherwise have been
-    /// invisible: the global filter is what these documents have to pass to come back at all.
+    /// The fixture's context carries the app's tenant interceptor, which would stamp this same tenant on
+    /// a row left at 0. Named here anyway, because the global filter is what these documents have to
+    /// pass to come back at all, and a test that says which shop it wrote under says which filter that
+    /// is.
     /// </remarks>
     private const int Tenant = 1;
 
@@ -51,9 +52,11 @@ public class SaleSearchTests(SqlServerFixture fixture)
             vaultId,
             customerId,
             DisplayCurrency.TRY,
-            new SaleTotals(42_000m, 42_000m, 4.626m, 0m),
+            SaleKind.Gold,
+            [FisLines.Given(42_000m)],
+            [FisLines.Taken(42_000m)],
             LedgerResidual.InMoney(SettlementUnit.TRY, 0m),
-            SaleProfitTotals.None,
+            new SaleSeal(7_000m, PureGoldRateSource.Feed, null, CurrentAccountFineValue: 0m),
             new SaleDocumentContext(Now, null, "Omer Kocadere")
         );
 

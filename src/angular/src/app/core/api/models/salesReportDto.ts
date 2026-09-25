@@ -15,8 +15,9 @@ import type { SalesSeriesDto } from './salesSeriesDto';
 
 export interface SalesReportDto {
   totalSaleCount: number;
-  totalPureGoldGrams: number;
-  totalPureSilverGrams: number;
+  totalFineValueGoldGrams: number;
+  totalFineValueSilverGrams: number;
+  unvaluedSaleCount: number;
   /** @nullable */
   averageDaysToSell?: number | null;
   monthly: SalesMonthDto[];

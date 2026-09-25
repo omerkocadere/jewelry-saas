@@ -136,7 +136,8 @@ function filterParams(
 export class InventoryStocksService {
   private readonly http = inject(HttpClient);
   /**
-   * Returns a paginated list of completed inventory stock snapshots for the current tenant. Supports filtering by date range and search term.
+   * Returns a paginated list of completed inventory stock snapshots for the current tenant. Supports filtering by
+   * date range and search term.
    * @summary List inventory stock snapshots
    */
   getInventoryStockList<TData = PaginatedListOfInventoryStockReportDto>(
@@ -180,7 +181,8 @@ export class InventoryStocksService {
     });
   }
   /**
-   * Retrieves the summary report of a completed inventory scan, including total product count, matched and unmatched quantities.
+   * Retrieves the summary report of a completed inventory scan, including total product count, matched and unmatched
+   * quantities.
    * @summary Get inventory scan report
    */
   getInventoryScanReport<TData = InventoryStockReportDto>(
@@ -219,7 +221,8 @@ export class InventoryStocksService {
     });
   }
   /**
-   * Returns a paginated list of products that were scanned during a specific inventory session, including quantities and discrepancies.
+   * Returns a paginated list of products that were scanned during a specific inventory session, including quantities
+   * and discrepancies.
    * @summary Get scanned products for an inventory stock
    */
   getInventoryScanProducts<TData = PaginatedListOfInventoryProductDto>(
@@ -267,7 +270,8 @@ export class InventoryStocksService {
     });
   }
   /**
-   * Creates a new inventory QR scan session and returns its ID. The caller automatically becomes the session owner (TenantAdmin required). Other users can join via POST qr/{id}/join.
+   * Creates a new inventory QR scan session and returns its ID. The caller automatically becomes the session owner
+   * (TenantAdmin required). Other users can join via POST qr/{id}/join.
    * @summary Start a new QR scan session
    */
   startQrScan<TData = number>(
@@ -306,7 +310,8 @@ export class InventoryStocksService {
     });
   }
   /**
-   * Registers the calling user as a participant in the specified active QR scan session. A user can only participate in one active session at a time.
+   * Registers the calling user as a participant in the specified active QR scan session. A user can only participate
+   * in one active session at a time.
    * @summary Join an existing QR scan session
    */
   joinQrScan<TData = void>(id: number, options?: HttpClientBodyOptions): Observable<TData>;
@@ -342,7 +347,8 @@ export class InventoryStocksService {
     });
   }
   /**
-   * Records a single product QR scan within an active session. Returns the updated item count for that product so the mobile client can give instant feedback.
+   * Records a single product QR scan within an active session. Returns the updated item count for that product so
+   * the mobile client can give instant feedback.
    * @summary Register a scanned product item
    */
   registerQrScanItem<TData = void>(
@@ -393,7 +399,9 @@ export class InventoryStocksService {
     });
   }
   /**
-   * Opens a Server-Sent Events stream for the specified QR scan session. Delivers an 'initial-state' event with current scan data, then real-time 'scan-item' and 'status-changed' events until the session closes. A 'ping' keepalive event is sent every 30 s to prevent proxy idle-timeout disconnects.
+   * Opens a Server-Sent Events stream for the specified QR scan session. Delivers an 'initial-state' event with
+   * current scan data, then real-time 'scan-item' and 'status-changed' events until the session closes. A 'ping'
+   * keepalive event is sent every 30 s to prevent proxy idle-timeout disconnects.
    * @summary Stream QR scan events (SSE)
    */
   streamQrScanEvents<TData = QrScanLiveDto>(
@@ -432,7 +440,8 @@ export class InventoryStocksService {
     });
   }
   /**
-   * Closes the QR scan session and commits the scanned quantities as the new inventory snapshot. Only the session owner (TenantAdmin) or a SuperAdmin can finalize.
+   * Closes the QR scan session and commits the scanned quantities as the new inventory snapshot. Only the session
+   * owner (TenantAdmin) or a SuperAdmin can finalize.
    * @summary Finalize a QR scan session
    */
   finalizeQrScan<TData = void>(id: number, options?: HttpClientBodyOptions): Observable<TData>;
@@ -468,7 +477,8 @@ export class InventoryStocksService {
     });
   }
   /**
-   * Discards all scanned data and marks the session as cancelled without creating an inventory snapshot. Only the session owner (TenantAdmin) or a SuperAdmin can cancel.
+   * Discards all scanned data and marks the session as cancelled without creating an inventory snapshot. Only the
+   * session owner (TenantAdmin) or a SuperAdmin can cancel.
    * @summary Cancel a QR scan session
    */
   cancelQrScan<TData = void>(id: number, options?: HttpClientBodyOptions): Observable<TData>;

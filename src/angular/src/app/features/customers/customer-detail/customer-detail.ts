@@ -8,7 +8,7 @@ import { suppressErrors } from '@core/interceptors';
 import { SessionStore } from '@core/state';
 import { ConfirmDialogHelper } from '@core/ui';
 import { valueOr } from '@core/utils/resource-value';
-import { balanceToneClass, FineGramPipe, SettlementPipe } from '@shared/money';
+import { balanceToneClass, FinePipe, SettlementPipe } from '@shared/money';
 import { PhonePipe } from '@shared/phone';
 import { LoadError, PageHeader, StatCard, StatIcon, whatsappUrl } from '@shared/ui';
 import { ButtonDirective } from 'primeng/button';
@@ -47,7 +47,7 @@ type DetailTab = 'notes' | 'entries' | 'crm';
     CustomerFormDialog,
     CustomerNotes,
     DatePipe,
-    FineGramPipe,
+    FinePipe,
     LoadError,
     PhonePipe,
     SettlementPipe,

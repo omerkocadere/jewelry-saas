@@ -153,6 +153,20 @@ export function getProductStateSeverity(state: ProductState): TagSeverity {
   return PRODUCT_STATE_SEVERITY[state] ?? 'info';
 }
 
+// The state as a solid stamp over a product photo, where a tinted `p-tag` washes out. Whole class
+// names, never `'bg-stamp-' + x`: Tailwind only generates what it finds written out in source.
+const PRODUCT_STATE_STAMP: Record<ProductState, string> = {
+  Draft: 'bg-stamp-secondary',
+  Active: 'bg-stamp-success',
+  Archived: 'bg-stamp-warn',
+  Sold: 'bg-stamp-secondary',
+  Deleted: 'bg-stamp-error',
+};
+
+export function getProductStateStamp(state: ProductState): string {
+  return PRODUCT_STATE_STAMP[state];
+}
+
 // The two remaining product enums, as `Record`s for the same reason as the state map above: a member
 // added to the generated union fails the build here instead of silently dropping out of a dropdown.
 const PRICING_MODE_KEY: Record<PricingMode, string> = {

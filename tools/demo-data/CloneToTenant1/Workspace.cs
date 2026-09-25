@@ -26,8 +26,8 @@ internal static partial class Workspace
 
     public static string EnvPath(string repoRoot) => Path.Combine(repoRoot, "src", "backend", "Api", ".env");
 
-    public static string StatePath(string repoRoot) =>
-        Path.Combine(repoRoot, "tools", "demo-data", ".clone-tenant1-state.json");
+    public static string StatePath(string repoRoot, string fileName) =>
+        Path.Combine(repoRoot, "tools", "demo-data", fileName);
 
     /// <summary>
     /// .env icindeki baglantiyi okur ve hedef veritabani adinin beklenen deger oldugunu dogrular.

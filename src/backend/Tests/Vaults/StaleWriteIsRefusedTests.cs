@@ -18,11 +18,9 @@ namespace KuyumSmart.Tests.Vaults;
 /// dead code unless the model gives the database something to refuse them with, and nothing about
 /// reading the entity says which of the two states it is in.</para>
 ///
-/// <para><b>Asserted rather than trusted to review</b> because the failure is silent in exactly the
-/// place it is most expensive. A drawer that loses a race reports a quantity a jeweler can walk over
-/// and count; <see cref="VaultAssetPosition"/> loses one in grams of fine gold nobody can weigh, and
-/// every payout measured against it books the wrong kâr until somebody replays the ledger. That row
-/// shipped without a token, which is why this file exists.</para>
+/// <para><b>Asserted rather than trusted to review</b> because the failure is silent: a lost race
+/// leaves a perfectly valid number that is wrong, and nothing about reading the row says so. A row
+/// once shipped without its token, which is why this file exists.</para>
 /// </remarks>
 public class StaleWriteIsRefusedTests
 {
@@ -35,9 +33,6 @@ public class StaleWriteIsRefusedTests
         {
             // What one drawer holds. Two sellers both read "5 çeyrek" and both write "4".
             typeof(VaultBalance),
-            // What the shop's holding cost, per tenant. Advanced by every fiş and re-based by the
-            // cost reset, which reads a snapshot before it declares against it.
-            typeof(VaultAssetPosition),
             // What one customer owes. Two counters collecting from the same cari at once.
             typeof(CurrentAccountBalance),
         };

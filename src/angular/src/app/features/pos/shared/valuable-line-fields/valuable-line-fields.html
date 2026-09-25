@@ -36,7 +36,7 @@
   @if (!pricedAtPar()) {
     <div class="flex flex-col gap-2">
       <!-- Which figure the seller is about to type, said before they type it. Two full-width segments
-           at 375 px: `touch.css` already steps them to 44 px, so nothing here asks for a size.
+           at 375 px, at the control's own size.
 
            `(onChange)` beside `[formField]`, not instead of it: the field write is the form's, and
            the handler only converts the *other* box so the number in it keeps its meaning. -->
@@ -63,7 +63,7 @@
           [currency]="currency()"
           currencyDisplay="narrowSymbol"
           [minFractionDigits]="2"
-          [maxFractionDigits]="2"
+          [maxFractionDigits]="priceDigits()"
           [min]="0"
           fluid
           inputStyleClass="font-semibold tabular-nums"
@@ -76,6 +76,17 @@
         [field]="price()"
         [label]="isLot() ? t('sale.lineTotal') : t('sale.unitPrice')"
       />
+
+      <!-- What the lot price works out at per unit, directly under the box it is derived from and over
+           the market rate it is compared with — the two read as a pair. Only under "Toplam": under
+           "Birim fiyat" the box already says it. -->
+      @let unitPrice = lotUnitPrice();
+      @if (unitPrice !== null) {
+        <p class="flex flex-wrap items-baseline gap-1 text-sm tabular-nums">
+          <span class="text-muted-color">{{ t('sale.unitPrice') }}:</span>
+          <span class="font-semibold">{{ unitPrice }}</span>
+        </p>
+      }
 
       <!-- The quote behind the pre-filled number, or the reason there is none. A jeweler about to
            argue the price down needs to see what they are arguing against — and in which money, so
@@ -102,16 +113,13 @@
   }
 </div>
 
-<!-- The figure the seller did not type. Under `PerUnit` that is what the line comes to; under `Lot`
-     it is the rate their lot price works out at — the only number on this form they cannot do in
-     their head across a counter. Read-only either way: there is one editable price now, and the box
-     above is it. -->
-@if (showTotal() && derived(); as derived) {
+<!-- What the line comes to, whichever figure was typed: the number the basket adds and the customer
+     pays, so it keeps its place and its meaning when the seller switches to "Toplam". -->
+@let total = lineTotal();
+@if (showTotal() && total !== null) {
   <div class="bg-highlight rounded-border mt-4 flex items-center justify-between gap-3 px-3 py-2">
-    <span class="text-muted-color shrink-0 text-sm">{{ derived.label }}</span>
-    <span class="text-lg font-semibold tabular-nums">
-      {{ derived.value | settlement: currency() }}
-    </span>
+    <span class="text-muted-color shrink-0 text-sm">{{ t('sale.lineTotal') }}</span>
+    <span class="text-lg font-semibold tabular-nums">{{ total | settlement: currency() }}</span>
   </div>
 }
 

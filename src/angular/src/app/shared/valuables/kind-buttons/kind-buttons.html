@@ -1,0 +1,63 @@
+@if (active() === null) {
+  <!-- Three across on a phone, more as the tray widens — the palette's own columns. -->
+  <div class="grid grid-cols-3 gap-2 @lg:grid-cols-4 @xl:grid-cols-5 @3xl:grid-cols-6">
+    @for (option of options(); track option.value) {
+      <button
+        pButton
+        type="button"
+        severity="secondary"
+        [outlined]="false"
+        [disabled]="option.disabled ?? false"
+        class="flex h-22 flex-col items-center justify-center gap-1.5"
+        [attr.data-kind]="option.value"
+        [attr.aria-label]="option.label"
+        aria-pressed="false"
+        (click)="picked.emit(option.value)"
+      >
+        <i class="pi {{ option.icon }} text-2xl" aria-hidden="true"></i>
+        <!-- Wrapped to two lines, not truncated: at 375 px a third of the row is about 105 px, and a
+             two-word label cut to fit — "Gümüş Kül…" — leaves the seller guessing which button it is.
+             Two lines of text-sm plus a 24 px glyph come to 63 px, which is what h-22 is sized
+             around; shrink the box and the second line clips. -->
+        <span class="line-clamp-2 w-full text-center text-sm leading-tight">{{
+          option.label
+        }}</span>
+      </button>
+    }
+  </div>
+} @else {
+  <!-- One row that a finger swipes sideways inside itself, never the page. The open kind is the
+       outlined primary chip; the rest keep the grid's own secondary fill so the row still reads as the
+       same set of buttons, only folded. `-mx-1 px-1` lets the focus ring of the first and last chip
+       show instead of being clipped by the scroll box.
+
+       Wrapped instead under a mouse: a wheel scrolls down, not sideways, and with the scrollbar hidden
+       the chips past the edge — Havale and Kart, on a desk — could not be reached at all. A second
+       row costs a desk nothing.
+
+       The open chip is never disabled: it is the tray's way shut, and it greys exactly when the seller
+       has just emptied that drawer from this tray. -->
+  <div
+    data-strip
+    class="-mx-1 flex gap-2 overflow-x-auto px-1 py-0.5 scrollbar-none pointer-fine:flex-wrap pointer-fine:overflow-visible"
+  >
+    @for (option of options(); track option.value) {
+      @let open = option.value === active();
+      <button
+        pButton
+        type="button"
+        [severity]="open ? 'primary' : 'secondary'"
+        [outlined]="open"
+        [disabled]="!open && (option.disabled ?? false)"
+        class="shrink-0 gap-1.5"
+        [attr.data-kind]="option.value"
+        [attr.aria-label]="option.label"
+        [attr.aria-pressed]="open"
+        (click)="picked.emit(option.value)"
+      >
+        <i class="pi {{ option.icon }}" aria-hidden="true"></i>
+        <span class="text-sm whitespace-nowrap">{{ option.label }}</span>
+      </button>
+    }
+  </div>
+}

@@ -5,17 +5,21 @@ using KuyumSmart.Application.ValuationSettings.SaveSettings;
 namespace KuyumSmart.Api.Endpoints;
 
 /// <summary>
-/// What the shop buys and sells metal at — its milyem spread on scrap and its premium over melt on
-/// coins.
+/// What the shop buys, sells and counts metal at — scrap, sarrafiye and bullion on one sheet — and its
+/// own has fiyatı.
 /// </summary>
 /// <remarks>
-/// <para><b>This is the shop's margin, so both verbs are TenantAdmin.</b> Even the read: a seller who
+/// <para><b>This is the shop's margin, so every verb is TenantAdmin.</b> Even the reads: a seller who
 /// could see the buying milyem could work out the markup on every trade they ring up, and unlike a
 /// price list it is not something the shop shows anyone.</para>
 ///
 /// <para>The counter never calls this. Pricing goes through <c>Valuations</c>, which resolves these
 /// rates server-side and returns a price — so a seller gets the number without ever holding the
 /// spread that produced it.</para>
+///
+/// <para>Coins live here rather than under <c>GoldCoins</c>, which is the catalog every counter screen
+/// reads: these are the shop's own figures, and they belong beside the scrap sheet they are the twin
+/// of.</para>
 /// </remarks>
 public sealed class ValuationSettings : IEndpointGroup
 {
@@ -31,15 +35,15 @@ public sealed class ValuationSettings : IEndpointGroup
             .ProducesProblem(StatusCodes.Status404NotFound);
     }
 
-    [EndpointSummary("The shop's scrap milyem and coin premiums, complete with defaults")]
-    private static async Task<IResult> GetValuationSettings(ISender sender)
+    /// <summary>The shop's whole valuation sheet, complete with defaults</summary>
+    internal static async Task<IResult> GetValuationSettings(ISender sender)
     {
         var result = await sender.Send(new GetValuationSettingsQuery());
         return result.Match(Results.Ok, CustomResults.Problem);
     }
 
-    [EndpointSummary("Replace the whole rate sheet")]
-    private static async Task<IResult> SaveValuationSettings(SaveValuationSettingsCommand command, ISender sender)
+    /// <summary>Replace the whole valuation sheet</summary>
+    internal static async Task<IResult> SaveValuationSettings(SaveValuationSettingsCommand command, ISender sender)
     {
         var result = await sender.Send(command);
         return result.Match(Results.NoContent, CustomResults.Problem);

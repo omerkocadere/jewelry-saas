@@ -56,7 +56,8 @@ type HttpClientObserveOptions = HttpClientOptions & {
 export class CacheManagementService {
   private readonly http = inject(HttpClient);
   /**
-   * Returns all registered cache tag names with metadata. Use the 'isTenantScoped' flag to determine whether a tag requires a tenant prefix ('t:{tenantId}:{tag}') when invalidating.
+   * Returns all registered cache tag names with metadata. Use the 'isTenantScoped' flag to determine whether a tag
+   * requires a tenant prefix ('t:{tenantId}:{tag}') when invalidating.
    * @summary List registered cache tags
    */
   getTags<TData = CacheTagInfo[]>(options?: HttpClientBodyOptions): Observable<TData>;
@@ -87,7 +88,8 @@ export class CacheManagementService {
     });
   }
   /**
-   * Removes all cached entries across all tenants by invalidating the global tag. Use with caution — this causes a temporary spike in database load.
+   * Removes all cached entries across all tenants by invalidating the global tag. Use with caution — this causes a
+   * temporary spike in database load.
    * @summary Clear entire cache
    */
   clearAll<TData = void>(options?: HttpClientBodyOptions): Observable<TData>;
@@ -118,7 +120,8 @@ export class CacheManagementService {
     });
   }
   /**
-   * Removes all cached entries associated with a specific tag. For tenant-scoped tags, use the format 't:{tenantId}:{tag}' (e.g., 't:5:stores' to clear store cache for tenant 5).
+   * Removes all cached entries associated with a specific tag. For tenant-scoped tags, use the format
+   * 't:{tenantId}:{tag}' (e.g., 't:5:stores' to clear store cache for tenant 5).
    * @summary Clear cache by tag
    */
   clearByTag<TData = void>(tag: string, options?: HttpClientBodyOptions): Observable<TData>;

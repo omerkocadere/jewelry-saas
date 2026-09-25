@@ -1,0 +1,60 @@
+<app-dialog
+  [(visible)]="visible"
+  [title]="t('vaultCount.result.title')"
+  [subtitle]="result()?.heading"
+  icon="pi-check-square"
+  width="max-w-lg"
+>
+  @if (isError()) {
+    <app-load-error [message]="t('vaultCount.result.loadError')" (retry)="reload()" />
+  } @else if (result(); as r) {
+    <div class="flex flex-col gap-4">
+      <!-- Said first, and to everyone who closes a sheet: the drawer did not move. A seller reading
+           a shortage here tells the admin; the admin is the one who puts it right. -->
+      <p-message severity="info">{{ t('vaultCount.result.recordedOnly') }}</p-message>
+
+      @if (r.differences.length) {
+        <ul class="border-surface rounded-border divide-surface divide-y border">
+          @for (row of r.differences; track row.id) {
+            <li class="flex flex-col gap-1 p-3">
+              <div class="flex items-baseline justify-between gap-3">
+                <span class="min-w-0 truncate font-medium">{{ row.label }}</span>
+                <span
+                  class="shrink-0 font-semibold tabular-nums"
+                  [class.text-accent-error]="row.isShort"
+                  [class.text-accent-success]="!row.isShort"
+                >
+                  {{ row.difference }}
+                </span>
+              </div>
+              <!-- Wraps rather than truncates: at 375 px two money figures do not always share a
+                   line, and both halves are what the admin types the correction from. -->
+              <p class="text-muted-color flex flex-wrap gap-x-3 text-sm tabular-nums">
+                <span>{{ t('vaultCount.expectedShort') }} {{ row.held }}</span>
+                <span>{{ t('vaultCount.result.counted') }} {{ row.counted }}</span>
+              </p>
+            </li>
+          }
+        </ul>
+      } @else {
+        <app-empty-state
+          icon="pi pi-check-circle"
+          [message]="t('vaultCount.result.noDifference')"
+        />
+      }
+
+      <p class="text-muted-color flex flex-wrap gap-x-4 text-sm tabular-nums">
+        <span>{{ t('vaultCount.result.even', { count: r.evenCount }) }}</span>
+        @if (r.uncountedCount > 0) {
+          <span>{{ t('vaultCount.result.uncounted', { count: r.uncountedCount }) }}</span>
+        }
+      </p>
+    </div>
+  } @else if (isLoading()) {
+    <div class="flex flex-col gap-2">
+      <p-skeleton height="3rem" />
+      <p-skeleton height="4rem" />
+      <p-skeleton height="4rem" />
+    </div>
+  }
+</app-dialog>

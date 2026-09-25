@@ -1,3 +1,4 @@
+using KuyumSmart.Domain.Products;
 using Sqids;
 
 namespace KuyumSmart.Tools.CloneToTenant1;
@@ -23,29 +24,32 @@ internal sealed class CloneMapper(int targetTenantId)
     );
 
     /// <summary>
-    /// Magazalari sirayla eslestirir; kaynakta hedeften fazla magaza varsa fazlasi kaynak
-    /// adiyla acilir. Uc magazayi ikiye sikistirmak yerine ucuncusunu acmak, magaza filtresini
-    /// ve magaza kirilimi raporlarini anlamli tutuyor.
+    /// Magazalari sirayla eslestirir; kaynakta hedeften fazla magaza varsa fazlasi basa donerek
+    /// mevcut magazalara katlanir.
     /// </summary>
+    /// <remarks>
+    /// Eskiden fazlasi ham SQL ile aciliyordu. Artik acilamaz: her magazanin bir kasasi var ve onu
+    /// <c>CreateStoreCommand</c> aciyor (<c>StoreKasa.OpenAsync</c>). Buradan acilan magaza kasasiz
+    /// kalir ve satis ekrani o magazada calismaz. Ucuncu bir magaza gerekiyorsa once uygulamadan
+    /// acilir, arac onu bir sonraki kosuda kendiliginden kullanir.
+    /// </remarks>
     public static IReadOnlyList<StoreAssignment> AssignStores(
         IReadOnlyList<StoreRow> sourceStores,
         IReadOnlyList<StoreRow> targetStores,
         IReadOnlyList<ProductRow> sourceProducts
     )
     {
+        if (targetStores.Count == 0)
+            throw new InvalidOperationException("DURDURULDU: hedef tenant'in hic magazasi yok.");
+
         var productsByStore = sourceProducts.GroupBy(p => p.StoreId).ToDictionary(g => g.Key, g => g.Count());
 
         return
         [
             .. sourceStores.Select((source, index) =>
             {
-                var target = index < targetStores.Count ? targetStores[index] : null;
-                return new StoreAssignment(
-                    source,
-                    target?.Id,
-                    target?.Name ?? source.Name,
-                    productsByStore.GetValueOrDefault(source.Id)
-                );
+                var target = targetStores[index % targetStores.Count];
+                return new StoreAssignment(source, target.Id, target.Name, productsByStore.GetValueOrDefault(source.Id));
             }),
         ];
     }
@@ -162,6 +166,7 @@ internal sealed class CloneMapper(int targetTenantId)
                     CreatedBy = MapUser(source.CreatedBy, userMap),
                     LastModifiedBy = MapUser(source.LastModifiedBy, userMap),
                     DeletedBy = MapUser(source.DeletedBy, userMap),
+                    SoldFineValue = SealSale(source),
                 }
             );
         }
@@ -177,6 +182,28 @@ internal sealed class CloneMapper(int targetTenantId)
             .ToList();
 
         return new TransformResult(rows, ranges, sequences);
+    }
+
+    /// <summary>
+    /// Satisin has muhru: kaynakta varsa aynen, yoksa <c>Product.MarkSold</c>'un yazacagi deger.
+    /// </summary>
+    /// <remarks>
+    /// Anonimlestirme satislari <c>State</c>/<c>SoldAt</c> uzerinden uretiyor ve muhur kolonundan
+    /// once yazildi, yani kaynaktaki satislarin hicbirinde has yok. Oyle kopyalanirsa panel satis
+    /// ADEDINI dogru, has toplamlarini sifir gosterir ve her satisi "degerlenemedi" sayar. Burada
+    /// uygulamanin kendi kapisindan gecmis gibi muhurleniyor — ayni cagri, ayni yuvarlama.
+    /// </remarks>
+    private static decimal? SealSale(ProductRow source)
+    {
+        if (source.SoldFineValue is not null || source.SoldAt is null)
+            return source.SoldFineValue;
+
+        var mode = (PricingMode)source.PricingMode;
+        var metal = (MetalType?)source.MetalType;
+        var purity = (Karat?)source.Purity;
+
+        return ProductCost.PureGoldOf(mode, metal, purity, source.NetWeight, source.Workmanship)
+            ?? ProductCost.PureSilverOf(mode, metal, purity, source.NetWeight, source.Workmanship);
     }
 
     private static int? MapUser(int? sourceUserId, IReadOnlyDictionary<int, UserRow> userMap) =>

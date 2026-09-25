@@ -1,0 +1,374 @@
+using KuyumSmart.Application.Confidentiality;
+using KuyumSmart.Application.Sales.Common;
+using KuyumSmart.Application.Vaults.Common;
+using KuyumSmart.Domain.Products;
+using KuyumSmart.Domain.Sales;
+using KuyumSmart.Domain.Valuables;
+using KuyumSmart.Domain.Vaults;
+
+namespace KuyumSmart.Application.Vaults.GetVaultTransactions;
+
+/// <summary>
+/// One drawer's history, a transaction at a time — Kasa Hareketleri.
+/// </summary>
+/// <remarks>
+/// <para>Every fiş, transfer, cari entry and hand-typed movement that touched the drawer, each as one
+/// block with all its legs and — for a reader who may know — what the fiş earned. Paged, filtered and
+/// sorted by the drawer's <see cref="VaultTransaction"/> headers, so a block is never split and never
+/// shown with a leg missing, and a page costs the same on a drawer of any age; see
+/// <see cref="GetVaultTransactionsQueryHandler.Heads"/>.</para>
+///
+/// <para>Open to every tenant role; which drawer a store-bound reader may open is settled in the
+/// handler, from the drawer's assignments.</para>
+/// </remarks>
+public sealed record GetVaultTransactionsQuery
+    : QueryParamsBase,
+        IQuery<PaginatedList<VaultTransactionDto>>,
+        ITenantScoped
+{
+    /// <summary>The default order: the latest transaction first.</summary>
+    public const string NewestFirst = "occurredAt desc";
+
+    /// <summary>The one other order a drawer's history can be read in.</summary>
+    public const string OldestFirst = "occurredAt asc";
+
+    public int VaultId { get; init; }
+
+    /// <summary>
+    /// Selects the transactions with at least one movement of this type — a cancelled fiş, say, by its
+    /// reversal — and returns each of them whole.
+    /// </summary>
+    /// <remarks>
+    /// Nullable because minimal-API binding makes a non-nullable value type on an
+    /// <c>[AsParameters]</c> record <i>required</i> — the request is rejected before any initialiser runs.
+    /// </remarks>
+    public VaultMovementType? MovementType { get; init; }
+
+    /// <summary>The first day a matching movement may fall on.</summary>
+    /// <remarks>
+    /// <para>A transaction found by a movement inside the range keeps its own time: a fiş cancelled
+    /// today and found by today's date is still listed at the day it was rung up.</para>
+    ///
+    /// <para>With nothing but a date narrowing the list, a transaction's own time counts as well — a
+    /// fiş paid wholly by card has no movement on its drawer to be found by.</para>
+    /// </remarks>
+    public DateTimeOffset? From { get; init; }
+
+    /// <summary>The last day, inclusive.</summary>
+    public DateTimeOffset? To { get; init; }
+
+    // ── Which valuable, as its four columns ──────────────────────────────────
+    /// <summary>The valuable's kind; the three below it are its discriminators.</summary>
+    /// <remarks>
+    /// <para><b>The four columns, never an <c>AssetKey</c> string.</b> The key is a switch over these
+    /// four; filtering on it in SQL would mean a CASE chain nobody keeps in step with
+    /// <see cref="ValuableRef"/>, or a second parser of a format the domain owns. The client sends back
+    /// what <c>GetVaultAssetsQuery</c> handed it and never spells a key itself.</para>
+    ///
+    /// <para><b>Three of the four are always null, and that is not fragile.</b>
+    /// <see cref="ValuableRef.IsValid"/> guarantees exactly one discriminator per valuable, and the
+    /// validator refuses anything else.</para>
+    /// </remarks>
+    public ValuableKind? AssetKind { get; init; }
+
+    public SettlementUnit? AssetCurrency { get; init; }
+
+    public Karat? AssetPurity { get; init; }
+
+    public int? AssetGoldCoinId { get; init; }
+
+    /// <summary>The four columns as one thing, or <c>null</c> when the list is unfiltered by valuable.</summary>
+    internal ValuableRef? Asset() =>
+        AssetKind is { } kind ? ValuableRef.From(kind, AssetCurrency, AssetPurity, AssetGoldCoinId) : null;
+
+    /// <summary>A filter on what moved — its type or its valuable — which a fiş that moved nothing here cannot match.</summary>
+    internal bool NarrowsByWhatMoved => MovementType is not null || AssetKind is not null;
+
+    /// <summary>A date range, on either end.</summary>
+    internal bool NarrowsByDate => From is not null || To is not null;
+
+    internal bool IsOldestFirst => string.Equals(OrderBy?.Trim(), OldestFirst, StringComparison.OrdinalIgnoreCase);
+}
+
+/// <summary>One transaction of a page, as its header reads — all the page query returns.</summary>
+/// <param name="Id">The header's id: the transaction's id on this drawer.</param>
+/// <param name="SourceId"><c>null</c> for a hand-typed movement.</param>
+internal sealed record TransactionHead(int Id, VaultSourceKind SourceKind, int? SourceId, DateTimeOffset OccurredAt)
+{
+    /// <summary>The id the transaction is numbered by: its source's, or its own for a hand-typed one.</summary>
+    public int NumberedBy => SourceId ?? Id;
+}
+
+internal sealed class GetVaultTransactionsQueryHandler(IApplicationDbContext context, ICurrentUser currentUser)
+    : IQueryHandler<GetVaultTransactionsQuery, PaginatedList<VaultTransactionDto>>
+{
+    public async Task<Result<PaginatedList<VaultTransactionDto>>> Handle(
+        GetVaultTransactionsQuery request,
+        CancellationToken cancellationToken
+    )
+    {
+        var readable = await VaultAccess.EnsureReadableAsync(context, currentUser, request.VaultId, cancellationToken);
+
+        if (readable.IsFailure)
+            return Result.Failure<PaginatedList<VaultTransactionDto>>(readable.Error);
+
+        var page = await Heads(context, request).PageByAsync(request, cancellationToken);
+
+        if (page.Items.Count == 0)
+            return Result.Success(new PaginatedList<VaultTransactionDto>([], page.TotalCount, page.PageNumber, page.PageSize));
+
+        var content = await LoadAsync(request.VaultId, page.Items, cancellationToken);
+
+        // Built in full and then gated: what a seller may read is EarningsConfidentiality's decision,
+        // never a ternary here.
+        return Result.Success(
+            page.Map(head =>
+                EarningsConfidentiality.Redact(content.Transaction(request.VaultId, head), currentUser.CanSeeEarnings)
+            )
+        );
+    }
+
+    /// <summary>
+    /// The page query: the drawer's transaction headers a request selects, in the order it asked for.
+    /// </summary>
+    /// <remarks>
+    /// <para><b>Headers are selected, ordered, counted and paged — never movements.</b> A page is a
+    /// range of <c>(VaultId, OccurredAt, Id)</c> read in either direction, and nothing is grouped. It is
+    /// offset paging: the count and the skip walk that one drawer's headers along the index, which a
+    /// shop's volume keeps cheap, but no movement is read until the page is chosen. A block comes back
+    /// whole because the handler loads it by its header afterwards.</para>
+    ///
+    /// <para><b>A filter selects the transactions with at least one matching movement</b>, every filter
+    /// on the same movement — "a reversal on the 15th" is one movement that is both. The matching
+    /// movements are found through their own indexes, by valuable or by date, and hand back their
+    /// transaction ids, so a filter costs what it matches. A fiş paid wholly by card has no movement
+    /// here, so a type or valuable filter never lists it; a date alone finds it by its header's own
+    /// time, the other half of the date filter.</para>
+    ///
+    /// <para><b>The tie-break is the header's id, in the direction asked</b>, so two transactions in the
+    /// same second never swap places across a page boundary.</para>
+    ///
+    /// <para>Composed through the <c>DbSet</c>s, so the global tenant filter applies to every part of it
+    /// exactly as it does everywhere else.</para>
+    /// </remarks>
+    internal static IQueryable<TransactionHead> Heads(IApplicationDbContext context, GetVaultTransactionsQuery request)
+    {
+        var toExclusive = request.To?.EndOfDayExclusive();
+        var asset = request.Asset();
+
+        var matchingMovements = context
+            .VaultMovements.Where(m => m.VaultId == request.VaultId)
+            .WhereIf(request.MovementType, m => m.MovementType == request.MovementType!.Value)
+            .WhereIf(request.From, m => m.OccurredAt >= request.From!.Value)
+            .WhereIf(toExclusive, m => m.OccurredAt < toExclusive!.Value)
+            .WhereIf(asset is not null, ValuableFilters.Movement(asset))
+            .Select(m => m.VaultTransactionId);
+
+        var drawer = context.VaultTransactions.Where(t => t.VaultId == request.VaultId);
+
+        // A UNION ALL rather than an OR: each side seeks its own index, where an OR of the header's
+        // time and a subquery reads every header the drawer has.
+        var selected = request.NarrowsByWhatMoved
+            ? matchingMovements
+            : drawer
+                .WhereIf(request.From, t => t.OccurredAt >= request.From!.Value)
+                .WhereIf(toExclusive, t => t.OccurredAt < toExclusive!.Value)
+                .Select(t => t.Id)
+                .Concat(matchingMovements);
+
+        var headers = drawer.WhereIf(
+            request.NarrowsByWhatMoved || request.NarrowsByDate,
+            t => selected.Contains(t.Id)
+        );
+
+        var ordered = request.IsOldestFirst
+            ? headers.OrderBy(t => t.OccurredAt).ThenBy(t => t.Id)
+            : headers.OrderByDescending(t => t.OccurredAt).ThenByDescending(t => t.Id);
+
+        return ordered.Select(t => new TransactionHead(t.Id, t.SourceKind, t.SourceId, t.OccurredAt));
+    }
+
+    /// <summary>Everything the page's transactions are drawn from, in a fixed number of reads.</summary>
+    /// <remarks>
+    /// <para><b>Per kind, never per transaction.</b> The fişler with their lines, this drawer's
+    /// movements for the rest, the transfers and cari entries behind them, and one read for every vault
+    /// name any of it mentions — each skipped when the page holds none of that kind.</para>
+    ///
+    /// <para><b>A fiş comes from its document, whole.</b> Its movements here are not read at all: the
+    /// document says what crossed the counter wherever it landed, and a reversal is the fiş's status,
+    /// not a leg.</para>
+    ///
+    /// <para><b>Everything else by its header</b>, whatever its kind: the movements belong to the
+    /// transaction, so a kind added tomorrow still arrives with its legs.</para>
+    /// </remarks>
+    private async Task<PageContent> LoadAsync(
+        int vaultId,
+        IReadOnlyCollection<TransactionHead> heads,
+        CancellationToken cancellationToken
+    )
+    {
+        var fisIds = SourceIdsOf(heads, VaultSourceKind.SaleDocument);
+        var transferIds = SourceIdsOf(heads, VaultSourceKind.VaultTransfer);
+        var entryIds = SourceIdsOf(heads, VaultSourceKind.CurrentAccountEntry);
+        List<int> movementHeadIds =
+        [
+            .. heads.Where(h => h.SourceKind != VaultSourceKind.SaleDocument).Select(h => h.Id),
+        ];
+
+        // Split: a fiş's items, tenders and profit rows are three collections, and one joined query
+        // would return their product.
+        var documents =
+            fisIds.Count == 0
+                ? []
+                : await context
+                    .SaleDocuments.AsNoTracking()
+                    .Include(d => d.Items)
+                    .Include(d => d.Tenders)
+                    .AsSplitQuery()
+                    .Where(d => fisIds.Contains(d.Id))
+                    .ToDictionaryAsync(d => d.Id, cancellationToken);
+
+        var movements =
+            movementHeadIds.Count == 0
+                ? []
+                : await context
+                    .VaultMovements.AsNoTracking()
+                    .Where(m => movementHeadIds.Contains(m.VaultTransactionId))
+                    .ToListAsync(cancellationToken);
+
+        var transfers =
+            transferIds.Count == 0
+                ? []
+                : await context
+                    .VaultTransfers.AsNoTracking()
+                    .Where(t => transferIds.Contains(t.Id))
+                    .ToDictionaryAsync(t => t.Id, cancellationToken);
+
+        var customers = entryIds.Count == 0 ? [] : await CustomersAsync(entryIds, cancellationToken);
+
+        var vaultNames = await context.VaultNamesAsync(
+            [
+                vaultId,
+                .. documents.Values.SelectMany(SaleLegProjection.PlacesOf),
+                .. transfers.Values.Select(t => (int?)Counterpart(t, vaultId)),
+            ],
+            cancellationToken
+        );
+
+        return new PageContent(
+            documents,
+            movements.ToLookup(m => m.VaultTransactionId),
+            transfers,
+            customers,
+            vaultNames
+        );
+    }
+
+    /// <summary>The customer behind each cari entry — whose statement a collection opens.</summary>
+    /// <remarks>
+    /// An explicit two-step join: <c>CurrentAccountEntry</c> carries no navigation to its account, and
+    /// the id this produces is the <i>customer's</i>, not the entry's. See
+    /// <see cref="VaultTransactionLinkTarget"/>.
+    /// </remarks>
+    private Task<Dictionary<int, CustomerRef>> CustomersAsync(List<int> entryIds, CancellationToken cancellationToken) =>
+        (
+            from entry in context.CurrentAccountEntries.AsNoTracking()
+            join account in context.CurrentAccounts.AsNoTracking() on entry.CurrentAccountId equals account.Id
+            join customer in context.Customers.AsNoTracking() on account.CustomerId equals customer.Id
+            where entryIds.Contains(entry.Id)
+            select new
+            {
+                EntryId = entry.Id,
+                account.CustomerId,
+                customer.FullName,
+            }
+        ).ToDictionaryAsync(x => x.EntryId, x => new CustomerRef(x.CustomerId, x.FullName), cancellationToken);
+
+    private static List<int> SourceIdsOf(IEnumerable<TransactionHead> heads, VaultSourceKind kind) =>
+        [.. heads.Where(h => h.SourceKind == kind).Select(h => h.NumberedBy).Distinct()];
+
+    /// <summary>The drawer at the other end of a transfer, from this drawer's side.</summary>
+    private static int Counterpart(VaultTransfer transfer, int vaultId) =>
+        transfer.SourceVaultId == vaultId ? transfer.TargetVaultId : transfer.SourceVaultId;
+
+    private sealed record CustomerRef(int CustomerId, string FullName);
+
+    /// <summary>One page's worth of loaded rows, and how each transaction is drawn from them.</summary>
+    /// <param name="Movements">This drawer's movements of the page's non-fiş transactions, by header id.</param>
+    private sealed record PageContent(
+        IReadOnlyDictionary<int, SaleDocument> Documents,
+        ILookup<int, VaultMovement> Movements,
+        IReadOnlyDictionary<int, VaultTransfer> Transfers,
+        IReadOnlyDictionary<int, CustomerRef> Customers,
+        IReadOnlyDictionary<int, string> VaultNames
+    )
+    {
+        public VaultTransactionDto Transaction(int vaultId, TransactionHead head) =>
+            head.SourceKind == VaultSourceKind.SaleDocument ? FisBlock(head) : MovementBlock(vaultId, head);
+
+        /// <summary>A fiş, whole, as its document records it.</summary>
+        /// <remarks>
+        /// A fiş is never deleted, so its document is always there to read; a missing one is a broken
+        /// ledger, and inventing a block for it would hide that rather than show it.
+        /// </remarks>
+        private VaultTransactionDto FisBlock(TransactionHead head)
+        {
+            var document = Documents.TryGetValue(head.NumberedBy, out var found)
+                ? found
+                : throw new InvalidOperationException($"Fiş {head.NumberedBy} is on a drawer but its document is gone.");
+
+            return new VaultTransactionDto(
+                Id: head.Id,
+                SourceKind: head.SourceKind,
+                Number: TransactionNumber.For(head.SourceKind, head.NumberedBy, document.DocumentNo),
+                OccurredAt: head.OccurredAt,
+                IsCancelled: document.Status == SaleDocumentStatus.Cancelled,
+                Kind: document.Kind,
+                Profits: ProfitAmountDto.ListOf(document.Profits),
+                IsProfitUncomputed: document.IsProfitUncomputed,
+                Link: new VaultTransactionLinkDto(VaultTransactionLinkTarget.SaleDocument, document.Id, Label: null),
+                Legs: SaleLegProjection.Of(document, VaultNames)
+            );
+        }
+
+        /// <summary>A transfer, a cari entry or a hand-typed row: its movements on this drawer.</summary>
+        private VaultTransactionDto MovementBlock(int vaultId, TransactionHead head)
+        {
+            var transfer =
+                head.SourceKind == VaultSourceKind.VaultTransfer ? Transfers.GetValueOrDefault(head.NumberedBy) : null;
+
+            return new VaultTransactionDto(
+                Id: head.Id,
+                SourceKind: head.SourceKind,
+                Number: TransactionNumber.For(head.SourceKind, head.NumberedBy, documentNo: null),
+                OccurredAt: head.OccurredAt,
+                IsCancelled: transfer?.WasReturnedToSource ?? false,
+                Kind: null,
+                Profits: null,
+                IsProfitUncomputed: null,
+                Link: LinkFor(vaultId, head, transfer),
+                Legs: MovementLegProjection.Of(Movements[head.Id], VaultNames)
+            );
+        }
+
+        /// <summary>Gives a transaction somewhere to go, when there is somewhere.</summary>
+        /// <remarks>
+        /// <para>A transfer names the drawer at the other end — it has no number a jeweler ever says out
+        /// loud, and "Depo" answers where it went in one word. A cari entry opens the customer's
+        /// statement. A hand-typed row has no document to open, and a count has no screen of its own.</para>
+        ///
+        /// <para>A source whose row has since gone gets nothing: the label is what the link is for, and
+        /// inventing one would send the reader nowhere.</para>
+        /// </remarks>
+        private VaultTransactionLinkDto? LinkFor(int vaultId, TransactionHead head, VaultTransfer? transfer) =>
+            head.SourceKind switch
+            {
+                VaultSourceKind.VaultTransfer
+                    when transfer is not null && VaultNames.TryGetValue(Counterpart(transfer, vaultId), out var name) =>
+                    new(VaultTransactionLinkTarget.VaultTransfer, transfer.Id, name),
+                VaultSourceKind.CurrentAccountEntry when Customers.TryGetValue(head.NumberedBy, out var customer) =>
+                    new(VaultTransactionLinkTarget.CustomerStatement, customer.CustomerId, customer.FullName),
+                _ => null,
+            };
+    }
+}

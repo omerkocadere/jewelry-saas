@@ -58,32 +58,32 @@ internal static class VaultTransferPosting
             _ => (transfer.SourceVaultId, VaultMovementType.Reversal, VaultDirection.In),
         };
 
+        // The transfer's transaction on this end: opened by the leg that first reaches the drawer, and
+        // found again by the one that sends the value back — which therefore reads as part of the
+        // transfer, at the time the transfer left.
+        var transaction = await vaultPosting.EnsureTransactionAsync(
+            vaultId,
+            VaultSourceKind.VaultTransfer,
+            transfer.Id,
+            occurredAt,
+            cancellationToken
+        );
+
         var movementContext = new VaultMovementContext(
             occurredAt,
             actor.UserId,
             // Snapshotted, not joined: the drawer's history has to keep reading correctly after the
             // seller leaves and their user row is soft-deleted.
             actor.FullName,
-            VaultSourceKind.VaultTransfer,
-            transfer.Id,
             Description: transfer.Description
         );
 
-        // The drawer's balances, tracked and in one query, so VaultPosting's Local lookup hits for
-        // every item below. Left out, each distinct valuable on the transfer costs its own round trip
-        // while the transaction holds locks the other leg is waiting on.
-        await context.VaultBalances.Where(b => b.VaultId == vaultId).LoadAsync(cancellationToken);
-        // The tenant's position rows go with them, and for the same reason: VaultPositions.ForAsync
-        // reads Local first, so without this each distinct valuable costs a second seek of its own —
-        // the one table the preloads had been leaving out. One row per valuable per tenant, so the
-        // whole set is a few dozen rows.
-        await context.VaultAssetPositions.LoadAsync(cancellationToken);
-
+        await vaultPosting.LoadBalancesAsync([vaultId], cancellationToken);
 
         foreach (var item in transfer.Items)
         {
             var movement = VaultMovement.Create(
-                vaultId,
+                transaction,
                 item.Asset,
                 item.Quantity,
                 movementType,
@@ -91,7 +91,7 @@ internal static class VaultTransferPosting
                 direction
             );
 
-            var posted = await vaultPosting.ApplyAsync(movement, MovementBasis.Market, cancellationToken);
+            var posted = await vaultPosting.ApplyAsync(movement, cancellationToken);
             if (posted.IsFailure)
                 return posted;
         }

@@ -1,0 +1,54 @@
+@if (lines().length) {
+  <ul class="border-surface rounded-border divide-surface divide-y border">
+    @for (line of lines(); track line.label; let i = $index) {
+      <li class="flex items-center gap-2 py-1 pr-1 pl-3">
+        <span class="min-w-0 flex-1 truncate text-sm">{{ line.label }}</span>
+
+        <!-- A counted line carries its −/+ around the count itself, the same as a POS basket row:
+             one more çeyrek is a tap on the number it changes. -->
+        @if (counted(line)) {
+          <button
+            pButton
+            type="button"
+            iconOnly
+            severity="secondary"
+            [text]="true"
+            size="small"
+            [disabled]="line.quantity <= 1"
+            [attr.aria-label]="t('valuable.stepDown', { name: line.label })"
+            (click)="step.emit({ index: i, delta: -1 })"
+          >
+            <i class="pi pi-minus" aria-hidden="true"></i>
+          </button>
+        }
+        <span class="shrink-0 text-sm font-medium tabular-nums">{{ line.quantityLabel }}</span>
+        @if (counted(line)) {
+          <button
+            pButton
+            type="button"
+            iconOnly
+            severity="secondary"
+            [text]="true"
+            size="small"
+            [attr.aria-label]="t('valuable.stepUp', { name: line.label })"
+            (click)="step.emit({ index: i, delta: 1 })"
+          >
+            <i class="pi pi-plus" aria-hidden="true"></i>
+          </button>
+        }
+
+        <button
+          pButton
+          type="button"
+          iconOnly
+          severity="danger"
+          [text]="true"
+          [attr.aria-label]="t('common.remove') + ' ' + line.label"
+          (click)="remove.emit(i)"
+        >
+          <i class="pi pi-times" aria-hidden="true"></i>
+        </button>
+      </li>
+    }
+  </ul>
+}

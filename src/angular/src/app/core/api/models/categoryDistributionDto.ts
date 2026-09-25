@@ -11,8 +11,8 @@ export interface CategoryDistributionDto {
   categoryName: string;
   productCount: number;
   recentSaleCount: number;
-  pureGoldGrams: number;
-  pureSilverGrams: number;
+  fineCostGoldGrams: number;
+  fineCostSilverGrams: number;
   grossGoldGrams: number;
   grossSilverGrams: number;
 }

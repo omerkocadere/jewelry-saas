@@ -1,0 +1,19 @@
+<app-kind-buttons [options]="buttons()" [active]="open()" (picked)="pick($event)" />
+
+@if (open(); as kind) {
+  <app-valuable-quick-add
+    [kind]="kind"
+    [stock]="remaining()"
+    [added]="added()"
+    [idPrefix]="idPrefix()"
+    (entered)="enter($event)"
+    (holdingChange)="boxHolding.set($event)"
+  />
+}
+
+<app-valuable-line-list [lines]="lines()" (step)="step($event)" (remove)="remove($event)" />
+
+<!-- Why "kaydet" waits: the figure in the box is not on the list until it is added. -->
+@if (holding()) {
+  <p class="text-accent-warn text-sm">{{ t('valuable.palette.pending') }}</p>
+}

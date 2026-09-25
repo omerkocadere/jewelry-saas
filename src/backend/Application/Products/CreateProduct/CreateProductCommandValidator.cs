@@ -1,4 +1,5 @@
 using KuyumSmart.Application.Products.Common;
+using KuyumSmart.Domain.Products;
 
 namespace KuyumSmart.Application.Products.CreateProduct;
 
@@ -12,6 +13,12 @@ public sealed class CreateProductCommandValidator : ProductCommandValidatorBase<
         // Code is optional — auto-generated as {CategoryCode}{sequence:D5} when blank.
         // [FromForm] sends "" for empty text fields, so we guard with IsNullOrWhiteSpace.
         When(x => !string.IsNullOrWhiteSpace(x.Code), () => RuleFor(x => x.Code).ProductCode(localizer));
+
+        // A piece is sold on a fiş, never by typing the state — see ProductErrors.SaleStateNotEditable.
+        RuleFor(x => x.State)
+            .NotEqual(ProductState.Sold)
+            .WithMessage(localizer[ProductErrors.SaleStateNotEditable.Code])
+            .WithName(localizer["PropertyName.State"]);
 
         var imageValidator = new ProductImageFileValidator(options, localizer);
 

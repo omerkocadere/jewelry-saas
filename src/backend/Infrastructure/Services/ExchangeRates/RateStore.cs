@@ -27,9 +27,10 @@ public sealed record StoredRate(ExchangeRate Latest, decimal? Baseline);
 /// reaches.
 /// </para>
 /// <para><b>Unknown symbols cannot take the feed down.</b> The join is driven from our own enums
-/// outwards, so a symbol the writer invented is never selected. Reading one would throw while
-/// materialising the shared snapshot and fail <i>every</i> instrument at once — silver, dollars,
-/// coins — not merely the unknown row.</para>
+/// outwards, so a symbol the writer invented — or one this enum has since dropped, like the coin
+/// quotes the writer may still send — is never selected. Reading one would throw while materialising
+/// the shared snapshot and fail <i>every</i> instrument at once — gold, silver, dollars — not merely the
+/// unknown row.</para>
 /// </remarks>
 public sealed class RateStore(IApplicationDbContext dbContext, TimeProvider timeProvider)
 {
@@ -54,6 +55,15 @@ public sealed class RateStore(IApplicationDbContext dbContext, TimeProvider time
             )
             .AsNoTracking()
             .ToListAsync(cancellationToken);
+
+        // Per gram before anything reads them — the baseline below included, or a kilo-quoted pair would
+        // judge its own newest reading against a history a thousand times larger. Untracked rows fresh
+        // off this query, rescaled exactly once, here; see FeedUnits for why the table holds kilos.
+        foreach (var row in rows)
+        {
+            row.BuyingPrice = FeedUnits.PerGram(row.SourceSymbol, row.BuyingPrice);
+            row.SellingPrice = FeedUnits.PerGram(row.SourceSymbol, row.SellingPrice);
+        }
 
         return rows.GroupBy(r => (r.Provider, r.CurrencyCode))
             .ToDictionary(
@@ -91,6 +101,10 @@ public sealed class RateStore(IApplicationDbContext dbContext, TimeProvider time
     // the entity, so a column missing here throws "The required column 'X' was not present" — which
     // surfaces as every pair reading Unavailable, indistinguishable from a dead feed. Adding a column
     // to the entity means adding it here too.
+    //
+    // And to IX_ExchangeRates_Provider_CurrencyCode_QueryDate's INCLUDE (ExchangeRateConfiguration).
+    // That index must cover this query: one column short and every row costs a key lookup, which is
+    // how this read once cost ~750 ms instead of ~20 ms.
     private static readonly string Sql = $"""
         SELECT r.[Id], r.[Provider], r.[CurrencyCode], r.[BuyingPrice], r.[SellingPrice], r.[RateDate], r.[QueryDate], r.[SourceSymbol]
         FROM (VALUES {ProviderValues}) AS p([Provider])

@@ -1,119 +1,204 @@
-using KuyumSmart.Application.Common.Interfaces.Services;
+using KuyumSmart.Application.Common.Extensions;
+using KuyumSmart.Application.Valuables.Common;
 using KuyumSmart.Application.ValuationSettings.Common;
 using KuyumSmart.Domain.Products;
+using KuyumSmart.Domain.Tenants;
 using KuyumSmart.Domain.Valuables;
 
 namespace KuyumSmart.Application.ValuationSettings.SaveSettings;
 
 /// <summary>
-/// Sets the shop's margin on metal — the milyem it buys and sells scrap at, and how far outside the
-/// market quote it trades each coin.
+/// Sets the shop's own board: what it buys, sells and counts scrap, sarrafiye and bullion at, and what
+/// it says a gram of fine metal costs.
 /// </summary>
 /// <remarks>
-/// <para><b>The whole sheet, not a patch.</b> The screen edits every row at once and these numbers
-/// are read together: a shop that lowered its buying milyem and raised its selling one in the same
-/// sitting must not be able to land half of that, because the half that landed is a spread nobody
-/// chose.</para>
+/// <para><b>A row is all-or-nothing, and the screen sends the sheet whole.</b> These numbers are read
+/// together: a shop that lowered its buying milyem and raised its selling one in the same sitting must
+/// not be able to land half of that, because the half that landed is a spread nobody chose. Every row
+/// arrives complete for that reason. <b>Rows left out are left alone</b> rather than cleared — the
+/// screen never omits one, and reading an omission as "delete this" would make a narrower caller wipe
+/// the shop's board.</para>
 ///
-/// <para>Rows equal to the fallback are deleted rather than stored. A row saying "22K buys at 916‰"
-/// and no row at all price identically — see <see cref="ValuationRates"/> — so keeping it would be a
-/// second way to say the same thing, and the two would drift the day the hallmark table is
-/// corrected.</para>
+/// <para>Rows equal to the fallback are deleted rather than stored. A row saying "22K buys, sells and
+/// counts at 916‰" — scrap or bar — and no row at all price identically — see <see cref="ValuationRates"/> — so keeping
+/// it would be a second way to say the same thing, and the two would drift the day the hallmark table
+/// is corrected. A has fiyatı follows the same rule from the other direction: <c>null</c> means "follow
+/// the feed", which is what no row means.</para>
+///
+/// <para><b>Sarrafiye is the exception: every coin row sent is stored</b>, even one that equals the
+/// catalog figure. A hallmark is a physical constant, while a coin's catalog has is a market convention
+/// the startup seeder exists to correct and push out to every database. A shop that typed 1,605 has
+/// said 1,605 — dropping the row because it matches today's convention would let the next correction
+/// silently restate what the owner chose.</para>
+///
+/// <para><b>Scrap and bullion are two tables saved by one routine.</b> The rows share
+/// <see cref="IFinenessRate"/>, so "what happens when a shop types the hallmark" has one answer.</para>
+///
+/// <para><b>This shop's rows, said out loud.</b> The global tenant filter reads
+/// <c>CurrentTenantId == null || TenantId == CurrentTenantId</c>, so a request belonging to no shop is
+/// a bypass that loads <i>every</i> shop's sheet — keyed by hallmark, a duplicate-key throw the moment
+/// two shops have configured the same one. <see cref="TenantRateSheet"/> states the rule in full for
+/// the read side and is the documented exception to "never hand-write <c>WHERE TenantId = X</c>"; it
+/// reads with no tracking, so the sheet a command edits is loaded here with the same predicate rather
+/// than through it. A request with no shop is refused outright: there is no sheet to edit, and the
+/// TenantAdmin policy on the route is not where that belongs.</para>
 /// </remarks>
 public sealed record SaveValuationSettingsCommand(
-    IReadOnlyList<ScrapRateDto> ScrapRates,
-    IReadOnlyList<CoinMarginDto> CoinMargins
+    IReadOnlyList<FinenessRateDto> ScrapRates,
+    IReadOnlyList<CoinRateDto> CoinRates,
+    IReadOnlyList<FinenessRateDto> BarRates,
+    IReadOnlyList<FineRateInput> FineRates
 ) : ICommand, ITenantScoped;
 
-internal sealed class SaveValuationSettingsCommandHandler(IApplicationDbContext context, IGoldCoinCatalog coinCatalog)
+internal sealed class SaveValuationSettingsCommandHandler(
+    IApplicationDbContext context,
+    ICurrentUser currentUser,
+    TimeProvider timeProvider
+)
     : ICommandHandler<SaveValuationSettingsCommand>
 {
     public async Task<Result> Handle(SaveValuationSettingsCommand request, CancellationToken cancellationToken)
     {
-        var known = await coinCatalog.EnsureKnownAsync(request.CoinMargins.Select(m => m.GoldCoinId), cancellationToken);
-        if (known.IsFailure)
-            return known;
+        if (currentUser.TenantId is not { } tenantId)
+            return Result.Failure(TenantErrors.MissingContext);
 
-        await SyncScrapRatesAsync(request.ScrapRates, cancellationToken);
-        await SyncCoinMarginsAsync(request.CoinMargins, cancellationToken);
+        await ApplyFinenessRatesAsync(context.TenantScrapRates, request.ScrapRates, tenantId, cancellationToken);
+        await ApplyCoinsAsync(request.CoinRates, tenantId, cancellationToken);
+        await ApplyFinenessRatesAsync(context.TenantBarRates, request.BarRates, tenantId, cancellationToken);
+        await ApplyFineRatesAsync(request.FineRates, tenantId, cancellationToken);
 
         await context.SaveChangesAsync(cancellationToken);
 
         return Result.Success();
     }
 
-    private async Task SyncScrapRatesAsync(IReadOnlyList<ScrapRateDto> incoming, CancellationToken cancellationToken)
+    /// <summary>Saves one hallmark sheet — scrap or bullion — row by row.</summary>
+    /// <remarks>
+    /// A row at the hallmark on all three figures is the fallback itself, so it is removed rather than
+    /// stored (see the class remarks); anything else is written over the shop's row or added as one.
+    /// </remarks>
+    private static async Task ApplyFinenessRatesAsync<TRow>(
+        DbSet<TRow> rows,
+        IReadOnlyList<FinenessRateDto> rates,
+        int tenantId,
+        CancellationToken cancellationToken
+    )
+        where TRow : class, ITenantEntity, IFinenessRate, new()
     {
-        var existing = await context.TenantScrapRates.ToDictionaryAsync(r => r.Purity, cancellationToken);
+        var existing = await rows.Where(rate => rate.TenantId == tenantId)
+            .ToDictionaryAsync(r => r.Purity, cancellationToken);
 
-        foreach (var dto in incoming)
+        foreach (var dto in rates)
         {
             var hallmark = dto.Purity.GetFineness();
-            var isDefault = dto.BuyFineness == hallmark && dto.SellFineness == hallmark;
+            var isDefault =
+                dto.BuyFineness == hallmark && dto.SellFineness == hallmark && dto.PureFineness == hallmark;
 
             if (existing.TryGetValue(dto.Purity, out var row))
             {
                 if (isDefault)
                 {
-                    context.TenantScrapRates.Remove(row);
+                    rows.Remove(row);
                     continue;
                 }
+            }
+            else
+            {
+                if (isDefault)
+                    continue;
 
-                row.BuyFineness = dto.BuyFineness;
-                row.SellFineness = dto.SellFineness;
+                row = new TRow { Purity = dto.Purity };
+                rows.Add(row);
+            }
+
+            row.BuyFineness = dto.BuyFineness;
+            row.SellFineness = dto.SellFineness;
+            row.PureFineness = dto.PureFineness;
+        }
+    }
+
+    private async Task ApplyCoinsAsync(
+        IReadOnlyList<CoinRateDto> rates,
+        int tenantId,
+        CancellationToken cancellationToken
+    )
+    {
+        var existing = await context
+            .TenantCoinRates.Where(rate => rate.TenantId == tenantId)
+            .ToDictionaryAsync(r => r.GoldCoinId, cancellationToken);
+
+        foreach (var dto in rates)
+        {
+            if (existing.TryGetValue(dto.GoldCoinId, out var row))
+            {
+                row.PureGoldGrams = dto.PureGoldGrams;
+                row.BuyPureGoldGrams = dto.BuyPureGoldGrams;
+                row.SellPureGoldGrams = dto.SellPureGoldGrams;
                 continue;
             }
 
-            if (isDefault)
-                continue;
-
-            context.TenantScrapRates.Add(
-                new TenantScrapRate
+            context.TenantCoinRates.Add(
+                new TenantCoinRate
                 {
-                    Purity = dto.Purity,
-                    BuyFineness = dto.BuyFineness,
-                    SellFineness = dto.SellFineness,
+                    GoldCoinId = dto.GoldCoinId,
+                    PureGoldGrams = dto.PureGoldGrams,
+                    BuyPureGoldGrams = dto.BuyPureGoldGrams,
+                    SellPureGoldGrams = dto.SellPureGoldGrams,
                 }
             );
         }
     }
 
+    /// <summary>
+    /// Sets or clears the shop's own has fiyatı per pair.
+    /// </summary>
     /// <remarks>
-    /// A zero-margin row is deleted rather than stored, the same rule the scrap rates follow: no row
-    /// and a row of zeroes price identically, and two ways to say one thing drift apart eventually.
-    /// <c>IsQuoted</c> is ignored on the way in — it is the server's answer about the catalog, not
-    /// something a client gets to assert.
+    /// <b>No fallback to compare against, so the empty case is <c>null</c> rather than a figure.</b> A
+    /// milyem has a hallmark to mean "the shop set nothing"; a price has nothing of the kind — the market
+    /// moves, and any stored figure would be the shop claiming it. So a cleared pair is an absent row,
+    /// and an absent row reads the feed.
     /// </remarks>
-    private async Task SyncCoinMarginsAsync(IReadOnlyList<CoinMarginDto> incoming, CancellationToken cancellationToken)
+    private async Task ApplyFineRatesAsync(
+        IReadOnlyList<FineRateInput> rates,
+        int tenantId,
+        CancellationToken cancellationToken
+    )
     {
-        var existing = await context.TenantCoinMargins.ToDictionaryAsync(m => m.GoldCoinId, cancellationToken);
+        var today = timeProvider.GetShopToday();
 
-        foreach (var dto in incoming)
+        var existing = await context
+            .TenantFineRates.Where(rate => rate.TenantId == tenantId)
+            .ToDictionaryAsync(r => (r.Metal, r.Currency), cancellationToken);
+
+        foreach (var dto in rates)
         {
-            var isDefault = dto.BuyMarginPercent == 0m && dto.SellMarginPercent == 0m;
+            var cleared = dto.GramPrice is not > 0m;
 
-            if (existing.TryGetValue(dto.GoldCoinId, out var row))
+            if (existing.TryGetValue((dto.Metal, dto.Currency), out var row))
             {
-                if (isDefault)
+                if (cleared)
                 {
-                    context.TenantCoinMargins.Remove(row);
+                    context.TenantFineRates.Remove(row);
                     continue;
                 }
 
-                row.BuyMarginPercent = dto.BuyMarginPercent;
-                row.SellMarginPercent = dto.SellMarginPercent;
+                row.GramPrice = dto.GramPrice!.Value;
+                // Always stamped, value changed or not: re-entering yesterday's number this morning is
+                // still today's figure, and without this it would stay yesterday's and count for nothing.
+                row.Day = today;
                 continue;
             }
 
-            if (isDefault)
+            if (cleared)
                 continue;
 
-            context.TenantCoinMargins.Add(
-                new TenantCoinMargin
+            context.TenantFineRates.Add(
+                new TenantFineRate
                 {
-                    GoldCoinId = dto.GoldCoinId,
-                    BuyMarginPercent = dto.BuyMarginPercent,
-                    SellMarginPercent = dto.SellMarginPercent,
+                    Metal = dto.Metal,
+                    Currency = dto.Currency,
+                    GramPrice = dto.GramPrice!.Value,
+                    Day = today,
                 }
             );
         }

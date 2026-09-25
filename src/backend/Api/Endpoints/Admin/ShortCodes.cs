@@ -11,28 +11,22 @@ public class ShortCodes : IEndpointGroup
 {
     public static void Map(RouteGroupBuilder groupBuilder)
     {
-        groupBuilder
-            .MapPost(EncodeHandler, "encode")
-            .WithName("EncodeShortCode")
-            .WithSummary("Encode TenantId + ProductId into ShortCode (SuperAdmin only)")
-            .Produces<string>(200)
-            .RequireAuthorization(policy => policy.RequireRole(Roles.SuperAdmin));
+        groupBuilder.RequireAuthorization(SecurityExtensions.SuperAdminPolicy);
 
-        groupBuilder
-            .MapPost(DecodeHandler, "decode")
-            .WithName("DecodeShortCode")
-            .WithSummary("Decode ShortCode into TenantId + ProductId (SuperAdmin only)")
-            .Produces<DecodedShortCodeDto>(200)
-            .RequireAuthorization(policy => policy.RequireRole(Roles.SuperAdmin));
+        groupBuilder.MapPost(EncodeShortCode, "encode").Produces<string>(200);
+
+        groupBuilder.MapPost(DecodeShortCode, "decode").Produces<DecodedShortCodeDto>(200);
     }
 
-    static async Task<IResult> EncodeHandler(EncodeShortCodeCommand request, IMediator mediator)
+    /// <summary>Encode TenantId + ProductId into ShortCode (SuperAdmin only)</summary>
+    internal static async Task<IResult> EncodeShortCode(EncodeShortCodeCommand request, IMediator mediator)
     {
         var result = await mediator.Send(request);
         return result.Match(Results.Ok, CustomResults.Problem);
     }
 
-    static async Task<IResult> DecodeHandler(DecodeShortCodeCommand request, IMediator mediator)
+    /// <summary>Decode ShortCode into TenantId + ProductId (SuperAdmin only)</summary>
+    internal static async Task<IResult> DecodeShortCode(DecodeShortCodeCommand request, IMediator mediator)
     {
         var result = await mediator.Send(request);
         return result.Match(Results.Ok, CustomResults.Problem);

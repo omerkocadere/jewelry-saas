@@ -1,4 +1,5 @@
 using KuyumSmart.Application.Common.UserNames;
+using KuyumSmart.Application.Valuables.Common;
 using KuyumSmart.Application.Vaults.Common;
 using KuyumSmart.Domain.Products;
 using KuyumSmart.Domain.Valuables;
@@ -42,22 +43,24 @@ internal sealed record VaultTransferRow(
 /// Turns projected transfer rows into what the list and the detail screen show.
 /// </summary>
 /// <remarks>
-/// One copy for both, so the two cannot disagree about a transfer's fine-gram total — a jeweler taps
-/// from the list straight into the detail and reads the same figure twice.
+/// One copy for both, so the two cannot disagree about a transfer's has total — a jeweler taps from the
+/// list straight into the detail and reads the same figure twice. The has comes off the
+/// <see cref="Valuer"/>'s board, the one the Kasa card is valued from, so the drawer and the transfer
+/// that emptied it cannot disagree either.
 /// </remarks>
 internal static class VaultTransferMapper
 {
     public static async Task<Dictionary<int, VaultTransferDto>> MapAsync(
         IReadOnlyCollection<VaultTransferRow> rows,
         IApplicationDbContext context,
-        IGoldCoinCatalog coinCatalog,
+        Valuer valuer,
         CancellationToken cancellationToken
     )
     {
         if (rows.Count == 0)
             return [];
 
-        var coins = await coinCatalog.AllAsync(cancellationToken);
+        var board = await valuer.BoardAsync(cancellationToken);
 
         // Names are resolved separately, with the soft-delete filter lifted: a transfer started by
         // someone who has since left must still say who started it.
@@ -66,26 +69,13 @@ internal static class VaultTransferMapper
             cancellationToken
         );
 
-        return rows.ToDictionary(r => r.Id, r => Map(r, coins, names));
+        return rows.ToDictionary(r => r.Id, r => Map(r, board, names));
     }
 
-    private static VaultTransferDto Map(
-        VaultTransferRow row,
-        IReadOnlyDictionary<int, GoldCoin> coins,
-        UserNameLookup names
-    )
+    public static VaultTransferDto Map(VaultTransferRow row, ValuationBoard board, UserNameLookup names)
     {
-        var items = row
-            .Items.Select(i =>
-            {
-                var asset = ValuableRef.From(i.Kind, i.Currency, i.Purity, i.GoldCoinId);
-
-                return new VaultTransferItemDto(
-                    ValuableRefDto.From(asset),
-                    i.Quantity,
-                    PureMetal.GoldOf(asset, i.Quantity, coins)
-                );
-            })
+        var lines = row
+            .Items.Select(i => (Asset: ValuableRef.From(i.Kind, i.Currency, i.Purity, i.GoldCoinId), i.Quantity))
             .ToList();
 
         return new VaultTransferDto(
@@ -104,9 +94,13 @@ internal static class VaultTransferMapper
             row.ReviewedByUserId is null ? null : names.Get(row.ReviewedByUserId),
             row.ReviewedAt,
             row.ReviewNote,
-            items.Count,
-            items.Sum(i => i.PureGoldGrams),
-            items
+            lines.Count,
+            // A metal line needs no rate, so it always has a value — save a coin the board does not
+            // carry, which the write path refused when the transfer was made. Such a line counts
+            // nothing, as it does on the Kasa's stock screen, rather than turning a stale catalog into a
+            // 500 on a list the seller can do nothing about.
+            VaultHoldings.Of(lines, board).FineGoldGrams,
+            [.. lines.Select(l => new VaultTransferItemDto(ValuableRefDto.From(l.Asset), l.Quantity))]
         );
     }
 }

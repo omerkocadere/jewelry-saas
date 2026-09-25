@@ -26,4 +26,10 @@
     <PackageReference Include="Sqids" Version="3.2.1" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- Satisin has muhru ProductCost'tan okunuyor, T-SQL'de ya da burada yeniden yazilmiyor:
+         ayar katsayilari ve yuvarlama tek yerde kalsin. Domain'in bagimliliklari hafif. -->
+    <ProjectReference Include="..\..\..\src\backend\Domain\Domain.csproj" />
+  </ItemGroup>
+
 </Project>

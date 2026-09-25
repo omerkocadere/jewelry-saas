@@ -24,19 +24,36 @@ namespace KuyumSmart.Application.CurrentAccounts.PostEntry;
 /// the morning needs it dated yesterday, or the ageing is wrong by a day for the rest of its life.
 /// </param>
 /// <param name="VaultId">
-/// The drawer the money physically passed through. <b>Naming one moves it</b>: a collection writes a
-/// deposit into that drawer and a payment writes a withdrawal, in the same transaction as the ledger
-/// entry.
+/// Where the money went: a drawer the seller works, or one of the shop's bank accounts. <b>Naming one
+/// moves it</b> — a collection writes a deposit and a payment a withdrawal, in the same transaction as
+/// the ledger entry.
 ///
-/// <para>Left null the money did not go through a till — a bank transfer against a debt is real money
-/// that is at the bank, exactly as a card tender on a fiş writes no drawer movement. Two of the four
-/// hand-posted types refuse a drawer outright; see <see cref="CurrentAccountErrors.VaultNotForMetalUnit"/>
-/// and <see cref="CurrentAccountErrors.VaultNotForCorrection"/>.</para>
+/// <para><b>Required whenever money changed hands</b> — a collection or a payment in a currency. It
+/// used to be optional, on the reasoning that a havale is at the bank rather than in a till; what that
+/// actually produced was ₺100.000 settling a customer's debt and landing nowhere, and a drawer count
+/// ₺100.000 over with nothing on any screen to say why. A havale now names the account it landed in,
+/// and the counter starts on the store's own kasa, so the rule costs a seller nothing.</para>
+///
+/// <para>The other two hand-posted types refuse one outright — see
+/// <see cref="CurrentAccountErrors.VaultNotForMetalUnit"/> and
+/// <see cref="CurrentAccountErrors.VaultNotForCorrection"/>.</para>
 /// </param>
 /// <remarks>
-/// One command rather than a <c>RecordCollection</c> and a <c>RecordPayment</c> that would differ by
-/// a single enum value: this is the ledger's own factory signature, and two handlers around it would
-/// be two places for the sign convention to be got wrong. The counter still shows two buttons.
+/// <para><b>Who posts what.</b> A collection and a payment in money are open to every tenant role: the
+/// seller at the counter is the one the customer hands the money to, and a flow that person cannot
+/// finish is a broken flow. Everything that changes a debt with no money moving stays with the owner
+/// and the stock officer — an opening balance and a correction
+/// (<see cref="CurrentAccountErrors.CorrectionIsSupervised"/>), and any entry in fine grams, which no
+/// drawer can take (<see cref="CurrentAccountErrors.MetalEntryIsSupervised"/>).</para>
+///
+/// <para>One command rather than a <c>RecordCollection</c> and a <c>RecordPayment</c> that would differ
+/// by a single enum value: this is the ledger's own factory signature, and two handlers around it
+/// would be two places for the sign convention to be got wrong. The counter still shows two
+/// buttons.</para>
+///
+/// <para><b>No rate.</b> A collection settles a debt; it is not a trade, and it earns the shop
+/// nothing. What the money is worth in has is the Kasa screen's to say at today's rate, not a figure
+/// this entry has to seal.</para>
 /// </remarks>
 public sealed record PostCurrentAccountEntryCommand(
     int CustomerId,
@@ -46,32 +63,13 @@ public sealed record PostCurrentAccountEntryCommand(
     LedgerDirection? Direction,
     DateTimeOffset? OccurredAt,
     int? VaultId,
-    string? Description,
-    /// <summary>
-    /// The has gram rate the counter typed, for a write happening while the feed cannot answer.
-    /// Ignored entirely whenever the feed can.
-    /// </summary>
-    /// <remarks>
-    /// <para>One figure rather than the fiş's list: these two operations each move exactly one
-    /// currency, so there is nothing to disambiguate.</para>
-    ///
-    /// <para><b>Entered, and the name says so.</b> The screen sends this only when it has shown
-    /// somebody a field and somebody has filled it in; the feed's own figure never reaches the
-    /// wire.</para>
-    /// </remarks>
-    decimal? EnteredPureGoldRate = null
-) : ICommand<int>, ITenantScoped, ICacheInvalidating
-{
-    // Writes vault movements, so the position replay behind them is now stale. It is the first
-    // cached figure a drawer movement can invalidate — every other drawer figure is read live.
-    IReadOnlyCollection<string> ICacheInvalidating.InvalidationTags => [CacheTags.VaultPosition];
-}
+    string? Description
+) : ICommand<int>, ITenantScoped;
 
 internal sealed class PostCurrentAccountEntryCommandHandler(
     IApplicationDbContext context,
     ICurrentUser currentUser,
     VaultPosting vaultPosting,
-    PureGoldRates rates,
     TimeProvider timeProvider
 ) : ICommandHandler<PostCurrentAccountEntryCommand, int>
 {
@@ -82,6 +80,15 @@ internal sealed class PostCurrentAccountEntryCommandHandler(
     {
         if (!request.EntryType.IsPostableByHand())
             return Result.Failure<int>(CurrentAccountErrors.EntryTypeNotPostable(request.EntryType));
+
+        // The endpoint admits the counter, because taking and paying money against a debt is the
+        // counter's job. The two types that move a balance with no money changing hands are not.
+        if (request.EntryType.NaturalSign() is null && !currentUser.CanManageStore)
+            return Result.Failure<int>(CurrentAccountErrors.CorrectionIsSupervised);
+
+        // Nor the has gram kind of either: it names no drawer, so it moves a balance and nothing else.
+        if (request.Unit.IsMetal() && !currentUser.CanManageStore)
+            return Result.Failure<int>(CurrentAccountErrors.MetalEntryIsSupervised);
 
         if (request.VaultId is { } vaultId)
         {
@@ -94,9 +101,11 @@ internal sealed class PostCurrentAccountEntryCommandHandler(
             if (request.EntryType.NaturalSign() is null)
                 return Result.Failure<int>(CurrentAccountErrors.VaultNotForCorrection);
 
-            var access = await VaultAccess.FindWritableAsync(context, currentUser, vaultId, cancellationToken);
-            if (access.IsFailure)
-                return Result.Failure<int>(access.Error);
+            // A drawer by the seller's own right to it; a bank account by being named, the way a card
+            // tender names one — see VaultAccess.FindSettlementTargetAsync.
+            var target = await VaultAccess.FindSettlementTargetAsync(context, currentUser, vaultId, cancellationToken);
+            if (target.IsFailure)
+                return Result.Failure<int>(target.Error);
         }
 
         if (!await context.Customers.AnyAsync(c => c.Id == request.CustomerId, cancellationToken))
@@ -151,8 +160,8 @@ internal sealed class PostCurrentAccountEntryCommandHandler(
 
         await LedgerPosting.ApplyAsync(context, entry, cancellationToken);
 
-        // Saved before the drawer movement so the entry has an id: the movement points back at it, and
-        // one whose SourceId is zero is a till line nothing can ever reconcile to a customer.
+        // Saved before the drawer movement so the entry has an id: the movement's transaction points
+        // back at it, and one naming source 0 is a till line nothing can ever reconcile to a customer.
         try
         {
             await context.SaveChangesAsync(cancellationToken);
@@ -173,17 +182,19 @@ internal sealed class PostCurrentAccountEntryCommandHandler(
     }
 
     /// <summary>
-    /// Moves the till by what the customer handed over, or by what the shop paid out.
+    /// Moves the till — or the account — by what the customer handed over, or by what the shop paid out.
     /// </summary>
     /// <remarks>
     /// <para>A collection is money arriving outside any document, which is what
-    /// <see cref="VaultMovementType.Deposit"/> means; a payment is the same fact reversed. The drawer's
-    /// history tells the two apart from a deposit somebody merely typed in by
-    /// <see cref="VaultSourceKind.CurrentAccountEntry"/> and the entry id beside it.</para>
+    /// <see cref="VaultMovementType.Deposit"/> means; a payment is the same fact reversed. The vault's
+    /// history tells the two apart from a deposit somebody merely typed in by its transaction —
+    /// <see cref="VaultSourceKind.CurrentAccountEntry"/> and the entry id.</para>
     ///
     /// <para>A payment can fail with <see cref="VaultErrors.InsufficientQuantity"/> — the shop owes the
-    /// customer and the till has not got it. That is an ordinary counter condition and a 409, and the
-    /// whole transaction rolls back rather than leaving the ledger paid and the drawer untouched.</para>
+    /// customer and the till has not got it — and a bank account refuses money in a currency other than
+    /// its own (<see cref="VaultErrors.BankHoldsOnlyItsOwnMoney"/>). Both are ordinary counter
+    /// conditions and 409s, and the whole transaction rolls back rather than leaving the ledger settled
+    /// and the vault untouched.</para>
     /// </remarks>
     private async Task<Result> PostToDrawerAsync(
         PostCurrentAccountEntryCommand request,
@@ -194,32 +205,25 @@ internal sealed class PostCurrentAccountEntryCommandHandler(
         CancellationToken cancellationToken
     )
     {
-        var movement = VaultMovement.Create(
+        var transaction = await vaultPosting.EnsureTransactionAsync(
             vaultId,
+            VaultSourceKind.CurrentAccountEntry,
+            entry.Id,
+            occurredAt,
+            cancellationToken
+        );
+
+        var movement = VaultMovement.Create(
+            transaction,
             ValuableRef.From(ValuableKind.Cash, request.Unit, null, null),
             request.Amount,
             request.EntryType == CurrentAccountEntryType.Collection
                 ? VaultMovementType.Deposit
                 : VaultMovementType.Withdrawal,
-            new VaultMovementContext(
-                occurredAt,
-                currentUser.UserId,
-                currentUser.FullName,
-                VaultSourceKind.CurrentAccountEntry,
-                entry.Id,
-                Description: description
-            )
+            new VaultMovementContext(occurredAt, currentUser.UserId, currentUser.FullName, description)
         );
 
-        // Before anything reaches the drawer: VaultPosting resolves through this same scoped
-        // instance, so a rate declared here reaches the movement it writes. Declared after, it
-        // would silently do nothing. This movement is always cash in request.Unit, so that is the
-        // one currency there is to declare against; ToDisplayCurrency is null for sterling, and a
-        // rate typed for a currency the pricing engine cannot value has nothing to attach to.
-        if (request.EnteredPureGoldRate is { } entered && request.Unit.ToDisplayCurrency() is { } currency)
-            rates.Declare(currency, entered);
-
-        var posted = await vaultPosting.ApplyAsync(movement, MovementBasis.Market, cancellationToken);
+        var posted = await vaultPosting.ApplyAsync(movement, cancellationToken);
         if (posted.IsFailure)
             return posted;
 

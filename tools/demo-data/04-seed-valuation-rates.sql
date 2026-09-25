@@ -5,9 +5,9 @@
    fiyatliyor: alis ile satis ayni rakam, marj sifir. Kod dogru, girilmemis olan
    veri.
 
-   SARRAFIYE BURADA YOK, OLMASI DA GEREKMIYOR. Sarrafiyenin fiyati Harem'den
-   ExchangeRates'e geliyor (03 numarali script) ve kuyumcunun marji sifir
-   varsayilanla calisiyor: hicbir sey girilmezse ekranda tam piyasa fiyati cikar.
+   SARRAFIYE BURADA YOK, OLMASI DA GEREKMIYOR. Sarrafiye artik kendi has
+   carpanlarindan fiyatlaniyor (TenantCoinRates) ve satir yoksa katalogdaki
+   piyasa carpanindan islem gorur: ceyrek 1,605 has, alis da satis da ayni.
    Yani sarrafiye tarafinin demo verisine ihtiyaci yok.
 
    RAKAMLAR YER TUTUCU - piyasa verisi DEGIL.
@@ -20,6 +20,12 @@
 
    SATIS MILYEMI NOMINALE ESIT birakildi. Hurdayi hurda olarak satarken ayarindan
    satmak olagan olan; iscilik barkodlu urunun kendi fiyatlamasinda.
+
+   UC MILYEM, HER SATIRDA ACIKCA: alis, satis, has. Has milyemi kasanin ve
+   fisin hurdayi kac has saydigi; fisin kari giren ile cikanin has farki, yani
+   kari olcen rakam bu. Burada ALIS MILYEMINE ESIT yazilir: alinan hurda tam
+   odendigi kadar has yazar, kar sifir, kimsenin girmedigi bir rakam kar
+   gorunmez. Kuyumcu kendi has milyemini ekrandan yukseltince fark oradan dogar.
 
    NOMINALE ESIT SATIR YAZILMAZ - ama buradaki satirlarin ALIS tarafi farkli
    oldugu icin hepsi anlamli. (Uygulamanin kaydetme yolu iki tarafi da nominale
@@ -52,38 +58,39 @@ BEGIN
 END;
 
 /* -----------------------------------------------------------------------------
-   Purity kolonu Karat enum'unun sayisal degeri (8..24 altin, 800..999 gumus) -
-   Karat.cs ile ayni. Dusuk ayarda iskonto daha genis: rafinasyon kaybi ve
-   karisim riski orada buyuk.
+   Purity kolonu Karat enum'unun sayisal degeri - Karat.cs ile ayni. YALNIZCA
+   ALTIN AYARLARI: hurda sadece altin, kaydetme yolu gumus ayarini reddediyor ve
+   migration eski gumus satirlarini sildi. Dusuk ayarda iskonto daha genis:
+   rafinasyon kaybi ve karisim riski orada buyuk.
    -------------------------------------------------------------------------- */
 DECLARE @Scrap TABLE (
     Purity       int NOT NULL PRIMARY KEY,
     BuyFineness  decimal(6, 4) NOT NULL,
     SellFineness decimal(6, 4) NOT NULL,
+    PureFineness decimal(6, 4) NOT NULL,
     Label        nvarchar(20) NOT NULL
 );
 
-INSERT INTO @Scrap (Purity, BuyFineness, SellFineness, Label)
+/* PureFineness kolonunun tabloda DEFAULT 0 kisiti var: INSERT'te yazilmazsa
+   sifir gider ve hurda hicbir has yazmaz. Bu yuzden her satirda ACIKCA. */
+
+INSERT INTO @Scrap (Purity, BuyFineness, SellFineness, PureFineness, Label)
 VALUES
-    (  8, 0.3000, 0.3330, N'8K'),
-    ( 10, 0.3800, 0.4170, N'10K'),
-    ( 14, 0.5450, 0.5850, N'14K'),
-    ( 18, 0.7150, 0.7500, N'18K'),
-    ( 21, 0.8450, 0.8750, N'21K'),
-    ( 22, 0.8900, 0.9160, N'22K'),
-    ( 24, 0.9850, 0.9990, N'24K'),
-    (800, 0.7400, 0.8000, N'800 gumus'),
-    (835, 0.7750, 0.8350, N'835 gumus'),
-    (925, 0.8600, 0.9250, N'925 gumus'),
-    (999, 0.9400, 0.9990, N'999 gumus');
+    ( 8, 0.3000, 0.3330, 0.3000, N'8K'),
+    (10, 0.3800, 0.4170, 0.3800, N'10K'),
+    (14, 0.5450, 0.5850, 0.5450, N'14K'),
+    (18, 0.7150, 0.7500, 0.7150, N'18K'),
+    (21, 0.8450, 0.8750, 0.8450, N'21K'),
+    (22, 0.8900, 0.9160, 0.8900, N'22K'),
+    (24, 0.9850, 0.9990, 0.9850, N'24K');
 
 BEGIN TRY
     BEGIN TRANSACTION;
 
     DELETE FROM TenantScrapRates WHERE TenantId = @TenantId;
 
-    INSERT INTO TenantScrapRates (TenantId, Purity, BuyFineness, SellFineness, Created, CreatedBy)
-    SELECT @TenantId, s.Purity, s.BuyFineness, s.SellFineness, @Now, NULL
+    INSERT INTO TenantScrapRates (TenantId, Purity, BuyFineness, SellFineness, PureFineness, Created, CreatedBy)
+    SELECT @TenantId, s.Purity, s.BuyFineness, s.SellFineness, s.PureFineness, @Now, NULL
     FROM @Scrap AS s;
 
     /* --- Degismezler --------------------------------------------------------
@@ -93,28 +100,30 @@ BEGIN TRY
     IF @Written <> (SELECT COUNT(*) FROM @Scrap)
         RAISERROR (N'Hurda milyemi satir sayisi tutmadi (%d).', 16, 1, @Written);
 
+    IF EXISTS (SELECT 1 FROM @Scrap WHERE Purity NOT IN (8, 10, 14, 18, 21, 22, 24))
+        RAISERROR (N'Altin olmayan bir ayar var - hurda yalnizca altin.', 16, 1);
+
     IF EXISTS (SELECT 1 FROM @Scrap WHERE BuyFineness >= SellFineness)
         RAISERROR (N'Bir ayarda alis milyemi satis milyemine esit veya ondan buyuk - marj ters.', 16, 1);
+
+    /* Has milyemi alistan dusukse alinan hurda odendiginden az has yazar: her
+       alis zararla baslar. Demo verisinde bu bir yazim hatasidir. */
+    IF EXISTS (SELECT 1 FROM @Scrap WHERE PureFineness < BuyFineness OR PureFineness <= 0)
+        RAISERROR (N'Bir ayarda has milyemi bos ya da alis milyeminin altinda.', 16, 1);
 
     /* Dusuk ayar daha ucuza alinmali. Siralama bozuksa bir satir yanlis
        yazilmistir ve fiyat listesi gozle bakinca dogru gorunur. */
     IF EXISTS (
         SELECT 1 FROM @Scrap a JOIN @Scrap b ON b.Purity > a.Purity
-        WHERE a.Purity <= 24 AND b.Purity <= 24 AND a.BuyFineness >= b.BuyFineness
+        WHERE a.BuyFineness >= b.BuyFineness
     )
-        RAISERROR (N'Altin hurda alis milyemleri ayara gore artan sirada degil.', 16, 1);
-
-    IF EXISTS (
-        SELECT 1 FROM @Scrap a JOIN @Scrap b ON b.Purity > a.Purity
-        WHERE a.Purity > 24 AND a.BuyFineness >= b.BuyFineness
-    )
-        RAISERROR (N'Gumus hurda alis milyemleri ayara gore artan sirada degil.', 16, 1);
+        RAISERROR (N'Hurda alis milyemleri ayara gore artan sirada degil.', 16, 1);
 
     COMMIT TRANSACTION;
 
     /* --- Ne oldu ------------------------------------------------------------
        100 gram uzerinden canli kurla: milyem farkinin ne demek oldugu tek
-       bakista. Gumus altin kuruyla fiyatlanmaz, o yuzden listede yok. */
+       bakista. */
     DECLARE @Gram decimal(18, 3) = (
         SELECT TOP 1 BuyingPrice FROM ExchangeRates
         WHERE CurrencyCode = 'HAS_ALTIN' ORDER BY QueryDate DESC, Id DESC
@@ -130,9 +139,9 @@ BEGIN TRY
             s.Label                                                                  AS [Hurda 100 gr],
             CAST(CAST(100 * s.BuyFineness  * @Gram AS decimal(18, 2)) AS varchar(20)) AS [Alis],
             CAST(CAST(100 * s.SellFineness * @Gram AS decimal(18, 2)) AS varchar(20)) AS [Satis],
-            CAST(CAST(100 * (s.SellFineness - s.BuyFineness) * @Gram AS decimal(18, 2)) AS varchar(20)) AS [Marj]
+            CAST(CAST(100 * (s.SellFineness - s.BuyFineness) * @Gram AS decimal(18, 2)) AS varchar(20)) AS [Marj],
+            CAST(CAST(100 * s.PureFineness AS decimal(18, 2)) AS varchar(20))                        AS [Has gr]
         FROM @Scrap AS s
-        WHERE s.Purity <= 24
         ORDER BY s.Purity;
     END;
 END TRY

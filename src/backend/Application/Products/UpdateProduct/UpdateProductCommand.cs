@@ -65,12 +65,6 @@ public sealed record UpdateProductCommand : ICommand, ITenantScoped, ICacheInval
     public int StoreId { get; init; }
     public ProductState State { get; init; }
 
-    /// <summary>Sale price. Required when <see cref="State"/> is <c>Sold</c>.</summary>
-    public decimal? SoldPrice { get; init; }
-
-    /// <summary>Currency of the sale price. Required when <see cref="State"/> is <c>Sold</c>.</summary>
-    public DisplayCurrency? SoldCurrencyCode { get; init; }
-
     public bool IsPublic { get; init; }
 
     /// <summary>
@@ -113,8 +107,7 @@ public sealed record UpdateProductCommand : ICommand, ITenantScoped, ICacheInval
     /// </summary>
     public bool RegenerateCode { get; init; }
 
-    IReadOnlyCollection<string> ICacheInvalidating.InvalidationTags =>
-        [CacheTags.TenantReport, CacheTags.SalesReport];
+    IReadOnlyCollection<string> ICacheInvalidating.InvalidationTags => [CacheTags.TenantReport, CacheTags.SalesReport];
 }
 
 internal sealed class UpdateProductCommandHandler(
@@ -147,6 +140,24 @@ internal sealed class UpdateProductCommandHandler(
         var storeExists = await context.Stores.AnyAsync(s => s.Id == request.StoreId, cancellationToken);
         if (!storeExists)
             return Result.Failure(ProductErrors.UpdateStoreNotFound);
+
+        // The form edits the card, never the sale: a piece is sold on a fiş and comes back by cancelling
+        // it, or by "Müsait Yap" for one marked sold before every sale had a fiş. Selling here wrote no
+        // drawer movement and asked no price rule; un-selling here left a fiş completed with its piece
+        // back on the shelf.
+        if ((request.State == ProductState.Sold) != (product.State == ProductState.Sold))
+            return Result.Failure(ProductErrors.SaleStateNotEditable);
+
+        // The other half of the sale's seal: while the piece is sold, its register and its pricing mode
+        // belong to the sale, because the sold side of every report reads the register live off the card
+        // and the seal carries none of its own. See SoldPieceValuationLock.
+        if (SoldPieceValuationLock.Refusal(product, request) is { } locked)
+            return Result.Failure(locked);
+
+        // And the store it was sold from, for the same reason: the sales report groups by the card's
+        // store, so moving a sold card would move its sale into another store's history.
+        if (product.State == ProductState.Sold && request.StoreId != product.StoreId)
+            return Result.Failure(ProductErrors.SealedStore);
 
         // ── 3. Resolve product code ────────────────────────────────────────────
         string normalizedCode;
@@ -202,10 +213,9 @@ internal sealed class UpdateProductCommandHandler(
             return Result.Failure(measurementResult.Error);
 
         // ── 6. Apply field changes ─────────────────────────────────────────────
-        // Pricing, sale-state transitions, and general scalar fields — all explicit,
-        // no Mapster involved (Update modifies an existing tracked entity).
+        // Pricing and general scalar fields — all explicit, no Mapster involved (Update modifies an
+        // existing tracked entity). The sale stamp is left alone: the guard above keeps the state.
         ProductHandlerHelpers.ApplyPricingMode(product, request);
-        ApplySaleTransition(product, request);
 
         product.CategoryId = request.CategoryId;
         product.StoreId = request.StoreId;
@@ -277,43 +287,6 @@ internal sealed class UpdateProductCommandHandler(
             );
 
         return Result.Success();
-    }
-
-    /// <summary>
-    /// Handles all three sale-state transitions:
-    /// <list type="bullet">
-    ///   <item>Not sold → Sold: sets all sale metadata including <c>SoldAt</c> / <c>SoldBy</c>.</item>
-    ///   <item>Sold → Sold: allows price/currency correction; preserves original <c>SoldAt</c> / <c>SoldBy</c>.</item>
-    ///   <item>Sold → Not sold: clears all sale metadata.</item>
-    /// </list>
-    /// For brand-new products (no prior state) see <c>CreateProductCommandHandler.ApplySaleMetadata</c>.
-    /// </summary>
-    private void ApplySaleTransition(Product product, UpdateProductCommand request)
-    {
-        if (request.State == ProductState.Sold)
-        {
-            product.SoldPrice = request.SoldPrice!.Value;
-            product.SoldCurrencyCode = request.SoldCurrencyCode!.Value;
-
-            if (product.State != ProductState.Sold)
-            {
-                // First-time sale — stamp when and by whom.
-                product.SoldAt = DateTimeOffset.UtcNow;
-                product.SoldByUserId = currentUser.UserId;
-                product.SoldByUserFullName = $"{currentUser.FirstName} {currentUser.LastName}".Trim();
-            }
-            // Already sold → only price/currency can be corrected; preserve SoldAt / SoldByUser.
-        }
-        else if (product.State == ProductState.Sold)
-        {
-            // Transitioning away from Sold — wipe all sale metadata.
-            product.SoldPrice = null;
-            product.SoldCurrencyCode = null;
-            product.SoldAt = null;
-            product.SoldByUserId = null;
-            product.SoldByUserFullName = null;
-        }
-        // Not sold → not sold: no-op.
     }
 
     // ── Image management ───────────────────────────────────────────────────────

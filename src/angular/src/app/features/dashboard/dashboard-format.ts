@@ -74,7 +74,7 @@ export function valueKindOf(metric: RankingMetric): SummaryCardData['valueKind']
 /**
  * A seller's display name, or the placeholder for one who never had one.
  *
- * `MarkAsSoldCommand` snapshots an empty string for a user with no name on file, so the fallback is
+ * The sale stamp (`Product.MarkSold`) snapshots an empty string for a user with no name on file, so the fallback is
  * not hypothetical — and it was applied in two components that each knew the key for it.
  */
 export function sellerLabel(t: TranslateFn, name: string): string {

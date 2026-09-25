@@ -79,6 +79,29 @@ public class RateStoreTests(SqlServerFixture fixture)
         Assert.Equal(4850m, snapshot[Key(Provider.Harem, CurrencyCode.HAS_ALTIN)].Latest.BuyingPrice);
     }
 
+    /// <summary>
+    /// Four symbols are published per kilogram and stored that way; everything downstream reads a gram.
+    /// Both sides are rescaled, and the baseline is built from rescaled history — a kilo baseline against
+    /// a gram reading would read as a 99.9 % crash.
+    /// </summary>
+    [RequiresDockerFact]
+    public async Task A_kilo_quoted_symbol_comes_back_per_gram_with_its_baseline()
+    {
+        var snapshot = await LoadAsync([
+            Row(Provider.Harem, CurrencyCode.XAG_USD, 1960m, secondsAgo: 3, sourceSymbol: "GUMUSUSD"),
+            Row(Provider.Harem, CurrencyCode.XAG_USD, 1950m, secondsAgo: 30, sourceSymbol: "GUMUSUSD"),
+            Row(Provider.Harem, CurrencyCode.HAS_ALTIN, 4850m, secondsAgo: 3, sourceSymbol: "ALTIN"),
+        ]);
+
+        var silver = snapshot[Key(Provider.Harem, CurrencyCode.XAG_USD)];
+        Assert.Equal(1.96m, silver.Latest.BuyingPrice);
+        Assert.Equal(1.97m, silver.Latest.SellingPrice);
+        Assert.Equal(1.95m, silver.Baseline);
+
+        // A gram-quoted symbol is left exactly as stored.
+        Assert.Equal(4850m, snapshot[Key(Provider.Harem, CurrencyCode.HAS_ALTIN)].Latest.BuyingPrice);
+    }
+
     [RequiresDockerFact]
     public async Task Rows_older_than_the_window_are_not_read_at_all()
     {
@@ -165,6 +188,34 @@ public class RateStoreTests(SqlServerFixture fixture)
         ]);
 
         Assert.Equal(4850m, snapshot[Key(Provider.Harem, CurrencyCode.HAS_ALTIN)].Latest.BuyingPrice);
+    }
+
+    [RequiresDockerFact]
+    public async Task A_row_whose_code_the_enum_no_longer_has_is_skipped_and_the_rest_still_load()
+    {
+        // The external writer may keep sending the retired coin quotes. The column stores names, and
+        // materialising "CEYREK_ESKI" would throw — failing every instrument in the shared snapshot, not
+        // just the coin. The store must never select such a row.
+        await using var db = fixture.CreateContext();
+
+        await db.ExchangeRates.ExecuteDeleteAsync();
+        await db.Database.ExecuteSqlAsync(
+            $"""
+            INSERT INTO [ExchangeRates] ([Provider], [CurrencyCode], [SourceSymbol], [BuyingPrice], [SellingPrice], [RateDate], [QueryDate])
+            VALUES (1, N'CEYREK_ESKI', N'CEYREK_ESKI', 10690, 10806, {Now}, {Now})
+            """
+        );
+        db.ExchangeRates.Add(Row(Provider.Harem, CurrencyCode.HAS_ALTIN, 4850m, secondsAgo: 3));
+        await db.SaveChangesAsync();
+
+        var snapshot = await new RateStore(db, new FixedTimeProvider(Now)).LoadAsync(
+            WindowMinutes,
+            RowsPerPair,
+            CancellationToken.None
+        );
+
+        Assert.Equal(2, await db.ExchangeRates.CountAsync());
+        Assert.Equal(4850m, Assert.Single(snapshot).Value.Latest.BuyingPrice);
     }
 
     [RequiresDockerFact]

@@ -23,14 +23,14 @@ import {
   DrawerScrollBlocker,
   injectModalHistory,
 } from '@core/ui';
-import { MarkAsSoldDialog } from '@features/products/mark-as-sold-dialog/mark-as-sold-dialog';
+import { QuickSaleDialog } from '@features/products/quick-sale-dialog/quick-sale-dialog';
 import { ProductFormDialog } from '@features/products/product-form-dialog/product-form-dialog';
 import { WhatsappButton } from '@shared/ui';
 import { FineGramPipe, GramPipe, SettlementPipe } from '@shared/money';
 import { getKaratFineness, getKaratLabel } from '@shared/utils/product-helpers';
 import { ProductHasFigures } from '../shared/product-has-figures/product-has-figures';
 import { ProductSaleOutcome } from '../shared/product-sale-outcome/product-sale-outcome';
-import { ButtonModule } from 'primeng/button';
+import { ButtonDirective } from 'primeng/button';
 import { DrawerModule } from 'primeng/drawer';
 import { ChevronLeft } from '@primeicons/angular/chevron-left';
 import { ChevronRight } from '@primeicons/angular/chevron-right';
@@ -91,11 +91,11 @@ type DetailItem =
     FineGramPipe,
     SkeletonModule,
     ProductFormDialog,
-    MarkAsSoldDialog,
+    QuickSaleDialog,
     GalleryModule,
     ChevronLeft,
     ChevronRight,
-    ButtonModule,
+    ButtonDirective,
     DrawerModule,
     RouterLink,
     DrawerScrollBlocker,
@@ -236,11 +236,11 @@ export class ProductDetail {
   // Dialog state
   readonly createOrEditDialogVisible = signal(false);
   readonly editProductId = signal<number | null>(null);
-  readonly markAsSoldDialogVisible = signal(false);
+  readonly quickSaleVisible = signal(false);
 
   /** Either of this component's own dialogs is open, and both carry text fields. */
   private readonly ownDialogOpen = computed(
-    () => this.createOrEditDialogVisible() || this.markAsSoldDialogVisible(),
+    () => this.createOrEditDialogVisible() || this.quickSaleVisible(),
   );
 
   /**
@@ -271,21 +271,6 @@ export class ProductDetail {
       if (this.currentCode() === code) this.refetch();
       else this.currentCode.set(code);
     },
-  });
-
-  /**
-   * The fine gold actually in the piece: net weight at its hallmark, before any labour.
-   *
-   * <p>Null for anything this cannot answer — a fixed-cost piece, or silver. It mirrors
-   * `ProductCost.PureGoldOf`'s own condition, because it is the first half of the figure that
-   * method returns and the two must not disagree about which pieces have one.</p>
-   */
-  protected readonly fineMetalGrams = computed(() => {
-    const p = this.product();
-    if (!p || p.pricingMode === 'FixedCost' || p.metalType !== 'Gold') return null;
-    if (p.purity == null || p.netWeight == null) return null;
-
-    return getKaratFineness(p.purity) * p.netWeight;
   });
 
   // Product details computation
@@ -481,12 +466,27 @@ export class ProductDetail {
     this.productSaved.emit();
   }
 
-  confirmMarkAsSold(): void {
+  openQuickSale(): void {
     if (!this.product()) return;
-    this.markAsSoldDialogVisible.set(true);
+    this.quickSaleVisible.set(true);
   }
 
-  onMarkAsSoldSaved(): void {
+  /**
+   * Rings the piece up at the till. The code rides in the URL rather than a shared store, so the till
+   * is the one that looks it up and judges it — sold, already in the basket — through the path a
+   * reader takes, and opens an empty till on a drawer of the piece's own store, as the quick sale
+   * does (`SaleDraft.drawerFor`).
+   *
+   * No `visible.set(false)` first, for the reason {@link goHome} gives.
+   */
+  sellAtTill(): void {
+    const code = this.product()?.code;
+    if (!code) return;
+
+    this.router.navigate(['/pos'], { queryParams: { scan: code } });
+  }
+
+  onQuickSaleSaved(): void {
     this.refetch();
     this.productSaved.emit();
   }

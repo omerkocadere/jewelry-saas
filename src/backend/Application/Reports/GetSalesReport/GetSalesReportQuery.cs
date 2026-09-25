@@ -11,10 +11,7 @@ namespace KuyumSmart.Application.Reports.GetSalesReport;
 /// Cached per tenant, invalidated by <see cref="CacheTags.SalesReport"/>.
 /// </summary>
 /// <param name="StoreId">Optional store filter. Null = all stores.</param>
-public sealed record GetSalesReportQuery(int? StoreId = null)
-    : IQuery<SalesReportDto>,
-        ICacheableQuery,
-        ITenantScoped
+public sealed record GetSalesReportQuery(int? StoreId = null) : IQuery<SalesReportDto>, ICacheableQuery, ITenantScoped
 {
     // Written by hand on purpose: the interface default is GetType().Name, which would serve the
     // all-stores figures to every caller that filtered down to one store.
@@ -32,28 +29,28 @@ internal sealed class GetSalesReportQueryHandler(IApplicationDbContext dbContext
     : IQueryHandler<GetSalesReportQuery, SalesReportDto>
 {
     /// <summary>
-    /// A sold product reduced to the columns every aggregation on this page reads, with fineness
-    /// already resolved. One shape, so the pure-metal formula is written once — it is the number the
-    /// whole report is denominated in, and two copies of it would be two chances to drift.
+    /// A sold product reduced to the columns every aggregation on this page reads, with the has it
+    /// left the shop at already resolved. One shape, so the measure is read off one place — it is the
+    /// number the whole report is denominated in, and two copies of it would be two chances to drift.
     /// </summary>
     /// <remarks>
     /// <b>Init properties, and the call sites must use object-initializer syntax.</b> EF inlines the
     /// caller's <c>Select</c> into the <c>GroupBy</c> that follows, then has to resolve
     /// <c>x.Year</c> back to the column it came from. It can do that through a <c>MemberInit</c> and
     /// cannot do it through a constructor call — with positional parameters it bound the group key to
-    /// the entire record, fineness arithmetic and all, and the query failed to translate outright.
-    /// Verified against SQL Server, not reasoned about.
+    /// the entire record, arithmetic and all, and the query failed to translate outright. Verified
+    /// against SQL Server, not reasoned about.
     ///
     /// <para>Members an aggregation never reads are pruned by EF before SQL is emitted, so the daily
     /// and hourly queries pay for neither the category/store joins nor the <c>DATEDIFF</c>.
     /// <b>Measured, not assumed</b> — <c>SalesProjectionTests</c> reads the emitted SQL for the daily
-    /// grain and asserts no join, no <c>DATEDIFF</c>, and the weight sums still present. Pinned
-    /// rather than trusted because pruning is a query-pipeline behaviour and not a language
-    /// guarantee: an EF upgrade could drop it silently, and the daily query is the one unbounded read
-    /// on this page — two joins it does not need would ride across a tenant's entire sold history, on
-    /// exactly the query the covering index exists for. <see cref="MeasuredSale"/> and
-    /// <see cref="Measure"/> are <c>internal</c> rather than <c>private</c> so that test can reach
-    /// them.</para>
+    /// grain and asserts no category or store join, no <c>DATEDIFF</c>, and the sealed has still
+    /// summed. Pinned rather than trusted because pruning is a query-pipeline behaviour and not a
+    /// language guarantee: an EF upgrade could drop it silently, and the daily query is the one
+    /// unbounded read on this page — two joins it does not need would ride across a tenant's entire
+    /// sold history, on exactly the query the covering index exists for. <see cref="MeasuredSale"/>
+    /// and <see cref="Measure"/> are <c>internal</c> rather than <c>private</c> so that test can
+    /// reach them.</para>
     /// </remarks>
     internal sealed class MeasuredSale
     {
@@ -69,71 +66,89 @@ internal sealed class GetSalesReportQueryHandler(IApplicationDbContext dbContext
         public string StoreName { get; init; } = string.Empty;
         public int? SoldByUserId { get; init; }
         public string SellerName { get; init; } = string.Empty;
-        public decimal PureGold { get; init; }
-        public decimal PureSilver { get; init; }
+
+        /// <summary>
+        /// Has altın the piece left the shop at — <c>null</c> for anything that is not a valued gold
+        /// sale.
+        /// </summary>
+        /// <remarks>
+        /// <b>Already at fine-gram precision</b>, unlike <c>ValuedStock.FineGold</c> on the shelf side:
+        /// this is a seal read out of a <c>decimal(12,3)</c> column, not a multiplication, so a sum of
+        /// these rows is exact and <c>FineTotal.Of</c> rounds nothing. It goes through that call anyway,
+        /// so one function owns what a has total looks like on both sides of the dashboard.
+        /// </remarks>
+        public decimal? FineGold { get; init; }
+
+        /// <inheritdoc cref="FineGold"/>
+        public decimal? FineSilver { get; init; }
+
+        /// <summary>
+        /// A metal piece was sold and its seal could not value it, so it is in no total above.
+        /// </summary>
+        /// <remarks>
+        /// <b>A gap, and only a gap</b> — the sold-side twin of <c>ValuedStock.Incomplete</c>. A
+        /// fixed-cost piece is excluded by the mode test: a watch carries no has by its nature and
+        /// earns money instead (<c>SaleDocumentItem.Profit</c>). What is left is a piece that should
+        /// have a has and has none: sold before the seal existed, or sold with a card nobody finished — a
+        /// missing purity, weight or işçilik leaves both <c>Product.SoldFineValue</c> and the fiş's own
+        /// leg unvalued, since they are one call.
+        /// </remarks>
+        public bool Unvalued { get; init; }
+
         public long DaysToSell { get; init; }
     }
 
     /// <summary>
-    /// The one projection every aggregation below composes on. Fineness is resolved here, before any
-    /// grouping, so it lands in SQL exactly once per row.
+    /// The one projection every aggregation below composes on: each sold piece beside the has it left
+    /// the shop at.
     /// </summary>
     /// <remarks>
-    /// <c>KaratFineness.*</c> are consts — the compiler bakes them into the expression tree as
-    /// literals. <c>KaratExtensions.GetFineness()</c> is a dictionary lookup and cannot be translated
-    /// (Karat.cs:80).
+    /// <para><b>The row's own seal, and nothing else.</b> <c>Product.SoldFineValue</c> is written when a
+    /// piece leaves on a fiş, at the same call and with the same number as the fiş's own leg, and cleared
+    /// when that fiş is cancelled — so it is the figure for this row's current sale. A sold piece with no
+    /// seal keeps its sale and loses only its has; <see cref="MeasuredSale.Unvalued"/> counts it.</para>
     ///
-    /// <para>Each chain ends in <c>0m</c>, unlike the price expression in <c>GetProductsQuery</c>:
-    /// there every row is already known to be GramBased, here a FixedCost row, a null purity, or a
-    /// purity belonging to the other metal must contribute exactly zero rather than fall through to a
-    /// last branch.</para>
+    /// <para><b>Two stages, so "there is no seal" is written once.</b> Stage one names the seal and stage
+    /// two spends it three times. EF collapses consecutive projections into one <c>SELECT</c>, so the
+    /// split costs nothing at the database — the same arrangement <c>StockValuation</c> makes on the
+    /// shelf side.</para>
+    ///
+    /// <para><b>The metal on the card picks the column, and may.</b> The seal carries no register of its
+    /// own: a product leg is valued in the fiş's own metal and <c>FineValuation.OfProduct</c>
+    /// refuses to put a silver piece on a gold fiş, and <c>Product.MarkSold</c> asks the same card. So
+    /// the has is always denominated in the piece's own register — again as <c>StockValuation</c> does,
+    /// and for the same reason: no rate converts one register into the other.</para>
+    ///
+    /// <para><b>Read live, and equivalent to a sealed register because the register is frozen.</b>
+    /// <c>SoldPieceValuationLock</c> refuses an edit that moves <c>MetalType</c> or <c>PricingMode</c>
+    /// under a sold piece, so the card this projection asks is the card the sale was made from. That is
+    /// also what keeps <see cref="MeasuredSale.Unvalued"/> meaning what it says — a sold gram-based row
+    /// cannot become fixed-cost, so it cannot leave both registers while the flag reads
+    /// <c>false</c>.</para>
     /// </remarks>
-#pragma warning disable S3358 // EF LINQ expression trees require flat ternary chains
     internal static IQueryable<MeasuredSale> Measure(IQueryable<Product> sold) =>
-        sold.Select(p => new MeasuredSale
+        sold.Select(p => new { Product = p, Fine = p.SoldFineValue })
+            .Select(x => new MeasuredSale
         {
-            SoldAt = p.SoldAt!.Value,
-            Year = p.SoldAt.Value.Year,
-            Month = p.SoldAt.Value.Month,
-            Day = p.SoldAt.Value.Day,
-            Hour = p.SoldAt.Value.Hour,
-            Purity = p.Purity,
-            CategoryId = p.CategoryId,
-            CategoryCode = p.Category!.Code,
-            StoreId = p.StoreId,
-            StoreName = p.Store!.Name ?? string.Empty,
-            SoldByUserId = p.SoldByUserId,
-            SellerName = p.SoldByUserFullName ?? string.Empty,
-            PureGold =
-                p.PricingMode == PricingMode.GramBased && p.MetalType == MetalType.Gold && p.NetWeight != null
-                    ? p.NetWeight.Value
-                        * (
-                            p.Purity == Karat.Karat8 ? KaratFineness.Karat8Fineness
-                            : p.Purity == Karat.Karat10 ? KaratFineness.Karat10Fineness
-                            : p.Purity == Karat.Karat14 ? KaratFineness.Karat14Fineness
-                            : p.Purity == Karat.Karat18 ? KaratFineness.Karat18Fineness
-                            : p.Purity == Karat.Karat21 ? KaratFineness.Karat21Fineness
-                            : p.Purity == Karat.Karat22 ? KaratFineness.Karat22Fineness
-                            : p.Purity == Karat.Karat24 ? KaratFineness.Karat24Fineness
-                            : 0m
-                        )
-                    : 0m,
-            PureSilver =
-                p.PricingMode == PricingMode.GramBased && p.MetalType == MetalType.Silver && p.NetWeight != null
-                    ? p.NetWeight.Value
-                        * (
-                            p.Purity == Karat.Silver800 ? KaratFineness.Silver800Fineness
-                            : p.Purity == Karat.Silver835 ? KaratFineness.Silver835Fineness
-                            : p.Purity == Karat.Silver925 ? KaratFineness.Silver925Fineness
-                            : p.Purity == Karat.Silver999 ? KaratFineness.Silver999Fineness
-                            : 0m
-                        )
-                    : 0m,
+            SoldAt = x.Product.SoldAt!.Value,
+            Year = x.Product.SoldAt.Value.Year,
+            Month = x.Product.SoldAt.Value.Month,
+            Day = x.Product.SoldAt.Value.Day,
+            Hour = x.Product.SoldAt.Value.Hour,
+            Purity = x.Product.Purity,
+            CategoryId = x.Product.CategoryId,
+            CategoryCode = x.Product.Category!.Code,
+            StoreId = x.Product.StoreId,
+            StoreName = x.Product.Store!.Name ?? string.Empty,
+            SoldByUserId = x.Product.SoldByUserId,
+            SellerName = x.Product.SoldByUserFullName ?? string.Empty,
+            FineGold = x.Product.MetalType == MetalType.Gold ? x.Fine : null,
+            FineSilver = x.Product.MetalType == MetalType.Silver ? x.Fine : null,
+            Unvalued = x.Product.PricingMode == PricingMode.GramBased && x.Fine == null,
             // Translates to DATEDIFF(day, …). `(SoldAt - Created).TotalDays` does not translate at
             // all and would drag every sold row into memory.
-            DaysToSell = EF.Functions.DateDiffDay(p.Created, p.SoldAt.Value),
+            DaysToSell = EF.Functions.DateDiffDay(x.Product.Created, x.Product.SoldAt.Value),
         });
-#pragma warning restore S3358
 
     /// <summary>
     /// A sale row narrowed to one dimension's key plus the three measures — the shape every cross-tab
@@ -148,8 +163,8 @@ internal sealed class GetSalesReportQueryHandler(IApplicationDbContext dbContext
         public int Month { get; init; }
         public int? Id { get; init; }
         public string Label { get; init; } = string.Empty;
-        public decimal PureGold { get; init; }
-        public decimal PureSilver { get; init; }
+        public decimal? FineGold { get; init; }
+        public decimal? FineSilver { get; init; }
         public long DaysToSell { get; init; }
     }
 
@@ -177,8 +192,8 @@ internal sealed class GetSalesReportQueryHandler(IApplicationDbContext dbContext
                 g.Key.Id,
                 g.Key.Label,
                 g.Count(),
-                g.Sum(x => x.PureGold),
-                g.Sum(x => x.PureSilver),
+                g.Sum(x => x.FineGold),
+                g.Sum(x => x.FineSilver),
                 g.Sum(x => x.DaysToSell)
             ))
             .ToListAsync(cancellationToken);
@@ -227,8 +242,11 @@ internal sealed class GetSalesReportQueryHandler(IApplicationDbContext dbContext
                 g.Key.Year,
                 g.Key.Month,
                 Count = g.Count(),
-                Gold = g.Sum(x => x.PureGold),
-                Silver = g.Sum(x => x.PureSilver),
+                Gold = g.Sum(x => x.FineGold),
+                Silver = g.Sum(x => x.FineSilver),
+                // Counted here rather than in its own query: it is the same grouping the totals are
+                // taken over, so the note under the headline covers exactly the months the headline does.
+                Unvalued = g.Count(x => x.Unvalued),
                 Days = g.Sum(x => x.DaysToSell),
             })
             .ToListAsync(cancellationToken);
@@ -243,8 +261,8 @@ internal sealed class GetSalesReportQueryHandler(IApplicationDbContext dbContext
                 Month = x.Month,
                 Id = (int?)x.Purity,
                 Label = string.Empty,
-                PureGold = x.PureGold,
-                PureSilver = x.PureSilver,
+                FineGold = x.FineGold,
+                FineSilver = x.FineSilver,
                 DaysToSell = x.DaysToSell,
             }),
             cancellationToken
@@ -257,8 +275,8 @@ internal sealed class GetSalesReportQueryHandler(IApplicationDbContext dbContext
                 Month = x.Month,
                 Id = x.CategoryId,
                 Label = x.CategoryCode,
-                PureGold = x.PureGold,
-                PureSilver = x.PureSilver,
+                FineGold = x.FineGold,
+                FineSilver = x.FineSilver,
                 DaysToSell = x.DaysToSell,
             }),
             cancellationToken
@@ -271,8 +289,8 @@ internal sealed class GetSalesReportQueryHandler(IApplicationDbContext dbContext
                 Month = x.Month,
                 Id = x.SoldByUserId,
                 Label = x.SellerName,
-                PureGold = x.PureGold,
-                PureSilver = x.PureSilver,
+                FineGold = x.FineGold,
+                FineSilver = x.FineSilver,
                 DaysToSell = x.DaysToSell,
             }),
             cancellationToken
@@ -286,10 +304,7 @@ internal sealed class GetSalesReportQueryHandler(IApplicationDbContext dbContext
         // between here and the endpoint, and there is no seam after it. The cost is that a
         // just-deleted seller reads unmarked for up to the 15-minute TTL, which is the right trade
         // for an informational icon on a 24-month report.
-        var deletedSellerIds = await dbContext.Users.DeletedIdsAsync(
-            sellerCells.Select(c => c.Id),
-            cancellationToken
-        );
+        var deletedSellerIds = await dbContext.Users.DeletedIdsAsync(sellerCells.Select(c => c.Id), cancellationToken);
 
         // Skipped entirely when a store filter is active — a one-row breakdown of the store the
         // caller already picked is noise. Mirrors GetTenantReportQuery.
@@ -304,8 +319,8 @@ internal sealed class GetSalesReportQueryHandler(IApplicationDbContext dbContext
                     Month = x.Month,
                     Id = x.StoreId,
                     Label = x.StoreName,
-                    PureGold = x.PureGold,
-                    PureSilver = x.PureSilver,
+                    FineGold = x.FineGold,
+                    FineSilver = x.FineSilver,
                     DaysToSell = x.DaysToSell,
                 }),
                 cancellationToken
@@ -335,8 +350,8 @@ internal sealed class GetSalesReportQueryHandler(IApplicationDbContext dbContext
                 g.Key.Month,
                 g.Key.Day,
                 Count = g.Count(),
-                Gold = g.Sum(x => x.PureGold),
-                Silver = g.Sum(x => x.PureSilver),
+                Gold = g.Sum(x => x.FineGold),
+                Silver = g.Sum(x => x.FineSilver),
             })
             .ToListAsync(cancellationToken);
 
@@ -356,16 +371,19 @@ internal sealed class GetSalesReportQueryHandler(IApplicationDbContext dbContext
                 g.Key.SellerName,
                 g.Key.CategoryId,
                 DayCount = g.Count(x => x.SoldAt >= dayStart),
-                DayGold = g.Sum(x => x.SoldAt >= dayStart ? x.PureGold : 0m),
-                DaySilver = g.Sum(x => x.SoldAt >= dayStart ? x.PureSilver : 0m),
+                // Outside the window contributes `null` rather than `0m`, which SUM skips — the same
+                // sum, and the one spelling that keeps an unvalued sale out of the total instead of
+                // reporting it as a piece given away.
+                DayGold = g.Sum(x => x.SoldAt >= dayStart ? x.FineGold : null),
+                DaySilver = g.Sum(x => x.SoldAt >= dayStart ? x.FineSilver : null),
                 WeekCount = g.Count(x => x.SoldAt >= weekStart),
-                WeekGold = g.Sum(x => x.SoldAt >= weekStart ? x.PureGold : 0m),
-                WeekSilver = g.Sum(x => x.SoldAt >= weekStart ? x.PureSilver : 0m),
+                WeekGold = g.Sum(x => x.SoldAt >= weekStart ? x.FineGold : null),
+                WeekSilver = g.Sum(x => x.SoldAt >= weekStart ? x.FineSilver : null),
                 // Conditional like the other two: the source opens at `leaderStart`, which reaches
                 // back into last month whenever this week does.
                 MonthCount = g.Count(x => x.SoldAt >= monthStart),
-                MonthGold = g.Sum(x => x.SoldAt >= monthStart ? x.PureGold : 0m),
-                MonthSilver = g.Sum(x => x.SoldAt >= monthStart ? x.PureSilver : 0m),
+                MonthGold = g.Sum(x => x.SoldAt >= monthStart ? x.FineGold : null),
+                MonthSilver = g.Sum(x => x.SoldAt >= monthStart ? x.FineSilver : null),
             })
             .ToListAsync(cancellationToken);
 
@@ -375,8 +393,8 @@ internal sealed class GetSalesReportQueryHandler(IApplicationDbContext dbContext
             {
                 Hour = g.Key,
                 Count = g.Count(),
-                Gold = g.Sum(x => x.PureGold),
-                Silver = g.Sum(x => x.PureSilver),
+                Gold = g.Sum(x => x.FineGold),
+                Silver = g.Sum(x => x.FineSilver),
             })
             .ToListAsync(cancellationToken);
 
@@ -387,8 +405,8 @@ internal sealed class GetSalesReportQueryHandler(IApplicationDbContext dbContext
                 {
                     Date = new DateOnly(r.Year, r.Month, r.Day),
                     SaleCount = r.Count,
-                    PureGoldGrams = Math.Round(r.Gold, 3),
-                    PureSilverGrams = Math.Round(r.Silver, 3),
+                    FineValueGoldGrams = FineTotal.Of(r.Gold),
+                    FineValueSilverGrams = FineTotal.Of(r.Silver),
                 })
                 .OrderBy(d => d.Date),
         ];
@@ -400,6 +418,7 @@ internal sealed class GetSalesReportQueryHandler(IApplicationDbContext dbContext
         var monthCounts = new int[SalesWindow.MonthCount];
         var monthGold = new decimal[SalesWindow.MonthCount];
         var monthSilver = new decimal[SalesWindow.MonthCount];
+        var monthUnvalued = new int[SalesWindow.MonthCount];
         var monthDays = new long[SalesWindow.MonthCount];
 
         foreach (var row in monthlyRows)
@@ -407,8 +426,11 @@ internal sealed class GetSalesReportQueryHandler(IApplicationDbContext dbContext
             if (window.TryIndexOf(row.Year, row.Month, out var bucket))
             {
                 monthCounts[bucket] = row.Count;
-                monthGold[bucket] = row.Gold;
-                monthSilver[bucket] = row.Silver;
+                // Zero rather than null once it lands in the grid: a month whose every sale was
+                // unvalued summed to NULL in SQL, and the arrays below are added up, not reported.
+                monthGold[bucket] = row.Gold ?? 0m;
+                monthSilver[bucket] = row.Silver ?? 0m;
+                monthUnvalued[bucket] = row.Unvalued;
                 monthDays[bucket] = row.Days;
             }
         }
@@ -422,8 +444,8 @@ internal sealed class GetSalesReportQueryHandler(IApplicationDbContext dbContext
                         Year = m.Year,
                         Month = m.Month,
                         SaleCount = monthCounts[i],
-                        PureGoldGrams = Math.Round(monthGold[i], 3),
-                        PureSilverGrams = Math.Round(monthSilver[i], 3),
+                        FineValueGoldGrams = FineTotal.Of(monthGold[i]),
+                        FineValueSilverGrams = FineTotal.Of(monthSilver[i]),
                     }
             ),
         ];
@@ -438,18 +460,21 @@ internal sealed class GetSalesReportQueryHandler(IApplicationDbContext dbContext
             new SalesReportDto
             {
                 TotalSaleCount = totalCount,
-                TotalPureGoldGrams = Math.Round(displayed.Sum(i => monthGold[i]), 3),
-                TotalPureSilverGrams = Math.Round(displayed.Sum(i => monthSilver[i]), 3),
+                TotalFineValueGoldGrams = FineTotal.Of(displayed.Sum(i => monthGold[i])),
+                TotalFineValueSilverGrams = FineTotal.Of(displayed.Sum(i => monthSilver[i])),
+                UnvaluedSaleCount = displayed.Sum(i => monthUnvalued[i]),
                 AverageDaysToSell = totalCount > 0 ? (double)totalDays / totalCount : null,
                 Monthly = monthly,
                 // The karat number *is* the purity label — stamped here rather than in SQL, which has
                 // no reason to format it. The client reads it either way (see the dashboard's
                 // `purityLabel`); the raw number is what makes both readings possible.
                 ByPurity = window.BuildSeries(
-                    purityCells.Select(c => c with
-                    {
-                        Label = c.Id?.ToString(CultureInfo.InvariantCulture) ?? string.Empty,
-                    }),
+                    purityCells.Select(c =>
+                        c with
+                        {
+                            Label = c.Id?.ToString(CultureInfo.InvariantCulture) ?? string.Empty,
+                        }
+                    ),
                     ordinal: true
                 ),
                 ByCategory = window.BuildSeries(categoryCells, ordinal: false),
@@ -467,20 +492,20 @@ internal sealed class GetSalesReportQueryHandler(IApplicationDbContext dbContext
                         Day = new PulseTotalsDto
                         {
                             SaleCount = r.DayCount,
-                            PureGoldGrams = Math.Round(r.DayGold, 3),
-                            PureSilverGrams = Math.Round(r.DaySilver, 3),
+                            FineValueGoldGrams = FineTotal.Of(r.DayGold),
+                            FineValueSilverGrams = FineTotal.Of(r.DaySilver),
                         },
                         Week = new PulseTotalsDto
                         {
                             SaleCount = r.WeekCount,
-                            PureGoldGrams = Math.Round(r.WeekGold, 3),
-                            PureSilverGrams = Math.Round(r.WeekSilver, 3),
+                            FineValueGoldGrams = FineTotal.Of(r.WeekGold),
+                            FineValueSilverGrams = FineTotal.Of(r.WeekSilver),
                         },
                         Month = new PulseTotalsDto
                         {
                             SaleCount = r.MonthCount,
-                            PureGoldGrams = Math.Round(r.MonthGold, 3),
-                            PureSilverGrams = Math.Round(r.MonthSilver, 3),
+                            FineValueGoldGrams = FineTotal.Of(r.MonthGold),
+                            FineValueSilverGrams = FineTotal.Of(r.MonthSilver),
                         },
                     }),
                 ],
@@ -492,8 +517,8 @@ internal sealed class GetSalesReportQueryHandler(IApplicationDbContext dbContext
                         {
                             Hour = r.Hour,
                             SaleCount = r.Count,
-                            PureGoldGrams = Math.Round(r.Gold, 3),
-                            PureSilverGrams = Math.Round(r.Silver, 3),
+                            FineValueGoldGrams = FineTotal.Of(r.Gold),
+                            FineValueSilverGrams = FineTotal.Of(r.Silver),
                         }),
                 ],
                 HourlyDays = SalesCalendar.HourlyDays,

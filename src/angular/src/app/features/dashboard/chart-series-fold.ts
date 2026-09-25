@@ -11,8 +11,8 @@ export const MAX_CHART_SERIES = 6;
 export interface ChartSeriesRow {
   label: string;
   monthlySaleCounts: number[];
-  monthlyPureGoldGrams: number[];
-  monthlyPureSilverGrams: number[];
+  monthlyFineValueGoldGrams: number[];
+  monthlyFineValueSilverGrams: number[];
 }
 
 /** A dimension row with its display label already resolved by the caller (language, lookups). */
@@ -52,8 +52,8 @@ export function foldForChart(
     result.push({
       label: otherLabel,
       monthlySaleCounts: sumArrays(overflow.map((r) => r.monthlySaleCounts)),
-      monthlyPureGoldGrams: sumArrays(overflow.map((r) => r.monthlyPureGoldGrams)),
-      monthlyPureSilverGrams: sumArrays(overflow.map((r) => r.monthlyPureSilverGrams)),
+      monthlyFineValueGoldGrams: sumArrays(overflow.map((r) => r.monthlyFineValueGoldGrams)),
+      monthlyFineValueSilverGrams: sumArrays(overflow.map((r) => r.monthlyFineValueSilverGrams)),
     });
   }
 

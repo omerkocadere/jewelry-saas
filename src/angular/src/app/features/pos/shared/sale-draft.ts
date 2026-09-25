@@ -12,19 +12,30 @@ import type {
   DisplayCurrency,
   PriceBasis,
   SaleItemInput,
+  SaleKind,
   SaleTenderInput,
   SettlementUnit,
   TenderKind,
   ValuableKind,
   VaultSummaryDto,
 } from '@core/api/models';
+import type { ScanSource } from '@core/scanning';
+import { fineUnitOf } from '@shared/legs/leg-rows';
+import { roundAwayFromZero, UNIT_PRICE_DECIMALS } from '@shared/money';
+import { defaultDrawerId } from '@shared/valuables/default-drawer';
 import {
+  enteredQuantity,
   isPricedAtPar,
   isSameValuable,
   kindIcon,
   kindTone,
+  steppedQuantity,
+  tallyOf,
+  type ValuableEntry,
   type ValuableRef,
+  type ValuableStock,
 } from '@shared/valuables/valuable';
+import { fitsKind, kindOfValuable } from './sale-kind';
 
 /**
  * One line in the basket, plus the label the screen prints for it.
@@ -47,6 +58,16 @@ export interface DraftItem extends SaleItemInput {
    * `pos-screen` leaves this behind, the same way `label` is.</p>
    */
   readonly labelPrice: number | null;
+
+  /**
+   * What a barcoded piece requires of the fiş — read off its pricing mode and metal when it was
+   * scanned, since the basket has no other way to know a watch from a ring. Null on a valuable line,
+   * whose `kind` already says it, and on a piece whose card names no metal.
+   *
+   * <p>Guardrail only, like {@link labelPrice}: the server reads the product again and classifies the
+   * fiş itself.</p>
+   */
+  readonly productKind: SaleKind | null;
 }
 
 export interface DraftTender extends SaleTenderInput {
@@ -65,6 +86,12 @@ export interface DraftTender extends SaleTenderInput {
 }
 
 /**
+ * How a piece reached the till: swept by the reader or typed there — the scanner's own
+ * {@link ScanSource} — or handed over by product detail.
+ */
+export type PieceArrival = ScanSource | 'handedOver';
+
+/**
  * The basket, while the seller is still filling it.
  *
  * <p>Lives on the phone, not on the server — that is why there is no draft document. Nothing is
@@ -80,15 +107,16 @@ export class SaleDraft {
   /**
    * The drawer this fiş is sold out of.
    *
-   * <p>A `linkedSignal` on the vault list, not a plain signal an effect fills in: a seller with one
-   * drawer should never have to pick it, and one with several should get the first as a starting
-   * point they can change. That is exactly the "default from a source, stay writable" shape
-   * `linkedSignal` exists for, rather than a signal an effect reaches into from outside.</p>
+   * <p>A `linkedSignal` on the vault list, not a plain signal an effect fills in: a seller should
+   * never have to pick the store's kasa, and one who works another drawer too gets the kasa as a
+   * starting point they can change ({@link defaultDrawerId}). That is exactly the "default from a
+   * source, stay writable" shape `linkedSignal` exists for, rather than a signal an effect reaches
+   * into from outside.</p>
    *
    * <p>The `previous` branch is what an effect-based fill could not give: a vault picked once stays
    * picked even while the list reloads (a rename, a balance change), and only snaps back to the
-   * first drawer if the one that was chosen is no longer in the list at all — closed, or the seller
-   * lost access to it mid-sale.</p>
+   * default if the one that was chosen is no longer in the list at all — closed, or the seller lost
+   * access to it mid-sale.</p>
    */
   readonly vaultId: WritableSignal<number | null>;
 
@@ -103,13 +131,14 @@ export class SaleDraft {
   readonly customer = signal<CustomerOptionDto | null>(null);
 
   /**
-   * The register the residual is left in — the document's money, or grams of fine gold.
+   * Whether the seller asked for the residual to be carried in has rather than in money.
    *
-   * <p>Null means money. A jeweler says which out loud — "kalan 20 gram olsun" — because gold moves
-   * and the choice decides which side of the counter that exposure lands on. It cannot be inferred
-   * from the basket, so it is asked.</p>
+   * <p>A jeweler says which out loud — "kalan 20 gram olsun" — because metal moves and the choice
+   * decides which side of the counter that exposure lands on. It cannot be inferred from the basket,
+   * so it is asked. <b>Which</b> has is not asked: it is the fiş's own metal, see
+   * {@link residualMetal}.</p>
    */
-  readonly currentAccountUnit = signal<SettlementUnit | null>(null);
+  readonly residualInMetal = signal(false);
   readonly notes = signal('');
 
   /**
@@ -127,7 +156,15 @@ export class SaleDraft {
    */
   readonly currency: Signal<DisplayCurrency>;
 
-  constructor(currency: Signal<DisplayCurrency>, vaults: () => readonly VaultSummaryDto[]) {
+  /**
+   * @param remembered The drawer this person last sold from on this device — the start for an admin
+   *   whose list has no single kasa. See {@link defaultDrawerId}.
+   */
+  constructor(
+    currency: Signal<DisplayCurrency>,
+    private readonly vaults: () => readonly VaultSummaryDto[],
+    private readonly remembered: () => number | null = () => null,
+  ) {
     this.currency = currency;
 
     this.vaultId = linkedSignal<readonly VaultSummaryDto[], number | null>({
@@ -135,12 +172,73 @@ export class SaleDraft {
       computation: (list, previous) =>
         previous?.value != null && list.some((v) => v.id === previous.value)
           ? previous.value
-          : (list[0]?.id ?? null),
+          : defaultDrawerId(list, remembered()),
     });
+  }
+
+  /**
+   * The drawer a piece from `storeId` would be sold through, or null when none can be named. Asks
+   * only — the caller writes {@link vaultId} once the piece is actually in the basket.
+   *
+   * <p><b>A till with no drawer takes the piece's store.</b> A piece sells only through a drawer in
+   * its own store — the server refuses the rest — so that store is not a guess, it is the only answer
+   * there is; {@link defaultDrawerId} over that store's drawers alone picks within it. This is the
+   * admin across two branches, whose till opens on no drawer: every piece they scanned used to come
+   * back "bu kasanın mağazasında değil", naming the very store it was about to be sold from.</p>
+   *
+   * <p><b>A chosen drawer stays for a scanned piece.</b> The seller is standing at that counter, and
+   * a piece recorded in another store is the refusal, not a cue to ring the sale up somewhere
+   * else.</p>
+   *
+   * <p><b>A handed-over piece may move an empty till.</b> Product detail's "satış ekranında devam et"
+   * names the piece, not the counter — the quick sale it continues offers only the piece's own store's
+   * drawers. Only while the basket is empty: anything already on it was agreed against the drawer on
+   * screen.</p>
+   */
+  drawerFor(storeId: number, arrival: PieceArrival): VaultSummaryDto | null {
+    const list = this.vaults();
+    const chosen = list.find((v) => v.id === this.vaultId()) ?? null;
+
+    if (
+      chosen !== null &&
+      (chosen.storeId === storeId || arrival !== 'handedOver' || !this.isEmpty())
+    ) {
+      return chosen;
+    }
+
+    const inStore = list.filter((v) => v.storeId === storeId);
+    const id = defaultDrawerId(inStore, this.remembered());
+
+    return inStore.find((v) => v.id === id) ?? chosen;
   }
 
   readonly items = signal<DraftItem[]>([]);
   readonly tenders = signal<DraftTender[]>([]);
+
+  /**
+   * How much of each valuable the basket is handing over, across every row of it — the badge on each
+   * tile of the giving tray. A lot row counts: it is still that many çeyrek leaving the drawer.
+   */
+  readonly itemTally = computed(() => tallyOf(this.items(), itemAsset));
+
+  /**
+   * As {@link itemTally}, for what the customer hands over across the counter. A card slip or a wire
+   * is money at a bank, not in the tray the tile stands for, so it is left out.
+   */
+  readonly tenderTally = computed(() => tallyOf(this.tenders(), counterAsset));
+
+  /**
+   * What the row a typed weight or amount would replace holds, per valuable — the plain row
+   * {@link enterItem} lands on, or nothing.
+   *
+   * <p><b>Not the tally.</b> The badge counts every row of a valuable, but a typed amount replaces
+   * one: next to a lot of 12,30 g agreed at ₺20.000, a weight typed on the tile opens a new row. The
+   * amount box opens on, and is capped from, the row it will actually change — measured against the
+   * tally it opened on the lot's grams and let a new row claim what the lot already took.</p>
+   */
+  readonly itemEntryLines = computed(() => entryLines(this.items(), itemAsset));
+
+  readonly tenderEntryLines = computed(() => entryLines(this.tenders(), counterAsset));
 
   readonly itemsTotal = computed(() => sum(this.items().map(lineTotal)));
   // A tender settles the fiş at the figure the seller typed, on a card as much as on cash — the
@@ -154,6 +252,49 @@ export class SaleDraft {
   readonly isSettled = computed(() => this.currentAccountAmount() === 0);
 
   readonly isEmpty = computed(() => this.items().length === 0 && this.tenders().length === 0);
+
+  /**
+   * The kind of fiş the basket already is — gold, silver or fixed cost — or null while nothing on it
+   * says: an empty basket, or one of nothing but money.
+   *
+   * <p><b>The first line that says anything decides, and that is the whole fold.</b> Every line
+   * reaches the basket through {@link addItem} or {@link addTender}, which refuse one of another kind,
+   * and an edit cannot change a line's kind — the dialog that corrects it was opened on that kind. So
+   * the first constraint is every constraint. The server folds the same lines again and its answer
+   * stands; see `sale-kind.ts`.</p>
+   */
+  readonly kind = computed<SaleKind | null>(
+    () =>
+      [...this.items().map(kindOfItem), ...this.tenders().map(kindOfTender)].find(
+        (kind) => kind !== null,
+      ) ?? null,
+  );
+
+  /** Whether a line forcing `kind` may join this basket — see {@link fitsKind}. */
+  admits(kind: SaleKind | null): boolean {
+    return fitsKind(this.kind(), kind);
+  }
+
+  /**
+   * The has a residual would be carried in: the fiş's own metal, or null on a fixed-cost fiş, whose
+   * debt can only be money.
+   *
+   * <p>A basket with no kind yet is a gold fiş in waiting — the server calls a fiş of nothing but
+   * money a gold one — so it offers has altın. A silver fiş offers has gümüş and never has altın:
+   * a gold debt on a silver fiş is a profit in two units, and the server refuses it.</p>
+   */
+  readonly residualMetal = computed(() => fineUnitOf(this.kind() ?? 'Gold'));
+
+  /**
+   * The register the residual is written in — the document's money (null), or its metal in has.
+   *
+   * <p><b>Null on a fiş that settles</b>, whatever the toggle last said: a paid-up fiş carries no debt,
+   * and sending the choice left over from the previous customer would state a register for nothing.
+   * Null, too, on a fixed-cost fiş, which has no metal to carry a debt in.</p>
+   */
+  readonly currentAccountUnit = computed<SettlementUnit | null>(() =>
+    this.isSettled() || !this.residualInMetal() ? null : this.residualMetal(),
+  );
 
   /**
    * Whether the basket may be completed.
@@ -181,10 +322,9 @@ export class SaleDraft {
    *
    * <p><b>A trade gives one thing and takes another.</b> A counter that owes the customer 5.000
    * hands over 5.000; it never counts out 70.000 and takes 65.000 back. Written both ways the fiş
-   * describes two trades rather than one, and the drawer prices them as such: the leg going out is
-   * relieved at the average it already held, the leg coming back is sealed at today's rate and lifts
-   * that average by exactly what the first leg booked. The drawer ends where it started and the fiş
-   * reports the difference as earnings, which reaches the profit report.</p>
+   * describes two trades rather than one: the drawer's history shows the valuable leaving and the
+   * same valuable arriving, the fiş lists it on both sides, and every reader of either is left to work
+   * out that nothing was exchanged.</p>
    *
    * <p><b>Refused rather than folded, and this is the one place that decision shows.</b>
    * {@link coalesce} already folds a repeated row into one figure, and folding across the two sides
@@ -195,9 +335,9 @@ export class SaleDraft {
    *
    * <p><b>Every tender counts, wherever it settles.</b> Card and transfer rows were left out once, on
    * the grounds that they never reach a drawer — true of the çekmece, and never the reason. What
-   * washes is a position, and a position is held per valuable with no drawer in its key, so money at
-   * the shop's bank is the same `CASH:TRY` as money in the till. 5.000 counted out against 5.000
-   * arriving on a card leaves the shop holding what it held and books earnings for it.</p>
+   * washes is the <i>shop's</i> holding: money at the shop's bank is the same `CASH:TRY` as money in
+   * the till, so 5.000 counted out against 5.000 arriving on a card leaves the shop holding exactly
+   * what it held.</p>
    *
    * <p><b>Two tenders never collide with each other</b>, because the comparison runs between what the
    * basket gives and what it takes — a ring paid half in notes and half on a card has nothing on the
@@ -331,12 +471,23 @@ export class SaleDraft {
     );
   }
 
-  addItem(item: DraftItem): void {
+  /**
+   * Puts a line in the basket, or refuses one of another kind and says so by returning false — the
+   * screen owns the words, the basket owns the rule.
+   */
+  addItem(item: DraftItem): boolean {
+    if (!this.admits(kindOfItem(item))) return false;
+
     this.items.update((lines) => coalesce([...lines, item]));
+    return true;
   }
 
-  addTender(tender: DraftTender): void {
+  /** As {@link addItem}, for what the customer hands over. */
+  addTender(tender: DraftTender): boolean {
+    if (!this.admits(kindOfTender(tender))) return false;
+
     this.tenders.update((lines) => coalesce([...lines, tender], foldableTender));
+    return true;
   }
 
   removeItem(index: number): void {
@@ -368,6 +519,91 @@ export class SaleDraft {
     );
   }
 
+  /**
+   * A valuable the counter is handing over, entered from the palette.
+   *
+   * <p><b>A valuable already on the fiş grows its own line</b> — the first one priced per unit — and
+   * keeps the price it was agreed at: two taps are two çeyrek on one row, not two rows of one, and the
+   * board may have moved between the taps. A lot is passed over, because its price is the whole line
+   * and one more piece on it would change nothing the customer pays.</p>
+   *
+   * <p><b>A new line opens at `price`</b>, the board's figure for one unit. With none — the feed is
+   * down, or nothing quotes this valuable — nothing is added at zero: the answer is `needsPrice`, and
+   * the screen asks the seller for one.</p>
+   *
+   * <p>The fiş kind is asked first, so a silver bar on a gold fiş is refused before anyone is asked to
+   * price it.</p>
+   */
+  enterItem(entry: ValuableEntry, price: number | null, label: string): EntryOutcome {
+    const index = plainLineOf(this.items(), itemAsset, entry.ref);
+
+    if (index !== -1) {
+      this.updateItem(index, grown(this.items()[index], entry));
+      return 'entered';
+    }
+
+    if (!this.admits(kindOfValuable(entry.ref.kind))) return 'wrongKind';
+    if (price === null) return 'needsPrice';
+
+    this.addItem({
+      productId: null,
+      ...entry.ref,
+      quantity: entry.quantity,
+      basis: 'PerUnit',
+      price,
+      labelPrice: null,
+      productKind: null,
+      description: null,
+      label,
+    });
+
+    return 'entered';
+  }
+
+  /**
+   * As {@link enterItem}, for what the customer hands over — booked under the tender of its own
+   * substance, and never onto a card slip or a wire: those are money too, but each has a line on the
+   * bank's statement that counter cash must not be added to.
+   */
+  enterTender(entry: ValuableEntry, price: number | null, label: string): EntryOutcome {
+    const index = plainLineOf(this.tenders(), counterAsset, entry.ref);
+
+    if (index !== -1) {
+      this.updateTender(index, grown(this.tenders()[index], entry));
+      return 'entered';
+    }
+
+    if (!this.admits(kindOfValuable(entry.ref.kind))) return 'wrongKind';
+    if (price === null) return 'needsPrice';
+
+    // A substance is taken under the tender spelled like it: every valuable kind is a tender kind.
+    this.addTender({
+      tenderKind: entry.ref.kind,
+      ...entry.ref,
+      quantity: entry.quantity,
+      basis: 'PerUnit',
+      price,
+      card: null,
+      settlementVaultId: null,
+      bankAccountLabel: null,
+      description: null,
+      label,
+    });
+
+    return 'entered';
+  }
+
+  /** One piece more or less on a counted row — never below one; taking it away is removing it. */
+  stepItem(index: number, delta: 1 | -1): void {
+    const line = this.items()[index];
+    if (line) this.updateItem(index, stepped(line, delta));
+  }
+
+  stepTender(index: number, delta: 1 | -1): void {
+    const line = this.tenders()[index];
+    if (line) this.updateTender(index, stepped(line, delta));
+  }
+
   /** True when this exact product is already in the basket — one row is one physical piece. */
   hasProduct(productId: number): boolean {
     return this.items().some((line) => line.productId === productId);
@@ -376,7 +612,7 @@ export class SaleDraft {
   /** Clears everything but the drawer, which the seller keeps working out of. */
   reset(): void {
     this.customer.set(null);
-    this.currentAccountUnit.set(null);
+    this.residualInMetal.set(false);
     this.notes.set('');
     this.items.set([]);
     this.tenders.set([]);
@@ -392,6 +628,61 @@ interface NetPair {
 /** Every index whose row answers the predicate. */
 function indicesOf<T>(lines: readonly T[], matches: (line: T) => boolean): number[] {
   return lines.flatMap((line, index) => (matches(line) ? [index] : []));
+}
+
+/**
+ * What a palette entry did to the basket: it went in, it needs a price the board could not give, or it
+ * belongs on a fiş of another kind. The basket owns the rule; the screen owns the words.
+ */
+export type EntryOutcome = 'entered' | 'needsPrice' | 'wrongKind';
+
+/** The row a palette entry lands on — the first of this valuable priced per unit — or -1. */
+function plainLineOf<T extends { basis: PriceBasis }>(
+  lines: readonly T[],
+  assetOf: (line: T) => ValuableRef | null,
+  ref: ValuableRef,
+): number {
+  return lines.findIndex((line) => {
+    const asset = assetOf(line);
+
+    return asset !== null && line.basis === 'PerUnit' && isSameValuable(asset, ref);
+  });
+}
+
+/** The quantity of the row a palette entry lands on, per valuable — zero where there is none. */
+function entryLines<T extends { quantity: number; basis: PriceBasis }>(
+  lines: readonly T[],
+  assetOf: (line: T) => ValuableRef | null,
+): ValuableStock {
+  return {
+    quantityOf: (ref) => {
+      const index = plainLineOf(lines, assetOf, ref);
+
+      return index === -1 ? 0 : lines[index].quantity;
+    },
+  };
+}
+
+/** What a takings row holds over the counter, or null for a rail — its money is at a bank. */
+function counterAsset(line: DraftTender): ValuableRef | null {
+  return settlesAtABank(line.tenderKind) ? null : tenderAsset(line);
+}
+
+/** A tap adds to the line; a typed weight or amount is the line — the drawer dialogs' rule too. */
+function grown<T extends { quantity: number }>(line: T, entry: ValuableEntry): T {
+  return { ...line, quantity: enteredQuantity(line.quantity, entry) };
+}
+
+function stepped<T extends { quantity: number }>(line: T, delta: 1 | -1): T {
+  return { ...line, quantity: steppedQuantity(line.quantity, delta) };
+}
+
+/**
+ * The substance a tender button opens a tray of, or null for a payment rail — a card or a wire is
+ * money at a bank, asked in its own dialog.
+ */
+export function trayKindOf(kind: TenderKind): ValuableKind | null {
+  return settlesAtABank(kind) ? null : tenderValuableKind(kind);
 }
 
 /**
@@ -491,6 +782,18 @@ export function itemAsset(line: DraftItem): ValuableRef | null {
       };
 }
 
+/** The kind of fiş a sell-side line forces, or null when it fits any. */
+export function kindOfItem(line: DraftItem): SaleKind | null {
+  if (line.productId !== null) return line.productKind;
+
+  return line.kind === null ? null : kindOfValuable(line.kind);
+}
+
+/** The kind of fiş a tender forces — read off what it is made of, not the button that was pressed. */
+export function kindOfTender(line: Pick<DraftTender, 'tenderKind'>): SaleKind | null {
+  return kindOfValuable(tenderValuableKind(line.tenderKind));
+}
+
 /**
  * The substance a tender row is made of — a card slip and a wire are both money, which is what
  * {@link tenderValuableKind} is for.
@@ -521,17 +824,17 @@ export interface LinePricing {
  *
  * <p><b>Under `Lot` the entered price is the answer</b>, and the unit price beside it is an
  * explanation that need not multiply back. That is the whole reason the basis travels: deriving a
- * lot price through a two-decimal unit price loses a kuruş, and the basket then hands that kuruş to
+ * lot price through a rounded unit price loses a kuruş, and the basket then hands that kuruş to
  * whichever line the seller fills next.</p>
  */
 export function priceLine(basis: PriceBasis, quantity: number, price: number): LinePricing {
   if (basis === 'Lot') {
     const amount = round(price);
 
-    return { quantity, unitPrice: round(amount / quantity), amount };
+    return { quantity, unitPrice: roundUnitPrice(amount / quantity), amount };
   }
 
-  const unitPrice = round(price);
+  const unitPrice = roundUnitPrice(price);
 
   return { quantity, unitPrice, amount: round(unitPrice * quantity) };
 }
@@ -639,43 +942,6 @@ function sum(values: number[]): number {
 }
 
 /**
- * Moves the decimal point by `places`, through the number's own decimal spelling.
- *
- * <p><b>Not `value * 10 ** places`.</b> That multiplication is where binary floating point loses
- * the boundary: `2.345 * 100` is `234.49999999999997`, so `Math.round` sees a number just under the
- * half and rounds down, while the backend's `decimal` sees exactly `234.5` and rounds up. Going via
- * `toString()` asks JavaScript for the shortest decimal that round-trips — "2.345" — and re-parses
- * "2.345e2", which lands on exactly 234.5. That is the same figure C#'s `decimal` is working with,
- * which is the whole point.</p>
- *
- * <p>The exponent is folded rather than appended: a value already in exponential form stringifies as
- * `"1e-7"`, and `"1e-7e2"` parses to `NaN`.</p>
- */
-function shiftPoint(value: number, places: number): number {
-  const [mantissa, exponent = '0'] = value.toString().split('e');
-
-  return Number(`${mantissa}e${Number(exponent) + places}`);
-}
-
-/**
- * `decimals` places, halves away from zero — the same rule `Math.Round(…, MidpointRounding.AwayFromZero)`
- * applies on the backend.
- *
- * <p>`Math.round` alone rounds halves toward +∞, which agrees with away-from-zero on positives and
- * disagrees on every negative one: it turns −2.345 into −2.34 where the backend gives −2.35. The
- * basket is full of negatives — `currentAccountAmount` is negative on every purchase fiş, which is
- * the whole hurda side of the counter — so the sign is folded out first and back in after.</p>
- */
-function roundHalfAwayFromZero(value: number, decimals: number): number {
-  if (!Number.isFinite(value)) return value;
-
-  const shifted = shiftPoint(value, decimals);
-  const rounded = shifted < 0 ? -Math.round(-shifted) : Math.round(shifted);
-
-  return shiftPoint(rounded, -decimals);
-}
-
-/**
  * Two decimals, away from zero — the same rule the backend rounds by.
  *
  * Without it a basket of three lines drifts by a kuruş against the fiş it produces, and the seller
@@ -688,12 +954,21 @@ function roundHalfAwayFromZero(value: number, decimals: number): number {
  * outright. A purchase fiş residual of −2,345 read −2,34 under the seller's thumb and was written as
  * −2,35 by the fiş.</p>
  *
- * Exported for {@link ./vault-stock}, which subtracts basket quantities from drawer balances and
- * needs the identical rule: every quantity the backend stores is `(18,2)` or `(9,2)`, so a remainder
- * left at 7.100000000000001 would refuse a line for 7,10 that the drawer can cover exactly.
+ * Exported for the line dialogs, which print a line's figures a second before the basket adds them
+ * and have to round them the same way.
  */
 export function round(value: number): number {
-  return roundHalfAwayFromZero(value, 2);
+  return roundAwayFromZero(value, 2);
+}
+
+/**
+ * A unit price, to {@link UNIT_PRICE_DECIMALS} places, away from zero — `ValuationMath.RoundUnitPrice`.
+ *
+ * <p>Its own rule rather than {@link round}, because a unit price can be a kur: a lira on a dollar fiş
+ * is $0,0243, and the kuruş rule made it $0,02. The line's amount is still {@link round}.</p>
+ */
+export function roundUnitPrice(value: number): number {
+  return roundAwayFromZero(value, UNIT_PRICE_DECIMALS);
 }
 
 /**
@@ -711,7 +986,7 @@ export function round(value: number): number {
  * exactly, in the one place that is allowed to know it.</p>
  */
 export function fineGramsOf(money: number, gramRate: number): number {
-  return roundHalfAwayFromZero(money / gramRate, 3);
+  return roundAwayFromZero(money / gramRate, 3);
 }
 
 /**
@@ -760,7 +1035,7 @@ export function cardSettlement(
  * <p><b>Grossing up divides; it does not multiply.</b> The bank takes its percentage of what was
  * actually charged, so `amount × (1 + rate)` leaves the shop short by the commission on the commission
  * — 62 kuruş on a 1.000 TL sale at 2,5%, every time. Division is the exact inverse of
- * `SaleDocumentTender.SettleCard`, which is the arithmetic the fiş will be written with, and only it
+ * the server's `CardSettlement`, which is the arithmetic the fiş will be written with, and only it
  * makes "müşteri öder" true.</p>
  *
  * <p>One function because both callers below need the same sentence to be true — stated twice it is a
@@ -803,7 +1078,6 @@ export const TENDER_ORDER: readonly TenderKind[] = [
   'CreditCard',
   'BankTransfer',
   'Cash',
-  'ScrapSilver',
   'SilverBar',
 ] as const;
 
@@ -849,20 +1123,6 @@ export function tenderTone(kind: TenderKind): string {
 }
 
 /**
- * What a counter calls a substance on a button — "Hurda", "Sarrafiye", "Gram Altın".
- *
- * <p>Both baskets read it, so the same thing cannot be called two names depending on which side of
- * the counter it is on. It is deliberately not `valuable.kind.*`: that is the longer form a drawer
- * row needs to tell hurda altın from hurda gümüş, and it does not fit a 105 px button.</p>
- *
- * <p>One key set serves both because every {@link ValuableKind} is spelled exactly like its
- * {@link TenderKind} — `tenderValuableKind` is the identity on all five substances.</p>
- */
-export function kindLabelKey(kind: ValuableKind | TenderKind): string {
-  return `sale.tenderKind.${kind}`;
-}
-
-/**
  * The substance a tender is made of. Mirrors `TenderKindExtensions.ToValuableKind`.
  *
  * <p><b>A total record, deliberately not a switch with a default.</b> It was one, and adding
@@ -875,7 +1135,6 @@ const TENDER_SUBSTANCE: Record<TenderKind, ValuableKind> = {
   ScrapGold: 'ScrapGold',
   GoldCoin: 'GoldCoin',
   GoldBar: 'GoldBar',
-  ScrapSilver: 'ScrapSilver',
   SilverBar: 'SilverBar',
   Cash: 'Cash',
   CreditCard: 'Cash',

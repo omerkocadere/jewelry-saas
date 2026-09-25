@@ -14,7 +14,6 @@ import type { Observable } from 'rxjs';
 
 import type {
   AddVaultCountLineCommand,
-  CloseVaultCountCommand,
   GetCountsParams,
   PaginatedListOfVaultCountSummaryDto,
   RecordVaultCountLinesCommand,
@@ -346,43 +345,36 @@ export class VaultCountsService {
     });
   }
   /**
-   * @summary Settle the sheet: write an adjustment for every counted line that disagrees
+   * @summary Close the sheet: record how far every counted line is from the drawer
    */
+  closeCount<TData = void>(countId: number, options?: HttpClientBodyOptions): Observable<TData>;
   closeCount<TData = void>(
     countId: number,
-    closeVaultCountCommand: CloseVaultCountCommand,
-    options?: HttpClientBodyOptions,
-  ): Observable<TData>;
-  closeCount<TData = void>(
-    countId: number,
-    closeVaultCountCommand: CloseVaultCountCommand,
     options?: HttpClientEventOptions,
   ): Observable<HttpEvent<TData>>;
   closeCount<TData = void>(
     countId: number,
-    closeVaultCountCommand: CloseVaultCountCommand,
     options?: HttpClientResponseOptions,
   ): Observable<AngularHttpResponse<TData>>;
   closeCount<TData = void>(
     countId: number,
-    closeVaultCountCommand: CloseVaultCountCommand,
     options?: HttpClientObserveOptions,
   ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
     if (options?.observe === 'events') {
-      return this.http.post<TData>(`/api/VaultCounts/${countId}/close`, closeVaultCountCommand, {
+      return this.http.post<TData>(`/api/VaultCounts/${countId}/close`, undefined, {
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'events',
       });
     }
 
     if (options?.observe === 'response') {
-      return this.http.post<TData>(`/api/VaultCounts/${countId}/close`, closeVaultCountCommand, {
+      return this.http.post<TData>(`/api/VaultCounts/${countId}/close`, undefined, {
         ...(options as Omit<NonNullable<typeof options>, 'observe'>),
         observe: 'response',
       });
     }
 
-    return this.http.post<TData>(`/api/VaultCounts/${countId}/close`, closeVaultCountCommand, {
+    return this.http.post<TData>(`/api/VaultCounts/${countId}/close`, undefined, {
       ...(options as Omit<NonNullable<typeof options>, 'observe'>),
       observe: 'body',
     });

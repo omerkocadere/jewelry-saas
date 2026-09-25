@@ -11,9 +11,7 @@
      second row loses its left border and its corner. Trimmed, the group measures 265px.
 
      `px-1.5` and not a `--p-togglebutton-content-sm-padding` override, which would take the
-     shorthand and with it the vertical value: `touch.css` raises that to 0.3125rem so a finger gets
-     its 44px, and only the inline half is ours to spend. Measured on the page, a coarse pointer
-     still resolves `5px 6px`. -->
+     shorthand and with it the vertical value, and only the inline half is ours to spend. -->
 <p-selectbutton
   size="small"
   [pt]="{ pcToggleButton: { content: 'px-1.5 gap-1.5' } }"

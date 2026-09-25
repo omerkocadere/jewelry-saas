@@ -1,0 +1,25 @@
+<app-kind-buttons [options]="buttons()" [active]="open()" (picked)="pick($event)" />
+
+@if (openKind(); as kind) {
+  <!-- Said where the prices are missing, with the way to fetch them again. Until then a tap still
+       works — it opens the line's dialog to be priced by hand — and this says why it does. -->
+  @if (board.failed()) {
+    <app-load-error [message]="t('sale.pricesFailed')" (retry)="board.retry()" />
+  }
+
+  <!-- Prices only while the board may price a tap — answered, and not an old answer being refreshed
+       (see `boardUsable`). Otherwise every tile would read "fiyat yok" for a moment and then change
+       its mind; a tap in that moment asks for a price instead. -->
+  <app-valuable-quick-add
+    [kind]="kind"
+    [stock]="stock()"
+    [added]="added()"
+    [replaces]="replaces()"
+    [prices]="board.usable() ? board : null"
+    [currency]="currency()"
+    [suggestedAmount]="suggestedAmount()"
+    [idPrefix]="idPrefix()"
+    (entered)="enter($event)"
+    (holdingChange)="boxHolding.set($event)"
+  />
+}

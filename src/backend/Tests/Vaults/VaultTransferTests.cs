@@ -11,6 +11,9 @@ public class VaultTransferTests
 {
     private static readonly DateTimeOffset Noon = new(2026, 8, 23, 12, 0, 0, TimeSpan.Zero);
 
+    /// <summary>Transfer 9's transaction on drawer 1, the end it left from.</summary>
+    private static readonly VaultTransaction Transfer9 = VaultTransaction.Open(1, VaultSourceKind.VaultTransfer, 9, Noon);
+
     private static VaultTransferItem TwoCoins() =>
         VaultTransferItem.Create(ValuableRef.From(ValuableKind.GoldCoin, null, null, 3), 2m);
 
@@ -98,11 +101,11 @@ public class VaultTransferTests
         // The sign that a refused transfer depends on. Reversal has no natural direction, so the caller
         // says — and saying "Out" here would empty the source drawer a second time.
         var movement = VaultMovement.Create(
-            vaultId: 1,
+            Transfer9,
             ValuableRef.From(ValuableKind.GoldCoin, null, null, 3),
             quantity: 2m,
             VaultMovementType.Reversal,
-            new VaultMovementContext(Noon, 4, "Test", VaultSourceKind.VaultTransfer, 9),
+            new VaultMovementContext(Noon, 4, "Test"),
             VaultDirection.In
         );
 
@@ -114,11 +117,11 @@ public class VaultTransferTests
     {
         Assert.Throws<ArgumentNullException>(() =>
             VaultMovement.Create(
-                vaultId: 1,
+                Transfer9,
                 ValuableRef.From(ValuableKind.ScrapGold, null, Karat.Karat22, null),
                 quantity: 2m,
                 VaultMovementType.Reversal,
-                new VaultMovementContext(Noon, 4, "Test", VaultSourceKind.VaultTransfer, 9)
+                new VaultMovementContext(Noon, 4, "Test")
             )
         );
     }

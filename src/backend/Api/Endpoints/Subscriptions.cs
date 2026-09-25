@@ -70,21 +70,23 @@ public sealed class Subscriptions : IEndpointGroup
 
     // ===== ADMIN ENDPOINT HANDLERS =====
 
-    [EndpointSummary("Get subscription details for a tenant")]
-    [EndpointDescription(
-        "Returns full subscription details including plan, billing cycle, and period history. SuperAdmin can query any tenant; TenantAdmin is restricted to their own tenant."
-    )]
-    private static async Task<IResult> GetSubscriptionByTenant(int tenantId, IMediator mediator)
+    /// <summary>Get subscription details for a tenant</summary>
+    /// <remarks>
+    /// Returns full subscription details including plan, billing cycle, and period history. SuperAdmin can query any
+    /// tenant; TenantAdmin is restricted to their own tenant.
+    /// </remarks>
+    internal static async Task<IResult> GetSubscriptionByTenant(int tenantId, IMediator mediator)
     {
         var result = await mediator.Send(new GetSubscriptionByTenantQuery(tenantId));
         return result.Match(Results.Ok, CustomResults.Problem);
     }
 
-    [EndpointSummary("Get current usage and plan limits")]
-    [EndpointDescription(
-        "Returns the tenant's current resource usage against their plan limits (e.g. product count, store count). SuperAdmin specifies tenantId explicitly; TenantAdmin uses their own tenant."
-    )]
-    private static async Task<IResult> GetUsage(int tenantId, IMediator mediator)
+    /// <summary>Get current usage and plan limits</summary>
+    /// <remarks>
+    /// Returns the tenant's current resource usage against their plan limits (e.g. product count, store count).
+    /// SuperAdmin specifies tenantId explicitly; TenantAdmin uses their own tenant.
+    /// </remarks>
+    internal static async Task<IResult> GetUsage(int tenantId, IMediator mediator)
     {
         var result = await mediator.Send(new GetUsageQuery(tenantId));
         return result.Match(onSuccess: Results.Ok, onFailure: CustomResults.Problem);
@@ -92,11 +94,12 @@ public sealed class Subscriptions : IEndpointGroup
 
     // ===== PLATFORM ENDPOINT HANDLERS =====
 
-    [EndpointSummary("Create a new subscription for a tenant")]
-    [EndpointDescription(
-        "Creates the tenant's subscription along with its first billing period. Fails with 409 if a subscription already exists for the tenant. SuperAdmin only."
-    )]
-    private static async Task<IResult> CreateSubscription(CreateSubscriptionCommand command, IMediator mediator)
+    /// <summary>Create a new subscription for a tenant</summary>
+    /// <remarks>
+    /// Creates the tenant's subscription along with its first billing period. Fails with 409 if a subscription already
+    /// exists for the tenant. SuperAdmin only.
+    /// </remarks>
+    internal static async Task<IResult> CreateSubscription(CreateSubscriptionCommand command, IMediator mediator)
     {
         var result = await mediator.Send(command);
         return result.Match(
@@ -105,11 +108,11 @@ public sealed class Subscriptions : IEndpointGroup
         );
     }
 
-    [EndpointSummary("Record a manual payment for a subscription")]
-    [EndpointDescription(
-        "Records a manual payment and advances the subscription to the next billing period. SuperAdmin only."
-    )]
-    private static async Task<IResult> RecordPayment(RecordPaymentCommand command, IMediator mediator)
+    /// <summary>Record a manual payment for a subscription</summary>
+    /// <remarks>
+    /// Records a manual payment and advances the subscription to the next billing period. SuperAdmin only.
+    /// </remarks>
+    internal static async Task<IResult> RecordPayment(RecordPaymentCommand command, IMediator mediator)
     {
         var result = await mediator.Send(command);
         return result.Match(
@@ -118,41 +121,43 @@ public sealed class Subscriptions : IEndpointGroup
         );
     }
 
-    [EndpointSummary("Update a subscription's plan or billing cycle")]
-    [EndpointDescription(
-        "Changes the subscription plan and/or billing cycle. Takes effect on the next billing period. SuperAdmin only."
-    )]
-    private static async Task<IResult> UpdateSubscription(UpdateSubscriptionCommand command, IMediator mediator)
+    /// <summary>Update a subscription's plan or billing cycle</summary>
+    /// <remarks>
+    /// Changes the subscription plan and/or billing cycle. Takes effect on the next billing period. SuperAdmin only.
+    /// </remarks>
+    internal static async Task<IResult> UpdateSubscription(UpdateSubscriptionCommand command, IMediator mediator)
     {
         var result = await mediator.Send(command);
         return result.Match(Results.NoContent, CustomResults.Problem);
     }
 
-    [EndpointSummary("Change the licensed seat count for a subscription")]
-    [EndpointDescription(
-        "Adjusts the seat count. Cannot reduce seats below the number of currently active users. SuperAdmin only."
-    )]
-    private static async Task<IResult> ChangeSeatCount(ChangeSeatCountCommand command, IMediator mediator)
+    /// <summary>Change the licensed seat count for a subscription</summary>
+    /// <remarks>
+    /// Adjusts the seat count. Cannot reduce seats below the number of currently active users. SuperAdmin only.
+    /// </remarks>
+    internal static async Task<IResult> ChangeSeatCount(ChangeSeatCountCommand command, IMediator mediator)
     {
         var result = await mediator.Send(command);
         return result.Match(Results.NoContent, CustomResults.Problem);
     }
 
-    [EndpointSummary("Cancel subscription auto-renewal")]
-    [EndpointDescription(
-        "Marks the subscription for cancellation at the end of the current billing period. Auto-renewal is disabled; the subscription remains active until the period expires. SuperAdmin only."
-    )]
-    private static async Task<IResult> CancelSubscription(CancelSubscriptionCommand command, IMediator mediator)
+    /// <summary>Cancel subscription auto-renewal</summary>
+    /// <remarks>
+    /// Marks the subscription for cancellation at the end of the current billing period. Auto-renewal is disabled; the
+    /// subscription remains active until the period expires. SuperAdmin only.
+    /// </remarks>
+    internal static async Task<IResult> CancelSubscription(CancelSubscriptionCommand command, IMediator mediator)
     {
         var result = await mediator.Send(command);
         return result.Match(Results.NoContent, CustomResults.Problem);
     }
 
-    [EndpointSummary("Undo a pending subscription cancellation")]
-    [EndpointDescription(
-        "Reverts a pending cancellation and re-enables auto-renewal for the subscription. Valid as long as the subscription has CancelAtPeriodEnd set. SuperAdmin only."
-    )]
-    private static async Task<IResult> UndoCancellation(UndoCancellationCommand command, IMediator mediator)
+    /// <summary>Undo a pending subscription cancellation</summary>
+    /// <remarks>
+    /// Reverts a pending cancellation and re-enables auto-renewal for the subscription. Valid as long as the
+    /// subscription has CancelAtPeriodEnd set. SuperAdmin only.
+    /// </remarks>
+    internal static async Task<IResult> UndoCancellation(UndoCancellationCommand command, IMediator mediator)
     {
         var result = await mediator.Send(command);
         return result.Match(Results.NoContent, CustomResults.Problem);

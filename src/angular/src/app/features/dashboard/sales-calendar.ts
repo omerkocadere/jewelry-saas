@@ -107,16 +107,21 @@ function addInto(slot: Totals, point: Totals): void {
  *
  * Shared by the daily, hourly and leader rows, so the one place that translates those names into
  * {@link Totals} is {@link measuresOf} and not each caller.
+ *
+ * **`fineValue*`, not `pure*`.** These are what the fişler sealed each sold piece at — its milyem *plus*
+ * its işçilik. `InventoryDayDto` measures the same substance and still arrives under its own names
+ * (`fineCost*`), because it is read off the cards rather than off a seal; {@link intakePoints} maps it by
+ * hand for that reason alone.
  */
 export interface SalesMeasures {
   saleCount: number;
-  pureGoldGrams: number;
-  pureSilverGrams: number;
+  fineValueGoldGrams: number;
+  fineValueSilverGrams: number;
 }
 
 /** A wire row as a reading this module can add up. */
 export function measuresOf(row: SalesMeasures): Totals {
-  return { count: row.saleCount, gold: row.pureGoldGrams, silver: row.pureSilverGrams };
+  return { count: row.saleCount, gold: row.fineValueGoldGrams, silver: row.fineValueSilverGrams };
 }
 
 /** `"2026-08-13"` → whole days since the epoch. ISO date-only strings parse as UTC midnight by spec. */
@@ -143,12 +148,20 @@ export function salesPoints(days: readonly SalesDayDto[]): DailyPoint[] {
   return days.map((d) => ({ day: toDayNumber(d.date), ...measuresOf(d) }));
 }
 
+/**
+ * The intake series, in the same has as {@link salesPoints} — `net gram × (milyem + işçilik)` per piece.
+ *
+ * **That the two match is the whole point of the chart they feed**: it draws what came in against what
+ * went out, and a nominal intake side made a shop that took in exactly what it sold read as emptying out
+ * by its own labour bill. Mapped by hand rather than through {@link measuresOf} only because the server
+ * names these members after what they are read from — the cards, not a fiş's seal.
+ */
 export function intakePoints(days: readonly InventoryDayDto[]): DailyPoint[] {
   return days.map((d) => ({
     day: toDayNumber(d.date),
     count: d.productCount,
-    gold: d.pureGoldGrams,
-    silver: d.pureSilverGrams,
+    gold: d.fineCostGoldGrams,
+    silver: d.fineCostSilverGrams,
   }));
 }
 

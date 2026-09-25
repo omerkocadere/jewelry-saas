@@ -7,10 +7,10 @@
     fiyatliyor - alis ile satis ayni rakam, marj sifir. Bu script o tabloyu
     doldurur.
 
-    SARRAFIYE BURADA YOK. Sarrafiyenin fiyati Harem'den ExchangeRates'e geliyor
-    (03 numarali script) ve kuyumcunun marji sifir varsayilanla calisiyor:
-    hicbir sey girilmezse ekranda tam piyasa fiyati cikar. Sarrafiye tarafinin
-    demo verisine ihtiyaci yok.
+    SARRAFIYE BURADA YOK. Sarrafiye kendi has carpanlarindan fiyatlaniyor
+    (TenantCoinRates) ve satir yoksa katalogdaki piyasa carpanindan islem gorur:
+    ceyrek 1,605 has, alis da satis da ayni. Sarrafiye tarafinin demo verisine
+    ihtiyaci yok.
 
     RAKAMLAR YER TUTUCU, piyasa verisi DEGIL. Harem hurda fiyati yayinlamiyor;
     tahtasindaki AYAR22 / AYAR14 satirlari hurdayi degil isleme dahil takiyi
@@ -87,11 +87,10 @@ SET NOCOUNT ON;
 DECLARE @T int = 1;
 SELECT 'Hedef tenant    : ' + ISNULL((SELECT Name FROM Tenants WHERE Id = @T), '(YOK)');
 SELECT 'Hurda milyemi   : ' + CAST(COUNT(*) AS varchar(12)) + ' satir' FROM TenantScrapRates WHERE TenantId = @T;
-SELECT 'Sarrafiye marji : ' + CAST(COUNT(*) AS varchar(12)) + ' satir (bos olmasi normal)' FROM TenantCoinMargins WHERE TenantId = @T;
-SELECT 'Sarrafiye kuru  : ' + CAST(COUNT(DISTINCT CurrencyCode) AS varchar(12)) + ' sembol' FROM ExchangeRates WHERE CurrencyCode LIKE '%[_]ESKI' OR CurrencyCode LIKE '%[_]YENI';
+SELECT 'Sarrafiye carpani: ' + CAST(COUNT(*) AS varchar(12)) + ' satir (bos olmasi normal)' FROM TenantCoinRates WHERE TenantId = @T;
 SELECT 'Gram altin kuru : ' + ISNULL((
     SELECT TOP 1 CAST(BuyingPrice AS varchar(20)) FROM ExchangeRates
-    WHERE CurrencyCode = 'HAS_TRY' ORDER BY QueryDate DESC, Id DESC), '(YOK - once 03 kos)');
+    WHERE CurrencyCode = 'HAS_ALTIN' ORDER BY QueryDate DESC, Id DESC), '(YOK - once 03 kos)');
 '@
 
 Write-Host 'Mevcut durum:' -ForegroundColor Yellow
@@ -109,7 +108,7 @@ if ($WhatIfOnly) {
 
 # --- Onay --------------------------------------------------------------------
 if (-not $Force) {
-    Write-Host "TEST veritabaninda ('$database') 1 numarali tenant icin 11 hurda milyemi" -ForegroundColor Yellow
+    Write-Host "TEST veritabaninda ('$database') 1 numarali tenant icin 7 altin hurda milyemi" -ForegroundColor Yellow
     Write-Host 'yazilacak. Ayni tenant''in ESKI satirlari once SILINIR.'                    -ForegroundColor Yellow
     Write-Host 'Baska tenant ve baska tablo degismez; sarrafiyeye dokunulmaz.'              -ForegroundColor Yellow
     $answer = Read-Host 'Devam edilsin mi? (evet/hayir)'
@@ -140,6 +139,6 @@ Write-Host 'Dogrulama:' -ForegroundColor Yellow
 Write-Host '  1) /admin/valuation-settings — hurda satirlari dolu gelmeli.'
 Write-Host '  2) POS''ta 22 ayar hurda — alis ile satis artik FARKLI olmali.'
 Write-Host ''
-Write-Host 'Sarrafiye ayri is: fiyati 03 numarali script''in yazdigi kurdan'
-Write-Host 'geliyor. Kur eskirse sarrafiye fiyati bos gelir ve satici elle yazar;'
-Write-Host 'hurda da ayni sekilde davranir - hicbiri satisi durdurmaz.'
+Write-Host 'Sarrafiye ayri is: fiyati has altin kuru ile kiracinin has'
+Write-Host 'carpanindan cikiyor. Kur eskirse sarrafiye fiyati bos gelir ve satici'
+Write-Host 'elle yazar; hurda da ayni sekilde davranir - hicbiri satisi durdurmaz.'

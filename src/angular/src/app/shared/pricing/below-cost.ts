@@ -5,8 +5,8 @@ import type { HttpValidationProblemDetails } from '@core/api/models';
  * The code the server refuses with when the shop would lose on a line and only an owner may
  * overrule it — `SaleErrors.PriceBelowCostNeedsConfirmation`.
  *
- * <p>Both selling doors answer with it: the till (`CompleteSaleDocumentCommand`) and the quick sale
- * on the product screen (`MarkAsSoldCommand`). Both take an `acceptLoss` on the resend.</p>
+ * <p>`CompleteSaleDocumentCommand` answers with it, whether the fiş came from the till or from the
+ * product screen's quick sale. Both take an `acceptLoss` on the resend.</p>
  */
 export const BELOW_COST = 'Sale.Price.BelowCostNeedsConfirmation';
 

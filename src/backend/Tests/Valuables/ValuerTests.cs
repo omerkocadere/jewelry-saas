@@ -1,0 +1,348 @@
+using KuyumSmart.Application.Common.Extensions;
+using KuyumSmart.Application.Common.Interfaces;
+using KuyumSmart.Application.Common.Interfaces.Authentication;
+using KuyumSmart.Application.Valuables.Common;
+using KuyumSmart.Domain.Common;
+using KuyumSmart.Domain.ExchangeRates;
+using KuyumSmart.Domain.Products;
+using KuyumSmart.Domain.Valuables;
+using KuyumSmart.Tests.TestSupport;
+using Microsoft.EntityFrameworkCore;
+
+namespace KuyumSmart.Tests.Valuables;
+
+/// <summary>
+/// The board a request's whole has arithmetic is measured against: this shop's figures, the day's two
+/// metal rates, and one reading for the lot.
+/// </summary>
+/// <remarks>
+/// <para>Against a real server because the shop's figures are rows: what the board carries is what the
+/// query returned, and the fallbacks only mean anything against a table that really does lack the
+/// row.</para>
+///
+/// <para>The feed is stubbed with gold silent and silver quoting, which is the awkward combination
+/// worth pinning — it is the one where a typed has altın rate has to stand while the silver side
+/// still comes off the market.</para>
+/// </remarks>
+[Collection(SqlServerCollection.Name)]
+public class ValuerTests(SqlServerFixture fixture)
+{
+    private const int Us = 1;
+
+    /// <summary>A hallmark of this class's own, so the other SQL classes' seeds cannot collide.</summary>
+    private const Karat Configured = Karat.Karat21;
+
+    /// <summary>One this shop has never set a row for — the hallmark is the only answer.</summary>
+    private const Karat Unconfigured = Karat.Karat8;
+
+    private const decimal OurPureFineness = 0.8600m;
+    private const decimal OurCeyrekHas = 1.600m;
+
+    private const decimal TypedHasAltin = 7_000m;
+    private const decimal HasGumusTry = 60m;
+
+    [RequiresDockerFact]
+    public async Task TheBoardCarriesTheShopsOwnFigures()
+    {
+        var coin = await SeedAsync();
+        var board = await BoardAsync(coin);
+
+        Assert.Equal(OurPureFineness, board.FineGramsPerUnitOf(ValuableRef.ScrapGold(Configured)));
+        Assert.Equal(OurCeyrekHas, board.FineGramsPerUnitOf(ValuableRef.Coin(coin.Id)));
+    }
+
+    /// <summary>
+    /// A shop that has set nothing trades at exactly what the metal is and what the market says a
+    /// çeyrek is: it earns nothing, and it never accidentally trades at a loss.
+    /// </summary>
+    [RequiresDockerFact]
+    public async Task WhatTheShopHasNotSet_FallsBackToTheHallmarkAndTheCatalog()
+    {
+        var coin = await SeedAsync();
+        var uncounted = new GoldCoin { Id = coin.Id + 1000, Code = "ATA_YENI", PureGoldGrams = 6.610m };
+
+        var board = await BoardAsync(coin, alsoInCatalog: uncounted);
+
+        Assert.Equal(Unconfigured.GetFineness(), board.FineGramsPerUnitOf(ValuableRef.ScrapGold(Unconfigured)));
+        Assert.Equal(uncounted.PureGoldGrams, board.FineGramsPerUnitOf(ValuableRef.Coin(uncounted.Id)));
+    }
+
+    /// <summary>A coin no catalog carries is unvalued, never zero — see <c>ValuationBoard</c>.</summary>
+    [RequiresDockerFact]
+    public async Task ACoinTheCatalogDoesNotCarry_HasNoHasFigureAtAll()
+    {
+        var coin = await SeedAsync();
+
+        Assert.Null((await BoardAsync(coin)).FineGramsPerUnitOf(ValuableRef.Coin(-1)));
+    }
+
+    /// <summary>A bullion çarpan is a shop figure like any other, and reaches the board the same way.</summary>
+    [RequiresDockerFact]
+    public async Task TheBoardCarriesTheShopsBullionCarpan()
+    {
+        var coin = await SeedAsync();
+        await SeedBarRateAsync(Karat.Karat24, 1.0020m);
+
+        var board = await BoardAsync(coin);
+
+        Assert.Equal(1.0020m, board.FineGramsPerUnitOf(ValuableRef.GoldBar(Karat.Karat24)));
+
+        // And the hallmark still answers for the one it has not set.
+        Assert.Equal(
+            Karat.Karat22.GetFineness(),
+            board.FineGramsPerUnitOf(ValuableRef.GoldBar(Karat.Karat22))
+        );
+    }
+
+    /// <summary>
+    /// <b>The shop's own has fiyatı beats both the feed and the counter.</b> It is the owner declaring
+    /// what their shop trades at, exactly as a has çarpanı is — where a figure typed on one fiş is a
+    /// seller working around an outage and may never overrule a live quote.
+    /// </summary>
+    [RequiresDockerFact]
+    public async Task TheShopsOwnHasFiyati_BeatsTheFeedAndTheCounter()
+    {
+        var coin = await SeedAsync();
+        await SeedFineRateAsync(FineMetal.Gold, 6_800m);
+        await SeedFineRateAsync(FineMetal.Silver, 55m);
+
+        var board = await BoardAsync(coin);
+
+        // Gold: the counter typed 7.000 into a silent feed, and the shop's own figure still wins.
+        var gold = board.RateFor(FineMetal.Gold, DisplayCurrency.TRY);
+        Assert.Equal(6_800m, gold!.Price);
+        Assert.Equal(PureGoldRateSource.Shop, gold.Source);
+
+        // Silver: the feed is quoting 60 and the shop's 55 wins anyway — which is also the only way a
+        // silver fiş can be valued at all when the feed is down, since nothing types a silver rate.
+        var silver = board.RateFor(FineMetal.Silver, DisplayCurrency.TRY);
+        Assert.Equal(55m, silver!.Price);
+        Assert.Equal(PureGoldRateSource.Shop, silver.Source);
+    }
+
+    /// <summary>
+    /// A pair the shop has set nothing for stays on the market — which is what makes clearing one row
+    /// the whole of "go back to the feed".
+    /// </summary>
+    [RequiresDockerFact]
+    public async Task APairTheShopHasNotSet_StaysOnTheMarket()
+    {
+        var coin = await SeedAsync();
+        await SeedFineRateAsync(FineMetal.Gold, 6_800m);
+
+        var silver = (await BoardAsync(coin)).RateFor(FineMetal.Silver, DisplayCurrency.TRY);
+
+        Assert.Equal(HasGumusTry, silver!.Price);
+        Assert.Equal(PureGoldRateSource.Feed, silver.Source);
+    }
+
+    /// <summary>
+    /// <b>A figure that outranks a live quote has to say how old it is.</b> That stamp is the whole
+    /// answer to a shop price going stale: it is printed beside the rate wherever the rate is printed,
+    /// so nobody has to remember when they typed it.
+    /// </summary>
+    [RequiresDockerFact]
+    public async Task TheShopsRateCarriesTheMomentItWasSet()
+    {
+        var coin = await SeedAsync();
+        await SeedFineRateAsync(FineMetal.Gold, 6_800m);
+
+        var gold = (await BoardAsync(coin)).RateFor(FineMetal.Gold, DisplayCurrency.TRY);
+
+        await using var db = fixture.CreateContext();
+        var row = await db
+            .TenantFineRates.IgnoreQueryFilters()
+            .SingleAsync(r => r.TenantId == Us && r.Metal == FineMetal.Gold && r.Currency == DisplayCurrency.TRY);
+
+        Assert.Equal(row.LastModified ?? row.Created, gold!.AsOf);
+        Assert.NotNull(gold.AsOf);
+    }
+
+    /// <summary>
+    /// Gold goes through <see cref="FineGramRates"/> so a figure the counter typed while the feed was
+    /// silent reaches the board; silver comes straight off the feed, because nothing types a silver
+    /// rate — the shop's own has fiyatı is the only way to give silver one.
+    /// </summary>
+    [RequiresDockerFact]
+    public async Task ATypedHasAltinRateStands_WhileSilverComesOffTheFeed()
+    {
+        var coin = await SeedAsync();
+        var board = await BoardAsync(coin);
+
+        var gold = board.RateFor(FineMetal.Gold, DisplayCurrency.TRY);
+        Assert.Equal(TypedHasAltin, gold!.Price);
+        Assert.Equal(PureGoldRateSource.Entered, gold.Source);
+        Assert.Null(gold.AsOf);
+
+        var silver = board.RateFor(FineMetal.Silver, DisplayCurrency.TRY);
+        Assert.Equal(HasGumusTry, silver!.Price);
+        Assert.Equal(PureGoldRateSource.Feed, silver.Source);
+        Assert.Equal(StubExchangeRateService.QuotedAt, silver.AsOf);
+    }
+
+    /// <summary>
+    /// The board is the request's snapshot, so the second ask is the same object — not a second query
+    /// and, more to the point, not a second reading of the rate.
+    /// </summary>
+    [RequiresDockerFact]
+    public async Task TheBoardIsBuiltOnce_AndHandedBackAfterwards()
+    {
+        var coin = await SeedAsync();
+
+        var user = FakeCurrentUser.OnTenant(Us);
+        await using var db = fixture.CreateContext(user);
+        var valuer = ValuerOn(db, user, StubGoldCoinCatalog.Holding(coin));
+
+        Assert.Same(
+            await valuer.BoardAsync(CancellationToken.None),
+            await valuer.BoardAsync(CancellationToken.None)
+        );
+    }
+
+    /// <summary>
+    /// <b>Declare before you ask for a board.</b> Building it resolves the has altın rate for every
+    /// currency, which settles them for the unit of work — a rate typed afterwards could not reach
+    /// anything sealed with it, so it is refused rather than quietly dropped.
+    /// </summary>
+    [RequiresDockerFact]
+    public async Task ARateTypedAfterTheBoardWasBuilt_IsRefused()
+    {
+        var coin = await SeedAsync();
+
+        var user = FakeCurrentUser.OnTenant(Us);
+        await using var db = fixture.CreateContext(user);
+
+        var feed = new StubExchangeRateService(gramRate: null, silverGramRate: HasGumusTry);
+        var rates = new FineGramRates(feed);
+        var valuer = new Valuer(new TenantRateSheet(db, user, TimeProvider.System), StubGoldCoinCatalog.Holding(coin), rates);
+
+        await valuer.BoardAsync(CancellationToken.None);
+
+        Assert.Throws<InvalidOperationException>(() => rates.Declare(DisplayCurrency.TRY, TypedHasAltin));
+    }
+
+    /// <summary>A board for this shop, with the typed gold rate declared first — as a handler must.</summary>
+    private async Task<ValuationBoard> BoardAsync(GoldCoin coin, GoldCoin? alsoInCatalog = null)
+    {
+        var user = FakeCurrentUser.OnTenant(Us);
+        await using var db = fixture.CreateContext(user);
+
+        var catalog = alsoInCatalog is null
+            ? StubGoldCoinCatalog.Holding(coin)
+            : new StubGoldCoinCatalog(new Dictionary<int, GoldCoin> { [coin.Id] = coin, [alsoInCatalog.Id] = alsoInCatalog });
+
+        return await ValuerOn(db, user, catalog).BoardAsync(CancellationToken.None);
+    }
+
+    private static Valuer ValuerOn(IApplicationDbContext db, ICurrentUser user, StubGoldCoinCatalog catalog)
+    {
+        var feed = new StubExchangeRateService(gramRate: null, silverGramRate: HasGumusTry);
+        var rates = new FineGramRates(feed);
+
+        // What the counter typed, declared before anything reads — the obligation BoardAsync names.
+        rates.Declare(DisplayCurrency.TRY, TypedHasAltin);
+
+        return new Valuer(new TenantRateSheet(db, user, TimeProvider.System), catalog, rates);
+    }
+
+    /// <summary>This shop's own has fiyatı for one register, in lira. Replaced, not added to.</summary>
+    private async Task SeedFineRateAsync(FineMetal metal, decimal gramPrice)
+    {
+        await using var db = fixture.CreateContext();
+
+        await db
+            .TenantFineRates.IgnoreQueryFilters()
+            .Where(r => r.TenantId == Us && r.Metal == metal && r.Currency == DisplayCurrency.TRY)
+            .ExecuteDeleteAsync(CancellationToken.None);
+
+        db.TenantFineRates.Add(
+            new TenantFineRate
+            {
+                TenantId = Us,
+                Metal = metal,
+                Currency = DisplayCurrency.TRY,
+                GramPrice = gramPrice,
+                // A figure counts only on the day it is for — see TenantFineRate.Day.
+                Day = TimeProvider.System.GetShopToday(),
+            }
+        );
+
+        await db.SaveChangesAsync(CancellationToken.None);
+    }
+
+    /// <summary>This shop's çarpan for one hallmark of bullion. Replaced, not added to.</summary>
+    private async Task SeedBarRateAsync(Karat purity, decimal pureFineness)
+    {
+        await using var db = fixture.CreateContext();
+
+        await db
+            .TenantBarRates.IgnoreQueryFilters()
+            .Where(r => r.TenantId == Us && r.Purity == purity)
+            .ExecuteDeleteAsync(CancellationToken.None);
+
+        db.TenantBarRates.Add(
+            new TenantBarRate
+            {
+                TenantId = Us,
+                Purity = purity,
+                PureFineness = pureFineness,
+            }
+        );
+
+        await db.SaveChangesAsync(CancellationToken.None);
+    }
+
+    /// <summary>This shop's 21K milyem and its çarpan for one coin. Replaced, not added to.</summary>
+    private async Task<GoldCoin> SeedAsync()
+    {
+        await using var db = fixture.CreateContext();
+
+        await db
+            .TenantScrapRates.IgnoreQueryFilters()
+            .Where(rate => rate.Purity == Configured)
+            .ExecuteDeleteAsync(CancellationToken.None);
+
+        db.TenantScrapRates.Add(
+            new TenantScrapRate
+            {
+                TenantId = Us,
+                Purity = Configured,
+                BuyFineness = 0.8500m,
+                SellFineness = Configured.GetFineness(),
+                PureFineness = OurPureFineness,
+            }
+        );
+
+        // A coin row of its own each time, so the unique (TenantId, GoldCoinId) index cannot collide
+        // across the tests in this class. The catalog figure is the market's 1.605; the shop counts
+        // this piece at 1.600.
+        var coin = new GoldCoin
+        {
+            // Short enough for the Code column, unique enough that the tests in this class never
+            // collide on the (TenantId, GoldCoinId) index.
+            Code = $"CEYREK_{Guid.NewGuid():N}"[..20],
+            GramWeight = 1.7540m,
+            Fineness = 0.916m,
+            PureGoldGrams = 1.605m,
+            DisplayOrder = 1,
+        };
+
+        db.GoldCoins.Add(coin);
+        await db.SaveChangesAsync(CancellationToken.None);
+
+        db.TenantCoinRates.Add(
+            new TenantCoinRate
+            {
+                TenantId = Us,
+                GoldCoinId = coin.Id,
+                PureGoldGrams = OurCeyrekHas,
+                BuyPureGoldGrams = 1.585m,
+                SellPureGoldGrams = 1.625m,
+            }
+        );
+
+        await db.SaveChangesAsync(CancellationToken.None);
+
+        return coin;
+    }
+}

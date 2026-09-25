@@ -10,8 +10,8 @@ import type { DisplayCurrency } from './displayCurrency';
 import type { Karat } from './karat';
 import type { MetalType } from './metalType';
 import type { PricingMode } from './pricingMode';
+import type { ProductFineCostDto } from './productFineCostDto';
 import type { ProductImageDto } from './productImageDto';
-import type { ProductSaleOutcomeDto } from './productSaleOutcomeDto';
 import type { ProductState } from './productState';
 import type { SaleDocumentRefDto } from './saleDocumentRefDto';
 
@@ -23,7 +23,6 @@ export interface ProductDto {
   /** @nullable */
   metalRateProvider?: string | null;
   images: ProductImageDto[];
-  saleOutcome?: null | ProductSaleOutcomeDto;
   soldOnDocument?: null | SaleDocumentRefDto;
   isOwner: boolean;
   accessWarnings: string[];
@@ -51,10 +50,7 @@ export interface ProductDto {
   isPublic: boolean;
   price: number;
   currencyCode: DisplayCurrency;
-  /** @nullable */
-  costPureGoldGrams?: number | null;
-  /** @nullable */
-  targetPureGoldGrams?: number | null;
+  fineCost?: null | ProductFineCostDto;
   /** @nullable */
   shortCode?: string | null;
   /** @nullable */
@@ -65,6 +61,8 @@ export interface ProductDto {
   tenantName?: string | null;
   /** @nullable */
   soldPrice?: number | null;
+  /** @nullable */
+  soldFineValue?: number | null;
   soldCurrencyCode?: null | DisplayCurrency;
   /** @nullable */
   soldAt?: string | null;

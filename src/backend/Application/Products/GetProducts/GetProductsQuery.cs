@@ -1,5 +1,6 @@
 using System.Linq.Expressions;
 using KuyumSmart.Application.Common.UserNames;
+using KuyumSmart.Application.Confidentiality;
 using KuyumSmart.Application.Products.Common;
 using KuyumSmart.Domain.ExchangeRates;
 using KuyumSmart.Domain.Products;
@@ -168,7 +169,7 @@ internal sealed class GetProductsQueryHandler(
         foreach (var dto in paginatedProducts.Items)
         {
             (dto.Price, dto.CurrencyCode) = ProductEnrichment.CalculatePrice(dto, dto.ProfitMargin ?? 0, priceCtx);
-            ProductEnrichment.EnrichPureGoldCost(dto, dto.ProfitMargin ?? 0, priceCtx);
+            ProductEnrichment.EnrichFineCost(dto, dto.ProfitMargin ?? 0);
             ProductEnrichment.EnrichCategoryName(dto, localizer);
             ProductConfidentiality.Redact(dto, showsCost);
 

@@ -134,7 +134,8 @@ function filterParams(
 export class TransferRequestsService {
   private readonly http = inject(HttpClient);
   /**
-   * Creates a transfer request to move products from a source store to a target store. StockOfficers can only request transfers from their assigned store.
+   * Creates a transfer request to move products from a source store to a target store. StockOfficers can only
+   * request transfers from their assigned store.
    * @summary Create a new transfer request
    */
   createTransferRequest<TData = number>(
@@ -173,7 +174,8 @@ export class TransferRequestsService {
     });
   }
   /**
-   * Returns a paginated list of transfer requests for the current tenant. StockOfficers only see requests involving their assigned store.
+   * Returns a paginated list of transfer requests for the current tenant. StockOfficers only see requests involving
+   * their assigned store.
    * @summary Get transfer requests (paginated)
    */
   getTransferRequests<TData = PaginatedListOfTransferRequestSummaryDto>(
@@ -217,7 +219,8 @@ export class TransferRequestsService {
     });
   }
   /**
-   * Approves a pending transfer request and moves the products to the target store. StockOfficers can only approve transfers targeting their assigned store.
+   * Approves a pending transfer request and moves the products to the target store. StockOfficers can only approve
+   * transfers targeting their assigned store.
    * @summary Approve a pending transfer request
    */
   approveTransferRequest<TData = void>(
@@ -268,7 +271,8 @@ export class TransferRequestsService {
     });
   }
   /**
-   * Rejects a pending transfer request without moving any products. StockOfficers can only reject transfers targeting their assigned store.
+   * Rejects a pending transfer request without moving any products. StockOfficers can only reject transfers
+   * targeting their assigned store.
    * @summary Reject a pending transfer request
    */
   rejectTransferRequest<TData = void>(
@@ -319,7 +323,8 @@ export class TransferRequestsService {
     });
   }
   /**
-   * Cancels a pending transfer request. The original requester may cancel their own request; TenantAdmins may cancel any pending request.
+   * Cancels a pending transfer request. The original requester may cancel their own request; TenantAdmins may cancel
+   * any pending request.
    * @summary Cancel a pending transfer request
    */
   cancelTransferRequest<TData = void>(
@@ -358,7 +363,8 @@ export class TransferRequestsService {
     });
   }
   /**
-   * Returns the full detail of a transfer request including all product items. StockOfficers can only access requests involving their assigned store.
+   * Returns the full detail of a transfer request including all product items. StockOfficers can only access
+   * requests involving their assigned store.
    * @summary Get transfer request detail
    */
   getTransferRequestDetail<TData = TransferRequestDetailDto>(
@@ -397,7 +403,8 @@ export class TransferRequestsService {
     });
   }
   /**
-   * Returns an .xlsx workbook listing the products in the transfer request (code, name, gross/net weight). StockOfficers can only export requests involving their assigned store.
+   * Returns an .xlsx workbook listing the products in the transfer request (code, name, gross/net weight).
+   * StockOfficers can only export requests involving their assigned store.
    * @summary Export a transfer request's products as Excel
    */
   exportTransferRequest<TData = Stream>(

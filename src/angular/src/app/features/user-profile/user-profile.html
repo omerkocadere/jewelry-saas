@@ -1,5 +1,9 @@
 <div class="max-w-9xl mx-auto flex flex-col gap-4">
-  <app-page-header [title]="t('profilePage.title')" [subtitle]="t('profilePage.subtitle')" />
+  <app-page-header
+    [title]="t('profilePage.title')"
+    [subtitle]="t('profilePage.subtitle')"
+    tagline
+  />
 
   <div class="grid grid-cols-1 xl:grid-cols-2 gap-4 items-start">
     <p-card [header]="t('profilePage.personalInfo')" class="h-full">

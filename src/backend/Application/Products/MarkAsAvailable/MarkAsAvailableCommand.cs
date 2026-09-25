@@ -18,8 +18,8 @@ namespace KuyumSmart.Application.Products.MarkAsAvailable;
 /// - Product becomes available for purchase again and is visible in public listings.
 /// </para>
 ///
-/// <para><b>The undo for one door only.</b> A sold piece went out either loose — through
-/// <c>MarkAsSoldCommand</c>, where the product row is the entire record — or on a fiş, where the
+/// <para><b>The undo for one door only.</b> A sold piece went out either loose — marked sold with no
+/// document, where the product row is the entire record — or on a fiş, where the
 /// drawer movement and the customer's ledger are the record and only <c>CancelSaleDocumentCommand</c>
 /// can take them back out. This command writes the product row and nothing else, so applied to the
 /// second kind it put the ring back on the shelf while the fiş stayed completed: the drawer went on
@@ -29,8 +29,7 @@ namespace KuyumSmart.Application.Products.MarkAsAvailable;
 /// </remarks>
 public sealed record MarkAsAvailableCommand(int Id) : ICommand, ITenantScoped, ICacheInvalidating
 {
-    IReadOnlyCollection<string> ICacheInvalidating.InvalidationTags =>
-        [CacheTags.TenantReport, CacheTags.SalesReport];
+    IReadOnlyCollection<string> ICacheInvalidating.InvalidationTags => [CacheTags.TenantReport, CacheTags.SalesReport];
 }
 
 internal sealed class MarkAsAvailableCommandHandler(IApplicationDbContext context, ICurrentUser currentUser)
@@ -64,9 +63,13 @@ internal sealed class MarkAsAvailableCommandHandler(IApplicationDbContext contex
         // to ask about, and being told which fiş holds it would be the wrong answer to "it was never
         // sold". Costs one indexed read on the only path that reaches here — a seller reverting a
         // sale, which is rare beside the reads this same lookup serves on every product screen.
-        if (await context.HeldByAsync(request.Id, cancellationToken) is { } fis)
+        //
+        // The question and its wording live in ProductSaleLookup, beside the custody every product
+        // screen reads. This is the only hand that un-sells a piece: the edit form refuses any change
+        // to the sale state outright (ProductErrors.SaleStateNotEditable).
+        if (await context.CustodyRefusalAsync(request.Id, cancellationToken) is { } refusal)
         {
-            return Result.Failure(ProductErrors.HeldBySaleDocument(fis.DocumentNo));
+            return Result.Failure(refusal);
         }
 
         product.ReturnToStock();

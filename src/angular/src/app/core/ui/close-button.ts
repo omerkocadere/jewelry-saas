@@ -9,7 +9,7 @@ import type { ButtonDirectiveOptions } from 'primeng/types/button';
  * can aim at, so `large` is what gives it a target rather than a decoration.
  *
  * The matching `#closeicon` template stays at each call site: a `<ng-template>` cannot be hoisted
- * into a constant, and on touch its size is governed by `touch.css`'s icon-only rule anyway.
+ * into a constant.
  */
 export const CLOSE_BUTTON_PROPS: ButtonDirectiveOptions = {
   severity: 'secondary',

@@ -1,3 +1,4 @@
+using KuyumSmart.Application.Vaults.Common;
 using KuyumSmart.Domain.AiStudio.Credits;
 using KuyumSmart.Domain.Stores;
 using KuyumSmart.Domain.Subscriptions;
@@ -27,12 +28,14 @@ public sealed record ProvisionedTenant(int TenantId, int UserId);
 /// <summary>
 /// Shared tenant-provisioning core used by self-service registration (RegisterUserCommand — currently
 /// disabled via Registration:Enabled) and SuperAdmin tenant creation (CreateTenantCommand).
-/// Creates Tenant → TenantSettings → admin user (TenantAdmin role) → first Store → Subscription
-/// (+ optional welcome credit) in one transaction, so a tenant never exists without a subscription.
+/// Creates Tenant → TenantSettings → admin user (TenantAdmin role) → first Store and its kasa →
+/// Subscription (+ optional welcome credit) in one transaction, so a tenant never exists without a
+/// subscription, nor a store without a kasa.
 /// </summary>
 public sealed class TenantProvisioningService(
     IUserManager userManager,
     IApplicationDbContext dbContext,
+    ILocalizer localizer,
     IOptions<SubscriptionOptions> subscriptionOptions,
     IOptions<WelcomeCreditOptions> welcomeCreditOptions,
     TimeProvider timeProvider
@@ -107,9 +110,11 @@ public sealed class TenantProvisioningService(
                     return Result.Failure<ProvisionedTenant>(UserErrors.RoleAssignmentFailed);
                 }
 
-                // 4. Create Store with TenantId
+                // 4. Create the Store and its kasa. TenantId is explicit on both: neither caller has a
+                //    tenant for the interceptor to derive — the kasa takes it from the store.
                 var store = new Store { Name = request.StoreName, TenantId = tenant.Id };
                 dbContext.Stores.Add(store);
+                StoreKasa.OpenInNewTenant(dbContext, localizer, store);
 
                 // 5. Create the subscription on the resolved plan — trial or paid.
                 var today = timeProvider.GetUtcToday();

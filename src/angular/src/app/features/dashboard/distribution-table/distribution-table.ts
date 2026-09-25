@@ -10,8 +10,8 @@ export interface DistributionTableRow {
   productCount: number;
   grossGoldGrams: number;
   grossSilverGrams: number;
-  pureGoldGrams: number;
-  pureSilverGrams: number;
+  fineCostGoldGrams: number;
+  fineCostSilverGrams: number;
   // First-column value; exactly one is present per row depending on `firstColumnField`.
   categoryName?: string;
   storeName?: string;
@@ -38,8 +38,8 @@ export class DistributionTable {
   readonly totalProducts = input.required<number>();
   readonly totalGrossGold = input.required<number>();
   readonly totalGrossSilver = input.required<number>();
-  readonly totalPureGold = input.required<number>();
-  readonly totalPureSilver = input.required<number>();
+  readonly totalFineCostGold = input.required<number>();
+  readonly totalFineCostSilver = input.required<number>();
 
   readonly colspan = computed(() => (this.hasSilver() ? 6 : 4));
 

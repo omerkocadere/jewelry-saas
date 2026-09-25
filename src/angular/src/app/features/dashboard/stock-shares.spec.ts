@@ -12,8 +12,8 @@ function category(id: number, count: number, gold: number, silver = 0): Category
     categoryName: `c${id}`,
     productCount: count,
     recentSaleCount: 0,
-    pureGoldGrams: gold,
-    pureSilverGrams: silver,
+    fineCostGoldGrams: gold,
+    fineCostSilverGrams: silver,
     grossGoldGrams: 0,
     grossSilverGrams: 0,
   };
@@ -24,22 +24,22 @@ function store(id: number, count: number, gold: number, silver = 0): StoreDistri
     storeId: id,
     storeName: `s${id}`,
     productCount: count,
-    pureGoldGrams: gold,
-    pureSilverGrams: silver,
+    fineCostGoldGrams: gold,
+    fineCostSilverGrams: silver,
     grossGoldGrams: 0,
     grossSilverGrams: 0,
   };
 }
 
 function purity(value: number, count: number, grams: number): PurityDistributionDto {
-  return { purity: value, productCount: count, pureMetalGrams: grams, grossWeightGrams: 0 };
+  return { purity: value, productCount: count, fineCostGrams: grams, grossWeightGrams: 0 };
 }
 
 function report(patch: Partial<TenantReportDto> = {}): TenantReportDto {
   return {
     totalProducts: 0,
-    totalPureGoldGrams: 0,
-    totalPureSilverGrams: 0,
+    totalFineCostGoldGrams: 0,
+    totalFineCostSilverGrams: 0,
     totalGrossGoldGrams: 0,
     totalGrossSilverGrams: 0,
     totalIncompleteProducts: 0,

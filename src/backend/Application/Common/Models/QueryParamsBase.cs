@@ -4,7 +4,8 @@ namespace KuyumSmart.Application.Common.Models;
 // Derived records should add their specific filter properties for automatic model binding.
 public record QueryParamsBase
 {
-    private const int MaxPageSize = 50;
+    /// <summary>The largest page any list returns; a larger request is served this many rows.</summary>
+    public const int MaxPageSize = 50;
 
     // Nullable for binding, computed properties for business logic
     public int? PageNumber { get; set; }

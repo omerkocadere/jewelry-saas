@@ -89,7 +89,7 @@ Notes:
 Set the connection string as a terminal-scoped environment variable before running. It disappears automatically when the terminal closes — no file changes, no risk of forgetting.
 
 ```pwsh
-$env:ConnectionStrings__TestConnection = "Server=<db-host>;Database=<db>;User Id=<user>;Password=<redacted>;TrustServerCertificate=True"
+$env:ConnectionStrings__TestConnection = "Server=<db-host>;Database=KuyumSmart;User Id=<user>;Password=<password>;TrustServerCertificate=True"
 dotnet watch
 ```
 

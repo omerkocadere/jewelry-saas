@@ -22,13 +22,7 @@ public enum VaultTransferDecision
 /// </remarks>
 public sealed record ReviewVaultTransferCommand(int TransferId, VaultTransferDecision Decision, string? ReviewNote)
     : ICommand,
-        ITenantScoped,
-        ICacheInvalidating
-{
-    // Writes vault movements, so the position replay behind them is now stale. It is the first
-    // cached figure a drawer movement can invalidate — every other drawer figure is read live.
-    IReadOnlyCollection<string> ICacheInvalidating.InvalidationTags => [CacheTags.VaultPosition];
-}
+        ITenantScoped;
 
 internal sealed class ReviewVaultTransferCommandHandler(
     IApplicationDbContext context,
@@ -41,6 +35,8 @@ internal sealed class ReviewVaultTransferCommandHandler(
 {
     public async Task<Result> Handle(ReviewVaultTransferCommand request, CancellationToken cancellationToken)
     {
+        var workable = context.Vaults.OfAnyKind().Accessible(currentUser);
+
         var header = await context
             .VaultTransfers.AsNoTracking()
             .Where(t => t.Id == request.TransferId)
@@ -52,9 +48,11 @@ internal sealed class ReviewVaultTransferCommandHandler(
                 t.CreatedBy,
                 SourceName = t.SourceVault!.Name,
                 TargetName = t.TargetVault!.Name,
-                // The receiving side is whoever works the target drawer. Read here rather than in the
-                // transaction because it is an authorization answer, not something being written.
-                MayReceive = t.TargetVault.AssignedUsers.Any(u => u.UserId == currentUser.UserId),
+                // The receiving side is whoever works the target drawer — VaultAccess's rule, inlined,
+                // which is what lets a store's staff accept a transfer into their kasa. Read here rather
+                // than in the transaction because it is an authorization answer, not something being
+                // written.
+                MayReceive = workable.Any(w => w.Id == t.TargetVaultId),
             })
             .FirstOrDefaultAsync(cancellationToken);
 
@@ -64,7 +62,7 @@ internal sealed class ReviewVaultTransferCommandHandler(
         if (header.Status != VaultTransferStatus.Pending)
             return Result.Failure(VaultTransferErrors.NotPending);
 
-        if (!currentUser.IsAnyAdmin && !header.MayReceive)
+        if (!header.MayReceive)
             return Result.Failure(VaultErrors.NotAssigned);
 
         if (header.CreatedBy == currentUser.UserId && !currentUser.IsAnyAdmin)

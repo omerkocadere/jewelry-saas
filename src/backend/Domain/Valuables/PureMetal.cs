@@ -34,18 +34,6 @@ public static class PureMetal
         weightInGrams * purity.GetFineness();
 
     /// <summary>
-    /// Fine-metal grams in <paramref name="count"/> pieces that each weigh
-    /// <paramref name="gramWeight"/> at <paramref name="fineness"/>.
-    /// </summary>
-    /// <remarks>
-    /// Minted coins (sarrafiye) carry their weight and fineness as catalog data rather than as a
-    /// <see cref="Karat"/>: a çeyrek ziynet and a çeyrek cumhuriyet are both 916‰ but weigh
-    /// differently, so the pair has to travel together.
-    /// </remarks>
-    public static decimal Grams(decimal gramWeight, decimal fineness, decimal count = 1m) =>
-        gramWeight * fineness * count;
-
-    /// <summary>
     /// Fine <b>gold</b> grams in <paramref name="weightInGrams"/> at <paramref name="purity"/> —
     /// zero when the mark is a silver one.
     /// </summary>
@@ -62,8 +50,9 @@ public static class PureMetal
     /// Fine <b>gold</b> grams in <paramref name="quantity"/> of <paramref name="asset"/>.
     /// </summary>
     /// <param name="coins">
-    /// The minted-coin catalog. A coin's weight is catalog data, not a <see cref="Karat"/> — eski and
-    /// yeni are both 916‰ and priced apart — so it cannot be answered without this.
+    /// The minted-coin catalog. A coin's has figure is catalog data, not something a
+    /// <see cref="Karat"/> can answer — eski and yeni are both 916‰ and priced apart — so it cannot be
+    /// answered without this.
     /// </param>
     /// <remarks>
     /// <para>The single answer to "how much gold is on this line", asked by every drawer balance,
@@ -71,7 +60,7 @@ public static class PureMetal
     /// answered two ways, and a drawer whose has total disagrees with the documents that filled it is
     /// a morning nobody can close.</para>
     ///
-    /// <para><b>Silver and cash carry none.</b> Not an oversight — a line that counted 925 scrap
+    /// <para><b>Silver and cash carry none.</b> Not an oversight — a line that counted a silver bar
     /// toward the has total would overstate the shop's gold position by the whole silver drawer.</para>
     ///
     /// <para>A coin missing from <paramref name="coins"/> carries zero rather than throwing: the
@@ -81,11 +70,11 @@ public static class PureMetal
     public static decimal GoldOf(ValuableRef asset, decimal quantity, IReadOnlyDictionary<int, GoldCoin> coins) =>
         asset.Kind switch
         {
-            ValuableKind.GoldCoin when asset.GoldCoinId is { } id && coins.TryGetValue(id, out var coin) => Grams(
-                coin.GramWeight,
-                coin.Fineness,
-                quantity
-            ),
+            // The coin's own has figure, not weight × fineness: the market settles a çeyrek at 1.605
+            // where its metal assays to 1.606664, and a drawer that books the assay disagrees with
+            // every sarrafiye board the shop reads.
+            ValuableKind.GoldCoin when asset.GoldCoinId is { } id && coins.TryGetValue(id, out var coin) =>
+                coin.PureGoldGrams * quantity,
             // Scrap and bar share one rule: a hallmark is a hallmark whatever shape the metal is in.
             // They were split while 24K scrap booked at 999.9 and a certified bar at 995; both are
             // 995 now, and a branch that computes the same number twice is a place to drift apart.
@@ -105,13 +94,19 @@ public static class PureMetal
     /// silver mark carries one: 50 g of 925 comes back as 46.25 g of fine <i>silver</i>. Booked into
     /// a gold column that is a shop reporting metal it never sold, which is exactly the failure
     /// <see cref="GoldOf(ValuableRef, decimal, IReadOnlyDictionary{int, GoldCoin})"/> avoids by
-    /// returning zero for the silver kinds. Same question, same name, same answer.</para>
+    /// returning zero for a silver bar. Same question, same name, same answer.</para>
     ///
-    /// <para>The three conditions mirror <c>GetSalesReportQuery.Measure</c>'s <c>PureGold</c>
-    /// projection exactly — that reads <c>Products WHERE SoldAt IS NOT NULL</c> and this fills
-    /// <c>SaleDocumentItem.PureGoldGrams</c>, so the two ledgers describe the same sale and have to
-    /// agree line for line. A <c>FixedCost</c> row contributes nothing to either: its weight is not a
-    /// billable quantity of metal, it is a piece with a cost.</para>
+    /// <para><b>Physical metal, which is a narrower question than the has.</b> This fills
+    /// <c>SaleDocumentItem.PureGoldGrams</c> — the gold that physically left on the line, at nominal
+    /// fineness and with no işçilik in it — while what the fiş <i>counts</i> the piece at is
+    /// <c>FineValuation.OfProduct</c> through <c>ProductCost</c>, and is the larger figure. The two are
+    /// never printed side by side: their difference is the shop's own labour and reads as a loss it is
+    /// not making.</para>
+    ///
+    /// <para>The four conditions are what make a piece a quantity of metal at all — gram-priced, gold,
+    /// hallmarked and weighed. <c>ProductCost</c> asks those four and the işçilik as well, which is the
+    /// one field the difference above is made of. A <c>FixedCost</c> row contributes nothing to either:
+    /// its weight is not a billable quantity of metal, it is a piece with a cost.</para>
     /// </remarks>
     public static decimal GoldOf(Product product) =>
         product is
@@ -123,20 +118,4 @@ public static class PureMetal
         }
             ? GoldGrams(purity, netWeight)
             : 0m;
-
-    /// <summary>Fine <b>silver</b> grams in <paramref name="quantity"/> of <paramref name="asset"/>.</summary>
-    /// <remarks>
-    /// <para>The counterpart of <see cref="GoldOf"/>; gold and cash carry none.</para>
-    ///
-    /// <para><b>999 here is fine silver and really is 999</b>, unlike the 24K gold mark beside it in
-    /// the same enum, which is 995 (<see cref="KaratFineness.Karat24Fineness"/>). The two marks read
-    /// alike and are four milyem apart, so a silver ingot must never be routed through a gold rule.</para>
-    /// </remarks>
-    public static decimal SilverOf(ValuableRef asset, decimal quantity) =>
-        asset switch
-        {
-            { Kind: ValuableKind.ScrapSilver, Purity: { } purity } => Grams(purity, quantity),
-            { Kind: ValuableKind.SilverBar, Purity: { } purity } => Grams(purity, quantity),
-            _ => 0m,
-        };
 }

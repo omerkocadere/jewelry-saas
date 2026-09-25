@@ -3,17 +3,16 @@ using System.Text.Json;
 using KuyumSmart.Tools.CloneToTenant1;
 using static KuyumSmart.Tools.CloneToTenant1.CloneSettings;
 
-// KuyumSmartTest / tenant 2 (anonimlestirilmis) urunlerini prod / tenant 1'e kopyalar.
+// KuyumSmartTest / tenant 2 (anonimlestirilmis) urunlerini tenant 1'e (Goldman) kopyalar —
+// prod'a ya da test DB'nin kendisine. Hedef her zaman acikca yazilir.
 //
-//   dotnet run --project tools/demo-data/CloneToTenant1                 # plani basar, yazmaz
-//   dotnet run --project tools/demo-data/CloneToTenant1 -- --commit     # yazar (onay sorar)
-//   dotnet run --project tools/demo-data/CloneToTenant1 -- --undo       # son kosuyu geri alir
+//   dotnet run --project tools/demo-data/CloneToTenant1 -- --target test              # plani basar, yazmaz
+//   dotnet run --project tools/demo-data/CloneToTenant1 -- --target test --commit     # yazar (onay sorar)
+//   dotnet run --project tools/demo-data/CloneToTenant1 -- --target test --undo       # son kosuyu geri alir
 //
 // Kaynak baglantiya tek bir yazma ifadesi gitmez; hedefte yalnizca tenant 1 satirlari eklenir.
 
 Console.OutputEncoding = Encoding.UTF8;
-
-var jsonOptions = new JsonSerializerOptions { WriteIndented = true };
 
 try
 {
@@ -24,50 +23,61 @@ try
     if (commit && undo)
         throw new InvalidOperationException("--commit ve --undo birlikte kullanilamaz.");
 
+    var target = CloneTarget.FromArgs(args);
+
     var repoRoot = Workspace.FindRepoRoot();
     var envPath = Workspace.EnvPath(repoRoot);
-    var statePath = Workspace.StatePath(repoRoot);
+    var statePath = Workspace.StatePath(repoRoot, target.StateFileName);
 
-    var prodConnection = Workspace.ResolveConnectionString(envPath, "ProdConnection", ExpectedProdDatabase);
-    var testConnection = Workspace.ResolveConnectionString(envPath, "TestConnection", ExpectedTestDatabase);
+    var targetConnection = Workspace.ResolveConnectionString(envPath, target.ConnectionKey, target.Database);
+    var sourceConnection = Workspace.ResolveConnectionString(envPath, SourceConnectionKey, SourceDatabase);
 
-    var writer = new CloneWriter(prodConnection, TargetTenantId);
+    var writer = new CloneWriter(targetConnection, target.TenantId);
 
     if (undo)
-        return await UndoAsync(writer, statePath, force, jsonOptions);
+        return await UndoAsync(target, writer, statePath, force);
 
     return await CloneAsync(
-        new SourceReader(testConnection, SourceTenantId),
-        new TargetReader(prodConnection, TargetTenantId),
+        target,
+        new SourceReader(sourceConnection, SourceTenantId),
+        new TargetReader(targetConnection, target.TenantId),
         writer,
         statePath,
         commit,
-        force,
-        jsonOptions
+        force
     );
 }
 catch (Exception ex)
 {
     Console.Error.WriteLine();
     Console.Error.WriteLine($"BASARISIZ: {ex.Message}");
-    Console.Error.WriteLine("Yazma islemi tek transaction icinde kosar — prod'da hicbir degisiklik kalmadi.");
+    Console.Error.WriteLine("Yazma islemi tek transaction icinde kosar — hedefte hicbir degisiklik kalmadi.");
     return 1;
 }
 
 static async Task<int> CloneAsync(
+    CloneTarget target,
     SourceReader source,
-    TargetReader target,
+    TargetReader targetReader,
     CloneWriter writer,
     string statePath,
     bool commit,
-    bool force,
-    JsonSerializerOptions jsonOptions
+    bool force
 )
 {
     Console.WriteLine();
-    Console.WriteLine($"Kaynak : {ExpectedTestDatabase} / tenant {SourceTenantId}  (yalnizca okunur)");
-    Console.WriteLine($"Hedef  : {ExpectedProdDatabase} / tenant {TargetTenantId}");
+    Console.WriteLine($"Kaynak : {SourceDatabase} / tenant {SourceTenantId}  (yalnizca okunur)");
+    Console.WriteLine($"Hedef  : {target.Database} / tenant {target.TenantId}  ({target.Label})");
     Console.WriteLine();
+
+    // Ikinci kopya ayni urunleri ikinci kez ekler ve ilkinin geri alma durumunu ezer — ilk kosu
+    // artik geri alinamaz. Once --undo.
+    if (File.Exists(statePath))
+    {
+        throw new InvalidOperationException(
+            $"DURDURULDU: {target.Label} hedefinde geri alinmamis bir kosu var ({statePath}). Once --undo."
+        );
+    }
 
     var sourceProducts = await source.ReadProductsAsync();
     if (sourceProducts.Count == 0)
@@ -75,48 +85,58 @@ static async Task<int> CloneAsync(
 
     var sourceStores = await source.ReadStoresAsync();
     var sourceUsers = await source.ReadUsersAsync();
-    var targetState = await target.ReadAsync();
+    var targetState = await targetReader.ReadAsync();
+
+    // Veritabani adi dogru olsa bile tenant 1'in kim oldugu restore ile degisebilir.
+    if (!string.Equals(targetState.TenantName, target.TenantName, StringComparison.Ordinal))
+    {
+        throw new InvalidOperationException(
+            $"DURDURULDU: {target.Database} / tenant {target.TenantId} '{targetState.TenantName}', "
+                + $"'{target.TenantName}' bekleniyordu."
+        );
+    }
 
     var storeAssignments = CloneMapper.AssignStores(sourceStores, targetState.Stores, sourceProducts);
     var userMappings = CloneMapper.AssignUsers(sourceUsers, targetState.Users, sourceProducts);
     var userMap = userMappings.ToDictionary(m => m.Source.Id, m => m.Target);
 
-    var mapper = new CloneMapper(TargetTenantId);
-
-    // Onizleme icin: henuz acilmamis magazalar gecici -1 alir. Kod araliklari ve
-    // ShortCode'lar magaza Id'sine bagli olmadigi icin onizleme birebir gecerli.
-    var previewStoreMap = storeAssignments.ToDictionary(a => a.Source.Id, a => a.TargetStoreId ?? -1);
-    var previewFirstId = await writer.PeekNextIdAsync();
-
-    var preview = mapper.Transform(
-        sourceProducts,
-        previewStoreMap,
-        userMap,
-        targetState.CategoriesById,
-        targetState.CodeSequenceByCategory,
-        previewFirstId
-    );
+    var mapper = new CloneMapper(target.TenantId);
 
     var plan = new ClonePlan
     {
         SourceProducts = sourceProducts,
         StoreAssignments = storeAssignments,
         UserMappings = userMappings,
-        CodeRanges = preview.CodeRanges,
-        NewCountersByCategory = preview.NewCounters,
+        CodeRanges = [],
+        NewCountersByCategory = new Dictionary<int, int>(),
     };
+
+    var previewFirstId = await writer.PeekNextIdAsync();
+
+    var preview = mapper.Transform(
+        sourceProducts,
+        plan.StoreMap,
+        userMap,
+        targetState.CategoriesById,
+        targetState.CodeSequenceByCategory,
+        previewFirstId
+    );
+
+    plan = plan with { CodeRanges = preview.CodeRanges, NewCountersByCategory = preview.NewCounters };
 
     PrintPlan(plan, targetState, preview, previewFirstId);
 
     if (!commit)
     {
         Console.WriteLine();
-        Console.WriteLine("--dry-run (varsayilan) — prod'a hicbir sey yazilmadi.");
-        Console.WriteLine("Yazmak icin: dotnet run --project tools/demo-data/CloneToTenant1 -- --commit");
+        Console.WriteLine($"--dry-run (varsayilan) — {target.Label} hedefine hicbir sey yazilmadi.");
+        Console.WriteLine(
+            $"Yazmak icin: dotnet run --project tools/demo-data/CloneToTenant1 -- --target {target.Label} --commit"
+        );
         return 0;
     }
 
-    if (!Confirm($"'{ExpectedProdDatabase}' uzerinde tenant {TargetTenantId}'e {plan.ProductCount} urun EKLENECEK.", force))
+    if (!Confirm($"'{target.Database}' uzerinde tenant {target.TenantId}'e {plan.ProductCount} urun EKLENECEK.", force))
         return 0;
 
     Console.WriteLine();
@@ -127,39 +147,48 @@ static async Task<int> CloneAsync(
 
     var result = await writer.WriteAsync(plan, mapper, targetState, userMap, firstProductId);
 
-    await File.WriteAllTextAsync(statePath, JsonSerializer.Serialize(result.State, jsonOptions));
+    await File.WriteAllTextAsync(statePath, JsonSerializer.Serialize(result.State, StateJson));
 
     Console.WriteLine();
     Console.WriteLine("TAMAM.");
-    Console.WriteLine($"  Tenant {TargetTenantId} urun sayisi: {targetState.ProductCount} -> {targetState.ProductCount + result.State.ProductCount}");
+    Console.WriteLine(
+        $"  Tenant {target.TenantId} urun sayisi: {targetState.ProductCount} -> {targetState.ProductCount + result.State.ProductCount}"
+    );
     Console.WriteLine($"  Geri alma durumu: {statePath}");
     Console.WriteLine();
     Console.WriteLine("Sonraki adimlar:");
-    Console.WriteLine("  1. SuperAdmin ile onbellegi bosalt (backend restart GEREKMEZ, tenant 2 etkilenmez):");
-    Console.WriteLine($"       DELETE /api/CacheManagement/tags/t:{TargetTenantId}:tenant-report");
-    Console.WriteLine($"       DELETE /api/CacheManagement/tags/t:{TargetTenantId}:sales-report");
-    Console.WriteLine($"       DELETE /api/CacheManagement/tags/t:{TargetTenantId}:stores");
-    Console.WriteLine("  2. Geri almak icin: dotnet run --project tools/demo-data/CloneToTenant1 -- --undo");
+    Console.WriteLine("  1. SuperAdmin ile onbellegi bosalt (backend restart GEREKMEZ, diger tenantlar etkilenmez):");
+    Console.WriteLine($"       DELETE /api/CacheManagement/tags/t:{target.TenantId}:tenant-report");
+    Console.WriteLine($"       DELETE /api/CacheManagement/tags/t:{target.TenantId}:sales-report");
+    Console.WriteLine(
+        $"  2. Geri almak icin: dotnet run --project tools/demo-data/CloneToTenant1 -- --target {target.Label} --undo"
+    );
 
     return 0;
 }
 
-static async Task<int> UndoAsync(CloneWriter writer, string statePath, bool force, JsonSerializerOptions jsonOptions)
+static async Task<int> UndoAsync(
+    CloneTarget target,
+    CloneWriter writer,
+    string statePath,
+    bool force
+)
 {
     if (!File.Exists(statePath))
         throw new InvalidOperationException($"Geri alinacak kosu yok ({statePath} bulunamadi).");
 
     var state =
-        JsonSerializer.Deserialize<CloneState>(await File.ReadAllTextAsync(statePath), jsonOptions)
+        JsonSerializer.Deserialize<CloneState>(await File.ReadAllTextAsync(statePath), StateJson)
         ?? throw new InvalidOperationException($"{statePath} okunamadi.");
 
     Console.WriteLine();
+    Console.WriteLine($"Hedef              : {target.Database} ({target.Label})");
     Console.WriteLine($"Geri alinacak kosu : {state.CompletedAtUtc}");
     Console.WriteLine($"Tenant             : {state.TenantId}");
     Console.WriteLine($"Urun Id araligi    : {state.FirstProductId} .. {state.LastProductId} ({state.ProductCount} satir)");
     Console.WriteLine($"Acilan magaza      : {(state.CreatedStoreId is { } id ? id.ToString() : "-")}");
 
-    if (!Confirm($"Bu {state.ProductCount} urun prod'dan SILINECEK.", force))
+    if (!Confirm($"Bu {state.ProductCount} urun {target.Database} uzerinden SILINECEK.", force))
         return 0;
 
     Console.WriteLine();
@@ -169,7 +198,9 @@ static async Task<int> UndoAsync(CloneWriter writer, string statePath, bool forc
 
     Console.WriteLine();
     Console.WriteLine("TAMAM — kosu geri alindi.");
-    Console.WriteLine("Onbellegi de bosaltmayi unutma (t:1:tenant-report, t:1:sales-report, t:1:stores).");
+    Console.WriteLine(
+        $"Onbellegi de bosaltmayi unutma (t:{target.TenantId}:tenant-report, t:{target.TenantId}:sales-report)."
+    );
 
     return 0;
 }
@@ -180,10 +211,12 @@ static void PrintPlan(ClonePlan plan, TargetState target, TransformResult previe
     var active = plan.SourceProducts.Count(p => p is { State: 1, IsDeleted: false });
     var minSold = plan.SourceProducts.Where(p => p.SoldAt is not null).Min(p => p.SoldAt);
     var maxSold = plan.SourceProducts.Where(p => p.SoldAt is not null).Max(p => p.SoldAt);
+    var sealedSales = preview.Rows.Count(r => r.SoldAt is not null && r.SoldFineValue is not null);
 
     Console.WriteLine($"Hedef tenant       : {target.TenantName}");
     Console.WriteLine($"Mevcut urun        : {target.ProductCount}");
     Console.WriteLine($"Eklenecek urun     : {plan.ProductCount}  (aktif {active}, satilmis {sold})");
+    Console.WriteLine($"Has muhurlu satis  : {sealedSales} / {sold}");
     Console.WriteLine($"Satis araligi      : {minSold:yyyy-MM-dd} .. {maxSold:yyyy-MM-dd}");
     Console.WriteLine($"Yeni Id araligi    : {firstId} .. {firstId + plan.ProductCount - 1}");
     Console.WriteLine($"Diger tenant urunu : {target.OtherTenantProductCount}  (degismeyecek)");
@@ -192,14 +225,19 @@ static void PrintPlan(ClonePlan plan, TargetState target, TransformResult previe
     Console.WriteLine("Magaza eslemesi:");
     foreach (var a in plan.StoreAssignments)
     {
-        var arrow = a.TargetStoreId is { } id ? $"-> {id} {a.TargetStoreName}" : $"-> YENI '{a.TargetStoreName}'";
-        Console.WriteLine($"  {a.Source.Id,4} {a.Source.Name,-20} {arrow,-28} ({a.ProductCount} urun)");
+        Console.WriteLine(
+            $"  {a.Source.Id, 4} {a.Source.Name, -20} -> {a.TargetStoreId} {a.TargetStoreName, -24} ({a.ProductCount} urun)"
+        );
     }
 
     Console.WriteLine();
     Console.WriteLine("Kullanici eslemesi (satis sayisina gore):");
     foreach (var m in plan.UserMappings)
-        Console.WriteLine($"  {m.Source.FullName,-20} -> {m.Target.FullName,-20} (satis {m.SaleCount}, ekleyen {m.CreatedCount})");
+    {
+        Console.WriteLine(
+            $"  {m.Source.FullName, -20} -> {m.Target.FullName, -20} (satis {m.SaleCount}, ekleyen {m.CreatedCount})"
+        );
+    }
 
     Console.WriteLine();
     Console.WriteLine("Uretilecek urun kodlari:");

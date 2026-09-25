@@ -62,12 +62,6 @@ public sealed record CreateProductCommand : ICommand<int>, ITenantScoped, ICache
     public int StoreId { get; init; }
     public ProductState State { get; init; } = ProductState.Draft;
 
-    /// <summary>Sale price. Required when <see cref="State"/> is <c>Sold</c>.</summary>
-    public decimal? SoldPrice { get; init; }
-
-    /// <summary>Currency of the sale price. Required when <see cref="State"/> is <c>Sold</c>.</summary>
-    public DisplayCurrency? SoldCurrencyCode { get; init; }
-
     public bool IsPublic { get; init; }
 
     /// <summary>
@@ -177,30 +171,32 @@ internal sealed partial class CreateProductCommandHandler(
         // Two SaveChanges are required (the Id is needed for ShortCode), so this runs through the execution
         // strategy as a single retriable unit (via ExecuteInTransactionAsync) — building the entity INSIDE
         // the delegate guarantees each retry attempt starts from clean state.
-        var createResult = await context.ExecuteInTransactionAsync<int>(async ct =>
-        {
-            // Mapster copies scalar fields. Pricing and sale fields are set explicitly below to guarantee
-            // mode-correct nulling and prevent implicit Mapster behaviour changes. TenantId is stamped by
-            // TenantEntityInterceptor.
-            var product = request.Adapt<Product>();
-            product.Code = code;
-            product.StoreId = effectiveStoreId; // ensure StockOfficer override is applied
-            product.CustomBarcode = normalizedBarcode;
-            product.MeasurementValue = measurementResult.Value;
-            product.ProductName = request.ProductName.TrimToNull();
-            product.Description = request.Description.TrimToNull();
-            ProductHandlerHelpers.ApplyPricingMode(product, request);
-            ApplySaleMetadata(product, request);
+        var createResult = await context.ExecuteInTransactionAsync<int>(
+            async ct =>
+            {
+                // Mapster copies scalar fields. Pricing and sale fields are set explicitly below to guarantee
+                // mode-correct nulling and prevent implicit Mapster behaviour changes. TenantId is stamped by
+                // TenantEntityInterceptor.
+                var product = request.Adapt<Product>();
+                product.Code = code;
+                product.StoreId = effectiveStoreId; // ensure StockOfficer override is applied
+                product.CustomBarcode = normalizedBarcode;
+                product.MeasurementValue = measurementResult.Value;
+                product.ProductName = request.ProductName.TrimToNull();
+                product.Description = request.Description.TrimToNull();
+                ProductHandlerHelpers.ApplyPricingMode(product, request);
 
-            context.Products.Add(product);
-            await context.SaveChangesAsync(ct); // assigns product.Id
+                context.Products.Add(product);
+                await context.SaveChangesAsync(ct); // assigns product.Id
 
-            // ShortCode encodes (TenantId, ProductId) — requires the DB-assigned product.Id.
-            product.ShortCode = shortCodeService.Encode(tenantId, product.Id);
-            await context.SaveChangesAsync(ct);
+                // ShortCode encodes (TenantId, ProductId) — requires the DB-assigned product.Id.
+                product.ShortCode = shortCodeService.Encode(tenantId, product.Id);
+                await context.SaveChangesAsync(ct);
 
-            return Result.Success(product.Id);
-        }, cancellationToken);
+                return Result.Success(product.Id);
+            },
+            cancellationToken
+        );
 
         if (createResult.IsFailure)
             return createResult;
@@ -233,31 +229,6 @@ internal sealed partial class CreateProductCommandHandler(
         LogProductCreated(LogCodes.ProductCreated, tenantId, productId, code, request.Images?.Count ?? 0);
 
         return Result.Success(productId);
-    }
-
-    /// <summary>
-    /// Sets sale metadata on a brand-new product.
-    /// For update transitions (correcting an existing sale, clearing a sale) see
-    /// <c>UpdateProductCommandHandler.ApplySaleTransition</c>.
-    /// </summary>
-    private void ApplySaleMetadata(Product product, CreateProductCommand request)
-    {
-        if (request.State == ProductState.Sold)
-        {
-            product.SoldPrice = request.SoldPrice!.Value;
-            product.SoldCurrencyCode = request.SoldCurrencyCode!.Value;
-            product.SoldAt = DateTimeOffset.UtcNow;
-            product.SoldByUserId = currentUser.UserId;
-            product.SoldByUserFullName = $"{currentUser.FirstName} {currentUser.LastName}".Trim();
-        }
-        else
-        {
-            product.SoldPrice = null;
-            product.SoldCurrencyCode = null;
-            product.SoldAt = null;
-            product.SoldByUserId = null;
-            product.SoldByUserFullName = null;
-        }
     }
 
     /// <summary>

@@ -2,6 +2,7 @@
   <app-page-header
     [title]="t('vaultTransfer.listTitle')"
     [subtitle]="t('vaultTransfer.listSubtitle')"
+    tagline
   >
     <ng-template #actions>
       <app-guide-drawer
@@ -80,10 +81,10 @@
               transfer.initiatedBy.displayName || t('vaultTransfer.unknownUser')
             }}</span>
 
-            @if (transfer.totalPureGoldGrams > 0) {
+            @if (transfer.totalPureGold > 0) {
               <span aria-hidden="true">·</span>
               <span class="tabular-nums">
-                {{ transfer.totalPureGoldGrams | fineGram }} {{ t('vault.pureGoldShort') }}
+                {{ transfer.totalPureGold | fine: 'PureGoldGram' }}
               </span>
             }
           </div>

@@ -15,5 +15,6 @@ export interface VaultOptionDto {
   kind: VaultKind;
   /** @nullable */
   storeId: number | null;
-  isAssigned: boolean;
+  canWork: boolean;
+  isStoreDefault: boolean;
 }

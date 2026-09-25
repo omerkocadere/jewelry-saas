@@ -26,7 +26,7 @@ import {
   UserName,
 } from '@shared/ui';
 import { completeRangeOnly, formatRange, type DateRange } from '@shared/utils/date-range';
-import { ButtonModule } from 'primeng/button';
+import { ButtonDirective } from 'primeng/button';
 import { CardModule } from 'primeng/card';
 import { DatePickerModule } from 'primeng/datepicker';
 import { IconFieldModule } from 'primeng/iconfield';
@@ -43,7 +43,7 @@ import { Tooltip } from 'primeng/tooltip';
   imports: [
     SIGNAL_FORM,
     TableModule,
-    ButtonModule,
+    ButtonDirective,
     TagModule,
     DatePickerModule,
     SelectModule,

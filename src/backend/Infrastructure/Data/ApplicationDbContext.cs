@@ -85,16 +85,16 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
     // Valuables — the shared vocabulary for unbarcoded valuables (cash, coins, scrap, bullion)
     public DbSet<GoldCoin> GoldCoins => Set<GoldCoin>();
     public DbSet<TenantScrapRate> TenantScrapRates => Set<TenantScrapRate>();
-    public DbSet<TenantCoinMargin> TenantCoinMargins => Set<TenantCoinMargin>();
+    public DbSet<TenantCoinRate> TenantCoinRates => Set<TenantCoinRate>();
+    public DbSet<TenantBarRate> TenantBarRates => Set<TenantBarRate>();
+    public DbSet<TenantFineRate> TenantFineRates => Set<TenantFineRate>();
 
     // Vaults (kasa/depo/çekmece) — the drawers those valuables physically sit in
     public DbSet<Vault> Vaults => Set<Vault>();
     public DbSet<VaultUser> VaultUsers => Set<VaultUser>();
     public DbSet<VaultBalance> VaultBalances => Set<VaultBalance>();
+    public DbSet<VaultTransaction> VaultTransactions => Set<VaultTransaction>();
     public DbSet<VaultMovement> VaultMovements => Set<VaultMovement>();
-    public DbSet<VaultCostBasis> VaultCostBases => Set<VaultCostBasis>();
-
-    public DbSet<VaultAssetPosition> VaultAssetPositions => Set<VaultAssetPosition>();
     public DbSet<VaultTransfer> VaultTransfers => Set<VaultTransfer>();
     public DbSet<VaultTransferItem> VaultTransferItems => Set<VaultTransferItem>();
     public DbSet<VaultCount> VaultCounts => Set<VaultCount>();
@@ -171,6 +171,39 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
 
         // Add named global query filters (SoftDelete, TenantFilter) for soft-delete + multi-tenancy.
         builder.ApplyGlobalQueryFilters(() => CurrentTenantId);
+    }
+
+    /// <inheritdoc />
+    /// <remarks>
+    /// Two writers opening the same drawer transaction surface as the concurrency conflict every handler
+    /// already answers; see <see cref="LostTransactionOpen"/>. Every other failure is untouched.
+    /// </remarks>
+    public override int SaveChanges(bool acceptAllChangesOnSuccess)
+    {
+        try
+        {
+            return base.SaveChanges(acceptAllChangesOnSuccess);
+        }
+        catch (DbUpdateException exception) when (LostTransactionOpen.Is(exception))
+        {
+            throw LostTransactionOpen.AsConflict(exception);
+        }
+    }
+
+    /// <inheritdoc cref="SaveChanges(bool)" />
+    public override async Task<int> SaveChangesAsync(
+        bool acceptAllChangesOnSuccess,
+        CancellationToken cancellationToken = default
+    )
+    {
+        try
+        {
+            return await base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+        }
+        catch (DbUpdateException exception) when (LostTransactionOpen.Is(exception))
+        {
+            throw LostTransactionOpen.AsConflict(exception);
+        }
     }
 
     public Task<IDbContextTransaction> BeginTransactionAsync(CancellationToken cancellationToken = default)

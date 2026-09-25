@@ -35,24 +35,30 @@ internal static class VaultAssignment
 
         var requested = userIds.Distinct().ToList();
 
-        // ApplicationUser is Identity's table and carries no global tenant filter, so the tenant is
-        // matched here by hand. Without it a well-formed id from another shop is accepted, and that
-        // user gets a drawer they can read, write and empty.
+        var existing = await context.VaultUsers.Where(vu => vu.VaultId == vaultId).ToListAsync(cancellationToken);
+
+        // Only a newcomer is checked. A row already on the drawer passed this when it was added, and
+        // keeping it hands nobody anything — while checking it again would refuse every save of a
+        // drawer whose assignee has since left, because the soft-delete filter hides them: the admin
+        // could not so much as rename it. The leaver stays until someone unticks them.
+        var newcomers = requested.Except(existing.Select(vu => vu.UserId)).ToList();
+
+        // Matched by hand as well as by the global filter, which ApplicationUser does carry but which
+        // turns into a bypass for a session with no tenant. A well-formed id from another shop that
+        // slipped through would get a drawer they can read, write and empty.
         var valid = await context
-            .Users.Where(u => requested.Contains(u.Id) && u.TenantId == tenantId)
+            .Users.Where(u => newcomers.Contains(u.Id) && u.TenantId == tenantId)
             .Select(u => u.Id)
             .ToListAsync(cancellationToken);
 
-        if (valid.Count != requested.Count)
-            return Result.Failure(UserErrors.NotFound(requested.Except(valid).First()));
+        if (valid.Count != newcomers.Count)
+            return Result.Failure(UserErrors.NotFound(newcomers.Except(valid).First()));
 
-        var existing = await context.VaultUsers.Where(vu => vu.VaultId == vaultId).ToListAsync(cancellationToken);
-
-        var removed = existing.Where(vu => !valid.Contains(vu.UserId)).ToList();
+        var removed = existing.Where(vu => !requested.Contains(vu.UserId)).ToList();
         if (removed.Count > 0)
             context.VaultUsers.RemoveRange(removed);
 
-        var added = valid.Except(existing.Select(vu => vu.UserId))
+        var added = valid
             .Select(userId => new VaultUser
             {
                 VaultId = vaultId,

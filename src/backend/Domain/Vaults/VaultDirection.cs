@@ -6,8 +6,8 @@ namespace KuyumSmart.Domain.Vaults;
 /// is the wrong vocabulary for a physical drawer — "debit the çeyrek" is not a sentence anyone at the
 /// counter says, and the word would reach the screen through the generated client.</para>
 ///
-/// <para>Only <see cref="VaultMovementType.CountAdjustment"/> needs it. Every other type's direction
-/// is fixed by what it is.</para>
+/// <para>Only <see cref="VaultMovementType.Reversal"/> needs it — an undo goes whichever way the
+/// movement it undoes did not. Every other type's direction is fixed by what it is.</para>
 /// </remarks>
 public enum VaultDirection
 {

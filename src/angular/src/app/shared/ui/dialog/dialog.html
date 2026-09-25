@@ -9,6 +9,10 @@
   Escape is the one accidental one, hence `dismissable` gating it alone — see `dialog.ts`.
   `blockScroll` is absent because `modal` already implies it (`scrollBlockerActive` in
   primeng-dialog.mjs is `modal() || blockScroll()`).
+
+  `closeAriaLabel` is bound because nothing else names the X: PrimeNG 22's Dialog writes the input
+  straight onto the button and never falls back to the `aria.close` locale entry, so without it every
+  dialog in the app announced an unnamed button.
 -->
 <p-dialog
   [appEscapeGuard]="escapable()"
@@ -19,6 +23,7 @@
   [closable]="closable()"
   [closeOnEscape]="escapable()"
   [closeButtonProps]="closeButtonProps"
+  [closeAriaLabel]="t('common.close')"
   [showHeader]="!headerless()"
   [styleClass]="panelClass()"
   [contentStyleClass]="headerless() ? 'p-0' : ''"
