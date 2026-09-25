@@ -182,7 +182,8 @@ the sign of a quantity. A negative quantity is `ValuableErrors.NegativeQuantity`
 
 ### 5. Amount = round(UnitPrice) × quantity
 
-The unit price is rounded to the minor unit **first**, then the amount is derived from it. The
+The unit price is rounded **first** — to the minor unit for metal and coins, to four decimals for cash,
+whose unit price is a kur (a lira in dollars is 0,0243) — then the amount is derived from it. The
 operator reads the unit price and may overwrite it, so the line has to check out as price ×
 quantity; deriving the amount from an unrounded intermediate prints a line whose own arithmetic does
 not add up. `MidpointRounding.AwayFromZero` — the kuruş goes to the customer.

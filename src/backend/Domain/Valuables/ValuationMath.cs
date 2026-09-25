@@ -4,9 +4,11 @@ namespace KuyumSmart.Domain.Valuables;
 
 /// <summary>What a valuable is worth, and how much fine metal it carries.</summary>
 /// <param name="UnitPrice">
-/// Suggested price for one unit — per gram, per coin, or per unit of foreign currency. Rounded to the
-/// minor unit because the operator sees it and may overwrite it. <b><c>null</c> when nothing quotes
-/// this valuable</b>: sterling, a coin no provider carries, or any of them during an outage.
+/// Suggested price for one unit — per gram, per coin, or per unit of foreign currency. Rounded because
+/// the operator sees it and may overwrite it: to the minor unit for metal and coins, to
+/// <see cref="ValuationMath.RoundUnitPrice"/>'s four decimals for a currency, whose unit price is a kur.
+/// <b><c>null</c> when nothing quotes this valuable</b>: sterling, a coin no provider carries, or any of
+/// them during an outage.
 /// </param>
 /// <param name="Amount">
 /// <paramref name="UnitPrice"/> × quantity, in the display currency — the figure the counter is quoted,
@@ -106,6 +108,21 @@ public static class ValuationMath
     /// private copies, and a fifth that rounded to even would print a kuruş the counter never charged.
     /// </remarks>
     public static decimal RoundMoney(decimal amount) => Math.Round(amount, 2, MidpointRounding.AwayFromZero);
+
+    /// <summary>
+    /// A unit price's precision: four decimals, away from zero — the scale the ledger stores every rate
+    /// at, and the till mirrors with <c>roundUnitPrice</c>.
+    /// </summary>
+    /// <remarks>
+    /// <para><b>Wider than money, because a unit price can be a kur.</b> A dollar in lira reads fine at two
+    /// decimals; a lira in dollars is 0,0243, which two decimals print as 0,02 — every lira taken on a
+    /// dollar fiş counted 18% short. A gram or a coin priced in money is quoted to the kuruş and never
+    /// reaches the extra places.</para>
+    ///
+    /// <para>The line's own total is still <see cref="RoundMoney"/>: price times quantity, rounded once to
+    /// the kuruş.</para>
+    /// </remarks>
+    public static decimal RoundUnitPrice(decimal price) => Math.Round(price, 4, MidpointRounding.AwayFromZero);
 
     /// <summary>The sum, or <c>null</c> the moment one term cannot say what it was worth.</summary>
     /// <remarks>
@@ -248,8 +265,18 @@ public static class ValuationMath
     /// Negotiated at the counter ("sana doları 41'den alayım") as often as it is quoted, which is why
     /// it arrives as an argument rather than a lookup.
     /// </param>
-    public static ValuationResult Cash(decimal amount, decimal rate) =>
-        Line(unitPrice: rate, quantity: amount, pureGrams: 0m, rateUsed: rate);
+    /// <remarks>
+    /// Not through <see cref="Line"/>: its kuruş is the precision of a price per gram, and this price is a
+    /// kur. Rounded there, a lira on a dollar fiş quoted $0,02 instead of $0,0243 and 10.000 ₺ went on it
+    /// as $200 — so it keeps <see cref="RoundUnitPrice"/>'s four decimals, and the amount still derives
+    /// from the figure the operator reads.
+    /// </remarks>
+    public static ValuationResult Cash(decimal amount, decimal rate)
+    {
+        var unitPrice = RoundUnitPrice(rate);
+
+        return new(unitPrice, RoundMoney(unitPrice * amount), 0m, rate);
+    }
 
     /// <summary>
     /// Rounds the unit price first, then derives the amount from it.

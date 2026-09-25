@@ -39,10 +39,12 @@ namespace KuyumSmart.Application.CurrentAccounts.PostEntry;
 /// <see cref="CurrentAccountErrors.VaultNotForCorrection"/>.</para>
 /// </param>
 /// <remarks>
-/// <para><b>Who posts what.</b> A collection and a payment are open to every tenant role: the seller
-/// at the counter is the one the customer hands the money to, and a flow that person cannot finish is
-/// a broken flow. An opening balance and a correction change a debt with no money moving, and stay
-/// with the owner and the stock officer — <see cref="CurrentAccountErrors.CorrectionIsSupervised"/>.</para>
+/// <para><b>Who posts what.</b> A collection and a payment in money are open to every tenant role: the
+/// seller at the counter is the one the customer hands the money to, and a flow that person cannot
+/// finish is a broken flow. Everything that changes a debt with no money moving stays with the owner
+/// and the stock officer — an opening balance and a correction
+/// (<see cref="CurrentAccountErrors.CorrectionIsSupervised"/>), and any entry in fine grams, which no
+/// drawer can take (<see cref="CurrentAccountErrors.MetalEntryIsSupervised"/>).</para>
 ///
 /// <para>One command rather than a <c>RecordCollection</c> and a <c>RecordPayment</c> that would differ
 /// by a single enum value: this is the ledger's own factory signature, and two handlers around it
@@ -83,6 +85,10 @@ internal sealed class PostCurrentAccountEntryCommandHandler(
         // counter's job. The two types that move a balance with no money changing hands are not.
         if (request.EntryType.NaturalSign() is null && !currentUser.CanManageStore)
             return Result.Failure<int>(CurrentAccountErrors.CorrectionIsSupervised);
+
+        // Nor the has gram kind of either: it names no drawer, so it moves a balance and nothing else.
+        if (request.Unit.IsMetal() && !currentUser.CanManageStore)
+            return Result.Failure<int>(CurrentAccountErrors.MetalEntryIsSupervised);
 
         if (request.VaultId is { } vaultId)
         {

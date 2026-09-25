@@ -18,8 +18,9 @@ public sealed class CurrentAccounts : IEndpointGroup
         var reads = groupBuilder.MapGroup(string.Empty).RequireAuthorization(SecurityExtensions.AnyTenantRolePolicy);
 
         // Money taken or paid against a debt is the counter's work, so any tenant role posts it. The
-        // supervised half of the same endpoint — opening balances and corrections — is refused to
-        // the counter by the handler, which is the only place that sees which kind was sent.
+        // supervised half of the same endpoint — opening balances, corrections and anything in has
+        // grams — is refused to the counter by the handler, which is the only place that sees which
+        // kind was sent.
         var counter = groupBuilder.MapGroup(string.Empty).RequireAuthorization(SecurityExtensions.AnyTenantRolePolicy);
 
         // Setting how much a customer may owe is a risk decision, not a counter one.

@@ -195,6 +195,17 @@ public class ValuationMathTests
     }
 
     [Fact]
+    public void Cash_QuotedBelowOne_KeepsItsKur()
+    {
+        // A lira on a dollar fiş, at 41,15 ₺ to the dollar. Rounded to the cent the kur was $0,02, and
+        // 10.000 ₺ went on the fiş as $200 — 18% short of the $243 it is worth.
+        var result = ValuationMath.Cash(10_000m, rate: 1m / 41.15m);
+
+        Assert.Equal(0.0243m, result.UnitPrice);
+        Assert.Equal(243m, result.Amount);
+    }
+
+    [Fact]
     public void Amounts_AreRoundedToTheMinorUnit()
     {
         // A line's amount is what gets posted to a drawer and a ledger; it cannot carry fractions of

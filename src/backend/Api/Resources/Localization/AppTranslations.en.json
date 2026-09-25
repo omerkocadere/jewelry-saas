@@ -26,6 +26,7 @@
   "Product.SaleCustody.HeldBySaleDocument": "This product went out on sale document {0} — cancel that document to return it to stock.",
   "Product.Form.SaleStateNotEditable": "The sale state can't be changed from the product form. Sell the piece with the Sell button on its page; to bring it back, cancel its receipt or use Mark as Available.",
   "Product.SaleCustody.SealedValuationBasis": "This product is sold — its metal type and pricing mode were sealed with the sale. Return it to stock before changing them.",
+  "Product.SaleCustody.SealedStore": "Product is sold; the store it was sold from is sealed with the sale. Return it to stock before moving it.",
   "Product.Scan.NotFound": "No product found for the scanned barcode.",
   "Product.Scan.RequiresAuthentication": "Authentication is required to scan custom barcodes.",
   "Product.Scan.RequiresTenantContext": "SuperAdmin must impersonate a tenant before scanning custom barcodes.",
@@ -64,6 +65,7 @@
   "Store.NameAlreadyExists": "A store with the name '{0}' already exists.",
   "Store.Delete.HasProducts": "This store has associated products. Delete or move all products before deleting the store.",
   "Store.Delete.VaultsNotEmpty": "A drawer in this store still holds money or metal. Empty its drawers before deleting the store.",
+  "Store.Delete.TransferPending": "A transfer into or out of this store's drawers is still pending. Accept, reject or cancel it before deleting the store.",
   "Store.Auth.SuperAdminForbidden": "SuperAdmin cannot manage stores. Only store managers can add, update, or delete their own stores.",
 
   "Tenant.Get.NotFound": "The specified tenant was not found.",
@@ -504,6 +506,7 @@
   "CurrentAccount.Conflict.BalanceChanged": "The balance was changed by another operation. Please reload and try again.",
   "CurrentAccount.EntryTypeNotPostable": "A {0} entry comes from a document and cannot be posted by hand.",
   "CurrentAccount.CorrectionIsSupervised": "Opening balances and corrections are posted by a manager.",
+  "CurrentAccount.MetalEntryIsSupervised": "A debt in fine grams is settled on a receipt, where the metal handed over is recorded. Only a manager posts one by hand.",
   "CurrentAccount.VaultNotForMetalUnit": "A vault cannot take an entry settled in fine grams — record the metal itself on a document.",
   "CurrentAccount.VaultNotForCorrection": "A correction or opening balance moves no money and cannot name a vault.",
   "Vault.Get.NotFound": "Vault {0} was not found.",

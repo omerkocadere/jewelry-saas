@@ -16,6 +16,10 @@ public sealed class SaleDocumentItemConfiguration : IEntityTypeConfiguration<Sal
         builder.Property(i => i.Description).HasMaxLength(500);
         builder.Property(i => i.PureGoldGrams).HasPrecision(12, 3);
 
+        // A unit price can be a kur — a lira priced in dollars is 0,0243 — so it keeps the four decimals
+        // ValuationMath.RoundUnitPrice rounds it to. The line's amount stays money, (18,2).
+        builder.Property(i => i.UnitPrice).HasPrecision(18, 4);
+
         // Same (12,3) as every other fine-gram figure: a product of a weight and a fineness, not
         // something anyone put on a scale.
         builder.Property(i => i.FineValue).HasPrecision(12, 3);

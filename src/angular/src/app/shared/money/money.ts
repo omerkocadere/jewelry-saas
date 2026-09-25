@@ -166,6 +166,15 @@ export function roundAwayFromZero(value: number, decimals: number): number {
   return shiftPoint(rounded, -decimals);
 }
 
+/**
+ * The places a unit price keeps — `ValuationMath.RoundUnitPrice` on the backend.
+ *
+ * <p>Wider than money's two because a unit price can be a kur: a lira priced in dollars is 0,0243,
+ * and two decimals made it 0,02 — every lira taken on a dollar fiş counted 18% short. A gram or a
+ * coin is priced to the kuruş and never reaches the extra places.</p>
+ */
+export const UNIT_PRICE_DECIMALS = 4;
+
 // ── Earnings ────────────────────────────────────────────────────────────────
 
 /**
@@ -263,13 +272,13 @@ export function formatSettlement(
 /**
  * Money renders a row at a time — a basket, a balance list, a day's tenders — so the formatters are
  * kept rather than rebuilt: constructing one costs ~34µs against ~0.5µs to reuse. The locale is
- * fixed for the tab (`setLanguage()` reloads) and the app deals in four currencies, so this holds at
- * most four entries.
+ * fixed for the tab (`setLanguage()` reloads) and the app deals in four currencies at two widths —
+ * money and a kur — so this holds at most eight entries.
  */
 const FORMATTERS = new Map<string, Intl.NumberFormat>();
 
-function formatter(locale: string, currency: string): Intl.NumberFormat {
-  const key = `${locale}|${currency}`;
+function formatter(locale: string, currency: string, maxFractionDigits = 2): Intl.NumberFormat {
+  const key = `${locale}|${currency}|${maxFractionDigits}`;
   let cached = FORMATTERS.get(key);
 
   if (!cached) {
@@ -278,7 +287,7 @@ function formatter(locale: string, currency: string): Intl.NumberFormat {
       currency,
       currencyDisplay: 'narrowSymbol',
       minimumFractionDigits: 2,
-      maximumFractionDigits: 2,
+      maximumFractionDigits: maxFractionDigits,
     });
     FORMATTERS.set(key, cached);
   }
@@ -302,6 +311,16 @@ function formatter(locale: string, currency: string): Intl.NumberFormat {
  */
 export function formatMoney(value: number, locale: string, currency: CurrencyUnit): string {
   return formatter(locale, currency).format(value);
+}
+
+/**
+ * One unit of money priced in another — a kur: `41,2537 ₺`, `$0.0243`.
+ *
+ * <p>Up to {@link UNIT_PRICE_DECIMALS} places and never fewer than money's two, so a whole-kuruş kur
+ * reads like any other price and a lira in dollars does not print as $0.02.</p>
+ */
+export function formatRate(value: number, locale: string, currency: CurrencyUnit): string {
+  return formatter(locale, currency, UNIT_PRICE_DECIMALS).format(value);
 }
 
 /**

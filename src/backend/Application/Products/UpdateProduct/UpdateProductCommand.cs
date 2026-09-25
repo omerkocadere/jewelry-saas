@@ -154,6 +154,11 @@ internal sealed class UpdateProductCommandHandler(
         if (SoldPieceValuationLock.Refusal(product, request) is { } locked)
             return Result.Failure(locked);
 
+        // And the store it was sold from, for the same reason: the sales report groups by the card's
+        // store, so moving a sold card would move its sale into another store's history.
+        if (product.State == ProductState.Sold && request.StoreId != product.StoreId)
+            return Result.Failure(ProductErrors.SealedStore);
+
         // ── 3. Resolve product code ────────────────────────────────────────────
         string normalizedCode;
         if (request.RegenerateCode)

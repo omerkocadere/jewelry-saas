@@ -235,11 +235,13 @@ Reads and the ordinary writes — the card, notes, dates, measurements, tags, co
 **any tenant role including `StoreStaff`**. The seller at the counter is usually StoreStaff, and a
 flow the person doing the job cannot complete is a broken flow.
 
-A collection and a payment are ordinary counter writes too — the seller is who the customer hands the
-money to. **An opening balance and a correction are supervised** (`CanManageStore`): they move what a
-customer owes with no money changing hands. The endpoint admits every tenant role and the handler
-refuses those two types to the counter (`CurrentAccount.CorrectionIsSupervised`), because only the
-handler sees which type was sent.
+A collection and a payment in money are ordinary counter writes too — the seller is who the customer
+hands the money to. **An opening balance, a correction and any entry in has grams are supervised**
+(`CanManageStore`): they move what a customer owes with nothing reaching a drawer — a has gram names no
+drawer, and the metal a customer brings is recorded on a fiş. The endpoint admits every tenant role and
+the handler refuses these to the counter (`CurrentAccount.CorrectionIsSupervised`,
+`CurrentAccount.MetalEntryIsSupervised`), because only the handler sees what was sent; the dialog offers
+the counter money units only.
 
 Three more exceptions: deleting a customer is `TenantAdmin` (it takes their history with it, and the
 open-balance guard is all that stands between a mistake and an erased debt); setting a credit limit is

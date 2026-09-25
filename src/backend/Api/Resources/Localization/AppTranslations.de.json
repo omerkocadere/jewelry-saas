@@ -26,6 +26,7 @@
   "Product.SaleCustody.HeldBySaleDocument": "Dieses Produkt wurde mit Beleg {0} ausgegeben — stornieren Sie den Beleg, um es zurück in den Bestand zu nehmen.",
   "Product.Form.SaleStateNotEditable": "Der Verkaufsstatus kann nicht im Produktformular geändert werden. Verkaufe das Stück über die Schaltfläche Verkaufen auf seiner Seite; zum Zurücknehmen storniere den Beleg oder nutze Als verfügbar markieren.",
   "Product.SaleCustody.SealedValuationBasis": "Dieses Produkt ist verkauft — Metallart und Preismodus wurden mit dem Verkauf festgeschrieben. Nehmen Sie es zuerst zurück in den Bestand, um sie zu ändern.",
+  "Product.SaleCustody.SealedStore": "Das Produkt ist verkauft; die Filiale, aus der es verkauft wurde, ist mit dem Verkauf versiegelt. Nehmen Sie es zuerst zurück ins Lager, bevor Sie es verschieben.",
   "Product.Scan.NotFound": "Für den gescannten Barcode wurde kein Produkt gefunden.",
   "Product.Scan.RequiresAuthentication": "Zum Scannen benutzerdefinierter Barcodes ist eine Authentifizierung erforderlich.",
   "Product.Scan.RequiresTenantContext": "Der SuperAdmin muss einen Mandanten imitieren, bevor er benutzerdefinierte Barcodes scannt.",
@@ -64,6 +65,7 @@
   "Store.NameAlreadyExists": "Eine Filiale mit dem Namen '{0}' existiert bereits.",
   "Store.Delete.HasProducts": "Diese Filiale hat zugehörige Produkte. Bitte löschen oder verschieben Sie alle Produkte, bevor Sie die Filiale löschen.",
   "Store.Delete.VaultsNotEmpty": "In einer Kasse dieser Filiale liegen noch Geld oder Edelmetall. Leeren Sie die Kassen, bevor Sie die Filiale löschen.",
+  "Store.Delete.TransferPending": "Eine Übergabe von oder zu einer Kasse dieser Filiale ist noch offen. Nehmen Sie sie an, lehnen Sie sie ab oder ziehen Sie sie zurück, bevor Sie die Filiale löschen.",
   "Store.Auth.SuperAdminForbidden": "SuperAdmin kann keine Filialen verwalten. Nur Filialleiter können ihre eigenen Filialen hinzufügen, aktualisieren oder löschen.",
 
   "Tenant.Get.NotFound": "Der angegebene Mandant wurde nicht gefunden.",
@@ -504,6 +506,7 @@
   "CurrentAccount.Conflict.BalanceChanged": "Der Saldo wurde durch einen anderen Vorgang geändert. Bitte laden Sie die Seite neu und versuchen Sie es erneut.",
   "CurrentAccount.EntryTypeNotPostable": "Eine {0}-Buchung stammt aus einem Beleg und kann nicht manuell erfasst werden.",
   "CurrentAccount.CorrectionIsSupervised": "Eröffnungssalden und Korrekturen bucht eine Führungskraft.",
+  "CurrentAccount.MetalEntryIsSupervised": "Eine Schuld in Feingramm wird über einen Beleg beglichen, auf dem das übergebene Metall erfasst wird. Von Hand bucht sie nur eine Führungskraft.",
   "CurrentAccount.VaultNotForMetalUnit": "Ein in Feingramm abgerechneter Eintrag kann nicht in eine Kasse gebucht werden — erfassen Sie das Metall auf einem Beleg.",
   "CurrentAccount.VaultNotForCorrection": "Eine Korrektur oder ein Eröffnungssaldo bewegt kein Geld und kann keine Kasse benennen.",
   "Vault.Get.NotFound": "Kasse {0} wurde nicht gefunden.",

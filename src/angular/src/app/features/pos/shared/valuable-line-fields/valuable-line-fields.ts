@@ -4,7 +4,7 @@ import type { DisplayCurrency, PriceBasis, SettlementUnit, ValuableKind } from '
 import { injectT } from '@core/i18n';
 import { SellerLimits } from '../seller-limits';
 import { SIGNAL_FORM } from '@shared/forms';
-import { SettlementPipe } from '@shared/money';
+import { roundAwayFromZero, SettlementPipe, UNIT_PRICE_DECIMALS } from '@shared/money';
 import { formatUnitPrice, injectQuantityInput } from '@shared/valuables/valuable';
 import { priceLine, round } from '../sale-draft';
 import { FloatLabel } from 'primeng/floatlabel';
@@ -207,6 +207,20 @@ export class ValuableLineFields {
   protected readonly isLot = computed(() => this.basis()().value() === 'Lot');
 
   /**
+   * The places a unit price is typed to: a kur's four for money, the kuruş for a gram or a coin.
+   *
+   * <p>A lira on a dollar fiş is $0,0243; a box that stopped at two decimals could not take it, and
+   * the till quoted $0,02. A gram of hurda is priced to the kuruş, and two more places there would
+   * only invite a figure nobody negotiates in.</p>
+   */
+  private readonly unitPriceDigits = computed(() =>
+    this.kind() === 'Cash' ? UNIT_PRICE_DECIMALS : 2,
+  );
+
+  /** The price box's places: a lot is money, whatever it is a lot of. */
+  protected readonly priceDigits = computed(() => (this.isLot() ? 2 : this.unitPriceDigits()));
+
+  /**
    * Re-states the price in what the new basis means, instead of letting the number change meaning
    * under the seller.
    *
@@ -225,7 +239,11 @@ export class ValuableLineFields {
     // Nothing to convert with, and nothing to convert: an untouched line will be typed over anyway.
     if (quantity === null || price === null || quantity <= 0) return;
 
-    this.price()().value.set(basis === 'Lot' ? round(price * quantity) : round(price / quantity));
+    this.price()().value.set(
+      basis === 'Lot'
+        ? round(price * quantity)
+        : roundAwayFromZero(price / quantity, this.unitPriceDigits()),
+    );
     this.price()().markAsDirty();
   }
 

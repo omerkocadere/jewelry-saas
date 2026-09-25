@@ -194,6 +194,11 @@ describe('formatUnitPrice', () => {
     expect(formatUnitPrice(41.2, 'Cash', 'TRY', 'en-US', t)).toBe('₺41.20');
     expect(formatUnitPrice(9000, null, 'TRY', 'en-US', t)).toBe('₺9,000.00');
   });
+
+  it('prints a kur to its four places — a lira in dollars is not $0.02', () => {
+    expect(formatUnitPrice(0.0243, 'Cash', 'USD', 'en-US', t)).toBe('$0.0243');
+    expect(formatUnitPrice(41.2537, 'Cash', 'TRY', 'en-US', t)).toBe('₺41.2537');
+  });
 });
 
 describe('kindLabelKey', () => {

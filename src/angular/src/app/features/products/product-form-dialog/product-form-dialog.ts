@@ -359,8 +359,11 @@ export class ProductFormDialog {
 
       requiredWhenTouched(path.storeId);
       min(path.storeId, 1);
-      // A stock officer's products never leave their own store; the handler rejects it server-side.
-      disabled(path.storeId, { when: () => this.sessionStore.isStockOfficer() });
+      // A stock officer's products never leave their own store, and a sold piece never leaves the one
+      // it was sold from — the sales report reads that store off the card. The handler refuses both.
+      disabled(path.storeId, {
+        when: () => this.sessionStore.isStockOfficer() || this.isSoldCard(),
+      });
 
       requiredWhenTouched(path.profitMargin);
       min(path.profitMargin, 0);

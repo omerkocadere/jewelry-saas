@@ -54,6 +54,37 @@ internal sealed class Valuer(TenantRateSheet rateSheet, IGoldCoinCatalog coinCat
     public async Task<ValuationBoard> BoardAsync(CancellationToken cancellationToken) =>
         _board ??= await LoadAsync(cancellationToken);
 
+    /// <summary>
+    /// The has rate in force for one metal in one currency: the shop's own figure for today, else the
+    /// market's.
+    /// </summary>
+    /// <remarks>
+    /// <para><b>The composition the board is built from</b>, pair by pair — so a caller that needs one
+    /// pair, like the counter's read-out, gets exactly the rate a fiş is sealed at without loading the
+    /// çarpan sheets it never reads.</para>
+    ///
+    /// <para>Resolving the pair closes <see cref="FineGramRates.Declare"/> for it, as the board does for
+    /// all of them.</para>
+    /// </remarks>
+    public async Task<FineRate?> RateAsync(FineMetal metal, DisplayCurrency currency, CancellationToken cancellationToken)
+    {
+        // Asked before the shop's row is consulted, and on purpose: resolving every pair is what closes
+        // FineGramRates.Declare, the guard that catches a handler declaring a typed rate too late to
+        // reach anything. Skipping the call for an overridden pair would make that guard depend on which
+        // pairs a shop happens to have configured.
+        var market = await fineRates.ForAsync(metal, currency, cancellationToken);
+
+        // Today's own has fiyatı wins outright — yesterday's never reaches here (TenantFineRate.Day). A row
+        // that is zero or absent is no answer at all and leaves the pair on the market, which is how
+        // clearing one, or a new day, returns the shop to the feed. Read once per request by the sheet.
+        var shopRates = await rateSheet.FineRatesAsync(cancellationToken);
+
+        if (shopRates.GetValueOrDefault((metal, currency)) is { GramPrice: > 0m } shop)
+            return new FineRate(shop.GramPrice, PureGoldRateSource.Shop, shop.LastModified ?? shop.Created);
+
+        return market;
+    }
+
     private async Task<ValuationBoard> LoadAsync(CancellationToken cancellationToken)
     {
         // This tenant's rows and nobody else's — TenantRateSheet says why that needs stating. Every
@@ -66,17 +97,15 @@ internal sealed class Valuer(TenantRateSheet rateSheet, IGoldCoinCatalog coinCat
             await rateSheet.CoinsAsync(cancellationToken)
         );
 
-        var shopRates = await rateSheet.FineRatesAsync(cancellationToken);
-
         var gold = new Dictionary<DisplayCurrency, FineRate>();
         var silver = new Dictionary<DisplayCurrency, FineRate>();
 
         foreach (var currency in Enum.GetValues<DisplayCurrency>())
         {
-            if (await RateAsync(FineMetal.Gold, currency) is { } has)
+            if (await RateAsync(FineMetal.Gold, currency, cancellationToken) is { } has)
                 gold[currency] = has;
 
-            if (await RateAsync(FineMetal.Silver, currency) is { } gumus)
+            if (await RateAsync(FineMetal.Silver, currency, cancellationToken) is { } gumus)
                 silver[currency] = gumus;
         }
 
@@ -86,22 +115,5 @@ internal sealed class Valuer(TenantRateSheet rateSheet, IGoldCoinCatalog coinCat
             SilverRates = silver,
             FineConversions = conversions,
         };
-
-        async Task<FineRate?> RateAsync(FineMetal metal, DisplayCurrency currency)
-        {
-            // Asked before the shop's row is consulted, and on purpose: resolving every pair is what
-            // closes FineGramRates.Declare, the guard that catches a handler declaring a typed rate too
-            // late to reach anything. Skipping the call for an overridden pair would make that guard
-            // depend on which pairs a shop happens to have configured.
-            var market = await fineRates.ForAsync(metal, currency, cancellationToken);
-
-            // Today's own has fiyatı wins outright — yesterday's never reaches here (TenantFineRate.Day). A
-            // row that is zero or absent is no answer at all and leaves the pair on the market, which is how
-            // clearing one, or a new day, returns the shop to the feed.
-            if (shopRates.GetValueOrDefault((metal, currency)) is { GramPrice: > 0m } shop)
-                return new FineRate(shop.GramPrice, PureGoldRateSource.Shop, shop.LastModified ?? shop.Created);
-
-            return market;
-        }
     }
 }

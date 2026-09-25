@@ -195,6 +195,35 @@ public class ProductSaleCustodyTests(SqlServerFixture fixture)
         Assert.Equal(5.543m, await SealOfAsync(productId));
     }
 
+    /// <summary>
+    /// Moving a sold piece to another store would move its sale into that store's history.
+    /// </summary>
+    /// <remarks>
+    /// The sales report groups by the card's store, read live; the piece left from Avcılar, on
+    /// Avcılar's fiş, and that is where the sale stays.
+    /// </remarks>
+    [RequiresDockerFact]
+    public async Task MovingASoldPieceToAnotherStore_IsRefused()
+    {
+        var productId = await SeedAsync(onNoFis: true);
+        var soldFrom = await StoreOfAsync(productId);
+
+        int otherStore;
+        await using (var db = fixture.CreateContext())
+        {
+            var store = new Store { TenantId = Tenant, Name = "Beylikdüzü" };
+            db.Stores.Add(store);
+            await db.SaveChangesAsync();
+            otherStore = store.Id;
+        }
+
+        var result = await SaveAsAsync(productId, ProductState.Sold, store: otherStore);
+
+        Assert.True(result.IsFailure);
+        Assert.Equal(ProductErrors.SealedStore.Code, result.Error.Code);
+        Assert.Equal(soldFrom, await StoreOfAsync(productId));
+    }
+
     /// <summary>The refusal names the fiş, because "no" without a next step leaves the seller stuck.</summary>
     [RequiresDockerFact]
     public async Task TheRefusalNamesTheFisToCancel()
@@ -341,7 +370,8 @@ public class ProductSaleCustodyTests(SqlServerFixture fixture)
 
     /// <summary>
     /// The edit form saving this piece into <paramref name="state"/> — everything else unchanged unless
-    /// <paramref name="mode"/> or <paramref name="metal"/> retypes the two fields the sale owns.
+    /// <paramref name="mode"/>, <paramref name="metal"/> or <paramref name="store"/> retypes a field the
+    /// sale owns.
     /// </summary>
     /// <remarks>
     /// <para>The whole command rather than the guard alone: what is being pinned is that the refusal sits
@@ -357,7 +387,8 @@ public class ProductSaleCustodyTests(SqlServerFixture fixture)
         int productId,
         ProductState state,
         PricingMode? mode = null,
-        MetalType? metal = null
+        MetalType? metal = null,
+        int? store = null
     )
     {
         await using var db = fixture.CreateContext();
@@ -390,7 +421,7 @@ public class ProductSaleCustodyTests(SqlServerFixture fixture)
                 Id = productId,
                 Code = product.Code,
                 CategoryId = product.CategoryId,
-                StoreId = product.StoreId,
+                StoreId = store ?? product.StoreId,
                 PricingMode = requestedMode,
                 Purity = requestedMetal == MetalType.Silver ? Karat.Silver925 : product.Purity,
                 GrossWeight = product.GrossWeight,

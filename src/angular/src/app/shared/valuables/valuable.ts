@@ -15,6 +15,7 @@ import {
   type CurrencyUnit,
   formatGrams,
   formatMoney,
+  formatRate,
   isMetalUnit,
   roundAwayFromZero,
   SETTLEMENT_UNITS_VALUED_IN_HAS,
@@ -439,7 +440,10 @@ export function perUnitSuffix(kind: ValuableKind, t: TranslateFn): string {
 }
 
 /**
- * One unit's agreed price with what it is per — "₺3.846,15/gr", "₺42.987,36/adet", "₺41,20".
+ * One unit's agreed price with what it is per — "₺3.846,15/gr", "₺42.987,36/adet", "₺41,2537".
+ *
+ * <p><b>Money is priced as a kur</b>, through {@link formatRate}: a lira on a dollar fiş is $0,0243,
+ * and at money's two places it read $0,02.</p>
  *
  * <p><b>The denominator is written because a bare figure beside a weight is read as the day's has
  * rate</b>, and on a hurda line the two are routinely a thousand lira apart: "10,00 gr × ₺6.000,00" was
@@ -456,7 +460,8 @@ export function formatUnitPrice(
   locale: string,
   t: TranslateFn,
 ): string {
-  const money = formatMoney(price, locale, currency);
+  const money =
+    kind === 'Cash' ? formatRate(price, locale, currency) : formatMoney(price, locale, currency);
 
   return kind === null ? money : `${money}${perUnitSuffix(kind, t)}`;
 }

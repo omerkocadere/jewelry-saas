@@ -188,8 +188,9 @@ than checking modules inside a handler. Status (`Active`/`Overdue`/`Suspended`/`
 ## Conventions
 
 - **Entities** PascalCase singular (`Product`); **DTOs** suffixed by purpose (`ProductDto`, `CreateProductRequest`).
-- **Decimal precision:** `HasPrecision(18, 2)` for prices, `(9, 2)` for weighed grams — a jeweler's
-  scale reads 2 decimals, **never 3**. Computed fine-metal grams are the one carve-out: a product of
+- **Decimal precision:** `HasPrecision(18, 2)` for money, `(9, 2)` for weighed grams — a jeweler's
+  scale reads 2 decimals, **never 3**. A sale line's `UnitPrice` and every rate are `(18, 4)`: a unit
+  price can be a kur, and a lira on a dollar fiş is $0,0243. Computed fine-metal grams are the one carve-out: a product of
   weight and fineness, not something anyone weighed, stored `(12, 3)` (`SaleDocument.PureGoldOut` is
   the reference). **Strings:** init `= string.Empty;` or configure in EF.
 - **Indexes:** never add a standalone `HasIndex(e => e.TenantId)` — `ApplicationDbContext` creates it

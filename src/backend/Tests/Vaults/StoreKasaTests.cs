@@ -116,6 +116,8 @@ public class StoreKasaTests(SqlServerFixture fixture)
     {
         await using var db = fixture.CreateContext();
 
+        await db.VaultTransferItems.ExecuteDeleteAsync();
+        await db.VaultTransfers.ExecuteDeleteAsync();
         await db.CurrentAccountEntries.ExecuteDeleteAsync();
         await db.CurrentAccounts.ExecuteDeleteAsync();
         await db.VaultMovements.ExecuteDeleteAsync();
@@ -302,6 +304,54 @@ public class StoreKasaTests(SqlServerFixture fixture)
     }
 
     [RequiresDockerFact]
+    public async Task TheCounter_PostsNoHasGramEntry_AndAManagerDoes()
+    {
+        // A has gram collection names no drawer, so it settles a debt with nothing arriving anywhere a
+        // count can find — a correction in all but name, and supervised like one.
+        var shop = await SeedAsync();
+
+        async Task<Result<int>> CollectHasAsync(ICurrentUser user)
+        {
+            await using var context = fixture.CreateContext(user);
+
+            return await new PostCurrentAccountEntryCommandHandler(
+                context,
+                user,
+                new VaultPosting(context),
+                new FixedTimeProvider(Morning)
+            ).Handle(
+                new PostCurrentAccountEntryCommand(
+                    shop.CustomerId,
+                    SettlementUnit.PureGoldGram,
+                    5m,
+                    CurrentAccountEntryType.Collection,
+                    Direction: null,
+                    OccurredAt: Morning,
+                    VaultId: null,
+                    Description: null
+                ),
+                CancellationToken.None
+            );
+        }
+
+        try
+        {
+            var bySeller = await CollectHasAsync(shop.AvcilarSeller);
+
+            Assert.True(bySeller.IsFailure);
+            Assert.Equal(CurrentAccountErrors.MetalEntryIsSupervised.Code, bySeller.Error.Code);
+
+            var byManager = await CollectHasAsync(new FakeCurrentUser());
+
+            Assert.True(byManager.IsSuccess, byManager.IsFailure ? byManager.Error.Code : null);
+        }
+        finally
+        {
+            await ClearAsync();
+        }
+    }
+
+    [RequiresDockerFact]
     public async Task ThePicker_OffersTheKasaAsTheirs_AndAnotherDrawerInTheStoreAsNot()
     {
         var shop = await SeedAsync();
@@ -420,6 +470,52 @@ public class StoreKasaTests(SqlServerFixture fixture)
 
             Assert.True(result.IsFailure);
             Assert.Equal(StoreErrors.VaultsNotEmpty.Code, result.Error.Code);
+        }
+        finally
+        {
+            await ClearAsync();
+        }
+    }
+
+    [RequiresDockerFact]
+    public async Task AStoreWithATransferStillOnItsWay_CannotBeDeleted()
+    {
+        // ₺1.000 left Kadıköy's kasa for its vitrin and nobody has taken it yet. Both drawers read empty,
+        // and deleting them would leave a transfer nobody can accept or send back.
+        var shop = await SeedAsync();
+
+        try
+        {
+            await using (var db = fixture.CreateContext())
+            {
+                var vitrin = Vault.OpenDrawer("Vitrin", shop.KadikoyId);
+                vitrin.TenantId = Tenant;
+                db.Vaults.Add(vitrin);
+                await db.SaveChangesAsync();
+
+                var transfer = VaultTransfer.Start(
+                    shop.KadikoyKasaId,
+                    vitrin.Id,
+                    Morning,
+                    "Vitrine",
+                    [VaultTransferItem.Create(ValuableRef.Cash(SettlementUnit.TRY), 1_000m)],
+                    needsApproval: true
+                );
+                transfer.TenantId = Tenant;
+                db.VaultTransfers.Add(transfer);
+                await db.SaveChangesAsync();
+            }
+
+            var admin = new FakeCurrentUser();
+            await using var context = SoftDeletingContext(admin);
+
+            var result = await new DeleteStoreCommandHandler(context, admin).Handle(
+                new DeleteStoreCommand(shop.KadikoyId),
+                CancellationToken.None
+            );
+
+            Assert.True(result.IsFailure);
+            Assert.Equal(StoreErrors.TransferPending.Code, result.Error.Code);
         }
         finally
         {

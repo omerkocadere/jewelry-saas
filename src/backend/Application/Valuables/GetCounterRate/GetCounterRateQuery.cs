@@ -28,11 +28,13 @@ public sealed record CounterRateDto(
 /// The rate the counter previews and asks about: the one the fiş will actually be sealed at.
 /// </summary>
 /// <remarks>
-/// <para><b>Read off the <see cref="Valuer"/>'s board, the same one the completing handler seals from.</b>
-/// The till used to ask the feed alone, while the fiş is sealed at the shop's own has fiyatı when it has
-/// one: with a figure set for the day, "kalan ≈ 4,580 has" was worked out at one rate and written at
-/// another, and a quiet feed asked the counter to type a rate the server would then ignore. One
-/// composition, shop over market, answers both.</para>
+/// <para><b>Read through <see cref="Valuer.RateAsync"/>, the composition the completing handler's board
+/// is built from</b> — one pair of it, so the çarpan sheets the read-out never shows are not loaded.</para>
+///
+/// <para><b>Why one composition.</b> The till used to ask the feed alone, while the fiş is sealed at the
+/// shop's own has fiyatı when it has one: with a figure set for the day, "kalan ≈ 4,580 has" was worked
+/// out at one rate and written at another, and a quiet feed asked the counter to type a rate the server
+/// would then ignore. One composition, shop over market, answers both.</para>
 ///
 /// <para>A typed figure is not part of the answer: it belongs to the fiş being rung up, and the screen
 /// holds it until the command declares it.</para>
@@ -48,9 +50,7 @@ internal sealed class GetCounterRateQueryHandler(Valuer valuer, IExchangeRateSer
 {
     public async Task<Result<CounterRateDto>> Handle(GetCounterRateQuery request, CancellationToken cancellationToken)
     {
-        var board = await valuer.BoardAsync(cancellationToken);
-
-        if (board.RateFor(request.Metal, request.Currency) is { } rate)
+        if (await valuer.RateAsync(request.Metal, request.Currency, cancellationToken) is { } rate)
             return Result.Success(new CounterRateDto(rate.Price, rate.Source, rate.AsOf, null, null));
 
         // Only in the silence of both: the last-known read is the one the counter types against.

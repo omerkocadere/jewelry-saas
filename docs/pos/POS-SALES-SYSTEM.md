@@ -453,7 +453,8 @@ report reads `Product.MetalType` live to decide whether a sale counts as has alt
 silver register, and switching it to `FixedCost` took the figure out of both registers while
 `UnvaluedSaleCount` still counted the sale as valued — the one loss these reports promise to report. A
 register typed wrong is corrected by putting the piece back in stock, which drops the stamp, the seal and
-the register together, and selling it again.
+the register together, and selling it again. The store is sealed the same way: the sales report groups
+by the card's `StoreId`, so a sold piece cannot be moved to another store (`Product.SaleCustody.SealedStore`).
 
 **Profit is admin-only, and the boundary is a fiş's legs, not a fourth question.** `GetSaleByIdQuery`,
 the list and Kasa Hareketleri each pass their built DTO through `EarningsConfidentiality.Redact`, which
@@ -531,15 +532,16 @@ its melt, and capping it at melt refuses every coin the shop buys.
 
 | Quantity | Precision | Why |
 | --- | --- | --- |
-| Money (totals, prices, line amounts, `StandardAmount`, `CostAmount`, `Profit`) | `(18,2)` | Lira to the kuruş |
+| Money (totals, line amounts, `StandardAmount`, `CostAmount`, `Profit`) | `(18,2)` | Lira to the kuruş |
+| `UnitPrice` on items and tenders | `(18,4)` | A unit price can be a kur: a lira on a dollar fiş is $0,0243, and two decimals made it $0,02 |
 | Scale readings (`GrossWeight`, `NetWeight`) | `(9,2)` | A jeweler's scale reads two decimals, never three |
 | Fine gold/silver (`PureGold*`, `CurrentAccountFineValue`, every line and tender `FineValue`) | `(12,3)` | A product of weight × fineness, or of money ÷ a rate — nobody weighed it |
 | `Profits.Amount` (the document's own earned-per-unit rows) | `(18,3)` | Money in a fixed-cost row, has grams in a metal one — one column has to hold both |
 | `RateUsed`, `PureGoldRate`, `PureSilverRate`, `CurrentAccountRate` | `(18,4)` | A gram rate needs the figures, a currency rate needs the decimals |
 | Commission | `(6,2)` | A percentage |
 
-**Rounding happens once, at the unit price.** `SaleDocumentItem` and `SaleDocumentTender` round the
-price and derive the total from it. A total typed independently would print a line whose own arithmetic
+**Rounding happens once, at the unit price.** `LinePricing` rounds the price to four decimals
+(`ValuationMath.RoundUnitPrice`) and derives the total from it, to the kuruş. A total typed independently would print a line whose own arithmetic
 does not add up.
 
 **A line total is never sent by the client.** What a jeweler negotiates is the unit price ("çeyreği

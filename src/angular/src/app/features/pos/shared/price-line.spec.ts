@@ -23,21 +23,22 @@ describe('priceLine', () => {
     // The bug this basis exists for: derived through a two-decimal rate, 10.000 came back as 9.999,99.
     expect(priceLine('Lot', 2.6, 10_000)).toEqual({
       quantity: 2.6,
-      unitPrice: 3846.15,
+      unitPrice: 3846.1538,
       amount: 10_000,
     });
   });
 
   it('lets a lot rate be an explanation rather than a factor', () => {
-    const pricing = priceLine('Lot', 2.6, 10_000);
+    // "Bu 10.301 liraya 250 dolar": 10.301 × 0,0243 is 250,31, and the line is still 250. The rate is
+    // printed to explain the total, never to reconstitute it.
+    const pricing = priceLine('Lot', 10_301, 250);
 
-    // 2,60 × 3.846,15 is 9.999,99, and the line is still 10.000. The rate is printed to explain the
-    // total, never to reconstitute it.
+    expect(pricing.unitPrice).toBe(0.0243);
     expect(round2(pricing.unitPrice * pricing.quantity)).not.toBe(pricing.amount);
   });
 
   it('keeps a lot smaller than one unit', () => {
-    // Under a gram the rounding runs the other way: 384,62 over 0,10 g is 3.846,20, not 3.846,15.
+    // Under a gram the rounding runs the other way: 384,62 over 0,10 g is 3.846,20, not 3.846,1538.
     expect(priceLine('Lot', 0.1, 384.62)).toEqual({
       quantity: 0.1,
       unitPrice: 3846.2,
@@ -46,7 +47,17 @@ describe('priceLine', () => {
   });
 
   it('rounds half a kuruş away from zero, like the ledger', () => {
-    expect(priceLine('PerUnit', 3, 0.125)).toEqual({ quantity: 3, unitPrice: 0.13, amount: 0.39 });
+    // A unit price keeps four places, so 0,125 stands; the line's 0,375 is the half kuruş.
+    expect(priceLine('PerUnit', 3, 0.125)).toEqual({ quantity: 3, unitPrice: 0.125, amount: 0.38 });
+  });
+
+  it('keeps a kur to four decimals', () => {
+    // A lira priced in dollars. At two decimals it was 0,02, and 10.000 ₺ went on the fiş as $200.
+    expect(priceLine('PerUnit', 10_000, 0.024301)).toEqual({
+      quantity: 10_000,
+      unitPrice: 0.0243,
+      amount: 243,
+    });
   });
 });
 

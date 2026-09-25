@@ -1,5 +1,6 @@
 using KuyumSmart.Application.Vaults.Common;
 using KuyumSmart.Domain.Stores;
+using KuyumSmart.Domain.Vaults;
 
 namespace KuyumSmart.Application.Stores.DeleteStore;
 
@@ -15,6 +16,11 @@ namespace KuyumSmart.Application.Stores.DeleteStore;
 /// only removed empty: a balance left behind would stay in the shop's totals with no store to stand
 /// in. <c>VaultConfiguration</c>'s restrict rule does not answer this — it guards a hard delete, and
 /// this one is soft.</para>
+///
+/// <para><b>Refused while a transfer into or out of one of its drawers is pending.</b> A pending
+/// transfer's value has left its source and reached no target, so the drawers read empty while the
+/// metal is still on its way. Deleting them then strands it: the transfer's drawer is gone, so it can
+/// be neither accepted nor taken back, and the in-transit list stops showing it.</para>
 ///
 /// <para><b>The drawers are soft-deleted rather than left pointing at a deleted store.</b> Their
 /// movements and counts stay, and every screen that names a vault from history reads deleted ones
@@ -51,6 +57,16 @@ internal sealed class DeleteStoreCommandHandler(IApplicationDbContext context, I
 
         if (await context.VaultBalances.AnyAsync(b => drawerIds.Contains(b.VaultId) && b.Quantity != 0, cancellationToken))
             return Result.Failure(StoreErrors.VaultsNotEmpty);
+
+        var hasPendingTransfer = await context.VaultTransfers.AnyAsync(
+            t =>
+                t.Status == VaultTransferStatus.Pending
+                && (drawerIds.Contains(t.SourceVaultId) || drawerIds.Contains(t.TargetVaultId)),
+            cancellationToken
+        );
+
+        if (hasPendingTransfer)
+            return Result.Failure(StoreErrors.TransferPending);
 
         // Soft deletes, both — SoftDeleteInterceptor turns each Remove into IsDeleted/DeletedAt/DeletedBy.
         context.Vaults.RemoveRange(drawers);

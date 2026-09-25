@@ -26,6 +26,7 @@
   "Product.SaleCustody.HeldBySaleDocument": "Bu ürün {0} numaralı fişle çıktı — rafa geri almak için fişi iptal et.",
   "Product.Form.SaleStateNotEditable": "Satış durumu ürün formundan değiştirilemez. Ürünü ürün sayfasındaki Sat butonuyla sat; geri almak için fişi iptal et ya da Müsait Yap'ı kullan.",
   "Product.SaleCustody.SealedValuationBasis": "Bu ürün satıldı — maden türü ve fiyatlama şekli satışla birlikte mühürlendi. Değiştirmek için ürünü önce rafa geri al.",
+  "Product.SaleCustody.SealedStore": "Bu ürün satıldı — satıldığı mağaza satışla birlikte mühürlendi. Başka mağazaya taşımak için ürünü önce rafa geri al.",
   "Product.Scan.NotFound": "Taranan barkod için ürün bulunamadı.",
   "Product.Scan.RequiresAuthentication": "Özel barkodları taramak için kimlik doğrulaması gereklidir.",
   "Product.Scan.RequiresTenantContext": "Özel barkodları taramadan önce SuperAdmin bir kiracıyı taklit etmelidir.",
@@ -64,6 +65,7 @@
   "Store.NameAlreadyExists": "'{0}' adında bir mağaza zaten mevcut.",
   "Store.Delete.HasProducts": "Bu mağazanın ilişkili ürünleri var. Mağazayı silmeden önce tüm ürünleri silin veya taşıyın.",
   "Store.Delete.VaultsNotEmpty": "Bu mağazanın kasalarında hâlâ para ya da kıymet var. Mağazayı silmeden önce kasaları boşaltın.",
+  "Store.Delete.TransferPending": "Bu mağazanın kasalarına gelen ya da giden, henüz sonuçlanmamış bir transfer var. Mağazayı silmeden önce transferi kabul edin, reddedin ya da geri alın.",
   "Store.Auth.SuperAdminForbidden": "SuperAdmin mağazaları yönetemez. Yalnızca mağaza yöneticileri kendi mağazalarını ekleyebilir, güncelleyebilir veya silebilir.",
 
   "Tenant.Get.NotFound": "Belirtilen kiracı bulunamadı.",
@@ -504,6 +506,7 @@
   "CurrentAccount.Conflict.BalanceChanged": "Cari bakiye başka bir işlem tarafından değiştirildi. Lütfen sayfayı yenileyip tekrar deneyin.",
   "CurrentAccount.EntryTypeNotPostable": "{0} hareketi bir belgeden gelir, elle girilemez.",
   "CurrentAccount.CorrectionIsSupervised": "Açılış bakiyesi ve düzeltme kayıtlarını yönetici girer.",
+  "CurrentAccount.MetalEntryIsSupervised": "Has gram borcu fişle kapatılır; getirilen maden orada kaydedilir. Has gram cinsinden elle kaydı yönetici girer.",
   "CurrentAccount.VaultNotForMetalUnit": "Has gram cinsinden kayıt kasaya işlenemez — gelen metali fişte kaydedin.",
   "CurrentAccount.VaultNotForCorrection": "Düzeltme ve devir kaydı para hareketi değildir, kasa seçilemez.",
   "Vault.Get.NotFound": "{0} numaralı kasa bulunamadı.",

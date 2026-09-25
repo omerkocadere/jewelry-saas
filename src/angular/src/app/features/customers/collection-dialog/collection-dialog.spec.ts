@@ -14,6 +14,7 @@ import { VaultsService } from '@core/api/vaults/vaults.service';
 import { provideTranslocoTesting } from '@core/i18n/transloco-testing';
 import { SessionStore } from '@core/state';
 import { ToastHelper } from '@core/ui';
+import { isMetalUnit } from '@shared/money';
 import { RememberedDrawer } from '@shared/valuables/remembered-drawer';
 import { providePrimeNG } from 'primeng/config';
 import { of, type Observable } from 'rxjs';
@@ -55,6 +56,7 @@ const ACCOUNTS: BankAccountDto[] = [
 /** The dialog's own seams, reached the way its template reaches them. */
 interface DialogSeams {
   typeOptions(): { value: string; label: string }[];
+  unitOptions(): { value: SettlementUnit; label: string }[];
   vaultGroups(): { label: string; items: { value: number; label: string }[] }[];
   entryForm: FieldTree<{
     unit: SettlementUnit;
@@ -173,6 +175,23 @@ describe('CollectionDialog', () => {
       'Payment',
       'Adjustment',
       'OpeningBalance',
+    ]);
+  });
+
+  it('offers the counter money only, and leaves has grams to a manager', async () => {
+    // A gram debt typed by hand names no drawer, so it moves a balance and nothing else — the server
+    // refuses it to the counter the way it refuses a correction.
+    const metal = (units: SettlementUnit[]) => units.filter(isMetalUnit);
+
+    const seller = await render();
+    expect(metal(seller.dialog.unitOptions().map((o) => o.value))).toEqual([]);
+
+    TestBed.resetTestingModule();
+
+    const manager = await render({ canManageStore: true });
+    expect(metal(manager.dialog.unitOptions().map((o) => o.value))).toEqual([
+      'PureGoldGram',
+      'PureSilverGram',
     ]);
   });
 });

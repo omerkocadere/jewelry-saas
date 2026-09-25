@@ -71,7 +71,12 @@ public class SaveValuationSettingsCommandValidator : AbstractValidator<SaveValua
                     .WithName(localizer["PropertyName.PureFineness"]);
             });
 
+        // NotNull leads each sheet's chain and stops it: a body that leaves a list out binds it as null,
+        // and the list-wide rules below would dereference it — a 500 where the caller is owed a 400.
+        // The screen always sends all four, empty or not.
         RuleFor(x => x.ScrapRates)
+            .Cascade(CascadeMode.Stop)
+            .NotNull()
             .Must(rates => rates.Select(r => r.Purity).Distinct().Count() == rates.Count)
             .WithMessage(localizer["Valuation.DuplicateScrapRate"])
             .WithName(localizer["PropertyName.Purity"]);
@@ -104,6 +109,10 @@ public class SaveValuationSettingsCommandValidator : AbstractValidator<SaveValua
         // and catches the two ways an id can be wrong: a coin nobody defined, and one the shop retired.
         // Both would store a multiplier no screen lists and no price reads.
         RuleFor(x => x.CoinRates)
+            .Cascade(CascadeMode.Stop)
+            .NotNull()
+            .Must(rates => rates.Select(r => r.GoldCoinId).Distinct().Count() == rates.Count)
+            .WithMessage(localizer["Valuation.DuplicateCoinRate"])
             .MustAsync(
                 async (rates, cancellationToken) =>
                 {
@@ -113,11 +122,6 @@ public class SaveValuationSettingsCommandValidator : AbstractValidator<SaveValua
                 }
             )
             .WithMessage(localizer["Valuation.CoinRateUnknownCoin"])
-            .WithName(localizer["PropertyName.Coin"]);
-
-        RuleFor(x => x.CoinRates)
-            .Must(rates => rates.Select(r => r.GoldCoinId).Distinct().Count() == rates.Count)
-            .WithMessage(localizer["Valuation.DuplicateCoinRate"])
             .WithName(localizer["PropertyName.Coin"]);
 
         RuleForEach(x => x.BarRates)
@@ -142,6 +146,8 @@ public class SaveValuationSettingsCommandValidator : AbstractValidator<SaveValua
             });
 
         RuleFor(x => x.BarRates)
+            .Cascade(CascadeMode.Stop)
+            .NotNull()
             .Must(rates => rates.Select(r => r.Purity).Distinct().Count() == rates.Count)
             .WithMessage(localizer["Valuation.DuplicateBarRate"])
             .WithName(localizer["PropertyName.Purity"]);
@@ -149,6 +155,8 @@ public class SaveValuationSettingsCommandValidator : AbstractValidator<SaveValua
         RuleForEach(x => x.FineRates).SetValidator(new FineRateInputValidator(localizer, exchangeRates));
 
         RuleFor(x => x.FineRates)
+            .Cascade(CascadeMode.Stop)
+            .NotNull()
             .Must(rates => rates.Select(r => (r.Metal, r.Currency)).Distinct().Count() == rates.Count)
             .WithMessage(localizer["Valuation.DuplicateFineRate"])
             .WithName(localizer["PropertyName.Rate"]);

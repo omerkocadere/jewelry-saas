@@ -225,7 +225,16 @@ export class CollectionDialog {
     })),
   );
 
-  protected readonly unitOptions = computed(() => settlementUnitOptions(this.t));
+  /**
+   * Money for everyone; has and has gümüş only for whoever manages the store. A gram debt is settled on a
+   * fiş, where the metal handed over is recorded — typed here it moves no drawer, so it is a correction
+   * and the server refuses it to the counter like one.
+   */
+  protected readonly unitOptions = computed(() =>
+    settlementUnitOptions(this.t).filter(
+      (option) => this.session.canManageStore() || !isMetalUnit(option.value),
+    ),
+  );
 
   protected readonly directionOptions = computed(() =>
     (['Debit', 'Credit'] as LedgerDirection[]).map((value) => ({

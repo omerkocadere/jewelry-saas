@@ -1,5 +1,5 @@
 import type { LegDto } from '@core/api/models';
-import { formatMoney } from '@shared/money';
+import { formatMoney, formatRate } from '@shared/money';
 import type { ValuableNamer } from '@shared/valuables/valuable';
 import { describe, expect, it } from 'vitest';
 import { fineUnitOf, fixedCostTotals, legTotals, toLegRows, type LegRowContext } from './leg-rows';
@@ -204,10 +204,12 @@ describe('toLegRows', () => {
       quantity: null,
       unitPrice: null,
     });
+    // The kur keeps its four places — at money's two it printed €0.02.
     expect(lira).toMatchObject({
       quantity: '4500 gr',
-      unitPrice: formatMoney(0.0222, 'en-US', 'EUR'),
+      unitPrice: formatRate(0.0222, 'en-US', 'EUR'),
     });
+    expect(lira.unitPrice).toBe('€0.0222');
   });
 
   it('draws a drawer movement by its quantity alone — it carries no money to price it', () => {

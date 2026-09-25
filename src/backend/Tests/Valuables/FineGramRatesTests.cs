@@ -34,7 +34,7 @@ public class FineGramRatesTests
 
         // A typed number overruling a live feed is the door this design refuses to leave open.
         Assert.Equal(7_050m, resolved!.Price);
-        Assert.Equal(PureGoldRateSource.Feed, resolved!.Source);
+        Assert.Equal(PureGoldRateSource.Feed, resolved.Source);
     }
 
     [Fact]
@@ -46,7 +46,7 @@ public class FineGramRatesTests
         var resolved = await GoldAsync(rates, DisplayCurrency.TRY);
 
         Assert.Equal(7_100m, resolved!.Price);
-        Assert.Equal(PureGoldRateSource.Entered, resolved!.Source);
+        Assert.Equal(PureGoldRateSource.Entered, resolved.Source);
     }
 
     [Fact]
@@ -84,7 +84,7 @@ public class FineGramRatesTests
         var resolved = await rates.ForAsync(FineMetal.Silver, DisplayCurrency.TRY, default);
 
         Assert.Equal(60m, resolved!.Price);
-        Assert.Equal(PureGoldRateSource.Feed, resolved!.Source);
+        Assert.Equal(PureGoldRateSource.Feed, resolved.Source);
     }
 
     /// <summary>

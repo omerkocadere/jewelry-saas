@@ -21,7 +21,7 @@ import type {
 } from '@core/api/models';
 import type { ScanSource } from '@core/scanning';
 import { fineUnitOf } from '@shared/legs/leg-rows';
-import { roundAwayFromZero } from '@shared/money';
+import { roundAwayFromZero, UNIT_PRICE_DECIMALS } from '@shared/money';
 import { defaultDrawerId } from '@shared/valuables/default-drawer';
 import {
   enteredQuantity,
@@ -824,17 +824,17 @@ export interface LinePricing {
  *
  * <p><b>Under `Lot` the entered price is the answer</b>, and the unit price beside it is an
  * explanation that need not multiply back. That is the whole reason the basis travels: deriving a
- * lot price through a two-decimal unit price loses a kuruş, and the basket then hands that kuruş to
+ * lot price through a rounded unit price loses a kuruş, and the basket then hands that kuruş to
  * whichever line the seller fills next.</p>
  */
 export function priceLine(basis: PriceBasis, quantity: number, price: number): LinePricing {
   if (basis === 'Lot') {
     const amount = round(price);
 
-    return { quantity, unitPrice: round(amount / quantity), amount };
+    return { quantity, unitPrice: roundUnitPrice(amount / quantity), amount };
   }
 
-  const unitPrice = round(price);
+  const unitPrice = roundUnitPrice(price);
 
   return { quantity, unitPrice, amount: round(unitPrice * quantity) };
 }
@@ -959,6 +959,16 @@ function sum(values: number[]): number {
  */
 export function round(value: number): number {
   return roundAwayFromZero(value, 2);
+}
+
+/**
+ * A unit price, to {@link UNIT_PRICE_DECIMALS} places, away from zero — `ValuationMath.RoundUnitPrice`.
+ *
+ * <p>Its own rule rather than {@link round}, because a unit price can be a kur: a lira on a dollar fiş
+ * is $0,0243, and the kuruş rule made it $0,02. The line's amount is still {@link round}.</p>
+ */
+export function roundUnitPrice(value: number): number {
+  return roundAwayFromZero(value, UNIT_PRICE_DECIMALS);
 }
 
 /**

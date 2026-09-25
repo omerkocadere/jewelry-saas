@@ -196,6 +196,19 @@ public static class ProductErrors
         "Product is sold; its metal type and pricing mode are sealed with the sale. Return it to stock before changing them."
     );
 
+    /// <summary>
+    /// A sold piece's store was changed on its card.
+    /// </summary>
+    /// <remarks>
+    /// The piece left from one store, on that store's fiş and through that store's drawer, and the sales
+    /// report reads the store live off the card. Moving the card would move the sale into another
+    /// store's series, months after it happened.
+    /// </remarks>
+    public static readonly Error SealedStore = Error.Conflict(
+        "Product.SaleCustody.SealedStore",
+        "Product is sold; the store it was sold from is sealed with the sale. Return it to stock before moving it."
+    );
+
     public static Error BulkPermanentDeleteNotAllInTrash(IEnumerable<int> missingIds) =>
         Error.Validation(
             "Product.BulkPermanentDelete.NotAllInTrash",

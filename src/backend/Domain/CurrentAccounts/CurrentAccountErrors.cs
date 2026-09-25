@@ -68,6 +68,20 @@ public static class CurrentAccountErrors
         "Opening balances and corrections are posted by a manager."
     );
 
+    /// <summary>
+    /// A seller at the counter tried to post an entry in has or has gümüş grams.
+    /// </summary>
+    /// <remarks>
+    /// The same fact as <see cref="CorrectionIsSupervised"/> seen from the other side. A drawer has no
+    /// row for a fine gram (<see cref="VaultNotForMetalUnit"/>), so a has entry typed by hand settles a
+    /// debt with nothing arriving anywhere a count can find. The metal a customer brings is recorded on
+    /// a fiş; typed here instead, the entry is a correction, and it is supervised like one.
+    /// </remarks>
+    public static readonly Error MetalEntryIsSupervised = Error.Forbidden(
+        "CurrentAccount.MetalEntryIsSupervised",
+        "A debt in fine grams is settled on a document, where the metal handed over is recorded. Only a manager posts one by hand."
+    );
+
     public static readonly Error VaultNotForCorrection = Error.Validation(
         "CurrentAccount.VaultNotForCorrection",
         "A correction or opening balance moves no money and cannot name a vault."

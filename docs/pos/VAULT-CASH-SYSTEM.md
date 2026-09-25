@@ -67,8 +67,9 @@ refused. Everyone standing in the store works it without an assignment (next sec
 drawer the till and the cari dialog start on (`defaultDrawerId`, frontend). That is what lets money
 always name a drawer at no cost to the counter. An admin who spans stores has no one kasa, so they
 start on the drawer they last picked on that device (`RememberedDrawer`) — and otherwise on nothing,
-never on a guess; the memory never outranks a kasa. A store is deleted only with every drawer in it empty,
-and its drawers are soft-deleted with it — the FK's `Restrict` guards a hard delete, not this one.
+never on a guess; the memory never outranks a kasa. A store is deleted only with every drawer in it empty and
+no transfer into or out of them pending (`Store.Delete.TransferPending` — a pending transfer's value is in
+neither drawer), and its drawers are soft-deleted with it — the FK's `Restrict` guards a hard delete, not this one.
 
 **A drawer and a current account are both "accounts", and forcing them into one abstraction leaks.**
 A `VaultBalance` is a physical count — you can open the drawer and check it. A
