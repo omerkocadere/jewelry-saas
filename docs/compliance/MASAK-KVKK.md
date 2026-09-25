@@ -1,0 +1,495 @@
+# MASAK ve KVKK — Kuyumcu Uyum Gereksinimleri ve Uygulama Tasarımı
+
+**Kaynak kontrol tarihi**: 25 Eylül 2026
+
+Bu belge iki şey söyler: kuyumcu **mevzuat gereği** neyi yapmak zorunda, ve KuyumSmart bunu nasıl
+destekleyecek. Hedef yasal asgaridir — mevzuatın istemediği hiçbir şey (OFAC, AB, Birleşik Krallık,
+EGM listeleri, ticari PEP veritabanı) kapsamda değildir.
+
+**Temel ilke (sahip kararı, 25.09.2026):** mevzuatın zorunlu tuttuğu adım zorlanır, tutmadığı adım
+zorlanmaz. Mevzuatın sayı ya da yöntem vermediği yerde yazılım uyarır, bilgi gösterir; kararı kuyumcuya
+bırakır.
+
+> **Bu belge hukuki görüş değildir.** Her kural aşağıdaki birincil kaynaktan (kanun, yönetmelik,
+> MASAK ve KVKK'nın kendi yayınları) madde numarasıyla doğrulandı. Mevzuatın açık bırakıp ürünün
+> seçtiği noktalar **"Ürün kararı"** diye ayrıca işaretlidir. Canlıya almadan önce bir kez MASAK ve
+> KVKK konusunda çalışan bir avukata okutulmalıdır.
+
+---
+
+## İçindekiler
+
+1. [Tek tabloda](#tek-tabloda)
+2. [Kuyumcu kim, neye yükümlü, neye değil](#kuyumcu-kim-neye-yükümlü-neye-değil)
+3. [MASAK yükümlülükleri](#masak-yükümlülükleri)
+4. [KVKK yükümlülükleri](#kvkk-yükümlülükleri)
+5. [Uygulama tasarımı](#uygulama-tasarımı)
+6. [Yapılmayacaklar](#yapılmayacaklar)
+7. [Açık sorular — sahip kararı](#açık-sorular--sahip-kararı)
+8. [Yaptırımlar](#yaptırımlar)
+9. [Kaynaklar](#kaynaklar)
+
+---
+
+## Tek tabloda
+
+| Yükümlülük | Yasal dayanak | KuyumSmart ne yapar |
+|---|---|---|
+| 185.000 TL ve üzeri işlemde (bağlantılı işlemler toplanır) kimlik tespiti, **işlemden önce** | Tedbirler Yön. md. 5/1-b, 5/2 | Eşiği aşan fiş, kimlik bilgileri tamamlanmadan kapanmaz |
+| Kimlik bilgisi alınamazsa işlem yapılmaz | Tedbirler Yön. md. 22 | Aynı engel; yönetici bypass'ı yok |
+| Müşterileri MASAK'ın malvarlığı dondurma listelerine karşı **devamlı** izleme | Uyum Yön. md. 32/A-2 (yürürlük 25.02.2025) | Liste içe aktarılır; müşteri ve fiş taranır; liste değişince tüm müşteriler yeniden taranır |
+| Listede olan kişiyle işlem yapılmaz; ona ödeme yalnız banka hesabına | 6415 s.K. md. 10, 13/1, 13/5 | Eşleşmede fiş durur, yetkili inceleme ister |
+| Kamusal nüfuz sahibi kişi (PEP) olup olmadığını makul tedbirle belirleme | MASAK Genel Tebliği Sıra No: 21, md. 4/1 | Kimlik tespitinde meslek + KNSK beyanı alınır; yabancı KNSK'da yönetici onayı |
+| Şüpheli işlem bildirimi (ŞİB), 10 iş günü içinde, MASAK Online'dan | Tedbirler Yön. md. 27–28 | Bildirimi kuyumcu yapar (API yok); sistem gereken bilgiyi hazırlar ve kaydını gizli tutar |
+| ŞİB'in hiç kimseye açıklanmaması | 5549 s.K. md. 4/2; Tedbirler Yön. md. 29 | ŞİB kaydını yalnız işletme sahibi görür; satıcıya genel bir "onay gerekiyor" mesajı çıkar |
+| Kimlik tespiti belge ve kayıtlarını son işlemden itibaren 8 yıl saklama, istenince ibraz | 5549 s.K. md. 8; Tedbirler Yön. md. 46 | 8 yıl silme kilidi; denetim dışa aktarımı |
+| Veri işlemenin hukuki sebebi: **hukuki yükümlülük** — açık rıza alınmaz | KVKK md. 5/2-ç; Kurul İlke Kararı 2026/347 | Açık rıza kutusu **yok**; yalnız aydınlatma |
+| Aydınlatma | KVKK md. 10 | İşletme bazında aydınlatma metni; gösterilen sürüm kaydedilir |
+| Yurt dışına aktarım yalnız md. 9 güvenceleriyle | KVKK md. 9 | Kimlik verisi ve görüntüsü **yurt içinde** kalır; S3'e, loglara ve AI sağlayıcılarına gitmez |
+| Veri güvenliği | KVKK md. 12 | Kimlik alanları şifreli; rol kısıtı; görüntüleme kaydı |
+| Süre dolunca silme/anonimleştirme | KVKK md. 7 | 8 yıl sonunda anonimleştiren zamanlanmış iş |
+
+---
+
+## Kuyumcu kim, neye yükümlü, neye değil
+
+**Yükümlü.** Tedbirler Yönetmeliği md. 4/1-(k): *"Kıymetli maden, taş veya mücevher alım satımı
+yapanlar ile bu işlemlere aracılık edenler."* Aynı yönetmelik md. 3/1-(m) kuyumcuyu **finansal olmayan
+belirli iş ve meslekler** (FOBİM) arasında sayar — ceza tablosunda ve KNSK tebliğinde kuyumcu bu
+grupla anılır.
+
+**Sürekli iş ilişkisi yok.** Md. 3/1-(i) sürekli iş ilişkisini *"hesap açılması, kredi veya kredi
+kartı verilmesi, kiralık kasa, finansman, faktoring, finansal kiralama, hayat sigortası veya bireysel
+emeklilik gibi hizmetler"* üzerinden tanımlar. Kuyumcunun cari hesabı bu listede yoktur; bu yüzden
+kimlik tespitini tetikleyen şey **tutar eşiğidir**, müşteri kartı açmak değil. Adres teyidi (md. 6/3)
+ve devamlı izleme (md. 19) sürekli iş ilişkisine bağlı olduğundan kuyumcuya uygulanmaz.
+*(Yorum: tanımdaki "gibi" kelimesi listeyi örnekleyici kılar; kuyumcu carisinin bu kapsama girmediği
+değerlendirmesi avukata teyit ettirilmelidir.)*
+
+**Kuyumcunun yükümlü OLMADIĞI şeyler** (MASAK'ın *Yükümlülükler* sayfası ve SSS'si):
+
+- **Uyum programı ve münhasır uyum görevlisi atama** — kuyumcu Uyum Yönetmeliği md. 4 ve 29 listelerinde yok; MASAK bunu açıkça yazar (*"münhasıran uyum görevlisi atama mükellefiyeti yoktur"*). Yerine md. 32/A'daki eğitim, izleme ve kontrol yükümlülüğü gelir.
+- **Eşiği aşan işlemi MASAK'a bildirmek** — MASAK SSS 43: eşik *"sadece kimlik tespiti zorunluluğuyla ilgili bir belirlemedir … eşiği aşan işlemler herhangi bir bildirime tabi değildir."* Bildirilen şey **şüpheli** işlemdir, büyük işlem değil. Kuyumcuyu devamlı bilgi vermeye tabi kılan bir düzenleme bulunamadı.
+- **OFAC, AB, Birleşik Krallık, EGM "terör arananlar" taraması** — mevzuat yalnız 6415 ve 7262 sayılı Kanunlar kapsamındaki dondurma kararlarını (MASAK'ın listesi) sayar. BM Güvenlik Konseyi listeleri zaten MASAK listesinin A bölümündedir.
+- **Uzaktan kimlik tespiti** (md. 6/A) — kuyumcu müşteriyle yüz yüze işlem yapar.
+- **MASAK'a otomatik bildirim** — MASAK Online bir web portalıdır; yükümlülere açık bir API yoktur (25.09.2026'da kontrol edildi).
+
+
+### Piyasadaki terimler ve mevzuattaki karşılıkları
+
+Rakip sitelerde geçen terimlerin mevzuatta karşılığı (SarrafPro, KuyumPro, EksenGOLD, SecuriX sayfaları
+25.09.2026'da okundu):
+
+| Terim | Mevzuatta | Kuyumcu için zorunlu mu |
+|---|---|---|
+| **KYC / müşterini tanı** | Var — *"müşterinin tanınması"* (5549 md. 3; Tedbirler Yön. md. 5–26/A). KYC İngilizce adıdır; kimlik tespiti, başkası hesabına işlem, gerçek faydalanıcı, KNSK, riskli ülke ve özel dikkat bu başlığın altındadır. | **Evet** — bu belgenin tamamı |
+| **Müşteri tanı formu / kimlik tespit formu / uyum formu** | Bu adla bir form yok. Bilgiler alınır, teyit edilir, saklanır (md. 6, 46). İmza örneği zorunlu olduğundan imzalı bir kâğıt ya da ekran formu pratik bir yoldur. | Formun adı değil, içindeki bilgiler zorunlu |
+| **ŞİB formu** | MASAK'ın kuyumcuya yönelik tek formu; MASAK Online'da doldurulur. | Şüphe olunca |
+| **Uyum taahhüt formları** | MASAK sitesinde var; yalnız finansal kuruluş, finansal grup ve uyum görevlisi için. | Hayır |
+| **Nakit işlem beyan formu** | MASAK'ın 200.000 TL üstü nakit işlemler için hazırladığı düzenleme **finansal kuruluşları** (banka, ödeme kuruluşu) hedefler; kuyumcu finansal kuruluş değildir (Tedbirler Yön. md. 3/1-f). Kuyumcu bankaya nakit yatırırken bankanın formunu doldurur. | Hayır |
+| **Risk skorlama / sınıflandırma** | Risk temelli yaklaşım genel olarak var (Uyum Yön. md. 32/A-1); yüksek riskli durumda sıkılaştırılmış tedbir (Tedbirler md. 26/A). Puanlama modeli mevzuatta yok. | Skor hayır; yüksek riskli durumlarda ek tedbir evet (yabancı KNSK, riskli ülke, olağandışı işlem) |
+| **Yaptırım listeleri** | Yalnız MASAK'ın malvarlığı dondurma listesi (Uyum Yön. md. 32/A-2). | MASAK listesi evet, OFAC/AB/EGM/Interpol hayır |
+| **Sanctions.tr, SecuriX vb. entegrasyon** | Ticari veri sağlayıcı. | Hayır |
+| **PEP** | Var — *"kamusal nüfuz sahibi kişi"* (MASAK Genel Tebliği 21). | Evet, makul tedbir (meslek + beyan) |
+| **Belge yükleme / kimlik görüntüsü arşivi** | Md. 6/2: görüntü alınır **yahut** bilgiler kaydedilir. | Hayır, isteğe bağlı |
+| **Zaman damgalı iz kaydı (audit trail)** | Adıyla yok; md. 46 kayıtların 8 yıl saklanmasını ister. | Saklama evet, iz kaydı hayır |
+| **"Riskli / işlem yapılmayacak müşteri" sicili** | Genel bir kara liste yok; dondurma listesindeki kişiyle işlem yasaktır (6415 md. 13). | Genel sicil hayır |
+| **Uyum görevlisi** | Kuyumcu atamak zorunda değil (MASAK *Yükümlülükler*). | Hayır |
+| **Eğitim** | Uyum Yön. md. 32/A-1 *"eğitim, gözetim"*. | Evet — kuyumcunun işi, yazılımın değil |
+| **NVİ (MERNİS) sorgusuyla kimlik teyidi, imzasız** | MASAK Genel Tebliği 31 (RG 07.01.2026) bu yolu yalnız sigorta şirketlerinin üçüncü kişi ödemelerine ve kamu kurumlarının açtırdığı hesaplara tanır. | Kuyumcuya uygulanmaz — kuyumcuda imza zorunlu kalır |
+
+---
+
+## MASAK yükümlülükleri
+
+### Kimlik tespiti — ne zaman
+
+Tedbirler Yönetmeliği md. 5/1 — kuyumcuyu ilgilendiren bentler:
+
+- **(b)** *"İşlem tutarı ya da birbiriyle bağlantılı birden fazla işlemin toplam tutarı
+  yüzseksenbeşbin TL … veya üzerinde olduğunda"* — eşik 14.01.2023 tarihli, 6702 sayılı
+  Cumhurbaşkanı Kararıyla 185.000 TL oldu ve yönetmeliğin 13.02.2026 değişikliklerini de içeren
+  güncel metninde aynıdır.
+- **(d)** Şüpheli işlem bildirimini gerektiren durumlarda **tutar gözetmeksizin**.
+- **(e)** Daha önce alınan kimlik bilgilerinin doğruluğundan şüphe edildiğinde **tutar gözetmeksizin**.
+- **Md. 5/2:** *"Kimlik tespiti, iş ilişkisi tesisinden veya işlem yapılmadan önce tamamlanır."*
+
+**Bağlantılı işlem.** Yönetmelik tanımlamaz. MASAK SSS 44: *"aynı müşteri bazında gerçekleştirilen ve
+aynı mahiyette olan parça parça işlemlerin bütünü"* — ve *"tüm yükümlüler için geçerli olacak tek bir
+bağlantılı işlem tanımı yapılması mümkün"* değildir. **Mevzuatta sabit bir gün penceresi yoktur**;
+piyasada dolaşan "30 gün" kuralı mevzuatta geçmez.
+
+### Kimlik tespiti — hangi bilgiler
+
+**Gerçek kişi** (md. 6/1): adı, soyadı, doğum tarihi, uyruğu, kimlik belgesinin türü ve numarası,
+adresi ve **imza örneği**, iş ve mesleğine ilişkin bilgiler, varsa telefon, faks, e-posta; Türk
+vatandaşı için ayrıca **T.C. kimlik numarası**; yabancı için ayrıca **doğum yeri**.
+
+**Teyit** (md. 6/2): ad, soyad, doğum tarihi, T.C. kimlik no, belge türü ve numarası; Türk vatandaşı
+için nüfus cüzdanı, sürücü belgesi ya da pasaport, yabancı için pasaport ya da ikamet belgesi
+üzerinden teyit edilir. Ardından *"okunabilir fotokopisi veya elektronik görüntüsü alınır **yahut**
+kimliğe ilişkin bilgiler kaydedilir."* → **Görüntü saklamak zorunlu değildir**; bilgileri kaydetmek
+yeterlidir. (Bu, KVKK'nın veri minimizasyonu ilkesiyle birlikte aşağıdaki tasarımı belirler.)
+
+**Ne zaman alınır.** Bu bilgilerin hepsi — imza örneği dahil — **yalnız kimlik tespitinin gerektiği
+işlemde** alınır (md. 5/1: eşik, şüphe, bilgilerin doğruluğundan şüphe). Eşiğin altındaki olağan satışta
+mevzuat ne kimlik ne imza ister.
+
+**Ticaret siciline kayıtlı tüzel kişi** (md. 7/1): unvan, ticaret sicil no, vergi kimlik no, faaliyet
+konusu, açık adres, telefon, varsa faks ve e-posta; temsile yetkili kişinin md. 6'daki bilgileri ve
+imza örneği. Teyit: ticaret sicili belgeleri ve Gelir İdaresi belgeleri (md. 7/2).
+
+**Başkası adına işlem** (md. 14/2, md. 17): işlemi yapanın ve adına işlem yapılanın kimliği ayrı ayrı
+tespit edilir; yetki noter onaylı vekâletnameyle teyit edilir. Md. 17/1: yükümlü, başkası hesabına
+hareket edenlere sorumluluklarını hatırlatan **duyuruyu işyerine asar** (Başkanlık bazı yükümlüleri
+istisna tutabilir; kuyumcular için bir istisna kararı bulunamadı).
+
+**Gerçek faydalanıcı** (md. 17/A): işlemin gerçek faydalanıcısını ortaya çıkarmak için gerekli
+tedbirler alınır.
+
+**Yapılamazsa** (md. 22/1): *"iş ilişkisi tesis etmez ve kendilerinden talep edilen işlemi
+gerçekleştirmezler."* Md. 22/3: bu durumun şüpheli işlem olup olmadığı ayrıca değerlendirilir.
+
+### Malvarlığı dondurma listeleri
+
+**Yükümlülük.** Uyum Yönetmeliği md. 32/A-(2) — 25.12.2024'te eklendi, **25.02.2025'te yürürlüğe
+girdi** (değişiklik yönetmeliği md. 10 ve md. 13-a):
+
+> *"… 6415 sayılı Kanun ile 7262 sayılı Kanun kapsamında malvarlığının dondurulması kararlarının
+> ihlali, uygulanmaması ve bunlardan kaçınılması risklerine yönelik çalışmalar ile söz konusu
+> yaptırımların uygulanmasına yönelik gelişmiş kontrolleri de kapsar. Bu kapsamda malvarlığının
+> dondurulması kararları ve potansiyel eşleşme kriterleri dikkate alınarak müşterilerin ve
+> işlemlerin devamlı olarak izlenmesine yönelik tedbirler alınır."*
+
+**Kaynak.** Kararlar Resmî Gazete'de yayımlanır (6415 md. 11) ve yayımla birlikte hüküm doğurur
+(md. 12/1). Güncel liste MASAK'ın *"BKK ve Cumhurbaşkanı Kararı ile Malvarlıkları Dondurulanlar"*
+sayfasındadır (7262 md. 3/3: *"nihai listeler … internet sitelerinde gecikmeksizin yayımlanır"*),
+dört bölüm hâlinde:
+
+- A — BM Güvenlik Konseyi kararları (6415 md. 5)
+- B — yabancı ülke talepleri (6415 md. 6)
+- C — iç dondurma kararları (6415 md. 7)
+- D — kitle imha silahlarının finansmanı (7262 md. 3/A, 3/B)
+
+Sayfa yalnızca **ad-soyad/unvan, uyruk, örgüt ve yaptırım türüne göre arama formu** sunar; toplu
+indirme dosyası ya da API yoktur (25.09.2026'da tarayıcıda kontrol edildi).
+
+**Eşleşmede ne olur** (6415 sayılı Kanun):
+
+- Md. 10: dondurma kararına aykırı her tasarruf ve işlem **hükümsüzdür**.
+- Md. 13/1: dondurulan kişi malvarlığını *"dönüştürme, transfer, devir"* edemez; kararı yerine getirmesi istenenler *"bu tür işlemlerin gerçekleştirilmesini sağlayamaz ve kolaylaştıramazlar."* — ona altın satmak (parasını altına dönüştürmek) ya da ondan hurda almak bu kapsamdadır.
+- Md. 13/5: bu kişilere yapılacak her ödeme *"ancak bu kişilere ait bir banka hesabına"* yapılabilir — nakit ödeme yok.
+- Md. 12/3: dondurulan kişiden **alacağı veya ona borcu** olanlar, kararın Resmî Gazete'de yayımından itibaren **30 gün** içinde miktarı ve dayanağını MASAK'a bildirir → cari bakiyesi olan müşteri listeye girerse bu süre işler.
+- MASAK *Uygulama Rehberi*: listede **ayırt edici bilgi (doğum tarihi, doğum yeri, pasaport ya da ulusal kimlik no) yoksa**, *"bu kişinin ismiyle veya kullandığı/bilinen diğer adlarıyla eşleşenlerin malvarlıkları dondurulur."* → ayırt edici bilgi olmayan kayıtta isim eşleşmesi tek başına yeterlidir.
+- MASAK Kuyumcular ŞİB Rehberi, şüpheli işlem tipi **T-008-3.6**: *"Müşterinin veya karşı tarafın ya da adresin kamuya açık 'malvarlığı dondurulanlar listesi'nde yer alan taraflardan biriyle benzerlik göstermesi."* Bildirim kodu: *"SK-35 Mal varlığının dondurulması kararının ihlali"*.
+
+### Kamusal nüfuz sahibi kişiler (PEP)
+
+Türk mevzuatındaki adı **kamusal nüfuz sahibi kişi (KNSK)**. MASAK Genel Tebliği Sıra No: 21
+(RG 17.11.2022) ve MASAK'ın *KNSK Uygulama Rehberi*:
+
+- **Kapsam:** finansal kuruluşlar, **finansal olmayan belirli iş ve meslekler** (kuyumcu dahil) ve kripto varlık hizmet sağlayıcılar.
+- **Md. 4/1:** müşterinin ve gerçek faydalanıcının KNSK olup olmadığını belirlemek için **"makul tedbirler"** alınır. Eşleri, birinci derece akrabaları ve yakınları da kapsanır.
+- **Kaynaklar (Rehber):** kimlik tespitinde zaten alınan **iş ve meslek bilgisi**, internet ve medya araştırması, ticari veritabanları. Rehber ticari veritabanlarını *"ilave kaynak"* olarak tanımlar — **zorunlu değildir**.
+- **Yabancı KNSK (md. 4/3), her durumda:** (a) işlemi **üst seviyedeki görevlinin onayına** bağlamak, (b) malvarlığı ve fonların kaynağı için makul tedbir, (c) sıkı gözetim.
+- **Yerli / uluslararası kuruluş KNSK (md. 4/4):** aynı tedbirler **yalnız işlem yüksek riskli değerlendirilirse**; düşük riskliyse olağan müşteri gibi.
+- **Görevden ayrılan (md. 4/7):** tedbirler en az **bir yıl** daha sürer.
+
+### Özel dikkat ve riskli ülkeler
+
+- Md. 18: karmaşık, olağandışı büyüklükte ve görünürde makul amacı olmayan işlemlere özel dikkat; amacı hakkında bilgi edinilir, kayıt saklanır.
+- Md. 25: riskli ülkelerde yerleşik kişiler ve bu ülkelerin vatandaşlarıyla işlemlere özel dikkat.
+- Md. 26/A: yüksek riskli durumlarda sıkılaştırılmış tedbirler (ilave bilgi, fon kaynağı, üst seviye onay, sıkı gözetim).
+
+### Şüpheli işlem bildirimi (ŞİB)
+
+- Md. 27/2: **tutar gözetmeksizin** bildirilir; bildirimi gerçek kişi yükümlü bizzat, tüzel kişide kanuni temsilci yapar.
+- Md. 28/2: şüphenin oluştuğu tarihten itibaren **en geç 10 iş günü**; MASAK Genel Tebliği Sıra No: 13, md. 5/1: *"gecikmesinde sakınca bulunan hallerde ise derhal"*.
+- Kanal: **MASAK Online 2.0** (`onlineislemler.masak.gov.tr`), kullanıcı kaydıyla.
+- **Gizlilik** (5549 md. 4/2; Tedbirler md. 29): bildirimin yapıldığı ya da yapılacağı, işleme taraf olanlar dahil **hiç kimseye** söylenmez; işlemi fiilen yapan personeli de kapsar. İhlali adli suçtur (5549 md. 14).
+- Kuyumcuya özgü şüpheli işlem tipleri MASAK'ın *Kuyumcular ŞİB Rehberi 2.0*'ındadır (T-008-1.x müşteri profili, T-008-2.x işlem, T-008-3.x terör ve riskli ülke). Örnek: **T-008-2.5** — bildirimlerden kaçınmak için işlemlerin mantıklı gerekçe olmadan bölünmesi.
+
+### Saklama ve ibraz
+
+Tedbirler Yönetmeliği md. 46/1: belgeler düzenleme tarihinden, defter ve kayıtlar son kayıt
+tarihinden, **kimlik tespitine ilişkin belge ve kayıtlar son işlem tarihinden** itibaren **sekiz yıl**
+saklanır ve istenince ibraz edilir. Md. 46/2: ŞİB'e ilişkin belge ve kayıtlar da kapsamdadır.
+Md. 31/3: yerinde denetimde *"tüm bilgi işlem sistemi"* denetim elemanlarına açılır.
+
+### Kuyumcunun kendi işi (yazılım yapamaz)
+
+- Eğitim, izleme ve kontrol faaliyetleri (Uyum Yön. md. 32/A-1).
+- MASAK Online hesabı açmak — ŞİB ve **elektronik tebligat** bu hesaptan yürür (5549 md. 9/A).
+- İşyerine md. 17 duyurusunu asmak.
+- ŞİB'i MASAK Online'dan göndermek.
+
+---
+
+## KVKK yükümlülükleri
+
+### Roller
+
+- **Kuyumcu = veri sorumlusu** (KVKK md. 3/1-ı): müşteri verisini hangi amaçla işleyeceğine o karar verir.
+- **KuyumSmart = veri işleyen** (md. 3/1-ğ): kuyumcu adına işler.
+- Md. 12/2: veri sorumlusu, veri işleyenle birlikte güvenlik tedbirlerinden **müştereken sorumludur** → kuyumcu ile KuyumSmart arasında **veri işleme sözleşmesi** gerekir (abonelik sözleşmesine ek).
+
+### Hukuki sebep — açık rıza ALINMAZ
+
+MASAK için işlenen kimlik verisinin hukuki sebebi KVKK md. 5/2-(ç): *"Veri sorumlusunun hukuki
+yükümlülüğünü yerine getirebilmesi için zorunlu olması"* (ayrıca (a) *"Kanunlarda açıkça
+öngörülmesi"*).
+
+Kişisel Verileri Koruma Kurulu'nun **18.02.2026 tarihli, 2026/347 sayılı İlke Kararı**: işleme açık
+rıza dışındaki bir şarta dayanıyorsa *"sadece aydınlatma yükümlülüğünün yerine getirilmesi, ilgili
+kişilere ayrıca açık rıza metni sunulmaması"* gerekir; aydınlatma ve açık rıza metinleri ayrı ayrı
+düzenlenir.
+
+→ MASAK verisi için **"KVKK onayı", SMS onayı ya da açık rıza kutusu konmaz.** Rakiplerin "SMS ile KVKK
+onayı" akışı bu veri için mevzuatın istediği şey değildir.
+
+### Aydınlatma
+
+Md. 10: veri **elde edilirken** ilgili kişiye veri sorumlusunun kimliği, işleme amacı, kimlere ve
+hangi amaçla aktarılabileceği, toplama yöntemi ve hukuki sebebi ve md. 11'deki hakları bildirilir.
+Hukuki sebep "hukuki yükümlülük" olsa da aydınlatma **yine zorunludur**.
+
+### Kimlik bilgisi ve kimlik görüntüsü
+
+İkisi ayrı şeydir:
+
+- **Kimlik bilgisi** (ad, soyad, T.C. kimlik no, doğum tarihi, belge türü ve no, adres, meslek, imza örneği) — kimlik tespitinde **zorunludur** (Tedbirler md. 6/1) ve son işlemden itibaren 8 yıl saklanır (md. 46).
+- **Kimlik görüntüsü** (fotokopi, tarama, fotoğraf) — **isteğe bağlıdır.** Md. 6/2: *"okunabilir fotokopisi veya elektronik görüntüsü alınır **yahut** kimliğe ilişkin bilgiler kaydedilir."* Bilgiyi kaydetmek yeterlidir.
+
+KVKK md. 4/2-(ç) veriyi *"amaçla bağlantılı, sınırlı ve ölçülü"* işlemeyi ister; bu yüzden görüntü
+saklamak **işletme bazında açılıp kapanan** bir seçenektir (*Ürün kararı*). Açılırsa görüntü yurt
+içinde, şifreli, yalnız yetkili rollere açık tutulur; 8 yıl dolunca bilgilerle birlikte silinir ve
+aydınlatma metninde yazılır. Seçenek **varsayılan olarak kapalıdır.**
+
+### Biyometrik veri
+
+KVKK md. 6/1: biyometrik veri **özel nitelikli** kişisel veridir; md. 6/3'teki şartlar olmadan
+işlenemez. KVKK'nın *Biyometrik Verilerin İşlenmesinde Dikkat Edilmesi Gereken Hususlara İlişkin
+Rehberi*: veri, yüz görüntüsü gibi özelliklerden **"spesifik teknik işlemeden"** kaynaklanıp kişiyi
+tanımlıyor ya da doğruluyorsa biyometriktir.
+
+→ Kimlik bilgisini ya da görüntüsünü saklamak biyometrik işleme değildir. Kimlikteki fotoğrafla
+müşterinin yüzünü yazılımla **otomatik eşleştirmek** (yüz tanıma) biyometrik işlemedir ve MASAK bunu
+istemez — **yapılmaz.**
+
+### Yurt dışına aktarım
+
+KVKK md. 9 (7499 sayılı Kanunla değişti; yürürlük 01.06.2024): aktarım ya **yeterlilik kararı** ya da
+**uygun güvence** (Kurul'un standart sözleşmesi vb.) ister. KVKK'nın *Yurt Dışına Aktarım* sayfası:
+*"Bu konuda Kurul tarafından henüz bir belirleme yapılmamıştır"* — **hiçbir ülke için yeterlilik kararı
+yoktur.** Standart sözleşme imzalanırsa **5 iş günü içinde** Kurum'a bildirilir (md. 9/5); bildirmemek
+md. 18/1-(d) kabahatidir.
+
+Bugünkü altyapı (kod taraması, 25.09.2026):
+
+- Ürün fotoğrafları ve AI Studio görselleri **AWS S3, eu-north-1 (Stockholm)**.
+- AI Studio çağrıları **kie.ai** ve **OpenAI**'ye (ABD'li, bölgesiz uç noktalar) gider.
+- Üretim veritabanı `<db-host>` **Türkiye'de** (sahip teyidi, 25.09.2026).
+
+→ Kimlik verisi (T.C. kimlik no, belge no, doğum tarihi, adres, imza, KNSK beyanı, liste eşleşmeleri,
+ŞİB kayıtları) ve saklanıyorsa kimlik görüntüsü **yalnız yurt içinde** tutulur: veritabanında ya da
+yurt içindeki bir depolamada, yedekleri dahil. Böylece md. 9 (yurt dışına aktarım) hiç devreye girmez.
+S3'e, CloudFront'a, log/izleme servisine (Grafana Cloud, eu-central) ve AI sağlayıcılarına **hiçbir
+koşulda gitmez.**
+
+KVKK'nın diğer yükümlülükleri (aydınlatma, güvenlik, silme, veri işleme sözleşmesi) verinin nerede
+durduğundan bağımsızdır; yurt içinde tutmak yalnız md. 9'u ortadan kaldırır.
+
+### Güvenlik
+
+Md. 12/1: hukuka aykırı işlemeyi ve erişimi önlemek, muhafazayı sağlamak için *"gerekli her türlü
+teknik ve idari tedbirler"* alınır. Md. 12/5: veri ihlalinde veri sorumlusu durumu *"en kısa sürede"*
+ilgilisine ve Kurul'a bildirir. Bugün `Customer.NationalId` şifresiz tutuluyor ve kimlik verisini kimin
+görüntülediğinin kaydı yok.
+
+### Silme ve saklama çatışması
+
+Md. 7/1: işleme sebebi ortadan kalkınca veri silinir, yok edilir ya da anonim hâle getirilir. Md. 7/2:
+başka kanunlardaki hükümler saklıdır → MASAK'ın **8 yıllık saklama** yükümlülüğü, müşterinin silme
+talebinden önce gelir. Süre dolunca silme yapılmazsa md. 17/2 uyarınca TCK md. 138 uygulanır. Bugün
+müşteri silme yalnızca kaydı gizliyor (soft delete); kalıcı silen ya da anonimleştiren bir iş yok.
+
+### VERBİS
+
+Kayıt yükümlülüğü **kuyumcunundur** (veri sorumlusu). İstisna: yıllık çalışan sayısı **50'den az** ve
+yıllık mali bilanço toplamı **100 milyon TL'den az** olan, ana faaliyeti özel nitelikli veri işleme
+olmayan veri sorumluları (Kurul Kararı 2018/87, 04.09.2025 tarihli 2025/1572 sayılı Kararla değişik).
+Bilanço esasına göre defter tutmayanlarda yalnız çalışan sayısı kriteri uygulanır (Kurul Kararı
+2025/2393, 25.12.2025). Çoğu kuyumcu istisnadadır; yazılımın
+yapacağı bir şey yoktur.
+
+---
+
+## Uygulama tasarımı
+
+### 1. Müşteri kimlik alanları
+
+`Customer`'a eklenecek alanlar (bugün yalnız `NationalId`, `TaxNumber`, `TaxOffice`, `Address`, `City`
+var):
+
+| Alan | Gerçek kişi | Tüzel kişi | Dayanak |
+|---|---|---|---|
+| `BirthDate` | zorunlu | temsilci için | md. 6/1 |
+| `Nationality` | zorunlu | temsilci için | md. 6/1 |
+| `BirthPlace` | yabancıda zorunlu | — | md. 6/1 |
+| `IdDocumentType` (nüfus cüzdanı / sürücü belgesi / pasaport / ikamet belgesi) | zorunlu | temsilci için | md. 6/1–2 |
+| `IdDocumentNumber` | zorunlu | temsilci için | md. 6/1 |
+| `Occupation` | zorunlu | — | md. 6/1; KNSK tespiti |
+| `TradeRegistryNumber`, `ActivitySubject` | — | zorunlu | md. 7/1 |
+| Temsilci kimliği (`Representative*`) | — | zorunlu | md. 7/1 |
+| `PepStatus` (Değil / Yerli / Yabancı / Uluslararası kuruluş / KNSK yakını), `PepDeclaredAt`, `PepEndedAt` | zorunlu | temsilci ve gerçek faydalanıcı için | Tebliğ 21 md. 4 |
+| İmza örneği | zorunlu — ekranda dijital **ya da** basılı formda, kuyumcu seçer | temsilci için | md. 6/1, 7/1 |
+
+"Zorunlu" = eşik aşıldığında fişin kapanması için zorunlu; eşiğin altındaki satışlarda boş kalabilir.
+NFC okuma bu alanları doldurur; elle giriş de her zaman mümkündür (çipsiz belge, yabancı pasaport).
+
+### 2. Eşik motoru
+
+- **İşlem tutarı.** Fişin iki tarafı ayrı değerlendirilir: verilenlerin (satılan ürün, sarrafiye, gram altın, nakit döviz) ve alınanların (hurda, sarrafiye, döviz) fiş anındaki kurla TL karşılığı. İki taraftan **büyüğü** eşikle karşılaştırılır. *Ürün kararı* — mevzuat takas fişinde tutarın nasıl alınacağını tanımlamaz; brüt taraf net farktan daha temkinlidir.
+- **Tek fiş eşiği aşarsa** fiş, kimlik alanları eksiksiz olmadan **kapanmaz** (md. 5/2, md. 22). Bu mevzuatın açık hükmüdür; yönetici bypass'ı yoktur. Müşterisiz fiş eşiği aşamaz.
+- **Bağlantılı işlem — uyarı, zorlama yok.** Mevzuat bağlantılı işlemlerin toplanmasını ister ama süre vermez ve neyin bağlantılı olduğunu işlemin niteliğine bırakır (MASAK SSS 44). Bu yüzden yazılım sabit bir süre dayatmaz: müşterinin aynı mahiyetteki (satış↔satış, alım↔alım) önceki fişleriyle toplam eşiğe ulaşıyorsa satıcıya bu fişleri listeleyip **"Bu işlemler bağlantılı mı?"** diye sorar. Satıcı "evet" derse kimlik zorunlu olur (md. 5/1-b); "hayır" derse fiş kapanır ve cevap kaydedilir. Uyarının geriye kaç gün baktığı yalnız bir ekran ayarıdır, yasal bir süre olarak sunulmaz.
+
+### 3. Dondurma listesi taraması
+
+- **Veri kaynağı — denendi, çalışıyor (25.09.2026).** MASAK sayfasının kendi arayüzünün arka planda kullandığı uç nokta listenin tamamını JSON döndürür; tarayıcı gerekmez:
+  - `GET https://masak.hmb.gov.tr/portal/v2/masak/mvd/yaptirim` → 4 yaptırım türü.
+  - `POST https://masak.hmb.gov.tr/portal/v2/masak/mvd/malvarligi-dondurulanlar`, gövde `{"ad":"","uyruk":"","orgut":"","yaptirim":"<tür>"}`. En az bir kriter zorunludur; her tür için bir istek atılır.
+  - Sonuç: 7262 → 275, BMGK → 476, iç dondurma → 1.442, yabancı ülke talebi → 109; **toplam 2.302 kayıt**. Aynı liste 29 örgüt filtresiyle ayrıca çekildi, kayıtlar birebir aynı çıktı → dört tür listenin tamamıdır.
+  - Alanlar: `sira_no`, `ad_soyad_unvan`, `tckn_vkn`, `uyrugu`, `diger_uyruk`, `yaptirim_turu`, `anne_adı`, `baba_adı`, `dogum_tarihi`, `dogum_yeri`, `orgutu`, `karar_sayisi`, `diger_adlari`.
+  - **Türk uyruklu 1.102 kaydın 1.101'inde T.C. kimlik no vardır** → Türk müşteri TCKN ile birebir eşleşir; isim ve doğum tarihiyle eşleştirme yalnız TCKN'si olmayan kayıtlarda (çoğu yabancı) gerekir.
+- **Kısıtlar.** Bu belgelenmiş bir API değildir; sitenin kendi arayüzünün kullandığı iç uç noktadır ve haber vermeden değişebilir. Kısa sürede art arda istek bağlantıyı kesiyor (denendi) → günde bir çekim, istekler arasında bekleme, hata alınca artan beklemeyle yeniden deneme. Çekim başarısız olursa ya da toplam kayıt sayısı bir önceki çekime göre sert düşerse eski liste korunur ve KuyumSmart ekibine uyarı gider.
+- **B planı.** Uç nokta kapanırsa [SecuriX](https://www.securix.tr/) (İstanbul) API'si — aynı listeyi günlük güncelleyip sorgulatıyor. Bu durumda müşteri adları üçüncü bir firmaya gider → alt veri işleyen sözleşmesi gerekir ve aydınlatma metninde anılır; firma yurt içinde olduğundan KVKK md. 9 gündeme gelmez.
+- **Saklama.** Liste kayıtları ayrı tabloda, çekildiği tarih ve bölümüyle (A/B/C/D, dayanak madde) tutulur. Liste tenant'lar arası paylaşılır; eşleşme kayıtları tenant'a özeldir.
+- **Tazeleme.** Günlük zamanlanmış iş + elle "şimdi güncelle". Son başarılı çekimin tarihi taramaya eşlik eder; 48 saatten eski listeyle tarama uyarı verir.
+- **Ne zaman taranır.** (a) müşteri oluşturulurken ya da kimlik alanı değişirken, (b) müşterili her fiş kapanmadan önce, (c) liste her değiştiğinde **tüm müşteriler yeniden**. (c)'nin iki dayanağı var: md. 32/A-2 *"müşterilerin … devamlı olarak izlenmesi"*ni ister ve 6415 md. 12/3, listeye yeni giren kişiyle **cari bakiyesi ya da emaneti** olan kuyumcuya 30 günlük bildirim süresi başlatır — müşteri dükkâna gelmese de. Tarama arka planda çalışır; eşleşme yoksa kimse bir şey görmez.
+- **Eşleşme.** Müşterinin T.C. kimlik no'su listedeki `tckn_vkn` ile birebir karşılaştırılır. TCKN'si olmayan liste kayıtları için ad-soyad Türkçe karakterlere dayanıklı normalleştirilir (ı/i, ş/s, ğ/g, ü/u, ö/o, ç/c; büyük-küçük harf; diğer adlar). Listede doğum tarihi, uyruk ya da kimlik numarası varsa karşılaştırılır. **Ayırt edici bilgisi olmayan liste kaydında isim eşleşmesi tek başına eşleşme sayılır** (Uygulama Rehberi).
+- **Eşleşmede.**
+  - Fiş kapanmaz; satıcı yalnız "Bu işlem için yönetici onayı gerekiyor" görür — liste adı geçmez (ŞİB gizliliği, md. 29/2).
+  - İşletme sahibi inceleme ekranında müşteri ile liste kaydını yan yana görür ve karar verir: **yanlış eşleşme** (gerekçe zorunlu, 8 yıl saklanır) ya da **gerçek eşleşme**.
+  - Gerçek eşleşmede işlem yapılmaz (6415 md. 10, 13/1). Ekran ŞİB'i (SK-35) 10 iş günü içinde MASAK Online'dan göndermeyi hatırlatır; müşterinin cari bakiyesi varsa md. 12/3'teki **30 günlük** alacak/borç bildirimini de hatırlatır.
+  - Müşteriye yapılacak ödemelerde nakit seçeneği kapanır (md. 13/5).
+
+### 4. KNSK
+
+- Kimlik tespitinde `Occupation` ve `PepStatus` sorulur (beyan). Seçenekler Rehber'in üç kategorisi ve "yakını" durumudur.
+- **Yabancı KNSK:** fiş işletme sahibinin onayı olmadan kapanmaz; "fon kaynağı" notu zorunludur; müşteri kalıcı "yüksek risk" etiketi alır (md. 4/3).
+- **Yerli KNSK:** risk değerlendirmesi işletme sahibine sorulur; "yüksek" seçilirse yabancıdaki kurallar uygulanır (md. 4/4).
+- `PepEndedAt` dolduktan sonra da kurallar en az 1 yıl sürer (md. 4/7).
+- Ticari PEP veritabanı entegrasyonu **kapsam dışıdır** (Rehber: "ilave kaynak").
+
+### 5. ŞİB desteği
+
+- İşletme sahibine özel **"Şüpheli işlem notu"**: fiş(ler), müşteri, gözlem ve seçilen T-008 tipleri. MASAK Online formunun istediği alanları tek ekranda toplar; gönderimi kuyumcu yapar.
+- Gönderildiğinde tarih ve MASAK referans numarası kaydedilir.
+- Bu kayıtları **yalnız işletme sahibi rolü** görür; satıcı, stok sorumlusu ve impersonation oturumları göremez (md. 29). Müşteri ekranında, fişte ya da raporda iz bırakmaz.
+- Saklama 8 yıl (md. 46/2).
+
+### 6. Saklama ve silme
+
+- Kimlik tespiti yapılmış müşterinin kimlik alanları ve ilgili fişler, **son işlem tarihinden itibaren 8 yıl** silinemez (md. 46/1). Silme talebi bu süre içinde reddedilir; gerekçe aydınlatma metninde yazar.
+- 8 yıl dolunca zamanlanmış iş kimlik alanlarını **anonimleştirir** (KVKK md. 7). Satış ve kasa kayıtları muhasebe için kalır, kişiyle bağı kopar.
+- Kimlik tespiti gerektirmemiş müşterinin silinmesi bugünkü soft delete yerine anonimleştirme olur.
+
+### 7. Güvenlik ve erişim
+
+KVKK md. 12 *"uygun güvenlik düzeyi"* ister ama yöntem saymaz. Asgari:
+
+- Kimlik alanlarını görme yetkisi rolle sınırlanır (işletme sahibi + atanan yönetici). Satıcı fişte yalnız "kimlik tamam ✓" görür.
+- Kimlik verisi log, izleme, hata raporu ve AI isteklerine **girmez** (yurt dışı aktarım).
+
+Önerilen, zorunlu olmayan: kimlik alanlarının veritabanında şifrelenmesi ve kimlik verisinin kimler
+tarafından görüntülendiğinin kaydı. Bir veri ihlalinde "uygun güvenlik düzeyi" bunlarla savunulur.
+
+### 8. Aydınlatma
+
+- İşletme bazında düzenlenebilir aydınlatma metni; KuyumSmart md. 10'daki başlıklarla (veri sorumlusu, amaç, aktarım, yöntem ve hukuki sebep, haklar) şablon verir. Metnin sürümü tutulur.
+- Kimlik tespitinde metin müşteriye gösterilir, basılır ya da QR'la açılır. Hangi sürümün ne zaman gösterildiği müşteri kaydına yazılır (ispat için).
+- **Açık rıza kutusu yoktur** (2026/347).
+- Mevcut "Pazarlama İzni (KVKK)" bayrağı ayrı bir konudur. Ticari elektronik ileti mevzuatına (6563 sayılı Kanun) tabidir ve bu belgede incelenmedi. Adındaki "(KVKK)" ifadesi gözden geçirilmelidir.
+
+### 9. Denetim dışa aktarımı
+
+Dönem ya da müşteri bazında, kimlik tespiti yapılmış işlemler, liste tarama sonuçları, yanlış eşleşme
+gerekçeleri ve KNSK kararları tek dosyada dışa aktarılır (md. 46 ibraz, md. 31). ŞİB kayıtları bu
+dışa aktarıma **girmez**; ayrı ve yalnız işletme sahibine açıktır.
+
+---
+
+## Yapılmayacaklar
+
+Mevzuat istemediği ya da risk getirdiği için:
+
+- OFAC, AB, Birleşik Krallık, EGM "terör arananlar" taraması.
+- Ticari PEP veritabanı aboneliği.
+- MASAK'a otomatik bildirim (API yok).
+- Çip fotoğrafıyla otomatik yüz eşleştirme (biyometrik → özel nitelikli veri).
+- Kimlik görüntüsünü zorunlu tutmak (isteğe bağlı seçenektir, varsayılan kapalı).
+- Bağlantılı işlem için sabit bir gün sayısı dayatmak (mevzuatta yok).
+- MASAK verisi için açık rıza ya da SMS onayı.
+- Kimlik verisini S3'e, CDN'e, loglara ya da AI sağlayıcılarına göndermek.
+- Satıcıya ya da müşteriye "MASAK listesi", "şüpheli işlem" ifadesi göstermek.
+
+---
+
+## Açık sorular — sahip kararı
+
+Kararlaştırılanlar (25.09.2026): imza ekranda dijital ya da basılı formda alınır, kuyumcu seçer;
+bağlantılı işlemde süre dayatılmaz, uyarı verilir; kimlik görüntüsü isteğe bağlıdır, varsayılan kapalı.
+
+Kalan tek konu **hukuki gözden geçirme** — avukata sorulacak üç yorum:
+
+1. Kuyumcu carisinin "sürekli iş ilişkisi" sayılmadığı.
+2. Takas fişinde işlem tutarının iki taraftan büyüğü olarak alınması.
+3. Aynı müşterinin her eşik üstü işleminde kimliğin aslının yeniden görülüp imzanın yeniden alınması. Kuyumcuda sürekli iş ilişkisi olmadığından yönetmelik metni her eşik üstü işlemi ayrı bir kimlik tespiti olarak okuyor; kayıtlı bilgiler yeniden yazılmaz, yalnız teyit edilir.
+
+---
+
+## Yaptırımlar
+
+**5549 sayılı Kanun — idari para cezası, kuyumcu (FOBİM) grubu, 2026** (MASAK *Yaptırımlar* sayfası):
+
+| İhlal | Her ihlal için |
+|---|---|
+| Müşterinin tanınması | 284.449 TL |
+| Şüpheli işlem bildirimi | 474.079 TL |
+| Yıllık üst limit (yükümlülük başına) | 37.927.145 TL |
+
+- 5549 md. 14 — **adli:** ŞİB gizliliğinin ihlali, bilgi-belge vermeme, saklama ve ibraz ihlali → **1–3 yıl hapis** ve 5.000 güne kadar adli para cezası.
+- 6415 md. 15 — dondurma kararının gereğini yerine getirmeme **6 ay–2 yıl**; dondurulan kişiye bilerek fon sağlama ya da finansal hizmet verme **1–3 yıl**; tüzel kişiye ayrıca 10.000–2.000.000 TL idari para cezası (kanundaki taban).
+- 7262 md. 5/3 — kitle imha silahları kapsamındaki dondurma kararının gereğini yerine getirmeme **6 ay–2 yıl**.
+- KVKK md. 18 (kanundaki taban tutarlar; her yıl yeniden değerlenir):
+  - aydınlatma 5.000–100.000 TL
+  - veri güvenliği 15.000–1.000.000 TL
+  - VERBİS 20.000–1.000.000 TL
+  - md. 9/5 bildirimi 50.000–1.000.000 TL
+
+---
+
+## Kaynaklar
+
+Hepsi 25.09.2026'da açılıp okundu.
+
+- [5549 sayılı Suç Gelirlerinin Aklanmasının Önlenmesi Hakkında Kanun](https://www.mevzuat.gov.tr/MevzuatMetin/1.5.5549.pdf)
+- [Suç Gelirlerinin Aklanmasının ve Terörün Finansmanının Önlenmesine Dair Tedbirler Hakkında Yönetmelik](https://www.mevzuat.gov.tr/MevzuatMetin/21.5.200713012.pdf) (13.02.2026 değişikliği işlenmiş metin)
+- [Yükümlülüklere Uyum Programı Hakkında Yönetmelik](https://mevzuat.gov.tr/File/GeneratePdf?mevzuatNo=12426&mevzuatTur=KurumVeKurulusYonetmeligi&mevzuatTertip=5) — md. 32/A
+- [Uyum Yönetmeliği değişikliği, RG 25.12.2024 — md. 10 ve md. 13](https://www.alomaliye.com/2024/12/25/suc-gelirlerinin-aklanmasinin-ve-terorun-finansmaninin-onlenmesi-uyum-degisiklik-25-12-2024/)
+- [6415 sayılı Terörizmin Finansmanının Önlenmesi Hakkında Kanun](https://www.mevzuat.gov.tr/MevzuatMetin/1.5.6415.pdf)
+- [7262 sayılı Kitle İmha Silahlarının Yayılmasının Finansmanının Önlenmesine İlişkin Kanun](https://www.mevzuat.gov.tr/MevzuatMetin/1.5.7262.pdf)
+- [MASAK — BKK ve Cumhurbaşkanı Kararı ile Malvarlıkları Dondurulanlar](https://masak.hmb.gov.tr/bkk-ile-malvarliklari-dondurulanlar)
+- [MASAK — Malvarlığının Dondurulmasına İlişkin Uygulama Rehberi](https://www.mkk.com.tr/sites/default/files/2021-12/Ek-Malvarl%C4%B1%C4%9F%C4%B1n%C4%B1n%20Dondurulmas%C4%B1na%20%C4%B0li%C5%9Fkin%20Uygulama%20Rehberi.pdf)
+- [MASAK — Kuyumcular Şüpheli İşlem Bildirim Rehberi 2.0](https://ms.hmb.gov.tr/uploads/sites/12/2025/06/SIB-REHBER-KUYUMCULAR-2.0-19936ffcf75ce5f9.pdf)
+- [MASAK Genel Tebliği Sıra No: 31, RG 07.01.2026](https://www.alomaliye.com/2026/01/07/mali-suclari-arastirma-kurulu-genel-tebligi-sira-no-31/) — 5 No'lu Tebliğ değişikliği; imza istisnaları
+- [MASAK — Uyum Taahhüt Formları](https://masak.hmb.gov.tr/uyum-taahhut-formlari)
+- [MASAK — Kamusal Nüfuz Sahibi Kişilere Yönelik Uygulama Rehberi](https://ms.hmb.gov.tr/uploads/sites/12/2022/11/Kamusal-Nufuz-Sahibi-Kislere-Yonelik-Uygulama-Rehberi.pdf)
+- [MASAK Genel Tebliği Sıra No: 13](https://masak.hmb.gov.tr/masak-genel-tebligi-sira-no-13/) — ŞİB süresi (Sıra No: 6'yı yürürlükten kaldırdı)
+- [MASAK — Yükümlülükler](https://masak.hmb.gov.tr/yukumlulukler) · [Yaptırımlar](https://masak.hmb.gov.tr/yaptirimlar) · [SSS (43, 44)](https://masak.hmb.gov.tr/sikca-sorulan-sorular) · [MASAK Online](https://masak.hmb.gov.tr/emis-online)
+- [İTO — Kuyumcular MASAK sunumu, 10.01.2025](https://ito.org.tr/documents/2025-to-kuyumcular.pdf)
+- [6698 sayılı Kişisel Verilerin Korunması Kanunu](https://www.mevzuat.gov.tr/MevzuatMetin/1.5.6698.pdf) (7499 sayılı Kanun değişiklikleri işlenmiş)
+- [KVKK — İlke Kararı 2026/347 (açık rıza ve aydınlatma ayrı)](https://www.kvkk.gov.tr/Icerik/8710/veri-sorumlulari-tarafindan-acik-riza-ve-aydinlatma-metinlerinin-ayri-ayri-duzenlenmesi-gerektigi-hakkinda-kisisel-verileri-koruma-kurulunun-18-02-2026-tarihli-ve-2026-347-sayili-ilke-kararina-iliskin-kamuoyu-duyurusu)
+- [KVKK — Yurt Dışına Aktarım](https://www.kvkk.gov.tr/Icerik/2053/Yurtdisina-Aktarim)
+- [KVKK — 2025/1572 sayılı Kararın uygulama esasları (VERBİS istisnası, 2025/2393)](https://www.kvkk.gov.tr/Icerik/8577/kisisel-verileri-koruma-kurulunun-04-09-2025-tarihli-ve-2025-1572-sayili-kararinin-uygulama-esaslarina-iliskin-kamuoyu-duyurusu)
+- [KVKK — Biyometrik Verilerin İşlenmesi Rehberi](https://kvkk.gov.tr/SharedFolderServer/CMSFiles/bd06f5f4-e8cc-487e-abe1-d32dc18e2d7e.pdf)
