@@ -185,9 +185,10 @@ and takes the wrong one back in the same save (`RecordVaultMovementCommand.Repla
 `HandTypedEntries`. Only a hand-typed entry: anything with a document behind it is undone where it was
 made, or the document would outlive its movements. **Its reversal lines carry the entry's own date**,
 unlike a cancelled fiş's or a returned transfer's, which are dated at the undo: a sale that was
-cancelled happened, a typo did not. **Unless a count has closed after the entry's date** — then it is
-dated at the undo, after the count: a closed count is a closed period, and an undo slipped in before it
-would leave the count's recorded difference reconciling with nothing. Every posting of several lines —
+cancelled happened, a typo did not. **Unless a count has closed at or after the entry's date** — then
+it is dated at the undo, after the count: a closed count is a closed period, and an undo slipped in
+before it would leave the count's recorded difference reconciling with nothing. A tie counts as closed
+over: an undo dated at the undo is right whichever came first. Every posting of several lines —
 a correction, a fiş's cancellation — goes through `VaultPosting.ApplyAllAsync`, arrivals before
 departures, so it is judged on its net rather than refused halfway.
 `ActorFullName` is snapshotted, never joined: the history has to keep reading after the seller leaves

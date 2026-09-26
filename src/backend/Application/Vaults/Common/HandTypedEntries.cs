@@ -24,8 +24,8 @@ namespace KuyumSmart.Application.Vaults.Common;
 /// difference it found is the mistake, already on record, and possibly already put right by hand as the
 /// count asks. An undo slipped in before the count would rewrite the book the count was measured against,
 /// so the recorded difference no longer reconciles with anything — and a correction booked from it would
-/// be applied twice. So once a count has closed after the entry's date, the undo is dated when it is
-/// done and lands after the count, like a fiş's. The accounting rule for a closed period: a reversal may
+/// be applied twice. So once a count has closed at or after the entry's date, the undo is dated when it
+/// is done and lands after the count, like a fiş's. The accounting rule for a closed period: a reversal may
 /// take the original's date only while that period is still open.</para>
 ///
 /// <para>One copy for both callers — a plain cancel, and an entry recorded in place of the wrong one —
@@ -93,8 +93,11 @@ internal static class HandTypedEntries
         CancellationToken cancellationToken
     )
     {
+        // A count closed at the entry's very moment settles the tie as counted: which of the two came
+        // first is unknowable, and an undo dated now is right either way, where one dated back is wrong
+        // whenever the count saw the entry.
         var counted = await context.VaultCounts.AnyAsync(
-            c => c.VaultId == entry.VaultId && c.Status == VaultCountStatus.Closed && c.ClosedAt > entry.OccurredAt,
+            c => c.VaultId == entry.VaultId && c.Status == VaultCountStatus.Closed && c.ClosedAt >= entry.OccurredAt,
             cancellationToken
         );
 

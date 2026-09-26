@@ -336,6 +336,36 @@ public class CancelVaultEntryTests(SqlServerFixture fixture)
     }
 
     [RequiresDockerFact]
+    public async Task ACountClosedAtTheEntrysVeryMoment_IsTakenBackAtTheUndo()
+    {
+        // A count closed at the entry's own instant may or may not have seen it — nothing records which
+        // came first. Dated at the undo the reversal is right either way; dated back at the entry it
+        // rewrites the book under the count whenever the count did see it. So the tie is a closed period.
+        var vaultId = await SeedAsync(fixture);
+
+        try
+        {
+            var user = new FakeCurrentUser();
+            var entry = await RecordAsync(
+                user,
+                vaultId,
+                VaultMovementType.Deposit,
+                replaces: null,
+                Cash(SettlementUnit.TRY, 5_000m)
+            );
+            await CloseCountAsync(vaultId, closedAt: Yesterday);
+
+            Assert.True((await CancelAsync(user, vaultId, entry, reason: null)).IsSuccess);
+
+            Assert.Equal(Today, await UndoDateAsync(user, entry));
+        }
+        finally
+        {
+            await ClearAsync(fixture);
+        }
+    }
+
+    [RequiresDockerFact]
     public async Task TwoCorrectionsOfOneEntry_Racing_TakeItBackOnce()
     {
         // ₺500 typed with the wrong date, and "Düzelt" pressed on two phones at once. Each takes the ₺500
