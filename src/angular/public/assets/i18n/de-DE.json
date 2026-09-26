@@ -2484,6 +2484,7 @@
   "vaultCount.addLineHint": "Öffnen Sie eine Zeile für etwas in der Kasse, wofür die Bücher keine haben.",
   "vaultCount.blankMeansUncounted": "Eine leere Zeile gilt als nicht gezählt und bleibt aus dem Ergebnis heraus. Eine Null heißt „nichts vorhanden“; die ganze Zeile wird als fehlend erfasst.",
   "vaultCount.cancel": "Verwerfen",
+  "vaultCount.cancelCount": "Zählung verwerfen",
   "vaultCount.cancelled": "Zählung verworfen",
   "vaultCount.close": "Zählung abschließen",
   "vaultCount.closed": "Zählung abgeschlossen, Abweichungen erfasst",

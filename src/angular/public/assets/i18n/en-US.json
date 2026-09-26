@@ -2484,6 +2484,7 @@
   "vaultCount.addLineHint": "Open a row for something in the vault that the books have no row for.",
   "vaultCount.blankMeansUncounted": "A blank row counts as not counted and stays out of the result. Typing zero says there is none, and the whole row is recorded as missing.",
   "vaultCount.cancel": "Abandon",
+  "vaultCount.cancelCount": "Abandon count",
   "vaultCount.cancelled": "Count abandoned",
   "vaultCount.close": "Close count",
   "vaultCount.closed": "Count closed, differences recorded",
