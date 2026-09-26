@@ -177,11 +177,17 @@ public sealed record VaultOptionDto(
 /// for. Empty for a drawer with no valued cash — nothing on its card moves with the rate.
 /// </param>
 /// <param name="IsStoreDefault">Its store's own kasa: the drawer the counter starts on.</param>
+/// <param name="Currency">
+/// The money a bank account holds, and the only thing it may hold (<c>Vault.Holds</c>) — so a screen
+/// recording into one asks for an amount rather than offering valuables the server would refuse.
+/// <c>null</c> for a drawer.
+/// </param>
 public sealed record VaultSummaryDto(
     int Id,
     string Name,
     string? Code,
     VaultKind Kind,
+    SettlementUnit? Currency,
     int? StoreId,
     string? StoreName,
     bool IsActive,

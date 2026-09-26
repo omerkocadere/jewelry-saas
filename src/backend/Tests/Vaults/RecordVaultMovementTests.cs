@@ -175,6 +175,65 @@ public class RecordVaultMovementTests(SqlServerFixture fixture)
         }
     }
 
+    [RequiresDockerFact]
+    public async Task ABankAccount_TakesAnEntryByHand_InItsOwnMoneyOnly()
+    {
+        // The money already at Garanti on the day the shop starts — no fiş, no transfer and no
+        // collection brought it there, so it can only be typed in. In lira it lands; the same entry in
+        // dollars is refused, since an account holds only its own money.
+        var vaultId = await SeedAsync();
+        int accountId;
+
+        await using (var db = fixture.CreateContext())
+        {
+            var garanti = Vault.OpenBankAccount("Garanti TL", SettlementUnit.TRY);
+            garanti.TenantId = Tenant;
+            db.Vaults.Add(garanti);
+            await db.SaveChangesAsync();
+            accountId = garanti.Id;
+        }
+
+        try
+        {
+            var user = new FakeCurrentUser();
+
+            await using (var db = fixture.CreateContext(user))
+            {
+                var lira = await RecordAsync(
+                    db,
+                    user,
+                    accountId,
+                    VaultMovementType.OpeningBalance,
+                    Cash(SettlementUnit.TRY, 250_000m)
+                );
+                Assert.True(lira.IsSuccess);
+            }
+
+            await using (var db = fixture.CreateContext(user))
+            {
+                var dollars = await RecordAsync(
+                    db,
+                    user,
+                    accountId,
+                    VaultMovementType.Deposit,
+                    Cash(SettlementUnit.USD, 100m)
+                );
+                Assert.Equal(VaultErrors.BankHoldsOnlyItsOwnMoney, dollars.Error);
+            }
+
+            await using (var db = fixture.CreateContext(user))
+            {
+                var held = await db.VaultBalances.Where(b => b.VaultId == accountId).ToListAsync();
+                Assert.Equal((SettlementUnit.TRY, 250_000m), (Assert.Single(held).Currency!.Value, held[0].Quantity));
+                Assert.Equal(0, await db.VaultBalances.CountAsync(b => b.VaultId == vaultId));
+            }
+        }
+        finally
+        {
+            await ClearAsync();
+        }
+    }
+
     private static ValuableLineInput Cash(SettlementUnit currency, decimal quantity) =>
         new(ValuableKind.Cash, currency, Purity: null, GoldCoinId: null, quantity);
 

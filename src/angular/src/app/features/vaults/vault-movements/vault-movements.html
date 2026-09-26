@@ -6,6 +6,25 @@
     preferHistory
   >
     <ng-template #actions>
+      <!-- The one thing this screen creates, so a success "+"; icon-only below `lg` with the same
+           words as its accessible name. A closed drawer or account takes no more entries. -->
+      @if (canWrite()) {
+        @let recordLabel = t('vault.recordMovement');
+        <button
+          pButton
+          type="button"
+          severity="success"
+          [text]="true"
+          [iconOnly]="!actionLabelsVisible()"
+          [attr.aria-label]="recordLabel"
+          (click)="record()"
+        >
+          <i class="pi pi-plus"></i>
+          @if (actionLabelsVisible()) {
+            <span class="whitespace-nowrap">{{ recordLabel }}</span>
+          }
+        </button>
+      }
       <app-guide-drawer key="vaultMovements.guide" [sections]="guideSections()" />
     </ng-template>
   </app-page-header>
@@ -338,7 +357,7 @@
     </div>
 
     @if (movements.isEmpty()) {
-      <app-empty-state icon="pi pi-arrow-right-arrow-left" [message]="t('vault.noMovements')" />
+      <app-empty-state icon="pi pi-arrow-right-arrow-left" [message]="t(noMovementsKey())" />
     }
 
     @if (movements.hasMore()) {
@@ -543,7 +562,7 @@
             <td [attr.colspan]="showsFine() ? 5 : 4">
               <app-empty-state
                 icon="pi pi-arrow-right-arrow-left"
-                [message]="t('vault.noMovements')"
+                [message]="t(noMovementsKey())"
               />
             </td>
           </tr>
@@ -552,7 +571,7 @@
     </p-card>
   }
 
-  <!-- "Düzelt": the entry dialog, opened on the wrong entry. Saving replaces it on the server. -->
+  <!-- The entry dialog: a new entry from "+", or "Düzelt" opened on a wrong one, which saving replaces. -->
   <app-vault-movement-dialog
     [(visible)]="entryOpen"
     [vault]="vault()"

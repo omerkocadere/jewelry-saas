@@ -40,14 +40,36 @@
       <app-field-error [field]="movementForm.movementType" [label]="t('vault.movementTypeLabel')" />
     </div>
 
-    <!-- The valuables, the counter's way: a kind button opens its tiles, a coin is a tap, a weight is
-         typed, and what has been added is listed under them. -->
-    <app-valuable-entry
-      [(lines)]="lines"
-      [stock]="stock()"
-      idPrefix="movement"
-      (holdingChange)="holding.set($event)"
-    />
+    @if (account()) {
+      <!-- A bank account holds only its own money, so it is asked for an amount of that money. -->
+      <div class="flex flex-col gap-2">
+        <p-floatlabel variant="on">
+          <p-inputnumber
+            [locale]="locale"
+            inputId="movementAmount"
+            [formField]="movementForm.amount"
+            [mode]="quantityInput.mode()"
+            [currency]="quantityInput.currency() ?? undefined"
+            currencyDisplay="narrowSymbol"
+            [minFractionDigits]="quantityInput.fractionDigits()"
+            [maxFractionDigits]="quantityInput.fractionDigits()"
+            [min]="0"
+            fluid
+          />
+          <label for="movementAmount">{{ accountLabel() }}</label>
+        </p-floatlabel>
+        <app-field-error [field]="movementForm.amount" [label]="accountLabel()" />
+      </div>
+    } @else {
+      <!-- The valuables, the counter's way: a kind button opens its tiles, a coin is a tap, a weight
+           is typed, and what has been added is listed under them. -->
+      <app-valuable-entry
+        [(lines)]="lines"
+        [stock]="stock()"
+        idPrefix="movement"
+        (holdingChange)="holding.set($event)"
+      />
+    }
 
     <div class="flex flex-col gap-2">
       <p-floatlabel variant="on">

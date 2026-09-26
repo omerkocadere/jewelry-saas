@@ -20,6 +20,7 @@ import { injectT } from '@core/i18n';
 import { suppressErrors } from '@core/interceptors';
 import { NavigationStore, SessionStore } from '@core/state';
 import { ConfirmDialogHelper, InfiniteScroll, TableState, TableStateDirective } from '@core/ui';
+import { BREAKPOINT, mediaQuerySignal } from '@core/utils/media-query.signal';
 import { valueOr } from '@core/utils/resource-value';
 import { SIGNAL_FORM } from '@shared/forms';
 import {
@@ -164,15 +165,30 @@ export class VaultMovements {
   protected readonly vault = valueOr(this.vaultResource, null);
 
   /**
-   * Whether an entry here can be corrected or taken back. A closed drawer takes no more movements,
-   * undo lines included; reading it is all it is for.
+   * Whether this drawer or account takes an entry here — a new one, a correction or an undo. A closed
+   * one takes no more movements, undo lines included; reading it is all it is for. Nothing else is
+   * asked: whoever may open a drawer's history here may write to it, and the server asks again.
    */
   protected readonly canWrite = computed(() => this.vault()?.isActive === true);
 
-  /** The entry "Düzelt" opened the dialog on. Kept after it closes, so the closing frame is unchanged. */
+  /**
+   * The entry "Düzelt" opened the dialog on, or null for a new one. Kept after the dialog closes, so
+   * the closing frame is unchanged.
+   */
   protected readonly correcting = signal<HandTypedEntry | null>(null);
 
   protected readonly entryOpen = signal(false);
+
+  /**
+   * The label beside the "+" from `lg`, the width where it fits beside a vault's name — below it the
+   * button is its icon and its `aria-label`, as the product list's are.
+   */
+  protected readonly actionLabelsVisible = mediaQuerySignal(BREAKPOINT.atLeastLg);
+
+  /** An empty history says which it is — a drawer's, or an account's. */
+  protected readonly noMovementsKey = computed(() =>
+    this.vault()?.kind === 'Bank' ? 'bankAccount.noMovements' : 'vault.noMovements',
+  );
 
   /**
    * Where the back arrow lands when there is no history to step through.
@@ -357,6 +373,15 @@ export class VaultMovements {
 
   /** The same blocks cut into days — the phone's headings. See `groupByDay`. */
   protected readonly days = computed(() => groupByDay(this.transactions()));
+
+  /**
+   * Opens the entry dialog for a new entry — how money that no fiş, transfer or collection brought
+   * reaches a bank account at all, starting with the balance it already had.
+   */
+  protected record(): void {
+    this.correcting.set(null);
+    this.entryOpen.set(true);
+  }
 
   /** Opens the entry dialog on a wrong entry; saving replaces it. */
   protected correct(entry: HandTypedEntry): void {

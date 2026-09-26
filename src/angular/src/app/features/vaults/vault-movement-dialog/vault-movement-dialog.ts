@@ -4,11 +4,13 @@ import {
   inject,
   input,
   linkedSignal,
+  LOCALE_ID,
   model,
   output,
   signal,
 } from '@angular/core';
-import { form, maxLength } from '@angular/forms/signals';
+import { form, max, maxLength, min, validate } from '@angular/forms/signals';
+import { MAX_MONEY_AMOUNT } from '@core/constants';
 import type {
   RecordVaultMovementCommand,
   VaultMovementType,
@@ -21,12 +23,16 @@ import { SIGNAL_FORM, submitToApi } from '@shared/forms';
 import { AppDialog } from '@shared/ui';
 import {
   holdingsOf,
+  injectQuantityInput,
   isSameValuable,
+  valuableRefOf,
   ValuableNamer,
+  type ValuableRef,
   type ValuableStock,
 } from '@shared/valuables/valuable';
 import { DatePicker } from 'primeng/datepicker';
 import { FloatLabel } from 'primeng/floatlabel';
+import { InputNumber } from 'primeng/inputnumber';
 import { Message } from 'primeng/message';
 import { Select } from 'primeng/select';
 import { Textarea } from 'primeng/textarea';
@@ -69,6 +75,11 @@ const TAKES_OUT: ReadonlySet<VaultMovementType> = new Set(['Withdrawal', 'Expens
  * <p>Every quantity is a positive magnitude — direction comes from what kind of movement it is, never
  * from a minus sign. That is the drawer's own rule, and the tray cannot produce anything else.</p>
  *
+ * <p><b>A bank account takes an amount, not the palette.</b> It holds exactly one valuable — its own
+ * money (`Vault.Holds`) — so every other tile would be an option the server refuses. The same four
+ * types apply: the balance it already had when the shop started, money paid in or taken out that no
+ * fiş, transfer or collection brought, and a bank charge.</p>
+ *
  * <p><b>"Düzelt" is this same dialog, opened on the wrong entry.</b> Given {@link corrects} it starts
  * from what was typed — type, valuables, date, note — and saving records the right entry and takes the
  * wrong one back in one request (`replaces`). The ledger is never edited: the wrong entry stays in the
@@ -80,6 +91,7 @@ const TAKES_OUT: ReadonlySet<VaultMovementType> = new Set(['Withdrawal', 'Expens
     AppDialog,
     DatePicker,
     FloatLabel,
+    InputNumber,
     Message,
     Select,
     Textarea,
@@ -92,6 +104,7 @@ export class VaultMovementDialog {
   private readonly api = inject(VaultsService);
   private readonly toast = inject(ToastHelper);
   private readonly namer = inject(ValuableNamer);
+  protected readonly locale = inject(LOCALE_ID);
   protected readonly t = injectT();
 
   readonly visible = model.required<boolean>();
@@ -112,8 +125,34 @@ export class VaultMovementDialog {
       movementType: entry?.movementType ?? ('Deposit' as VaultMovementType),
       occurredAt: entry ? new Date(entry.occurredAt) : new Date(),
       description: entry?.description ?? '',
+      // A bank account's entry is one line of its own money, so its amount is that line's.
+      amount: entry?.lines[0]?.quantity ?? (null as number | null),
     }),
   });
+
+  /**
+   * The one valuable a bank account holds — its own money — or null for a drawer, which takes the
+   * palette.
+   */
+  protected readonly account = computed<ValuableRef | null>(() => {
+    const vault = this.vault();
+
+    return vault?.kind === 'Bank' && vault.currency
+      ? valuableRefOf('Cash', { currency: vault.currency })
+      : null;
+  });
+
+  /** The amount box's name — the account's money, "Türk Lirası", as a palette tile names it. */
+  protected readonly accountLabel = computed(() => {
+    const account = this.account();
+
+    return account === null ? '' : this.namer.label(account);
+  });
+
+  protected readonly quantityInput = injectQuantityInput(
+    () => 'Cash',
+    () => this.account()?.currency ?? null,
+  );
 
   /** The valuables of this movement — the wrong entry's when correcting one, none otherwise. */
   protected readonly lines = linkedSignal({
@@ -158,19 +197,45 @@ export class VaultMovementDialog {
   /** A figure typed in the entry's box and not yet added — see `ValuableEntryPanel.holdingChange`. */
   protected readonly holding = signal(false);
 
+  /** What is sent: the palette's lines, or a bank account's amount as its one line. */
+  private readonly sent = computed<readonly ValuableLine[]>(() => {
+    const account = this.account();
+    if (account === null) return this.lines();
+
+    const amount = this.draft().amount;
+
+    return amount ? [lineOf(account, amount, this.namer)] : [];
+  });
+
   /** Nothing to record until a line exists, and nothing while a typed figure waits to be added. */
-  protected readonly canSubmit = computed(() => this.lines().length > 0 && !this.holding());
+  protected readonly canSubmit = computed(() => this.sent().length > 0 && !this.holding());
 
   protected readonly movementForm = form(
     this.draft,
     (path) => {
       maxLength(path.description, 500);
+
+      // A bank account's amount. Null — a drawer's entry, or a box not yet filled — passes all three.
+      min(path.amount, 0.01);
+      max(path.amount, MAX_MONEY_AMOUNT);
+      validate(path.amount, ({ value }) => {
+        const account = this.account();
+        const amount = value();
+        if (account === null || amount === null) return undefined;
+
+        // Said before "kaydet" rather than refused after it: the message names what the account holds.
+        const cap = this.stock()?.quantityOf(account);
+
+        return cap === undefined || amount <= cap
+          ? undefined
+          : { kind: 'exceedsAccountBalance', available: this.namer.quantity(account, cap) };
+      });
     },
     {
       submission: {
         action: async (field) => {
           const vault = this.vault();
-          const lines = this.lines();
+          const lines = this.sent();
 
           if (!vault || lines.length === 0) return undefined;
 

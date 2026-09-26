@@ -6,6 +6,7 @@
  * OpenAPI spec version: v1
  */
 import type { PureGoldRateQuoteDto } from './pureGoldRateQuoteDto';
+import type { SettlementUnit } from './settlementUnit';
 import type { VaultHoldingDto } from './vaultHoldingDto';
 import type { VaultKind } from './vaultKind';
 
@@ -27,4 +28,5 @@ export interface VaultSummaryDto {
   totalPureSilver: number;
   isTotalPureSilverComplete: boolean;
   rates: PureGoldRateQuoteDto[];
+  currency: null | SettlementUnit;
 }

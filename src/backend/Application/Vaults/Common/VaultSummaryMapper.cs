@@ -75,6 +75,7 @@ internal static class VaultSummaryMapper
             vault.Name,
             vault.Code,
             vault.Kind,
+            vault.Currency,
             vault.StoreId,
             vault.Store?.Name,
             vault.IsActive,
