@@ -40,6 +40,7 @@ export * from './cacheTagInfo';
 export * from './cancelReason';
 export * from './cancelSaleDocumentCommand';
 export * from './cancelSubscriptionCommand';
+export * from './cancelVaultEntryCommand';
 export * from './cancelVaultTransferCommand';
 export * from './cardCommissionRowDto';
 export * from './cardCommissionSheetInput';

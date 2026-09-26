@@ -29,6 +29,11 @@ public class RecordVaultMovementCommandValidator : AbstractValidator<RecordVault
             .WithMessage(localizer["Vault.DuplicateAsset"]);
 
         RuleFor(x => x.Description).MaximumLength(500).WithName(localizer["PropertyName.Description"]);
+
+        RuleFor(x => x.Replaces)
+            .GreaterThan(0)
+            .When(x => x.Replaces is not null)
+            .WithName(localizer["PropertyName.TransactionId"]);
     }
 }
 

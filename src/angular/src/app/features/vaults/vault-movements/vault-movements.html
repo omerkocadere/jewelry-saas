@@ -143,6 +143,38 @@
     }
   </ng-template>
 
+  <!-- Putting a hand-typed entry right: the edit pencil and the destructive one, the row-actions pair
+       of the design system. Icon-only, so `aria-label` carries the words. Absent on anything else — a
+       fiş, a transfer and a collection are undone where they were made. -->
+  <ng-template #undoOf let-entry>
+    <span class="flex shrink-0 gap-1">
+      <button
+        pButton
+        type="button"
+        iconOnly
+        size="small"
+        [text]="true"
+        severity="info"
+        [attr.aria-label]="t('vaultMovements.correct.action', { number: entry.number })"
+        (click)="correct(entry)"
+      >
+        <i class="pi pi-pencil"></i>
+      </button>
+      <button
+        pButton
+        type="button"
+        iconOnly
+        size="small"
+        [text]="true"
+        severity="danger"
+        [attr.aria-label]="t('vaultMovements.cancelEntry.action', { number: entry.number })"
+        (click)="cancel(entry)"
+      >
+        <i class="pi pi-times-circle"></i>
+      </button>
+    </span>
+  </ng-template>
+
   <!-- Under a fully valued metal fiş: the two sides its profit is the difference of. -->
   <ng-template #totalsOf let-totals>
     <span>{{ t('sale.outgoing') }} {{ totals.outgoing }}</span>
@@ -201,6 +233,11 @@
                         }
                       </h3>
                       <ng-container *ngTemplateOutlet="earningOf; context: { $implicit: row }" />
+                      @if (row.entry && canWrite()) {
+                        <ng-container
+                          *ngTemplateOutlet="undoOf; context: { $implicit: row.entry }"
+                        />
+                      }
                     </div>
 
                     <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
@@ -412,6 +449,14 @@
                       <ng-container *ngTemplateOutlet="earningOf; context: { $implicit: row }" />
                     </span>
 
+                    @if (row.entry && canWrite()) {
+                      <span class="-ml-2">
+                        <ng-container
+                          *ngTemplateOutlet="undoOf; context: { $implicit: row.entry }"
+                        />
+                      </span>
+                    }
+
                     @if (row.totals; as totals) {
                       <span class="text-muted-color flex flex-wrap gap-x-3 text-sm tabular-nums">
                         <ng-container
@@ -506,4 +551,12 @@
       </p-table>
     </p-card>
   }
+
+  <!-- "Düzelt": the entry dialog, opened on the wrong entry. Saving replaces it on the server. -->
+  <app-vault-movement-dialog
+    [(visible)]="entryOpen"
+    [vault]="vault()"
+    [corrects]="correcting()"
+    (recorded)="reloadAll()"
+  />
 </div>

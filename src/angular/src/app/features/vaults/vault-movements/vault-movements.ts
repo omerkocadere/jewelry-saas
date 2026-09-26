@@ -19,7 +19,7 @@ import { VaultsService } from '@core/api/vaults/vaults.service';
 import { injectT } from '@core/i18n';
 import { suppressErrors } from '@core/interceptors';
 import { NavigationStore, SessionStore } from '@core/state';
-import { InfiniteScroll, TableState, TableStateDirective } from '@core/ui';
+import { ConfirmDialogHelper, InfiniteScroll, TableState, TableStateDirective } from '@core/ui';
 import { valueOr } from '@core/utils/resource-value';
 import { SIGNAL_FORM } from '@shared/forms';
 import {
@@ -36,13 +36,20 @@ import { LegNotes } from '@shared/legs/leg-notes';
 import { formatDay } from '@shared/utils/date-range';
 import { toKaratQueryValue } from '@shared/utils/product-helpers';
 import { GoldCoinCatalog, ValuableNamer } from '@shared/valuables/valuable';
+import { ButtonDirective } from 'primeng/button';
 import { Card } from 'primeng/card';
 import { DatePicker } from 'primeng/datepicker';
 import { FloatLabel } from 'primeng/floatlabel';
 import { Select } from 'primeng/select';
 import { TableModule } from 'primeng/table';
 import { Tag } from 'primeng/tag';
-import { groupByDay, toTransactionRows, type TransactionRow } from './transaction-rows';
+import { VaultMovementDialog } from '../vault-movement-dialog/vault-movement-dialog';
+import {
+  groupByDay,
+  toTransactionRows,
+  type HandTypedEntry,
+  type TransactionRow,
+} from './transaction-rows';
 
 /**
  * Every movement type, in the order the contract declares them.
@@ -92,10 +99,17 @@ const PAGE_SIZES: readonly number[] = [PAGE_SIZE, 25, 50];
  *
  * <p>375 px: filters collapse into `app-filter-panel`, then the "şu an kasada" strip for a picked
  * valuable, then the days of cards, fetched a page at a time as the reader scrolls.</p>
+ *
+ * <p><b>A hand-typed entry typed wrong is put right here.</b> "Düzelt" opens the entry dialog on it and
+ * saves the right entry in its place; "İptal et" takes it back. Neither edits the ledger — the wrong
+ * entry stays, marked "İptal". Only on a hand-typed entry: a fiş, a transfer and a collection are undone
+ * where they were made. Offered to whoever may type into this drawer, which is everyone who can open
+ * an active one here — the server asks again either way.</p>
  */
 @Component({
   selector: 'app-vault-movements',
   imports: [
+    ButtonDirective,
     Card,
     DatePicker,
     DatePipe,
@@ -117,6 +131,7 @@ const PAGE_SIZES: readonly number[] = [PAGE_SIZE, 25, 50];
     TableModule,
     TableStateDirective,
     Tag,
+    VaultMovementDialog,
   ],
   providers: [TableState],
   templateUrl: './vault-movements.html',
@@ -127,6 +142,7 @@ export class VaultMovements {
   private readonly catalog = inject(GoldCoinCatalog);
   private readonly locale = inject(LOCALE_ID);
   private readonly session = inject(SessionStore);
+  private readonly confirm = inject(ConfirmDialogHelper);
   protected readonly nav = inject(NavigationStore);
   protected readonly movements = inject(TableState<VaultTransactionDto>);
   protected readonly t = injectT();
@@ -146,6 +162,17 @@ export class VaultMovements {
   });
 
   protected readonly vault = valueOr(this.vaultResource, null);
+
+  /**
+   * Whether an entry here can be corrected or taken back. A closed drawer takes no more movements,
+   * undo lines included; reading it is all it is for.
+   */
+  protected readonly canWrite = computed(() => this.vault()?.isActive === true);
+
+  /** The entry "Düzelt" opened the dialog on. Kept after it closes, so the closing frame is unchanged. */
+  protected readonly correcting = signal<HandTypedEntry | null>(null);
+
+  protected readonly entryOpen = signal(false);
 
   /**
    * Where the back arrow lands when there is no history to step through.
@@ -198,6 +225,7 @@ export class VaultMovements {
     'order',
     'link',
     'types',
+    'handTyped',
     'fromDocument',
   ]);
 
@@ -329,6 +357,53 @@ export class VaultMovements {
 
   /** The same blocks cut into days — the phone's headings. See `groupByDay`. */
   protected readonly days = computed(() => groupByDay(this.transactions()));
+
+  /** Opens the entry dialog on a wrong entry; saving replaces it. */
+  protected correct(entry: HandTypedEntry): void {
+    this.correcting.set(entry);
+    this.entryOpen.set(true);
+  }
+
+  /**
+   * Takes a hand-typed entry back, behind a confirmation — the fiş screen's cancel, for an entry.
+   *
+   * <p>Through `ConfirmDialogHelper`, which owns the dialog, the in-flight lock and the success toast,
+   * so a refusal — a drawer that has since spent what the entry put in — surfaces through the
+   * interceptor like every other.</p>
+   */
+  protected cancel(entry: HandTypedEntry): void {
+    const vaultId = this.id();
+
+    this.confirm.confirmAction(
+      () =>
+        this.api.cancelEntry(vaultId, entry.transactionId, {
+          vaultId,
+          transactionId: entry.transactionId,
+          reason: null,
+        }),
+      {
+        header: this.t('vaultMovements.cancelEntry.title'),
+        message: this.t('vaultMovements.cancelEntry.confirm', { number: entry.number }),
+        successMessage: this.t('vaultMovements.cancelEntry.done', { number: entry.number }),
+        severity: 'error',
+        acceptLabel: this.t('vaultMovements.cancelEntry.accept'),
+        acceptIcon: 'pi pi-times-circle',
+        acceptSeverity: 'danger',
+        rejectLabel: this.t('confirm.keepIt'),
+        onSuccess: () => this.reloadAll(),
+      },
+    );
+  }
+
+  /**
+   * Everything an undo moves: the history, the drawer the dialog caps a withdrawal by, and the
+   * valuables the filter lists with their balances.
+   */
+  protected reloadAll(): void {
+    this.movements.refresh();
+    this.vaultResource.reload();
+    this.assetsResource.reload();
+  }
 
   constructor() {
     // Accumulating on a phone, paged on a desk — the same split every other list in the app makes.

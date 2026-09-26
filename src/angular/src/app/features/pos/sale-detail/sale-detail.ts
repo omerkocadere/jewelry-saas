@@ -295,6 +295,7 @@ export class SaleDetail {
       acceptLabel: this.t('sale.cancelAccept'),
       acceptIcon: 'pi pi-times-circle',
       acceptSeverity: 'danger',
+      rejectLabel: this.t('confirm.keepIt'),
       onSuccess: () => this.resource.reload(),
     });
   }

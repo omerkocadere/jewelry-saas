@@ -42,7 +42,8 @@ public enum VaultMovementType
     Withdrawal = 9,
 
     /// <summary>
-    /// Undoes a movement a cancelled document or a refused transfer wrote. Goes either way.
+    /// Undoes a movement a cancelled document, a refused transfer or a hand-typed entry taken back
+    /// wrote. Goes either way.
     /// </summary>
     /// <remarks>
     /// A cancellation never deletes: the original stays and this joins it, so the drawer can still be

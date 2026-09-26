@@ -321,6 +321,56 @@ describe('toTransactionRows', () => {
     });
   });
 
+  it('hands a hand-typed row its entry as typed, for "Düzelt" to open and "İptal et" to name', () => {
+    const [row] = toTransactionRows(
+      [
+        movement({
+          legs: [
+            movementLeg({ description: 'Kira' }),
+            movementLeg({ id: 'movement:2', asset: scrap14, quantity: 2.6, description: 'Kira' }),
+          ],
+        }),
+      ],
+      context,
+    );
+
+    expect(row.entry).toEqual({
+      transactionId: 9,
+      number: 'M9',
+      movementType: 'Expense',
+      lines: [
+        { ref: { kind: 'Cash', currency: 'TRY', purity: null, goldCoinId: null }, quantity: 5_000 },
+        {
+          ref: { kind: 'ScrapGold', currency: null, purity: '14K', goldCoinId: null },
+          quantity: 2.6,
+        },
+      ],
+      occurredAt: '2026-09-07T12:00:00+00:00',
+      description: 'Kira',
+    });
+  });
+
+  it('offers nothing to undo on a cancelled entry, a fiş, a transfer or a collection', () => {
+    // A cancelled entry already has its undo; everything else is undone where it was made.
+    const rows = toTransactionRows(
+      [
+        movement({
+          isCancelled: true,
+          legs: [
+            movementLeg({}),
+            movementLeg({ id: 'movement:2', direction: 'In', movementType: 'Reversal' }),
+          ],
+        }),
+        fis(),
+        movement({ id: 10, sourceKind: 'VaultTransfer', number: 'T4' }),
+        movement({ id: 11, sourceKind: 'CurrentAccountEntry', number: 'C7' }),
+      ],
+      context,
+    );
+
+    expect(rows.map((row) => row.entry)).toEqual([null, null, null, null]);
+  });
+
   it('opens a transfer at the transfer and names the drawer at the other end', () => {
     const [row] = toTransactionRows(
       [

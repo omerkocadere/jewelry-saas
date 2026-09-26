@@ -19,13 +19,20 @@ import { injectT } from '@core/i18n';
 import { ToastHelper } from '@core/ui';
 import { SIGNAL_FORM, submitToApi } from '@shared/forms';
 import { AppDialog } from '@shared/ui';
-import { holdingsOf } from '@shared/valuables/valuable';
+import {
+  holdingsOf,
+  isSameValuable,
+  ValuableNamer,
+  type ValuableStock,
+} from '@shared/valuables/valuable';
 import { DatePicker } from 'primeng/datepicker';
 import { FloatLabel } from 'primeng/floatlabel';
+import { Message } from 'primeng/message';
 import { Select } from 'primeng/select';
 import { Textarea } from 'primeng/textarea';
 import { ValuableEntryPanel } from '../valuable-entry/valuable-entry';
-import type { ValuableLine } from '../valuable-lines/valuable-lines';
+import { lineOf, type ValuableLine } from '../valuable-lines/valuable-lines';
+import type { HandTypedEntry } from '../vault-movements/transaction-rows';
 
 /**
  * What a person may record against a drawer by hand. Everything else — a fiş line, a transfer, a
@@ -61,35 +68,67 @@ const TAKES_OUT: ReadonlySet<VaultMovementType> = new Set(['Withdrawal', 'Expens
  *
  * <p>Every quantity is a positive magnitude — direction comes from what kind of movement it is, never
  * from a minus sign. That is the drawer's own rule, and the tray cannot produce anything else.</p>
+ *
+ * <p><b>"Düzelt" is this same dialog, opened on the wrong entry.</b> Given {@link corrects} it starts
+ * from what was typed — type, valuables, date, note — and saving records the right entry and takes the
+ * wrong one back in one request (`replaces`). The ledger is never edited: the wrong entry stays in the
+ * history, marked cancelled, and the right one is an entry of its own.</p>
  */
 @Component({
   selector: 'app-vault-movement-dialog',
-  imports: [AppDialog, DatePicker, FloatLabel, Select, Textarea, ValuableEntryPanel, SIGNAL_FORM],
+  imports: [
+    AppDialog,
+    DatePicker,
+    FloatLabel,
+    Message,
+    Select,
+    Textarea,
+    ValuableEntryPanel,
+    SIGNAL_FORM,
+  ],
   templateUrl: './vault-movement-dialog.html',
 })
 export class VaultMovementDialog {
   private readonly api = inject(VaultsService);
   private readonly toast = inject(ToastHelper);
+  private readonly namer = inject(ValuableNamer);
   protected readonly t = injectT();
 
   readonly visible = model.required<boolean>();
   readonly vault = input<VaultSummaryDto | null>(null);
+  /** The wrong entry this one replaces — "Düzelt". Null for an ordinary new entry. */
+  readonly corrects = input<HandTypedEntry | null>(null);
   readonly recorded = output<void>();
 
-  /** Re-seeded on every open: the dialog outlives any one movement. */
+  /**
+   * What the entry is seeded from — re-read on every open, and whenever the entry being corrected
+   * changes: the dialog outlives any one movement.
+   */
+  private readonly seed = computed(() => ({ open: this.visible(), entry: this.corrects() }));
+
   private readonly draft = linkedSignal({
-    source: this.visible,
-    computation: () => ({
-      movementType: 'Deposit' as VaultMovementType,
-      occurredAt: new Date(),
-      description: '',
+    source: this.seed,
+    computation: ({ entry }) => ({
+      movementType: entry?.movementType ?? ('Deposit' as VaultMovementType),
+      occurredAt: entry ? new Date(entry.occurredAt) : new Date(),
+      description: entry?.description ?? '',
     }),
   });
 
-  /** The valuables of this movement — emptied on every open with the rest of the entry. */
-  protected readonly lines = linkedSignal<boolean, readonly ValuableLine[]>({
-    source: this.visible,
-    computation: () => [],
+  /** The valuables of this movement — the wrong entry's when correcting one, none otherwise. */
+  protected readonly lines = linkedSignal({
+    source: this.seed,
+    computation: ({ entry }): readonly ValuableLine[] =>
+      entry?.lines.map(({ ref, quantity }) => lineOf(ref, quantity, this.namer)) ?? [],
+  });
+
+  /** "Hareket Ekle", or which entry is being corrected. */
+  protected readonly title = computed(() => {
+    const entry = this.corrects();
+
+    return entry
+      ? this.t('vaultMovements.correct.title', { number: entry.number })
+      : this.t('vault.recordMovement');
   });
 
   protected readonly typeOptions = computed(() =>
@@ -107,8 +146,14 @@ export class VaultMovementDialog {
    * What the drawer can give, while this movement takes out of it. A withdrawal of a çeyrek the
    * drawer does not hold is greyed before it is tapped rather than refused after "kaydet"; what is
    * put in is never capped by what is already there.
+   *
+   * <p>A correction is measured against the drawer as it will stand once the wrong entry is taken
+   * back — the server posts that undo in the same save, arrivals first. A ₺500 withdrawal being
+   * corrected to ₺4.600 may take the ₺500 it took back out again.</p>
    */
-  protected readonly stock = computed(() => (this.takesOut() ? holdingsOf(this.vault()) : null));
+  protected readonly stock = computed(() =>
+    this.takesOut() ? withoutEntry(holdingsOf(this.vault()), this.corrects()) : null,
+  );
 
   /** A figure typed in the entry's box and not yet added — see `ValuableEntryPanel.holdingChange`. */
   protected readonly holding = signal(false);
@@ -130,12 +175,14 @@ export class VaultMovementDialog {
           if (!vault || lines.length === 0) return undefined;
 
           const draft = this.draft();
+          const corrected = this.corrects();
           const command: RecordVaultMovementCommand = {
             vaultId: vault.id,
             movementType: draft.movementType,
             lines: lines.map(({ ref, quantity }) => ({ ...ref, quantity })),
             occurredAt: draft.occurredAt.toISOString(),
             description: draft.description || null,
+            replaces: corrected?.transactionId ?? null,
           };
 
           const failure = await submitToApi(field, (o) =>
@@ -144,7 +191,11 @@ export class VaultMovementDialog {
 
           if (failure) return failure;
 
-          this.toast.success(this.t('vault.movementRecorded'));
+          this.toast.success(
+            corrected
+              ? this.t('vaultMovements.correct.done', { number: corrected.number })
+              : this.t('vault.movementRecorded'),
+          );
           this.visible.set(false);
           this.recorded.emit();
           return undefined;
@@ -152,4 +203,20 @@ export class VaultMovementDialog {
       },
     },
   );
+}
+
+/**
+ * The drawer as it will stand once `entry` is taken back: what it put in is no longer there to give,
+ * and what it took out is.
+ */
+function withoutEntry(held: ValuableStock, entry: HandTypedEntry | null): ValuableStock {
+  if (entry === null) return held;
+
+  const sign = TAKES_OUT.has(entry.movementType) ? -1 : 1;
+
+  return {
+    quantityOf: (ref) =>
+      held.quantityOf(ref) -
+      sign * (entry.lines.find((line) => isSameValuable(line.ref, ref))?.quantity ?? 0),
+  };
 }

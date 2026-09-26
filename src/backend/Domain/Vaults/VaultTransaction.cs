@@ -31,7 +31,8 @@ namespace KuyumSmart.Domain.Vaults;
 /// cancelled today, or a transfer dated tomorrow and refused or taken back today, gets undo lines dated
 /// today, before its header. The history keeps listing it at the date it was given, and a date filter
 /// over today still finds it, by those lines. That is deliberate: moving the header would move a
-/// transaction the jeweler dated.</para>
+/// transaction the jeweler dated. A hand-typed entry never gets here: its undo lines carry the entry's
+/// own date (<c>HandTypedEntries</c>), because a typo taken back never happened.</para>
 ///
 /// <para>Opened through <c>VaultPosting.EnsureTransactionAsync</c>, which finds the header a source
 /// already has on the drawer before it opens another.</para>

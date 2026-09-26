@@ -14,6 +14,8 @@ interface ConfirmationConfig {
   acceptLabel: string;
   acceptIcon: string;
   acceptSeverity: ButtonSeverity;
+  // Required: reject button
+  rejectLabel: string;
   // Required: feedback & action
   successMessage: string;
   operation: () => Observable<unknown>;
@@ -46,6 +48,11 @@ interface ConfirmCustomOptions {
   acceptLabel?: string;
   acceptIcon?: string;
   acceptSeverity?: ButtonSeverity;
+  /**
+   * The button that closes the dialog doing nothing — "İptal" unless given. Give one whenever the
+   * action is itself a cancellation: "İptal" beside "İptal et" asks the jeweler which one cancels.
+   */
+  rejectLabel?: string;
   icon?: string;
   messageHeader?: string;
   onSuccess?: () => void;
@@ -117,6 +124,7 @@ export class ConfirmDialogHelper {
       acceptLabel: options.acceptLabel ?? this.#t('common.confirm'),
       acceptIcon: options.acceptIcon ?? 'pi pi-check',
       acceptSeverity: options.acceptSeverity ?? 'primary',
+      rejectLabel: options.rejectLabel ?? this.#t('common.cancel'),
       icon: options.icon,
       messageHeader: options.messageHeader,
       onSuccess: options.onSuccess,
@@ -188,6 +196,7 @@ export class ConfirmDialogHelper {
       acceptLabel: this.#t(`confirm.${kind}Button`),
       acceptIcon,
       acceptSeverity: 'danger',
+      rejectLabel: this.#t('common.cancel'),
       successMessage: options?.successMessage ?? this.#t(`confirm.${kind}Success`),
       operation,
       onSuccess: options?.onSuccess,

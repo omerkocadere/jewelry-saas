@@ -18,6 +18,11 @@ namespace KuyumSmart.Application.Vaults.RecordMovement;
 /// When it happened at the counter. Defaults to now — a jeweler entering yesterday's float in the
 /// morning needs it dated yesterday, or the day's totals are wrong for the rest of their life.
 /// </param>
+/// <param name="Replaces">
+/// A hand-typed entry on the same drawer this one corrects — "Düzelt". It is taken back in the same
+/// save that records this one, so the drawer never holds both, and never neither. <c>null</c> for an
+/// ordinary entry.
+/// </param>
 /// <remarks>
 /// <para>One command rather than a deposit, a withdrawal and an expense that would differ by a single
 /// enum value: this mirrors the ledger's own factory, and three handlers around it would be three
@@ -39,13 +44,19 @@ namespace KuyumSmart.Application.Vaults.RecordMovement;
 /// <para><b>Returns the transaction's id</b> — a hand-typed entry is a transaction of its own — which
 /// is the <c>Id</c> the drawer's history lists it under and the id its number is made of
 /// (<c>M{id}</c>). The movements' own ids appear nowhere a jeweler reads.</para>
+///
+/// <para><b>A correction is a new entry, not an edit.</b> The ledger only grows, so "Düzelt" records
+/// the right figures as an entry of their own and takes the wrong one back beside it — the wrong one
+/// stays in the history, marked cancelled. One command rather than a cancel followed by a record: two
+/// calls leave the drawer between them holding neither entry whenever the second one fails.</para>
 /// </remarks>
 public sealed record RecordVaultMovementCommand(
     int VaultId,
     VaultMovementType MovementType,
     IReadOnlyList<ValuableLineInput> Lines,
     DateTimeOffset? OccurredAt,
-    string? Description
+    string? Description,
+    int? Replaces = null
 ) : ICommand<int>, ITenantScoped;
 
 internal sealed class RecordVaultMovementCommandHandler(
@@ -74,6 +85,19 @@ internal sealed class RecordVaultMovementCommandHandler(
         if (known.IsFailure)
             return Result.Failure<int>(known.Error);
 
+        // The wrong entry's undo, when this one corrects it — found before anything is opened, so a
+        // correction of an entry that cannot be taken back writes nothing at all.
+        List<VaultMovement> movements = [];
+
+        if (request.Replaces is { } replaced)
+        {
+            var wrong = await HandTypedEntries.FindCancellableAsync(context, request.VaultId, replaced, cancellationToken);
+            if (wrong.IsFailure)
+                return Result.Failure<int>(wrong.Error);
+
+            movements.AddRange(HandTypedEntries.Reversals(wrong.Value, currentUser, reason: null));
+        }
+
         var occurredAt = request.OccurredAt ?? timeProvider.GetUtcNow();
 
         // Typed in by hand, so a transaction of its own — nothing else will ever belong to it.
@@ -97,20 +121,16 @@ internal sealed class RecordVaultMovementCommandHandler(
         // An opening balance typed from the palette is easily twenty lines.
         await vaultPosting.LoadBalancesAsync([request.VaultId], cancellationToken);
 
-        foreach (var line in request.Lines)
-        {
-            var movement = VaultMovement.Create(
-                transaction,
-                line.Asset,
-                line.Quantity,
-                request.MovementType,
-                movementContext
-            );
+        movements.AddRange(
+            request.Lines.Select(line =>
+                VaultMovement.Create(transaction, line.Asset, line.Quantity, request.MovementType, movementContext)
+            )
+        );
 
-            var posted = await vaultPosting.ApplyAsync(movement, cancellationToken);
-            if (posted.IsFailure)
-                return Result.Failure<int>(posted.Error);
-        }
+        // Arrivals first, so a correction is judged on its net: see HandTypedEntries.PostAsync.
+        var posted = await HandTypedEntries.PostAsync(vaultPosting, movements, cancellationToken);
+        if (posted.IsFailure)
+            return Result.Failure<int>(posted.Error);
 
         try
         {
