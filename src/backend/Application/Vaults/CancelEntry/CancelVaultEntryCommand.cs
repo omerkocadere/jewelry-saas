@@ -51,8 +51,7 @@ internal sealed class CancelVaultEntryCommandHandler(
 
         await vaultPosting.LoadBalancesAsync([request.VaultId], cancellationToken);
 
-        var posted = await HandTypedEntries.PostAsync(
-            vaultPosting,
+        var posted = await vaultPosting.ApplyAllAsync(
             HandTypedEntries.Reversals(entry.Value, currentUser, request.Reason?.Trim()),
             cancellationToken
         );

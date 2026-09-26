@@ -21,12 +21,12 @@
     <p class="text-sm mt-1 flex flex-wrap items-center gap-x-1">
       <span
         class="inline-flex items-center gap-1 font-semibold tabular-nums whitespace-nowrap"
-        [class]="badge.textClass"
+        [class]="badgeTextClass()"
       >
         <i class="pi text-xs" [class]="badge.icon"></i>
         {{ badge.text }}
       </span>
-      <span class="whitespace-nowrap text-muted-color">{{ card.badge?.label }}</span>
+      <span class="whitespace-nowrap text-muted-color">{{ badge.label }}</span>
     </p>
   }
   <!-- Its own `@if`, not an `@else` on the badge: a card may carry both, and the pair reads as one

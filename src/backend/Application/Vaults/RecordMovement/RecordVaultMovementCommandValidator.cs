@@ -30,10 +30,8 @@ public class RecordVaultMovementCommandValidator : AbstractValidator<RecordVault
 
         RuleFor(x => x.Description).MaximumLength(500).WithName(localizer["PropertyName.Description"]);
 
-        RuleFor(x => x.Replaces)
-            .GreaterThan(0)
-            .When(x => x.Replaces is not null)
-            .WithName(localizer["PropertyName.TransactionId"]);
+        // A comparison on a nullable struct passes null — an ordinary entry replaces nothing.
+        RuleFor(x => x.Replaces).GreaterThan(0).WithName(localizer["PropertyName.TransactionId"]);
     }
 }
 

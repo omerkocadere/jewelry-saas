@@ -16,7 +16,7 @@ import {
 } from '@shared/legs/leg-rows';
 import { signToneClass, type MetalUnit } from '@shared/money';
 import { readEarning, type ShownEarning } from '@shared/ui';
-import type { ValuableRef } from '@shared/valuables/valuable';
+import { valuableRefOf, type ValuableRef } from '@shared/valuables/valuable';
 
 /** Where a transaction's number leads, already spelled as this app's route. */
 export interface TransactionLink {
@@ -218,12 +218,7 @@ function entryOf(transaction: VaultTransactionDto): HandTypedEntry | null {
     number: transaction.number,
     movementType: typed[0].movementType,
     lines: typed.map(({ asset, quantity }) => ({
-      ref: {
-        kind: asset.kind,
-        currency: asset.currency,
-        purity: asset.purity,
-        goldCoinId: asset.goldCoinId,
-      },
+      ref: valuableRefOf(asset.kind, asset),
       quantity,
     })),
     occurredAt: transaction.occurredAt,

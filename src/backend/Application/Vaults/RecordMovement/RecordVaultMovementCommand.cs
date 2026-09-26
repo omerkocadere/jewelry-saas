@@ -1,7 +1,5 @@
 using KuyumSmart.Application.Valuables.Common;
 using KuyumSmart.Application.Vaults.Common;
-using KuyumSmart.Domain.Products;
-using KuyumSmart.Domain.Valuables;
 using KuyumSmart.Domain.Vaults;
 
 namespace KuyumSmart.Application.Vaults.RecordMovement;
@@ -127,8 +125,8 @@ internal sealed class RecordVaultMovementCommandHandler(
             )
         );
 
-        // Arrivals first, so a correction is judged on its net: see HandTypedEntries.PostAsync.
-        var posted = await HandTypedEntries.PostAsync(vaultPosting, movements, cancellationToken);
+        // Arrivals first, so a correction is judged on its net: see VaultPosting.ApplyAllAsync.
+        var posted = await vaultPosting.ApplyAllAsync(movements, cancellationToken);
         if (posted.IsFailure)
             return Result.Failure<int>(posted.Error);
 

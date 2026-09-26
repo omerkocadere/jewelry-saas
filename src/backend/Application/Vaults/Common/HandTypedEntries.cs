@@ -77,30 +77,4 @@ internal static class HandTypedEntries
                 line.Reverse(new VaultMovementContext(line.OccurredAt, user.UserId, user.FullName, reason))
             ),
         ];
-
-    /// <summary>Posts <paramref name="movements"/>, everything arriving before anything leaving.</summary>
-    /// <remarks>
-    /// <para><b>The order is what lets a correction through.</b> Taking back a ₺500 withdrawal and
-    /// recording the ₺5.000 one it should have been is ₺4.500 out of the drawer overall; posted
-    /// withdrawal-first, a drawer holding ₺4.600 would refuse the ₺5.000 before the ₺500 came back.
-    /// With every arrival applied first the balance only falls afterwards, so it never dips below where
-    /// it ends — and a refusal means the drawer really cannot cover the net.</para>
-    ///
-    /// <para>Stable, so the lines of one entry keep the order they were typed in.</para>
-    /// </remarks>
-    public static async Task<Result> PostAsync(
-        VaultPosting posting,
-        IEnumerable<VaultMovement> movements,
-        CancellationToken cancellationToken
-    )
-    {
-        foreach (var movement in movements.OrderByDescending(m => m.Quantity > 0m))
-        {
-            var posted = await posting.ApplyAsync(movement, cancellationToken);
-            if (posted.IsFailure)
-                return posted;
-        }
-
-        return Result.Success();
-    }
 }

@@ -48,13 +48,18 @@ interface ConfirmCustomOptions {
   acceptLabel?: string;
   acceptIcon?: string;
   acceptSeverity?: ButtonSeverity;
-  /**
-   * The button that closes the dialog doing nothing — "İptal" unless given. Give one whenever the
-   * action is itself a cancellation: "İptal" beside "İptal et" asks the jeweler which one cancels.
-   */
-  rejectLabel?: string;
   icon?: string;
   messageHeader?: string;
+  onSuccess?: () => void;
+}
+
+/** Options for {@link ConfirmDialogHelper.confirmCancel}: the words are the caller's, the look is not. */
+interface ConfirmCancelOptions {
+  header: string;
+  message: string;
+  successMessage: string;
+  /** The accept button, naming what is taken back — "Fişi iptal et". */
+  acceptLabel: string;
   onSuccess?: () => void;
 }
 
@@ -108,6 +113,28 @@ export class ConfirmDialogHelper {
   }
 
   /**
+   * Specialized confirmation for taking something back — a fiş, a hand-typed entry, a transfer, a
+   * scan (Red/Danger UI).
+   *
+   * The reject button says "Vazgeç", not "İptal": "İptal" beside "İptal et" asks the jeweler which
+   * one cancels.
+   */
+  confirmCancel(operation: () => Observable<unknown>, options: ConfirmCancelOptions): void {
+    this.showDialog({
+      header: options.header,
+      message: options.message,
+      successMessage: options.successMessage,
+      severity: 'error',
+      acceptLabel: options.acceptLabel,
+      acceptIcon: 'pi pi-times-circle',
+      acceptSeverity: 'danger',
+      rejectLabel: this.#t('confirm.keepIt'),
+      onSuccess: options.onSuccess,
+      operation,
+    });
+  }
+
+  /**
    * Generic confirmation for custom scenarios.
    *
    * Defaults are applied per field rather than by spreading `...options` over them: every optional
@@ -124,7 +151,7 @@ export class ConfirmDialogHelper {
       acceptLabel: options.acceptLabel ?? this.#t('common.confirm'),
       acceptIcon: options.acceptIcon ?? 'pi pi-check',
       acceptSeverity: options.acceptSeverity ?? 'primary',
-      rejectLabel: options.rejectLabel ?? this.#t('common.cancel'),
+      rejectLabel: this.#t('common.cancel'),
       icon: options.icon,
       messageHeader: options.messageHeader,
       onSuccess: options.onSuccess,

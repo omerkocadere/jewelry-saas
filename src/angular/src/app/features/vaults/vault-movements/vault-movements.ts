@@ -399,7 +399,7 @@ export class VaultMovements {
   protected cancel(entry: HandTypedEntry): void {
     const vaultId = this.id();
 
-    this.confirm.confirmAction(
+    this.confirm.confirmCancel(
       () =>
         this.api.cancelEntry(vaultId, entry.transactionId, {
           vaultId,
@@ -410,11 +410,7 @@ export class VaultMovements {
         header: this.t('vaultMovements.cancelEntry.title'),
         message: this.t('vaultMovements.cancelEntry.confirm', { number: entry.number }),
         successMessage: this.t('vaultMovements.cancelEntry.done', { number: entry.number }),
-        severity: 'error',
         acceptLabel: this.t('vaultMovements.cancelEntry.accept'),
-        acceptIcon: 'pi pi-times-circle',
-        acceptSeverity: 'danger',
-        rejectLabel: this.t('confirm.keepIt'),
         onSuccess: () => this.reloadAll(),
       },
     );

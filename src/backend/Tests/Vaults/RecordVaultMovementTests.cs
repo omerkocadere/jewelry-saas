@@ -7,12 +7,11 @@ using KuyumSmart.Application.Vaults.GetVaultTransactions;
 using KuyumSmart.Application.Vaults.RecordMovement;
 using KuyumSmart.Domain.Common;
 using KuyumSmart.Domain.Products;
-using KuyumSmart.Domain.Stores;
-using KuyumSmart.Domain.Tenants;
 using KuyumSmart.Domain.Valuables;
 using KuyumSmart.Domain.Vaults;
 using KuyumSmart.Tests.TestSupport;
 using Microsoft.EntityFrameworkCore;
+using static KuyumSmart.Tests.TestSupport.EmptyDrawer;
 
 namespace KuyumSmart.Tests.Vaults;
 
@@ -26,14 +25,12 @@ namespace KuyumSmart.Tests.Vaults;
 [Collection(SqlServerCollection.Name)]
 public class RecordVaultMovementTests(SqlServerFixture fixture)
 {
-    private const int Tenant = 1;
-
     private static readonly DateTimeOffset Morning = new(2026, 9, 17, 9, 0, 0, TimeSpan.Zero);
 
     [RequiresDockerFact]
     public async Task RecordingAMovement_ReturnsTheTransactionTheHistoryShows()
     {
-        var vaultId = await SeedAsync();
+        var vaultId = await SeedAsync(fixture);
 
         try
         {
@@ -74,14 +71,14 @@ public class RecordVaultMovementTests(SqlServerFixture fixture)
         }
         finally
         {
-            await ClearAsync();
+            await ClearAsync(fixture);
         }
     }
 
     [RequiresDockerFact]
     public async Task AnEntryOfSeveralValuables_IsOneTransactionWithALinePerValuable()
     {
-        var vaultId = await SeedAsync();
+        var vaultId = await SeedAsync(fixture);
 
         try
         {
@@ -122,14 +119,14 @@ public class RecordVaultMovementTests(SqlServerFixture fixture)
         }
         finally
         {
-            await ClearAsync();
+            await ClearAsync(fixture);
         }
     }
 
     [RequiresDockerFact]
     public async Task ALineTheDrawerCannotCover_RefusesTheWholeEntry()
     {
-        var vaultId = await SeedAsync();
+        var vaultId = await SeedAsync(fixture);
 
         try
         {
@@ -171,7 +168,7 @@ public class RecordVaultMovementTests(SqlServerFixture fixture)
         }
         finally
         {
-            await ClearAsync();
+            await ClearAsync(fixture);
         }
     }
 
@@ -181,7 +178,7 @@ public class RecordVaultMovementTests(SqlServerFixture fixture)
         // The money already at Garanti on the day the shop starts — no fiş, no transfer and no
         // collection brought it there, so it can only be typed in. In lira it lands; the same entry in
         // dollars is refused, since an account holds only its own money.
-        var vaultId = await SeedAsync();
+        var vaultId = await SeedAsync(fixture);
         int accountId;
 
         await using (var db = fixture.CreateContext())
@@ -230,12 +227,9 @@ public class RecordVaultMovementTests(SqlServerFixture fixture)
         }
         finally
         {
-            await ClearAsync();
+            await ClearAsync(fixture);
         }
     }
-
-    private static ValuableLineInput Cash(SettlementUnit currency, decimal quantity) =>
-        new(ValuableKind.Cash, currency, Purity: null, GoldCoinId: null, quantity);
 
     private static Task<Result<int>> RecordAsync(
         IApplicationDbContext db,
@@ -254,52 +248,4 @@ public class RecordVaultMovementTests(SqlServerFixture fixture)
             new RecordVaultMovementCommand(vaultId, type, lines, OccurredAt: null, Description: "Açılış"),
             CancellationToken.None
         );
-
-    private async Task<int> SeedAsync()
-    {
-        await ClearAsync();
-
-        await using var db = fixture.CreateContext();
-
-        await db.VaultBalances.ExecuteDeleteAsync();
-        await db.SaleDocuments.ExecuteDeleteAsync();
-        await db.Products.ExecuteDeleteAsync();
-        await db.Vaults.ExecuteDeleteAsync();
-        await db.Stores.ExecuteDeleteAsync();
-
-        if (!await db.Tenants.AnyAsync())
-        {
-            db.Tenants.Add(new Tenant { Name = "Goldman" });
-            await db.SaveChangesAsync();
-        }
-
-        var store = new Store { TenantId = Tenant, Name = "Avcılar" };
-        db.Stores.Add(store);
-        await db.SaveChangesAsync();
-
-        var kasa = Vault.OpenDrawer("Kasa", store.Id);
-        kasa.TenantId = Tenant;
-        db.Vaults.Add(kasa);
-        await db.SaveChangesAsync();
-
-        // Transaction ids well ahead of movement ids, so the two can never be mistaken for each other.
-        await db.Database.ExecuteSqlRawAsync(
-            """
-            DECLARE @reseed nvarchar(200) = N'DBCC CHECKIDENT (''VaultTransactions'', RESEED, '
-                + CAST(CAST(IDENT_CURRENT('VaultMovements') AS bigint) + 1000 AS nvarchar(20)) + N') WITH NO_INFOMSGS';
-            EXEC (@reseed);
-            """
-        );
-
-        return kasa.Id;
-    }
-
-    /// <summary>A drawer with history cannot be deleted — before the test and after it.</summary>
-    private async Task ClearAsync()
-    {
-        await using var db = fixture.CreateContext();
-
-        await db.VaultMovements.ExecuteDeleteAsync();
-        await db.VaultTransactions.ExecuteDeleteAsync();
-    }
 }

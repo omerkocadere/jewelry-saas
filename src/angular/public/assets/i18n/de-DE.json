@@ -263,7 +263,6 @@
   "assets.help.inGold.title": "Ihr Geld in Feingold",
   "assets.help.incomplete.body": "Fehlt bei einem grammbasierten Artikel Metall, Feingehalt, Gewicht oder Arbeitslohn, lässt sich sein Has nicht berechnen. Genau um diesen Betrag ist das Has oben zu niedrig; in der Zeile seines Feingehalts erscheint der Artikel weiterhin mit Stückzahl und Gramm. Artikel öffnen, Feld ausfüllen — dann zählt er von selbst mit.",
   "assets.help.incomplete.title": "Artikel ohne Feingehalt, Gewicht oder Arbeitslohn",
-  "assets.inGold": "In Feingold",
   "assets.incomplete": "Bei {{count}} Artikeln fehlt Feingehalt, Gewicht oder Arbeitslohn. Sie stecken nicht im Has oben; Stückzahl und Gramm schon.",
   "assets.emptyTitle": "Kein Bestand vorhanden",
   "assets.gold": "Mein Gold",

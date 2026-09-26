@@ -24,7 +24,8 @@ import { AppDialog } from '@shared/ui';
 import {
   holdingsOf,
   injectQuantityInput,
-  isSameValuable,
+  stockLess,
+  tallyOf,
   valuableRefOf,
   ValuableNamer,
   type ValuableRef,
@@ -277,11 +278,12 @@ export class VaultMovementDialog {
 function withoutEntry(held: ValuableStock, entry: HandTypedEntry | null): ValuableStock {
   if (entry === null) return held;
 
+  // What the entry added to the drawer — negative where it took out, so taking it back gives that back.
   const sign = TAKES_OUT.has(entry.movementType) ? -1 : 1;
+  const added = entry.lines.map(({ ref, quantity }) => ({ ref, quantity: sign * quantity }));
 
-  return {
-    quantityOf: (ref) =>
-      held.quantityOf(ref) -
-      sign * (entry.lines.find((line) => isSameValuable(line.ref, ref))?.quantity ?? 0),
-  };
+  return stockLess(
+    held,
+    tallyOf(added, (line) => line.ref),
+  );
 }

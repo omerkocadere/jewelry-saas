@@ -263,7 +263,6 @@
   "assets.help.inGold.title": "Your money in fine gold",
   "assets.help.incomplete.body": "When a gram-based product has no metal, no purity, no weight or no workmanship on file, nothing can say what it counts for in has. The has above is short by exactly that; the piece still appears in its hallmark's row with its count and its grams. Open the product, fill the field in, and it takes its place on its own.",
   "assets.help.incomplete.title": "Products missing a purity, a weight or a workmanship",
-  "assets.inGold": "In fine gold",
   "assets.incomplete": "{{count}} products are missing a purity, a weight or a workmanship. They are not in the has above; their pieces and grams still are.",
   "assets.emptyTitle": "Nothing on hand",
   "assets.gold": "Gold I hold",

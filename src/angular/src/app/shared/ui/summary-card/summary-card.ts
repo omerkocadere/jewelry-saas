@@ -137,7 +137,7 @@ export class SummaryCard {
    * **A tally never gets a verdict.** "12 new this week" reports growth, not good news, and it only
    * ever grows — so it keeps the up arrow and stays blue.
    */
-  private readonly delta = computed(() => {
+  protected readonly badge = computed(() => {
     const badge = this.data().badge;
     if (!badge) return null;
 
@@ -146,6 +146,7 @@ export class SummaryCard {
         icon: 'pi-arrow-up',
         text: formatNumber(badge.value, this.locale, VALUE_FORMATS.count),
         tone: 'flat' as DeltaTone,
+        label: badge.label,
       };
     }
 
@@ -156,6 +157,7 @@ export class SummaryCard {
       icon: DELTA_ICONS[sign],
       text: `${DELTA_SIGNS[sign]}${formatNumber(Math.abs(shown), this.locale, VALUE_FORMATS.count)}%`,
       tone: toneOf(shown),
+      label: badge.label,
     };
   });
 
@@ -164,13 +166,9 @@ export class SummaryCard {
    * the icon and the badge's figure, so the three cannot disagree.
    */
   protected readonly accent = computed<StatAccent>(
-    () => this.data().accent ?? TONE_ACCENT[this.delta()?.tone ?? 'flat'],
+    () => this.data().accent ?? TONE_ACCENT[this.badge()?.tone ?? 'flat'],
   );
 
   /** The badge's arrow and figure, in the tile's own colour; its caption stays in the page's. */
-  protected readonly badge = computed(() => {
-    const delta = this.delta();
-
-    return delta && { ...delta, textClass: STAT_ACCENT_CLASSES[this.accent()].text };
-  });
+  protected readonly badgeTextClass = computed(() => STAT_ACCENT_CLASSES[this.accent()].text);
 }

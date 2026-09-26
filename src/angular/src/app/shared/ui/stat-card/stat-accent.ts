@@ -1,28 +1,13 @@
 /**
- * The closed set of colours a {@link StatCard}/{@link StatIcon} can show — the app's own
- * `accent-*` and `category-*` tokens from `kuyum-preset.ts`, nothing else. No stat card computes,
- * mixes, or reads a raw palette colour; it only ever picks one of these thirteen names.
+ * The closed set of colours a {@link StatCard}/{@link StatIcon} can show — the app's own `accent-*`
+ * tokens from `kuyum-preset.ts`, and `neutral`. No stat card computes, mixes, or reads a raw palette
+ * colour; it only ever picks one of these six names.
  *
- * `accent-*` carries real meaning elsewhere in the app (error/warn/success/...) — use one of those
- * six only when a card actually represents that state (a subscription that's overdue, a count of
- * missing products). For a card that's just one tile in a grid of many with no severity to convey,
- * use a `category-*` name or `neutral` instead, the same rule `kuyum-preset.ts` documents for
- * `category` itself.
+ * **The colour is a verdict** (see `MetricTile`): a card is coloured by what its reading says — a
+ * subscription that's overdue, a count of missing products, a day that sold more — and `info` or
+ * `neutral` where it says nothing. Never a way to tell two tiles apart; the title does that.
  */
-export type StatAccent =
-  | 'primary'
-  | 'error'
-  | 'warn'
-  | 'info'
-  | 'success'
-  | 'help'
-  | 'teal'
-  | 'cyan'
-  | 'indigo'
-  | 'pink'
-  | 'fuchsia'
-  | 'lime'
-  | 'neutral';
+export type StatAccent = 'error' | 'warn' | 'info' | 'success' | 'help' | 'neutral';
 
 export interface StatAccentClasses {
   /** Tinted fill — the card body. Pale, near-opaque in light mode: a wash, not a shape. */
@@ -43,12 +28,6 @@ export interface StatAccentClasses {
  * would silently ship with no styles at all.
  */
 export const STAT_ACCENT_CLASSES: Record<StatAccent, StatAccentClasses> = {
-  primary: {
-    surface: 'bg-accent-primary-surface',
-    edge: 'border-accent-primary-surface-edge',
-    text: 'text-accent-primary',
-    badge: 'bg-accent-primary-surface-edge',
-  },
   error: {
     surface: 'bg-accent-error-surface',
     edge: 'border-accent-error-surface-edge',
@@ -78,42 +57,6 @@ export const STAT_ACCENT_CLASSES: Record<StatAccent, StatAccentClasses> = {
     edge: 'border-accent-help-surface-edge',
     text: 'text-accent-help',
     badge: 'bg-accent-help-surface-edge',
-  },
-  teal: {
-    surface: 'bg-category-teal-surface',
-    edge: 'border-category-teal-surface-edge',
-    text: 'text-category-teal',
-    badge: 'bg-category-teal-surface-edge',
-  },
-  cyan: {
-    surface: 'bg-category-cyan-surface',
-    edge: 'border-category-cyan-surface-edge',
-    text: 'text-category-cyan',
-    badge: 'bg-category-cyan-surface-edge',
-  },
-  indigo: {
-    surface: 'bg-category-indigo-surface',
-    edge: 'border-category-indigo-surface-edge',
-    text: 'text-category-indigo',
-    badge: 'bg-category-indigo-surface-edge',
-  },
-  pink: {
-    surface: 'bg-category-pink-surface',
-    edge: 'border-category-pink-surface-edge',
-    text: 'text-category-pink',
-    badge: 'bg-category-pink-surface-edge',
-  },
-  fuchsia: {
-    surface: 'bg-category-fuchsia-surface',
-    edge: 'border-category-fuchsia-surface-edge',
-    text: 'text-category-fuchsia',
-    badge: 'bg-category-fuchsia-surface-edge',
-  },
-  lime: {
-    surface: 'bg-category-lime-surface',
-    edge: 'border-category-lime-surface-edge',
-    text: 'text-category-lime',
-    badge: 'bg-category-lime-surface-edge',
   },
   neutral: {
     surface: 'bg-emphasis',

@@ -6,7 +6,7 @@ import { STAT_ACCENT_CLASSES, StatAccent } from './stat-accent';
  *
  * Exists because `summary-card` and `inventory-summary-card` opened with a byte-identical wrapper.
  *
- * Colour comes straight from `kuyum-preset.ts`'s `accent-*`/`category-*` tokens — nothing is
+ * Colour comes straight from `kuyum-preset.ts`'s `accent-*` tokens — nothing is
  * computed, mixed, or read off PrimeNG's raw palette here. `color` just picks one of the app's
  * existing named tokens, and `STAT_ACCENT_CLASSES` maps it to plain, static Tailwind classes.
  * Every colour this card can show was already designed and made scheme-aware once, in the preset.

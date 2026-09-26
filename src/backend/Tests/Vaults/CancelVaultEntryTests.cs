@@ -7,12 +7,11 @@ using KuyumSmart.Application.Vaults.Common;
 using KuyumSmart.Application.Vaults.GetVaultTransactions;
 using KuyumSmart.Application.Vaults.RecordMovement;
 using KuyumSmart.Domain.Common;
-using KuyumSmart.Domain.Stores;
-using KuyumSmart.Domain.Tenants;
 using KuyumSmart.Domain.Valuables;
 using KuyumSmart.Domain.Vaults;
 using KuyumSmart.Tests.TestSupport;
 using Microsoft.EntityFrameworkCore;
+using static KuyumSmart.Tests.TestSupport.EmptyDrawer;
 
 namespace KuyumSmart.Tests.Vaults;
 
@@ -30,8 +29,6 @@ namespace KuyumSmart.Tests.Vaults;
 [Collection(SqlServerCollection.Name)]
 public class CancelVaultEntryTests(SqlServerFixture fixture)
 {
-    private const int Tenant = 1;
-
     /// <summary>When the entry was typed — the day before it is noticed.</summary>
     private static readonly DateTimeOffset Yesterday = new(2026, 9, 25, 16, 0, 0, TimeSpan.Zero);
 
@@ -41,7 +38,7 @@ public class CancelVaultEntryTests(SqlServerFixture fixture)
     [RequiresDockerFact]
     public async Task Cancelling_ReversesEveryLine_AndTheHistoryShowsItCancelled()
     {
-        var vaultId = await SeedAsync();
+        var vaultId = await SeedAsync(fixture);
 
         try
         {
@@ -71,7 +68,7 @@ public class CancelVaultEntryTests(SqlServerFixture fixture)
         }
         finally
         {
-            await ClearAsync();
+            await ClearAsync(fixture);
         }
     }
 
@@ -81,7 +78,7 @@ public class CancelVaultEntryTests(SqlServerFixture fixture)
         // ₺5.000 typed yesterday that was never there. Dated today, the undo would leave yesterday's
         // drawer holding it and hand ₺5.000 back to today — the shop's ruling was that the mistake reads
         // as never having happened.
-        var vaultId = await SeedAsync();
+        var vaultId = await SeedAsync(fixture);
 
         try
         {
@@ -106,14 +103,14 @@ public class CancelVaultEntryTests(SqlServerFixture fixture)
         }
         finally
         {
-            await ClearAsync();
+            await ClearAsync(fixture);
         }
     }
 
     [RequiresDockerFact]
     public async Task AnEntryAlreadyTakenBack_IsNotTakenBackTwice()
     {
-        var vaultId = await SeedAsync();
+        var vaultId = await SeedAsync(fixture);
 
         try
         {
@@ -133,7 +130,7 @@ public class CancelVaultEntryTests(SqlServerFixture fixture)
         }
         finally
         {
-            await ClearAsync();
+            await ClearAsync(fixture);
         }
     }
 
@@ -142,7 +139,7 @@ public class CancelVaultEntryTests(SqlServerFixture fixture)
     {
         // ₺1.000 in, ₺800 out since. Taking the ₺1.000 back would leave the drawer at −₺800 — money that
         // is not there. Refused, and nothing written.
-        var vaultId = await SeedAsync();
+        var vaultId = await SeedAsync(fixture);
 
         try
         {
@@ -169,7 +166,7 @@ public class CancelVaultEntryTests(SqlServerFixture fixture)
         }
         finally
         {
-            await ClearAsync();
+            await ClearAsync(fixture);
         }
     }
 
@@ -178,7 +175,7 @@ public class CancelVaultEntryTests(SqlServerFixture fixture)
     {
         // A transfer's movements undone alone would leave the transfer itself delivered; it is cancelled
         // on its own screen, which undoes both.
-        var vaultId = await SeedAsync();
+        var vaultId = await SeedAsync(fixture);
 
         try
         {
@@ -198,7 +195,7 @@ public class CancelVaultEntryTests(SqlServerFixture fixture)
         }
         finally
         {
-            await ClearAsync();
+            await ClearAsync(fixture);
         }
     }
 
@@ -208,7 +205,7 @@ public class CancelVaultEntryTests(SqlServerFixture fixture)
         // ₺4.600 opened; ₺500 withdrawn where ₺4.600 was meant. The correction takes the ₺500 back and
         // withdraws ₺4.600: ₺4.100 + ₺500 − ₺4.600 = 0. Withdrawing first would have been refused at
         // −₺500 on the way — arrivals go first, so only a correction the drawer truly cannot cover is.
-        var vaultId = await SeedAsync();
+        var vaultId = await SeedAsync(fixture);
 
         try
         {
@@ -239,14 +236,14 @@ public class CancelVaultEntryTests(SqlServerFixture fixture)
         }
         finally
         {
-            await ClearAsync();
+            await ClearAsync(fixture);
         }
     }
 
     [RequiresDockerFact]
     public async Task ACorrectionOfAnEntryThatCannotBeTakenBack_WritesNothing()
     {
-        var vaultId = await SeedAsync();
+        var vaultId = await SeedAsync(fixture);
 
         try
         {
@@ -274,14 +271,11 @@ public class CancelVaultEntryTests(SqlServerFixture fixture)
         }
         finally
         {
-            await ClearAsync();
+            await ClearAsync(fixture);
         }
     }
 
     // ── Helpers ───────────────────────────────────────────────────────────────
-
-    private static ValuableLineInput Cash(SettlementUnit currency, decimal quantity) =>
-        new(ValuableKind.Cash, currency, Purity: null, GoldCoinId: null, quantity);
 
     private async Task<int> RecordAsync(
         ICurrentUser user,
@@ -340,43 +334,4 @@ public class CancelVaultEntryTests(SqlServerFixture fixture)
                 CancellationToken.None
             )
         ).Value;
-
-    private async Task<int> SeedAsync()
-    {
-        await ClearAsync();
-
-        await using var db = fixture.CreateContext();
-
-        await db.VaultBalances.ExecuteDeleteAsync();
-        await db.SaleDocuments.ExecuteDeleteAsync();
-        await db.Products.ExecuteDeleteAsync();
-        await db.Vaults.ExecuteDeleteAsync();
-        await db.Stores.ExecuteDeleteAsync();
-
-        if (!await db.Tenants.AnyAsync())
-        {
-            db.Tenants.Add(new Tenant { Name = "Goldman" });
-            await db.SaveChangesAsync();
-        }
-
-        var store = new Store { TenantId = Tenant, Name = "Avcılar" };
-        db.Stores.Add(store);
-        await db.SaveChangesAsync();
-
-        var kasa = Vault.OpenDrawer("Kasa", store.Id);
-        kasa.TenantId = Tenant;
-        db.Vaults.Add(kasa);
-        await db.SaveChangesAsync();
-
-        return kasa.Id;
-    }
-
-    /// <summary>A drawer with history cannot be deleted — before the test and after it.</summary>
-    private async Task ClearAsync()
-    {
-        await using var db = fixture.CreateContext();
-
-        await db.VaultMovements.ExecuteDeleteAsync();
-        await db.VaultTransactions.ExecuteDeleteAsync();
-    }
 }

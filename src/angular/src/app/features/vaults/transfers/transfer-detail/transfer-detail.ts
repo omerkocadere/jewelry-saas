@@ -141,14 +141,13 @@ export class TransferDetail {
   }
 
   protected cancel(): void {
-    this.confirm.confirmAction(
+    this.confirm.confirmCancel(
       () => this.api.cancelTransfer(this.id(), { transferId: this.id(), note: null }),
       {
         header: this.t('vaultTransfer.cancel'),
         message: this.t('vaultTransfer.confirmCancel'),
         successMessage: this.t('vaultTransfer.cancelled'),
         acceptLabel: this.t('vaultTransfer.cancel'),
-        acceptSeverity: 'danger',
         onSuccess: () => this.resource.reload(),
       },
     );

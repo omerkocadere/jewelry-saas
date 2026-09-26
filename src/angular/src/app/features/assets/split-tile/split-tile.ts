@@ -29,8 +29,8 @@ const SPLIT_METER_TOKENS = { meters: { size: '0.5rem' } };
  * account reads its money as one figure. A total of nought draws none either.</p>
  *
  * <p><b>Withheld is stated, never zeroed.</b> A metal total that spends the shelf's işçilik is
- * <code>null</code> for a reader who may not see what the shop paid, and the tile says so in the line
- * given as {@link withheld} rather than printing 0.</p>
+ * <code>null</code> for a reader who may not see what the shop paid, and the tile says so rather than
+ * printing 0.</p>
  *
  * <p>What only one tile needs — the rate a money figure was divided by, a warning that a line could not
  * be valued — is projected under the split.</p>
@@ -55,9 +55,6 @@ export class SplitTile {
   readonly approximate = input(false, { transform: booleanAttribute });
 
   readonly parts = input.required<readonly SplitPart[]>();
-
-  /** What the tile says in place of a withheld total. */
-  readonly withheld = input('');
 
   protected readonly unitKey = computed(() => fineUnitKey(this.unit()));
 

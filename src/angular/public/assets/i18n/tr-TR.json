@@ -263,7 +263,6 @@
   "assets.help.inGold.title": "Paranın has karşılığı",
   "assets.help.incomplete.body": "Gram bazlı bir üründe metal, ayar, gram ya da işçilik alanı boş kalmışsa o ürünün has karşılığı hesaplanamaz. Yukarıdaki has o kadar eksik demektir; ürün yine kendi ayar satırında adediyle ve gramıyla görünür. Ürünü açıp eksik alanı doldurunca kendiliğinden yerine oturur.",
   "assets.help.incomplete.title": "Ayarı, gramı ya da işçiliği eksik ürünler",
-  "assets.inGold": "Has karşılığı",
   "assets.incomplete": "{{count}} üründe ayar, gram ya da işçilik eksik. Bu ürünler yukarıdaki has'a girmiyor; adetleri ve gramları satırında duruyor.",
   "assets.emptyTitle": "Elinde bir şey görünmüyor",
   "assets.gold": "Elimdeki altın",

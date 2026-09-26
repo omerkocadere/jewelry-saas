@@ -271,13 +271,10 @@ export class QrScan implements OnInit {
   }
 
   protected onCancel(): void {
-    this.confirm.confirmAction(() => this.api.cancelQrScan(this.scanId()), {
+    this.confirm.confirmCancel(() => this.api.cancelQrScan(this.scanId()), {
       header: this.t('inventory.scan.qr.confirmCancelTitle'),
       message: this.t('inventory.scan.qr.confirmCancelBody'),
-      severity: 'error',
       acceptLabel: this.t('inventory.scan.qr.cancelButton'),
-      acceptIcon: 'pi pi-times',
-      acceptSeverity: 'danger',
       successMessage: this.t('inventory.scan.qr.cancelSuccess'),
       // SSE status-changed event handles navigation for all connected clients.
     });
