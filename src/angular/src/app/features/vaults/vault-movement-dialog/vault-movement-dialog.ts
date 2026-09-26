@@ -8,9 +8,9 @@ import {
   model,
   output,
   signal,
+  untracked,
 } from '@angular/core';
-import { form, max, maxLength, min, validate } from '@angular/forms/signals';
-import { MAX_MONEY_AMOUNT } from '@core/constants';
+import { form, maxLength, min, validate } from '@angular/forms/signals';
 import type {
   RecordVaultMovementCommand,
   VaultMovementType,
@@ -24,12 +24,9 @@ import { AppDialog } from '@shared/ui';
 import {
   holdingsOf,
   injectQuantityInput,
-  stockLess,
-  tallyOf,
   valuableRefOf,
   ValuableNamer,
   type ValuableRef,
-  type ValuableStock,
 } from '@shared/valuables/valuable';
 import { DatePicker } from 'primeng/datepicker';
 import { FloatLabel } from 'primeng/floatlabel';
@@ -40,6 +37,7 @@ import { Textarea } from 'primeng/textarea';
 import { ValuableEntryPanel } from '../valuable-entry/valuable-entry';
 import { lineOf, type ValuableLine } from '../valuable-lines/valuable-lines';
 import type { HandTypedEntry } from '../vault-movements/transaction-rows';
+import { correctionShortfall, TAKES_OUT, withoutEntry } from './correction';
 
 /**
  * What a person may record against a drawer by hand. Everything else — a fiş line, a transfer, a
@@ -52,9 +50,6 @@ const RECORDABLE_TYPES: VaultMovementType[] = [
   'Withdrawal',
   'Expense',
 ];
-
-/** The types that take out of the drawer — the only ones whose lines are capped by what it holds. */
-const TAKES_OUT: ReadonlySet<VaultMovementType> = new Set(['Withdrawal', 'Expense']);
 
 /**
  * Record a movement against a drawer: what it started with, something put in, something taken out,
@@ -85,6 +80,9 @@ const TAKES_OUT: ReadonlySet<VaultMovementType> = new Set(['Withdrawal', 'Expens
  * from what was typed — type, valuables, date, note — and saving records the right entry and takes the
  * wrong one back in one request (`replaces`). The ledger is never edited: the wrong entry stays in the
  * history, marked cancelled, and the right one is an entry of its own.</p>
+ *
+ * <p>No upper bound on an amount: the server takes any quantity above nought, and a bank account's
+ * opening balance is routinely more than the ₺9.999.999,99 a product price is capped at.</p>
  */
 @Component({
   selector: 'app-vault-movement-dialog',
@@ -126,8 +124,14 @@ export class VaultMovementDialog {
       movementType: entry?.movementType ?? ('Deposit' as VaultMovementType),
       occurredAt: entry ? new Date(entry.occurredAt) : new Date(),
       description: entry?.description ?? '',
-      // A bank account's entry is one line of its own money, so its amount is that line's.
-      amount: entry?.lines[0]?.quantity ?? (null as number | null),
+      // A bank account's entry is one line of its own money, so its amount is that line's. A drawer's
+      // entry fills the palette instead, and seeding the amount box a drawer never shows left rules
+      // running on a value nobody could see or fix. Read untracked: which box the entry fills is
+      // settled by the vault it opens on, and a reload of that vault must not reset what was typed.
+      amount:
+        entry && untracked(this.account) !== null
+          ? (entry.lines[0]?.quantity ?? null)
+          : (null as number | null),
     }),
   });
 
@@ -183,17 +187,22 @@ export class VaultMovementDialog {
   private readonly takesOut = computed(() => TAKES_OUT.has(this.draft().movementType));
 
   /**
+   * The drawer as it will stand once the wrong entry is taken back — the server posts that undo in
+   * the same save, arrivals first — or as it stands, for an ordinary entry.
+   */
+  private readonly settled = computed(() =>
+    withoutEntry(holdingsOf(this.vault()), this.corrects()),
+  );
+
+  /**
    * What the drawer can give, while this movement takes out of it. A withdrawal of a çeyrek the
    * drawer does not hold is greyed before it is tapped rather than refused after "kaydet"; what is
    * put in is never capped by what is already there.
    *
-   * <p>A correction is measured against the drawer as it will stand once the wrong entry is taken
-   * back — the server posts that undo in the same save, arrivals first. A ₺500 withdrawal being
-   * corrected to ₺4.600 may take the ₺500 it took back out again.</p>
+   * <p>A correction is measured against {@link settled}: a ₺500 withdrawal being corrected to ₺4.600
+   * may take the ₺500 it took back out again.</p>
    */
-  protected readonly stock = computed(() =>
-    this.takesOut() ? withoutEntry(holdingsOf(this.vault()), this.corrects()) : null,
-  );
+  protected readonly stock = computed(() => (this.takesOut() ? this.settled() : null));
 
   /** A figure typed in the entry's box and not yet added — see `ValuableEntryPanel.holdingChange`. */
   protected readonly holding = signal(false);
@@ -211,14 +220,37 @@ export class VaultMovementDialog {
   /** Nothing to record until a line exists, and nothing while a typed figure waits to be added. */
   protected readonly canSubmit = computed(() => this.sent().length > 0 && !this.holding());
 
+  /**
+   * A valuable of the wrong entry the drawer could not cover once the correction is saved — see
+   * {@link correctionShortfall}, which says why the cap on {@link stock} cannot catch it.
+   */
+  private readonly shortfall = computed(() => {
+    const entry = this.corrects();
+
+    return entry === null
+      ? null
+      : correctionShortfall(this.settled(), entry, this.sent(), this.takesOut());
+  });
+
   protected readonly movementForm = form(
     this.draft,
     (path) => {
       maxLength(path.description, 500);
 
-      // A bank account's amount. Null — a drawer's entry, or a box not yet filled — passes all three.
+      // A correction the drawer cannot cover, said before "kaydet" rather than refused after it.
+      validate(path, () => {
+        const short = this.shortfall();
+
+        return short === null
+          ? undefined
+          : {
+              kind: 'correctionExceedsVaultStock',
+              missing: `${this.namer.label(short.ref)} ${this.namer.quantity(short.ref, short.missing)}`,
+            };
+      });
+
+      // A bank account's amount. Null — a drawer's entry, or a box not yet filled — passes both.
       min(path.amount, 0.01);
-      max(path.amount, MAX_MONEY_AMOUNT);
       validate(path.amount, ({ value }) => {
         const account = this.account();
         const amount = value();
@@ -268,22 +300,5 @@ export class VaultMovementDialog {
         },
       },
     },
-  );
-}
-
-/**
- * The drawer as it will stand once `entry` is taken back: what it put in is no longer there to give,
- * and what it took out is.
- */
-function withoutEntry(held: ValuableStock, entry: HandTypedEntry | null): ValuableStock {
-  if (entry === null) return held;
-
-  // What the entry added to the drawer — negative where it took out, so taking it back gives that back.
-  const sign = TAKES_OUT.has(entry.movementType) ? -1 : 1;
-  const added = entry.lines.map(({ ref, quantity }) => ({ ref, quantity: sign * quantity }));
-
-  return stockLess(
-    held,
-    tallyOf(added, (line) => line.ref),
   );
 }

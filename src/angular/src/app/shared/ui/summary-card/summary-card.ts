@@ -43,13 +43,23 @@ const DELTA_SIGNS: Record<number, string> = { [-1]: '-', 0: '', 1: '+' };
  */
 const FLAT_BAND_PERCENT = 5;
 
-type DeltaTone = 'up' | 'down' | 'flat';
+export type DeltaTone = 'up' | 'down' | 'flat';
 
-/** Which way a rounded percentage moved, or `flat` while it is inside the dead band. */
-function toneOf(shown: number): DeltaTone {
+/**
+ * Which way a rounded percentage moved, or `flat` while it is inside the dead band — or while a
+ * period still running has only fallen short so far.
+ *
+ * **A running period can prove it beat a normal one, never that it missed.** Sales only accumulate,
+ * so a day already past a normal day's sales is a good day whatever the afternoon brings; a day at 30%
+ * of a normal one at eleven in the morning is simply eleven in the morning. Painted red, "Satılan
+ * (Bugün)" was red most of every trading day and the week tile on its first day — the jeweler learns
+ * the hour and learns to read past red. The arrow and the figure still say where it stands.
+ */
+export function toneOf(shown: number, running: boolean): DeltaTone {
   if (Math.abs(shown) <= FLAT_BAND_PERCENT) return 'flat';
+  if (shown > 0) return 'up';
 
-  return shown > 0 ? 'up' : 'down';
+  return running ? 'flat' : 'down';
 }
 
 /** Blue is the reading with no verdict — a tile that did not move, or has nothing to move against. */
@@ -78,6 +88,11 @@ export interface SummaryCardData {
      * week"), which is always an increase and always points up.
      */
     kind?: 'count' | 'delta';
+    /**
+     * The figure belongs to a period that has not ended — today, this week — measured against a whole
+     * normal one. Only a rise earns it a colour; see `toneOf`.
+     */
+    running?: boolean;
   };
   icon: string;
   /**
@@ -97,8 +112,12 @@ export interface SummaryCardData {
  * partial to spread — the spread form (`Pick<SummaryCardData, 'badge'> | object`) checked nothing on
  * its empty branch, so a misspelled key compiled into a card silently missing its badge.
  */
-export function deltaBadge(change: number | null, label: string): SummaryCardData['badge'] {
-  return change === null ? undefined : { value: change, label, kind: 'delta' };
+export function deltaBadge(
+  change: number | null,
+  label: string,
+  { running = false }: { running?: boolean } = {},
+): SummaryCardData['badge'] {
+  return change === null ? undefined : { value: change, label, kind: 'delta', running };
 }
 
 /** The dashboard metric tile: a number with its icon, over {@link MetricTile}'s plain shell. */
@@ -156,7 +175,7 @@ export class SummaryCard {
     return {
       icon: DELTA_ICONS[sign],
       text: `${DELTA_SIGNS[sign]}${formatNumber(Math.abs(shown), this.locale, VALUE_FORMATS.count)}%`,
-      tone: toneOf(shown),
+      tone: toneOf(shown, badge.running ?? false),
       label: badge.label,
     };
   });

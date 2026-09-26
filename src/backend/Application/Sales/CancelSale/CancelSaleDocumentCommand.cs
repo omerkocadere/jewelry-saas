@@ -120,20 +120,14 @@ internal sealed class CancelSaleDocumentCommandHandler(
         var vaultIds = originals.Select(m => m.VaultId).Distinct().ToList();
         await vaultPosting.LoadBalancesAsync(vaultIds, ct);
 
-        foreach (var original in originals)
-        {
-            // The same quantity the other way, and nothing else: the fiş's profit goes with the
-            // cancelled document, so the drawer has only its metal to give back.
-            var posted = await vaultPosting.ApplyAsync(original.Reverse(movementContext), ct);
-
-            // The drawer has already spent what the fiş put into it. Cancelling would drive the
-            // balance negative, which is metal that is not there — the shop has to settle it as its
-            // own movement instead.
-            if (posted.IsFailure)
-                return posted;
-        }
-
-        return Result.Success();
+        // The same quantity the other way, and nothing else: the fiş's profit goes with the cancelled
+        // document, so the drawer has only its metal to give back. Arrivals first, so a fiş that both
+        // took a çeyrek in and gave one out is judged on its net — see VaultPosting.ApplyAllAsync.
+        //
+        // A refusal means the drawer has already spent what the fiş put into it. Cancelling would drive
+        // the balance negative, which is metal that is not there — the shop has to settle it as its own
+        // movement instead.
+        return await vaultPosting.ApplyAllAsync(originals.Select(original => original.Reverse(movementContext)), ct);
     }
 
     private async Task ReverseLedgerEntriesAsync(

@@ -86,6 +86,7 @@ internal sealed class RecordVaultMovementCommandHandler(
         // The wrong entry's undo, when this one corrects it — found before anything is opened, so a
         // correction of an entry that cannot be taken back writes nothing at all.
         List<VaultMovement> movements = [];
+        var now = timeProvider.GetUtcNow();
 
         if (request.Replaces is { } replaced)
         {
@@ -93,10 +94,19 @@ internal sealed class RecordVaultMovementCommandHandler(
             if (wrong.IsFailure)
                 return Result.Failure<int>(wrong.Error);
 
-            movements.AddRange(HandTypedEntries.Reversals(wrong.Value, currentUser, reason: null));
+            movements.AddRange(
+                await HandTypedEntries.ReversalsAsync(
+                    context,
+                    wrong.Value,
+                    currentUser,
+                    reason: null,
+                    now,
+                    cancellationToken
+                )
+            );
         }
 
-        var occurredAt = request.OccurredAt ?? timeProvider.GetUtcNow();
+        var occurredAt = request.OccurredAt ?? now;
 
         // Typed in by hand, so a transaction of its own — nothing else will ever belong to it.
         var transaction = await vaultPosting.EnsureTransactionAsync(
@@ -139,8 +149,9 @@ internal sealed class RecordVaultMovementCommandHandler(
         }
         catch (DbUpdateConcurrencyException)
         {
-            // Two sellers moved this drawer at once and this one lost the race. Retry, do not merge —
-            // the quantity this handler read is stale, and merging would invent metal.
+            // Two sellers moved this drawer at once — or took back the entry this one corrects — and this
+            // one lost the race. Retry, do not merge: the quantity this handler read is stale, and
+            // merging would invent metal.
             return Result.Failure<int>(VaultErrors.BalanceChanged);
         }
 

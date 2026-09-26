@@ -181,7 +181,8 @@ export class PulseStrip {
         value,
         valueKind: valueKindOf(metric),
         icon,
-        badge: deltaBadge(change, vsAverage),
+        // Always the current period, so never finished: a shortfall is not a result yet.
+        badge: deltaBadge(change, vsAverage, { running: true }),
       };
     };
 

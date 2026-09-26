@@ -16,6 +16,7 @@ export interface VaultSummaryDto {
   /** @nullable */
   code: string | null;
   kind: VaultKind;
+  currency: null | SettlementUnit;
   /** @nullable */
   storeId: number | null;
   /** @nullable */
@@ -28,5 +29,4 @@ export interface VaultSummaryDto {
   totalPureSilver: number;
   isTotalPureSilverComplete: boolean;
   rates: PureGoldRateQuoteDto[];
-  currency: null | SettlementUnit;
 }

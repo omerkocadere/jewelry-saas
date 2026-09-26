@@ -58,11 +58,12 @@ internal static class EmptyDrawer
         return kasa.Id;
     }
 
-    /// <summary>A drawer with history cannot be deleted — before the test and after it.</summary>
+    /// <summary>A drawer with history — or a count — cannot be deleted: before the test and after it.</summary>
     public static async Task ClearAsync(SqlServerFixture fixture)
     {
         await using var db = fixture.CreateContext();
 
+        await db.VaultCounts.ExecuteDeleteAsync();
         await db.VaultMovements.ExecuteDeleteAsync();
         await db.VaultTransactions.ExecuteDeleteAsync();
     }

@@ -103,11 +103,13 @@ export class Assets {
   protected readonly isError = computed(() => this.resource.status() === 'error');
 
   /**
-   * Nothing in the drawers and nothing on the shelves.
+   * Nothing in the drawers, nothing at the bank and nothing on the shelves.
    *
    * <p>Gated on the value rather than on a count, so the screen never paints itself in full and then
    * swaps to a refusal — empty, failed and still loading are three states, never two. Fixed-cost stock
-   * counts: a shop selling only watches is not a shop holding nothing.</p>
+   * counts: a shop selling only watches is not a shop holding nothing. So does money at the bank: a new
+   * shop's first step is typing its account's opening balance, and the screen then hid the very card
+   * and tile that balance belongs on.</p>
    */
   protected readonly isEmpty = computed(() => {
     const assets = this.assets();
@@ -115,7 +117,12 @@ export class Assets {
 
     const shelf = assets.shelf;
 
-    return vaultIsEmpty(assets.vault) && shelf.rows.length === 0 && shelf.fixed.productCount === 0;
+    return (
+      vaultIsEmpty(assets.vault) &&
+      assets.bank.every((account) => account.amount === 0) &&
+      shelf.rows.length === 0 &&
+      shelf.fixed.productCount === 0
+    );
   });
 
   protected reload(): void {

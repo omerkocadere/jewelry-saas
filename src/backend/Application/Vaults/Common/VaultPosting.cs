@@ -168,6 +168,15 @@ internal sealed class VaultPosting(IApplicationDbContext context)
         if (!balance.TryApply(movement))
             return Result.Failure(VaultErrors.InsufficientQuantity);
 
+        // Written even when the batch brings it back to where it started, so every posting collides with
+        // every other on the rows it touched. Two "Düzelt"s of one ₺500 entry — the same ₺500 back out
+        // and in, only the date fixed — net to nought on the lira row; left unwritten, no row version
+        // would tell them apart and both would take the entry back. EF happened to mark the row anyway,
+        // because the next line's Local lookup runs change detection — an accident nothing should rest on.
+        var tracked = context.Entry(balance);
+        if (tracked.State is EntityState.Unchanged)
+            tracked.Property(b => b.Quantity).IsModified = true;
+
         context.VaultMovements.Add(movement);
         return Result.Success();
     }

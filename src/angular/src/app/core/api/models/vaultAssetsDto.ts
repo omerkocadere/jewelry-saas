@@ -16,4 +16,5 @@ export interface VaultAssetsDto {
   cash: CashBalanceDto[];
   rows: VaultAssetRowDto[];
   inTransit: VaultAssetRowDto[];
+  inTransitCash: CashBalanceDto[];
 }

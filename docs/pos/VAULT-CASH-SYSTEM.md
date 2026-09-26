@@ -185,13 +185,18 @@ and takes the wrong one back in the same save (`RecordVaultMovementCommand.Repla
 `HandTypedEntries`. Only a hand-typed entry: anything with a document behind it is undone where it was
 made, or the document would outlive its movements. **Its reversal lines carry the entry's own date**,
 unlike a cancelled fiş's or a returned transfer's, which are dated at the undo: a sale that was
-cancelled happened, a typo did not. A correction posts every arrival before any departure, so it is
-judged on its net rather than refused halfway.
+cancelled happened, a typo did not. **Unless a count has closed after the entry's date** — then it is
+dated at the undo, after the count: a closed count is a closed period, and an undo slipped in before it
+would leave the count's recorded difference reconciling with nothing. Every posting of several lines —
+a correction, a fiş's cancellation — goes through `VaultPosting.ApplyAllAsync`, arrivals before
+departures, so it is judged on its net rather than refused halfway.
 `ActorFullName` is snapshotted, never joined: the history has to keep reading after the seller leaves
 and their user row is soft-deleted.
 
 A `DbUpdateConcurrencyException` becomes 409 `Vault.Conflict.BalanceChanged`: **retry, do not merge** —
-the quantity the caller read is stale, and merging would invent metal.
+the quantity the caller read is stale, and merging would invent metal. `VaultPosting.ApplyAsync` marks
+every balance row it touches as written, even one a batch brings back to where it started — it is what
+makes two net-nought "Düzelt"s of one entry collide. It is not a no-op to optimise away.
 
 ---
 
@@ -280,7 +285,9 @@ in two drawers used to print as two "Çeyrek" rows. The drawers' cash is on the 
 "Nakit" heading, each currency with its has at today's rate, and outside the card's has total, which
 is metal. The money's has (`MoneyInGoldDto`, split drawers / bank) has a summary tile of its own and
 is **never** added to the metal figure headed "elimdeki altın" — which is what keeps grams on that
-heading that a drawer can actually be opened to find.
+heading that a drawer can actually be opened to find. Cash in a pending transfer is the shop's too: on
+lines of its own (`VaultAssetsDto.InTransitCash`), and counted in `MoneyInGoldDto.VaultFineGoldGrams` as
+metal in flight is in the gold figure.
 
 Which makes the shelf half a cost, so unlike the Kasa screen that endpoint is **not** open to every role:
 it goes through `ProductConfidentiality`, and a caller without `CanSeeProductCost` reads the drawers whole

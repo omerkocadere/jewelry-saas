@@ -33,15 +33,21 @@
         </ul>
       }
 
-      <!-- Metal that left one drawer and has not been accepted into the next. Absent entirely on the
-           ordinary day, which is most of them. -->
-      @if (rows.inTransit.length > 0) {
+      <!-- What left one drawer and has not been accepted into the next — metal and money alike. Absent
+           entirely on the ordinary day, which is most of them. -->
+      @if (rows.inTransit.length > 0 || vault().inTransitCash.length > 0) {
         <div class="border-surface flex flex-col gap-4 border-t pt-4">
           <h3 class="text-muted-color text-sm font-medium">{{ t('assets.inTransit') }}</h3>
 
           <ul class="flex flex-col gap-4">
             @for (holding of rows.inTransit; track holding.key) {
               <li><app-holding-row [holding]="holding" /></li>
+            }
+            @for (row of vault().inTransitCash; track row.currency) {
+              <ng-container
+                [ngTemplateOutlet]="cashLine"
+                [ngTemplateOutletContext]="{ $implicit: row, icon: 'pi-arrows-h text-muted-color' }"
+              />
             }
           </ul>
         </div>
@@ -61,18 +67,13 @@
 
           <ul class="flex flex-col gap-4">
             @for (row of vault().cash; track row.currency) {
-              <li class="flex items-start gap-3">
-                <i class="pi pi-money-bill text-tender-cash mt-1 shrink-0" aria-hidden="true"></i>
-                <p class="min-w-0 flex-1 truncate text-sm font-medium">
-                  {{ t('settlementUnit.' + row.currency) }}
-                </p>
-                <span class="flex shrink-0 flex-col items-end">
-                  <span class="text-sm font-semibold tabular-nums">
-                    {{ row.amount | settlement: row.currency }}
-                  </span>
-                  <app-in-gold [fine]="row.fineGoldGrams" />
-                </span>
-              </li>
+              <ng-container
+                [ngTemplateOutlet]="cashLine"
+                [ngTemplateOutletContext]="{
+                  $implicit: row,
+                  icon: 'pi-money-bill text-tender-cash',
+                }"
+              />
             }
           </ul>
         </div>
@@ -80,3 +81,20 @@
     }
   </div>
 </p-card>
+
+<!-- One currency of money: its name, its amount, and its has at today's rate — in a drawer, or in an
+     envelope between two of them, which only its icon tells apart. -->
+<ng-template #cashLine let-row let-icon="icon">
+  <li class="flex items-start gap-3">
+    <i class="pi mt-1 shrink-0" [class]="icon" aria-hidden="true"></i>
+    <p class="min-w-0 flex-1 truncate text-sm font-medium">
+      {{ t('settlementUnit.' + row.currency) }}
+    </p>
+    <span class="flex shrink-0 flex-col items-end">
+      <span class="text-sm font-semibold tabular-nums">
+        {{ row.amount | settlement: row.currency }}
+      </span>
+      <app-in-gold [fine]="row.fineGoldGrams" />
+    </span>
+  </li>
+</ng-template>

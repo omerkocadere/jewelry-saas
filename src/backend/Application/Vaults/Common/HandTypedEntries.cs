@@ -19,6 +19,15 @@ namespace KuyumSmart.Application.Vaults.Common;
 /// — yesterday's expenses without the ₺5.000, and no ₺5.000 coming back today. Who took it back and when
 /// stays on the reversal line's actor and audit stamps. This was the shop's ruling (2026-09-26).</para>
 ///
+/// <para><b>Unless a count has closed over it — then at the undo.</b> A closed <see cref="VaultCount"/>
+/// recorded how far the drawer was from its book at that moment, and the typo was in that book: the
+/// difference it found is the mistake, already on record, and possibly already put right by hand as the
+/// count asks. An undo slipped in before the count would rewrite the book the count was measured against,
+/// so the recorded difference no longer reconciles with anything — and a correction booked from it would
+/// be applied twice. So once a count has closed after the entry's date, the undo is dated when it is
+/// done and lands after the count, like a fiş's. The accounting rule for a closed period: a reversal may
+/// take the original's date only while that period is still open.</para>
+///
 /// <para>One copy for both callers — a plain cancel, and an entry recorded in place of the wrong one —
 /// so "which transactions may be taken back" has one answer.</para>
 /// </remarks>
@@ -64,17 +73,38 @@ internal static class HandTypedEntries
     public static bool IsCancelled(IEnumerable<VaultMovement> lines) =>
         lines.Any(m => m.MovementType == VaultMovementType.Reversal);
 
-    /// <summary>The opposite of every line of <paramref name="entry"/>, built but not yet posted.</summary>
+    /// <summary>
+    /// The opposite of every line of <paramref name="entry"/>, built but not yet posted, and dated as the
+    /// class remarks say.
+    /// </summary>
     /// <param name="reason">Why it was taken back, shown on the reversal lines; <c>null</c> for none.</param>
+    /// <param name="now">When the undo is done — its date once a count has closed over the entry.</param>
     /// <remarks>
     /// Materialised before anything is posted: each reversal joins the entry's own
     /// <see cref="VaultTransaction.Movements"/> as it is added, and enumerating that collection while it
     /// grows would reverse the reversals.
     /// </remarks>
-    public static List<VaultMovement> Reversals(VaultTransaction entry, ICurrentUser user, string? reason) =>
+    public static async Task<List<VaultMovement>> ReversalsAsync(
+        IApplicationDbContext context,
+        VaultTransaction entry,
+        ICurrentUser user,
+        string? reason,
+        DateTimeOffset now,
+        CancellationToken cancellationToken
+    )
+    {
+        var counted = await context.VaultCounts.AnyAsync(
+            c => c.VaultId == entry.VaultId && c.Status == VaultCountStatus.Closed && c.ClosedAt > entry.OccurredAt,
+            cancellationToken
+        );
+
+        return
         [
             .. entry.Movements.Select(line =>
-                line.Reverse(new VaultMovementContext(line.OccurredAt, user.UserId, user.FullName, reason))
+                line.Reverse(
+                    new VaultMovementContext(counted ? now : line.OccurredAt, user.UserId, user.FullName, reason)
+                )
             ),
         ];
+    }
 }

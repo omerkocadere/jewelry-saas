@@ -318,6 +318,26 @@ public class AssetFoldTests
     }
 
     [Fact]
+    public void MoneyWalkingBetweenTwoCounters_IsOnTheMoneyCard_OnLinesOfItsOwn()
+    {
+        // ₺7.000 sent from a çekmece to the store kasa and not yet accepted: it left one drawer's balance
+        // and reached no other. The metal in an envelope was always counted; the money fell off the card.
+        var carried = new[] { (ValuableRef.Cash(SettlementUnit.TRY), 7_000m) };
+
+        var assets = AssetFold.Of(null, [Cash(SettlementUnit.TRY, 3_500m)], [], [], carried, Priced, [], [], 0);
+
+        // Not folded into the drawer's line, for the reason in-transit metal is not.
+        Assert.Equal(3_500m, Assert.Single(assets.Vault.Cash).Amount);
+        var walking = Assert.Single(assets.Vault.InTransitCash);
+        Assert.Equal((7_000m, 2.000m), (walking.Amount, walking.FineGoldGrams));
+        Assert.Empty(assets.Vault.InTransit);
+
+        // And in the card's has: one gram in the drawer, two in the envelope.
+        Assert.Equal(3.000m, assets.MoneyInGold.VaultFineGoldGrams);
+        Assert.Equal(3.000m, assets.MoneyInGold.FineGoldGrams);
+    }
+
+    [Fact]
     public void MoneyInHas_NeverReachesTheGoldTotal()
     {
         // ⭐ The ruling was the has beside the money and "elimdeki altın" left alone: five grams of

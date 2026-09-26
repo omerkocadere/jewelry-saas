@@ -13,8 +13,11 @@ import { StatIcon } from '../stat-card/stat-icon';
  * conclude from it. Colour is never a way to tell two tiles apart; the title does that.
  *
  * Title, figure and icon share one layout because the leader tiles project a name where
- * {@link SummaryCard} projects a number; the shell is the same either way. `StatCard` alone is for
- * the tiles that colour their words as well — a count of overdue subscriptions, an unpriced fiş.
+ * {@link SummaryCard} projects a number; the shell is the same either way. A dashboard tile that is a
+ * state rather than a reading — the platform's overdue and suspended subscription counts — still takes
+ * this shell and colours only its ground, through `SummaryCardData.accent`. `StatCard` alone is for the
+ * cards that colour their words as well, outside the dashboards: what a customer owes, the day
+ * summary's count of fişler with no profit computed.
  */
 @Component({
   selector: 'app-metric-tile',

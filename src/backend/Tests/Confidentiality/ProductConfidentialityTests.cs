@@ -272,7 +272,8 @@ public class ProductConfidentialityTests
                         FineMetal.Gold,
                         FineGrams: 2.925m
                     ),
-                ]
+                ],
+                InTransitCash: []
             ),
             Bank: [new BankBalanceDto(11, "Garanti TL", SettlementUnit.TRY, 500_000m, FineGoldGrams: 142.857m)],
             MoneyInGold: new MoneyInGoldDto(

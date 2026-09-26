@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import { Component, computed, inject, input } from '@angular/core';
 import type { VaultAssetRowDto, VaultAssetsDto } from '@core/api/models';
 import { injectT } from '@core/i18n';
@@ -28,11 +29,21 @@ import { RegisterHeading } from '../register-heading/register-heading';
  * <p><b>In-transit gets its own block rather than being folded into the matching drawer row.</b>
  * A pending transfer is in the totals because the shop owns it, and on separate rows because it is
  * in no drawer: added to the row, the screen would print 25 gr where the çekmece card prints 20 and
- * neither figure would be wrong.</p>
+ * neither figure would be wrong. Money in an envelope is listed there too, with the money tile counting
+ * it — it used to be in no figure at all until someone accepted the transfer.</p>
  */
 @Component({
   selector: 'app-vault-assets',
-  imports: [Card, EmptyState, Explain, HoldingRow, InGold, RegisterHeading, SettlementPipe],
+  imports: [
+    Card,
+    EmptyState,
+    Explain,
+    HoldingRow,
+    InGold,
+    NgTemplateOutlet,
+    RegisterHeading,
+    SettlementPipe,
+  ],
   templateUrl: './vault-assets.html',
 })
 export class VaultAssets {
@@ -77,12 +88,17 @@ export class VaultAssets {
 }
 
 /**
- * Nothing in the drawers — held, in flight, or in cash.
+ * Nothing in the drawers and nothing between them — no metal and no cash, held or in flight.
  *
  * Exported because the parent screen asks the same question with the shelves added, and a second
  * spelling of it there means the next thing a drawer can hold gets remembered in one file and not the
  * other.
  */
 export function vaultIsEmpty(vault: VaultAssetsDto): boolean {
-  return vault.rows.length === 0 && vault.inTransit.length === 0 && vault.cash.length === 0;
+  return (
+    vault.rows.length === 0 &&
+    vault.inTransit.length === 0 &&
+    vault.cash.length === 0 &&
+    vault.inTransitCash.length === 0
+  );
 }

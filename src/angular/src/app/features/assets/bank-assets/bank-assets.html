@@ -12,6 +12,19 @@
       }
     </div>
 
+    <!-- An account no rate could value adds nothing above, and says so — the Kasada card's shape. -->
+    @if (!isComplete()) {
+      <p
+        class="bg-accent-warn-surface border-accent-warn-surface-edge rounded-border flex items-start gap-2 border p-3 text-sm"
+      >
+        <i
+          class="pi pi-exclamation-triangle text-accent-warn mt-0.5 shrink-0"
+          aria-hidden="true"
+        ></i>
+        <span>{{ t('assets.bankIncomplete') }}</span>
+      </p>
+    }
+
     <!-- The whole row is the link, marked by a chevron rather than a coloured name: on a phone there is
          no hover to discover an affordance with. -->
     <ul class="flex flex-col gap-1">

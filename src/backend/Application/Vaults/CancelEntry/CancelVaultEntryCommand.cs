@@ -31,7 +31,8 @@ public sealed record CancelVaultEntryCommand(int VaultId, int TransactionId, str
 internal sealed class CancelVaultEntryCommandHandler(
     IApplicationDbContext context,
     ICurrentUser currentUser,
-    VaultPosting vaultPosting
+    VaultPosting vaultPosting,
+    TimeProvider timeProvider
 ) : ICommandHandler<CancelVaultEntryCommand>
 {
     public async Task<Result> Handle(CancelVaultEntryCommand request, CancellationToken cancellationToken)
@@ -49,12 +50,18 @@ internal sealed class CancelVaultEntryCommandHandler(
         if (entry.IsFailure)
             return Result.Failure(entry.Error);
 
-        await vaultPosting.LoadBalancesAsync([request.VaultId], cancellationToken);
-
-        var posted = await vaultPosting.ApplyAllAsync(
-            HandTypedEntries.Reversals(entry.Value, currentUser, request.Reason?.Trim()),
+        var reversals = await HandTypedEntries.ReversalsAsync(
+            context,
+            entry.Value,
+            currentUser,
+            request.Reason?.Trim(),
+            timeProvider.GetUtcNow(),
             cancellationToken
         );
+
+        await vaultPosting.LoadBalancesAsync([request.VaultId], cancellationToken);
+
+        var posted = await vaultPosting.ApplyAllAsync(reversals, cancellationToken);
         if (posted.IsFailure)
             return posted;
 
@@ -64,8 +71,10 @@ internal sealed class CancelVaultEntryCommandHandler(
         }
         catch (DbUpdateConcurrencyException)
         {
-            // A sale, another entry or a second tap on this same cancel moved the drawer first. Retry,
-            // do not merge — and a retried double cancel finds the entry already taken back.
+            // A sale, another entry, or a second tap on this same cancel moved the drawer first — a
+            // "Düzelt" of this entry included, even one that nets to nought (VaultPosting.ApplyAsync
+            // writes every row it touches). Retry, do not merge: a retried double cancel finds the entry
+            // already taken back.
             return Result.Failure(VaultErrors.BalanceChanged);
         }
 

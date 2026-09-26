@@ -65,17 +65,32 @@ export class AssetSummary {
     );
   });
 
-  /** Whether the shop holds any silver at all — withheld counts as holding it. */
-  protected readonly showsSilver = computed(() => this.assets().fineSilverGrams !== 0);
+  /**
+   * Whether the shop holds any silver at all: in a drawer, in flight, or a hallmark on the shelf.
+   *
+   * <p>Asked of what is held rather than of the silver total, which is withheld — null — from a
+   * reader who may not see cost. Read off that total, a gold-only shop would show such a reader a silver
+   * tile of nothing but a lock; the shelf's hallmark rows are never withheld, so they answer the
+   * question for everyone.</p>
+   */
+  protected readonly showsSilver = computed(() => {
+    const { vault, shelf } = this.assets();
+
+    return vault.fineSilverGrams !== 0 || shelf.rows.some((row) => row.metal === 'Silver');
+  });
 
   /**
-   * Whether there is money to state: cash in a drawer, or an account holding something. An account at
-   * nought still gets its line on the Bankada card, but not a tile of its own.
+   * Whether there is money to state: cash in a drawer or on its way between two, or an account holding
+   * something. An account at nought still gets its line on the Bankada card, but not a tile of its own.
    */
   protected readonly showsMoney = computed(() => {
     const { vault, bank } = this.assets();
 
-    return vault.cash.length > 0 || bank.some((account) => account.amount !== 0);
+    return (
+      vault.cash.length > 0 ||
+      vault.inTransitCash.length > 0 ||
+      bank.some((account) => account.amount !== 0)
+    );
   });
 
   /** The drawers' and the bank's part of the money — the bank only where the shop has an account. */

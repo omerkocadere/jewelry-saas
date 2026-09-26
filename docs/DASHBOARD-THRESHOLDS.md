@@ -49,7 +49,10 @@ thresholds are judgment.
   The pulse section sits **outside** this gate so a first-week tenant sees something true.
 - **#15** — measured on the *rounded* percentage the badge prints, so "5%" is never blue in one tile and
   red in another. Inside the band the arrow and sign stay and only the verdict goes: a slow minute is not
-  a bad day. Applies to `kind: 'delta'` badges only; a tally ("12 new") is always blue.
+  a bad day. Applies to `kind: 'delta'` badges only; a tally ("12 new") is always blue. **A period still
+  running (`deltaBadge(…, { running: true })`, the pulse strip's period cards) earns green but never
+  red**: it is judged against a whole normal period, and sales only accumulate. The rate tiles, measured
+  over completed days, keep both.
 
 ## Presentation constants
 

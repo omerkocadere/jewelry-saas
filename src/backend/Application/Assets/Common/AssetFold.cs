@@ -98,7 +98,7 @@ internal static class AssetFold
             ValuationMath.RoundFineGrams(drawers.FineSilverGrams + carried.FineSilverGrams + shelfSilver),
             vault,
             bank,
-            MoneyInGold(vault.Cash, bank, board),
+            MoneyInGold([.. vault.Cash, .. vault.InTransitCash], bank, board),
             new ShelfAssetsDto(
                 ValuationMath.RoundFineGrams(shelfGold),
                 ValuationMath.RoundFineGrams(shelfSilver),
@@ -137,8 +137,6 @@ internal static class AssetFold
     {
         var held = balances.Select(b => (b.Asset, b.Quantity));
 
-        var cash = Cash(drawers, board);
-
         return new VaultAssetsDto(
             // The drawers and the envelope together: both are the shop's, and the headline above adds
             // the shelf to exactly this figure.
@@ -146,9 +144,11 @@ internal static class AssetFold
             ValuationMath.RoundFineGrams(drawers.FineSilverGrams + carried.FineSilverGrams),
             drawers.IsFineGoldComplete && carried.IsFineGoldComplete,
             drawers.IsFineSilverComplete && carried.IsFineSilverComplete,
-            cash,
+            Cash(drawers, board),
             MetalRows(held, board),
-            MetalRows(inTransit, board)
+            MetalRows(inTransit, board),
+            // Money in the envelope too — on lines of its own for the reason the metal is.
+            Cash(carried, board)
         );
     }
 
@@ -193,8 +193,8 @@ internal static class AssetFold
         ];
 
     /// <summary>
-    /// The money on the card in has altın at today's rate — drawers and bank together, and never added
-    /// to either metal figure.
+    /// The money on the card in has altın at today's rate — drawers, the envelope between them, and bank
+    /// together, and never added to either metal figure.
     /// </summary>
     /// <remarks>
     /// The sum of the lines as printed, so the figure over the card is what adding its lines by hand

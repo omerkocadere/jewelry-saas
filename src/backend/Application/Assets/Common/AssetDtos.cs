@@ -74,6 +74,12 @@ public sealed record CashBalanceDto(SettlementUnit Currency, decimal Amount, dec
 /// <see cref="VaultHoldings.IsFineGoldComplete"/>. The Kasa card reports the same thing.
 /// </param>
 /// <param name="IsFineSilverComplete"><inheritdoc cref="IsFineGoldComplete"/></param>
+/// <param name="InTransitCash">
+/// Money in a pending transfer — the cash half of <paramref name="InTransit"/>, one line per currency, on
+/// lines of its own for the same reason. The shop owns it as surely as the metal beside it, so it is part
+/// of <see cref="MoneyInGoldDto.VaultFineGoldGrams"/>; left out, ₺70.000 walked from a çekmece to the
+/// store kasa vanished from the money card until someone accepted it.
+/// </param>
 public sealed record VaultAssetsDto(
     decimal FineGoldGrams,
     decimal FineSilverGrams,
@@ -81,7 +87,8 @@ public sealed record VaultAssetsDto(
     bool IsFineSilverComplete,
     IReadOnlyList<CashBalanceDto> Cash,
     IReadOnlyList<VaultAssetRowDto> Rows,
-    IReadOnlyList<VaultAssetRowDto> InTransit
+    IReadOnlyList<VaultAssetRowDto> InTransit,
+    IReadOnlyList<CashBalanceDto> InTransitCash
 );
 
 /// <summary>One of the shop's bank accounts, and what stands in it.</summary>
@@ -126,7 +133,10 @@ public sealed record BankBalanceDto(
 /// money.</para>
 /// </remarks>
 /// <param name="FineGoldGrams">The drawers' and the bank's parts together.</param>
-/// <param name="VaultFineGoldGrams">The drawers' cash, in has — the part a person can open and count.</param>
+/// <param name="VaultFineGoldGrams">
+/// The drawers' cash and the cash walking between two of them, in has — the Kasada part, measured the way
+/// that card measures its metal.
+/// </param>
 /// <param name="BankFineGoldGrams">The bank accounts' money, in has — the part read off a statement.</param>
 /// <param name="IsComplete">
 /// Whether every line could be valued. False when one reads "kur yok"; the total then leaves it out,
