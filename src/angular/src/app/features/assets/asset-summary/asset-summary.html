@@ -1,0 +1,42 @@
+@let shop = assets();
+
+<div class="grid grid-cols-1 gap-4" [class]="columns()">
+  <app-split-tile
+    [title]="t('assets.gold')"
+    helpKey="assets.help.gold"
+    [total]="shop.fineGoldGrams"
+    unit="PureGoldGram"
+    [parts]="goldParts()"
+    [withheld]="t('assets.shelfHasHidden')"
+  />
+
+  @if (showsSilver()) {
+    <app-split-tile
+      [title]="t('assets.silver')"
+      helpKey="assets.help.silver"
+      [total]="shop.fineSilverGrams"
+      unit="PureSilverGram"
+      [parts]="silverParts()"
+      [withheld]="t('assets.shelfHasHidden')"
+    />
+  }
+
+  @if (showsMoney()) {
+    <app-split-tile
+      [title]="t('assets.money')"
+      helpKey="assets.help.inGold"
+      [total]="shop.moneyInGold.fineGoldGrams"
+      unit="PureGoldGram"
+      approximate
+      [parts]="moneyParts()"
+    >
+      <!-- A line no rate could value is left out of the total, and the total must not read as whole. -->
+      @if (!shop.moneyInGold.isComplete) {
+        <p-message severity="warn" size="small" variant="simple" icon="pi pi-exclamation-triangle">
+          {{ t('vault.totalIncomplete', { total: t('assets.money') }) }}
+        </p-message>
+      }
+      <app-rate-lines [rates]="shop.moneyInGold.rates" />
+    </app-split-tile>
+  }
+</div>

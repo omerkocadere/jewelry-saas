@@ -12,4 +12,6 @@ export interface BankBalanceDto {
   name: string;
   currency: SettlementUnit;
   amount: number;
+  /** @nullable */
+  fineGoldGrams: number | null;
 }

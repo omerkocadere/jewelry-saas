@@ -14,7 +14,9 @@ import { registersHeld } from '../register-figures';
  * get, and a heading that turned that into 0,000 would be the dishonest half of an honest gate. The
  * rows under it keep their pieces and grams either way.</p>
  *
- * <p>The drawers' card and the shelves' card both open with it, so it is drawn once.</p>
+ * <p>The drawers' card and the shelves' card both open with it, so it is drawn once. The registers sit
+ * on one line where the card has room for them — two stacked lines made the shelves' rows start lower
+ * than the drawers' beside them — and wrap onto a second on a phone.</p>
  */
 @Component({
   selector: 'app-register-heading',
@@ -23,9 +25,9 @@ import { registersHeld } from '../register-figures';
   template: `
     <h2 class="text-base font-semibold">{{ title() }}<app-explain [key]="helpKey()" /></h2>
     @if (registers().length > 0) {
-      <span class="shrink-0 text-right">
+      <span class="flex min-w-0 flex-wrap justify-end gap-x-3 text-right">
         @for (register of registers(); track register.unit) {
-          <span class="block text-base font-semibold tabular-nums">
+          <span class="text-base font-semibold whitespace-nowrap tabular-nums">
             {{ register.value | fine: register.unit }}
           </span>
         }

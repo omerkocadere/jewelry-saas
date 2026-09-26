@@ -69,7 +69,26 @@ public sealed record PureGoldRateQuoteDto(
     decimal Price,
     DateTimeOffset? AsOf,
     PureGoldRateSource Source
-);
+)
+{
+    /// <summary>The board's has altın rates for <paramref name="valued"/>, in currency order.</summary>
+    /// <param name="valued">
+    /// The currencies whose money was actually valued. A rate beside a card that holds none of that money
+    /// explains no figure on it.
+    /// </param>
+    public static IReadOnlyList<PureGoldRateQuoteDto> ListOf(ValuationBoard board, IEnumerable<DisplayCurrency> valued)
+    {
+        var wanted = valued.ToHashSet();
+
+        return
+        [
+            .. board
+                .GoldRates.Where(rate => wanted.Contains(rate.Key))
+                .OrderBy(rate => rate.Key)
+                .Select(rate => new PureGoldRateQuoteDto(rate.Key, rate.Value.Price, rate.Value.AsOf, rate.Value.Source)),
+        ];
+    }
+}
 
 /// <summary>Every valuable this drawer has ever held, with what is in it now.</summary>
 /// <remarks>

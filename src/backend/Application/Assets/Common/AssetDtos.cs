@@ -40,7 +40,12 @@ public sealed record ShelfAssetRowDto(
 );
 
 /// <summary>Cash of one currency, summed over the drawers.</summary>
-public sealed record CashBalanceDto(SettlementUnit Currency, decimal Amount);
+/// <param name="FineGoldGrams">
+/// What it counts for in has altın at today's rate — the figure the Kasa card prints beside the same
+/// money. <b>Beside the amount, never inside a metal total</b> — see <see cref="MoneyInGoldDto"/>.
+/// <c>null</c> when nothing can say: sterling, or a currency the feed is silent on today.
+/// </param>
+public sealed record CashBalanceDto(SettlementUnit Currency, decimal Amount, decimal? FineGoldGrams);
 
 /// <summary>What the drawers physically hold, plus what is walking between two of them.</summary>
 /// <param name="Cash">
@@ -96,7 +101,48 @@ public sealed record VaultAssetsDto(
 /// shop does not have, and "the money did not land here" is what somebody holding a statement needs to
 /// read.
 /// </param>
-public sealed record BankBalanceDto(int VaultId, string Name, SettlementUnit Currency, decimal Amount);
+/// <param name="FineGoldGrams"><inheritdoc cref="CashBalanceDto.FineGoldGrams"/></param>
+public sealed record BankBalanceDto(
+    int VaultId,
+    string Name,
+    SettlementUnit Currency,
+    decimal Amount,
+    decimal? FineGoldGrams
+);
+
+/// <summary>
+/// What the shop's money — the drawers' cash and the bank's — counts for in has altın at today's rate.
+/// </summary>
+/// <remarks>
+/// <para><b>A valuation of the money card, and nothing more.</b> A jeweler reads their money in has as
+/// readily as in lira, and until this existed Varlıklarım was the one screen that would not say it — the
+/// Kasa card always has. It is printed on the money card, over the lines it adds up, and <b>never
+/// joins <see cref="AssetsDto.FineGoldGrams"/></b>: that heading reads "elimdeki altın", and money
+/// counted into it would be grams a jeweler goes looking for and finds as banknotes. The shop's ruling
+/// (2026-09-26) was the has beside the money, and the gold figure left alone.</para>
+///
+/// <para><b>The sum of the lines as printed</b>, each already rounded, so the figure over the card is
+/// exactly what a jeweler adding its lines by hand arrives at — the Kasa card's rule for the same
+/// money.</para>
+/// </remarks>
+/// <param name="FineGoldGrams">The drawers' and the bank's parts together.</param>
+/// <param name="VaultFineGoldGrams">The drawers' cash, in has — the part a person can open and count.</param>
+/// <param name="BankFineGoldGrams">The bank accounts' money, in has — the part read off a statement.</param>
+/// <param name="IsComplete">
+/// Whether every line could be valued. False when one reads "kur yok"; the total then leaves it out,
+/// and the card has to say so rather than present a short figure as the whole.
+/// </param>
+/// <param name="Rates">
+/// The has altın rate each valued currency was divided by — one per currency holding money, none for a
+/// currency nothing on the card holds. Moves between two refreshes, which is why the card prints it.
+/// </param>
+public sealed record MoneyInGoldDto(
+    decimal FineGoldGrams,
+    decimal VaultFineGoldGrams,
+    decimal BankFineGoldGrams,
+    bool IsComplete,
+    IReadOnlyList<PureGoldRateQuoteDto> Rates
+);
 
 /// <summary>What fixed-cost stock cost, in one currency.</summary>
 /// <remarks>
@@ -196,10 +242,11 @@ public sealed record ShelfAssetsDto(
 ///
 /// <para><b>What must never be summed</b>, in the order somebody will be tempted to:</para>
 /// <list type="bullet">
-/// <item>A has total that values <i>cash</i> at today's gold rate — the Kasa screen's — and this
-/// screen's shelf figure. The sum would be part gold and part money-dressed-as-gold under a heading
-/// reading "elimdeki altın" — grams a jeweler would go looking for and find as banknotes. The drawer
-/// half here comes from a metal-only fold where cash contributes zero by construction.</item>
+/// <item>A has total that values <i>cash</i> at today's gold rate — the Kasa screen's, or this
+/// screen's own <see cref="MoneyInGoldDto"/> — and the metal figures. The sum would be part gold and
+/// part money-dressed-as-gold under a heading reading "elimdeki altın" — grams a jeweler would go
+/// looking for and find as banknotes. The drawer half here comes from a metal-only fold where cash
+/// contributes zero by construction; the money's has is printed on the money card instead.</item>
 /// <item>Gold grams and silver grams. Lira and grams. Lira and dollars.</item>
 /// <item>Any total and <see cref="ShelfAssetsDto.IncompleteProductCount"/>. Those pieces hold real
 /// metal and contribute none of it; the count is the honest remainder, not an addend.</item>
@@ -213,6 +260,7 @@ public sealed record ShelfAssetsDto(
 /// <param name="Bank">
 /// Money at the shop's bank accounts, one line per account and kept apart from the drawers' cash.
 /// </param>
+/// <param name="MoneyInGold">The drawers' cash and the bank's money together, in has at today's rate.</param>
 /// <remarks>
 /// <para><b>Apart on the screen.</b> Money is the shop's wherever it is kept, which is the whole reason
 /// an account is a vault — but this screen answers what is where. One of these you can open and count;
@@ -228,5 +276,6 @@ public sealed record AssetsDto(
     decimal? FineSilverGrams,
     VaultAssetsDto Vault,
     IReadOnlyList<BankBalanceDto> Bank,
+    MoneyInGoldDto MoneyInGold,
     ShelfAssetsDto Shelf
 );

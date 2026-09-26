@@ -12,8 +12,8 @@ import { EmptyState, GuideDrawer, LoadError, PageHeader } from '@shared/ui';
 import { GoldCoinCatalog } from '@shared/valuables/valuable';
 import { Select } from 'primeng/select';
 import { Skeleton } from 'primeng/skeleton';
-import { MetalSummary } from './metal-summary/metal-summary';
-import { MoneySummary } from './money-summary/money-summary';
+import { AssetSummary } from './asset-summary/asset-summary';
+import { BankAssets } from './bank-assets/bank-assets';
 import { ShelfAssets } from './shelf-assets/shelf-assets';
 import { VaultAssets, vaultIsEmpty } from './vault-assets/vault-assets';
 
@@ -36,18 +36,20 @@ import { VaultAssets, vaultIsEmpty } from './vault-assets/vault-assets';
  * policy: a policy is one edit away from being loosened, and the figure would still be a cost the
  * morning after. See <c>AssetsDto</c> for the full list of sums this screen refuses to make.</p>
  *
- * <p><b>Four cards, one grid.</b> Gold beside money, the drawers beside the shelves — two equal columns
- * from `lg`, so every card edge lines up with the one under it, and one column on a phone in the same
- * order: the answer first, then the places that explain it.</p>
+ * <p><b>Totals first, then the places.</b> A row of summary tiles of one shape — gold, silver, money,
+ * each split by where it sits — and under it one card per place: Kasada and Bankada in one column,
+ * Rafta in the other, which is about as long as the two together. Every part of every tile's bar has
+ * the card that lists it, and every card heads itself the same way: its name, and what it holds. One
+ * column on a phone, in the same order.</p>
  */
 @Component({
   selector: 'app-assets',
   imports: [
+    AssetSummary,
+    BankAssets,
     EmptyState,
     GuideDrawer,
     LoadError,
-    MetalSummary,
-    MoneySummary,
     PageHeader,
     Select,
     ShelfAssets,
@@ -99,13 +101,6 @@ export class Assets {
     () => this.resource.isLoading() || this.catalog.isLoading(),
   );
   protected readonly isError = computed(() => this.resource.status() === 'error');
-
-  /** Whether there is any money to state — cash in a drawer, or an account at the bank. */
-  protected readonly hasMoney = computed(() => {
-    const assets = this.assets();
-
-    return assets !== null && (assets.vault.cash.length > 0 || assets.bank.length > 0);
-  });
 
   /**
    * Nothing in the drawers and nothing on the shelves.

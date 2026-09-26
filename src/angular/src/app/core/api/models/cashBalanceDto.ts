@@ -10,4 +10,6 @@ import type { SettlementUnit } from './settlementUnit';
 export interface CashBalanceDto {
   currency: SettlementUnit;
   amount: number;
+  /** @nullable */
+  fineGoldGrams: number | null;
 }

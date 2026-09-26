@@ -3,13 +3,10 @@ import { describe, expect, it } from 'vitest';
 import { vaultContentsView } from './vault-contents-view';
 
 /**
- * What a Kasa card prints, from the server's summary — the unit each figure is written in, whether
- * there is a silver line at all, and how old the rate the cash was divided by is.
+ * What a Kasa card prints, from the server's summary — the unit each figure is written in, and
+ * whether there is a silver line at all. How old the rate is belongs to `rateLinesOf`.
  */
 describe('vaultContentsView', () => {
-  // Local wall-clock times, because "the same day" is the jeweler's day, not UTC's.
-  const now = new Date(2026, 8, 17, 15, 0);
-
   const holding = (overrides: Partial<VaultHoldingDto>): VaultHoldingDto => ({
     asset: { kind: 'GoldCoin', currency: null, purity: null, goldCoinId: 7, assetKey: 'COIN:7' },
     quantity: 5,
@@ -58,29 +55,29 @@ describe('vaultContentsView', () => {
   });
 
   it('writes every row in the unit of its own register', () => {
-    const view = vaultContentsView(summary({ holdings: [lira, silverBar] }), now);
+    const view = vaultContentsView(summary({ holdings: [lira, silverBar] }));
 
     expect(view.rows.map((row) => row.unit)).toEqual(['PureGoldGram', 'PureSilverGram']);
   });
 
   it('keeps the rows in the order the server sent them', () => {
-    const view = vaultContentsView(summary(), now);
+    const view = vaultContentsView(summary());
 
     expect(view.rows.map((row) => row.asset.assetKey)).toEqual(['CASH:TRY', 'COIN:7']);
   });
 
   it('prints no silver line for a drawer that holds no silver', () => {
-    expect(vaultContentsView(summary(), now).totalPureSilver).toBeNull();
+    expect(vaultContentsView(summary()).totalPureSilver).toBeNull();
   });
 
   it('prints the silver total when there is silver', () => {
-    const view = vaultContentsView(summary({ holdings: [silverBar], totalPureSilver: 99.9 }), now);
+    const view = vaultContentsView(summary({ holdings: [silverBar], totalPureSilver: 99.9 }));
 
     expect(view.totalPureSilver).toBe(99.9);
   });
 
   it('carries the totals as the server sent them', () => {
-    const view = vaultContentsView(summary({ totalPureGold: 8.025 }), now);
+    const view = vaultContentsView(summary({ totalPureGold: 8.025 }));
 
     expect(view.totalPureGold).toBe(8.025);
     expect(view.shortTotals).toEqual([]);
@@ -96,7 +93,6 @@ describe('vaultContentsView', () => {
           isTotalPureGoldComplete: false,
           totalPureSilver: 99.9,
         }),
-        now,
       );
 
       expect(view.shortTotals).toEqual(['vault.totalPureGold']);
@@ -109,7 +105,6 @@ describe('vaultContentsView', () => {
           isTotalPureSilverComplete: false,
           totalPureSilver: 0,
         }),
-        now,
       );
 
       expect(view.shortTotals).toEqual(['vault.totalPureSilver']);
@@ -122,7 +117,6 @@ describe('vaultContentsView', () => {
           isTotalPureGoldComplete: false,
           isTotalPureSilverComplete: false,
         }),
-        now,
       );
 
       expect(view.shortTotals).toEqual(['vault.totalPureGold', 'vault.totalPureSilver']);
@@ -137,7 +131,6 @@ describe('vaultContentsView', () => {
           totalPureSilver: 0,
           isTotalPureSilverComplete: false,
         }),
-        now,
       );
 
       expect(view.totalPureSilver).toBe(0);
@@ -145,7 +138,7 @@ describe('vaultContentsView', () => {
     });
 
     it('says nothing about silver for a drawer that holds none', () => {
-      const view = vaultContentsView(summary({ isTotalPureSilverComplete: false }), now);
+      const view = vaultContentsView(summary({ isTotalPureSilverComplete: false }));
 
       expect(view.totalPureSilver).toBeNull();
       expect(view.shortTotals).toEqual([]);
@@ -153,54 +146,7 @@ describe('vaultContentsView', () => {
   });
 
   it('draws a row for every holding and none for an empty drawer', () => {
-    expect(vaultContentsView(summary({ holdings: [] }), now).rows).toEqual([]);
-    expect(vaultContentsView(summary(), now).rows.length).toBe(summary().holdings.length);
-  });
-
-  describe('rate line', () => {
-    it('prints only the time for a rate read today', () => {
-      const asOf = new Date(2026, 8, 17, 14, 32).toISOString();
-      const view = vaultContentsView(
-        summary({ rates: [{ currency: 'TRY', price: 7000, asOf, source: 'Feed' }] }),
-        now,
-      );
-
-      expect(view.rates).toEqual([
-        { currency: 'TRY', price: 7000, asOf, source: 'Feed', timeFormat: 'HH:mm' },
-      ]);
-    });
-
-    it('adds the date to a rate read on another day, so a stale quote cannot pass for today', () => {
-      const asOf = new Date(2026, 8, 12, 17, 59).toISOString();
-      const [rate] = vaultContentsView(
-        summary({ rates: [{ currency: 'USD', price: 200, asOf, source: 'Feed' }] }),
-        now,
-      ).rates;
-
-      expect(rate.timeFormat).toBe('dd.MM HH:mm');
-    });
-
-    it('prints no time for a rate nobody stamped', () => {
-      const [rate] = vaultContentsView(
-        summary({ rates: [{ currency: 'TRY', price: 7000, asOf: null, source: 'Entered' }] }),
-        now,
-      ).rates;
-
-      expect(rate.asOf).toBeNull();
-      expect(rate.timeFormat).toBeNull();
-    });
-
-    // The card has to be able to tell the two apart: a quote is as old as its stamp, while a shop's
-    // own figure outranks the feed and stays in force until somebody changes it.
-    it('carries which board answered, so a shop figure cannot read as a quote', () => {
-      const asOf = new Date(2026, 8, 17, 9, 15).toISOString();
-      const [rate] = vaultContentsView(
-        summary({ rates: [{ currency: 'TRY', price: 6800, asOf, source: 'Shop' }] }),
-        now,
-      ).rates;
-
-      expect(rate.source).toBe('Shop');
-      expect(rate.timeFormat).toBe('HH:mm');
-    });
+    expect(vaultContentsView(summary({ holdings: [] })).rows).toEqual([]);
+    expect(vaultContentsView(summary()).rows.length).toBe(summary().holdings.length);
   });
 });

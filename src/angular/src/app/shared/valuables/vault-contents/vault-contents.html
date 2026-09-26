@@ -94,25 +94,5 @@
   <!-- ── What the cash was divided by, and when it was read ──
        One line per currency the drawer holds, none for a drawer without cash: nothing else on the
        card moves with the rate. -->
-  @if (contents.rates.length) {
-    <div class="text-muted-color flex flex-col gap-1 text-sm">
-      @for (rate of contents.rates; track rate.currency) {
-        <p class="flex items-baseline gap-2">
-          <i class="pi pi-sync text-xs" aria-hidden="true"></i>
-          <span class="tabular-nums">
-            {{ t('vault.rateLine', { price: (rate.price | settlement: rate.currency) }) }}
-            @if (rate.timeFormat; as format) {
-              · {{ rate.asOf | date: format }}
-            }
-            <!-- Only for the shop's own figure. A feed quote is as old as its stamp and no older; a
-                 shop figure outranks the feed and stays until its owner changes it, so the drawer is
-                 measured by a decision rather than a reading — and the two must not read alike. -->
-            @if (rate.source === 'Shop') {
-              · {{ t('vault.shopRate') }}
-            }
-          </span>
-        </p>
-      }
-    </div>
-  }
+  <app-rate-lines [rates]="contents.rates" />
 }

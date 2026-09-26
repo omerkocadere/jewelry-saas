@@ -190,6 +190,7 @@ export * from './measurementInput';
 export * from './metalGramRateDto';
 export * from './metalType';
 export * from './moneyFlowDto';
+export * from './moneyInGoldDto';
 export * from './moneyPaidDto';
 export * from './moneyReceivedDto';
 export * from './monthlyStatDto';
