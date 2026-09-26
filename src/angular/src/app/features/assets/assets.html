@@ -33,25 +33,35 @@
   @if (isError()) {
     <app-load-error [message]="t('assets.loadError')" (retry)="reload()" />
   } @else if (isLoading() && !assets()) {
+    <!-- The shape the screen will have: a row of tiles, then the places. -->
+    <div class="grid grid-cols-1 gap-4 lg:grid-cols-3">
+      <p-skeleton height="9rem" />
+      <p-skeleton height="9rem" />
+      <p-skeleton height="9rem" />
+    </div>
     <div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
-      <p-skeleton height="12rem" />
-      <p-skeleton height="12rem" />
       <p-skeleton height="18rem" />
       <p-skeleton height="18rem" />
     </div>
   } @else if (isEmpty()) {
     <app-empty-state framed [title]="t('assets.emptyTitle')" [message]="t('assets.empty')" />
   } @else if (assets(); as assets) {
-    <!-- The summary row stretches so gold and money end together; the detail row does not, since a
-         case of twelve hallmarks and a drawer of three coins are honestly different lengths. With no
-         money to state, the gold takes the whole row rather than leaving a hole beside it. -->
-    <div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
-      <app-metal-summary [assets]="assets" [class]="hasMoney() ? '' : 'lg:col-span-2'" />
-      @if (hasMoney()) {
-        <app-money-summary [cash]="assets.vault.cash" [bank]="assets.bank" />
-      }
-      <app-vault-assets class="self-start" [vault]="assets.vault" />
-      <app-shelf-assets class="self-start" [shelf]="assets.shelf" />
+    <app-asset-summary [assets]="assets" />
+
+    <!-- One card per place. Kasada and Bankada share a column beside Rafta, which is usually about as
+         long as the two together; `items-start` lets each column end where its content does. The bank
+         card is an admin's alone — an account stands in no branch. -->
+    <div class="grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
+      <div class="flex flex-col gap-4">
+        <app-vault-assets [vault]="assets.vault" />
+        @if (assets.bank.length > 0) {
+          <app-bank-assets
+            [accounts]="assets.bank"
+            [inGold]="assets.moneyInGold.bankFineGoldGrams"
+          />
+        }
+      </div>
+      <app-shelf-assets [shelf]="assets.shelf" />
     </div>
   }
 </div>

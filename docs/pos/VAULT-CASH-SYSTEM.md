@@ -1,6 +1,6 @@
 # Vault & Cash System
 
-**Last Updated**: September 22, 2026
+**Last Updated**: September 26, 2026
 
 The places a shop keeps value — the drawers a person opens, and the accounts a card settles into —
 and the immutable history that explains what is in them.
@@ -43,7 +43,9 @@ a havale settles into a vault like any drawer's cash: same seal-free ledger, sam
 tenant-wide holding. What was missing before this model existed was the movement itself — card and
 havale money reached no ledger at all, so a shop taking half its turnover on card had no screen that
 could say what it held there. Bringing it in needed no new machinery: the never-negative balance,
-transfers and counts all apply unchanged.
+transfers and counts all apply unchanged. Money nothing else brought — the balance an account already
+had on day one, a bank charge — is typed in on the account's own ledger like a drawer's entry, as an
+amount of its own money (`VaultSummaryDto.Currency` tells the dialog which).
 
 Two things differ and `Vault` enforces both itself: a drawer stands in a store and an account stands
 in none (`StoreId` is nullable, and the null is what keeps an account out of the same-store transfer
@@ -178,11 +180,24 @@ the valuable (`Vault.Holds`), applies the movement to the balance, and queues bo
 `SaveChanges`.
 
 Movements are never edited or deleted; a mistake is corrected by recording the opposite movement.
+**A hand-typed entry is taken back whole** — "İptal et", or "Düzelt", which records the right entry
+and takes the wrong one back in the same save (`RecordVaultMovementCommand.Replaces`); both go through
+`HandTypedEntries`. Only a hand-typed entry: anything with a document behind it is undone where it was
+made, or the document would outlive its movements. **Its reversal lines carry the entry's own date**,
+unlike a cancelled fiş's or a returned transfer's, which are dated at the undo: a sale that was
+cancelled happened, a typo did not. **Unless a count has closed at or after the entry's date** — then
+it is dated at the undo, after the count: a closed count is a closed period, and an undo slipped in
+before it would leave the count's recorded difference reconciling with nothing. A tie counts as closed
+over: an undo dated at the undo is right whichever came first. Every posting of several lines —
+a correction, a fiş's cancellation — goes through `VaultPosting.ApplyAllAsync`, arrivals before
+departures, so it is judged on its net rather than refused halfway.
 `ActorFullName` is snapshotted, never joined: the history has to keep reading after the seller leaves
 and their user row is soft-deleted.
 
 A `DbUpdateConcurrencyException` becomes 409 `Vault.Conflict.BalanceChanged`: **retry, do not merge** —
-the quantity the caller read is stale, and merging would invent metal.
+the quantity the caller read is stale, and merging would invent metal. `VaultPosting.ApplyAsync` marks
+every balance row it touches as written, even one a batch brings back to where it started — it is what
+makes two net-nought "Düzelt"s of one entry collide. It is not a no-op to optimise away.
 
 ---
 
@@ -267,8 +282,13 @@ that had set either read two different figures for one drawer on two screens.
 
 Its drawer rows are **one per valuable, not one per drawer** (`AssetFold.MetalRows` groups by
 `ValuableRef` before dropping noughts): which drawer holds what is the Kasa screen's question, and a çeyrek
-in two drawers used to print as two "Çeyrek" rows. The drawers' cash is not a drawer row at all — the
-screen states it once, on its money card beside the bank.
+in two drawers used to print as two "Çeyrek" rows. The drawers' cash is on the same card under its own
+"Nakit" heading, each currency with its has at today's rate, and outside the card's has total, which
+is metal. The money's has (`MoneyInGoldDto`, split drawers / bank) has a summary tile of its own and
+is **never** added to the metal figure headed "elimdeki altın" — which is what keeps grams on that
+heading that a drawer can actually be opened to find. Cash in a pending transfer is the shop's too: on
+lines of its own (`VaultAssetsDto.InTransitCash`), and counted in `MoneyInGoldDto.VaultFineGoldGrams` as
+metal in flight is in the gold figure.
 
 Which makes the shelf half a cost, so unlike the Kasa screen that endpoint is **not** open to every role:
 it goes through `ProductConfidentiality`, and a caller without `CanSeeProductCost` reads the drawers whole
@@ -473,6 +493,7 @@ What matters after that migration has run:
 | Entities, sign convention, the negative guard, drawer totals | `Domain/Vaults/` |
 | The authorization rule, handlers, DTOs | `Application/Vaults/` (`Common/VaultAccess.cs` first) |
 | The drawer's single writer, values nothing | `Application/Vaults/Common/VaultPosting.cs` |
+| Taking back or correcting a hand-typed entry | `Application/Vaults/Common/HandTypedEntries.cs` |
 | A store's kasa: its name, and the one call both store-creating doors make | `Application/Vaults/Common/StoreKasa.cs` |
 | Kasa Hareketleri: paging, blocks, "Hareket No" | `Application/Vaults/GetVaultTransactions/`, `Application/Vaults/Common/TransactionNumber.cs` |
 | Transfer handlers and the three posting legs | `Application/VaultTransfers/` |
@@ -485,8 +506,10 @@ What matters after that migration has run:
 
 The endpoint policies decide only which **kind** of operation a role may attempt; which drawer it
 reaches is `VaultAccess`, in the handler. Opening, closing and staffing a drawer is `TenantAdmin`;
-reading one and recording movements against it is open to any tenant role, because the seller at the
-counter is usually `StoreStaff` and a flow the person doing the job cannot complete is a broken flow.
+reading one, recording movements against it and taking back a hand-typed entry on it are open to any
+tenant role, because the seller at the counter is usually `StoreStaff` and a flow the person doing the
+job cannot complete is a broken flow — and a seller who may record the opposite movement gains nothing
+by cancelling instead, while the history keeps the mistake marked as one.
 Who may *start* a transfer is not a policy either: it is the tenant's approval mode, and a policy
 compiled into the route would apply the strictest shop's rule to every shop.
 

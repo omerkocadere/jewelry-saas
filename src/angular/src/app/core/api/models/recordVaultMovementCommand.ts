@@ -16,4 +16,6 @@ export interface RecordVaultMovementCommand {
   occurredAt: string | null;
   /** @nullable */
   description: string | null;
+  /** @nullable */
+  replaces?: number | null;
 }

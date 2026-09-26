@@ -1,33 +1,49 @@
+import { NgTemplateOutlet } from '@angular/common';
 import { Component, computed, inject, input } from '@angular/core';
 import type { VaultAssetRowDto, VaultAssetsDto } from '@core/api/models';
 import { injectT } from '@core/i18n';
-import { EmptyState } from '@shared/ui';
+import { SettlementPipe } from '@shared/money';
+import { EmptyState, Explain } from '@shared/ui';
 import { ValuableNamer, kindIcon, kindTone } from '@shared/valuables/valuable';
 import { Card } from 'primeng/card';
 import { HoldingRow, type Holding } from '../holding-row/holding-row';
+import { InGold } from '../in-gold/in-gold';
 import { registerFigure, withShares } from '../register-figures';
 import { RegisterHeading } from '../register-heading/register-heading';
 
 /**
- * What the drawers hold in metal, and whatever metal is walking between two counters.
+ * Kasada — what the drawers hold: their metal, whatever metal is walking between two counters, and
+ * their cash.
  *
  * <p><b>Every row is the has the shop counts it at</b>, not the metal assayed inside it: the tenant's own
  * has çarpanı for a çeyrek and its has milyemi for hurda, off the same board the Kasa card, a transfer and
  * a fiş read. The spread between that and the hallmark is the shop's margin rather than a cost, which is
  * why these figures stay visible to every role while the shelf's has does not.</p>
  *
- * <p><b>Money is not here.</b> The drawers' cash is on the screen's money card beside the bank, once. A
- * list of grams with a lira line at its foot invites the one addition this whole screen refuses, and it
- * printed the same cash a second time.</p>
+ * <p><b>The cash is here, and outside the total.</b> The card is the place, so everything in the drawers
+ * is on it — the owner reads "kasada ne var" in one card. It sits under its own "Nakit" heading, each
+ * currency with its amount and its has at today's rate, and <b>never joins the heading's has</b>: that
+ * figure is metal, and grams of banknotes added to it would be the one sum this screen refuses. The lira
+ * figure is printed here and nowhere else; the money tile carries only the has.</p>
  *
  * <p><b>In-transit gets its own block rather than being folded into the matching drawer row.</b>
  * A pending transfer is in the totals because the shop owns it, and on separate rows because it is
  * in no drawer: added to the row, the screen would print 25 gr where the çekmece card prints 20 and
- * neither figure would be wrong.</p>
+ * neither figure would be wrong. Money in an envelope is listed there too, with the money tile counting
+ * it — it used to be in no figure at all until someone accepted the transfer.</p>
  */
 @Component({
   selector: 'app-vault-assets',
-  imports: [Card, EmptyState, HoldingRow, RegisterHeading],
+  imports: [
+    Card,
+    EmptyState,
+    Explain,
+    HoldingRow,
+    InGold,
+    NgTemplateOutlet,
+    RegisterHeading,
+    SettlementPipe,
+  ],
   templateUrl: './vault-assets.html',
 })
 export class VaultAssets {
@@ -53,8 +69,8 @@ export class VaultAssets {
     return { held: measured.slice(0, held.length), inTransit: measured.slice(held.length) };
   });
 
-  /** No metal held or in flight — the drawers' cash is the money card's to state. */
-  protected readonly isEmpty = computed(() => holdsNoMetal(this.vault()));
+  /** Nothing held, nothing in flight and no cash. */
+  protected readonly isEmpty = computed(() => vaultIsEmpty(this.vault()));
 
   private toHolding(row: VaultAssetRowDto, inTransit: boolean): Omit<Holding, 'share'> {
     const kind = row.asset.kind;
@@ -72,17 +88,17 @@ export class VaultAssets {
 }
 
 /**
- * Nothing in the drawers — held, in flight, or in cash.
+ * Nothing in the drawers and nothing between them — no metal and no cash, held or in flight.
  *
  * Exported because the parent screen asks the same question with the shelves added, and a second
  * spelling of it there means the next thing a drawer can hold gets remembered in one file and not the
  * other.
  */
 export function vaultIsEmpty(vault: VaultAssetsDto): boolean {
-  return holdsNoMetal(vault) && vault.cash.length === 0;
-}
-
-/** No metal in any drawer, and none walking between two — this card's half of {@link vaultIsEmpty}. */
-function holdsNoMetal(vault: VaultAssetsDto): boolean {
-  return vault.rows.length === 0 && vault.inTransit.length === 0;
+  return (
+    vault.rows.length === 0 &&
+    vault.inTransit.length === 0 &&
+    vault.cash.length === 0 &&
+    vault.inTransitCash.length === 0
+  );
 }

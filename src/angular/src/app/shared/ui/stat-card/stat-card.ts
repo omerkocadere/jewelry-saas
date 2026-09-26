@@ -1,4 +1,4 @@
-import { Component, computed, input } from '@angular/core';
+import { booleanAttribute, Component, computed, input } from '@angular/core';
 import { STAT_ACCENT_CLASSES, StatAccent } from './stat-accent';
 
 /**
@@ -6,7 +6,7 @@ import { STAT_ACCENT_CLASSES, StatAccent } from './stat-accent';
  *
  * Exists because `summary-card` and `inventory-summary-card` opened with a byte-identical wrapper.
  *
- * Colour comes straight from `kuyum-preset.ts`'s `accent-*`/`category-*` tokens — nothing is
+ * Colour comes straight from `kuyum-preset.ts`'s `accent-*` tokens — nothing is
  * computed, mixed, or read off PrimeNG's raw palette here. `color` just picks one of the app's
  * existing named tokens, and `STAT_ACCENT_CLASSES` maps it to plain, static Tailwind classes.
  * Every colour this card can show was already designed and made scheme-aware once, in the preset.
@@ -31,10 +31,7 @@ import { STAT_ACCENT_CLASSES, StatAccent } from './stat-accent';
   selector: 'app-stat-card',
   exportAs: 'statCard',
   template: `
-    <div
-      class="h-full flex flex-col rounded-border border p-3 shadow-sm"
-      [class]="classes().surface + ' ' + classes().edge + ' ' + classes().text"
-    >
+    <div class="h-full flex flex-col rounded-border border p-3 shadow-sm" [class]="rootClass()">
       <ng-content />
     </div>
   `,
@@ -42,5 +39,20 @@ import { STAT_ACCENT_CLASSES, StatAccent } from './stat-accent';
 export class StatCard {
   readonly color = input.required<StatAccent>();
 
+  /**
+   * Tints the ground and the edge only, leaving text in the page's own colour.
+   *
+   * For a tile whose figure has to stay the brightest thing on it: a whole card in one hue — title,
+   * figure, caption — is right for a state ("3 overdue") and too loud for a reading, where the
+   * colour is the verdict and the number is still the number. `MetricTile` sets it.
+   */
+  readonly plainText = input(false, { transform: booleanAttribute });
+
   readonly classes = computed(() => STAT_ACCENT_CLASSES[this.color()]);
+
+  protected readonly rootClass = computed(() => {
+    const { surface, edge, text } = this.classes();
+
+    return this.plainText() ? `${surface} ${edge}` : `${surface} ${edge} ${text}`;
+  });
 }

@@ -251,12 +251,11 @@ export class CountScreen {
   }
 
   protected cancel(): void {
-    this.confirm.confirmAction(() => this.api.cancelCount(this.openCountId()!), {
-      header: this.t('vaultCount.cancel'),
+    this.confirm.confirmCancel(() => this.api.cancelCount(this.openCountId()!), {
+      header: this.t('vaultCount.cancelCount'),
       message: this.t('vaultCount.confirmCancel'),
       successMessage: this.t('vaultCount.cancelled'),
-      acceptLabel: this.t('vaultCount.cancel'),
-      acceptSeverity: 'danger',
+      acceptLabel: this.t('vaultCount.cancelCount'),
       onSuccess: () => {
         this.recentCounts.reload();
       },

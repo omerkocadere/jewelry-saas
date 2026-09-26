@@ -69,7 +69,26 @@ public sealed record PureGoldRateQuoteDto(
     decimal Price,
     DateTimeOffset? AsOf,
     PureGoldRateSource Source
-);
+)
+{
+    /// <summary>The board's has altın rates for <paramref name="valued"/>, in currency order.</summary>
+    /// <param name="valued">
+    /// The currencies whose money was actually valued. A rate beside a card that holds none of that money
+    /// explains no figure on it.
+    /// </param>
+    public static IReadOnlyList<PureGoldRateQuoteDto> ListOf(ValuationBoard board, IEnumerable<DisplayCurrency> valued)
+    {
+        var wanted = valued.ToHashSet();
+
+        return
+        [
+            .. board
+                .GoldRates.Where(rate => wanted.Contains(rate.Key))
+                .OrderBy(rate => rate.Key)
+                .Select(rate => new PureGoldRateQuoteDto(rate.Key, rate.Value.Price, rate.Value.AsOf, rate.Value.Source)),
+        ];
+    }
+}
 
 /// <summary>Every valuable this drawer has ever held, with what is in it now.</summary>
 /// <remarks>
@@ -158,11 +177,17 @@ public sealed record VaultOptionDto(
 /// for. Empty for a drawer with no valued cash — nothing on its card moves with the rate.
 /// </param>
 /// <param name="IsStoreDefault">Its store's own kasa: the drawer the counter starts on.</param>
+/// <param name="Currency">
+/// The money a bank account holds, and the only thing it may hold (<c>Vault.Holds</c>) — so a screen
+/// recording into one asks for an amount rather than offering valuables the server would refuse.
+/// <c>null</c> for a drawer.
+/// </param>
 public sealed record VaultSummaryDto(
     int Id,
     string Name,
     string? Code,
     VaultKind Kind,
+    SettlementUnit? Currency,
     int? StoreId,
     string? StoreName,
     bool IsActive,

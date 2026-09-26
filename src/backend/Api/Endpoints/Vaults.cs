@@ -1,3 +1,4 @@
+using KuyumSmart.Application.Vaults.CancelEntry;
 using KuyumSmart.Application.Vaults.Common;
 using KuyumSmart.Application.Vaults.CreateVault;
 using KuyumSmart.Application.Vaults.GetMyVaults;
@@ -71,6 +72,15 @@ public sealed class Vaults : IEndpointGroup
             // not bad requests.
             .ProducesProblem(StatusCodes.Status409Conflict);
 
+        // Taking back a hand-typed entry is open to whoever may type one — see CancelVaultEntryCommand.
+        counter
+            .MapPost(CancelEntry, "{vaultId:int}/transactions/{transactionId:int}/cancel")
+            .Produces(StatusCodes.Status204NoContent)
+            .ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            // Already taken back, not a hand-typed entry, or the drawer has since spent what it put in.
+            .ProducesProblem(StatusCodes.Status409Conflict);
+
         admin.MapGet(GetVaults, string.Empty).Produces<PaginatedList<VaultDto>>(StatusCodes.Status200OK);
 
         admin
@@ -138,6 +148,18 @@ public sealed class Vaults : IEndpointGroup
         // The body is the transaction the history now lists. No Location: a transaction is read as a
         // row of its drawer's history, not at an address of its own.
         return result.Match(id => Results.Created((string?)null, id), CustomResults.Problem);
+    }
+
+    /// <summary>Cancel a hand-typed entry, reversing every line it wrote</summary>
+    internal static async Task<IResult> CancelEntry(
+        int vaultId,
+        int transactionId,
+        CancelVaultEntryCommand command,
+        ISender sender
+    )
+    {
+        var result = await sender.Send(command with { VaultId = vaultId, TransactionId = transactionId });
+        return result.Match(Results.NoContent, CustomResults.Problem);
     }
 
     /// <summary>Every drawer in the tenant</summary>

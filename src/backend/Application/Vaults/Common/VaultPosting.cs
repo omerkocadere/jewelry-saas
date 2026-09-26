@@ -168,7 +168,41 @@ internal sealed class VaultPosting(IApplicationDbContext context)
         if (!balance.TryApply(movement))
             return Result.Failure(VaultErrors.InsufficientQuantity);
 
+        // Written even when the batch brings it back to where it started, so every posting collides with
+        // every other on the rows it touched. Two "Düzelt"s of one ₺500 entry — the same ₺500 back out
+        // and in, only the date fixed — net to nought on the lira row; left unwritten, no row version
+        // would tell them apart and both would take the entry back. EF happened to mark the row anyway,
+        // because the next line's Local lookup runs change detection — an accident nothing should rest on.
+        var tracked = context.Entry(balance);
+        if (tracked.State is EntityState.Unchanged)
+            tracked.Property(b => b.Quantity).IsModified = true;
+
         context.VaultMovements.Add(movement);
+        return Result.Success();
+    }
+
+    /// <summary>
+    /// Puts <paramref name="movements"/> into their drawers, everything arriving before anything
+    /// leaving, and stops at the first one refused.
+    /// </summary>
+    /// <remarks>
+    /// <para><b>The order is what lets a batch be judged on its net.</b> Taking back a ₺500 withdrawal
+    /// and recording the ₺5.000 one it should have been is ₺4.500 out of the drawer overall; posted
+    /// withdrawal-first, a drawer holding ₺4.600 would refuse the ₺5.000 before the ₺500 came back. With
+    /// every arrival applied first the balance only falls afterwards, so it never dips below where it
+    /// ends — and a refusal means the drawer really cannot cover the net.</para>
+    ///
+    /// <para>Stable, so the lines of one entry keep the order they were typed in.</para>
+    /// </remarks>
+    public async Task<Result> ApplyAllAsync(IEnumerable<VaultMovement> movements, CancellationToken cancellationToken)
+    {
+        foreach (var movement in movements.OrderByDescending(m => m.Quantity > 0m))
+        {
+            var posted = await ApplyAsync(movement, cancellationToken);
+            if (posted.IsFailure)
+                return posted;
+        }
+
         return Result.Success();
     }
 }

@@ -60,7 +60,8 @@ export function stepLine(
   );
 }
 
-function lineOf(ref: ValuableRef, quantity: number, namer: ValuableNamer): ValuableLine {
+/** One line, named and counted the way the list prints it. */
+export function lineOf(ref: ValuableRef, quantity: number, namer: ValuableNamer): ValuableLine {
   return { ref, quantity, label: namer.label(ref), quantityLabel: namer.quantity(ref, quantity) };
 }
 

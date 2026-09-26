@@ -29,6 +29,9 @@ public class RecordVaultMovementCommandValidator : AbstractValidator<RecordVault
             .WithMessage(localizer["Vault.DuplicateAsset"]);
 
         RuleFor(x => x.Description).MaximumLength(500).WithName(localizer["PropertyName.Description"]);
+
+        // A comparison on a nullable struct passes null — an ordinary entry replaces nothing.
+        RuleFor(x => x.Replaces).GreaterThan(0).WithName(localizer["PropertyName.TransactionId"]);
     }
 }
 

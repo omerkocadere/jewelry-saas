@@ -89,12 +89,16 @@ internal static class AssetFold
         var shelfGold = shelf.Where(g => g.Metal == MetalType.Gold).Sum(g => g.Fine ?? 0m);
         var shelfSilver = shelf.Where(g => g.Metal == MetalType.Silver).Sum(g => g.Fine ?? 0m);
 
+        var vault = Vault(drawers, carried, balances, inTransit, board);
+        var bank = Bank(bankAccounts, bankBalances, board);
+
         return new AssetsDto(
             storeId,
             ValuationMath.RoundFineGrams(drawers.FineGoldGrams + carried.FineGoldGrams + shelfGold),
             ValuationMath.RoundFineGrams(drawers.FineSilverGrams + carried.FineSilverGrams + shelfSilver),
-            Vault(drawers, carried, balances, inTransit, board),
-            Bank(bankAccounts, bankBalances),
+            vault,
+            bank,
+            MoneyInGold([.. vault.Cash, .. vault.InTransitCash], bank, board),
             new ShelfAssetsDto(
                 ValuationMath.RoundFineGrams(shelfGold),
                 ValuationMath.RoundFineGrams(shelfSilver),
@@ -133,8 +137,6 @@ internal static class AssetFold
     {
         var held = balances.Select(b => (b.Asset, b.Quantity));
 
-        var cash = Cash(drawers);
-
         return new VaultAssetsDto(
             // The drawers and the envelope together: both are the shop's, and the headline above adds
             // the shelf to exactly this figure.
@@ -142,9 +144,11 @@ internal static class AssetFold
             ValuationMath.RoundFineGrams(drawers.FineSilverGrams + carried.FineSilverGrams),
             drawers.IsFineGoldComplete && carried.IsFineGoldComplete,
             drawers.IsFineSilverComplete && carried.IsFineSilverComplete,
-            cash,
+            Cash(drawers, board),
             MetalRows(held, board),
-            MetalRows(inTransit, board)
+            MetalRows(inTransit, board),
+            // Money in the envelope too — on lines of its own for the reason the metal is.
+            Cash(carried, board)
         );
     }
 
@@ -152,13 +156,15 @@ internal static class AssetFold
     /// <remarks>
     /// Lira and dollars share no scale, so a total over both is a number in no unit at all — and it
     /// would look entirely plausible on a phone. Zero rows are dropped: a balance keeps its row in the
-    /// table so the history stays addressable, and that is not a line worth spending on a screen.
+    /// table so the history stays addressable, and that is not a line worth spending on a screen. Each
+    /// line carries its has at today's rate, which is a unit the two do share — see
+    /// <see cref="MoneyInGold"/>.
     /// </remarks>
-    private static List<CashBalanceDto> Cash(VaultHoldings holdings) =>
+    private static List<CashBalanceDto> Cash(VaultHoldings holdings, ValuationBoard board) =>
         [
             .. holdings
                 .Cash.Where(c => c.Value != 0m)
-                .Select(c => new CashBalanceDto(c.Key, c.Value))
+                .Select(c => new CashBalanceDto(c.Key, c.Value, InGold(c.Key, c.Value, board)))
                 .OrderBy(c => c.Currency),
         ];
 
@@ -171,7 +177,8 @@ internal static class AssetFold
     /// </remarks>
     private static List<BankBalanceDto> Bank(
         IReadOnlyCollection<BankAccountRow> accounts,
-        IReadOnlyCollection<VaultBalanceRow> balances
+        IReadOnlyCollection<VaultBalanceRow> balances,
+        ValuationBoard board
     ) =>
         [
             .. BankAccountHoldings
@@ -180,9 +187,55 @@ internal static class AssetFold
                     held.Account.VaultId,
                     held.Account.Name,
                     held.Currency,
-                    held.Amount
+                    held.Amount,
+                    InGold(held.Currency, held.Amount, board)
                 )),
         ];
+
+    /// <summary>
+    /// The money on the card in has altın at today's rate — drawers, the envelope between them, and bank
+    /// together, and never added to either metal figure.
+    /// </summary>
+    /// <remarks>
+    /// The sum of the lines as printed, so the figure over the card is what adding its lines by hand
+    /// gives. The rates are the ones the lines holding money were divided by — an account at nought
+    /// explains nothing with its currency's rate.
+    /// </remarks>
+    private static MoneyInGoldDto MoneyInGold(
+        IReadOnlyList<CashBalanceDto> cash,
+        IReadOnlyList<BankBalanceDto> bank,
+        ValuationBoard board
+    )
+    {
+        var lines = cash.Select(c => (c.Currency, c.Amount, c.FineGoldGrams))
+            .Concat(bank.Select(b => (b.Currency, b.Amount, b.FineGoldGrams)))
+            .ToList();
+
+        var inVault = cash.Sum(c => c.FineGoldGrams ?? 0m);
+        var atBank = bank.Sum(b => b.FineGoldGrams ?? 0m);
+
+        return new MoneyInGoldDto(
+            inVault + atBank,
+            inVault,
+            atBank,
+            lines.TrueForAll(line => line.FineGoldGrams is not null),
+            PureGoldRateQuoteDto.ListOf(
+                board,
+                lines
+                    .Where(line => line is { FineGoldGrams: not null, Amount: not 0m })
+                    .Select(line => line.Currency.ToDisplayCurrency())
+                    .OfType<DisplayCurrency>()
+            )
+        );
+    }
+
+    /// <summary>One line of money in has altın, or <c>null</c> when no rate can say.</summary>
+    /// <remarks>
+    /// Nought is nought at any rate, and checked first: an account nothing has reached would otherwise
+    /// read "kur yok" on a quiet feed and mark the whole card short over money that is not there.
+    /// </remarks>
+    private static decimal? InGold(SettlementUnit currency, decimal amount, ValuationBoard board) =>
+        amount == 0m ? 0m : FineValuation.Of(ValuableRef.Cash(currency), amount, FineMetal.Gold, board);
 
     /// <summary>Metal rows, one per valuable, in the order a drawer card lists them.</summary>
     /// <remarks>

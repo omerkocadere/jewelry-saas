@@ -6,6 +6,25 @@
     preferHistory
   >
     <ng-template #actions>
+      <!-- The one thing this screen creates, so a success "+"; icon-only below `lg` with the same
+           words as its accessible name. A closed drawer or account takes no more entries. -->
+      @if (canWrite()) {
+        @let recordLabel = t('vault.recordMovement');
+        <button
+          pButton
+          type="button"
+          severity="success"
+          [text]="true"
+          [iconOnly]="!actionLabelsVisible()"
+          [attr.aria-label]="recordLabel"
+          (click)="record()"
+        >
+          <i class="pi pi-plus"></i>
+          @if (actionLabelsVisible()) {
+            <span class="whitespace-nowrap">{{ recordLabel }}</span>
+          }
+        </button>
+      }
       <app-guide-drawer key="vaultMovements.guide" [sections]="guideSections()" />
     </ng-template>
   </app-page-header>
@@ -143,6 +162,38 @@
     }
   </ng-template>
 
+  <!-- Putting a hand-typed entry right: the edit pencil and the destructive one, the row-actions pair
+       of the design system. Icon-only, so `aria-label` carries the words. Absent on anything else — a
+       fiş, a transfer and a collection are undone where they were made. -->
+  <ng-template #undoOf let-entry>
+    <span class="flex shrink-0 gap-1">
+      <button
+        pButton
+        type="button"
+        iconOnly
+        size="small"
+        [text]="true"
+        severity="info"
+        [attr.aria-label]="t('vaultMovements.correct.action', { number: entry.number })"
+        (click)="correct(entry)"
+      >
+        <i class="pi pi-pencil"></i>
+      </button>
+      <button
+        pButton
+        type="button"
+        iconOnly
+        size="small"
+        [text]="true"
+        severity="danger"
+        [attr.aria-label]="t('vaultMovements.cancelEntry.action', { number: entry.number })"
+        (click)="cancel(entry)"
+      >
+        <i class="pi pi-times-circle"></i>
+      </button>
+    </span>
+  </ng-template>
+
   <!-- Under a fully valued metal fiş: the two sides its profit is the difference of. -->
   <ng-template #totalsOf let-totals>
     <span>{{ t('sale.outgoing') }} {{ totals.outgoing }}</span>
@@ -201,6 +252,11 @@
                         }
                       </h3>
                       <ng-container *ngTemplateOutlet="earningOf; context: { $implicit: row }" />
+                      @if (row.entry && canWrite()) {
+                        <ng-container
+                          *ngTemplateOutlet="undoOf; context: { $implicit: row.entry }"
+                        />
+                      }
                     </div>
 
                     <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
@@ -301,7 +357,7 @@
     </div>
 
     @if (movements.isEmpty()) {
-      <app-empty-state icon="pi pi-arrow-right-arrow-left" [message]="t('vault.noMovements')" />
+      <app-empty-state icon="pi pi-arrow-right-arrow-left" [message]="t(noMovementsKey())" />
     }
 
     @if (movements.hasMore()) {
@@ -412,6 +468,14 @@
                       <ng-container *ngTemplateOutlet="earningOf; context: { $implicit: row }" />
                     </span>
 
+                    @if (row.entry && canWrite()) {
+                      <span class="-ml-2">
+                        <ng-container
+                          *ngTemplateOutlet="undoOf; context: { $implicit: row.entry }"
+                        />
+                      </span>
+                    }
+
                     @if (row.totals; as totals) {
                       <span class="text-muted-color flex flex-wrap gap-x-3 text-sm tabular-nums">
                         <ng-container
@@ -498,7 +562,7 @@
             <td [attr.colspan]="showsFine() ? 5 : 4">
               <app-empty-state
                 icon="pi pi-arrow-right-arrow-left"
-                [message]="t('vault.noMovements')"
+                [message]="t(noMovementsKey())"
               />
             </td>
           </tr>
@@ -506,4 +570,12 @@
       </p-table>
     </p-card>
   }
+
+  <!-- The entry dialog: a new entry from "+", or "Düzelt" opened on a wrong one, which saving replaces. -->
+  <app-vault-movement-dialog
+    [(visible)]="entryOpen"
+    [vault]="vault()"
+    [corrects]="correcting()"
+    (recorded)="reloadAll()"
+  />
 </div>

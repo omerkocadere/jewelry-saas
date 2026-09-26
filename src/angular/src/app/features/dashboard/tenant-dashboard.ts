@@ -194,7 +194,6 @@ export class TenantDashboard {
         value: r.totalProducts,
         subtitle: this.t('reports.activeProducts'),
         icon: 'pi-box',
-        iconColor: 'primary',
       },
       {
         title: this.t('reports.totalPureGold'),
@@ -204,7 +203,6 @@ export class TenantDashboard {
           value: this.grams(r.totalGrossGoldGrams),
         }),
         icon: 'pi-chart-bar',
-        iconColor: 'success',
       },
       // A store that carries no silver gets no silver card: an all-zero row reads as a broken
       // figure rather than as "none", and it costs a quarter of the strip to say nothing.
@@ -218,7 +216,6 @@ export class TenantDashboard {
                 value: this.grams(r.totalGrossSilverGrams),
               }),
               icon: 'pi-chart-bar',
-              iconColor: 'info' as const,
             },
           ]
         : []),
@@ -231,7 +228,6 @@ export class TenantDashboard {
               value: r.totalFixedCostProducts,
               subtitle: this.t('reports.activeProducts'),
               icon: 'pi-tag',
-              iconColor: 'help' as const,
             },
           ]
         : []),

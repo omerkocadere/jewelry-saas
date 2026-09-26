@@ -268,6 +268,38 @@ public class VaultPostingTests(SqlServerFixture fixture)
         });
 
     [RequiresDockerFact]
+    public Task CancellingAFisThatMovedOneValuableBothWays_IsJudgedOnItsNet() =>
+        WithFisAsync(async fis =>
+        {
+            // On Depo the fiş took ₺10.000 in and then paid ₺8.000 out, leaving ₺2.000. Undone in the
+            // order it was written, the ₺10.000 would leave first — from ₺2.000 — and the cancel would be
+            // refused over money the ₺8.000 coming back covers. Arrivals first, it nets to nought.
+            async Task PostOnDepoAsync(decimal quantity, VaultMovementType type)
+            {
+                await using var db = fixture.CreateContext();
+                await PostUnsavedAsync(
+                    db,
+                    fis.DepoId,
+                    VaultSourceKind.SaleDocument,
+                    fis.DocumentId,
+                    Lira,
+                    quantity,
+                    type,
+                    Morning
+                );
+                await db.SaveChangesAsync();
+            }
+
+            // Saved one at a time, so the ₺10.000 is the earlier line — the order an undo would follow.
+            await PostOnDepoAsync(10_000m, VaultMovementType.SaleTender);
+            await PostOnDepoAsync(8_000m, VaultMovementType.SaleItemOut);
+
+            await CancelAsync(fis.DocumentId, Morning.AddDays(1));
+
+            Assert.Equal(0m, (await BalancesAsync(fis.DepoId))[Lira]);
+        });
+
+    [RequiresDockerFact]
     public Task EachHandTypedMovement_IsATransactionOfItsOwn() =>
         WithFisAsync(async fis =>
         {

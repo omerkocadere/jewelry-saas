@@ -75,6 +75,7 @@ internal static class VaultSummaryMapper
             vault.Name,
             vault.Code,
             vault.Kind,
+            vault.Currency,
             vault.StoreId,
             vault.Store?.Name,
             vault.IsActive,
@@ -127,29 +128,12 @@ internal static class VaultSummaryMapper
     }
 
     /// <summary>The has altın rate each valued currency in the drawer was divided by.</summary>
-    /// <remarks>
-    /// Only the currencies whose cash was actually valued: a rate beside a drawer that holds none of
-    /// that money explains no figure on its card.
-    /// </remarks>
-    private static List<PureGoldRateQuoteDto> RatesOf(List<VaultHoldingDto> holdings, ValuationBoard board)
-    {
-        var valued = holdings
-            .Where(h => h is { FloatsWithRate: true, FineValue: not null })
-            .Select(h => h.Asset.Currency?.ToDisplayCurrency())
-            .OfType<DisplayCurrency>()
-            .ToHashSet();
-
-        return
-        [
-            .. board
-                .GoldRates.Where(rate => valued.Contains(rate.Key))
-                .OrderBy(rate => rate.Key)
-                .Select(rate => new PureGoldRateQuoteDto(
-                    rate.Key,
-                    rate.Value.Price,
-                    rate.Value.AsOf,
-                    rate.Value.Source
-                )),
-        ];
-    }
+    private static IReadOnlyList<PureGoldRateQuoteDto> RatesOf(List<VaultHoldingDto> holdings, ValuationBoard board) =>
+        PureGoldRateQuoteDto.ListOf(
+            board,
+            holdings
+                .Where(h => h is { FloatsWithRate: true, FineValue: not null })
+                .Select(h => h.Asset.Currency?.ToDisplayCurrency())
+                .OfType<DisplayCurrency>()
+        );
 }

@@ -4,6 +4,7 @@ using KuyumSmart.Application.Confidentiality;
 using KuyumSmart.Application.Products.Common;
 using KuyumSmart.Application.Vaults.Common;
 using KuyumSmart.Domain.Common;
+using KuyumSmart.Domain.ExchangeRates;
 using KuyumSmart.Domain.Products;
 using KuyumSmart.Domain.Valuables;
 
@@ -253,7 +254,7 @@ public class ProductConfidentialityTests
                 FineSilverGrams: 0m,
                 IsFineGoldComplete: true,
                 IsFineSilverComplete: true,
-                Cash: [new CashBalanceDto(SettlementUnit.TRY, 120_000m)],
+                Cash: [new CashBalanceDto(SettlementUnit.TRY, 120_000m, FineGoldGrams: 34.286m)],
                 Rows:
                 [
                     new VaultAssetRowDto(
@@ -271,9 +272,17 @@ public class ProductConfidentialityTests
                         FineMetal.Gold,
                         FineGrams: 2.925m
                     ),
-                ]
+                ],
+                InTransitCash: []
             ),
-            Bank: [new BankBalanceDto(11, "Garanti TL", SettlementUnit.TRY, 500_000m)],
+            Bank: [new BankBalanceDto(11, "Garanti TL", SettlementUnit.TRY, 500_000m, FineGoldGrams: 142.857m)],
+            MoneyInGold: new MoneyInGoldDto(
+                FineGoldGrams: 177.143m,
+                VaultFineGoldGrams: 34.286m,
+                BankFineGoldGrams: 142.857m,
+                IsComplete: true,
+                Rates: [new PureGoldRateQuoteDto(DisplayCurrency.TRY, 3_500m, DateTimeOffset.UnixEpoch, PureGoldRateSource.Feed)]
+            ),
             Shelf: new ShelfAssetsDto(
                 FineCostGoldGrams: 68.500m,
                 FineCostSilverGrams: 209.000m,
@@ -329,6 +338,10 @@ public class ProductConfidentialityTests
         Assert.Equal(2.925m, Assert.Single(assets.Vault.InTransit).FineGrams);
         Assert.Equal(120_000m, Assert.Single(assets.Vault.Cash).Amount);
 
+        // Money in has is money at a rate — no labour in it, so nothing to withhold.
+        Assert.Equal(34.286m, Assert.Single(assets.Vault.Cash).FineGoldGrams);
+        Assert.Equal(177.143m, assets.MoneyInGold.FineGoldGrams);
+
         // The shelf keeps what the shop is holding — how many pieces, at which hallmark, weighing what —
         // and none of it is a way back to a piece's işçilik, which varies piece by piece.
         var row = Assert.Single(assets.Shelf.Rows);
@@ -369,6 +382,8 @@ public class ProductConfidentialityTests
                     nameof(AssetsDto.Vault),
                     // Empty for anyone with a store; an account stands in no branch.
                     nameof(AssetsDto.Bank),
+                    // Money at today's rate. Money carries no labour, so its has is no cost.
+                    nameof(AssetsDto.MoneyInGold),
                     nameof(AssetsDto.Shelf),
                 ]
             },

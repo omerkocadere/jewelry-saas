@@ -6,6 +6,7 @@
  * OpenAPI spec version: v1
  */
 import type { BankBalanceDto } from './bankBalanceDto';
+import type { MoneyInGoldDto } from './moneyInGoldDto';
 import type { ShelfAssetsDto } from './shelfAssetsDto';
 import type { VaultAssetsDto } from './vaultAssetsDto';
 
@@ -18,5 +19,6 @@ export interface AssetsDto {
   fineSilverGrams: number | null;
   vault: VaultAssetsDto;
   bank: BankBalanceDto[];
+  moneyInGold: MoneyInGoldDto;
   shelf: ShelfAssetsDto;
 }

@@ -1,5 +1,11 @@
 import { formatDate } from '@angular/common';
-import type { LegDto, VaultTransactionDto, VaultTransactionLinkDto } from '@core/api/models';
+import type {
+  LegDto,
+  ValuableRefDto,
+  VaultMovementType,
+  VaultTransactionDto,
+  VaultTransactionLinkDto,
+} from '@core/api/models';
 import type { TranslateFn } from '@core/i18n';
 import {
   fineUnitOf,
@@ -10,6 +16,7 @@ import {
 } from '@shared/legs/leg-rows';
 import { signToneClass, type MetalUnit } from '@shared/money';
 import { readEarning, type ShownEarning } from '@shared/ui';
+import { valuableRefOf, type ValuableRef } from '@shared/valuables/valuable';
 
 /** Where a transaction's number leads, already spelled as this app's route. */
 export interface TransactionLink {
@@ -39,6 +46,22 @@ export interface TransactionLeg extends LegRow {
    * which colours debts and would paint an incoming ₺2.000 red.
    */
   readonly quantityTone: string;
+}
+
+/**
+ * A hand-typed entry as it was typed — what "Düzelt" opens the entry dialog with, and what "İptal et"
+ * names.
+ */
+export interface HandTypedEntry {
+  /** The drawer's transaction header: what the server cancels or replaces. */
+  readonly transactionId: number;
+  /** Its "Hareket No" — `M` and the id — so the dialog and the confirmation name the same entry. */
+  readonly number: string;
+  readonly movementType: VaultMovementType;
+  /** Each valuable and how much of it, as a positive magnitude — the direction is the type's. */
+  readonly lines: readonly { readonly ref: ValuableRef; readonly quantity: number }[];
+  readonly occurredAt: string;
+  readonly description: string | null;
 }
 
 /** The has that left and the has that arrived on a metal fiş — what its profit is the difference of. */
@@ -85,6 +108,12 @@ export interface TransactionRow {
    * the result.
    */
   readonly totals: TransactionTotals | null;
+  /**
+   * The entry itself, while it can still be corrected or taken back: a hand-typed entry that is not
+   * cancelled. Null for everything else — a fiş, a transfer and a collection are undone where they
+   * were made, and the server refuses them here (`Vault.Transaction.NotHandTyped`).
+   */
+  readonly entry: HandTypedEntry | null;
 }
 
 /**
@@ -163,6 +192,37 @@ function toTransactionRow(
     note: noteOf(transaction.legs),
     legs: rows.map(withDirection),
     totals: profit === null ? null : totalsOf(rows, metal, context),
+    entry: entryOf(transaction),
+  };
+}
+
+/**
+ * The hand-typed entry a block is, read off its own legs — or null when it is anything else, or has
+ * already been taken back.
+ *
+ * <p>Its legs are its movements: one per valuable, all of one type, plus — once it is cancelled — the
+ * reversals, which `isCancelled` already rules out here.</p>
+ */
+function entryOf(transaction: VaultTransactionDto): HandTypedEntry | null {
+  if (transaction.sourceKind !== 'Manual' || transaction.isCancelled) return null;
+
+  const typed = transaction.legs.filter(
+    (leg): leg is LegDto & { asset: ValuableRefDto; movementType: VaultMovementType } =>
+      leg.asset !== null && leg.movementType !== null && leg.movementType !== 'Reversal',
+  );
+
+  if (typed.length === 0) return null;
+
+  return {
+    transactionId: transaction.id,
+    number: transaction.number,
+    movementType: typed[0].movementType,
+    lines: typed.map(({ asset, quantity }) => ({
+      ref: valuableRefOf(asset.kind, asset),
+      quantity,
+    })),
+    occurredAt: transaction.occurredAt,
+    description: typed.find((leg) => leg.description)?.description ?? null,
   };
 }
 

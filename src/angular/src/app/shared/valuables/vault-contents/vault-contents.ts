@@ -1,8 +1,8 @@
-import { DatePipe } from '@angular/common';
 import { Component, computed, inject, input } from '@angular/core';
 import type { VaultSummaryDto } from '@core/api/models';
 import { injectT } from '@core/i18n';
-import { FineGramPipe, FinePipe, fineUnitKey, SettlementPipe } from '@shared/money';
+import { FineGramPipe, FinePipe, fineUnitKey } from '@shared/money';
+import { RateLines } from '@shared/valuables/rate-lines/rate-lines';
 import { kindIcon, kindTone, ValuableNamer } from '@shared/valuables/valuable';
 import { Message } from 'primeng/message';
 import { vaultContentsView } from './vault-contents-view';
@@ -26,7 +26,7 @@ import { vaultContentsView } from './vault-contents-view';
  */
 @Component({
   selector: 'app-vault-contents',
-  imports: [DatePipe, FineGramPipe, FinePipe, Message, SettlementPipe],
+  imports: [FineGramPipe, FinePipe, Message, RateLines],
   templateUrl: './vault-contents.html',
   // `display: contents`, so the blocks below are laid out by whatever flex column wraps this tag
   // rather than by the tag itself — the caller's `gap-*` spaces them.
@@ -42,11 +42,9 @@ export class VaultContents {
   protected readonly tone = kindTone;
   protected readonly unitKey = fineUnitKey;
 
-  // `new Date()` is read when a summary arrives, which is the moment "today" is asked about: a
-  // refresh brings a new summary and a new reading with it.
   protected readonly view = computed(() => {
     const vault = this.vault();
 
-    return vault ? vaultContentsView(vault, new Date()) : null;
+    return vault ? vaultContentsView(vault) : null;
   });
 }

@@ -2,6 +2,7 @@ using KuyumSmart.Application.Assets.Common;
 using KuyumSmart.Application.BankAccounts.Common;
 using KuyumSmart.Application.Vaults.Common;
 using KuyumSmart.Domain.Common;
+using KuyumSmart.Domain.ExchangeRates;
 using KuyumSmart.Domain.Products;
 using KuyumSmart.Domain.Valuables;
 using KuyumSmart.Domain.Vaults;
@@ -273,6 +274,127 @@ public class AssetFoldTests
         Assert.Equal(without.FineGoldGrams, withBank.FineGoldGrams);
         Assert.Equal(without.FineSilverGrams, withBank.FineSilverGrams);
         Assert.Equal(without.Vault.FineGoldGrams, withBank.Vault.FineGoldGrams);
+    }
+
+    // ── The money, in has ─────────────────────────────────────────────────────
+
+    /// <summary><see cref="Board"/> with today's has altın rates: ₺3.500 and $100 a gram.</summary>
+    private static readonly ValuationBoard Priced = Board with
+    {
+        GoldRates = new Dictionary<DisplayCurrency, FineRate>
+        {
+            [DisplayCurrency.TRY] = new(3_500m, PureGoldRateSource.Feed, DateTimeOffset.UnixEpoch),
+            [DisplayCurrency.USD] = new(100m, PureGoldRateSource.Feed, DateTimeOffset.UnixEpoch),
+        },
+    };
+
+    [Fact]
+    public void EveryLineOfMoney_IsStatedInHas_AndTheCardAddsThemUp()
+    {
+        // "Nakitlerin has karşılığı" — the shop's question, 2026-09-26. The Kasa card always answered it
+        // per drawer; this screen stated money in lira only.
+        var garanti = Account(11, "Garanti TL", SettlementUnit.TRY, 3_500m);
+
+        var assets = AssetFold.Of(
+            null,
+            [Cash(SettlementUnit.TRY, 7_000m), Cash(SettlementUnit.USD, 200m)],
+            [garanti.Account],
+            [.. garanti.Balances],
+            [],
+            Priced,
+            [],
+            [],
+            0
+        );
+
+        Assert.Equal([2.000m, 2.000m], assets.Vault.Cash.Select(c => c.FineGoldGrams));
+        Assert.Equal(1.000m, Assert.Single(assets.Bank).FineGoldGrams);
+
+        Assert.Equal(5.000m, assets.MoneyInGold.FineGoldGrams);
+        Assert.Equal((4.000m, 1.000m), (assets.MoneyInGold.VaultFineGoldGrams, assets.MoneyInGold.BankFineGoldGrams));
+        Assert.True(assets.MoneyInGold.IsComplete);
+        Assert.Equal([DisplayCurrency.TRY, DisplayCurrency.USD], assets.MoneyInGold.Rates.Select(r => r.Currency));
+        Assert.Equal(3_500m, assets.MoneyInGold.Rates[0].Price);
+    }
+
+    [Fact]
+    public void MoneyWalkingBetweenTwoCounters_IsOnTheMoneyCard_OnLinesOfItsOwn()
+    {
+        // ₺7.000 sent from a çekmece to the store kasa and not yet accepted: it left one drawer's balance
+        // and reached no other. The metal in an envelope was always counted; the money fell off the card.
+        var carried = new[] { (ValuableRef.Cash(SettlementUnit.TRY), 7_000m) };
+
+        var assets = AssetFold.Of(null, [Cash(SettlementUnit.TRY, 3_500m)], [], [], carried, Priced, [], [], 0);
+
+        // Not folded into the drawer's line, for the reason in-transit metal is not.
+        Assert.Equal(3_500m, Assert.Single(assets.Vault.Cash).Amount);
+        var walking = Assert.Single(assets.Vault.InTransitCash);
+        Assert.Equal((7_000m, 2.000m), (walking.Amount, walking.FineGoldGrams));
+        Assert.Empty(assets.Vault.InTransit);
+
+        // And in the card's has: one gram in the drawer, two in the envelope.
+        Assert.Equal(3.000m, assets.MoneyInGold.VaultFineGoldGrams);
+        Assert.Equal(3.000m, assets.MoneyInGold.FineGoldGrams);
+    }
+
+    [Fact]
+    public void MoneyInHas_NeverReachesTheGoldTotal()
+    {
+        // ⭐ The ruling was the has beside the money and "elimdeki altın" left alone: five grams of
+        // banknotes counted into the gold figure are five grams nobody will find in a drawer.
+        var withMoney = AssetFold.Of(
+            null,
+            [Scrap(Karat.Karat22, 20m), Cash(SettlementUnit.TRY, 7_000m)],
+            [],
+            [],
+            [],
+            Priced,
+            [],
+            [],
+            0
+        );
+        var without = AssetFold.Of(null, [Scrap(Karat.Karat22, 20m)], [], [], [], Priced, [], [], 0);
+
+        Assert.Equal(2.000m, withMoney.MoneyInGold.FineGoldGrams);
+        Assert.Equal(without.FineGoldGrams, withMoney.FineGoldGrams);
+        Assert.Equal(without.Vault.FineGoldGrams, withMoney.Vault.FineGoldGrams);
+    }
+
+    [Fact]
+    public void MoneyNoRateCanValue_ReadsUnvalued_AndMarksTheTotalShort()
+    {
+        // No euro rate today. The euro line has no has figure rather than a nought, the total is the
+        // lira alone, and the card is told it is short — a figure missing a line must not read as whole.
+        var assets = AssetFold.Of(
+            null,
+            [Cash(SettlementUnit.TRY, 7_000m), Cash(SettlementUnit.EUR, 50m)],
+            [],
+            [],
+            [],
+            Priced,
+            [],
+            [],
+            0
+        );
+
+        Assert.Null(assets.Vault.Cash.Single(c => c.Currency == SettlementUnit.EUR).FineGoldGrams);
+        Assert.Equal(2.000m, assets.MoneyInGold.FineGoldGrams);
+        Assert.False(assets.MoneyInGold.IsComplete);
+        Assert.Equal(DisplayCurrency.TRY, Assert.Single(assets.MoneyInGold.Rates).Currency);
+    }
+
+    [Fact]
+    public void AnAccountAtNought_IsWorthNought_EvenWithNoRate()
+    {
+        // An account nothing has reached keeps its line. On a quiet feed it must not read "kur yok" and
+        // mark the whole card short over money that is not there — nor bring a rate that explains nothing.
+        var ziraat = Account(12, "Ziraat TL", SettlementUnit.TRY);
+
+        var assets = AssetFold.Of(null, [], [ziraat.Account], [.. ziraat.Balances], [], Board, [], [], 0);
+
+        Assert.Equal(0m, Assert.Single(assets.Bank).FineGoldGrams);
+        Assert.True(assets.MoneyInGold.IsComplete);
+        Assert.Empty(assets.MoneyInGold.Rates);
     }
 
     [Fact]

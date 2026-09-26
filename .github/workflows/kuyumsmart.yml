@@ -47,15 +47,6 @@ jobs:
         working-directory: ./src/angular
         run: npm run build -- --configuration production
 
-      # Quality gate: run the backend unit tests before publishing. Fails the pipeline on any red test.
-      - name: Run backend tests
-        working-directory: ./src/backend
-        # Tests references Infrastructure, so this compiles ImageSharp's license check too — not
-        # only the publish step does.
-        env:
-          SIXLABORS_LICENSE_KEY: ${{ secrets.SIXLABORS_LICENSE_KEY }}
-        run: dotnet test Tests/Tests.csproj --configuration Release
-
       - name: Publish .NET backend
         working-directory: ./src/backend
         env:
@@ -73,9 +64,33 @@ jobs:
           # account's artifact storage quota, which fails the upload step outright.
           retention-days: 1
 
+  # Quality gate: the backend tests, before anything is deployed. Any red test fails the pipeline.
+  # Its own job on Linux because the SQL tests start a Linux SQL Server container (Testcontainers),
+  # and a Windows runner can only run Windows containers. It runs beside `build`, not after it.
+  test:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Set up .NET
+        uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: "10.x"
+
+      - name: Run backend tests
+        working-directory: ./src/backend
+        # Tests references Infrastructure, so this compiles ImageSharp's license check too — not
+        # only the publish step does.
+        env:
+          SIXLABORS_LICENSE_KEY: ${{ secrets.SIXLABORS_LICENSE_KEY }}
+        run: dotnet test Tests/Tests.csproj --configuration Release
+
   deploy:
     runs-on: windows-latest
-    needs: build
+    needs: [build, test]
     permissions:
       id-token: write
 

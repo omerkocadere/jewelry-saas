@@ -287,14 +287,11 @@ export class SaleDetail {
     const sale = this.sale();
     if (!sale) return;
 
-    this.confirm.confirmAction(() => this.api.cancelSale(sale.id, { id: sale.id, reason: null }), {
+    this.confirm.confirmCancel(() => this.api.cancelSale(sale.id, { id: sale.id, reason: null }), {
       header: this.t('sale.cancelTitle'),
       message: this.t('sale.cancelConfirm', { documentNo: sale.documentNo }),
       successMessage: this.t('sale.cancelled'),
-      severity: 'error',
       acceptLabel: this.t('sale.cancelAccept'),
-      acceptIcon: 'pi pi-times-circle',
-      acceptSeverity: 'danger',
       onSuccess: () => this.resource.reload(),
     });
   }

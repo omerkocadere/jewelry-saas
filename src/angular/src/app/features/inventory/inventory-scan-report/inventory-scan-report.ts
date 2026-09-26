@@ -423,13 +423,10 @@ export class InventoryScanReport {
   }
 
   onCancelScan(): void {
-    this.confirm.confirmAction(() => this.api.cancelQrScan(this.scanId()), {
+    this.confirm.confirmCancel(() => this.api.cancelQrScan(this.scanId()), {
       header: this.t('inventory.scan.qr.confirmCancelTitle'),
       message: this.t('inventory.scan.qr.confirmCancelBody'),
-      severity: 'error',
       acceptLabel: this.t('inventory.scan.qr.cancelButton'),
-      acceptIcon: 'pi pi-times',
-      acceptSeverity: 'danger',
       successMessage: this.t('inventory.scan.qr.cancelSuccess'),
       onSuccess: () => this.router.navigate(['/inventory']),
     });

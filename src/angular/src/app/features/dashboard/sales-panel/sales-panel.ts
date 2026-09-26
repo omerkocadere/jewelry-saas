@@ -356,7 +356,6 @@ export class SalesPanel {
       value: number,
       metric: SalesMetric,
       icon: string,
-      iconColor: SummaryCardData['iconColor'],
       caveat?: string,
     ): SummaryCardData => {
       const before = this.previous().reduce((sum, m) => sum + MONTH_VALUE[metric](m), 0);
@@ -373,7 +372,6 @@ export class SalesPanel {
         value,
         valueKind: valueKindOf(metric),
         icon,
-        iconColor,
         badge: deltaBadge(change, badgeLabel),
         subtitle: caption.length > 0 ? caption.join(' · ') : undefined,
       };
@@ -382,10 +380,10 @@ export class SalesPanel {
     return [
       // Has gold leads, matching the metric the page now opens on.
       //
-      // The accents are `category-*` and deliberately none of the six the pulse strip above uses:
-      // nine tiles are on this screen at once, and two of them wearing the same colour reads as a
-      // relationship that isn't there — "Satılan has altın" appears in both rows, over two different
-      // windows, and the colour was the only thing saying they were the same card twice.
+      // No tile here carries a colour of its own: "Satılan has altın" appears in both rows, over two
+      // different windows, and it is the title — "(Bugün)" against this row's "Son 12 ay" heading —
+      // that tells them apart. A hue per tile said "these are different kinds of thing" about ten
+      // readings of one kind, and left nothing for the change badge to say with colour.
       ...(this.hasGold()
         ? [
             card(
@@ -393,7 +391,6 @@ export class SalesPanel {
               report.totalFineValueGoldGrams,
               'gold',
               'pi-chart-bar',
-              'teal',
               withWorkmanship,
             ),
           ]
@@ -405,12 +402,11 @@ export class SalesPanel {
               report.totalFineValueSilverGrams,
               'silver',
               'pi-chart-bar',
-              'pink',
               withWorkmanship,
             ),
           ]
         : []),
-      card(this.t('reports.soldCount'), report.totalSaleCount, 'count', 'pi-shopping-cart', 'lime'),
+      card(this.t('reports.soldCount'), report.totalSaleCount, 'count', 'pi-shopping-cart'),
       // The per-period averages that used to sit here now live on the pulse strip, where the
       // day/week/month selector can drive them — a baseline is only useful in the same grain as the
       // figure it is a baseline for.
@@ -424,7 +420,6 @@ export class SalesPanel {
               value: report.averageDaysToSell,
               subtitle: window,
               icon: 'pi-clock',
-              iconColor: 'fuchsia' as const,
             },
           ]),
     ];

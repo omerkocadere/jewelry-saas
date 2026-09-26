@@ -342,7 +342,11 @@ internal sealed class GetVaultTransactionsQueryHandler(IApplicationDbContext con
                 SourceKind: head.SourceKind,
                 Number: TransactionNumber.For(head.SourceKind, head.NumberedBy, documentNo: null),
                 OccurredAt: head.OccurredAt,
-                IsCancelled: transfer?.WasReturnedToSource ?? false,
+                // A hand-typed entry has no document to carry a status, so its own lines say it: the
+                // undo is written into the same transaction.
+                IsCancelled: head.SourceKind == VaultSourceKind.Manual
+                    ? HandTypedEntries.IsCancelled(Movements[head.Id])
+                    : transfer?.WasReturnedToSource ?? false,
                 Kind: null,
                 Profits: null,
                 IsProfitUncomputed: null,

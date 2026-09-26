@@ -353,7 +353,8 @@ statement should read, with `SourceId` naming the fiş.
 
 **A cancellation can fail with `InsufficientQuantity` (409).** The drawer has already spent what the
 fiş put into it. That is not a bug — the shop settles it with its own movement, because the alternative
-is a balance claiming metal that is not there.
+is a balance claiming metal that is not there. It is judged on the drawer's net: the reversals go
+through `VaultPosting.ApplyAllAsync`, every arrival before any departure.
 
 Products go back to `Active` and their `Sold*` fields clear — the mirror of step 2 above. Left out, the
 ring stays marked sold on a fiş that no longer exists.

@@ -62,7 +62,10 @@ public sealed record VaultTransactionLinkDto(VaultTransactionLinkTarget Target, 
 /// that moved nothing here. A cancellation writes later movements, and the block stays where the sale
 /// happened.
 /// </param>
-/// <param name="IsCancelled">A cancelled fiş, or a transfer sent back to where it came from.</param>
+/// <param name="IsCancelled">
+/// A cancelled fiş, a transfer sent back to where it came from, or a hand-typed entry taken back — the
+/// last one can be cancelled from this list itself (<c>CancelVaultEntryCommand</c>).
+/// </param>
 /// <param name="Kind">The fiş's register — gold, silver or fixed-cost; <c>null</c> for anything but a fiş.</param>
 /// <param name="Profits">
 /// What the fiş earned, one row per unit. <c>null</c> for anything but a fiş, which earns nothing; empty

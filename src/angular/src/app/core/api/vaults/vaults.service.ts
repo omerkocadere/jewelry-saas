@@ -13,6 +13,7 @@ import { Injectable, inject } from '@angular/core';
 import type { Observable } from 'rxjs';
 
 import type {
+  CancelVaultEntryCommand,
   CreateVaultCommand,
   GetTransactionsParams,
   GetVaultsParams,
@@ -366,6 +367,64 @@ export class VaultsService {
       ...(options as Omit<NonNullable<typeof options>, 'observe'>),
       observe: 'body',
     });
+  }
+  /**
+   * @summary Cancel a hand-typed entry, reversing every line it wrote
+   */
+  cancelEntry<TData = void>(
+    vaultId: number,
+    transactionId: number,
+    cancelVaultEntryCommand: CancelVaultEntryCommand,
+    options?: HttpClientBodyOptions,
+  ): Observable<TData>;
+  cancelEntry<TData = void>(
+    vaultId: number,
+    transactionId: number,
+    cancelVaultEntryCommand: CancelVaultEntryCommand,
+    options?: HttpClientEventOptions,
+  ): Observable<HttpEvent<TData>>;
+  cancelEntry<TData = void>(
+    vaultId: number,
+    transactionId: number,
+    cancelVaultEntryCommand: CancelVaultEntryCommand,
+    options?: HttpClientResponseOptions,
+  ): Observable<AngularHttpResponse<TData>>;
+  cancelEntry<TData = void>(
+    vaultId: number,
+    transactionId: number,
+    cancelVaultEntryCommand: CancelVaultEntryCommand,
+    options?: HttpClientObserveOptions,
+  ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.post<TData>(
+        `/api/Vaults/${vaultId}/transactions/${transactionId}/cancel`,
+        cancelVaultEntryCommand,
+        {
+          ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+          observe: 'events',
+        },
+      );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.post<TData>(
+        `/api/Vaults/${vaultId}/transactions/${transactionId}/cancel`,
+        cancelVaultEntryCommand,
+        {
+          ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+          observe: 'response',
+        },
+      );
+    }
+
+    return this.http.post<TData>(
+      `/api/Vaults/${vaultId}/transactions/${transactionId}/cancel`,
+      cancelVaultEntryCommand,
+      {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+      },
+    );
   }
   /**
    * @summary Every drawer in the tenant

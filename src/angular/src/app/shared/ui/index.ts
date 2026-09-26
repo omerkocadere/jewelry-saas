@@ -62,6 +62,8 @@ export type { TenantUsers } from './user-filter/tenant-users';
 export { FilterPanel } from './filter-panel/filter-panel';
 export { FlagSelect } from './flag-select/flag-select';
 export { ImagePreview } from './image-preview/image-preview';
+// `primeng/card` and `StatIcon` only — both already in the barrel's closure.
+export { MetricTile } from './metric-tile/metric-tile';
 // Only pulls primeng/button, already in the barrel's closure.
 export { InfiniteScrollFooter } from './infinite-scroll-footer/infinite-scroll-footer';
 export type { InfiniteScrollFooterState } from './infinite-scroll-footer/infinite-scroll-footer';

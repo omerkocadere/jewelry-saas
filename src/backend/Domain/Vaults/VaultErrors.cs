@@ -117,6 +117,27 @@ public static class VaultErrors
         "The vault balance was changed by another operation. Please reload and try again."
     );
 
+    public static Error TransactionNotFound(int transactionId) =>
+        Error.NotFound("Vault.Transaction.NotFound", "Transaction {0} was not found on this vault.", transactionId);
+
+    /// <summary>
+    /// Only a hand-typed entry is taken back from the drawer's history.
+    /// </summary>
+    /// <remarks>
+    /// Everything else has a document behind it, and undoing the movements alone would leave that
+    /// document standing: a fiş still marked sold, a transfer still delivered, a customer's statement
+    /// still showing the collection. Each is undone where it was made, which undoes both.
+    /// </remarks>
+    public static readonly Error NotHandTyped = Error.Conflict(
+        "Vault.Transaction.NotHandTyped",
+        "Only a hand-typed entry can be cancelled here. A fiş or a transfer is cancelled on its own screen, and a collection is corrected on the customer's statement."
+    );
+
+    public static readonly Error TransactionAlreadyCancelled = Error.Conflict(
+        "Vault.Transaction.AlreadyCancelled",
+        "This entry has already been cancelled."
+    );
+
     /// <summary>
     /// Only an opening balance, a deposit, a withdrawal or an expense is typed in by hand. A tender
     /// comes from a document, a transfer from a transfer, a reversal from a cancellation.

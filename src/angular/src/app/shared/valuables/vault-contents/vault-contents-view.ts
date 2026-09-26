@@ -6,26 +6,6 @@ export interface HoldingRow extends VaultHoldingDto {
   readonly unit: MetalUnit;
 }
 
-/**
- * A has altın rate the card's cash was divided by, with the `DatePipe` format its read time is
- * printed in.
- *
- * <p>`source` rides along from the server: a shop that has set its own has fiyatı is measured by that
- * rather than by the market, and the card says so. It is the one figure here that can go stale while
- * looking current — a quote is as old as its stamp, a decision stays in force.</p>
- */
-export interface RateLine extends PureGoldRateQuoteDto {
-  /**
-   * `HH:mm` for a quote read today, `dd.MM HH:mm` for an older one, `null` when the quote carries
-   * no time at all.
-   *
-   * <p>The date is added rather than always printed because the everyday case is a quote a few
-   * minutes old, and "14:32" is the whole of what a jeweler needs from it. A Friday quote still on
-   * the card on Monday is the case that must not read as today's.</p>
-   */
-  readonly timeFormat: 'HH:mm' | 'dd.MM HH:mm' | null;
-}
-
 /** The heading of a total the card prints, and the key it is labelled by. */
 export type TotalLabelKey = 'vault.totalPureGold' | 'vault.totalPureSilver';
 
@@ -44,7 +24,8 @@ export interface VaultContentsView {
    * them every time.</p>
    */
   readonly shortTotals: readonly TotalLabelKey[];
-  readonly rates: readonly RateLine[];
+  /** What the cash was divided by — printed, with its read time, by `RateLines`. */
+  readonly rates: readonly PureGoldRateQuoteDto[];
 }
 
 /**
@@ -52,12 +33,9 @@ export interface VaultContentsView {
  *
  * <p><b>Nothing is valued here.</b> Every has figure, both totals and whether they are complete come
  * from the server, where one rule values a drawer the way it values a fiş. This decides only how
- * each figure is written: which unit, whether a silver line exists, and how much of a rate's read
- * time to print.</p>
- *
- * @param now The reader's current time — what "read today" is measured against.
+ * each figure is written: which unit, and whether a silver line exists.</p>
  */
-export function vaultContentsView(vault: VaultSummaryDto, now: Date): VaultContentsView {
+export function vaultContentsView(vault: VaultSummaryDto): VaultContentsView {
   const rows = vault.holdings.map((holding) => ({
     ...holding,
     unit: fineMetalUnit(holding.fineMetal),
@@ -78,12 +56,6 @@ export function vaultContentsView(vault: VaultSummaryDto, now: Date): VaultConte
         ? (['vault.totalPureSilver'] as const)
         : []),
     ],
-    rates: vault.rates.map((rate) => ({ ...rate, timeFormat: timeFormatOf(rate.asOf, now) })),
+    rates: vault.rates,
   };
-}
-
-function timeFormatOf(asOf: string | null, now: Date): RateLine['timeFormat'] {
-  if (asOf === null) return null;
-
-  return new Date(asOf).toDateString() === now.toDateString() ? 'HH:mm' : 'dd.MM HH:mm';
 }

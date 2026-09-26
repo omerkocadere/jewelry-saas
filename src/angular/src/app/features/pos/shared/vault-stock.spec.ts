@@ -24,6 +24,7 @@ describe('vault stock', () => {
     name: 'Çekmece 1',
     code: null,
     kind: 'Drawer',
+    currency: null,
     storeId: 1,
     storeName: 'Merkez',
     isActive: true,
