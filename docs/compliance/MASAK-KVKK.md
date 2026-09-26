@@ -37,7 +37,7 @@ bırakır.
 |---|---|---|
 | 185.000 TL ve üzeri işlemde (bağlantılı işlemler toplanır) kimlik tespiti, **işlemden önce** | Tedbirler Yön. md. 5/1-b, 5/2 | Eşiği aşan fiş, kimlik bilgileri tamamlanmadan kapanmaz |
 | Kimlik bilgisi alınamazsa işlem yapılmaz | Tedbirler Yön. md. 22 | Aynı engel; yönetici bypass'ı yok |
-| Müşterileri MASAK'ın malvarlığı dondurma listelerine karşı **devamlı** izleme | Uyum Yön. md. 32/A-2 (yürürlük 25.02.2025) | Liste içe aktarılır; müşteri ve fiş taranır; liste değişince tüm müşteriler yeniden taranır |
+| Müşterileri MASAK'ın malvarlığı dondurma listelerine karşı **devamlı** izleme | Uyum Yön. md. 32/A-2 (yürürlük 25.02.2025) | Fiş kapanırken liste MASAK'tan taze çekilir ve müşteri TC ile taranır, arka planda 30 dakikada bir yenilenir; liste değişince cari bakiyesi, emaneti ya da teslim edilmemiş işi açık olan müşteriler hemen yeniden taranır |
 | Listede olan kişiyle işlem yapılmaz; ona ödeme yalnız banka hesabına | 6415 s.K. md. 10, 13/1, 13/5 | Eşleşmede fiş durur, yetkili inceleme ister |
 | Kamusal nüfuz sahibi kişi (PEP) olup olmadığını makul tedbirle belirleme | MASAK Genel Tebliği Sıra No: 21, md. 4/1 | Kimlik tespitinde meslek + KNSK beyanı alınır; yabancı KNSK'da yönetici onayı |
 | Şüpheli işlem bildirimi (ŞİB), 10 iş günü içinde, MASAK Online'dan | Tedbirler Yön. md. 27–28 | Bildirimi kuyumcu yapar (API yok); sistem gereken bilgiyi hazırlar ve kaydını gizli tutar |
@@ -173,6 +173,19 @@ dört bölüm hâlinde:
 
 Sayfa yalnızca **ad-soyad/unvan, uyruk, örgüt ve yaptırım türüne göre arama formu** sunar; toplu
 indirme dosyası ya da API yoktur (25.09.2026'da tarayıcıda kontrol edildi).
+
+**Ne kadar sık, ne kadar taze?** Mevzuatta sayı yoktur: ne "anlık sorgu" ne "günlük" ne de saat geçer.
+Ölçüt *"gecikmeksizin"* ve *"devamlı"* kelimeleridir:
+
+- 6415 md. 5/1 ve 7262 md. 3/1: karar Resmî Gazete'de yayımlanır ve **gecikmeksizin uygulanır**. 6415 md. 12/1: karar *"Resmî Gazete'de yayımı ile birlikte hukuki sonuçlarını doğurur"* → dondurma yayım anında başlar; "ertesi gün" toleransı yoktur.
+- 7262 md. 3/3: nihai listeler Resmî Gazete'de yayımlanmasıyla birlikte ilgili kamu kurumlarınca internet sitelerinde **gecikmeksizin** yayımlanır. MASAK'ın *Uygulama Rehberi* referans olarak *"Başkanlığın internet sitesinde de güncel haline yer verilen liste"*yi gösterir → **kuyumcunun bakacağı liste MASAK'ın sitesindeki listedir.**
+- Uyum Yön. md. 32/A-2: *"müşterilerin ve işlemlerin devamlı olarak izlenmesine yönelik tedbirler alınır."* Sıklık belirtilmez. MASAK'ın 2025 tarihli *TF ve FI Rehberi* aynı cümleyi tekrarlar.
+- MASAK Uygulama Rehberi'ndeki *"derhal"* ifadesi, MASAK'ın kararları **doğrudan bildirdiği bankalar ve finansal kurumlar** içindir (*"online özel ağ, posta kanalı"*). Kuyumcu finansal kuruluş değildir (Tedbirler Yön. md. 3/1-f) ve bu bildirim ağında yer aldığına dair bir hüküm bulunamadı.
+- Belgelenmiş bir API ya da abonelik hizmeti yoktur (25.09.2026'da kontrol edildi). Sitenin kendi arama uç noktasından tam liste çekilir ([Veri kaynağı](#3-dondurma-listesi-taraması)).
+
+**Listenin değişme sıklığı.** MASAK'ın dört kategori sayfasındaki *karar tabloları* ([MASAK'ın sitesinde ne var](#3-dondurma-listesi-taraması)) her kararı Resmî Gazete tarih ve sayısıyla listeler. 27.09.2025–26.09.2026 arasında **21 karar satırı, 16 farklı Gazete günü** var: 11'i listedeki kişilerin bilgi güncellemesi, 5'i kaldırma, 5'i yeni dondurma. Son iki ayda (Temmuz–Eylül 2026) 7 Gazete günü: 11.07, 14.07, 01.08, 15.08, 27.08, 05.09, 11.09 — liste ayda bir–iki kez, son dönemde haftalar içinde değişiyor. Her karar Gazete'de yayımlandığı gün geçerlidir; bilgi güncellemeleri de (ad yazımı, doğum tarihi vb.) eşleşme verisini değiştirir. Kayıtlardaki `karar_sayisi` alanı kişinin *ilk* kararını (tarih / Gazete sayısı) gösterir; sonraki güncelleme ve kaldırmalar orada görünmez, bu yüzden sıklık kayıtlardan değil karar tablolarından hesaplanır.
+
+**Sonuç:** mevzuat "sabah kaydet, akşama kadar ondan bak" demiyor, "anlık sorgu yap" da demiyor; ölçülebilir bir eşik vermiyor. Sıklık bir **ürün kararıdır** ve aşağıda ([Tazeleme](#3-dondurma-listesi-taraması)) tanımlanmıştır.
 
 **Eşleşmede ne olur** (6415 sayılı Kanun):
 
@@ -355,17 +368,33 @@ NFC okuma bu alanları doldurur; elle giriş de her zaman mümkündür (çipsiz 
 
 ### 3. Dondurma listesi taraması
 
+- **MASAK'ın sitesinde ne var (26.09.2026).** Ayrı bir "sorgu ekranı" ve "liste ekranı" yoktur; aynı veriyi gösteren bir sayfa ve dört alt sayfa vardır:
+  - **Ana sayfa + Kişi Arama:** <https://masak.hmb.gov.tr/bkk-ile-malvarliklari-dondurulanlar> — üstte dört kategoriye bağlantı, altta *Kişi Arama* formu (Adı Soyadı Ünvan, Uyruk, Örgüt, Yaptırım türü). Form, aşağıdaki uç noktayı çağırır.
+  - **A — BMGK kararları** (6415 md. 5): <https://masak.hmb.gov.tr/5-maddeye-iliskin-bakanlar-kurulu-kararlari>
+  - **B — Yabancı ülke talepleri** (6415 md. 6): <https://masak.hmb.gov.tr/6-maddeye-iliskin-bakanlar-kurulu-kararlari>
+  - **C — İç dondurma** (6415 md. 7): <https://masak.hmb.gov.tr/7madde>
+  - **D — Kitle imha silahları** (7262 md. 3/A–3/B): <https://masak.hmb.gov.tr/3a3b>
+  - Her kategori sayfasında iki şey vardır: **Toplu Liste** (Word / Excel / CSV; dosyayı MASAK elle yükler, adında ve klasöründe tarih olur — A: 08.09.2026, D: 29.07.2026; kayıt sayıları ve bazı adlar aramadaki veriyle birebir aynı değildir) ve **karar tablosu** (karar tarih/sayısı, Gazete tarih/sayısı ve Gazete PDF bağlantısı, açıklama: *bilgiler güncellenmiştir / kaldırılmıştır / dondurma kararı alınmıştır*).
+  - Bizim kaynağımız Kişi Arama'nın uç noktasıdır (canlı veri tabanı, tek istekte tüm liste, TCKN alanı dolu); resmî dosyalar yedektir; karar tabloları yalnız kararların tarihçesini gösterir (değişme sıklığını buradan ölçtük), sisteme bağlanmaz.
 - **Veri kaynağı — denendi, çalışıyor (25.09.2026).** MASAK sayfasının kendi arayüzünün arka planda kullandığı uç nokta listenin tamamını JSON döndürür; tarayıcı gerekmez:
   - `GET https://masak.hmb.gov.tr/portal/v2/masak/mvd/yaptirim` → 4 yaptırım türü.
-  - `POST https://masak.hmb.gov.tr/portal/v2/masak/mvd/malvarligi-dondurulanlar`, gövde `{"ad":"","uyruk":"","orgut":"","yaptirim":"<tür>"}`. En az bir kriter zorunludur; her tür için bir istek atılır.
+  - `POST https://masak.hmb.gov.tr/portal/v2/masak/mvd/malvarligi-dondurulanlar`, gövde `{"ad":"","uyruk":"","orgut":"","yaptirim":""}`. Boş sorgu **tüm listeyi tek istekte** döndürür (26.09.2026: 2.302 kayıt). `yaptirim` alanına tür yazılırsa yalnız o tür gelir.
   - Sonuç: 7262 → 275, BMGK → 476, iç dondurma → 1.442, yabancı ülke talebi → 109; **toplam 2.302 kayıt**. Aynı liste 29 örgüt filtresiyle ayrıca çekildi, kayıtlar birebir aynı çıktı → dört tür listenin tamamıdır.
   - Alanlar: `sira_no`, `ad_soyad_unvan`, `tckn_vkn`, `uyrugu`, `diger_uyruk`, `yaptirim_turu`, `anne_adı`, `baba_adı`, `dogum_tarihi`, `dogum_yeri`, `orgutu`, `karar_sayisi`, `diger_adlari`.
   - **Türk uyruklu 1.102 kaydın 1.101'inde T.C. kimlik no vardır** → Türk müşteri TCKN ile birebir eşleşir; isim ve doğum tarihiyle eşleştirme yalnız TCKN'si olmayan kayıtlarda (çoğu yabancı) gerekir.
-- **Kısıtlar.** Bu belgelenmiş bir API değildir; sitenin kendi arayüzünün kullandığı iç uç noktadır ve haber vermeden değişebilir. Kısa sürede art arda istek bağlantıyı kesiyor (denendi) → günde bir çekim, istekler arasında bekleme, hata alınca artan beklemeyle yeniden deneme. Çekim başarısız olursa ya da toplam kayıt sayısı bir önceki çekime göre sert düşerse eski liste korunur ve KuyumSmart ekibine uyarı gider.
-- **B planı.** Uç nokta kapanırsa [SecuriX](https://www.securix.tr/) (İstanbul) API'si — aynı listeyi günlük güncelleyip sorgulatıyor. Bu durumda müşteri adları üçüncü bir firmaya gider → alt veri işleyen sözleşmesi gerekir ve aydınlatma metninde anılır; firma yurt içinde olduğundan KVKK md. 9 gündeme gelmez.
+- **Kısıtlar.** Bu belgelenmiş bir API değildir; sitenin kendi arayüzünün kullandığı iç uç noktadır ve haber vermeden değişebilir. Kısa sürede art arda çok istek bağlantıyı kesiyor (denendi) → istekler arasında 2 saniye bekleme ve hata alınca artan beklemeyle yeniden deneme. Tam çekim tek istektir: 0,3 saniye, yaklaşık 146 KB sıkıştırılmış / 1,2 MB ham (26.09.2026'da ölçüldü). Çekim başarısız olursa ya da toplam kayıt sayısı bir önceki çekime göre sert düşerse eski liste korunur; art arda 3 başarısız çekimde KuyumSmart ekibine uyarı gider.
+- **B planı.** Uç nokta kapanırsa kategori sayfalarındaki resmî Toplu Liste dosyaları (CSV/Excel) indirilir: kaynak yine MASAK'tır, üçüncü tarafa veri gitmez; dosyalar elle yüklendiği için arama verisinden geride kalabilir. Son çare [SecuriX](https://www.securix.tr/) (İstanbul) API'sidir — aynı listeyi günlük güncelleyip sorgulatıyor; müşteri adları üçüncü bir firmaya gideceğinden alt veri işleyen sözleşmesi gerekir ve aydınlatma metninde anılır (firma yurt içinde olduğundan KVKK md. 9 gündeme gelmez).
 - **Saklama.** Liste kayıtları ayrı tabloda, çekildiği tarih ve bölümüyle (A/B/C/D, dayanak madde) tutulur. Liste tenant'lar arası paylaşılır; eşleşme kayıtları tenant'a özeldir.
-- **Tazeleme.** Günlük zamanlanmış iş + elle "şimdi güncelle". Son başarılı çekimin tarihi taramaya eşlik eder; 48 saatten eski listeyle tarama uyarı verir.
-- **Ne zaman taranır.** (a) müşteri oluşturulurken ya da kimlik alanı değişirken, (b) müşterili her fiş kapanmadan önce, (c) liste her değiştiğinde **tüm müşteriler yeniden**. (c)'nin iki dayanağı var: md. 32/A-2 *"müşterilerin … devamlı olarak izlenmesi"*ni ister ve 6415 md. 12/3, listeye yeni giren kişiyle **cari bakiyesi ya da emaneti** olan kuyumcuya 30 günlük bildirim süresi başlatır — müşteri dükkâna gelmese de. Tarama arka planda çalışır; eşleşme yoksa kimse bir şey görmez.
+- **Ekipte görünürlük.** KuyumSmart ekibinin yönetim ekranında liste ve durumu görünür: son başarılı çekim zamanı, kayıt sayısı (kategori kırılımıyla), liste özeti (sürüm), son başarısız çekimler ve listede ad / TCKN arama kutusu. Kuyumcuya bu ekran açılmaz: satıcı liste adını hiç görmez (ŞİB gizliliği, md. 29/2), işletme sahibi yalnız eşleşen kaydı inceleme ekranında görür.
+- **Tazeleme — tek iş, iki tetik.** Tek bir iş vardır: MASAK'a **tek istek** at, gelen listeyi kayıtlı listeyle karşılaştır (içerik özeti), değiştiyse tabloyu **tamamen değiştir** (kaldırma kararıyla çıkan kişi de düşer). Tam liste tek istektir: 0,3 saniye, yaklaşık 146 KB sıkıştırılmış (26.09.2026'da ölçüldü). Liste tek merkezî kopyadır, dükkân başına çekim yoktur. İş iki yerden çağrılır:
+  - **Fiş kapanırken:** müşterili fiş kapanmadan önce son çekim 1 dakikadan eskiyse iş çalışır, ardından müşteri **yerel** listeye karşı taranır. Satış anında baktığımız liste en fazla 1 dakikalıktır: elle kontrol eden kuyumcunun MASAK'ın sitesinde göreceğinden geri kalmaz, üstelik TCKN ile eşleşir. 1 dakikalık koruma, art arda isteğin bağlantıyı kesmesini önler.
+  - **Arka planda 30 dakikada bir:** satış yokken de listenin değiştiğini görmek ve açık ilişkisi olan müşterileri taramak için. Buradaki süre 6415 md. 12/3'ün 30 günlük bildirim süresine göre fazlasıyla yeter.
+  - **Değişiklik algılanınca** açık ilişkisi olan müşteriler hemen yeniden taranır ([Ne zaman taranır](#3-dondurma-listesi-taraması)).
+  - **MASAK'a ulaşılamazsa** satış **engellenmez** (mevzuat böyle bir engel istemez; üçüncü tarafın kesintisi satışı durdurmamalıdır): eski kopyayla devam edilir, satıcıya bir şey gösterilmez, olay kayda geçer ve işletme sahibine bildirilir (ekip uyarısı için bkz. Kısıtlar). *Avukata sorulacak nokta* ([Açık sorular](#açık-sorular--sahip-kararı), 4).
+  - Her tarama kaydına **liste sürümü** (özet + çekim zamanı) yazılır → denetimde "o tarihte hangi listeye karşı bakıldı" gösterilebilir. Elle "şimdi güncelle" düğmesi işletme sahibinde bulunur.
+  - **Bilerek yapılmayanlar:** MASAK'a canlı ad sorgusu (arama TC ile yapılamaz ve harfe duyarlıdır: küçük harf ya da ASCII yazımda sonuç dönmez; tam listeyi çekip yerelde TCKN ile eşleştirmek hem daha basit hem daha güvenilir), kategori sayfalarındaki karar tablolarını izlemek ve Resmî Gazete'yi izlemek. Mevzuatta bunların karşılığı yoktur.
+  - **Boşluk ve sorumluluk.** 6415 md. 15/1 yalnız kararı yerine getirmeyeni değil, *"yerine getirmekte ihmal veya gecikme gösteren"*i de cezalandırır (6 ay–2 yıl); "gecikme"nin kaç dakika olduğu yazılı değildir. Kuyumcunun bilebileceği liste MASAK'ın sitesindeki listedir; Gazete ile o sitenin güncellenmesi arasındaki süre kuyumcunun ya da bizim elimizde değildir. Satış anında listenin en fazla 1 dakikalık olması elle kontrolün gösterdiğinden geri kalmaz; liste değişince açık ilişkisi olan müşteriler hemen taranır ve eşleşme işletme sahibine bildirilir. "Gecikme" kavramına yargı ya da MASAK görüşü yoktur → *avukata sorulacak nokta* ([Açık sorular](#açık-sorular--sahip-kararı), 4).
+- **Ne zaman taranır.** (a) müşteri oluşturulurken ya da kimlik alanı değişirken, (b) müşterili her fiş kapanmadan önce (önce liste taze çekilir), (c) liste her değiştiğinde **yalnız açık ilişkisi olan müşteriler yeniden**: cari bakiyesi sıfırdan farklı olan, dükkânda emaneti bulunan, teslim edilmemiş tamir/sipariş/depozitosu olan müşteri. (c)'nin dayanağı 6415 md. 12/3 (dondurulan kişiyle alacak-borç ilişkisi olan, kararın Gazete'de yayımından itibaren en geç 30 gün içinde tutarı ve dayanağı MASAK'a bildirir) ve md. 13/1 (dondurulan kişinin malvarlığının transferini, örneğin emanetin iadesini, sağlamamak ya da kolaylaştırmamak): bu müşteri dükkâna gelmese de kuyumcunun elinde onun malvarlığı ya da ona borcu vardır. **İlişkisi kapanmış eski müşteri** (örneğin üç yıl önce bir kez alışveriş yapmış, cari, emanet ve açık işi olmayan) **liste değişince taranmaz**: kuyumcuda onun malvarlığı yoktur, yerine getirilecek bir karar yoktur; yeniden geldiğinde satış anında zaten taranır. Uyum Yön. md. 32/A-2'nin *"müşterilerin ve işlemlerin devamlı olarak izlenmesi"* cümlesi kapsamı tanımlamaz; bu dar okuma *avukata sorulacak nokta* ([Açık sorular](#açık-sorular--sahip-kararı), 5). Tarama arka planda çalışır; eşleşme yoksa kimse bir şey görmez.
 - **Eşleşme.** Müşterinin T.C. kimlik no'su listedeki `tckn_vkn` ile birebir karşılaştırılır. TCKN'si olmayan liste kayıtları için ad-soyad Türkçe karakterlere dayanıklı normalleştirilir (ı/i, ş/s, ğ/g, ü/u, ö/o, ç/c; büyük-küçük harf; diğer adlar). Listede doğum tarihi, uyruk ya da kimlik numarası varsa karşılaştırılır. **Ayırt edici bilgisi olmayan liste kaydında isim eşleşmesi tek başına eşleşme sayılır** (Uygulama Rehberi).
 - **Eşleşmede.**
   - Fiş kapanmaz; satıcı yalnız "Bu işlem için yönetici onayı gerekiyor" görür — liste adı geçmez (ŞİB gizliliği, md. 29/2).
@@ -440,11 +469,13 @@ Mevzuat istemediği ya da risk getirdiği için:
 Kararlaştırılanlar (25.09.2026): imza ekranda dijital ya da basılı formda alınır, kuyumcu seçer;
 bağlantılı işlemde süre dayatılmaz, uyarı verilir; kimlik görüntüsü isteğe bağlıdır, varsayılan kapalı.
 
-Kalan tek konu **hukuki gözden geçirme** — avukata sorulacak üç yorum:
+Kalan tek konu **hukuki gözden geçirme** — avukata sorulacak beş yorum:
 
 1. Kuyumcu carisinin "sürekli iş ilişkisi" sayılmadığı.
 2. Takas fişinde işlem tutarının iki taraftan büyüğü olarak alınması.
 3. Aynı müşterinin her eşik üstü işleminde kimliğin aslının yeniden görülüp imzanın yeniden alınması. Kuyumcuda sürekli iş ilişkisi olmadığından yönetmelik metni her eşik üstü işlemi ayrı bir kimlik tespiti olarak okuyor; kayıtlı bilgiler yeniden yazılmaz, yalnız teyit edilir.
+4. Yasaklı listesindeki gecikme: (a) Gazete ile MASAK sitesi arasındaki, bizim dışımızdaki sürenin kuyumcuya yüklenmemesi (6415 md. 15/1 "ihmal veya gecikme"); (b) MASAK'ın sitesine ulaşılamadığında satışa izin verilmesi ve eski yerel listeyle yapılan taramanın "devamlı izleme" için yeterli sayılması.
+5. Uyum Yön. md. 32/A-2'deki *"müşterilerin ve işlemlerin devamlı olarak izlenmesi"*nin kapsamı: ilişkisi kapanmış (cari, emanet ve açık işi olmayan) eski müşterilerin liste değişince yeniden taranmasını zorunlu saymıyoruz; gerekçe 6415 md. 12/3 ve 13/1'in yalnız elde malvarlığı ya da alacak-borç bulunan kişiyi konu alması ve kuyumcuda sürekli iş ilişkisi bulunmamasıdır.
 
 ---
 
