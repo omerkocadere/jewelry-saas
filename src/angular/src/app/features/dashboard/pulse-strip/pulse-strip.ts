@@ -5,8 +5,7 @@ import { injectT } from '@core/i18n';
 import {
   CardGrid,
   deltaBadge,
-  StatCard,
-  StatIcon,
+  MetricTile,
   SummaryCard,
   SummaryCardData,
   UserName,
@@ -89,7 +88,7 @@ interface Leader {
   // simply blockified by a flex or grid parent. Set here rather than at the call site: this is a
   // page section wherever it is placed, and the next consumer should not have to rediscover why.
   host: { class: 'block' },
-  imports: [SelectorField, SummaryCard, StatCard, StatIcon, UserName, CardGrid],
+  imports: [SelectorField, SummaryCard, MetricTile, UserName, CardGrid],
   templateUrl: './pulse-strip.html',
 })
 export class PulseStrip {
@@ -167,7 +166,6 @@ export class PulseStrip {
       title: string,
       points: readonly DailyPoint[],
       icon: string,
-      iconColor: SummaryCardData['iconColor'],
       /** Whether this figure has a normal to be judged against — see the intake card's own note. */
       compare: boolean,
     ): SummaryCardData => {
@@ -183,7 +181,6 @@ export class PulseStrip {
         value,
         valueKind: valueKindOf(metric),
         icon,
-        iconColor,
         badge: deltaBadge(change, vsAverage),
       };
     };
@@ -205,7 +202,7 @@ export class PulseStrip {
       ...(lifetime.count === 0
         ? []
         : [this.rateCard(this.weightMetric(lifetime)), this.rateCard('count')]),
-      card(this.t(`reports.sold${named}`), this.soldPoints(), 'pi-shopping-cart', 'primary', true),
+      card(this.t(`reports.sold${named}`), this.soldPoints(), 'pi-shopping-cart', true),
       // Dropped rather than drawn as a zero while the inventory half is still in flight — see
       // {@link addedPoints}, which is null for exactly that stretch.
       //
@@ -215,14 +212,13 @@ export class PulseStrip {
       // short of; a purchase does not.
       ...(added === null
         ? []
-        : [card(this.t(`reports.added${named}`), added, 'pi-plus-circle', 'info', false)]),
+        : [card(this.t(`reports.added${named}`), added, 'pi-plus-circle', false)]),
     ];
   });
 
   /**
    * A rate tile: what the shop is selling per day, week or month at the moment, against the same
-   * stretch before it. `category-*` accents, per the design system's own rule — these are two tiles
-   * among six reporting a quantity, not a warning or a success.
+   * stretch before it.
    *
    * **The selector picks the unit; the window stays at {@link RATE_DAYS}.** So the percentage is
    * taken on the unscaled totals — the grain divides both sides and cancels, and computing it after
@@ -249,7 +245,6 @@ export class PulseStrip {
       valueKind: of === 'count' ? 'rate' : 'weight',
       subtitle: this.t(`reports.pulse.rateBasis.${period}`, { days: RATE_DAYS }),
       icon: 'pi-chart-line',
-      iconColor: of === 'count' ? 'cyan' : 'indigo',
       // The window rides in the label, matching the basis line below it: "önceki 30 güne göre" over
       // "Son 30 günün haftalık ortalaması" reads as one matched pair of adjacent equal windows. It
       // said "önceki döneme göre" for a while, and "dönem" is this screen's word for the day/week/
@@ -301,23 +296,21 @@ export class PulseStrip {
   });
 
   /**
-   * The two leader tiles, each carrying the wording, icon and accent it renders under.
+   * The two leader tiles, each carrying the wording and icon it renders under.
    *
-   * One array rather than three `$index === 0 ? … : …` branches in the template — the title, the
-   * icon and the colour all keyed off the same index in separate places, and the titles now take
-   * the period too, which would have made it four.
+   * One array rather than two `$index === 0 ? … : …` branches in the template — the title and the
+   * icon both keyed off the same index in separate places, and the titles now take the period too,
+   * which would have made it three.
    */
   protected readonly leaders = computed(() => [
     {
       title: this.scoped(this.t('reports.pulse.topSeller')),
       icon: 'pi-user',
-      color: 'success' as const,
       leader: this.topSeller(),
     },
     {
       title: this.scoped(this.t('reports.pulse.topCategory')),
       icon: 'pi-tag',
-      color: 'help' as const,
       leader: this.topCategory(),
     },
   ]);

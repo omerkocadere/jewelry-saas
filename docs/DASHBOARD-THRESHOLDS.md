@@ -3,7 +3,7 @@
 Every number on `/home` that decides what the reader is **told**. Change one here and change it in the
 file beside it — nothing syncs them.
 
-**Grounded** = follows from something checkable. **Judgment** = someone picked it. 9 of the 13 live
+**Grounded** = follows from something checkable. **Judgment** = someone picked it. 10 of the 14 live
 thresholds are judgment.
 
 | #   | Threshold                   | Value                                | Where                     |          |
@@ -22,6 +22,7 @@ thresholds are judgment.
 | 12  | ~~Priority-list length~~    | removed — the list is uncapped       | `todo-items.ts`           | —        |
 | 13  | Rate window                 | `30` days vs the 30 before           | `pulse-metrics.ts`        | Judgment |
 | 14  | Twelve-month section gate   | `10` sales **and** `2` active months | `stock-action.ts` · `sales-panel.ts` | Judgment |
+| 15  | Change earns a colour       | shown `> 5%`, either way            | `summary-card.ts`         | Judgment |
 
 ## Rules behind the values
 
@@ -46,6 +47,9 @@ thresholds are judgment.
   Every rate prints its window in the card subtitle. Suppressed when the shop is younger than two windows.
 - **#14** — the second condition is not redundant: 10 sales in one bucket is at most 31 days of history.
   The pulse section sits **outside** this gate so a first-week tenant sees something true.
+- **#15** — measured on the *rounded* percentage the badge prints, so "5%" is never blue in one tile and
+  red in another. Inside the band the arrow and sign stay and only the verdict goes: a slow minute is not
+  a bad day. Applies to `kind: 'delta'` badges only; a tally ("12 new") is always blue.
 
 ## Presentation constants
 

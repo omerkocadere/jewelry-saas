@@ -122,28 +122,24 @@ export class Dashboard {
         value: stats.totalTenants,
         badge: { value: stats.newTenantsLast7Days, label: this.t('dashboard.last7Days') },
         icon: 'pi-building',
-        iconColor: 'success',
       },
       {
         title: this.t('dashboard.totalUsers'),
         value: stats.totalUsers,
         badge: { value: stats.newUsersLast7Days, label: this.t('dashboard.last7Days') },
         icon: 'pi-users',
-        iconColor: 'info',
       },
       {
         title: this.t('dashboard.totalStores'),
         value: stats.totalStores,
         subtitle: this.t('dashboard.allTenants'),
         icon: 'pi-shop',
-        iconColor: 'help',
       },
       {
         title: this.t('dashboard.totalProducts'),
         value: stats.totalProducts,
         subtitle: this.t('dashboard.allStores'),
         icon: 'pi-box',
-        iconColor: 'teal',
       },
     ];
   });
@@ -159,28 +155,27 @@ export class Dashboard {
         value: stats.activeSubscriptions,
         subtitle: getAccessLevelDisplay(this.t, 'Full').label,
         icon: 'pi-check-circle',
-        iconColor: 'success',
+        accent: 'success',
       },
       {
         title: `${getSubscriptionStatusDisplay(this.t, 'Overdue').label}`,
         value: stats.overdueSubscriptions,
         subtitle: getAccessLevelDisplay(this.t, 'Full').label,
         icon: 'pi-clock',
-        iconColor: 'warn',
+        accent: 'warn',
       },
       {
         title: `${getSubscriptionStatusDisplay(this.t, 'Suspended').label}`,
         value: stats.suspendedSubscriptions,
         subtitle: getAccessLevelDisplay(this.t, 'ReadOnly').label,
         icon: 'pi-pause-circle',
-        iconColor: 'error',
+        accent: 'error',
       },
       {
         title: `${getSubscriptionStatusDisplay(this.t, 'Inactive').label}`,
         value: stats.inactiveSubscriptions,
         subtitle: getAccessLevelDisplay(this.t, 'PaymentOnly').label,
         icon: 'pi-ban',
-        iconColor: 'neutral',
       },
     ];
   });
@@ -194,23 +189,13 @@ export class Dashboard {
     const total = planCounts.reduce((sum, p) => sum + p.count, 0);
     if (total === 0) return [];
 
-    // Rotate through a small palette of icon colors for variety
-    const palette: SummaryCardData['iconColor'][] = [
-      'neutral',
-      'pink',
-      'indigo',
-      'teal',
-      'primary',
-    ];
-
-    return planCounts.map((p, idx) => ({
+    return planCounts.map((p) => ({
       title: p.planName,
       value: p.count,
       subtitle: this.t('dashboard.distribution', {
         percent: Math.round((p.count / total) * 100),
       }),
       icon: 'pi-shield',
-      iconColor: palette[idx % palette.length],
     }));
   });
 

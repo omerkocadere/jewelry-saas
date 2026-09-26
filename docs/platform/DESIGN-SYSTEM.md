@@ -135,6 +135,12 @@ so it never wanted `p-button-icon-only`, and a decorative glyph has no accessibl
 - **`app-summary-card`** — owns unit and precision via `valueKind`: `count` whole/no unit · `rate` ≤2dp ·
   `weight` 2dp + gram unit. **Anything divided by a window is a `rate`**, and states its window in the
   subtitle. `badge` and `subtitle` both render.
+- **Every reading tile has a colour, and the colour is a verdict** — green when its change moved up, red
+  when down, blue when it did not move past the band in `DASHBOARD-THRESHOLDS.md` #15 or has nothing to
+  move against. Never grey, and never a hue to tell two tiles apart: the title does that. `accent` is for
+  a tile that *is* a state (a suspended subscription) and overrides the verdict. The shell is
+  `app-metric-tile`, which the leader tiles (a name where a number would be) share; `app-stat-card` alone
+  colours the words too.
 - **`app-chart-card`** — a chart fits its card and does not scroll; `minPointWidth` is the one exception
   (a cell-by-cell grid swipes inside the card). **Never wrap a chart in your own `overflow-x-auto`** —
   ApexCharts measures its host once.
