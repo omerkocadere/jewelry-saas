@@ -138,6 +138,13 @@ dotnet ef database update  --project src/backend/Infrastructure --startup-projec
 **Config & API keys** → `src/backend/Api/.env` (git-ignored, loaded by DotNetEnv at startup). Nested
 keys use `__`, e.g. `ConnectionStrings__ProdConnection`.
 
+**A local run writes to the test database.** `DatabaseServiceExtensions` reads `ProdConnection` only
+when the environment is Production; every local run (`dotnet run`, `StartKuyumSmart.ps1`) uses
+`TestConnection` → **`KuyumSmartTest`**. So a browser test creates, records and cancels real data
+there — never stub a flow in the browser or stop to ask which database it is. The dev server (4201)
+reaches that backend through the tunnel at `https://api.kuyumsmart.com`, so a session cookie handed
+to a test browser goes on that domain, not `localhost`.
+
 **Browser-test login** → read the credentials from the env (`.claude/settings.local.json`,
 git-ignored) when a test needs a session — don't ask, never commit the values. **One tenant, one
 password, three roles**, so anything role-dependent is testable without asking:
