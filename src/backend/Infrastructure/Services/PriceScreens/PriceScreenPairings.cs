@@ -19,6 +19,17 @@ namespace KuyumSmart.Infrastructure.Services.PriceScreens;
 internal sealed class PriceScreenPairings(TimeProvider timeProvider) : IPriceScreenPairings
 {
     internal static readonly TimeSpan Lifetime = TimeSpan.FromMinutes(10);
+
+    /// <summary>
+    /// A code is claimable only while a TV is asking about it. The TV asks every four seconds, so ten
+    /// seconds of silence means it was switched off, reloaded, or moved on — and a claim then would
+    /// create a screen nobody collects.
+    /// </summary>
+    internal static readonly TimeSpan Watched = TimeSpan.FromSeconds(10);
+
+    /// <summary>How long a claimed code outlives its expiry, so a claim in its last second still reaches the TV.</summary>
+    internal static readonly TimeSpan Collect = TimeSpan.FromMinutes(1);
+
     private const int MaxWaiting = 10_000;
 
     private readonly ConcurrentDictionary<string, Entry> _entries = new(StringComparer.Ordinal);
@@ -32,7 +43,7 @@ internal sealed class PriceScreenPairings(TimeProvider timeProvider) : IPriceScr
             return null;
 
         var secret = Base64Url.EncodeToString(RandomNumberGenerator.GetBytes(32));
-        var entry = new Entry(secret, now + Lifetime);
+        var entry = new Entry(secret, now + Lifetime, askedAt: now);
 
         // A million codes and a few hundred waiting at most: a collision is rare, and retrying is the
         // whole of the answer.
@@ -44,8 +55,7 @@ internal sealed class PriceScreenPairings(TimeProvider timeProvider) : IPriceScr
         }
     }
 
-    public bool IsPending(string code) =>
-        Live(code) is { } entry && entry.Screen is null;
+    public bool IsPending(string code) => Live(code) is { } entry && Claimable(entry, timeProvider.GetUtcNow());
 
     public bool Claim(string code, PairedScreen screen)
     {
@@ -54,10 +64,14 @@ internal sealed class PriceScreenPairings(TimeProvider timeProvider) : IPriceScr
 
         lock (entry)
         {
-            if (entry.Screen is not null)
+            var now = timeProvider.GetUtcNow();
+            if (!Claimable(entry, now))
                 return false;
 
             entry.Screen = screen;
+            if (entry.ExpiresAt < now + Collect)
+                entry.ExpiresAt = now + Collect;
+
             return true;
         }
     }
@@ -69,6 +83,8 @@ internal sealed class PriceScreenPairings(TimeProvider timeProvider) : IPriceScr
 
         lock (entry)
         {
+            entry.AskedAt = timeProvider.GetUtcNow();
+
             if (entry.Screen is not { } screen)
                 return new PairingPoll(PairingStatus.Pending, null);
 
@@ -77,6 +93,8 @@ internal sealed class PriceScreenPairings(TimeProvider timeProvider) : IPriceScr
             return new PairingPoll(PairingStatus.Paired, screen);
         }
     }
+
+    private static bool Claimable(Entry entry, DateTimeOffset now) => entry.Screen is null && now - entry.AskedAt <= Watched;
 
     private Entry? Live(string code) =>
         _entries.TryGetValue(code, out var entry) && entry.ExpiresAt > timeProvider.GetUtcNow() ? entry : null;
@@ -93,10 +111,14 @@ internal sealed class PriceScreenPairings(TimeProvider timeProvider) : IPriceScr
     private static bool SameSecret(string expected, string given) =>
         CryptographicOperations.FixedTimeEquals(Encoding.UTF8.GetBytes(expected), Encoding.UTF8.GetBytes(given));
 
-    private sealed class Entry(string secret, DateTimeOffset expiresAt)
+    private sealed class Entry(string secret, DateTimeOffset expiresAt, DateTimeOffset askedAt)
     {
         public string Secret { get; } = secret;
-        public DateTimeOffset ExpiresAt { get; } = expiresAt;
+        public DateTimeOffset ExpiresAt { get; set; } = expiresAt;
+
+        /// <summary>When the TV last asked about this code — at opening, then at every poll.</summary>
+        public DateTimeOffset AskedAt { get; set; } = askedAt;
+
         public PairedScreen? Screen { get; set; }
     }
 }

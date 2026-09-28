@@ -39,7 +39,10 @@ public interface IPriceScreenPairings
     /// <returns>A fresh ticket, or <c>null</c> when too many codes are already waiting.</returns>
     PairingTicket? Open();
 
-    /// <summary>Whether the code is waiting to be claimed.</summary>
+    /// <summary>
+    /// Whether the code is waiting to be claimed: open, unclaimed, and asked about by its TV within the
+    /// last few seconds — a code no TV is showing any more would pair a screen nobody collects.
+    /// </summary>
     bool IsPending(string code);
 
     /// <summary>Hands a waiting code to a screen. False if it expired or was claimed meanwhile.</summary>

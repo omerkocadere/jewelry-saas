@@ -91,4 +91,57 @@ public class PriceScreenPairingsTests
         Assert.False(_pairings.IsPending("123456"));
         Assert.False(_pairings.Claim("123456", Screen));
     }
+
+    /// <summary>
+    /// A code only a phone still remembers — the TV switched off, reloaded, or moved on to a new one —
+    /// would create a screen no TV ever collects. The TV asks every four seconds; ten seconds of
+    /// silence means nobody is showing the code any more.
+    /// </summary>
+    [Fact]
+    public void ACodeNoTvIsAskingAbout_CannotBeClaimed()
+    {
+        var ticket = _pairings.Open()!;
+
+        _clock.Advance(TimeSpan.FromSeconds(11));
+
+        Assert.False(_pairings.IsPending(ticket.Code));
+        Assert.False(_pairings.Claim(ticket.Code, Screen));
+    }
+
+    [Fact]
+    public void ACodeTheTvKeepsAskingAbout_StaysClaimable()
+    {
+        var ticket = AskedUntil(TimeSpan.FromMinutes(9) + TimeSpan.FromSeconds(58));
+
+        Assert.True(_pairings.IsPending(ticket.Code));
+        Assert.True(_pairings.Claim(ticket.Code, Screen));
+    }
+
+    /// <summary>Claimed a second before it expired, the code still reaches the TV's next question.</summary>
+    [Fact]
+    public void ACodeClaimedAtTheLastMoment_IsStillCollected()
+    {
+        var ticket = AskedUntil(TimeSpan.FromMinutes(9) + TimeSpan.FromSeconds(59));
+        Assert.True(_pairings.Claim(ticket.Code, Screen));
+
+        _clock.Advance(TimeSpan.FromSeconds(4));
+
+        Assert.Equal(new PairingPoll(PairingStatus.Paired, Screen), _pairings.Poll(ticket.Code, ticket.Secret));
+    }
+
+    /// <summary>Opens a code and has the TV ask about it every four seconds until <paramref name="elapsed"/>.</summary>
+    private PairingTicket AskedUntil(TimeSpan elapsed)
+    {
+        var ticket = _pairings.Open()!;
+        var end = Start + elapsed;
+
+        while (_clock.GetUtcNow() + TimeSpan.FromSeconds(4) <= end)
+        {
+            _clock.Advance(TimeSpan.FromSeconds(4));
+            _pairings.Poll(ticket.Code, ticket.Secret);
+        }
+
+        _clock.Advance(end - _clock.GetUtcNow());
+        return ticket;
+    }
 }

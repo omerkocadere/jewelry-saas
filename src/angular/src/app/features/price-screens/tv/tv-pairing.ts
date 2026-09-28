@@ -6,25 +6,27 @@ import { PriceScreensService } from '@core/api/price-screens/price-screens.servi
 import { injectT, LanguageManager, type SupportedLang } from '@core/i18n';
 import { suppressErrors } from '@core/interceptors';
 import { LanguageSelect } from '@shared/ui';
-import { firstValueFrom } from 'rxjs';
+import { lastValueFrom } from 'rxjs';
 
 /** How often the TV asks whether a phone has claimed its code. */
 const POLL_MS = 4_000;
 
 /**
- * How long a code is shown, counted on the TV's own clock from the moment it arrived rather than
- * against the server's `expiresAt`: a TV's clock is often minutes out, and a code judged against it
- * would expire early or never. A little under the server's ten minutes, so the TV moves on first.
+ * How long the server keeps a code, for the countdown only — counted on the TV's own clock from the
+ * moment the code arrived, since a TV's clock is often minutes out of `expiresAt`. The TV never retires
+ * a code on it: the server's 404 does, because a code the TV dropped while the server still took claims
+ * for it paired a screen nobody collected.
  */
-const SHOW_CODE_MS = 9.5 * 60_000;
+const CODE_LIFE_MS = 10 * 60_000;
 
 /**
  * The unpaired TV: a code large enough to read across the shop, and the one sentence that says what to
  * do with it.
  *
- * <p>It asks every four seconds whether the code was claimed. A 404 — expired, or collected by
- * another tab — is answered with a fresh code, as is the code's own time running out; a network
- * failure is answered with nothing, since the next poll asks again.</p>
+ * <p>It asks every four seconds whether the code was claimed — which is also what keeps the code
+ * claimable, since the server takes a claim only for a code its TV is still asking about. A 404 —
+ * expired, or collected by another tab — is answered with a fresh code; a network failure with
+ * nothing, since the next poll asks again.</p>
  */
 @Component({
   selector: 'app-tv-pairing',
@@ -52,7 +54,7 @@ export class TvPairing {
   });
 
   protected readonly minutesLeft = computed(() =>
-    Math.max(1, Math.ceil((this.shownAt() + SHOW_CODE_MS - this.now()) / 60_000)),
+    Math.max(1, Math.ceil((this.shownAt() + CODE_LIFE_MS - this.now()) / 60_000)),
   );
 
   constructor() {
@@ -67,7 +69,7 @@ export class TvPairing {
 
   private async open(): Promise<void> {
     try {
-      const ticket = await firstValueFrom(this.api.openPriceScreenPairing(suppressErrors('all')));
+      const ticket = await lastValueFrom(this.api.openPriceScreenPairing(suppressErrors('all')));
       this.ticket.set(ticket);
       this.shownAt.set(Date.now());
     } catch {
@@ -79,13 +81,13 @@ export class TvPairing {
   private async poll(): Promise<void> {
     const ticket = this.ticket();
 
-    if (!ticket || Date.now() - this.shownAt() > SHOW_CODE_MS) {
+    if (!ticket) {
       await this.open();
       return;
     }
 
     try {
-      const status = await firstValueFrom(
+      const status = await lastValueFrom(
         this.api.completePriceScreenPairing(
           { code: ticket.code, secret: ticket.secret },
           suppressErrors('all'),
