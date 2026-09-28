@@ -63,6 +63,20 @@ public class PriceScreenQuotesTests
     }
 
     /// <summary>
+    /// A feed that has gone quiet leaves every row unquoted — and the board still says when its figures
+    /// were last true, which is what the TV prints under "ask for today's price".
+    /// </summary>
+    [Fact]
+    public async Task AQuietFeed_StillSaysWhenItLastSpoke()
+    {
+        var lastSpoke = new DateTimeOffset(2026, 9, 25, 20, 55, 0, TimeSpan.Zero);
+        var quotes = await Quotes(new StubExchangeRateService(gramRate: null, lastKnown: 6_900m, asOf: lastSpoke))
+            .ForAsync(DisplayCurrency.TRY, CancellationToken.None);
+
+        Assert.Equal(lastSpoke, quotes.AsOf);
+    }
+
+    /// <summary>
     /// Ten TVs in one shop tick every three seconds; the prices are made once per shop per tick, not
     /// once per TV — and never shared with the shop next door.
     /// </summary>
@@ -80,8 +94,8 @@ public class PriceScreenQuotesTests
         Assert.Equal(TimeSpan.FromSeconds(3), write.Expiration);
     }
 
-    private PriceScreenQuotes Quotes() =>
-        new(_valuation, Catalog(), new StubExchangeRateService(gramRate: 7_000m), _cache, FakeCurrentUser.OnTenant(Shop));
+    private PriceScreenQuotes Quotes(StubExchangeRateService? rates = null) =>
+        new(_valuation, Catalog(), rates ?? new StubExchangeRateService(gramRate: 7_000m), _cache, FakeCurrentUser.OnTenant(Shop));
 
     private static PriceBoardCatalog Catalog() => new(StubGoldCoinCatalog.Holding(Ceyrek));
 

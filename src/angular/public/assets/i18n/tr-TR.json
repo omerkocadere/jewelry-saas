@@ -1171,6 +1171,7 @@
   "priceScreen.inactive.detail": "Mağazanın aboneliği yeniden aktif olduğunda ekran kendiliğinden açılır.",
   "priceScreen.inactive.title": "Fiyat ekranı duraklatıldı",
   "priceScreen.live": "Canlı",
+  "priceScreen.noFeed": "Fiyat verisi yok",
   "priceScreen.offline": "Bağlantı yok",
   "priceScreen.offlineDetail": "Fiyatlar {{time}} itibarıyla güncellenemiyor.",
   "priceScreen.offlineTitle": "Güncel fiyat için lütfen sorunuz",

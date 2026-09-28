@@ -1171,6 +1171,7 @@
   "priceScreen.inactive.detail": "Der Bildschirm schaltet sich automatisch wieder ein, sobald das Abonnement des Geschäfts wieder aktiv ist.",
   "priceScreen.inactive.title": "Preisbildschirm pausiert",
   "priceScreen.live": "Live",
+  "priceScreen.noFeed": "Keine Preisdaten",
   "priceScreen.offline": "Keine Verbindung",
   "priceScreen.offlineDetail": "Die Preise werden seit {{time}} nicht aktualisiert.",
   "priceScreen.offlineTitle": "Bitte fragen Sie nach den aktuellen Preisen",

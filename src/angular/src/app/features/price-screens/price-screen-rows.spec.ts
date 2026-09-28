@@ -2,10 +2,12 @@ import type { PriceScreenAssetDto, PriceScreenRowDto } from '@core/api/models';
 import { describe, expect, it } from 'vitest';
 import {
   groupRows,
+  isFeedSilent,
   isStale,
   karatNumber,
   priceMoves,
   rowLabel,
+  sinceFormat,
   STALE_AFTER_MS,
 } from './price-screen-rows';
 
@@ -68,6 +70,45 @@ describe('groupRows', () => {
 
     expect(groups.map((g) => g.group)).toEqual(['gold', 'currency']);
     expect(groups[0].rows[0]).toBe(assets[1]);
+  });
+});
+
+/** A feed gone quiet leaves every row unquoted; one live figure anywhere means it is still talking. */
+describe('isFeedSilent', () => {
+  it('is silent when no row has a price on either side', () => {
+    expect(
+      isFeedSilent([
+        row('BAR:24', { buy: null, sell: null }),
+        row('COIN:3', { buy: null, sell: null }),
+      ]),
+    ).toBe(true);
+  });
+
+  it('is not silent while any side of any row has a price', () => {
+    expect(
+      isFeedSilent([
+        row('BAR:24', { buy: null, sell: null }),
+        row('SBAR:999', { buy: null, sell: 88 }),
+      ]),
+    ).toBe(false);
+  });
+
+  /** A board the owner emptied is a choice, not an outage. */
+  it('is not silent for a board with no rows', () => {
+    expect(isFeedSilent([])).toBe(false);
+  });
+});
+
+/** "Since 23:55" today; "since Friday 23:55" once the day has turned — the weekend's usual case. */
+describe('sinceFormat', () => {
+  it('gives the time alone for earlier today', () => {
+    expect(sinceFormat(new Date(2026, 8, 28, 9, 5), new Date(2026, 8, 28, 11, 0))).toBe('HH:mm');
+  });
+
+  it('adds the weekday for another day', () => {
+    expect(sinceFormat(new Date(2026, 8, 25, 23, 55), new Date(2026, 8, 28, 11, 0))).toBe(
+      'EEEE HH:mm',
+    );
   });
 });
 

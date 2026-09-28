@@ -48,6 +48,19 @@ export function isStale(
   return lastMessageAt === null || now - lastMessageAt > limitMs;
 }
 
+/**
+ * Whether the rate feed has gone quiet: every row unquoted on both sides. One live figure anywhere
+ * means it is still talking, and a board with no rows is the owner's choice, not an outage.
+ */
+export function isFeedSilent(rows: readonly Pick<PriceScreenRowDto, 'buy' | 'sell'>[]): boolean {
+  return rows.length > 0 && rows.every((row) => row.buy === null && row.sell === null);
+}
+
+/** The date format for "since when": the time alone for earlier today, with the weekday otherwise. */
+export function sinceFormat(at: Date, now: Date): 'HH:mm' | 'EEEE HH:mm' {
+  return at.toDateString() === now.toDateString() ? 'HH:mm' : 'EEEE HH:mm';
+}
+
 export type Move = -1 | 0 | 1;
 
 export interface RowMove {

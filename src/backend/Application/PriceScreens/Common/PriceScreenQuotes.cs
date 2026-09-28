@@ -73,7 +73,11 @@ internal sealed class PriceScreenQuotes(
             );
         }
 
-        var asOf = (await exchangeRates.GetMetalRatesAsync(currency, cancellationToken)).Gold?.AsOf;
+        // When the figures were last true. A feed gone quiet leaves every row unquoted, and the screen
+        // then says since when — so a quiet feed falls back to its newest reading, however old.
+        var asOf =
+            (await exchangeRates.GetMetalRatesAsync(currency, cancellationToken)).Gold?.AsOf
+            ?? (await exchangeRates.GetLastKnownMetalGramRateAsync(SettlementUnit.PureGoldGram, currency, cancellationToken))?.AsOf;
 
         return new ScreenQuotes(rows, asOf);
     }

@@ -18,13 +18,14 @@
     </div>
   </header>
 
-  @if (stale()) {
-    <!-- The line is cut: no figure the market may have left behind, only what to do instead. -->
+  @if (offline()) {
+    <!-- The line is cut or the feed is quiet: no figure the market may have left behind, only what to
+         do instead, and since when. -->
     <main class="tv-offline">
       <p class="tv-offline-title">{{ t('priceScreen.offlineTitle') }}</p>
       @if (updatedAt(); as at) {
         <p class="tv-offline-detail text-muted-color">
-          {{ t('priceScreen.offlineDetail', { time: (at | date: 'HH:mm') }) }}
+          {{ t('priceScreen.offlineDetail', { time: (at | date: since()) }) }}
         </p>
       }
     </main>
@@ -92,13 +93,19 @@
     <div class="tv-status">
       <span
         class="tv-dot"
-        [class.bg-accent-success]="!stale()"
-        [class.bg-accent-error]="stale()"
+        [class.bg-accent-success]="!offline()"
+        [class.bg-accent-error]="offline()"
       ></span>
-      <span>{{ stale() ? t('priceScreen.offline') : t('priceScreen.live') }}</span>
+      <span>{{
+        stale()
+          ? t('priceScreen.offline')
+          : feedSilent()
+            ? t('priceScreen.noFeed')
+            : t('priceScreen.live')
+      }}</span>
       @if (updatedAt(); as at) {
         <span class="text-muted-color tabular-nums">{{
-          t('priceScreen.updatedAt', { time: (at | date: 'HH:mm:ss') })
+          t('priceScreen.updatedAt', { time: (at | date: (offline() ? since() : 'HH:mm:ss')) })
         }}</span>
       }
     </div>

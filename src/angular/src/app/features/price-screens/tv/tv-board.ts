@@ -3,7 +3,14 @@ import { Component, computed, input, LOCALE_ID, inject } from '@angular/core';
 import type { PriceScreenDto, PriceScreenRowDto } from '@core/api/models';
 import { injectT } from '@core/i18n';
 import { mediaQuerySignal } from '@core/utils/media-query.signal';
-import { groupRows, rowLabel, type RowMove, type ScreenGroup } from '../price-screen-rows';
+import {
+  groupRows,
+  isFeedSilent,
+  rowLabel,
+  sinceFormat,
+  type RowMove,
+  type ScreenGroup,
+} from '../price-screen-rows';
 
 /** Each section's heading in the metal's own colour — the product's tender vocabulary, not a new one. */
 const ACCENT: Record<ScreenGroup, string> = {
@@ -20,8 +27,9 @@ const ACCENT: Record<ScreenGroup, string> = {
  * lines it has to hold — two columns across a landscape screen, one down a portrait one — and a board of
  * eight rows reads as large as the screen allows while a board of thirty still fits.</p>
  *
- * <p><b>No figure when the line is cut.</b> A stale board shows the one sentence a customer needs —
- * ask for today's price — and when the figures stopped, never a number the market has since left.</p>
+ * <p><b>No figure when the line is cut.</b> A stale board — the TV hearing nothing, or the rate feed
+ * gone quiet so that no row has a price — shows the one sentence a customer needs, ask for today's
+ * price, and since when; never a number the market has since left.</p>
  */
 @Component({
   selector: 'app-tv-board',
@@ -41,6 +49,12 @@ export class TvBoard {
   private readonly portrait = mediaQuerySignal('(orientation: portrait)');
 
   protected readonly groups = computed(() => groupRows(this.board().rows));
+
+  /** The rate feed has gone quiet: the TV is connected, but no row has a price. */
+  protected readonly feedSilent = computed(() => isFeedSilent(this.board().rows));
+
+  /** Either way the figures cannot be stood behind, and the board says to ask. */
+  protected readonly offline = computed(() => this.stale() || this.feedSilent());
 
   /**
    * The most lines one column has to hold — a heading and its rows per section — which the stylesheet
@@ -98,5 +112,11 @@ export class TvBoard {
   protected readonly updatedAt = computed(() => {
     const asOf = this.board().pricesAsOf;
     return asOf ? new Date(asOf) : null;
+  });
+
+  /** "23:55" for earlier today, "Cuma 23:55" once the day has turned — a weekend's silence. */
+  protected readonly since = computed(() => {
+    const at = this.updatedAt();
+    return at ? sinceFormat(at, this.clock()) : 'HH:mm';
   });
 }

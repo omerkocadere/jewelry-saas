@@ -1171,6 +1171,7 @@
   "priceScreen.inactive.detail": "The screen turns back on by itself once the shop's subscription is active again.",
   "priceScreen.inactive.title": "Price screen paused",
   "priceScreen.live": "Live",
+  "priceScreen.noFeed": "No price data",
   "priceScreen.offline": "Offline",
   "priceScreen.offlineDetail": "Prices have not updated since {{time}}.",
   "priceScreen.offlineTitle": "Please ask us for today's prices",
