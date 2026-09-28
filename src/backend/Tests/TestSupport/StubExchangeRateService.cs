@@ -95,7 +95,10 @@ internal class StubExchangeRateService(
                         return (decimal?)1m;
 
                     var (code, invert) = RatePairs.ForCross(source, target);
-                    return Pair(code) is { } rate ? (invert ? 1 / rate.SellingPrice : rate.SellingPrice) : null;
+                    if (Pair(code) is not { } rate)
+                        return null;
+
+                    return invert ? 1 / rate.SellingPrice : rate.SellingPrice;
                 }
             );
 

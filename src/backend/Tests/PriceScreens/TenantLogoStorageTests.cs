@@ -87,8 +87,12 @@ public class TenantLogoStorageTests
     {
         using var image = new Image<Rgba32>(width, height, Clear);
         for (var y = height / 4; y < height * 3 / 4; y++)
-        for (var x = width / 4; x < width * 3 / 4; x++)
-            image[x, y] = Gold;
+        {
+            for (var x = width / 4; x < width * 3 / 4; x++)
+            {
+                image[x, y] = Gold;
+            }
+        }
 
         var stream = new MemoryStream();
         image.SaveAsPng(stream);
