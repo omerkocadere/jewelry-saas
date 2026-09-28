@@ -160,7 +160,41 @@ public class SaveValuationSettingsCommandValidator : AbstractValidator<SaveValua
             .Must(rates => rates.Select(r => (r.Metal, r.Currency)).Distinct().Count() == rates.Count)
             .WithMessage(localizer["Valuation.DuplicateFineRate"])
             .WithName(localizer["PropertyName.Rate"]);
+
+        RuleForEach(x => x.CurrencyRates)
+            .ChildRules(rate =>
+            {
+                rate.RuleFor(r => r.Currency)
+                    .Must(currency => ValuationRates.SpreadCurrencies.Contains(currency))
+                    .WithMessage(localizer["Valuation.CurrencyRateNotQuoted"])
+                    .WithName(localizer["PropertyName.Currency"]);
+
+                // Zero is allowed and means "the market's own side". Negative is not: under the bid on
+                // the way in means paying more than the market, a loss on every note the shop takes.
+                rate.RuleFor(r => r.BuyMargin)
+                    .InclusiveBetween(0m, MaxCurrencySpread)
+                    .PrecisionScale(18, 4, ignoreTrailingZeros: true)
+                    .WithName(localizer["PropertyName.BuyMargin"]);
+
+                rate.RuleFor(r => r.SellMargin)
+                    .InclusiveBetween(0m, MaxCurrencySpread)
+                    .PrecisionScale(18, 4, ignoreTrailingZeros: true)
+                    .WithName(localizer["PropertyName.SellMargin"]);
+            });
+
+        RuleFor(x => x.CurrencyRates)
+            .Cascade(CascadeMode.Stop)
+            .NotNull()
+            .Must(rates => rates.Select(r => r.Currency).Distinct().Count() == rates.Count)
+            .WithMessage(localizer["Valuation.DuplicateCurrencyRate"])
+            .WithName(localizer["PropertyName.Currency"]);
     }
+
+    /// <summary>
+    /// A ceiling on a note's spread, in lira. Far above any real one — a dollar trades around forty — and
+    /// low enough that a figure typed into the wrong box cannot price a note at double.
+    /// </summary>
+    private const decimal MaxCurrencySpread = 10m;
 
     /// <summary>
     /// A hallmark row's three figures, each in (0, <paramref name="max"/>] at the four decimals the column

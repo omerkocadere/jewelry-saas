@@ -127,6 +127,7 @@ public class ShopBoardSettingsTests(SqlServerFixture fixture)
             [new FinenessRateDto(Karat.Karat22, (decimal)buy, (decimal)sell, (decimal)pure)],
             [],
             [],
+            [],
             []
         );
 
@@ -141,6 +142,7 @@ public class ShopBoardSettingsTests(SqlServerFixture fixture)
         // The ordinary sheet: bought under the çarpan, sold over it, counted at the mark.
         var command = new SaveValuationSettingsCommand(
             [new FinenessRateDto(Karat.Karat22, 0.890m, 0.930m, 0.916m)],
+            [],
             [],
             [],
             []
@@ -344,7 +346,7 @@ public class ShopBoardSettingsTests(SqlServerFixture fixture)
     private static SaveValuationSettingsCommand Command(
         IReadOnlyList<FinenessRateDto>? bars = null,
         IReadOnlyList<FineRateInput>? fineRates = null
-    ) => new([], [], bars ?? [], fineRates ?? []);
+    ) => new([], [], bars ?? [], fineRates ?? [], []);
 
     private async Task<Result> SaveAsync(
         IReadOnlyList<FinenessRateDto>? bars = null,

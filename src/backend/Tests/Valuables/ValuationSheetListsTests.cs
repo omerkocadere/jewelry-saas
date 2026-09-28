@@ -35,7 +35,8 @@ public class ValuationSheetListsTests
             list == nameof(SaveValuationSettingsCommand.ScrapRates) ? null! : [],
             list == nameof(SaveValuationSettingsCommand.CoinRates) ? null! : [],
             list == nameof(SaveValuationSettingsCommand.BarRates) ? null! : [],
-            list == nameof(SaveValuationSettingsCommand.FineRates) ? null! : []
+            list == nameof(SaveValuationSettingsCommand.FineRates) ? null! : [],
+            []
         );
 
         var result = await Validator.TestValidateAsync(sheet);

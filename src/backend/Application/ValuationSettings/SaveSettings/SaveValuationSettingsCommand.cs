@@ -47,7 +47,8 @@ public sealed record SaveValuationSettingsCommand(
     IReadOnlyList<FinenessRateDto> ScrapRates,
     IReadOnlyList<CoinRateDto> CoinRates,
     IReadOnlyList<FinenessRateDto> BarRates,
-    IReadOnlyList<FineRateInput> FineRates
+    IReadOnlyList<FineRateInput> FineRates,
+    IReadOnlyList<CurrencyRateDto> CurrencyRates
 ) : ICommand, ITenantScoped;
 
 internal sealed class SaveValuationSettingsCommandHandler(
@@ -66,6 +67,7 @@ internal sealed class SaveValuationSettingsCommandHandler(
         await ApplyCoinsAsync(request.CoinRates, tenantId, cancellationToken);
         await ApplyFinenessRatesAsync(context.TenantBarRates, request.BarRates, tenantId, cancellationToken);
         await ApplyFineRatesAsync(request.FineRates, tenantId, cancellationToken);
+        await ApplyCurrenciesAsync(request.CurrencyRates, tenantId, cancellationToken);
 
         await context.SaveChangesAsync(cancellationToken);
 
@@ -114,6 +116,49 @@ internal sealed class SaveValuationSettingsCommandHandler(
             row.BuyFineness = dto.BuyFineness;
             row.SellFineness = dto.SellFineness;
             row.PureFineness = dto.PureFineness;
+        }
+    }
+
+    /// <summary>
+    /// A spread of zero on both sides is removed, not stored: it prices exactly like no row, and a row
+    /// that means nothing is a second way to say it.
+    /// </summary>
+    private async Task ApplyCurrenciesAsync(
+        IReadOnlyList<CurrencyRateDto> rates,
+        int tenantId,
+        CancellationToken cancellationToken
+    )
+    {
+        var existing = await context
+            .TenantCurrencyRates.Where(rate => rate.TenantId == tenantId)
+            .ToDictionaryAsync(r => r.Currency, cancellationToken);
+
+        foreach (var dto in rates)
+        {
+            var none = dto.BuyMargin == 0m && dto.SellMargin == 0m;
+
+            if (existing.TryGetValue(dto.Currency, out var row))
+            {
+                if (none)
+                {
+                    context.TenantCurrencyRates.Remove(row);
+                    continue;
+                }
+
+                row.BuyMargin = dto.BuyMargin;
+                row.SellMargin = dto.SellMargin;
+                continue;
+            }
+
+            if (!none)
+                context.TenantCurrencyRates.Add(
+                    new TenantCurrencyRate
+                    {
+                        Currency = dto.Currency,
+                        BuyMargin = dto.BuyMargin,
+                        SellMargin = dto.SellMargin,
+                    }
+                );
         }
     }
 

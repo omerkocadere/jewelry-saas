@@ -179,7 +179,7 @@ public class CoinRateTests
     private static readonly SaveValuationSettingsCommandValidator Validator = ValidatorFor(Ceyrek);
 
     /// <summary>A sheet carrying coins and nothing else — the scrap, bar and has rows have their own tests.</summary>
-    private static SaveValuationSettingsCommand Coins(params CoinRateDto[] coins) => new([], coins, [], []);
+    private static SaveValuationSettingsCommand Coins(params CoinRateDto[] coins) => new([], coins, [], [], []);
 
     private static SaveValuationSettingsCommand Sheet(decimal pure, decimal buy, decimal sell) =>
         Coins(new CoinRateDto(Ceyrek.Id, Ceyrek.Code, pure, buy, sell));

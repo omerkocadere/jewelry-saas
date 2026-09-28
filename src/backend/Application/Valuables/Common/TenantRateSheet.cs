@@ -35,6 +35,7 @@ internal sealed class TenantRateSheet(IApplicationDbContext context, ICurrentUse
     private Dictionary<Karat, TenantBarRate>? _bars;
     private Dictionary<int, TenantCoinRate>? _coins;
     private Dictionary<(FineMetal Metal, DisplayCurrency Currency), TenantFineRate>? _fine;
+    private Dictionary<SettlementUnit, TenantCurrencyRate>? _currencies;
 
     /// <summary>
     /// The tenant's scrap rows by hallmark. A hallmark with no row is simply absent — callers fall
@@ -53,6 +54,11 @@ internal sealed class TenantRateSheet(IApplicationDbContext context, ICurrentUse
     /// <summary>The tenant's coin rows by coin id. A coin with no row is simply absent.</summary>
     public async Task<IReadOnlyDictionary<int, TenantCoinRate>> CoinsAsync(CancellationToken cancellationToken) =>
         _coins ??= await LoadAsync(context.TenantCoinRates, rate => rate.GoldCoinId, cancellationToken);
+
+    /// <summary>The shop's spread on each foreign note it trades against lira.</summary>
+    public async Task<IReadOnlyDictionary<SettlementUnit, TenantCurrencyRate>> CurrenciesAsync(
+        CancellationToken cancellationToken
+    ) => _currencies ??= await LoadAsync(context.TenantCurrencyRates, rate => rate.Currency, cancellationToken);
 
     /// <summary>
     /// The tenant's own has fiyatları for today, by metal and currency. A pair with no figure for today

@@ -40,7 +40,7 @@ internal sealed class ValuationService(
 
         return asset.Kind switch
         {
-            ValuableKind.Cash => await ValueCashAsync(asset, quantity, currency, cancellationToken),
+            ValuableKind.Cash => await ValueCashAsync(asset, quantity, side, currency, cancellationToken),
             ValuableKind.GoldCoin => await ValueCoinAsync(asset, quantity, side, currency, cancellationToken),
             ValuableKind.ScrapGold => await ValueScrapAsync(asset, quantity, side, currency, cancellationToken),
             ValuableKind.GoldBar => await ValueBullionAsync(asset, quantity, side, currency, cancellationToken),
@@ -50,12 +50,14 @@ internal sealed class ValuationService(
     }
 
     /// <summary>
-    /// Cash is worth its face amount converted at the day's rate — or, where no pair exists, whatever
-    /// the operator types.
+    /// Cash is worth its face amount converted at the day's rate — against lira on the shop's side of
+    /// the market with its own spread, otherwise at the ask — or, where no pair exists, whatever the
+    /// operator types.
     /// </summary>
     private async Task<Result<ValuationResult>> ValueCashAsync(
         ValuableRef asset,
         decimal amount,
+        ValuationSide side,
         DisplayCurrency currency,
         CancellationToken cancellationToken
     )
@@ -72,6 +74,11 @@ internal sealed class ValuationService(
         if (source.Value == currency)
             return Result.Success(ValuationMath.Cash(amount, rate: 1m));
 
+        // A note against lira is the shop's own trade: one side of the market, with the shop's spread
+        // on top (ValuationRates.CashPayableRate). Every other cross is a conversion and stays at the ask.
+        if (currency == DisplayCurrency.TRY)
+            return Result.Success(await NoteInLiraAsync(unit, source.Value, amount, side, cancellationToken));
+
         var rates = await exchangeRates.GetConversionRatesAsync(currency, cancellationToken);
 
         return Result.Success(
@@ -79,6 +86,27 @@ internal sealed class ValuationService(
                 ? ValuationMath.Cash(amount, rate)
                 : ValuationResult.Unquoted()
         );
+    }
+
+    private async Task<ValuationResult> NoteInLiraAsync(
+        SettlementUnit unit,
+        DisplayCurrency source,
+        decimal amount,
+        ValuationSide side,
+        CancellationToken cancellationToken
+    )
+    {
+        var pair = RatePairs.ForCross(source, DisplayCurrency.TRY).Code;
+        var market = (await exchangeRates.GetPairSnapshotAsync(pair, cancellationToken)).ChosenRate;
+
+        if (market is not { BuyingPrice: > 0m, SellingPrice: > 0m })
+            return ValuationResult.Unquoted();
+
+        var spread = (await rateSheet.CurrenciesAsync(cancellationToken)).GetValueOrDefault(unit);
+
+        return ValuationRates.CashPayableRate(market.BuyingPrice, market.SellingPrice, spread, side) is { } kur
+            ? ValuationMath.Cash(amount, kur)
+            : ValuationResult.Unquoted();
     }
 
     /// <summary>Scrap gold, priced per gram against the has rate and the shop's own milyem.</summary>

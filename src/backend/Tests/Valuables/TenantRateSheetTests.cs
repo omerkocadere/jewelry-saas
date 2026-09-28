@@ -222,6 +222,7 @@ public class TenantRateSheetTests(SqlServerFixture fixture)
                 [new FinenessRateDto(Purity, OurBuyFineness, Purity.GetFineness(), pureFineness)],
                 [],
                 [],
+                [],
                 []
             ),
             CancellationToken.None
@@ -235,6 +236,7 @@ public class TenantRateSheetTests(SqlServerFixture fixture)
             new SaveValuationSettingsCommand(
                 [],
                 [new CoinRateDto(coinId, CoinCode, pureGoldGrams, pureGoldGrams, pureGoldGrams)],
+                [],
                 [],
                 []
             ),

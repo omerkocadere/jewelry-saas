@@ -2904,6 +2904,48 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                     b.ToTable("TenantCoinRates");
                 });
 
+            modelBuilder.Entity("KuyumSmart.Domain.Valuables.TenantCurrencyRate", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<decimal>("BuyMargin")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("decimal(18,4)");
+
+                    b.Property<DateTimeOffset>("Created")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<int?>("CreatedBy")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Currency")
+                        .HasColumnType("int");
+
+                    b.Property<DateTimeOffset?>("LastModified")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<int?>("LastModifiedBy")
+                        .HasColumnType("int");
+
+                    b.Property<decimal>("SellMargin")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("decimal(18,4)");
+
+                    b.Property<int>("TenantId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId", "Currency")
+                        .IsUnique();
+
+                    b.ToTable("TenantCurrencyRates");
+                });
+
             modelBuilder.Entity("KuyumSmart.Domain.Valuables.TenantFineRate", b =>
                 {
                     b.Property<int>("Id")

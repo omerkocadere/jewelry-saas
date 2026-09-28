@@ -20,11 +20,16 @@ namespace KuyumSmart.Tests.TestSupport;
 /// The has gümüş gram rate. Defaults to <c>null</c>, which is a silent silver feed — the answer every
 /// test that predates a silver fiş expects.
 /// </param>
+/// <param name="pairs">
+/// Bid and ask for the currency pairs a test quotes — <c>USD_TRY</c>, <c>EUR_USD</c>. A pair left out
+/// is a silent one. Defaults to <c>null</c>, under which both pair methods throw as they always did.
+/// </param>
 internal class StubExchangeRateService(
     decimal? gramRate,
     decimal? lastKnown = null,
     DateTimeOffset? asOf = null,
-    decimal? silverGramRate = null
+    decimal? silverGramRate = null,
+    IReadOnlyDictionary<CurrencyCode, (decimal Bid, decimal Ask)>? pairs = null
 ) : IExchangeRateService
 {
     /// <summary>
@@ -51,7 +56,17 @@ internal class StubExchangeRateService(
     public Task<PairSnapshot> GetPairSnapshotAsync(
         CurrencyCode symbol,
         CancellationToken cancellationToken = default
-    ) => throw new NotSupportedException();
+    )
+    {
+        if (pairs is null)
+            throw new NotSupportedException();
+
+        if (Pair(symbol) is not { } rate)
+            return Task.FromResult(PairSnapshot.Unavailable(symbol));
+
+        var reading = new ProviderReading(Provider.Harem, rate, RateVerdict.For(rate, baseline: null, maxDeviationPercent: 5));
+        return Task.FromResult(new PairSnapshot(symbol, [reading], Provider.Harem));
+    }
 
     public Task<MetalRatesResult> GetMetalRatesAsync(
         DisplayCurrency currency,
@@ -62,8 +77,41 @@ internal class StubExchangeRateService(
     private MetalRate? Quoted(decimal? price) =>
         price is { } value ? new MetalRate(value, Provider.Harem, asOf ?? QuotedAt) : null;
 
+    /// <remarks>At the ask, inverted where the pair runs the other way — the real service's rule.</remarks>
     public Task<IReadOnlyDictionary<DisplayCurrency, decimal?>> GetConversionRatesAsync(
         DisplayCurrency target,
         CancellationToken cancellationToken = default
-    ) => throw new NotSupportedException();
+    )
+    {
+        if (pairs is null)
+            throw new NotSupportedException();
+
+        var factors = Enum.GetValues<DisplayCurrency>()
+            .ToDictionary(
+                source => source,
+                source =>
+                {
+                    if (source == target)
+                        return (decimal?)1m;
+
+                    var (code, invert) = RatePairs.ForCross(source, target);
+                    return Pair(code) is { } rate ? (invert ? 1 / rate.SellingPrice : rate.SellingPrice) : null;
+                }
+            );
+
+        return Task.FromResult<IReadOnlyDictionary<DisplayCurrency, decimal?>>(factors);
+    }
+
+    private ExchangeRate? Pair(CurrencyCode code) =>
+        pairs!.TryGetValue(code, out var quote)
+            ? new ExchangeRate
+            {
+                Provider = Provider.Harem,
+                CurrencyCode = code,
+                BuyingPrice = quote.Bid,
+                SellingPrice = quote.Ask,
+                QueryDate = asOf ?? QuotedAt,
+                RateDate = asOf ?? QuotedAt,
+            }
+            : null;
 }

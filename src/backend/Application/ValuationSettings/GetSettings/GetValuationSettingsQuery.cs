@@ -110,7 +110,19 @@ internal sealed class GetValuationSettingsQueryHandler(
             }
         }
 
-        return Result.Success(new ValuationSettingsDto(scrapRates, coinRates, barRates, fineRates));
+        var savedCurrencies = await rateSheet.CurrenciesAsync(cancellationToken);
+
+        // Every note the feed quotes against lira, spread or not — the sheet shows a row to fill in, not
+        // an empty list the owner has to know to add to.
+        var currencyRates = ValuationRates
+            .SpreadCurrencies.Select(currency =>
+                savedCurrencies.GetValueOrDefault(currency) is { } row
+                    ? new CurrencyRateDto(currency, row.BuyMargin, row.SellMargin)
+                    : new CurrencyRateDto(currency, 0m, 0m)
+            )
+            .ToList();
+
+        return Result.Success(new ValuationSettingsDto(scrapRates, coinRates, barRates, fineRates, currencyRates));
     }
 
     private static FinenessRateDto Row(IFinenessRate rate) =>
