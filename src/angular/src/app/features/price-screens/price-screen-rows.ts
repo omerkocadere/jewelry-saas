@@ -95,7 +95,10 @@ export function rowLabel(
     case 'Cash':
       return t(`settlementUnit.${row.currency}`);
     case 'GoldBar':
-      return t('priceScreen.row.goldBar', { karat: karatNumber(row.purity ?? '') });
+      // The 24-karat gram bar is the board's headline item, and every board calls it by one name.
+      return row.purity === '24K'
+        ? t('priceScreen.row.gramGold')
+        : t('priceScreen.row.goldBar', { karat: karatNumber(row.purity ?? '') });
     case 'ScrapGold':
       return t('priceScreen.row.scrapGold', { karat: karatNumber(row.purity ?? '') });
     case 'SilverBar':

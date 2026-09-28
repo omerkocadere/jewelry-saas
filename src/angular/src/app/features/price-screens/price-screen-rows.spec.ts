@@ -101,11 +101,13 @@ describe('karatNumber', () => {
 });
 
 describe('rowLabel', () => {
-  it('names a coin by its code, a note by its currency, and gold and silver by karat', () => {
+  /** A 24-karat bar is what every board calls "Gram Altın"; other bars and scrap go by their karat. */
+  it('names a coin by its code, a note by its currency, and gold and silver as a board does', () => {
     expect(rowLabel(row('COIN:3', { coinCode: 'CEYREK_YENI' }), t)).toBe('goldCoin.CEYREK_YENI');
     expect(rowLabel(row('CASH:USD', { currency: 'USD' }), t)).toBe('settlementUnit.USD');
-    expect(rowLabel(row('BAR:24', { purity: '24K' }), t)).toBe(
-      'priceScreen.row.goldBar{"karat":"24"}',
+    expect(rowLabel(row('BAR:24', { purity: '24K' }), t)).toBe('priceScreen.row.gramGold');
+    expect(rowLabel(row('BAR:22', { purity: '22K' }), t)).toBe(
+      'priceScreen.row.goldBar{"karat":"22"}',
     );
     expect(rowLabel(row('SCRAP:22', { purity: '22K' }), t)).toBe(
       'priceScreen.row.scrapGold{"karat":"22"}',

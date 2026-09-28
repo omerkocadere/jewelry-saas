@@ -35,6 +35,13 @@ export const routes: Routes = [
     loadComponent: () => import('./features/landing/landing').then((m) => m.Landing),
     title: 'landing',
   },
+  // Price screen — a shop's TV. No login and no shell: it pairs by code and carries its own screen
+  // cookie, so it matches before the authenticated shell below.
+  {
+    path: 'tv',
+    loadComponent: () => import('./features/price-screens/tv/tv-screen').then((m) => m.TvScreen),
+    title: 'tv',
+  },
   // Product detail - public route (QR code accessible)
   {
     path: 'product/:shortCode',

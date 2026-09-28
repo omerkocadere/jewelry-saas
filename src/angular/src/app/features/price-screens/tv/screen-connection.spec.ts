@@ -1,0 +1,198 @@
+import { HttpErrorResponse } from '@angular/common/http';
+import { TestBed } from '@angular/core/testing';
+import type { PriceScreenDto } from '@core/api/models';
+import { PriceScreensService } from '@core/api/price-screens/price-screens.service';
+import { of, throwError } from 'rxjs';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { OPEN_SCREEN_STREAM, ScreenConnection } from './screen-connection';
+
+/** An EventSource the test drives: it records listeners and lets the test fire named events. */
+class FakeStream {
+  closed = false;
+  private readonly listeners = new Map<string, ((event: MessageEvent<string>) => void)[]>();
+
+  addEventListener(type: string, listener: (event: MessageEvent<string>) => void): void {
+    this.listeners.set(type, [...(this.listeners.get(type) ?? []), listener]);
+  }
+
+  close(): void {
+    this.closed = true;
+  }
+
+  fire(type: string, data = ''): void {
+    for (const listener of this.listeners.get(type) ?? [])
+      listener({ data } as MessageEvent<string>);
+  }
+}
+
+function board(overrides: Partial<PriceScreenDto> = {}): PriceScreenDto {
+  return {
+    tenantName: 'Goldman',
+    storeName: 'Avcılar',
+    logoUrl: null,
+    theme: 'Dark',
+    announcement: null,
+    quoteCurrency: 'TRY',
+    rows: [
+      {
+        assetKey: 'BAR:24',
+        kind: 'GoldBar',
+        purity: '24K',
+        currency: null,
+        coinCode: null,
+        buy: 6950,
+        sell: 7050,
+      },
+    ],
+    pricesAsOf: '2026-09-28T11:32:02Z',
+    serverTime: '2026-09-28T11:32:05Z',
+    ...overrides,
+  };
+}
+
+const unauthorized = new HttpErrorResponse({ status: 401 });
+const removed = new HttpErrorResponse({ status: 404 });
+const paused = new HttpErrorResponse({ status: 403 });
+const offline = new HttpErrorResponse({ status: 0 });
+
+describe('ScreenConnection', () => {
+  let streams: FakeStream[];
+  let getPriceScreen: ReturnType<typeof vi.fn>;
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    streams = [];
+    getPriceScreen = vi.fn(() => of(board()));
+
+    TestBed.configureTestingModule({
+      providers: [
+        ScreenConnection,
+        { provide: PriceScreensService, useValue: { getPriceScreen } },
+        {
+          provide: OPEN_SCREEN_STREAM,
+          useValue: () => {
+            const stream = new FakeStream();
+            streams.push(stream);
+            return stream as unknown as EventSource;
+          },
+        },
+      ],
+    });
+  });
+
+  afterEach(() => vi.useRealTimers());
+
+  async function started(): Promise<ScreenConnection> {
+    const connection = TestBed.inject(ScreenConnection);
+    connection.start();
+    await vi.advanceTimersByTimeAsync(0);
+    return connection;
+  }
+
+  it('shows the board and opens the stream when the TV is paired', async () => {
+    const connection = await started();
+
+    expect(connection.state()).toEqual({ kind: 'live', board: board() });
+    expect(streams).toHaveLength(1);
+  });
+
+  /** 401: this TV holds no screen cookie — its answer is the pairing code, never the login page. */
+  it('goes to its pairing code when the TV is not paired', async () => {
+    getPriceScreen.mockReturnValue(throwError(() => unauthorized));
+
+    const connection = await started();
+
+    expect(connection.state().kind).toBe('pairing');
+    expect(streams).toHaveLength(0);
+  });
+
+  it('goes to its pairing code when its screen was removed', async () => {
+    getPriceScreen.mockReturnValue(throwError(() => removed));
+
+    expect((await started()).state().kind).toBe('pairing');
+  });
+
+  it('says the screen is paused when the shop’s subscription is', async () => {
+    getPriceScreen.mockReturnValue(throwError(() => paused));
+
+    expect((await started()).state().kind).toBe('inactive');
+  });
+
+  /** Removed while live: the server closes the stream, and the TV asks again — and learns it is unpaired. */
+  it('asks again when the server closes the screen, and follows the answer', async () => {
+    const connection = await started();
+    getPriceScreen.mockReturnValue(throwError(() => removed));
+
+    streams[0].fire('screen-closed', 'PriceScreen.Get.NotFound');
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(streams[0].closed).toBe(true);
+    expect(connection.state().kind).toBe('pairing');
+  });
+
+  it('takes a new board from the stream, and marks which prices moved', async () => {
+    const connection = await started();
+
+    streams[0].fire(
+      'board',
+      JSON.stringify(board({ rows: [{ ...board().rows[0], buy: 6960, sell: 7040 }] })),
+    );
+
+    expect(connection.moves().get('BAR:24')).toEqual({ buy: 1, sell: -1 });
+  });
+
+  /** A price that stays up after the line is cut is one the shop may be held to. */
+  it('stops trusting its figures after a minute of silence, and trusts them again on the next word', async () => {
+    const connection = await started();
+    expect(connection.stale()).toBe(false);
+
+    await vi.advanceTimersByTimeAsync(61_000);
+    expect(connection.stale()).toBe(true);
+
+    streams[0].fire('ping', '2026-09-28T11:33:06Z');
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(connection.stale()).toBe(false);
+  });
+
+  it('keeps its last board and retries when the network drops, without going back to pairing', async () => {
+    const connection = await started();
+    getPriceScreen.mockReturnValue(throwError(() => offline));
+
+    streams[0].fire('error');
+    await vi.advanceTimersByTimeAsync(5_000);
+
+    expect(connection.state().kind).toBe('live');
+    expect(getPriceScreen).toHaveBeenCalledTimes(2);
+  });
+
+  /**
+   * A proxy that kills the stream while the read still works: the read succeeding is not the line
+   * being back, so the wait keeps doubling instead of hitting the server every five seconds forever.
+   */
+  it('backs off while the stream keeps failing, even though each read succeeds', async () => {
+    await started();
+
+    streams[0].fire('error');
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(getPriceScreen).toHaveBeenCalledTimes(2);
+
+    streams[1].fire('error');
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(getPriceScreen).toHaveBeenCalledTimes(2);
+
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(getPriceScreen).toHaveBeenCalledTimes(3);
+  });
+
+  it('waits five seconds again once a stream has opened', async () => {
+    await started();
+    streams[0].fire('error');
+    await vi.advanceTimersByTimeAsync(5_000);
+
+    streams[1].fire('open');
+    streams[1].fire('error');
+    await vi.advanceTimersByTimeAsync(5_000);
+
+    expect(getPriceScreen).toHaveBeenCalledTimes(3);
+  });
+});

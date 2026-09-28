@@ -1,0 +1,106 @@
+@let current = board();
+
+<div class="tv-board" [style.--lines]="lines()">
+  <!-- The shop: its logo, or its name set large where it has none; the branch beside it; the time. -->
+  <header class="tv-header">
+    <div class="tv-brand">
+      @if (current.logoUrl; as logo) {
+        <img class="tv-logo" [src]="logo" [alt]="current.tenantName" />
+      } @else {
+        <span class="tv-shop text-tender-gold">{{ current.tenantName }}</span>
+      }
+      <span class="tv-store text-muted-color">{{ current.storeName }}</span>
+    </div>
+
+    <div class="tv-clock">
+      <span class="tv-time tabular-nums">{{ clock() | date: 'HH:mm' }}</span>
+      <span class="tv-date text-muted-color">{{ clock() | date: 'EEEE d MMMM' }}</span>
+    </div>
+  </header>
+
+  @if (stale()) {
+    <!-- The line is cut: no figure the market may have left behind, only what to do instead. -->
+    <main class="tv-offline">
+      <p class="tv-offline-title">{{ t('priceScreen.offlineTitle') }}</p>
+      @if (updatedAt(); as at) {
+        <p class="tv-offline-detail text-muted-color">
+          {{ t('priceScreen.offlineDetail', { time: (at | date: 'HH:mm') }) }}
+        </p>
+      }
+    </main>
+  } @else {
+    <main class="tv-groups">
+      @for (section of groups(); track section.group) {
+        <section class="tv-group" [attr.aria-label]="t('priceScreen.group.' + section.group)">
+          <div class="tv-row tv-head border-surface">
+            <h2 class="tv-name" [class]="accent(section.group)">
+              {{ t('priceScreen.group.' + section.group) }}
+            </h2>
+            <span class="tv-col text-muted-color"
+              >{{ t('priceScreen.buy') }} {{ currencySymbol() }}</span
+            >
+            <span class="tv-col text-muted-color"
+              >{{ t('priceScreen.sell') }} {{ currencySymbol() }}</span
+            >
+          </div>
+
+          @for (row of section.rows; track row.assetKey) {
+            @let move = moves().get(row.assetKey);
+            @let buy = price(row, row.buy);
+            @let sell = price(row, row.sell);
+
+            <div class="tv-row border-surface">
+              <span class="tv-name">{{ label(row) }}</span>
+              <!-- A moved figure is lit in its direction for a moment; the transition fades it back. -->
+              <span
+                class="tv-price tv-buy"
+                [class.text-accent-success]="move?.buy === 1"
+                [class.text-accent-error]="move?.buy === -1"
+              >
+                @if (buy) {
+                  {{ buy }}
+                } @else {
+                  <span class="tv-ask text-muted-color">{{ t('priceScreen.ask') }}</span>
+                }
+              </span>
+              <span
+                class="tv-price tv-sell"
+                [class.text-accent-success]="move?.sell === 1"
+                [class.text-accent-error]="move?.sell === -1"
+              >
+                @if (sell) {
+                  {{ sell }}
+                } @else {
+                  <span class="tv-ask text-muted-color">{{ t('priceScreen.ask') }}</span>
+                }
+              </span>
+            </div>
+          }
+        </section>
+      }
+    </main>
+  }
+
+  <!-- The running line, if the owner wrote one; and how fresh the figures are, always. -->
+  <footer class="tv-footer border-surface">
+    <div class="tv-ticker" [class.tv-ticker-empty]="!current.announcement">
+      @if (current.announcement; as note) {
+        <span class="tv-ticker-text">{{ note }}</span>
+      }
+    </div>
+
+    <div class="tv-status">
+      <span
+        class="tv-dot"
+        [class.bg-accent-success]="!stale()"
+        [class.bg-accent-error]="stale()"
+      ></span>
+      <span>{{ stale() ? t('priceScreen.offline') : t('priceScreen.live') }}</span>
+      @if (updatedAt(); as at) {
+        <span class="text-muted-color tabular-nums">{{
+          t('priceScreen.updatedAt', { time: (at | date: 'HH:mm:ss') })
+        }}</span>
+      }
+    </div>
+  </footer>
+</div>
