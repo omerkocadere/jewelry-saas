@@ -40,7 +40,8 @@ const MOVE_LIT_MS = 1_600;
  *
  * <p><b>Silence is a state.</b> The server sends a board when one changes and a ping every 30 s, so a
  * minute of nothing means the line is cut: {@link stale} goes true and the board stops showing
- * figures, because a price that stays up after the market has moved is one the shop may be held to.</p>
+ * figures, because a price that stays up after the market has moved is one the shop may be held to.
+ * The TV then starts over rather than wait for the dead connection to report itself.</p>
  *
  * <p><b>The server's clock, not the TV's.</b> Every board and ping carries the server's time; the
  * screen's clock runs on the offset, since a TV's own clock is often minutes out.</p>
@@ -73,7 +74,12 @@ export class ScreenConnection {
   private retryDelay = FIRST_RETRY_MS;
 
   constructor() {
-    const tick = setInterval(() => this.now.set(Date.now()), 1_000);
+    const tick = setInterval(() => {
+      this.now.set(Date.now());
+      // A connection that dies without a word raises no error until TCP gives up, minutes later; an
+      // open stream that has gone stale is the TV's own cue to start over.
+      if (this.stream && this.stale()) this.start();
+    }, 1_000);
 
     inject(DestroyRef).onDestroy(() => {
       clearInterval(tick);

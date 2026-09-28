@@ -142,15 +142,17 @@ describe('ScreenConnection', () => {
   });
 
   /** A price that stays up after the line is cut is one the shop may be held to. */
-  it('stops trusting its figures after a minute of silence, and trusts them again on the next word', async () => {
+  it('stops trusting its figures after a minute of silence, and trusts them again once the line is back', async () => {
     const connection = await started();
     expect(connection.stale()).toBe(false);
 
+    // The line is down: the start-over the silence prompts fails too.
+    getPriceScreen.mockReturnValue(throwError(() => offline));
     await vi.advanceTimersByTimeAsync(61_000);
     expect(connection.stale()).toBe(true);
 
-    streams[0].fire('ping', '2026-09-28T11:33:06Z');
-    await vi.advanceTimersByTimeAsync(1_000);
+    getPriceScreen.mockReturnValue(of(board()));
+    await vi.advanceTimersByTimeAsync(5_000);
     expect(connection.stale()).toBe(false);
   });
 
@@ -163,6 +165,20 @@ describe('ScreenConnection', () => {
 
     expect(connection.state().kind).toBe('live');
     expect(getPriceScreen).toHaveBeenCalledTimes(2);
+  });
+
+  /**
+   * A connection that dies without a word — a router rebooting — raises no error on the stream until
+   * TCP gives up, minutes later. Silence past the stale limit is the TV's own cue to start over.
+   */
+  it('starts over when its open stream goes silent past the stale limit', async () => {
+    await started();
+
+    await vi.advanceTimersByTimeAsync(62_000);
+
+    expect(streams[0].closed).toBe(true);
+    expect(getPriceScreen).toHaveBeenCalledTimes(2);
+    expect(streams).toHaveLength(2);
   });
 
   /**
