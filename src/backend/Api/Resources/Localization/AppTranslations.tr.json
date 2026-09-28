@@ -248,6 +248,7 @@
   "Valuation.CurrencyRateNotQuoted": "Döviz farkı yalnızca piyasanın liraya karşı fiyat verdiği dolar ve euro için girilebilir.",
   "Valuation.DuplicateCurrencyRate": "Aynı döviz için birden fazla fark satırı gönderildi.",
   "PriceScreen.Currencies.ConsentRequired": "Döviz satırlarını fiyat ekranında göstermek için yasal uyarıyı okuyup onaylamanız gerekir.",
+  "PriceScreen.Currencies.ImpersonatedConsent": "Yasal uyarıyı mağazanın kendi yöneticisi onaylamalıdır; destek oturumunda döviz gösterimi açılamaz.",
   "PriceScreen.Get.NotFound": "{0} numaralı fiyat ekranı bulunamadı.",
   "PriceScreen.Pair.CodeNotFound": "Bu eşleştirme kodu geçersiz ya da süresi dolmuş. TV'deki kodu kontrol edip tekrar deneyin.",
   "PriceScreen.Pair.Unavailable": "Eşleştirme şu an yoğun. Ekran birazdan bir kod gösterecek.",

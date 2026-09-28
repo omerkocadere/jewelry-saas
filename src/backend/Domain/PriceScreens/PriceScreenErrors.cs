@@ -17,6 +17,15 @@ public static class PriceScreenErrors
         "Pairing is busy right now. The screen will show a code in a moment."
     );
 
+    /// <summary>
+    /// The currency notice is the shop's own liability, accepted in its admin's name — never by a
+    /// SuperAdmin standing in for that admin.
+    /// </summary>
+    public static readonly Error ImpersonatedConsent = Error.Forbidden(
+        "PriceScreen.Currencies.ImpersonatedConsent",
+        "The legal notice must be accepted by the shop's own admin, not in a support session."
+    );
+
     /// <summary>The shop's subscription has lapsed to payment-only access; its screens go dark with it.</summary>
     public static readonly Error SubscriptionInactive = Error.Forbidden(
         "PriceScreen.Subscription.Inactive",

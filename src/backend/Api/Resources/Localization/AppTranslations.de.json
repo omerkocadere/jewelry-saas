@@ -248,6 +248,7 @@
   "Valuation.CurrencyRateNotQuoted": "Ein Aufschlag kann nur für Dollar und Euro festgelegt werden, die der Kursfeed gegen die Lira notiert.",
   "Valuation.DuplicateCurrencyRate": "Für dieselbe Währung wurde mehr als eine Aufschlagszeile gesendet.",
   "PriceScreen.Currencies.ConsentRequired": "Um Wechselkurse auf einem Preisbildschirm anzuzeigen, müssen Sie den rechtlichen Hinweis lesen und bestätigen.",
+  "PriceScreen.Currencies.ImpersonatedConsent": "Den rechtlichen Hinweis muss der Administrator des Geschäfts selbst bestätigen; in einer Support-Sitzung können Devisen nicht eingeschaltet werden.",
   "PriceScreen.Get.NotFound": "Preisbildschirm mit der ID {0} wurde nicht gefunden.",
   "PriceScreen.Pair.CodeNotFound": "Dieser Kopplungscode ist unbekannt oder abgelaufen. Prüfen Sie den Code auf dem Fernseher und versuchen Sie es erneut.",
   "PriceScreen.Pair.Unavailable": "Die Kopplung ist gerade ausgelastet. Der Bildschirm zeigt gleich einen Code an.",

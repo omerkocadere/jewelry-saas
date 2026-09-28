@@ -1,3 +1,5 @@
+using KuyumSmart.Domain.PriceScreens;
+
 namespace KuyumSmart.Application.Tenants.UpdatePriceScreenCurrencies;
 
 /// <summary>Turn the dollar and euro rows on the shop's price screens on or off.</summary>
@@ -28,6 +30,10 @@ internal sealed class UpdatePriceScreenCurrenciesCommandHandler(
 {
     public async Task<Result> Handle(UpdatePriceScreenCurrenciesCommand request, CancellationToken cancellationToken)
     {
+        // The record names who accepted; in an impersonated session that name would be the owner's.
+        if (request.Show && currentUser.ImpersonatorId is not null)
+            return Result.Failure(PriceScreenErrors.ImpersonatedConsent);
+
         var settings = await dbContext.TenantSettings.SingleAsync(cancellationToken);
 
         settings.ShowCurrenciesOnPriceScreens = request.Show;

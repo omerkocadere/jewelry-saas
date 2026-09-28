@@ -1,5 +1,6 @@
 using FluentValidation.TestHelper;
 using KuyumSmart.Application.Tenants.UpdatePriceScreenCurrencies;
+using KuyumSmart.Domain.Common;
 using KuyumSmart.Tests.TestSupport;
 using Microsoft.EntityFrameworkCore;
 
@@ -63,6 +64,44 @@ public class PriceScreenCurrencyConsentTests(SqlServerFixture fixture)
         Assert.False(settings.ShowCurrenciesOnPriceScreens);
         Assert.Equal(Now, settings.PriceScreenCurrencyConsentAt);
         Assert.Equal(42, settings.PriceScreenCurrencyConsentBy);
+    }
+
+    /// <summary>
+    /// The record is the shop's liability, so it must be the shop's own admin who accepts it — a
+    /// SuperAdmin impersonating that admin would otherwise sign in the owner's name.
+    /// </summary>
+    [RequiresDockerFact]
+    public async Task AnImpersonatingSuperAdmin_CannotAcceptTheNotice_ButCanTurnCurrenciesOff()
+    {
+        var us = await EnsureSettingsAsync();
+        var support = new FakeCurrentUser { TenantId = us, UserId = 42, ImpersonatorId = 1 };
+
+        await using (var db = fixture.CreateContext())
+            await db.TenantSettings.IgnoreQueryFilters()
+                .Where(s => s.TenantId == us)
+                .ExecuteUpdateAsync(s => s.SetProperty(x => x.ShowCurrenciesOnPriceScreens, false).SetProperty(x => x.PriceScreenCurrencyConsentBy, (int?)null));
+
+        Result on;
+        await using (var db = fixture.CreateContext(support))
+            on = await new UpdatePriceScreenCurrenciesCommandHandler(db, support, new FixedTimeProvider(Now)).Handle(
+                new UpdatePriceScreenCurrenciesCommand(Show: true, AcceptLegalNotice: true),
+                CancellationToken.None
+            );
+
+        Result off;
+        await using (var db = fixture.CreateContext(support))
+            off = await new UpdatePriceScreenCurrenciesCommandHandler(db, support, new FixedTimeProvider(Now)).Handle(
+                new UpdatePriceScreenCurrenciesCommand(Show: false, AcceptLegalNotice: false),
+                CancellationToken.None
+            );
+
+        await using var read = fixture.CreateContext();
+        var settings = await read.TenantSettings.IgnoreQueryFilters().SingleAsync(s => s.TenantId == us);
+
+        Assert.Equal("PriceScreen.Currencies.ImpersonatedConsent", on.Error.Code);
+        Assert.True(off.IsSuccess);
+        Assert.False(settings.ShowCurrenciesOnPriceScreens);
+        Assert.Null(settings.PriceScreenCurrencyConsentBy);
     }
 
     /// <summary>A shop with a settings row; its id.</summary>

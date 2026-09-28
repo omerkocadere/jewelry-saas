@@ -248,6 +248,7 @@
   "Valuation.CurrencyRateNotQuoted": "A spread can only be set for the dollar and the euro, the notes the feed quotes against the lira.",
   "Valuation.DuplicateCurrencyRate": "More than one spread row was sent for the same currency.",
   "PriceScreen.Currencies.ConsentRequired": "To show exchange rates on a price screen you must read and accept the legal notice.",
+  "PriceScreen.Currencies.ImpersonatedConsent": "The legal notice must be accepted by the shop's own admin; currencies cannot be turned on in a support session.",
   "PriceScreen.Get.NotFound": "Price screen with ID {0} was not found.",
   "PriceScreen.Pair.CodeNotFound": "This pairing code is unknown or has expired. Check the code on the TV and try again.",
   "PriceScreen.Pair.Unavailable": "Pairing is busy right now. The screen will show a code in a moment.",
