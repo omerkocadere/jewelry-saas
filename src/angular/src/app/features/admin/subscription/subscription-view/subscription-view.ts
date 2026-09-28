@@ -670,16 +670,15 @@ export class SubscriptionView {
   }
 
   /**
-   * What the server would charge for `periodCount` periods: the net monthly amount (gross − flat
-   * discount), falling back to the gross standard price for older payloads.
+   * What the server charges for `periodCount` periods: its own per-period price (flat and yearly
+   * discounts already applied) times the count. The discount math lives only on the server, so this
+   * can't drift from `RecordPaymentCommand`.
    */
   private autoAmount(periodCount: number): number | null {
     const sub = this.subscription();
     if (!sub) return null;
 
-    const monthlyBase = sub.monthlyNet ?? sub.standardPrice;
-    if (monthlyBase == null) return null;
-    return monthlyBase * (sub.billingCycle === 'Yearly' ? 12 : 1) * periodCount;
+    return sub.standardPeriodAmount * periodCount;
   }
 
   private setPaymentAmount(periodCount: number): void {
