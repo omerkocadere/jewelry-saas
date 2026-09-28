@@ -212,6 +212,7 @@ public class ProfitReportQueryTests(SqlServerFixture fixture)
             await db.Products.ExecuteDeleteAsync();
             await db.Vaults.ExecuteDeleteAsync();
             await db.Categories.ExecuteDeleteAsync();
+            await db.PriceScreens.IgnoreQueryFilters().ExecuteDeleteAsync();
             await db.Stores.ExecuteDeleteAsync();
 
             // The tenant outlives the tables above it, and has to exist at all: `Stores` carries a
