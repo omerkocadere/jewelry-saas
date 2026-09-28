@@ -241,6 +241,7 @@
   "Valuation.DuplicateFineRate": "More than one has price row was sent for the same metal and currency.",
   "Valuation.CurrencyRateNotQuoted": "A spread can only be set for the dollar and the euro, the notes the feed quotes against the lira.",
   "Valuation.DuplicateCurrencyRate": "More than one spread row was sent for the same currency.",
+  "PriceScreen.Currencies.ConsentRequired": "To show exchange rates on a price screen you must read and accept the legal notice.",
   "PropertyName.Metal": "Metal",
   "Valuation.DuplicateCoinRate": "More than one multiplier row was sent for the same coin.",
   "Valuation.CoinRateUnknownCoin": "An unknown or retired coin was sent.",

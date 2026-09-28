@@ -241,6 +241,7 @@
   "Valuation.DuplicateFineRate": "Für dasselbe Metall und dieselbe Währung wurde mehr als eine Feinpreiszeile gesendet.",
   "Valuation.CurrencyRateNotQuoted": "Ein Aufschlag kann nur für Dollar und Euro festgelegt werden, die der Kursfeed gegen die Lira notiert.",
   "Valuation.DuplicateCurrencyRate": "Für dieselbe Währung wurde mehr als eine Aufschlagszeile gesendet.",
+  "PriceScreen.Currencies.ConsentRequired": "Um Wechselkurse auf einem Preisbildschirm anzuzeigen, müssen Sie den rechtlichen Hinweis lesen und bestätigen.",
   "PropertyName.Metal": "Metall",
   "Valuation.DuplicateCoinRate": "Für dieselbe Münze wurde mehr als eine Faktorzeile gesendet.",
   "Valuation.CoinRateUnknownCoin": "Eine unbekannte oder stillgelegte Münze wurde gesendet.",

@@ -76,6 +76,19 @@ public class TenantSettings : BaseAuditableEntity<int>, ITenantEntity
     /// </remarks>
     public decimal SellerLatitudePercent { get; set; }
 
+    /// <summary>
+    /// Whether the shop's price screens show foreign notes. Off until an admin turns it on over the legal
+    /// notice: the ministry counts a screen quoting exchange rates as evidence of unlicensed currency
+    /// trade (issue #242).
+    /// </summary>
+    public bool ShowCurrenciesOnPriceScreens { get; set; }
+
+    /// <summary>When the notice was last accepted. Kept when the switch goes off again — it is the record.</summary>
+    public DateTimeOffset? PriceScreenCurrencyConsentAt { get; set; }
+
+    /// <summary>Who accepted it.</summary>
+    public int? PriceScreenCurrencyConsentBy { get; set; }
+
     // ============================================================
     // Foreign Key & Navigation
     // ============================================================

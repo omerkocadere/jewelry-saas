@@ -241,6 +241,7 @@
   "Valuation.DuplicateFineRate": "Aynı maden ve para birimi için birden fazla has fiyatı satırı gönderildi.",
   "Valuation.CurrencyRateNotQuoted": "Döviz farkı yalnızca piyasanın liraya karşı fiyat verdiği dolar ve euro için girilebilir.",
   "Valuation.DuplicateCurrencyRate": "Aynı döviz için birden fazla fark satırı gönderildi.",
+  "PriceScreen.Currencies.ConsentRequired": "Döviz satırlarını fiyat ekranında göstermek için yasal uyarıyı okuyup onaylamanız gerekir.",
   "PropertyName.Metal": "Maden",
   "Valuation.DuplicateCoinRate": "Aynı sarrafiye için birden fazla çarpan satırı gönderildi.",
   "Valuation.CoinRateUnknownCoin": "Tanınmayan ya da kullanımdan kaldırılmış bir sarrafiye gönderildi.",

@@ -89,6 +89,9 @@ public static class CacheTags
     /// <summary>Subscription status cache per tenant (tenant-scoped by key, but not via ITenantScoped pipeline).</summary>
     public const string SubscriptionStatus = "subscription-status";
 
+    /// <summary>A shop's price screens and what each shows. Tenant-scoped.</summary>
+    public const string PriceScreens = "price-screens";
+
     /// <summary>
     /// Builds a tenant-scoped tag: <c>"t:{tenantId}:{tag}"</c>.
     /// Used internally by <c>CachingBehaviour</c> and <c>CacheInvalidationBehaviour</c>.

@@ -3,6 +3,7 @@ using KuyumSmart.Application.Tenants.GetSettings;
 using KuyumSmart.Application.Tenants.UpdateAllowPublicProducts;
 using KuyumSmart.Application.Tenants.UpdateCurrency;
 using KuyumSmart.Application.Tenants.UpdateLabelDefaults;
+using KuyumSmart.Application.Tenants.UpdatePriceScreenCurrencies;
 using KuyumSmart.Application.Tenants.UpdateSellerLatitude;
 using KuyumSmart.Application.Tenants.UpdateVaultTransferApproval;
 
@@ -45,6 +46,23 @@ public class Settings : IEndpointGroup
             .MapPut(UpdateSellerLatitude, "seller-latitude")
             .Produces(StatusCodes.Status204NoContent)
             .RequireAuthorization(SecurityExtensions.TenantAdminPolicy);
+
+        groupBuilder
+            .MapPut(UpdatePriceScreenCurrencies, "price-screen-currencies")
+            .Produces(StatusCodes.Status204NoContent)
+            .ProducesValidationProblem()
+            .RequireAuthorization(SecurityExtensions.TenantAdminPolicy);
+    }
+
+    /// <summary>Turn the dollar and euro rows on the shop's price screens on or off</summary>
+    /// <remarks>
+    /// Turning them on requires acceptLegalNotice: a screen quoting exchange rates can be taken as evidence
+    /// of unlicensed currency trade. Who accepted and when is recorded. Requires TenantAdmin.
+    /// </remarks>
+    internal static async Task<IResult> UpdatePriceScreenCurrencies(ISender sender, UpdatePriceScreenCurrenciesCommand command)
+    {
+        var result = await sender.Send(command);
+        return result.Match(Results.NoContent, CustomResults.Problem);
     }
 
     /// <summary>Set how far outside the shop's own price staff may close a deal</summary>
