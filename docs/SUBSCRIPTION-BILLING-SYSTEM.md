@@ -221,6 +221,8 @@ Monthly cycle: amount = round(gross, 2)
 
 The flat `MonthlyDiscount` is applied **before** the yearly percentage discount, so customers receive both reductions on yearly cycles.
 
+The yearly offer is **one month of twelve free** — `YearlyDiscountPercentage` = 100/12 ≈ 8.33%, so a $100/month store pays $1,100 for a yearly period (`round(1200 × (1 − 0.0833333333333333), 2)` = 1100.00). The marketing site (`KuyumSmart-Web`, `site/src/data/subscription.ts`) publishes the same figure; change the two together.
+
 `RecordPaymentCommand` always uses this for **standard** payments — the caller cannot override the standard amount. Supplementary payments require an explicit `Amount` from the caller (used for upgrade differences, partial top-ups, etc.).
 
 ---
@@ -627,7 +629,7 @@ export class SubscriptionStore {
     "GracePeriodDays": 7,
     "SuspensionPeriodDays": 30,
     "DefaultTrialDays": 30,
-    "YearlyDiscountPercentage": 15.0
+    "YearlyDiscountPercentage": 8.33333333333333
   }
 }
 ```
@@ -640,7 +642,7 @@ public sealed class SubscriptionOptions
     [Range(1, 30)]  public required int GracePeriodDays      { get; init; }
     [Range(1, 60)]  public required int SuspensionPeriodDays { get; init; }
     [Range(1, 90)]  public required int DefaultTrialDays     { get; init; }
-    [Range(0, 100)] public decimal     YearlyDiscountPercentage { get; init; } = 15m;
+    [Range(0, 100)] public decimal     YearlyDiscountPercentage { get; init; } = 100m / 12m;
 }
 ```
 

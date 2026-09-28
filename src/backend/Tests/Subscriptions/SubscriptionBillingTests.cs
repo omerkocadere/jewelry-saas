@@ -1,3 +1,4 @@
+using KuyumSmart.Application.Common.Options;
 using KuyumSmart.Domain.Subscriptions;
 using static KuyumSmart.Tests.Subscriptions.SubscriptionTestFactory;
 
@@ -95,6 +96,26 @@ public class SubscriptionBillingTests
 
         // 10/seat × 12 months × 1 period = 120, then −20% = 96.
         Assert.Equal(96m, sub.ComputeRenewalAmount(periodCount: 1, yearlyDiscountPercentage: 20m));
+    }
+
+    /// <summary>
+    /// The published offer is "one month of twelve free": a $100/month store pays $1,100 a year.
+    /// Both the code default and the (truncated) appsettings value must land on exactly that.
+    /// </summary>
+    [Theory]
+    [InlineData(1, 1100)]
+    [InlineData(3, 3300)]
+    public void ComputeRenewalAmount_Yearly_OneMonthFree_ChargesElevenMonths(int stores, int expected)
+    {
+        var sub = Subscription.Create(1, Plan(pricePerSeat: 100m), BillingCycle.Yearly, Start, seatCount: stores);
+
+        Assert.Equal((decimal)expected, sub.ComputeRenewalAmount(periodCount: 1, yearlyDiscountPercentage: new SubscriptionOptions
+        {
+            GracePeriodDays = 7,
+            SuspensionPeriodDays = 30,
+            DefaultTrialDays = 30,
+        }.YearlyDiscountPercentage));
+        Assert.Equal((decimal)expected, sub.ComputeRenewalAmount(periodCount: 1, yearlyDiscountPercentage: 8.33333333333333m));
     }
 
     [Fact]
