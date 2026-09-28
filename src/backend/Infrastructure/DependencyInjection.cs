@@ -8,6 +8,8 @@ using KuyumSmart.Infrastructure.Services.AiStudio;
 using KuyumSmart.Infrastructure.Services.Background;
 using KuyumSmart.Infrastructure.Services.Caching;
 using KuyumSmart.Infrastructure.Services.ExchangeRates;
+using KuyumSmart.Infrastructure.Services.PriceScreens;
+using KuyumSmart.Application.PriceScreens.Common;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -46,6 +48,10 @@ public static class DependencyInjection
 
         // Singleton bus for per-user notification SSE delivery (multi-tab aware).
         services.AddSingleton<INotificationEventBus, NotificationEventBus>();
+
+        // One table of waiting pairing codes for the whole process: a TV opens a code on one request
+        // and a phone claims it on another.
+        services.AddSingleton<IPriceScreenPairings, PriceScreenPairings>();
 
         // Registered here because QR scan has no feature extension of its own; a service whose feature does own
         // one belongs in it (AiStudioJobSweeper lives in AddAiStudioInfrastructure). Must always run — orphaned

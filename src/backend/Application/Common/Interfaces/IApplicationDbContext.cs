@@ -10,6 +10,7 @@ using KuyumSmart.Domain.ExchangeRates;
 using KuyumSmart.Domain.InventoryStocks;
 using KuyumSmart.Domain.Notifications;
 using KuyumSmart.Domain.Payments;
+using KuyumSmart.Domain.PriceScreens;
 using KuyumSmart.Domain.Products;
 using KuyumSmart.Domain.Sales;
 using KuyumSmart.Domain.Stores;
@@ -68,6 +69,9 @@ public interface IApplicationDbContext
     DbSet<TenantBarRate> TenantBarRates { get; }
     DbSet<TenantFineRate> TenantFineRates { get; }
     DbSet<TenantCurrencyRate> TenantCurrencyRates { get; }
+
+    // Price screens — the TVs a shop pairs to show its own buy and sell prices
+    DbSet<PriceScreen> PriceScreens { get; }
 
     // Vaults (kasa/depo/çekmece) — the drawers those valuables physically sit in
     DbSet<Vault> Vaults { get; }
