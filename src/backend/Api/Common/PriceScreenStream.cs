@@ -23,11 +23,14 @@ namespace KuyumSmart.Api.Common;
 ///
 /// <para><b>Silence means something.</b> A board is sent when it changes, and a <c>ping</c> when nothing
 /// has been sent for thirty seconds — so a TV that hears nothing for a minute knows it is cut off, and
-/// says "ask for a price" rather than showing a figure the market has left behind.</para>
+/// says "ask for a price" rather than showing a figure the market has left behind. A ping vouches for
+/// the board on screen, so only a tick that answered sends one: a stream whose ticks keep failing falls
+/// silent, and the TV takes its figures down.</para>
 ///
-/// <para><b>One bad tick is not a dead screen.</b> A tick that throws is logged and skipped; the next
-/// one tries again. Only the screen's own answer — removed, or its shop paused — ends the stream, with a
-/// <c>screen-closed</c> event that sends the TV back to its pairing code.</para>
+/// <para><b>One bad tick is not a dead screen.</b> A tick that throws is skipped; the next one tries
+/// again. The first failure of a run is a warning, the rest of the run debug — an outage is one line per
+/// screen, not one every three seconds. Only the screen's own answer — removed, or its shop paused — ends
+/// the stream, with a <c>screen-closed</c> event that sends the TV back to its pairing code.</para>
 /// </remarks>
 internal static partial class PriceScreenStream
 {
@@ -60,38 +63,42 @@ internal static partial class PriceScreenStream
             var sentFingerprint = Fingerprint(first, json);
             var lastSentAt = time.GetUtcNow();
             var lastTouchAt = lastSentAt;
+            var failing = false;
 
             while (await WaitAsync(Tick, time, ct))
             {
-                var tick = await AskAsync(scopes, screenId, touch: time.GetUtcNow() - lastTouchAt >= PriceScreenPresence.TouchEvery, logger, ct);
+                var touch = time.GetUtcNow() - lastTouchAt >= PriceScreenPresence.TouchEvery;
+                var tick = await AskAsync(scopes, screenId, touch, failing, logger, ct);
 
                 if (tick is null)
                 {
                     if (ct.IsCancellationRequested)
                         break;
-                }
-                else if (tick.Value.Touched)
-                {
-                    lastTouchAt = time.GetUtcNow();
+
+                    // No answer, so nothing to vouch for: no ping, and the TV's silence rule takes over.
+                    failing = true;
+                    continue;
                 }
 
-                if (tick?.Result is { IsFailure: true } refused)
+                failing = false;
+                if (tick.Value.Touched)
+                    lastTouchAt = time.GetUtcNow();
+
+                if (tick.Value.Result is { IsFailure: true } refused)
                 {
                     yield return new SseItem<string>(refused.Error.Code, eventType: SseEventTypes.ScreenClosed);
                     break;
                 }
 
-                if (tick?.Result is { IsSuccess: true } answered)
-                {
-                    var fingerprint = Fingerprint(answered.Value, json);
+                var answered = tick.Value.Result.Value;
+                var fingerprint = Fingerprint(answered, json);
 
-                    if (fingerprint != sentFingerprint)
-                    {
-                        yield return Board(answered.Value, json);
-                        sentFingerprint = fingerprint;
-                        lastSentAt = time.GetUtcNow();
-                        continue;
-                    }
+                if (fingerprint != sentFingerprint)
+                {
+                    yield return Board(answered, json);
+                    sentFingerprint = fingerprint;
+                    lastSentAt = time.GetUtcNow();
+                    continue;
                 }
 
                 if (time.GetUtcNow() - lastSentAt >= KeepAlive)
@@ -113,11 +120,15 @@ internal static partial class PriceScreenStream
 
     private readonly record struct TickResult(Result<PriceScreenDto> Result, bool Touched);
 
-    /// <returns><c>null</c> when the tick produced no answer — cancelled, or failed and logged.</returns>
+    /// <returns>
+    /// <c>null</c> when the tick produced no answer — cancelled, or failed and logged: loudly the first
+    /// time, quietly while <c>alreadyFailing</c>.
+    /// </returns>
     private static async Task<TickResult?> AskAsync(
         IServiceScopeFactory scopes,
         int screenId,
         bool touch,
+        bool alreadyFailing,
         ILogger logger,
         CancellationToken ct
     )
@@ -140,7 +151,11 @@ internal static partial class PriceScreenStream
         }
         catch (Exception ex)
         {
-            LogTickFailed(logger, ex, screenId);
+            if (alreadyFailing)
+                LogTickFailedAgain(logger, ex, screenId);
+            else
+                LogTickFailed(logger, ex, screenId);
+
             return null;
         }
     }
@@ -174,4 +189,7 @@ internal static partial class PriceScreenStream
 
     [LoggerMessage(LogLevel.Warning, "Price screen {ScreenId} tick failed; the next tick tries again")]
     private static partial void LogTickFailed(ILogger logger, Exception exception, int screenId);
+
+    [LoggerMessage(LogLevel.Debug, "Price screen {ScreenId} tick failed again")]
+    private static partial void LogTickFailedAgain(ILogger logger, Exception exception, int screenId);
 }

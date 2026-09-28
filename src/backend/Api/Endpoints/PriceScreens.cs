@@ -135,10 +135,11 @@ public sealed class PriceScreens : IEndpointGroup
     internal static async Task<IResult> CompletePriceScreenPairing(
         CompletePriceScreenPairingCommand command,
         ISender sender,
-        HttpContext httpContext
+        HttpContext httpContext,
+        CancellationToken ct
     )
     {
-        var result = await sender.Send(command);
+        var result = await sender.Send(command, ct);
         if (result.IsFailure)
             return CustomResults.Problem(result);
 
