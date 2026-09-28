@@ -1,0 +1,331 @@
+<!-- Full-screen showcase and TV price board container -->
+<div class="price-board-container fixed inset-0 flex flex-col overflow-y-auto select-none bg-page text-color">
+  <!-- ── Top Header ── -->
+  <header
+    class="flex items-center justify-between px-6 py-4 border-b border-surface backdrop-blur-md shrink-0 bg-content/85 z-10"
+  >
+    <!-- Brand / Title -->
+    <div class="flex items-center gap-4">
+      <button
+        type="button"
+        class="flex items-center cursor-pointer hover:opacity-80 transition-opacity"
+        (click)="exit()"
+        [pTooltip]="t('priceBoard.exit')"
+        tooltipPosition="bottom"
+      >
+        <img
+          ngSrc="brand/ks-logo-brand-v2.png"
+          width="600"
+          height="100"
+          priority
+          disableOptimizedSrcset
+          alt="KuyumSmart"
+          class="h-7 lg:h-8 w-auto"
+        />
+      </button>
+
+      <div class="hidden sm:flex items-center gap-2 pl-4 border-l border-surface">
+        <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
+          <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+          {{ t('priceBoard.live') }}
+        </span>
+        <h1 class="text-base lg:text-lg font-semibold tracking-wide text-color">
+          {{ t('priceBoard.title') }}
+        </h1>
+      </div>
+    </div>
+
+    <!-- Center: Clock & Date for TV Display -->
+    <div class="flex flex-col items-center justify-center">
+      <span class="text-2xl lg:text-3xl font-extrabold tracking-wider text-amber-600 dark:text-amber-400 tabular-nums drop-shadow-xs">
+        {{ now() | date: 'HH:mm:ss' }}
+      </span>
+      <span class="text-xs lg:text-sm font-medium text-muted-color capitalize">
+        {{ now() | date: 'EEEE, d MMMM y' }}
+      </span>
+    </div>
+
+    <!-- Right: Updated Time & Actions -->
+    <div class="flex items-center gap-1 sm:gap-2">
+      <!-- Last updated time display matching action icon color & font-size -->
+      <div
+        class="flex items-center gap-1.5 text-xs lg:text-sm text-muted-color tabular-nums px-2 py-1 select-none"
+        [pTooltip]="t('priceBoard.updatedAt')"
+        tooltipPosition="bottom"
+      >
+        <i class="pi pi-clock text-xs lg:text-sm"></i>
+        <span>{{ lastUpdatedAt() | date: 'HH:mm:ss' }}</span>
+      </div>
+
+      <!-- Manual Refresh Trigger -->
+      <button
+        pButton
+        type="button"
+        iconOnly
+        severity="secondary"
+        variant="text"
+        [rounded]="true"
+        (click)="refreshData()"
+        [pTooltip]="t('priceBoard.updatedAt')"
+        tooltipPosition="bottom"
+        aria-label="Refresh"
+      >
+        <i class="pi pi-refresh" [class.pi-spin]="isFlashing()"></i>
+      </button>
+
+      <!-- Toggle Fullscreen -->
+      <button
+        pButton
+        type="button"
+        iconOnly
+        severity="secondary"
+        variant="text"
+        [rounded]="true"
+        (click)="toggleFullscreen()"
+        [pTooltip]="isFullscreen() ? t('priceBoard.exitFullscreen') : t('priceBoard.fullscreen')"
+        tooltipPosition="bottom"
+        aria-label="Fullscreen"
+      >
+        <i [class]="isFullscreen() ? 'pi pi-window-minimize' : 'pi pi-window-maximize'"></i>
+      </button>
+
+      <!-- Exit Button -->
+      <button
+        pButton
+        type="button"
+        iconOnly
+        severity="secondary"
+        variant="text"
+        [rounded]="true"
+        (click)="exit()"
+        [pTooltip]="t('priceBoard.exit')"
+        tooltipPosition="bottom"
+        aria-label="Exit"
+      >
+        <i class="pi pi-times"></i>
+      </button>
+    </div>
+  </header>
+
+  <!-- ── Main Content Area ── -->
+  <main class="flex-1 flex flex-col px-4 sm:px-8 lg:px-12 py-6 max-w-[1600px] w-full mx-auto justify-start gap-6">
+    <!-- Highlight Banner: Pure Gold Gram Rate -->
+    @if (pureGoldGramPrice(); as purePrice) {
+      <div
+        class="bg-gradient-to-r from-amber-500/15 via-amber-400/5 to-transparent border border-amber-500/30 dark:border-amber-500/40 rounded-2xl p-4 sm:p-5 flex items-center justify-between shadow-xs backdrop-blur-sm transition-all"
+        [class.flash-trend-up]="pureGoldTrend() === 'up'"
+        [class.flash-trend-down]="pureGoldTrend() === 'down'"
+      >
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-xl bg-amber-500/20 border border-amber-500/30 flex items-center justify-center text-amber-600 dark:text-amber-300">
+            <i class="pi pi-crown text-xl"></i>
+          </div>
+          <div>
+            <span class="text-xs uppercase font-bold tracking-wider text-amber-700 dark:text-amber-300/90">
+              {{ t('priceBoard.pureGoldGram') }}
+            </span>
+            <div class="text-sm text-muted-color font-medium">995,0 ‰ (24 Ayar Has)</div>
+          </div>
+        </div>
+        <div class="flex items-center gap-2 text-right">
+          @if (pureGoldTrend() === 'up') {
+            <i class="pi pi-arrow-up trend-arrow-up text-lg font-bold"></i>
+          } @else if (pureGoldTrend() === 'down') {
+            <i class="pi pi-arrow-down trend-arrow-down text-lg font-bold"></i>
+          }
+          <span class="text-2xl sm:text-3xl lg:text-4xl font-black tracking-tight text-amber-700 dark:text-amber-300 tabular-nums">
+            {{ purePrice }}
+          </span>
+        </div>
+      </div>
+    }
+
+    <!-- ── Two-Column Grid: Left (Sarrafiye Coins), Right (Forex / Currencies) ── -->
+    <div class="grid grid-cols-1 lg:grid-cols-[1fr_360px] xl:grid-cols-[1fr_400px] gap-6 items-start">
+      <!-- ── Left Column: Sarrafiye Coins ── -->
+      <section class="flex flex-col gap-3">
+        <!-- Table Header Legend -->
+        <div
+          class="hidden md:grid grid-cols-[1fr_180px_180px] xl:grid-cols-[1fr_220px_220px] items-center px-6 py-2.5 rounded-xl bg-content/60 border border-surface text-xs font-bold tracking-wider uppercase text-muted-color"
+        >
+          <span>{{ t('priceBoard.coins') }}</span>
+          <span class="text-right text-emerald-600 dark:text-emerald-400">{{ t('priceBoard.buy') }}</span>
+          <span class="text-right text-amber-700 dark:text-amber-400">{{ t('priceBoard.sell') }}</span>
+        </div>
+
+        <!-- Loading State -->
+        @if (isLoading() && coins().length === 0) {
+          <div class="flex flex-col gap-3">
+            @for (i of [1, 2, 3, 4, 5]; track i) {
+              <div class="p-4 rounded-xl bg-content border border-surface flex items-center justify-between">
+                <p-skeleton width="180px" height="2rem" />
+                <div class="flex gap-6">
+                  <p-skeleton width="120px" height="2.2rem" />
+                  <p-skeleton width="120px" height="2.2rem" />
+                </div>
+              </div>
+            }
+          </div>
+        } @else if (coins().length === 0) {
+          <!-- Empty State -->
+          <div class="p-12 text-center text-muted-color rounded-2xl bg-content border border-surface">
+            <i class="pi pi-info-circle text-4xl mb-3 text-muted-color"></i>
+            <p class="text-lg font-medium">{{ t('priceBoard.empty') }}</p>
+          </div>
+        } @else {
+          <!-- Coins Rows -->
+          <div
+            class="flex flex-col gap-3 transition-opacity duration-300"
+            [class.opacity-70]="isFlashing()"
+          >
+            @for (coin of coins(); track coin.id) {
+              <div
+                class="coin-card grid grid-cols-1 md:grid-cols-[1fr_180px_180px] xl:grid-cols-[1fr_220px_220px] items-center px-5 py-4 sm:px-6 rounded-2xl bg-content hover:bg-emphasis/40 border border-surface hover:border-amber-500/40 transition-all duration-200 shadow-xs gap-3"
+              >
+                <!-- Coin Name & Specs -->
+                <div class="flex items-center gap-3">
+                  <div class="w-9 h-9 rounded-full bg-amber-500/10 border border-amber-500/30 flex items-center justify-center text-amber-600 dark:text-amber-400 shrink-0 font-bold text-sm">
+                    <i class="pi pi-circle-fill text-xs text-amber-500"></i>
+                  </div>
+                  <div class="min-w-0">
+                    <h2 class="text-base sm:text-lg lg:text-xl font-bold text-color truncate">
+                      {{ coin.name }}
+                    </h2>
+                    <span class="text-xs text-muted-color tabular-nums">
+                      {{ coin.pureGoldGrams | number: '1.3-3' }} gr has
+                    </span>
+                  </div>
+                </div>
+
+                <!-- Mobile Label & Buy Price -->
+                <div
+                  class="flex items-center justify-between md:justify-end gap-2 bg-emerald-500/10 md:bg-transparent px-3 py-2 md:p-1.5 rounded-xl border border-emerald-500/20 md:border-0 transition-all"
+                  [class.flash-trend-up]="coin.buyTrend === 'up'"
+                  [class.flash-trend-down]="coin.buyTrend === 'down'"
+                >
+                  <span class="text-xs font-bold text-emerald-600 dark:text-emerald-400 uppercase md:hidden">
+                    {{ t('priceBoard.buy') }}
+                  </span>
+                  <div class="flex items-center gap-1.5">
+                    @if (coin.buyTrend === 'up') {
+                      <i class="pi pi-arrow-up trend-arrow-up text-sm font-bold"></i>
+                    } @else if (coin.buyTrend === 'down') {
+                      <i class="pi pi-arrow-down trend-arrow-down text-sm font-bold"></i>
+                    }
+                    <span class="text-xl sm:text-2xl lg:text-3xl font-bold text-emerald-600 dark:text-emerald-400 tabular-nums">
+                      {{ coin.buyPriceFormatted ?? '—' }}
+                    </span>
+                  </div>
+                </div>
+
+                <!-- Mobile Label & Sell Price -->
+                <div
+                  class="flex items-center justify-between md:justify-end gap-2 bg-amber-500/10 md:bg-transparent px-3 py-2 md:p-1.5 rounded-xl border border-amber-500/20 md:border-0 transition-all"
+                  [class.flash-trend-up]="coin.sellTrend === 'up'"
+                  [class.flash-trend-down]="coin.sellTrend === 'down'"
+                >
+                  <span class="text-xs font-bold text-amber-700 dark:text-amber-400 uppercase md:hidden">
+                    {{ t('priceBoard.sell') }}
+                  </span>
+                  <div class="flex items-center gap-1.5">
+                    @if (coin.sellTrend === 'up') {
+                      <i class="pi pi-arrow-up trend-arrow-up text-sm font-bold"></i>
+                    } @else if (coin.sellTrend === 'down') {
+                      <i class="pi pi-arrow-down trend-arrow-down text-sm font-bold"></i>
+                    }
+                    <span class="text-xl sm:text-2xl lg:text-3xl font-extrabold text-amber-700 dark:text-amber-300 tabular-nums">
+                      {{ coin.sellPriceFormatted ?? '—' }}
+                    </span>
+                  </div>
+                </div>
+              </div>
+            }
+          </div>
+        }
+      </section>
+
+      <!-- ── Right Column: Forex & Currencies (USD/TL, EUR/TL, EUR/USD, GBP/TL) ── -->
+      <aside class="flex flex-col gap-3">
+        <!-- Forex Header -->
+        <div
+          class="flex items-center justify-between px-5 py-2.5 rounded-xl bg-content/60 border border-surface text-xs font-bold tracking-wider uppercase text-muted-color"
+        >
+          <span>{{ t('priceBoard.currencies') }}</span>
+          <span class="text-right text-muted-color">{{ t('priceBoard.forex') }}</span>
+        </div>
+
+        <!-- Forex Cards List -->
+        <div class="flex flex-col gap-3">
+          @for (forex of forexRates(); track forex.key) {
+            <div
+              class="forex-card flex items-center justify-between p-4 rounded-2xl bg-content hover:bg-emphasis/40 border border-surface hover:border-surface-400/40 transition-all duration-200 shadow-xs"
+              [class.flash-trend-up]="forex.trend === 'up'"
+              [class.flash-trend-down]="forex.trend === 'down'"
+            >
+              <div class="flex items-center gap-3.5">
+                <!-- Overlapping Currency Badges -->
+                <div class="relative w-11 h-11 shrink-0 select-none">
+                  <!-- Base Currency Badge (Top-Left) -->
+                  <div
+                    class="w-7 h-7 rounded-lg bg-amber-500/10 dark:bg-amber-500/15 border border-amber-500/30 flex items-center justify-center text-amber-700 dark:text-amber-400 font-black text-sm absolute top-0 left-0 shadow-2xs z-1"
+                  >
+                    {{ forex.baseSymbol }}
+                  </div>
+
+                  <!-- Quote Currency Badge (Bottom-Right, overlapping with ring divider) -->
+                  <div
+                    class="w-6 h-6 rounded-lg bg-emphasis border border-surface flex items-center justify-center text-muted-color font-bold text-xs absolute bottom-0 right-0 shadow-2xs z-2 ring-2 ring-content"
+                  >
+                    {{ forex.quoteSymbol }}
+                  </div>
+                </div>
+
+                <div>
+                  <h3 class="text-base font-bold text-color tracking-wide">
+                    {{ forex.title }}
+                  </h3>
+                  <span class="text-xs font-medium text-muted-color">
+                    {{ forex.pair }}
+                  </span>
+                </div>
+              </div>
+
+              <div class="flex items-center gap-1.5 text-right">
+                @if (forex.trend === 'up') {
+                  <i class="pi pi-arrow-up trend-arrow-up text-sm font-bold"></i>
+                } @else if (forex.trend === 'down') {
+                  <i class="pi pi-arrow-down trend-arrow-down text-sm font-bold"></i>
+                }
+                <span class="text-xl sm:text-2xl font-black text-color tabular-nums tracking-tight">
+                  {{ forex.priceFormatted ?? '—' }}
+                </span>
+              </div>
+            </div>
+          }
+        </div>
+      </aside>
+    </div>
+  </main>
+
+  <!-- ── Footer ── -->
+  <footer
+    class="flex flex-col sm:flex-row items-center justify-between px-6 py-3 border-t border-surface text-xs text-muted-color gap-2 shrink-0 bg-content/85 backdrop-blur-sm"
+  >
+    <div class="flex items-center gap-2">
+      <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+      <span>
+        {{ t('priceBoard.updatedAt') }}:
+        <strong class="text-color tabular-nums">{{ lastUpdatedAt() | date: 'HH:mm:ss' }}</strong>
+      </span>
+      <span class="text-surface-400 hidden sm:inline">•</span>
+      <span class="hidden sm:inline text-muted-color">
+        Otomatik 60 sn periyodunda güncellenir
+      </span>
+    </div>
+
+    <div class="text-muted-color text-center sm:text-right font-medium">
+      KuyumSmart Canlı Fiyatlandırma Sistemi
+    </div>
+  </footer>
+</div>
+

@@ -55,11 +55,8 @@ public partial class GetExchangeRateStatusQueryHandler(
             // machines; the day one of them misses, fourteen tasks would race one DbContext.
             List<RateItem> allRates = [];
 
-            if (isSuperAdmin)
-            {
-                foreach (var code in Enum.GetValues<CurrencyCode>())
-                    allRates.Add(await LabelledAsync(code));
-            }
+            foreach (var code in Enum.GetValues<CurrencyCode>())
+                allRates.Add(Mask(await LabelledAsync(code)));
 
             return Result.Success(
                 new ExchangeRateStatusDto
@@ -100,13 +97,11 @@ public partial class GetExchangeRateStatusQueryHandler(
                     Silver = RateItem.Unavailable with { Pair = $"XAG/{displayCurrency}" },
                     Fiat1 = RateItem.Unavailable with { Pair = fiat1.Pair },
                     Fiat2 = RateItem.Unavailable with { Pair = fiat2.Pair },
-                    AllRates = isSuperAdmin
-                        ?
-                        [
-                            .. Enum.GetValues<CurrencyCode>()
-                                .Select(code => RateItem.Unavailable with { Pair = PairLabel(code) }),
-                        ]
-                        : [],
+                    AllRates =
+                    [
+                        .. Enum.GetValues<CurrencyCode>()
+                            .Select(code => RateItem.Unavailable with { Pair = PairLabel(code) }),
+                    ],
                 }
             );
         }

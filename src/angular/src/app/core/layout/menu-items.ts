@@ -184,6 +184,13 @@ export function getMenuItems(
       description: t('nav.desc.daySummary'),
       routerLink: '/sales/summary',
     },
+    {
+      id: 'price-board',
+      label: t('nav.priceBoard'),
+      icon: 'pi pi-desktop',
+      description: t('nav.desc.priceBoard'),
+      routerLink: '/price-board',
+    },
     // Three customer rows under one heading. Grouping is not cosmetic here: this list ran to
     // fourteen top-level rows, which on a phone is a sidebar nobody reaches the bottom of.
     {

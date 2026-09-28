@@ -55,6 +55,13 @@ export const routes: Routes = [
     loadComponent: () => import('./features/products/kiosk/kiosk').then((m) => m.Kiosk),
     title: 'kiosk',
   },
+  // Price board mode - full-screen showcase/TV gold price viewer (no AppShell)
+  {
+    path: 'price-board',
+    canMatch: [authGuard],
+    loadComponent: () => import('./features/price-board/price-board').then((m) => m.PriceBoard),
+    title: 'priceBoard',
+  },
 
   // Authenticated routes (with layout wrapper)
   {

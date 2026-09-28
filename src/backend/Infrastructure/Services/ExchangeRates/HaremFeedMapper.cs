@@ -88,6 +88,7 @@ public static class HaremFeedMapper
         ["USDTRY"] = CurrencyCode.USD_TRY,
         ["EURTRY"] = CurrencyCode.EUR_TRY,
         ["EURUSD"] = CurrencyCode.EUR_USD,
+        ["GBPTRY"] = CurrencyCode.GBP_TRY,
     };
 
     /// <summary>

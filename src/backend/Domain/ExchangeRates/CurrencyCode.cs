@@ -85,4 +85,7 @@ public enum CurrencyCode
     /// calls it <c>AYAR14</c>.</summary>
     /// <remarks>See <see cref="AYAR_22"/> — same reasoning, one karat lower.</remarks>
     AYAR_14 = 14,
+
+    /// <summary>British Pound Sterling to Turkish Lira</summary>
+    GBP_TRY = 15,
 }
