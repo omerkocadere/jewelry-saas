@@ -54,6 +54,9 @@ public sealed partial class SubscriptionStatusMiddleware(
         "/api/users/identity/logout",
         "/api/impersonation",
         "/swagger/",
+        // A TV's own endpoints. The screen decides its pause itself (GetPriceScreenQuery), and the session
+        // this gate sees there is whatever staff login the TV's browser also holds — not the TV.
+        "/api/pricescreens/screen",
     ];
 
     // Read-only endpoints (GET requests that don't modify data)
