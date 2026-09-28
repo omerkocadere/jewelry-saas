@@ -1,4 +1,5 @@
 using KuyumSmart.Application.Common.Interfaces.Services;
+using KuyumSmart.Application.Valuables.Common;
 using KuyumSmart.Application.Valuables.GetPriceBoard;
 using KuyumSmart.Domain.Common;
 using KuyumSmart.Domain.Products;
@@ -45,7 +46,7 @@ public class PriceBoardTests
     public async Task Board_ListsEveryValuableTheCounterCanShow_OnceEach()
     {
         var valuation = new RecordingValuation();
-        var handler = new GetPriceBoardQueryHandler(valuation, Catalog);
+        var handler = new GetPriceBoardQueryHandler(valuation, new PriceBoardCatalog(Catalog));
 
         var result = await handler.Handle(new GetPriceBoardQuery(ValuationSide.Sell, DisplayCurrency.TRY), default);
 
@@ -73,7 +74,7 @@ public class PriceBoardTests
     {
         // A switched-off coin must still name an old drawer row, but a tile for it would book a new
         // one against a price nobody quotes.
-        var handler = new GetPriceBoardQueryHandler(new RecordingValuation(), Catalog);
+        var handler = new GetPriceBoardQueryHandler(new RecordingValuation(), new PriceBoardCatalog(Catalog));
 
         var result = await handler.Handle(new GetPriceBoardQuery(ValuationSide.Sell, DisplayCurrency.TRY), default);
 
@@ -84,7 +85,7 @@ public class PriceBoardTests
     public async Task Board_PricesOneUnit_OnTheAskedSideAndCurrency()
     {
         var valuation = new RecordingValuation();
-        var handler = new GetPriceBoardQueryHandler(valuation, Catalog);
+        var handler = new GetPriceBoardQueryHandler(valuation, new PriceBoardCatalog(Catalog));
 
         await handler.Handle(new GetPriceBoardQuery(ValuationSide.Buy, DisplayCurrency.USD), default);
 
@@ -112,7 +113,7 @@ public class PriceBoardTests
                     ? new ValuationResult(11_250m, 11_250m, 1.605m, 7_000m)
                     : ValuationResult.Unquoted(),
         };
-        var handler = new GetPriceBoardQueryHandler(valuation, Catalog);
+        var handler = new GetPriceBoardQueryHandler(valuation, new PriceBoardCatalog(Catalog));
 
         var result = await handler.Handle(new GetPriceBoardQuery(ValuationSide.Sell, DisplayCurrency.TRY), default);
 

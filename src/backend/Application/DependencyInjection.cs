@@ -59,6 +59,9 @@ public static class DependencyInjection
         // Counter valuation: the live rate and the shop's own milyem spread and coin premiums, through
         // the rate sheet above. Scoped with it.
         services.AddScoped<IValuationService, Valuables.Common.ValuationService>();
+        services.AddScoped<Valuables.Common.PriceBoardCatalog>();
+        services.AddScoped<PriceScreens.Common.PriceScreenSheet>();
+        services.AddScoped<PriceScreens.Common.PriceScreenQuotes>();
 
         services.AddScoped<TenantProvisioningService>();
         services.AddScoped<SubscriptionStatusChangeNotifier>();

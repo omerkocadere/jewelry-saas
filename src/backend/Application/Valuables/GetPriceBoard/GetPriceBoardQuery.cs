@@ -1,6 +1,6 @@
 using KuyumSmart.Application.Common.Interfaces.Services;
+using KuyumSmart.Application.Valuables.Common;
 using KuyumSmart.Application.Vaults.Common;
-using KuyumSmart.Domain.Products;
 using KuyumSmart.Domain.Valuables;
 
 namespace KuyumSmart.Application.Valuables.GetPriceBoard;
@@ -31,7 +31,7 @@ public sealed record GetPriceBoardQuery(ValuationSide Side, DisplayCurrency Quot
     : IQuery<IReadOnlyList<BoardPriceDto>>,
         ITenantScoped;
 
-internal sealed class GetPriceBoardQueryHandler(IValuationService valuation, IGoldCoinCatalog coinCatalog)
+internal sealed class GetPriceBoardQueryHandler(IValuationService valuation, PriceBoardCatalog catalog)
     : IQueryHandler<GetPriceBoardQuery, IReadOnlyList<BoardPriceDto>>
 {
     public async Task<Result<IReadOnlyList<BoardPriceDto>>> Handle(
@@ -41,7 +41,7 @@ internal sealed class GetPriceBoardQueryHandler(IValuationService valuation, IGo
     {
         var board = new List<BoardPriceDto>();
 
-        foreach (var asset in await ValuablesAsync(cancellationToken))
+        foreach (var (asset, _) in await catalog.AllAsync(cancellationToken))
         {
             var quote = await valuation.ValueAsync(asset, 1m, request.Side, request.QuoteIn, cancellationToken);
 
@@ -54,26 +54,5 @@ internal sealed class GetPriceBoardQueryHandler(IValuationService valuation, IGo
         }
 
         return Result.Success<IReadOnlyList<BoardPriceDto>>(board);
-    }
-
-    /// <summary>
-    /// Everything a drawer can take in at the counter: the money that can be valued in has, the coins
-    /// the shop still trades, and each metal at the hallmarks it exists at.
-    /// </summary>
-    private async Task<IEnumerable<ValuableRef>> ValuablesAsync(CancellationToken cancellationToken)
-    {
-        var coins = (await coinCatalog.AllAsync(cancellationToken))
-            .Values.Where(coin => coin.IsActive)
-            .OrderBy(coin => coin.DisplayOrder)
-            .Select(coin => ValuableRef.Coin(coin.Id));
-
-        var cash = Enum.GetValues<SettlementUnit>()
-            .Where(unit => unit.IsCurrency() && unit.CanBeValuedInHas())
-            .Select(ValuableRef.Cash);
-
-        return cash.Concat(coins)
-            .Concat(KaratFineness.GoldBarKarats.Select(ValuableRef.GoldBar))
-            .Concat(KaratFineness.GoldKarats.Select(ValuableRef.ScrapGold))
-            .Concat(KaratFineness.SilverBarKarats.Select(ValuableRef.SilverBar));
     }
 }
