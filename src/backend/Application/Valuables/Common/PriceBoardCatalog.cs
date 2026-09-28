@@ -5,7 +5,7 @@ namespace KuyumSmart.Application.Valuables.Common;
 
 /// <summary>One thing a board can quote, and the coin's code when it is a coin.</summary>
 /// <param name="CoinCode">The catalog code (<c>CEYREK_YENI</c>) a screen with no session names the coin by.</param>
-internal sealed record PriceBoardEntry(ValuableRef Asset, string? CoinCode);
+public sealed record PriceBoardEntry(ValuableRef Asset, string? CoinCode);
 
 /// <summary>
 /// Everything a board can quote: the money that can be valued in has, the coins the shop still trades,
@@ -19,7 +19,7 @@ internal sealed record PriceBoardEntry(ValuableRef Asset, string? CoinCode);
 /// gold from the highest karat down — how a jeweler's board reads top to bottom. The hallmark sets are
 /// frozen sets with no order of their own, so the order is stated here.</para>
 /// </remarks>
-internal sealed class PriceBoardCatalog(IGoldCoinCatalog coinCatalog)
+public sealed class PriceBoardCatalog(IGoldCoinCatalog coinCatalog)
 {
     public async Task<IReadOnlyList<PriceBoardEntry>> AllAsync(CancellationToken cancellationToken)
     {

@@ -17,9 +17,6 @@ public static class PriceScreenErrors
         "Pairing is busy right now. The screen will show a code in a moment."
     );
 
-    public static Error UnknownAsset(string assetKey) =>
-        Error.Validation("PriceScreen.Update.UnknownAsset", "'{0}' is not something a price screen can show.", assetKey);
-
     /// <summary>The shop's subscription has lapsed to payment-only access; its screens go dark with it.</summary>
     public static readonly Error SubscriptionInactive = Error.Forbidden(
         "PriceScreen.Subscription.Inactive",

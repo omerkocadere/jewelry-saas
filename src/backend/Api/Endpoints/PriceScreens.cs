@@ -1,9 +1,13 @@
 using System.Security.Claims;
 using KuyumSmart.Application.PriceScreens.Common;
 using KuyumSmart.Application.PriceScreens.CompletePairing;
+using KuyumSmart.Application.PriceScreens.Delete;
 using KuyumSmart.Application.PriceScreens.GetScreen;
+using KuyumSmart.Application.PriceScreens.GetScreens;
 using KuyumSmart.Application.PriceScreens.OpenPairing;
+using KuyumSmart.Application.PriceScreens.Pair;
 using KuyumSmart.Application.PriceScreens.Touch;
+using KuyumSmart.Application.PriceScreens.Update;
 using KuyumSmart.Infrastructure.Authentication;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.Extensions.Options;
@@ -49,6 +53,66 @@ public sealed class PriceScreens : IEndpointGroup
             .Produces<PriceScreenDto>(StatusCodes.Status200OK)
             .ProducesProblem(StatusCodes.Status403Forbidden)
             .ProducesProblem(StatusCodes.Status404NotFound);
+
+        // The shop admin's side.
+        var admin = groupBuilder.MapGroup(string.Empty).RequireAuthorization(SecurityExtensions.TenantAdminPolicy);
+
+        admin.MapGet(GetPriceScreens, string.Empty).Produces<PriceScreenListDto>(StatusCodes.Status200OK);
+
+        admin
+            .MapPost(PairPriceScreen, string.Empty)
+            .Produces<int>(StatusCodes.Status201Created)
+            .ProducesValidationProblem()
+            .ProducesProblem(StatusCodes.Status404NotFound);
+
+        admin
+            .MapPut(UpdatePriceScreen, "{id:int}")
+            .Produces(StatusCodes.Status204NoContent)
+            .ProducesValidationProblem()
+            .ProducesProblem(StatusCodes.Status404NotFound);
+
+        admin
+            .MapDelete(DeletePriceScreen, "{id:int}")
+            .Produces(StatusCodes.Status204NoContent)
+            .ProducesProblem(StatusCodes.Status404NotFound);
+    }
+
+    /// <summary>List the shop's price screens</summary>
+    /// <remarks>
+    /// With each screen's store, look and chosen items, when its TV last connected, everything a screen can
+    /// show (for the edit checklist), and the shop's logo. Requires TenantAdmin.
+    /// </remarks>
+    internal static async Task<IResult> GetPriceScreens(ISender sender)
+    {
+        var result = await sender.Send(new GetPriceScreensQuery());
+        return result.Match(Results.Ok, CustomResults.Problem);
+    }
+
+    /// <summary>Pair a TV by the code it shows</summary>
+    /// <remarks>
+    /// Creates the screen in the given store with a typical board and hands it to the waiting TV, which
+    /// switches to its prices within seconds. 404 when the code is unknown or expired. Requires TenantAdmin.
+    /// </remarks>
+    internal static async Task<IResult> PairPriceScreen(PairPriceScreenCommand command, ISender sender)
+    {
+        var result = await sender.Send(command);
+        return result.Match(id => Results.Created($"/api/PriceScreens/{id}", id), CustomResults.Problem);
+    }
+
+    /// <summary>Change a price screen's name, store, look, running line and items</summary>
+    /// <remarks>The TV shows the change on its next tick. Requires TenantAdmin.</remarks>
+    internal static async Task<IResult> UpdatePriceScreen(int id, UpdatePriceScreenCommand command, ISender sender)
+    {
+        var result = await sender.Send(command with { Id = id });
+        return result.Match(Results.NoContent, CustomResults.Problem);
+    }
+
+    /// <summary>Remove a price screen</summary>
+    /// <remarks>Its TV goes back to its pairing code on its next tick. Requires TenantAdmin.</remarks>
+    internal static async Task<IResult> DeletePriceScreen(int id, ISender sender)
+    {
+        var result = await sender.Send(new DeletePriceScreenCommand(id));
+        return result.Match(Results.NoContent, CustomResults.Problem);
     }
 
     /// <summary>Give an unpaired TV a code to show</summary>

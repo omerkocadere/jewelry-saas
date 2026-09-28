@@ -117,7 +117,7 @@ public class GetPriceScreenQueryTests(SqlServerFixture fixture)
                 cache,
                 user
             ),
-            new PrefixSigner(),
+            new PrefixUrlSigner(),
             new FixedSubscription(access),
             user,
             new FixedTimeProvider(Now)
@@ -171,13 +171,6 @@ public class GetPriceScreenQueryTests(SqlServerFixture fixture)
             var price = side == ValuationSide.Buy ? 6_950m : 7_050m;
             return Task.FromResult(Result.Success(new ValuationResult(price, price, 0m, 7_000m)));
         }
-    }
-
-    private sealed class PrefixSigner : ICloudFrontSigningService
-    {
-        public ProductImageUrls GetSignedImageUrls(string imageKey) => throw new NotSupportedException();
-
-        public string GetSignedUrl(string key) => $"signed:{key}";
     }
 
     private sealed class FixedSubscription(AccessLevel access) : ISubscriptionStatusService

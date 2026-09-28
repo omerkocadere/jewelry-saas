@@ -2,6 +2,7 @@ using KuyumSmart.Application.Tenants.Common;
 using KuyumSmart.Application.Tenants.GetSettings;
 using KuyumSmart.Application.Tenants.UpdateAllowPublicProducts;
 using KuyumSmart.Application.Tenants.UpdateCurrency;
+using KuyumSmart.Application.Tenants.Logo;
 using KuyumSmart.Application.Tenants.UpdateLabelDefaults;
 using KuyumSmart.Application.Tenants.UpdatePriceScreenCurrencies;
 using KuyumSmart.Application.Tenants.UpdateSellerLatitude;
@@ -48,10 +49,44 @@ public class Settings : IEndpointGroup
             .RequireAuthorization(SecurityExtensions.TenantAdminPolicy);
 
         groupBuilder
+            .MapPut(UploadTenantLogo, "logo")
+            .Produces<string>(StatusCodes.Status200OK)
+            .ProducesValidationProblem()
+            .RequireAuthorization(SecurityExtensions.TenantAdminPolicy)
+            // IFormFile endpoints get antiforgery metadata by default; CSRF is SameSite=Lax + CORS here
+            // (docs/auth/COOKIE-AUTH-MIGRATION.md).
+            .DisableAntiforgery();
+
+        groupBuilder
+            .MapDelete(RemoveTenantLogo, "logo")
+            .Produces(StatusCodes.Status204NoContent)
+            .RequireAuthorization(SecurityExtensions.TenantAdminPolicy);
+
+        groupBuilder
             .MapPut(UpdatePriceScreenCurrencies, "price-screen-currencies")
             .Produces(StatusCodes.Status204NoContent)
             .ProducesValidationProblem()
             .RequireAuthorization(SecurityExtensions.TenantAdminPolicy);
+    }
+
+    /// <summary>Upload or replace the shop's logo</summary>
+    /// <remarks>
+    /// PNG, JPEG or WebP; kept as WebP at most 512 px on its longest side, transparency preserved. Returns
+    /// its URL. Shown in the header of the shop's price screens. Requires TenantAdmin.
+    /// </remarks>
+    internal static async Task<IResult> UploadTenantLogo(IFormFile file, ISender sender, CancellationToken ct)
+    {
+        using var content = file.OpenReadStream();
+        var result = await sender.Send(new UploadTenantLogoCommand(content), ct);
+        return result.Match(Results.Ok, CustomResults.Problem);
+    }
+
+    /// <summary>Remove the shop's logo</summary>
+    /// <remarks>Price screens show the shop's name in its place. Requires TenantAdmin.</remarks>
+    internal static async Task<IResult> RemoveTenantLogo(ISender sender)
+    {
+        var result = await sender.Send(new RemoveTenantLogoCommand());
+        return result.Match(Results.NoContent, CustomResults.Problem);
     }
 
     /// <summary>Turn the dollar and euro rows on the shop's price screens on or off</summary>
