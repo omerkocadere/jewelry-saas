@@ -1,0 +1,115 @@
+import type { PriceScreenRowDto } from '@core/api/models';
+import { describe, expect, it } from 'vitest';
+import {
+  groupRows,
+  isStale,
+  karatNumber,
+  priceMoves,
+  rowLabel,
+  STALE_AFTER_MS,
+} from './price-screen-rows';
+
+function row(assetKey: string, overrides: Partial<PriceScreenRowDto> = {}): PriceScreenRowDto {
+  const [kind] = assetKey.split(':');
+  return {
+    assetKey,
+    kind: (
+      {
+        BAR: 'GoldBar',
+        SCRAP: 'ScrapGold',
+        COIN: 'GoldCoin',
+        SBAR: 'SilverBar',
+        CASH: 'Cash',
+      } as const
+    )[kind as 'BAR'],
+    purity: null,
+    currency: null,
+    coinCode: null,
+    buy: 100,
+    sell: 110,
+    ...overrides,
+  };
+}
+
+const t = (key: string, params?: Record<string, unknown>) =>
+  params ? `${key}${JSON.stringify(params)}` : key;
+
+describe('groupRows', () => {
+  it('puts bars and scrap under gold, then coins, silver and notes, each in the order it came', () => {
+    const groups = groupRows([
+      row('CASH:USD'),
+      row('COIN:3'),
+      row('BAR:24'),
+      row('SCRAP:22'),
+      row('SBAR:999'),
+      row('COIN:5'),
+    ]);
+
+    expect(groups.map((g) => [g.group, g.rows.map((r) => r.assetKey)])).toEqual([
+      ['gold', ['BAR:24', 'SCRAP:22']],
+      ['coins', ['COIN:3', 'COIN:5']],
+      ['silver', ['SBAR:999']],
+      ['currency', ['CASH:USD']],
+    ]);
+  });
+
+  it('drops a group with nothing in it', () => {
+    expect(groupRows([row('BAR:24')]).map((g) => g.group)).toEqual(['gold']);
+  });
+});
+
+describe('isStale', () => {
+  it('is fresh within a minute of the last message', () => {
+    expect(isStale(1_000, 1_000 + STALE_AFTER_MS)).toBe(false);
+  });
+
+  it('is stale after a minute of silence', () => {
+    expect(isStale(0, STALE_AFTER_MS + 1)).toBe(true);
+  });
+
+  it('is stale before anything has arrived', () => {
+    expect(isStale(null, 5)).toBe(true);
+  });
+});
+
+describe('priceMoves', () => {
+  it('marks each side up, down or still against the previous board', () => {
+    const moves = priceMoves(
+      [row('BAR:24', { buy: 100, sell: 110 }), row('COIN:3', { buy: 50, sell: 60 })],
+      [row('BAR:24', { buy: 101, sell: 109 }), row('COIN:3', { buy: 50, sell: 60 })],
+    );
+
+    expect(moves.get('BAR:24')).toEqual({ buy: 1, sell: -1 });
+    expect(moves.get('COIN:3')).toEqual({ buy: 0, sell: 0 });
+  });
+
+  it('says nothing moved on the first board, or for a price that was or became unquoted', () => {
+    expect(priceMoves(null, [row('BAR:24')]).get('BAR:24')).toEqual({ buy: 0, sell: 0 });
+    expect(
+      priceMoves([row('BAR:24', { buy: null })], [row('BAR:24', { buy: 100, sell: null })]).get(
+        'BAR:24',
+      ),
+    ).toEqual({ buy: 0, sell: 0 });
+  });
+});
+
+describe('karatNumber', () => {
+  it('reads the number off a gold hallmark and leaves a silver mark whole', () => {
+    expect(karatNumber('22K')).toBe('22');
+    expect(karatNumber('999')).toBe('999');
+  });
+});
+
+describe('rowLabel', () => {
+  it('names a coin by its code, a note by its currency, and gold and silver by karat', () => {
+    expect(rowLabel(row('COIN:3', { coinCode: 'CEYREK_YENI' }), t)).toBe('goldCoin.CEYREK_YENI');
+    expect(rowLabel(row('CASH:USD', { currency: 'USD' }), t)).toBe('settlementUnit.USD');
+    expect(rowLabel(row('BAR:24', { purity: '24K' }), t)).toBe(
+      'priceScreen.row.goldBar{"karat":"24"}',
+    );
+    expect(rowLabel(row('SCRAP:22', { purity: '22K' }), t)).toBe(
+      'priceScreen.row.scrapGold{"karat":"22"}',
+    );
+    expect(rowLabel(row('SBAR:999', { purity: '999' }), t)).toBe('priceScreen.row.silver');
+  });
+});

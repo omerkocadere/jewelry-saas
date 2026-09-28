@@ -1,0 +1,104 @@
+import type { PriceScreenRowDto, ValuableKind } from '@core/api/models';
+import type { TranslateFn } from '@core/i18n';
+
+/** A board's sections, top to bottom: gold by the gram, coins by the piece, silver, notes. */
+export type ScreenGroup = 'gold' | 'coins' | 'silver' | 'currency';
+
+export interface RowGroup {
+  readonly group: ScreenGroup;
+  readonly rows: readonly PriceScreenRowDto[];
+}
+
+const GROUP_OF: Record<ValuableKind, ScreenGroup> = {
+  GoldBar: 'gold',
+  ScrapGold: 'gold',
+  GoldCoin: 'coins',
+  SilverBar: 'silver',
+  Cash: 'currency',
+};
+
+const GROUP_ORDER: readonly ScreenGroup[] = ['gold', 'coins', 'silver', 'currency'];
+
+/**
+ * The rows under their sections, in the order the server sent them — the catalog's, which is a
+ * board's. A section with nothing to show is left out rather than drawn as an empty heading.
+ */
+export function groupRows(rows: readonly PriceScreenRowDto[]): RowGroup[] {
+  return GROUP_ORDER.map((group) => ({
+    group,
+    rows: rows.filter((row) => GROUP_OF[row.kind] === group),
+  })).filter((section) => section.rows.length > 0);
+}
+
+/**
+ * How long a screen may hear nothing before it stops trusting its figures. The server sends a board
+ * whenever one changes and a ping every 30 s otherwise, so two missed pings mean the line is cut —
+ * and a price that stays up after the market has moved is one the shop may be held to.
+ */
+export const STALE_AFTER_MS = 60_000;
+
+export function isStale(
+  lastMessageAt: number | null,
+  now: number,
+  limitMs = STALE_AFTER_MS,
+): boolean {
+  return lastMessageAt === null || now - lastMessageAt > limitMs;
+}
+
+export type Move = -1 | 0 | 1;
+
+export interface RowMove {
+  readonly buy: Move;
+  readonly sell: Move;
+}
+
+function move(before: number | null | undefined, after: number | null): Move {
+  if (before === null || before === undefined || after === null || before === after) return 0;
+  return after > before ? 1 : -1;
+}
+
+/**
+ * Which way each price went since the previous board, by asset. Nothing moved on the first board, and
+ * a side that was or became unquoted did not move either — it appeared or went dark, which the screen
+ * shows another way.
+ */
+export function priceMoves(
+  previous: readonly PriceScreenRowDto[] | null,
+  next: readonly PriceScreenRowDto[],
+): Map<string, RowMove> {
+  const before = new Map((previous ?? []).map((row) => [row.assetKey, row]));
+
+  return new Map(
+    next.map((row) => {
+      const was = before.get(row.assetKey);
+      return [row.assetKey, { buy: move(was?.buy, row.buy), sell: move(was?.sell, row.sell) }];
+    }),
+  );
+}
+
+/** "22K" → "22"; a silver mark ("999") has no karat to strip. */
+export function karatNumber(purity: string): string {
+  return purity.endsWith('K') ? purity.slice(0, -1) : purity;
+}
+
+/**
+ * What a row is called on a screen. A coin by its catalog code — the TV has no session to look the
+ * catalog up with — a note by its currency, gold and silver by what a jeweler's board says.
+ */
+export function rowLabel(
+  row: Pick<PriceScreenRowDto, 'kind' | 'purity' | 'currency' | 'coinCode'>,
+  t: TranslateFn,
+): string {
+  switch (row.kind) {
+    case 'GoldCoin':
+      return t(`goldCoin.${row.coinCode}`);
+    case 'Cash':
+      return t(`settlementUnit.${row.currency}`);
+    case 'GoldBar':
+      return t('priceScreen.row.goldBar', { karat: karatNumber(row.purity ?? '') });
+    case 'ScrapGold':
+      return t('priceScreen.row.scrapGold', { karat: karatNumber(row.purity ?? '') });
+    case 'SilverBar':
+      return t('priceScreen.row.silver');
+  }
+}
