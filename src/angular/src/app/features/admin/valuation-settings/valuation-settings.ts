@@ -113,6 +113,9 @@ const BOUNDS = {
     minFractionDigits: 2,
     maxFractionDigits: 4,
   },
+  // Lira either side of the market's kur, to the kuruş and a hundredth of one — the server's ceiling
+  // (10 TL) keeps a figure typed into the wrong box from pricing a note at double.
+  currency: { min: 0, max: 10, minFractionDigits: 2, maxFractionDigits: 4 },
 } as const satisfies Record<string, FigureBounds>;
 
 /**
@@ -194,6 +197,16 @@ interface BarSection {
 }
 interface FineSection {
   fineRates: FineRateDraft[];
+}
+
+/** A note's spread against lira: lira under the market's bid, lira over its ask. */
+interface CurrencyRateDraft {
+  readonly currency: SettlementUnit;
+  buyMargin: number | null;
+  sellMargin: number | null;
+}
+interface CurrencySection {
+  currencyRates: CurrencyRateDraft[];
 }
 
 /**
@@ -327,6 +340,13 @@ function spreadRules(
  * an empty box is valid and means "follow the feed". That is the whole of clearing one: there is no
  * second command and no flag.</p>
  */
+/** A spread is required once touched, and never below zero: under the bid is a loss on every note. */
+function spreadMarginRules(path: SchemaPath<number | null>): void {
+  requiredWhenTouched(path);
+  min(path, BOUNDS.currency.min);
+  max(path, BOUNDS.currency.max);
+}
+
 function gramPriceRules(path: SchemaPath<number | null>): void {
   min(path, BOUNDS.gramPrice.min);
   max(path, BOUNDS.gramPrice.max);
@@ -424,6 +444,15 @@ export class ValuationSettings {
       gramPrice,
     })),
   }));
+  private readonly currencySheet = sectionBuffer<CurrencySection>(() => ({
+    currencyRates: (this.saved()?.currencyRates ?? []).map(
+      ({ currency, buyMargin, sellMargin }) => ({
+        currency,
+        buyMargin,
+        sellMargin,
+      }),
+    ),
+  }));
 
   protected readonly scrapForm = form(
     this.scrapSheet,
@@ -499,6 +528,32 @@ export class ValuationSettings {
               currency,
               gramPrice,
             })),
+          }),
+      },
+    },
+  );
+
+  // Dollars and euros against lira: the counter buys at the market's bid less this, sells at its ask plus
+  // this, and a price screen shows the same two figures. A cleared box is held back rather than saved as
+  // zero — zero is a real answer ("the market's own side"), and it should be typed, not fallen into.
+  protected readonly currencyForm = form(
+    this.currencySheet,
+    (path) =>
+      applyEach(path.currencyRates, (rate) => {
+        spreadMarginRules(rate.buyMargin);
+        spreadMarginRules(rate.sellMargin);
+      }),
+    {
+      submission: {
+        action: (field) =>
+          this.save(field, {
+            currencyRates: this.currencySheet().currencyRates.map(
+              ({ currency, buyMargin, sellMargin }) => ({
+                currency,
+                buyMargin: buyMargin ?? 0,
+                sellMargin: sellMargin ?? 0,
+              }),
+            ),
           }),
       },
     },
@@ -623,7 +678,7 @@ export class ValuationSettings {
   }
 
   /**
-   * Saves one section: its own rows, and empty lists for the other three, which the command leaves alone.
+   * Saves one section: its own rows, and empty lists for the other four, which the command leaves alone.
    *
    * <p>`submitToApi` rather than a bare call: the server names the row and the field it refused
    * (`scrapRates[3].pureFineness`), and this is what puts that message under the box that has to change
@@ -632,7 +687,7 @@ export class ValuationSettings {
   private async save<T>(field: FieldTree<T>, part: Partial<SaveValuationSettingsCommand>) {
     const failure = await submitToApi(field, (options) =>
       this.api.saveValuationSettings(
-        { scrapRates: [], coinRates: [], barRates: [], fineRates: [], ...part },
+        { scrapRates: [], coinRates: [], barRates: [], fineRates: [], currencyRates: [], ...part },
         options,
       ),
     );

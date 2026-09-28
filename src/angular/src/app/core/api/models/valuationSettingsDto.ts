@@ -6,6 +6,7 @@
  * OpenAPI spec version: v1
  */
 import type { CoinRateDto } from './coinRateDto';
+import type { CurrencyRateDto } from './currencyRateDto';
 import type { FinenessRateDto } from './finenessRateDto';
 import type { ShopFineRateDto } from './shopFineRateDto';
 
@@ -14,4 +15,5 @@ export interface ValuationSettingsDto {
   coinRates: CoinRateDto[];
   barRates: FinenessRateDto[];
   fineRates: ShopFineRateDto[];
+  currencyRates: CurrencyRateDto[];
 }

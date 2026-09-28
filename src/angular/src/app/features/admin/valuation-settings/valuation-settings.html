@@ -421,6 +421,74 @@
             </ng-template>
           </p-card>
         </form>
+
+        <!-- Dövizde alış/satış farkı: the shop's own trade against lira. The counter buys a note at the
+             market's bid less the first figure and sells at its ask plus the second, and the shop's price
+             screens show the same two numbers — one sheet, so the two can never disagree. -->
+        <form [formRoot]="currencyForm" class="flex flex-col">
+          <p-card>
+            <div class="flex flex-col gap-3">
+              <header>
+                <h2 class="text-lg font-semibold">{{ t('valuationSettings.currencies') }}</h2>
+                <p class="text-muted-color text-sm">{{ t('valuationSettings.currenciesHint') }}</p>
+              </header>
+
+              <div
+                class="border-surface text-muted-color hidden border-b pb-2 text-sm sm:grid sm:grid-cols-[minmax(0,1fr)_repeat(2,8rem)] sm:gap-3"
+              >
+                <span>{{ t('valuable.currency') }}</span>
+                <span>{{ t('valuationSettings.buyMargin') }}</span>
+                <span>{{ t('valuationSettings.sellMargin') }}</span>
+              </div>
+
+              <div class="flex flex-col">
+                @for (rate of currencyForm.currencyRates; track $index) {
+                  @let currency = rate.currency().value();
+
+                  <!-- The scrap card's shape: the name, then its boxes side by side on a phone; one aligned
+                       row from `sm` up. -->
+                  <div
+                    class="border-surface flex flex-col gap-2 border-t py-3 first:border-t-0 first:pt-0 sm:grid sm:grid-cols-[minmax(0,1fr)_repeat(2,8rem)] sm:items-start sm:gap-3"
+                  >
+                    <span class="font-medium sm:pt-2">{{ t('settlementUnit.' + currency) }}</span>
+
+                    <div class="grid grid-cols-2 gap-2 sm:contents">
+                      <ng-container
+                        *ngTemplateOutlet="
+                          figureBox;
+                          context: {
+                            field: rate.buyMargin,
+                            id: 'currency-buy-' + currency,
+                            label: t('valuationSettings.buyMargin'),
+                            bounds: bounds.currency,
+                          }
+                        "
+                      />
+                      <ng-container
+                        *ngTemplateOutlet="
+                          figureBox;
+                          context: {
+                            field: rate.sellMargin,
+                            id: 'currency-sell-' + currency,
+                            label: t('valuationSettings.sellMargin'),
+                            bounds: bounds.currency,
+                          }
+                        "
+                      />
+                    </div>
+                  </div>
+                }
+              </div>
+
+              <app-field-error class="empty:hidden" [field]="currencyForm.currencyRates" />
+              <!-- A message the server sent that matches no field lands here and is otherwise invisible. -->
+              <app-field-error class="empty:hidden" [field]="currencyForm" />
+            </div>
+            <ng-template #footer>
+              <ng-container *ngTemplateOutlet="saveButton; context: { $implicit: currencyForm }" />
+            </ng-template>
+          </p-card>
+        </form>
       </div>
     </div>
   }

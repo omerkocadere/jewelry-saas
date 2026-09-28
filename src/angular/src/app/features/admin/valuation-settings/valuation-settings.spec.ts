@@ -71,6 +71,11 @@ const FINE_RATES: ShopFineRateDto[] = [
   },
 ];
 
+const CURRENCIES = [
+  { currency: 'USD', buyMargin: 0, sellMargin: 0 },
+  { currency: 'EUR', buyMargin: 0, sellMargin: 0 },
+] as const;
+
 type Sheet = FieldTree<{
   scrapRates: {
     purity: string;
@@ -92,19 +97,21 @@ type Sheet = FieldTree<{
     pureFineness: number | null;
   }[];
   fineRates: { metal: string; currency: string; gramPrice: number | null }[];
+  currencyRates: { currency: string; buyMargin: number | null; sellMargin: number | null }[];
 }>;
 
 type SaveCall = (command: SaveValuationSettingsCommand) => Observable<void>;
 
-/** The four cards, in the order they sit on the page — each its own form with its own Kaydet. */
-type Section = 'scrap' | 'coin' | 'bar' | 'fine';
-const SECTIONS: readonly Section[] = ['scrap', 'coin', 'bar', 'fine'];
+/** The five cards, in the order they sit on the page — each its own form with its own Kaydet. */
+type Section = 'scrap' | 'coin' | 'bar' | 'fine' | 'currency';
+const SECTIONS: readonly Section[] = ['scrap', 'coin', 'bar', 'fine', 'currency'];
 
 interface SectionForms {
   scrapForm: Pick<Sheet, 'scrapRates'>;
   coinForm: Pick<Sheet, 'coinRates'>;
   barForm: Pick<Sheet, 'barRates'>;
   fineForm: Pick<Sheet, 'fineRates'>;
+  currencyForm: Pick<Sheet, 'currencyRates'>;
 }
 
 interface Rendered {
@@ -123,6 +130,7 @@ function sheetOf(forms: SectionForms): Sheet {
     coinRates: forms.coinForm.coinRates,
     barRates: forms.barForm.barRates,
     fineRates: forms.fineForm.fineRates,
+    currencyRates: forms.currencyForm.currencyRates,
   } as unknown as Sheet;
 }
 
@@ -144,6 +152,7 @@ async function render(saveResult: () => Observable<void> = () => of(undefined)):
               coinRates: COINS.map((rate) => ({ ...rate })),
               barRates: BARS.map((rate) => ({ ...rate })),
               fineRates: FINE_RATES.map((rate) => ({ ...rate })),
+              currencyRates: CURRENCIES.map((rate) => ({ ...rate })),
             }),
           saveValuationSettings: save,
         } as unknown as ValuationSettingsService,
@@ -205,7 +214,38 @@ describe('ValuationSettings', () => {
       coinRates: [],
       barRates: [],
       fineRates: [],
+      currencyRates: [],
     });
+  });
+
+  /** A dollar's spread is the shop's own trade against lira: its own card, its own Kaydet. */
+  it('saves the dollar and euro spread on its own card, and nothing else', async () => {
+    const { sheet, save, submit } = await render();
+
+    sheet.currencyRates[0].buyMargin().value.set(0.2);
+    sheet.currencyRates[0].sellMargin().value.set(0.15);
+    await submit('currency');
+
+    expect(save.mock.calls[0][0]).toEqual({
+      scrapRates: [],
+      coinRates: [],
+      barRates: [],
+      fineRates: [],
+      currencyRates: [
+        { currency: 'USD', buyMargin: 0.2, sellMargin: 0.15 },
+        { currency: 'EUR', buyMargin: 0, sellMargin: 0 },
+      ],
+    });
+  });
+
+  /** Under the bid on the way in would pay more than the market: a loss on every note taken in. */
+  it('holds back a negative spread', async () => {
+    const { sheet, save, submit } = await render();
+
+    sheet.currencyRates[0].buyMargin().value.set(-0.1);
+    await submit('currency');
+
+    expect(save).not.toHaveBeenCalled();
   });
 
   /**
