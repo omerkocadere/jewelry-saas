@@ -129,7 +129,14 @@ report();
 
 for (const controller of controllers) controller.abort();
 await Promise.allSettled(running);
-await call(admin, 'DELETE', `/api/PriceScreens/${screenId}`);
-console.log(`removed screen ${screenId}`);
+// A fresh login: the account allows one session, so any login during the run (a person checking the
+// admin screen) has ended the one the run started with.
+await call(admin, 'POST', '/api/Users/login', { email, password });
+const removed = await call(admin, 'DELETE', `/api/PriceScreens/${screenId}`);
+console.log(
+  removed.status < 300
+    ? `removed screen ${screenId}`
+    : `could NOT remove screen ${screenId} (${removed.status}) — remove it from /admin/price-screens`,
+);
 console.log(`SUMMARY ${JSON.stringify({ count, minutes, ...stats })}`);
 process.exit(stats.errors || stats.refused || stats.opened < count ? 1 : 0);
