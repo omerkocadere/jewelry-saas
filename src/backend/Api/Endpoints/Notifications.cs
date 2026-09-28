@@ -92,6 +92,7 @@ public sealed class Notifications : IEndpointGroup
         ISender sender,
         IOptions<Microsoft.AspNetCore.Http.Json.JsonOptions> jsonOptions,
         ILogger<Notifications> logger,
+        IHostApplicationLifetime lifetime,
         CancellationToken ct
     )
     {
@@ -127,6 +128,7 @@ public sealed class Notifications : IEndpointGroup
                 () => notificationEventBus.Unsubscribe(userId, reader),
                 logger,
                 "notifications",
+                lifetime.ApplicationStopping,
                 ct
             )
         );
