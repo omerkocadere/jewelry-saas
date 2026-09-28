@@ -1,3 +1,4 @@
+using KuyumSmart.Infrastructure.Authentication;
 namespace KuyumSmart.Api.Extensions;
 
 public static class SecurityExtensions
@@ -18,6 +19,12 @@ public static class SecurityExtensions
     /// all store personnel can perform; enforce ownership in the handler for store-scoped roles.</summary>
     public const string AnyTenantRolePolicy = "AnyTenantRole";
 
+    /// <summary>
+    /// A paired TV, under its own cookie scheme and that scheme alone — naming a second scheme here would
+    /// merge its identity with the staff session's (see <see cref="PriceScreenAuthentication"/>).
+    /// </summary>
+    public const string PriceScreenPolicy = "PriceScreen";
+
     public static IServiceCollection AddSecurity(this IServiceCollection services)
     {
         // Configure authorization policies
@@ -34,6 +41,14 @@ public static class SecurityExtensions
             .AddPolicy(
                 AnyTenantRolePolicy,
                 policy => policy.RequireRole(Roles.TenantAdmin, Roles.StockOfficer, Roles.StoreStaff)
+            )
+            .AddPolicy(
+                PriceScreenPolicy,
+                policy =>
+                    policy
+                        .AddAuthenticationSchemes(PriceScreenAuthentication.Scheme)
+                        .RequireAuthenticatedUser()
+                        .RequireClaim(ClaimsPrincipalExtensions.PriceScreenIdClaimType)
             );
 
         // Configure HSTS for production

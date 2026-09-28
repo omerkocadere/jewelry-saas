@@ -232,6 +232,8 @@
   "PropertyName.SellFineness": "Verkauf-Feingehalt",
   "PropertyName.BuyMargin": "Ankaufsabschlag",
   "PropertyName.SellMargin": "Verkaufsaufschlag",
+  "PropertyName.PairingCode": "Kopplungscode",
+  "PropertyName.PairingSecret": "Kopplungsschlüssel",
   "PropertyName.PureFineness": "Feinumrechnungsfaktor",
   "PropertyName.Coin": "Goldmünze",
   "Valuation.BuyOverPure": "Der Ankaufswert darf den Umrechnungsfaktor nicht überschreiten: Sie zahlten mehr Feingold, als Sie zählen.",

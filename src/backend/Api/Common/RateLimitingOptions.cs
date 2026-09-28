@@ -56,6 +56,13 @@ public sealed class RateLimitingOptions
     /// <summary>forgotPassword and resendConfirmationEmail, per client IP — inbox-bombing a victim.</summary>
     [ValidateObjectMembers]
     public RateLimit SensitiveEmail { get; init; } = new() { PermitLimit = 5, Window = TimeSpan.FromMinutes(15) };
+
+    /// <summary>
+    /// A TV asking for a pairing code and polling whether it was claimed — anonymous, so per address. A
+    /// TV polls every four seconds (15 a minute); the budget leaves room for a shop pairing two at once.
+    /// </summary>
+    [ValidateObjectMembers]
+    public RateLimit PriceScreenPairing { get; init; } = new() { PermitLimit = 40, Window = TimeSpan.FromMinutes(1) };
 }
 
 /// <summary>A request budget: <see cref="PermitLimit"/> requests per <see cref="Window"/>.</summary>

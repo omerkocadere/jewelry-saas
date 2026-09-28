@@ -1,0 +1,163 @@
+using System.Security.Claims;
+using KuyumSmart.Application.PriceScreens.Common;
+using KuyumSmart.Application.PriceScreens.CompletePairing;
+using KuyumSmart.Application.PriceScreens.GetScreen;
+using KuyumSmart.Application.PriceScreens.OpenPairing;
+using KuyumSmart.Application.PriceScreens.Touch;
+using KuyumSmart.Infrastructure.Authentication;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.Extensions.Options;
+
+namespace KuyumSmart.Api.Endpoints;
+
+/// <summary>
+/// Price screens: the TV's own door under <c>screen/</c>, and the shop admin's management routes.
+/// </summary>
+public sealed class PriceScreens : IEndpointGroup
+{
+    public static void Map(RouteGroupBuilder groupBuilder)
+    {
+        // A TV with no cookie yet: anonymous, per-address rate-limited, touching no shop's data.
+        var pairing = groupBuilder
+            .MapGroup("screen/pairing")
+            .AllowAnonymous()
+            .RequireRateLimiting(RateLimitPolicies.PriceScreenPairing);
+
+        pairing
+            .MapPost(OpenPriceScreenPairing, string.Empty)
+            .Produces<PairingTicket>(StatusCodes.Status200OK)
+            .ProducesProblem(StatusCodes.Status503ServiceUnavailable)
+            .ProducesProblem(StatusCodes.Status429TooManyRequests);
+
+        pairing
+            .MapPost(CompletePriceScreenPairing, "complete")
+            .Produces<PriceScreenPairingStatusDto>(StatusCodes.Status200OK)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status429TooManyRequests);
+
+        // A paired TV, under its screen cookie and nothing else.
+        var screen = groupBuilder.MapGroup("screen").RequireAuthorization(SecurityExtensions.PriceScreenPolicy);
+
+        screen
+            .MapGet(GetPriceScreen, string.Empty)
+            .Produces<PriceScreenDto>(StatusCodes.Status200OK)
+            .ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status404NotFound);
+
+        screen
+            .MapGet(StreamPriceScreen, "stream")
+            .Produces<PriceScreenDto>(StatusCodes.Status200OK)
+            .ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status404NotFound);
+    }
+
+    /// <summary>Give an unpaired TV a code to show</summary>
+    /// <remarks>
+    /// Returns a six-digit code, shown on the TV and typed on a phone, and a secret only the TV keeps.
+    /// The code is valid for ten minutes. Anonymous and rate-limited per address.
+    /// </remarks>
+    internal static async Task<IResult> OpenPriceScreenPairing(ISender sender)
+    {
+        var result = await sender.Send(new OpenPriceScreenPairingCommand());
+        return result.Match(Results.Ok, CustomResults.Problem);
+    }
+
+    /// <summary>Ask whether a phone has claimed the TV's code</summary>
+    /// <remarks>
+    /// While the code waits, answers paired: false. Once claimed, answers paired: true and sets the
+    /// screen's cookie — once; the code is gone after it. An unknown, expired or collected code is 404,
+    /// which the TV turns into a fresh code.
+    /// </remarks>
+    internal static async Task<IResult> CompletePriceScreenPairing(
+        CompletePriceScreenPairingCommand command,
+        ISender sender,
+        HttpContext httpContext
+    )
+    {
+        var result = await sender.Send(command);
+        if (result.IsFailure)
+            return CustomResults.Problem(result);
+
+        if (result.Value.Screen is { } paired)
+            await httpContext.SignInAsync(
+                PriceScreenAuthentication.Scheme,
+                PriceScreenAuthentication.CreatePrincipal(paired),
+                new AuthenticationProperties { IsPersistent = true }
+            );
+
+        return Results.Ok(new PriceScreenPairingStatusDto(result.Value.Paired));
+    }
+
+    /// <summary>What this TV shows right now</summary>
+    /// <remarks>
+    /// The screen's cookie decides which screen. 401 means the TV is not paired; 404 means its screen was
+    /// removed, and clears the cookie; 403 means the shop's subscription is paused.
+    /// </remarks>
+    internal static async Task<IResult> GetPriceScreen(
+        ClaimsPrincipal user,
+        ISender sender,
+        HttpContext httpContext,
+        CancellationToken ct
+    )
+    {
+        var screenId = user.GetPriceScreenId()!.Value;
+
+        var result = await sender.Send(new GetPriceScreenQuery(screenId), ct);
+        if (result.IsFailure)
+            return await RefuseAsync(httpContext, result);
+
+        await sender.Send(new TouchPriceScreenCommand(screenId), ct);
+        return Results.Ok(result.Value);
+    }
+
+    /// <summary>Stream this TV's board (SSE)</summary>
+    /// <remarks>
+    /// Sends board on connect and whenever the board changes, ping every 30 seconds otherwise, and
+    /// screen-closed — then ends — when the screen is removed or the shop paused.
+    /// </remarks>
+    internal static async Task<IResult> StreamPriceScreen(
+        ClaimsPrincipal user,
+        ISender sender,
+        IServiceScopeFactory scopes,
+        TimeProvider time,
+        IOptions<Microsoft.AspNetCore.Http.Json.JsonOptions> jsonOptions,
+        IHostApplicationLifetime lifetime,
+        ILogger<PriceScreens> logger,
+        HttpContext httpContext,
+        CancellationToken ct
+    )
+    {
+        var screenId = user.GetPriceScreenId()!.Value;
+
+        var first = await sender.Send(new GetPriceScreenQuery(screenId), ct);
+        if (first.IsFailure)
+            return await RefuseAsync(httpContext, first);
+
+        await sender.Send(new TouchPriceScreenCommand(screenId), ct);
+
+        return TypedResults.ServerSentEvents(
+            PriceScreenStream.Run(
+                first.Value,
+                screenId,
+                scopes,
+                time,
+                jsonOptions.Value.SerializerOptions,
+                logger,
+                lifetime.ApplicationStopping,
+                ct
+            )
+        );
+    }
+
+    /// <summary>
+    /// A removed screen's cookie is cleared as it is refused, so the TV's next question is answered 401
+    /// — "not paired" — and it shows its pairing code.
+    /// </summary>
+    private static async Task<IResult> RefuseAsync(HttpContext httpContext, Result result)
+    {
+        if (result.Error.Type == ErrorType.NotFound)
+            await httpContext.SignOutAsync(PriceScreenAuthentication.Scheme);
+
+        return CustomResults.Problem(result);
+    }
+}

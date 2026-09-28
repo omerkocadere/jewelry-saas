@@ -25,4 +25,5 @@ public static class RateLimitPolicies
 
     /// <summary>The email-sending Identity endpoints (forgotPassword, resendConfirmationEmail), per client IP.</summary>
     public const string SensitiveEmail = "sensitive-email";
+    public const string PriceScreenPairing = "price-screen-pairing";
 }

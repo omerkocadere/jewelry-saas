@@ -232,6 +232,8 @@
   "PropertyName.SellFineness": "Satış milyemi",
   "PropertyName.BuyMargin": "Alış farkı",
   "PropertyName.SellMargin": "Satış farkı",
+  "PropertyName.PairingCode": "Eşleştirme kodu",
+  "PropertyName.PairingSecret": "Eşleştirme anahtarı",
   "PropertyName.PureFineness": "Hasa dönüşüm çarpanı",
   "PropertyName.Coin": "Sarrafiye",
   "Valuation.BuyOverPure": "Alış, hasa dönüşüm çarpanını geçemez: aldığın mal için saydığından fazla has ödersin.",

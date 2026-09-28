@@ -232,6 +232,8 @@
   "PropertyName.SellFineness": "Selling fineness",
   "PropertyName.BuyMargin": "Buying spread",
   "PropertyName.SellMargin": "Selling spread",
+  "PropertyName.PairingCode": "Pairing code",
+  "PropertyName.PairingSecret": "Pairing secret",
   "PropertyName.PureFineness": "Fine conversion multiplier",
   "PropertyName.Coin": "Coin",
   "Valuation.BuyOverPure": "The buying figure cannot exceed the fine conversion: you would pay for more has than you count.",
