@@ -21,7 +21,7 @@ Invalidation is best-effort — logged, never bubbled. Only successful `Result`s
 
 ## Tags
 
-`Application/Common/CacheTags.cs` — **18 tags**, in file order.
+`Application/Common/CacheTags.cs` — **19 tags**, in file order.
 
 | Tag                      | Scope  | Notes                                          |
 | ------------------------ | ------ | ---------------------------------------------- |
@@ -43,6 +43,7 @@ Invalidation is best-effort — logged, never bubbled. Only successful `Result`s
 | `CreditPackages`         | Global | Reader-only                                    |
 | `AiStudioDirections`     | Global |                                                |
 | `SubscriptionStatus`     | Tenant | **Manual**, outside the pipeline               |
+| `PriceScreens`           | Tenant | A TV's board config · **manual** reader        |
 
 **Reader-only** = no write-side invalidation; TTL is the only refresh. Add a mutation command for one and
 it must invalidate the tag, or edits stay stale.
@@ -76,7 +77,7 @@ it must invalidate the tag, or edits stay stale.
 | Product purge (`EmptyTrash`, `BulkPermanentDelete`)       | `TenantReport`, `SalesReport`           |
 | Sale complete / cancel                                     | `SalesReport`, `TenantReport`, `ProfitReport` |
 | Store create                                              | `Stores`, `TenantReport`                |
-| Store rename / delete                                     | `Stores`, `TenantReport`, `SalesReport` |
+| Store rename / delete                                     | `Stores`, `TenantReport`, `SalesReport` (delete also `PriceScreens`) |
 | Tenant metadata                                           | `Tenants`                               |
 | Tenant settings                                           | `TenantSettings`                        |
 | Tenant category settings                                  | `TenantCategorySettings`                |
@@ -86,6 +87,8 @@ it must invalidate the tag, or edits stay stale.
 | QR scan close (`FinalizeQrScan`)                          | `TenantReport`                          |
 | TransferRequest approve / reject                          | `TenantReport`, `SalesReport`           |
 | TransferRequest cancel                                    | `TenantReport`                          |
+| Price screen pair / edit / delete, tenant logo            | `PriceScreens`                          |
+| Price-screen currency consent                             | `TenantSettings`, `PriceScreens`        |
 
 **Why `SalesReport` is separate.** Traffic, not correctness. The dashboard is the TenantAdmin's landing
 page and `CreateProduct` drops `TenantReport`, so stock entry would re-run the sales report's eight
@@ -131,6 +134,13 @@ await cacheService.RemoveByTagAsync(CacheTags.ForTenant(tenantId, CacheTags.Tena
 Invalidated by `CreateTenant`, `RegisterUser`, `UpdateTenant`, `DeleteTenant`. **Any future
 tenant-mutating command must add the tag** or changes stay invisible in autocomplete.
 
+**Manual — price screens.** A TV is not a user and its stream ticks in a scope of its own, so its two
+reads key themselves (`CacheTags.ForTenant`). `PriceScreenSheet` holds one screen's config for 10 min,
+tagged `PriceScreens`, `TenantSettings` and `Stores`, so an owner's edit, the currency switch or a store
+rename reaches the TV at once. `PriceScreenQuotes` holds a shop's quotes per quote currency for **3 s**,
+tagged `All` only: every TV of a shop shares one valuation pass per tick, and 3 s is the bound on a rate
+or milyem change, so nothing invalidates it.
+
 **Manual — `SubscriptionStatus`.** `CachedSubscriptionStatusService` (Infrastructure), called directly by
 `ModuleGateBehaviour` and `SubscriptionStatusMiddleware` — never via `mediator.Send`, so it can't be an
 `ICacheableQuery`. Key `subscription:status:{tenantId}`, TTL **bound to the next UTC midnight** (≤24 h)
@@ -150,6 +160,14 @@ string ICacheableQuery.CacheKey => $"{nameof(GetFooQuery)}:{Param1}:{Param2}";
 
 **Command** — implement `ICacheInvalidating` and list the tags from the table above; use the manual
 pattern for SuperAdmin cross-tenant commands.
+
+## The factory runs on the caller's flow
+
+**`HybridCacheService` hands HybridCache `CancellationToken.None`, and calls the factory with it —
+never pass a request's token through.** Given a cancellable token, HybridCache runs the factory on a
+thread-pool work item that does not flow the `ExecutionContext`: the factory sees no `HttpContext`,
+`ICurrentUser` reads no shop, the tenant filter's null arm returns every shop's rows, and the result is
+cached under this shop's key. With `None` the factory runs inline on the caller's own flow.
 
 ## L1 staleness
 

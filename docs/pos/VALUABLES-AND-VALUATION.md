@@ -416,7 +416,7 @@ picker, and only the picker.
 
 ## Tenant Rates
 
-Four flat per-tenant override tables, shaped after `TenantCategorySetting`: keyed by what they
+Five flat per-tenant override tables, shaped after `TenantCategorySetting`: keyed by what they
 override, with no parent settings entity above them.
 
 | Entity | Unique key | Carries |
@@ -425,6 +425,7 @@ override, with no parent settings entity above them.
 | `TenantCoinRate` | `(TenantId, GoldCoinId)` | `PureGoldGrams`, `BuyPureGoldGrams`, `SellPureGoldGrams` |
 | `TenantBarRate` | `(TenantId, Purity)` | `PureFineness` |
 | `TenantFineRate` | `(TenantId, Metal, Currency)` | `GramPrice` |
+| `TenantCurrencyRate` | `(TenantId, Currency)` | `BuyMargin`, `SellMargin` |
 
 **One concept runs through the first three, and it has one name: the hasa dönüşüm çarpanı** — has grams
 one unit of a valuable counts for. A çeyrek at 1,605 per piece, a gram of 22K hurda at 0,900 per gram, a
@@ -439,6 +440,12 @@ question, and the screens say so.
 metal costs. A çarpan is a convention that holds for years; a price moves every minute. Filing them under
 one name would put a figure nobody revisits beside one that goes stale in an afternoon — see
 [The shop's own has price](#the-shops-own-has-price).
+
+**The fifth is a margin on a quote the market already sides.** `TenantCurrencyRate` is the lira a shop
+takes off the feed's bid when it takes a USD or EUR note in, and adds to the ask when it hands one out
+(`ValuationRates.CashPayableRate`). A note has a market spread of its own, so the shop's margin sits on
+the side it trades on and never across the middle. It applies against lira only (`SpreadCurrencies`),
+and a row of 0/0 is deleted rather than stored.
 
 **Scrap's three figures answer three different questions.** `BuyFineness`/`SellFineness` build the two
 prices — the shop owns both sides of it. `PureFineness`, its çarpan, is separate on purpose: it
@@ -474,10 +481,10 @@ exactly the catalog convention, earning nothing and losing nothing.
 
 **A scrap row equal to the hallmark is deleted, never stored** — it prices identically to no row at
 all, so keeping it would be a second way to say the same thing, and the two would part company the day
-a hallmark constant is corrected. `ValuationSettings` (Değerleme Ayarları — scrap, sarrafiye, bullion
-and the has fiyatı on one screen) returns the complete sheet with the fallbacks filled in. Each of the
-four cards saves on its own, sending its own section whole through the same command with the other
-three left empty — the command leaves a section it was not sent alone.
+a hallmark constant is corrected. `ValuationSettings` (Değerleme Ayarları — scrap, sarrafiye, bullion,
+the has fiyatı and the döviz farkı on one screen) returns the complete sheet with the fallbacks filled
+in. Each card saves on its own, sending its own section whole through the same command with the others
+left empty — the command leaves a section it was not sent alone.
 
 **A coin row is different: every row sent is stored, even one that equals the catalog figure.** A
 hallmark is a physical constant; a coin's catalog has is a market convention the seeder itself may
@@ -621,7 +628,8 @@ Task<Result<ValuationResult>> ValueAsync(
 | Negative quantity | `Valuable.NegativeQuantity` (400) |
 | Coin not in the catalog | `Valuable.Coin.NotFound` (404) |
 | Cash in the display currency | priced at 1:1 |
-| Cash in USD/EUR | converted via `GetConversionRatesAsync` |
+| Cash in USD/EUR, quoted in TRY | the side's kur: feed bid − alış farkı, or ask + satış farkı (`CashPayableRate`); unquoted when the pair is missing or the margin eats the bid |
+| Cash in USD/EUR, quoted in another currency | converted at the ask via `GetConversionRatesAsync` |
 | **Cash in GBP** | **success, `RateUsed = null`, price empty** — operator types it |
 | Scrap, bullion or a coin, the relevant gram rate unavailable | **success, unquoted** — the fine gold is still booked; the seller types a price |
 
@@ -632,9 +640,9 @@ carries on. `ExchangeRateErrors.GoldRateUnavailable`/`SilverRateUnavailable` (50
 a different door — sealing a fiş's own rate at completion, and sorting the product list by price; see
 `CompleteSaleDocumentCommand` and PRICING-MODES.md.
 
-> **`TenantScrapRates` and `TenantCoinRates` are read through `TenantRateSheet`, never straight off the
-> context.** The global tenant filter is `CurrentTenantId == null || TenantId == CurrentTenantId`, and
-> that null arm is a SuperAdmin bypass returning *every* shop's rows — keyed by hallmark or by coin,
+> **`TenantScrapRates`, `TenantCoinRates` and `TenantCurrencyRates` are read through `TenantRateSheet`,
+> never straight off the context.** The global tenant filter is `CurrentTenantId == null || TenantId ==
+> CurrentTenantId`, and that null arm is a SuperAdmin bypass returning *every* shop's rows — keyed by hallmark, coin or currency,
 > two configured shops make `ToDictionaryAsync` throw and one makes a document quietly measure its
 > metal against a stranger's milyem. The sheet writes the predicate out (the documented exception to
 > "never hand-write `WHERE TenantId = X`") and hands a request with no shop **no rows**, which falls

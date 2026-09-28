@@ -15,6 +15,8 @@ untouched in every scenario.
 Both buses support multiple concurrent subscribers per key (multi-tab) via
 `ConcurrentDictionary<int, ImmutableArray<Channel<T>>>`.
 
+A third stream, the price screen's, has no bus at all — see below.
+
 ---
 
 ## QR Scan Bus
@@ -70,6 +72,17 @@ POST ──────────┘  ApproveTransferRequestCommandHandler
 Channel type: **Unbounded** — notifications are important; DropOldest is not acceptable.
 There is no `Close()` method: user sessions have no terminal event; channels are cleaned
 up individually as tabs disconnect.
+
+---
+
+## The Price-Screen Stream — No Bus
+
+`/api/PriceScreens/screen/stream` is its own loop per TV (`Api/Common/PriceScreenStream.cs`): every 3 s
+it re-reads the board in a fresh DI scope and sends it only when it changed, pinging every 30 s. It holds
+nothing in process memory, so any number of servers serve it without sticky sessions or Redis. Its cost
+is one board read per shop per tick — every TV of a shop shares `PriceScreenQuotes`' 3-second entry
+([CACHE-SYSTEM.md](CACHE-SYSTEM.md)). Re-measure with `tools/load-tests/price-screen-streams.mjs` before
+changing the tick or that cache.
 
 ---
 
@@ -155,6 +168,15 @@ a one-class-per-bus Infrastructure change with no ripple effect to other layers.
 
 ---
 
+## Shutdown
+
+**Every stream ends on `IHostApplicationLifetime.ApplicationStopping`.** An SSE request never finishes
+on its own, and the host waits for open requests before it stops, so a stream not linked to that token
+holds every restart and deploy for the full shutdown timeout. `ServerSentEventStream.Stream` and
+`PriceScreenStream.Run` both take it as a parameter; a new stream must too.
+
+---
+
 ## Observability & Logging
 
 SSE connections are **long-lived by design** — a healthy idle stream stays open for hours
@@ -177,7 +199,8 @@ opens and when it closes, the close line carrying the real connection lifetime
 (`SSE connection closed: {StreamName} (lasted {DurationSeconds} s)`). Duration is measured with a
 monotonic `Stopwatch`, not wall-clock. `StreamName` distinguishes the endpoints (`notifications`,
 `qr-scan`). Identity fields (`UserId`, `TenantId`, `UserName`) are attached automatically by the
-ambient Serilog log context (`LogContextMiddleware`).
+ambient Serilog log context (`LogContextMiddleware`). The price-screen loop writes the same pair itself,
+named `price-screen {ScreenId}` — a TV carries no user.
 
 Both signals sit at `Debug`: a connection that lived for hours is normal and not worth
 `Information`-level noise. **Raise the Debug threshold when diagnosing:**

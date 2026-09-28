@@ -57,9 +57,9 @@ Bu problemlere karşılık gelen canlı özellikler aşağıdaki **Özellikler**
 
 Altın ürünlerin güncel satış fiyatı; canlı altın kuru, ayar, gram, işçilik ve kâr marjı birlikte değerlendirilerek hesaplanır. Harem Altın birincil canlı veri kaynağıdır; ikinci bir kaynak beslenirse yedek olarak devreye girer. Ürün bilgileri bir kez kaydedilir; fiyat, ürün her açıldığında veya okutulduğunda o anki kurla yeniden hesaplanır. TL, USD ve EUR desteklenir; 8K'dan 24K'ya altın ayarları ile 800–999 gümüş saflıkları tanımlanabilir.
 
-#### Canlı Kur Panosu (Fiyat Ekranı)
+#### Fiyat Ekranı (TV)
 
-Mağazaya asılan ekran ya da tabletten, tam ekran mağaza/TV modunda çalışan canlı kur panosu: gram altın (8–24 ayar), gümüş, ons/XAU, USD/TRY ve EUR/TRY tek ekranda, kur değiştikçe otomatik güncellenir. Müşteri güncel piyasa fiyatını kendi gözüyle görür. Ürün fiyatlarıyla aynı canlı kur verisinden beslenir; personel tek tek fiyat okumakla uğraşmaz.
+Mağazadaki TV'de kuyumcunun **kendi alış ve satış fiyatlarını** gösteren canlı ekran: gram altın, 22 ve 14 ayar külçe, 8–24 ayar arası hurda/bilezik ayarları, çeyrekten gremseye sarrafiye ve gram gümüş — hangilerinin görüneceğini kuyumcu seçer. Fiyatlar tezgâhtaki satış ekranıyla aynı hesaptan gelir, yani ekrandaki fiyat kasadaki fiyatın aynısıdır; kur değiştikçe saniyeler içinde güncellenir. Bağlantı ya da kur verisi kesilirse ekran eski rakamı göstermez, "Güncel fiyat için lütfen sorunuz" yazar. TV'ye giriş yapılmaz: TV tarayıcısında açılan ekrandaki 6 haneli kod telefondan girilerek mağazaya bağlanır. Koyu/açık tema, kayan duyuru yazısı ve mağaza logosu; yatay ve dikey ekranda çalışır. Döviz (USD, EUR) varsayılan olarak kapalıdır; kuyumcu yasal uyarıyı onaylayarak açar. Ons fiyatı gösterilmez.
 
 #### Stok ve Ürün Yönetimi
 
@@ -275,7 +275,7 @@ LinkedIn Sayfa Detayları:
 
 > **Henüz canlı DEĞİL.** İçerikte yalnızca "yakında / geliştiriliyor" diliyle geçer, asla "var" denmez.
 
-**Yakın dönem:** AI içerik üretimi (fotoğraftan otomatik ürün açıklaması ve sosyal medya metni) · Facebook/Instagram/X'e doğrudan paylaşım · WhatsApp otomasyonu (bildirim, toplu duyuru, canlı kur push) · Trendyol/Hepsiburada/Etsy entegrasyonu · Fiyat Ekranı'na coin fiyatları (çeyrek, yarım, tam, cumhuriyet, reşat, ata) · GBP para birimi · masraf takibi (giderin HAS altın karşılığı).
+**Yakın dönem:** AI içerik üretimi (fotoğraftan otomatik ürün açıklaması ve sosyal medya metni) · Facebook/Instagram/X'e doğrudan paylaşım · WhatsApp otomasyonu (bildirim, toplu duyuru, canlı kur push) · Trendyol/Hepsiburada/Etsy entegrasyonu · GBP para birimi · masraf takibi (giderin HAS altın karşılığı).
 
 **Orta dönem:** POS/kasa (hızlı satış, taksitli POS, müşteriden alım ve **KARMA usulü** satış+alış tek belge, gün sonu kasa denkliği, yeni nesil ÖKC — aggregator bulut API'siyle) · gelişmiş müşteri CRM — segmentasyon, kampanya, hatırlatma _(temel müşteri kaydı ve satış geçmişi zaten canlıdır)_ · yerleşik e-ticaret — sepet/checkout, sipariş→satış→fatura, SEO ürün sayfaları _(gezilebilir online katalog zaten canlıdır)_ · taksitli/layaway · tedarikçi ve alım yönetimi · online ödeme (Iyzico/Stripe/PayTR) · kâr-zarar ve mağaza pozisyon raporu · ürün bazlı fiyat geçmişi grafiği · Google/Meta reklam pikseli · muhasebe entegrasyonu (Logo/Mikro/SAP, e-defter, mali müşavir).
 
