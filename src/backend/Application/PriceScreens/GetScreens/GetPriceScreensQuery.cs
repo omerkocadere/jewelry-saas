@@ -1,3 +1,4 @@
+using KuyumSmart.Application.PriceScreens.Common;
 using KuyumSmart.Application.Valuables.Common;
 using KuyumSmart.Domain.PriceScreens;
 using KuyumSmart.Domain.Products;
@@ -6,7 +7,9 @@ using KuyumSmart.Domain.Valuables;
 namespace KuyumSmart.Application.PriceScreens.GetScreens;
 
 /// <summary>One of the shop's screens, as the admin list shows it.</summary>
-/// <param name="LastSeenAt">When the TV last connected or checked in — the online badge. <c>null</c>: never connected.</param>
+/// <param name="LastSeenAt">When the TV last connected or checked in. <c>null</c>: never connected.</param>
+/// <param name="IsOnline">Whether the TV is connected now — judged here, by the server's clock and the
+/// interval its stream checks in at (<see cref="PriceScreenPresence"/>), not by the phone reading the list.</param>
 public sealed record PriceScreenSummaryDto(
     int Id,
     string Name,
@@ -15,7 +18,8 @@ public sealed record PriceScreenSummaryDto(
     PriceScreenTheme Theme,
     string? Announcement,
     IReadOnlyList<string> VisibleAssets,
-    DateTimeOffset? LastSeenAt
+    DateTimeOffset? LastSeenAt,
+    bool IsOnline
 );
 
 /// <summary>Something a screen can show — a row in the edit dialog's checklist, in a board's order.</summary>
@@ -42,11 +46,14 @@ internal sealed class GetPriceScreensQueryHandler(
     IApplicationDbContext context,
     PriceBoardCatalog catalog,
     ICloudFrontSigningService urlSigner,
-    ICurrentUser currentUser
+    ICurrentUser currentUser,
+    TimeProvider time
 ) : IQueryHandler<GetPriceScreensQuery, PriceScreenListDto>
 {
     public async Task<Result<PriceScreenListDto>> Handle(GetPriceScreensQuery request, CancellationToken cancellationToken)
     {
+        var onlineSince = time.GetUtcNow() - PriceScreenPresence.OnlineWithin;
+
         var screens = await context
             .PriceScreens.AsNoTracking()
             .OrderBy(s => s.Store!.Name)
@@ -59,7 +66,8 @@ internal sealed class GetPriceScreensQueryHandler(
                 s.Theme,
                 s.Announcement,
                 s.VisibleAssets,
-                s.LastSeenAt
+                s.LastSeenAt,
+                s.LastSeenAt >= onlineSince
             ))
             .ToListAsync(cancellationToken);
 

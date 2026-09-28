@@ -18,4 +18,5 @@ export interface PriceScreenSummaryDto {
   visibleAssets: string[];
   /** @nullable */
   lastSeenAt: string | null;
+  isOnline: boolean;
 }

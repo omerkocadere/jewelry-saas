@@ -33,7 +33,6 @@ internal static partial class PriceScreenStream
 {
     internal static readonly TimeSpan Tick = TimeSpan.FromSeconds(3);
     internal static readonly TimeSpan KeepAlive = TimeSpan.FromSeconds(30);
-    internal static readonly TimeSpan TouchEvery = TimeSpan.FromMinutes(5);
 
     public static async IAsyncEnumerable<SseItem<string>> Run(
         PriceScreenDto first,
@@ -64,7 +63,7 @@ internal static partial class PriceScreenStream
 
             while (await WaitAsync(Tick, time, ct))
             {
-                var tick = await AskAsync(scopes, screenId, touch: time.GetUtcNow() - lastTouchAt >= TouchEvery, logger, ct);
+                var tick = await AskAsync(scopes, screenId, touch: time.GetUtcNow() - lastTouchAt >= PriceScreenPresence.TouchEvery, logger, ct);
 
                 if (tick is null)
                 {

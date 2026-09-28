@@ -154,17 +154,41 @@ public class PriceScreenAdminTests(SqlServerFixture fixture)
         var shop = await SeedAsync();
         var id = await PairedScreenAsync(shop);
 
-        await using var db = fixture.CreateContext(shop.Admin);
-        var list = (
-            await new GetPriceScreensQueryHandler(db, new PriceBoardCatalog(StubGoldCoinCatalog.Empty), new PrefixUrlSigner(), shop.Admin)
-                .Handle(new GetPriceScreensQuery(), CancellationToken.None)
-        ).Value;
+        var list = await ListAsync(shop, TimeProvider.System);
 
         var screen = Assert.Single(list.Screens);
         Assert.Equal((id, "Vitrin TV", "Avcılar"), (screen.Id, screen.Name, screen.StoreName));
         Assert.Equal("signed:logos/goldman.webp", list.LogoUrl);
         Assert.Contains(list.Assets, asset => asset.AssetKey == "CASH:USD");
         Assert.DoesNotContain(list.Assets, asset => asset.AssetKey == "CASH:TRY");
+    }
+
+    /// <summary>
+    /// An open stream touches its screen every five minutes, so a screen seen six minutes ago is still
+    /// on — judged by the server's clock, not the phone's, and next to the interval it depends on.
+    /// </summary>
+    [RequiresDockerFact]
+    public async Task TheList_SaysWhichScreensAreConnected()
+    {
+        var shop = await SeedAsync();
+        var now = new DateTimeOffset(2026, 9, 28, 11, 0, 0, TimeSpan.Zero);
+        var (on, justOff, never) = (
+            await PairedScreenAsync(shop),
+            await PairedScreenAsync(shop),
+            await PairedScreenAsync(shop)
+        );
+
+        await using (var db = fixture.CreateContext(shop.Admin))
+        {
+            await db.PriceScreens.Where(s => s.Id == on).ExecuteUpdateAsync(s => s.SetProperty(x => x.LastSeenAt, now.AddMinutes(-5.5)));
+            await db.PriceScreens.Where(s => s.Id == justOff).ExecuteUpdateAsync(s => s.SetProperty(x => x.LastSeenAt, now.AddMinutes(-6.5)));
+        }
+
+        var online = (await ListAsync(shop, new ManualTimeProvider(now))).Screens.ToDictionary(s => s.Id, s => s.IsOnline);
+
+        Assert.True(online[on]);
+        Assert.False(online[justOff]);
+        Assert.False(online[never]);
     }
 
     [Fact]
@@ -204,6 +228,20 @@ public class PriceScreenAdminTests(SqlServerFixture fixture)
 
     private async Task<int> PairedScreenAsync(Shop shop) =>
         (await PairAsync(shop.Admin, _pairings.Open()!.Code, shop.StoreId)).Value;
+
+    private async Task<PriceScreenListDto> ListAsync(Shop shop, TimeProvider time)
+    {
+        await using var db = fixture.CreateContext(shop.Admin);
+        return (
+            await new GetPriceScreensQueryHandler(
+                db,
+                new PriceBoardCatalog(StubGoldCoinCatalog.Empty),
+                new PrefixUrlSigner(),
+                shop.Admin,
+                time
+            ).Handle(new GetPriceScreensQuery(), CancellationToken.None)
+        ).Value;
+    }
 
     private async Task<Shop> SeedAsync()
     {
