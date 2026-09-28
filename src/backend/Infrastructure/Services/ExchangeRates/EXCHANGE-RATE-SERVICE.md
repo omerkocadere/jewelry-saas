@@ -81,16 +81,22 @@ without a restart.
 | Property | Type | Default | Range | Description |
 | --- | --- | --- | --- | --- |
 | `MaxDeviationPercentage` | `int` | 5 | 1–100 | Distance from the baseline that makes a reading `Anomalous`. |
-| `MaxRateAgeMinutes` | `int` | 15 | 1–43200 | **How old a rate may be and still be charged.** A feed with nothing newer reads `Missing` and serves no price. |
+| `MaxRateAgeMinutes` | `int` | 20 | 1–43200 | **How old a rate may be and still be charged.** A feed with nothing newer reads `Missing` and serves no price. |
 | `SnapshotRowsPerPair` | `int` | 10 | 2–100 | Rows loaded per (feed, instrument). Row 1 is the reading; rows 2–N are its baseline. **This, not the window, sizes the baseline.** |
 | `SnapshotCacheTtlSeconds` | `int` | 5 | 1–300 | `HybridCache` TTL. Every request inside it shares one database read. |
 | `AllowSecondaryProvider` | `bool` | true | — | Whether a substitute may price a trade when the primary cannot. A no-op where no second feed exists. |
 | `UseDevFeed` | `bool` | false | — | Development only, and `DevExchangeRateFeedService` checks the environment too. |
 
-**Per-environment.** `appsettings.json` sets `MaxRateAgeMinutes` to 15. Development overrides it to
-**1440** so hand-seeded rows (`tools/demo-data/`) survive a day. Production and Staging declare no
-`ExchangeRate` section, so both inherit 15. Read the Development value literally: dev will price
-against a 23-hour-old quote, which is fine there and would not be in production.
+**Per-environment.** `appsettings.json` sets `MaxRateAgeMinutes` to 20. Development overrides it to
+**14400** so hand-seeded rows (`tools/demo-data/`) survive ten days. Production and Staging declare no
+`ExchangeRate` section, so both inherit 20. Read the Development value literally: dev will price
+against a days-old quote, which is fine there and would not be in production.
+
+**Why 20 and not 15.** The window has to outlast the feed's slowest *normal* cadence. At the weekend
+Harem writes every fifteen minutes (gaps of 15.0–15.2 min, measured on 2026-08-29/30 in
+`ExchangeRates`), so a 15-minute window lapsed for seconds before every write: the counter asked for a
+typed rate and a price screen said "ask for a price", on a feed that was working. On weekdays the feed
+writes every ~4 s, so 20 minutes only ever matters during a real outage — which still surfaces.
 
 > **`MaxRateAgeMinutes` was `AnomalyWindowMinutes` until Aug 2026.** One knob gates freshness, bounds
 > the scan, and caps the baseline age, and the old name advertised only the last and least of those.
