@@ -42,12 +42,16 @@ not VIP; anything else keeps the board and backs off. The stream ends with `scre
 screen is removed or the shop pauses, and the TV asks again.
 
 **An honest screen shows no figure it cannot stand behind.** A row whose rate is missing comes as
-`null` and reads "Sorunuz"; a TV that hears nothing for 60 s (`STALE_AFTER_MS`, two missed pings) takes
-every figure down and says to ask.
+`null` and reads "Sorunuz". The whole board comes down to "ask for today's price, since …" when the TV
+hears nothing for 60 s (`STALE_AFTER_MS`, two missed pings) or when no row has a price — the feed gone
+quiet — and `PricesAsOf` then falls back to the feed's newest reading, however old, so the TV can say
+since when. A ping vouches for the board on screen, so the stream sends one only after a tick that
+answered: a stream whose ticks keep failing falls silent and the TV's rule takes over. A TV whose open
+stream goes silent starts over rather than wait for the dead connection to report itself.
 
 **Currencies are off until the owner accepts the legal notice.** Turning them on requires
-`AcceptLegalNotice` and stamps who and when (`TenantSettings.PriceScreenCurrencyConsentAt/By`); turning
-them off asks nothing. `PriceScreenBoard.Compose` drops every `Cash` row while they are off, and always
+`AcceptLegalNotice` and stamps who and when (`TenantSettings.PriceScreenCurrencyConsentAt/By`), and is
+refused in an impersonated session — the record would name the owner; turning them off asks nothing. `PriceScreenBoard.Compose` drops every `Cash` row while they are off, and always
 drops the quote currency's own row. The kur is the shop's side of the market plus its own margin — see
 [VALUABLES-AND-VALUATION.md](../pos/VALUABLES-AND-VALUATION.md) § Tenant Rates.
 
@@ -62,9 +66,16 @@ one server can be claimed only on that server, and a restart forgets every pendi
 one server, where the TV simply shows a new one. On more than one instance the pairing endpoints need
 sticky sessions or a shared store; the stream itself does not.
 
-**A 401 under `/api/PriceScreens/screen` is the TV's own answer, not a session ending.** The auth
-interceptor exempts it (`isPriceScreenEndpoint`); without that, a staff member with the app open in the
-same browser would be logged out by the TV tab.
+**A code is claimable only while its TV is asking about it** (`PriceScreenPairings.Watched`, 10 s against
+a 4-second poll), and a claimed code stays collectable a minute past its expiry (`Collect`). The TV never
+retires a code on its own clock; the server's 404 does. Otherwise a claim could land on a code no TV is
+showing any more and pair a screen nobody collects.
+
+**A TV's browser may also hold a staff session** — a mini-PC behind the TV, a laptop that doubles as
+the counter. Everything before authorization sees that session, not the TV. So under
+`/api/PriceScreens/screen`: `SubscriptionStatusMiddleware` whitelists the path (the screen decides its own
+pause), the auth interceptor ignores a 401 and the error handler never redirects a 402 to `/payment`
+(`isPriceScreenEndpoint`), and logs and the rate limiter may name that staff user.
 
 **The TV page sits outside the app's theme.** It toggles `.dark` on `<html>` for its board's theme and
 puts it back on leaving, without touching the preference `ThemeManager` stores.
