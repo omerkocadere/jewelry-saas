@@ -40,6 +40,12 @@ export const adminRoutes: Routes = [
     title: 'valuationSettings',
   },
   {
+    path: 'price-screens',
+    loadComponent: () =>
+      import('@features/price-screens/admin/price-screen-list').then((m) => m.PriceScreenList),
+    title: 'priceScreens',
+  },
+  {
     path: 'settings',
     loadComponent: () =>
       import('@features/admin/tenant-settings/tenant-settings').then((m) => m.TenantSettings),

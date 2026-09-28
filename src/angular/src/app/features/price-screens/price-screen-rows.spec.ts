@@ -1,4 +1,4 @@
-import type { PriceScreenRowDto } from '@core/api/models';
+import type { PriceScreenAssetDto, PriceScreenRowDto } from '@core/api/models';
 import { describe, expect, it } from 'vitest';
 import {
   groupRows,
@@ -55,6 +55,19 @@ describe('groupRows', () => {
 
   it('drops a group with nothing in it', () => {
     expect(groupRows([row('BAR:24')]).map((g) => g.group)).toEqual(['gold']);
+  });
+
+  /** The admin's checklist is the same board without prices, so it groups the same way. */
+  it('groups anything that has a kind — the admin’s asset list too', () => {
+    const assets: PriceScreenAssetDto[] = [
+      { assetKey: 'CASH:USD', kind: 'Cash', purity: null, currency: 'USD', coinCode: null },
+      { assetKey: 'BAR:24', kind: 'GoldBar', purity: '24K', currency: null, coinCode: null },
+    ];
+
+    const groups = groupRows(assets);
+
+    expect(groups.map((g) => g.group)).toEqual(['gold', 'currency']);
+    expect(groups[0].rows[0]).toBe(assets[1]);
   });
 });
 

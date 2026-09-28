@@ -4,9 +4,10 @@ import type { TranslateFn } from '@core/i18n';
 /** A board's sections, top to bottom: gold by the gram, coins by the piece, silver, notes. */
 export type ScreenGroup = 'gold' | 'coins' | 'silver' | 'currency';
 
-export interface RowGroup {
+/** A section and what is under it — a TV's priced rows, or the admin's checklist of what it may show. */
+export interface RowGroup<T extends Pick<PriceScreenRowDto, 'kind'> = PriceScreenRowDto> {
   readonly group: ScreenGroup;
-  readonly rows: readonly PriceScreenRowDto[];
+  readonly rows: readonly T[];
 }
 
 const GROUP_OF: Record<ValuableKind, ScreenGroup> = {
@@ -23,7 +24,9 @@ const GROUP_ORDER: readonly ScreenGroup[] = ['gold', 'coins', 'silver', 'currenc
  * The rows under their sections, in the order the server sent them — the catalog's, which is a
  * board's. A section with nothing to show is left out rather than drawn as an empty heading.
  */
-export function groupRows(rows: readonly PriceScreenRowDto[]): RowGroup[] {
+export function groupRows<T extends Pick<PriceScreenRowDto, 'kind'>>(
+  rows: readonly T[],
+): RowGroup<T>[] {
   return GROUP_ORDER.map((group) => ({
     group,
     rows: rows.filter((row) => GROUP_OF[row.kind] === group),

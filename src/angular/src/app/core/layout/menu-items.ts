@@ -310,6 +310,13 @@ export function getMenuItems(
           routerLink: '/admin/valuation-settings',
         },
         {
+          id: 'admin-price-screens',
+          label: t('nav.priceScreens'),
+          icon: 'pi pi-desktop',
+          description: t('nav.desc.priceScreens'),
+          routerLink: '/admin/price-screens',
+        },
+        {
           id: 'admin-subscription',
           label: t('nav.subscriptionInfo'),
           icon: 'pi pi-credit-card',
