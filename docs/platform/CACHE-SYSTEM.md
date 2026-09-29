@@ -134,10 +134,12 @@ await cacheService.RemoveByTagAsync(CacheTags.ForTenant(tenantId, CacheTags.Tena
 Invalidated by `CreateTenant`, `RegisterUser`, `UpdateTenant`, `DeleteTenant`. **Any future
 tenant-mutating command must add the tag** or changes stay invisible in autocomplete.
 
-**Manual — price screens.** A TV is not a user and its stream ticks in a scope of its own, so its two
-reads key themselves (`CacheTags.ForTenant`). `PriceScreenSheet` holds one screen's config for 10 min,
-tagged `PriceScreens`, `TenantSettings` and `Stores`, so an owner's edit, the currency switch or a store
-rename reaches the TV at once. `PriceScreenQuotes` holds a shop's quotes for 1 minute — cleanup only —
+**Manual — price boards.** A board's stream — a TV's or the app's — ticks in a scope of its own, so
+its reads key themselves (`CacheTags.ForTenant`). `PriceScreenSheet` holds two halves for 10 min each:
+the shop's (`price-board-shop`: name, logo, currency, the currency notice — tagged `PriceScreens` and
+`TenantSettings`), shared by every board of the shop, and each screen's own (`price-screen:{id}` — tagged
+`PriceScreens` and `Stores`), so an owner's edit, the logo, the currency switch or a store rename reaches
+every board at once. `PriceScreenQuotes` holds a shop's quotes for 1 minute — cleanup only —
 under a versioned key, not a tag: see § Versioned keys.
 
 **Manual — `SubscriptionStatus`.** `CachedSubscriptionStatusService` (Infrastructure), called directly by

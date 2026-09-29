@@ -1,6 +1,7 @@
 # Price Screens
 
-A shop's TV showing its own buy and sell prices, live. Issue #242, phase 1.
+A shop's TV showing its own buy and sell prices, live — and the same board in the app, for the shop's
+own people (Canlı Fiyatlar, `/live-prices`). Issue #242, phase 1.
 
 ## How the parts fit
 
@@ -11,19 +12,30 @@ TV browser  /tv (features/price-screens/tv)          phone  /admin/price-screens
    │  ← screen cookie                                    │  GET/PUT/DELETE — TenantAdmin
    │  GET screen · GET screen/stream (SSE)
    ▼
-GetPriceScreenQuery ── PriceScreenSheet   (the screen's config: 10 min, tagged)
+GetPriceScreenQuery ── PriceScreenSheet.ForAsync (the screen's half + the shop's half: 10 min, tagged)
                     └─ PriceScreenQuotes  (the shop's prices: keyed on the rate copy's stamp + the
-                                            shop's margin version, shared by all its TVs)
-                    └─ PriceScreenBoard.Compose (pure: which rows, in board order)
-PriceScreenStream   ── wakes on a signal or a 5 s fallback, sends on change, pings every 30 s
+                                            shop's margin version, shared by every board of the shop)
+                    └─ PriceScreenBoard.Compose (pure: the screen's rows, in board order)
+
+app  /live-prices (features/price-screens/live) — any tenant role, under the person's own session
+   │  GET live · GET live/stream (SSE)
+   ▼
+GetLivePricesQuery  ── PriceScreenSheet.ShopAsync · PriceScreenQuotes (the same entry as the TVs')
+                    └─ PriceScreenBoard.ComposeShop (pure: every row)
+
+PriceScreenStream   ── one loop per open board, its Source naming the query it asks and the TV it
+                       keeps present (none for the app): wakes on a signal or a 5 s fallback, sends on
+                       change, pings every 30 s
         ▲
         │ IRateFeed.ChangedAsync
 RateFeedWatcher     ── polls MAX(Id) on ExchangeRates every 1 s, advances RateFeed.Version on a new row
 ```
 
-Backend under `Application/PriceScreens/`, the TV's endpoints and the admin's in one group
-(`Api/Endpoints/PriceScreens.cs`), the loop in `Api/Common/PriceScreenStream.cs`, the watcher in
-`Infrastructure/Services/ExchangeRates/RateFeedWatcher.cs`. Scaling and shutdown:
+Backend under `Application/PriceScreens/`, the TV's endpoints, the app's board and the admin's in one
+group (`Api/Endpoints/PriceScreens.cs`), the loop in `Api/Common/PriceScreenStream.cs`, the watcher in
+`Infrastructure/Services/ExchangeRates/RateFeedWatcher.cs`. On the client, a TV and the app's page share
+one line to the server (`features/price-screens/board-line.ts`) and differ only in what a refused read
+means. Scaling and shutdown:
 [SSE-SCALING.md](../platform/SSE-SCALING.md). Caching: [CACHE-SYSTEM.md](../platform/CACHE-SYSTEM.md).
 
 ## Rules
@@ -46,6 +58,12 @@ cookie out); 403 `PriceScreen.Subscription.Inactive` → paused notice while the
 not VIP; anything else keeps the board and backs off. The stream ends with `screen-closed` when the
 screen is removed or the shop pauses, and the TV asks again.
 
+**The app's board is the TV's board with no screen behind it.** Every tenant role reads it under their own
+session (`AnyTenantRolePolicy`); no screen chose its rows, so it lists every line the counter prices, and
+it stands in no one branch (`StoreName` is `null`). Everything else is the TV's rule: the same quotes, the
+same currency consent, the same silence rule taking the figures down, Turkey time. On the app, 401 is the
+session ending (the auth interceptor signs out) and 403 an account with no shop — neither is retried.
+
 **An honest screen shows no figure it cannot stand behind.** A row whose rate is missing comes as
 `null` and reads "Sorunuz". The whole board comes down to "ask for today's price, since …" when the TV
 hears nothing for 60 s (`STALE_AFTER_MS`, two missed pings) or when no row has a price — the feed gone
@@ -57,7 +75,8 @@ stream goes silent starts over rather than wait for the dead connection to repor
 **Currencies show only on a lira board, and only once the owner accepts the legal notice.** Turning them
 on requires `AcceptLegalNotice` and stamps who and when (`TenantSettings.PriceScreenCurrencyConsentAt/By`),
 and is refused in an impersonated session — the record would name the owner; turning them off asks
-nothing. `PriceScreenBoard.Compose` drops every `Cash` row unless both hold — the shop's spread on a
+nothing. `PriceScreenBoard` drops every `Cash` row unless both hold — on the app's board too, since a
+shop's own computer can face its window as well as a TV can — the shop's spread on a
 foreign note is priced only against lira (see below), so a USD or EUR board's note row would be one
 conversion rate on both sides — and always drops the quote currency's own row. The kur is the shop's side
 of the market plus its own margin — see
@@ -78,9 +97,10 @@ every second and advances `RateFeed.Version` only when it grows; every open `Pri
 doesn't announce: the watcher stopped, a screen or currency setting changed, midnight, a rate ageing out
 of `MaxRateAgeMinutes`.
 
-**Every clock on the TV is Turkey time, not the device's.** The board's own clock, "son güncelleme", the
-since-text and its "is this today" check, and the nightly 04:00 reload all render at +03:00
-(`turkey-time.ts`) — Turkey has no DST, and a TV's own clock is routinely wrong. The backend computes the
+**Every clock on a board is Turkey time, not the device's.** The board's own clock, "son güncelleme", the
+since-text and its "is this today" check, and the TV's nightly 04:00 reload all render at +03:00
+(`turkey-time.ts`, provided by the TV page and the app's page alike) — Turkey has no DST, and a TV's own
+clock is routinely wrong. The backend computes the
 shop's day (`GetShopToday`) the same way, in `Europe/Istanbul`.
 
 **A price move shows as an arrow, not only a color.** `▲`/`▼` follows a row whose price changed since the
@@ -88,7 +108,10 @@ last board; column width holds steady in both orientations so the arrow never sh
 
 **Online is the server's call.** An open stream stamps `LastSeenAt` on connect and once a minute after
 (`PriceScreenPresence.TouchEvery`); the admin list's `IsOnline` reads it against two minutes
-(`OnlineWithin`), on the server's clock. Change one interval and the other follows.
+(`OnlineWithin`), on the server's clock. Change one interval and the other follows. Only a TV's stream
+stamps — a stream's `Source` names the screen it keeps present, and the app's board names none, or a
+switched-off TV would read online while someone watched from a desk. The stamp never costs a board: a
+failed write only logs (`PriceScreenTouch`), and a stream stamps after its tick's board is sent.
 
 ## Traps
 
