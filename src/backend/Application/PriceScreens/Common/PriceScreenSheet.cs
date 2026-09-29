@@ -50,12 +50,14 @@ internal sealed class PriceScreenSheet(IApplicationDbContext context, ICacheServ
     {
         var tenantId = TenantId();
 
-        // A logo change clears the screens' tag, a currency or notice change the settings' — both reach here.
+        // A logo or notice change clears the screens' tag, a currency change the settings', and a rename — a
+        // platform edit — the unprefixed tenants tag, which clears every shop's half at once.
         return await cache.GetOrCreateAsync(
             CacheTags.ForTenant(tenantId, "price-board-shop"),
             token => new ValueTask<ShopBoardSettings>(LoadShopAsync(tenantId, token)),
             [
                 CacheTags.All,
+                CacheTags.Tenants,
                 CacheTags.ForTenant(tenantId, CacheTags.PriceScreens),
                 CacheTags.ForTenant(tenantId, CacheTags.TenantSettings),
             ],

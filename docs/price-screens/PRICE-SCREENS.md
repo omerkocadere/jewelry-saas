@@ -61,8 +61,10 @@ screen is removed or the shop pauses, and the TV asks again.
 **The app's board is the TV's board with no screen behind it.** Every tenant role reads it under their own
 session (`AnyTenantRolePolicy`); no screen chose its rows, so it lists every line the counter prices, and
 it stands in no one branch (`StoreName` is `null`). Everything else is the TV's rule: the same quotes, the
-same currency consent, the same silence rule taking the figures down, Turkey time. On the app, 401 is the
-session ending (the auth interceptor signs out) and 403 an account with no shop — neither is retried.
+same currency consent, the same silence rule taking the figures down, Turkey time, and the same pause — a
+suspended shop still sees it (`SubscriptionStatusMiddleware.ReadOnlyPaths`), one down to its payment page
+stops on the next tick (`GetLivePricesQuery` checks, as the TV's query does). A 403 is an account with no
+shop and is not retried; a 401 never reaches the page — the auth interceptor signs the person out.
 
 **An honest screen shows no figure it cannot stand behind.** A row whose rate is missing comes as
 `null` and reads "Sorunuz". The whole board comes down to "ask for today's price, since …" when the TV
@@ -149,6 +151,11 @@ the counter. Everything before authorization sees that session, not the TV. So u
 `/api/PriceScreens/screen`: `SubscriptionStatusMiddleware` whitelists the path (the screen decides its own
 pause), the auth interceptor ignores a 401 and the error handler never redirects a 402 to `/payment`
 (`isPriceScreenEndpoint`), and logs and the rate limiter may name that staff user.
+
+**The app's full screen is not a TV.** It draws the TV's board, but on the person's own session, and an
+account holds one session at a time: the owner logging in on their phone signs the computer behind the TV
+out at its next reconnect. A screen meant to stay up is paired at `/tv`, which works in any desktop
+browser and keeps its own cookie.
 
 **The TV page sits outside the app's theme.** It toggles `.dark` on `<html>` for its board's theme and
 puts it back on leaving, without touching the preference `ThemeManager` stores.

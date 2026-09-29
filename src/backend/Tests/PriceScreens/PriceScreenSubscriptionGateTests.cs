@@ -27,6 +27,19 @@ public class PriceScreenSubscriptionGateTests
             Assert.True(await ReachesTheEndpointAsync(method, path, level), $"{level} stopped {method} {path}");
     }
 
+    /// <summary>
+    /// The app's board follows the TV's rule: a suspended shop still sees its prices — its TV in the window
+    /// does — and a shop down to its payment page does not.
+    /// </summary>
+    [Theory]
+    [InlineData("/api/PriceScreens/live")]
+    [InlineData("/api/PriceScreens/live/stream")]
+    public async Task TheShopsOwnBoard_ShowsWhileSuspended_ButNotWhenDownToPayment(string path)
+    {
+        Assert.True(await ReachesTheEndpointAsync("GET", path, AccessLevel.ReadOnly));
+        Assert.False(await ReachesTheEndpointAsync("GET", path, AccessLevel.PaymentOnly));
+    }
+
     /// <summary>The gate still stands for everything else — the check above is not a gate that never shuts.</summary>
     [Fact]
     public async Task TheStaffsOwnEndpoints_AreStillGated()
@@ -55,15 +68,12 @@ public class PriceScreenSubscriptionGateTests
         context.Request.Path = path;
         context.Response.Body = new MemoryStream();
 
-        await middleware.InvokeAsync(context, new Status(level), FakeCurrentUser.OnTenant(7), new FakeLocalizer());
+        await middleware.InvokeAsync(
+            context,
+            new FixedSubscription(level, SubscriptionStatus.Overdue),
+            FakeCurrentUser.OnTenant(7),
+            new FakeLocalizer()
+        );
         return reached;
-    }
-
-    private sealed class Status(AccessLevel level) : ISubscriptionStatusService
-    {
-        public Task<SubscriptionStatusDto> GetStatusAsync(int tenantId, CancellationToken ct = default) =>
-            Task.FromResult(new SubscriptionStatusDto { Status = SubscriptionStatus.Overdue, AccessLevel = level });
-
-        public Task InvalidateCacheAsync(int tenantId, CancellationToken ct = default) => Task.CompletedTask;
     }
 }

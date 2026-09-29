@@ -1,14 +1,12 @@
 import { DATE_PIPE_DEFAULT_OPTIONS, DOCUMENT } from '@angular/common';
-import { Component, computed, DestroyRef, effect, inject, signal } from '@angular/core';
+import { Component, computed, DestroyRef, effect, inject } from '@angular/core';
 import { injectT } from '@core/i18n';
+import { idleCursor } from '../idle-cursor';
 import { keepScreenAwake } from '../keep-awake';
 import { ScreenConnection } from './screen-connection';
 import { TvBoard } from './tv-board';
 import { TvPairing } from './tv-pairing';
 import { nextTurkeyHour, TV_DATE_OPTIONS } from './turkey-time';
-
-/** The pointer disappears after this long still, so a mouse left on a TV box does not sit on a price. */
-const CURSOR_IDLE_MS = 3_000;
 
 /** A TV runs for weeks; a reload before the shop opens clears whatever a long-lived page accumulates. */
 const NIGHTLY_RELOAD_HOUR = 4;
@@ -32,8 +30,8 @@ const NIGHTLY_RELOAD_HOUR = 4;
   templateUrl: './tv-screen.html',
   host: {
     class: 'bg-page text-color block min-h-dvh',
-    '[class.cursor-none]': 'idle()',
-    '(document:pointermove)': 'wake()',
+    '[class.cursor-none]': 'cursor.idle()',
+    '(document:pointermove)': 'cursor.wake()',
   },
 })
 export class TvScreen {
@@ -46,8 +44,7 @@ export class TvScreen {
     return state.kind === 'live' ? state.board : null;
   });
 
-  protected readonly idle = signal(true);
-  private idleTimer?: ReturnType<typeof setTimeout>;
+  protected readonly cursor = idleCursor();
 
   constructor() {
     this.connection.start();
@@ -64,14 +61,7 @@ export class TvScreen {
       root.classList.toggle('dark', wasDark);
       releaseWakeLock();
       clearTimeout(nightly);
-      clearTimeout(this.idleTimer);
     });
-  }
-
-  protected wake(): void {
-    this.idle.set(false);
-    clearTimeout(this.idleTimer);
-    this.idleTimer = setTimeout(() => this.idle.set(true), CURSOR_IDLE_MS);
   }
 
   private reloadNightly(): ReturnType<typeof setTimeout> {

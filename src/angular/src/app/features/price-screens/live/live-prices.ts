@@ -18,6 +18,7 @@ import { EmptyState, PageHeader } from '@shared/ui';
 import { ButtonDirective } from 'primeng/button';
 import { Skeleton } from 'primeng/skeleton';
 import { BoardLine } from '../board-line';
+import { idleCursor } from '../idle-cursor';
 import { keepScreenAwake } from '../keep-awake';
 import {
   boardFigures,
@@ -65,12 +66,9 @@ export class LivePrices {
     // The page shows its own states — loading, silent, refused — so no toast repeats them on each retry.
     read: () => this.api.getLivePrices(suppressErrors()),
     streamPath: '/api/PriceScreens/live/stream',
-    // 401 is the session ending, and the app's interceptor already signs the person out; 403 is an
-    // account with no shop. Neither is going to answer differently on a retry.
-    afterRefusal: (status) =>
-      status === HttpStatusCode.Unauthorized || status === HttpStatusCode.Forbidden
-        ? 'stop'
-        : 'backoff',
+    // 403 is an account with no shop, which no retry changes. A 401 never gets here: the app's
+    // interceptor signs the person out, and leaving the page ends the line.
+    afterRefusal: (status) => (status === HttpStatusCode.Forbidden ? 'stop' : 'backoff'),
   });
 
   protected readonly board = this.line.board;
@@ -114,6 +112,9 @@ export class LivePrices {
   protected readonly canFullscreen = this.document.fullscreenEnabled === true;
 
   protected readonly fullscreen = signal(false);
+
+  /** Full screen is a TV's view, and hides a still pointer the way a TV does. */
+  protected readonly cursor = idleCursor();
 
   private readonly stage = viewChild.required<ElementRef<HTMLElement>>('stage');
   private releaseWakeLock: (() => void) | null = null;

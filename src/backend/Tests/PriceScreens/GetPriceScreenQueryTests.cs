@@ -102,6 +102,31 @@ public class GetPriceScreenQueryTests(SqlServerFixture fixture)
         Assert.Equal(Now, (await read.PriceScreens.SingleAsync(s => s.Id == screenId)).LastSeenAt);
     }
 
+    /// <summary>
+    /// A board's settings are cached in two halves, and each edit must clear the half it changes: the
+    /// shop's for a logo or the currency notice (screens tag), the preferred currency (settings tag) or a
+    /// rename (the platform's tenants tag); the screen's for its own edit or removal (screens tag) and a
+    /// store rename (stores tag). A tag missing here is an edit the boards miss for ten minutes.
+    /// </summary>
+    [RequiresDockerFact]
+    public async Task EveryEditThatChangesABoard_ClearsTheHalfItChanges()
+    {
+        var (us, _, screenId) = await SeedAsync();
+        var user = FakeCurrentUser.OnTenant(us);
+        await using var db = fixture.CreateContext(user);
+        var cache = new RecordingCache();
+
+        await new PriceScreenSheet(db, cache, user).ForAsync(screenId, CancellationToken.None);
+
+        var shop = cache.Writes.Single(write => write.Key.EndsWith(":price-board-shop", StringComparison.Ordinal)).Tags;
+        var screen = cache.Writes.Single(write => write.Key.EndsWith($":price-screen:{screenId}", StringComparison.Ordinal)).Tags;
+        Assert.Contains(CacheTags.ForTenant(us, CacheTags.PriceScreens), shop);
+        Assert.Contains(CacheTags.ForTenant(us, CacheTags.TenantSettings), shop);
+        Assert.Contains(CacheTags.Tenants, shop);
+        Assert.Contains(CacheTags.ForTenant(us, CacheTags.PriceScreens), screen);
+        Assert.Contains(CacheTags.ForTenant(us, CacheTags.Stores), screen);
+    }
+
     private async Task<Result<PriceScreenDto>> AskAsync(
         ICurrentUser user,
         int screenId,
@@ -160,13 +185,5 @@ public class GetPriceScreenQueryTests(SqlServerFixture fixture)
         await db.SaveChangesAsync();
 
         return (us.Id, theOtherShop.Id, screen.Id);
-    }
-
-    private sealed class FixedSubscription(AccessLevel access) : ISubscriptionStatusService
-    {
-        public Task<SubscriptionStatusDto> GetStatusAsync(int tenantId, CancellationToken ct = default) =>
-            Task.FromResult(new SubscriptionStatusDto { Status = SubscriptionStatus.Active, AccessLevel = access });
-
-        public Task InvalidateCacheAsync(int tenantId, CancellationToken ct = default) => Task.CompletedTask;
     }
 }

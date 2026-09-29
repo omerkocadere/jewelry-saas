@@ -119,6 +119,18 @@ describe('ScreenConnection', () => {
     expect((await started()).state().kind).toBe('inactive');
   });
 
+  /** A paused TV's five-minute retry that finds no network has learned nothing new: it stays paused. */
+  it('stays on its paused notice when the retry gets no answer at all', async () => {
+    getPriceScreen.mockReturnValue(throwError(() => paused));
+    const connection = await started();
+
+    getPriceScreen.mockReturnValue(throwError(() => offline));
+    await vi.advanceTimersByTimeAsync(5 * 60_000);
+
+    expect(getPriceScreen).toHaveBeenCalledTimes(2);
+    expect(connection.state().kind).toBe('inactive');
+  });
+
   /** Removed while live: the server closes the stream, and the TV asks again — and learns it is unpaired. */
   it('asks again when the server closes the screen, and follows the answer', async () => {
     const connection = await started();

@@ -1,6 +1,7 @@
 <div class="max-w-9xl mx-auto flex flex-col gap-4">
   <app-page-header [title]="t('livePrices.title')" [subtitle]="t('livePrices.subtitle')" tagline>
-    @if (canFullscreen) {
+    <!-- Offered once there is a board to show: full screen while loading would be an empty page. -->
+    @if (canFullscreen && board()) {
       <ng-template #actions>
         <button
           pButton
@@ -68,10 +69,10 @@
                 <h2 class="text-sm font-semibold" [class]="accent(section.group)">
                   {{ t('priceScreen.group.' + section.group) }}
                 </h2>
-                <span class="text-muted-color text-right text-xs"
+                <span class="text-muted-color text-right text-sm"
                   >{{ t('priceScreen.buy') }} {{ currencySymbol() }}</span
                 >
-                <span class="text-muted-color text-right text-xs"
+                <span class="text-muted-color text-right text-sm"
                   >{{ t('priceScreen.sell') }} {{ currencySymbol() }}</span
                 >
               </div>
@@ -128,6 +129,14 @@
         </div>
       </div>
     }
+  } @else if (line.unanswered()) {
+    <!-- The first read got no answer: failed is not loading, and the line keeps trying on its own. -->
+    <app-empty-state
+      framed
+      icon="pi pi-wifi"
+      [title]="t('livePrices.offlineTitle')"
+      [message]="t('livePrices.offlineHint')"
+    />
   } @else {
     <div class="flex flex-col gap-2">
       @for (row of [1, 2, 3]; track row) {
@@ -139,7 +148,13 @@
 
 <!-- The full-screen stage: empty, and so no height at all, until it is the full-screen element — then the
      very board a paired TV draws, in the app's own light or dark. -->
-<div #stage data-stage class="bg-page text-color">
+<div
+  #stage
+  data-stage
+  class="bg-page text-color"
+  [class.cursor-none]="fullscreen() && cursor.idle()"
+  (pointermove)="cursor.wake()"
+>
   @if (fullscreen() && board(); as current) {
     <app-tv-board
       [board]="current"

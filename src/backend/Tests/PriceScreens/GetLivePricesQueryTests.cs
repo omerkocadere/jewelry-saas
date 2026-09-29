@@ -1,9 +1,12 @@
 using KuyumSmart.Application.Common;
 using KuyumSmart.Application.Common.Interfaces.Authentication;
+using KuyumSmart.Application.Common.Interfaces.Subscriptions;
 using KuyumSmart.Application.PriceScreens.Common;
 using KuyumSmart.Application.PriceScreens.GetLivePrices;
+using KuyumSmart.Application.Subscriptions.Common;
 using KuyumSmart.Application.Valuables.Common;
 using KuyumSmart.Domain.Common;
+using KuyumSmart.Domain.Subscriptions;
 using KuyumSmart.Domain.Tenants;
 using KuyumSmart.Domain.Valuables;
 using KuyumSmart.Tests.TestSupport;
@@ -69,7 +72,41 @@ public class GetLivePricesQueryTests(SqlServerFixture fixture)
         Assert.Equal(("Goldman", "Silverman"), (ours.TenantName, theirs.TenantName));
     }
 
+    /// <summary>
+    /// A shop that drops to its payment page mid-stream stops getting prices on the next tick, as its TV
+    /// does — the gate at the door only ever saw the moment the page connected.
+    /// </summary>
+    [RequiresDockerFact]
+    public async Task AShopDownToItsPaymentPage_GetsNoPrices()
+    {
+        var (us, _) = await SeedAsync(currencies: false);
+
+        var result = await AnswerAsync(FakeCurrentUser.OnTenant(us), access: AccessLevel.PaymentOnly);
+
+        Assert.Equal("PriceScreen.Subscription.Inactive", result.Error.Code);
+    }
+
+    [RequiresDockerFact]
+    public async Task ASuspendedShop_StillSeesItsPrices()
+    {
+        var (us, _) = await SeedAsync(currencies: false);
+
+        Assert.True((await AnswerAsync(FakeCurrentUser.OnTenant(us), access: AccessLevel.ReadOnly)).IsSuccess);
+    }
+
     private async Task<PriceScreenDto> AskAsync(ICurrentUser user, RecordingCache? cache = null)
+    {
+        var result = await AnswerAsync(user, cache);
+
+        Assert.True(result.IsSuccess, result.IsFailure ? result.Error.Code : null);
+        return result.Value;
+    }
+
+    private async Task<Result<PriceScreenDto>> AnswerAsync(
+        ICurrentUser user,
+        RecordingCache? cache = null,
+        AccessLevel access = AccessLevel.Full
+    )
     {
         await using var db = fixture.CreateContext(user);
         cache ??= new RecordingCache();
@@ -85,13 +122,12 @@ public class GetLivePricesQueryTests(SqlServerFixture fixture)
                 new TenantRatesVersion()
             ),
             new PrefixUrlSigner(),
+            new FixedSubscription(access),
+            user,
             new FixedTimeProvider(Now)
         );
 
-        var result = await handler.Handle(new GetLivePricesQuery(), CancellationToken.None);
-
-        Assert.True(result.IsSuccess, result.IsFailure ? result.Error.Code : null);
-        return result.Value;
+        return await handler.Handle(new GetLivePricesQuery(), CancellationToken.None);
     }
 
     /// <summary>Two shops, the first with a logo; each with its own notice accepted or not.</summary>

@@ -3,7 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import type { PriceScreenDto } from '@core/api/models';
 import { PriceScreensService } from '@core/api/price-screens/price-screens.service';
 import { provideTranslocoTesting } from '@core/i18n/transloco-testing';
-import { of, throwError } from 'rxjs';
+import { of, Subject, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { OPEN_BOARD_STREAM } from '../board-line';
 import { LivePrices } from './live-prices';
@@ -149,6 +149,43 @@ describe('LivePrices', () => {
 
     expect(text()).toContain('livePrices.unavailable');
     expect(streams).toHaveLength(0);
+    expect(getLivePrices).toHaveBeenCalledTimes(1);
+  });
+
+  /** Loading, failed and live are three states: a first read that fails must not read as still loading. */
+  it('says the prices cannot be reached when the first read fails', async () => {
+    getLivePrices.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 503 })));
+
+    const { el, text } = await render();
+
+    expect(text()).toContain('livePrices.offlineTitle');
+    expect(el.querySelector('p-skeleton')).toBeNull();
+  });
+
+  /** A tap onto the page and straight off it, before the first read lands, must leave nothing running. */
+  it('opens no stream and retries nothing once the page is left mid-read', async () => {
+    const pending = new Subject<PriceScreenDto>();
+    getLivePrices.mockReturnValue(pending);
+    const { fixture } = await render();
+
+    fixture.destroy();
+    pending.next(board());
+    pending.complete();
+    await vi.advanceTimersByTimeAsync(60_000);
+
+    expect(streams).toHaveLength(0);
+    expect(getLivePrices).toHaveBeenCalledTimes(1);
+  });
+
+  it('retries nothing once the page is left after a failed read', async () => {
+    const pending = new Subject<PriceScreenDto>();
+    getLivePrices.mockReturnValue(pending);
+    const { fixture } = await render();
+
+    fixture.destroy();
+    pending.error(new HttpErrorResponse({ status: 0 }));
+    await vi.advanceTimersByTimeAsync(60_000);
+
     expect(getLivePrices).toHaveBeenCalledTimes(1);
   });
 

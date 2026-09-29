@@ -68,6 +68,8 @@ public sealed partial class SubscriptionStatusMiddleware(
         "/api/users", // View user list and profile
         "/api/subscriptions", // View subscription status, usage, etc.
         "/api/tenantcategorysettings", // View category settings
+        // The app's live board: a suspended shop still sees its prices, as its TV in the window does.
+        "/api/pricescreens/live",
     ];
 
     public async Task InvokeAsync(

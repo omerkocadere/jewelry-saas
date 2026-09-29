@@ -43,10 +43,15 @@ export interface BoardLineOptions {
  * <p><b>The server's clock, not the device's.</b> Every board and ping carries the server's time; the
  * board's clock runs on the offset, since a TV's own clock is often minutes out.</p>
  *
- * <p><b>The owner decides what a refusal means.</b> A TV's 401 is its pairing code, a person's 401 is
- * the login page; this only reports the status in {@link refusal} and does as
- * {@link BoardLineOptions.afterRefusal} says. Built in an injection context — a field of the component
- * or service that owns it — and closed with it.</p>
+ * <p><b>The owner decides what a refusal means.</b> A TV's 401 is its pairing code, a person's 403 an
+ * account with no shop; this only reports the status in {@link refusal} and does as
+ * {@link BoardLineOptions.afterRefusal} says. A refusal it backs off from is no answer — the network, a
+ * restarting server — so it leaves {@link refusal} as it was and raises {@link unanswered} instead: a
+ * paused TV whose retry finds no network is still paused.</p>
+ *
+ * <p><b>Closed with its owner, even mid-read.</b> Built in an injection context — a field of the component
+ * or service that owns it — and ended with it: a read that lands after the owner is gone opens no stream
+ * and schedules no retry, or a page tapped into and straight out of would leave a stream running.</p>
  */
 export class BoardLine {
   private readonly openStream = inject(OPEN_BOARD_STREAM);
@@ -54,6 +59,7 @@ export class BoardLine {
 
   private readonly current = signal<PriceScreenDto | null>(null);
   private readonly refused = signal<number | null>(null);
+  private readonly noAnswer = signal(false);
   private readonly lit = signal<ReadonlyMap<string, RowMove>>(new Map());
   private readonly lastMessageAt = signal<number | null>(null);
   private readonly clockOffset = signal(0);
@@ -61,8 +67,11 @@ export class BoardLine {
   /** The last board accepted, or null before the first — and after a refusal that stopped the line. */
   readonly board = this.current.asReadonly();
 
-  /** The status the last read was refused with (0: no answer), until a board is accepted again. */
+  /** The status of the last refusal the owner stops or waits on, until a board is accepted again. */
   readonly refusal = this.refused.asReadonly();
+
+  /** The last read got no answer worth showing and is being retried, until a board is accepted again. */
+  readonly unanswered = this.noAnswer.asReadonly();
 
   /** Which way each price moved on the last board — lit briefly, then cleared. */
   readonly moves = this.lit.asReadonly();
@@ -80,6 +89,7 @@ export class BoardLine {
   private retryTimer?: ReturnType<typeof setTimeout>;
   private movesTimer?: ReturnType<typeof setTimeout>;
   private retryDelay = FIRST_RETRY_MS;
+  private closed = false;
 
   constructor(options: BoardLineOptions) {
     this.options = options;
@@ -92,6 +102,7 @@ export class BoardLine {
     }, 1_000);
 
     inject(DestroyRef).onDestroy(() => {
+      this.closed = true;
       clearInterval(tick);
       clearTimeout(this.retryTimer);
       clearTimeout(this.movesTimer);
@@ -107,23 +118,32 @@ export class BoardLine {
   }
 
   private async read(): Promise<void> {
+    let board: PriceScreenDto;
     try {
-      this.accept(await firstValueFrom(this.options.read()));
-      this.listen();
+      board = await firstValueFrom(this.options.read());
     } catch (error) {
-      this.refuse(error instanceof HttpErrorResponse ? error.status : 0);
+      if (!this.closed) this.refuse(error instanceof HttpErrorResponse ? error.status : 0);
+      return;
     }
+
+    if (this.closed) return;
+    this.accept(board);
+    this.listen();
   }
 
   private refuse(status: number): void {
-    this.refused.set(status);
     const next = this.options.afterRefusal(status);
 
+    if (next === 'backoff') {
+      this.noAnswer.set(true);
+      this.retryLater();
+      return;
+    }
+
+    this.refused.set(status);
     if (next === 'stop') {
       this.previousRows = null;
       this.current.set(null);
-    } else if (next === 'backoff') {
-      this.retryLater();
     } else {
       this.retryTimer = setTimeout(() => this.start(), next.retryIn);
     }
@@ -167,6 +187,7 @@ export class BoardLine {
     this.lastMessageAt.set(Date.now());
     this.syncClock(board.serverTime);
     this.refused.set(null);
+    this.noAnswer.set(false);
     this.current.set(board);
   }
 
@@ -176,6 +197,7 @@ export class BoardLine {
   }
 
   private retryLater(): void {
+    if (this.closed) return;
     clearTimeout(this.retryTimer);
     this.retryTimer = setTimeout(() => this.start(), this.retryDelay);
     this.retryDelay = Math.min(this.retryDelay * 2, MAX_RETRY_MS);
