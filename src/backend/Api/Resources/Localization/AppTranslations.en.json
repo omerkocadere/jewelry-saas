@@ -148,6 +148,7 @@
   "ExchangeRate.Status.Valid": "valid",
   "ExchangeRate.Status.Anomalous": "anomalous",
   "ExchangeRate.Status.Missing": "no data",
+  "ExchangeRate.CashRate.NoteOnly": "Only dollars or euros can be asked for.",
 
   "Category.YZK.Name": "Ring",
   "Category.KLY.Name": "Necklace",

@@ -148,6 +148,7 @@
   "ExchangeRate.Status.Valid": "gültig",
   "ExchangeRate.Status.Anomalous": "auffällig",
   "ExchangeRate.Status.Missing": "keine Daten",
+  "ExchangeRate.CashRate.NoteOnly": "Nur Dollar oder Euro können abgefragt werden.",
 
   "Category.YZK.Name": "Ring",
   "Category.KLY.Name": "Halskette",

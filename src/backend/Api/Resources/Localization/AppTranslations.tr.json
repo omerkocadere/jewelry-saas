@@ -148,6 +148,7 @@
   "ExchangeRate.Status.Valid": "geçerli",
   "ExchangeRate.Status.Anomalous": "anomali",
   "ExchangeRate.Status.Missing": "veri yok",
+  "ExchangeRate.CashRate.NoteOnly": "Yalnız dolar ya da euro sorulabilir.",
 
   "Category.YZK.Name": "Yüzük",
   "Category.KLY.Name": "Kolye",

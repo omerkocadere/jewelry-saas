@@ -99,8 +99,8 @@ export class PriceScreensService {
   }
   /**
    * While the code waits, answers paired: false. Once claimed, answers paired: true and sets the
-   * screen's cookie — once; the code is gone after it. An unknown, expired or collected code is 404,
-   * which the TV turns into a fresh code.
+   * screen's cookie. The same code answers paired again for one minute (a lost answer can be resent);
+   * after that, or if unknown, expired, or the secret is wrong, it is 404, which the TV turns into a fresh code.
    * @summary Ask whether a phone has claimed the TV's code
    */
   completePriceScreenPairing<TData = PriceScreenPairingStatusDto>(
@@ -180,40 +180,6 @@ export class PriceScreensService {
     }
 
     return this.http.get<TData>(`/api/PriceScreens/screen`, {
-      ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-      observe: 'body',
-    });
-  }
-  /**
-   * Sends board on connect and whenever the board changes, ping every 30 seconds otherwise, and
-   * screen-closed — then ends — when the screen is removed or the shop paused.
-   * @summary Stream this TV's board (SSE)
-   */
-  streamPriceScreen<TData = PriceScreenDto>(options?: HttpClientBodyOptions): Observable<TData>;
-  streamPriceScreen<TData = PriceScreenDto>(
-    options?: HttpClientEventOptions,
-  ): Observable<HttpEvent<TData>>;
-  streamPriceScreen<TData = PriceScreenDto>(
-    options?: HttpClientResponseOptions,
-  ): Observable<AngularHttpResponse<TData>>;
-  streamPriceScreen<TData = PriceScreenDto>(
-    options?: HttpClientObserveOptions,
-  ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
-    if (options?.observe === 'events') {
-      return this.http.get<TData>(`/api/PriceScreens/screen/stream`, {
-        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'events',
-      });
-    }
-
-    if (options?.observe === 'response') {
-      return this.http.get<TData>(`/api/PriceScreens/screen/stream`, {
-        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'response',
-      });
-    }
-
-    return this.http.get<TData>(`/api/PriceScreens/screen/stream`, {
       ...(options as Omit<NonNullable<typeof options>, 'observe'>),
       observe: 'body',
     });
