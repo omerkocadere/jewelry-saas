@@ -69,6 +69,9 @@ public static class DependencyInjection
         // ExchangeRate:UseDevFeed, so registering it unconditionally here is safe.
         services.AddHostedService<DevExchangeRateFeedService>();
 
+        // One poll of the rate table's newest id per second, for the whole process — see the type.
+        services.AddHostedService<RateFeedWatcher>();
+
         services.AddHangfireInfrastructure(configuration, env);
         services.AddAiStudioInfrastructure(configuration);
 
