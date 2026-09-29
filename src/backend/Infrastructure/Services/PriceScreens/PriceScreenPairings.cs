@@ -27,7 +27,7 @@ internal sealed class PriceScreenPairings(TimeProvider timeProvider) : IPriceScr
     /// </summary>
     internal static readonly TimeSpan Watched = TimeSpan.FromSeconds(10);
 
-    /// <summary>How long a claimed code outlives its expiry, so a claim in its last second still reaches the TV.</summary>
+    /// <summary>How long a claimed code outlives its expiry, and how long a collected one can be collected again — so a claim in its last second, or a "paired" answer lost on the way, still reaches the TV.</summary>
     internal static readonly TimeSpan Collect = TimeSpan.FromMinutes(1);
 
     private const int MaxWaiting = 10_000;
@@ -88,8 +88,14 @@ internal sealed class PriceScreenPairings(TimeProvider timeProvider) : IPriceScr
             if (entry.Screen is not { } screen)
                 return new PairingPoll(PairingStatus.Pending, null);
 
-            // Collected once: the TV now holds a cookie, and the code must not hand out a second.
-            _entries.TryRemove(code, out _);
+            // Collected: the TV holds a cookie now — unless the answer was lost on the way. The same secret
+            // may collect again for a minute from the first collection; after that the sweep forgets it.
+            if (entry.CollectedAt is null)
+            {
+                entry.CollectedAt = timeProvider.GetUtcNow();
+                entry.ExpiresAt = entry.CollectedAt.Value + Collect;
+            }
+
             return new PairingPoll(PairingStatus.Paired, screen);
         }
     }
@@ -104,7 +110,8 @@ internal sealed class PriceScreenPairings(TimeProvider timeProvider) : IPriceScr
         foreach (var (code, entry) in _entries)
         {
             if (entry.ExpiresAt <= now)
-                _entries.TryRemove(code, out _);
+                // The pair, not the key: a code swept here may already belong to a newer TV.
+                _entries.TryRemove(KeyValuePair.Create(code, entry));
         }
     }
 
@@ -120,5 +127,7 @@ internal sealed class PriceScreenPairings(TimeProvider timeProvider) : IPriceScr
         public DateTimeOffset AskedAt { get; set; } = askedAt;
 
         public PairedScreen? Screen { get; set; }
+
+        public DateTimeOffset? CollectedAt { get; set; }
     }
 }

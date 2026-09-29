@@ -52,14 +52,33 @@ public class PriceScreenPairingsTests
         Assert.Equal(PairingStatus.Paired, _pairings.Poll(ticket.Code, ticket.Secret).Status);
     }
 
+    /// <summary>
+    /// The TV's "paired" answer can be lost on the way. Asked again with its secret within a minute, the
+    /// code answers again — then it is gone.
+    /// </summary>
     [Fact]
-    public void Poll_AfterAClaim_TellsTheTvItsScreenOnce_ThenForgetsTheCode()
+    public void Poll_AfterAClaim_TellsTheTvAgainForAMinute_ThenForgetsTheCode()
     {
         var ticket = _pairings.Open()!;
         Assert.True(_pairings.Claim(ticket.Code, Screen));
 
-        Assert.Equal(new PairingPoll(PairingStatus.Paired, Screen), _pairings.Poll(ticket.Code, ticket.Secret));
+        Assert.Equal(PairingStatus.Paired, _pairings.Poll(ticket.Code, ticket.Secret).Status);
+        _clock.Advance(TimeSpan.FromSeconds(50));
+        Assert.Equal(PairingStatus.Paired, _pairings.Poll(ticket.Code, ticket.Secret).Status);
+
+        _clock.Advance(TimeSpan.FromSeconds(11));
         Assert.Equal(PairingStatus.Unknown, _pairings.Poll(ticket.Code, ticket.Secret).Status);
+    }
+
+    [Fact]
+    public void ACollectedCode_CannotBeClaimedAgain()
+    {
+        var ticket = _pairings.Open()!;
+        Assert.True(_pairings.Claim(ticket.Code, Screen));
+        _pairings.Poll(ticket.Code, ticket.Secret);
+
+        Assert.False(_pairings.Claim(ticket.Code, Screen));
+        Assert.False(_pairings.IsPending(ticket.Code));
     }
 
     [Fact]
