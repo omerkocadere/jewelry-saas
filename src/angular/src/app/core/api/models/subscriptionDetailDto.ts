@@ -40,6 +40,7 @@ export interface SubscriptionDetailDto {
   standardPrice?: number | null;
   /** @nullable */
   monthlyNet?: number | null;
+  standardPeriodAmount: number;
   cancelAtPeriodEnd: boolean;
   /** @nullable */
   cancellationReason?: string | null;

@@ -99,6 +99,21 @@ public class SubscriptionBillingTests
     }
 
     /// <summary>
+    /// The payment form multiplies the server's per-period price by the period count, so a
+    /// multi-period renewal must cost exactly that — each period rounded on its own, never the sum.
+    /// </summary>
+    [Fact]
+    public void ComputeRenewalAmount_IsPeriodAmountTimesPeriodCount()
+    {
+        // 33.33 × 12 × (1 − 1/12) = 366.63 per year; three years is 3 × 366.63, not round(1099.89).
+        var sub = Subscription.Create(1, Plan(pricePerSeat: 33.33m), BillingCycle.Yearly, Start, seatCount: 1);
+        var perPeriod = sub.ComputePeriodAmount(100m / 12m);
+
+        Assert.Equal(366.63m, perPeriod);
+        Assert.Equal(perPeriod * 3, sub.ComputeRenewalAmount(periodCount: 3, yearlyDiscountPercentage: 100m / 12m));
+    }
+
+    /// <summary>
     /// The published offer is "one month of twelve free": a $100/month store pays $1,100 a year.
     /// Both the code default and the (truncated) appsettings value must land on exactly that.
     /// </summary>

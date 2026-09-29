@@ -190,26 +190,30 @@ public sealed class Subscription : BaseAuditableEntity<int>, ITenantEntity
     public TenantModules GetEffectiveModules() => (Plan?.EnabledModules ?? TenantModules.None) | TenantModules.Core;
 
     /// <summary>
-    /// Auto-computed amount for a normal renewal:
-    /// <c>monthlyNet × cycleMonths × periodCount</c>, where <c>monthlyNet = seats × pricePerSeat - monthlyDiscount</c>.
-    /// The plan-level yearly discount percentage is applied on top for yearly cycles.
+    /// Price of one billing period: <c>monthlyNet × cycleMonths</c>, where
+    /// <c>monthlyNet = seats × pricePerSeat - monthlyDiscount</c>, with the yearly discount percentage
+    /// applied on yearly cycles, rounded to cents.
+    /// </summary>
+    public decimal ComputePeriodAmount(decimal yearlyDiscountPercentage)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(yearlyDiscountPercentage);
+
+        var gross = GetMonthlyNetAmount() * (int)BillingCycle;
+        var discountFactor = BillingCycle == BillingCycle.Yearly ? 1m - (yearlyDiscountPercentage / 100m) : 1m;
+
+        return decimal.Round(gross * discountFactor, 2);
+    }
+
+    /// <summary>
+    /// Auto-computed amount for a normal renewal of <paramref name="periodCount"/> periods. Each period is
+    /// priced and rounded on its own, so N periods cost exactly N × <see cref="ComputePeriodAmount"/> — the
+    /// payment form multiplies the server's per-period figure and lands on the same cent.
     /// </summary>
     public decimal ComputeRenewalAmount(int periodCount, decimal yearlyDiscountPercentage)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(periodCount);
-        ArgumentOutOfRangeException.ThrowIfNegative(yearlyDiscountPercentage);
 
-        var cycleMonths = (int)BillingCycle;
-        var totalMonths = cycleMonths * periodCount;
-        var net = GetMonthlyNetAmount() * totalMonths;
-
-        if (BillingCycle == BillingCycle.Yearly && yearlyDiscountPercentage > 0)
-        {
-            var discountFactor = 1m - (yearlyDiscountPercentage / 100m);
-            return decimal.Round(net * discountFactor, 2);
-        }
-
-        return decimal.Round(net, 2);
+        return ComputePeriodAmount(yearlyDiscountPercentage) * periodCount;
     }
 
     /// <summary>
