@@ -1,0 +1,10 @@
+/* The arrow sits in the gap before the figure, so a moving price never widens its column. */
+.live-move {
+  position: absolute;
+  right: 100%;
+  top: 50%;
+  margin-right: 0.25em;
+  font-size: 0.6em;
+  line-height: 1;
+  transform: translateY(-50%);
+}

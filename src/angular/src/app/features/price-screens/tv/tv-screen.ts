@@ -1,6 +1,7 @@
 import { DATE_PIPE_DEFAULT_OPTIONS, DOCUMENT } from '@angular/common';
 import { Component, computed, DestroyRef, effect, inject, signal } from '@angular/core';
 import { injectT } from '@core/i18n';
+import { keepScreenAwake } from '../keep-awake';
 import { ScreenConnection } from './screen-connection';
 import { TvBoard } from './tv-board';
 import { TvPairing } from './tv-pairing';
@@ -56,7 +57,7 @@ export class TvScreen {
     // Dark until a board says otherwise: a pairing code reads best light-on-dark from across a room.
     effect(() => root.classList.toggle('dark', (this.board()?.theme ?? 'Dark') === 'Dark'));
 
-    const releaseWakeLock = this.keepAwake();
+    const releaseWakeLock = keepScreenAwake(this.document);
     const nightly = this.reloadNightly();
 
     inject(DestroyRef).onDestroy(() => {
@@ -71,31 +72,6 @@ export class TvScreen {
     this.idle.set(false);
     clearTimeout(this.idleTimer);
     this.idleTimer = setTimeout(() => this.idle.set(true), CURSOR_IDLE_MS);
-  }
-
-  /** Holds a screen wake lock while the page is shown; the returned function lets it go. */
-  private keepAwake(): () => void {
-    const wakeLock = this.document.defaultView?.navigator.wakeLock;
-    let sentinel: WakeLockSentinel | null = null;
-
-    const take = async (): Promise<void> => {
-      if (!wakeLock || this.document.visibilityState !== 'visible') return;
-      try {
-        sentinel = await wakeLock.request('screen');
-      } catch {
-        // Refused (battery saver, an older TV browser): the TV's own sleep setting decides instead.
-        sentinel = null;
-      }
-    };
-
-    void take();
-    const onVisibility = (): void => void take();
-    this.document.addEventListener('visibilitychange', onVisibility);
-
-    return () => {
-      this.document.removeEventListener('visibilitychange', onVisibility);
-      void sentinel?.release();
-    };
   }
 
   private reloadNightly(): ReturnType<typeof setTimeout> {

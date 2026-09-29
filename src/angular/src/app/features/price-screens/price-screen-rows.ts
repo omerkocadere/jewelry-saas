@@ -21,6 +21,14 @@ const GROUP_OF: Record<ValuableKind, ScreenGroup> = {
 
 const GROUP_ORDER: readonly ScreenGroup[] = ['gold', 'coins', 'silver', 'currency'];
 
+/** Each section's heading in the metal's own colour — the product's tender vocabulary, not a new one. */
+export const GROUP_ACCENT: Readonly<Record<ScreenGroup, string>> = {
+  gold: 'text-tender-gold',
+  coins: 'text-tender-gold',
+  silver: 'text-tender-silver',
+  currency: 'text-tender-cash',
+};
+
 /**
  * The rows under their sections, in the order the server sent them — the catalog's, which is a
  * board's. A section with nothing to show is left out rather than drawn as an empty heading.
@@ -121,4 +129,26 @@ export function rowLabel(
     case 'SilverBar':
       return t('priceScreen.row.silver');
   }
+}
+
+/**
+ * How a board writes a figure: two places for gold, silver and coins, up to four for a note — a kur is
+ * quoted finer than a gram, as the counter rounds it. An unquoted side is `null`, never a zero.
+ */
+export function boardFigures(
+  locale: string,
+): (row: Pick<PriceScreenRowDto, 'kind'>, value: number | null) => string | null {
+  const metal = new Intl.NumberFormat(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const note = new Intl.NumberFormat(locale, { minimumFractionDigits: 2, maximumFractionDigits: 4 });
+
+  return (row, value) => (value === null ? null : (row.kind === 'Cash' ? note : metal).format(value));
+}
+
+/** The quote currency's symbol for a board's column headings — "₺" — so no figure needs one of its own. */
+export function currencySymbol(locale: string, currency: string): string {
+  return (
+    new Intl.NumberFormat(locale, { style: 'currency', currency })
+      .formatToParts(0)
+      .find((part) => part.type === 'currency')?.value ?? ''
+  );
 }

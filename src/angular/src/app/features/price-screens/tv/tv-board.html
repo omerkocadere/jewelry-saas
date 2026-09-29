@@ -1,7 +1,7 @@
 @let current = board();
 
 <div class="tv-board" [style.--lines]="lines()">
-  <!-- The shop: its logo, or its name set large where it has none; the branch beside it; the time. -->
+  <!-- The shop: its logo, or its name set large where it has none; the branch beside it, if a TV's; the time. -->
   <header class="tv-header">
     <div class="tv-brand">
       @if (current.logoUrl; as logo) {
@@ -9,7 +9,9 @@
       } @else {
         <span class="tv-shop text-tender-gold">{{ current.tenantName }}</span>
       }
-      <span class="tv-store text-muted-color">{{ current.storeName }}</span>
+      @if (current.storeName; as store) {
+        <span class="tv-store text-muted-color">{{ store }}</span>
+      }
     </div>
 
     <div class="tv-clock">

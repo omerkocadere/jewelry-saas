@@ -4,6 +4,9 @@ import type { PriceScreenDto, PriceScreenRowDto } from '@core/api/models';
 import { injectT } from '@core/i18n';
 import { mediaQuerySignal } from '@core/utils/media-query.signal';
 import {
+  boardFigures,
+  currencySymbol,
+  GROUP_ACCENT,
   groupRows,
   isFeedSilent,
   rowLabel,
@@ -11,14 +14,6 @@ import {
   type RowMove,
   type ScreenGroup,
 } from '../price-screen-rows';
-
-/** Each section's heading in the metal's own colour — the product's tender vocabulary, not a new one. */
-const ACCENT: Record<ScreenGroup, string> = {
-  gold: 'text-tender-gold',
-  coins: 'text-tender-gold',
-  silver: 'text-tender-silver',
-  currency: 'text-tender-cash',
-};
 
 /**
  * The board a customer reads from the door: the shop, the time, and its buy and sell prices.
@@ -75,29 +70,14 @@ export class TvBoard {
   });
 
   /** The quote currency's symbol for the column headings — "₺" — so no figure needs one of its own. */
-  protected readonly currencySymbol = computed(
-    () =>
-      new Intl.NumberFormat(this.locale, {
-        style: 'currency',
-        currency: this.board().quoteCurrency,
-      })
-        .formatToParts(0)
-        .find((part) => part.type === 'currency')?.value ?? '',
+  protected readonly currencySymbol = computed(() =>
+    currencySymbol(this.locale, this.board().quoteCurrency),
   );
 
-  private readonly metal = computed(
-    () =>
-      new Intl.NumberFormat(this.locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
-  );
-
-  // A kur is quoted finer than a gram: four places at most, as the counter rounds it.
-  private readonly note = computed(
-    () =>
-      new Intl.NumberFormat(this.locale, { minimumFractionDigits: 2, maximumFractionDigits: 4 }),
-  );
+  private readonly figures = boardFigures(this.locale);
 
   protected accent(group: ScreenGroup): string {
-    return ACCENT[group];
+    return GROUP_ACCENT[group];
   }
 
   protected label(row: PriceScreenRowDto): string {
@@ -105,8 +85,7 @@ export class TvBoard {
   }
 
   protected price(row: PriceScreenRowDto, value: number | null): string | null {
-    if (value === null) return null;
-    return (row.kind === 'Cash' ? this.note() : this.metal()).format(value);
+    return this.figures(row, value);
   }
 
   protected readonly updatedAt = computed(() => {

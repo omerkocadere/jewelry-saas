@@ -1,0 +1,151 @@
+<div class="max-w-9xl mx-auto flex flex-col gap-4">
+  <app-page-header [title]="t('livePrices.title')" [subtitle]="t('livePrices.subtitle')" tagline>
+    @if (canFullscreen) {
+      <ng-template #actions>
+        <button
+          pButton
+          type="button"
+          severity="secondary"
+          text
+          data-action="fullscreen"
+          (click)="enterFullscreen()"
+        >
+          <i class="pi pi-window-maximize" aria-hidden="true"></i>
+          <span>{{ t('livePrices.fullscreen') }}</span>
+        </button>
+      </ng-template>
+    }
+  </app-page-header>
+
+  @if (unavailable()) {
+    <app-empty-state
+      framed
+      icon="pi pi-shop"
+      [title]="t('livePrices.unavailableTitle')"
+      [message]="t('livePrices.unavailable')"
+    />
+  } @else if (board()) {
+    <!-- How fresh the figures are, always: the one thing a price read off a screen needs beside it. -->
+    <p class="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
+      <span
+        class="inline-block size-2 shrink-0 rounded-full"
+        [class]="offline() ? 'bg-accent-error' : 'bg-accent-success'"
+        aria-hidden="true"
+      ></span>
+      <span class="font-medium">{{ status() }}</span>
+      @if (updatedAt(); as at) {
+        <span class="text-muted-color tabular-nums">{{
+          t('priceScreen.updatedAt', { time: (at | date: (offline() ? since() : 'HH:mm:ss')) })
+        }}</span>
+      }
+    </p>
+
+    @if (offline()) {
+      <!-- The line is cut or the feed is quiet: no figure the market may have left behind. -->
+      <app-empty-state
+        framed
+        icon="pi pi-wifi"
+        [title]="t('livePrices.offlineTitle')"
+        [message]="
+          updatedAt()
+            ? t('priceScreen.offlineDetail', { time: (updatedAt() | date: since()) })
+            : t('livePrices.offlineHint')
+        "
+      />
+    } @else {
+      <!-- Two columns once the content box — not the viewport — has room for two tables side by side. -->
+      <div class="@container">
+        <div class="grid items-start gap-4 @2xl:grid-cols-2">
+          @for (section of groups(); track section.group) {
+            <!-- One grid per section, each row on its subgrid, so the two figure columns line up. -->
+            <section
+              class="bg-content border-surface rounded-border grid grid-cols-[minmax(0,1fr)_auto_auto] gap-x-4 border"
+              [attr.aria-label]="t('priceScreen.group.' + section.group)"
+            >
+              <div
+                class="border-surface col-span-3 grid grid-cols-subgrid items-baseline border-b px-3 py-2 sm:px-4"
+              >
+                <h2 class="text-sm font-semibold" [class]="accent(section.group)">
+                  {{ t('priceScreen.group.' + section.group) }}
+                </h2>
+                <span class="text-muted-color text-right text-xs"
+                  >{{ t('priceScreen.buy') }} {{ currencySymbol() }}</span
+                >
+                <span class="text-muted-color text-right text-xs"
+                  >{{ t('priceScreen.sell') }} {{ currencySymbol() }}</span
+                >
+              </div>
+
+              <ul class="divide-surface col-span-3 grid grid-cols-subgrid divide-y">
+                @for (row of section.rows; track row.assetKey) {
+                  @let move = line.moves().get(row.assetKey);
+                  @let buy = price(row, row.buy);
+                  @let sell = price(row, row.sell);
+
+                  <li class="col-span-3 grid grid-cols-subgrid items-baseline px-3 py-2.5 sm:px-4">
+                    <span class="min-w-0 break-words">{{ label(row) }}</span>
+                    <!-- A moved figure is lit in its direction for a moment and fades back; the arrow
+                         sits in the gap before it, so a moving price never widens its column. -->
+                    <span
+                      class="relative text-right tabular-nums transition-colors duration-1000"
+                      [class.text-accent-success]="move?.buy === 1"
+                      [class.text-accent-error]="move?.buy === -1"
+                    >
+                      @if (move?.buy === 1) {
+                        <span class="live-move" aria-hidden="true">▲</span>
+                      } @else if (move?.buy === -1) {
+                        <span class="live-move" aria-hidden="true">▼</span>
+                      }
+                      @if (buy) {
+                        {{ buy }}
+                      } @else {
+                        <span class="text-muted-color text-sm">{{ t('priceScreen.ask') }}</span>
+                      }
+                    </span>
+                    <span
+                      class="relative text-right font-semibold tabular-nums transition-colors duration-1000"
+                      [class.text-accent-success]="move?.sell === 1"
+                      [class.text-accent-error]="move?.sell === -1"
+                    >
+                      @if (move?.sell === 1) {
+                        <span class="live-move" aria-hidden="true">▲</span>
+                      } @else if (move?.sell === -1) {
+                        <span class="live-move" aria-hidden="true">▼</span>
+                      }
+                      @if (sell) {
+                        {{ sell }}
+                      } @else {
+                        <span class="text-muted-color text-sm font-normal">{{
+                          t('priceScreen.ask')
+                        }}</span>
+                      }
+                    </span>
+                  </li>
+                }
+              </ul>
+            </section>
+          }
+        </div>
+      </div>
+    }
+  } @else {
+    <div class="flex flex-col gap-2">
+      @for (row of [1, 2, 3]; track row) {
+        <p-skeleton height="3rem" />
+      }
+    </div>
+  }
+</div>
+
+<!-- The full-screen stage: empty, and so no height at all, until it is the full-screen element — then the
+     very board a paired TV draws, in the app's own light or dark. -->
+<div #stage data-stage class="bg-page text-color">
+  @if (fullscreen() && board(); as current) {
+    <app-tv-board
+      [board]="current"
+      [stale]="line.stale()"
+      [moves]="line.moves()"
+      [clock]="line.clock()"
+    />
+  }
+</div>

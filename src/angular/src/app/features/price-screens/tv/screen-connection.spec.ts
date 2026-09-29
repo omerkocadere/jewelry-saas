@@ -4,7 +4,8 @@ import type { PriceScreenDto } from '@core/api/models';
 import { PriceScreensService } from '@core/api/price-screens/price-screens.service';
 import { of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { OPEN_SCREEN_STREAM, ScreenConnection } from './screen-connection';
+import { OPEN_BOARD_STREAM } from '../board-line';
+import { ScreenConnection } from './screen-connection';
 
 /** An EventSource the test drives: it records listeners and lets the test fire named events. */
 class FakeStream {
@@ -69,7 +70,7 @@ describe('ScreenConnection', () => {
         ScreenConnection,
         { provide: PriceScreensService, useValue: { getPriceScreen } },
         {
-          provide: OPEN_SCREEN_STREAM,
+          provide: OPEN_BOARD_STREAM,
           useValue: () => {
             const stream = new FakeStream();
             streams.push(stream);

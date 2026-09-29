@@ -231,13 +231,15 @@ public class PriceScreenStreamTests
                 next = NextAsync(events);
         }
 
-        Assert.True(sender.Asked > 0);
-        Assert.All(sender.Questions, question => Assert.IsType<GetLivePricesQuery>(question));
-        Assert.Equal(0, sender.TouchAttempts);
-
+        // Ended and drained before asserting: a failed assertion with a MoveNextAsync still pending would
+        // surface as the enumerator's NotSupportedException on disposal instead of the real failure.
         await stop.CancelAsync();
         while (await next)
             next = NextAsync(events);
+
+        Assert.NotEmpty(sender.Questions);
+        Assert.All(sender.Questions, question => Assert.IsType<GetLivePricesQuery>(question));
+        Assert.Equal(0, sender.TouchAttempts);
     }
 
     /// <summary>

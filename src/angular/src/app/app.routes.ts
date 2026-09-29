@@ -161,6 +161,14 @@ export const routes: Routes = [
         loadChildren: () => import('./features/pos/pos.routes').then((m) => m.salesRoutes),
       },
       {
+        // No guard: every tenant role reads the prices the shop's own TVs show the street. The
+        // endpoint's policy is the boundary; a platform account with no shop gets its 403 on the page.
+        path: 'live-prices',
+        loadComponent: () =>
+          import('./features/price-screens/live/live-prices').then((m) => m.LivePrices),
+        title: 'livePrices',
+      },
+      {
         path: 'transfers',
         canMatch: [canManageStoreGuard],
         loadComponent: () =>
