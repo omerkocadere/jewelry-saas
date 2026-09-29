@@ -265,7 +265,8 @@ async function deleteRows() {
 async function removeOwnScreen() {
   if (screenId === null) return true;
   try {
-    if (!(await removeScreen(base, credentials, screenId))) return false;
+    // A backend that takes the request and never answers must not hold the cleanup open either.
+    if (!(await within(CLEANUP_WAIT_MS, removeScreen(base, credentials, screenId), 'screen removal'))) return false;
     screenId = null;
     return true;
   } catch (error) {

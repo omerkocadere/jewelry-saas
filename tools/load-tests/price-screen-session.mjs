@@ -29,15 +29,31 @@ export function jar() {
   };
 }
 
+/**
+ * How long one JSON call may take, body included. A backend that accepts and never answers otherwise
+ * holds a tool open for good. The SSE streams are opened with their own fetch and have no such limit —
+ * they are meant to stay open.
+ */
+const CALL_TIMEOUT_MS = 20_000;
+
 /** One JSON call under a cookie jar. */
 export async function call(base, cookies, method, path, body) {
-  const response = await fetch(base + path, {
-    method,
-    headers: { 'content-type': 'application/json', cookie: cookies.header() },
-    body: body === undefined ? undefined : JSON.stringify(body),
-  });
-  cookies.take(response);
-  const text = await response.text();
+  let response;
+  let text;
+  try {
+    response = await fetch(base + path, {
+      method,
+      headers: { 'content-type': 'application/json', cookie: cookies.header() },
+      body: body === undefined ? undefined : JSON.stringify(body),
+      signal: AbortSignal.timeout(CALL_TIMEOUT_MS),
+    });
+    cookies.take(response);
+    text = await response.text();
+  } catch (error) {
+    if (error.name === 'TimeoutError')
+      throw new Error(`${method} ${path} got no answer within ${CALL_TIMEOUT_MS / 1000} s`, { cause: error });
+    throw error;
+  }
   let parsed = null;
   try {
     parsed = text ? JSON.parse(text) : null;
