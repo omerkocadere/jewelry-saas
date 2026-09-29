@@ -1,6 +1,6 @@
 # Fiyat ekranı — Faz 1 düzeltmeleri: kur gözcüsü, önbellek sürümleri, eşleştirme güvenliği
 
-**Tarih:** 2026-09-29 · **Durum:** taslak, kullanıcı onayı bekliyor (15 madde sohbette tek tek onaylandı) ·
+**Tarih:** 2026-09-29 · **Durum:** onaylandı (deploy betiği çıkarıldı, 2026-09-29) ·
 **Dal:** `feat/tv-price-display` · **Kaynak:** #242 ve 2026-09-29 sohbeti
 
 ## Sorun
@@ -17,7 +17,6 @@
   ekranı müşteriye kuyumcunun aboneliğini söylüyor. TL dışında fiyat gösteren ekranda döviz alış = satış.
 - Değerleme ayarlarında 10 TL sınırı tek hanelik yazım hatasını (0,50 → 5) geçiriyor; girilen farkın
   sonucu olan fiyat görünmüyor.
-- Deploy dosya silerek yapılıyor; resmi, güvenli bir yol yok.
 - Dokümanlar bu kararları ve prod ölçümlerini içermiyor.
 
 ## Prod'dan doğrulanan gerçekler
@@ -131,18 +130,7 @@ gibi. İkinci bir sunucu sürüm ilerlemesini görmez; bu, dokümanlara tuzak ol
   Kur yoksa "Kur yok".
 - 10 TL sınırı kaba koruma olarak kalır. Doğrulayıcıdaki eskimiş "dolar kırk civarı" notu güncellenir.
 
-### 9. Deploy betiği — `tools/deploy/Deploy-KuyumSmart.ps1`
-
-- Parametreler: `-Source` (publish klasörü), `-Site` (IIS site klasörü).
-- Adımlar:
-  1. `app_offline.htm` konur.
-  2. `KuyumSmart.Api.dll` yazılabilir olana kadar beklenir (en çok 60 sn).
-  3. Kaynak site klasörüne kopyalanır. **Hiçbir dosya silinmez**: `.env`, `logs` ve sunucuya özel dosyalar yerinde kalır.
-  4. `app_offline.htm` kaldırılır.
-  5. `/readyz` 200 dönene kadar beklenir ve sonuç yazılır.
-- Kullanım adımları betiğin başında; CLAUDE.md "Prod" paragrafına betiği gösteren tek cümle.
-
-### 10. Temizlikler
+### 9. Temizlikler
 
 - `valuation-settings.ts`: yanlış yere düşmüş has fiyatı yorumu `gramPriceRules`'un üstüne taşınır.
 - `price-screen-list.html`: `<app-empty-state>` `<ul>`'nin dışına alınır.
@@ -150,7 +138,7 @@ gibi. İkinci bir sunucu sürüm ilerlemesini görmez; bu, dokümanlara tuzak ol
 - Akış uç noktasından `.Produces<PriceScreenDto>` kaldırılır; Orval yeniden üretilir.
 - `RateLimitPolicies`'deki yeni ve değişen sabitlere açıklama yazılır.
 
-### 11. Dokümanlar
+### 10. Dokümanlar
 
 | Doküman | Değişiklik |
 | --- | --- |
@@ -159,7 +147,6 @@ gibi. İkinci bir sunucu sürüm ilerlemesini görmez; bu, dokümanlara tuzak ol
 | `docs/platform/CACHE-SYSTEM.md` | Sürüm anahtarı kuralı ve neden; üç önbellek |
 | `…/ExchangeRates/EXCHANGE-RATE-SERVICE.md` | "Hafta sonu 15 dk" yerine yeni ölçüm; kopya anahtarı ve gözcü |
 | `docs/exchange-rates/EXCHANGE-RATE-CONTRACT.md` | "Fiyat değişince her zaman yeni satır" kuralı |
-| `.claude/CLAUDE.md` | Deploy betiğine tek cümle |
 
 ## Kapsam dışı (bilerek)
 
@@ -170,6 +157,7 @@ gibi. İkinci bir sunucu sürüm ilerlemesini görmez; bu, dokümanlara tuzak ol
 - **Askıdaki mağazanın TV'si** açık kalıyor, 38. günde (Pasif) duruyor.
 - **Eski sekmeden kaydedilen ayarda 400:** asıl çözüm "yeni sürüm var, yenileyin" uyarısı, ayrı issue.
 - **Çok sunucu:** sürümler süreç içi.
+- **Deploy betiği:** kullanıcının kararıyla bu işin dışında (2026-09-29); iş yalnız fiyat ekranı.
 
 ## Doğrulama
 
