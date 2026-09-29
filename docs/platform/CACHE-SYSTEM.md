@@ -162,8 +162,8 @@ call, with no documented guarantee for a factory already mid-flight when the cal
 invalidates by tag can race a read that started just before it: the read's factory can finish *after*
 the delete and write the pre-save value back in under the same key — for a margin table, that is the
 drawer selling against an hour-old spread. A version sidesteps the race rather than closing it: the save
-bumps the counter first, so a read that began before the bump can only ever write the old key, and a
-read after the bump asks for a key the old value was never written under.
+bumps the counter only after its own write commits, so a read that began before the bump can only ever
+write the old key, and a read after the bump asks for a key no stale value was ever written under.
 
 **Only where a stale read is a wrong price.** A report or a dropdown that is merely slow to refresh has
 no such requirement and keeps `ICacheInvalidating` + `RemoveByTagAsync`; nothing is gained by versioning
