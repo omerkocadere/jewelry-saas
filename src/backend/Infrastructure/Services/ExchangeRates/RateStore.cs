@@ -22,7 +22,7 @@ public sealed record RateSnapshot(long Stamp, Dictionary<string, StoredRate> Rat
 /// </summary>
 /// <remarks>
 /// <para><b>One seek per instrument, not one scan per window.</b> The rows are written by a job
-/// outside this codebase at roughly one batch every three seconds, so the table gains tens of
+/// outside this codebase roughly every 4 s on weekdays, so the table gains tens of
 /// thousands of rows a day and never shrinks. Ranking the whole freshness window and then discarding
 /// all but the newest few read about thirty rows for every one it kept, and — worse — tied the cost of
 /// the read to <see cref="ExchangeRateOptions.MaxRateAgeMinutes"/>, so widening the window to let a

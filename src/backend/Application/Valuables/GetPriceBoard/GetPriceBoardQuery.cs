@@ -22,8 +22,9 @@ public sealed record BoardPriceDto(ValuableRefDto Valuable, decimal? UnitPrice);
 ///
 /// <para><b>The same door as the single quote.</b> Each row goes through
 /// <see cref="IValuationService.ValueAsync"/>, which the completing handler also calls, so a tile and
-/// the fiş cannot price a valuable two ways. The shop's rows are read once per request by the scoped
-/// rate sheet and the feed answers from its own cache, so the loop costs no more than one quote.</para>
+/// the fiş cannot price a valuable two ways. The shop's rows come from <c>TenantRateSheet</c>, cached
+/// until the shop next saves its margins, and the feed answers from its own cache, so the loop costs no
+/// more than one quote.</para>
 ///
 /// <para>Not cacheable, for <c>ValueValuableQuery</c>'s reason: it is a live quote.</para>
 /// </remarks>

@@ -2,10 +2,10 @@ namespace KuyumSmart.Application.PriceScreens.Common;
 
 /// <summary>A screen's own settings and the shop around it, read once and cached until one changes.</summary>
 /// <remarks>
-/// <para><b>Cached by tag, not by clock.</b> Every open screen asks every three seconds, and none of
-/// what this reads changes that often. The entry lives ten minutes and goes the moment the screen, the
-/// shop's settings or its stores change — the commands that change them invalidate these tags — so an
-/// admin's edit reaches the TV on its next tick.</para>
+/// <para><b>Cached by tag, not by clock.</b> Every open screen re-asks on every rate change (or at
+/// worst every 5 s), and none of what this reads changes that often. The entry lives ten minutes and
+/// goes the moment the screen, the shop's settings or its stores change — the commands that change them
+/// invalidate these tags — so an admin's edit reaches the TV on its next tick.</para>
 ///
 /// <para><b>This shop's screen, or nothing.</b> The tenant filter narrows the screen to the requesting
 /// shop, so a screen id read out of another shop's cookie finds no row. A missing screen is cached as

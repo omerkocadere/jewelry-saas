@@ -75,14 +75,30 @@ up individually as tabs disconnect.
 
 ---
 
-## The Price-Screen Stream — No Bus
+## The Price-Screen Stream — a watcher, not a bus
 
-`/api/PriceScreens/screen/stream` is its own loop per TV (`Api/Common/PriceScreenStream.cs`): every 3 s
-it re-reads the board in a fresh DI scope and sends it only when it changed, pinging every 30 s. It holds
-nothing in process memory, so any number of servers serve it without sticky sessions or Redis. Its cost
-is one board read per shop per tick — every TV of a shop shares `PriceScreenQuotes`' 3-second entry
+`/api/PriceScreens/screen/stream` is its own loop per TV (`Api/Common/PriceScreenStream.cs`): it waits on
+`IRateFeed.ChangedAsync`, re-reads the board in a fresh DI scope the moment that fires (or after a 5 s
+fallback if it never does), and sends only when the board changed, pinging every 30 s. `RateFeedWatcher`
+(`Infrastructure/Services/ExchangeRates/RateFeedWatcher.cs`) is what fires the signal: a `BackgroundService`
+that polls `MAX(Id)` on `ExchangeRates` every second and advances the process-local `RateFeed.Version`
+whenever it grows. Its cost is one board read per shop per tick — every TV of a shop shares one
+`PriceScreenQuotes` entry, keyed on that rate version and the shop's margin version
 ([CACHE-SYSTEM.md](CACHE-SYSTEM.md)). Re-measure with `tools/load-tests/price-screen-streams.mjs` before
-changing the tick or that cache.
+changing the watcher's interval, the fallback, or that cache.
+
+**The single-server trap.** `RateFeed` and `TenantRatesVersion` are both singletons, but not the same
+kind of state. `RateFeed.Version` is a mirror of a shared table — a second server's own watcher polls the
+same `ExchangeRates` row and converges to the same version within about a second, so nothing crashes and
+nothing goes stale there; a stream still gets its 5 s fallback regardless. `TenantRatesVersion` has no
+table behind it — it only moves when `SaveValuationSettingsCommand` calls `Advance` in that process, so a
+save handled by server A never reaches server B's counter. Server B keeps caching a shop's margins under
+its old, unmoved key, and a TV or a counter request landed on B can read the pre-save margin for up to
+that cache's own lifetime after the save — nominally `TenantRateSheet.Lifetime` (1 h), actually capped at
+10 min by `HybridCacheService`'s L1 ceiling today. The same key drives `PriceScreenQuotes`, so a board on
+B inherits it. Sticky sessions per shop close the gap; a shared version store removes it. Pairing codes
+are the same story as `TenantRatesVersion`: server-local, with no shared source
+([PRICE-SCREENS.md](../price-screens/PRICE-SCREENS.md) § Traps).
 
 ---
 

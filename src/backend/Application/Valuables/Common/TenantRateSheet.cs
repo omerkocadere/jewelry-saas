@@ -40,7 +40,12 @@ internal sealed class TenantRateSheet(
     TenantRatesVersion versions
 )
 {
-    /// <summary>How long a shop's margins stay cached with nothing saved — a backstop, not the rule.</summary>
+    /// <summary>
+    /// How long a shop's margins stay cached with nothing saved — a backstop, not the rule.
+    /// <c>HybridCacheService</c> caps the in-process (L1) copy at 10 minutes regardless of what is asked
+    /// for here, so with only L1 registered — today's deployment — 10 minutes is the TTL that actually
+    /// governs; the full hour takes effect once an L2 exists.
+    /// </summary>
     internal static readonly TimeSpan Lifetime = TimeSpan.FromHours(1);
 
     private TenantRateRows? _rows;
@@ -92,8 +97,8 @@ internal sealed class TenantRateSheet(
     /// </summary>
     /// <remarks>
     /// The day is in the key because today's has fiyatı is today's only: past midnight in the shop the key
-    /// is new and yesterday's row is not read. Rows travel as lists — a tuple cannot be a JSON key — and the
-    /// dictionaries are built here, once per request.
+    /// is new and yesterday's row is not read. Rows travel as lists — a tuple cannot be a JSON key — and each
+    /// public method above builds and memoizes its own dictionary from them, once per request.
     /// </remarks>
     private async Task<TenantRateRows> RowsAsync(CancellationToken cancellationToken)
     {

@@ -171,6 +171,10 @@ değil: üye adları koda ait, sayılar bu sözleşmeye.
 **Fiyat değişmediyse yeni satır atılmayabilir**; mevcut en yeni satırın tarihleri tazelenir. Şart
 değil, ama mevcut tempoda ayda ~155 bin satır birikiyor.
 
+**Fiyat değiştiğinde her zaman yeni satır yazılır; mevcut satırın fiyatı yerinde güncellenmez.**
+Uygulamanın gözcüsü (`RateFeedWatcher`) yeni `Id`'yi fiyat değişikliği sayar; yerinde güncellenen bir
+fiyat TV'ye ancak 5 sn'lik yedekle, ~10 sn'de ulaşır.
+
 ## Adlandırma — migration'a bağlandı
 
 > **Artık elle çalıştırılacak bir şey yok.** `20260825094500_NormalizeRenamedCurrencyCodes`

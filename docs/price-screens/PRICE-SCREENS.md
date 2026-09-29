@@ -12,13 +12,18 @@ TV browser  /tv (features/price-screens/tv)          phone  /admin/price-screens
    │  GET screen · GET screen/stream (SSE)
    ▼
 GetPriceScreenQuery ── PriceScreenSheet   (the screen's config: 10 min, tagged)
-                    └─ PriceScreenQuotes  (the shop's prices: 3 s, shared by all its TVs)
+                    └─ PriceScreenQuotes  (the shop's prices: keyed on the rate copy's stamp + the
+                                            shop's margin version, shared by all its TVs)
                     └─ PriceScreenBoard.Compose (pure: which rows, in board order)
-PriceScreenStream   ── re-asks every 3 s in a fresh scope, sends on change, pings every 30 s
+PriceScreenStream   ── wakes on a signal or a 5 s fallback, sends on change, pings every 30 s
+        ▲
+        │ IRateFeed.ChangedAsync
+RateFeedWatcher     ── polls MAX(Id) on ExchangeRates every 1 s, advances RateFeed.Version on a new row
 ```
 
 Backend under `Application/PriceScreens/`, the TV's endpoints and the admin's in one group
-(`Api/Endpoints/PriceScreens.cs`), the loop in `Api/Common/PriceScreenStream.cs`. Scaling and shutdown:
+(`Api/Endpoints/PriceScreens.cs`), the loop in `Api/Common/PriceScreenStream.cs`, the watcher in
+`Infrastructure/Services/ExchangeRates/RateFeedWatcher.cs`. Scaling and shutdown:
 [SSE-SCALING.md](../platform/SSE-SCALING.md). Caching: [CACHE-SYSTEM.md](../platform/CACHE-SYSTEM.md).
 
 ## Rules
@@ -31,10 +36,10 @@ Nothing under `PriceScreens/` does price arithmetic.
 sell per row are what the shop shows the street anyway.
 
 **A TV is not a user.** It authenticates with a cookie of its own scheme (`PriceScreenAuthentication`:
-`.KuyumSmart.Screen`, path `/api/PriceScreens/screen`, 400-day sliding) carrying `tenant_id`,
-`store_id` and `screen_id`. `PriceScreenPolicy` names only that scheme, so a screen cookie opens no staff
-endpoint and a staff cookie opens no screen endpoint. `ICurrentUser` reads `tenant_id` from it like any
-other principal, so the tenant filter applies as usual.
+`.KuyumSmart.Screen`, path `/api/PriceScreens/screen`, 400-day sliding) carrying `tenant_id` and
+`screen_id` — no `store_id`; no TV code reads one or filters by one. `PriceScreenPolicy` names only that
+scheme, so a screen cookie opens no staff endpoint and a staff cookie opens no screen endpoint.
+`ICurrentUser` reads `tenant_id` from it like any other principal, so the tenant filter applies as usual.
 
 **Its answers decide the TV's state.** 401 or 404 → pairing code (a removed screen's 404 also signs its
 cookie out); 403 `PriceScreen.Subscription.Inactive` → paused notice while the shop is `PaymentOnly` and
@@ -49,27 +54,72 @@ since when. A ping vouches for the board on screen, so the stream sends one only
 answered: a stream whose ticks keep failing falls silent and the TV's rule takes over. A TV whose open
 stream goes silent starts over rather than wait for the dead connection to report itself.
 
-**Currencies are off until the owner accepts the legal notice.** Turning them on requires
-`AcceptLegalNotice` and stamps who and when (`TenantSettings.PriceScreenCurrencyConsentAt/By`), and is
-refused in an impersonated session — the record would name the owner; turning them off asks nothing. `PriceScreenBoard.Compose` drops every `Cash` row while they are off, and always
-drops the quote currency's own row. The kur is the shop's side of the market plus its own margin — see
+**Currencies show only on a lira board, and only once the owner accepts the legal notice.** Turning them
+on requires `AcceptLegalNotice` and stamps who and when (`TenantSettings.PriceScreenCurrencyConsentAt/By`),
+and is refused in an impersonated session — the record would name the owner; turning them off asks
+nothing. `PriceScreenBoard.Compose` drops every `Cash` row unless both hold — the shop's spread on a
+foreign note is priced only against lira (see below), so a USD or EUR board's note row would be one
+conversion rate on both sides — and always drops the quote currency's own row. The kur is the shop's side
+of the market plus its own margin — see
 [VALUABLES-AND-VALUATION.md](../pos/VALUABLES-AND-VALUATION.md) § Tenant Rates.
 
-**Online is the server's call.** An open stream stamps `LastSeenAt` on connect and every
-`PriceScreenPresence.TouchEvery`; the admin list's `IsOnline` reads it against `OnlineWithin`, on the
-server's clock. Change one interval and the other follows.
+**Caches key on versions, never delete.** Three keys carry a version instead of being invalidated: the
+rate copy (`exchange-rate-snapshot:{RateFeed.Version}`), a shop's margins
+(`tenant-rates:{shop day}:{margin version}`), and a shop's board
+(`price-screen-quotes:{currency}:{rate stamp}:{margin version}`). `HybridCache`'s delete is logical — it
+marks entries expired as of the call, with no documented rule for a load already in flight — so a load
+that started before a save could still finish after it and write the stale value back under a live key.
+Versioning removes the race structurally: an old load can only ever write an old key, and a new read
+always asks for the current one. Detail: [CACHE-SYSTEM.md](../platform/CACHE-SYSTEM.md) § Versioned keys.
+
+**A stream wakes on a signal, or a 5 s fallback.** `RateFeedWatcher` polls `MAX(Id)` on `ExchangeRates`
+every second and advances `RateFeed.Version` only when it grows; every open `PriceScreenStream` waits on
+`IRateFeed.ChangedAsync` and re-asks the moment it fires. The 5 s fallback catches everything a new row
+doesn't announce: the watcher stopped, a screen or currency setting changed, midnight, a rate ageing out
+of `MaxRateAgeMinutes`.
+
+**Every clock on the TV is Turkey time, not the device's.** The board's own clock, "son güncelleme", the
+since-text and its "is this today" check, and the nightly 04:00 reload all render at +03:00
+(`turkey-time.ts`) — Turkey has no DST, and a TV's own clock is routinely wrong. The backend computes the
+shop's day (`GetShopToday`) the same way, in `Europe/Istanbul`.
+
+**A price move shows as an arrow, not only a color.** `▲`/`▼` follows a row whose price changed since the
+last board; column width holds steady in both orientations so the arrow never shifts other figures.
+
+**Online is the server's call.** An open stream stamps `LastSeenAt` on connect and once a minute after
+(`PriceScreenPresence.TouchEvery`); the admin list's `IsOnline` reads it against two minutes
+(`OnlineWithin`), on the server's clock. Change one interval and the other follows.
 
 ## Traps
 
 **Pairing codes live in one process's memory** (`PriceScreenPairings`, a singleton). A code opened on
 one server can be claimed only on that server, and a restart forgets every pending code — harmless on
 one server, where the TV simply shows a new one. On more than one instance the pairing endpoints need
-sticky sessions or a shared store; the stream itself does not.
+sticky sessions or a shared store; the stream itself does not. A shop's margin version
+(`TenantRatesVersion`) is the same kind of state and the same risk, one save deep — see
+[SSE-SCALING.md](../platform/SSE-SCALING.md) § The single-server trap. `RateFeed.Version` looks the same
+but is not: it mirrors a shared table, so a second server's own watcher converges to it within about a
+second on its own.
+
+**Pairing has two budgets, not one.** Opening a code (`POST screen/pairing`) is limited to
+`RateLimitPolicies.PriceScreenCode` — 10/min per client network. Claiming one
+(`POST /api/PriceScreens`) is limited to `RateLimitPolicies.PriceScreenClaim` — 10/min per user, so one
+account guessing another shop's waiting code cannot brute-force it. Polling for a claim's answer
+(`POST screen/pairing/complete`) carries no policy of its own; the code's own secret is the guard, and it
+answers under the global limit alone.
 
 **A code is claimable only while its TV is asking about it** (`PriceScreenPairings.Watched`, 10 s against
-a 4-second poll), and a claimed code stays collectable a minute past its expiry (`Collect`). The TV never
+a 4-second poll). `Collect` (1 min) covers two things: a claimed code stays collectable past its expiry,
+and once collected, the same TV secret gets `Paired` again for another minute — a "paired" answer lost on
+the way back still reaches the TV, and nobody else can claim the code in that window. The TV never
 retires a code on its own clock; the server's 404 does. Otherwise a claim could land on a code no TV is
 showing any more and pair a screen nobody collects.
+
+**An unpaired TV falls quiet after 30 minutes** (three codes at the 10-minute lifetime) and stops opening
+codes or asking about them until a key, a touch or a click starts it over — a screen pulled off a wall or
+abandoned mid-setup must not poll the server forever. A TV the admin removes goes back to pairing the
+same way an expired cookie does (`screen-closed` → 401/404 on its next read), so it is bound by the same
+30-minute rule rather than polling forever with nobody watching.
 
 **A TV's browser may also hold a staff session** — a mini-PC behind the TV, a laptop that doubles as
 the counter. Everything before authorization sees that session, not the TV. So under
@@ -85,3 +135,10 @@ puts it back on leaving, without touching the preference `ThemeManager` stores.
 - **No ons (XAU) and no currency beyond USD and EUR** — the board shows what the shop trades.
 - **No burn-in protection** — the owner judged it unnecessary for today's TVs.
 - **Phases 2 and 3 of #242** — a live showcase from stock, a QR to the shop's page, a daily story image.
+- **A database-to-application notification** (`SqlDependency`, `sp_invoke_external_rest_endpoint`, an HTTP
+  step on the writing job) — `RateFeedWatcher`'s 1 s poll already reaches a new row within a second, the
+  feed itself writes every ~4 s on weekdays, and the clock-driven work (midnight, subscription checks)
+  still needs a loop regardless of how a rate change is heard.
+- **A "Delayed" badge keyed on `RateDate` instead of `QueryDate`** — the gap it would flag never opens
+  inside shop hours (see EXCHANGE-RATE-SERVICE.md § Why 20 and not 15); the one freshness rule that
+  matters in practice is `MaxRateAgeMinutes` against `QueryDate`.

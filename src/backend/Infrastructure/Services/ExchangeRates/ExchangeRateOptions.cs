@@ -70,8 +70,9 @@ public class ExchangeRateOptions
     /// <summary>
     /// How long the in-process (L1) HybridCache entry for the rate snapshot lives.
     /// All HTTP requests that arrive within this window share one DB query.
-    /// The feed writes roughly every 3 s, so a 5-second TTL means at most one missed update
-    /// per cache window — acceptable for a monitoring dashboard.
+    /// The snapshot's key already carries <see cref="RateFeed"/>'s version, so a new row reaches the
+    /// next load within about a second regardless of this value — this TTL is the fallback for when
+    /// <see cref="RateFeedWatcher"/> is not running.
     /// Default: 5 seconds
     /// </summary>
     [Range(1, 300, ErrorMessage = "SnapshotCacheTtlSeconds must be between 1 and 300.")]

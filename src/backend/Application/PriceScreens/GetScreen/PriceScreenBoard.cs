@@ -7,8 +7,9 @@ namespace KuyumSmart.Application.PriceScreens.GetScreen;
 internal static class PriceScreenBoard
 {
     /// <summary>
-    /// The screen's chosen valuables, in the catalog's order — foreign notes only once the shop has
-    /// accepted the currency notice, and never the shop's own currency against itself.
+    /// The screen's chosen valuables, in the catalog's order — foreign notes only on a lira board and
+    /// only once the shop has accepted the currency notice, and never the shop's own currency against
+    /// itself.
     /// </summary>
     /// <remarks>
     /// Pure: the prices were made by the counter's engine and cached per shop, the settings were read

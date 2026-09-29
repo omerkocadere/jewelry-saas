@@ -137,15 +137,50 @@ tenant-mutating command must add the tag** or changes stay invisible in autocomp
 **Manual — price screens.** A TV is not a user and its stream ticks in a scope of its own, so its two
 reads key themselves (`CacheTags.ForTenant`). `PriceScreenSheet` holds one screen's config for 10 min,
 tagged `PriceScreens`, `TenantSettings` and `Stores`, so an owner's edit, the currency switch or a store
-rename reaches the TV at once. `PriceScreenQuotes` holds a shop's quotes per quote currency for **3 s**,
-tagged `All` only: every TV of a shop shares one valuation pass per tick, and 3 s is the bound on a rate
-or milyem change, so nothing invalidates it.
+rename reaches the TV at once. `PriceScreenQuotes` holds a shop's quotes for 1 minute — cleanup only —
+under a versioned key, not a tag: see § Versioned keys.
 
 **Manual — `SubscriptionStatus`.** `CachedSubscriptionStatusService` (Infrastructure), called directly by
 `ModuleGateBehaviour` and `SubscriptionStatusMiddleware` — never via `mediator.Send`, so it can't be an
 `ICacheableQuery`. Key `subscription:status:{tenantId}`, TTL **bound to the next UTC midnight** (≤24 h)
 because status transitions happen at date boundaries with no event. Invalidated via
 `InvalidateCacheAsync(tenantId)`; a plan edit fans out to every tenant on that plan.
+
+## Versioned keys
+
+Three caches never invalidate by tag — they key on a version instead, and a save or a new row makes a
+new key rather than clearing the old one:
+
+| Cache | Key | Version moves on | TTL |
+| --- | --- | --- | --- |
+| Rate copy (`ExchangeRateService`) | `exchange-rate-snapshot:{RateFeed.Version}` | `RateFeedWatcher` sees a larger `MAX(Id)` on `ExchangeRates` (polled every 1 s) | 5 s — fallback for when the watcher isn't running |
+| A shop's margins (`TenantRateSheet`) | `t:{tenant}:tenant-rates:{shop day}:{margin version}` | `SaveValuationSettingsCommand` calls `TenantRatesVersion.Advance` after `SaveChangesAsync` | 1 h nominal, 10 min actual (L1 cap) — backstop for a version nobody bumps |
+| A shop's price-screen board (`PriceScreenQuotes`) | `t:{tenant}:price-screen-quotes:{currency}:{rate stamp}:{margin version}` | Either of the above | 1 min — cleanup only |
+
+**Why not `RemoveByTagAsync`.** HybridCache's delete is logical — an entry is marked expired as of the
+call, with no documented guarantee for a factory already mid-flight when the call lands. A save that
+invalidates by tag can race a read that started just before it: the read's factory can finish *after*
+the delete and write the pre-save value back in under the same key — for a margin table, that is the
+drawer selling against an hour-old spread. A version sidesteps the race rather than closing it: the save
+bumps the counter first, so a read that began before the bump can only ever write the old key, and a
+read after the bump asks for a key the old value was never written under.
+
+**Only where a stale read is a wrong price.** A report or a dropdown that is merely slow to refresh has
+no such requirement and keeps `ICacheInvalidating` + `RemoveByTagAsync`; nothing is gained by versioning
+it, and a version needs a place to live (see the trap below).
+
+**A restarted process is safe only because nothing but L1 is registered today.** `RateFeed.Version`
+re-derives itself from `MAX(Id)` on every poll, so a restart is invisible to it — the next poll just
+catches back up. `TenantRatesVersion` and the rate copy's own load-stamp (`RateSnapshot.Stamp` — what
+`PriceScreenQuotes`' key calls the rate stamp) do not: both are process-local counters with nothing in
+the database to re-derive them from, so a restart takes them back to 0. With only L1 registered that is
+harmless — a fresh process's cache is empty, so a key ending in `…:0` is simply never found. If Redis is
+ever added as L2 (`CachingServiceExtensions` — enabling it needs no application-layer code change), that
+stops being true: L2 outlives the process, so a freshly restarted instance's counter reaching `0` again
+can land on an entry another instance wrote under that same number before *its* last restart — a
+pre-save margin, served as current for up to that cache's own lifetime. Enabling L2 needs a version that
+survives a restart: a per-process epoch folded into these keys, or a version store shared across
+processes.
 
 ## Adding one
 
