@@ -13,6 +13,10 @@ namespace KuyumSmart.Infrastructure.Services.ExchangeRates;
 /// </param>
 public sealed record StoredRate(ExchangeRate Latest, decimal? Baseline);
 
+/// <summary>One load of the rate table, and the stamp that tells it from every other load.</summary>
+/// <param name="Stamp">Rises with every load in this process — what a price board keys itself on.</param>
+public sealed record RateSnapshot(long Stamp, Dictionary<string, StoredRate> Rates);
+
 /// <summary>
 /// The only code that reads the <c>ExchangeRates</c> table.
 /// </summary>

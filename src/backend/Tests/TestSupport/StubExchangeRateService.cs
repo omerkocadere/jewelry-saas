@@ -41,6 +41,11 @@ internal class StubExchangeRateService(
     /// </remarks>
     public static readonly DateTimeOffset QuotedAt = new(2026, 9, 16, 11, 32, 0, TimeSpan.Zero);
 
+    /// <summary>The copy a test prices from; move it to make a price board recompute.</summary>
+    public long Stamp { get; set; } = 1;
+
+    public Task<long> GetSnapshotStampAsync(CancellationToken cancellationToken = default) => Task.FromResult(Stamp);
+
     public virtual Task<MetalRate?> GetMetalGramRateAsync(
         SettlementUnit metalUnit,
         DisplayCurrency currency,
