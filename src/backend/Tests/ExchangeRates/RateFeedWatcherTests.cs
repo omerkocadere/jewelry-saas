@@ -70,6 +70,42 @@ public class RateFeedWatcherTests(SqlServerFixture fixture)
         var stopped = watcher.StopAsync(CancellationToken.None);
 
         await stopped.WaitAsync(TimeSpan.FromSeconds(2));
+        Assert.True(stopped.IsCompletedSuccessfully);
+    }
+
+    /// <summary>
+    /// A read can throw an <see cref="OperationCanceledException"/> that has nothing to do with shutdown —
+    /// a command timeout, a scope torn down early. Only the watcher's own <c>stoppingToken</c> being
+    /// cancelled means "shutting down"; any other OCE is a failed read like any other, tried again next
+    /// second, and must never fault the loop — this is the one BackgroundService that must never take the
+    /// host down with it.
+    /// </summary>
+    [RequiresDockerFact]
+    public async Task AnUnrelatedCancellation_KeepsTheWatcherRunning()
+    {
+        var db = fixture.CreateContext();
+        await db.ExchangeRates.ExecuteDeleteAsync();
+        var newest = await AddRowAsync(db);
+
+        var threw = false;
+        var (watcher, feed, time) = Build(() =>
+        {
+            if (threw)
+                return fixture.CreateContext();
+
+            threw = true;
+            throw new OperationCanceledException();
+        });
+
+        await watcher.StartAsync(CancellationToken.None);
+        // The do-while loop reads once immediately on start — that first read is the one that throws.
+        await Task.Delay(50);
+
+        Assert.False(watcher.ExecuteTask!.IsCompleted);
+
+        time.Advance(RateFeedWatcher.Every);
+        await WaitUntilAsync(() => feed.Version == newest);
+        await watcher.StopAsync(CancellationToken.None);
     }
 
     private static (RateFeedWatcher Watcher, RateFeed Feed, FakeTimeProvider Time) Build(

@@ -43,7 +43,7 @@ internal sealed partial class RateFeedWatcher(
 
                     failing = false;
                 }
-                catch (Exception ex) when (ex is not OperationCanceledException)
+                catch (Exception ex) when (!stoppingToken.IsCancellationRequested)
                 {
                     if (failing)
                         LogReadFailedAgain(logger, ex);
