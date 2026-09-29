@@ -1,9 +1,9 @@
 using KuyumSmart.Application.Common;
+using KuyumSmart.Application.Common.DTOs;
 using KuyumSmart.Application.Common.Interfaces;
 using KuyumSmart.Application.Common.Interfaces.Authentication;
 using KuyumSmart.Application.Common.Interfaces.Services;
 using KuyumSmart.Application.Common.Interfaces.Subscriptions;
-using KuyumSmart.Application.Common.DTOs;
 using KuyumSmart.Application.PriceScreens.Common;
 using KuyumSmart.Application.PriceScreens.GetScreen;
 using KuyumSmart.Application.PriceScreens.Touch;
@@ -35,7 +35,10 @@ public class GetPriceScreenQueryTests(SqlServerFixture fixture)
 
         Assert.True(result.IsSuccess, result.IsFailure ? result.Error.Code : null);
         var screen = result.Value;
-        Assert.Equal(("Goldman", "Avcılar", "signed:logos/goldman.webp"), (screen.TenantName, screen.StoreName, screen.LogoUrl));
+        Assert.Equal(
+            ("Goldman", "Avcılar", "signed:logos/goldman.webp"),
+            (screen.TenantName, screen.StoreName, screen.LogoUrl)
+        );
         Assert.Equal((PriceScreenTheme.Light, "Açığız"), (screen.Theme, screen.Announcement));
         var row = Assert.Single(screen.Rows);
         Assert.Equal(("BAR:24", 6_950m, 7_050m), (row.AssetKey, row.Buy, row.Sell));
@@ -115,7 +118,8 @@ public class GetPriceScreenQueryTests(SqlServerFixture fixture)
                 new PriceBoardCatalog(StubGoldCoinCatalog.Empty),
                 new StubExchangeRateService(gramRate: 7_000m),
                 cache,
-                user
+                user,
+                new TenantRatesVersion()
             ),
             new PrefixUrlSigner(),
             new FixedSubscription(access),

@@ -12,21 +12,21 @@ namespace KuyumSmart.Application.PriceScreens.Common;
 /// call the POS tile and the completed fiş make — so a screen cannot quote a valuable one way while the
 /// counter charges another.</para>
 ///
-/// <para><b>Once per shop, not once per TV.</b> Every open screen asks every three seconds. The answer is
-/// cached per shop and currency for as long as a tick, so a shop with ten TVs prices its board once per
-/// tick, and the rate feed's own five-second cache underneath means the database is read less still.
-/// Three seconds is short enough that a changed margin reaches the screen within a tick; nothing needs
-/// invalidating.</para>
+/// <para><b>Once per shop per rate copy.</b> The key carries the copy's stamp and the shop's margin
+/// version, so every TV of a shop shares one count of each copy, and nothing needs invalidating: a new
+/// copy, or a saved margin, is a new key.</para>
 /// </remarks>
 internal sealed class PriceScreenQuotes(
     IValuationService valuation,
     PriceBoardCatalog catalog,
     IExchangeRateService exchangeRates,
     ICacheService cache,
-    ICurrentUser currentUser
+    ICurrentUser currentUser,
+    TenantRatesVersion versions
 )
 {
-    internal static readonly TimeSpan Lifetime = TimeSpan.FromSeconds(3);
+    /// <summary>Cleanup only: a board is replaced by a new key, not by its age.</summary>
+    internal static readonly TimeSpan Lifetime = TimeSpan.FromMinutes(1);
 
     public async Task<ScreenQuotes> ForAsync(DisplayCurrency currency, CancellationToken cancellationToken)
     {
@@ -34,8 +34,12 @@ internal sealed class PriceScreenQuotes(
             currentUser.TenantId
             ?? throw new InvalidOperationException("A shop's prices are only ever read by one of its own screens.");
 
+        // The board is a function of the rate copy and the shop's margins, and its key says so: a new copy
+        // or a saved margin is a new key, and the old board simply stops being asked for.
+        var stamp = await exchangeRates.GetSnapshotStampAsync(cancellationToken);
+
         return await cache.GetOrCreateAsync(
-            CacheTags.ForTenant(tenantId, $"price-screen-quotes:{currency}"),
+            CacheTags.ForTenant(tenantId, $"price-screen-quotes:{currency}:{stamp}:{versions.For(tenantId)}"),
             token => new ValueTask<ScreenQuotes>(QuoteAsync(currency, token)),
             [CacheTags.All],
             Lifetime,
@@ -77,7 +81,13 @@ internal sealed class PriceScreenQuotes(
         // then says since when — so a quiet feed falls back to its newest reading, however old.
         var asOf =
             (await exchangeRates.GetMetalRatesAsync(currency, cancellationToken)).Gold?.AsOf
-            ?? (await exchangeRates.GetLastKnownMetalGramRateAsync(SettlementUnit.PureGoldGram, currency, cancellationToken))?.AsOf;
+            ?? (
+                await exchangeRates.GetLastKnownMetalGramRateAsync(
+                    SettlementUnit.PureGoldGram,
+                    currency,
+                    cancellationToken
+                )
+            )?.AsOf;
 
         return new ScreenQuotes(rows, asOf);
     }

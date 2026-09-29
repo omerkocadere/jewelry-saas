@@ -1,10 +1,14 @@
 using KuyumSmart.Application.Common;
+using KuyumSmart.Application.Common.Interfaces;
 using KuyumSmart.Application.Common.Interfaces.Services;
 using KuyumSmart.Application.PriceScreens.Common;
 using KuyumSmart.Application.Valuables.Common;
 using KuyumSmart.Domain.Common;
 using KuyumSmart.Domain.Valuables;
+using KuyumSmart.Infrastructure.Services.Caching;
 using KuyumSmart.Tests.TestSupport;
+using Microsoft.Extensions.Caching.Hybrid;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace KuyumSmart.Tests.PriceScreens;
 
@@ -25,6 +29,7 @@ public class PriceScreenQuotesTests
 
     private readonly RecordingValuation _valuation = new();
     private readonly RecordingCache _cache = new();
+    private readonly TenantRatesVersion _versions = new();
 
     /// <summary>The screen and the counter price through the same door, so they cannot disagree.</summary>
     [Fact]
@@ -51,7 +56,10 @@ public class PriceScreenQuotesTests
         var quotes = await Quotes().ForAsync(DisplayCurrency.TRY, CancellationToken.None);
 
         var coin = Assert.Single(quotes.Rows, row => row.AssetKey == ValuableRef.Coin(Ceyrek.Id).AssetKey);
-        Assert.Equal((RecordingValuation.BuyPrice, RecordingValuation.SellPrice, "CEYREK_YENI"), (coin.Buy, coin.Sell, coin.CoinCode));
+        Assert.Equal(
+            (RecordingValuation.BuyPrice, RecordingValuation.SellPrice, "CEYREK_YENI"),
+            (coin.Buy, coin.Sell, coin.CoinCode)
+        );
     }
 
     [Fact]
@@ -77,11 +85,11 @@ public class PriceScreenQuotesTests
     }
 
     /// <summary>
-    /// Ten TVs in one shop tick every three seconds; the prices are made once per shop per tick, not
-    /// once per TV — and never shared with the shop next door.
+    /// Ten TVs in one shop ask together; the prices are made once per shop per rate copy, not once per
+    /// TV — keyed so plainly that the key itself names the copy and the margin version it came from.
     /// </summary>
     [Fact]
-    public async Task ThePricesAreCachedPerShopAndCurrency_ForSeconds()
+    public async Task ThePricesAreCachedPerShopCurrencyRateCopyAndMarginVersion()
     {
         await Quotes().ForAsync(DisplayCurrency.TRY, CancellationToken.None);
         var callsAfterFirst = _valuation.Calls.Count;
@@ -90,12 +98,83 @@ public class PriceScreenQuotesTests
         Assert.Equal(callsAfterFirst, _valuation.Calls.Count);
 
         var write = Assert.Single(_cache.Writes);
-        Assert.Equal(CacheTags.ForTenant(Shop, "price-screen-quotes:TRY"), write.Key);
-        Assert.Equal(TimeSpan.FromSeconds(3), write.Expiration);
+        Assert.Equal(CacheTags.ForTenant(Shop, "price-screen-quotes:TRY:1:0"), write.Key);
+        Assert.Equal(PriceScreenQuotes.Lifetime, write.Expiration);
     }
 
-    private PriceScreenQuotes Quotes(StubExchangeRateService? rates = null) =>
-        new(_valuation, Catalog(), rates ?? new StubExchangeRateService(gramRate: 7_000m), _cache, FakeCurrentUser.OnTenant(Shop));
+    [Fact]
+    public async Task TwoScreensOfOneShop_ShareOneCount_OfTheSameCopy()
+    {
+        var quotes = Quotes();
+
+        await quotes.ForAsync(DisplayCurrency.TRY, CancellationToken.None);
+        var calls = _valuation.Calls.Count;
+        await Quotes().ForAsync(DisplayCurrency.TRY, CancellationToken.None);
+
+        Assert.Equal(calls, _valuation.Calls.Count);
+    }
+
+    [Fact]
+    public async Task ANewRateCopy_IsCountedAgain()
+    {
+        var rates = new StubExchangeRateService(gramRate: 6_700m);
+        await Quotes(rates).ForAsync(DisplayCurrency.TRY, CancellationToken.None);
+        var calls = _valuation.Calls.Count;
+
+        rates.Stamp++;
+        await Quotes(rates).ForAsync(DisplayCurrency.TRY, CancellationToken.None);
+
+        Assert.Equal(calls * 2, _valuation.Calls.Count);
+    }
+
+    [Fact]
+    public async Task ASavedMargin_IsCountedAgain()
+    {
+        var versions = new TenantRatesVersion();
+        await Quotes(versions: versions).ForAsync(DisplayCurrency.TRY, CancellationToken.None);
+        var calls = _valuation.Calls.Count;
+
+        versions.Advance(Shop);
+        await Quotes(versions: versions).ForAsync(DisplayCurrency.TRY, CancellationToken.None);
+
+        Assert.Equal(calls * 2, _valuation.Calls.Count);
+    }
+
+    /// <summary>Ten TVs woken by one change ask at once; the shop's board is counted once.</summary>
+    [Fact]
+    public async Task ManyScreensWokenTogether_AreCountedOnce()
+    {
+        var services = new ServiceCollection();
+        services.AddHybridCache();
+        var hybrid = services.BuildServiceProvider().GetRequiredService<HybridCache>();
+        var cache = new HybridCacheService(hybrid);
+        var versions = new TenantRatesVersion();
+
+        await Task.WhenAll(
+            Enumerable
+                .Range(0, 10)
+                .Select(_ =>
+                    Quotes(cache: cache, versions: versions).ForAsync(DisplayCurrency.TRY, CancellationToken.None)
+                )
+        );
+
+        var catalog = await Catalog().AllAsync(CancellationToken.None);
+        Assert.Equal(catalog.Count * 2, _valuation.Calls.Count);
+    }
+
+    private PriceScreenQuotes Quotes(
+        StubExchangeRateService? rates = null,
+        ICacheService? cache = null,
+        TenantRatesVersion? versions = null
+    ) =>
+        new(
+            _valuation,
+            Catalog(),
+            rates ?? new StubExchangeRateService(gramRate: 7_000m),
+            cache ?? _cache,
+            FakeCurrentUser.OnTenant(Shop),
+            versions ?? _versions
+        );
 
     private static PriceBoardCatalog Catalog() => new(StubGoldCoinCatalog.Holding(Ceyrek));
 
