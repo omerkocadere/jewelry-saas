@@ -256,7 +256,8 @@ counts rejections per policy.
 | `PublicImage`        | 240 / min · IP        |
 | `AiGeneration`       | 15 / min · **tenant** |
 | `SensitiveEmail`     | 5 / 15 min · IP       |
-| `PriceScreenPairing` | 40 / min · IP         |
+| `PriceScreenCode`    | 10 / min · IP         |
+| `PriceScreenClaim`   | 10 / min · **user**   |
 
 Budgets live in the `RateLimiting` configuration section (`RateLimitingOptions`, validated at startup, read
 once — restart to apply). Every limiter is a **token bucket** refilling one permit per

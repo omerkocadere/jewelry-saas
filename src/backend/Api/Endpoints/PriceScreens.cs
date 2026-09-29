@@ -22,14 +22,13 @@ public sealed class PriceScreens : IEndpointGroup
 {
     public static void Map(RouteGroupBuilder groupBuilder)
     {
-        // A TV with no cookie yet: anonymous, per-address rate-limited, touching no shop's data.
-        var pairing = groupBuilder
-            .MapGroup("screen/pairing")
-            .AllowAnonymous()
-            .RequireRateLimiting(RateLimitPolicies.PriceScreenPairing);
+        // A TV with no cookie yet: anonymous, touching no shop's data. Opening a code holds memory and is
+        // budgeted per address; asking after it is left to the global limit.
+        var pairing = groupBuilder.MapGroup("screen/pairing").AllowAnonymous();
 
         pairing
             .MapPost(OpenPriceScreenPairing, string.Empty)
+            .RequireRateLimiting(RateLimitPolicies.PriceScreenCode)
             .Produces<PairingTicket>(StatusCodes.Status200OK)
             .ProducesProblem(StatusCodes.Status503ServiceUnavailable)
             .ProducesProblem(StatusCodes.Status429TooManyRequests);
@@ -62,9 +61,11 @@ public sealed class PriceScreens : IEndpointGroup
 
         admin
             .MapPost(PairPriceScreen, string.Empty)
+            .RequireRateLimiting(RateLimitPolicies.PriceScreenClaim)
             .Produces<int>(StatusCodes.Status201Created)
             .ProducesValidationProblem()
-            .ProducesProblem(StatusCodes.Status404NotFound);
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status429TooManyRequests);
 
         admin
             .MapPut(UpdatePriceScreen, "{id:int}")

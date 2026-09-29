@@ -66,8 +66,16 @@ public static class RateLimitingExtensions
             context => TokenBucket(context.GetClientNetwork(), limits.PublicImage)
         );
         options.AddPolicy(
-            RateLimitPolicies.PriceScreenPairing,
-            context => TokenBucket(context.GetClientNetwork(), limits.PriceScreenPairing)
+            RateLimitPolicies.PriceScreenCode,
+            context => TokenBucket(context.GetClientNetwork(), limits.PriceScreenCode)
+        );
+        options.AddPolicy(
+            RateLimitPolicies.PriceScreenClaim,
+            context =>
+                TokenBucket(
+                    context.User.GetUserId() is int userId ? $"user:{userId}" : context.GetClientNetwork(),
+                    limits.PriceScreenClaim
+                )
         );
 
         // Per tenant, the billing unit — the CanManageStore endpoints carrying this policy always have a tenant_id claim.
