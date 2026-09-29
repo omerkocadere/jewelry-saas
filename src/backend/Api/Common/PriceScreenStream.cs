@@ -4,6 +4,7 @@ using System.Net.ServerSentEvents;
 using System.Runtime.CompilerServices;
 using System.Text.Json;
 using KuyumSmart.Application.Common;
+using KuyumSmart.Application.Common.Interfaces.Services;
 using KuyumSmart.Application.PriceScreens.Common;
 using KuyumSmart.Application.PriceScreens.GetScreen;
 using KuyumSmart.Application.PriceScreens.Touch;
@@ -12,10 +13,10 @@ namespace KuyumSmart.Api.Common;
 
 /// <summary>A paired TV's live board: asked every tick, sent only when it changed.</summary>
 /// <remarks>
-/// <para><b>A tick, not a bus.</b> The prices come from a table an outside job writes every few
-/// seconds, not from an event this process raises — so each open stream asks on its own clock, and the
-/// answer is cached per shop for one tick, so ten TVs in a shop cost one price-up. Nothing is published
-/// between processes: a second server would answer from the same database.</para>
+/// <para><b>A signal, then a fallback.</b> The prices come from a table an outside job writes;
+/// <c>RateFeedWatcher</c> notices a new row within a second and every open stream wakes on it. With no
+/// new row a stream still asks every five seconds, for what a row does not announce. The board is
+/// cached per shop and rate copy, so ten TVs in a shop cost one count.</para>
 ///
 /// <para><b>A fresh scope per tick.</b> The stream lives for hours; a DbContext must not. Each tick opens
 /// its own scope. The request's <see cref="HttpContext"/> flows with the async call chain, so the scope
@@ -29,18 +30,24 @@ namespace KuyumSmart.Api.Common;
 ///
 /// <para><b>One bad tick is not a dead screen.</b> A tick that throws is skipped; the next one tries
 /// again. The first failure of a run is a warning, the rest of the run debug — an outage is one line per
-/// screen, not one every three seconds. Only the screen's own answer — removed, or its shop paused — ends
+/// screen, not one every few seconds. Only the screen's own answer — removed, or its shop paused — ends
 /// the stream, with a <c>screen-closed</c> event that sends the TV back to its pairing code.</para>
 /// </remarks>
 internal static partial class PriceScreenStream
 {
-    internal static readonly TimeSpan Tick = TimeSpan.FromSeconds(3);
+    /// <summary>
+    /// How long a stream waits with no rate change before it asks anyway — for everything a new row does not
+    /// announce: the screen's settings, the shop's subscription, midnight, a rate ageing out, a watcher that stopped.
+    /// </summary>
+    internal static readonly TimeSpan Fallback = TimeSpan.FromSeconds(5);
+
     internal static readonly TimeSpan KeepAlive = TimeSpan.FromSeconds(30);
 
     public static async IAsyncEnumerable<SseItem<string>> Run(
         PriceScreenDto first,
         int screenId,
         IServiceScopeFactory scopes,
+        IRateFeed feed,
         TimeProvider time,
         JsonSerializerOptions json,
         ILogger logger,
@@ -65,8 +72,13 @@ internal static partial class PriceScreenStream
             var lastTouchAt = lastSentAt;
             var failing = false;
 
-            while (await WaitAsync(Tick, time, ct))
+            // Subscribe before asking: a change that lands while a tick asks is then already waiting.
+            var changed = feed.ChangedAsync(ct);
+
+            while (await WaitAsync(changed, time, ct))
             {
+                changed = feed.ChangedAsync(ct);
+
                 var touch = time.GetUtcNow() - lastTouchAt >= PriceScreenPresence.TouchEvery;
                 var tick = await AskAsync(scopes, screenId, touch, failing, logger, ct);
 
@@ -161,17 +173,15 @@ internal static partial class PriceScreenStream
     }
 
     /// <returns><c>false</c> once the stream is cancelled — the loop's signal to end quietly.</returns>
-    private static async Task<bool> WaitAsync(TimeSpan delay, TimeProvider time, CancellationToken ct)
+    private static async Task<bool> WaitAsync(Task changed, TimeProvider time, CancellationToken ct)
     {
-        try
-        {
-            await Task.Delay(delay, time, ct);
-            return true;
-        }
-        catch (OperationCanceledException)
-        {
-            return false;
-        }
+        using var fallback = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        var delay = Task.Delay(Fallback, time, fallback.Token);
+
+        await Task.WhenAny(changed, delay);
+        await fallback.CancelAsync();
+
+        return !ct.IsCancellationRequested;
     }
 
     private static SseItem<string> Board(PriceScreenDto board, JsonSerializerOptions json) =>

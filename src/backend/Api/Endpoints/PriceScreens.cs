@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using KuyumSmart.Application.Common.Interfaces.Services;
 using KuyumSmart.Application.PriceScreens.Common;
 using KuyumSmart.Application.PriceScreens.CompletePairing;
 using KuyumSmart.Application.PriceScreens.Delete;
@@ -184,6 +185,7 @@ public sealed class PriceScreens : IEndpointGroup
         ClaimsPrincipal user,
         ISender sender,
         IServiceScopeFactory scopes,
+        IRateFeed feed,
         TimeProvider time,
         IOptions<Microsoft.AspNetCore.Http.Json.JsonOptions> jsonOptions,
         IHostApplicationLifetime lifetime,
@@ -205,6 +207,7 @@ public sealed class PriceScreens : IEndpointGroup
                 first.Value,
                 screenId,
                 scopes,
+                feed,
                 time,
                 jsonOptions.Value.SerializerOptions,
                 logger,

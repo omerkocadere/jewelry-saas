@@ -8,6 +8,8 @@ using KuyumSmart.Application.PriceScreens.Touch;
 using KuyumSmart.Domain.Common;
 using KuyumSmart.Domain.PriceScreens;
 using KuyumSmart.Domain.Products;
+using KuyumSmart.Domain.Valuables;
+using KuyumSmart.Infrastructure.Services.ExchangeRates;
 using MediatR;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -36,6 +38,15 @@ public class PriceScreenStreamTests
         Start
     );
 
+    private static PriceScreenDto BoardAt(decimal price) =>
+        Board with
+        {
+            Rows =
+            [
+                new PriceScreenRowDto("BAR:24", ValuableKind.GoldBar, Karat.Karat24, null, null, price, price + 30m),
+            ],
+        };
+
     /// <summary>
     /// The database unreachable, every tick throwing: a ping would tell the TV its figures still stand,
     /// and it would show them under a green dot for as long as the outage lasted.
@@ -45,7 +56,12 @@ public class PriceScreenStreamTests
     {
         var time = new FakeTimeProvider(Start);
         using var stop = new CancellationTokenSource();
-        await using var events = Stream(time, _ => throw new TimeoutException("the database is unreachable"), stop.Token);
+        await using var events = Stream(
+            time,
+            new RateFeed(),
+            _ => throw new TimeoutException("the database is unreachable"),
+            stop.Token
+        );
         Assert.True(await events.MoveNextAsync());
 
         var next = events.MoveNextAsync().AsTask();
@@ -60,7 +76,7 @@ public class PriceScreenStreamTests
     public async Task WhileTicksAnswer_AQuietBoardIsVouchedForByAPing()
     {
         var time = new FakeTimeProvider(Start);
-        await using var events = Stream(time, _ => Result.Success(Board), CancellationToken.None);
+        await using var events = Stream(time, new RateFeed(), _ => Result.Success(Board), CancellationToken.None);
         Assert.True(await events.MoveNextAsync());
 
         var next = events.MoveNextAsync().AsTask();
@@ -70,19 +86,144 @@ public class PriceScreenStreamTests
         Assert.Equal(SseEventTypes.Ping, events.Current.EventType);
     }
 
+    [Fact]
+    public async Task ARateChange_IsSentAtOnce()
+    {
+        var time = new FakeTimeProvider(Start);
+        var feed = new RateFeed();
+        var price = 6_700m;
+        await using var events = Stream(time, feed, _ => Result.Success(BoardAt(price)), CancellationToken.None);
+        Assert.True(await events.MoveNextAsync());
+
+        var next = events.MoveNextAsync().AsTask();
+        price = 6_710m;
+        feed.Advance(1);
+
+        Assert.True(await next.WaitAsync(TimeSpan.FromSeconds(2)));
+        Assert.Equal(SseEventTypes.Board, events.Current.EventType);
+    }
+
+    [Fact]
+    public async Task WithNoChange_ItAsksAgainAfterFiveSeconds()
+    {
+        var time = new FakeTimeProvider(Start);
+        var sender = new ScreenSender(_ => Result.Success(Board));
+        using var stop = new CancellationTokenSource();
+        await using var events = Stream(time, new RateFeed(), sender, stop.Token);
+        Assert.True(await events.MoveNextAsync());
+        var next = events.MoveNextAsync().AsTask();
+
+        await RunForAsync(time, TimeSpan.FromSeconds(4));
+        Assert.Equal(0, sender.Asked);
+
+        // Two seconds' slack: the fallback fires at five, but the next ask is not due until ten.
+        await RunForAsync(time, TimeSpan.FromSeconds(2));
+        Assert.Equal(1, sender.Asked);
+
+        await stop.CancelAsync();
+        await next;
+    }
+
+    /// <summary>A change that lands while a tick is asking is not lost — the next tick comes at once.</summary>
+    [Fact]
+    public async Task AChangeDuringATick_IsNotLost()
+    {
+        var time = new FakeTimeProvider(Start);
+        var feed = new RateFeed();
+        var advancedDuringATick = 0;
+        var sender = new ScreenSender(_ =>
+        {
+            if (Interlocked.Exchange(ref advancedDuringATick, 1) == 0)
+                feed.Advance(2);
+
+            return Result.Success(Board);
+        });
+        using var stop = new CancellationTokenSource();
+        await using var events = Stream(time, feed, sender, stop.Token);
+        Assert.True(await events.MoveNextAsync());
+        var next = events.MoveNextAsync().AsTask();
+
+        feed.Advance(1);
+        await Task.Delay(200);
+
+        Assert.Equal(2, sender.Asked);
+
+        await stop.CancelAsync();
+        await next;
+    }
+
+    /// <summary>The shop pauses at midnight and no rate moves: the fallback still closes the screen.</summary>
+    [Fact]
+    public async Task APausedShop_IsClosedByTheFallback_WithoutARateChange()
+    {
+        var time = new FakeTimeProvider(Start);
+        await using var events = Stream(
+            time,
+            new RateFeed(),
+            _ => Result.Failure<PriceScreenDto>(PriceScreenErrors.SubscriptionInactive),
+            CancellationToken.None
+        );
+        Assert.True(await events.MoveNextAsync());
+
+        var next = events.MoveNextAsync().AsTask();
+        // One second's slack past the five-second fallback, so the tick has certainly run.
+        await RunForAsync(time, TimeSpan.FromSeconds(6));
+
+        Assert.True(next.IsCompleted && next.Result);
+        Assert.Equal(SseEventTypes.ScreenClosed, events.Current.EventType);
+    }
+
+    [Fact]
+    public async Task ItSaysItIsHere_OnceAMinute()
+    {
+        var time = new FakeTimeProvider(Start);
+        var sender = new ScreenSender(_ => Result.Success(Board));
+        using var stop = new CancellationTokenSource();
+        await using var events = Stream(time, new RateFeed(), sender, stop.Token);
+        Assert.True(await events.MoveNextAsync());
+        var next = events.MoveNextAsync().AsTask();
+
+        // Two seconds' slack past the third one-minute mark (180 s), short of the next five-second tick.
+        // A ping every thirty seconds would otherwise leave the enumerator suspended at that yield — an
+        // unread MoveNextAsync — so pings are drained as they land, keeping the loop behind it running.
+        for (var elapsed = TimeSpan.Zero; elapsed < TimeSpan.FromSeconds(182); elapsed += TimeSpan.FromSeconds(1))
+        {
+            time.Advance(TimeSpan.FromSeconds(1));
+            await Task.Delay(2);
+
+            if (next.IsCompleted)
+                next = events.MoveNextAsync().AsTask();
+        }
+
+        Assert.Equal(3, sender.Touched);
+
+        // Pings may have come meanwhile; drain them until the cancelled stream ends.
+        await stop.CancelAsync();
+        while (await next)
+            next = events.MoveNextAsync().AsTask();
+    }
+
     private static IAsyncEnumerator<SseItem<string>> Stream(
         TimeProvider time,
+        RateFeed feed,
         Func<GetPriceScreenQuery, Result<PriceScreenDto>> answer,
+        CancellationToken stop
+    ) => Stream(time, feed, new ScreenSender(answer), stop);
+
+    private static IAsyncEnumerator<SseItem<string>> Stream(
+        TimeProvider time,
+        RateFeed feed,
+        ScreenSender sender,
         CancellationToken stop
     )
     {
         var scopes = new ServiceCollection()
-            .AddSingleton<ISender>(new ScreenSender(answer))
+            .AddSingleton<ISender>(sender)
             .BuildServiceProvider()
             .GetRequiredService<IServiceScopeFactory>();
 
         return PriceScreenStream
-            .Run(Board, 11, scopes, time, Json, NullLogger.Instance, stop, CancellationToken.None)
+            .Run(Board, 11, scopes, feed, time, Json, NullLogger.Instance, stop, CancellationToken.None)
             .GetAsyncEnumerator(CancellationToken.None);
     }
 
@@ -99,13 +240,29 @@ public class PriceScreenStreamTests
     /// <summary>Answers the screen's two questions — the board, and the presence stamp.</summary>
     private sealed class ScreenSender(Func<GetPriceScreenQuery, Result<PriceScreenDto>> answer) : ISender
     {
-        public Task<TResponse> Send<TResponse>(IRequest<TResponse> request, CancellationToken cancellationToken = default) =>
-            request switch
+        private int _asked;
+        private int _touched;
+
+        public int Asked => Volatile.Read(ref _asked);
+        public int Touched => Volatile.Read(ref _touched);
+
+        public Task<TResponse> Send<TResponse>(
+            IRequest<TResponse> request,
+            CancellationToken cancellationToken = default
+        )
+        {
+            switch (request)
             {
-                GetPriceScreenQuery query => Task.FromResult((TResponse)(object)answer(query)),
-                TouchPriceScreenCommand => Task.FromResult((TResponse)(object)Result.Success()),
-                _ => throw new NotSupportedException(request.GetType().Name),
-            };
+                case GetPriceScreenQuery query:
+                    Interlocked.Increment(ref _asked);
+                    return Task.FromResult((TResponse)(object)answer(query));
+                case TouchPriceScreenCommand:
+                    Interlocked.Increment(ref _touched);
+                    return Task.FromResult((TResponse)(object)Result.Success());
+                default:
+                    throw new NotSupportedException(request.GetType().Name);
+            }
+        }
 
         public Task Send<TRequest>(TRequest request, CancellationToken cancellationToken = default)
             where TRequest : IRequest => throw new NotSupportedException();

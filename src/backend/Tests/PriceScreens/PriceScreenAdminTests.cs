@@ -164,7 +164,7 @@ public class PriceScreenAdminTests(SqlServerFixture fixture)
     }
 
     /// <summary>
-    /// An open stream touches its screen every five minutes, so a screen seen six minutes ago is still
+    /// An open stream touches its screen every minute, so a screen seen two minutes ago is still
     /// on — judged by the server's clock, not the phone's, and next to the interval it depends on.
     /// </summary>
     [RequiresDockerFact]
@@ -180,8 +180,8 @@ public class PriceScreenAdminTests(SqlServerFixture fixture)
 
         await using (var db = fixture.CreateContext(shop.Admin))
         {
-            await db.PriceScreens.Where(s => s.Id == on).ExecuteUpdateAsync(s => s.SetProperty(x => x.LastSeenAt, now.AddMinutes(-5.5)));
-            await db.PriceScreens.Where(s => s.Id == justOff).ExecuteUpdateAsync(s => s.SetProperty(x => x.LastSeenAt, now.AddMinutes(-6.5)));
+            await db.PriceScreens.Where(s => s.Id == on).ExecuteUpdateAsync(s => s.SetProperty(x => x.LastSeenAt, now.AddMinutes(-1.5)));
+            await db.PriceScreens.Where(s => s.Id == justOff).ExecuteUpdateAsync(s => s.SetProperty(x => x.LastSeenAt, now.AddMinutes(-2.5)));
         }
 
         var online = (await ListAsync(shop, new ManualTimeProvider(now))).Screens.ToDictionary(s => s.Id, s => s.IsOnline);

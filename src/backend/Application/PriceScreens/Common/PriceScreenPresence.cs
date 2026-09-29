@@ -8,11 +8,11 @@ namespace KuyumSmart.Application.PriceScreens.Common;
 public static class PriceScreenPresence
 {
     /// <summary>How often an open stream stamps its screen's <c>LastSeenAt</c> — besides once on connect.</summary>
-    public static readonly TimeSpan TouchEvery = TimeSpan.FromMinutes(5);
+    public static readonly TimeSpan TouchEvery = TimeSpan.FromMinutes(1);
 
     /// <summary>
     /// A screen stamped within this long is still connected: one stamp interval, plus a minute for the
-    /// three-second tick that carries the stamp and the write behind it.
+    /// tick that carries the stamp and the write behind it.
     /// </summary>
     public static readonly TimeSpan OnlineWithin = TouchEvery + TimeSpan.FromMinutes(1);
 }
