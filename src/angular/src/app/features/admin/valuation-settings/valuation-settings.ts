@@ -49,7 +49,7 @@ import { Card } from 'primeng/card';
 import { InputNumber } from 'primeng/inputnumber';
 import { Message } from 'primeng/message';
 import { Skeleton } from 'primeng/skeleton';
-import { forkJoin, of } from 'rxjs';
+import { catchError, forkJoin, map, of } from 'rxjs';
 
 /**
  * The smallest and largest milyem a scrap box can hold, mirroring
@@ -571,7 +571,15 @@ export class ValuationSettings {
     stream: ({ params }) =>
       params.length === 0
         ? of([])
-        : forkJoin(params.map((currency) => this.exchangeRates.getCashRate({ Currency: currency }))),
+        : forkJoin(
+            params.map((currency) =>
+              this.exchangeRates.getCashRate({ Currency: currency }).pipe(
+                // Caught per call, not around the `forkJoin`: one note's feed failing must not blank the
+                // other note's already-fetched rate.
+                catchError(() => of(null)),
+              ),
+            ),
+          ).pipe(map((rates) => rates.filter((rate): rate is CashRateDto => rate !== null))),
   });
 
   private readonly cashRateList = valueOr(this.cashRates, [] as CashRateDto[]);

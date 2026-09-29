@@ -4,6 +4,7 @@ import type { FieldTree } from '@angular/forms/signals';
 import { provideRouter } from '@angular/router';
 import { ExchangeRatesService } from '@core/api/exchange-rates/exchange-rates.service';
 import type {
+  CashRateDto,
   CoinRateDto,
   SaveValuationSettingsCommand,
   FinenessRateDto,
@@ -134,8 +135,17 @@ function sheetOf(forms: SectionForms): Sheet {
   } as unknown as Sheet;
 }
 
-async function render(saveResult: () => Observable<void> = () => of(undefined)): Promise<Rendered> {
+/** The default fake's kur, per note — overridable per case so a spec can fail one note without the other. */
+type CashRateFake = (params: { Currency: string }) => Observable<CashRateDto>;
+const defaultCashRate: CashRateFake = ({ Currency }) =>
+  of({ currency: Currency, bid: 48.961, ask: 49.041, asOf: '2026-09-29T09:00:00Z' }) as Observable<CashRateDto>;
+
+async function render(
+  saveResult: () => Observable<void> = () => of(undefined),
+  options: { getCashRate?: CashRateFake } = {},
+): Promise<Rendered> {
   const save = vi.fn<SaveCall>(() => saveResult());
+  const getCashRate = options.getCashRate ?? defaultCashRate;
 
   await TestBed.configureTestingModule({
     imports: [ValuationSettings],
@@ -161,8 +171,7 @@ async function render(saveResult: () => Observable<void> = () => of(undefined)):
         provide: ExchangeRatesService,
         useValue: {
           getMetalGramRate: () => of({ gramRate: HAS_GRAM_RATE, provider: 'Harem' }),
-          getCashRate: ({ Currency }: { Currency: string }) =>
-            of({ currency: Currency, bid: 48.961, ask: 49.041, asOf: '2026-09-29T09:00:00Z' }),
+          getCashRate,
         } as unknown as ExchangeRatesService,
       },
       { provide: ToastHelper, useValue: { success: vi.fn() } },
@@ -510,5 +519,29 @@ describe('ValuationSettings', () => {
     // Market ask 49.041 + 0.30 and bid 48.961 − 0.20, in whichever separator the test locale writes.
     expect(text()).toMatch(/49[.,]34/);
     expect(text()).toMatch(/48[.,]76/);
+  });
+
+  /**
+   * One note's feed failing must not blank the other note's preview: each `getCashRate` call is its
+   * own, so a dead EUR feed still leaves USD's already-fetched rate on screen.
+   */
+  it('keeps one note’s preview when the other note’s kur fails to load', async () => {
+    const { fixture, sheet, text } = await render(undefined, {
+      getCashRate: ({ Currency }) =>
+        Currency === 'EUR'
+          ? throwError(() => new HttpErrorResponse({ status: 500 }))
+          : (of({
+              currency: Currency,
+              bid: 48.961,
+              ask: 49.041,
+              asOf: '2026-09-29T09:00:00Z',
+            }) as Observable<CashRateDto>),
+    });
+
+    sheet.currencyRates[0].sellMargin().value.set(0.3);
+    fixture.detectChanges();
+
+    expect(text()).toMatch(/49[.,]34/);
+    expect(text()).toContain('valuationSettings.noCashRate');
   });
 });
