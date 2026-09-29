@@ -1,9 +1,10 @@
-import { DOCUMENT } from '@angular/common';
+import { DATE_PIPE_DEFAULT_OPTIONS, DOCUMENT } from '@angular/common';
 import { Component, computed, DestroyRef, effect, inject, signal } from '@angular/core';
 import { injectT } from '@core/i18n';
 import { ScreenConnection } from './screen-connection';
 import { TvBoard } from './tv-board';
 import { TvPairing } from './tv-pairing';
+import { nextTurkeyHour, TV_DATE_OPTIONS } from './turkey-time';
 
 /** The pointer disappears after this long still, so a mouse left on a TV box does not sit on a price. */
 const CURSOR_IDLE_MS = 3_000;
@@ -26,7 +27,7 @@ const NIGHTLY_RELOAD_HOUR = 4;
 @Component({
   selector: 'app-tv-screen',
   imports: [TvBoard, TvPairing],
-  providers: [ScreenConnection],
+  providers: [ScreenConnection, { provide: DATE_PIPE_DEFAULT_OPTIONS, useValue: TV_DATE_OPTIONS }],
   templateUrl: './tv-screen.html',
   host: {
     class: 'bg-page text-color block min-h-dvh',
@@ -98,13 +99,9 @@ export class TvScreen {
   }
 
   private reloadNightly(): ReturnType<typeof setTimeout> {
-    const next = new Date();
-    next.setHours(NIGHTLY_RELOAD_HOUR, 0, 0, 0);
-    if (next.getTime() <= Date.now()) next.setDate(next.getDate() + 1);
-
     return setTimeout(
       () => this.document.defaultView?.location.reload(),
-      next.getTime() - Date.now(),
+      nextTurkeyHour(Date.now(), NIGHTLY_RELOAD_HOUR) - Date.now(),
     );
   }
 }

@@ -67,4 +67,21 @@ describe('TvPairing', () => {
 
     expect(openPriceScreenPairing).toHaveBeenCalledTimes(2);
   });
+
+  /** A TV nobody pairs — removed, or its setup abandoned — must not ask the server for months. */
+  it('stops asking after half an hour unpaired, and starts again on a touch', async () => {
+    await vi.advanceTimersByTimeAsync(30 * 60_000);
+    const asked = completePriceScreenPairing.mock.calls.length;
+
+    await vi.advanceTimersByTimeAsync(10 * 60_000);
+    expect(completePriceScreenPairing.mock.calls.length).toBe(asked);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).not.toContain('111 111');
+
+    document.dispatchEvent(new PointerEvent('pointerdown'));
+    await vi.advanceTimersByTimeAsync(4_000);
+
+    expect(openPriceScreenPairing).toHaveBeenCalledTimes(2);
+    expect(completePriceScreenPairing.mock.calls.length).toBeGreaterThan(asked);
+  });
 });

@@ -120,10 +120,22 @@
 }
 
 .tv-price {
+  position: relative;
   text-align: right;
   font-variant-numeric: tabular-nums;
   /* A moved figure is lit by a class for a moment; losing it fades the colour back. */
   transition: color 1.2s ease-out;
+}
+
+/* The arrow sits in the gap before the figure, so a moving price never widens its column. */
+.tv-move {
+  position: absolute;
+  right: 100%;
+  margin-right: 0.2em;
+  font-size: 0.55em;
+  line-height: 1;
+  top: 50%;
+  transform: translateY(-50%);
 }
 
 .tv-buy {

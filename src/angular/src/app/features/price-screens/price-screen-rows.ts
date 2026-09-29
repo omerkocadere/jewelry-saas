@@ -1,5 +1,6 @@
 import type { PriceScreenRowDto, ValuableKind } from '@core/api/models';
 import type { TranslateFn } from '@core/i18n';
+import { turkeyDay } from './tv/turkey-time';
 
 /** A board's sections, top to bottom: gold by the gram, coins by the piece, silver, notes. */
 export type ScreenGroup = 'gold' | 'coins' | 'silver' | 'currency';
@@ -56,9 +57,9 @@ export function isFeedSilent(rows: readonly Pick<PriceScreenRowDto, 'buy' | 'sel
   return rows.length > 0 && rows.every((row) => row.buy === null && row.sell === null);
 }
 
-/** The date format for "since when": the time alone for earlier today, with the weekday otherwise. */
+/** "Since 23:55" the same shop day; "since Friday 23:55" once the day has turned — counted in Turkey. */
 export function sinceFormat(at: Date, now: Date): 'HH:mm' | 'EEEE HH:mm' {
-  return at.toDateString() === now.toDateString() ? 'HH:mm' : 'EEEE HH:mm';
+  return turkeyDay(at) === turkeyDay(now) ? 'HH:mm' : 'EEEE HH:mm';
 }
 
 export type Move = -1 | 0 | 1;

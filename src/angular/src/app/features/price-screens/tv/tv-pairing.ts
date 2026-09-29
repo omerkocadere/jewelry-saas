@@ -19,6 +19,9 @@ const POLL_MS = 4_000;
  */
 const CODE_LIFE_MS = 10 * 60_000;
 
+/** Half an hour — three codes — and then an unpaired TV stops asking until someone touches it. */
+const GIVE_UP_MS = 30 * 60_000;
+
 /**
  * The unpaired TV: a code large enough to read across the shop, and the one sentence that says what to
  * do with it.
@@ -27,11 +30,19 @@ const CODE_LIFE_MS = 10 * 60_000;
  * claimable, since the server takes a claim only for a code its TV is still asking about. A 404 —
  * expired, or collected by another tab — is answered with a fresh code; a network failure with
  * nothing, since the next poll asks again.</p>
+ *
+ * <p>A TV nobody ever pairs — removed from a wall, or its setup abandoned — must not keep asking the
+ * server forever: after half an hour of asking with no answer it falls quiet and waits for a touch or a
+ * key, so a stranded screen does not spend months polling a server for nothing.</p>
  */
 @Component({
   selector: 'app-tv-pairing',
   imports: [LanguageSelect],
   templateUrl: './tv-pairing.html',
+  host: {
+    '(document:keydown)': 'wake()',
+    '(document:pointerdown)': 'wake()',
+  },
 })
 export class TvPairing {
   /** The connection's one-second tick, for the countdown. */
@@ -47,6 +58,12 @@ export class TvPairing {
   private readonly ticket = signal<PairingTicket | null>(null);
   private readonly shownAt = signal(0);
 
+  /** Half an hour unpaired: the TV has stopped asking and is waiting for a touch or a key. */
+  protected readonly asleep = signal(false);
+
+  private poll?: ReturnType<typeof setInterval>;
+  private giveUp?: ReturnType<typeof setTimeout>;
+
   /** "482913" → "482 913": six digits read as two groups of three from across a room. */
   protected readonly code = computed(() => {
     const code = this.ticket()?.code;
@@ -58,13 +75,36 @@ export class TvPairing {
   );
 
   constructor() {
-    void this.open();
-    const poll = setInterval(() => void this.poll(), POLL_MS);
-    inject(DestroyRef).onDestroy(() => clearInterval(poll));
+    this.begin();
+    inject(DestroyRef).onDestroy(() => this.halt());
   }
 
   protected switchLanguage(lang: SupportedLang): void {
     this.language.setLanguage(lang);
+  }
+
+  /** A touch or a key wakes a sleeping TV and starts a fresh round of codes. */
+  protected wake(): void {
+    if (!this.asleep()) return;
+    this.asleep.set(false);
+    this.begin();
+  }
+
+  private begin(): void {
+    void this.open();
+    this.poll = setInterval(() => void this.ask(), POLL_MS);
+    this.giveUp = setTimeout(() => this.sleep(), GIVE_UP_MS);
+  }
+
+  private sleep(): void {
+    this.halt();
+    this.ticket.set(null);
+    this.asleep.set(true);
+  }
+
+  private halt(): void {
+    clearInterval(this.poll);
+    clearTimeout(this.giveUp);
   }
 
   private async open(): Promise<void> {
@@ -78,7 +118,7 @@ export class TvPairing {
     }
   }
 
-  private async poll(): Promise<void> {
+  private async ask(): Promise<void> {
     const ticket = this.ticket();
 
     if (!ticket) {

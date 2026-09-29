@@ -99,16 +99,24 @@ describe('isFeedSilent', () => {
   });
 });
 
-/** "Since 23:55" today; "since Friday 23:55" once the day has turned — the weekend's usual case. */
 describe('sinceFormat', () => {
-  it('gives the time alone for earlier today', () => {
-    expect(sinceFormat(new Date(2026, 8, 28, 9, 5), new Date(2026, 8, 28, 11, 0))).toBe('HH:mm');
+  it('gives the time alone for earlier the same Turkish day', () => {
+    expect(
+      sinceFormat(new Date(Date.UTC(2026, 8, 28, 6, 5)), new Date(Date.UTC(2026, 8, 28, 8, 0))),
+    ).toBe('HH:mm');
   });
 
-  it('adds the weekday for another day', () => {
-    expect(sinceFormat(new Date(2026, 8, 25, 23, 55), new Date(2026, 8, 28, 11, 0))).toBe(
-      'EEEE HH:mm',
-    );
+  it('adds the weekday for another Turkish day', () => {
+    expect(
+      sinceFormat(new Date(Date.UTC(2026, 8, 25, 20, 55)), new Date(Date.UTC(2026, 8, 28, 8, 0))),
+    ).toBe('EEEE HH:mm');
+  });
+
+  /** 23:55 and 00:05 in Istanbul are the same UTC day but two shop days. */
+  it('counts the day in Turkey, not in UTC', () => {
+    expect(
+      sinceFormat(new Date(Date.UTC(2026, 8, 28, 20, 55)), new Date(Date.UTC(2026, 8, 28, 21, 5))),
+    ).toBe('EEEE HH:mm');
   });
 });
 

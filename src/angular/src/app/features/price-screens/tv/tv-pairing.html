@@ -1,30 +1,37 @@
 <!-- Read from across the shop: the code is the whole screen, the two lines around it say what to do. -->
 <section class="flex min-h-dvh flex-col items-center justify-center gap-[5vh] px-[6vw] text-center">
-  <h1 class="text-color text-[4.2vh] font-semibold">{{ t('priceScreen.pair.title') }}</h1>
-
-  <p class="text-muted-color max-w-[60ch] text-[2.6vh] leading-relaxed">
-    {{ t('priceScreen.pair.step1') }}
-  </p>
-
-  @if (code(); as code) {
-    <p
-      class="text-tender-gold text-[16vh] leading-none font-semibold tabular-nums"
-      [attr.aria-label]="t('priceScreen.pair.codeLabel')"
-    >
-      {{ code }}
-    </p>
-    <p class="text-muted-color text-[2.4vh]">
-      {{ t('priceScreen.pair.expires', { minutes: minutesLeft() }) }}
+  @if (asleep()) {
+    <h1 class="text-color text-[4.2vh] font-semibold">{{ t('priceScreen.pair.idleTitle') }}</h1>
+    <p class="text-muted-color max-w-[60ch] text-[2.6vh] leading-relaxed">
+      {{ t('priceScreen.pair.idleHint') }}
     </p>
   } @else {
-    <i class="pi pi-spin pi-spinner text-muted-color text-[8vh]" aria-hidden="true"></i>
-  }
+    <h1 class="text-color text-[4.2vh] font-semibold">{{ t('priceScreen.pair.title') }}</h1>
 
-  <!-- Where this page lives, for the next TV; and the language, for a TV whose browser speaks another. -->
-  <div
-    class="text-muted-color flex flex-wrap items-center justify-center gap-x-8 gap-y-3 text-[2vh]"
-  >
-    <span>{{ t('priceScreen.pair.address', { url: address }) }}</span>
-    <app-language-select (langChange)="switchLanguage($event)" />
-  </div>
+    <p class="text-muted-color max-w-[60ch] text-[2.6vh] leading-relaxed">
+      {{ t('priceScreen.pair.step1') }}
+    </p>
+
+    @if (code(); as code) {
+      <p
+        class="text-tender-gold text-[16vh] leading-none font-semibold tabular-nums"
+        [attr.aria-label]="t('priceScreen.pair.codeLabel')"
+      >
+        {{ code }}
+      </p>
+      <p class="text-muted-color text-[2.4vh]">
+        {{ t('priceScreen.pair.expires', { minutes: minutesLeft() }) }}
+      </p>
+    } @else {
+      <i class="pi pi-spin pi-spinner text-muted-color text-[8vh]" aria-hidden="true"></i>
+    }
+
+    <!-- Where this page lives, for the next TV; and the language, for a TV whose browser speaks another. -->
+    <div
+      class="text-muted-color flex flex-wrap items-center justify-center gap-x-8 gap-y-3 text-[2vh]"
+    >
+      <span>{{ t('priceScreen.pair.address', { url: address }) }}</span>
+      <app-language-select (langChange)="switchLanguage($event)" />
+    </div>
+  }
 </section>
