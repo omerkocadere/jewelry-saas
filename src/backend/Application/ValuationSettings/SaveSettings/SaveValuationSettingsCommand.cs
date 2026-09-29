@@ -54,9 +54,9 @@ public sealed record SaveValuationSettingsCommand(
 internal sealed class SaveValuationSettingsCommandHandler(
     IApplicationDbContext context,
     ICurrentUser currentUser,
-    TimeProvider timeProvider
-)
-    : ICommandHandler<SaveValuationSettingsCommand>
+    TimeProvider timeProvider,
+    TenantRatesVersion versions
+) : ICommandHandler<SaveValuationSettingsCommand>
 {
     public async Task<Result> Handle(SaveValuationSettingsCommand request, CancellationToken cancellationToken)
     {
@@ -70,6 +70,9 @@ internal sealed class SaveValuationSettingsCommandHandler(
         await ApplyCurrenciesAsync(request.CurrencyRates, tenantId, cancellationToken);
 
         await context.SaveChangesAsync(cancellationToken);
+
+        // After the write, never before: a read racing the save lands on the old key and stays there.
+        versions.Advance(tenantId);
 
         return Result.Success();
     }
@@ -93,8 +96,7 @@ internal sealed class SaveValuationSettingsCommandHandler(
         foreach (var dto in rates)
         {
             var hallmark = dto.Purity.GetFineness();
-            var isDefault =
-                dto.BuyFineness == hallmark && dto.SellFineness == hallmark && dto.PureFineness == hallmark;
+            var isDefault = dto.BuyFineness == hallmark && dto.SellFineness == hallmark && dto.PureFineness == hallmark;
 
             if (existing.TryGetValue(dto.Purity, out var row))
             {

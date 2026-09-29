@@ -194,7 +194,7 @@ public class CompleteSaleTransactionTests(SqlServerFixture fixture)
             feed,
             new VaultPosting(db),
             rates,
-            new Valuer(new TenantRateSheet(db, user, TimeProvider.System), catalog, rates),
+            new Valuer(RateSheets.Fresh(db, user), catalog, rates),
             new FixedTimeProvider(RungAt.AddHours(1)),
             NullLogger<CompleteSaleDocumentCommandHandler>.Instance
         );

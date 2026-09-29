@@ -77,7 +77,7 @@ public class CompleteSaleMixedKindsTests(SqlServerFixture fixture)
             feed,
             new VaultPosting(db),
             rates,
-            new Valuer(new TenantRateSheet(db, user, TimeProvider.System), catalog, rates),
+            new Valuer(RateSheets.Fresh(db, user), catalog, rates),
             new FixedTimeProvider(new DateTimeOffset(2026, 9, 16, 12, 0, 0, TimeSpan.Zero)),
             NullLogger<CompleteSaleDocumentCommandHandler>.Instance
         );
@@ -190,7 +190,14 @@ public class CompleteSaleMixedKindsTests(SqlServerFixture fixture)
         return new Shop(vault.Id, ring.Id, bracelet.Id);
     }
 
-    private static Product Piece(int storeId, int categoryId, string code, MetalType metal, Karat purity, decimal workmanship) =>
+    private static Product Piece(
+        int storeId,
+        int categoryId,
+        string code,
+        MetalType metal,
+        Karat purity,
+        decimal workmanship
+    ) =>
         new()
         {
             TenantId = Tenant,

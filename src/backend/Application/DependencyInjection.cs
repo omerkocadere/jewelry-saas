@@ -46,9 +46,12 @@ public static class DependencyInjection
         // vaults it has already looked up on this unit of work.
         services.AddScoped<Vaults.Common.VaultPosting>();
 
+        // Each shop's margin version — the key of the margin cache. Singleton: it outlives every request.
+        services.AddSingleton<Valuables.Common.TenantRatesVersion>();
+
         // This shop's milyem and çarpan rows, scoped to its tenant explicitly — see the type for why
         // the global filter cannot answer that question. Shared by the board builder and the POS
-        // quote path so the two cannot scope it differently, and read once per request.
+        // quote path so the two cannot scope it differently, and cached until the shop saves.
         services.AddScoped<Valuables.Common.TenantRateSheet>();
 
         // The shop's multipliers and the day's rates, read once and frozen into a board. Scoped for

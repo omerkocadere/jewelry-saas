@@ -20,12 +20,14 @@ public class CashValuationTests(SqlServerFixture fixture)
     private const decimal Bid = 41.10m;
     private const decimal Ask = 41.30m;
 
-    private static readonly IReadOnlyDictionary<CurrencyCode, (decimal Bid, decimal Ask)> Market =
-        new Dictionary<CurrencyCode, (decimal Bid, decimal Ask)>
-        {
-            [CurrencyCode.USD_TRY] = (Bid, Ask),
-            [CurrencyCode.EUR_USD] = (1.08m, 1.09m),
-        };
+    private static readonly IReadOnlyDictionary<CurrencyCode, (decimal Bid, decimal Ask)> Market = new Dictionary<
+        CurrencyCode,
+        (decimal Bid, decimal Ask)
+    >
+    {
+        [CurrencyCode.USD_TRY] = (Bid, Ask),
+        [CurrencyCode.EUR_USD] = (1.08m, 1.09m),
+    };
 
     [RequiresDockerFact]
     public async Task ADollarIsTakenInAtTheBid_AndHandedOutAtTheAsk_EachWithTheShopsMargin()
@@ -68,7 +70,7 @@ public class CashValuationTests(SqlServerFixture fixture)
         await using var db = fixture.CreateContext(user);
 
         var valuation = new ValuationService(
-            new TenantRateSheet(db, user, TimeProvider.System),
+            RateSheets.Fresh(db, user),
             new StubExchangeRateService(gramRate: 7_000m, pairs: Market),
             StubGoldCoinCatalog.Empty
         );

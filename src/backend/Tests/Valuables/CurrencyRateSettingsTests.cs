@@ -19,8 +19,9 @@ public class CurrencyRateSettingsTests(SqlServerFixture fixture)
 
     [Fact]
     public async Task AnOrdinarySpread_Saves() =>
-        (await Validator().TestValidateAsync(Command(new CurrencyRateDto(SettlementUnit.USD, 0.20m, 0.15m))))
-            .ShouldNotHaveAnyValidationErrors();
+        (
+            await Validator().TestValidateAsync(Command(new CurrencyRateDto(SettlementUnit.USD, 0.20m, 0.15m)))
+        ).ShouldNotHaveAnyValidationErrors();
 
     /// <summary>The feed quotes only dollars and euros against lira; a sterling spread would price nothing.</summary>
     [Theory]
@@ -38,9 +39,13 @@ public class CurrencyRateSettingsTests(SqlServerFixture fixture)
     [Fact]
     public async Task ANegativeSpread_IsRefused()
     {
-        var result = await Validator().TestValidateAsync(Command(new CurrencyRateDto(SettlementUnit.USD, -0.10m, 0.10m)));
+        var result = await Validator()
+            .TestValidateAsync(Command(new CurrencyRateDto(SettlementUnit.USD, -0.10m, 0.10m)));
 
-        Assert.Contains(result.Errors, e => e.PropertyName.EndsWith(nameof(CurrencyRateDto.BuyMargin), StringComparison.Ordinal));
+        Assert.Contains(
+            result.Errors,
+            e => e.PropertyName.EndsWith(nameof(CurrencyRateDto.BuyMargin), StringComparison.Ordinal)
+        );
     }
 
     [Fact]
@@ -101,7 +106,11 @@ public class CurrencyRateSettingsTests(SqlServerFixture fixture)
         Application.Common.Interfaces.IApplicationDbContext db,
         ICurrentUser user,
         CurrencyRateDto rate
-    ) => new SaveValuationSettingsCommandHandler(db, user, TimeProvider.System).Handle(Command(rate), CancellationToken.None);
+    ) =>
+        new SaveValuationSettingsCommandHandler(db, user, TimeProvider.System, new TenantRatesVersion()).Handle(
+            Command(rate),
+            CancellationToken.None
+        );
 
     private static async Task<ValuationSettingsDto> SheetAsync(
         Application.Common.Interfaces.IApplicationDbContext db,
@@ -110,7 +119,7 @@ public class CurrencyRateSettingsTests(SqlServerFixture fixture)
         (
             await new GetValuationSettingsQueryHandler(
                 db,
-                new TenantRateSheet(db, user, TimeProvider.System),
+                RateSheets.Fresh(db, user),
                 new StubExchangeRateService(gramRate: 7_000m)
             ).Handle(new GetValuationSettingsQuery(), CancellationToken.None)
         ).Value;

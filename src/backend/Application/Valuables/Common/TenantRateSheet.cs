@@ -5,7 +5,7 @@ using KuyumSmart.Domain.Valuables;
 namespace KuyumSmart.Application.Valuables.Common;
 
 /// <summary>
-/// The shop's own milyem and çarpan rows — <b>this</b> shop's — read once per request.
+/// The shop's own milyem and çarpan rows — <b>this</b> shop's — read once per save.
 /// </summary>
 /// <remarks>
 /// <para><b>Explicitly scoped to the tenant, which the global query filter does not do here.</b> That
@@ -28,9 +28,22 @@ namespace KuyumSmart.Application.Valuables.Common;
 /// and <c>ValuationService</c> asks per line; each used to read the two tables for itself, which was
 /// two copies of the scoping rule — and the copy is how the rule came to be wrong in both. Scoped, so
 /// a fiş that quotes a line and then values the document reads each table once.</para>
+///
+/// <para><b>Cached per shop until the shop saves</b> (<see cref="TenantRatesVersion"/>); the counter,
+/// the settings page and the price screens read one copy.</para>
 /// </remarks>
-internal sealed class TenantRateSheet(IApplicationDbContext context, ICurrentUser currentUser, TimeProvider timeProvider)
+internal sealed class TenantRateSheet(
+    IApplicationDbContext context,
+    ICurrentUser currentUser,
+    TimeProvider timeProvider,
+    ICacheService cache,
+    TenantRatesVersion versions
+)
 {
+    /// <summary>How long a shop's margins stay cached with nothing saved — a backstop, not the rule.</summary>
+    internal static readonly TimeSpan Lifetime = TimeSpan.FromHours(1);
+
+    private TenantRateRows? _rows;
     private Dictionary<Karat, TenantScrapRate>? _scrap;
     private Dictionary<Karat, TenantBarRate>? _bars;
     private Dictionary<int, TenantCoinRate>? _coins;
@@ -42,23 +55,23 @@ internal sealed class TenantRateSheet(IApplicationDbContext context, ICurrentUse
     /// back through <see cref="ValuationRates"/> to the hallmark itself, never to zero.
     /// </summary>
     public async Task<IReadOnlyDictionary<Karat, TenantScrapRate>> ScrapAsync(CancellationToken cancellationToken) =>
-        _scrap ??= await LoadAsync(context.TenantScrapRates, rate => rate.Purity, cancellationToken);
+        _scrap ??= (await RowsAsync(cancellationToken)).Scrap.ToDictionary(rate => rate.Purity);
 
     /// <summary>
     /// The tenant's bullion rows by hallmark. A hallmark with no row is simply absent — callers fall
     /// back through <see cref="ValuationRates.BarPureFineness"/> to the hallmark itself.
     /// </summary>
     public async Task<IReadOnlyDictionary<Karat, TenantBarRate>> BarsAsync(CancellationToken cancellationToken) =>
-        _bars ??= await LoadAsync(context.TenantBarRates, rate => rate.Purity, cancellationToken);
+        _bars ??= (await RowsAsync(cancellationToken)).Bars.ToDictionary(rate => rate.Purity);
 
     /// <summary>The tenant's coin rows by coin id. A coin with no row is simply absent.</summary>
     public async Task<IReadOnlyDictionary<int, TenantCoinRate>> CoinsAsync(CancellationToken cancellationToken) =>
-        _coins ??= await LoadAsync(context.TenantCoinRates, rate => rate.GoldCoinId, cancellationToken);
+        _coins ??= (await RowsAsync(cancellationToken)).Coins.ToDictionary(rate => rate.GoldCoinId);
 
     /// <summary>The shop's spread on each foreign note it trades against lira.</summary>
     public async Task<IReadOnlyDictionary<SettlementUnit, TenantCurrencyRate>> CurrenciesAsync(
         CancellationToken cancellationToken
-    ) => _currencies ??= await LoadAsync(context.TenantCurrencyRates, rate => rate.Currency, cancellationToken);
+    ) => _currencies ??= (await RowsAsync(cancellationToken)).Currencies.ToDictionary(rate => rate.Currency);
 
     /// <summary>
     /// The tenant's own has fiyatları for today, by metal and currency. A pair with no figure for today
@@ -70,28 +83,63 @@ internal sealed class TenantRateSheet(IApplicationDbContext context, ICurrentUse
     /// bypass has no answer to it. A request with no tenant of its own gets no rows and therefore the
     /// feed, which is the only honest default when there is no shop to ask.
     /// </remarks>
-    public async Task<
-        IReadOnlyDictionary<(FineMetal Metal, DisplayCurrency Currency), TenantFineRate>
-    > FineRatesAsync(CancellationToken cancellationToken) =>
-        _fine ??= await LoadAsync(
-            // Today's figure only: yesterday's row is read as no row — see TenantFineRate.Day.
-            context.TenantFineRates.Where(rate => rate.Day == timeProvider.GetShopToday()),
-            rate => (rate.Metal, rate.Currency),
-            cancellationToken
-        );
+    public async Task<IReadOnlyDictionary<(FineMetal Metal, DisplayCurrency Currency), TenantFineRate>> FineRatesAsync(
+        CancellationToken cancellationToken
+    ) => _fine ??= (await RowsAsync(cancellationToken)).Fine.ToDictionary(rate => (rate.Metal, rate.Currency));
 
     /// <summary>
-    /// This tenant's rows of <paramref name="rows"/>, keyed — or none at all for a request with no tenant
-    /// of its own. The class remarks say why the predicate is written out; this is the one place it is.
+    /// The shop's five tables, from the cache — keyed on the shop, the shop's day and its margin version.
     /// </summary>
-    private async Task<Dictionary<TKey, TRate>> LoadAsync<TRate, TKey>(
-        IQueryable<TRate> rows,
-        Func<TRate, TKey> keyOf,
-        CancellationToken cancellationToken
-    )
-        where TRate : class, ITenantEntity
-        where TKey : notnull =>
-        currentUser.TenantId is { } tenantId
-            ? await rows.AsNoTracking().Where(rate => rate.TenantId == tenantId).ToDictionaryAsync(keyOf, cancellationToken)
-            : [];
+    /// <remarks>
+    /// The day is in the key because today's has fiyatı is today's only: past midnight in the shop the key
+    /// is new and yesterday's row is not read. Rows travel as lists — a tuple cannot be a JSON key — and the
+    /// dictionaries are built here, once per request.
+    /// </remarks>
+    private async Task<TenantRateRows> RowsAsync(CancellationToken cancellationToken)
+    {
+        if (_rows is not null)
+            return _rows;
+
+        if (currentUser.TenantId is not { } tenantId)
+            return _rows = TenantRateRows.Empty;
+
+        var today = timeProvider.GetShopToday();
+        var key = CacheTags.ForTenant(tenantId, $"tenant-rates:{today:yyyy-MM-dd}:{versions.For(tenantId)}");
+
+        return _rows = await cache.GetOrCreateAsync(
+            key,
+            token => new ValueTask<TenantRateRows>(LoadAsync(tenantId, today, token)),
+            [CacheTags.All],
+            Lifetime,
+            cancellationToken
+        );
+    }
+
+    private async Task<TenantRateRows> LoadAsync(int tenantId, DateOnly today, CancellationToken cancellationToken) =>
+        new(
+            await Own(context.TenantScrapRates, tenantId).ToListAsync(cancellationToken),
+            await Own(context.TenantBarRates, tenantId).ToListAsync(cancellationToken),
+            await Own(context.TenantCoinRates, tenantId).ToListAsync(cancellationToken),
+            // Today's figure only: yesterday's row is read as no row — see TenantFineRate.Day.
+            await Own(context.TenantFineRates, tenantId)
+                .Where(rate => rate.Day == today)
+                .ToListAsync(cancellationToken),
+            await Own(context.TenantCurrencyRates, tenantId).ToListAsync(cancellationToken)
+        );
+
+    /// <summary>This tenant's rows — the class remarks say why the predicate is written out; this is the one place it is.</summary>
+    private static IQueryable<TRate> Own<TRate>(IQueryable<TRate> rows, int tenantId)
+        where TRate : class, ITenantEntity => rows.AsNoTracking().Where(rate => rate.TenantId == tenantId);
+}
+
+/// <summary>A shop's five margin tables as the cache holds them.</summary>
+internal sealed record TenantRateRows(
+    List<TenantScrapRate> Scrap,
+    List<TenantBarRate> Bars,
+    List<TenantCoinRate> Coins,
+    List<TenantFineRate> Fine,
+    List<TenantCurrencyRate> Currencies
+)
+{
+    public static readonly TenantRateRows Empty = new([], [], [], [], []);
 }
