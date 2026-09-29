@@ -7,7 +7,6 @@ using KuyumSmart.Application.PriceScreens.GetScreen;
 using KuyumSmart.Application.PriceScreens.GetScreens;
 using KuyumSmart.Application.PriceScreens.OpenPairing;
 using KuyumSmart.Application.PriceScreens.Pair;
-using KuyumSmart.Application.PriceScreens.Touch;
 using KuyumSmart.Application.PriceScreens.Update;
 using KuyumSmart.Infrastructure.Authentication;
 using Microsoft.AspNetCore.Authentication;
@@ -162,6 +161,7 @@ public sealed class PriceScreens : IEndpointGroup
         ClaimsPrincipal user,
         ISender sender,
         HttpContext httpContext,
+        ILogger<PriceScreens> logger,
         CancellationToken ct
     )
     {
@@ -171,7 +171,9 @@ public sealed class PriceScreens : IEndpointGroup
         if (result.IsFailure)
             return await RefuseAsync(httpContext, result);
 
-        await sender.Send(new TouchPriceScreenCommand(screenId), ct);
+        // Best-effort: a failing stamp must not turn a readable board into a 500 the TV cannot even
+        // connect over. A cancelled request still cancels — PriceScreenTouch does not catch that.
+        await PriceScreenTouch.BestEffortAsync(sender, screenId, alreadyFailing: false, logger, ct);
         return Results.Ok(result.Value);
     }
 
@@ -199,7 +201,9 @@ public sealed class PriceScreens : IEndpointGroup
         if (first.IsFailure)
             return await RefuseAsync(httpContext, first);
 
-        await sender.Send(new TouchPriceScreenCommand(screenId), ct);
+        // Best-effort, same as GetPriceScreen: a failing stamp must not stop the TV from opening its
+        // stream. A cancelled request still cancels — PriceScreenTouch does not catch that.
+        await PriceScreenTouch.BestEffortAsync(sender, screenId, alreadyFailing: false, logger, ct);
 
         return TypedResults.ServerSentEvents(
             PriceScreenStream.Run(

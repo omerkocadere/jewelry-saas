@@ -7,7 +7,6 @@ using KuyumSmart.Application.Common;
 using KuyumSmart.Application.Common.Interfaces.Services;
 using KuyumSmart.Application.PriceScreens.Common;
 using KuyumSmart.Application.PriceScreens.GetScreen;
-using KuyumSmart.Application.PriceScreens.Touch;
 
 namespace KuyumSmart.Api.Common;
 
@@ -71,6 +70,7 @@ internal static partial class PriceScreenStream
             var lastSentAt = time.GetUtcNow();
             var lastTouchAt = lastSentAt;
             var failing = false;
+            var touchFailing = false;
 
             // Subscribe before asking: a change that lands while a tick asks is then already waiting.
             var changed = feed.ChangedAsync(ct);
@@ -82,8 +82,7 @@ internal static partial class PriceScreenStream
                 if (changed.IsCompleted)
                     changed = feed.ChangedAsync(ct);
 
-                var touch = time.GetUtcNow() - lastTouchAt >= PriceScreenPresence.TouchEvery;
-                var tick = await AskAsync(scopes, screenId, touch, failing, logger, ct);
+                var tick = await AskAsync(scopes, screenId, failing, logger, ct);
 
                 if (tick is null)
                 {
@@ -96,16 +95,14 @@ internal static partial class PriceScreenStream
                 }
 
                 failing = false;
-                if (tick.Value.Touched)
-                    lastTouchAt = time.GetUtcNow();
 
-                if (tick.Value.Result is { IsFailure: true } refused)
+                if (tick is { IsFailure: true } refused)
                 {
                     yield return new SseItem<string>(refused.Error.Code, eventType: SseEventTypes.ScreenClosed);
                     break;
                 }
 
-                var answered = tick.Value.Result.Value;
+                var answered = tick.Value;
                 var fingerprint = Fingerprint(answered, json);
 
                 if (fingerprint != sentFingerprint)
@@ -113,10 +110,8 @@ internal static partial class PriceScreenStream
                     yield return Board(answered, json);
                     sentFingerprint = fingerprint;
                     lastSentAt = time.GetUtcNow();
-                    continue;
                 }
-
-                if (time.GetUtcNow() - lastSentAt >= KeepAlive)
+                else if (time.GetUtcNow() - lastSentAt >= KeepAlive)
                 {
                     // The server's clock rides the ping, so a TV whose own clock drifts keeps a true time.
                     yield return new SseItem<string>(
@@ -124,6 +119,30 @@ internal static partial class PriceScreenStream
                         eventType: SseEventTypes.Ping
                     );
                     lastSentAt = time.GetUtcNow();
+                }
+
+                // Presence is best-effort and never costs a board: the tick above has already been
+                // answered — sent as a board, a ping, or neither if quiet and not yet due for one — before
+                // this is even considered. Touched in its own scope, so a locked screen row holds no lock
+                // the price query took out. lastTouchAt advances whether the write succeeds or fails, so a
+                // failing stamp is retried a minute later, not on every following tick.
+                if (time.GetUtcNow() - lastTouchAt < PriceScreenPresence.TouchEvery)
+                    continue;
+
+                try
+                {
+                    await using var touchScope = scopes.CreateAsyncScope();
+                    var touchSender = touchScope.ServiceProvider.GetRequiredService<ISender>();
+
+                    touchFailing = !await PriceScreenTouch.BestEffortAsync(touchSender, screenId, touchFailing, logger, ct);
+                }
+                catch (OperationCanceledException) when (ct.IsCancellationRequested)
+                {
+                    // Ending anyway — the next WaitAsync check closes the stream quietly.
+                }
+                finally
+                {
+                    lastTouchAt = time.GetUtcNow();
                 }
             }
         }
@@ -133,16 +152,14 @@ internal static partial class PriceScreenStream
         }
     }
 
-    private readonly record struct TickResult(Result<PriceScreenDto> Result, bool Touched);
-
     /// <returns>
     /// <c>null</c> when the tick produced no answer — cancelled, or failed and logged: loudly the first
-    /// time, quietly while <c>alreadyFailing</c>.
+    /// time, quietly while <c>alreadyFailing</c>. Asks for the board only; presence is a separate,
+    /// best-effort step the caller takes after a tick answers.
     /// </returns>
-    private static async Task<TickResult?> AskAsync(
+    private static async Task<Result<PriceScreenDto>?> AskAsync(
         IServiceScopeFactory scopes,
         int screenId,
-        bool touch,
         bool alreadyFailing,
         ILogger logger,
         CancellationToken ct
@@ -153,12 +170,7 @@ internal static partial class PriceScreenStream
             await using var scope = scopes.CreateAsyncScope();
             var sender = scope.ServiceProvider.GetRequiredService<ISender>();
 
-            var result = await sender.Send(new GetPriceScreenQuery(screenId), ct);
-
-            if (touch && result.IsSuccess)
-                await sender.Send(new TouchPriceScreenCommand(screenId), ct);
-
-            return new TickResult(result, touch && result.IsSuccess);
+            return await sender.Send(new GetPriceScreenQuery(screenId), ct);
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
