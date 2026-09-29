@@ -2,6 +2,7 @@ using System.Net.ServerSentEvents;
 using System.Text.Json;
 using KuyumSmart.Api.Common;
 using KuyumSmart.Application.Common;
+using KuyumSmart.Application.Common.Interfaces.Services;
 using KuyumSmart.Application.PriceScreens.Common;
 using KuyumSmart.Application.PriceScreens.GetScreen;
 using KuyumSmart.Application.PriceScreens.Touch;
@@ -203,16 +204,57 @@ public class PriceScreenStreamTests
             next = events.MoveNextAsync().AsTask();
     }
 
+    /// <summary>
+    /// A wake from the fallback leaves the old signal still pending; resubscribing then would abandon it
+    /// as an unreleased waiter on the shared feed — twelve fallback ticks in a minute must not create
+    /// twelve more waiters, only the one subscription taken before the loop starts.
+    /// </summary>
+    [Fact]
+    public async Task FallbackWakes_DoNotPileUpWaitersOnTheFeed()
+    {
+        var time = new FakeTimeProvider(Start);
+        var feed = new CountingFeed();
+        using var stop = new CancellationTokenSource();
+        await using var events = Stream(time, feed, _ => Result.Success(Board), stop.Token);
+        Assert.True(await events.MoveNextAsync());
+        var next = events.MoveNextAsync().AsTask();
+
+        try
+        {
+            // One second's slack past the twelfth five-second fallback tick (60 s), so it has certainly run.
+            // A ping every thirty seconds would otherwise leave the enumerator suspended at that yield, so
+            // pings are drained as they land, keeping the loop behind them — and the fallback ticks — running.
+            for (var elapsed = TimeSpan.Zero; elapsed < TimeSpan.FromSeconds(61); elapsed += TimeSpan.FromSeconds(1))
+            {
+                time.Advance(TimeSpan.FromSeconds(1));
+                await Task.Delay(2);
+
+                if (next.IsCompleted)
+                    next = events.MoveNextAsync().AsTask();
+            }
+
+            Assert.Equal(1, feed.Subscriptions);
+        }
+        finally
+        {
+            // Always cancel and drain before disposal, win or lose the assertion above — an
+            // undisposed MoveNextAsync() throws NotSupportedException and masks the real failure.
+            await stop.CancelAsync();
+            while (await next)
+                next = events.MoveNextAsync().AsTask();
+        }
+    }
+
     private static IAsyncEnumerator<SseItem<string>> Stream(
         TimeProvider time,
-        RateFeed feed,
+        IRateFeed feed,
         Func<GetPriceScreenQuery, Result<PriceScreenDto>> answer,
         CancellationToken stop
     ) => Stream(time, feed, new ScreenSender(answer), stop);
 
     private static IAsyncEnumerator<SseItem<string>> Stream(
         TimeProvider time,
-        RateFeed feed,
+        IRateFeed feed,
         ScreenSender sender,
         CancellationToken stop
     )
@@ -277,5 +319,21 @@ public class PriceScreenStreamTests
 
         public IAsyncEnumerable<object?> CreateStream(object request, CancellationToken cancellationToken = default) =>
             throw new NotSupportedException();
+    }
+
+    /// <summary>Counts how many times it is subscribed; its signal only ever fires by cancellation.</summary>
+    private sealed class CountingFeed : IRateFeed
+    {
+        private int _subscriptions;
+
+        public int Subscriptions => Volatile.Read(ref _subscriptions);
+
+        public long Version => 0;
+
+        public Task ChangedAsync(CancellationToken cancellationToken)
+        {
+            Interlocked.Increment(ref _subscriptions);
+            return Task.Delay(Timeout.Infinite, cancellationToken);
+        }
     }
 }

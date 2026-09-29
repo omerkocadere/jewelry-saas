@@ -77,7 +77,10 @@ internal static partial class PriceScreenStream
 
             while (await WaitAsync(changed, time, ct))
             {
-                changed = feed.ChangedAsync(ct);
+                // A fallback wake leaves the old signal still pending — resubscribing then would abandon
+                // it as an unreleased waiter on the shared feed; only a fired signal needs a fresh one.
+                if (changed.IsCompleted)
+                    changed = feed.ChangedAsync(ct);
 
                 var touch = time.GetUtcNow() - lastTouchAt >= PriceScreenPresence.TouchEvery;
                 var tick = await AskAsync(scopes, screenId, touch, failing, logger, ct);
