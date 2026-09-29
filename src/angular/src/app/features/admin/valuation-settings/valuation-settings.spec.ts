@@ -161,6 +161,8 @@ async function render(saveResult: () => Observable<void> = () => of(undefined)):
         provide: ExchangeRatesService,
         useValue: {
           getMetalGramRate: () => of({ gramRate: HAS_GRAM_RATE, provider: 'Harem' }),
+          getCashRate: ({ Currency }: { Currency: string }) =>
+            of({ currency: Currency, bid: 48.961, ask: 49.041, asOf: '2026-09-29T09:00:00Z' }),
         } as unknown as ExchangeRatesService,
       },
       { provide: ToastHelper, useValue: { success: vi.fn() } },
@@ -495,5 +497,18 @@ describe('ValuationSettings', () => {
 
     expect(text()).toContain('valuationSettings.shopSetAt');
     expect(text()).toContain('valuationSettings.followsFeed');
+  });
+
+  /** The jeweler sees the kur a spread charges before saving it — "5" instead of "0,50" shows at once. */
+  it('previews the kur each spread charges, as it is typed', async () => {
+    const { fixture, sheet, text } = await render();
+
+    sheet.currencyRates[0].sellMargin().value.set(0.3);
+    sheet.currencyRates[0].buyMargin().value.set(0.2);
+    fixture.detectChanges();
+
+    // Market ask 49.041 + 0.30 and bid 48.961 − 0.20, in whichever separator the test locale writes.
+    expect(text()).toMatch(/49[.,]34/);
+    expect(text()).toMatch(/48[.,]76/);
   });
 });

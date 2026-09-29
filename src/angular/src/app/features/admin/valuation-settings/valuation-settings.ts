@@ -19,6 +19,7 @@ import {
 } from '@angular/forms/signals';
 import { ExchangeRatesService } from '@core/api/exchange-rates/exchange-rates.service';
 import type {
+  CashRateDto,
   DisplayCurrency,
   GetMetalGramRateParams,
   Karat,
@@ -48,6 +49,7 @@ import { Card } from 'primeng/card';
 import { InputNumber } from 'primeng/inputnumber';
 import { Message } from 'primeng/message';
 import { Skeleton } from 'primeng/skeleton';
+import { forkJoin, of } from 'rxjs';
 
 /**
  * The smallest and largest milyem a scrap box can hold, mirroring
@@ -333,13 +335,6 @@ function spreadRules(
   forbidLoss(buy, pure, sell);
 }
 
-/**
- * The bounds a has fiyatı carries — and deliberately no `required`.
- *
- * <p>`min` and `max` pass a `null` through untouched (Angular's own validators return early on it), so
- * an empty box is valid and means "follow the feed". That is the whole of clearing one: there is no
- * second command and no flag.</p>
- */
 /** A spread is required once touched, and never below zero: under the bid is a loss on every note. */
 function spreadMarginRules(path: SchemaPath<number | null>): void {
   requiredWhenTouched(path);
@@ -347,6 +342,13 @@ function spreadMarginRules(path: SchemaPath<number | null>): void {
   max(path, BOUNDS.currency.max);
 }
 
+/**
+ * The bounds a has fiyatı carries — and deliberately no `required`.
+ *
+ * <p>`min` and `max` pass a `null` through untouched (Angular's own validators return early on it), so
+ * an empty box is valid and means "follow the feed". That is the whole of clearing one: there is no
+ * second command and no flag.</p>
+ */
 function gramPriceRules(path: SchemaPath<number | null>): void {
   min(path, BOUNDS.gramPrice.min);
   max(path, BOUNDS.gramPrice.max);
@@ -559,6 +561,42 @@ export class ValuationSettings {
     },
   );
 
+  /**
+   * Each note's market kur, for the spread preview. Errors go quiet like the coin preview's: a shop can set a
+   * spread with the feed down.
+   */
+  private readonly cashRates = rxResource({
+    // The server's list, not the edit buffer: typing a spread must not refetch the kur on every key.
+    params: () => (this.saved()?.currencyRates ?? []).map(({ currency }) => currency),
+    stream: ({ params }) =>
+      params.length === 0
+        ? of([])
+        : forkJoin(params.map((currency) => this.exchangeRates.getCashRate({ Currency: currency }))),
+  });
+
+  private readonly cashRateList = valueOr(this.cashRates, [] as CashRateDto[]);
+
+  /**
+   * One row per note, index-aligned with `currencyForm.currencyRates`: the kur the counter will charge at the
+   * spread being typed — market bid less the buy spread, ask plus the sell spread.
+   */
+  protected readonly currencyRows = computed<CurrencyRow[]>(() => {
+    const rates = this.cashRateList();
+    const kur = (value: number | null): string | null =>
+      value === null ? null : formatMoney(value, this.locale, 'TRY');
+
+    return this.currencySheet().currencyRates.map((draft) => {
+      const market = rates.find((rate) => rate.currency === draft.currency);
+      const bid = market?.bid ?? null;
+      const ask = market?.ask ?? null;
+
+      return {
+        buyKur: bid === null ? null : kur(bid - (draft.buyMargin ?? 0)),
+        sellKur: ask === null ? null : kur(ask + (draft.sellMargin ?? 0)),
+      };
+    });
+  });
+
   /** One row per scrap hallmark, index-aligned with `scrapForm.scrapRates`. */
   protected readonly scrapRows = computed(() => hallmarkRows(this.scrapSheet().scrapRates));
 
@@ -702,4 +740,10 @@ export class ValuationSettings {
   protected reload(): void {
     this.resource.reload();
   }
+}
+
+/** What a note row shows under its name. */
+interface CurrencyRow {
+  readonly buyKur: string | null;
+  readonly sellKur: string | null;
 }

@@ -191,8 +191,9 @@ public class SaveValuationSettingsCommandValidator : AbstractValidator<SaveValua
     }
 
     /// <summary>
-    /// A ceiling on a note's spread, in lira. Far above any real one — a dollar trades around forty — and
-    /// low enough that a figure typed into the wrong box cannot price a note at double.
+    /// A ceiling on a note's spread, in lira — a guard against the missing decimal point (30 for 0,30), not a
+    /// price policy: a dollar trades around 49 (2026-09), and a spread of 10 is already a fifth of it. The
+    /// settings page previews the resulting kur, which is what catches the slipped digit (5 for 0,50).
     /// </summary>
     private const decimal MaxCurrencySpread = 10m;
 

@@ -2481,6 +2481,7 @@
   "valuationSettings.loadError": "Değerleme ayarları yüklenemedi.",
   "valuationSettings.metal.Gold": "Has altın",
   "valuationSettings.metal.Silver": "Has gümüş",
+  "valuationSettings.noCashRate": "Kur yok",
   "valuationSettings.pureFineness": "Hasa dönüşüm çarpanı",
   "valuationSettings.rateDrifted": "Yazdığın fiyat piyasadan %{{percent}} sapıyor. Bilerek yaptıysan sorun yok; değilse güncelle.",
   "valuationSettings.saved": "Değerleme ayarları kaydedildi.",

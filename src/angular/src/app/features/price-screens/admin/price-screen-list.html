@@ -32,61 +32,63 @@
       }
     </div>
   } @else {
-    <ul class="flex flex-col gap-2">
-      @for (screen of screens(); track screen.id) {
-        @let status = statuses().get(screen.id);
-        <li
-          class="bg-content border-surface rounded-border flex items-center justify-between gap-3 border p-3"
-        >
-          <div class="flex min-w-0 flex-col gap-1">
-            <span class="text-color truncate font-medium">{{ screen.name }}</span>
-            <div class="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
-              <span class="text-muted-color">{{ screen.storeName }}</span>
-              @if (status) {
-                <p-tag [value]="status.label" [severity]="status.severity" />
-              }
+    @if (screens().length > 0) {
+      <ul class="flex flex-col gap-2">
+        @for (screen of screens(); track screen.id) {
+          @let status = statuses().get(screen.id);
+          <li
+            class="bg-content border-surface rounded-border flex items-center justify-between gap-3 border p-3"
+          >
+            <div class="flex min-w-0 flex-col gap-1">
+              <span class="text-color truncate font-medium">{{ screen.name }}</span>
+              <div class="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
+                <span class="text-muted-color">{{ screen.storeName }}</span>
+                @if (status) {
+                  <p-tag [value]="status.label" [severity]="status.severity" />
+                }
+              </div>
             </div>
-          </div>
 
-          <div class="flex shrink-0 gap-1">
-            <button
-              pButton
-              iconOnly
-              text
-              severity="info"
-              type="button"
-              [attr.aria-label]="t('common.edit')"
-              (click)="openEdit(screen)"
-            >
-              <i class="pi pi-pencil"></i>
-            </button>
-            <button
-              pButton
-              iconOnly
-              text
-              severity="danger"
-              type="button"
-              [attr.aria-label]="t('common.delete')"
-              (click)="confirmDelete(screen)"
-            >
-              <i class="pi pi-trash"></i>
-            </button>
-          </div>
-        </li>
-      } @empty {
-        <app-empty-state
-          framed
-          icon="pi pi-desktop"
-          [title]="t('priceScreens.none')"
-          [message]="t('priceScreens.noneHint')"
-        >
-          <button pButton type="button" severity="success" (click)="openPair()">
-            <i class="pi pi-plus" aria-hidden="true"></i>
-            <span>{{ t('priceScreens.add') }}</span>
-          </button>
-        </app-empty-state>
-      }
-    </ul>
+            <div class="flex shrink-0 gap-1">
+              <button
+                pButton
+                iconOnly
+                text
+                severity="info"
+                type="button"
+                [attr.aria-label]="t('common.edit')"
+                (click)="openEdit(screen)"
+              >
+                <i class="pi pi-pencil"></i>
+              </button>
+              <button
+                pButton
+                iconOnly
+                text
+                severity="danger"
+                type="button"
+                [attr.aria-label]="t('common.delete')"
+                (click)="confirmDelete(screen)"
+              >
+                <i class="pi pi-trash"></i>
+              </button>
+            </div>
+          </li>
+        }
+      </ul>
+    } @else {
+      <app-empty-state
+        framed
+        icon="pi pi-desktop"
+        [title]="t('priceScreens.none')"
+        [message]="t('priceScreens.noneHint')"
+      >
+        <button pButton type="button" severity="success" (click)="openPair()">
+          <i class="pi pi-plus" aria-hidden="true"></i>
+          <span>{{ t('priceScreens.add') }}</span>
+        </button>
+      </app-empty-state>
+    }
 
     <app-price-screen-settings [logoUrl]="logoUrl()" />
   }

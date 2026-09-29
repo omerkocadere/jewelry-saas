@@ -2481,6 +2481,7 @@
   "valuationSettings.loadError": "Die Bewertungseinstellungen konnten nicht geladen werden.",
   "valuationSettings.metal.Gold": "Feingold",
   "valuationSettings.metal.Silver": "Feinsilber",
+  "valuationSettings.noCashRate": "Kein Kurs",
   "valuationSettings.pureFineness": "Feinumrechnung",
   "valuationSettings.rateDrifted": "Ihr Preis liegt {{percent}} % vom Markt entfernt. In Ordnung, wenn es Absicht ist; sonst aktualisieren Sie ihn.",
   "valuationSettings.saved": "Bewertungseinstellungen gespeichert.",

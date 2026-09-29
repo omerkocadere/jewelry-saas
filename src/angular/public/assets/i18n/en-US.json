@@ -2481,6 +2481,7 @@
   "valuationSettings.loadError": "The valuation settings could not be loaded.",
   "valuationSettings.metal.Gold": "Fine gold",
   "valuationSettings.metal.Silver": "Fine silver",
+  "valuationSettings.noCashRate": "No rate",
   "valuationSettings.pureFineness": "Fine conversion",
   "valuationSettings.rateDrifted": "Your figure is {{percent}}% away from the market. Fine if you meant it; otherwise update it.",
   "valuationSettings.saved": "Valuation settings saved.",
