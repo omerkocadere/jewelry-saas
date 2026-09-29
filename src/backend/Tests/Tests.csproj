@@ -11,6 +11,8 @@
   <ItemGroup>
     <!-- Application transitively brings Domain, so both layers are testable from here. -->
     <ProjectReference Include="..\Application\Application.csproj" />
+    <!-- Api: its own loops are logic too (the price screen's SSE tick), tested against a fake clock. -->
+    <ProjectReference Include="..\Api\Api.csproj" />
     <!-- Infrastructure: unit-test pure Infrastructure services (e.g. the deterministic DirectionComposer). -->
     <ProjectReference Include="..\Infrastructure\Infrastructure.csproj" />
   </ItemGroup>
@@ -18,6 +20,7 @@
   <ItemGroup>
     <PackageReference Include="Microsoft.NET.Test.Sdk" />
     <PackageReference Include="xunit" />
+    <PackageReference Include="Microsoft.Extensions.TimeProvider.Testing" />
     <PackageReference Include="Testcontainers.MsSql" />
     <PackageReference Include="xunit.runner.visualstudio">
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>

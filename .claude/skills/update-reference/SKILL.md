@@ -82,6 +82,7 @@ are not references — propose deleting them.
 | `platform/EF-GLOBAL-QUERY-FILTER-WARNING.md` | `PossibleIncorrectRequiredNavigationWithQueryFilterInteractionWarning` |
 | `KUYUMSMART-CONTEXT.md` | Product positioning and customer-facing feature set |
 | `exchange-rates/EXCHANGE-RATE-CONTRACT.md` | `ExchangeRates` writer contract: source/symbol mapping, kg→gram exception |
+| `price-screens/PRICE-SCREENS.md` | TV price screens: pairing, the screen's own identity, board composition, currency consent |
 
 ## After a change
 

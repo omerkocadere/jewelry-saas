@@ -17,6 +17,9 @@ public static class ClaimsPrincipalExtensions
     // Short name to keep cookie payload small.
     public const string SessionVersionClaimType = "sv";
 
+    /// <summary>The price screen a TV's cookie was issued for. Only ever on a screen's principal.</summary>
+    public const string PriceScreenIdClaimType = "screen_id";
+
     // C# 14 extension block — replaces individual `this ClaimsPrincipal` methods
     extension(ClaimsPrincipal user) // NOSONAR — S1144 false positive: compiler generates a private type for the extension receiver; SonarQube does not yet support C# 14 extension block syntax
     {
@@ -75,6 +78,13 @@ public static class ClaimsPrincipalExtensions
         public int? GetImpersonatorId()
         {
             var claim = user.FindFirstValue(ImpersonatorIdClaimType);
+            return claim is not null && int.TryParse(claim, out var id) ? id : null;
+        }
+
+        /// <summary>The price screen this principal is, or <c>null</c> for anyone who is not a TV.</summary>
+        public int? GetPriceScreenId()
+        {
+            var claim = user.FindFirstValue(PriceScreenIdClaimType);
             return claim is not null && int.TryParse(claim, out var id) ? id : null;
         }
 

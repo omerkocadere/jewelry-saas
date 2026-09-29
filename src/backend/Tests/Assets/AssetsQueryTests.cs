@@ -105,6 +105,7 @@ public class AssetsQueryTests(SqlServerFixture fixture)
         await db.VaultTransactions.ExecuteDeleteAsync();
         await db.Vaults.ExecuteDeleteAsync();
         await db.Categories.ExecuteDeleteAsync();
+        await db.PriceScreens.IgnoreQueryFilters().ExecuteDeleteAsync();
         await db.Stores.ExecuteDeleteAsync();
 
         if (!await db.Tenants.AnyAsync())
@@ -244,7 +245,7 @@ public class AssetsQueryTests(SqlServerFixture fixture)
         // which no figure on this screen needs — cash contributes to no metal total here by construction.
         var feed = new StubExchangeRateService(gramRate: null, silverGramRate: 60m);
         var valuer = new Valuer(
-            new TenantRateSheet(context, session, TimeProvider.System),
+            RateSheets.Fresh(context, session),
             StubGoldCoinCatalog.Holding(ceyrek),
             new FineGramRates(feed)
         );

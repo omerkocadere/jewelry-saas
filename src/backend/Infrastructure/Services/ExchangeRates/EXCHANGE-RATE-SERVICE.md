@@ -9,9 +9,10 @@ sale settlement, and the health screens.
 
 ## Overview
 
-Rows land in `ExchangeRates` from a job outside this codebase, roughly one batch every three seconds.
-Nothing in the application writes them in production; `DevExchangeRateFeedService` writes a captured
-payload in Development only, and only when `UseDevFeed` is also on.
+Rows land in `ExchangeRates` from a job outside this codebase — measured 2026-09-22 → 29, weekdays
+write roughly every 4 s and weekends every 30 s. Nothing in the application writes them in production;
+`DevExchangeRateFeedService` writes a captured payload in Development only, and only when `UseDevFeed`
+is also on.
 
 The read side answers two different questions:
 
@@ -81,16 +82,23 @@ without a restart.
 | Property | Type | Default | Range | Description |
 | --- | --- | --- | --- | --- |
 | `MaxDeviationPercentage` | `int` | 5 | 1–100 | Distance from the baseline that makes a reading `Anomalous`. |
-| `MaxRateAgeMinutes` | `int` | 15 | 1–43200 | **How old a rate may be and still be charged.** A feed with nothing newer reads `Missing` and serves no price. |
+| `MaxRateAgeMinutes` | `int` | 20 | 1–43200 | **How old a rate may be and still be charged.** A feed with nothing newer reads `Missing` and serves no price. |
 | `SnapshotRowsPerPair` | `int` | 10 | 2–100 | Rows loaded per (feed, instrument). Row 1 is the reading; rows 2–N are its baseline. **This, not the window, sizes the baseline.** |
-| `SnapshotCacheTtlSeconds` | `int` | 5 | 1–300 | `HybridCache` TTL. Every request inside it shares one database read. |
+| `SnapshotCacheTtlSeconds` | `int` | 5 | 1–300 | `HybridCache` TTL — fallback when `RateFeedWatcher` is not running. The snapshot's key already carries the watcher's `RateFeed.Version`, so a new row reaches the next request within about a second regardless of this TTL. |
 | `AllowSecondaryProvider` | `bool` | true | — | Whether a substitute may price a trade when the primary cannot. A no-op where no second feed exists. |
 | `UseDevFeed` | `bool` | false | — | Development only, and `DevExchangeRateFeedService` checks the environment too. |
 
-**Per-environment.** `appsettings.json` sets `MaxRateAgeMinutes` to 15. Development overrides it to
-**1440** so hand-seeded rows (`tools/demo-data/`) survive a day. Production and Staging declare no
-`ExchangeRate` section, so both inherit 15. Read the Development value literally: dev will price
-against a 23-hour-old quote, which is fine there and would not be in production.
+**Per-environment.** `appsettings.json` sets `MaxRateAgeMinutes` to 20. Development overrides it to
+**14400** so hand-seeded rows (`tools/demo-data/`) survive ten days. Production and Staging declare no
+`ExchangeRate` section, so both inherit 20. Read the Development value literally: dev will price
+against a days-old quote, which is fine there and would not be in production.
+
+**Why 20 and not 15.** The window has to outlast the feed's slowest *normal* cadence. The 2026-08-29/30
+measurement behind the original 15-minute weekend gap no longer holds: a 2026-09-22 → 29 read of
+`ExchangeRates` found writes roughly every 30 s even on weekends, and inside shop hours (08:00–22:00)
+no write gap over 2 minutes at all — every longer gap sits between 23:55 and 04:30, the worst ~17 min.
+Twenty minutes stands today on its other reason: it covers a short interruption without dropping the
+counter to a typed price over a gap the feed recovers from on its own.
 
 > **`MaxRateAgeMinutes` was `AnomalyWindowMinutes` until Aug 2026.** One knob gates freshness, bounds
 > the scan, and caps the baseline age, and the old name advertised only the last and least of those.
@@ -140,8 +148,14 @@ Two layers, both in `ExchangeRateService`:
 
 1. **Per request** — a field, so the fourteen instruments the status screen asks about cost one
    read between them.
-2. **Process-wide** — `HybridCache` for `SnapshotCacheTtlSeconds`. It also collapses a stampede: on a
-   cold cache one request loads and the rest wait on it.
+2. **Process-wide** — `HybridCache`, keyed `exchange-rate-snapshot:{RateFeed.Version}`. `RateFeedWatcher`
+   (`Infrastructure/Services/ExchangeRates/RateFeedWatcher.cs`) polls `MAX(Id)` on `ExchangeRates` every
+   second and advances `RateFeed.Version` only when it grows, so a new row reaches the next load within
+   about a second and every load carries a stamp (`GetSnapshotStampAsync`) other caches key on
+   ([CACHE-SYSTEM.md](../../../../../docs/platform/CACHE-SYSTEM.md) § Versioned keys). The version is a
+   new key, not a delete — an old load can only ever write an old key, never overwrite a newer one.
+   `SnapshotCacheTtlSeconds` is what still applies if the watcher stops. It also collapses a stampede: on
+   a cold cache one request loads and the rest wait on it.
 
 The cache holds rows and baselines, never verdicts. Judging happens per read, so a change to
 `MaxDeviationPercentage` applies on the next request instead of waiting for the snapshot to turn over.

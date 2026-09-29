@@ -17,4 +17,5 @@ export interface TenantSettingsDto {
   defaultLabelSheetSize: null | LabelSheetSize;
   vaultTransferApprovalMode: VaultTransferApprovalMode;
   sellerLatitudePercent: number;
+  showCurrenciesOnPriceScreens: boolean;
 }

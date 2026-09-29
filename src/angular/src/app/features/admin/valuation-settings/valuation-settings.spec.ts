@@ -4,6 +4,7 @@ import type { FieldTree } from '@angular/forms/signals';
 import { provideRouter } from '@angular/router';
 import { ExchangeRatesService } from '@core/api/exchange-rates/exchange-rates.service';
 import type {
+  CashRateDto,
   CoinRateDto,
   SaveValuationSettingsCommand,
   FinenessRateDto,
@@ -71,6 +72,11 @@ const FINE_RATES: ShopFineRateDto[] = [
   },
 ];
 
+const CURRENCIES = [
+  { currency: 'USD', buyMargin: 0, sellMargin: 0 },
+  { currency: 'EUR', buyMargin: 0, sellMargin: 0 },
+] as const;
+
 type Sheet = FieldTree<{
   scrapRates: {
     purity: string;
@@ -92,19 +98,21 @@ type Sheet = FieldTree<{
     pureFineness: number | null;
   }[];
   fineRates: { metal: string; currency: string; gramPrice: number | null }[];
+  currencyRates: { currency: string; buyMargin: number | null; sellMargin: number | null }[];
 }>;
 
 type SaveCall = (command: SaveValuationSettingsCommand) => Observable<void>;
 
-/** The four cards, in the order they sit on the page — each its own form with its own Kaydet. */
-type Section = 'scrap' | 'coin' | 'bar' | 'fine';
-const SECTIONS: readonly Section[] = ['scrap', 'coin', 'bar', 'fine'];
+/** The five cards, in the order they sit on the page — each its own form with its own Kaydet. */
+type Section = 'scrap' | 'coin' | 'bar' | 'fine' | 'currency';
+const SECTIONS: readonly Section[] = ['scrap', 'coin', 'bar', 'fine', 'currency'];
 
 interface SectionForms {
   scrapForm: Pick<Sheet, 'scrapRates'>;
   coinForm: Pick<Sheet, 'coinRates'>;
   barForm: Pick<Sheet, 'barRates'>;
   fineForm: Pick<Sheet, 'fineRates'>;
+  currencyForm: Pick<Sheet, 'currencyRates'>;
 }
 
 interface Rendered {
@@ -123,11 +131,21 @@ function sheetOf(forms: SectionForms): Sheet {
     coinRates: forms.coinForm.coinRates,
     barRates: forms.barForm.barRates,
     fineRates: forms.fineForm.fineRates,
+    currencyRates: forms.currencyForm.currencyRates,
   } as unknown as Sheet;
 }
 
-async function render(saveResult: () => Observable<void> = () => of(undefined)): Promise<Rendered> {
+/** The default fake's kur, per note — overridable per case so a spec can fail one note without the other. */
+type CashRateFake = (params: { Currency: string }) => Observable<CashRateDto>;
+const defaultCashRate: CashRateFake = ({ Currency }) =>
+  of({ currency: Currency, bid: 48.961, ask: 49.041, asOf: '2026-09-29T09:00:00Z' }) as Observable<CashRateDto>;
+
+async function render(
+  saveResult: () => Observable<void> = () => of(undefined),
+  options: { getCashRate?: CashRateFake } = {},
+): Promise<Rendered> {
   const save = vi.fn<SaveCall>(() => saveResult());
+  const getCashRate = options.getCashRate ?? defaultCashRate;
 
   await TestBed.configureTestingModule({
     imports: [ValuationSettings],
@@ -144,6 +162,7 @@ async function render(saveResult: () => Observable<void> = () => of(undefined)):
               coinRates: COINS.map((rate) => ({ ...rate })),
               barRates: BARS.map((rate) => ({ ...rate })),
               fineRates: FINE_RATES.map((rate) => ({ ...rate })),
+              currencyRates: CURRENCIES.map((rate) => ({ ...rate })),
             }),
           saveValuationSettings: save,
         } as unknown as ValuationSettingsService,
@@ -152,6 +171,7 @@ async function render(saveResult: () => Observable<void> = () => of(undefined)):
         provide: ExchangeRatesService,
         useValue: {
           getMetalGramRate: () => of({ gramRate: HAS_GRAM_RATE, provider: 'Harem' }),
+          getCashRate,
         } as unknown as ExchangeRatesService,
       },
       { provide: ToastHelper, useValue: { success: vi.fn() } },
@@ -205,7 +225,38 @@ describe('ValuationSettings', () => {
       coinRates: [],
       barRates: [],
       fineRates: [],
+      currencyRates: [],
     });
+  });
+
+  /** A dollar's spread is the shop's own trade against lira: its own card, its own Kaydet. */
+  it('saves the dollar and euro spread on its own card, and nothing else', async () => {
+    const { sheet, save, submit } = await render();
+
+    sheet.currencyRates[0].buyMargin().value.set(0.2);
+    sheet.currencyRates[0].sellMargin().value.set(0.15);
+    await submit('currency');
+
+    expect(save.mock.calls[0][0]).toEqual({
+      scrapRates: [],
+      coinRates: [],
+      barRates: [],
+      fineRates: [],
+      currencyRates: [
+        { currency: 'USD', buyMargin: 0.2, sellMargin: 0.15 },
+        { currency: 'EUR', buyMargin: 0, sellMargin: 0 },
+      ],
+    });
+  });
+
+  /** Under the bid on the way in would pay more than the market: a loss on every note taken in. */
+  it('holds back a negative spread', async () => {
+    const { sheet, save, submit } = await render();
+
+    sheet.currencyRates[0].buyMargin().value.set(-0.1);
+    await submit('currency');
+
+    expect(save).not.toHaveBeenCalled();
   });
 
   /**
@@ -455,5 +506,42 @@ describe('ValuationSettings', () => {
 
     expect(text()).toContain('valuationSettings.shopSetAt');
     expect(text()).toContain('valuationSettings.followsFeed');
+  });
+
+  /** The jeweler sees the kur a spread charges before saving it — "5" instead of "0,50" shows at once. */
+  it('previews the kur each spread charges, as it is typed', async () => {
+    const { fixture, sheet, text } = await render();
+
+    sheet.currencyRates[0].sellMargin().value.set(0.3);
+    sheet.currencyRates[0].buyMargin().value.set(0.2);
+    fixture.detectChanges();
+
+    // Market ask 49.041 + 0.30 and bid 48.961 − 0.20, in whichever separator the test locale writes.
+    expect(text()).toMatch(/49[.,]34/);
+    expect(text()).toMatch(/48[.,]76/);
+  });
+
+  /**
+   * One note's feed failing must not blank the other note's preview: each `getCashRate` call is its
+   * own, so a dead EUR feed still leaves USD's already-fetched rate on screen.
+   */
+  it('keeps one note’s preview when the other note’s kur fails to load', async () => {
+    const { fixture, sheet, text } = await render(undefined, {
+      getCashRate: ({ Currency }) =>
+        Currency === 'EUR'
+          ? throwError(() => new HttpErrorResponse({ status: 500 }))
+          : (of({
+              currency: Currency,
+              bid: 48.961,
+              ask: 49.041,
+              asOf: '2026-09-29T09:00:00Z',
+            }) as Observable<CashRateDto>),
+    });
+
+    sheet.currencyRates[0].sellMargin().value.set(0.3);
+    fixture.detectChanges();
+
+    expect(text()).toMatch(/49[.,]34/);
+    expect(text()).toContain('valuationSettings.noCashRate');
   });
 });

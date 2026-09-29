@@ -29,7 +29,7 @@ namespace KuyumSmart.Application.Stores.DeleteStore;
 public sealed record DeleteStoreCommand(int Id) : ICommand, ITenantScoped, ICacheInvalidating
 {
     IReadOnlyCollection<string> ICacheInvalidating.InvalidationTags =>
-        [CacheTags.Stores, CacheTags.TenantReport, CacheTags.SalesReport];
+        [CacheTags.Stores, CacheTags.TenantReport, CacheTags.SalesReport, CacheTags.PriceScreens];
 }
 
 internal sealed class DeleteStoreCommandHandler(IApplicationDbContext context, ICurrentUser currentUser)
@@ -71,6 +71,12 @@ internal sealed class DeleteStoreCommandHandler(IApplicationDbContext context, I
         // Soft deletes, both — SoftDeleteInterceptor turns each Remove into IsDeleted/DeletedAt/DeletedBy.
         context.Vaults.RemoveRange(drawers);
         context.Stores.Remove(store);
+
+        // A screen hangs in a store; with the store gone it has nothing to show and nowhere to be. Hard
+        // deleted like any removed screen — its TV hears screen-closed and goes back to its pairing code.
+        context.PriceScreens.RemoveRange(
+            await context.PriceScreens.Where(s => s.StoreId == request.Id).ToListAsync(cancellationToken)
+        );
 
         await context.SaveChangesAsync(cancellationToken);
 

@@ -6,6 +6,7 @@
  * OpenAPI spec version: v1
  */
 import type { CoinRateDto } from './coinRateDto';
+import type { CurrencyRateDto } from './currencyRateDto';
 import type { FinenessRateDto } from './finenessRateDto';
 import type { FineRateInput } from './fineRateInput';
 
@@ -14,4 +15,5 @@ export interface SaveValuationSettingsCommand {
   coinRates: CoinRateDto[];
   barRates: FinenessRateDto[];
   fineRates: FineRateInput[];
+  currencyRates: CurrencyRateDto[];
 }

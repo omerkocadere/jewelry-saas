@@ -118,5 +118,10 @@ public sealed record ValuationSettingsDto(
     IReadOnlyList<FinenessRateDto> ScrapRates,
     IReadOnlyList<CoinRateDto> CoinRates,
     IReadOnlyList<FinenessRateDto> BarRates,
-    IReadOnlyList<ShopFineRateDto> FineRates
+    IReadOnlyList<ShopFineRateDto> FineRates,
+    IReadOnlyList<CurrencyRateDto> CurrencyRates
 );
+
+/// <summary>The shop's spread on a foreign note against lira: lira under the bid, lira over the ask.</summary>
+/// <remarks>Both zero is "no spread of our own" — the market's bid and ask, which is what no row means.</remarks>
+public sealed record CurrencyRateDto(SettlementUnit Currency, decimal BuyMargin, decimal SellMargin);

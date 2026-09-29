@@ -1,0 +1,33 @@
+@switch (connection.state().kind) {
+  @case ('live') {
+    @if (board(); as board) {
+      <app-tv-board
+        [board]="board"
+        [stale]="connection.stale()"
+        [moves]="connection.moves()"
+        [clock]="connection.clock()"
+      />
+    }
+  }
+  @case ('pairing') {
+    <app-tv-pairing [now]="connection.now()" (paired)="connection.start()" />
+  }
+  @case ('inactive') {
+    <section
+      class="flex min-h-dvh flex-col items-center justify-center gap-[3vh] px-[8vw] text-center"
+    >
+      <h1 class="text-[5vh] font-semibold">{{ t('priceScreen.inactive.title') }}</h1>
+      <p class="text-muted-color max-w-[50ch] text-[2.8vh]">
+        {{ t('priceScreen.inactive.detail') }}
+      </p>
+    </section>
+  }
+  @default {
+    <section class="flex min-h-dvh items-center justify-center">
+      <i
+        class="pi pi-spin pi-spinner text-muted-color text-[8vh]"
+        [attr.aria-label]="t('priceScreen.connecting')"
+      ></i>
+    </section>
+  }
+}

@@ -77,7 +77,7 @@ public class CompleteSaleMixedKindsTests(SqlServerFixture fixture)
             feed,
             new VaultPosting(db),
             rates,
-            new Valuer(new TenantRateSheet(db, user, TimeProvider.System), catalog, rates),
+            new Valuer(RateSheets.Fresh(db, user), catalog, rates),
             new FixedTimeProvider(new DateTimeOffset(2026, 9, 16, 12, 0, 0, TimeSpan.Zero)),
             NullLogger<CompleteSaleDocumentCommandHandler>.Instance
         );
@@ -161,6 +161,7 @@ public class CompleteSaleMixedKindsTests(SqlServerFixture fixture)
         await db.Products.ExecuteDeleteAsync();
         await db.Vaults.ExecuteDeleteAsync();
         await db.Categories.ExecuteDeleteAsync();
+        await db.PriceScreens.IgnoreQueryFilters().ExecuteDeleteAsync();
         await db.Stores.ExecuteDeleteAsync();
 
         // The tenant outlives the tables above it, and has to exist at all: `Stores` carries a real
@@ -189,7 +190,14 @@ public class CompleteSaleMixedKindsTests(SqlServerFixture fixture)
         return new Shop(vault.Id, ring.Id, bracelet.Id);
     }
 
-    private static Product Piece(int storeId, int categoryId, string code, MetalType metal, Karat purity, decimal workmanship) =>
+    private static Product Piece(
+        int storeId,
+        int categoryId,
+        string code,
+        MetalType metal,
+        Karat purity,
+        decimal workmanship
+    ) =>
         new()
         {
             TenantId = Tenant,

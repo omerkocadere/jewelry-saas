@@ -17,6 +17,7 @@ specialist docs — this file points, it does not restate them.
 | Inventory & transfers | [INVENTORY-SCAN.md](rfid/INVENTORY-SCAN.md) · [TRANSFER-REQUESTS.md](TRANSFER-REQUESTS.md)               |
 | Media & labels        | [IMAGE-MANAGEMENT.md](platform/IMAGE-MANAGEMENT.md) · [ZPL.md](rfid/ZPL.md) · [RFID-DEVICE-PRODUCT-IMAGE.md](rfid/RFID-DEVICE-PRODUCT-IMAGE.md) |
 | POS, cash & cari      | [POS-SALES-SYSTEM.md](pos/POS-SALES-SYSTEM.md) · [VAULT-CASH-SYSTEM.md](pos/VAULT-CASH-SYSTEM.md) · [CUSTOMER-CURRENT-ACCOUNT.md](pos/CUSTOMER-CURRENT-ACCOUNT.md) · [VALUABLES-AND-VALUATION.md](pos/VALUABLES-AND-VALUATION.md) |
+| Price screens (TV)    | [PRICE-SCREENS.md](price-screens/PRICE-SCREENS.md)                                                           |
 | Pricing               | [PRICING-MODES.md](PRICING-MODES.md) · [EXCHANGE-RATE-CONTRACT.md](exchange-rates/EXCHANGE-RATE-CONTRACT.md) |
 | Product & billing     | [KUYUMSMART-CONTEXT.md](KUYUMSMART-CONTEXT.md) · [SUBSCRIPTION-BILLING-SYSTEM.md](SUBSCRIPTION-BILLING-SYSTEM.md) |
 | Realtime              | [SSE-SCALING.md](platform/SSE-SCALING.md)                                                                    |
@@ -216,7 +217,7 @@ Groups: `products` (incl. anonymous `/scan/{code}` and `/image/{shortCode}`, tra
 `stores`, `users` (+ `users/identity/*`), `subscriptions`, `SubscriptionPlans`, `exchangerates`, `Reports`,
 `tenantcategorysettings`, `settings`, `inventorystocks`, `TransferRequests`, `Notifications`, `Dashboard`,
 `Tenants`, `CacheManagement`, `Impersonation`, `ShortCodes`, `ai-studio` (+ `/credits`, `/directions`,
-`/inspirations`).
+`/inspirations`), `PriceScreens` (+ the TV's own `/screen/*`).
 
 ### Authorization
 
@@ -228,6 +229,7 @@ Groups: `products` (incl. anonymous `/scan/{code}` and `/image/{shortCode}`, tra
 | `CanManageStorePolicy`             | TenantAdmin or StockOfficer |
 | `CanManageStoreOrSuperAdminPolicy` | + SuperAdmin                |
 | `AnyTenantRolePolicy`              | Any tenant role             |
+| `PriceScreenPolicy`                | A paired TV — its own cookie scheme only, never a staff identity |
 
 > **`StockOfficer` and `StoreStaff` are store-scoped, but the tenant filter does not narrow to a store** —
 > enforce store ownership in the handler or they see the whole tenant.
@@ -254,6 +256,8 @@ counts rejections per policy.
 | `PublicImage`        | 240 / min · IP        |
 | `AiGeneration`       | 15 / min · **tenant** |
 | `SensitiveEmail`     | 5 / 15 min · IP       |
+| `PriceScreenCode`    | 10 / min · IP         |
+| `PriceScreenClaim`   | 10 / min · **user**   |
 
 Budgets live in the `RateLimiting` configuration section (`RateLimitingOptions`, validated at startup, read
 once — restart to apply). Every limiter is a **token bucket** refilling one permit per
@@ -275,7 +279,7 @@ office IP can't lock users out of account management.
 core/     api (Orval, never hand-edited) · auth · interceptors · state · ui · i18n · theme ·
           layout · services · hardware · media · constants · utils · data (LookupData)
 features/ products · transfers · inventory · ai-studio · stores · auth · admin · dashboard ·
-          platform · user-profile · landing · home
+          platform · user-profile · landing · home · price-screens
 shared/   ui (one folder, barrel at index.ts) · forms · pipes · utils · types · constants
 ```
 
@@ -301,7 +305,7 @@ Global stores: `SessionStore` (profile, roles, `isTenantAdmin()` / `canManageSto
 ### Routes
 
 Public: `/login` · `/register` (never matches while the flag is false) · `/landing` ·
-`/product/:shortCode` (`/p/:shortCode` redirects) · `/kiosk` (no AppShell).
+`/product/:shortCode` (`/p/:shortCode` redirects) · `/kiosk` and `/tv` (no AppShell).
 
 Behind `authGuard` + AppShell: `/home` · `/profile` · `/payment` · `/products` (+ `/trash`) ·
 `/inventory` (+ `/:id`, `/qr-scan-start`, `/qr-scan/:id`) · `/transfers` (`transferRoleGuard`) ·
@@ -379,7 +383,8 @@ with an `IsDeleted` flag the client marks.
 Cookie-based ASP.NET Core Identity (`.KuyumSmart.Auth`, 7-day sliding). SecurityStamp revalidates every
 5 min so password and role changes propagate fast. Dev cookies are `SameSite=None; Secure`, prod
 `SameSite=Lax`; the frontend sends `withCredentials: true`. SuperAdmin impersonation rides a runtime claim
-that survives revalidation.
+that survives revalidation. A paired TV holds a cookie of a second scheme, scoped to its own endpoints —
+see [PRICE-SCREENS.md](price-screens/PRICE-SCREENS.md).
 
 ## Public product access
 

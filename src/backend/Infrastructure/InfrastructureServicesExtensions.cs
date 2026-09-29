@@ -1,6 +1,7 @@
 using Amazon.S3;
 using KuyumSmart.Application.Common.Interfaces.Security;
 using KuyumSmart.Infrastructure.Configuration;
+using KuyumSmart.Infrastructure.Services.Images;
 using KuyumSmart.Infrastructure.Services.CloudFront;
 using KuyumSmart.Infrastructure.Services.ExchangeRates;
 using KuyumSmart.Infrastructure.Services.Label;
@@ -60,6 +61,7 @@ internal static class InfrastructureServicesExtensions
             sp.GetRequiredService<ILogger<EnvironmentScopedObjectStorage>>()
         ));
         services.AddScoped<IProductImageService, ProductImageService>();
+        services.AddScoped<ITenantLogoStorage, TenantLogoStorage>();
 
         // CloudFront signed URL service — Singleton: RSA parameters imported once, per-call RSA instances
         // ensure thread safety. Falls back to direct S3 URLs when AWS:CloudFront is not configured.

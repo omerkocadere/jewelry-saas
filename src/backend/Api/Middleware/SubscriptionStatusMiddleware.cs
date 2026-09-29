@@ -54,6 +54,9 @@ public sealed partial class SubscriptionStatusMiddleware(
         "/api/users/identity/logout",
         "/api/impersonation",
         "/swagger/",
+        // A TV's own endpoints. The screen decides its pause itself (GetPriceScreenQuery), and the session
+        // this gate sees there is whatever staff login the TV's browser also holds — not the TV.
+        "/api/pricescreens/screen",
     ];
 
     // Read-only endpoints (GET requests that don't modify data)
@@ -65,6 +68,8 @@ public sealed partial class SubscriptionStatusMiddleware(
         "/api/users", // View user list and profile
         "/api/subscriptions", // View subscription status, usage, etc.
         "/api/tenantcategorysettings", // View category settings
+        // The app's live board: a suspended shop still sees its prices, as its TV in the window does.
+        "/api/pricescreens/live",
     ];
 
     public async Task InvokeAsync(

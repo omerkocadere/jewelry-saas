@@ -28,19 +28,28 @@ namespace KuyumSmart.Infrastructure.Services.ExchangeRates;
 /// <para>The one exception is <see cref="GetLastKnownMetalGramRateAsync"/>: a single row read
 /// straight off <c>dbContext</c>, with no window and no cache, because the whole point of that read
 /// is to ignore the freshness cutoff <see cref="RateStore"/> exists to apply.</para>
+///
+/// <para><b>The copy's key carries the feed's version</b> (<see cref="RateFeedWatcher"/>): a new row
+/// reaches the next request within a second; the TTL stays as the fallback when the watcher is not
+/// running.</para>
 /// </remarks>
 public sealed class ExchangeRateService(
     IServiceScopeFactory scopeFactory,
     IApplicationDbContext dbContext,
     IOptionsSnapshot<ExchangeRateOptions> options,
-    HybridCache hybridCache
+    HybridCache hybridCache,
+    IRateFeed feed
 ) : IExchangeRateService
 {
     private const string SnapshotCacheKey = "exchange-rate-snapshot";
 
+    // Rises with every load, process-wide: the stamp a copy carries.
+    private static long s_loads;
+
     // Memoised for the lifetime of the request. No lock: this service is Scoped and a DbContext is
     // not thread-safe, so concurrent use of a single instance is already prevented a layer down.
     private FrozenDictionary<string, StoredRate>? _snapshot;
+    private long _stamp;
 
     private ExchangeRateOptions Options => options.Value;
 
@@ -277,24 +286,37 @@ public sealed class ExchangeRateService(
         // hot-reloaded appsettings.json must not build one snapshot to two different sets of numbers.
         var settings = Options;
 
+        // The key carries the feed's version: a new row makes a new key, so no load that began before the
+        // row can be taken for the copy that includes it — the one a deletion could not rule out.
         var loaded = await hybridCache.GetOrCreateAsync(
-            SnapshotCacheKey,
+            $"{SnapshotCacheKey}:{feed.Version}",
             (Scopes: scopeFactory, settings.MaxRateAgeMinutes, settings.SnapshotRowsPerPair),
             static async (state, ct) =>
             {
                 await using var scope = state.Scopes.CreateAsyncScope();
 
-                return await scope
+                var rates = await scope
                     .ServiceProvider.GetRequiredService<RateStore>()
                     .LoadAsync(state.MaxRateAgeMinutes, state.SnapshotRowsPerPair, ct);
+
+                return new RateSnapshot(Interlocked.Increment(ref s_loads), rates);
             },
             new HybridCacheEntryOptions { Expiration = TimeSpan.FromSeconds(settings.SnapshotCacheTtlSeconds) },
             cancellationToken: cancellationToken
         );
 
+        _stamp = loaded.Stamp;
+
         // A FrozenDictionary cannot come back out of System.Text.Json — it has no public add — so the
         // cache holds a Dictionary and it is frozen here, once, for the many lookups that follow.
-        return _snapshot = loaded.ToFrozenDictionary();
+        return _snapshot = loaded.Rates.ToFrozenDictionary();
+    }
+
+    /// <inheritdoc />
+    public async Task<long> GetSnapshotStampAsync(CancellationToken cancellationToken = default)
+    {
+        await LoadAsync(cancellationToken);
+        return _stamp;
     }
 
     // The currencies a tenant can price in. Static because the set is fixed and this is walked on

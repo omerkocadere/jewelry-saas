@@ -1,5 +1,5 @@
-using KuyumSmart.Application.Common.Extensions;
 using FluentValidation.TestHelper;
+using KuyumSmart.Application.Common.Extensions;
 using KuyumSmart.Application.Common.Interfaces;
 using KuyumSmart.Application.Common.Interfaces.Authentication;
 using KuyumSmart.Application.Valuables.Common;
@@ -127,6 +127,7 @@ public class ShopBoardSettingsTests(SqlServerFixture fixture)
             [new FinenessRateDto(Karat.Karat22, (decimal)buy, (decimal)sell, (decimal)pure)],
             [],
             [],
+            [],
             []
         );
 
@@ -141,6 +142,7 @@ public class ShopBoardSettingsTests(SqlServerFixture fixture)
         // The ordinary sheet: bought under the çarpan, sold over it, counted at the mark.
         var command = new SaveValuationSettingsCommand(
             [new FinenessRateDto(Karat.Karat22, 0.890m, 0.930m, 0.916m)],
+            [],
             [],
             [],
             []
@@ -344,7 +346,7 @@ public class ShopBoardSettingsTests(SqlServerFixture fixture)
     private static SaveValuationSettingsCommand Command(
         IReadOnlyList<FinenessRateDto>? bars = null,
         IReadOnlyList<FineRateInput>? fineRates = null
-    ) => new([], [], bars ?? [], fineRates ?? []);
+    ) => new([], [], bars ?? [], fineRates ?? [], []);
 
     private async Task<Result> SaveAsync(
         IReadOnlyList<FinenessRateDto>? bars = null,
@@ -354,10 +356,12 @@ public class ShopBoardSettingsTests(SqlServerFixture fixture)
         var user = FakeCurrentUser.OnTenant(Us);
         await using var db = fixture.CreateContext(user);
 
-        return await new SaveValuationSettingsCommandHandler(db, user, TimeProvider.System).Handle(
-            Command(bars, fineRates),
-            CancellationToken.None
-        );
+        return await new SaveValuationSettingsCommandHandler(
+            db,
+            user,
+            TimeProvider.System,
+            new TenantRatesVersion()
+        ).Handle(Command(bars, fineRates), CancellationToken.None);
     }
 
     private async Task<ValuationSettingsDto> SheetAsync()
@@ -367,7 +371,7 @@ public class ShopBoardSettingsTests(SqlServerFixture fixture)
 
         var handler = new GetValuationSettingsQueryHandler(
             db,
-            new TenantRateSheet(db, user, TimeProvider.System),
+            RateSheets.Fresh(db, user),
             new StubExchangeRateService(
                 gramRate: null,
                 lastKnown: FeedHasAltinUsd,
@@ -385,11 +389,13 @@ public class ShopBoardSettingsTests(SqlServerFixture fixture)
     {
         await using var db = fixture.CreateContext();
 
-        await db.TenantBarRates.IgnoreQueryFilters()
+        await db
+            .TenantBarRates.IgnoreQueryFilters()
             .Where(r => r.TenantId == Us && r.Purity == Bar)
             .ExecuteDeleteAsync(CancellationToken.None);
 
-        await db.TenantFineRates.IgnoreQueryFilters()
+        await db
+            .TenantFineRates.IgnoreQueryFilters()
             .Where(r => r.TenantId == Us && r.Currency == DisplayCurrency.USD)
             .ExecuteDeleteAsync(CancellationToken.None);
     }

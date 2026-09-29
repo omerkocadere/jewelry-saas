@@ -1,0 +1,56 @@
+namespace KuyumSmart.Application.PriceScreens.Common;
+
+/// <summary>What a TV gets when it asks to be paired: the code it shows, and the secret it keeps.</summary>
+/// <param name="Code">Six digits, shown large on the TV and typed on a phone.</param>
+/// <param name="Secret">Never shown. Only the TV that holds it can collect the screen the code was claimed for.</param>
+public sealed record PairingTicket(string Code, string Secret, DateTimeOffset ExpiresAt);
+
+/// <summary>The screen a claimed code belongs to — what the TV's cookie is issued for.</summary>
+public sealed record PairedScreen(int TenantId, int StoreId, int ScreenId);
+
+public enum PairingStatus
+{
+    /// <summary>Unknown, expired, already collected, or asked with the wrong secret — all the same to the TV.</summary>
+    Unknown = 0,
+
+    /// <summary>Waiting for a phone to claim it.</summary>
+    Pending = 1,
+
+    /// <summary>Claimed; <see cref="PairingPoll.Screen"/> says which screen.</summary>
+    Paired = 2,
+}
+
+public sealed record PairingPoll(PairingStatus Status, PairedScreen? Screen);
+
+/// <summary>
+/// The codes TVs show while they wait for a phone to claim them.
+/// </summary>
+/// <remarks>
+/// <para><b>Memory, not the database.</b> A code lives ten minutes. A restart that loses one costs the
+/// TV a fresh code and the admin a second glance at it — not worth a table, a sweep job, or a row any
+/// anonymous caller could create.</para>
+///
+/// <para><b>The code is not the key.</b> Anyone who reads the six digits off the TV can claim it for
+/// their shop only by being that shop's admin; nobody but the TV that opened it can collect the screen,
+/// because only the TV holds the secret.</para>
+/// </remarks>
+public interface IPriceScreenPairings
+{
+    /// <returns>A fresh ticket, or <c>null</c> when too many codes are already waiting.</returns>
+    PairingTicket? Open();
+
+    /// <summary>
+    /// Whether the code is waiting to be claimed: open, unclaimed, and asked about by its TV within the
+    /// last few seconds — a code no TV is showing any more would pair a screen nobody collects.
+    /// </summary>
+    bool IsPending(string code);
+
+    /// <summary>Hands a waiting code to a screen. False if it expired or was claimed meanwhile.</summary>
+    bool Claim(string code, PairedScreen screen);
+
+    /// <summary>
+    /// The TV's question. A <see cref="PairingStatus.Paired"/> answer is given once; the code is gone
+    /// after it.
+    /// </summary>
+    PairingPoll Poll(string code, string secret);
+}

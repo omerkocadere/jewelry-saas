@@ -54,6 +54,7 @@ public class VaultPostingTests(SqlServerFixture fixture)
         await db.SaleDocuments.ExecuteDeleteAsync();
         await db.Products.ExecuteDeleteAsync();
         await db.Vaults.ExecuteDeleteAsync();
+        await db.PriceScreens.IgnoreQueryFilters().ExecuteDeleteAsync();
         await db.Stores.ExecuteDeleteAsync();
 
         if (!await db.Tenants.AnyAsync())

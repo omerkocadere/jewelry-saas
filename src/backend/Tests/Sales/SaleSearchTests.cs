@@ -80,6 +80,7 @@ public class SaleSearchTests(SqlServerFixture fixture)
         // what hangs off it — left out, this passed alone and failed the moment anything else in the
         // collection put a product on a shelf.
         await db.Products.ExecuteDeleteAsync();
+        await db.PriceScreens.IgnoreQueryFilters().ExecuteDeleteAsync();
         await db.Stores.ExecuteDeleteAsync();
 
         // The tenant outlives the tables above it, and has to exist at all: `Stores` carries a real

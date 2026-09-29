@@ -25,4 +25,10 @@ public static class RateLimitPolicies
 
     /// <summary>The email-sending Identity endpoints (forgotPassword, resendConfirmationEmail), per client IP.</summary>
     public const string SensitiveEmail = "sensitive-email";
+
+    /// <summary>A TV opening a pairing code — anonymous, per client network.</summary>
+    public const string PriceScreenCode = "price-screen-code";
+
+    /// <summary>A shop admin typing a TV's code, per user — guessing another shop's waiting code.</summary>
+    public const string PriceScreenClaim = "price-screen-claim";
 }

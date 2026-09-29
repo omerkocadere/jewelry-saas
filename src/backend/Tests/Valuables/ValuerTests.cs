@@ -59,7 +59,12 @@ public class ValuerTests(SqlServerFixture fixture)
     public async Task WhatTheShopHasNotSet_FallsBackToTheHallmarkAndTheCatalog()
     {
         var coin = await SeedAsync();
-        var uncounted = new GoldCoin { Id = coin.Id + 1000, Code = "ATA_YENI", PureGoldGrams = 6.610m };
+        var uncounted = new GoldCoin
+        {
+            Id = coin.Id + 1000,
+            Code = "ATA_YENI",
+            PureGoldGrams = 6.610m,
+        };
 
         var board = await BoardAsync(coin, alsoInCatalog: uncounted);
 
@@ -88,10 +93,7 @@ public class ValuerTests(SqlServerFixture fixture)
         Assert.Equal(1.0020m, board.FineGramsPerUnitOf(ValuableRef.GoldBar(Karat.Karat24)));
 
         // And the hallmark still answers for the one it has not set.
-        Assert.Equal(
-            Karat.Karat22.GetFineness(),
-            board.FineGramsPerUnitOf(ValuableRef.GoldBar(Karat.Karat22))
-        );
+        Assert.Equal(Karat.Karat22.GetFineness(), board.FineGramsPerUnitOf(ValuableRef.GoldBar(Karat.Karat22)));
     }
 
     /// <summary>
@@ -193,10 +195,7 @@ public class ValuerTests(SqlServerFixture fixture)
         await using var db = fixture.CreateContext(user);
         var valuer = ValuerOn(db, user, StubGoldCoinCatalog.Holding(coin));
 
-        Assert.Same(
-            await valuer.BoardAsync(CancellationToken.None),
-            await valuer.BoardAsync(CancellationToken.None)
-        );
+        Assert.Same(await valuer.BoardAsync(CancellationToken.None), await valuer.BoardAsync(CancellationToken.None));
     }
 
     /// <summary>
@@ -214,7 +213,7 @@ public class ValuerTests(SqlServerFixture fixture)
 
         var feed = new StubExchangeRateService(gramRate: null, silverGramRate: HasGumusTry);
         var rates = new FineGramRates(feed);
-        var valuer = new Valuer(new TenantRateSheet(db, user, TimeProvider.System), StubGoldCoinCatalog.Holding(coin), rates);
+        var valuer = new Valuer(RateSheets.Fresh(db, user), StubGoldCoinCatalog.Holding(coin), rates);
 
         await valuer.BoardAsync(CancellationToken.None);
 
@@ -229,7 +228,9 @@ public class ValuerTests(SqlServerFixture fixture)
 
         var catalog = alsoInCatalog is null
             ? StubGoldCoinCatalog.Holding(coin)
-            : new StubGoldCoinCatalog(new Dictionary<int, GoldCoin> { [coin.Id] = coin, [alsoInCatalog.Id] = alsoInCatalog });
+            : new StubGoldCoinCatalog(
+                new Dictionary<int, GoldCoin> { [coin.Id] = coin, [alsoInCatalog.Id] = alsoInCatalog }
+            );
 
         return await ValuerOn(db, user, catalog).BoardAsync(CancellationToken.None);
     }
@@ -242,7 +243,7 @@ public class ValuerTests(SqlServerFixture fixture)
         // What the counter typed, declared before anything reads — the obligation BoardAsync names.
         rates.Declare(DisplayCurrency.TRY, TypedHasAltin);
 
-        return new Valuer(new TenantRateSheet(db, user, TimeProvider.System), catalog, rates);
+        return new Valuer(RateSheets.Fresh(db, user), catalog, rates);
     }
 
     /// <summary>This shop's own has fiyatı for one register, in lira. Replaced, not added to.</summary>

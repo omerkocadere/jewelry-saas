@@ -30,16 +30,23 @@ public class ExchangeRateOptions
     /// older than this is reported as <c>Missing</c> and no price is served from it — the counter
     /// falls back to a typed price. Capped at 43200 (30 days) to prevent <see cref="DateTimeOffset"/>
     /// overflow from values approaching <see cref="int.MaxValue"/>.
-    /// Default: 15 minutes. Development sets 1440 so hand-seeded rows stay visible for a day.
+    /// Default: 20 minutes. Development sets 14400 so hand-seeded rows stay visible for ten days.
     /// </summary>
     /// <remarks>
     /// <para>
     /// Read the name literally before changing it: raising this does not loosen a diagnostic, it
     /// lengthens how long a shop may sell against a price nobody has refreshed. Providers drop out —
     /// an unanswered call, a zeroed row — and the window covers the short outages without anyone
-    /// noticing. Fifteen minutes is a deliberate trade: gold rarely moves enough in that time to
+    /// noticing. Twenty minutes is a deliberate trade: gold rarely moves enough in that time to
     /// matter, and shortening it makes the counter fall back to typed prices during outages a shop
     /// sees several times a day.
+    /// </para>
+    /// <para>
+    /// <b>Twenty, not fifteen.</b> At the weekend Harem writes every fifteen minutes — gaps of 15.0 to
+    /// 15.2 minutes measured on 2026-08-29/30 — so a fifteen-minute window lapsed for seconds before
+    /// every write, and in those seconds the counter asked for a typed rate and a price screen said
+    /// "ask for a price". The window has to outlast the feed's slowest <i>normal</i> cadence; a real
+    /// outage still surfaces after twenty.
     /// </para>
     /// <para>
     /// It does <i>not</i> size the anomaly baseline — <see cref="SnapshotRowsPerPair"/> does. The
@@ -47,7 +54,7 @@ public class ExchangeRateOptions
     /// </para>
     /// </remarks>
     [Range(1, 43200, ErrorMessage = "MaxRateAgeMinutes must be between 1 and 43200 (30 days).")]
-    public int MaxRateAgeMinutes { get; set; } = 15;
+    public int MaxRateAgeMinutes { get; set; } = 20;
 
     /// <summary>
     /// Number of most-recent rows per (Provider, CurrencyCode) pair loaded into the request-scoped
@@ -63,8 +70,9 @@ public class ExchangeRateOptions
     /// <summary>
     /// How long the in-process (L1) HybridCache entry for the rate snapshot lives.
     /// All HTTP requests that arrive within this window share one DB query.
-    /// The feed writes roughly every 3 s, so a 5-second TTL means at most one missed update
-    /// per cache window — acceptable for a monitoring dashboard.
+    /// The snapshot's key already carries <see cref="RateFeed"/>'s version, so a new row reaches the
+    /// next load within about a second regardless of this value — this TTL is the fallback for when
+    /// <see cref="RateFeedWatcher"/> is not running.
     /// Default: 5 seconds
     /// </summary>
     [Range(1, 300, ErrorMessage = "SnapshotCacheTtlSeconds must be between 1 and 300.")]

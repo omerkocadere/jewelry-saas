@@ -19,6 +19,7 @@ import {
 } from '@angular/forms/signals';
 import { ExchangeRatesService } from '@core/api/exchange-rates/exchange-rates.service';
 import type {
+  CashRateDto,
   DisplayCurrency,
   GetMetalGramRateParams,
   Karat,
@@ -48,6 +49,7 @@ import { Card } from 'primeng/card';
 import { InputNumber } from 'primeng/inputnumber';
 import { Message } from 'primeng/message';
 import { Skeleton } from 'primeng/skeleton';
+import { catchError, forkJoin, map, of } from 'rxjs';
 
 /**
  * The smallest and largest milyem a scrap box can hold, mirroring
@@ -113,6 +115,9 @@ const BOUNDS = {
     minFractionDigits: 2,
     maxFractionDigits: 4,
   },
+  // Lira either side of the market's kur, to the kuruş and a hundredth of one — the server's ceiling
+  // (10 TL) keeps a figure typed into the wrong box from pricing a note at double.
+  currency: { min: 0, max: 10, minFractionDigits: 2, maxFractionDigits: 4 },
 } as const satisfies Record<string, FigureBounds>;
 
 /**
@@ -194,6 +199,16 @@ interface BarSection {
 }
 interface FineSection {
   fineRates: FineRateDraft[];
+}
+
+/** A note's spread against lira: lira under the market's bid, lira over its ask. */
+interface CurrencyRateDraft {
+  readonly currency: SettlementUnit;
+  buyMargin: number | null;
+  sellMargin: number | null;
+}
+interface CurrencySection {
+  currencyRates: CurrencyRateDraft[];
 }
 
 /**
@@ -320,6 +335,13 @@ function spreadRules(
   forbidLoss(buy, pure, sell);
 }
 
+/** A spread is required once touched, and never below zero: under the bid is a loss on every note. */
+function spreadMarginRules(path: SchemaPath<number | null>): void {
+  requiredWhenTouched(path);
+  min(path, BOUNDS.currency.min);
+  max(path, BOUNDS.currency.max);
+}
+
 /**
  * The bounds a has fiyatı carries — and deliberately no `required`.
  *
@@ -424,6 +446,15 @@ export class ValuationSettings {
       gramPrice,
     })),
   }));
+  private readonly currencySheet = sectionBuffer<CurrencySection>(() => ({
+    currencyRates: (this.saved()?.currencyRates ?? []).map(
+      ({ currency, buyMargin, sellMargin }) => ({
+        currency,
+        buyMargin,
+        sellMargin,
+      }),
+    ),
+  }));
 
   protected readonly scrapForm = form(
     this.scrapSheet,
@@ -503,6 +534,76 @@ export class ValuationSettings {
       },
     },
   );
+
+  // Dollars and euros against lira: the counter buys at the market's bid less this, sells at its ask plus
+  // this, and a price screen shows the same two figures. A cleared box is held back rather than saved as
+  // zero — zero is a real answer ("the market's own side"), and it should be typed, not fallen into.
+  protected readonly currencyForm = form(
+    this.currencySheet,
+    (path) =>
+      applyEach(path.currencyRates, (rate) => {
+        spreadMarginRules(rate.buyMargin);
+        spreadMarginRules(rate.sellMargin);
+      }),
+    {
+      submission: {
+        action: (field) =>
+          this.save(field, {
+            currencyRates: this.currencySheet().currencyRates.map(
+              ({ currency, buyMargin, sellMargin }) => ({
+                currency,
+                buyMargin: buyMargin ?? 0,
+                sellMargin: sellMargin ?? 0,
+              }),
+            ),
+          }),
+      },
+    },
+  );
+
+  /**
+   * Each note's market kur, for the spread preview. Errors go quiet like the coin preview's: a shop can set a
+   * spread with the feed down.
+   */
+  private readonly cashRates = rxResource({
+    // The server's list, not the edit buffer: typing a spread must not refetch the kur on every key.
+    params: () => (this.saved()?.currencyRates ?? []).map(({ currency }) => currency),
+    stream: ({ params }) =>
+      params.length === 0
+        ? of([])
+        : forkJoin(
+            params.map((currency) =>
+              this.exchangeRates.getCashRate({ Currency: currency }).pipe(
+                // Caught per call, not around the `forkJoin`: one note's feed failing must not blank the
+                // other note's already-fetched rate.
+                catchError(() => of(null)),
+              ),
+            ),
+          ).pipe(map((rates) => rates.filter((rate): rate is CashRateDto => rate !== null))),
+  });
+
+  private readonly cashRateList = valueOr(this.cashRates, [] as CashRateDto[]);
+
+  /**
+   * One row per note, index-aligned with `currencyForm.currencyRates`: the kur the counter will charge at the
+   * spread being typed — market bid less the buy spread, ask plus the sell spread.
+   */
+  protected readonly currencyRows = computed<CurrencyRow[]>(() => {
+    const rates = this.cashRateList();
+    const kur = (value: number | null): string | null =>
+      value === null ? null : formatMoney(value, this.locale, 'TRY');
+
+    return this.currencySheet().currencyRates.map((draft) => {
+      const market = rates.find((rate) => rate.currency === draft.currency);
+      const bid = market?.bid ?? null;
+      const ask = market?.ask ?? null;
+
+      return {
+        buyKur: bid === null ? null : kur(bid - (draft.buyMargin ?? 0)),
+        sellKur: ask === null ? null : kur(ask + (draft.sellMargin ?? 0)),
+      };
+    });
+  });
 
   /** One row per scrap hallmark, index-aligned with `scrapForm.scrapRates`. */
   protected readonly scrapRows = computed(() => hallmarkRows(this.scrapSheet().scrapRates));
@@ -623,7 +724,7 @@ export class ValuationSettings {
   }
 
   /**
-   * Saves one section: its own rows, and empty lists for the other three, which the command leaves alone.
+   * Saves one section: its own rows, and empty lists for the other four, which the command leaves alone.
    *
    * <p>`submitToApi` rather than a bare call: the server names the row and the field it refused
    * (`scrapRates[3].pureFineness`), and this is what puts that message under the box that has to change
@@ -632,7 +733,7 @@ export class ValuationSettings {
   private async save<T>(field: FieldTree<T>, part: Partial<SaveValuationSettingsCommand>) {
     const failure = await submitToApi(field, (options) =>
       this.api.saveValuationSettings(
-        { scrapRates: [], coinRates: [], barRates: [], fineRates: [], ...part },
+        { scrapRates: [], coinRates: [], barRates: [], fineRates: [], currencyRates: [], ...part },
         options,
       ),
     );
@@ -647,4 +748,10 @@ export class ValuationSettings {
   protected reload(): void {
     this.resource.reload();
   }
+}
+
+/** What a note row shows under its name. */
+interface CurrencyRow {
+  readonly buyKur: string | null;
+  readonly sellKur: string | null;
 }

@@ -8,6 +8,9 @@ using KuyumSmart.Infrastructure.Services.AiStudio;
 using KuyumSmart.Infrastructure.Services.Background;
 using KuyumSmart.Infrastructure.Services.Caching;
 using KuyumSmart.Infrastructure.Services.ExchangeRates;
+using KuyumSmart.Infrastructure.Services.PriceScreens;
+using KuyumSmart.Application.Common.Interfaces.Services;
+using KuyumSmart.Application.PriceScreens.Common;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -47,6 +50,15 @@ public static class DependencyInjection
         // Singleton bus for per-user notification SSE delivery (multi-tab aware).
         services.AddSingleton<INotificationEventBus, NotificationEventBus>();
 
+        // One table of waiting pairing codes for the whole process: a TV opens a code on one request
+        // and a phone claims it on another.
+        services.AddSingleton<IPriceScreenPairings, PriceScreenPairings>();
+
+        // The rate feed's version: one per process, moved by the watcher, read by the rate snapshot's key
+        // and awaited by every open price-screen stream.
+        services.AddSingleton<RateFeed>();
+        services.AddSingleton<IRateFeed>(provider => provider.GetRequiredService<RateFeed>());
+
         // Registered here because QR scan has no feature extension of its own; a service whose feature does own
         // one belongs in it (AiStudioJobSweeper lives in AddAiStudioInfrastructure). Must always run — orphaned
         // QR sessions would otherwise permanently block their store. Note: BusinessMetricsService is registered
@@ -56,6 +68,9 @@ public static class DependencyInjection
         // Stands in for the price feed until the real one exists. Guards itself on Development AND
         // ExchangeRate:UseDevFeed, so registering it unconditionally here is safe.
         services.AddHostedService<DevExchangeRateFeedService>();
+
+        // One poll of the rate table's newest id per second, for the whole process — see the type.
+        services.AddHostedService<RateFeedWatcher>();
 
         services.AddHangfireInfrastructure(configuration, env);
         services.AddAiStudioInfrastructure(configuration);

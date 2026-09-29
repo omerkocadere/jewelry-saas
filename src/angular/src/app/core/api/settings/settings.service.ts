@@ -15,10 +15,12 @@ import type { Observable } from 'rxjs';
 import type {
   TenantSettingsDto,
   UpdateAllowPublicProductsCommand,
+  UpdatePriceScreenCurrenciesCommand,
   UpdateSellerLatitudeCommand,
   UpdateTenantCurrencyCommand,
   UpdateTenantLabelDefaultsCommand,
   UpdateVaultTransferApprovalCommand,
+  UploadTenantLogoBody,
 } from '../models';
 
 import type { HttpHeaders, HttpResponse as AngularHttpResponse } from '@angular/common/http';
@@ -315,5 +317,131 @@ export class SettingsService {
       ...(options as Omit<NonNullable<typeof options>, 'observe'>),
       observe: 'body',
     });
+  }
+  /**
+   * PNG, JPEG or WebP; kept as WebP at most 512 px on its longest side, transparency preserved. Returns
+   * its URL. Shown in the header of the shop's price screens. Requires TenantAdmin.
+   * @summary Upload or replace the shop's logo
+   */
+  uploadTenantLogo(
+    uploadTenantLogoBody: UploadTenantLogoBody,
+    options?: HttpClientBodyOptions,
+  ): Observable<string>;
+  uploadTenantLogo(
+    uploadTenantLogoBody: UploadTenantLogoBody,
+    options?: HttpClientEventOptions,
+  ): Observable<HttpEvent<string>>;
+  uploadTenantLogo(
+    uploadTenantLogoBody: UploadTenantLogoBody,
+    options?: HttpClientResponseOptions,
+  ): Observable<AngularHttpResponse<string>>;
+  uploadTenantLogo(
+    uploadTenantLogoBody: UploadTenantLogoBody,
+    options?: HttpClientObserveOptions,
+  ): Observable<string | HttpEvent<string> | AngularHttpResponse<string>> {
+    const formData = new FormData();
+    formData.append(`file`, uploadTenantLogoBody.file);
+
+    if (options?.observe === 'events') {
+      return this.http.put<string>(`/api/Settings/logo`, formData, {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      });
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.put<string>(`/api/Settings/logo`, formData, {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      });
+    }
+
+    return this.http.put<string>(`/api/Settings/logo`, formData, {
+      ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      observe: 'body',
+    });
+  }
+  /**
+   * Price screens show the shop's name in its place. Requires TenantAdmin.
+   * @summary Remove the shop's logo
+   */
+  removeTenantLogo<TData = void>(options?: HttpClientBodyOptions): Observable<TData>;
+  removeTenantLogo<TData = void>(options?: HttpClientEventOptions): Observable<HttpEvent<TData>>;
+  removeTenantLogo<TData = void>(
+    options?: HttpClientResponseOptions,
+  ): Observable<AngularHttpResponse<TData>>;
+  removeTenantLogo<TData = void>(
+    options?: HttpClientObserveOptions,
+  ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.delete<TData>(`/api/Settings/logo`, {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      });
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.delete<TData>(`/api/Settings/logo`, {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      });
+    }
+
+    return this.http.delete<TData>(`/api/Settings/logo`, {
+      ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      observe: 'body',
+    });
+  }
+  /**
+   * Turning them on requires acceptLegalNotice: a screen quoting exchange rates can be taken as evidence
+   * of unlicensed currency trade. Who accepted and when is recorded. Requires TenantAdmin.
+   * @summary Turn the dollar and euro rows on the shop's price screens on or off
+   */
+  updatePriceScreenCurrencies<TData = void>(
+    updatePriceScreenCurrenciesCommand: UpdatePriceScreenCurrenciesCommand,
+    options?: HttpClientBodyOptions,
+  ): Observable<TData>;
+  updatePriceScreenCurrencies<TData = void>(
+    updatePriceScreenCurrenciesCommand: UpdatePriceScreenCurrenciesCommand,
+    options?: HttpClientEventOptions,
+  ): Observable<HttpEvent<TData>>;
+  updatePriceScreenCurrencies<TData = void>(
+    updatePriceScreenCurrenciesCommand: UpdatePriceScreenCurrenciesCommand,
+    options?: HttpClientResponseOptions,
+  ): Observable<AngularHttpResponse<TData>>;
+  updatePriceScreenCurrencies<TData = void>(
+    updatePriceScreenCurrenciesCommand: UpdatePriceScreenCurrenciesCommand,
+    options?: HttpClientObserveOptions,
+  ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.put<TData>(
+        `/api/Settings/price-screen-currencies`,
+        updatePriceScreenCurrenciesCommand,
+        {
+          ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+          observe: 'events',
+        },
+      );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.put<TData>(
+        `/api/Settings/price-screen-currencies`,
+        updatePriceScreenCurrenciesCommand,
+        {
+          ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+          observe: 'response',
+        },
+      );
+    }
+
+    return this.http.put<TData>(
+      `/api/Settings/price-screen-currencies`,
+      updatePriceScreenCurrenciesCommand,
+      {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+      },
+    );
   }
 }

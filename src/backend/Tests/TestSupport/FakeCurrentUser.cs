@@ -62,5 +62,6 @@ internal sealed class FakeCurrentUser : ICurrentUser
     /// behaviour and the wrong fixture for anything downstream of it.
     /// </remarks>
     public int? StoreId { get; init; }
-    public int? ImpersonatorId => null;
+    /// <summary>The SuperAdmin acting as this user, when the session is an impersonation.</summary>
+    public int? ImpersonatorId { get; init; }
 }

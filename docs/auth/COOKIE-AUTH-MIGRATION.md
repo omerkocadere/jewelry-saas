@@ -281,17 +281,18 @@ Without `withCredentials: true`, the browser **will not send** HttpOnly cookies 
 
 **Only responsibility**: handle 401 responses.
 
-Three guards prevent false-positive logouts:
+Four guards prevent false-positive logouts:
 
 | Guard                  | Prevents                                                                       |
 | ---------------------- | ------------------------------------------------------------------------------ |
 | `isInitializing()`     | 401 during `provideAppInitializer` — expected when there's no cookie           |
 | `isLoggingOut()`       | Concurrent 401s from N in-flight requests triggering N logout calls            |
 | `isCredentialEndpoint()` | `/api/Users/identity/*`, `/login`, `/register` return 401 for bad credentials — not a session expiry |
+| `isPriceScreenEndpoint()` | `/api/PriceScreens/screen*` returns 401 to a TV that is not paired — its own answer, not a staff session ending |
 
 ```typescript
 // Simplified logic:
-if (error.status === 401 && !initializing && !loggingOut && !identityEndpoint) {
+if (error.status === 401 && !initializing && !loggingOut && !identityEndpoint && !priceScreenEndpoint) {
   authService.logout();
   return EMPTY;
 }

@@ -43,7 +43,28 @@ public sealed class HybridCacheService(HybridCache hybridCache) : ICacheService
             }
             : null;
 
-        return await hybridCache.GetOrCreateAsync(key, factory, options, tags, cancellationToken);
+        // Neither the caller's token to HybridCache nor to the factory — and that is a tenant-isolation rule,
+        // not a performance one.
+        //
+        // Handed a cancellable token, HybridCache runs the factory on a thread-pool work item that does not
+        // flow the ExecutionContext. The factory then runs without the request's HttpContext, so
+        // ICurrentUser reads no shop, every tenant query filter falls open (CurrentTenantId == null reads
+        // every shop's rows), and the result is cached under this shop's key. Handed CancellationToken.None,
+        // HybridCache runs the factory inline, on the caller's own flow, while the caller awaits it.
+        //
+        // The factory does not get the caller's token either: callers asking for the same key at once share
+        // one run, and the first one walking away must not cancel the run the others are waiting on. An
+        // abandoned request finishes one bounded query; that is the whole cost. Nor does it stop waiting
+        // early: the factory runs on the request's own scoped DbContext, which must outlive it.
+        // Pinned by HybridCacheServiceTests.
+        return await hybridCache.GetOrCreateAsync(
+            key,
+            factory,
+            static (factory, _) => factory(CancellationToken.None),
+            options,
+            tags,
+            CancellationToken.None
+        );
     }
 
     /// <inheritdoc />

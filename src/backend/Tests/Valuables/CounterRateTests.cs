@@ -89,7 +89,7 @@ public class CounterRateTests(SqlServerFixture fixture)
 
         var exchangeRates = new StubExchangeRateService(feed, lastKnown: LastKnownHasAltin, asOf: LastKnownAt);
         var valuer = new Valuer(
-            new TenantRateSheet(db, user, TimeProvider.System),
+            RateSheets.Fresh(db, user),
             new StubGoldCoinCatalog(new Dictionary<int, GoldCoin>()),
             new FineGramRates(exchangeRates)
         );

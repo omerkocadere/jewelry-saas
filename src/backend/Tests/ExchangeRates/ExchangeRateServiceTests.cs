@@ -3,6 +3,7 @@ using KuyumSmart.Domain.Common;
 using KuyumSmart.Domain.ExchangeRates;
 using KuyumSmart.Domain.Products;
 using KuyumSmart.Domain.Valuables;
+using KuyumSmart.Infrastructure.Data;
 using KuyumSmart.Infrastructure.Services.ExchangeRates;
 using KuyumSmart.Tests.TestSupport;
 using Microsoft.EntityFrameworkCore;
@@ -50,7 +51,11 @@ public class ExchangeRateServiceTests(SqlServerFixture fixture)
         };
 
     /// <summary>Seeds a clean table with <paramref name="rows"/> and returns a real service over it.</summary>
-    private async Task<ExchangeRateService> BuildAsync(IEnumerable<ExchangeRate> rows)
+    private async Task<ExchangeRateService> BuildAsync(
+        IEnumerable<ExchangeRate> rows,
+        HybridCache? cache = null,
+        RateFeed? feed = null
+    )
     {
         var db = fixture.CreateContext();
 
@@ -60,10 +65,14 @@ public class ExchangeRateServiceTests(SqlServerFixture fixture)
         db.ExchangeRates.AddRange(rows);
         await db.SaveChangesAsync();
 
+        return Service(db, cache ?? CreateHybridCache(), feed ?? new RateFeed());
+    }
+
+    private static ExchangeRateService Service(ApplicationDbContext db, HybridCache cache, RateFeed feed)
+    {
         var store = new RateStore(db, new FixedTimeProvider(Now));
         var options = new FixedOptionsSnapshot<ExchangeRateOptions>(new ExchangeRateOptions());
-
-        return new ExchangeRateService(new OneStoreScopeFactory(store), db, options, CreateHybridCache());
+        return new ExchangeRateService(new OneStoreScopeFactory(store), db, options, cache, feed);
     }
 
     /// <summary>
@@ -94,6 +103,55 @@ public class ExchangeRateServiceTests(SqlServerFixture fixture)
         var services = new ServiceCollection();
         services.AddHybridCache();
         return services.BuildServiceProvider().GetRequiredService<HybridCache>();
+    }
+
+    /// <summary>A new row reaches the next request at once — not when the copy's lifetime runs out.</summary>
+    [RequiresDockerFact]
+    public async Task ANewRow_ReachesTheNextRequest_OnceTheFeedMoves()
+    {
+        var cache = CreateHybridCache();
+        var feed = new RateFeed();
+        var first = await BuildAsync([Row(CurrencyCode.HAS_ALTIN, 6_700m, Now.AddSeconds(-2))], cache, feed);
+        Assert.Equal(6_700m, (await first.GetMetalGramRateAsync(SettlementUnit.PureGoldGram, DisplayCurrency.TRY))!.Price);
+
+        var db = fixture.CreateContext();
+        var newer = Row(CurrencyCode.HAS_ALTIN, 6_710m, Now.AddSeconds(-1));
+        db.ExchangeRates.Add(newer);
+        await db.SaveChangesAsync();
+
+        var stillCopied = Service(fixture.CreateContext(), cache, feed);
+        Assert.Equal(6_700m, (await stillCopied.GetMetalGramRateAsync(SettlementUnit.PureGoldGram, DisplayCurrency.TRY))!.Price);
+
+        feed.Advance(newer.Id);
+
+        var next = Service(fixture.CreateContext(), cache, feed);
+        Assert.Equal(6_710m, (await next.GetMetalGramRateAsync(SettlementUnit.PureGoldGram, DisplayCurrency.TRY))!.Price);
+    }
+
+    /// <summary>One request prices from one copy; a new copy carries a new stamp.</summary>
+    [RequiresDockerFact]
+    public async Task TheStamp_IsTheCopys_AndMovesWithIt()
+    {
+        var cache = CreateHybridCache();
+        var feed = new RateFeed();
+        var service = await BuildAsync([Row(CurrencyCode.HAS_ALTIN, 6_700m, Now.AddSeconds(-2))], cache, feed);
+
+        var stamp = await service.GetSnapshotStampAsync();
+        Assert.Equal(stamp, await service.GetSnapshotStampAsync());
+        Assert.Equal(stamp, await Service(fixture.CreateContext(), cache, feed).GetSnapshotStampAsync());
+
+        feed.Advance(long.MaxValue - 1);
+
+        Assert.NotEqual(stamp, await Service(fixture.CreateContext(), cache, feed).GetSnapshotStampAsync());
+    }
+
+    /// <summary>Before the watcher's first read the version is 0, and pricing still works.</summary>
+    [RequiresDockerFact]
+    public async Task BeforeTheWatchersFirstRead_PricesStillCome()
+    {
+        var service = await BuildAsync([Row(CurrencyCode.HAS_ALTIN, 6_700m, Now.AddSeconds(-2))]);
+
+        Assert.Equal(6_700m, (await service.GetMetalGramRateAsync(SettlementUnit.PureGoldGram, DisplayCurrency.TRY))!.Price);
     }
 
     [RequiresDockerFact]
