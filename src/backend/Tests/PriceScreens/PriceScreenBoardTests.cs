@@ -1,6 +1,5 @@
 using System.Text.RegularExpressions;
 using KuyumSmart.Application.PriceScreens.Common;
-using KuyumSmart.Application.PriceScreens.GetScreen;
 using KuyumSmart.Domain.Common;
 using KuyumSmart.Domain.PriceScreens;
 using KuyumSmart.Domain.Products;
@@ -8,7 +7,10 @@ using KuyumSmart.Domain.Valuables;
 
 namespace KuyumSmart.Tests.PriceScreens;
 
-/// <summary>What a screen shows, given its settings and the shop's prices — <see cref="PriceScreenBoard.Compose"/>.</summary>
+/// <summary>
+/// What a board shows, given the shop's prices — a TV by its own settings (<see cref="PriceScreenBoard.Compose"/>),
+/// the app by the shop's (<see cref="PriceScreenBoard.ComposeShop"/>).
+/// </summary>
 public class PriceScreenBoardTests
 {
     private static readonly DateTimeOffset Now = new(2026, 9, 28, 11, 32, 5, TimeSpan.Zero);
@@ -72,7 +74,7 @@ public class PriceScreenBoardTests
     public void ABoardNotInLira_ShowsNoNotes_EvenWithCurrenciesOn()
     {
         var screen = PriceScreenBoard.Compose(
-            Config(visible: ["CASH:TRY", "CASH:USD", "BAR:24"], currencies: true) with { QuoteCurrency = DisplayCurrency.USD },
+            Config(visible: ["CASH:TRY", "CASH:USD", "BAR:24"], currencies: true, DisplayCurrency.USD),
             Quotes,
             null,
             Now
@@ -107,19 +109,64 @@ public class PriceScreenBoardTests
         Assert.DoesNotContain(fields, making.IsMatch);
     }
 
+    /// <summary>The app's own board has no screen to choose for it: everything the counter prices.</summary>
+    [Fact]
+    public void TheShopsOwnBoard_ListsEveryPricedLine_InCatalogOrder()
+    {
+        var board = PriceScreenBoard.ComposeShop(Shop(currencies: true), Quotes, null, Now);
+
+        Assert.Equal(["CASH:USD", "COIN:3", "BAR:24", "SCRAP:22"], board.Rows.Select(row => row.AssetKey));
+    }
+
+    /// <summary>
+    /// A shop's own computer can face its window as well as any TV, so the notes wait for the same
+    /// accepted notice there too.
+    /// </summary>
+    [Fact]
+    public void TheShopsOwnBoard_HidesCurrencies_WithoutConsent()
+    {
+        var board = PriceScreenBoard.ComposeShop(Shop(currencies: false), Quotes, null, Now);
+
+        Assert.DoesNotContain(board.Rows, row => row.Kind == ValuableKind.Cash);
+        Assert.Equal(3, board.Rows.Count);
+    }
+
+    [Fact]
+    public void TheShopsOwnBoard_NotInLira_ShowsNoNotes()
+    {
+        var board = PriceScreenBoard.ComposeShop(Shop(currencies: true, DisplayCurrency.USD), Quotes, null, Now);
+
+        Assert.DoesNotContain(board.Rows, row => row.Kind == ValuableKind.Cash);
+    }
+
+    /// <summary>The whole shop's board stands in no one branch, and carries no screen's running line.</summary>
+    [Fact]
+    public void TheShopsOwnBoard_CarriesTheShop_ButNoStoreAndNoAnnouncement()
+    {
+        var board = PriceScreenBoard.ComposeShop(Shop(), Quotes, "https://cdn/logo.webp", Now);
+
+        Assert.Equal(("Goldman", null, "https://cdn/logo.webp"), (board.TenantName, board.StoreName, board.LogoUrl));
+        Assert.Null(board.Announcement);
+        Assert.Equal((FeedReadAt, Now), (board.PricesAsOf, board.ServerTime));
+    }
+
     private static QuotedValuable Cash(SettlementUnit currency, decimal buy, decimal sell) =>
         new($"CASH:{currency}", ValuableKind.Cash, null, currency, null, null, buy, sell);
 
-    private static PriceScreenConfig Config(IReadOnlyList<string> visible, bool currencies = false) =>
+    private static ShopBoardSettings Shop(bool currencies = false, DisplayCurrency currency = DisplayCurrency.TRY) =>
+        new(TenantName: "Goldman", LogoKey: null, ShowCurrencies: currencies, QuoteCurrency: currency);
+
+    private static PriceScreenConfig Config(
+        IReadOnlyList<string> visible,
+        bool currencies = false,
+        DisplayCurrency currency = DisplayCurrency.TRY
+    ) =>
         new(
             ScreenId: 1,
-            TenantName: "Goldman",
             StoreName: "Avcılar",
-            LogoKey: null,
             Theme: PriceScreenTheme.Light,
             Announcement: "Açığız",
             VisibleAssets: visible,
-            ShowCurrencies: currencies,
-            QuoteCurrency: DisplayCurrency.TRY
+            Shop: Shop(currencies, currency)
         );
 }

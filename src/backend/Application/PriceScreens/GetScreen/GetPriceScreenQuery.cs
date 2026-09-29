@@ -8,7 +8,7 @@ namespace KuyumSmart.Application.PriceScreens.GetScreen;
 /// <remarks>
 /// Asked by the TV itself, under its own screen cookie — the principal carries the shop and the screen,
 /// and no user. Not a cacheable query: the two halves it joins cache on their own terms (the settings by
-/// tag, the prices for one tick), and the answer carries the server's clock.
+/// tag, the prices by rate copy and margin version), and the answer carries the server's clock.
 /// </remarks>
 public sealed record GetPriceScreenQuery(int ScreenId) : IQuery<PriceScreenDto>, ITenantScoped;
 
@@ -33,10 +33,10 @@ internal sealed class GetPriceScreenQueryHandler(
         if (await sheet.ForAsync(request.ScreenId, cancellationToken) is not { } config)
             return Result.Failure<PriceScreenDto>(PriceScreenErrors.NotFound(request.ScreenId));
 
-        var prices = await quotes.ForAsync(config.QuoteCurrency, cancellationToken);
+        var prices = await quotes.ForAsync(config.Shop.QuoteCurrency, cancellationToken);
 
         // Signed at draw time, not cached with the settings: a signature expires daily, the settings do not.
-        var logoUrl = config.LogoKey is { } key ? urlSigner.GetSignedUrl(key) : null;
+        var logoUrl = config.Shop.LogoKey is { } key ? urlSigner.GetSignedUrl(key) : null;
 
         return PriceScreenBoard.Compose(config, prices, logoUrl, timeProvider.GetUtcNow());
     }

@@ -162,21 +162,6 @@ public class GetPriceScreenQueryTests(SqlServerFixture fixture)
         return (us.Id, theOtherShop.Id, screen.Id);
     }
 
-    private sealed class FixedValuation : IValuationService
-    {
-        public Task<Result<ValuationResult>> ValueAsync(
-            ValuableRef asset,
-            decimal quantity,
-            ValuationSide side,
-            DisplayCurrency currency,
-            CancellationToken cancellationToken = default
-        )
-        {
-            var price = side == ValuationSide.Buy ? 6_950m : 7_050m;
-            return Task.FromResult(Result.Success(new ValuationResult(price, price, 0m, 7_000m)));
-        }
-    }
-
     private sealed class FixedSubscription(AccessLevel access) : ISubscriptionStatusService
     {
         public Task<SubscriptionStatusDto> GetStatusAsync(int tenantId, CancellationToken ct = default) =>

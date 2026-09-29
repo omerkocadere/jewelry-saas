@@ -4,8 +4,8 @@ using KuyumSmart.Domain.Valuables;
 namespace KuyumSmart.Application.PriceScreens.Common;
 
 /// <summary>
-/// A shop's prices for its screens: every catalog valuable, both sides, one unit — from the counter's
-/// own engine.
+/// A shop's prices for its boards — its TVs and the app's own: every catalog valuable, both sides, one
+/// unit — from the counter's own engine.
 /// </summary>
 /// <remarks>
 /// <para><b>The counter's door.</b> Each figure is <see cref="IValuationService.ValueAsync"/> — the same
@@ -13,7 +13,7 @@ namespace KuyumSmart.Application.PriceScreens.Common;
 /// counter charges another.</para>
 ///
 /// <para><b>Once per shop per rate copy.</b> The key carries the copy's stamp and the shop's margin
-/// version, so every TV of a shop shares one count of each copy, and nothing needs invalidating: a new
+/// version, so every board of a shop shares one count of each copy, and nothing needs invalidating: a new
 /// copy, or a saved margin, is a new key.</para>
 /// </remarks>
 internal sealed class PriceScreenQuotes(
@@ -32,7 +32,7 @@ internal sealed class PriceScreenQuotes(
     {
         var tenantId =
             currentUser.TenantId
-            ?? throw new InvalidOperationException("A shop's prices are only ever read by one of its own screens.");
+            ?? throw new InvalidOperationException("A shop's prices are only ever read inside the shop.");
 
         // The board is a function of the rate copy and the shop's margins, and its key says so: a new copy
         // or a saved margin is a new key, and the old board simply stops being asked for.

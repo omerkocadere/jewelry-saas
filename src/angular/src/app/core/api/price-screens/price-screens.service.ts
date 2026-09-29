@@ -185,6 +185,40 @@ export class PriceScreensService {
     });
   }
   /**
+   * Every line the counter prices, buy and sell, as the shop's TVs show them — foreign notes once the
+   * owner has accepted the currency notice. Any tenant role.
+   * @summary The shop's live prices
+   */
+  getLivePrices<TData = PriceScreenDto>(options?: HttpClientBodyOptions): Observable<TData>;
+  getLivePrices<TData = PriceScreenDto>(
+    options?: HttpClientEventOptions,
+  ): Observable<HttpEvent<TData>>;
+  getLivePrices<TData = PriceScreenDto>(
+    options?: HttpClientResponseOptions,
+  ): Observable<AngularHttpResponse<TData>>;
+  getLivePrices<TData = PriceScreenDto>(
+    options?: HttpClientObserveOptions,
+  ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.get<TData>(`/api/PriceScreens/live`, {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      });
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.get<TData>(`/api/PriceScreens/live`, {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      });
+    }
+
+    return this.http.get<TData>(`/api/PriceScreens/live`, {
+      ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      observe: 'body',
+    });
+  }
+  /**
    * With each screen's store, look and chosen items, when its TV last connected, everything a screen can
    * show (for the edit checklist), and the shop's logo. Requires TenantAdmin.
    * @summary List the shop's price screens

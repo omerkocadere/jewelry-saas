@@ -11,7 +11,8 @@ import type { PriceScreenTheme } from './priceScreenTheme';
 
 export interface PriceScreenDto {
   tenantName: string;
-  storeName: string;
+  /** @nullable */
+  storeName: string | null;
   /** @nullable */
   logoUrl: string | null;
   theme: PriceScreenTheme;

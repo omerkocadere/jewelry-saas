@@ -1,8 +1,10 @@
 using System.Security.Claims;
+using KuyumSmart.Application.Common.Interfaces.Authentication;
 using KuyumSmart.Application.Common.Interfaces.Services;
 using KuyumSmart.Application.PriceScreens.Common;
 using KuyumSmart.Application.PriceScreens.CompletePairing;
 using KuyumSmart.Application.PriceScreens.Delete;
+using KuyumSmart.Application.PriceScreens.GetLivePrices;
 using KuyumSmart.Application.PriceScreens.GetScreen;
 using KuyumSmart.Application.PriceScreens.GetScreens;
 using KuyumSmart.Application.PriceScreens.OpenPairing;
@@ -15,7 +17,8 @@ using Microsoft.Extensions.Options;
 namespace KuyumSmart.Api.Endpoints;
 
 /// <summary>
-/// Price screens: the TV's own door under <c>screen/</c>, and the shop admin's management routes.
+/// Price screens: the TV's own door under <c>screen/</c>, the shop's own people's board under <c>live/</c>,
+/// and the shop admin's management routes.
 /// </summary>
 public sealed class PriceScreens : IEndpointGroup
 {
@@ -50,6 +53,14 @@ public sealed class PriceScreens : IEndpointGroup
         // Read by EventSource, never by the generated client: out of the OpenAPI document, so Orval does not
         // generate a method nobody can call.
         screen.MapGet(StreamPriceScreen, "stream").ExcludeFromDescription();
+
+        // The shop's own people, in the app: the same board with no TV behind it, under their own session.
+        var live = groupBuilder.MapGroup("live").RequireAuthorization(SecurityExtensions.AnyTenantRolePolicy);
+
+        live.MapGet(GetLivePrices, string.Empty).Produces<PriceScreenDto>(StatusCodes.Status200OK);
+
+        // Read by EventSource, like the TV's stream.
+        live.MapGet(StreamLivePrices, "stream").ExcludeFromDescription();
 
         // The shop admin's side.
         var admin = groupBuilder.MapGroup(string.Empty).RequireAuthorization(SecurityExtensions.TenantAdminPolicy);
@@ -208,7 +219,58 @@ public sealed class PriceScreens : IEndpointGroup
         return TypedResults.ServerSentEvents(
             PriceScreenStream.Run(
                 first.Value,
-                screenId,
+                PriceScreenStream.Source.Screen(screenId),
+                scopes,
+                feed,
+                time,
+                jsonOptions.Value.SerializerOptions,
+                logger,
+                lifetime.ApplicationStopping,
+                ct
+            )
+        );
+    }
+
+    /// <summary>The shop's live prices</summary>
+    /// <remarks>
+    /// Every line the counter prices, buy and sell, as the shop's TVs show them — foreign notes once the
+    /// owner has accepted the currency notice. Any tenant role.
+    /// </remarks>
+    internal static async Task<IResult> GetLivePrices(ISender sender, CancellationToken ct)
+    {
+        var result = await sender.Send(new GetLivePricesQuery(), ct);
+        return result.Match(Results.Ok, CustomResults.Problem);
+    }
+
+    /// <summary>Stream the shop's live prices (SSE)</summary>
+    /// <remarks>
+    /// Sends board on connect and whenever a price changes, and ping every 30 seconds otherwise. Unlike a
+    /// TV's stream it never marks a screen as present. Any tenant role.
+    /// </remarks>
+    internal static async Task<IResult> StreamLivePrices(
+        ICurrentUser currentUser,
+        ISender sender,
+        IServiceScopeFactory scopes,
+        IRateFeed feed,
+        TimeProvider time,
+        IOptions<Microsoft.AspNetCore.Http.Json.JsonOptions> jsonOptions,
+        IHostApplicationLifetime lifetime,
+        ILogger<PriceScreens> logger,
+        CancellationToken ct
+    )
+    {
+        if (currentUser.UserId is not { } userId)
+            return Results.Forbid();
+
+        // Awaited before the stream opens, so a refusal is still a real HTTP status.
+        var first = await sender.Send(new GetLivePricesQuery(), ct);
+        if (first.IsFailure)
+            return CustomResults.Problem(first);
+
+        return TypedResults.ServerSentEvents(
+            PriceScreenStream.Run(
+                first.Value,
+                PriceScreenStream.Source.Shop(userId),
                 scopes,
                 feed,
                 time,

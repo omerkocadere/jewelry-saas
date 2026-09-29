@@ -1,10 +1,12 @@
+using System.Collections.Concurrent;
 using System.Net.ServerSentEvents;
 using System.Text.Json;
 using KuyumSmart.Api.Common;
 using KuyumSmart.Application.Common;
+using KuyumSmart.Application.Common.Interfaces.Messaging;
 using KuyumSmart.Application.Common.Interfaces.Services;
 using KuyumSmart.Application.PriceScreens.Common;
-using KuyumSmart.Application.PriceScreens.GetScreen;
+using KuyumSmart.Application.PriceScreens.GetLivePrices;
 using KuyumSmart.Application.PriceScreens.Touch;
 using KuyumSmart.Domain.Common;
 using KuyumSmart.Domain.PriceScreens;
@@ -207,6 +209,38 @@ public class PriceScreenStreamTests
     }
 
     /// <summary>
+    /// A person's board in the app is no screen: it asks the shop's question every tick, and never
+    /// stamps a TV as present — or a closed TV would read "online" while someone watched from a desk.
+    /// </summary>
+    [Fact]
+    public async Task TheShopsOwnBoard_AsksForTheShop_AndNeverSaysAScreenIsHere()
+    {
+        var time = new FakeTimeProvider(Start);
+        var sender = new ScreenSender(_ => Result.Success(Board));
+        using var stop = new CancellationTokenSource();
+        await using var events = Stream(time, new RateFeed(), sender, stop.Token, PriceScreenStream.Source.Shop(userId: 7));
+        Assert.True(await events.MoveNextAsync());
+        var next = NextAsync(events);
+
+        for (var elapsed = TimeSpan.Zero; elapsed < TimeSpan.FromSeconds(122); elapsed += TimeSpan.FromSeconds(1))
+        {
+            time.Advance(TimeSpan.FromSeconds(1));
+            await Task.Delay(2);
+
+            if (next.IsCompleted)
+                next = NextAsync(events);
+        }
+
+        Assert.True(sender.Asked > 0);
+        Assert.All(sender.Questions, question => Assert.IsType<GetLivePricesQuery>(question));
+        Assert.Equal(0, sender.TouchAttempts);
+
+        await stop.CancelAsync();
+        while (await next)
+            next = NextAsync(events);
+    }
+
+    /// <summary>
     /// Presence is best-effort: a tick that can answer must answer, whether or not it can also stamp
     /// <c>LastSeenAt</c>. A locked screen row or a full transaction log must not turn a good board into
     /// nothing.
@@ -367,15 +401,17 @@ public class PriceScreenStreamTests
     private static IAsyncEnumerator<SseItem<string>> Stream(
         TimeProvider time,
         IRateFeed feed,
-        Func<GetPriceScreenQuery, Result<PriceScreenDto>> answer,
+        Func<IQuery<PriceScreenDto>, Result<PriceScreenDto>> answer,
         CancellationToken stop
     ) => Stream(time, feed, new ScreenSender(answer), stop);
 
+    /// <summary>A TV's stream (screen 11) unless <paramref name="source"/> says otherwise.</summary>
     private static IAsyncEnumerator<SseItem<string>> Stream(
         TimeProvider time,
         IRateFeed feed,
         ScreenSender sender,
-        CancellationToken stop
+        CancellationToken stop,
+        PriceScreenStream.Source? source = null
     )
     {
         var scopes = new ServiceCollection()
@@ -384,7 +420,17 @@ public class PriceScreenStreamTests
             .GetRequiredService<IServiceScopeFactory>();
 
         return PriceScreenStream
-            .Run(Board, 11, scopes, feed, time, Json, NullLogger.Instance, stop, CancellationToken.None)
+            .Run(
+                Board,
+                source ?? PriceScreenStream.Source.Screen(11),
+                scopes,
+                feed,
+                time,
+                Json,
+                NullLogger.Instance,
+                stop,
+                CancellationToken.None
+            )
             .GetAsyncEnumerator(CancellationToken.None);
     }
 
@@ -410,18 +456,19 @@ public class PriceScreenStreamTests
     }
 
     /// <summary>
-    /// Answers the screen's two questions — the board, and the presence stamp. <paramref name="onTouch"/>
-    /// runs on every touch attempt and may throw, standing in for a write that fails (a locked row, a
-    /// full log) while the board keeps answering fine.
+    /// Answers a stream's two questions — the board (whichever board the stream carries), and the
+    /// presence stamp. <paramref name="onTouch"/> runs on every touch attempt and may throw, standing in
+    /// for a write that fails (a locked row, a full log) while the board keeps answering fine.
     /// </summary>
-    private sealed class ScreenSender(Func<GetPriceScreenQuery, Result<PriceScreenDto>> answer, Action? onTouch = null)
+    private sealed class ScreenSender(Func<IQuery<PriceScreenDto>, Result<PriceScreenDto>> answer, Action? onTouch = null)
         : ISender
     {
-        private int _asked;
+        private readonly ConcurrentQueue<IQuery<PriceScreenDto>> _questions = new();
         private int _touched;
         private int _touchAttempts;
 
-        public int Asked => Volatile.Read(ref _asked);
+        public int Asked => _questions.Count;
+        public IEnumerable<IQuery<PriceScreenDto>> Questions => _questions;
         public int Touched => Volatile.Read(ref _touched);
         public int TouchAttempts => Volatile.Read(ref _touchAttempts);
 
@@ -432,14 +479,14 @@ public class PriceScreenStreamTests
         {
             switch (request)
             {
-                case GetPriceScreenQuery query:
-                    Interlocked.Increment(ref _asked);
-                    return Task.FromResult((TResponse)(object)answer(query));
                 case TouchPriceScreenCommand:
                     Interlocked.Increment(ref _touchAttempts);
                     onTouch?.Invoke();
                     Interlocked.Increment(ref _touched);
                     return Task.FromResult((TResponse)(object)Result.Success());
+                case IQuery<PriceScreenDto> query:
+                    _questions.Enqueue(query);
+                    return Task.FromResult((TResponse)(object)answer(query));
                 default:
                     throw new NotSupportedException(request.GetType().Name);
             }

@@ -23,13 +23,16 @@ public sealed record PriceScreenRowDto(
     decimal? Sell
 );
 
-/// <summary>Everything a TV draws: who the shop is, how it looks, and its prices.</summary>
-/// <param name="QuoteCurrency">The currency every price on the screen is in — the shop's own.</param>
+/// <summary>Everything a price board draws — a TV's, or the app's own: who the shop is, how it looks, and its prices.</summary>
+/// <param name="StoreName">The branch a TV stands in, or <c>null</c> on the app's board, which is the whole shop's.</param>
+/// <param name="Theme">A TV's light or dark. The app's board draws in the app's own theme and carries the TV default.</param>
+/// <param name="Announcement">A TV's running line, or <c>null</c> when it has none — the app's board never does.</param>
+/// <param name="QuoteCurrency">The currency every price on the board is in — the shop's own.</param>
 /// <param name="PricesAsOf">When the feed behind the prices last read, or <c>null</c> when it is silent.</param>
 /// <param name="ServerTime">The server's clock when this was drawn. A TV's own clock is often wrong; its display clock runs off this.</param>
 public sealed record PriceScreenDto(
     string TenantName,
-    string StoreName,
+    string? StoreName,
     string? LogoUrl,
     PriceScreenTheme Theme,
     string? Announcement,
@@ -39,17 +42,18 @@ public sealed record PriceScreenDto(
     DateTimeOffset ServerTime
 );
 
-/// <summary>A screen's own settings and the shop around it — read once, cached until one of them changes.</summary>
+/// <summary>What every board of a shop shares — its name, its logo, its currency and its currency notice.</summary>
+/// <param name="ShowCurrencies">Whether the owner has accepted the notice that lets notes on a board at all.</param>
+internal sealed record ShopBoardSettings(string TenantName, string? LogoKey, bool ShowCurrencies, DisplayCurrency QuoteCurrency);
+
+/// <summary>A screen's own settings, and the shop around it.</summary>
 internal sealed record PriceScreenConfig(
     int ScreenId,
-    string TenantName,
     string StoreName,
-    string? LogoKey,
     PriceScreenTheme Theme,
     string? Announcement,
     IReadOnlyList<string> VisibleAssets,
-    bool ShowCurrencies,
-    DisplayCurrency QuoteCurrency
+    ShopBoardSettings Shop
 );
 
 /// <summary>One catalog valuable priced on both sides, flattened so it caches as plain data.</summary>
