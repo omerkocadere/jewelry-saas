@@ -130,8 +130,8 @@ public sealed class PriceScreens : IEndpointGroup
     /// <summary>Ask whether a phone has claimed the TV's code</summary>
     /// <remarks>
     /// While the code waits, answers paired: false. Once claimed, answers paired: true and sets the
-    /// screen's cookie — once; the code is gone after it. An unknown, expired or collected code is 404,
-    /// which the TV turns into a fresh code.
+    /// screen's cookie. The same code answers paired again for one minute (a lost answer can be resent);
+    /// after that, or if unknown, expired, or the secret is wrong, it is 404, which the TV turns into a fresh code.
     /// </remarks>
     internal static async Task<IResult> CompletePriceScreenPairing(
         CompletePriceScreenPairingCommand command,

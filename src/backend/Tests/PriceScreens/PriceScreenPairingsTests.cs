@@ -70,13 +70,15 @@ public class PriceScreenPairingsTests
         Assert.Equal(PairingStatus.Unknown, _pairings.Poll(ticket.Code, ticket.Secret).Status);
     }
 
+    /// <summary>A collected code lingers for a minute; it stays unclaimable even 30 seconds after collection.</summary>
     [Fact]
-    public void ACollectedCode_CannotBeClaimedAgain()
+    public void ACollectedCode_StaysUnclaimable_WhileItLingers()
     {
         var ticket = _pairings.Open()!;
         Assert.True(_pairings.Claim(ticket.Code, Screen));
         _pairings.Poll(ticket.Code, ticket.Secret);
 
+        _clock.Advance(TimeSpan.FromSeconds(30));
         Assert.False(_pairings.Claim(ticket.Code, Screen));
         Assert.False(_pairings.IsPending(ticket.Code));
     }

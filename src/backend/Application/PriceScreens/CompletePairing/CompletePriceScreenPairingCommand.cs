@@ -15,9 +15,9 @@ public sealed record PriceScreenPairingStatusDto(bool Paired);
 
 /// <summary>The TV asks, every few seconds, whether its code has been claimed.</summary>
 /// <remarks>
-/// Only the TV that opened the code holds its secret, so only that TV learns its screen — and learns it
-/// once: the code is gone after a paired answer. Anything else — expired, collected, never issued, the
-/// wrong secret — is one answer, "not found", which the TV turns into a fresh code.
+/// Only the TV that opened the code holds its secret, so only that TV learns its screen. It may ask again
+/// for a minute after the first paired answer (to resend a lost answer); after that, or if unknown, expired,
+/// claimed again, or the secret is wrong, the code is gone and the TV must open a fresh one.
 /// </remarks>
 public sealed record CompletePriceScreenPairingCommand(string Code, string Secret) : ICommand<PriceScreenPairingOutcome>;
 
