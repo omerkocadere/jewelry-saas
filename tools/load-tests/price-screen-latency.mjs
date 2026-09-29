@@ -94,6 +94,26 @@ function openSql(connection) {
   let pending = null;
   // Batches run one after another: Ctrl+C's DELETE may arrive while a sample's INSERT is still out.
   let tail = Promise.resolve();
+  // Set once the session is gone — sqlcmd missing, exited on an error (-b), or its pipe broken. From
+  // then on every batch fails at once with the reason, rather than hanging or throwing out of a stream.
+  let dead = null;
+
+  // sqlcmd's own messages can name the server or the login, and the tool never prints the connection.
+  // Whole tokens only — a short login must not blank every matching letter — and the host on its own,
+  // since sqlcmd writes it `host:port` or bare, never as the connection string's `host,port`.
+  const secrets = [connection.server, connection.server?.split(/[,:\\]/)[0], connection.user, connection.password];
+  const redact = (text) =>
+    secrets
+      .filter(Boolean)
+      .map((secret) => new RegExp(`(?<![\\w.-])${secret.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\w.-])`, 'g'))
+      .reduce((clean, pattern) => clean.replace(pattern, '***'), text);
+
+  const die = (reason) => {
+    if (dead) return;
+    dead = new Error(redact(reason));
+    pending?.reject(dead);
+    pending = null;
+  };
 
   const settle = () => {
     if (!pending) return;
@@ -116,10 +136,11 @@ function openSql(connection) {
     settle();
   });
   child.stderr.on('data', (data) => (output += data));
-  child.on('exit', (code) => {
-    if (pending) pending.reject(new Error(`sqlcmd exited (${code}): ${output.trim()}`));
-    pending = null;
-  });
+  child.on('error', (error) => die(`sqlcmd could not run: ${error.message}`));
+  child.stdin.on('error', (error) => die(`sqlcmd's input closed: ${error.message}`));
+  child.on('exit', (code, signal) =>
+    die(`sqlcmd exited (${signal ?? code})${output.trim() ? `: ${output.trim()}` : ''}`),
+  );
 
   return {
     /** Runs one batch; resolves with its output lines and the moment they arrived. */
@@ -127,6 +148,7 @@ function openSql(connection) {
       const result = tail.then(
         () =>
           new Promise((resolve, reject) => {
+            if (dead) return reject(dead);
             batch++;
             pending = { batch, resolve, reject };
             child.stdin.write(`SET NOCOUNT ON;\n${statements}\nSELECT N'@@done:${batch}';\nGO\n`);
@@ -136,7 +158,7 @@ function openSql(connection) {
       return result;
     },
     close() {
-      child.stdin.end('EXIT\n');
+      if (!dead && child.stdin.writable) child.stdin.end('EXIT\n');
     },
   };
 }
@@ -156,6 +178,8 @@ function ticks(iso) {
 const credentials = adminCredentials();
 const sql = openSql(testConnection());
 const inserted = [];
+/** The INSERT whose answer has not come back yet. */
+let insertInFlight = null;
 let screenId = null;
 let streamAbort = null;
 
@@ -173,35 +197,98 @@ async function latestHas() {
 /** Writes one HAS_ALTIN row; returns its Id, its QueryDate, and when the INSERT was sent and answered. */
 async function insertHas(buy, sell) {
   const sentAt = performance.now();
-  const { lines, answeredAt } = await sql.run(
+  insertInFlight = sql.run(
     `DECLARE @now datetimeoffset(7) = SYSDATETIMEOFFSET();
      INSERT INTO dbo.ExchangeRates (Provider, CurrencyCode, BuyingPrice, SellingPrice, RateDate, QueryDate, SourceSymbol)
      OUTPUT INSERTED.Id, CONVERT(varchar(40), INSERTED.QueryDate, 127)
      VALUES (1, N'HAS_ALTIN', ${buy.toFixed(3)}, ${sell.toFixed(3)}, @now, @now, N'ALTIN');`,
   );
+  // Left set if this rejects: the row's fate is then unknown, and the cleanup says so.
+  const { lines, answeredAt } = await insertInFlight;
   const [id, queryDate] = lines[0].split('|');
   inserted.push(Number(id));
+  insertInFlight = null;
   return { id: Number(id), queryDate: ticks(queryDate), sentAt, answeredAt };
 }
 
-async function cleanUp() {
-  if (streamAbort) streamAbort.abort();
+/** How long a cleanup step waits on a session that neither answers nor dies — a dropped network. */
+const CLEANUP_WAIT_MS = 30_000;
 
-  if (inserted.length > 0) {
-    const { lines } = await sql.run(
-      `DELETE FROM dbo.ExchangeRates
-       WHERE Id IN (${inserted.join(',')}) AND Provider = 1 AND CurrencyCode = N'HAS_ALTIN' AND SourceSymbol = N'ALTIN';
-       SELECT @@ROWCOUNT;`,
+function within(ms, promise, what) {
+  let timer;
+  const timeout = new Promise((_, reject) => {
+    timer = setTimeout(() => reject(new Error(`${what} got no answer within ${ms / 1000} s`)), ms);
+  });
+  return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
+}
+
+/** Deletes the rows the run wrote. Never throws: a failure prints the ids, for a hand to remove. */
+async function deleteRows() {
+  // An INSERT still out lands before the list is taken, so its row is in it.
+  const lastLanded = await within(CLEANUP_WAIT_MS, insertInFlight ?? Promise.resolve(), 'the last INSERT').then(
+    () => true,
+    () => false,
+  );
+  if (!lastLanded)
+    console.error(
+      'rows: the last INSERT got no answer — if it landed, its row is in no list here: look for the newest ' +
+        "Provider 1 HAS_ALTIN row with SourceSymbol 'ALTIN' and RateDate = QueryDate",
     );
-    console.log(`deleted ${lines[0]} of ${inserted.length} rows written (ids ${inserted.join(', ')})`);
-    inserted.length = 0;
-  }
-  sql.close();
 
-  if (screenId !== null) {
-    await removeScreen(base, credentials, screenId);
-    screenId = null;
+  if (inserted.length === 0) {
+    console.log('rows: none written');
+    return lastLanded;
   }
+
+  const ids = [...inserted];
+  try {
+    const { lines } = await within(
+      CLEANUP_WAIT_MS,
+      sql.run(
+        `DELETE FROM dbo.ExchangeRates
+         WHERE Id IN (${ids.join(',')}) AND Provider = 1 AND CurrencyCode = N'HAS_ALTIN' AND SourceSymbol = N'ALTIN';
+         SELECT @@ROWCOUNT;`,
+      ),
+      'the DELETE',
+    );
+    console.log(`rows: deleted ${lines[0]} of ${ids.length} written (ids ${ids.join(', ')})`);
+    inserted.length = 0;
+    return lastLanded;
+  } catch (error) {
+    console.error(`rows: could NOT delete the ${ids.length} written — ${error.message}`);
+    console.error(`rows: remove them from KuyumSmartTest dbo.ExchangeRates by hand: Id IN (${ids.join(', ')})`);
+    return false;
+  }
+}
+
+/** Removes the run's screen. Never throws: a failure says where to remove it by hand. */
+async function removeOwnScreen() {
+  if (screenId === null) return true;
+  try {
+    if (!(await removeScreen(base, credentials, screenId))) return false;
+    screenId = null;
+    return true;
+  } catch (error) {
+    console.error(`could NOT remove screen ${screenId} (${error.message}) — remove it from /admin/price-screens`);
+    return false;
+  }
+}
+
+let cleaning = null;
+
+/**
+ * Deletes the rows and removes the screen — side by side and each on its own, so a dead database
+ * session never keeps the screen and a failed removal never keeps the rows. Runs once, however many
+ * times it is asked (Ctrl+C during the final cleanup). Resolves true when both are gone.
+ */
+function cleanUp() {
+  cleaning ??= (async () => {
+    streamAbort?.abort();
+    const [rows, screen] = await Promise.all([deleteRows(), removeOwnScreen()]);
+    sql.close();
+    return rows && screen;
+  })();
+  return cleaning;
 }
 
 process.on('SIGINT', () => {
@@ -219,6 +306,8 @@ function percentile(sorted, p) {
 }
 
 const results = [];
+let cleaned = false;
+let stopped = null;
 
 try {
   const paired = await pairScreen(base, credentials, 'latency-test');
@@ -284,8 +373,12 @@ try {
     results.push(result);
     console.log(JSON.stringify(result));
   }
+} catch (error) {
+  // The reason, once and plainly — the samples so far still reach the summary below.
+  stopped = error.message;
+  console.error(`run stopped: ${stopped}`);
 } finally {
-  await cleanUp();
+  cleaned = await cleanUp();
 }
 
 const measured = results.filter((r) => r.fromSentMs !== null).map((r) => r.fromSentMs);
@@ -302,6 +395,8 @@ const summary = {
   targetP95Ms,
   gapMs,
   jitterMs,
+  cleaned,
+  stopped,
 };
 console.log(`SUMMARY ${JSON.stringify(summary)}`);
-process.exit(summary.missed === 0 && summary.p95Ms !== null && summary.p95Ms <= targetP95Ms ? 0 : 1);
+process.exit(cleaned && !stopped && summary.missed === 0 && summary.p95Ms !== null && summary.p95Ms <= targetP95Ms ? 0 : 1);

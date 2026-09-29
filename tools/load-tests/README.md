@@ -76,8 +76,10 @@ It pairs one screen and opens its stream. Per sample it writes one Provider-1 `H
 anomaly check, with `RateDate = QueryDate = SYSDATETIMEOFFSET()` — and waits for the first board whose
 `pricesAsOf` is that row's `QueryDate` or newer (the feed may write a newer row meanwhile; the screen
 could only show that one once it had caught up past ours). It prints each sample, then p50, p95 and
-max, and exits 0 when none was missed and p95 is on target. At the end it deletes every row it wrote,
-by Id, and removes the screen — Ctrl+C included.
+max, and exits 0 when none was missed, p95 is on target and the cleanup finished. At the end it deletes
+every row it wrote, by Id, and removes the screen — Ctrl+C included. The two steps run independently,
+so a dead database session never keeps the screen and a failed removal never keeps the rows; a step
+that fails says so, and a DELETE that could not run prints the ids to remove by hand.
 
 - **Test database only.** The connection comes from `ConnectionStrings__TestConnection` in
   `src/backend/Api/.env`, is never printed, and the tool refuses to run unless its database is
