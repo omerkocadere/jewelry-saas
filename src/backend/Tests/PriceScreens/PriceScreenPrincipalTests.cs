@@ -8,13 +8,16 @@ public class PriceScreenPrincipalTests
 {
     private static readonly PairedScreen Screen = new(TenantId: 7, StoreId: 3, ScreenId: 11);
 
-    /// <summary>The tenant claim is what makes every query the TV sends run inside its own shop.</summary>
+    /// <summary>A TV's principal names its shop and its screen — not the store, which nothing on the screen's side reads.</summary>
     [Fact]
-    public void AScreensPrincipal_CarriesItsShop_ItsStore_AndItsScreen()
+    public void AScreensPrincipal_CarriesItsShop_AndItsScreen_AndNoStore()
     {
         var principal = PriceScreenAuthentication.CreatePrincipal(Screen);
 
-        Assert.Equal((7, 3, 11), (principal.GetTenantId(), principal.GetStoreId(), principal.GetPriceScreenId()));
+        Assert.Equal<(int?, int?, int?)>(
+            (7, null, 11),
+            (principal.GetTenantId(), principal.GetStoreId(), principal.GetPriceScreenId())
+        );
         Assert.True(principal.IsAuthenticated());
         Assert.Equal(PriceScreenAuthentication.Scheme, principal.Identity!.AuthenticationType);
     }

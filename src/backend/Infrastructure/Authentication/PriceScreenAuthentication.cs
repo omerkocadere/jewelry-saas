@@ -35,7 +35,6 @@ public static class PriceScreenAuthentication
             new ClaimsIdentity(
                 [
                     new Claim(ClaimsPrincipalExtensions.TenantIdClaimType, Invariant(screen.TenantId)),
-                    new Claim(ClaimsPrincipalExtensions.StoreIdClaimType, Invariant(screen.StoreId)),
                     new Claim(ClaimsPrincipalExtensions.PriceScreenIdClaimType, Invariant(screen.ScreenId)),
                 ],
                 Scheme

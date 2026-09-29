@@ -67,6 +67,21 @@ public class PriceScreenBoardTests
         Assert.Null(row.Sell);
     }
 
+    /// <summary>The shop's spread on a note is against lira; a board in dollars has no honest kur for a note.</summary>
+    [Fact]
+    public void ABoardNotInLira_ShowsNoNotes_EvenWithCurrenciesOn()
+    {
+        var screen = PriceScreenBoard.Compose(
+            Config(visible: ["CASH:TRY", "CASH:USD", "BAR:24"], currencies: true) with { QuoteCurrency = DisplayCurrency.USD },
+            Quotes,
+            null,
+            Now
+        );
+
+        Assert.DoesNotContain(screen.Rows, row => row.Kind == ValuableKind.Cash);
+        Assert.Contains(screen.Rows, row => row.AssetKey == "BAR:24");
+    }
+
     [Fact]
     public void Compose_CarriesTheShop_TheFeedsTime_AndTheServersClock()
     {

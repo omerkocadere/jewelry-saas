@@ -48,11 +48,9 @@ public sealed class PriceScreens : IEndpointGroup
             .ProducesProblem(StatusCodes.Status403Forbidden)
             .ProducesProblem(StatusCodes.Status404NotFound);
 
-        screen
-            .MapGet(StreamPriceScreen, "stream")
-            .Produces<PriceScreenDto>(StatusCodes.Status200OK)
-            .ProducesProblem(StatusCodes.Status403Forbidden)
-            .ProducesProblem(StatusCodes.Status404NotFound);
+        // Read by EventSource, never by the generated client: out of the OpenAPI document, so Orval does not
+        // generate a method nobody can call.
+        screen.MapGet(StreamPriceScreen, "stream").ExcludeFromDescription();
 
         // The shop admin's side.
         var admin = groupBuilder.MapGroup(string.Empty).RequireAuthorization(SecurityExtensions.TenantAdminPolicy);

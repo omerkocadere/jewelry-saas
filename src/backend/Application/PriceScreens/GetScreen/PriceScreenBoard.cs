@@ -21,7 +21,7 @@ internal static class PriceScreenBoard
 
         var rows = quotes
             .Rows.Where(row => visible.Contains(row.AssetKey))
-            .Where(row => row.Kind != ValuableKind.Cash || config.ShowCurrencies)
+            .Where(row => row.Kind != ValuableKind.Cash || (config.ShowCurrencies && config.QuoteCurrency == DisplayCurrency.TRY))
             .Where(row => row.Kind != ValuableKind.Cash || row.Currency?.ToDisplayCurrency() != config.QuoteCurrency)
             .Select(row => new PriceScreenRowDto(
                 row.AssetKey,
