@@ -44,4 +44,28 @@ describe('TvBoard', () => {
     expect(el.querySelector('.tv-buy .tv-move')?.textContent).toBe('▲');
     expect(el.querySelector('.tv-sell .tv-move')?.textContent).toBe('▼');
   });
+
+  /**
+   * The column is sized for the longest figure and set right, so an arrow pinned to the column's edge
+   * sits a whole figure away from a short one ("88,84"). It hangs off the figure itself instead.
+   */
+  it('hangs the arrow off the figure, not off the column', async () => {
+    await TestBed.configureTestingModule({
+      imports: [TvBoard],
+      providers: [provideTranslocoTesting()],
+    }).compileComponents();
+    const fixture = TestBed.createComponent(TvBoard);
+    fixture.componentRef.setInput('board', board);
+    fixture.componentRef.setInput('stale', false);
+    fixture.componentRef.setInput('clock', new Date('2026-09-28T09:00:00Z'));
+    fixture.componentRef.setInput('moves', new Map([['BAR:24', { buy: 1, sell: -1 }]]));
+    fixture.detectChanges();
+
+    const el: HTMLElement = fixture.nativeElement;
+    for (const side of ['.tv-buy', '.tv-sell']) {
+      const arrow = el.querySelector(`${side} .tv-move`);
+      expect(arrow?.parentElement?.classList.contains('tv-figure')).toBe(true);
+      expect(arrow?.parentElement?.textContent).toMatch(/6[.,]?7[03]0/);
+    }
+  });
 });

@@ -1,4 +1,12 @@
-/* The arrow sits in the gap before the figure, so a moving price never widens its column. */
+/*
+ * The arrow hangs off the figure, not the column — the column is as wide as the section's longest figure
+ * and set right, so an arrow on its edge would sit far from a short one. Out of flow, it never widens it.
+ */
+.live-figure {
+  position: relative;
+  display: inline-block;
+}
+
 .live-move {
   position: absolute;
   right: 100%;

@@ -128,6 +128,19 @@ describe('LivePrices', () => {
     expect(text()).not.toMatch(figure('6[.,]?950'));
   });
 
+  /** As on the TV: an arrow pinned to the column's edge would sit a whole figure away from a short one. */
+  it('hangs a moved price’s arrow off the figure, not off the column', async () => {
+    const { fixture, el } = await render();
+
+    streams[0].fire('board', JSON.stringify(board(6980)));
+    fixture.detectChanges();
+
+    const arrow = el.querySelector('.live-move');
+    expect(arrow?.textContent).toBe('▲');
+    expect(arrow?.parentElement?.classList.contains('live-figure')).toBe(true);
+    expect(arrow?.parentElement?.textContent).toMatch(figure('6[.,]?980'));
+  });
+
   /** The same rule as the TV: a figure that stays up after the market has moved is one the shop may be held to. */
   it('takes the figures down after a minute of silence', async () => {
     const { fixture, text } = await render();

@@ -120,14 +120,22 @@
 }
 
 .tv-price {
-  position: relative;
   text-align: right;
   font-variant-numeric: tabular-nums;
   /* A moved figure is lit by a class for a moment; losing it fades the colour back. */
   transition: color 1.2s ease-out;
 }
 
-/* The arrow sits in the gap before the figure, so a moving price never widens its column. */
+/*
+ * The arrow hangs off the figure, not the column: the column is sized for the longest figure and set
+ * right, so an arrow pinned to its edge would sit a whole figure away from "88,84". Out of flow, it
+ * never widens the column either.
+ */
+.tv-figure {
+  position: relative;
+  display: inline-block;
+}
+
 .tv-move {
   position: absolute;
   right: 100%;
