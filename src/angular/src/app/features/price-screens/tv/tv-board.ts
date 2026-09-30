@@ -14,13 +14,17 @@ import {
   type RowMove,
   type ScreenGroup,
 } from '../price-screen-rows';
+import { boardLayout } from './board-layout';
 
 /**
  * The board a customer reads from the door: the shop, the time, and its buy and sell prices.
  *
- * <p><b>Sized to fit, not to scroll.</b> A TV cannot be scrolled, so the type scales with the number of
- * lines it has to hold — two columns across a landscape screen, one down a portrait one — and a board of
- * eight rows reads as large as the screen allows while a board of thirty still fits.</p>
+ * <p><b>Sized to fit, not to scroll.</b> A TV cannot be scrolled, so the type scales with the lines the
+ * fullest column holds and the room the prices really have — measured by the stylesheet off the price
+ * area itself, not guessed from the window — so a board of eight rows reads as large as the screen
+ * allows, a board of thirty still fits, and no size of window pushes one into the header or the footer.
+ * Two columns across a landscape screen, the short sections together against the long one; one down a
+ * portrait screen.</p>
  *
  * <p><b>No figure when the line is cut.</b> A stale board — the TV hearing nothing, or the rate feed
  * gone quiet so that no row has a price — shows the one sentence a customer needs, ask for today's
@@ -51,23 +55,8 @@ export class TvBoard {
   /** Either way the figures cannot be stood behind, and the board says to ask. */
   protected readonly offline = computed(() => this.stale() || this.feedSilent());
 
-  /**
-   * The most lines one column has to hold — a heading and its rows per section — which the stylesheet
-   * divides the screen's height by. Sections never split across columns, so the fullest column decides.
-   */
-  protected readonly lines = computed(() => {
-    const heights = this.groups().map((section) => section.rows.length + 1);
-    const total = heights.reduce((sum, height) => sum + height, 0);
-    if (this.portrait() || heights.length < 2) return Math.max(total, 6);
-
-    // Two columns, sections kept whole: the best split's taller side.
-    let best = total;
-    for (let cut = 1; cut < heights.length; cut++) {
-      const left = heights.slice(0, cut).reduce((sum, height) => sum + height, 0);
-      best = Math.min(best, Math.max(left, total - left));
-    }
-    return Math.max(best, 6);
-  });
+  /** The sections in their columns, and the figures the stylesheet sizes the type by — see `boardLayout`. */
+  protected readonly layout = computed(() => boardLayout(this.groups(), this.portrait()));
 
   /** The quote currency's symbol for the column headings — "₺" — so no figure needs one of its own. */
   protected readonly currencySymbol = computed(() =>

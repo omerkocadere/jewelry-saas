@@ -1,5 +1,4 @@
 using KuyumSmart.Application.PriceScreens.Common;
-using KuyumSmart.Application.Valuables.Common;
 using KuyumSmart.Domain.PriceScreens;
 using KuyumSmart.Domain.Products;
 using KuyumSmart.Domain.Valuables;
@@ -26,7 +25,7 @@ public sealed record PriceScreenSummaryDto(
 /// <param name="CoinCode">The coin's catalog code, for its name.</param>
 public sealed record PriceScreenAssetDto(
     string AssetKey,
-    ValuableKind Kind,
+    PriceScreenLineKind Kind,
     Karat? Purity,
     SettlementUnit? Currency,
     string? CoinCode
@@ -44,7 +43,7 @@ public sealed record GetPriceScreensQuery : IQuery<PriceScreenListDto>, ITenantS
 
 internal sealed class GetPriceScreensQueryHandler(
     IApplicationDbContext context,
-    PriceBoardCatalog catalog,
+    PriceScreenCatalog catalog,
     ICloudFrontSigningService urlSigner,
     ICurrentUser currentUser,
     TimeProvider time
@@ -86,14 +85,8 @@ internal sealed class GetPriceScreensQueryHandler(
 
         // The shop's own currency against itself is never on a screen, so it is not offered either.
         var assets = (await catalog.AllAsync(cancellationToken))
-            .Where(entry => entry.Asset.Currency?.ToDisplayCurrency() != quoteCurrency)
-            .Select(entry => new PriceScreenAssetDto(
-                entry.Asset.AssetKey,
-                entry.Asset.Kind,
-                entry.Asset.Purity,
-                entry.Asset.Currency,
-                entry.CoinCode
-            ))
+            .Where(line => line.Currency?.ToDisplayCurrency() != quoteCurrency)
+            .Select(line => new PriceScreenAssetDto(line.AssetKey, line.Kind, line.Purity, line.Currency, line.CoinCode))
             .ToList();
 
         return new PriceScreenListDto(screens, assets, logoKey is null ? null : urlSigner.GetSignedUrl(logoKey));

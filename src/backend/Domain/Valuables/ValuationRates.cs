@@ -148,6 +148,26 @@ public static class ValuationRates
             _ => rate.SellFineness,
         };
 
+    /// <summary>A gram of has counts as a gram of has: the milyem every other figure on the board is a share of.</summary>
+    public const decimal PureFineness = 1m;
+
+    /// <summary>
+    /// The milyem a gram of has altın is quoted at on the given <paramref name="side"/> — multiplied by the
+    /// live has rate, this is the board's has line — falling back to the has itself when
+    /// <paramref name="rate"/> is <c>null</c>.
+    /// </summary>
+    /// <remarks>
+    /// The fallback is <see cref="PureFineness"/> on both sides, for the hallmark fallback's reason: a shop
+    /// that has set nothing quotes has at exactly what it is, earning nothing and giving nothing away.
+    /// </remarks>
+    public static decimal PureGoldPayableFineness(TenantPureGoldRate? rate, ValuationSide side) =>
+        (rate, side) switch
+        {
+            (null, _) => PureFineness,
+            (_, ValuationSide.Buy) => rate.BuyFineness,
+            _ => rate.SellFineness,
+        };
+
     /// <summary>
     /// The notes a shop can put its own spread on: the ones the feed quotes against lira, in the order a
     /// sheet lists them.

@@ -1,10 +1,12 @@
 /*
- * A TV board, sized in viewport units: it is never scrolled, never zoomed, and read from across a room.
- * Heights are shares of the screen — header 11vh, footer 8vh, the prices the rest. The price type is
- * the smallest of three limits: a cap, so a short board does not turn into a poster; the height left
- * divided by the lines the fullest column holds (`--lines`, set by the component); and the column's
- * width divided by the ~19.5em a row needs (an 8em name and two nine-character figures), so a long name
- * never squeezes a price off the screen.
+ * A TV board: never scrolled, never zoomed, and read from across a room. Header and footer take their
+ * share of the screen — 11vh and 8vh on a landscape screen, what they need on a portrait one — and the
+ * prices the rest. The price area is a size container, and the price type is the smallest of three
+ * limits measured against it: a cap, so a short board does not turn into a poster; the area's height
+ * over the em-height of the fullest column (`--ems`, less a 1px rule per line, `--rules`); and its width
+ * over the ems its columns need across (`--span`). All three set by the component (`boardLayout`).
+ * Measured off the area itself rather than guessed from the viewport, so no window size can push the
+ * prices into the header or the footer.
  */
 :host {
   display: block;
@@ -73,24 +75,52 @@
 
 /* ── The prices ─────────────────────────────────────────────────────────── */
 
+/* Stretched to its grid track — a size container takes nothing from its content, so centring it would
+   collapse it to nothing. The columns inside do the centring. */
 .tv-groups {
-  /* Two columns of (100vw − 8vw padding − 6vw gap) / 2 = 43vw, over the ~19.5em a row needs. */
-  --row: min(6.4vh, calc(78vh / (var(--lines) * 1.5)), 2.2vw);
-  font-size: var(--row);
-  columns: 2;
-  column-gap: 6vw;
-  align-self: center;
+  container-type: size;
+  min-width: 0;
+  min-height: 0;
+}
+
+.tv-columns {
+  --cap: 6.4vh;
+  /* A browser without container units — a smart TV's own can be older than Chromium 105 — sizes off the
+     viewport as the board used to: the prices get about 78% of its height and 92% of its width. Without
+     this line such a browser would drop the whole declaration and draw the board at 16px. */
+  font-size: min(var(--cap), calc(78vh / var(--ems)), calc(92vw / var(--span)));
+  display: grid;
+  /* A column is never wider than a row reads well at: a lone section is centred, not stretched across. */
+  grid-template-columns: repeat(var(--cols), minmax(0, 24em));
+  justify-content: center;
+  column-gap: 3em;
+  align-items: start;
+  align-content: center;
+  height: 100%;
+}
+
+@supports (width: 1cqh) {
+  .tv-columns {
+    font-size: min(
+      var(--cap),
+      calc((100cqh - var(--rules) * 1px) / var(--ems)),
+      calc(100cqw / var(--span))
+    );
+  }
+}
+
+.tv-column {
   min-width: 0;
 }
 
 .tv-group {
-  break-inside: avoid;
-  padding-bottom: calc(var(--row) * 0.5);
+  padding-bottom: 0.5em;
 }
 
 .tv-row {
   display: grid;
-  /* Nine tabular characters ("41.798,12") are about 5em; the name takes what is left — about 8em. */
+  /* Nine tabular characters ("41.798,12") are about 5em; the name takes what is left — about 8em. The
+     line-height and the group's padding are `boardLayout`'s ROW_EM and GAP_EM: change them together. */
   grid-template-columns: minmax(0, 1fr) 5.3em 5.3em;
   align-items: baseline;
   gap: 1em;
@@ -199,9 +229,8 @@
     font-size: 3.4vw;
   }
 
-  .tv-groups {
-    --row: min(4.2vh, calc(78vh / (var(--lines) * 1.5)), 4.6vw);
-    columns: 1;
+  .tv-columns {
+    --cap: 4.2vh;
   }
 
   .tv-footer {

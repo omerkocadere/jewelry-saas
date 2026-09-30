@@ -416,7 +416,7 @@ picker, and only the picker.
 
 ## Tenant Rates
 
-Five flat per-tenant override tables, shaped after `TenantCategorySetting`: keyed by what they
+Six flat per-tenant override tables, shaped after `TenantCategorySetting`: keyed by what they
 override, with no parent settings entity above them.
 
 | Entity | Unique key | Carries |
@@ -426,6 +426,7 @@ override, with no parent settings entity above them.
 | `TenantBarRate` | `(TenantId, Purity)` | `PureFineness` |
 | `TenantFineRate` | `(TenantId, Metal, Currency)` | `GramPrice` |
 | `TenantCurrencyRate` | `(TenantId, Currency)` | `BuyMargin`, `SellMargin` |
+| `TenantPureGoldRate` | `(TenantId)` | `BuyFineness`, `SellFineness` |
 
 **One concept runs through the first three, and it has one name: the hasa dönüşüm çarpanı** — has grams
 one unit of a valuable counts for. A çeyrek at 1,605 per piece, a gram of 22K hurda at 0,900 per gram, a
@@ -446,6 +447,16 @@ takes off the feed's bid when it takes a USD or EUR note in, and adds to the ask
 (`ValuationRates.CashPayableRate`). A note has a market spread of its own, so the shop's margin sits on
 the side it trades on and never across the middle. It applies against lira only (`SpreadCurrencies`),
 and a row of 0/0 is deleted rather than stored.
+
+**The sixth prices a line, not a valuable: the has line of the shop's price boards.** "Has Altın" heads
+every Turkish board, and `TenantPureGoldRate` is the shop's alış and satış milyem on it —
+`ValuationService.QuotePureGoldAsync` prices a gram of has as that milyem × the live has rate, the rule a
+bar follows at 1000‰. Nothing at the counter is sold as has (a 24-ayar bar is 995 and has its own row), so
+there is no çarpan and no drawer or fiş reads it. With no row both sides are the rate itself; a row of 1/1
+is deleted rather than stored; the validator holds alış ≤ 1 ≤ satış (`Valuation.PureGoldBuyOverHas`,
+`Valuation.PureGoldSellUnderHas`) — `ForbidLoss`'s ordering with has itself as the çarpan. It is one row,
+so the command's "left out" is `null` rather than an empty list. See
+[PRICE-SCREENS.md](../price-screens/PRICE-SCREENS.md).
 
 **Scrap's three figures answer three different questions.** `BuyFineness`/`SellFineness` build the two
 prices — the shop owns both sides of it. `PureFineness`, its çarpan, is separate on purpose: it
@@ -482,9 +493,16 @@ exactly the catalog convention, earning nothing and losing nothing.
 **A scrap row equal to the hallmark is deleted, never stored** — it prices identically to no row at
 all, so keeping it would be a second way to say the same thing, and the two would part company the day
 a hallmark constant is corrected. `ValuationSettings` (Değerleme Ayarları — scrap, sarrafiye, bullion,
-the has fiyatı and the döviz farkı on one screen) returns the complete sheet with the fallbacks filled
-in. Each card saves on its own, sending its own section whole through the same command with the others
-left empty — the command leaves a section it was not sent alone.
+the has line, the has fiyatı and the döviz farkı on one screen) returns the complete sheet with the
+fallbacks filled in. Each card saves on its own, sending its own section whole through the same command
+with the others left empty — the command leaves a section it was not sent alone.
+
+**Every row can go back to its default** — the figure the counter uses when nothing is set: the hallmark
+for hurda and külçe, the catalog's has for a coin (`CoinRateDto.CatalogPureGoldGrams`, sent so the screen
+never remembers or works it out), 1 for the has line, no spread for a note. The button only fills the
+boxes; the card's Kaydet saves them, and the rules above then store no row — except for a coin, whose row
+is kept at the catalog figure. The coin's save shape is `CoinRateInput`, narrower than the row the sheet
+reads, for `FineRateInput`'s reason: the code and the catalog figure are context, not the shop's to write.
 
 **A coin row is different: every row sent is stored, even one that equals the catalog figure.** A
 hallmark is a physical constant; a coin's catalog has is a market convention the seeder itself may

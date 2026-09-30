@@ -1,4 +1,4 @@
-import type { PriceScreenRowDto, ValuableKind } from '@core/api/models';
+import type { PriceScreenLineKind, PriceScreenRowDto } from '@core/api/models';
 import type { TranslateFn } from '@core/i18n';
 import { turkeyDay } from './tv/turkey-time';
 
@@ -11,7 +11,8 @@ export interface RowGroup<T extends Pick<PriceScreenRowDto, 'kind'> = PriceScree
   readonly rows: readonly T[];
 }
 
-const GROUP_OF: Record<ValuableKind, ScreenGroup> = {
+const GROUP_OF: Record<PriceScreenLineKind, ScreenGroup> = {
+  PureGold: 'gold',
   GoldBar: 'gold',
   ScrapGold: 'gold',
   GoldCoin: 'coins',
@@ -108,13 +109,15 @@ export function karatNumber(purity: string): string {
 
 /**
  * What a row is called on a screen. A coin by its catalog code — the TV has no session to look the
- * catalog up with — a note by its currency, gold and silver by what a jeweler's board says.
+ * catalog up with — a note by its currency, has, gold and silver by what a jeweler's board says.
  */
 export function rowLabel(
   row: Pick<PriceScreenRowDto, 'kind' | 'purity' | 'currency' | 'coinCode'>,
   t: TranslateFn,
 ): string {
   switch (row.kind) {
+    case 'PureGold':
+      return t('priceScreen.row.pureGold');
     case 'GoldCoin':
       return t(`goldCoin.${row.coinCode}`);
     case 'Cash':
@@ -138,10 +141,17 @@ export function rowLabel(
 export function boardFigures(
   locale: string,
 ): (row: Pick<PriceScreenRowDto, 'kind'>, value: number | null) => string | null {
-  const metal = new Intl.NumberFormat(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-  const note = new Intl.NumberFormat(locale, { minimumFractionDigits: 2, maximumFractionDigits: 4 });
+  const metal = new Intl.NumberFormat(locale, {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  });
+  const note = new Intl.NumberFormat(locale, {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 4,
+  });
 
-  return (row, value) => (value === null ? null : (row.kind === 'Cash' ? note : metal).format(value));
+  return (row, value) =>
+    value === null ? null : (row.kind === 'Cash' ? note : metal).format(value);
 }
 
 /** The quote currency's symbol for a board's column headings — "₺" — so no figure needs one of its own. */

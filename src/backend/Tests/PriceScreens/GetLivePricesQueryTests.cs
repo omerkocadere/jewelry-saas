@@ -10,6 +10,7 @@ using KuyumSmart.Domain.Subscriptions;
 using KuyumSmart.Domain.Tenants;
 using KuyumSmart.Domain.Valuables;
 using KuyumSmart.Tests.TestSupport;
+using KuyumSmart.Domain.PriceScreens;
 
 namespace KuyumSmart.Tests.PriceScreens;
 
@@ -54,7 +55,7 @@ public class GetLivePricesQueryTests(SqlServerFixture fixture)
         var hidden = await AskAsync(FakeCurrentUser.OnTenant(without));
         var shown = await AskAsync(FakeCurrentUser.OnTenant(with));
 
-        Assert.DoesNotContain(hidden.Rows, row => row.Kind == ValuableKind.Cash);
+        Assert.DoesNotContain(hidden.Rows, row => row.Kind == PriceScreenLineKind.Cash);
         Assert.Contains(shown.Rows, row => row.AssetKey == "CASH:USD");
         Assert.DoesNotContain(shown.Rows, row => row.AssetKey == "CASH:TRY");
     }
@@ -115,7 +116,7 @@ public class GetLivePricesQueryTests(SqlServerFixture fixture)
             new PriceScreenSheet(db, cache, user),
             new PriceScreenQuotes(
                 new FixedValuation(),
-                new PriceBoardCatalog(StubGoldCoinCatalog.Empty),
+                new PriceScreenCatalog(new PriceBoardCatalog(StubGoldCoinCatalog.Empty)),
                 new StubExchangeRateService(gramRate: 7_000m),
                 cache,
                 user,

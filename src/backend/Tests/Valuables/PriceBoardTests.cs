@@ -145,5 +145,12 @@ public class PriceBoardTests
             Calls.Add(new Call(asset, quantity, side, currency));
             return Task.FromResult(Result.Success(Answer(asset)));
         }
+
+        // The counter's tiles are valuables; the has line is a price screen's alone.
+        public Task<decimal?> QuotePureGoldAsync(
+            ValuationSide side,
+            DisplayCurrency currency,
+            CancellationToken cancellationToken = default
+        ) => throw new NotSupportedException("The counter's board never quotes the has line.");
     }
 }

@@ -6,12 +6,12 @@
  * OpenAPI spec version: v1
  */
 import type { Karat } from './karat';
+import type { PriceScreenLineKind } from './priceScreenLineKind';
 import type { SettlementUnit } from './settlementUnit';
-import type { ValuableKind } from './valuableKind';
 
 export interface PriceScreenAssetDto {
   assetKey: string;
-  kind: ValuableKind;
+  kind: PriceScreenLineKind;
   purity: null | Karat;
   currency: null | SettlementUnit;
   /** @nullable */

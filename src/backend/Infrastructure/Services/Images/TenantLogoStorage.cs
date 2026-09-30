@@ -24,13 +24,25 @@ internal sealed partial class TenantLogoStorage(
 {
     internal const int MaxDimension = 512;
 
+    /// <summary>
+    /// No floor worth the name. A logo is a strip as often as a square, and the product-photo minimum of
+    /// 200 px on both sides refused a 600 × 120 sign outright; the settings screen recommends a size
+    /// instead. The ceiling, the file size and the formats are the product photo's, unchanged.
+    /// </summary>
+    internal const int MinDimension = 1;
+
     public async Task<Result<string>> SaveAsync(int tenantId, Stream content, CancellationToken cancellationToken)
     {
         var key = $"{awsOptions.Value.S3.ImageKeyPrefix}/{tenantId}/branding/logo-{Guid.CreateVersion7():N}.webp";
 
         try
         {
-            var load = await ImageDecoder.LoadNormalizedAsync(content, imageOptions.Value, cancellationToken);
+            var load = await ImageDecoder.LoadNormalizedAsync(
+                content,
+                imageOptions.Value,
+                MinDimension,
+                cancellationToken
+            );
             if (load.IsFailure)
                 return Result.Failure<string>(load.Error);
 

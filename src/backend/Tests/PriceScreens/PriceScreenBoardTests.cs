@@ -16,13 +16,15 @@ public class PriceScreenBoardTests
     private static readonly DateTimeOffset Now = new(2026, 9, 28, 11, 32, 5, TimeSpan.Zero);
     private static readonly DateTimeOffset FeedReadAt = Now.AddSeconds(-3);
 
-    private static readonly QuotedValuable Lira = Cash(SettlementUnit.TRY, 1m, 1m);
-    private static readonly QuotedValuable Dollar = Cash(SettlementUnit.USD, 40.90m, 41.45m);
-    private static readonly QuotedValuable Ceyrek = new("COIN:3", ValuableKind.GoldCoin, null, null, 3, "CEYREK_YENI", 11_100m, 11_450m);
-    private static readonly QuotedValuable Gram = new("BAR:24", ValuableKind.GoldBar, Karat.Karat24, null, null, null, 6_950m, 7_050m);
-    private static readonly QuotedValuable Scrap22 = new("SCRAP:22", ValuableKind.ScrapGold, Karat.Karat22, null, null, null, 6_230m, null);
+    private static readonly QuotedLine Lira = Cash(SettlementUnit.TRY, 1m, 1m);
+    private static readonly QuotedLine Dollar = Cash(SettlementUnit.USD, 40.90m, 41.45m);
+    private static readonly QuotedLine Ceyrek = new("COIN:3", PriceScreenLineKind.GoldCoin, null, null, "CEYREK_YENI", 11_100m, 11_450m);
+    private static readonly QuotedLine Gram = new("BAR:24", PriceScreenLineKind.GoldBar, Karat.Karat24, null, null, 6_950m, 7_050m);
+    private static readonly QuotedLine Scrap22 = new("SCRAP:22", PriceScreenLineKind.ScrapGold, Karat.Karat22, null, null, 6_230m, null);
 
-    private static readonly ScreenQuotes Quotes = new([Lira, Dollar, Ceyrek, Gram, Scrap22], FeedReadAt);
+    private static readonly QuotedLine Has = new(PriceScreenLines.PureGoldKey, PriceScreenLineKind.PureGold, null, null, null, 6_560m, 6_625m);
+
+    private static readonly ScreenQuotes Quotes = new([Has, Lira, Dollar, Ceyrek, Gram, Scrap22], FeedReadAt);
 
     [Fact]
     public void Compose_ShowsOnlyTheScreensChosenAssets_InCatalogOrder()
@@ -32,13 +34,32 @@ public class PriceScreenBoardTests
         Assert.Equal(["COIN:3", "BAR:24", "SCRAP:22"], screen.Rows.Select(row => row.AssetKey));
     }
 
+    /// <summary>The has line is a line like any other on a TV: shown when the screen has it ticked, first.</summary>
+    [Fact]
+    public void Compose_ShowsTheHasLine_WhenTheScreenHasIt()
+    {
+        var screen = PriceScreenBoard.Compose(Config(visible: ["BAR:24", PriceScreenLines.PureGoldKey]), Quotes, null, Now);
+
+        Assert.Equal([PriceScreenLines.PureGoldKey, "BAR:24"], screen.Rows.Select(row => row.AssetKey));
+        Assert.Equal((6_560m, 6_625m), (screen.Rows[0].Buy, screen.Rows[0].Sell));
+    }
+
+    /// <summary>The app's own board carries every line the shop prices, has first.</summary>
+    [Fact]
+    public void ComposeShop_HeadsWithTheHasLine()
+    {
+        var board = PriceScreenBoard.ComposeShop(Shop(currencies: false), Quotes, null, Now);
+
+        Assert.Equal(PriceScreenLineKind.PureGold, board.Rows[0].Kind);
+    }
+
     /// <summary>A board quoting dollars without the shop's accepted notice is evidence against it.</summary>
     [Fact]
     public void Compose_HidesCurrencies_WithoutConsent()
     {
         var screen = PriceScreenBoard.Compose(Config(visible: ["CASH:USD", "BAR:24"], currencies: false), Quotes, null, Now);
 
-        Assert.DoesNotContain(screen.Rows, row => row.Kind == ValuableKind.Cash);
+        Assert.DoesNotContain(screen.Rows, row => row.Kind == PriceScreenLineKind.Cash);
     }
 
     [Fact]
@@ -80,7 +101,7 @@ public class PriceScreenBoardTests
             Now
         );
 
-        Assert.DoesNotContain(screen.Rows, row => row.Kind == ValuableKind.Cash);
+        Assert.DoesNotContain(screen.Rows, row => row.Kind == PriceScreenLineKind.Cash);
         Assert.Contains(screen.Rows, row => row.AssetKey == "BAR:24");
     }
 
@@ -115,7 +136,7 @@ public class PriceScreenBoardTests
     {
         var board = PriceScreenBoard.ComposeShop(Shop(currencies: true), Quotes, null, Now);
 
-        Assert.Equal(["CASH:USD", "COIN:3", "BAR:24", "SCRAP:22"], board.Rows.Select(row => row.AssetKey));
+        Assert.Equal([PriceScreenLines.PureGoldKey, "CASH:USD", "COIN:3", "BAR:24", "SCRAP:22"], board.Rows.Select(row => row.AssetKey));
     }
 
     /// <summary>
@@ -127,8 +148,8 @@ public class PriceScreenBoardTests
     {
         var board = PriceScreenBoard.ComposeShop(Shop(currencies: false), Quotes, null, Now);
 
-        Assert.DoesNotContain(board.Rows, row => row.Kind == ValuableKind.Cash);
-        Assert.Equal(3, board.Rows.Count);
+        Assert.DoesNotContain(board.Rows, row => row.Kind == PriceScreenLineKind.Cash);
+        Assert.Equal(4, board.Rows.Count);
     }
 
     [Fact]
@@ -136,7 +157,7 @@ public class PriceScreenBoardTests
     {
         var board = PriceScreenBoard.ComposeShop(Shop(currencies: true, DisplayCurrency.USD), Quotes, null, Now);
 
-        Assert.DoesNotContain(board.Rows, row => row.Kind == ValuableKind.Cash);
+        Assert.DoesNotContain(board.Rows, row => row.Kind == PriceScreenLineKind.Cash);
     }
 
     /// <summary>The whole shop's board stands in no one branch, and carries no screen's running line.</summary>
@@ -150,8 +171,8 @@ public class PriceScreenBoardTests
         Assert.Equal((FeedReadAt, Now), (board.PricesAsOf, board.ServerTime));
     }
 
-    private static QuotedValuable Cash(SettlementUnit currency, decimal buy, decimal sell) =>
-        new($"CASH:{currency}", ValuableKind.Cash, null, currency, null, null, buy, sell);
+    private static QuotedLine Cash(SettlementUnit currency, decimal buy, decimal sell) =>
+        new($"CASH:{currency}", PriceScreenLineKind.Cash, null, currency, null, buy, sell);
 
     private static ShopBoardSettings Shop(bool currencies = false, DisplayCurrency currency = DisplayCurrency.TRY) =>
         new(TenantName: "Goldman", LogoKey: null, ShowCurrencies: currencies, QuoteCurrency: currency);

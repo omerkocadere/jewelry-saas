@@ -17,6 +17,7 @@ function row(assetKey: string, overrides: Partial<PriceScreenRowDto> = {}): Pric
     assetKey,
     kind: (
       {
+        PURE: 'PureGold',
         BAR: 'GoldBar',
         SCRAP: 'ScrapGold',
         COIN: 'GoldCoin',
@@ -53,6 +54,13 @@ describe('groupRows', () => {
       ['silver', ['SBAR:999']],
       ['currency', ['CASH:USD']],
     ]);
+  });
+
+  /** Has heads the gold section, as it heads every board — it is the rate the rest are priced off. */
+  it('puts the has line under gold, ahead of the bars it came before', () => {
+    const groups = groupRows([row('PURE:GOLD'), row('COIN:3'), row('BAR:24')]);
+
+    expect(groups[0]).toEqual({ group: 'gold', rows: [row('PURE:GOLD'), row('BAR:24')] });
   });
 
   it('drops a group with nothing in it', () => {
@@ -175,5 +183,6 @@ describe('rowLabel', () => {
       'priceScreen.row.scrapGold{"karat":"22"}',
     );
     expect(rowLabel(row('SBAR:999', { purity: '999' }), t)).toBe('priceScreen.row.silver');
+    expect(rowLabel(row('PURE:GOLD'), t)).toBe('priceScreen.row.pureGold');
   });
 });

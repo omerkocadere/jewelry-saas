@@ -69,6 +69,7 @@ public interface IApplicationDbContext
     DbSet<TenantBarRate> TenantBarRates { get; }
     DbSet<TenantFineRate> TenantFineRates { get; }
     DbSet<TenantCurrencyRate> TenantCurrencyRates { get; }
+    DbSet<TenantPureGoldRate> TenantPureGoldRates { get; }
 
     // Price screens — the TVs a shop pairs to show its own buy and sell prices
     DbSet<PriceScreen> PriceScreens { get; }

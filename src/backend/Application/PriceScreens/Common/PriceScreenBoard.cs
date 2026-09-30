@@ -53,8 +53,10 @@ internal static class PriceScreenBoard
         var rows = quotes
             // Notes only on a lira board: the shop's spread on a note is against lira, and a dollar board's
             // euro row would be one conversion rate on both sides.
-            .Rows.Where(row => row.Kind != ValuableKind.Cash || (shop.ShowCurrencies && shop.QuoteCurrency == DisplayCurrency.TRY))
-            .Where(row => row.Kind != ValuableKind.Cash || row.Currency?.ToDisplayCurrency() != shop.QuoteCurrency)
+            .Rows.Where(row =>
+                row.Kind != PriceScreenLineKind.Cash || (shop.ShowCurrencies && shop.QuoteCurrency == DisplayCurrency.TRY)
+            )
+            .Where(row => row.Kind != PriceScreenLineKind.Cash || row.Currency?.ToDisplayCurrency() != shop.QuoteCurrency)
             .Select(row => new PriceScreenRowDto(
                 row.AssetKey,
                 row.Kind,

@@ -22,6 +22,15 @@ public class PriceScreenDefaultsTests
         Assert.Contains(ValuableRef.Cash(SettlementUnit.EUR).AssetKey, assets);
     }
 
+    /// <summary>A kuyumcu's board heads with has, so a new screen does too.</summary>
+    [Fact]
+    public void ANewScreen_HeadsWithHas()
+    {
+        var assets = PriceScreenDefaults.VisibleAssets([]);
+
+        Assert.Equal(PriceScreenLines.PureGoldKey, assets[0]);
+    }
+
     [Fact]
     public void ANewScreen_ShowsTheCoinsThatChangeHandsDaily_AndOnlyActiveOnes()
     {

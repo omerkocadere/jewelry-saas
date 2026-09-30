@@ -1,6 +1,6 @@
 @let current = board();
 
-<div class="tv-board" [style.--lines]="lines()">
+<div class="tv-board">
   <!-- The shop: its logo, or its name set large where it has none; the branch beside it, if a TV's; the time. -->
   <header class="tv-header">
     <div class="tv-brand">
@@ -32,69 +32,84 @@
       }
     </main>
   } @else {
+    <!-- The price area is the size container the type is measured against; each column holds whole
+         sections, and the fullest one decides how large the type can be. -->
+    @let fit = layout();
     <main class="tv-groups">
-      @for (section of groups(); track section.group) {
-        <section class="tv-group" [attr.aria-label]="t('priceScreen.group.' + section.group)">
-          <div class="tv-row tv-head border-surface">
-            <h2 class="tv-name" [class]="accent(section.group)">
-              {{ t('priceScreen.group.' + section.group) }}
-            </h2>
-            <span class="tv-col text-muted-color"
-              >{{ t('priceScreen.buy') }} {{ currencySymbol() }}</span
-            >
-            <span class="tv-col text-muted-color"
-              >{{ t('priceScreen.sell') }} {{ currencySymbol() }}</span
-            >
+      <div
+        class="tv-columns"
+        [style.--cols]="fit.columns.length"
+        [style.--ems]="fit.ems"
+        [style.--rules]="fit.rules"
+        [style.--span]="fit.span"
+      >
+        @for (column of fit.columns; track $index) {
+          <div class="tv-column">
+            @for (section of column; track section.group) {
+              <section class="tv-group" [attr.aria-label]="t('priceScreen.group.' + section.group)">
+                <div class="tv-row tv-head border-surface">
+                  <h2 class="tv-name" [class]="accent(section.group)">
+                    {{ t('priceScreen.group.' + section.group) }}
+                  </h2>
+                  <span class="tv-col text-muted-color"
+                    >{{ t('priceScreen.buy') }} {{ currencySymbol() }}</span
+                  >
+                  <span class="tv-col text-muted-color"
+                    >{{ t('priceScreen.sell') }} {{ currencySymbol() }}</span
+                  >
+                </div>
+
+                @for (row of section.rows; track row.assetKey) {
+                  @let move = moves().get(row.assetKey);
+                  @let buy = price(row, row.buy);
+                  @let sell = price(row, row.sell);
+
+                  <div class="tv-row border-surface">
+                    <span class="tv-name">{{ label(row) }}</span>
+                    <!-- A moved figure is lit in its direction for a moment; the transition fades it back. -->
+                    <span
+                      class="tv-price tv-buy"
+                      [class.text-accent-success]="move?.buy === 1"
+                      [class.text-accent-error]="move?.buy === -1"
+                    >
+                      <span class="tv-figure">
+                        @if (move?.buy === 1) {
+                          <span class="tv-move" aria-hidden="true">▲</span>
+                        } @else if (move?.buy === -1) {
+                          <span class="tv-move" aria-hidden="true">▼</span>
+                        }
+                        @if (buy) {
+                          {{ buy }}
+                        } @else {
+                          <span class="tv-ask text-muted-color">{{ t('priceScreen.ask') }}</span>
+                        }
+                      </span>
+                    </span>
+                    <span
+                      class="tv-price tv-sell"
+                      [class.text-accent-success]="move?.sell === 1"
+                      [class.text-accent-error]="move?.sell === -1"
+                    >
+                      <span class="tv-figure">
+                        @if (move?.sell === 1) {
+                          <span class="tv-move" aria-hidden="true">▲</span>
+                        } @else if (move?.sell === -1) {
+                          <span class="tv-move" aria-hidden="true">▼</span>
+                        }
+                        @if (sell) {
+                          {{ sell }}
+                        } @else {
+                          <span class="tv-ask text-muted-color">{{ t('priceScreen.ask') }}</span>
+                        }
+                      </span>
+                    </span>
+                  </div>
+                }
+              </section>
+            }
           </div>
-
-          @for (row of section.rows; track row.assetKey) {
-            @let move = moves().get(row.assetKey);
-            @let buy = price(row, row.buy);
-            @let sell = price(row, row.sell);
-
-            <div class="tv-row border-surface">
-              <span class="tv-name">{{ label(row) }}</span>
-              <!-- A moved figure is lit in its direction for a moment; the transition fades it back. -->
-              <span
-                class="tv-price tv-buy"
-                [class.text-accent-success]="move?.buy === 1"
-                [class.text-accent-error]="move?.buy === -1"
-              >
-                <span class="tv-figure">
-                  @if (move?.buy === 1) {
-                    <span class="tv-move" aria-hidden="true">▲</span>
-                  } @else if (move?.buy === -1) {
-                    <span class="tv-move" aria-hidden="true">▼</span>
-                  }
-                  @if (buy) {
-                    {{ buy }}
-                  } @else {
-                    <span class="tv-ask text-muted-color">{{ t('priceScreen.ask') }}</span>
-                  }
-                </span>
-              </span>
-              <span
-                class="tv-price tv-sell"
-                [class.text-accent-success]="move?.sell === 1"
-                [class.text-accent-error]="move?.sell === -1"
-              >
-                <span class="tv-figure">
-                  @if (move?.sell === 1) {
-                    <span class="tv-move" aria-hidden="true">▲</span>
-                  } @else if (move?.sell === -1) {
-                    <span class="tv-move" aria-hidden="true">▼</span>
-                  }
-                  @if (sell) {
-                    {{ sell }}
-                  } @else {
-                    <span class="tv-ask text-muted-color">{{ t('priceScreen.ask') }}</span>
-                  }
-                </span>
-              </span>
-            </div>
-          }
-        </section>
-      }
+        }
+      </div>
     </main>
   }
 

@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import type { PriceScreenDto } from '@core/api/models';
+import type { PriceScreenDto, PriceScreenRowDto } from '@core/api/models';
 import { provideTranslocoTesting } from '@core/i18n/transloco-testing';
 import { describe, expect, it } from 'vitest';
 import { TvBoard } from './tv-board';
@@ -26,8 +26,52 @@ const board: PriceScreenDto = {
   serverTime: '2026-09-28T09:00:00Z',
 };
 
+function line(assetKey: string, kind: PriceScreenRowDto['kind']): PriceScreenRowDto {
+  return { assetKey, kind, purity: null, currency: null, coinCode: null, buy: 100, sell: 110 };
+}
+
 /** Colour alone does not say which way a price moved — an arrow does, for everyone. */
 describe('TvBoard', () => {
+  /**
+   * Twelve coins beside has, gram and three karats, gram silver and two notes: the short sections share
+   * the left column and the coins take the right, rather than gold and coins piled up on one side.
+   */
+  it('lays the short sections against the long one, and sizes the type by the taller column', async () => {
+    await TestBed.configureTestingModule({
+      imports: [TvBoard],
+      providers: [provideTranslocoTesting()],
+    }).compileComponents();
+    const fixture = TestBed.createComponent(TvBoard);
+    fixture.componentRef.setInput('board', {
+      ...board,
+      rows: [
+        line('PURE:GOLD', 'PureGold'),
+        ...['BAR:24', 'SCRAP:22', 'SCRAP:18', 'SCRAP:14'].map((key) => line(key, 'GoldBar')),
+        ...Array.from({ length: 12 }, (_, i) => line(`COIN:${i + 1}`, 'GoldCoin')),
+        line('SBAR:999', 'SilverBar'),
+        line('CASH:USD', 'Cash'),
+        line('CASH:EUR', 'Cash'),
+      ],
+    });
+    fixture.componentRef.setInput('stale', false);
+    fixture.componentRef.setInput('clock', new Date('2026-09-28T09:00:00Z'));
+    fixture.componentRef.setInput('moves', new Map());
+    fixture.detectChanges();
+
+    const el: HTMLElement = fixture.nativeElement;
+    const columns = [...el.querySelectorAll('.tv-column')].map((column) =>
+      [...column.querySelectorAll('.tv-group')].map((group) => group.getAttribute('aria-label')),
+    );
+    expect(columns).toEqual([
+      ['priceScreen.group.gold', 'priceScreen.group.silver', 'priceScreen.group.currency'],
+      ['priceScreen.group.coins'],
+    ]);
+
+    const style = el.querySelector<HTMLElement>('.tv-columns')!.style;
+    expect(style.getPropertyValue('--cols')).toBe('2');
+    expect(style.getPropertyValue('--ems')).toBe(String(13 * 1.5 + 0.5));
+  });
+
   it('marks a price that went up with ▲ and one that went down with ▼', async () => {
     await TestBed.configureTestingModule({
       imports: [TvBoard],

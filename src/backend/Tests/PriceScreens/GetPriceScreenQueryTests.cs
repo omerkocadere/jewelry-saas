@@ -140,7 +140,7 @@ public class GetPriceScreenQueryTests(SqlServerFixture fixture)
             new PriceScreenSheet(db, cache, user),
             new PriceScreenQuotes(
                 new FixedValuation(),
-                new PriceBoardCatalog(StubGoldCoinCatalog.Empty),
+                new PriceScreenCatalog(new PriceBoardCatalog(StubGoldCoinCatalog.Empty)),
                 new StubExchangeRateService(gramRate: 7_000m),
                 cache,
                 user,

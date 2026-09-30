@@ -90,6 +90,7 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
     public DbSet<TenantBarRate> TenantBarRates => Set<TenantBarRate>();
     public DbSet<TenantFineRate> TenantFineRates => Set<TenantFineRate>();
     public DbSet<TenantCurrencyRate> TenantCurrencyRates => Set<TenantCurrencyRate>();
+    public DbSet<TenantPureGoldRate> TenantPureGoldRates => Set<TenantPureGoldRate>();
     public DbSet<PriceScreen> PriceScreens => Set<PriceScreen>();
 
     // Vaults (kasa/depo/çekmece) — the drawers those valuables physically sit in

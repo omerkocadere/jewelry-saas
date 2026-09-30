@@ -137,6 +137,22 @@ public class TenantRateSheetTests(SqlServerFixture fixture)
         Assert.Equal(CatalogCoinHas, await SavedCoinHasAsync(FakeCurrentUser.SuperAdmin()));
     }
 
+    /// <summary>
+    /// Every coin row carries the catalog's figure beside the shop's, so the screen's "back to the default" puts
+    /// back the market's 1,605 — not a number it remembered.
+    /// </summary>
+    [RequiresDockerFact]
+    public async Task ACoinRow_CarriesTheCatalogsFigure_BesideTheShops()
+    {
+        await SeedTwoShopsAsync();
+        var us = FakeCurrentUser.OnTenant(Us);
+
+        await using var db = fixture.CreateContext(us);
+        var row = (await SheetAsync(db, us)).CoinRates.Single(r => r.Code == CoinCode);
+
+        Assert.Equal((OurCoinHas, CatalogCoinHas), (row.PureGoldGrams, row.CatalogPureGoldGrams));
+    }
+
     /// <summary>A shop editing its own sheet leaves the shop next door's figures exactly as they were.</summary>
     [RequiresDockerFact]
     public async Task SavingOneShopsSheets_LeavesTheOtherShopsAlone()
@@ -240,7 +256,7 @@ public class TenantRateSheetTests(SqlServerFixture fixture)
         ).Handle(
             new SaveValuationSettingsCommand(
                 [],
-                [new CoinRateDto(coinId, CoinCode, pureGoldGrams, pureGoldGrams, pureGoldGrams)],
+                [new CoinRateInput(coinId, pureGoldGrams, pureGoldGrams, pureGoldGrams)],
                 [],
                 [],
                 []

@@ -11,7 +11,16 @@
     <ng-template #actions>
       <app-guide-drawer
         key="valuationSettings.guide"
-        [sections]="['figures', 'noLoss', 'coins', 'bullion', 'rates', 'hasPrice']"
+        [sections]="[
+          'figures',
+          'noLoss',
+          'coins',
+          'pureGold',
+          'bullion',
+          'rates',
+          'hasPrice',
+          'reset',
+        ]"
       />
     </ng-template>
   </app-page-header>
@@ -50,12 +59,13 @@
               <!-- Column headings exist only where the rows line up under them. Below `sm` each box keeps
              its own label above it instead, which is what turns the same markup into a card. -->
               <div
-                class="border-surface text-muted-color hidden border-b pb-2 text-sm sm:grid sm:grid-cols-[minmax(0,1fr)_repeat(3,8rem)] sm:gap-3"
+                class="border-surface text-muted-color hidden border-b pb-2 text-sm sm:grid sm:grid-cols-[minmax(0,1fr)_repeat(3,7rem)_2.25rem] sm:gap-3"
               >
                 <span>{{ t('valuable.purity') }}</span>
                 <span>{{ t('valuationSettings.buyFineness') }}</span>
                 <span>{{ t('valuationSettings.sellFineness') }}</span>
                 <span>{{ t('valuationSettings.pureFineness') }}</span>
+                <span></span>
               </div>
 
               <div class="flex flex-col">
@@ -71,11 +81,10 @@
                  to check. `text-sm` is the floor for anything read — the three labels fit a third
                  of a phone at that size. -->
                   <div
-                    class="border-surface flex flex-col gap-2 border-t py-3 first:border-t-0 first:pt-0 sm:grid sm:grid-cols-[minmax(0,1fr)_repeat(3,8rem)] sm:items-start sm:gap-3"
+                    class="border-surface grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 border-t py-3 first:border-t-0 first:pt-0 sm:grid-cols-[minmax(0,1fr)_repeat(3,7rem)_2.25rem] sm:items-start sm:gap-3"
                   >
                     <span class="font-medium sm:pt-2">{{ row.name }}</span>
-
-                    <div class="grid grid-cols-3 gap-2 sm:contents">
+                    <div class="col-span-2 grid grid-cols-3 gap-2 sm:contents">
                       <ng-container
                         *ngTemplateOutlet="
                           figureBox;
@@ -110,6 +119,17 @@
                         "
                       />
                     </div>
+                    <ng-container
+                      *ngTemplateOutlet="
+                        resetButton;
+                        context: {
+                          atDefault: row.atDefault,
+                          reset: resetScrap,
+                          index: $index,
+                          name: row.name,
+                        }
+                      "
+                    />
                   </div>
                 }
               </div>
@@ -138,12 +158,13 @@
               </header>
 
               <div
-                class="border-surface text-muted-color hidden border-b pb-2 text-sm sm:grid sm:grid-cols-[minmax(0,1fr)_repeat(3,8rem)] sm:gap-3"
+                class="border-surface text-muted-color hidden border-b pb-2 text-sm sm:grid sm:grid-cols-[minmax(0,1fr)_repeat(3,7rem)_2.25rem] sm:gap-3"
               >
                 <span>{{ t('valuationSettings.coin') }}</span>
                 <span>{{ t('valuationSettings.buyMultiplier') }}</span>
                 <span>{{ t('valuationSettings.sellMultiplier') }}</span>
                 <span>{{ t('valuationSettings.pureFineness') }}</span>
+                <span></span>
               </div>
 
               <div class="flex flex-col">
@@ -151,7 +172,7 @@
                   @let row = coinRows()[$index];
 
                   <div
-                    class="border-surface flex flex-col gap-2 border-t py-3 first:border-t-0 first:pt-0 sm:grid sm:grid-cols-[minmax(0,1fr)_repeat(3,8rem)] sm:items-start sm:gap-3"
+                    class="border-surface grid grid-cols-[minmax(0,1fr)_auto] items-start gap-2 border-t py-3 first:border-t-0 first:pt-0 sm:grid-cols-[minmax(0,1fr)_repeat(3,7rem)_2.25rem] sm:items-start sm:gap-3"
                   >
                     <div class="flex min-w-0 flex-col sm:pt-2">
                       <span class="font-medium">{{ row.name }}</span>
@@ -166,8 +187,7 @@
                         </span>
                       }
                     </div>
-
-                    <div class="grid grid-cols-3 gap-2 sm:contents">
+                    <div class="col-span-2 grid grid-cols-3 gap-2 sm:contents">
                       <ng-container
                         *ngTemplateOutlet="
                           figureBox;
@@ -202,6 +222,17 @@
                         "
                       />
                     </div>
+                    <ng-container
+                      *ngTemplateOutlet="
+                        resetButton;
+                        context: {
+                          atDefault: row.atDefault,
+                          reset: resetCoin,
+                          index: $index,
+                          name: row.name,
+                        }
+                      "
+                    />
                   </div>
                 }
               </div>
@@ -220,6 +251,88 @@
       </div>
 
       <div class="flex min-w-0 flex-col gap-4">
+        <!-- Has altın: the has line of the shop's price boards — the live has rate × these two milyem. Its own
+             card because it is no valuable: nothing at the counter is sold as has, so it has no çarpan and
+             prices only the boards. Alış may not pass 1 and satış may not fall under it. -->
+        <form [formRoot]="pureGoldForm" class="flex flex-col">
+          <p-card>
+            <div class="flex flex-col gap-3">
+              <header>
+                <h2 class="text-lg font-semibold">{{ t('valuationSettings.pureGold') }}</h2>
+                <p class="text-muted-color text-sm">{{ t('valuationSettings.pureGoldHint') }}</p>
+              </header>
+
+              <div
+                class="border-surface text-muted-color hidden border-b pb-2 text-sm sm:grid sm:grid-cols-[minmax(0,1fr)_repeat(2,7rem)_2.25rem] sm:gap-3"
+              >
+                <span></span>
+                <span>{{ t('valuationSettings.buyFineness') }}</span>
+                <span>{{ t('valuationSettings.sellFineness') }}</span>
+                <span></span>
+              </div>
+
+              @let pureGold = pureGoldForm.pureGoldRate;
+              @let pureGoldRow = this.pureGoldRow();
+
+              <div
+                class="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-2 sm:grid-cols-[minmax(0,1fr)_repeat(2,7rem)_2.25rem] sm:items-start sm:gap-3"
+              >
+                <div class="flex min-w-0 flex-col sm:pt-2">
+                  <span class="font-medium">{{ t('valuationSettings.pureGoldOnScreen') }}</span>
+                  <!-- What the board will show, at today's has rate and the figures being typed. -->
+                  @if (pureGoldRow.buyPrice && pureGoldRow.sellPrice) {
+                    <span class="text-muted-color text-sm tabular-nums">
+                      {{ t('valuationSettings.coinBuyPrice') }} {{ pureGoldRow.buyPrice }} /
+                      {{ t('valuationSettings.coinSellPrice') }} {{ pureGoldRow.sellPrice }}
+                    </span>
+                  }
+                </div>
+                <div class="col-span-2 grid grid-cols-2 gap-2 sm:contents">
+                  <ng-container
+                    *ngTemplateOutlet="
+                      figureBox;
+                      context: {
+                        field: pureGold.buyFineness,
+                        id: 'has-buy',
+                        label: t('valuationSettings.buyFineness'),
+                        bounds: bounds.pureGoldBuy,
+                      }
+                    "
+                  />
+                  <ng-container
+                    *ngTemplateOutlet="
+                      figureBox;
+                      context: {
+                        field: pureGold.sellFineness,
+                        id: 'has-sell',
+                        label: t('valuationSettings.sellFineness'),
+                        bounds: bounds.pureGoldSell,
+                      }
+                    "
+                  />
+                </div>
+                <ng-container
+                  *ngTemplateOutlet="
+                    resetButton;
+                    context: {
+                      atDefault: pureGoldRow.atDefault,
+                      reset: resetPureGold,
+                      index: 0,
+                      name: t('valuationSettings.pureGold'),
+                    }
+                  "
+                />
+              </div>
+
+              <!-- A message the server sent that matches no field lands here and is otherwise invisible. -->
+              <app-field-error class="empty:hidden" [field]="pureGoldForm" />
+            </div>
+            <ng-template #footer>
+              <ng-container *ngTemplateOutlet="saveButton; context: { $implicit: pureGoldForm }" />
+            </ng-template>
+          </p-card>
+        </form>
+
         <!-- Bullion: the same three figures as scrap, priced the same way — milyem × the live has rate of
          the bar's metal. Its own card rather than more rows on the sheet above: these are different
          hallmarks (a bar exists at four, scrap at seven), and all three figures here may pass 1 where a
@@ -233,12 +346,13 @@
               </header>
 
               <div
-                class="border-surface text-muted-color hidden border-b pb-2 text-sm sm:grid sm:grid-cols-[minmax(0,1fr)_repeat(3,8rem)] sm:gap-3"
+                class="border-surface text-muted-color hidden border-b pb-2 text-sm sm:grid sm:grid-cols-[minmax(0,1fr)_repeat(3,7rem)_2.25rem] sm:gap-3"
               >
                 <span>{{ t('valuable.purity') }}</span>
                 <span>{{ t('valuationSettings.buyFineness') }}</span>
                 <span>{{ t('valuationSettings.sellFineness') }}</span>
                 <span>{{ t('valuationSettings.pureFineness') }}</span>
+                <span></span>
               </div>
 
               <div class="flex flex-col">
@@ -248,11 +362,10 @@
                   <!-- The scrap card's markup, for the scrap card's reason: one block per hallmark on a phone
                  with its three boxes side by side, one aligned table row from `sm` up. -->
                   <div
-                    class="border-surface flex flex-col gap-2 border-t py-3 first:border-t-0 first:pt-0 sm:grid sm:grid-cols-[minmax(0,1fr)_repeat(3,8rem)] sm:items-start sm:gap-3"
+                    class="border-surface grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 border-t py-3 first:border-t-0 first:pt-0 sm:grid-cols-[minmax(0,1fr)_repeat(3,7rem)_2.25rem] sm:items-start sm:gap-3"
                   >
                     <span class="font-medium sm:pt-2">{{ row.name }}</span>
-
-                    <div class="grid grid-cols-3 gap-2 sm:contents">
+                    <div class="col-span-2 grid grid-cols-3 gap-2 sm:contents">
                       <ng-container
                         *ngTemplateOutlet="
                           figureBox;
@@ -287,6 +400,17 @@
                         "
                       />
                     </div>
+                    <ng-container
+                      *ngTemplateOutlet="
+                        resetButton;
+                        context: {
+                          atDefault: row.atDefault,
+                          reset: resetBar,
+                          index: $index,
+                          name: row.name,
+                        }
+                      "
+                    />
                   </div>
                 }
               </div>
@@ -434,11 +558,12 @@
               </header>
 
               <div
-                class="border-surface text-muted-color hidden border-b pb-2 text-sm sm:grid sm:grid-cols-[minmax(0,1fr)_repeat(2,8rem)] sm:gap-3"
+                class="border-surface text-muted-color hidden border-b pb-2 text-sm sm:grid sm:grid-cols-[minmax(0,1fr)_repeat(2,7rem)_2.25rem] sm:gap-3"
               >
                 <span>{{ t('valuable.currency') }}</span>
                 <span>{{ t('valuationSettings.buyMargin') }}</span>
                 <span>{{ t('valuationSettings.sellMargin') }}</span>
+                <span></span>
               </div>
 
               <div class="flex flex-col">
@@ -449,7 +574,7 @@
                   <!-- The scrap card's shape: the name, then its boxes side by side on a phone; one aligned
                        row from `sm` up. -->
                   <div
-                    class="border-surface flex flex-col gap-2 border-t py-3 first:border-t-0 first:pt-0 sm:grid sm:grid-cols-[minmax(0,1fr)_repeat(2,8rem)] sm:items-start sm:gap-3"
+                    class="border-surface grid grid-cols-[minmax(0,1fr)_auto] items-start gap-2 border-t py-3 first:border-t-0 first:pt-0 sm:grid-cols-[minmax(0,1fr)_repeat(2,7rem)_2.25rem] sm:items-start sm:gap-3"
                   >
                     <div class="flex min-w-0 flex-col sm:pt-2">
                       <span class="font-medium">{{ t('settlementUnit.' + currency) }}</span>
@@ -460,11 +585,12 @@
                           {{ t('valuationSettings.coinSellPrice') }} {{ preview?.sellKur }}
                         </span>
                       } @else {
-                        <span class="text-muted-color text-sm">{{ t('valuationSettings.noCashRate') }}</span>
+                        <span class="text-muted-color text-sm">{{
+                          t('valuationSettings.noCashRate')
+                        }}</span>
                       }
                     </div>
-
-                    <div class="grid grid-cols-2 gap-2 sm:contents">
+                    <div class="col-span-2 grid grid-cols-2 gap-2 sm:contents">
                       <ng-container
                         *ngTemplateOutlet="
                           figureBox;
@@ -488,6 +614,17 @@
                         "
                       />
                     </div>
+                    <ng-container
+                      *ngTemplateOutlet="
+                        resetButton;
+                        context: {
+                          atDefault: preview?.atDefault ?? true,
+                          reset: resetCurrency,
+                          index: $index,
+                          name: t('settlementUnit.' + currency),
+                        }
+                      "
+                    />
                   </div>
                 }
               </div>
@@ -506,7 +643,7 @@
   }
 
   <!-- One figure's box: its label, the box, and its error. Drawn from a template rather than written out
-       per box because the sheet has nine of them on three cards, and a spinner bound to other bounds than
+       per box because the sheet has boxes on five cards, and a spinner bound to other bounds than
        the schema validates is a box that reaches a value the sheet then refuses to save. No wrapper of
        its own, so each box stays a direct child of the row's `sm:contents` grid.
 
@@ -533,6 +670,35 @@
       />
       <app-field-error [field]="field" [label]="label" />
     </div>
+  </ng-template>
+
+  <!-- A row's "back to the default": the figure the counter uses when nothing is set — the hallmark, the
+       catalog's has, 1 for has, no spread for a note. It fills the boxes; the card's Kaydet saves them.
+       Icon-only with a name that says which row, like the has fiyatı's clear. Last in the row, after its
+       boxes, so Tab reaches it after them; on a phone the row's grid lifts it beside the name, from `sm` up
+       it takes the row's last column. Quiet when the row already reads its default. -->
+  <ng-template
+    #resetButton
+    let-atDefault="atDefault"
+    let-reset="reset"
+    let-index="index"
+    let-name="name"
+  >
+    <button
+      pButton
+      type="button"
+      severity="secondary"
+      class="col-start-2 row-start-1 justify-self-end sm:col-start-auto sm:row-start-auto"
+      [text]="true"
+      [iconOnly]="true"
+      [attr.aria-label]="t('valuationSettings.resetRowOf', { row: name })"
+      [pTooltip]="t('valuationSettings.resetRow')"
+      tooltipPosition="top"
+      [disabled]="atDefault"
+      (click)="reset(index)"
+    >
+      <i class="pi pi-undo" aria-hidden="true"></i>
+    </button>
   </ng-template>
 
   <!-- Each card's own Kaydet, handed its form: it saves that card alone. -->

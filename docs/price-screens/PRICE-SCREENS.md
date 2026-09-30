@@ -40,9 +40,24 @@ means. Scaling and shutdown:
 
 ## Rules
 
-**The board prices through the counter's door.** Every figure is `IValuationService.ValueAsync` for one
-unit on each side — the same call a fiş line makes — so the TV's price and the POS price cannot differ.
-Nothing under `PriceScreens/` does price arithmetic.
+**The board prices through the counter's door.** Every valuable's figure is `IValuationService.ValueAsync`
+for one unit on each side — the same call a fiş line makes — so the TV's price and the POS price cannot
+differ. The has line comes from the same engine (`QuotePureGoldAsync`). Nothing under `PriceScreens/` does
+price arithmetic.
+
+**What a board can carry is one list** (`PriceScreenCatalog`): the has line, then the counter's own
+`PriceBoardCatalog`. The prices a board draws, the edit dialog's checklist and the update validator all
+read it, so a line cannot be offered and then refused. A row's `Kind` is a `PriceScreenLineKind` — the
+valuable kinds plus `PureGold` — not a `ValuableKind`: has is no valuable, and no drawer, tender or
+valuation switch should have to refuse it.
+
+**The has line is the shop's has milyem × the live has rate** (`PURE:GOLD`). "Has Altın" heads every
+board, and it follows the rule every other line does — the shop's own spread over one side of the rate,
+never the market's bid and ask — so it cannot quote a spread the rest of the board does not use. The two
+milyem are set on Değerleme Ayarları (`TenantPureGoldRate`, alış ≤ 1 ≤ satış); with no row both sides are
+the rate itself. A newly paired screen shows it first (`PriceScreenDefaults`); the migration that added it
+put it on every screen that existed. Detail:
+[VALUABLES-AND-VALUATION.md](../pos/VALUABLES-AND-VALUATION.md) § Tenant Rates.
 
 **The board carries prices only.** No milyem, çarpan, margin or spread reaches the payload; a buy and a
 sell per row are what the shop shows the street anyway.
@@ -105,6 +120,18 @@ since-text and its "is this today" check, and the TV's nightly 04:00 reload all 
 clock is routinely wrong. The backend computes the
 shop's day (`GetShopToday`) the same way, in `Europe/Istanbul`.
 
+**The type is sized off the price area, not guessed from the window.** The price area (`.tv-groups`) is
+a size container, and the type is the smallest of a cap, its height over the fullest column's height in
+ems, and its width over the ems its columns need across — all three from `boardLayout`
+(`tv/board-layout.ts`). The old rule divided a fixed `78vh` by the line count, which a portrait window's
+taller header and footer overran: the prices ran up under the clock and down under "Canlı". The em
+figures are the stylesheet's own line-height (1.5) and section gap (0.5); change them together.
+
+**Two columns, short sections against the long one.** Sections stay whole, but any of them may share a
+column: every split is tried and the one whose taller column is shortest wins, gold's column on the left.
+A board is mostly its coins, and kept in order the best cut was gold and coins beside silver and notes —
+eighteen lines against five. Portrait, or a single section, is one column.
+
 **A price move shows as an arrow, not only a color.** `▲`/`▼` follows a row whose price changed since the
 last board; column width holds steady in both orientations so the arrow never shifts other figures.
 
@@ -156,6 +183,12 @@ pause), the auth interceptor ignores a 401 and the error handler never redirects
 account holds one session at a time: the owner logging in on their phone signs the computer behind the TV
 out at its next reconnect. A screen meant to stay up is paired at `/tv`, which works in any desktop
 browser and keeps its own cookie.
+
+**A logo has no minimum size.** It goes through the product-photo decoder, whose floor is 200 px on
+both sides — which refused an ordinary 600 × 120 sign. `TenantLogoStorage` passes a floor of 1; the
+format, the 5 MB file size and the 8000 px ceiling stay the photo's, and the settings card recommends
+a landscape PNG at least 512 px wide instead. Stored under `{ImageKeyPrefix}/{tenantId}/branding/` as WebP,
+512 px on the longest side.
 
 **The TV page sits outside the app's theme.** It toggles `.dark` on `<html>` for its board's theme and
 puts it back on leaving, without touching the preference `ThemeManager` stores.

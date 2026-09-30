@@ -161,6 +161,9 @@ public class PriceScreenAdminTests(SqlServerFixture fixture)
         Assert.Equal("signed:logos/goldman.webp", list.LogoUrl);
         Assert.Contains(list.Assets, asset => asset.AssetKey == "CASH:USD");
         Assert.DoesNotContain(list.Assets, asset => asset.AssetKey == "CASH:TRY");
+
+        // Has heads the checklist as it heads a board.
+        Assert.Equal((PriceScreenLines.PureGoldKey, PriceScreenLineKind.PureGold), (list.Assets[0].AssetKey, list.Assets[0].Kind));
     }
 
     /// <summary>
@@ -194,7 +197,7 @@ public class PriceScreenAdminTests(SqlServerFixture fixture)
     [Fact]
     public async Task AnEdit_ThatNamesSomethingNoBoardQuotes_IsRefused()
     {
-        var validator = new UpdatePriceScreenCommandValidator(new FakeLocalizer(), new PriceBoardCatalog(StubGoldCoinCatalog.Empty));
+        var validator = new UpdatePriceScreenCommandValidator(new FakeLocalizer(), new PriceScreenCatalog(new PriceBoardCatalog(StubGoldCoinCatalog.Empty)));
 
         var result = await validator.TestValidateAsync(
             new UpdatePriceScreenCommand(1, "Vitrin", 1, PriceScreenTheme.Dark, null, ["BAR:24", "BAR:18", "COIN:999"])
@@ -203,10 +206,26 @@ public class PriceScreenAdminTests(SqlServerFixture fixture)
         Assert.Equal(2, result.Errors.Count(e => e.ErrorMessage == "PriceScreen.Update.UnknownAsset"));
     }
 
+    /// <summary>The has line is not a valuable, but it is a line a board can carry, and an edit may keep it.</summary>
+    [Fact]
+    public async Task AnEdit_ThatKeepsTheHasLine_IsAccepted()
+    {
+        var validator = new UpdatePriceScreenCommandValidator(
+            new FakeLocalizer(),
+            new PriceScreenCatalog(new PriceBoardCatalog(StubGoldCoinCatalog.Empty))
+        );
+
+        var result = await validator.TestValidateAsync(
+            new UpdatePriceScreenCommand(1, "Vitrin", 1, PriceScreenTheme.Dark, null, [PriceScreenLines.PureGoldKey, "BAR:24"])
+        );
+
+        result.ShouldNotHaveAnyValidationErrors();
+    }
+
     [Fact]
     public async Task AnAnnouncementLongerThanAScreenCanRun_IsRefused()
     {
-        var validator = new UpdatePriceScreenCommandValidator(new FakeLocalizer(), new PriceBoardCatalog(StubGoldCoinCatalog.Empty));
+        var validator = new UpdatePriceScreenCommandValidator(new FakeLocalizer(), new PriceScreenCatalog(new PriceBoardCatalog(StubGoldCoinCatalog.Empty)));
 
         var result = await validator.TestValidateAsync(
             new UpdatePriceScreenCommand(1, "Vitrin", 1, PriceScreenTheme.Dark, new string('a', 281), ["BAR:24"])
@@ -235,7 +254,7 @@ public class PriceScreenAdminTests(SqlServerFixture fixture)
         return (
             await new GetPriceScreensQueryHandler(
                 db,
-                new PriceBoardCatalog(StubGoldCoinCatalog.Empty),
+                new PriceScreenCatalog(new PriceBoardCatalog(StubGoldCoinCatalog.Empty)),
                 new PrefixUrlSigner(),
                 shop.Admin,
                 time

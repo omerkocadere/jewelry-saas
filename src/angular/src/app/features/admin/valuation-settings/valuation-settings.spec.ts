@@ -32,6 +32,7 @@ const COINS: CoinRateDto[] = [
     buyPureGoldGrams: 1.585,
     sellPureGoldGrams: 1.625,
     pureGoldGrams: 1.605,
+    catalogPureGoldGrams: 1.605,
   },
 ];
 
@@ -99,17 +100,19 @@ type Sheet = FieldTree<{
   }[];
   fineRates: { metal: string; currency: string; gramPrice: number | null }[];
   currencyRates: { currency: string; buyMargin: number | null; sellMargin: number | null }[];
+  pureGoldRate: { buyFineness: number | null; sellFineness: number | null };
 }>;
 
 type SaveCall = (command: SaveValuationSettingsCommand) => Observable<void>;
 
-/** The five cards, in the order they sit on the page — each its own form with its own Kaydet. */
-type Section = 'scrap' | 'coin' | 'bar' | 'fine' | 'currency';
-const SECTIONS: readonly Section[] = ['scrap', 'coin', 'bar', 'fine', 'currency'];
+/** The six cards, in the order they sit on the page — each its own form with its own Kaydet. */
+type Section = 'scrap' | 'coin' | 'pureGold' | 'bar' | 'fine' | 'currency';
+const SECTIONS: readonly Section[] = ['scrap', 'coin', 'pureGold', 'bar', 'fine', 'currency'];
 
 interface SectionForms {
   scrapForm: Pick<Sheet, 'scrapRates'>;
   coinForm: Pick<Sheet, 'coinRates'>;
+  pureGoldForm: Pick<Sheet, 'pureGoldRate'>;
   barForm: Pick<Sheet, 'barRates'>;
   fineForm: Pick<Sheet, 'fineRates'>;
   currencyForm: Pick<Sheet, 'currencyRates'>;
@@ -123,6 +126,10 @@ interface Rendered {
   text: () => string;
   /** Presses one card's own Kaydet. */
   submit: (section: Section) => Promise<void>;
+  /** Presses a row's "back to the default" on one card — the `index`th row of that card. */
+  reset: (section: Section, index: number) => Promise<void>;
+  /** A card's row resets, in row order. */
+  resets: (section: Section) => HTMLButtonElement[];
 }
 
 function sheetOf(forms: SectionForms): Sheet {
@@ -132,13 +139,19 @@ function sheetOf(forms: SectionForms): Sheet {
     barRates: forms.barForm.barRates,
     fineRates: forms.fineForm.fineRates,
     currencyRates: forms.currencyForm.currencyRates,
+    pureGoldRate: forms.pureGoldForm.pureGoldRate,
   } as unknown as Sheet;
 }
 
 /** The default fake's kur, per note — overridable per case so a spec can fail one note without the other. */
 type CashRateFake = (params: { Currency: string }) => Observable<CashRateDto>;
 const defaultCashRate: CashRateFake = ({ Currency }) =>
-  of({ currency: Currency, bid: 48.961, ask: 49.041, asOf: '2026-09-29T09:00:00Z' }) as Observable<CashRateDto>;
+  of({
+    currency: Currency,
+    bid: 48.961,
+    ask: 49.041,
+    asOf: '2026-09-29T09:00:00Z',
+  }) as Observable<CashRateDto>;
 
 async function render(
   saveResult: () => Observable<void> = () => of(undefined),
@@ -163,6 +176,7 @@ async function render(
               barRates: BARS.map((rate) => ({ ...rate })),
               fineRates: FINE_RATES.map((rate) => ({ ...rate })),
               currencyRates: CURRENCIES.map((rate) => ({ ...rate })),
+              pureGoldRate: { buyFineness: 1, sellFineness: 1 },
             }),
           saveValuationSettings: save,
         } as unknown as ValuationSettingsService,
@@ -187,6 +201,12 @@ async function render(
   await settle();
 
   const host = fixture.nativeElement as HTMLElement;
+  const resets = (section: Section) => [
+    ...host
+      .querySelectorAll('form')
+      .item(SECTIONS.indexOf(section))
+      .querySelectorAll<HTMLButtonElement>('button[aria-label^="valuationSettings.resetRowOf"]'),
+  ];
 
   return {
     fixture,
@@ -205,6 +225,13 @@ async function render(
       await settle();
       await settle();
     },
+    // Settled first: a figure a case has just set enables the button only once the view has caught up.
+    reset: async (section, index) => {
+      await settle();
+      resets(section)[index].click();
+      await settle();
+    },
+    resets,
   };
 }
 
@@ -227,6 +254,117 @@ describe('ValuationSettings', () => {
       fineRates: [],
       currencyRates: [],
     });
+  });
+
+  /**
+   * The has line of the price boards: its own card, its own Kaydet. The other cards leave it out, which
+   * the command reads as "leave it as it is".
+   */
+  it('saves the has line on its own card, and nothing else', async () => {
+    const { sheet, save, submit } = await render();
+
+    sheet.pureGoldRate.buyFineness().value.set(0.995);
+    sheet.pureGoldRate.sellFineness().value.set(1.005);
+    await submit('pureGold');
+
+    expect(save.mock.calls[0][0]).toEqual({
+      scrapRates: [],
+      coinRates: [],
+      barRates: [],
+      fineRates: [],
+      currencyRates: [],
+      pureGoldRate: { buyFineness: 0.995, sellFineness: 1.005 },
+    });
+  });
+
+  it('never sends the has line with another card', async () => {
+    const { save, submit } = await render();
+
+    await submit('scrap');
+
+    expect(save.mock.calls[0][0]).not.toHaveProperty('pureGoldRate');
+  });
+
+  /** Buying a gram of has for more than a gram of has loses metal on every purchase. */
+  it('holds back has bought above has, and has sold below it', async () => {
+    const { sheet, save, submit } = await render();
+
+    sheet.pureGoldRate.buyFineness().value.set(1.001);
+    await submit('pureGold');
+    sheet.pureGoldRate.buyFineness().value.set(0.995);
+    sheet.pureGoldRate.sellFineness().value.set(0.999);
+    await submit('pureGold');
+
+    expect(save).not.toHaveBeenCalled();
+  });
+
+  it('previews the has line the board will show, at the figures being typed', async () => {
+    const { sheet, fixture, text } = await render();
+
+    sheet.pureGoldRate.buyFineness().value.set(0.995);
+    sheet.pureGoldRate.sellFineness().value.set(1.005);
+    fixture.detectChanges();
+
+    // 0,995 × 7.000 and 1,005 × 7.000.
+    expect(text()).toMatch(/6[.,]965/);
+    expect(text()).toMatch(/7[.,]035/);
+  });
+
+  /** "Back to the default" is the figure the counter uses with nothing set — here the catalog's 1,605. */
+  it('puts a coin back at the catalog’s has on all three figures, for Kaydet to save', async () => {
+    const { sheet, save, reset, submit } = await render();
+
+    await reset('coin', 0);
+
+    expect(
+      [
+        sheet.coinRates[0].buyPureGoldGrams,
+        sheet.coinRates[0].sellPureGoldGrams,
+        sheet.coinRates[0].pureGoldGrams,
+      ].map((field) => field().value()),
+    ).toEqual([1.605, 1.605, 1.605]);
+    expect(save).not.toHaveBeenCalled();
+
+    await submit('coin');
+    expect(save.mock.calls[0][0].coinRates).toEqual([
+      { goldCoinId: 1, buyPureGoldGrams: 1.605, sellPureGoldGrams: 1.605, pureGoldGrams: 1.605 },
+    ]);
+  });
+
+  it('puts a hallmark row back at its hallmark, and has nothing to reset on a row already there', async () => {
+    const { sheet, reset, resets } = await render();
+
+    // 14K sits at its stamp in the fixture; 22K does not.
+    expect(resets('scrap').map((button) => button.disabled)).toEqual([true, false]);
+
+    await reset('scrap', 1);
+
+    expect(
+      [
+        sheet.scrapRates[1].buyFineness,
+        sheet.scrapRates[1].sellFineness,
+        sheet.scrapRates[1].pureFineness,
+      ].map((field) => field().value()),
+    ).toEqual([0.916, 0.916, 0.916]);
+    expect(resets('scrap')[1].disabled).toBe(true);
+  });
+
+  it('puts the has line back at the has itself, and a note back at no spread', async () => {
+    const { sheet, reset } = await render();
+
+    sheet.pureGoldRate.buyFineness().value.set(0.995);
+    sheet.currencyRates[0].sellMargin().value.set(0.25);
+    await reset('pureGold', 0);
+    await reset('currency', 0);
+
+    expect([
+      sheet.pureGoldRate.buyFineness().value(),
+      sheet.pureGoldRate.sellFineness().value(),
+    ]).toEqual([1, 1]);
+    expect([
+      sheet.currencyRates[0].buyMargin().value(),
+      sheet.currencyRates[0].sellMargin().value(),
+    ]).toEqual([0, 0]);
   });
 
   /** A dollar's spread is the shop's own trade against lira: its own card, its own Kaydet. */

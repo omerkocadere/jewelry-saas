@@ -249,6 +249,23 @@ public class ValuationRatesTests
         Assert.Equal(1.005m, ValuationRates.BarPayableFineness(Karat.Karat24, rate, ValuationSide.Sell));
     }
 
+    /// <summary>A shop that set nothing quotes has at itself on both sides — no margin nobody chose.</summary>
+    [Fact]
+    public void PureGoldPayableFineness_FallsBackToTheHasItself_OnBothSides()
+    {
+        Assert.Equal(1m, ValuationRates.PureGoldPayableFineness(null, ValuationSide.Buy));
+        Assert.Equal(1m, ValuationRates.PureGoldPayableFineness(null, ValuationSide.Sell));
+    }
+
+    [Fact]
+    public void PureGoldPayableFineness_ReadsTheShopsMilyemPerSide()
+    {
+        var rate = new TenantPureGoldRate { BuyFineness = 0.995m, SellFineness = 1.005m };
+
+        Assert.Equal(0.995m, ValuationRates.PureGoldPayableFineness(rate, ValuationSide.Buy));
+        Assert.Equal(1.005m, ValuationRates.PureGoldPayableFineness(rate, ValuationSide.Sell));
+    }
+
     [Fact]
     public void BarPayableFineness_FallsBackToTheHallmark_OnBothSides()
     {

@@ -161,6 +161,33 @@ public class SaveValuationSettingsCommandValidator : AbstractValidator<SaveValua
             .WithMessage(localizer["Valuation.DuplicateFineRate"])
             .WithName(localizer["PropertyName.Rate"]);
 
+        // The has line: alış ≤ 1 ≤ satış — ForbidLoss's ordering with the has itself as the çarpan. Buying a
+        // gram of has for more than a gram of has, or selling it for less, loses metal on every trade.
+        RuleFor(x => x.PureGoldRate!)
+            .ChildRules(rate =>
+            {
+                rate.RuleFor(r => r.BuyFineness)
+                    .GreaterThan(0m)
+                    .PrecisionScale(5, 4, ignoreTrailingZeros: true)
+                    .WithName(localizer["PropertyName.BuyFineness"]);
+
+                rate.RuleFor(r => r.BuyFineness)
+                    .LessThanOrEqualTo(ValuationRates.PureFineness)
+                    .WithMessage(localizer["Valuation.PureGoldBuyOverHas"])
+                    .WithName(localizer["PropertyName.BuyFineness"]);
+
+                rate.RuleFor(r => r.SellFineness)
+                    .LessThanOrEqualTo(ValidationLimits.MaxFineConversion)
+                    .PrecisionScale(5, 4, ignoreTrailingZeros: true)
+                    .WithName(localizer["PropertyName.SellFineness"]);
+
+                rate.RuleFor(r => r.SellFineness)
+                    .GreaterThanOrEqualTo(ValuationRates.PureFineness)
+                    .WithMessage(localizer["Valuation.PureGoldSellUnderHas"])
+                    .WithName(localizer["PropertyName.SellFineness"]);
+            })
+            .When(x => x.PureGoldRate is not null);
+
         RuleForEach(x => x.CurrencyRates)
             .ChildRules(rate =>
             {

@@ -5,7 +5,7 @@ namespace KuyumSmart.Domain.PriceScreens;
 
 /// <summary>What a freshly paired screen shows before anyone edits it.</summary>
 /// <remarks>
-/// A typical Turkish jeweler's board: gram gold, the karats a shop buys and sells by the gram, the
+/// A typical Turkish jeweler's board: has, gram gold, the karats a shop buys and sells by the gram, the
 /// coins that change hands daily, silver, and the two notes — which stay off the screen anyway until
 /// the shop has accepted the currency notice. The rest of the catalog (eski coins, 8K scrap) is one tap
 /// away on the edit screen; a board listing all of it would be unreadable from across the shop.
@@ -28,6 +28,7 @@ public static class PriceScreenDefaults
 
         return
         [
+            PriceScreenLines.PureGoldKey,
             ValuableRef.GoldBar(Karat.Karat24).AssetKey,
             ValuableRef.ScrapGold(Karat.Karat22).AssetKey,
             ValuableRef.ScrapGold(Karat.Karat18).AssetKey,

@@ -79,6 +79,13 @@ internal sealed class TenantRateSheet(
     ) => _currencies ??= (await RowsAsync(cancellationToken)).Currencies.ToDictionary(rate => rate.Currency);
 
     /// <summary>
+    /// The shop's has milyem — its spread on the has line of its boards — or <c>null</c> when it has set
+    /// none and has is quoted at itself (<see cref="ValuationRates.PureGoldPayableFineness"/>).
+    /// </summary>
+    public async Task<TenantPureGoldRate?> PureGoldAsync(CancellationToken cancellationToken) =>
+        (await RowsAsync(cancellationToken)).PureGold.SingleOrDefault();
+
+    /// <summary>
     /// The tenant's own has fiyatları for today, by metal and currency. A pair with no figure for today
     /// is simply absent, and that pair then reads the feed.
     /// </summary>
@@ -93,7 +100,7 @@ internal sealed class TenantRateSheet(
     ) => _fine ??= (await RowsAsync(cancellationToken)).Fine.ToDictionary(rate => (rate.Metal, rate.Currency));
 
     /// <summary>
-    /// The shop's five tables, from the cache — keyed on the shop, the shop's day and its margin version.
+    /// The shop's six tables, from the cache — keyed on the shop, the shop's day and its margin version.
     /// </summary>
     /// <remarks>
     /// The day is in the key because today's has fiyatı is today's only: past midnight in the shop the key
@@ -129,7 +136,8 @@ internal sealed class TenantRateSheet(
             await Own(context.TenantFineRates, tenantId)
                 .Where(rate => rate.Day == today)
                 .ToListAsync(cancellationToken),
-            await Own(context.TenantCurrencyRates, tenantId).ToListAsync(cancellationToken)
+            await Own(context.TenantCurrencyRates, tenantId).ToListAsync(cancellationToken),
+            await Own(context.TenantPureGoldRates, tenantId).ToListAsync(cancellationToken)
         );
 
     /// <summary>This tenant's rows — the class remarks say why the predicate is written out; this is the one place it is.</summary>
@@ -137,14 +145,16 @@ internal sealed class TenantRateSheet(
         where TRate : class, ITenantEntity => rows.AsNoTracking().Where(rate => rate.TenantId == tenantId);
 }
 
-/// <summary>A shop's five margin tables as the cache holds them.</summary>
+/// <summary>A shop's six margin tables as the cache holds them.</summary>
+/// <param name="PureGold">The has line's row — none, or the one a shop may have.</param>
 internal sealed record TenantRateRows(
     List<TenantScrapRate> Scrap,
     List<TenantBarRate> Bars,
     List<TenantCoinRate> Coins,
     List<TenantFineRate> Fine,
-    List<TenantCurrencyRate> Currencies
+    List<TenantCurrencyRate> Currencies,
+    List<TenantPureGoldRate> PureGold
 )
 {
-    public static readonly TenantRateRows Empty = new([], [], [], [], []);
+    public static readonly TenantRateRows Empty = new([], [], [], [], [], []);
 }

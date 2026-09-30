@@ -179,10 +179,10 @@ public class CoinRateTests
     private static readonly SaveValuationSettingsCommandValidator Validator = ValidatorFor(Ceyrek);
 
     /// <summary>A sheet carrying coins and nothing else — the scrap, bar and has rows have their own tests.</summary>
-    private static SaveValuationSettingsCommand Coins(params CoinRateDto[] coins) => new([], coins, [], [], []);
+    private static SaveValuationSettingsCommand Coins(params CoinRateInput[] coins) => new([], coins, [], [], []);
 
     private static SaveValuationSettingsCommand Sheet(decimal pure, decimal buy, decimal sell) =>
-        Coins(new CoinRateDto(Ceyrek.Id, Ceyrek.Code, pure, buy, sell));
+        Coins(new CoinRateInput(Ceyrek.Id, pure, buy, sell));
 
     [Fact]
     public async Task TheSheetAShopStartsWith_Saves()
@@ -256,7 +256,7 @@ public class CoinRateTests
     [Fact]
     public async Task ACoinTheCatalogDoesNotHave_IsRefused()
     {
-        var command = Coins(new CoinRateDto(999, "NOPE", 1.605m, 1.585m, 1.625m));
+        var command = Coins(new CoinRateInput(999, 1.605m, 1.585m, 1.625m));
 
         var result = await Validator.TestValidateAsync(command);
 
@@ -276,7 +276,7 @@ public class CoinRateTests
             IsActive = false,
         };
         var result = await ValidatorFor(retired)
-            .TestValidateAsync(Coins(new CoinRateDto(retired.Id, retired.Code, 6.610m, 6.500m, 6.700m)));
+            .TestValidateAsync(Coins(new CoinRateInput(retired.Id, 6.610m, 6.500m, 6.700m)));
 
         Assert.Contains(result.Errors, e => e.ErrorMessage == "Valuation.CoinRateUnknownCoin");
     }
@@ -285,8 +285,8 @@ public class CoinRateTests
     public async Task TwoRowsForOneCoin_AreRefused()
     {
         var command = Coins(
-            new CoinRateDto(Ceyrek.Id, Ceyrek.Code, 1.605m, 1.585m, 1.625m),
-            new CoinRateDto(Ceyrek.Id, Ceyrek.Code, 1.600m, 1.580m, 1.620m)
+            new CoinRateInput(Ceyrek.Id, 1.605m, 1.585m, 1.625m),
+            new CoinRateInput(Ceyrek.Id, 1.600m, 1.580m, 1.620m)
         );
 
         var result = await Validator.TestValidateAsync(command);

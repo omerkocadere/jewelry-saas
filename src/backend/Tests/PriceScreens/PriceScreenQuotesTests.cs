@@ -4,6 +4,7 @@ using KuyumSmart.Application.Common.Interfaces.Services;
 using KuyumSmart.Application.PriceScreens.Common;
 using KuyumSmart.Application.Valuables.Common;
 using KuyumSmart.Domain.Common;
+using KuyumSmart.Domain.PriceScreens;
 using KuyumSmart.Domain.Valuables;
 using KuyumSmart.Infrastructure.Services.Caching;
 using KuyumSmart.Tests.TestSupport;
@@ -33,21 +34,39 @@ public class PriceScreenQuotesTests
 
     /// <summary>The screen and the counter price through the same door, so they cannot disagree.</summary>
     [Fact]
-    public async Task EveryAssetIsPricedOnBothSides_ForOneUnit_ThroughTheCountersEngine()
+    public async Task EveryValuableIsPricedOnBothSides_ForOneUnit_ThroughTheCountersEngine()
     {
         var quotes = await Quotes().ForAsync(DisplayCurrency.TRY, CancellationToken.None);
 
-        var catalog = await Catalog().AllAsync(CancellationToken.None);
-        Assert.Equal(catalog.Count * 2, _valuation.Calls.Count);
+        var lines = await Catalog().AllAsync(CancellationToken.None);
+        var valuables = await ValuablesAsync();
+        Assert.Equal(valuables.Count * 2, _valuation.Calls.Count);
         Assert.All(_valuation.Calls, call => Assert.Equal((1m, DisplayCurrency.TRY), (call.Quantity, call.Currency)));
 
-        foreach (var entry in catalog)
+        foreach (var asset in valuables)
         {
-            Assert.Contains(_valuation.Calls, call => call.Asset == entry.Asset && call.Side == ValuationSide.Buy);
-            Assert.Contains(_valuation.Calls, call => call.Asset == entry.Asset && call.Side == ValuationSide.Sell);
+            Assert.Contains(_valuation.Calls, call => call.Asset == asset && call.Side == ValuationSide.Buy);
+            Assert.Contains(_valuation.Calls, call => call.Asset == asset && call.Side == ValuationSide.Sell);
         }
 
-        Assert.Equal(catalog.Select(entry => entry.Asset.AssetKey), quotes.Rows.Select(row => row.AssetKey));
+        Assert.Equal(lines.Select(line => line.AssetKey), quotes.Rows.Select(row => row.AssetKey));
+    }
+
+    /// <summary>
+    /// A kuyumcu's board heads with has. It is priced by the same engine as every other line, on both sides
+    /// and in the board's own currency — the shop's has milyem × the has rate — never the market's bid/ask.
+    /// </summary>
+    [Fact]
+    public async Task TheHasLine_HeadsTheBoard_PricedOnBothSides_ByTheCountersEngine()
+    {
+        var quotes = await Quotes().ForAsync(DisplayCurrency.EUR, CancellationToken.None);
+
+        var has = quotes.Rows[0];
+        Assert.Equal(
+            (PriceScreenLines.PureGoldKey, PriceScreenLineKind.PureGold, RecordingValuation.PureGoldBuy, RecordingValuation.PureGoldSell),
+            (has.AssetKey, has.Kind, has.Buy, has.Sell)
+        );
+        Assert.Equal([(ValuationSide.Buy, DisplayCurrency.EUR), (ValuationSide.Sell, DisplayCurrency.EUR)], _valuation.PureGoldCalls);
     }
 
     [Fact]
@@ -158,8 +177,7 @@ public class PriceScreenQuotesTests
                 )
         );
 
-        var catalog = await Catalog().AllAsync(CancellationToken.None);
-        Assert.Equal(catalog.Count * 2, _valuation.Calls.Count);
+        Assert.Equal((await ValuablesAsync()).Count * 2, _valuation.Calls.Count);
     }
 
     private PriceScreenQuotes Quotes(
@@ -176,7 +194,11 @@ public class PriceScreenQuotesTests
             versions ?? _versions
         );
 
-    private static PriceBoardCatalog Catalog() => new(StubGoldCoinCatalog.Holding(Ceyrek));
+    /// <summary>The lines the counter's engine prices — every one but the has line.</summary>
+    private static async Task<List<ValuableRef>> ValuablesAsync() =>
+        [.. (await Catalog().AllAsync(CancellationToken.None)).Select(line => line.Valuable).OfType<ValuableRef>()];
+
+    private static PriceScreenCatalog Catalog() => new(new PriceBoardCatalog(StubGoldCoinCatalog.Holding(Ceyrek)));
 
     internal sealed record Call(ValuableRef Asset, decimal Quantity, ValuationSide Side, DisplayCurrency Currency);
 
@@ -184,8 +206,22 @@ public class PriceScreenQuotesTests
     {
         public const decimal BuyPrice = 11_100m;
         public const decimal SellPrice = 11_450m;
+        public const decimal PureGoldBuy = 6_560m;
+        public const decimal PureGoldSell = 6_625m;
 
         public List<Call> Calls { get; } = [];
+
+        public List<(ValuationSide Side, DisplayCurrency Currency)> PureGoldCalls { get; } = [];
+
+        public Task<decimal?> QuotePureGoldAsync(
+            ValuationSide side,
+            DisplayCurrency currency,
+            CancellationToken cancellationToken = default
+        )
+        {
+            PureGoldCalls.Add((side, currency));
+            return Task.FromResult<decimal?>(side == ValuationSide.Buy ? PureGoldBuy : PureGoldSell);
+        }
 
         public Task<Result<ValuationResult>> ValueAsync(
             ValuableRef asset,

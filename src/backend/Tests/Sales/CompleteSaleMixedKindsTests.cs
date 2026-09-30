@@ -54,6 +54,12 @@ public class CompleteSaleMixedKindsTests(SqlServerFixture fixture)
             Calls++;
             return Task.FromResult(Result.Success(ValuationResult.Unquoted()));
         }
+
+        public Task<decimal?> QuotePureGoldAsync(
+            ValuationSide side,
+            DisplayCurrency currency,
+            CancellationToken cancellationToken = default
+        ) => throw new NotSupportedException("A fiş never quotes the has line.");
     }
 
     [RequiresDockerFact]

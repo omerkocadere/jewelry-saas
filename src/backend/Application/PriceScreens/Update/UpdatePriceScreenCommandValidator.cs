@@ -1,4 +1,4 @@
-using KuyumSmart.Application.Valuables.Common;
+using KuyumSmart.Application.PriceScreens.Common;
 
 namespace KuyumSmart.Application.PriceScreens.Update;
 
@@ -7,7 +7,7 @@ public class UpdatePriceScreenCommandValidator : AbstractValidator<UpdatePriceSc
     /// <summary>More than a board can show legibly from across a shop; the catalog itself is about thirty.</summary>
     private const int MaxAssets = 60;
 
-    public UpdatePriceScreenCommandValidator(ILocalizer localizer, PriceBoardCatalog catalog)
+    public UpdatePriceScreenCommandValidator(ILocalizer localizer, PriceScreenCatalog catalog)
     {
         RuleFor(x => x.Name).NotEmpty().MaximumLength(100).WithName(localizer["PropertyName.Name"]);
         RuleFor(x => x.StoreId).GreaterThan(0).WithName(localizer["PropertyName.StoreId"]);
@@ -22,7 +22,7 @@ public class UpdatePriceScreenCommandValidator : AbstractValidator<UpdatePriceSc
         // Only what a board can quote: a key the catalog does not know would sit on the screen as a gap
         // forever, looking like a feed that never answers.
         RuleForEach(x => x.VisibleAssets)
-            .MustAsync(async (key, ct) => (await catalog.AllAsync(ct)).Any(entry => entry.Asset.AssetKey == key))
+            .MustAsync(async (key, ct) => (await catalog.AllAsync(ct)).Any(line => line.AssetKey == key))
             .WithMessage((_, key) => localizer.Format("PriceScreen.Update.UnknownAsset", key));
     }
 }

@@ -54,6 +54,12 @@ public class CompleteSaleTransactionTests(SqlServerFixture fixture)
             DisplayCurrency currency,
             CancellationToken cancellationToken = default
         ) => Task.FromResult(Result.Success(ValuationResult.Unquoted()));
+
+        public Task<decimal?> QuotePureGoldAsync(
+            ValuationSide side,
+            DisplayCurrency currency,
+            CancellationToken cancellationToken = default
+        ) => throw new NotSupportedException("A fiş never quotes the has line.");
     }
 
     [RequiresDockerFact]

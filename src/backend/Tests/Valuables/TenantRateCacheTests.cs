@@ -123,7 +123,8 @@ public class TenantRateCacheTests(SqlServerFixture fixture)
                                 Currency = SettlementUnit.USD,
                                 SellMargin = 0.30m,
                             },
-                        ]
+                        ],
+                        []
                     )
                 )
         );

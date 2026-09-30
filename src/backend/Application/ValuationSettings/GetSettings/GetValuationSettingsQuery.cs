@@ -5,8 +5,8 @@ using KuyumSmart.Domain.Valuables;
 namespace KuyumSmart.Application.ValuationSettings.GetSettings;
 
 /// <summary>
-/// The shop's own board: what it buys, sells and counts scrap, sarrafiye and bullion at, and what it
-/// says a gram of fine metal costs.
+/// The shop's own board: what it buys, sells and counts scrap, sarrafiye and bullion at, what it quotes
+/// has at, and what it says a gram of fine metal costs.
 /// </summary>
 /// <remarks>
 /// <para>Not cacheable. It is read by one settings screen a few times a year, and a stale rate is a
@@ -72,7 +72,8 @@ internal sealed class GetValuationSettingsQueryHandler(
                     coin.Code,
                     ValuationRates.CoinPureGoldGrams(coin, rate),
                     ValuationRates.CoinPayablePureGoldGrams(coin, rate, ValuationSide.Buy),
-                    ValuationRates.CoinPayablePureGoldGrams(coin, rate, ValuationSide.Sell)
+                    ValuationRates.CoinPayablePureGoldGrams(coin, rate, ValuationSide.Sell),
+                    coin.PureGoldGrams
                 );
             })
             .ToList();
@@ -122,7 +123,16 @@ internal sealed class GetValuationSettingsQueryHandler(
             )
             .ToList();
 
-        return Result.Success(new ValuationSettingsDto(scrapRates, coinRates, barRates, fineRates, currencyRates));
+        // Through the same fallback the board prices with, so the sheet shows exactly what the has line quotes.
+        var pureGold = await rateSheet.PureGoldAsync(cancellationToken);
+        var pureGoldRate = new PureGoldRateDto(
+            ValuationRates.PureGoldPayableFineness(pureGold, ValuationSide.Buy),
+            ValuationRates.PureGoldPayableFineness(pureGold, ValuationSide.Sell)
+        );
+
+        return Result.Success(
+            new ValuationSettingsDto(scrapRates, coinRates, barRates, fineRates, currencyRates, pureGoldRate)
+        );
     }
 
     private static FinenessRateDto Row(IFinenessRate rate) =>

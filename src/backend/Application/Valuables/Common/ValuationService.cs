@@ -49,6 +49,30 @@ internal sealed class ValuationService(
         };
     }
 
+    /// <remarks>
+    /// <para><b>One side of the has rate, as every metal line reads it.</b> The shop's spread is its two
+    /// milyem; the market's bid and ask laid on top would charge the same spread twice —
+    /// <see cref="ValueScrapAsync"/>'s rule, for its reason.</para>
+    ///
+    /// <para>Rounded the way a bar is (<see cref="ValuationMath.Bullion"/>): a gram of has is a gram of
+    /// bullion at 1000‰, and the has line and the gram line are read side by side.</para>
+    /// </remarks>
+    public async Task<decimal?> QuotePureGoldAsync(
+        ValuationSide side,
+        DisplayCurrency currency,
+        CancellationToken cancellationToken = default
+    )
+    {
+        var rate = (await exchangeRates.GetMetalRatesAsync(currency, cancellationToken)).Gold?.Price;
+
+        if (rate is not > 0m)
+            return null;
+
+        var fineness = ValuationRates.PureGoldPayableFineness(await rateSheet.PureGoldAsync(cancellationToken), side);
+
+        return ValuationMath.Bullion(1m, fineness, rate.Value, pureGoldGrams: 1m).UnitPrice;
+    }
+
     /// <summary>
     /// Cash is worth its face amount converted at the day's rate — against lira on the shop's side of
     /// the market with its own spread, otherwise at the ask — or, where no pair exists, whatever the

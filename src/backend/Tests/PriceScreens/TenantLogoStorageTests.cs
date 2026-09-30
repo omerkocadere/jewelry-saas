@@ -54,6 +54,32 @@ public class TenantLogoStorageTests
         Assert.Equal((512, 128), (stored.Width, stored.Height));
     }
 
+    /// <summary>
+    /// A shop's logo is its sign, and a sign is a strip: 600 by 120 is an ordinary logo, not a bad photo.
+    /// The product-photo minimum (200 px on both sides) would refuse it, so a logo has no minimum at all —
+    /// the settings screen recommends a size instead of enforcing one.
+    /// </summary>
+    [Theory]
+    [InlineData(600, 120)]
+    [InlineData(64, 64)]
+    public async Task ASmallOrStripShapedLogo_IsStored(int width, int height)
+    {
+        var result = await Logos().SaveAsync(Shop, Png(width, height), CancellationToken.None);
+
+        Assert.True(result.IsSuccess);
+        Assert.NotNull(_storage.Key);
+    }
+
+    /// <summary>The ceiling stays: past it a file is a camera original or a mistake, not a logo.</summary>
+    [Fact]
+    public async Task ALogoPastTheUpperLimit_IsRefused_AndNothingIsStored()
+    {
+        var result = await Logos().SaveAsync(Shop, Png(new ImageOptions().MaxResolution + 1, 40), CancellationToken.None);
+
+        Assert.True(result.IsFailure);
+        Assert.Null(_storage.Key);
+    }
+
     [Fact]
     public async Task SomethingThatIsNotAnImage_IsRefused_AndNothingIsStored()
     {
