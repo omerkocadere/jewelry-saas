@@ -70,10 +70,9 @@ internal static class InfrastructureServicesExtensions
         // QR code generation service — stateless and thread-safe (see QRCodeService XML doc)
         services.AddSingleton<IQRCodeService, QRCodeService>();
 
-        // QuestPDF license must be set once before any document is compiled.
-        QuestPDF.Settings.License = QuestPDF.Infrastructure.LicenseType.Community;
-
         // Thermal label generation service — stateless (injecting IQRCodeService, IOptions<LabelOptions> and ILogger only).
+        // QuestPDF's licence is set on first use (QuestPdfRuntime), not here: setting it loads the native libraries,
+        // and a deploy missing them must not keep the whole API from starting.
         services.AddSingleton<ILabelGenerationService, ThermalLabelService>();
 
         // ZPL label renderer for Zebra RFID printers — stateless, only depends on IOptions<LabelOptions>.

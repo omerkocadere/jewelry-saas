@@ -44,7 +44,10 @@ credit-lot expiry; `/hangfire`).
 Angular 22 (standalone, zoneless, signals) · PrimeNG 22 · Tailwind v4 · Transloco (tr/en/de) · Orval
 client · ApexCharts behind `ChartCard` via dynamic `import()`.
 
-AWS S3 + CloudFront (OAC, signed URLs) · health checks `/healthz`, `/readyz`.
+AWS S3 + CloudFront (OAC, signed URLs) · health checks `/healthz` (all checks), `/readyz` (ready-tagged:
+database, s3). `/healthz` also runs `label-pdf`, which reports **Degraded** when QuestPDF's native libraries
+(`QuestPdfSkia.dll`, `qpdf.dll`) don't load — open it right after a deploy. QuestPDF's licence is set on first
+use (`QuestPdfRuntime`), not at startup, so missing natives fail PDF labels only, never the boot.
 
 > **SixLabors.ImageSharp Community licence expires 2027-08-17** (`ctm_01krt8as09p4p1mzt86132m5xn`).
 > Upgrade to Commercial above $1M annual gross.
