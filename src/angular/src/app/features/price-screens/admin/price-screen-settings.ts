@@ -15,7 +15,8 @@ import { injectT } from '@core/i18n';
 import { ConfirmDialogHelper, ToastHelper } from '@core/ui';
 import { ButtonDirective } from 'primeng/button';
 import { Card } from 'primeng/card';
-import { lastValueFrom } from 'rxjs';
+import { lastValueFrom, tap } from 'rxjs';
+import { logoShape, READ_IMAGE_SIZE } from './logo-shape';
 
 /**
  * What every screen of the shop shares: the logo at the top of the board, and whether kurlar are on it.
@@ -25,6 +26,11 @@ import { lastValueFrom } from 'rxjs';
  * accepts — and a toggle cannot wait on a dialog: flipped, it reads "on" while the notice is still open,
  * and a dismissed notice leaves it nothing to flip back from. The line above the button reports only
  * what the server holds. Turning it off asks nothing.</p>
+ *
+ * <p><b>A logo of any size is taken; one of the wrong shape is asked about first.</b> A board's header is a
+ * strip, so a tall logo is drawn a sliver wide and a very thin one shrinks to a line. The card reads the
+ * picked file's size and, for those two, says how it will look and asks — the owner decides, and the
+ * card recommends a shape rather than refusing one.</p>
  */
 @Component({
   selector: 'app-price-screen-settings',
@@ -39,6 +45,7 @@ export class PriceScreenSettings {
   private readonly lookup = inject(LookupData);
   private readonly confirm = inject(ConfirmDialogHelper);
   private readonly toast = inject(ToastHelper);
+  private readonly readImageSize = inject(READ_IMAGE_SIZE);
   protected readonly t = injectT();
 
   /** The logo on show: the list's, until this card uploads or removes one. */
@@ -61,15 +68,36 @@ export class PriceScreenSettings {
     input.value = ''; // so the same file can be picked again after a refusal
     if (!file) return;
 
+    // A file the browser cannot decode is not asked about: the server says what is wrong with it.
+    const size = await this.readImageSize(file);
+    const shape = size ? logoShape(size.width, size.height) : 'fits';
+
+    if (size && shape !== 'fits') {
+      this.confirm.confirmAction(() => this.upload(file), {
+        header: this.t('priceScreens.logo.shapeTitle'),
+        message: this.t(`priceScreens.logo.${shape}`, { width: size.width, height: size.height }),
+        successMessage: this.t('priceScreens.logo.uploaded'),
+        severity: 'warn',
+        acceptLabel: this.t('priceScreens.logo.uploadAnyway'),
+        acceptIcon: 'pi pi-upload',
+      });
+      return;
+    }
+
     this.uploading.set(true);
     try {
-      this.logo.set(await lastValueFrom(this.settingsApi.uploadTenantLogo({ file })));
+      await lastValueFrom(this.upload(file));
       this.toast.success(this.t('priceScreens.logo.uploaded'));
     } catch {
       // Toasted by the global interceptor, which names why the file was refused.
     } finally {
       this.uploading.set(false);
     }
+  }
+
+  /** Sends the logo and shows it the moment the server has it. */
+  private upload(file: File) {
+    return this.settingsApi.uploadTenantLogo({ file }).pipe(tap((url) => this.logo.set(url)));
   }
 
   protected removeLogo(): void {

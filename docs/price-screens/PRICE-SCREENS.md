@@ -186,9 +186,11 @@ browser and keeps its own cookie.
 
 **A logo has no minimum size.** It goes through the product-photo decoder, whose floor is 200 px on
 both sides — which refused an ordinary 600 × 120 sign. `TenantLogoStorage` passes a floor of 1; the
-format, the 5 MB file size and the 8000 px ceiling stay the photo's, and the settings card recommends
-a landscape PNG at least 512 px wide instead. Stored under `{ImageKeyPrefix}/{tenantId}/branding/` as WebP,
-512 px on the longest side.
+format, the 5 MB file size and the 8000 px ceiling stay the photo's. What matters on a board is the
+shape: the header is a strip, the logo is drawn at its height (7vh) and its width follows up to 40vw. So
+the card recommends about 3:1 (1200 × 400), and when a picked file is taller than it is wide or more than
+8:1 across (`logoShape`, read in the browser) it says how it will look and asks before uploading — the
+owner decides. Stored under `{ImageKeyPrefix}/{tenantId}/branding/` as WebP, 512 px on the longest side.
 
 **The TV page sits outside the app's theme.** It toggles `.dark` on `<html>` for its board's theme and
 puts it back on leaving, without touching the preference `ThemeManager` stores.

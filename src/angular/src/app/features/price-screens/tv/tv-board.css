@@ -57,6 +57,13 @@
   text-overflow: ellipsis;
 }
 
+/* Beside a logo the branch name is centred on it: an image has no text baseline to share, and on the
+   brand row's baseline the name rode up to the logo's top edge. Beside the shop's name set as text, the
+   two keep one baseline. */
+.tv-logo + .tv-store {
+  align-self: center;
+}
+
 .tv-clock {
   display: flex;
   align-items: baseline;
@@ -138,7 +145,8 @@
 }
 
 .tv-col {
-  font-size: 0.5em;
+  /* The section heading's size: at half a row, "Alış ₺" could not be read from across the shop. */
+  font-size: 0.72em;
   text-align: right;
 }
 
