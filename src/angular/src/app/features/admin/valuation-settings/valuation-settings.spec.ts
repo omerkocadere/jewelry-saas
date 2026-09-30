@@ -654,9 +654,10 @@ describe('ValuationSettings', () => {
     sheet.currencyRates[0].buyMargin().value.set(0.2);
     fixture.detectChanges();
 
-    // Market ask 49.041 + 0.30 and bid 48.961 − 0.20, in whichever separator the test locale writes.
-    expect(text()).toMatch(/49[.,]34/);
-    expect(text()).toMatch(/48[.,]76/);
+    // Market ask 49.041 + 0.30 and bid 48.961 − 0.20 — to a kur's own four places, not money's two — in
+    // whichever separator the test locale writes.
+    expect(text()).toMatch(/49[.,]341\b/);
+    expect(text()).toMatch(/48[.,]761\b/);
   });
 
   /**
@@ -679,7 +680,7 @@ describe('ValuationSettings', () => {
     sheet.currencyRates[0].sellMargin().value.set(0.3);
     fixture.detectChanges();
 
-    expect(text()).toMatch(/49[.,]34/);
+    expect(text()).toMatch(/49[.,]341\b/);
     expect(text()).toContain('valuationSettings.noCashRate');
   });
 });

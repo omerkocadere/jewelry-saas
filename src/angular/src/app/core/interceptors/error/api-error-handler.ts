@@ -1,7 +1,7 @@
 import { HttpErrorResponse, HttpStatusCode } from '@angular/common/http';
 import { inject, Service } from '@angular/core';
 import { Router } from '@angular/router';
-import { ErrorCodes, isPriceScreenEndpoint } from '@core/constants';
+import { ErrorCodes } from '@core/constants';
 import { injectT } from '@core/i18n';
 import { GlobalDialogHelper, ToastHelper } from '@core/ui';
 import type { AlertSeverity } from '@core/constants';
@@ -59,9 +59,9 @@ export class ApiErrorHandler {
       case HttpStatusCode.PaymentRequired: // 402
         // Redirect only — the /payment banner carries the wording, for every role. `void` because a
         // cancelled navigation is nothing this handler can act on, and an unhandled rejection out of
-        // an interceptor is worse than none. Never for a TV: it is not a person who can pay, and sent
-        // to /payment it would leave its board for good — the TV shows its own paused state instead.
-        if (!isPriceScreenEndpoint(error.url ?? '')) void this.#router.navigate(['/payment']);
+        // an interceptor is worse than none. A TV never gets here: the server's subscription gate
+        // leaves a screen's own routes alone, and a paused shop's TV hears a 403 it shows itself.
+        void this.#router.navigate(['/payment']);
         break;
 
       case HttpStatusCode.Forbidden: // 403

@@ -49,7 +49,7 @@ internal sealed partial class TenantLogoStorage(
             using var image = load.Value;
             using var webp = await WebpEncoding.EncodeResizedAsync(image, MaxDimension, WebpEncoding.SourceQuality, cancellationToken);
 
-            await storage.PutAsync(key, webp, "image/webp", cancellationToken);
+            await storage.PutAsync(key, webp, WebpEncoding.ContentType, cancellationToken);
             return Result.Success(key);
         }
         catch (Exception ex) when (ResultBoundary.IsFault(ex, cancellationToken))

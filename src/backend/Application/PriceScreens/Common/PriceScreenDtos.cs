@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using KuyumSmart.Domain.PriceScreens;
 using KuyumSmart.Domain.Products;
 using KuyumSmart.Domain.Valuables;
@@ -44,11 +45,30 @@ public sealed record PriceScreenDto(
 
 /// <summary>What every board of a shop shares — its name, its logo, its currency and its currency notice.</summary>
 /// <param name="ShowCurrencies">Whether the owner has accepted the notice that lets notes on a board at all.</param>
-internal sealed record ShopBoardSettings(string TenantName, string? LogoKey, bool ShowCurrencies, DisplayCurrency QuoteCurrency);
+/// <remarks>Immutable, so the cache hands every board the one copy instead of deserializing one per tick.</remarks>
+[ImmutableObject(true)]
+internal sealed record ShopBoardSettings(string TenantName, string? LogoKey, bool ShowCurrencies, DisplayCurrency QuoteCurrency)
+{
+    /// <summary>
+    /// Whether a board of this shop can ever draw a line — and so whether a screen is offered it at all.
+    /// Notes only on a lira board: the shop's spread on a note is against lira, and a dollar board's euro
+    /// row would be one conversion rate on both sides. Never the shop's own currency against itself.
+    /// </summary>
+    public bool CanDraw(PriceScreenLineKind kind, SettlementUnit? currency) =>
+        kind != PriceScreenLineKind.Cash
+        || (QuoteCurrency == DisplayCurrency.TRY && currency?.ToDisplayCurrency() != QuoteCurrency);
+
+    /// <summary>
+    /// Whether its boards draw a line now: what they can, with notes only once the shop has accepted the
+    /// currency notice — on a TV and on the app's board alike, since a shop's own computer can face its
+    /// window as well as any TV.
+    /// </summary>
+    public bool Draws(PriceScreenRowDto row) =>
+        CanDraw(row.Kind, row.Currency) && (row.Kind != PriceScreenLineKind.Cash || ShowCurrencies);
+}
 
 /// <summary>A screen's own settings, and the shop around it.</summary>
 internal sealed record PriceScreenConfig(
-    int ScreenId,
     string StoreName,
     PriceScreenTheme Theme,
     string? Announcement,
@@ -56,16 +76,7 @@ internal sealed record PriceScreenConfig(
     ShopBoardSettings Shop
 );
 
-/// <summary>One board line priced on both sides, flattened so it caches as plain data.</summary>
-internal sealed record QuotedLine(
-    string AssetKey,
-    PriceScreenLineKind Kind,
-    Karat? Purity,
-    SettlementUnit? Currency,
-    string? CoinCode,
-    decimal? Buy,
-    decimal? Sell
-);
-
 /// <summary>Every board line priced for one shop, and when the feed behind them last read.</summary>
-internal sealed record ScreenQuotes(IReadOnlyList<QuotedLine> Rows, DateTimeOffset? AsOf);
+/// <remarks>Immutable, so the cache hands every board of the shop the one copy instead of deserializing one per tick.</remarks>
+[ImmutableObject(true)]
+internal sealed record ScreenQuotes(IReadOnlyList<PriceScreenRowDto> Rows, DateTimeOffset? AsOf);

@@ -40,6 +40,7 @@ import {
   DEVIATION_WARNING_PERCENT,
   deviationPercent,
   formatMoney,
+  formatRate,
   SettlementPipe,
 } from '@shared/money';
 import { GuideDrawer, LoadError, PageHeader } from '@shared/ui';
@@ -124,10 +125,14 @@ const BOUNDS = {
     minFractionDigits: 2,
     maxFractionDigits: 4,
   },
-  // Lira either side of the market's kur, to the kuruş and a hundredth of one — the server's ceiling
-  // (10 TL) keeps a figure typed into the wrong box from pricing a note at double.
+  // Lira either side of the market's kur, to the kuruş and a hundredth of one — never below zero, since
+  // under the bid is a loss on every note, and the server's ceiling (10 TL) keeps a figure typed into the
+  // wrong box from pricing a note at double.
   currency: { min: 0, max: 10, minFractionDigits: 2, maxFractionDigits: 4 },
 } as const satisfies Record<string, FigureBounds>;
+
+/** The has line with nothing set: the has itself on both sides, so the board quotes the bare has rate. */
+const PURE_GOLD_DEFAULT = { buyFineness: 1, sellFineness: 1 } as const;
 
 /**
  * How old a feed figure may be before the row says so. A day, because the feed moves by the minute on a
@@ -256,17 +261,11 @@ interface HallmarkRow {
 
 /** A hallmark card's rows, index-aligned with its form's array. */
 function hallmarkRows(drafts: readonly HallmarkRateDraft[]): HallmarkRow[] {
-  return drafts.map((draft) => {
-    const hallmark = getKaratFineness(draft.purity);
-
-    return {
-      purity: draft.purity,
-      name: getKaratLabel(draft.purity),
-      atDefault: [draft.buyFineness, draft.sellFineness, draft.pureFineness].every(
-        (figure) => figure === hallmark,
-      ),
-    };
-  });
+  return drafts.map((draft) => ({
+    purity: draft.purity,
+    name: getKaratLabel(draft.purity),
+    atDefault: isAtDefault(draft, atHallmark),
+  }));
 }
 
 /**
@@ -278,9 +277,39 @@ function atHallmark(draft: HallmarkRateDraft): HallmarkRateDraft {
   return { ...draft, buyFineness: hallmark, sellFineness: hallmark, pureFineness: hallmark };
 }
 
+/** A coin put back at the catalog's has on all three figures — kept, unlike a hallmark row's. */
+function atCatalog(draft: CoinRateDraft): CoinRateDraft {
+  const has = draft.catalogPureGoldGrams;
+  return { ...draft, buyPureGoldGrams: has, sellPureGoldGrams: has, pureGoldGrams: has };
+}
+
+/** A note put back at the market's own bid and ask. */
+function noSpread(draft: CurrencyRateDraft): CurrencyRateDraft {
+  return { ...draft, buyMargin: 0, sellMargin: 0 };
+}
+
+/**
+ * Whether a row already reads its default on every figure, so its reset has nothing to put back — judged
+ * by the very function the reset writes with, so the two cannot drift apart.
+ */
+function isAtDefault<T extends object>(draft: T, toDefault: (draft: T) => T): boolean {
+  const fallback = toDefault(draft);
+  return (Object.keys(draft) as (keyof T)[]).every((key) => draft[key] === fallback[key]);
+}
+
 /** A copy of `items` with the one at `index` changed — how a row's reset writes back into its sheet. */
 function replaceAt<T>(items: readonly T[], index: number, change: (item: T) => T): T[] {
   return items.map((item, at) => (at === index ? change(item) : item));
+}
+
+/** A card's row reset: the `index`th row of the sheet's `key` array, put back as `toDefault` says. */
+function rowReset<K extends string, T, S extends Record<K, T[]>>(
+  sheet: WritableSignal<S>,
+  key: K,
+  toDefault: (row: T) => T,
+): (index: number) => void {
+  return (index) =>
+    sheet.update((current) => ({ ...current, [key]: replaceAt(current[key], index, toDefault) }));
 }
 
 /**
@@ -363,6 +392,13 @@ function forbidLoss(
   });
 }
 
+/** One figure: required once touched, and within the {@link BOUNDS} its box answers to. */
+function boundedRules(path: SchemaPath<number | null>, bounds: FigureBounds): void {
+  requiredWhenTouched(path);
+  min(path, bounds.min);
+  max(path, bounds.max);
+}
+
 /**
  * One row's spread: each of its three figures required and within its card's {@link BOUNDS}, and the
  * three in the order that loses no metal — see {@link forbidLoss}. The same rule on every card; only
@@ -374,20 +410,9 @@ function spreadRules(
   sell: SchemaPath<number | null>,
   bounds: FigureBounds,
 ): void {
-  for (const path of [buy, sell, pure]) {
-    requiredWhenTouched(path);
-    min(path, bounds.min);
-    max(path, bounds.max);
-  }
+  for (const path of [buy, sell, pure]) boundedRules(path, bounds);
 
   forbidLoss(buy, pure, sell);
-}
-
-/** A spread is required once touched, and never below zero: under the bid is a loss on every note. */
-function spreadMarginRules(path: SchemaPath<number | null>): void {
-  requiredWhenTouched(path);
-  min(path, BOUNDS.currency.min);
-  max(path, BOUNDS.currency.max);
 }
 
 /**
@@ -503,16 +528,10 @@ export class ValuationSettings {
     })),
   }));
   private readonly pureGoldSheet = sectionBuffer<PureGoldSection>(() => ({
-    pureGoldRate: { ...(this.saved()?.pureGoldRate ?? { buyFineness: 1, sellFineness: 1 }) },
+    pureGoldRate: this.saved()?.pureGoldRate ?? PURE_GOLD_DEFAULT,
   }));
   private readonly currencySheet = sectionBuffer<CurrencySection>(() => ({
-    currencyRates: (this.saved()?.currencyRates ?? []).map(
-      ({ currency, buyMargin, sellMargin }) => ({
-        currency,
-        buyMargin,
-        sellMargin,
-      }),
-    ),
+    currencyRates: this.saved()?.currencyRates ?? [],
   }));
 
   protected readonly scrapForm = form(
@@ -579,14 +598,8 @@ export class ValuationSettings {
   protected readonly pureGoldForm = form(
     this.pureGoldSheet,
     (path) => {
-      for (const [field, bounds] of [
-        [path.pureGoldRate.buyFineness, BOUNDS.pureGoldBuy],
-        [path.pureGoldRate.sellFineness, BOUNDS.pureGoldSell],
-      ] as const) {
-        requiredWhenTouched(field);
-        min(field, bounds.min);
-        max(field, bounds.max);
-      }
+      boundedRules(path.pureGoldRate.buyFineness, BOUNDS.pureGoldBuy);
+      boundedRules(path.pureGoldRate.sellFineness, BOUNDS.pureGoldSell);
     },
     {
       submission: {
@@ -627,8 +640,8 @@ export class ValuationSettings {
     this.currencySheet,
     (path) =>
       applyEach(path.currencyRates, (rate) => {
-        spreadMarginRules(rate.buyMargin);
-        spreadMarginRules(rate.sellMargin);
+        boundedRules(rate.buyMargin, BOUNDS.currency);
+        boundedRules(rate.sellMargin, BOUNDS.currency);
       }),
     {
       submission: {
@@ -651,20 +664,22 @@ export class ValuationSettings {
    * spread with the feed down.
    */
   private readonly cashRates = rxResource({
-    // The server's list, not the edit buffer: typing a spread must not refetch the kur on every key.
-    params: () => (this.saved()?.currencyRates ?? []).map(({ currency }) => currency),
+    // The server's list, not the edit buffer: typing a spread must not refetch the kur on every key. No
+    // notes is nothing to fetch, and the resource stays idle.
+    params: () => {
+      const currencies = (this.saved()?.currencyRates ?? []).map(({ currency }) => currency);
+      return currencies.length === 0 ? undefined : currencies;
+    },
     stream: ({ params }) =>
-      params.length === 0
-        ? of([])
-        : forkJoin(
-            params.map((currency) =>
-              this.exchangeRates.getCashRate({ Currency: currency }).pipe(
-                // Caught per call, not around the `forkJoin`: one note's feed failing must not blank the
-                // other note's already-fetched rate.
-                catchError(() => of(null)),
-              ),
-            ),
-          ).pipe(map((rates) => rates.filter((rate): rate is CashRateDto => rate !== null))),
+      forkJoin(
+        params.map((currency) =>
+          this.exchangeRates.getCashRate({ Currency: currency }).pipe(
+            // Caught per call, not around the `forkJoin`: one note's feed failing must not blank the
+            // other note's already-fetched rate.
+            catchError(() => of(null)),
+          ),
+        ),
+      ).pipe(map((rates) => rates.filter((rate): rate is CashRateDto => rate !== null))),
   });
 
   private readonly cashRateList = valueOr(this.cashRates, [] as CashRateDto[]);
@@ -675,8 +690,8 @@ export class ValuationSettings {
    */
   protected readonly currencyRows = computed<CurrencyRow[]>(() => {
     const rates = this.cashRateList();
-    const kur = (value: number | null): string | null =>
-      value === null ? null : formatMoney(value, this.locale, 'TRY');
+    // A kur's own places, as the counter prints one — the four the spread is typed to.
+    const kur = (value: number): string => formatRate(value, this.locale, 'TRY');
 
     return this.currencySheet().currencyRates.map((draft) => {
       const market = rates.find((rate) => rate.currency === draft.currency);
@@ -686,7 +701,7 @@ export class ValuationSettings {
       return {
         buyKur: bid === null ? null : kur(bid - (draft.buyMargin ?? 0)),
         sellKur: ask === null ? null : kur(ask + (draft.sellMargin ?? 0)),
-        atDefault: draft.buyMargin === 0 && draft.sellMargin === 0,
+        atDefault: isAtDefault(draft, noSpread),
       };
     });
   });
@@ -746,21 +761,19 @@ export class ValuationSettings {
       name: this.t(`goldCoin.${draft.code}`),
       buyPrice: price(draft.buyPureGoldGrams),
       sellPrice: price(draft.sellPureGoldGrams),
-      atDefault: [draft.buyPureGoldGrams, draft.sellPureGoldGrams, draft.pureGoldGrams].every(
-        (figure) => figure === draft.catalogPureGoldGrams,
-      ),
+      atDefault: isAtDefault(draft, atCatalog),
     }));
   });
 
   /** The has line as the board will quote it, at the figures being typed. */
   protected readonly pureGoldRow = computed(() => {
     const price = this.priceOf();
-    const { buyFineness, sellFineness } = this.pureGoldSheet().pureGoldRate;
+    const rate = this.pureGoldSheet().pureGoldRate;
 
     return {
-      buyPrice: price(buyFineness),
-      sellPrice: price(sellFineness),
-      atDefault: buyFineness === 1 && sellFineness === 1,
+      buyPrice: price(rate.buyFineness),
+      sellPrice: price(rate.sellFineness),
+      atDefault: isAtDefault(rate, () => PURE_GOLD_DEFAULT),
     };
   });
 
@@ -834,38 +847,19 @@ export class ValuationSettings {
   /*
    * Each row's "back to the default": the figure the counter uses when the shop has set nothing — the
    * hallmark for hurda and külçe, the catalog's has for a coin, the has itself for the has line and no
-   * spread for a note. It only fills the boxes; Kaydet still saves, as with anything typed. Arrow
-   * properties, because the template hands them to a shared button by reference.
+   * spread for a note. It only fills the boxes; Kaydet still saves, as with anything typed. Functions
+   * in fields rather than methods, because the template hands them to a shared button by reference.
    */
-  protected readonly resetScrap = (index: number): void =>
-    this.scrapSheet.update((sheet) => ({
-      scrapRates: replaceAt(sheet.scrapRates, index, atHallmark),
-    }));
+  protected readonly resetScrap = rowReset(this.scrapSheet, 'scrapRates', atHallmark);
 
-  protected readonly resetBar = (index: number): void =>
-    this.barSheet.update((sheet) => ({ barRates: replaceAt(sheet.barRates, index, atHallmark) }));
+  protected readonly resetBar = rowReset(this.barSheet, 'barRates', atHallmark);
 
-  protected readonly resetCoin = (index: number): void =>
-    this.coinSheet.update((sheet) => ({
-      coinRates: replaceAt(sheet.coinRates, index, (rate) => ({
-        ...rate,
-        buyPureGoldGrams: rate.catalogPureGoldGrams,
-        sellPureGoldGrams: rate.catalogPureGoldGrams,
-        pureGoldGrams: rate.catalogPureGoldGrams,
-      })),
-    }));
+  protected readonly resetCoin = rowReset(this.coinSheet, 'coinRates', atCatalog);
 
   protected readonly resetPureGold = (): void =>
-    this.pureGoldSheet.set({ pureGoldRate: { buyFineness: 1, sellFineness: 1 } });
+    this.pureGoldSheet.set({ pureGoldRate: { ...PURE_GOLD_DEFAULT } });
 
-  protected readonly resetCurrency = (index: number): void =>
-    this.currencySheet.update((sheet) => ({
-      currencyRates: replaceAt(sheet.currencyRates, index, (rate) => ({
-        ...rate,
-        buyMargin: 0,
-        sellMargin: 0,
-      })),
-    }));
+  protected readonly resetCurrency = rowReset(this.currencySheet, 'currencyRates', noSpread);
 
   /**
    * Saves one section: its own rows, and empty lists for the other four, which the command leaves alone.

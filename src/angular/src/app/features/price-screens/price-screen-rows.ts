@@ -1,5 +1,7 @@
 import type { PriceScreenLineKind, PriceScreenRowDto } from '@core/api/models';
 import type { TranslateFn } from '@core/i18n';
+import { UNIT_PRICE_DECIMALS } from '@shared/money';
+import { getKaratNumericValue } from '@shared/utils/product-helpers';
 import { turkeyDay } from './tv/turkey-time';
 
 /** A board's sections, top to bottom: gold by the gram, coins by the piece, silver, notes. */
@@ -102,11 +104,6 @@ export function priceMoves(
   );
 }
 
-/** "22K" → "22"; a silver mark ("999") has no karat to strip. */
-export function karatNumber(purity: string): string {
-  return purity.endsWith('K') ? purity.slice(0, -1) : purity;
-}
-
 /**
  * What a row is called on a screen. A coin by its catalog code — the TV has no session to look the
  * catalog up with — a note by its currency, has, gold and silver by what a jeweler's board says.
@@ -126,9 +123,9 @@ export function rowLabel(
       // The 24-karat gram bar is the board's headline item, and every board calls it by one name.
       return row.purity === '24K'
         ? t('priceScreen.row.gramGold')
-        : t('priceScreen.row.goldBar', { karat: karatNumber(row.purity ?? '') });
+        : t('priceScreen.row.goldBar', { karat: getKaratNumericValue(row.purity) });
     case 'ScrapGold':
-      return t('priceScreen.row.scrapGold', { karat: karatNumber(row.purity ?? '') });
+      return t('priceScreen.row.scrapGold', { karat: getKaratNumericValue(row.purity) });
     case 'SilverBar':
       return t('priceScreen.row.silver');
   }
@@ -147,18 +144,9 @@ export function boardFigures(
   });
   const note = new Intl.NumberFormat(locale, {
     minimumFractionDigits: 2,
-    maximumFractionDigits: 4,
+    maximumFractionDigits: UNIT_PRICE_DECIMALS,
   });
 
   return (row, value) =>
     value === null ? null : (row.kind === 'Cash' ? note : metal).format(value);
-}
-
-/** The quote currency's symbol for a board's column headings — "₺" — so no figure needs one of its own. */
-export function currencySymbol(locale: string, currency: string): string {
-  return (
-    new Intl.NumberFormat(locale, { style: 'currency', currency })
-      .formatToParts(0)
-      .find((part) => part.type === 'currency')?.value ?? ''
-  );
 }

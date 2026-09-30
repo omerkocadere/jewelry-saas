@@ -430,8 +430,7 @@ public class PriceScreenStreamTests
                 time,
                 Json,
                 NullLogger.Instance,
-                stop,
-                CancellationToken.None
+                stop
             )
             .GetAsyncEnumerator(CancellationToken.None);
     }

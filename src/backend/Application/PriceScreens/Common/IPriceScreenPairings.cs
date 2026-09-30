@@ -8,19 +8,12 @@ public sealed record PairingTicket(string Code, string Secret, DateTimeOffset Ex
 /// <summary>The screen a claimed code belongs to — what the TV's cookie is issued for.</summary>
 public sealed record PairedScreen(int TenantId, int StoreId, int ScreenId);
 
-public enum PairingStatus
+/// <summary>Whether a phone has claimed a waiting code yet, and the screen it made if so.</summary>
+/// <param name="Screen">The screen the TV's cookie is issued for; <c>null</c> while the code still waits.</param>
+public sealed record PairingPoll(PairedScreen? Screen)
 {
-    /// <summary>Unknown, expired, already collected, or asked with the wrong secret — all the same to the TV.</summary>
-    Unknown = 0,
-
-    /// <summary>Waiting for a phone to claim it.</summary>
-    Pending = 1,
-
-    /// <summary>Claimed; <see cref="PairingPoll.Screen"/> says which screen.</summary>
-    Paired = 2,
+    public bool Paired => Screen is not null;
 }
-
-public sealed record PairingPoll(PairingStatus Status, PairedScreen? Screen);
 
 /// <summary>
 /// The codes TVs show while they wait for a phone to claim them.
@@ -49,8 +42,11 @@ public interface IPriceScreenPairings
     bool Claim(string code, PairedScreen screen);
 
     /// <summary>
-    /// The TV's question. A <see cref="PairingStatus.Paired"/> answer is given once; the code is gone
-    /// after it.
+    /// The TV's question. A paired answer is given for a minute from the first; the code is gone after it.
     /// </summary>
-    PairingPoll Poll(string code, string secret);
+    /// <returns>
+    /// <c>null</c> when the code is unknown, expired, already collected, or asked with the wrong secret — all
+    /// the same to the TV.
+    /// </returns>
+    PairingPoll? Poll(string code, string secret);
 }

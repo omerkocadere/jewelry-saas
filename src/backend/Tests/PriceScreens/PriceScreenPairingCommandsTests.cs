@@ -62,6 +62,6 @@ public class PriceScreenPairingCommandsTests
             .TestValidate(new CompletePriceScreenPairingCommand(code, "secret"))
             .ShouldHaveValidationErrorFor(x => x.Code);
 
-    private Task<Domain.Common.Result<PriceScreenPairingOutcome>> Complete(string code, string secret) =>
+    private Task<Domain.Common.Result<PairingPoll>> Complete(string code, string secret) =>
         new CompletePriceScreenPairingCommandHandler(_pairings).Handle(new CompletePriceScreenPairingCommand(code, secret), default);
 }

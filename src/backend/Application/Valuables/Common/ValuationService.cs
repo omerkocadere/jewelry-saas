@@ -120,10 +120,7 @@ internal sealed class ValuationService(
         CancellationToken cancellationToken
     )
     {
-        var pair = RatePairs.ForCross(source, DisplayCurrency.TRY).Code;
-        var market = (await exchangeRates.GetPairSnapshotAsync(pair, cancellationToken)).ChosenRate;
-
-        if (market is not { BuyingPrice: > 0m, SellingPrice: > 0m })
+        if (await exchangeRates.GetNoteMarketAsync(source, cancellationToken) is not { } market)
             return ValuationResult.Unquoted();
 
         var spread = (await rateSheet.CurrenciesAsync(cancellationToken)).GetValueOrDefault(unit);

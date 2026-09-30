@@ -70,9 +70,7 @@ export class PriceScreenEditDialog {
   protected readonly announcementMax = ANNOUNCEMENT_MAX;
   protected readonly stores = this.lookup.stores;
   protected readonly sections = computed(() => groupRows(this.assets()));
-  protected readonly currenciesShown = computed(
-    () => this.lookup.tenantSettings()?.showCurrenciesOnPriceScreens ?? false,
-  );
+  protected readonly currenciesShown = this.lookup.showCurrenciesOnPriceScreens;
 
   protected readonly themeOptions = computed(() =>
     (['Dark', 'Light'] as const).map((value) => ({

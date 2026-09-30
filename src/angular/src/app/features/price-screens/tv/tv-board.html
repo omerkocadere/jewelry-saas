@@ -20,14 +20,14 @@
     </div>
   </header>
 
-  @if (offline()) {
+  @if (view.offline()) {
     <!-- The line is cut or the feed is quiet: no figure the market may have left behind, only what to
          do instead, and since when. -->
     <main class="tv-offline">
       <p class="tv-offline-title">{{ t('priceScreen.offlineTitle') }}</p>
-      @if (updatedAt(); as at) {
+      @if (view.updatedAt(); as at) {
         <p class="tv-offline-detail text-muted-color">
-          {{ t('priceScreen.offlineDetail', { time: (at | date: since()) }) }}
+          {{ t('priceScreen.offlineDetail', { time: (at | date: view.since()) }) }}
         </p>
       }
     </main>
@@ -48,60 +48,36 @@
             @for (section of column; track section.group) {
               <section class="tv-group" [attr.aria-label]="t('priceScreen.group.' + section.group)">
                 <div class="tv-row tv-head border-surface">
-                  <h2 class="tv-name" [class]="accent(section.group)">
+                  <h2 class="tv-name" [class]="view.accent(section.group)">
                     {{ t('priceScreen.group.' + section.group) }}
                   </h2>
                   <span class="tv-col text-muted-color"
-                    >{{ t('priceScreen.buy') }} {{ currencySymbol() }}</span
+                    >{{ t('priceScreen.buy') }} {{ view.currencySymbol() }}</span
                   >
                   <span class="tv-col text-muted-color"
-                    >{{ t('priceScreen.sell') }} {{ currencySymbol() }}</span
+                    >{{ t('priceScreen.sell') }} {{ view.currencySymbol() }}</span
                   >
                 </div>
 
                 @for (row of section.rows; track row.assetKey) {
                   @let move = moves().get(row.assetKey);
-                  @let buy = price(row, row.buy);
-                  @let sell = price(row, row.sell);
 
                   <div class="tv-row border-surface">
-                    <span class="tv-name">{{ label(row) }}</span>
+                    <span class="tv-name">{{ view.label(row) }}</span>
                     <!-- A moved figure is lit in its direction for a moment; the transition fades it back. -->
                     <span
                       class="tv-price tv-buy"
                       [class.text-accent-success]="move?.buy === 1"
                       [class.text-accent-error]="move?.buy === -1"
                     >
-                      <span class="tv-figure">
-                        @if (move?.buy === 1) {
-                          <span class="tv-move" aria-hidden="true">▲</span>
-                        } @else if (move?.buy === -1) {
-                          <span class="tv-move" aria-hidden="true">▼</span>
-                        }
-                        @if (buy) {
-                          {{ buy }}
-                        } @else {
-                          <span class="tv-ask text-muted-color">{{ t('priceScreen.ask') }}</span>
-                        }
-                      </span>
+                      <app-board-figure [figure]="view.price(row, row.buy)" [move]="move?.buy" />
                     </span>
                     <span
                       class="tv-price tv-sell"
                       [class.text-accent-success]="move?.sell === 1"
                       [class.text-accent-error]="move?.sell === -1"
                     >
-                      <span class="tv-figure">
-                        @if (move?.sell === 1) {
-                          <span class="tv-move" aria-hidden="true">▲</span>
-                        } @else if (move?.sell === -1) {
-                          <span class="tv-move" aria-hidden="true">▼</span>
-                        }
-                        @if (sell) {
-                          {{ sell }}
-                        } @else {
-                          <span class="tv-ask text-muted-color">{{ t('priceScreen.ask') }}</span>
-                        }
-                      </span>
+                      <app-board-figure [figure]="view.price(row, row.sell)" [move]="move?.sell" />
                     </span>
                   </div>
                 }
@@ -115,7 +91,7 @@
 
   <!-- The running line, if the owner wrote one; and how fresh the figures are, always. -->
   <footer class="tv-footer border-surface">
-    <div class="tv-ticker" [class.tv-ticker-empty]="!current.announcement">
+    <div class="tv-ticker">
       @if (current.announcement; as note) {
         <span class="tv-ticker-text">{{ note }}</span>
       }
@@ -124,19 +100,15 @@
     <div class="tv-status">
       <span
         class="tv-dot"
-        [class.bg-accent-success]="!offline()"
-        [class.bg-accent-error]="offline()"
+        [class.bg-accent-success]="!view.offline()"
+        [class.bg-accent-error]="view.offline()"
       ></span>
-      <span>{{
-        stale()
-          ? t('priceScreen.offline')
-          : feedSilent()
-            ? t('priceScreen.noFeed')
-            : t('priceScreen.live')
-      }}</span>
-      @if (updatedAt(); as at) {
+      <span>{{ view.status() }}</span>
+      @if (view.updatedAt(); as at) {
         <span class="text-muted-color tabular-nums">{{
-          t('priceScreen.updatedAt', { time: (at | date: (offline() ? since() : 'HH:mm:ss')) })
+          t('priceScreen.updatedAt', {
+            time: (at | date: (view.offline() ? view.since() : 'HH:mm:ss')),
+          })
         }}</span>
       }
     </div>

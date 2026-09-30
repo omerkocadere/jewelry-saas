@@ -1,7 +1,8 @@
-import { HttpErrorResponse } from '@angular/common/http';
+import { HttpErrorResponse, type HttpContext } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import type { PriceScreenDto } from '@core/api/models';
 import { PriceScreensService } from '@core/api/price-screens/price-screens.service';
+import { SESSIONLESS, SUPPRESS_ERRORS } from '@core/interceptors';
 import { of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { OPEN_BOARD_STREAM } from '../board-line';
@@ -95,6 +96,15 @@ describe('ScreenConnection', () => {
 
     expect(connection.state()).toEqual({ kind: 'live', board: board() });
     expect(streams).toHaveLength(1);
+  });
+
+  /** A TV's 401 is its pairing code, never a sign-out, and it reports its own failures on its own screen. */
+  it('reads outside the staff session, with nothing toasted', async () => {
+    await started();
+
+    const [{ context }] = getPriceScreen.mock.calls[0] as [{ context: HttpContext }];
+    expect(context.get(SESSIONLESS)).toBe(true);
+    expect(context.get(SUPPRESS_ERRORS)).toBe('all');
   });
 
   /** 401: this TV holds no screen cookie — its answer is the pairing code, never the login page. */

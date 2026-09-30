@@ -1,8 +1,9 @@
-import { HttpErrorResponse } from '@angular/common/http';
+import { HttpErrorResponse, type HttpContext } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import type { PairingTicket } from '@core/api/models';
 import { PriceScreensService } from '@core/api/price-screens/price-screens.service';
 import { provideTranslocoTesting } from '@core/i18n/transloco-testing';
+import { SESSIONLESS, SUPPRESS_ERRORS } from '@core/interceptors';
 import { providePrimeNG } from 'primeng/config';
 import { of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -43,6 +44,19 @@ describe('TvPairing', () => {
   });
 
   afterEach(() => vi.useRealTimers());
+
+  /** An unpaired TV has no session to lose: a refusal while pairing must not sign anyone out. */
+  it('asks for and about its code outside the staff session', async () => {
+    await vi.advanceTimersByTimeAsync(4_000);
+
+    for (const [options] of [
+      openPriceScreenPairing.mock.calls[0],
+      completePriceScreenPairing.mock.calls[0].slice(1),
+    ] as [{ context: HttpContext }][]) {
+      expect(options.context.get(SESSIONLESS)).toBe(true);
+      expect(options.context.get(SUPPRESS_ERRORS)).toBe('all');
+    }
+  });
 
   /**
    * The server decides when a code is gone. A TV that dropped its code early on its own clock left

@@ -16,13 +16,13 @@ public class PriceScreenBoardTests
     private static readonly DateTimeOffset Now = new(2026, 9, 28, 11, 32, 5, TimeSpan.Zero);
     private static readonly DateTimeOffset FeedReadAt = Now.AddSeconds(-3);
 
-    private static readonly QuotedLine Lira = Cash(SettlementUnit.TRY, 1m, 1m);
-    private static readonly QuotedLine Dollar = Cash(SettlementUnit.USD, 40.90m, 41.45m);
-    private static readonly QuotedLine Ceyrek = new("COIN:3", PriceScreenLineKind.GoldCoin, null, null, "CEYREK_YENI", 11_100m, 11_450m);
-    private static readonly QuotedLine Gram = new("BAR:24", PriceScreenLineKind.GoldBar, Karat.Karat24, null, null, 6_950m, 7_050m);
-    private static readonly QuotedLine Scrap22 = new("SCRAP:22", PriceScreenLineKind.ScrapGold, Karat.Karat22, null, null, 6_230m, null);
+    private static readonly PriceScreenRowDto Lira = Cash(SettlementUnit.TRY, 1m, 1m);
+    private static readonly PriceScreenRowDto Dollar = Cash(SettlementUnit.USD, 40.90m, 41.45m);
+    private static readonly PriceScreenRowDto Ceyrek = new("COIN:3", PriceScreenLineKind.GoldCoin, null, null, "CEYREK_YENI", 11_100m, 11_450m);
+    private static readonly PriceScreenRowDto Gram = new("BAR:24", PriceScreenLineKind.GoldBar, Karat.Karat24, null, null, 6_950m, 7_050m);
+    private static readonly PriceScreenRowDto Scrap22 = new("SCRAP:22", PriceScreenLineKind.ScrapGold, Karat.Karat22, null, null, 6_230m, null);
 
-    private static readonly QuotedLine Has = new(PriceScreenLines.PureGoldKey, PriceScreenLineKind.PureGold, null, null, null, 6_560m, 6_625m);
+    private static readonly PriceScreenRowDto Has = new(PriceScreenLines.PureGoldKey, PriceScreenLineKind.PureGold, null, null, null, 6_560m, 6_625m);
 
     private static readonly ScreenQuotes Quotes = new([Has, Lira, Dollar, Ceyrek, Gram, Scrap22], FeedReadAt);
 
@@ -171,7 +171,7 @@ public class PriceScreenBoardTests
         Assert.Equal((FeedReadAt, Now), (board.PricesAsOf, board.ServerTime));
     }
 
-    private static QuotedLine Cash(SettlementUnit currency, decimal buy, decimal sell) =>
+    private static PriceScreenRowDto Cash(SettlementUnit currency, decimal buy, decimal sell) =>
         new($"CASH:{currency}", PriceScreenLineKind.Cash, null, currency, null, buy, sell);
 
     private static ShopBoardSettings Shop(bool currencies = false, DisplayCurrency currency = DisplayCurrency.TRY) =>
@@ -183,7 +183,6 @@ public class PriceScreenBoardTests
         DisplayCurrency currency = DisplayCurrency.TRY
     ) =>
         new(
-            ScreenId: 1,
             StoreName: "Avcılar",
             Theme: PriceScreenTheme.Light,
             Announcement: "Açığız",

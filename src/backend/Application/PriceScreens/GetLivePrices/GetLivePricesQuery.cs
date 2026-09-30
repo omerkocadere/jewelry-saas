@@ -1,6 +1,5 @@
 using KuyumSmart.Application.PriceScreens.Common;
 using KuyumSmart.Domain.PriceScreens;
-using KuyumSmart.Domain.Subscriptions;
 
 namespace KuyumSmart.Application.PriceScreens.GetLivePrices;
 
@@ -21,27 +20,17 @@ namespace KuyumSmart.Application.PriceScreens.GetLivePrices;
 /// </remarks>
 public sealed record GetLivePricesQuery : IQuery<PriceScreenDto>, ITenantScoped;
 
-internal sealed class GetLivePricesQueryHandler(
-    PriceScreenSheet sheet,
-    PriceScreenQuotes quotes,
-    ICloudFrontSigningService urlSigner,
-    ISubscriptionStatusService subscriptions,
-    ICurrentUser currentUser,
-    TimeProvider timeProvider
-) : IQueryHandler<GetLivePricesQuery, PriceScreenDto>
+internal sealed class GetLivePricesQueryHandler(PriceScreenSheet sheet, PriceScreenQuotes quotes, TimeProvider timeProvider)
+    : IQueryHandler<GetLivePricesQuery, PriceScreenDto>
 {
     public async Task<Result<PriceScreenDto>> Handle(GetLivePricesQuery request, CancellationToken cancellationToken)
     {
-        var status = await subscriptions.GetStatusAsync(currentUser.TenantId!.Value, cancellationToken);
-        if (status is { AccessLevel: AccessLevel.PaymentOnly, IsVip: false })
+        if (await sheet.IsPausedAsync(cancellationToken))
             return Result.Failure<PriceScreenDto>(PriceScreenErrors.SubscriptionInactive);
 
         var shop = await sheet.ShopAsync(cancellationToken);
         var prices = await quotes.ForAsync(shop.QuoteCurrency, cancellationToken);
 
-        // Signed at draw time, not cached with the settings: a signature expires daily, the settings do not.
-        var logoUrl = shop.LogoKey is { } key ? urlSigner.GetSignedUrl(key) : null;
-
-        return PriceScreenBoard.ComposeShop(shop, prices, logoUrl, timeProvider.GetUtcNow());
+        return PriceScreenBoard.ComposeShop(shop, prices, sheet.LogoUrl(shop), timeProvider.GetUtcNow());
     }
 }

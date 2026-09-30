@@ -116,7 +116,10 @@ public class GetPriceScreenQueryTests(SqlServerFixture fixture)
         await using var db = fixture.CreateContext(user);
         var cache = new RecordingCache();
 
-        await new PriceScreenSheet(db, cache, user).ForAsync(screenId, CancellationToken.None);
+        await new PriceScreenSheet(db, cache, user, new FixedSubscription(AccessLevel.Full), new PrefixUrlSigner()).ForAsync(
+            screenId,
+            CancellationToken.None
+        );
 
         var shop = cache.Writes.Single(write => write.Key.EndsWith(":price-board-shop", StringComparison.Ordinal)).Tags;
         var screen = cache.Writes.Single(write => write.Key.EndsWith($":price-screen:{screenId}", StringComparison.Ordinal)).Tags;
@@ -137,7 +140,7 @@ public class GetPriceScreenQueryTests(SqlServerFixture fixture)
         var cache = new RecordingCache();
 
         var handler = new GetPriceScreenQueryHandler(
-            new PriceScreenSheet(db, cache, user),
+            new PriceScreenSheet(db, cache, user, new FixedSubscription(access), new PrefixUrlSigner()),
             new PriceScreenQuotes(
                 new FixedValuation(),
                 new PriceScreenCatalog(new PriceBoardCatalog(StubGoldCoinCatalog.Empty)),
@@ -146,9 +149,6 @@ public class GetPriceScreenQueryTests(SqlServerFixture fixture)
                 user,
                 new TenantRatesVersion()
             ),
-            new PrefixUrlSigner(),
-            new FixedSubscription(access),
-            user,
             new FixedTimeProvider(Now)
         );
 

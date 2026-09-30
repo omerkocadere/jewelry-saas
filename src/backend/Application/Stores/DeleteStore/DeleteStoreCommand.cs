@@ -68,15 +68,10 @@ internal sealed class DeleteStoreCommandHandler(IApplicationDbContext context, I
         if (hasPendingTransfer)
             return Result.Failure(StoreErrors.TransferPending);
 
-        // Soft deletes, both — SoftDeleteInterceptor turns each Remove into IsDeleted/DeletedAt/DeletedBy.
+        // Soft deletes, both — SoftDeleteInterceptor turns each Remove into IsDeleted/DeletedAt/DeletedBy,
+        // and removes the store's price screens with it.
         context.Vaults.RemoveRange(drawers);
         context.Stores.Remove(store);
-
-        // A screen hangs in a store; with the store gone it has nothing to show and nowhere to be. Hard
-        // deleted like any removed screen — its TV hears screen-closed and goes back to its pairing code.
-        context.PriceScreens.RemoveRange(
-            await context.PriceScreens.Where(s => s.StoreId == request.Id).ToListAsync(cancellationToken)
-        );
 
         await context.SaveChangesAsync(cancellationToken);
 

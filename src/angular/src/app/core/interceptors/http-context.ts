@@ -34,6 +34,15 @@ export const suppressErrors = (level: Exclude<ErrorSuppression, 'none'> = 'all')
 });
 
 /**
+ * A request not made under the staff session — a paired TV's, sent under its own screen cookie.
+ *
+ * A 401 there answers the request, not the session: the TV shows its pairing code, and
+ * `authInterceptor` must not log anyone out — on a TV there is nobody to log out, and logging out
+ * sends the page to /login. The caller that sets it owns what a refusal means.
+ */
+export const SESSIONLESS = new HttpContextToken<boolean>(() => false);
+
+/**
  * How long a request may go **silent** before {@link timeoutInterceptor} fails it. `0` disables it.
  *
  * Two minutes of nothing at all, not two minutes in total: the clock restarts on every emission, so

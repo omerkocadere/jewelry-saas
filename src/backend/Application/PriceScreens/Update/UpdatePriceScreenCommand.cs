@@ -39,7 +39,7 @@ internal sealed class UpdatePriceScreenCommandHandler(IApplicationDbContext cont
         screen.Name = request.Name.Trim();
         screen.StoreId = request.StoreId;
         screen.Theme = request.Theme;
-        screen.Announcement = string.IsNullOrWhiteSpace(request.Announcement) ? null : request.Announcement.Trim();
+        screen.Announcement = request.Announcement.TrimToNull();
         screen.VisibleAssets = request.VisibleAssets.Distinct(StringComparer.Ordinal).ToList();
 
         await context.SaveChangesAsync(cancellationToken);

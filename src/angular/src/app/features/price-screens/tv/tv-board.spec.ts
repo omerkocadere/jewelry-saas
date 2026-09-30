@@ -85,8 +85,8 @@ describe('TvBoard', () => {
     fixture.detectChanges();
 
     const el: HTMLElement = fixture.nativeElement;
-    expect(el.querySelector('.tv-buy .tv-move')?.textContent).toBe('▲');
-    expect(el.querySelector('.tv-sell .tv-move')?.textContent).toBe('▼');
+    expect(el.querySelector('.tv-buy .move')?.textContent).toBe('▲');
+    expect(el.querySelector('.tv-sell .move')?.textContent).toBe('▼');
   });
 
   /**
@@ -107,9 +107,29 @@ describe('TvBoard', () => {
 
     const el: HTMLElement = fixture.nativeElement;
     for (const side of ['.tv-buy', '.tv-sell']) {
-      const arrow = el.querySelector(`${side} .tv-move`);
-      expect(arrow?.parentElement?.classList.contains('tv-figure')).toBe(true);
+      const arrow = el.querySelector(`${side} .move`);
+      expect(arrow?.parentElement?.localName).toBe('app-board-figure');
       expect(arrow?.parentElement?.textContent).toMatch(/6[.,]?7[03]0/);
     }
+  });
+
+  /** The column headings carry the quote currency's symbol, in every language — never its ISO code. */
+  it('heads the price columns with the lira symbol', async () => {
+    await TestBed.configureTestingModule({
+      imports: [TvBoard],
+      providers: [provideTranslocoTesting()],
+    }).compileComponents();
+    const fixture = TestBed.createComponent(TvBoard);
+    fixture.componentRef.setInput('board', board);
+    fixture.componentRef.setInput('stale', false);
+    fixture.componentRef.setInput('clock', new Date('2026-09-28T09:00:00Z'));
+    fixture.componentRef.setInput('moves', new Map());
+    fixture.detectChanges();
+
+    const headings = [...(fixture.nativeElement as HTMLElement).querySelectorAll('.tv-col')];
+    expect(headings.map((heading) => heading.textContent?.trim())).toEqual([
+      'priceScreen.buy ₺',
+      'priceScreen.sell ₺',
+    ]);
   });
 });

@@ -19,7 +19,6 @@ interface ConfirmOptions {
 
 describe('PriceScreenSettings', () => {
   let fixture: ComponentFixture<PriceScreenSettings>;
-  let settings: { showCurrenciesOnPriceScreens: boolean };
   let update: Mock<(command: unknown) => Observable<void>>;
   let upload: Mock<(body: { file: Blob }) => Observable<string>>;
   let confirmAction: Mock<(operation: () => Observable<unknown>, options: ConfirmOptions) => void>;
@@ -28,8 +27,6 @@ describe('PriceScreenSettings', () => {
   let imageSize: ImageSize | null;
 
   async function render(shown: boolean, logoUrl: string | null = null): Promise<void> {
-    settings = { showCurrenciesOnPriceScreens: shown };
-
     await TestBed.configureTestingModule({
       imports: [PriceScreenSettings],
       providers: [
@@ -46,7 +43,7 @@ describe('PriceScreenSettings', () => {
         },
         {
           provide: LookupData,
-          useValue: { tenantSettings: signal(settings), patchTenantSettings },
+          useValue: { showCurrenciesOnPriceScreens: signal(shown), patchTenantSettings },
         },
         { provide: ConfirmDialogHelper, useValue: { confirmAction, confirmRemove: vi.fn() } },
         { provide: ToastHelper, useValue: { success: vi.fn(), error: vi.fn() } },

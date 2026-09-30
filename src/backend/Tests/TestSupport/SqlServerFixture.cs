@@ -64,7 +64,9 @@ public sealed class SqlServerFixture : IAsyncLifetime
     /// <remarks>
     /// Carries the app's own <see cref="TenantEntityInterceptor"/>, so a handler that adds rows — a
     /// drawer movement, a balance opened on first arrival — stamps them with the session's shop exactly
-    /// as it does in production. Rows a test seeds with an explicit tenant keep it.
+    /// as it does in production. Rows a test seeds with an explicit tenant keep it. And its
+    /// <see cref="SoftDeleteInterceptor"/>, so a removed store or shop is soft-deleted and cascades as it
+    /// does in production, rather than hard-deleted past everything that hangs off it.
     /// </remarks>
     public ApplicationDbContext CreateContext(ICurrentUser? asUser = null)
     {
@@ -72,7 +74,7 @@ public sealed class SqlServerFixture : IAsyncLifetime
 
         var options = new DbContextOptionsBuilder<ApplicationDbContext>()
             .UseSqlServer(ConnectionString)
-            .AddInterceptors(new TenantEntityInterceptor(user))
+            .AddInterceptors(new TenantEntityInterceptor(user), new SoftDeleteInterceptor(TimeProvider.System, user))
             .Options;
 
         return new ApplicationDbContext(options, user);

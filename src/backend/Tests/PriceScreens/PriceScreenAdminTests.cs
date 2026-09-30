@@ -10,6 +10,7 @@ using KuyumSmart.Application.Valuables.Common;
 using KuyumSmart.Domain.Common;
 using KuyumSmart.Domain.PriceScreens;
 using KuyumSmart.Domain.Stores;
+using KuyumSmart.Domain.Subscriptions;
 using KuyumSmart.Domain.Tenants;
 using KuyumSmart.Infrastructure.Services.PriceScreens;
 using KuyumSmart.Tests.TestSupport;
@@ -33,7 +34,7 @@ public class PriceScreenAdminTests(SqlServerFixture fixture)
 
         Assert.True(result.IsSuccess, result.IsFailure ? result.Error.Code : null);
         var poll = _pairings.Poll(ticket.Code, ticket.Secret);
-        Assert.Equal(new PairedScreen(shop.Us, shop.StoreId, result.Value), poll.Screen);
+        Assert.Equal(new PairedScreen(shop.Us, shop.StoreId, result.Value), poll?.Screen);
 
         await using var db = fixture.CreateContext(shop.Admin);
         var screen = await db.PriceScreens.SingleAsync(s => s.Id == result.Value);
@@ -148,6 +149,26 @@ public class PriceScreenAdminTests(SqlServerFixture fixture)
         Assert.False(await read.PriceScreens.IgnoreQueryFilters().AnyAsync(s => s.Id == id));
     }
 
+    /// <summary>
+    /// A deleted shop reaches its stores only through the soft-delete cascade — no store's own delete runs —
+    /// so the cascade is where their screens go too, or every TV of a deleted shop stays a row forever.
+    /// </summary>
+    [RequiresDockerFact]
+    public async Task DeletingAShop_TakesItsScreensDown()
+    {
+        var shop = await SeedAsync();
+        var id = await PairedScreenAsync(shop);
+
+        await using (var db = fixture.CreateContext())
+        {
+            db.Tenants.Remove(await db.Tenants.SingleAsync(t => t.Id == shop.Us));
+            await db.SaveChangesAsync();
+        }
+
+        await using var read = fixture.CreateContext();
+        Assert.False(await read.PriceScreens.IgnoreQueryFilters().AnyAsync(s => s.Id == id));
+    }
+
     [RequiresDockerFact]
     public async Task TheList_ShowsThisShopsScreens_TheLogo_AndWhatAScreenCanShow()
     {
@@ -164,6 +185,26 @@ public class PriceScreenAdminTests(SqlServerFixture fixture)
 
         // Has heads the checklist as it heads a board.
         Assert.Equal((PriceScreenLines.PureGoldKey, PriceScreenLineKind.PureGold), (list.Assets[0].AssetKey, list.Assets[0].Kind));
+    }
+
+    /// <summary>
+    /// The checklist offers only what the shop's boards can draw, by the board's own rule: a dollar shop's
+    /// board draws no notes at all, so none is offered — not only its own currency.
+    /// </summary>
+    [RequiresDockerFact]
+    public async Task TheChecklist_OfAShopThatPricesInDollars_OffersNoNotes()
+    {
+        var shop = await SeedAsync();
+        await using (var db = fixture.CreateContext())
+            await db
+                .TenantSettings.IgnoreQueryFilters()
+                .Where(s => s.TenantId == shop.Us)
+                .ExecuteUpdateAsync(s => s.SetProperty(x => x.PreferredCurrency, DisplayCurrency.USD));
+
+        var list = await ListAsync(shop, TimeProvider.System);
+
+        Assert.DoesNotContain(list.Assets, asset => asset.Kind == PriceScreenLineKind.Cash);
+        Assert.Contains(list.Assets, asset => asset.AssetKey == PriceScreenLines.PureGoldKey);
     }
 
     /// <summary>
@@ -255,8 +296,13 @@ public class PriceScreenAdminTests(SqlServerFixture fixture)
             await new GetPriceScreensQueryHandler(
                 db,
                 new PriceScreenCatalog(new PriceBoardCatalog(StubGoldCoinCatalog.Empty)),
-                new PrefixUrlSigner(),
-                shop.Admin,
+                new PriceScreenSheet(
+                    db,
+                    new RecordingCache(),
+                    shop.Admin,
+                    new FixedSubscription(AccessLevel.Full),
+                    new PrefixUrlSigner()
+                ),
                 time
             ).Handle(new GetPriceScreensQuery(), CancellationToken.None)
         ).Value;

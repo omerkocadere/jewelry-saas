@@ -23,16 +23,3 @@ export function isCredentialEndpoint(url: string): boolean {
     path === '/api/Users/register'
   );
 }
-
-/**
- * The routes a paired TV calls under its own screen cookie (`/api/PriceScreens/screen/…`).
- *
- * A 401 there means "this TV is not paired", not "your session expired": the TV answers it by showing
- * its pairing code, and auth.interceptor must not log anyone out — on a TV there is nobody to log out,
- * and logging out sends the page to /login. The admin's own `/api/PriceScreens` routes are a staff
- * session and keep the ordinary rule.
- */
-export function isPriceScreenEndpoint(url: string): boolean {
-  const path = safeParseUrl(url)?.pathname ?? '';
-  return path === '/api/PriceScreens/screen' || path.startsWith('/api/PriceScreens/screen/');
-}

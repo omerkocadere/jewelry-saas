@@ -76,27 +76,28 @@ internal sealed class PriceScreenPairings(TimeProvider timeProvider) : IPriceScr
         }
     }
 
-    public PairingPoll Poll(string code, string secret)
+    public PairingPoll? Poll(string code, string secret)
     {
         if (Live(code) is not { } entry || !SameSecret(entry.Secret, secret))
-            return new PairingPoll(PairingStatus.Unknown, null);
+            return null;
 
         lock (entry)
         {
-            entry.AskedAt = timeProvider.GetUtcNow();
+            var now = timeProvider.GetUtcNow();
+            entry.AskedAt = now;
 
             if (entry.Screen is not { } screen)
-                return new PairingPoll(PairingStatus.Pending, null);
+                return new PairingPoll(Screen: null);
 
             // Collected: the TV holds a cookie now — unless the answer was lost on the way. The same secret
             // may collect again for a minute from the first collection; after that the sweep forgets it.
-            if (entry.CollectedAt is null)
+            if (!entry.Collected)
             {
-                entry.CollectedAt = timeProvider.GetUtcNow();
-                entry.ExpiresAt = entry.CollectedAt.Value + Collect;
+                entry.Collected = true;
+                entry.ExpiresAt = now + Collect;
             }
 
-            return new PairingPoll(PairingStatus.Paired, screen);
+            return new PairingPoll(screen);
         }
     }
 
@@ -128,6 +129,7 @@ internal sealed class PriceScreenPairings(TimeProvider timeProvider) : IPriceScr
 
         public PairedScreen? Screen { get; set; }
 
-        public DateTimeOffset? CollectedAt { get; set; }
+        /// <summary>Whether the TV has had its paired answer — from then, the code lives one more minute at most.</summary>
+        public bool Collected { get; set; }
     }
 }

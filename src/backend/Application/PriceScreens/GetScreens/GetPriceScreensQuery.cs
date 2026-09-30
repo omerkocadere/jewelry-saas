@@ -44,8 +44,7 @@ public sealed record GetPriceScreensQuery : IQuery<PriceScreenListDto>, ITenantS
 internal sealed class GetPriceScreensQueryHandler(
     IApplicationDbContext context,
     PriceScreenCatalog catalog,
-    ICloudFrontSigningService urlSigner,
-    ICurrentUser currentUser,
+    PriceScreenSheet sheet,
     TimeProvider time
 ) : IQueryHandler<GetPriceScreensQuery, PriceScreenListDto>
 {
@@ -70,25 +69,15 @@ internal sealed class GetPriceScreensQueryHandler(
             ))
             .ToListAsync(cancellationToken);
 
-        var logoKey = await context
-            .Tenants.AsNoTracking()
-            .Where(t => t.Id == currentUser.TenantId)
-            .Select(t => t.LogoImageKey)
-            .SingleOrDefaultAsync(cancellationToken);
+        var shop = await sheet.ShopAsync(cancellationToken);
 
-        var quoteCurrency =
-            await context
-                .TenantSettings.AsNoTracking()
-                .Select(s => (DisplayCurrency?)s.PreferredCurrency)
-                .SingleOrDefaultAsync(cancellationToken)
-            ?? DisplayCurrency.TRY;
-
-        // The shop's own currency against itself is never on a screen, so it is not offered either.
+        // Offered only what a board of this shop can draw — the board's own rule, so the checklist cannot
+        // offer a line no screen would ever show.
         var assets = (await catalog.AllAsync(cancellationToken))
-            .Where(line => line.Currency?.ToDisplayCurrency() != quoteCurrency)
+            .Where(line => shop.CanDraw(line.Kind, line.Currency))
             .Select(line => new PriceScreenAssetDto(line.AssetKey, line.Kind, line.Purity, line.Currency, line.CoinCode))
             .ToList();
 
-        return new PriceScreenListDto(screens, assets, logoKey is null ? null : urlSigner.GetSignedUrl(logoKey));
+        return new PriceScreenListDto(screens, assets, sheet.LogoUrl(shop));
     }
 }

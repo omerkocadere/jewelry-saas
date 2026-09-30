@@ -1,6 +1,5 @@
 import {
   Component,
-  computed,
   ElementRef,
   inject,
   input,
@@ -12,7 +11,7 @@ import { RouterLink } from '@angular/router';
 import { SettingsService } from '@core/api/settings/settings.service';
 import { LookupData } from '@core/data/lookup-data';
 import { injectT } from '@core/i18n';
-import { ConfirmDialogHelper, ToastHelper } from '@core/ui';
+import { ConfirmDialogHelper, runBusy, ToastHelper } from '@core/ui';
 import { ButtonDirective } from 'primeng/button';
 import { Card } from 'primeng/card';
 import { lastValueFrom, tap } from 'rxjs';
@@ -53,9 +52,7 @@ export class PriceScreenSettings {
   protected readonly uploading = signal(false);
   private readonly fileInput = viewChild.required<ElementRef<HTMLInputElement>>('logoInput');
 
-  protected readonly currenciesShown = computed(
-    () => this.lookup.tenantSettings()?.showCurrenciesOnPriceScreens ?? false,
-  );
+  protected readonly currenciesShown = this.lookup.showCurrenciesOnPriceScreens;
   protected readonly savingCurrencies = signal(false);
 
   protected pickLogo(): void {
@@ -84,15 +81,12 @@ export class PriceScreenSettings {
       return;
     }
 
-    this.uploading.set(true);
-    try {
-      await lastValueFrom(this.upload(file));
-      this.toast.success(this.t('priceScreens.logo.uploaded'));
-    } catch {
-      // Toasted by the global interceptor, which names why the file was refused.
-    } finally {
-      this.uploading.set(false);
-    }
+    // A refusal is toasted by the global interceptor, which names why the file was refused.
+    await runBusy(
+      this.uploading,
+      () => lastValueFrom(this.upload(file)),
+      () => this.toast.success(this.t('priceScreens.logo.uploaded')),
+    );
   }
 
   /** Sends the logo and shows it the moment the server has it. */
@@ -125,17 +119,17 @@ export class PriceScreenSettings {
   }
 
   protected async hideCurrencies(): Promise<void> {
-    this.savingCurrencies.set(true);
-    try {
-      await lastValueFrom(
-        this.settingsApi.updatePriceScreenCurrencies({ show: false, acceptLegalNotice: false }),
-      );
-      this.lookup.patchTenantSettings({ showCurrenciesOnPriceScreens: false });
-      this.toast.success(this.t('priceScreens.currencies.hidden'));
-    } catch {
-      // Toasted by the global interceptor; the line above still says what the server holds.
-    } finally {
-      this.savingCurrencies.set(false);
-    }
+    // A refusal is toasted by the global interceptor; the line above still says what the server holds.
+    await runBusy(
+      this.savingCurrencies,
+      () =>
+        lastValueFrom(
+          this.settingsApi.updatePriceScreenCurrencies({ show: false, acceptLegalNotice: false }),
+        ),
+      () => {
+        this.lookup.patchTenantSettings({ showCurrenciesOnPriceScreens: false });
+        this.toast.success(this.t('priceScreens.currencies.hidden'));
+      },
+    );
   }
 }

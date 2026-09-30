@@ -71,7 +71,9 @@ scheme, so a screen cookie opens no staff endpoint and a staff cookie opens no s
 **Its answers decide the TV's state.** 401 or 404 → pairing code (a removed screen's 404 also signs its
 cookie out); 403 `PriceScreen.Subscription.Inactive` → paused notice while the shop is `PaymentOnly` and
 not VIP; anything else keeps the board and backs off. The stream ends with `screen-closed` when the
-screen is removed or the shop pauses, and the TV asks again.
+screen is removed or the shop pauses, and the TV asks again. A store's screens go with the store —
+`SoftDeleteInterceptor`'s store cascade removes them, so a shop's deletion, which reaches its stores
+only through that cascade, takes them too.
 
 **The app's board is the TV's board with no screen behind it.** Every tenant role reads it under their own
 session (`AnyTenantRolePolicy`); no screen chose its rows, so it lists every line the counter prices, and
@@ -92,10 +94,12 @@ stream goes silent starts over rather than wait for the dead connection to repor
 **Currencies show only on a lira board, and only once the owner accepts the legal notice.** Turning them
 on requires `AcceptLegalNotice` and stamps who and when (`TenantSettings.PriceScreenCurrencyConsentAt/By`),
 and is refused in an impersonated session — the record would name the owner; turning them off asks
-nothing. `PriceScreenBoard` drops every `Cash` row unless both hold — on the app's board too, since a
-shop's own computer can face its window as well as a TV can — the shop's spread on a
-foreign note is priced only against lira (see below), so a USD or EUR board's note row would be one
-conversion rate on both sides — and always drops the quote currency's own row. The kur is the shop's side
+nothing. The rule is `ShopBoardSettings`' own: `Draws` drops every `Cash` row unless both hold — on the
+app's board too, since a shop's own computer can face its window as well as a TV can — the shop's spread
+on a foreign note is priced only against lira (see below), so a USD or EUR board's note row would be one
+conversion rate on both sides — and always drops the quote currency's own row. The edit dialog's
+checklist reads the same rule without the notice (`CanDraw`), so a dollar or euro shop is offered no
+notes at all, and a lira shop is offered them with the notice explained beside them. The kur is the shop's side
 of the market plus its own margin — see
 [VALUABLES-AND-VALUATION.md](../pos/VALUABLES-AND-VALUATION.md) § Tenant Rates.
 
@@ -107,6 +111,14 @@ marks entries expired as of the call, with no documented rule for a load already
 that started before a save could still finish after it and write the stale value back under a live key.
 Versioning removes the race structurally: an old load can only ever write an old key, and a new read
 always asks for the current one. Detail: [CACHE-SYSTEM.md](../platform/CACHE-SYSTEM.md) § Versioned keys.
+
+**A tick is cheap by construction.** The board's cached halves (`ScreenRow`, `ShopBoardSettings`), its
+prices (`ScreenQuotes`) and the rate copy (`RateSnapshot`, frozen once per load) are sealed and
+`[ImmutableObject(true)]`, so `HybridCache` hands every board the one instance instead of deserializing a
+copy per read. A stream compares each answer with the board it last sent as values, row by row, rather
+than serializing it to tell. Its first board and its presence stamp are asked in scopes of their own, as
+every tick is: an SSE response keeps the request's scope for as long as the stream runs, and with it
+anything resolved there.
 
 **A stream wakes on a signal, or a 5 s fallback.** `RateFeedWatcher` polls `MAX(Id)` on `ExchangeRates`
 every second and advances `RateFeed.Version` only when it grows; every open `PriceScreenStream` waits on
@@ -176,8 +188,9 @@ same way an expired cookie does (`screen-closed` → 401/404 on its next read), 
 **A TV's browser may also hold a staff session** — a mini-PC behind the TV, a laptop that doubles as
 the counter. Everything before authorization sees that session, not the TV. So under
 `/api/PriceScreens/screen`: `SubscriptionStatusMiddleware` whitelists the path (the screen decides its own
-pause), the auth interceptor ignores a 401 and the error handler never redirects a 402 to `/payment`
-(`isPriceScreenEndpoint`), and logs and the rate limiter may name that staff user.
+pause, so no 402 ever reaches a TV), every request the TV sends carries the `SESSIONLESS` context token
+(`screenRequest()`) so the auth interceptor ignores its 401, and logs and the rate limiter may name that
+staff user.
 
 **The app's full screen is not a TV.** It draws the TV's board, but on the person's own session, and an
 account holds one session at a time: the owner logging in on their phone signs the computer behind the TV

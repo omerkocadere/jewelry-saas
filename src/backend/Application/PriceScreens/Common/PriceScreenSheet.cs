@@ -1,4 +1,6 @@
+using System.ComponentModel;
 using KuyumSmart.Domain.PriceScreens;
+using KuyumSmart.Domain.Subscriptions;
 
 namespace KuyumSmart.Application.PriceScreens.Common;
 
@@ -16,8 +18,17 @@ namespace KuyumSmart.Application.PriceScreens.Common;
 /// <para><b>This shop's screen, or nothing.</b> The tenant filter narrows the screen to the requesting
 /// shop, so a screen id read out of another shop's cookie finds no row. A missing screen is cached as
 /// missing too, until the same tags clear it.</para>
+///
+/// <para><b>And what every board asks before it draws</b> — whether the shop may show one at all, and
+/// its logo's link — so a TV and the app's own board cannot answer those two differently.</para>
 /// </remarks>
-internal sealed class PriceScreenSheet(IApplicationDbContext context, ICacheService cache, ICurrentUser currentUser)
+internal sealed class PriceScreenSheet(
+    IApplicationDbContext context,
+    ICacheService cache,
+    ICurrentUser currentUser,
+    ISubscriptionStatusService subscriptions,
+    ICloudFrontSigningService urlSigner
+)
 {
     internal static readonly TimeSpan Lifetime = TimeSpan.FromMinutes(10);
 
@@ -37,7 +48,6 @@ internal sealed class PriceScreenSheet(IApplicationDbContext context, ICacheServ
             return null;
 
         return new PriceScreenConfig(
-            screen.Id,
             screen.StoreName,
             screen.Theme,
             screen.Announcement,
@@ -66,6 +76,21 @@ internal sealed class PriceScreenSheet(IApplicationDbContext context, ICacheServ
         );
     }
 
+    /// <summary>
+    /// Whether the shop's boards are dark. A board's requests never pass SubscriptionStatusMiddleware as
+    /// the shop — a TV has no staff session, and a stream outlives the moment it connected — so the pause
+    /// is decided here, on every tick. Read-only is a suspended shop that can still look: its boards still
+    /// show. Payment-only is a shop down to its payment page.
+    /// </summary>
+    public async Task<bool> IsPausedAsync(CancellationToken cancellationToken) =>
+        await subscriptions.GetStatusAsync(TenantId(), cancellationToken) is { AccessLevel: AccessLevel.PaymentOnly, IsVip: false };
+
+    /// <summary>
+    /// The shop's logo, signed at draw time rather than cached with the settings: a signature expires
+    /// daily, the settings do not.
+    /// </summary>
+    public string? LogoUrl(ShopBoardSettings shop) => shop.LogoKey is { } key ? urlSigner.GetSignedUrl(key) : null;
+
     private int TenantId() =>
         currentUser.TenantId ?? throw new InvalidOperationException("A price board is only ever read inside its own shop.");
 
@@ -73,7 +98,7 @@ internal sealed class PriceScreenSheet(IApplicationDbContext context, ICacheServ
         await context
             .PriceScreens.AsNoTracking()
             .Where(s => s.Id == screenId)
-            .Select(s => new ScreenRow(s.Id, s.Store!.Name, s.Theme, s.Announcement, s.VisibleAssets))
+            .Select(s => new ScreenRow(s.Store!.Name, s.Theme, s.Announcement, s.VisibleAssets))
             .SingleOrDefaultAsync(cancellationToken);
 
     private async Task<ShopBoardSettings> LoadShopAsync(int tenantId, CancellationToken cancellationToken)
@@ -98,9 +123,9 @@ internal sealed class PriceScreenSheet(IApplicationDbContext context, ICacheServ
         );
     }
 
-    /// <summary>A screen's own half, flattened so it caches as plain data.</summary>
+    /// <summary>A screen's own half, flattened so it caches as plain data — and immutable, so every tick reads the one copy.</summary>
+    [ImmutableObject(true)]
     internal sealed record ScreenRow(
-        int Id,
         string StoreName,
         PriceScreenTheme Theme,
         string? Announcement,

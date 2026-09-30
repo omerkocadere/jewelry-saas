@@ -25,3 +25,39 @@ export function parseSseData<T>(event: MessageEvent<string>): T | null {
     return null;
   }
 }
+
+/** The first reconnect waits this long. */
+const FIRST_RETRY_MS = 5_000;
+/** Repeated failures double the wait (10 s, 20 s) but never past this — a reconnect-spam guard. */
+const MAX_RETRY_MS = 30_000;
+
+/** A stream's reconnect schedule — see {@link sseBackoff}. */
+export interface SseBackoff {
+  /** How long to wait before the next attempt; each call doubles the wait after it, up to the cap. */
+  next(): number;
+  /** Back to the first wait. */
+  reset(): void;
+}
+
+/**
+ * How an SSE stream waits before reconnecting: five seconds, doubling on every failure up to thirty,
+ * and back to five once a stream opens.
+ *
+ * <p>Every caller closes the `EventSource` on `error` and reconnects on this schedule rather than the
+ * browser's, which retries every few seconds forever. Reset on `open`, not on the first message: an
+ * open stream is the line being back, and a quiet one may say nothing for a while.</p>
+ */
+export function sseBackoff(): SseBackoff {
+  let wait = FIRST_RETRY_MS;
+
+  return {
+    next() {
+      const current = wait;
+      wait = Math.min(wait * 2, MAX_RETRY_MS);
+      return current;
+    },
+    reset() {
+      wait = FIRST_RETRY_MS;
+    },
+  };
+}

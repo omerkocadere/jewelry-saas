@@ -1,10 +1,10 @@
 import type { PriceScreenAssetDto, PriceScreenRowDto } from '@core/api/models';
 import { describe, expect, it } from 'vitest';
 import {
+  boardFigures,
   groupRows,
   isFeedSilent,
   isStale,
-  karatNumber,
   priceMoves,
   rowLabel,
   sinceFormat,
@@ -163,13 +163,6 @@ describe('priceMoves', () => {
   });
 });
 
-describe('karatNumber', () => {
-  it('reads the number off a gold hallmark and leaves a silver mark whole', () => {
-    expect(karatNumber('22K')).toBe('22');
-    expect(karatNumber('999')).toBe('999');
-  });
-});
-
 describe('rowLabel', () => {
   /** A 24-karat bar is what every board calls "Gram Altın"; other bars and scrap go by their karat. */
   it('names a coin by its code, a note by its currency, and gold and silver as a board does', () => {
@@ -177,12 +170,27 @@ describe('rowLabel', () => {
     expect(rowLabel(row('CASH:USD', { currency: 'USD' }), t)).toBe('settlementUnit.USD');
     expect(rowLabel(row('BAR:24', { purity: '24K' }), t)).toBe('priceScreen.row.gramGold');
     expect(rowLabel(row('BAR:22', { purity: '22K' }), t)).toBe(
-      'priceScreen.row.goldBar{"karat":"22"}',
+      'priceScreen.row.goldBar{"karat":22}',
     );
     expect(rowLabel(row('SCRAP:22', { purity: '22K' }), t)).toBe(
-      'priceScreen.row.scrapGold{"karat":"22"}',
+      'priceScreen.row.scrapGold{"karat":22}',
     );
     expect(rowLabel(row('SBAR:999', { purity: '999' }), t)).toBe('priceScreen.row.silver');
     expect(rowLabel(row('PURE:GOLD'), t)).toBe('priceScreen.row.pureGold');
+  });
+});
+
+describe('boardFigures', () => {
+  const figure = boardFigures('en-US');
+
+  /** A kur is quoted finer than a gram: a note keeps the places the counter rounds a unit price to. */
+  it('writes gold at two places and a note at up to four', () => {
+    expect(figure(row('BAR:24'), 6950.456)).toBe('6,950.46');
+    expect(figure(row('CASH:USD'), 41.25376)).toBe('41.2538');
+    expect(figure(row('CASH:USD'), 41.2)).toBe('41.20');
+  });
+
+  it('leaves an unquoted side empty, never a zero', () => {
+    expect(figure(row('BAR:24'), null)).toBeNull();
   });
 });

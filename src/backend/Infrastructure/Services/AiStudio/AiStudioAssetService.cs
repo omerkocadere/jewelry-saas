@@ -52,7 +52,6 @@ public sealed partial class AiStudioAssetService(
     private static readonly TimeSpan ExternalDownloadTtl = TimeSpan.FromMinutes(15);
 
     private const string SourceFileName = "source.webp";
-    private const string WebpContentType = "image/webp";
 
     /// <summary>Direction cover art longest-side cap: rendered as a prominent, hover-zoomed cover photo (SuperAdmin
     /// catalog grid + tenant-facing direction picker), not a tiny UI icon — 1280px stays crisp on retina
@@ -208,7 +207,7 @@ public sealed partial class AiStudioAssetService(
         {
             // PutAsync rewinds the body internally — the variation path feeds an external provider stream
             // whose position is not guaranteed (source/resize streams are already at 0, so it's a no-op there).
-            await storage.PutAsync(key, body, WebpContentType, cancellationToken);
+            await storage.PutAsync(key, body, WebpEncoding.ContentType, cancellationToken);
             return Result.Success();
         }
         catch (Exception ex) when (ResultBoundary.IsFault(ex, cancellationToken))

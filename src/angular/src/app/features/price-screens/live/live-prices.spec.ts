@@ -135,9 +135,9 @@ describe('LivePrices', () => {
     streams[0].fire('board', JSON.stringify(board(6980)));
     fixture.detectChanges();
 
-    const arrow = el.querySelector('.live-move');
+    const arrow = el.querySelector('app-board-figure .move');
     expect(arrow?.textContent).toBe('▲');
-    expect(arrow?.parentElement?.classList.contains('live-figure')).toBe(true);
+    expect(arrow?.parentElement?.localName).toBe('app-board-figure');
     expect(arrow?.parentElement?.textContent).toMatch(figure('6[.,]?980'));
   });
 

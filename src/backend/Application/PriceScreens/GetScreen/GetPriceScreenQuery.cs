@@ -1,6 +1,5 @@
 using KuyumSmart.Application.PriceScreens.Common;
 using KuyumSmart.Domain.PriceScreens;
-using KuyumSmart.Domain.Subscriptions;
 
 namespace KuyumSmart.Application.PriceScreens.GetScreen;
 
@@ -12,22 +11,12 @@ namespace KuyumSmart.Application.PriceScreens.GetScreen;
 /// </remarks>
 public sealed record GetPriceScreenQuery(int ScreenId) : IQuery<PriceScreenDto>, ITenantScoped;
 
-internal sealed class GetPriceScreenQueryHandler(
-    PriceScreenSheet sheet,
-    PriceScreenQuotes quotes,
-    ICloudFrontSigningService urlSigner,
-    ISubscriptionStatusService subscriptions,
-    ICurrentUser currentUser,
-    TimeProvider timeProvider
-) : IQueryHandler<GetPriceScreenQuery, PriceScreenDto>
+internal sealed class GetPriceScreenQueryHandler(PriceScreenSheet sheet, PriceScreenQuotes quotes, TimeProvider timeProvider)
+    : IQueryHandler<GetPriceScreenQuery, PriceScreenDto>
 {
     public async Task<Result<PriceScreenDto>> Handle(GetPriceScreenQuery request, CancellationToken cancellationToken)
     {
-        // The screen's requests never pass SubscriptionStatusMiddleware as the shop — that middleware reads
-        // the staff session, and a TV has none — so the pause is decided here. Read-only is a suspended
-        // shop that can still look: its screen still shows. Payment-only is a shop down to its payment page.
-        var status = await subscriptions.GetStatusAsync(currentUser.TenantId!.Value, cancellationToken);
-        if (status is { AccessLevel: AccessLevel.PaymentOnly, IsVip: false })
+        if (await sheet.IsPausedAsync(cancellationToken))
             return Result.Failure<PriceScreenDto>(PriceScreenErrors.SubscriptionInactive);
 
         if (await sheet.ForAsync(request.ScreenId, cancellationToken) is not { } config)
@@ -35,9 +24,6 @@ internal sealed class GetPriceScreenQueryHandler(
 
         var prices = await quotes.ForAsync(config.Shop.QuoteCurrency, cancellationToken);
 
-        // Signed at draw time, not cached with the settings: a signature expires daily, the settings do not.
-        var logoUrl = config.Shop.LogoKey is { } key ? urlSigner.GetSignedUrl(key) : null;
-
-        return PriceScreenBoard.Compose(config, prices, logoUrl, timeProvider.GetUtcNow());
+        return PriceScreenBoard.Compose(config, prices, sheet.LogoUrl(config.Shop), timeProvider.GetUtcNow());
     }
 }

@@ -167,7 +167,6 @@ public sealed class InventoryStocks : IEndpointGroup
         IQrScanEventBus eventBus,
         IOptions<Microsoft.AspNetCore.Http.Json.JsonOptions> jsonOptions,
         ILogger<InventoryStocks> logger,
-        IHostApplicationLifetime lifetime,
         CancellationToken ct
     )
     {
@@ -196,7 +195,6 @@ public sealed class InventoryStocks : IEndpointGroup
                 () => eventBus.Unsubscribe(id, reader),
                 logger,
                 "qr-scan",
-                lifetime.ApplicationStopping,
                 ct
             )
         );

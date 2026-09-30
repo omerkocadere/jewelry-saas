@@ -288,11 +288,11 @@ Four guards prevent false-positive logouts:
 | `isInitializing()`     | 401 during `provideAppInitializer` — expected when there's no cookie           |
 | `isLoggingOut()`       | Concurrent 401s from N in-flight requests triggering N logout calls            |
 | `isCredentialEndpoint()` | `/api/Users/identity/*`, `/login`, `/register` return 401 for bad credentials — not a session expiry |
-| `isPriceScreenEndpoint()` | `/api/PriceScreens/screen*` returns 401 to a TV that is not paired — its own answer, not a staff session ending |
+| `SESSIONLESS` context token | A paired TV's requests (`/api/PriceScreens/screen*`, set by `screenRequest()`) return 401 to a TV that is not paired — its own answer, not a staff session ending |
 
 ```typescript
 // Simplified logic:
-if (error.status === 401 && !initializing && !loggingOut && !identityEndpoint && !priceScreenEndpoint) {
+if (error.status === 401 && !initializing && !loggingOut && !identityEndpoint && !sessionless) {
   authService.logout();
   return EMPTY;
 }

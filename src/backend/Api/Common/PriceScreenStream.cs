@@ -43,8 +43,6 @@ internal static partial class PriceScreenStream
     /// </summary>
     internal static readonly TimeSpan Fallback = TimeSpan.FromSeconds(5);
 
-    internal static readonly TimeSpan KeepAlive = TimeSpan.FromSeconds(30);
-
     /// <summary>What one stream carries: the question it asks every tick, and the TV it keeps present, if it is one.</summary>
     /// <param name="Name">How the stream names itself in the logs.</param>
     /// <param name="Query">Asked again on every tick, in a fresh scope.</param>
@@ -60,6 +58,43 @@ internal static partial class PriceScreenStream
         public static Source Shop(int userId) => new($"live-prices user {userId}", new GetLivePricesQuery(), ScreenId: null);
     }
 
+    /// <summary>
+    /// The stream's first board, asked before it opens so a refusal is still a real HTTP status — and asked
+    /// in a scope of its own, as every tick is.
+    /// </summary>
+    /// <remarks>
+    /// Not through the request's own services: an SSE response holds the request's scope for as long as the
+    /// stream runs — hours, on a TV — and with it everything the question resolved there: its DbContext, the
+    /// rate snapshot and rate sheet it memoised.
+    /// </remarks>
+    public static async Task<Result<PriceScreenDto>> AskFirstAsync(
+        IServiceScopeFactory scopes,
+        Source source,
+        CancellationToken ct
+    )
+    {
+        await using var scope = scopes.CreateAsyncScope();
+        return await scope.ServiceProvider.GetRequiredService<ISender>().Send(source.Query, ct);
+    }
+
+    /// <summary>
+    /// Stamps a TV present in a scope of its own (<see cref="PriceScreenTouch"/>), so a locked screen row
+    /// holds no lock a price query took out, and the stream's request keeps nothing the stamp resolved.
+    /// </summary>
+    public static async Task<bool> TouchAsync(
+        IServiceScopeFactory scopes,
+        int screenId,
+        bool alreadyFailing,
+        ILogger logger,
+        CancellationToken ct
+    )
+    {
+        await using var scope = scopes.CreateAsyncScope();
+        var sender = scope.ServiceProvider.GetRequiredService<ISender>();
+
+        return await PriceScreenTouch.BestEffortAsync(sender, screenId, alreadyFailing, logger, ct);
+    }
+
     public static async IAsyncEnumerable<SseItem<string>> Run(
         PriceScreenDto first,
         Source source,
@@ -68,15 +103,10 @@ internal static partial class PriceScreenStream
         TimeProvider time,
         JsonSerializerOptions json,
         ILogger logger,
-        CancellationToken stopping,
         [EnumeratorCancellation] CancellationToken ct
     )
     {
-        // The client leaving ends the stream; so does the server going down, or a deploy would wait on
-        // every open board until IIS's shutdown limit.
-        using var linked = CancellationTokenSource.CreateLinkedTokenSource(ct, stopping);
-        ct = linked.Token;
-
+        // The client leaving ends the stream; so does the server going down (StreamShutdownMiddleware).
         var started = Stopwatch.GetTimestamp();
         LogOpened(logger, source.Name);
 
@@ -84,7 +114,7 @@ internal static partial class PriceScreenStream
         {
             yield return Board(first, json);
 
-            var sentFingerprint = Fingerprint(first, json);
+            var sent = first;
             var lastSentAt = time.GetUtcNow();
             var lastTouchAt = lastSentAt;
             var failing = false;
@@ -121,15 +151,14 @@ internal static partial class PriceScreenStream
                 }
 
                 var answered = tick.Value;
-                var fingerprint = Fingerprint(answered, json);
 
-                if (fingerprint != sentFingerprint)
+                if (!SameBoard(answered, sent))
                 {
                     yield return Board(answered, json);
-                    sentFingerprint = fingerprint;
+                    sent = answered;
                     lastSentAt = time.GetUtcNow();
                 }
-                else if (time.GetUtcNow() - lastSentAt >= KeepAlive)
+                else if (time.GetUtcNow() - lastSentAt >= ServerSentEventStream.KeepAliveInterval)
                 {
                     // The server's clock rides the ping, so a board whose own clock drifts keeps a true time.
                     yield return new SseItem<string>(
@@ -141,18 +170,14 @@ internal static partial class PriceScreenStream
 
                 // Presence is a TV's alone, best-effort, and never costs a board: the tick above has already
                 // been answered — sent as a board, a ping, or neither if quiet and not yet due for one — before
-                // this is even considered. Touched in its own scope, so a locked screen row holds no lock
-                // the price query took out. lastTouchAt advances whether the write succeeds or fails, so a
+                // this is even considered. lastTouchAt advances whether the write succeeds or fails, so a
                 // failing stamp is retried a minute later, not on every following tick.
                 if (source.ScreenId is not { } screenId || time.GetUtcNow() - lastTouchAt < PriceScreenPresence.TouchEvery)
                     continue;
 
                 try
                 {
-                    await using var touchScope = scopes.CreateAsyncScope();
-                    var touchSender = touchScope.ServiceProvider.GetRequiredService<ISender>();
-
-                    touchFailing = !await PriceScreenTouch.BestEffortAsync(touchSender, screenId, touchFailing, logger, ct);
+                    touchFailing = !await TouchAsync(scopes, screenId, touchFailing, logger, ct);
                 }
                 catch (OperationCanceledException) when (ct.IsCancellationRequested)
                 {
@@ -220,9 +245,12 @@ internal static partial class PriceScreenStream
     private static SseItem<string> Board(PriceScreenDto board, JsonSerializerOptions json) =>
         new(JsonSerializer.Serialize(board, json), eventType: SseEventTypes.Board);
 
-    /// <summary>The board without its clock — a tick whose only change is the time is no change.</summary>
-    private static string Fingerprint(PriceScreenDto board, JsonSerializerOptions json) =>
-        JsonSerializer.Serialize(board with { ServerTime = default }, json);
+    /// <summary>
+    /// The same board but for its clock — a tick whose only change is the time is no change. Compared as
+    /// values, field by field and row by row, rather than serialized on every tick of every board.
+    /// </summary>
+    private static bool SameBoard(PriceScreenDto a, PriceScreenDto b) =>
+        a with { ServerTime = default, Rows = b.Rows } == b with { ServerTime = default } && a.Rows.SequenceEqual(b.Rows);
 
     [LoggerMessage(LogLevel.Debug, "SSE connection opened: {Board}")]
     private static partial void LogOpened(ILogger logger, string board);

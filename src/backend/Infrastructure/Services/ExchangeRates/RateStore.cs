@@ -1,4 +1,7 @@
+using System.Collections.Frozen;
+using System.ComponentModel;
 using System.Globalization;
+using System.Text.Json.Serialization;
 using KuyumSmart.Domain.ExchangeRates;
 using Microsoft.Data.SqlClient;
 
@@ -15,7 +18,23 @@ public sealed record StoredRate(ExchangeRate Latest, decimal? Baseline);
 
 /// <summary>One load of the rate table, and the stamp that tells it from every other load.</summary>
 /// <param name="Stamp">Rises with every load in this process — what a price board keys itself on.</param>
-public sealed record RateSnapshot(long Stamp, Dictionary<string, StoredRate> Rates);
+/// <remarks>
+/// Immutable — nothing touches a row once <see cref="RateStore.LoadAsync"/> has rescaled it — so the cache
+/// hands every request the one copy rather than deserializing a fresh one per read: every price, every
+/// product list and every tick of every open board reads this.
+/// </remarks>
+[ImmutableObject(true)]
+public sealed record RateSnapshot(long Stamp, Dictionary<string, StoredRate> Rates)
+{
+    /// <summary>
+    /// The rates frozen for the many lookups that follow, once per load rather than once per request. A
+    /// <see cref="FrozenDictionary{TKey, TValue}"/> cannot come back out of System.Text.Json — it has no
+    /// public add — so the cache holds the <see cref="Dictionary{TKey, TValue}"/> and this is built on
+    /// first use. Two requests racing here only build equal copies.
+    /// </summary>
+    [JsonIgnore]
+    public FrozenDictionary<string, StoredRate> Frozen => field ??= Rates.ToFrozenDictionary();
+}
 
 /// <summary>
 /// The only code that reads the <c>ExchangeRates</c> table.

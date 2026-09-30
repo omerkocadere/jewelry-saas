@@ -307,9 +307,7 @@ public sealed class ExchangeRateService(
 
         _stamp = loaded.Stamp;
 
-        // A FrozenDictionary cannot come back out of System.Text.Json — it has no public add — so the
-        // cache holds a Dictionary and it is frozen here, once, for the many lookups that follow.
-        return _snapshot = loaded.Rates.ToFrozenDictionary();
+        return _snapshot = loaded.Frozen;
     }
 
     /// <inheritdoc />

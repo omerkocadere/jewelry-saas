@@ -30,23 +30,4 @@ describe('ApiErrorHandler', () => {
 
     expect(navigate).toHaveBeenCalledWith(['/payment']);
   });
-
-  /**
-   * A TV is not a person who can pay. Sent to /payment it would leave its board for good — no nightly
-   * reload, no retry — and stay there after the shop has paid.
-   */
-  it('never sends a TV away from its screen', () => {
-    handler.handle(
-      paymentRequired('https://api.kuyumsmart.com/api/PriceScreens/screen'),
-      {},
-      'all',
-    );
-    handler.handle(
-      paymentRequired('https://api.kuyumsmart.com/api/PriceScreens/screen/pairing'),
-      {},
-      'all',
-    );
-
-    expect(navigate).not.toHaveBeenCalled();
-  });
 });

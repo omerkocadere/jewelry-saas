@@ -4,9 +4,9 @@ import { Component, computed, DestroyRef, inject, input, output, signal } from '
 import type { PairingTicket } from '@core/api/models';
 import { PriceScreensService } from '@core/api/price-screens/price-screens.service';
 import { injectT, LanguageManager, type SupportedLang } from '@core/i18n';
-import { suppressErrors } from '@core/interceptors';
 import { LanguageSelect } from '@shared/ui';
 import { lastValueFrom } from 'rxjs';
+import { screenRequest } from './screen-request';
 
 /** How often the TV asks whether a phone has claimed its code. */
 const POLL_MS = 4_000;
@@ -109,7 +109,7 @@ export class TvPairing {
 
   private async open(): Promise<void> {
     try {
-      const ticket = await lastValueFrom(this.api.openPriceScreenPairing(suppressErrors('all')));
+      const ticket = await lastValueFrom(this.api.openPriceScreenPairing(screenRequest()));
       this.ticket.set(ticket);
       this.shownAt.set(Date.now());
     } catch {
@@ -130,7 +130,7 @@ export class TvPairing {
       const status = await lastValueFrom(
         this.api.completePriceScreenPairing(
           { code: ticket.code, secret: ticket.secret },
-          suppressErrors('all'),
+          screenRequest(),
         ),
       );
       if (status.paired) this.paired.emit();

@@ -21,8 +21,11 @@ namespace KuyumSmart.Api.Common;
 /// </summary>
 internal static partial class ServerSentEventStream
 {
-    /// <summary>Keepalive heartbeat interval — emitted when no real event is pending to defeat proxy idle timeouts.</summary>
-    private static readonly TimeSpan KeepAliveInterval = TimeSpan.FromSeconds(30);
+    /// <summary>
+    /// Keepalive heartbeat interval — emitted when no real event is pending to defeat proxy idle timeouts. Every
+    /// SSE stream's, the price boards' too.
+    /// </summary>
+    internal static readonly TimeSpan KeepAliveInterval = TimeSpan.FromSeconds(30);
 
     /// <summary>
     /// Streams <paramref name="initialEvent"/> followed by every event drained from
@@ -35,8 +38,10 @@ internal static partial class ServerSentEventStream
     /// <param name="onDisconnect">Cleanup run in <c>finally</c> (typically <c>() =&gt; bus.Unsubscribe(key, reader)</c>).</param>
     /// <param name="logger">Logger for the open/close lifetime trace; identity (UserId/TenantId) is added by the ambient Serilog log context.</param>
     /// <param name="streamName">Short label identifying which SSE endpoint this is (e.g. <c>notifications</c>, <c>qr-scan</c>), so the two streams are distinguishable in logs.</param>
-    /// <param name="stopping"><see cref="IHostApplicationLifetime.ApplicationStopping"/> — the server going down ends the stream too.</param>
-    /// <param name="ct">Request-aborted token; cancellation ends the stream and runs <paramref name="onDisconnect"/>.</param>
+    /// <param name="ct">
+    /// Request-aborted token — linked to the server stopping by <c>StreamShutdownMiddleware</c>; cancellation ends
+    /// the stream and runs <paramref name="onDisconnect"/>.
+    /// </param>
     public static async IAsyncEnumerable<SseItem<string>> Stream<T>(
         SseItem<string> initialEvent,
         ChannelReader<T> reader,
@@ -44,16 +49,9 @@ internal static partial class ServerSentEventStream
         Action onDisconnect,
         ILogger logger,
         string streamName,
-        CancellationToken stopping,
         [EnumeratorCancellation] CancellationToken ct
     )
     {
-        // The request's own token ends the stream when the client leaves; ApplicationStopping ends it
-        // when the server does. Without the second, every open stream held a deploy or an app-pool
-        // recycle until IIS's shutdown limit (up to 90 s) ran out.
-        using var linked = CancellationTokenSource.CreateLinkedTokenSource(ct, stopping);
-        ct = linked.Token;
-
         // Monotonic stopwatch (not wall-clock / TimeProvider) so the logged lifetime is accurate and
         // immune to clock adjustments. A plain Stopwatch timestamp keeps this infra-level pump free of
         // DI for what is purely a diagnostic concern.

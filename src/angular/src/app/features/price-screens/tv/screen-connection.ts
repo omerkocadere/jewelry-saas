@@ -2,8 +2,8 @@ import { HttpStatusCode } from '@angular/common/http';
 import { computed, inject, Injectable } from '@angular/core';
 import type { PriceScreenDto } from '@core/api/models';
 import { PriceScreensService } from '@core/api/price-screens/price-screens.service';
-import { suppressErrors } from '@core/interceptors';
 import { type AfterRefusal, BoardLine } from '../board-line';
+import { screenRequest } from './screen-request';
 
 /** What a TV shows: nothing yet, its pairing code, a paused notice, or its board. */
 export type ScreenState =
@@ -28,8 +28,7 @@ export class ScreenConnection {
   private readonly api = inject(PriceScreensService);
 
   private readonly line = new BoardLine({
-    // 'all': the TV shows its own states; no dialog or toast belongs on a shop window.
-    read: () => this.api.getPriceScreen(suppressErrors('all')),
+    read: () => this.api.getPriceScreen(screenRequest()),
     streamPath: '/api/PriceScreens/screen/stream',
     afterRefusal: (status): AfterRefusal => {
       if (status === HttpStatusCode.Unauthorized || status === HttpStatusCode.NotFound)

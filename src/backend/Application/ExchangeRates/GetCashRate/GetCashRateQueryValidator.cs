@@ -8,7 +8,7 @@ public sealed class GetCashRateQueryValidator : AbstractValidator<GetCashRateQue
     {
         // A note the shop trades against lira — the pairs a spread is set on.
         RuleFor(x => x.Currency)
-            .Must(unit => unit is SettlementUnit.USD or SettlementUnit.EUR)
+            .Must(unit => ValuationRates.SpreadCurrencies.Contains(unit))
             .WithMessage(localizer["ExchangeRate.CashRate.NoteOnly"]);
     }
 }

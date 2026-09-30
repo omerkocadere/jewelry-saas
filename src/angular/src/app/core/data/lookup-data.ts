@@ -142,6 +142,10 @@ export class LookupData {
   readonly allowPublicProducts = computed<boolean>(
     () => this.tenantSettings()?.allowPublicProducts ?? true,
   );
+  /** Whether the shop's price screens show kurlar — off until the owner accepts the legal notice. */
+  readonly showCurrenciesOnPriceScreens = computed<boolean>(
+    () => this.tenantSettings()?.showCurrenciesOnPriceScreens ?? false,
+  );
 
   /**
    * Force refresh all lookup data.

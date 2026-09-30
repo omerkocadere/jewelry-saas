@@ -7,8 +7,9 @@ import {
   HttpStatusCode,
 } from '@angular/common/http';
 import { inject } from '@angular/core';
-import { isCredentialEndpoint, isPriceScreenEndpoint } from '@core/constants';
+import { isCredentialEndpoint } from '@core/constants';
 import { injectT } from '@core/i18n';
+import { SESSIONLESS } from '@core/interceptors';
 import { ToastHelper } from '@core/ui';
 import { environment } from '@environments/environment';
 import { safeParseUrl } from '@core/utils/url.utils';
@@ -50,7 +51,7 @@ export const authInterceptor: HttpInterceptorFn = (
         !auth.isInitializing() &&
         !auth.isLoggingOut() &&
         !isCredentialEndpoint(req.url) &&
-        !isPriceScreenEndpoint(req.url)
+        !req.context.get(SESSIONLESS)
       ) {
         // If the backend set X-Session-Takeover, show a contextual message before logout.
         // This header is set by SessionVersionStampValidator when a newer login was detected

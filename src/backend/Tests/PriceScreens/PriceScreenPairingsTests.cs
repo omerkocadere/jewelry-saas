@@ -38,7 +38,7 @@ public class PriceScreenPairingsTests
     {
         var ticket = _pairings.Open()!;
 
-        Assert.Equal(new PairingPoll(PairingStatus.Pending, null), _pairings.Poll(ticket.Code, ticket.Secret));
+        Assert.Equal(new PairingPoll(Screen: null), _pairings.Poll(ticket.Code, ticket.Secret));
     }
 
     /// <summary>Reading the digits off the TV is not enough to walk away with its cookie.</summary>
@@ -48,8 +48,8 @@ public class PriceScreenPairingsTests
         var ticket = _pairings.Open()!;
         _pairings.Claim(ticket.Code, Screen);
 
-        Assert.Equal(PairingStatus.Unknown, _pairings.Poll(ticket.Code, "not-the-secret").Status);
-        Assert.Equal(PairingStatus.Paired, _pairings.Poll(ticket.Code, ticket.Secret).Status);
+        Assert.Null(_pairings.Poll(ticket.Code, "not-the-secret"));
+        Assert.True(_pairings.Poll(ticket.Code, ticket.Secret)?.Paired);
     }
 
     /// <summary>
@@ -62,12 +62,12 @@ public class PriceScreenPairingsTests
         var ticket = _pairings.Open()!;
         Assert.True(_pairings.Claim(ticket.Code, Screen));
 
-        Assert.Equal(PairingStatus.Paired, _pairings.Poll(ticket.Code, ticket.Secret).Status);
+        Assert.True(_pairings.Poll(ticket.Code, ticket.Secret)?.Paired);
         _clock.Advance(TimeSpan.FromSeconds(50));
-        Assert.Equal(PairingStatus.Paired, _pairings.Poll(ticket.Code, ticket.Secret).Status);
+        Assert.True(_pairings.Poll(ticket.Code, ticket.Secret)?.Paired);
 
         _clock.Advance(TimeSpan.FromSeconds(11));
-        Assert.Equal(PairingStatus.Unknown, _pairings.Poll(ticket.Code, ticket.Secret).Status);
+        Assert.Null(_pairings.Poll(ticket.Code, ticket.Secret));
     }
 
     /// <summary>A collected code lingers for a minute; it stays unclaimable even 30 seconds after collection.</summary>
@@ -92,7 +92,7 @@ public class PriceScreenPairingsTests
 
         Assert.False(_pairings.IsPending(ticket.Code));
         Assert.False(_pairings.Claim(ticket.Code, Screen));
-        Assert.Equal(PairingStatus.Unknown, _pairings.Poll(ticket.Code, ticket.Secret).Status);
+        Assert.Null(_pairings.Poll(ticket.Code, ticket.Secret));
     }
 
     [Fact]
@@ -103,7 +103,7 @@ public class PriceScreenPairingsTests
         Assert.True(_pairings.Claim(ticket.Code, Screen));
         Assert.False(_pairings.IsPending(ticket.Code));
         Assert.False(_pairings.Claim(ticket.Code, Screen with { ScreenId = 12 }));
-        Assert.Equal(Screen, _pairings.Poll(ticket.Code, ticket.Secret).Screen);
+        Assert.Equal(Screen, _pairings.Poll(ticket.Code, ticket.Secret)?.Screen);
     }
 
     [Fact]
@@ -147,7 +147,7 @@ public class PriceScreenPairingsTests
 
         _clock.Advance(TimeSpan.FromSeconds(4));
 
-        Assert.Equal(new PairingPoll(PairingStatus.Paired, Screen), _pairings.Poll(ticket.Code, ticket.Secret));
+        Assert.Equal(new PairingPoll(Screen), _pairings.Poll(ticket.Code, ticket.Secret));
     }
 
     /// <summary>Opens a code and has the TV ask about it every four seconds until <paramref name="elapsed"/>.</summary>

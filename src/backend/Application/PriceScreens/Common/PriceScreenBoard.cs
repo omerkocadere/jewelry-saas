@@ -35,11 +35,7 @@ internal static class PriceScreenBoard
         // The theme is a TV's; the app draws its board in the person's own light or dark.
         Draw(shop, storeName: null, PriceScreenTheme.Dark, announcement: null, quotes, logoUrl, now);
 
-    /// <summary>
-    /// Foreign notes only on a lira board, and only once the shop has accepted the currency notice — on a
-    /// TV and on the app's board alike, since a shop's own computer can face its window as well as any TV —
-    /// and never the shop's own currency against itself.
-    /// </summary>
+    /// <summary>The lines the shop's boards draw (<see cref="ShopBoardSettings.Draws"/>), with the board around them.</summary>
     private static PriceScreenDto Draw(
         ShopBoardSettings shop,
         string? storeName,
@@ -50,23 +46,7 @@ internal static class PriceScreenBoard
         DateTimeOffset now
     )
     {
-        var rows = quotes
-            // Notes only on a lira board: the shop's spread on a note is against lira, and a dollar board's
-            // euro row would be one conversion rate on both sides.
-            .Rows.Where(row =>
-                row.Kind != PriceScreenLineKind.Cash || (shop.ShowCurrencies && shop.QuoteCurrency == DisplayCurrency.TRY)
-            )
-            .Where(row => row.Kind != PriceScreenLineKind.Cash || row.Currency?.ToDisplayCurrency() != shop.QuoteCurrency)
-            .Select(row => new PriceScreenRowDto(
-                row.AssetKey,
-                row.Kind,
-                row.Purity,
-                row.Currency,
-                row.CoinCode,
-                row.Buy,
-                row.Sell
-            ))
-            .ToList();
+        var rows = quotes.Rows.Where(shop.Draws).ToList();
 
         return new PriceScreenDto(
             shop.TenantName,

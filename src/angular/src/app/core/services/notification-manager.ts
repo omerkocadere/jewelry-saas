@@ -2,13 +2,8 @@ import { computed, effect, inject, Service, signal } from '@angular/core';
 import type { NotificationDto, NotificationSseEvent } from '@core/api/models';
 import { NotificationsService } from '@core/api/notifications/notifications.service';
 import { SessionStore } from '@core/state';
-import { openSseStream, parseSseData } from '@core/utils/sse.utils';
+import { openSseStream, parseSseData, sseBackoff } from '@core/utils/sse.utils';
 import { Subject } from 'rxjs';
-
-/** Wait this long before the first reconnect attempt if the SSE connection drops. */
-const INITIAL_RECONNECT_DELAY_MS = 5_000;
-/** Repeated failures double the delay (10s, 20s) but never wait longer than this — reconnect-spam guard. */
-const MAX_RECONNECT_DELAY_MS = 30_000;
 
 @Service()
 export class NotificationManager {
@@ -32,7 +27,7 @@ export class NotificationManager {
 
   private eventSource: EventSource | null = null;
   private reconnectTimer: ReturnType<typeof setTimeout> | null = null;
-  private reconnectDelay = INITIAL_RECONNECT_DELAY_MS;
+  private readonly backoff = sseBackoff();
 
   constructor() {
     // The stream mirrors the session: connect on login, and tear down both on logout (cleanup runs
@@ -58,9 +53,7 @@ export class NotificationManager {
 
     // 'open' fires exactly once per successful (re)connect — the real signal that the backoff
     // should reset, rather than waiting for the first message to arrive.
-    this.eventSource.addEventListener('open', () => {
-      this.reconnectDelay = INITIAL_RECONNECT_DELAY_MS;
-    });
+    this.eventSource.addEventListener('open', () => this.backoff.reset());
 
     this.eventSource.addEventListener('initial-state', (event) => {
       const items = parseSseData<NotificationDto[]>(event);
@@ -101,12 +94,11 @@ export class NotificationManager {
   private scheduleReconnect(): void {
     if (this.reconnectTimer) clearTimeout(this.reconnectTimer);
 
+    // Each wait doubles the next; the stream's 'open' puts it back at the first.
     this.reconnectTimer = setTimeout(() => {
       this.reconnectTimer = null;
-      // Grow the backoff before retrying; the next frame that actually arrives resets it.
-      this.reconnectDelay = Math.min(this.reconnectDelay * 2, MAX_RECONNECT_DELAY_MS);
       if (this.sessionStore.isAuthenticated()) this.connect();
-    }, this.reconnectDelay);
+    }, this.backoff.next());
   }
 
   /**
@@ -121,6 +113,8 @@ export class NotificationManager {
       clearTimeout(this.reconnectTimer);
       this.reconnectTimer = null;
     }
+    // The next session starts its own schedule, not the tail of this one's failures.
+    this.backoff.reset();
     this.#notifications.set([]);
   }
 

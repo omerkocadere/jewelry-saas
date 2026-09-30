@@ -189,8 +189,11 @@ a one-class-per-bus Infrastructure change with no ripple effect to other layers.
 
 **Every stream ends on `IHostApplicationLifetime.ApplicationStopping`.** An SSE request never finishes
 on its own, and the host waits for open requests before it stops, so a stream not linked to that token
-holds every restart and deploy for the full shutdown timeout. `ServerSentEventStream.Stream` and
-`PriceScreenStream.Run` both take it as a parameter; a new stream must too.
+holds every restart and deploy for the full shutdown timeout. `StreamShutdownMiddleware` links it once,
+for every request that asks for `text/event-stream` — which every `EventSource` sends — by replacing
+`HttpContext.RequestAborted` with the linked token, so the endpoint's own `CancellationToken` and the
+stream it returns both end with the server. A new stream needs nothing; every other request keeps
+draining at shutdown.
 
 ---
 

@@ -50,7 +50,7 @@ internal sealed class PriceScreenQuotes(
 
     private async Task<ScreenQuotes> QuoteAsync(DisplayCurrency currency, CancellationToken cancellationToken)
     {
-        var rows = new List<QuotedLine>();
+        var rows = new List<PriceScreenRowDto>();
 
         foreach (var line in await catalog.AllAsync(cancellationToken))
         {
@@ -64,7 +64,7 @@ internal sealed class PriceScreenQuotes(
                     await valuation.QuotePureGoldAsync(ValuationSide.Sell, currency, cancellationToken)
                 );
 
-            rows.Add(new QuotedLine(line.AssetKey, line.Kind, line.Purity, line.Currency, line.CoinCode, buy, sell));
+            rows.Add(new PriceScreenRowDto(line.AssetKey, line.Kind, line.Purity, line.Currency, line.CoinCode, buy, sell));
         }
 
         // When the figures were last true. A feed gone quiet leaves every row unquoted, and the screen

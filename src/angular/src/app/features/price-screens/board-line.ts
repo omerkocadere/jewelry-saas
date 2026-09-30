@@ -1,7 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { computed, DestroyRef, inject, InjectionToken, signal } from '@angular/core';
-import type { PriceScreenDto, PriceScreenRowDto } from '@core/api/models';
-import { openSseStream, parseSseData } from '@core/utils/sse.utils';
+import type { PriceScreenDto } from '@core/api/models';
+import { openSseStream, parseSseData, sseBackoff } from '@core/utils/sse.utils';
 import { firstValueFrom, type Observable } from 'rxjs';
 import { isStale, priceMoves, type RowMove } from './price-screen-rows';
 
@@ -11,8 +11,6 @@ export const OPEN_BOARD_STREAM = new InjectionToken<(path: string) => EventSourc
   { factory: () => openSseStream },
 );
 
-const FIRST_RETRY_MS = 5_000;
-const MAX_RETRY_MS = 30_000;
 /** How long a moved price stays lit. */
 const MOVE_LIT_MS = 1_600;
 
@@ -81,14 +79,19 @@ export class BoardLine {
 
   readonly stale = computed(() => isStale(this.lastMessageAt(), this.now()));
 
-  /** The server's time now, run forward from its last word. */
-  readonly clock = computed(() => new Date(this.now() + this.clockOffset()));
+  /**
+   * The server's time now, run forward from its last word — to the minute, since no board shows a
+   * second: a new `Date` every tick would redraw the whole board every second for nothing.
+   */
+  readonly clock = computed(
+    () => new Date(Math.floor((this.now() + this.clockOffset()) / 60_000) * 60_000),
+    { equal: (a, b) => a.getTime() === b.getTime() },
+  );
 
   private stream: EventSource | null = null;
-  private previousRows: readonly PriceScreenRowDto[] | null = null;
   private retryTimer?: ReturnType<typeof setTimeout>;
   private movesTimer?: ReturnType<typeof setTimeout>;
-  private retryDelay = FIRST_RETRY_MS;
+  private readonly backoff = sseBackoff();
   private closed = false;
 
   constructor(options: BoardLineOptions) {
@@ -142,7 +145,6 @@ export class BoardLine {
 
     this.refused.set(status);
     if (next === 'stop') {
-      this.previousRows = null;
       this.current.set(null);
     } else {
       this.retryTimer = setTimeout(() => this.start(), next.retryIn);
@@ -154,7 +156,7 @@ export class BoardLine {
     this.stream = stream;
 
     // Only an open stream is the line being back — a read can succeed where a proxy kills the stream.
-    stream.addEventListener('open', () => (this.retryDelay = FIRST_RETRY_MS));
+    stream.addEventListener('open', () => this.backoff.reset());
 
     stream.addEventListener('board', (event) => {
       const board = parseSseData<PriceScreenDto>(event);
@@ -179,11 +181,10 @@ export class BoardLine {
   }
 
   private accept(board: PriceScreenDto): void {
-    this.lit.set(priceMoves(this.previousRows, board.rows));
+    this.lit.set(priceMoves(this.current()?.rows ?? null, board.rows));
     clearTimeout(this.movesTimer);
     this.movesTimer = setTimeout(() => this.lit.set(new Map()), MOVE_LIT_MS);
 
-    this.previousRows = board.rows;
     this.lastMessageAt.set(Date.now());
     this.syncClock(board.serverTime);
     this.refused.set(null);
@@ -199,8 +200,7 @@ export class BoardLine {
   private retryLater(): void {
     if (this.closed) return;
     clearTimeout(this.retryTimer);
-    this.retryTimer = setTimeout(() => this.start(), this.retryDelay);
-    this.retryDelay = Math.min(this.retryDelay * 2, MAX_RETRY_MS);
+    this.retryTimer = setTimeout(() => this.start(), this.backoff.next());
   }
 
   private closeStream(): void {

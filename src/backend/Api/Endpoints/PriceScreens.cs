@@ -195,37 +195,35 @@ public sealed class PriceScreens : IEndpointGroup
     /// </remarks>
     internal static async Task<IResult> StreamPriceScreen(
         ClaimsPrincipal user,
-        ISender sender,
         IServiceScopeFactory scopes,
         IRateFeed feed,
         TimeProvider time,
         IOptions<Microsoft.AspNetCore.Http.Json.JsonOptions> jsonOptions,
-        IHostApplicationLifetime lifetime,
         ILogger<PriceScreens> logger,
         HttpContext httpContext,
         CancellationToken ct
     )
     {
         var screenId = user.GetPriceScreenId()!.Value;
+        var source = PriceScreenStream.Source.Screen(screenId);
 
-        var first = await sender.Send(new GetPriceScreenQuery(screenId), ct);
+        var first = await PriceScreenStream.AskFirstAsync(scopes, source, ct);
         if (first.IsFailure)
             return await RefuseAsync(httpContext, first);
 
         // Best-effort, same as GetPriceScreen: a failing stamp must not stop the TV from opening its
         // stream. A cancelled request still cancels — PriceScreenTouch does not catch that.
-        await PriceScreenTouch.BestEffortAsync(sender, screenId, alreadyFailing: false, logger, ct);
+        await PriceScreenStream.TouchAsync(scopes, screenId, alreadyFailing: false, logger, ct);
 
         return TypedResults.ServerSentEvents(
             PriceScreenStream.Run(
                 first.Value,
-                PriceScreenStream.Source.Screen(screenId),
+                source,
                 scopes,
                 feed,
                 time,
                 jsonOptions.Value.SerializerOptions,
                 logger,
-                lifetime.ApplicationStopping,
                 ct
             )
         );
@@ -249,12 +247,10 @@ public sealed class PriceScreens : IEndpointGroup
     /// </remarks>
     internal static async Task<IResult> StreamLivePrices(
         ICurrentUser currentUser,
-        ISender sender,
         IServiceScopeFactory scopes,
         IRateFeed feed,
         TimeProvider time,
         IOptions<Microsoft.AspNetCore.Http.Json.JsonOptions> jsonOptions,
-        IHostApplicationLifetime lifetime,
         ILogger<PriceScreens> logger,
         CancellationToken ct
     )
@@ -262,21 +258,21 @@ public sealed class PriceScreens : IEndpointGroup
         if (currentUser.UserId is not { } userId)
             return Results.Forbid();
 
-        // Awaited before the stream opens, so a refusal is still a real HTTP status.
-        var first = await sender.Send(new GetLivePricesQuery(), ct);
+        var source = PriceScreenStream.Source.Shop(userId);
+
+        var first = await PriceScreenStream.AskFirstAsync(scopes, source, ct);
         if (first.IsFailure)
             return CustomResults.Problem(first);
 
         return TypedResults.ServerSentEvents(
             PriceScreenStream.Run(
                 first.Value,
-                PriceScreenStream.Source.Shop(userId),
+                source,
                 scopes,
                 feed,
                 time,
                 jsonOptions.Value.SerializerOptions,
                 logger,
-                lifetime.ApplicationStopping,
                 ct
             )
         );

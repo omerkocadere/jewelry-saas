@@ -1,5 +1,5 @@
 using KuyumSmart.Application.Common.Interfaces.Services;
-using KuyumSmart.Domain.ExchangeRates;
+using KuyumSmart.Application.Valuables.Common;
 using KuyumSmart.Domain.Valuables;
 
 namespace KuyumSmart.Application.ExchangeRates.GetCashRate;
@@ -23,14 +23,12 @@ internal sealed class GetCashRateQueryHandler(IExchangeRateService exchangeRates
 {
     public async Task<Result<CashRateDto>> Handle(GetCashRateQuery request, CancellationToken cancellationToken)
     {
-        // The pair and the side the counter reads in ValuationService.NoteInLiraAsync — one source, so the
-        // preview cannot show a kur the counter would not charge. The validator lets only USD/EUR through,
-        // so ToDisplayCurrency() is never null here.
-        var pair = RatePairs.ForCross(request.Currency.ToDisplayCurrency()!.Value, DisplayCurrency.TRY).Code;
-        var market = (await exchangeRates.GetPairSnapshotAsync(pair, cancellationToken)).ChosenRate;
+        // The counter's own read (NoteMarket), so the preview cannot show a kur the counter would not
+        // charge. The validator lets only the spread currencies through, so ToDisplayCurrency() is never null.
+        var market = await exchangeRates.GetNoteMarketAsync(request.Currency.ToDisplayCurrency()!.Value, cancellationToken);
 
-        return market is { BuyingPrice: > 0m, SellingPrice: > 0m }
-            ? new CashRateDto(request.Currency, market.BuyingPrice, market.SellingPrice, market.QueryDate)
-            : new CashRateDto(request.Currency, null, null, null);
+        return market is null
+            ? new CashRateDto(request.Currency, null, null, null)
+            : new CashRateDto(request.Currency, market.BuyingPrice, market.SellingPrice, market.QueryDate);
     }
 }

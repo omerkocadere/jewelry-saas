@@ -6,30 +6,20 @@ import {
   DestroyRef,
   type ElementRef,
   inject,
-  LOCALE_ID,
   signal,
   viewChild,
 } from '@angular/core';
-import type { PriceScreenRowDto } from '@core/api/models';
 import { PriceScreensService } from '@core/api/price-screens/price-screens.service';
 import { injectT } from '@core/i18n';
 import { suppressErrors } from '@core/interceptors';
 import { EmptyState, PageHeader } from '@shared/ui';
 import { ButtonDirective } from 'primeng/button';
 import { Skeleton } from 'primeng/skeleton';
+import { BoardFigure } from '../board-figure';
 import { BoardLine } from '../board-line';
+import { boardView } from '../board-view';
 import { idleCursor } from '../idle-cursor';
 import { keepScreenAwake } from '../keep-awake';
-import {
-  boardFigures,
-  currencySymbol,
-  GROUP_ACCENT,
-  groupRows,
-  isFeedSilent,
-  rowLabel,
-  sinceFormat,
-  type ScreenGroup,
-} from '../price-screen-rows';
 import { TV_DATE_OPTIONS } from '../tv/turkey-time';
 import { TvBoard } from '../tv/tv-board';
 
@@ -50,16 +40,14 @@ import { TvBoard } from '../tv/tv-board';
  */
 @Component({
   selector: 'app-live-prices',
-  imports: [ButtonDirective, DatePipe, EmptyState, PageHeader, Skeleton, TvBoard],
+  imports: [BoardFigure, ButtonDirective, DatePipe, EmptyState, PageHeader, Skeleton, TvBoard],
   providers: [{ provide: DATE_PIPE_DEFAULT_OPTIONS, useValue: TV_DATE_OPTIONS }],
   templateUrl: './live-prices.html',
-  styleUrl: './live-prices.css',
   host: { '(document:fullscreenchange)': 'onFullscreenChange()' },
 })
 export class LivePrices {
   private readonly api = inject(PriceScreensService);
   private readonly document = inject(DOCUMENT);
-  private readonly locale = inject(LOCALE_ID);
   protected readonly t = injectT();
 
   protected readonly line = new BoardLine({
@@ -77,36 +65,7 @@ export class LivePrices {
     () => this.line.refusal() === HttpStatusCode.Forbidden && this.board() === null,
   );
 
-  protected readonly groups = computed(() => groupRows(this.board()?.rows ?? []));
-
-  /** The line is cut, or the rate feed has gone quiet: no figure the market may have left behind. */
-  protected readonly offline = computed(() => {
-    const board = this.board();
-    return this.line.stale() || (board !== null && isFeedSilent(board.rows));
-  });
-
-  protected readonly status = computed(() => {
-    if (this.line.stale()) return this.t('priceScreen.offline');
-    return this.offline() ? this.t('priceScreen.noFeed') : this.t('priceScreen.live');
-  });
-
-  protected readonly updatedAt = computed(() => {
-    const asOf = this.board()?.pricesAsOf;
-    return asOf ? new Date(asOf) : null;
-  });
-
-  /** "23:55" for earlier today, "Cuma 23:55" once the day has turned — a weekend's silence. */
-  protected readonly since = computed(() => {
-    const at = this.updatedAt();
-    return at ? sinceFormat(at, this.line.clock()) : 'HH:mm';
-  });
-
-  protected readonly currencySymbol = computed(() => {
-    const board = this.board();
-    return board ? currencySymbol(this.locale, board.quoteCurrency) : '';
-  });
-
-  private readonly figures = boardFigures(this.locale);
+  protected readonly view = boardView(this.board, this.line.stale, this.line.clock);
 
   /** Checked once: whether this browser can put an element full screen at all. */
   protected readonly canFullscreen = this.document.fullscreenEnabled === true;
@@ -123,18 +82,6 @@ export class LivePrices {
     this.line.start();
 
     inject(DestroyRef).onDestroy(() => this.releaseWakeLock?.());
-  }
-
-  protected accent(group: ScreenGroup): string {
-    return GROUP_ACCENT[group];
-  }
-
-  protected label(row: PriceScreenRowDto): string {
-    return rowLabel(row, this.t);
-  }
-
-  protected price(row: PriceScreenRowDto, value: number | null): string | null {
-    return this.figures(row, value);
   }
 
   protected enterFullscreen(): void {

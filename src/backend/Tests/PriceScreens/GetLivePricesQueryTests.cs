@@ -113,7 +113,7 @@ public class GetLivePricesQueryTests(SqlServerFixture fixture)
         cache ??= new RecordingCache();
 
         var handler = new GetLivePricesQueryHandler(
-            new PriceScreenSheet(db, cache, user),
+            new PriceScreenSheet(db, cache, user, new FixedSubscription(access), new PrefixUrlSigner()),
             new PriceScreenQuotes(
                 new FixedValuation(),
                 new PriceScreenCatalog(new PriceBoardCatalog(StubGoldCoinCatalog.Empty)),
@@ -122,9 +122,6 @@ public class GetLivePricesQueryTests(SqlServerFixture fixture)
                 user,
                 new TenantRatesVersion()
             ),
-            new PrefixUrlSigner(),
-            new FixedSubscription(access),
-            user,
             new FixedTimeProvider(Now)
         );
 
