@@ -29,17 +29,31 @@ export class NotificationManager {
   private reconnectTimer: ReturnType<typeof setTimeout> | null = null;
   private readonly backoff = sseBackoff();
 
+  /**
+   * Whose stream is open: the signed-in user's id, or null while nobody is signed in.
+   *
+   * <p>The id, not `isAuthenticated`. The server binds a stream to the user its cookie named when it
+   * opened, and impersonation — and leaving it — swaps the cookie and the profile without a sign-out,
+   * so `isAuthenticated` reads true straight through the switch. Keyed on that, the bell went on
+   * listening as the SuperAdmin while the screen acted as the tenant's user; and after a refresh
+   * mid-impersonation it went on listening as that user once the SuperAdmin was back. A primitive, so
+   * a profile refetch for the same user is equal and leaves the stream alone.</p>
+   */
+  readonly #streamOwner = computed(() =>
+    this.sessionStore.isAuthenticated() ? (this.sessionStore.user()?.id ?? null) : null,
+  );
+
   constructor() {
-    // The stream mirrors the session: connect on login, and tear down both on logout (cleanup runs
-    // before the effect re-executes) and on service destruction — the latter is what a plain
-    // takeUntilDestroyed() subscription could never do, since it only stops the subscription and
-    // leaves the EventSource and reconnect timer alive.
+    // The stream mirrors the session: connect on login, reconnect when the user changes under it,
+    // and tear down both on logout (cleanup runs before the effect re-executes) and on service
+    // destruction — the latter is what a plain takeUntilDestroyed() subscription could never do,
+    // since it only stops the subscription and leaves the EventSource and reconnect timer alive.
     //
     // The body does exactly one thing: sync signal state to an imperative, non-signal API
-    // (EventSource). That is the use Angular's docs sanction for effect() — it derives nothing and
-    // writes no signal, so it can't turn into state propagation that a computed() should own.
+    // (EventSource). That is the use Angular's docs sanction for effect() — it derives nothing, so
+    // it can't turn into state propagation that a computed() should own.
     effect((onCleanup) => {
-      if (!this.sessionStore.isAuthenticated()) return;
+      if (this.#streamOwner() === null) return;
 
       this.connect();
       onCleanup(() => this.disconnect());
