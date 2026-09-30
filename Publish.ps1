@@ -47,10 +47,20 @@ Pop-Location
 Log "Angular build complete. Output: src/backend/Api/wwwroot"
 
 # ── Step 2: .NET publish ─────────────────────────────────────────────────────
-Log "Publishing .NET API (Release)..."
+# Pinned to win-x64, the RID the IIS server runs. Native libraries then land flat beside KuyumSmart.Api.dll
+# instead of under runtimes\<rid>\native among nine other RIDs' files — a third of the files to upload.
+# Framework-dependent: the server keeps its own .NET runtime.
+Log "Publishing .NET API (Release, win-x64)..."
+
+# A publish never removes what an earlier one left in the folder, so the upload would carry stale
+# assemblies. Clear the previous output — only a folder that already holds a publish.
+if (Test-Path (Join-Path $outputPath "KuyumSmart.Api.dll")) {
+    Get-ChildItem -Path $outputPath -Force | Remove-Item -Recurse -Force
+}
+
 Push-Location $scriptDir
 
-dotnet publish src/backend/Api --configuration Release --output $outputPath
+dotnet publish src/backend/Api --configuration Release --runtime win-x64 --self-contained false --output $outputPath
 if ($LASTEXITCODE -ne 0) { Fail ".NET publish failed." }
 
 Pop-Location
@@ -75,5 +85,6 @@ Write-Host "╚═════════════════════�
 Write-Host ""
 Write-Host "  Output folder : $outputPath" -ForegroundColor White
 Write-Host "  Duration       : $([math]::Round($duration.TotalSeconds, 1)) seconds" -ForegroundColor White
+Write-Host "  Deploy         : app_offline.htm into the site root first, replace the files, then delete it." -ForegroundColor White
 Write-Host ""
 if (-not $NonInteractive) { Read-Host "Press Enter to close" }
