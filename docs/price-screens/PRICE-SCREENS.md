@@ -47,7 +47,11 @@ price arithmetic.
 
 **What a board can carry is one list** (`PriceScreenCatalog`): the has line, then the counter's own
 `PriceBoardCatalog`. The prices a board draws, the edit dialog's checklist and the update validator all
-read it, so a line cannot be offered and then refused. A row's `Kind` is a `PriceScreenLineKind` — the
+read it, so a line cannot be offered and then refused. A screen's saved list can still outlive the
+catalog — a coin taken out of trade — so the admin list hands the dialog only keys the catalog still has
+(the board skips the rest anyway), and a save never sends one back to be refused. The dialog keeps a key
+it does not offer as a box — the notes, on a shop that prices in dollars — exactly as it was, so ticking
+something else never drops it. A row's `Kind` is a `PriceScreenLineKind` — the
 valuable kinds plus `PureGold` — not a `ValuableKind`: has is no valuable, and no drawer, tender or
 valuation switch should have to refuse it.
 
@@ -152,7 +156,7 @@ shop's day (`GetShopToday`) the same way, in `Europe/Istanbul`.
 **The type is sized off the price area, not guessed from the window.** The price area (`.tv-groups`) is
 a size container, and the type is the smallest of a cap, its height over the fullest column's height in
 ems, and its width over the ems its columns need across — all three from `boardLayout`
-(`tv/board-layout.ts`). The old rule divided a fixed `78vh` by the line count, which a portrait window's
+(`board-layout.ts`). The old rule divided a fixed `78vh` by the line count, which a portrait window's
 taller header and footer overran: the prices ran up under the clock and down under "Canlı". The em
 figures are the stylesheet's own line-height (1.5) and section gap (0.5); change them together.
 

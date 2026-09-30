@@ -42,11 +42,13 @@ public class ExchangeRateOptions
     /// sees several times a day.
     /// </para>
     /// <para>
-    /// <b>Twenty, not fifteen.</b> At the weekend Harem writes every fifteen minutes — gaps of 15.0 to
-    /// 15.2 minutes measured on 2026-08-29/30 — so a fifteen-minute window lapsed for seconds before
-    /// every write, and in those seconds the counter asked for a typed rate and a price screen said
-    /// "ask for a price". The window has to outlast the feed's slowest <i>normal</i> cadence; a real
-    /// outage still surfaces after twenty.
+    /// <b>Twenty, not fifteen.</b> The window has to outlast the feed's slowest <i>normal</i> cadence.
+    /// It was first set against weekend writes fifteen minutes apart (measured 2026-08-29/30), which a
+    /// fifteen-minute window lapsed on for seconds before every write. That cadence is gone: a
+    /// 2026-09-22 → 29 read found writes about every 30 s even at weekends and no gap over two minutes
+    /// inside shop hours — the longer ones all fall between 23:55 and 04:30, the worst about seventeen
+    /// minutes. Twenty stands on its other reason: it rides out an interruption the feed recovers from
+    /// on its own, and a real outage still surfaces after twenty.
     /// </para>
     /// <para>
     /// It does <i>not</i> size the anomaly baseline — <see cref="SnapshotRowsPerPair"/> does. The

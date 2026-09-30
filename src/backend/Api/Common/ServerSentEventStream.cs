@@ -7,12 +7,14 @@ using KuyumSmart.Application.Common;
 namespace KuyumSmart.Api.Common;
 
 /// <summary>
-/// The single, canonical Server-Sent Events pump shared by every SSE endpoint.
+/// The Server-Sent Events pump shared by every SSE endpoint that streams an event bus.
 ///
-/// Each SSE endpoint follows the same shape: subscribe to an in-process event bus, send one
+/// Each of those endpoints follows the same shape: subscribe to an in-process event bus, send one
 /// <c>initial-state</c> event, then stream live events forever with a 30-second <c>ping</c>
 /// keepalive, releasing the subscription when the client disconnects. This helper owns that
-/// loop so the endpoints differ only in <i>what</i> they stream, never in <i>how</i>.
+/// loop so the endpoints differ only in <i>what</i> they stream, never in <i>how</i>. The price
+/// boards have no bus — they ask again on every tick — so they run their own loop
+/// (<see cref="PriceScreenStream"/>) and share only <see cref="KeepAliveInterval"/>.
 ///
 /// The caller is responsible for the pre-stream work that can still produce an HTTP status:
 /// subscribe first (to avoid missing an event published between subscribe and the state query),

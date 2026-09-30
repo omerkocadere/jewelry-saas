@@ -2,7 +2,7 @@ import type { PriceScreenLineKind, PriceScreenRowDto } from '@core/api/models';
 import type { TranslateFn } from '@core/i18n';
 import { UNIT_PRICE_DECIMALS } from '@shared/money';
 import { getKaratNumericValue } from '@shared/utils/product-helpers';
-import { turkeyDay } from './tv/turkey-time';
+import { turkeyDay } from './turkey-time';
 
 /** A board's sections, top to bottom: gold by the gram, coins by the piece, silver, notes. */
 export type ScreenGroup = 'gold' | 'coins' | 'silver' | 'currency';

@@ -36,8 +36,13 @@ const ANNOUNCEMENT_MAX = 280;
  * One screen's name, store, look, running line — and what it shows, picked from the same sections and
  * names the TV itself draws.
  *
- * <p>The checklist is not part of the form tree: it is a set of keys, and each box writes the set
- * through the draft. A server refusal about it (an item no board quotes) lands on the form root.</p>
+ * <p>The checklist is not part of the form tree: it is a set of keys held beside the draft, and each
+ * box writes the set. A server refusal about it (an item no board quotes any more) names no field of
+ * the form, so it lands on the form root.</p>
+ *
+ * <p>The checklist offers only what this shop's boards draw today. A line it does not offer — the
+ * notes, on a shop that prices in dollars — is kept exactly as it was, never dropped by the first
+ * box ticked.</p>
  */
 @Component({
   selector: 'app-price-screen-edit-dialog',
@@ -90,12 +95,17 @@ export class PriceScreenEditDialog {
         storeId: screen?.storeId ?? (null as number | null),
         theme: screen?.theme ?? ('Dark' as PriceScreenTheme),
         announcement: screen?.announcement ?? '',
-        visibleAssets: screen?.visibleAssets ?? ([] as string[]),
       };
     },
   });
 
-  private readonly shown = computed(() => new Set(this.draft().visibleAssets));
+  /** The checklist's keys: reset with the draft, and outside its form tree (see the class comment). */
+  private readonly visibleAssets = linkedSignal({
+    source: this.visible,
+    computation: (): readonly string[] => untracked(this.screen)?.visibleAssets ?? [],
+  });
+
+  private readonly shown = computed(() => new Set(this.visibleAssets()));
 
   protected readonly editForm = form(
     this.draft,
@@ -111,7 +121,7 @@ export class PriceScreenEditDialog {
           const screen = this.screen();
           if (!screen) return undefined;
 
-          const { name, storeId, theme, announcement, visibleAssets } = this.draft();
+          const { name, storeId, theme, announcement } = this.draft();
           const command = {
             id: screen.id,
             name: name.trim(),
@@ -119,7 +129,7 @@ export class PriceScreenEditDialog {
             theme,
             // A blank line clears the ticker rather than scrolling an empty strip.
             announcement: announcement.trim() || null,
-            visibleAssets,
+            visibleAssets: [...this.visibleAssets()],
           };
 
           const failure = await submitToApi(field, (o) =>
@@ -144,18 +154,22 @@ export class PriceScreenEditDialog {
     return this.shown().has(key);
   }
 
-  /** Keeps the catalog's order, so the saved list reads the way the board does. */
+  /**
+   * Keeps the catalog's order, so the saved list reads the way the board does — and keeps the lines the
+   * checklist does not offer after it, untouched.
+   */
   protected setShown(key: string, on: boolean): void {
-    const keep = new Set(this.draft().visibleAssets);
+    const keep = new Set(this.visibleAssets());
     if (on) keep.add(key);
     else keep.delete(key);
 
-    this.draft.update((draft) => ({
-      ...draft,
-      visibleAssets: this.assets()
-        .map((asset) => asset.assetKey)
-        .filter((assetKey) => keep.has(assetKey)),
-    }));
+    const offered = this.assets().map((asset) => asset.assetKey);
+    const isOffered = new Set(offered);
+
+    this.visibleAssets.set([
+      ...offered.filter((assetKey) => keep.has(assetKey)),
+      ...[...keep].filter((assetKey) => !isOffered.has(assetKey)),
+    ]);
   }
 
   protected groupTitle(group: ScreenGroup): string {

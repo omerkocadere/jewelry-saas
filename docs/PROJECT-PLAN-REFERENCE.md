@@ -384,7 +384,7 @@ with an `IsDeleted` flag the client marks.
 ## Auth
 
 Cookie-based ASP.NET Core Identity (`.KuyumSmart.Auth`, 7-day sliding). SecurityStamp revalidates every
-5 min so password and role changes propagate fast. Dev cookies are `SameSite=None; Secure`, prod
+3 min so password and role changes propagate fast. Dev cookies are `SameSite=None; Secure`, prod
 `SameSite=Lax`; the frontend sends `withCredentials: true`. SuperAdmin impersonation rides a runtime claim
 that survives revalidation. A paired TV holds a cookie of a second scheme, scoped to its own endpoints —
 see [PRICE-SCREENS.md](price-screens/PRICE-SCREENS.md).

@@ -3,10 +3,10 @@ import { Component, computed, DestroyRef, effect, inject } from '@angular/core';
 import { injectT } from '@core/i18n';
 import { idleCursor } from '../idle-cursor';
 import { keepScreenAwake } from '../keep-awake';
+import { nextTurkeyHour, TV_DATE_OPTIONS } from '../turkey-time';
+import { TvBoard } from '../tv-board';
 import { ScreenConnection } from './screen-connection';
-import { TvBoard } from './tv-board';
 import { TvPairing } from './tv-pairing';
-import { nextTurkeyHour, TV_DATE_OPTIONS } from './turkey-time';
 
 /** A TV runs for weeks; a reload before the shop opens clears whatever a long-lived page accumulates. */
 const NIGHTLY_RELOAD_HOUR = 4;

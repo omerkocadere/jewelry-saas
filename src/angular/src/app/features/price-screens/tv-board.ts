@@ -3,10 +3,10 @@ import { Component, computed, input } from '@angular/core';
 import type { PriceScreenDto } from '@core/api/models';
 import { injectT } from '@core/i18n';
 import { mediaQuerySignal } from '@core/utils/media-query.signal';
-import { BoardFigure } from '../board-figure';
-import { boardView } from '../board-view';
-import type { RowMove } from '../price-screen-rows';
+import { BoardFigure } from './board-figure';
 import { boardLayout } from './board-layout';
+import { boardView } from './board-view';
+import type { RowMove } from './price-screen-rows';
 
 /**
  * The board a customer reads from the door: the shop, the time, and its buy and sell prices.

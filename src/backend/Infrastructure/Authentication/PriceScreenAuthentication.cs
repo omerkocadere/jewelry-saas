@@ -14,14 +14,17 @@ namespace KuyumSmart.Infrastructure.Authentication;
 /// </summary>
 /// <remarks>
 /// <para><b>Not a staff session.</b> A TV logged in as a person would sign that person out (one session
-/// per account) and carry every permission they hold. The screen's principal carries its shop, its
-/// store and its screen — the tenant claim is what makes every query it sends run inside its own shop —
-/// and nothing else: no user, no role, so no staff policy ever admits it.</para>
+/// per account) and carry every permission they hold. The screen's principal carries its shop and its
+/// screen — the tenant claim is what makes every query it sends run inside its own shop — and nothing
+/// else: no store (the screen's own row names that), no user, no role, so no staff policy ever admits
+/// it.</para>
 ///
 /// <para><b>One scheme per endpoint, never two.</b> ASP.NET merges the identities of every scheme a
-/// policy lists, and a browser holding a staff cookie too would end up with both sets of roles. The
-/// screen's endpoints name this scheme alone (<c>PriceScreenPolicy</c>), and the cookie's path keeps it
-/// off every other route, so no request ever carries both to the same place.</para>
+/// policy lists, and a browser holding a staff cookie too — an admin opening <c>/tv</c> on their own
+/// phone — sends both to the screen's routes. The policy is what keeps them apart: the screen's
+/// endpoints name this scheme alone (<c>PriceScreenPolicy</c>), and authorization hands the endpoint
+/// that scheme's principal and nothing else. The cookie's path only keeps the screen's cookie off every
+/// other route.</para>
 /// </remarks>
 public static class PriceScreenAuthentication
 {

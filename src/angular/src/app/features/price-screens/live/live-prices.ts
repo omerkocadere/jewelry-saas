@@ -20,8 +20,8 @@ import { BoardLine } from '../board-line';
 import { boardView } from '../board-view';
 import { idleCursor } from '../idle-cursor';
 import { keepScreenAwake } from '../keep-awake';
-import { TV_DATE_OPTIONS } from '../tv/turkey-time';
-import { TvBoard } from '../tv/tv-board';
+import { TV_DATE_OPTIONS } from '../turkey-time';
+import { TvBoard } from '../tv-board';
 
 /**
  * `/live-prices` — the shop's buy and sell prices for its own people, live, with no TV and no pairing.

@@ -129,7 +129,9 @@ lambdas produce unusable OpenAPI operation names, which breaks the generated cli
 partitioned by `user:{id}` when authenticated, `ip:{network}` otherwise. Named policies chain on top via
 `.RequireRateLimiting(RateLimitPolicies.X)`; both must admit the request. Add one to any endpoint that is
 anonymous, credential-handling, email-sending, or credit-costing; plain authenticated CRUD needs nothing
-beyond the baseline.
+beyond the baseline. The one exception is an anonymous endpoint that holds nothing and answers only to
+an unguessable secret — the TV's pairing poll (`screen/pairing/complete`, 32 random bytes): a budget there
+guards nothing, and one tight enough to matter would trip on a shop pairing ten TVs behind one address.
 
 | `RateLimitPolicies.` | Default    | Partition                 | Guards against                    |
 | -------------------- | ---------- | ------------------------- | --------------------------------- |
@@ -139,6 +141,8 @@ beyond the baseline.
 | `PublicImage`        | 240 / min  | client IP                 | same, sized for an RFID sweep     |
 | `AiGeneration`       | 15 / min   | **tenant** (IP fallback)  | bursting the GPU render queue     |
 | `SensitiveEmail`     | 5 / 15 min | client IP, **path-aware** | inbox-bombing via password reset  |
+| `PriceScreenCode`    | 10 / min   | client IP                 | a TV's code holding server memory |
+| `PriceScreenClaim`   | 10 / min   | **user** (IP fallback)    | guessing another shop's TV code   |
 
 - **Budgets are configuration**, not code: `RateLimitingOptions` binds the `RateLimiting` section
   (`{ "PermitLimit", "Window" }` per budget), validated at startup and read once — a change needs a restart.
@@ -169,7 +173,7 @@ Angular builds to `src/backend/Api/wwwroot`, served via StaticFiles with `index.
 ## Security
 
 ASP.NET Core Identity, cookie-based (`.KuyumSmart.Auth`, 7-day sliding). SecurityStamp is revalidated
-every 5 min so password/role changes propagate fast. Cookies: dev `SameSite=None; Secure`, prod
+every 3 min so password/role changes propagate fast. Cookies: dev `SameSite=None; Secure`, prod
 `SameSite=Lax`; the frontend sends `withCredentials: true`. SuperAdmin impersonation rides a runtime
 claim that survives SecurityStamp revalidation.
 → **[docs/auth/COOKIE-AUTH-MIGRATION.md](../../docs/auth/COOKIE-AUTH-MIGRATION.md)**, **[docs/auth/IMPERSONATION.md](../../docs/auth/IMPERSONATION.md)**

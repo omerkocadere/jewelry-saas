@@ -208,6 +208,29 @@ public class PriceScreenAdminTests(SqlServerFixture fixture)
     }
 
     /// <summary>
+    /// A coin taken out of trade after a screen chose it is no line any more: the list leaves it out, so the
+    /// edit dialog cannot send it back and have its save refused. A line the catalog still has stays, drawn
+    /// today or not.
+    /// </summary>
+    [RequiresDockerFact]
+    public async Task TheList_LeavesOutALineTheCatalogNoLongerHas()
+    {
+        var shop = await SeedAsync();
+        var id = await PairedScreenAsync(shop);
+
+        await using (var db = fixture.CreateContext(shop.Admin))
+        {
+            var screen = await db.PriceScreens.SingleAsync(s => s.Id == id);
+            screen.VisibleAssets = ["BAR:24", "COIN:999", "CASH:USD"];
+            await db.SaveChangesAsync();
+        }
+
+        var listed = Assert.Single((await ListAsync(shop, TimeProvider.System)).Screens);
+
+        Assert.Equal(["BAR:24", "CASH:USD"], listed.VisibleAssets);
+    }
+
+    /// <summary>
     /// An open stream touches its screen every minute, so a screen seen two minutes ago is still
     /// on — judged by the server's clock, not the phone's, and next to the interval it depends on.
     /// </summary>

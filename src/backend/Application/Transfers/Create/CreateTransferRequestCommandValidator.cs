@@ -6,6 +6,7 @@ public class CreateTransferRequestCommandValidator : AbstractValidator<CreateTra
     {
         RuleFor(x => x.TargetStoreId).GreaterThan(0);
         RuleFor(x => x.ProductIds)
+            .Cascade(CascadeMode.Stop)
             .NotEmpty()
             .Must(ids => ids.Distinct().Count() == ids.Count)
             .WithMessage("Duplicate product IDs are not allowed.")

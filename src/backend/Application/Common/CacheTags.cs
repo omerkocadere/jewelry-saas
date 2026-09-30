@@ -101,8 +101,10 @@ public static class CacheTags
     /// <summary>
     /// Returns all registered cache tags with metadata, for SuperAdmin cache management UI.
     /// Auto-discovered from <c>public const string</c> fields in this class.
-    /// <c>IsTenantScoped</c> is determined by scanning <see cref="ICacheableQuery"/> implementations
-    /// that also implement <see cref="ITenantScoped"/>.
+    /// <c>IsTenantScoped</c> is determined by scanning the <see cref="ITenantScoped"/> requests that name a
+    /// tag — an <see cref="ICacheableQuery"/> caching under it or an <see cref="ICacheInvalidating"/> command
+    /// clearing it. Both pipelines prefix such a tag with the shop, so a tag only a manual cache writes
+    /// (<see cref="PriceScreens"/>) is still found through the commands that clear it.
     /// </summary>
     public static IReadOnlyList<CacheTagInfo> GetRegisteredTags() => RegisteredTagsLazy.Value;
 
@@ -117,26 +119,26 @@ public static class CacheTags
             .Select(f => (string)f.GetRawConstantValue()!)
             .ToHashSet(StringComparer.Ordinal);
 
-        // 2. Scan ICacheableQuery implementations that also implement ITenantScoped
-        //    to determine which tags are tenant-scoped.
+        // 2. Scan the ITenantScoped requests that name a tag — queries caching under it, commands clearing
+        //    it — to determine which tags are tenant-scoped.
         var tenantScopedTags = new HashSet<string>(StringComparer.Ordinal);
-        var cacheableQueryTypes = typeof(ICacheableQuery)
+        var tenantScopedTypes = typeof(ICacheableQuery)
             .Assembly.GetTypes()
-            .Where(t =>
-                t is { IsAbstract: false, IsInterface: false }
-                && typeof(ICacheableQuery).IsAssignableFrom(t)
-                && typeof(ITenantScoped).IsAssignableFrom(t)
-            );
+            .Where(t => t is { IsAbstract: false, IsInterface: false } && typeof(ITenantScoped).IsAssignableFrom(t));
 
-        foreach (var type in cacheableQueryTypes)
+        foreach (var type in tenantScopedTypes)
         {
-            // Create uninitialized instance — safe because Tags only references static constants.
-            var instance = (ICacheableQuery)RuntimeHelpers.GetUninitializedObject(type);
-            if (instance.Tags is { } tags)
-            {
-                foreach (var tag in tags)
-                    tenantScopedTags.Add(tag);
-            }
+            if (!typeof(ICacheableQuery).IsAssignableFrom(type) && !typeof(ICacheInvalidating).IsAssignableFrom(type))
+                continue;
+
+            // Create uninitialized instance — safe because Tags and InvalidationTags only reference static constants.
+            var instance = RuntimeHelpers.GetUninitializedObject(type);
+
+            if (instance is ICacheableQuery { Tags: { } tags })
+                tenantScopedTags.UnionWith(tags);
+
+            if (instance is ICacheInvalidating { InvalidationTags: { } invalidated })
+                tenantScopedTags.UnionWith(invalidated);
         }
 
         return tagValues.Select(tag => new CacheTagInfo(tag, tenantScopedTags.Contains(tag))).ToList();

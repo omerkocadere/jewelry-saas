@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { RowGroup, ScreenGroup } from '../price-screen-rows';
+import type { RowGroup, ScreenGroup } from './price-screen-rows';
 import { boardLayout } from './board-layout';
 
 /** A section of `count` rows — the rows' contents do not enter the layout. */

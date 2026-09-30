@@ -1,4 +1,3 @@
-using KuyumSmart.Application.Common.Extensions;
 using KuyumSmart.Application.Subscriptions.Common;
 using KuyumSmart.Domain.Subscriptions;
 using Microsoft.Extensions.Caching.Hybrid;
@@ -32,6 +31,8 @@ public sealed partial class CachedSubscriptionStatusService(
 
     public async Task<SubscriptionStatusDto> GetStatusAsync(int tenantId, CancellationToken ct = default)
     {
+        ct.ThrowIfCancellationRequested();
+
         var ttl = ComputeCacheTtl();
         var entryOptions = new HybridCacheEntryOptions
         {
@@ -39,16 +40,21 @@ public sealed partial class CachedSubscriptionStatusService(
             LocalCacheExpiration = ttl, // L1 TTL — must match to honour midnight-boundary eviction
         };
 
+        // CancellationToken.None to HybridCache and to the load, for HybridCacheService's reason: handed a
+        // cancellable token, HybridCache runs the load on a thread-pool item and lets this caller stop
+        // waiting — while the load still reads through this request's DbContext, which the request then
+        // disposes, failing every other request waiting on the same key. Uncancellable, the load runs
+        // inline and the caller waits out two single-row reads.
         return await cache.GetOrCreateAsync(
             GetCacheKey(tenantId),
-            async ct2 =>
+            async _ =>
             {
                 LogCacheMiss(tenantId);
-                return await FetchFromDatabaseAsync(tenantId, ct2);
+                return await FetchFromDatabaseAsync(tenantId, CancellationToken.None);
             },
             entryOptions,
             tags: [CacheTags.All, CacheTags.SubscriptionStatus],
-            cancellationToken: ct
+            cancellationToken: CancellationToken.None
         );
     }
 

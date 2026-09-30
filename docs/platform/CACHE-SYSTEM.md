@@ -139,7 +139,7 @@ its reads key themselves (`CacheTags.ForTenant`). `PriceScreenSheet` holds two h
 the shop's (`price-board-shop`: name, logo, currency, the currency notice — tagged `PriceScreens` and
 `TenantSettings`), shared by every board of the shop, and each screen's own (`price-screen:{id}` — tagged
 `PriceScreens` and `Stores`), so an owner's edit, the logo, the currency switch or a store rename reaches
-every board at once. `PriceScreenQuotes` holds a shop's quotes for 1 minute — cleanup only —
+every board at once. `PriceScreenQuotes` holds a shop's quotes for 10 s — cleanup only —
 under a versioned key, not a tag: see § Versioned keys.
 
 **Manual — `SubscriptionStatus`.** `CachedSubscriptionStatusService` (Infrastructure), called directly by

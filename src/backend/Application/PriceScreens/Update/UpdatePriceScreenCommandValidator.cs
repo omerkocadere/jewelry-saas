@@ -14,7 +14,10 @@ public class UpdatePriceScreenCommandValidator : AbstractValidator<UpdatePriceSc
         RuleFor(x => x.Theme).IsInEnum().WithName(localizer["PropertyName.Theme"]);
         RuleFor(x => x.Announcement).MaximumLength(280).WithName(localizer["PropertyName.Announcement"]);
 
+        // Stop at NotNull: FluentValidation runs the whole chain by default, and Must would then count a
+        // null list — a 500 where the caller is owed a 400.
         RuleFor(x => x.VisibleAssets)
+            .Cascade(CascadeMode.Stop)
             .NotNull()
             .Must(assets => assets.Count <= MaxAssets)
             .WithName(localizer["PropertyName.VisibleAssets"]);

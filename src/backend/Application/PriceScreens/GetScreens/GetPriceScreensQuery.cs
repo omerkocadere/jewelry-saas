@@ -52,8 +52,10 @@ internal sealed class GetPriceScreensQueryHandler(
     public async Task<Result<PriceScreenListDto>> Handle(GetPriceScreensQuery request, CancellationToken cancellationToken)
     {
         var onlineSince = time.GetUtcNow() - PriceScreenPresence.OnlineWithin;
+        var catalogLines = await catalog.AllAsync(cancellationToken);
+        var known = catalogLines.Select(line => line.AssetKey).ToHashSet(StringComparer.Ordinal);
 
-        var screens = await context
+        var saved = await context
             .PriceScreens.AsNoTracking()
             .OrderBy(s => s.Store!.Name)
             .ThenBy(s => s.Name)
@@ -70,12 +72,19 @@ internal sealed class GetPriceScreensQueryHandler(
             ))
             .ToListAsync(cancellationToken);
 
+        // A line the catalog has since dropped — a coin taken out of trade — is no line at all: the board
+        // already skips it, and handed to the edit dialog it would come back on the next save and have
+        // that save refused, for a key the admin has no box to untick.
+        var screens = saved
+            .Select(screen => screen with { VisibleAssets = [.. screen.VisibleAssets.Where(known.Contains)] })
+            .ToList();
+
         if (await sheet.ShopAsync(cancellationToken) is not { } shop)
             return Result.Failure<PriceScreenListDto>(TenantErrors.NotFound);
 
         // Offered only what a board of this shop can draw — the board's own rule, so the checklist cannot
         // offer a line no screen would ever show.
-        var assets = (await catalog.AllAsync(cancellationToken))
+        var assets = catalogLines
             .Where(line => shop.CanDraw(line.Kind, line.Currency))
             .Select(line => new PriceScreenAssetDto(line.AssetKey, line.Kind, line.Purity, line.Currency, line.CoinCode))
             .ToList();

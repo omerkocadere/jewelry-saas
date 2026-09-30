@@ -45,6 +45,8 @@ public class SaveCardCommissionsCommandValidator : AbstractValidator<SaveCardCom
                 // counter would take whichever the query happened to order first.
                 sheet
                     .RuleFor(s => s.Rows)
+                    .Cascade(CascadeMode.Stop)
+                    .NotNull()
                     .Must(rows => rows.Select(r => r.Instalments).Distinct().Count() == rows.Count)
                     .WithMessage(localizer["Validation.Instalments.Duplicate"])
                     .WithName(localizer["PropertyName.Instalments"]);
@@ -52,6 +54,8 @@ public class SaveCardCommissionsCommandValidator : AbstractValidator<SaveCardCom
 
         // The same terminal twice would make the last sheet silently win over the first.
         RuleFor(x => x.Sheets)
+            .Cascade(CascadeMode.Stop)
+            .NotNull()
             .Must(sheets => sheets.Select(s => s.VaultId).Distinct().Count() == sheets.Count)
             .WithMessage(localizer["Validation.BankAccount.Duplicate"])
             .WithName(localizer["PropertyName.BankAccount"]);
