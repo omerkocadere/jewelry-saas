@@ -25,11 +25,18 @@ namespace KuyumSmart.Application.ValuationSettings.GetSettings;
 /// while looking fine. Printing what the market says next to it is how the screen lets a jeweler see
 /// that at a glance — and <c>GetLastKnownMetalGramRateAsync</c> is the right door for it: it answers at
 /// any age, where the pricing door refuses a stale row.</para>
+///
+/// <para><b>Note spreads only for a shop that keeps its books in lira</b>
+/// (<see cref="ValuationRates.SpreadQuoteCurrency"/>). Every fiş is in the shop's own currency, and only a
+/// lira fiş trades a note at the shop's spread; a dollar or euro shop converts at the plain rate. Offered
+/// the rows anyway, it would save a spread the counter never charges. A shop that switches away from lira
+/// keeps what it had saved — hidden, not deleted — and gets it back if it switches back.</para>
 /// </remarks>
 public sealed record GetValuationSettingsQuery : IQuery<ValuationSettingsDto>, ITenantScoped;
 
 internal sealed class GetValuationSettingsQueryHandler(
     IApplicationDbContext context,
+    ICurrentUser currentUser,
     TenantRateSheet rateSheet,
     IExchangeRateService exchangeRates
 ) : IQueryHandler<GetValuationSettingsQuery, ValuationSettingsDto>
@@ -111,17 +118,12 @@ internal sealed class GetValuationSettingsQueryHandler(
             }
         }
 
-        var savedCurrencies = await rateSheet.CurrenciesAsync(cancellationToken);
-
         // Every note the feed quotes against lira, spread or not — the sheet shows a row to fill in, not
-        // an empty list the owner has to know to add to.
-        var currencyRates = ValuationRates
-            .SpreadCurrencies.Select(currency =>
-                savedCurrencies.GetValueOrDefault(currency) is { } row
-                    ? new CurrencyRateDto(currency, row.BuyMargin, row.SellMargin)
-                    : new CurrencyRateDto(currency, 0m, 0m)
-            )
-            .ToList();
+        // an empty list the owner has to know to add to. None at all for a shop not in lira (remarks).
+        var currencyRates =
+            await context.GetPreferredCurrencyAsync(currentUser, cancellationToken) == ValuationRates.SpreadQuoteCurrency
+                ? await CurrencyRatesAsync(cancellationToken)
+                : [];
 
         // Through the same fallback the board prices with, so the sheet shows exactly what the has line quotes.
         var pureGold = await rateSheet.PureGoldAsync(cancellationToken);
@@ -133,6 +135,19 @@ internal sealed class GetValuationSettingsQueryHandler(
         return Result.Success(
             new ValuationSettingsDto(scrapRates, coinRates, barRates, fineRates, currencyRates, pureGoldRate)
         );
+    }
+
+    private async Task<List<CurrencyRateDto>> CurrencyRatesAsync(CancellationToken cancellationToken)
+    {
+        var saved = await rateSheet.CurrenciesAsync(cancellationToken);
+
+        return ValuationRates
+            .SpreadCurrencies.Select(currency =>
+                saved.GetValueOrDefault(currency) is { } row
+                    ? new CurrencyRateDto(currency, row.BuyMargin, row.SellMargin)
+                    : new CurrencyRateDto(currency, 0m, 0m)
+            )
+            .ToList();
     }
 
     private static FinenessRateDto Row(IFinenessRate rate) =>

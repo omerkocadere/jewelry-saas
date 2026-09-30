@@ -3,7 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import type { PriceScreenDto } from '@core/api/models';
 import { PriceScreensService } from '@core/api/price-screens/price-screens.service';
 import { SESSIONLESS, SUPPRESS_ERRORS } from '@core/interceptors';
-import { of, throwError } from 'rxjs';
+import { of, Subject, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { OPEN_BOARD_STREAM } from '../board-line';
 import { ScreenConnection } from './screen-connection';
@@ -151,6 +151,39 @@ describe('ScreenConnection', () => {
 
     expect(streams[0].closed).toBe(true);
     expect(connection.state().kind).toBe('pairing');
+  });
+
+  /**
+   * A paired TV asks again every few seconds while its first read is slow. A read overtaken by a newer start
+   * is cancelled: landing anyway, it would open a second stream nothing closes.
+   */
+  it('opens one stream however many starts overtake a slow read', async () => {
+    const slow = new Subject<PriceScreenDto>();
+    getPriceScreen.mockReturnValueOnce(slow).mockReturnValue(of(board()));
+
+    const connection = TestBed.inject(ScreenConnection);
+    connection.start();
+    connection.start();
+    await vi.advanceTimersByTimeAsync(0);
+    slow.next(board());
+
+    expect(slow.observed).toBe(false);
+    expect(streams).toHaveLength(1);
+    expect(connection.state().kind).toBe('live');
+  });
+
+  /** An overtaken read refused late must not flip a live TV back to its pairing code. */
+  it('ignores the refusal of a read that was overtaken', async () => {
+    const slow = new Subject<PriceScreenDto>();
+    getPriceScreen.mockReturnValueOnce(slow).mockReturnValue(of(board()));
+
+    const connection = TestBed.inject(ScreenConnection);
+    connection.start();
+    connection.start();
+    await vi.advanceTimersByTimeAsync(0);
+    slow.error(unauthorized);
+
+    expect(connection.state().kind).toBe('live');
   });
 
   it('takes a new board from the stream, and marks which prices moved', async () => {

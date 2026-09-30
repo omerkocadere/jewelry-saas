@@ -1,5 +1,5 @@
 import { HttpStatusCode } from '@angular/common/http';
-import { computed, inject, Injectable } from '@angular/core';
+import { computed, inject, Service } from '@angular/core';
 import type { PriceScreenDto } from '@core/api/models';
 import { PriceScreensService } from '@core/api/price-screens/price-screens.service';
 import { type AfterRefusal, BoardLine } from '../board-line';
@@ -23,7 +23,7 @@ const PAUSED_RETRY_MS = 5 * 60_000;
  * cleared) both mean "show the pairing code"; 403 is a paused shop; anything else — the network, a
  * restarting server — keeps whatever is on screen and tries again, never back to pairing.</p>
  */
-@Injectable()
+@Service({ autoProvided: false })
 export class ScreenConnection {
   private readonly api = inject(PriceScreensService);
 

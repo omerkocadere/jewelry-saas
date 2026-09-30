@@ -5,13 +5,15 @@ import { PriceScreensService } from '@core/api/price-screens/price-screens.servi
 import { provideTranslocoTesting } from '@core/i18n/transloco-testing';
 import { SESSIONLESS, SUPPRESS_ERRORS } from '@core/interceptors';
 import { providePrimeNG } from 'primeng/config';
-import { of, throwError } from 'rxjs';
+import { of, Subject, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { TvPairing } from './tv-pairing';
 
 function ticket(code: string): PairingTicket {
   return { code, secret: `secret-${code}`, expiresAt: '2026-09-28T09:10:00Z' };
 }
+
+const gone = new HttpErrorResponse({ status: 404 });
 
 describe('TvPairing', () => {
   let fixture: ComponentFixture<TvPairing>;
@@ -84,18 +86,76 @@ describe('TvPairing', () => {
 
   /** A TV nobody pairs — removed, or its setup abandoned — must not ask the server for months. */
   it('stops asking after half an hour unpaired, and starts again on a touch', async () => {
+    // The server retires each code ten minutes after opening it.
+    let openedAt = Date.now();
+    let opened = 1;
+    openPriceScreenPairing.mockImplementation(() => {
+      openedAt = Date.now();
+      return of(ticket(String(++opened).repeat(6)));
+    });
+    completePriceScreenPairing.mockImplementation(() =>
+      Date.now() - openedAt >= 10 * 60_000 ? throwError(() => gone) : of({ paired: false }),
+    );
+
     await vi.advanceTimersByTimeAsync(30 * 60_000);
     const asked = completePriceScreenPairing.mock.calls.length;
+    expect(openPriceScreenPairing).toHaveBeenCalledTimes(3);
 
     await vi.advanceTimersByTimeAsync(10 * 60_000);
     expect(completePriceScreenPairing.mock.calls.length).toBe(asked);
     fixture.detectChanges();
-    expect(fixture.nativeElement.textContent).not.toContain('111 111');
+    expect(fixture.nativeElement.textContent).not.toMatch(/\d{3} \d{3}/);
 
     document.dispatchEvent(new PointerEvent('pointerdown'));
     await vi.advanceTimersByTimeAsync(4_000);
 
-    expect(openPriceScreenPairing).toHaveBeenCalledTimes(2);
+    expect(openPriceScreenPairing).toHaveBeenCalledTimes(4);
     expect(completePriceScreenPairing.mock.calls.length).toBeGreaterThan(asked);
+  });
+
+  /**
+   * Half an hour is checked when a code is gone, not on a timer: a code that arrived at 29:48 is on screen
+   * while someone may be typing it, and the TV keeps asking about it past the half hour.
+   */
+  it('never falls quiet on a code it is still showing', async () => {
+    const start = Date.now();
+    completePriceScreenPairing.mockImplementation(({ code }: { code: string }) =>
+      code === '111111' && Date.now() - start >= 29 * 60_000 + 48_000
+        ? throwError(() => gone)
+        : of({ paired: false }),
+    );
+
+    await vi.advanceTimersByTimeAsync(30 * 60_000 + 30_000);
+    fixture.detectChanges();
+
+    expect(completePriceScreenPairing).toHaveBeenLastCalledWith(
+      { code: '222222', secret: 'secret-222222' },
+      expect.anything(),
+    );
+    expect(fixture.nativeElement.textContent).toContain('222 222');
+  });
+
+  /** A slow network must not open a second code and swap the one on screen while someone types it. */
+  it('asks one question at a time, and drops one left unanswered', async () => {
+    completePriceScreenPairing.mockReturnValue(throwError(() => gone));
+    openPriceScreenPairing.mockReturnValue(new Subject<PairingTicket>());
+
+    await vi.advanceTimersByTimeAsync(13_000);
+    expect(openPriceScreenPairing).toHaveBeenCalledTimes(2);
+
+    await vi.advanceTimersByTimeAsync(3_000);
+    expect(openPriceScreenPairing).toHaveBeenCalledTimes(3);
+  });
+
+  /** The server repeats "paired" for a minute; the page hears it once, not a fresh board read every poll. */
+  it('passes a pairing on once', async () => {
+    const paired = vi.fn();
+    fixture.componentInstance.paired.subscribe(paired);
+    completePriceScreenPairing.mockReturnValue(of({ paired: true }));
+
+    await vi.advanceTimersByTimeAsync(12_000);
+
+    expect(completePriceScreenPairing).toHaveBeenCalledTimes(3);
+    expect(paired).toHaveBeenCalledOnce();
   });
 });

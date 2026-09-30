@@ -53,9 +53,15 @@ Log "Angular build complete. Output: src/backend/Api/wwwroot"
 Log "Publishing .NET API (Release, win-x64)..."
 
 # A publish never removes what an earlier one left in the folder, so the upload would carry stale
-# assemblies. Clear the previous output — only a folder that already holds a publish.
+# assemblies. Clear the previous output — only a folder that already holds a publish. A file still open
+# elsewhere (FileZilla, Explorer) survives the delete, and publishing on top of it would upload exactly the
+# stale files this step exists to remove, so a failed delete stops the script.
 if (Test-Path (Join-Path $outputPath "KuyumSmart.Api.dll")) {
-    Get-ChildItem -Path $outputPath -Force | Remove-Item -Recurse -Force
+    try {
+        Get-ChildItem -Path $outputPath -Force | Remove-Item -Recurse -Force -ErrorAction Stop
+    } catch {
+        Fail "Could not clear the previous output in $outputPath — close whatever holds it open and run again. $($_.Exception.Message)"
+    }
 }
 
 Push-Location $scriptDir

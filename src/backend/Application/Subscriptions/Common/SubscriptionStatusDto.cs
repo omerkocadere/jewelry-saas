@@ -20,4 +20,19 @@ public sealed record SubscriptionStatusDto
 
     /// <summary>True when the tenant has been granted VIP status, bypassing all subscription enforcement.</summary>
     public bool IsVip { get; init; }
+
+    // Methods, not properties: this record is serialized into TenantDto, and neither answer is data.
+
+    /// <summary>The level every gate enforces: VIP lifts each restriction, whatever the subscription says.</summary>
+    /// <remarks>
+    /// The one reading of the two fields, for SubscriptionStatusMiddleware and for the boards that never pass
+    /// through it, so the two cannot drift apart.
+    /// </remarks>
+    public AccessLevel EffectiveAccessLevel() => IsVip ? AccessLevel.Full : AccessLevel;
+
+    /// <summary>
+    /// Whether the shop may still look at its data — fully active, or suspended to read-only. Any other level,
+    /// one added later included, reads nothing, as the middleware refuses a level it does not know.
+    /// </summary>
+    public bool MayRead() => EffectiveAccessLevel() is AccessLevel.Full or AccessLevel.ReadOnly;
 }

@@ -29,7 +29,10 @@ public sealed record PairingPoll(PairedScreen? Screen)
 /// </remarks>
 public interface IPriceScreenPairings
 {
-    /// <returns>A fresh ticket, or <c>null</c> when too many codes are already waiting.</returns>
+    /// <returns>
+    /// A fresh ticket — a full table makes way by dropping the code its TV asked about least recently — or
+    /// <c>null</c> only when every code the table holds is already claimed.
+    /// </returns>
     PairingTicket? Open();
 
     /// <summary>

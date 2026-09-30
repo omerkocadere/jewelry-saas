@@ -117,7 +117,7 @@ public class PriceScreenQuotesTests
         Assert.Equal(callsAfterFirst, _valuation.Calls.Count);
 
         var write = Assert.Single(_cache.Writes);
-        Assert.Equal(CacheTags.ForTenant(Shop, "price-screen-quotes:TRY:1:0"), write.Key);
+        Assert.Equal(CacheTags.ForTenant(Shop, $"price-screen-quotes:TRY:1:{_versions.For(Shop)}"), write.Key);
         Assert.Equal(PriceScreenQuotes.Lifetime, write.Expiration);
     }
 

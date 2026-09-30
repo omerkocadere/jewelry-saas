@@ -174,6 +174,13 @@ public static class ValuationRates
     /// </summary>
     public static readonly IReadOnlyList<SettlementUnit> SpreadCurrencies = [SettlementUnit.USD, SettlementUnit.EUR];
 
+    /// <summary>
+    /// The one book a note's spread applies in. A shop's trade in notes is against lira; a shop that keeps
+    /// its books in dollars or euros converts every note at the plain rate, so it has no spread to set and
+    /// no note to put on a board.
+    /// </summary>
+    public const DisplayCurrency SpreadQuoteCurrency = DisplayCurrency.TRY;
+
     /// <summary>The kur a foreign note changes hands at against lira, on the shop's side of the trade.</summary>
     /// <remarks>
     /// <para><b>Two market sides, not one.</b> Unlike scrap, whose whole spread is the shop's, a note has a

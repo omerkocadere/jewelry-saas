@@ -1,6 +1,4 @@
 using System.Diagnostics;
-using KuyumSmart.Application.Common.Interfaces.Services;
-using KuyumSmart.Domain.ExchangeRates;
 using KuyumSmart.Domain.Products;
 using KuyumSmart.Domain.Valuables;
 
@@ -100,7 +98,7 @@ internal sealed class ValuationService(
 
         // A note against lira is the shop's own trade: one side of the market, with the shop's spread
         // on top (ValuationRates.CashPayableRate). Every other cross is a conversion and stays at the ask.
-        if (currency == DisplayCurrency.TRY)
+        if (currency == ValuationRates.SpreadQuoteCurrency)
             return Result.Success(await NoteInLiraAsync(unit, source.Value, amount, side, cancellationToken));
 
         var rates = await exchangeRates.GetConversionRatesAsync(currency, cancellationToken);

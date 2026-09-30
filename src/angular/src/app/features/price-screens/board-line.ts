@@ -2,7 +2,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { computed, DestroyRef, inject, InjectionToken, signal } from '@angular/core';
 import type { PriceScreenDto } from '@core/api/models';
 import { openSseStream, parseSseData, sseBackoff } from '@core/utils/sse.utils';
-import { firstValueFrom, type Observable } from 'rxjs';
+import { type Observable, type Subscription, take } from 'rxjs';
 import { isStale, priceMoves, type RowMove } from './price-screen-rows';
 
 /** Opens a board's SSE stream — a seam, so a spec can drive the stream by hand. */
@@ -47,9 +47,11 @@ export interface BoardLineOptions {
  * restarting server — so it leaves {@link refusal} as it was and raises {@link unanswered} instead: a
  * paused TV whose retry finds no network is still paused.</p>
  *
- * <p><b>Closed with its owner, even mid-read.</b> Built in an injection context — a field of the component
- * or service that owns it — and ended with it: a read that lands after the owner is gone opens no stream
- * and schedules no retry, or a page tapped into and straight out of would leave a stream running.</p>
+ * <p><b>One read at a time, and closed with its owner even mid-read.</b> Built in an injection context — a
+ * field of the component or service that owns it — and ended with it. A read still on its way is cancelled
+ * by the next {@link start} and by the owner going away: a superseded read that landed anyway would open a
+ * second stream nothing tracks — or, refused late, flip a live board back to what it showed before — and a
+ * read landing after the owner is gone would leave a stream running behind a page already left.</p>
  */
 export class BoardLine {
   private readonly openStream = inject(OPEN_BOARD_STREAM);
@@ -89,6 +91,7 @@ export class BoardLine {
   );
 
   private stream: EventSource | null = null;
+  private reading?: Subscription;
   private retryTimer?: ReturnType<typeof setTimeout>;
   private movesTimer?: ReturnType<typeof setTimeout>;
   private readonly backoff = sseBackoff();
@@ -109,29 +112,31 @@ export class BoardLine {
       clearInterval(tick);
       clearTimeout(this.retryTimer);
       clearTimeout(this.movesTimer);
+      this.reading?.unsubscribe();
       this.closeStream();
     });
   }
 
-  /** Reads the board, and on success listens for every board after it. */
+  /**
+   * Reads the board, and on success listens for every board after it — in place of whatever read or
+   * stream the line had.
+   */
   start(): void {
-    clearTimeout(this.retryTimer);
-    this.closeStream();
-    void this.read();
-  }
-
-  private async read(): Promise<void> {
-    let board: PriceScreenDto;
-    try {
-      board = await firstValueFrom(this.options.read());
-    } catch (error) {
-      if (!this.closed) this.refuse(error instanceof HttpErrorResponse ? error.status : 0);
-      return;
-    }
-
     if (this.closed) return;
-    this.accept(board);
-    this.listen();
+    clearTimeout(this.retryTimer);
+    this.reading?.unsubscribe();
+    this.closeStream();
+
+    this.reading = this.options
+      .read()
+      .pipe(take(1))
+      .subscribe({
+        next: (board) => {
+          this.accept(board);
+          this.listen();
+        },
+        error: (error: unknown) => this.refuse(error instanceof HttpErrorResponse ? error.status : 0),
+      });
   }
 
   private refuse(status: number): void {

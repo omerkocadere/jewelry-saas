@@ -191,6 +191,7 @@ public class PureGoldRateTests(SqlServerFixture fixture)
         (
             await new GetValuationSettingsQueryHandler(
                 db,
+                user,
                 RateSheets.Fresh(db, user),
                 new StubExchangeRateService(gramRate: HasRate)
             ).Handle(new GetValuationSettingsQuery(), CancellationToken.None)

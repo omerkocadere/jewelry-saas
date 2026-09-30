@@ -1,4 +1,4 @@
-import { computed, inject, Injectable } from '@angular/core';
+import { computed, inject, Service } from '@angular/core';
 import { LookupData } from '@core/data/lookup-data';
 import { SessionStore } from '@core/state';
 
@@ -16,7 +16,7 @@ import { SessionStore } from '@core/state';
  * is no "unlimited" to express, because the only person who is unlimited is the one this never
  * applies to.</p>
  */
-@Injectable({ providedIn: 'root' })
+@Service()
 export class SellerLimits {
   private readonly session = inject(SessionStore);
   private readonly lookup = inject(LookupData);

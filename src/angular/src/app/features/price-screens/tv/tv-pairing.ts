@@ -5,11 +5,17 @@ import type { PairingTicket } from '@core/api/models';
 import { PriceScreensService } from '@core/api/price-screens/price-screens.service';
 import { injectT, LanguageManager, type SupportedLang } from '@core/i18n';
 import { LanguageSelect } from '@shared/ui';
-import { lastValueFrom } from 'rxjs';
+import { lastValueFrom, timeout } from 'rxjs';
 import { screenRequest } from './screen-request';
 
 /** How often the TV asks whether a phone has claimed its code. */
 const POLL_MS = 4_000;
+
+/**
+ * How long one question may go unanswered before it is dropped and the next poll asks again. Questions are
+ * asked one at a time, so a question that never came back would otherwise stop the TV asking at all.
+ */
+const ASK_TIMEOUT_MS = 10_000;
 
 /**
  * How long the server keeps a code, for the countdown only — counted on the TV's own clock from the
@@ -31,9 +37,18 @@ const GIVE_UP_MS = 30 * 60_000;
  * expired, or collected by another tab — is answered with a fresh code; a network failure with
  * nothing, since the next poll asks again.</p>
  *
+ * <p><b>One question at a time.</b> A poll that falls due while the last question is still out waits for
+ * it, so a slow network cannot open two codes and swap the one on screen while someone is typing it.</p>
+ *
+ * <p><b>A pairing is passed on once.</b> The server repeats its "paired" answer for a minute, in case one
+ * is lost on the way; the page hears it once per code, so a slow first board is not asked for again on
+ * every poll. The TV keeps asking meanwhile: if the board is then refused, the code expires on the server
+ * and a fresh round begins.</p>
+ *
  * <p>A TV nobody ever pairs — removed from a wall, or its setup abandoned — must not keep asking the
- * server forever: after half an hour of asking with no answer it falls quiet and waits for a touch or a
- * key, so a stranded screen does not spend months polling a server for nothing.</p>
+ * server forever: once half an hour has passed, the next code it would have opened is not opened — it
+ * falls quiet and waits for a touch or a key. Decided when a code is gone rather than on a timer, so the
+ * TV never goes dark on a code someone may be typing.</p>
  */
 @Component({
   selector: 'app-tv-pairing',
@@ -62,7 +77,15 @@ export class TvPairing {
   protected readonly asleep = signal(false);
 
   private poll?: ReturnType<typeof setInterval>;
-  private giveUp?: ReturnType<typeof setTimeout>;
+
+  /** When this round of codes began: at first, and again at every wake. */
+  private roundStartedAt = 0;
+
+  /** A question is out; the next poll waits for it. */
+  private asking = false;
+
+  /** The code whose pairing was already passed on. */
+  private reported: string | null = null;
 
   /** "482913" → "482 913": six digits read as two groups of three from across a room. */
   protected readonly code = computed(() => {
@@ -76,7 +99,7 @@ export class TvPairing {
 
   constructor() {
     this.begin();
-    inject(DestroyRef).onDestroy(() => this.halt());
+    inject(DestroyRef).onDestroy(() => clearInterval(this.poll));
   }
 
   protected switchLanguage(lang: SupportedLang): void {
@@ -91,52 +114,59 @@ export class TvPairing {
   }
 
   private begin(): void {
-    void this.open();
+    this.roundStartedAt = Date.now();
+    void this.ask();
     this.poll = setInterval(() => void this.ask(), POLL_MS);
-    this.giveUp = setTimeout(() => this.sleep(), GIVE_UP_MS);
   }
 
-  private sleep(): void {
-    this.halt();
-    this.ticket.set(null);
-    this.asleep.set(true);
-  }
+  private async ask(): Promise<void> {
+    if (this.asking) return;
+    this.asking = true;
 
-  private halt(): void {
-    clearInterval(this.poll);
-    clearTimeout(this.giveUp);
-  }
-
-  private async open(): Promise<void> {
     try {
-      const ticket = await lastValueFrom(this.api.openPriceScreenPairing(screenRequest()));
+      const ticket = this.ticket();
+      if (ticket) await this.askAbout(ticket);
+      else await this.next();
+    } finally {
+      this.asking = false;
+    }
+  }
+
+  private async askAbout(ticket: PairingTicket): Promise<void> {
+    try {
+      const status = await lastValueFrom(
+        this.api
+          .completePriceScreenPairing({ code: ticket.code, secret: ticket.secret }, screenRequest())
+          .pipe(timeout(ASK_TIMEOUT_MS)),
+      );
+      if (status.paired && this.reported !== ticket.code) {
+        this.reported = ticket.code;
+        this.paired.emit();
+      }
+    } catch (error) {
+      if (error instanceof HttpErrorResponse && error.status === HttpStatusCode.NotFound)
+        await this.next();
+    }
+  }
+
+  /** A fresh code — unless the round has run its half hour, when the TV falls quiet instead. */
+  private async next(): Promise<void> {
+    if (Date.now() - this.roundStartedAt >= GIVE_UP_MS) {
+      clearInterval(this.poll);
+      this.ticket.set(null);
+      this.asleep.set(true);
+      return;
+    }
+
+    try {
+      const ticket = await lastValueFrom(
+        this.api.openPriceScreenPairing(screenRequest()).pipe(timeout(ASK_TIMEOUT_MS)),
+      );
       this.ticket.set(ticket);
       this.shownAt.set(Date.now());
     } catch {
       // Busy or unreachable: the next poll opens again.
       this.ticket.set(null);
-    }
-  }
-
-  private async ask(): Promise<void> {
-    const ticket = this.ticket();
-
-    if (!ticket) {
-      await this.open();
-      return;
-    }
-
-    try {
-      const status = await lastValueFrom(
-        this.api.completePriceScreenPairing(
-          { code: ticket.code, secret: ticket.secret },
-          screenRequest(),
-        ),
-      );
-      if (status.paired) this.paired.emit();
-    } catch (error) {
-      if (error instanceof HttpErrorResponse && error.status === HttpStatusCode.NotFound)
-        await this.open();
     }
   }
 }

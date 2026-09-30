@@ -13,8 +13,17 @@ namespace KuyumSmart.Infrastructure.Services.PriceScreens;
 /// see the same table. One process is the deployment today (IIS in-process, no web garden); a second
 /// server would need a shared store here, the same as the SSE buses.</para>
 ///
-/// <para><b>Bounded.</b> Opening a code is anonymous, so the table is capped and swept of expired codes
-/// on every open — a flood of requests can fill it, but not grow it.</para>
+/// <para><b>Bounded, and never full for a TV that is asking.</b> Opening a code is anonymous, and the
+/// per-address budget partitions IPv6 by /64 — a single /56 holds 256 of them — so a flood can reach any
+/// cap. A full table therefore does not refuse: the unclaimed code its TV asked about least recently makes
+/// way. A flood's codes nobody asks about go first; a TV asking every four seconds is the last to go, so
+/// pushing a real one out means asking about all ten thousand codes faster than it does. Every open also
+/// sweeps what has expired, and a code no TV has asked about for <see cref="Abandoned"/> — which no phone
+/// can claim any more anyway.</para>
+///
+/// <para><b>Dropped under its lock.</b> A code is expired before it leaves the table, under the same lock a
+/// claim takes, so a claim racing the drop either lands first — and the claimed code stays — or finds the
+/// code gone. Never a claim on a code no TV will collect.</para>
 /// </remarks>
 internal sealed class PriceScreenPairings(TimeProvider timeProvider) : IPriceScreenPairings
 {
@@ -30,16 +39,25 @@ internal sealed class PriceScreenPairings(TimeProvider timeProvider) : IPriceScr
     /// <summary>How long a claimed code outlives its expiry, and how long a collected one can be collected again — so a claim in its last second, or a "paired" answer lost on the way, still reaches the TV.</summary>
     internal static readonly TimeSpan Collect = TimeSpan.FromMinutes(1);
 
-    private const int MaxWaiting = 10_000;
+    /// <summary>
+    /// How long an unclaimed code outlives its TV's last question before the table forgets it. Long past
+    /// <see cref="Watched"/>, so a TV whose network drops for half a minute comes back to the code it shows
+    /// rather than a fresh one; a TV gone for good costs a minute of memory, not ten.
+    /// </summary>
+    internal static readonly TimeSpan Abandoned = TimeSpan.FromMinutes(1);
+
+    internal const int MaxWaiting = 10_000;
 
     private readonly ConcurrentDictionary<string, Entry> _entries = new(StringComparer.Ordinal);
 
     public PairingTicket? Open()
     {
         var now = timeProvider.GetUtcNow();
-        Sweep(now);
+        var (waiting, stalest) = Sweep(now);
 
-        if (_entries.Count >= MaxWaiting)
+        // Full: the least recently asked code makes way (class remarks). Null only when every code in the
+        // table is already claimed — ten thousand screens being paired inside one minute.
+        if (waiting >= MaxWaiting && (stalest is not { } victim || !TryDrop(victim, now)))
             return null;
 
         var secret = Base64Url.EncodeToString(RandomNumberGenerator.GetBytes(32));
@@ -101,19 +119,64 @@ internal sealed class PriceScreenPairings(TimeProvider timeProvider) : IPriceScr
         }
     }
 
-    private static bool Claimable(Entry entry, DateTimeOffset now) => entry.Screen is null && now - entry.AskedAt <= Watched;
+    // Expiry is checked here, under the claim's lock, and not only by Live before it: a code dropped
+    // between the two is expired by then, and must not be claimed.
+    private static bool Claimable(Entry entry, DateTimeOffset now) =>
+        entry.Screen is null && entry.ExpiresAt > now && now - entry.AskedAt <= Watched;
 
     private Entry? Live(string code) =>
         _entries.TryGetValue(code, out var entry) && entry.ExpiresAt > timeProvider.GetUtcNow() ? entry : null;
 
-    private void Sweep(DateTimeOffset now)
+    /// <summary>
+    /// One pass over the table: forgets every code that has expired or been abandoned, and counts the rest —
+    /// the table's own count would take every one of its locks on every anonymous open.
+    /// </summary>
+    /// <returns>How many codes are left, and the unclaimed one its TV asked about least recently.</returns>
+    private (int Waiting, KeyValuePair<string, Entry>? Stalest) Sweep(DateTimeOffset now)
     {
-        foreach (var (code, entry) in _entries)
+        var waiting = 0;
+        KeyValuePair<string, Entry>? stalest = null;
+
+        foreach (var pair in _entries)
         {
+            var entry = pair.Value;
+
             if (entry.ExpiresAt <= now)
+            {
                 // The pair, not the key: a code swept here may already belong to a newer TV.
-                _entries.TryRemove(KeyValuePair.Create(code, entry));
+                _entries.TryRemove(pair);
+                continue;
+            }
+
+            if (entry.Screen is null && now - entry.AskedAt > Abandoned && TryDrop(pair, now))
+                continue;
+
+            waiting++;
+
+            if (entry.Screen is null && (stalest is null || entry.AskedAt < stalest.Value.Value.AskedAt))
+                stalest = pair;
         }
+
+        return (waiting, stalest);
+    }
+
+    /// <summary>
+    /// Takes an unclaimed code out of the table before its time — expired first, under the claim's lock (class
+    /// remarks).
+    /// </summary>
+    /// <returns><c>false</c> if a phone claimed it meanwhile: a claimed code stays until its TV collects it.</returns>
+    private bool TryDrop(KeyValuePair<string, Entry> pair, DateTimeOffset now)
+    {
+        lock (pair.Value)
+        {
+            if (pair.Value.Screen is not null)
+                return false;
+
+            pair.Value.ExpiresAt = now;
+        }
+
+        _entries.TryRemove(pair);
+        return true;
     }
 
     private static bool SameSecret(string expected, string given) =>

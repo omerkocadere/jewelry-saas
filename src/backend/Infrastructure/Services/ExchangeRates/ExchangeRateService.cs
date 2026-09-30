@@ -43,8 +43,11 @@ public sealed class ExchangeRateService(
 {
     private const string SnapshotCacheKey = "exchange-rate-snapshot";
 
-    // Rises with every load, process-wide: the stamp a copy carries.
-    private static long s_loads;
+    // Rises with every load, process-wide: the stamp a copy carries. From a random origin, not zero: the
+    // stamp keys the price boards' cache, and a count restarted by a new process would meet keys an earlier
+    // one wrote — or, with a distributed cache, a copy another process loaded would carry a stamp this one
+    // hands out to a different copy.
+    private static long s_loads = Random.Shared.NextInt64();
 
     // Memoised for the lifetime of the request. No lock: this service is Scoped and a DbContext is
     // not thread-safe, so concurrent use of a single instance is already prevented a layer down.

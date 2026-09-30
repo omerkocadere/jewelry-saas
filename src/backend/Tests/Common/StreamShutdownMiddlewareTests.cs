@@ -13,7 +13,7 @@ public class StreamShutdownMiddlewareTests
     [Fact]
     public async Task AStream_IsCancelled_WhenTheServerStops()
     {
-        var lifetime = new StoppableLifetime();
+        using var lifetime = new StoppableLifetime();
         var cancelled = false;
 
         await Middleware(
@@ -32,7 +32,7 @@ public class StreamShutdownMiddlewareTests
     [Fact]
     public async Task AnyOtherRequest_KeepsDraining_WhenTheServerStops()
     {
-        var lifetime = new StoppableLifetime();
+        using var lifetime = new StoppableLifetime();
         var cancelled = true;
 
         await Middleware(
@@ -55,7 +55,8 @@ public class StreamShutdownMiddlewareTests
         var context = Request("text/event-stream");
         var own = context.RequestAborted;
 
-        await Middleware(new StoppableLifetime(), _ => { }).InvokeAsync(context);
+        using var lifetime = new StoppableLifetime();
+        await Middleware(lifetime, _ => { }).InvokeAsync(context);
 
         Assert.Equal(own, context.RequestAborted);
     }
@@ -77,7 +78,7 @@ public class StreamShutdownMiddlewareTests
         return context;
     }
 
-    private sealed class StoppableLifetime : IHostApplicationLifetime
+    private sealed class StoppableLifetime : IHostApplicationLifetime, IDisposable
     {
         private readonly CancellationTokenSource _stopping = new();
 
@@ -88,5 +89,7 @@ public class StreamShutdownMiddlewareTests
         public void StopApplication() => _stopping.Cancel();
 
         public void Stop() => StopApplication();
+
+        public void Dispose() => _stopping.Dispose();
     }
 }

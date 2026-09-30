@@ -1,5 +1,6 @@
 using KuyumSmart.Application.PriceScreens.Common;
 using KuyumSmart.Domain.PriceScreens;
+using KuyumSmart.Domain.Tenants;
 
 namespace KuyumSmart.Application.PriceScreens.GetLivePrices;
 
@@ -28,7 +29,9 @@ internal sealed class GetLivePricesQueryHandler(PriceScreenSheet sheet, PriceScr
         if (await sheet.IsPausedAsync(cancellationToken))
             return Result.Failure<PriceScreenDto>(PriceScreenErrors.SubscriptionInactive);
 
-        var shop = await sheet.ShopAsync(cancellationToken);
+        if (await sheet.ShopAsync(cancellationToken) is not { } shop)
+            return Result.Failure<PriceScreenDto>(TenantErrors.NotFound);
+
         var prices = await quotes.ForAsync(shop.QuoteCurrency, cancellationToken);
 
         return PriceScreenBoard.ComposeShop(shop, prices, sheet.LogoUrl(shop), timeProvider.GetUtcNow());

@@ -223,6 +223,7 @@ public class TenantRateSheetTests(SqlServerFixture fixture)
     {
         var handler = new GetValuationSettingsQueryHandler(
             db,
+            user,
             RateSheets.Fresh(db, user),
             new StubExchangeRateService(HasAltinTry)
         );

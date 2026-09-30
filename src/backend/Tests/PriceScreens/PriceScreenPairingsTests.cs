@@ -150,6 +150,58 @@ public class PriceScreenPairingsTests
         Assert.Equal(new PairingPoll(Screen), _pairings.Poll(ticket.Code, ticket.Secret));
     }
 
+    /// <summary>
+    /// Opening a code is anonymous and budgeted per /64, so a flood from a /56 can fill any cap. A full
+    /// table must not lock every real TV out: the code nobody has asked about for longest makes way, and a
+    /// TV that keeps asking keeps its code.
+    /// </summary>
+    [Fact]
+    public void AFullTable_MakesWayForANewCode_WithTheOneAskedAboutLeastRecently()
+    {
+        var watched = _pairings.Open()!;
+        var flood = Enumerable.Range(1, PriceScreenPairings.MaxWaiting - 1).Select(_ => _pairings.Open()!.Code).ToList();
+
+        _clock.Advance(TimeSpan.FromSeconds(1));
+        _pairings.Poll(watched.Code, watched.Secret);
+
+        var fresh = _pairings.Open();
+
+        Assert.NotNull(fresh);
+        Assert.True(_pairings.IsPending(fresh.Code));
+        Assert.True(_pairings.IsPending(watched.Code));
+        Assert.Single(flood, code => !_pairings.IsPending(code));
+    }
+
+    /// <summary>A claimed code is a screen waiting for its TV: never the one that makes way.</summary>
+    [Fact]
+    public void AFullTableOfClaimedCodes_RefusesANewOne()
+    {
+        for (var i = 0; i < PriceScreenPairings.MaxWaiting; i++)
+            Assert.True(_pairings.Claim(_pairings.Open()!.Code, Screen));
+
+        Assert.Null(_pairings.Open());
+    }
+
+    /// <summary>
+    /// A code no TV asks about can never be claimed again, so a minute of silence frees it — while a TV whose
+    /// network drops for half a minute still comes back to the code it shows.
+    /// </summary>
+    [Fact]
+    public void ACodeNoTvAsksAboutForAMinute_IsForgotten()
+    {
+        var abandoned = _pairings.Open()!;
+        var dropped = _pairings.Open()!;
+
+        _clock.Advance(TimeSpan.FromSeconds(30));
+        _pairings.Poll(dropped.Code, dropped.Secret);
+
+        _clock.Advance(TimeSpan.FromSeconds(31));
+        _pairings.Open();
+
+        Assert.Null(_pairings.Poll(abandoned.Code, abandoned.Secret));
+        Assert.Equal(new PairingPoll(Screen: null), _pairings.Poll(dropped.Code, dropped.Secret));
+    }
+
     /// <summary>Opens a code and has the TV ask about it every four seconds until <paramref name="elapsed"/>.</summary>
     private PairingTicket AskedUntil(TimeSpan elapsed)
     {

@@ -69,11 +69,21 @@ scheme, so a screen cookie opens no staff endpoint and a staff cookie opens no s
 `ICurrentUser` reads `tenant_id` from it like any other principal, so the tenant filter applies as usual.
 
 **Its answers decide the TV's state.** 401 or 404 → pairing code (a removed screen's 404 also signs its
-cookie out); 403 `PriceScreen.Subscription.Inactive` → paused notice while the shop is `PaymentOnly` and
-not VIP; anything else keeps the board and backs off. The stream ends with `screen-closed` when the
+cookie out); 403 `PriceScreen.Subscription.Inactive` → paused notice while the shop may not read —
+`SubscriptionStatusDto.MayRead()`, the same reading of `AccessLevel` and `IsVip`
+(`EffectiveAccessLevel()`) that `SubscriptionStatusMiddleware` enforces, so the two gates cannot drift;
+anything else keeps the board and backs off. The stream ends with `screen-closed` when the
 screen is removed or the shop pauses, and the TV asks again. A store's screens go with the store —
 `SoftDeleteInterceptor`'s store cascade removes them, so a shop's deletion, which reaches its stores
-only through that cascade, takes them too.
+only through that cascade, takes them too. Both cached halves of a board carry the unprefixed tenants tag
+that a deletion clears, and the shop's half reads a deleted shop as none: a TV's board then answers 404,
+the app's board and the admin list `Tenant.Get.NotFound` — never a throw on every tick of every stream
+the shop still has open.
+
+**A TV's line reads one board at a time.** `BoardLine.start()` cancels a read still on its way before
+starting another, and the owner going away cancels it too. A paired TV is asked to start again every
+poll while its first read is slow; an overtaken read that landed anyway would open a second stream
+nothing closes, and one refused late would flip a live TV back to its pairing code.
 
 **The app's board is the TV's board with no screen behind it.** Every tenant role reads it under their own
 session (`AnyTenantRolePolicy`); no screen chose its rows, so it lists every line the counter prices, and
@@ -110,11 +120,16 @@ rate copy (`exchange-rate-snapshot:{RateFeed.Version}`), a shop's margins
 marks entries expired as of the call, with no documented rule for a load already in flight — so a load
 that started before a save could still finish after it and write the stale value back under a live key.
 Versioning removes the race structurally: an old load can only ever write an old key, and a new read
-always asks for the current one. Detail: [CACHE-SYSTEM.md](../platform/CACHE-SYSTEM.md) § Versioned keys.
+always asks for the current one. The margin version and the rate stamp are counted in memory, so each
+process counts them from a random origin of its own: counted from zero, a restart would build the keys
+the last process wrote, and a distributed cache (L2) would hand back the margins from before the shop's
+last save as current. A board entry lives 10 s (`PriceScreenQuotes.Lifetime`) — its key moves with every
+rate copy, so a longer life only keeps boards nobody can ask for. Detail:
+[CACHE-SYSTEM.md](../platform/CACHE-SYSTEM.md) § Versioned keys.
 
 **A tick is cheap by construction.** The board's cached halves (`ScreenRow`, `ShopBoardSettings`), its
-prices (`ScreenQuotes`) and the rate copy (`RateSnapshot`, frozen once per load) are sealed and
-`[ImmutableObject(true)]`, so `HybridCache` hands every board the one instance instead of deserializing a
+prices (`ScreenQuotes`), the shop's margin rows (`TenantRateRows`) and the rate copy (`RateSnapshot`,
+frozen once per load) are sealed and `[ImmutableObject(true)]`, so `HybridCache` hands every board the one instance instead of deserializing a
 copy per read. A stream compares each answer with the board it last sent as values, row by row, rather
 than serializing it to tell. Its first board and its presence stamp are asked in scopes of their own, as
 every tick is: an SSE response keeps the request's scope for as long as the stream runs, and with it
@@ -124,7 +139,9 @@ anything resolved there.
 every second and advances `RateFeed.Version` only when it grows; every open `PriceScreenStream` waits on
 `IRateFeed.ChangedAsync` and re-asks the moment it fires. The 5 s fallback catches everything a new row
 doesn't announce: the watcher stopped, a screen or currency setting changed, midnight, a rate ageing out
-of `MaxRateAgeMinutes`.
+of `MaxRateAgeMinutes`. The first signal is taken before the first board is asked
+(`PriceScreenStream.AskFirstAsync` hands it to `Run`), so a row that lands while the stream opens — the
+first read, the presence stamp, the first frame's flush — is already waiting, not left to the fallback.
 
 **Every clock on a board is Turkey time, not the device's.** The board's own clock, "son güncelleme", the
 since-text and its "is this today" check, and the TV's nightly 04:00 reload all render at +03:00
@@ -172,6 +189,15 @@ account guessing another shop's waiting code cannot brute-force it. Polling for 
 (`POST screen/pairing/complete`) carries no policy of its own; the code's own secret is the guard, and it
 answers under the global limit alone.
 
+**The pairing table is bounded, and never full for a TV that is asking.** It holds at most 10,000 codes
+(`PriceScreenPairings.MaxWaiting`). The per-network budget cuts IPv6 at /64 and a single /56 holds 256 of
+them, so a flood can reach any cap; a full table therefore does not refuse — the unclaimed code its TV
+asked about least recently makes way. A flood's codes nobody asks about go first, and a TV asking every
+four seconds is the last to go. Every open also forgets a code nobody has asked about for a minute
+(`Abandoned`), which no phone could claim anyway. A code is dropped under the claim's lock, so a claim
+racing the drop lands first or finds the code gone. The one refusal left (`PriceScreen.Pair.Unavailable`)
+is a table full of claimed codes.
+
 **A code is claimable only while its TV is asking about it** (`PriceScreenPairings.Watched`, 10 s against
 a 4-second poll). `Collect` (1 min) covers two things: a claimed code stays collectable past its expiry,
 and once collected, the same TV secret gets `Paired` again for another minute — a "paired" answer lost on
@@ -181,7 +207,11 @@ showing any more and pair a screen nobody collects.
 
 **An unpaired TV falls quiet after 30 minutes** (three codes at the 10-minute lifetime) and stops opening
 codes or asking about them until a key, a touch or a click starts it over — a screen pulled off a wall or
-abandoned mid-setup must not poll the server forever. A TV the admin removes goes back to pairing the
+abandoned mid-setup must not poll the server forever. It is decided when a code is gone, not on a timer:
+past the half hour the next code is simply not opened, so the TV never goes dark on a code someone may be
+typing. The TV asks one question at a time, each dropped after 10 s unanswered — a slow network cannot
+open two codes and swap the one on screen — and passes a pairing on once per code, though the server
+repeats "paired" for a minute. A TV the admin removes goes back to pairing the
 same way an expired cookie does (`screen-closed` → 401/404 on its next read), so it is bound by the same
 30-minute rule rather than polling forever with nobody watching.
 

@@ -244,7 +244,10 @@ public class PriceScreenAdminTests(SqlServerFixture fixture)
             new UpdatePriceScreenCommand(1, "Vitrin", 1, PriceScreenTheme.Dark, null, ["BAR:24", "BAR:18", "COIN:999"])
         );
 
-        Assert.Equal(2, result.Errors.Count(e => e.ErrorMessage == "PriceScreen.Update.UnknownAsset"));
+        var unknown = result.Errors.Where(e => e.ErrorMessage == "PriceScreen.Update.UnknownAsset").ToList();
+        Assert.Equal(2, unknown.Count);
+        // Each at its own index, so the dialog can mark the line it came from.
+        Assert.All(unknown, e => Assert.Matches(@"^VisibleAssets\[[12]\]$", e.PropertyName));
     }
 
     /// <summary>The has line is not a valuable, but it is a line a board can carry, and an edit may keep it.</summary>

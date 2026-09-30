@@ -56,7 +56,7 @@ internal sealed record ShopBoardSettings(string TenantName, string? LogoKey, boo
     /// </summary>
     public bool CanDraw(PriceScreenLineKind kind, SettlementUnit? currency) =>
         kind != PriceScreenLineKind.Cash
-        || (QuoteCurrency == DisplayCurrency.TRY && currency?.ToDisplayCurrency() != QuoteCurrency);
+        || (QuoteCurrency == ValuationRates.SpreadQuoteCurrency && currency?.ToDisplayCurrency() != QuoteCurrency);
 
     /// <summary>
     /// Whether its boards draw a line now: what they can, with notes only once the shop has accepted the

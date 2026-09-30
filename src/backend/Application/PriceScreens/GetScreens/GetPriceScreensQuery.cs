@@ -1,6 +1,7 @@
 using KuyumSmart.Application.PriceScreens.Common;
 using KuyumSmart.Domain.PriceScreens;
 using KuyumSmart.Domain.Products;
+using KuyumSmart.Domain.Tenants;
 using KuyumSmart.Domain.Valuables;
 
 namespace KuyumSmart.Application.PriceScreens.GetScreens;
@@ -69,7 +70,8 @@ internal sealed class GetPriceScreensQueryHandler(
             ))
             .ToListAsync(cancellationToken);
 
-        var shop = await sheet.ShopAsync(cancellationToken);
+        if (await sheet.ShopAsync(cancellationToken) is not { } shop)
+            return Result.Failure<PriceScreenListDto>(TenantErrors.NotFound);
 
         // Offered only what a board of this shop can draw — the board's own rule, so the checklist cannot
         // offer a line no screen would ever show.

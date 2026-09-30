@@ -26,8 +26,12 @@ internal sealed class PriceScreenQuotes(
     TenantRatesVersion versions
 )
 {
-    /// <summary>Cleanup only: a board is replaced by a new key, not by its age.</summary>
-    internal static readonly TimeSpan Lifetime = TimeSpan.FromMinutes(1);
+    /// <summary>
+    /// Cleanup only: a board is replaced by a new key, not by its age. The key moves with every rate copy —
+    /// every five seconds by default — so a longer life only keeps boards nobody can ask for any more; with a
+    /// copy configured to live longer, an entry outlived by its key is just counted again, the same.
+    /// </summary>
+    internal static readonly TimeSpan Lifetime = TimeSpan.FromSeconds(10);
 
     public async Task<ScreenQuotes> ForAsync(DisplayCurrency currency, CancellationToken cancellationToken)
     {

@@ -446,7 +446,10 @@ one name would put a figure nobody revisits beside one that goes stale in an aft
 takes off the feed's bid when it takes a USD or EUR note in, and adds to the ask when it hands one out
 (`ValuationRates.CashPayableRate`). A note has a market spread of its own, so the shop's margin sits on
 the side it trades on and never across the middle. It applies against lira only (`SpreadCurrencies`),
-and a row of 0/0 is deleted rather than stored.
+and a row of 0/0 is deleted rather than stored. Only a shop that keeps its books in lira has one to set
+(`ValuationRates.SpreadQuoteCurrency`): every fiş is in the shop's own currency, and a dollar or euro fiş
+converts a note at the plain rate — so the settings sheet sends such a shop no spread rows, and its page
+shows no spread card. Rows saved while it was in lira stay, hidden, until it switches back.
 
 **The sixth prices a line, not a valuable: the has line of the shop's price boards.** "Has Altın" heads
 every Turkish board, and `TenantPureGoldRate` is the shop's alış and satış milyem on it —

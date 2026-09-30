@@ -1,4 +1,4 @@
-using KuyumSmart.Application.Common.Extensions;
+using System.ComponentModel;
 using KuyumSmart.Domain.Products;
 using KuyumSmart.Domain.Valuables;
 
@@ -147,13 +147,20 @@ internal sealed class TenantRateSheet(
 
 /// <summary>A shop's six margin tables as the cache holds them.</summary>
 /// <param name="PureGold">The has line's row — none, or the one a shop may have.</param>
+/// <remarks>
+/// Immutable by contract, so the cache hands every quote, board and settings read the one copy instead of
+/// deserializing six lists per read. The rows are entities with setters, and nothing may use them: every
+/// reader reaches them through <see cref="TenantRateSheet"/>'s read-only dictionaries, loaded untracked, and
+/// a save writes rows of its own off the context — never these.
+/// </remarks>
+[ImmutableObject(true)]
 internal sealed record TenantRateRows(
-    List<TenantScrapRate> Scrap,
-    List<TenantBarRate> Bars,
-    List<TenantCoinRate> Coins,
-    List<TenantFineRate> Fine,
-    List<TenantCurrencyRate> Currencies,
-    List<TenantPureGoldRate> PureGold
+    IReadOnlyList<TenantScrapRate> Scrap,
+    IReadOnlyList<TenantBarRate> Bars,
+    IReadOnlyList<TenantCoinRate> Coins,
+    IReadOnlyList<TenantFineRate> Fine,
+    IReadOnlyList<TenantCurrencyRate> Currencies,
+    IReadOnlyList<TenantPureGoldRate> PureGold
 )
 {
     public static readonly TenantRateRows Empty = new([], [], [], [], [], []);

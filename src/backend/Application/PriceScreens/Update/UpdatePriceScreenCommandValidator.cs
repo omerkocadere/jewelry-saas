@@ -20,9 +20,24 @@ public class UpdatePriceScreenCommandValidator : AbstractValidator<UpdatePriceSc
             .WithName(localizer["PropertyName.VisibleAssets"]);
 
         // Only what a board can quote: a key the catalog does not know would sit on the screen as a gap
-        // forever, looking like a feed that never answers.
-        RuleForEach(x => x.VisibleAssets)
-            .MustAsync(async (key, ct) => (await catalog.AllAsync(ct)).Any(line => line.AssetKey == key))
-            .WithMessage((_, key) => localizer.Format("PriceScreen.Update.UnknownAsset", key));
+        // forever, looking like a feed that never answers. The catalog is built once for the whole list, not
+        // once per key, and each unknown key is still reported at its own index.
+        RuleFor(x => x.VisibleAssets)
+            .CustomAsync(
+                async (keys, context, ct) =>
+                {
+                    var known = (await catalog.AllAsync(ct)).Select(line => line.AssetKey).ToHashSet(StringComparer.Ordinal);
+
+                    for (var i = 0; i < keys.Count; i++)
+                    {
+                        if (!known.Contains(keys[i]))
+                            context.AddFailure(
+                                $"{nameof(UpdatePriceScreenCommand.VisibleAssets)}[{i}]",
+                                localizer.Format("PriceScreen.Update.UnknownAsset", keys[i])
+                            );
+                    }
+                }
+            )
+            .When(x => x.VisibleAssets is not null);
     }
 }

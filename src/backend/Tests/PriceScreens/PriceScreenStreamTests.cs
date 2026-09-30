@@ -107,6 +107,39 @@ public class PriceScreenStreamTests
         Assert.Equal(SseEventTypes.Board, events.Current.EventType);
     }
 
+    /// <summary>
+    /// A rate row can land while the first board is still being read, the TV stamped present and the first
+    /// frame flushed. The signal taken before that read has already fired, so the new board goes out at once
+    /// rather than at the five-second fallback.
+    /// </summary>
+    [Fact]
+    public async Task ARateChangeWhileTheFirstBoardIsAsked_IsSentAtOnce()
+    {
+        var time = new FakeTimeProvider(Start);
+        var feed = new RateFeed();
+        var asked = 0;
+        var sender = new ScreenSender(_ =>
+        {
+            if (Interlocked.Increment(ref asked) == 1)
+            {
+                feed.Advance(1);
+                return Result.Success(Board);
+            }
+
+            return Result.Success(BoardAt(6_710m));
+        });
+        var source = PriceScreenStream.Source.Screen(11);
+
+        var (first, changed) = await PriceScreenStream.AskFirstAsync(Scopes(sender), feed, source, CancellationToken.None);
+        await using var events = PriceScreenStream
+            .Run(first.Value, changed, source, Scopes(sender), feed, time, Json, NullLogger.Instance, CancellationToken.None)
+            .GetAsyncEnumerator(CancellationToken.None);
+        Assert.True(await events.MoveNextAsync());
+
+        Assert.True(await NextAsync(events).WaitAsync(TimeSpan.FromSeconds(2)));
+        Assert.Equal(SseEventTypes.Board, events.Current.EventType);
+    }
+
     [Fact]
     public async Task WithNoChange_ItAsksAgainAfterFiveSeconds()
     {
@@ -416,16 +449,12 @@ public class PriceScreenStreamTests
         PriceScreenStream.Source? source = null
     )
     {
-        var scopes = new ServiceCollection()
-            .AddSingleton<ISender>(sender)
-            .BuildServiceProvider()
-            .GetRequiredService<IServiceScopeFactory>();
-
         return PriceScreenStream
             .Run(
                 Board,
+                feed.ChangedAsync(stop),
                 source ?? PriceScreenStream.Source.Screen(11),
-                scopes,
+                Scopes(sender),
                 feed,
                 time,
                 Json,
@@ -434,6 +463,9 @@ public class PriceScreenStreamTests
             )
             .GetAsyncEnumerator(CancellationToken.None);
     }
+
+    private static IServiceScopeFactory Scopes(ScreenSender sender) =>
+        new ServiceCollection().AddSingleton<ISender>(sender).BuildServiceProvider().GetRequiredService<IServiceScopeFactory>();
 
     /// <summary>
     /// A fresh <c>MoveNextAsync</c> held in a variable and consumed exactly once, as a <see cref="Task{T}"/> —

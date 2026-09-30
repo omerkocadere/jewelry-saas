@@ -155,7 +155,7 @@ const defaultCashRate: CashRateFake = ({ Currency }) =>
 
 async function render(
   saveResult: () => Observable<void> = () => of(undefined),
-  options: { getCashRate?: CashRateFake } = {},
+  options: { getCashRate?: CashRateFake; currencyRates?: readonly (typeof CURRENCIES)[number][] } = {},
 ): Promise<Rendered> {
   const save = vi.fn<SaveCall>(() => saveResult());
   const getCashRate = options.getCashRate ?? defaultCashRate;
@@ -175,7 +175,7 @@ async function render(
               coinRates: COINS.map((rate) => ({ ...rate })),
               barRates: BARS.map((rate) => ({ ...rate })),
               fineRates: FINE_RATES.map((rate) => ({ ...rate })),
-              currencyRates: CURRENCIES.map((rate) => ({ ...rate })),
+              currencyRates: (options.currencyRates ?? CURRENCIES).map((rate) => ({ ...rate })),
               pureGoldRate: { buyFineness: 1, sellFineness: 1 },
             }),
           saveValuationSettings: save,
@@ -275,6 +275,17 @@ describe('ValuationSettings', () => {
       currencyRates: [],
       pureGoldRate: { buyFineness: 0.995, sellFineness: 1.005 },
     });
+  });
+
+  /**
+   * Only a lira fiş trades a note at the shop's spread, so the server sends a dollar or euro shop no
+   * spread rows — and the sheet offers no card whose figures the counter would never charge.
+   */
+  it('shows no spread card to a shop whose books are not in lira', async () => {
+    const { host, text } = await render(undefined, { currencyRates: [] });
+
+    expect(host.querySelectorAll('form')).toHaveLength(SECTIONS.length - 1);
+    expect(text()).not.toContain('valuationSettings.currencies');
   });
 
   it('never sends the has line with another card', async () => {

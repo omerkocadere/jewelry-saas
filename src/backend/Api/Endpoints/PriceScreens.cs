@@ -1,6 +1,5 @@
 using System.Security.Claims;
 using KuyumSmart.Application.Common.Interfaces.Authentication;
-using KuyumSmart.Application.Common.Interfaces.Services;
 using KuyumSmart.Application.PriceScreens.Common;
 using KuyumSmart.Application.PriceScreens.CompletePairing;
 using KuyumSmart.Application.PriceScreens.Delete;
@@ -207,7 +206,7 @@ public sealed class PriceScreens : IEndpointGroup
         var screenId = user.GetPriceScreenId()!.Value;
         var source = PriceScreenStream.Source.Screen(screenId);
 
-        var first = await PriceScreenStream.AskFirstAsync(scopes, source, ct);
+        var (first, changed) = await PriceScreenStream.AskFirstAsync(scopes, feed, source, ct);
         if (first.IsFailure)
             return await RefuseAsync(httpContext, first);
 
@@ -218,6 +217,7 @@ public sealed class PriceScreens : IEndpointGroup
         return TypedResults.ServerSentEvents(
             PriceScreenStream.Run(
                 first.Value,
+                changed,
                 source,
                 scopes,
                 feed,
@@ -260,13 +260,14 @@ public sealed class PriceScreens : IEndpointGroup
 
         var source = PriceScreenStream.Source.Shop(userId);
 
-        var first = await PriceScreenStream.AskFirstAsync(scopes, source, ct);
+        var (first, changed) = await PriceScreenStream.AskFirstAsync(scopes, feed, source, ct);
         if (first.IsFailure)
             return CustomResults.Problem(first);
 
         return TypedResults.ServerSentEvents(
             PriceScreenStream.Run(
                 first.Value,
+                changed,
                 source,
                 scopes,
                 feed,

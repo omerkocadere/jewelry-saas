@@ -5,7 +5,6 @@ using System.Runtime.CompilerServices;
 using System.Text.Json;
 using KuyumSmart.Application.Common;
 using KuyumSmart.Application.Common.Interfaces.Messaging;
-using KuyumSmart.Application.Common.Interfaces.Services;
 using KuyumSmart.Application.PriceScreens.Common;
 using KuyumSmart.Application.PriceScreens.GetLivePrices;
 using KuyumSmart.Application.PriceScreens.GetScreen;
@@ -58,23 +57,33 @@ internal static partial class PriceScreenStream
         public static Source Shop(int userId) => new($"live-prices user {userId}", new GetLivePricesQuery(), ScreenId: null);
     }
 
+    /// <summary>A stream's first board, and the rate feed's signal taken before it was asked — what <see cref="Run"/> waits on first.</summary>
+    internal sealed record Opening(Result<PriceScreenDto> First, Task Changed);
+
     /// <summary>
     /// The stream's first board, asked before it opens so a refusal is still a real HTTP status — and asked
     /// in a scope of its own, as every tick is.
     /// </summary>
     /// <remarks>
-    /// Not through the request's own services: an SSE response holds the request's scope for as long as the
-    /// stream runs — hours, on a TV — and with it everything the question resolved there: its DbContext, the
-    /// rate snapshot and rate sheet it memoised.
+    /// <para>Not through the request's own services: an SSE response holds the request's scope for as long as
+    /// the stream runs — hours, on a TV — and with it everything the question resolved there: its DbContext,
+    /// the rate snapshot and rate sheet it memoised.</para>
+    ///
+    /// <para><b>Subscribed before it asks.</b> A rate row that lands while the first board is read, the TV
+    /// stamped present and the first frame flushed has then already fired the signal the loop waits on —
+    /// taken only once the loop starts, it would leave that row to the five-second fallback.</para>
     /// </remarks>
-    public static async Task<Result<PriceScreenDto>> AskFirstAsync(
+    public static async Task<Opening> AskFirstAsync(
         IServiceScopeFactory scopes,
+        IRateFeed feed,
         Source source,
         CancellationToken ct
     )
     {
+        var changed = feed.ChangedAsync(ct);
+
         await using var scope = scopes.CreateAsyncScope();
-        return await scope.ServiceProvider.GetRequiredService<ISender>().Send(source.Query, ct);
+        return new Opening(await scope.ServiceProvider.GetRequiredService<ISender>().Send(source.Query, ct), changed);
     }
 
     /// <summary>
@@ -95,8 +104,13 @@ internal static partial class PriceScreenStream
         return await PriceScreenTouch.BestEffortAsync(sender, screenId, alreadyFailing, logger, ct);
     }
 
+    /// <summary>
+    /// The stream itself, from the <see cref="Opening"/> <see cref="AskFirstAsync"/> returned: its first board,
+    /// then the feed's signal taken before that board was read.
+    /// </summary>
     public static async IAsyncEnumerable<SseItem<string>> Run(
         PriceScreenDto first,
+        Task changed,
         Source source,
         IServiceScopeFactory scopes,
         IRateFeed feed,
@@ -120,11 +134,9 @@ internal static partial class PriceScreenStream
             var failing = false;
             var touchFailing = false;
 
-            // Subscribe before asking: a change that lands while a tick asks is then already waiting.
-            var changed = feed.ChangedAsync(ct);
-
             while (await WaitAsync(changed, time, ct))
             {
+                // Resubscribed before this tick asks, so a change that lands while it asks is already waiting.
                 // A fallback wake leaves the old signal still pending — resubscribing then would abandon
                 // it as an unreleased waiter on the shared feed; only a fired signal needs a fresh one.
                 if (changed.IsCompleted)

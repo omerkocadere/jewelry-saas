@@ -5,6 +5,7 @@ using KuyumSmart.Application.ValuationSettings.Common;
 using KuyumSmart.Application.ValuationSettings.GetSettings;
 using KuyumSmart.Application.ValuationSettings.SaveSettings;
 using KuyumSmart.Domain.Common;
+using KuyumSmart.Domain.Tenants;
 using KuyumSmart.Domain.Valuables;
 using KuyumSmart.Tests.TestSupport;
 using Microsoft.EntityFrameworkCore;
@@ -80,6 +81,50 @@ public class CurrencyRateSettingsTests(SqlServerFixture fixture)
         );
     }
 
+    /// <summary>
+    /// Every fiş is in the shop's own currency, and only a lira fiş trades a note at the shop's spread. A
+    /// dollar shop is offered no spread it could never charge — and keeps what it saved in lira, hidden rather
+    /// than deleted, for the day it switches back.
+    /// </summary>
+    [RequiresDockerFact]
+    public async Task AShopNotInLira_IsOfferedNoNoteSpreads_AndKeepsTheOnesItSaved()
+    {
+        int shop;
+        await using (var db = fixture.CreateContext())
+        {
+            var tenant = new Tenant { Name = "Dollar Kuyum" };
+            db.Tenants.Add(tenant);
+            await db.SaveChangesAsync();
+
+            db.TenantSettings.Add(new TenantSettings { TenantId = tenant.Id, PreferredCurrency = DisplayCurrency.USD });
+            db.TenantCurrencyRates.Add(
+                new TenantCurrencyRate
+                {
+                    TenantId = tenant.Id,
+                    Currency = SettlementUnit.USD,
+                    BuyMargin = 0.20m,
+                    SellMargin = 0.15m,
+                }
+            );
+            await db.SaveChangesAsync();
+            shop = tenant.Id;
+        }
+
+        var user = FakeCurrentUser.OnTenant(shop);
+
+        await using (var read = fixture.CreateContext(user))
+            Assert.Empty((await SheetAsync(read, user)).CurrencyRates);
+
+        await using (var db = fixture.CreateContext())
+            await db
+                .TenantSettings.IgnoreQueryFilters()
+                .Where(s => s.TenantId == shop)
+                .ExecuteUpdateAsync(s => s.SetProperty(x => x.PreferredCurrency, DisplayCurrency.TRY));
+
+        await using (var read = fixture.CreateContext(user))
+            Assert.Contains(new CurrencyRateDto(SettlementUnit.USD, 0.20m, 0.15m), (await SheetAsync(read, user)).CurrencyRates);
+    }
+
     /// <summary>Zero on both sides is "no spread of our own", which is what having no row already means.</summary>
     [RequiresDockerFact]
     public async Task SavingNoSpread_RemovesTheRow()
@@ -119,6 +164,7 @@ public class CurrencyRateSettingsTests(SqlServerFixture fixture)
         (
             await new GetValuationSettingsQueryHandler(
                 db,
+                user,
                 RateSheets.Fresh(db, user),
                 new StubExchangeRateService(gramRate: 7_000m)
             ).Handle(new GetValuationSettingsQuery(), CancellationToken.None)

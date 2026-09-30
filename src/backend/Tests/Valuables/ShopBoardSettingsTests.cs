@@ -371,6 +371,7 @@ public class ShopBoardSettingsTests(SqlServerFixture fixture)
 
         var handler = new GetValuationSettingsQueryHandler(
             db,
+            user,
             RateSheets.Fresh(db, user),
             new StubExchangeRateService(
                 gramRate: null,

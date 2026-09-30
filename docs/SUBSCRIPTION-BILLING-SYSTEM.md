@@ -188,7 +188,7 @@ public enum PaymentPurpose { Subscription = 0, CreditPurchase = 1 }
 
 `Subscription.GetStatusSnapshot(suspensionBufferDays, referenceDate)` is the **single source of truth**. Returns `SubscriptionStatusSnapshot(Status, AccessLevel, DaysRemaining, IsTrial, CurrentPeriod)`.
 
-> **VIP bypass (middleware-only):** When `Tenant.IsVip = true`, `SubscriptionStatusMiddleware` skips enforcement regardless of the computed status below. `GetStatusSnapshot` still runs and its result is included in response headers and DTOs — VIP only suppresses enforcement, not visibility.
+> **VIP bypass (enforcement-only):** When `Tenant.IsVip = true`, `SubscriptionStatusDto.EffectiveAccessLevel()` reads `Full` regardless of the computed status below, and every gate enforces that level — `SubscriptionStatusMiddleware`, and the price boards that never pass through it (`MayRead()`). `GetStatusSnapshot` still runs and its result is included in response headers and DTOs — VIP only suppresses enforcement, not visibility.
 
 ```text
 Decision flow (first match wins):
@@ -338,9 +338,8 @@ Request
   ├─ Fetch status from ISubscriptionStatusService (cached)
   ├─ Append X-Subscription-* and X-Is-Vip headers (only when status is available — skipped on cache/DB failure)
   ├─ Whitelisted path? → pass through
-  ├─ Tenant.IsVip = true? → pass through (full access regardless of computed status)
   ├─ Status fetch failed? → 503 Service Unavailable
-  └─ Enforce access policy:
+  └─ Enforce access policy at status.EffectiveAccessLevel() — Full for a VIP, whatever the computed status:
        ├─ Full        → next
        ├─ ReadOnly    → allow GET/HEAD on read-only paths, else 403 (Subscription.Suspended.WriteAttempt)
        └─ PaymentOnly → 402 Payment Required (Subscription.Inactive)

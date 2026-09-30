@@ -534,6 +534,13 @@ export class ValuationSettings {
     currencyRates: this.saved()?.currencyRates ?? [],
   }));
 
+  /**
+   * Whether the shop trades notes at a spread of its own. Only a lira shop does — a dollar or euro shop
+   * converts every note at the plain rate — and the server sends such a shop no rows, so its sheet has no
+   * spread card that would save figures the counter never charges.
+   */
+  protected readonly tradesNotes = computed(() => this.currencySheet().currencyRates.length > 0);
+
   protected readonly scrapForm = form(
     this.scrapSheet,
     (path) =>

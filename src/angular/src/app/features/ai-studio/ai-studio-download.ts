@@ -1,4 +1,4 @@
-import { inject, Injectable } from '@angular/core';
+import { inject, Service } from '@angular/core';
 import { AiStudioService } from '@core/api/ai-studio/ai-studio.service';
 import { FileDownloadHelper } from '@core/ui';
 import { lastValueFrom } from 'rxjs';
@@ -13,7 +13,7 @@ import { lastValueFrom } from 'rxjs';
  * listing, the print shop — resizes on its own, so a smaller choice could only ever cost them detail. The
  * rationale in full is on `DownloadAiStudioAssetQuery`.</p>
  */
-@Injectable({ providedIn: 'root' })
+@Service()
 export class AiStudioDownload {
   private readonly client = inject(AiStudioService);
   private readonly fileDownload = inject(FileDownloadHelper);
