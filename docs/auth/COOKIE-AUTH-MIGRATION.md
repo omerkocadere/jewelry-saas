@@ -220,7 +220,7 @@ All six call sites are legitimate — `authService.logout()` is the single entry
 
 - **`AllowAnonymous`** — a user with an expired/invalid cookie must still be able to POST logout and get 200 back; otherwise the interceptor would 401 on logout itself, looping. `SignOutAsync()` on an anonymous request is a no-op beyond cookie deletion — harmless.
 - **Logout does not increment `SessionVersion`** — it only clears the current device's cookie; other devices are unaffected. See [CONCURRENT-SESSION-LIMIT.md](CONCURRENT-SESSION-LIMIT.md).
-- Admin "force logout" is covered implicitly via SecurityStamp rotation (password reset invalidates all sessions within the 5-minute revalidation window).
+- Admin "force logout" is covered implicitly via SecurityStamp rotation (password reset invalidates all sessions within the 3-minute revalidation window).
 
 ---
 
@@ -281,17 +281,18 @@ Without `withCredentials: true`, the browser **will not send** HttpOnly cookies 
 
 **Only responsibility**: handle 401 responses.
 
-Three guards prevent false-positive logouts:
+Four guards prevent false-positive logouts:
 
 | Guard                  | Prevents                                                                       |
 | ---------------------- | ------------------------------------------------------------------------------ |
 | `isInitializing()`     | 401 during `provideAppInitializer` — expected when there's no cookie           |
 | `isLoggingOut()`       | Concurrent 401s from N in-flight requests triggering N logout calls            |
 | `isCredentialEndpoint()` | `/api/Users/identity/*`, `/login`, `/register` return 401 for bad credentials — not a session expiry |
+| `SESSIONLESS` context token | A paired TV's requests (`/api/PriceScreens/screen*`, set by `screenRequest()`) return 401 to a TV that is not paired — its own answer, not a staff session ending |
 
 ```typescript
 // Simplified logic:
-if (error.status === 401 && !initializing && !loggingOut && !identityEndpoint) {
+if (error.status === 401 && !initializing && !loggingOut && !identityEndpoint && !sessionless) {
   authService.logout();
   return EMPTY;
 }

@@ -14,7 +14,11 @@ public class SetSpecialDatesCommandValidator : AbstractValidator<SetSpecialDates
     public SetSpecialDatesCommandValidator(ILocalizer localizer)
     {
         RuleFor(x => x.CustomerId).GreaterThan(0).WithName(localizer["PropertyName.CustomerId"]);
-        RuleFor(x => x.Dates).NotNull().Must(d => d.Count <= MaxDates).WithName(localizer["PropertyName.Date"]);
+        RuleFor(x => x.Dates)
+            .Cascade(CascadeMode.Stop)
+            .NotNull()
+            .Must(d => d.Count <= MaxDates)
+            .WithName(localizer["PropertyName.Date"]);
 
         RuleForEach(x => x.Dates)
             .ChildRules(date =>

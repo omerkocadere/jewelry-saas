@@ -188,7 +188,7 @@ public enum PaymentPurpose { Subscription = 0, CreditPurchase = 1 }
 
 `Subscription.GetStatusSnapshot(suspensionBufferDays, referenceDate)` is the **single source of truth**. Returns `SubscriptionStatusSnapshot(Status, AccessLevel, DaysRemaining, IsTrial, CurrentPeriod)`.
 
-> **VIP bypass (middleware-only):** When `Tenant.IsVip = true`, `SubscriptionStatusMiddleware` skips enforcement regardless of the computed status below. `GetStatusSnapshot` still runs and its result is included in response headers and DTOs — VIP only suppresses enforcement, not visibility.
+> **VIP bypass (enforcement-only):** When `Tenant.IsVip = true`, `SubscriptionStatusDto.EffectiveAccessLevel()` reads `Full` regardless of the computed status below, and every gate enforces that level — `SubscriptionStatusMiddleware`, and the price boards that never pass through it (`MayRead()`). `GetStatusSnapshot` still runs and its result is included in response headers and DTOs — VIP only suppresses enforcement, not visibility.
 
 ```text
 Decision flow (first match wins):
@@ -209,17 +209,23 @@ Decision flow (first match wins):
 
 ## Pricing & Renewal Math
 
-`Subscription.ComputeRenewalAmount(periodCount, yearlyDiscountPercentage)` deterministically computes a normal renewal amount:
+`Subscription.ComputePeriodAmount(yearlyDiscountPercentage)` prices **one** billing period; `ComputeRenewalAmount(periodCount, yearlyDiscountPercentage)` is that times the period count:
 
 ```text
-monthlyNet = max(0, SeatCount × Plan.PricePerSeat − MonthlyDiscount)
-gross      = monthlyNet × (BillingCycle months) × periodCount
+monthlyNet   = max(0, SeatCount × Plan.PricePerSeat − MonthlyDiscount)
+gross        = monthlyNet × (BillingCycle months)
 
-Yearly cycle:  amount = round(gross × (1 − yearlyDiscountPercentage / 100), 2)
-Monthly cycle: amount = round(gross, 2)
+Yearly cycle:  periodAmount = round(gross × (1 − yearlyDiscountPercentage / 100), 2)
+Monthly cycle: periodAmount = round(gross, 2)
+
+renewal amount = periodAmount × periodCount
 ```
 
+Each period is rounded on its own, so N periods cost exactly N × one period. `GetSubscriptionByTenantQuery` exposes `periodAmount` as `SubscriptionDetailDto.StandardPeriodAmount`, and the payment form's pre-filled amount is `StandardPeriodAmount × periodCount` — the discount math lives only on the server, so the form cannot show a different figure from what `RecordPaymentCommand` records.
+
 The flat `MonthlyDiscount` is applied **before** the yearly percentage discount, so customers receive both reductions on yearly cycles.
+
+The yearly offer is **one month of twelve free** — `YearlyDiscountPercentage` = 100/12 ≈ 8.33%, so a $100/month store pays $1,100 for a yearly period (`round(1200 × (1 − 0.0833333333333333), 2)` = 1100.00). The marketing site (`KuyumSmart-Web`, `site/src/data/subscription.ts`) publishes the same figure; change the two together.
 
 `RecordPaymentCommand` always uses this for **standard** payments — the caller cannot override the standard amount. Supplementary payments require an explicit `Amount` from the caller (used for upgrade differences, partial top-ups, etc.).
 
@@ -332,9 +338,8 @@ Request
   ├─ Fetch status from ISubscriptionStatusService (cached)
   ├─ Append X-Subscription-* and X-Is-Vip headers (only when status is available — skipped on cache/DB failure)
   ├─ Whitelisted path? → pass through
-  ├─ Tenant.IsVip = true? → pass through (full access regardless of computed status)
   ├─ Status fetch failed? → 503 Service Unavailable
-  └─ Enforce access policy:
+  └─ Enforce access policy at status.EffectiveAccessLevel() — Full for a VIP, whatever the computed status:
        ├─ Full        → next
        ├─ ReadOnly    → allow GET/HEAD on read-only paths, else 403 (Subscription.Suspended.WriteAttempt)
        └─ PaymentOnly → 402 Payment Required (Subscription.Inactive)
@@ -508,6 +513,7 @@ public sealed record SubscriptionDetailDto
     // Pricing
     public decimal? StandardPrice { get; init; }                       // SeatCount × EffectivePricePerSeat (gross)
     public decimal? MonthlyNet { get; init; }                          // max(0, StandardPrice − MonthlyDiscount)
+    public required decimal StandardPeriodAmount { get; init; }        // one standard period, yearly discount included
 
     // History
     public required List<SubscriptionPeriodDto> Periods { get; init; } // SuperAdmin only — empty for TenantAdmin
@@ -627,7 +633,7 @@ export class SubscriptionStore {
     "GracePeriodDays": 7,
     "SuspensionPeriodDays": 30,
     "DefaultTrialDays": 30,
-    "YearlyDiscountPercentage": 15.0
+    "YearlyDiscountPercentage": 8.33333333333333
   }
 }
 ```
@@ -640,7 +646,7 @@ public sealed class SubscriptionOptions
     [Range(1, 30)]  public required int GracePeriodDays      { get; init; }
     [Range(1, 60)]  public required int SuspensionPeriodDays { get; init; }
     [Range(1, 90)]  public required int DefaultTrialDays     { get; init; }
-    [Range(0, 100)] public decimal     YearlyDiscountPercentage { get; init; } = 15m;
+    [Range(0, 100)] public decimal     YearlyDiscountPercentage { get; init; } = 100m / 12m;
 }
 ```
 

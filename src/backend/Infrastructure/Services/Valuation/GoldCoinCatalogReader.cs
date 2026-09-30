@@ -1,11 +1,15 @@
 using System.Collections.Frozen;
 using KuyumSmart.Domain.Valuables;
-using Microsoft.Extensions.Caching.Hybrid;
 
 namespace KuyumSmart.Infrastructure.Services.Valuation;
 
 /// <inheritdoc cref="IGoldCoinCatalog" />
-internal sealed class GoldCoinCatalogReader(IApplicationDbContext context, HybridCache hybridCache) : IGoldCoinCatalog
+/// <remarks>
+/// Through <see cref="ICacheService"/>, not HybridCache directly: the load reads through this request's
+/// <c>DbContext</c>, and only <see cref="Caching.HybridCacheService"/> runs it inline on the caller's flow,
+/// so the context outlives it (the reason is written there).
+/// </remarks>
+internal sealed class GoldCoinCatalogReader(IApplicationDbContext context, ICacheService cache) : IGoldCoinCatalog
 {
     private const string CacheKey = "gold-coin-catalog";
 
@@ -23,7 +27,7 @@ internal sealed class GoldCoinCatalogReader(IApplicationDbContext context, Hybri
         // HybridCache serializes via System.Text.Json, which cannot deserialize a FrozenDictionary
         // (it needs new() + Add()). Stored as Dictionary, frozen after retrieval — the same shape
         // ExchangeRateService uses for its snapshot.
-        var coins = await hybridCache.GetOrCreateAsync(
+        var coins = await cache.GetOrCreateAsync(
             CacheKey,
             async ct => await context.GoldCoins.AsNoTracking().ToDictionaryAsync(c => c.Id, ct),
             tags: [CacheTags.GoldCoins],

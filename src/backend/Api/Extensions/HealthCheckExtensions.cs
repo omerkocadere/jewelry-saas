@@ -1,4 +1,5 @@
 using KuyumSmart.Infrastructure.Data;
+using KuyumSmart.Infrastructure.Services.Label;
 using KuyumSmart.Infrastructure.Services.S3;
 
 namespace KuyumSmart.Api.Extensions;
@@ -14,7 +15,9 @@ public static class HealthCheckExtensions
         services
             .AddHealthChecks()
             .AddDbContextCheck<ApplicationDbContext>("database", tags: ["ready"])
-            .AddCheck<S3HealthCheck>("s3", tags: ["ready"]);
+            .AddCheck<S3HealthCheck>("s3", tags: ["ready"])
+            // Untagged on purpose: a label-PDF fault shows on /healthz but must not pull the API out of /readyz.
+            .AddCheck<LabelPdfHealthCheck>("label-pdf");
 
         return services;
     }

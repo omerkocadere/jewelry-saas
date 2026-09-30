@@ -1,6 +1,4 @@
 using System.Diagnostics;
-using KuyumSmart.Application.Common.Interfaces.Services;
-using KuyumSmart.Domain.ExchangeRates;
 using KuyumSmart.Domain.Products;
 using KuyumSmart.Domain.Valuables;
 
@@ -40,7 +38,7 @@ internal sealed class ValuationService(
 
         return asset.Kind switch
         {
-            ValuableKind.Cash => await ValueCashAsync(asset, quantity, currency, cancellationToken),
+            ValuableKind.Cash => await ValueCashAsync(asset, quantity, side, currency, cancellationToken),
             ValuableKind.GoldCoin => await ValueCoinAsync(asset, quantity, side, currency, cancellationToken),
             ValuableKind.ScrapGold => await ValueScrapAsync(asset, quantity, side, currency, cancellationToken),
             ValuableKind.GoldBar => await ValueBullionAsync(asset, quantity, side, currency, cancellationToken),
@@ -49,13 +47,39 @@ internal sealed class ValuationService(
         };
     }
 
+    /// <remarks>
+    /// <para><b>One side of the has rate, as every metal line reads it.</b> The shop's spread is its two
+    /// milyem; the market's bid and ask laid on top would charge the same spread twice —
+    /// <see cref="ValueScrapAsync"/>'s rule, for its reason.</para>
+    ///
+    /// <para>Rounded the way a bar is (<see cref="ValuationMath.Bullion"/>): a gram of has is a gram of
+    /// bullion at 1000‰, and the has line and the gram line are read side by side.</para>
+    /// </remarks>
+    public async Task<decimal?> QuotePureGoldAsync(
+        ValuationSide side,
+        DisplayCurrency currency,
+        CancellationToken cancellationToken = default
+    )
+    {
+        var rate = (await exchangeRates.GetMetalRatesAsync(currency, cancellationToken)).Gold?.Price;
+
+        if (rate is not > 0m)
+            return null;
+
+        var fineness = ValuationRates.PureGoldPayableFineness(await rateSheet.PureGoldAsync(cancellationToken), side);
+
+        return ValuationMath.Bullion(1m, fineness, rate.Value, pureGoldGrams: 1m).UnitPrice;
+    }
+
     /// <summary>
-    /// Cash is worth its face amount converted at the day's rate — or, where no pair exists, whatever
-    /// the operator types.
+    /// Cash is worth its face amount converted at the day's rate — against lira on the shop's side of
+    /// the market with its own spread, otherwise at the ask — or, where no pair exists, whatever the
+    /// operator types.
     /// </summary>
     private async Task<Result<ValuationResult>> ValueCashAsync(
         ValuableRef asset,
         decimal amount,
+        ValuationSide side,
         DisplayCurrency currency,
         CancellationToken cancellationToken
     )
@@ -72,6 +96,11 @@ internal sealed class ValuationService(
         if (source.Value == currency)
             return Result.Success(ValuationMath.Cash(amount, rate: 1m));
 
+        // A note against lira is the shop's own trade: one side of the market, with the shop's spread
+        // on top (ValuationRates.CashPayableRate). Every other cross is a conversion and stays at the ask.
+        if (currency == ValuationRates.SpreadQuoteCurrency)
+            return Result.Success(await NoteInLiraAsync(unit, source.Value, amount, side, cancellationToken));
+
         var rates = await exchangeRates.GetConversionRatesAsync(currency, cancellationToken);
 
         return Result.Success(
@@ -79,6 +108,24 @@ internal sealed class ValuationService(
                 ? ValuationMath.Cash(amount, rate)
                 : ValuationResult.Unquoted()
         );
+    }
+
+    private async Task<ValuationResult> NoteInLiraAsync(
+        SettlementUnit unit,
+        DisplayCurrency source,
+        decimal amount,
+        ValuationSide side,
+        CancellationToken cancellationToken
+    )
+    {
+        if (await exchangeRates.GetNoteMarketAsync(source, cancellationToken) is not { } market)
+            return ValuationResult.Unquoted();
+
+        var spread = (await rateSheet.CurrenciesAsync(cancellationToken)).GetValueOrDefault(unit);
+
+        return ValuationRates.CashPayableRate(market.BuyingPrice, market.SellingPrice, spread, side) is { } kur
+            ? ValuationMath.Cash(amount, kur)
+            : ValuationResult.Unquoted();
     }
 
     /// <summary>Scrap gold, priced per gram against the has rate and the shop's own milyem.</summary>

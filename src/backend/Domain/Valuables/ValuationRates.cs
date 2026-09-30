@@ -148,6 +148,55 @@ public static class ValuationRates
             _ => rate.SellFineness,
         };
 
+    /// <summary>A gram of has counts as a gram of has: the milyem every other figure on the board is a share of.</summary>
+    public const decimal PureFineness = 1m;
+
+    /// <summary>
+    /// The milyem a gram of has altın is quoted at on the given <paramref name="side"/> — multiplied by the
+    /// live has rate, this is the board's has line — falling back to the has itself when
+    /// <paramref name="rate"/> is <c>null</c>.
+    /// </summary>
+    /// <remarks>
+    /// The fallback is <see cref="PureFineness"/> on both sides, for the hallmark fallback's reason: a shop
+    /// that has set nothing quotes has at exactly what it is, earning nothing and giving nothing away.
+    /// </remarks>
+    public static decimal PureGoldPayableFineness(TenantPureGoldRate? rate, ValuationSide side) =>
+        (rate, side) switch
+        {
+            (null, _) => PureFineness,
+            (_, ValuationSide.Buy) => rate.BuyFineness,
+            _ => rate.SellFineness,
+        };
+
+    /// <summary>
+    /// The notes a shop can put its own spread on: the ones the feed quotes against lira, in the order a
+    /// sheet lists them.
+    /// </summary>
+    public static readonly IReadOnlyList<SettlementUnit> SpreadCurrencies = [SettlementUnit.USD, SettlementUnit.EUR];
+
+    /// <summary>
+    /// The one book a note's spread applies in. A shop's trade in notes is against lira; a shop that keeps
+    /// its books in dollars or euros converts every note at the plain rate, so it has no spread to set and
+    /// no note to put on a board.
+    /// </summary>
+    public const DisplayCurrency SpreadQuoteCurrency = DisplayCurrency.TRY;
+
+    /// <summary>The kur a foreign note changes hands at against lira, on the shop's side of the trade.</summary>
+    /// <remarks>
+    /// <para><b>Two market sides, not one.</b> Unlike scrap, whose whole spread is the shop's, a note has a
+    /// market spread of its own: the shop takes a dollar in at the bid and hands one out at the ask. Its
+    /// margin goes on top of that side, never across the middle — quoting both sides off one figure is
+    /// what put the same number on the buy and the sell tile.</para>
+    ///
+    /// <para><b>Null, never zero or negative:</b> a margin wider than the bid would pay the customer to
+    /// hand the note over, and a tile reading 0 would give it away.</para>
+    /// </remarks>
+    public static decimal? CashPayableRate(decimal bid, decimal ask, TenantCurrencyRate? rate, ValuationSide side)
+    {
+        var kur = side == ValuationSide.Buy ? bid - (rate?.BuyMargin ?? 0m) : ask + (rate?.SellMargin ?? 0m);
+        return kur > 0m ? kur : null;
+    }
+
     /// <summary>
     /// Has grams a gram of bullion at <paramref name="purity"/> counts for — the shop's çarpan, or the
     /// hallmark when it has set none.

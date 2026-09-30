@@ -36,4 +36,19 @@ public interface IValuationService
         DisplayCurrency currency,
         CancellationToken cancellationToken = default
     );
+
+    /// <summary>
+    /// The shop's price for one gram of has altın on the given <paramref name="side"/>: its own has milyem ×
+    /// the live has rate — the has line of its price boards.
+    /// </summary>
+    /// <returns><c>null</c> when the feed has no has rate to quote — never a zero.</returns>
+    /// <remarks>
+    /// Beside <see cref="ValueAsync"/> rather than through it: has is the rate every valuable is priced
+    /// off, not a valuable the counter holds, so it has no <see cref="ValuableRef"/> to be asked by.
+    /// </remarks>
+    Task<decimal?> QuotePureGoldAsync(
+        ValuationSide side,
+        DisplayCurrency currency,
+        CancellationToken cancellationToken = default
+    );
 }

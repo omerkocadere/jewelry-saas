@@ -12,4 +12,5 @@ export interface CoinRateDto {
   pureGoldGrams: number;
   buyPureGoldGrams: number;
   sellPureGoldGrams: number;
+  catalogPureGoldGrams: number;
 }

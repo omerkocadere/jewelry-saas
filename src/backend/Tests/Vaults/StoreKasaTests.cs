@@ -67,6 +67,7 @@ public class StoreKasaTests(SqlServerFixture fixture)
         await db.Products.ExecuteDeleteAsync();
         await db.VaultBalances.ExecuteDeleteAsync();
         await db.Vaults.IgnoreQueryFilters().ExecuteDeleteAsync();
+        await db.PriceScreens.IgnoreQueryFilters().ExecuteDeleteAsync();
         await db.Stores.IgnoreQueryFilters().ExecuteDeleteAsync();
 
         if (!await db.Tenants.AnyAsync())

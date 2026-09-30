@@ -5,13 +5,17 @@
  * KuyumSmart Jewelry Management System API - Comprehensive endpoints for product management, inventory tracking, and business operations
  * OpenAPI spec version: v1
  */
-import type { CoinRateDto } from './coinRateDto';
+import type { CoinRateInput } from './coinRateInput';
+import type { CurrencyRateDto } from './currencyRateDto';
 import type { FinenessRateDto } from './finenessRateDto';
 import type { FineRateInput } from './fineRateInput';
+import type { PureGoldRateDto } from './pureGoldRateDto';
 
 export interface SaveValuationSettingsCommand {
   scrapRates: FinenessRateDto[];
-  coinRates: CoinRateDto[];
+  coinRates: CoinRateInput[];
   barRates: FinenessRateDto[];
   fineRates: FineRateInput[];
+  currencyRates: CurrencyRateDto[];
+  pureGoldRate?: null | PureGoldRateDto;
 }

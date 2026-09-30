@@ -19,6 +19,7 @@ import {
 } from '@angular/forms/signals';
 import { ExchangeRatesService } from '@core/api/exchange-rates/exchange-rates.service';
 import type {
+  CashRateDto,
   DisplayCurrency,
   GetMetalGramRateParams,
   Karat,
@@ -39,15 +40,22 @@ import {
   DEVIATION_WARNING_PERCENT,
   deviationPercent,
   formatMoney,
+  formatRate,
   SettlementPipe,
 } from '@shared/money';
 import { GuideDrawer, LoadError, PageHeader } from '@shared/ui';
-import { getKaratFinenessMark, getKaratLabel } from '@shared/utils/product-helpers';
+import {
+  getKaratFineness,
+  getKaratFinenessMark,
+  getKaratLabel,
+} from '@shared/utils/product-helpers';
 import { ButtonDirective } from 'primeng/button';
 import { Card } from 'primeng/card';
 import { InputNumber } from 'primeng/inputnumber';
 import { Message } from 'primeng/message';
 import { Skeleton } from 'primeng/skeleton';
+import { Tooltip } from 'primeng/tooltip';
+import { catchError, forkJoin, map, of } from 'rxjs';
 
 /**
  * The smallest and largest milyem a scrap box can hold, mirroring
@@ -107,13 +115,24 @@ const BOUNDS = {
     maxFractionDigits: 3,
   },
   bar: { min: MIN_FINENESS, max: MAX_BAR_CONVERSION, minFractionDigits: 3, maxFractionDigits: 4 },
+  // The has line: alış at most the has itself and satış at least it — buying a gram of has for more than
+  // a gram of has, or selling it for less, loses metal on every trade. Mirrors the server's has rule.
+  pureGoldBuy: { min: MIN_FINENESS, max: 1, minFractionDigits: 3, maxFractionDigits: 4 },
+  pureGoldSell: { min: 1, max: MAX_BAR_CONVERSION, minFractionDigits: 3, maxFractionDigits: 4 },
   gramPrice: {
     min: MIN_FINENESS,
     max: MAX_MONEY_AMOUNT,
     minFractionDigits: 2,
     maxFractionDigits: 4,
   },
+  // Lira either side of the market's kur, to the kuruş and a hundredth of one — never below zero, since
+  // under the bid is a loss on every note, and the server's ceiling (10 TL) keeps a figure typed into the
+  // wrong box from pricing a note at double.
+  currency: { min: 0, max: 10, minFractionDigits: 2, maxFractionDigits: 4 },
 } as const satisfies Record<string, FigureBounds>;
+
+/** The has line with nothing set: the has itself on both sides, so the board quotes the bare has rate. */
+const PURE_GOLD_DEFAULT = { buyFineness: 1, sellFineness: 1 } as const;
 
 /**
  * How old a feed figure may be before the row says so. A day, because the feed moves by the minute on a
@@ -161,6 +180,8 @@ interface HallmarkRateDraft {
 interface CoinRateDraft {
   readonly goldCoinId: number;
   readonly code: string;
+  /** What the market counts one piece as — 1,605 for a çeyrek — and so what the row's reset puts back. */
+  readonly catalogPureGoldGrams: number;
   buyPureGoldGrams: number | null;
   sellPureGoldGrams: number | null;
   pureGoldGrams: number | null;
@@ -197,6 +218,25 @@ interface FineSection {
 }
 
 /**
+ * The has line's two milyem while the card is being edited — nullable for `HallmarkRateDraft`'s reason.
+ * An object around them, like every other section, so a server error keyed `pureGoldRate.buyFineness`
+ * lands under its box.
+ */
+interface PureGoldSection {
+  pureGoldRate: { buyFineness: number | null; sellFineness: number | null };
+}
+
+/** A note's spread against lira: lira under the market's bid, lira over its ask. */
+interface CurrencyRateDraft {
+  readonly currency: SettlementUnit;
+  buyMargin: number | null;
+  sellMargin: number | null;
+}
+interface CurrencySection {
+  currencyRates: CurrencyRateDraft[];
+}
+
+/**
  * A section's edit buffer: re-seeded when <i>its own</i> slice of the server answer changes, and only then.
  *
  * <p>Each card saves on its own, and a save reloads the whole answer. Keyed on the slice's content rather
@@ -215,11 +255,61 @@ interface HallmarkRow {
   readonly purity: Karat;
   /** "22K (916)" — the hallmark in the name, so the gap a buying milyem takes reads at a glance. */
   readonly name: string;
+  /** All three figures already sit at the hallmark, so there is nothing for the row's reset to put back. */
+  readonly atDefault: boolean;
 }
 
 /** A hallmark card's rows, index-aligned with its form's array. */
 function hallmarkRows(drafts: readonly HallmarkRateDraft[]): HallmarkRow[] {
-  return drafts.map((draft) => ({ purity: draft.purity, name: getKaratLabel(draft.purity) }));
+  return drafts.map((draft) => ({
+    purity: draft.purity,
+    name: getKaratLabel(draft.purity),
+    atDefault: isAtDefault(draft, atHallmark),
+  }));
+}
+
+/**
+ * A hallmark row put back at its hallmark on all three figures — what the counter prices and counts at
+ * when the shop has set nothing, and so what saving it stores: no row at all.
+ */
+function atHallmark(draft: HallmarkRateDraft): HallmarkRateDraft {
+  const hallmark = getKaratFineness(draft.purity);
+  return { ...draft, buyFineness: hallmark, sellFineness: hallmark, pureFineness: hallmark };
+}
+
+/** A coin put back at the catalog's has on all three figures — kept, unlike a hallmark row's. */
+function atCatalog(draft: CoinRateDraft): CoinRateDraft {
+  const has = draft.catalogPureGoldGrams;
+  return { ...draft, buyPureGoldGrams: has, sellPureGoldGrams: has, pureGoldGrams: has };
+}
+
+/** A note put back at the market's own bid and ask. */
+function noSpread(draft: CurrencyRateDraft): CurrencyRateDraft {
+  return { ...draft, buyMargin: 0, sellMargin: 0 };
+}
+
+/**
+ * Whether a row already reads its default on every figure, so its reset has nothing to put back — judged
+ * by the very function the reset writes with, so the two cannot drift apart.
+ */
+function isAtDefault<T extends object>(draft: T, toDefault: (draft: T) => T): boolean {
+  const fallback = toDefault(draft);
+  return (Object.keys(draft) as (keyof T)[]).every((key) => draft[key] === fallback[key]);
+}
+
+/** A copy of `items` with the one at `index` changed — how a row's reset writes back into its sheet. */
+function replaceAt<T>(items: readonly T[], index: number, change: (item: T) => T): T[] {
+  return items.map((item, at) => (at === index ? change(item) : item));
+}
+
+/** A card's row reset: the `index`th row of the sheet's `key` array, put back as `toDefault` says. */
+function rowReset<K extends string, T, S extends Record<K, T[]>>(
+  sheet: WritableSignal<S>,
+  key: K,
+  toDefault: (row: T) => T,
+): (index: number) => void {
+  return (index) =>
+    sheet.update((current) => ({ ...current, [key]: replaceAt(current[key], index, toDefault) }));
 }
 
 /**
@@ -245,6 +335,8 @@ interface CoinRow {
   readonly name: string;
   readonly buyPrice: string | null;
   readonly sellPrice: string | null;
+  /** All three figures already read the catalog's, so there is nothing for the row's reset to put back. */
+  readonly atDefault: boolean;
 }
 
 /** What a has fiyatı row shows beside its box. */
@@ -300,6 +392,13 @@ function forbidLoss(
   });
 }
 
+/** One figure: required once touched, and within the {@link BOUNDS} its box answers to. */
+function boundedRules(path: SchemaPath<number | null>, bounds: FigureBounds): void {
+  requiredWhenTouched(path);
+  min(path, bounds.min);
+  max(path, bounds.max);
+}
+
 /**
  * One row's spread: each of its three figures required and within its card's {@link BOUNDS}, and the
  * three in the order that loses no metal — see {@link forbidLoss}. The same rule on every card; only
@@ -311,11 +410,7 @@ function spreadRules(
   sell: SchemaPath<number | null>,
   bounds: FigureBounds,
 ): void {
-  for (const path of [buy, sell, pure]) {
-    requiredWhenTouched(path);
-    min(path, bounds.min);
-    max(path, bounds.max);
-  }
+  for (const path of [buy, sell, pure]) boundedRules(path, bounds);
 
   forbidLoss(buy, pure, sell);
 }
@@ -340,7 +435,7 @@ function gramPriceRules(path: SchemaPath<number | null>): void {
  * hallmark, which is a shop buying and selling metal at exactly what it is worth — correct
  * arithmetic, and no margin.</p>
  *
- * <p><b>Four sections, and they answer different questions.</b></p>
+ * <p><b>The sections answer different questions.</b></p>
  * <ul>
  *   <li><b>Hurda.</b> Alış and satış are prices — multiplied by the day's has altın gram rate they are
  *   the lira the counter quotes. The hasa dönüşüm çarpanı is what the metal <i>is</i>: it decides the
@@ -352,6 +447,9 @@ function gramPriceRules(path: SchemaPath<number | null>): void {
  *   <li><b>Külçe.</b> The same three figures as scrap, priced the same way — milyem × the live has
  *   rate of the bar's metal — except that all three may pass 1: a stamped bar is worth more than its
  *   metal, and the satış milyemi is where the shop charges for that.</li>
+ *   <li><b>Has altın.</b> The has line of the price boards — the live has rate × the shop's own alış and
+ *   satış milyem, 1 and 1 when it has set nothing. Nothing at the counter is sold as has, so it prices only
+ *   the boards.</li>
  *   <li><b>Has fiyatı.</b> Not a çarpan at all, and not a price either: prices always come off the
  *   live feed. It is the owner's fixed yardstick for the day — a fiş's has equivalent, its profit and
  *   the drawer's has value are counted at it; leave it empty and those follow the feed too.</li>
@@ -359,6 +457,10 @@ function gramPriceRules(path: SchemaPath<number | null>): void {
  *
  * <p><b>No row may be set to lose metal:</b> alış ≤ hasa dönüşüm çarpanı ≤ satış on every row, and hurda
  * never counted over its mark — see {@link forbidLoss}. A one-off concession belongs on the fiş.</p>
+ *
+ * <p><b>Every row can go back to its default</b> — the figure the counter uses with nothing set. The
+ * next Kaydet stores that as no row at all, except a coin's, which is kept at the catalog figure the
+ * owner chose (see `SaveValuationSettingsCommand`).</p>
  *
  * <p><b>Each section saves on its own</b>, sending only its own rows — the command leaves a section it
  * was not sent alone. A row's three figures still land together, which is the unit a spread is.</p>
@@ -378,6 +480,7 @@ function gramPriceRules(path: SchemaPath<number | null>): void {
     SettlementPipe,
     SIGNAL_FORM,
     Skeleton,
+    Tooltip,
   ],
   templateUrl: './valuation-settings.html',
 })
@@ -424,6 +527,19 @@ export class ValuationSettings {
       gramPrice,
     })),
   }));
+  private readonly pureGoldSheet = sectionBuffer<PureGoldSection>(() => ({
+    pureGoldRate: this.saved()?.pureGoldRate ?? PURE_GOLD_DEFAULT,
+  }));
+  private readonly currencySheet = sectionBuffer<CurrencySection>(() => ({
+    currencyRates: this.saved()?.currencyRates ?? [],
+  }));
+
+  /**
+   * Whether the shop trades notes at a spread of its own. Only a lira shop does — a dollar or euro shop
+   * converts every note at the plain rate — and the server sends such a shop no rows, so its sheet has no
+   * spread card that would save figures the counter never charges.
+   */
+  protected readonly tradesNotes = computed(() => this.currencySheet().currencyRates.length > 0);
 
   protected readonly scrapForm = form(
     this.scrapSheet,
@@ -462,7 +578,6 @@ export class ValuationSettings {
           this.save(field, {
             coinRates: this.coinSheet().coinRates.map((r) => ({
               goldCoinId: r.goldCoinId,
-              code: r.code,
               buyPureGoldGrams: r.buyPureGoldGrams ?? 0,
               sellPureGoldGrams: r.sellPureGoldGrams ?? 0,
               pureGoldGrams: r.pureGoldGrams ?? 0,
@@ -485,6 +600,27 @@ export class ValuationSettings {
     },
   );
 
+  // The has line of the shop's price boards: the live has rate × these two milyem. Saved on its own; the
+  // other cards leave it out, which the command reads as "leave it as it is".
+  protected readonly pureGoldForm = form(
+    this.pureGoldSheet,
+    (path) => {
+      boundedRules(path.pureGoldRate.buyFineness, BOUNDS.pureGoldBuy);
+      boundedRules(path.pureGoldRate.sellFineness, BOUNDS.pureGoldSell);
+    },
+    {
+      submission: {
+        // Non-null for `hallmarkRates`' reason.
+        action: (field) => {
+          const { buyFineness, sellFineness } = this.pureGoldSheet().pureGoldRate;
+          return this.save(field, {
+            pureGoldRate: { buyFineness: buyFineness ?? 0, sellFineness: sellFineness ?? 0 },
+          });
+        },
+      },
+    },
+  );
+
   // A has fiyatı is the one box where null goes out as null: it is what "follow the feed" means.
   protected readonly fineForm = form(
     this.fineSheet,
@@ -503,6 +639,79 @@ export class ValuationSettings {
       },
     },
   );
+
+  // Dollars and euros against lira: the counter buys at the market's bid less this, sells at its ask plus
+  // this, and a price screen shows the same two figures. A cleared box is held back rather than saved as
+  // zero — zero is a real answer ("the market's own side"), and it should be typed, not fallen into.
+  protected readonly currencyForm = form(
+    this.currencySheet,
+    (path) =>
+      applyEach(path.currencyRates, (rate) => {
+        boundedRules(rate.buyMargin, BOUNDS.currency);
+        boundedRules(rate.sellMargin, BOUNDS.currency);
+      }),
+    {
+      submission: {
+        action: (field) =>
+          this.save(field, {
+            currencyRates: this.currencySheet().currencyRates.map(
+              ({ currency, buyMargin, sellMargin }) => ({
+                currency,
+                buyMargin: buyMargin ?? 0,
+                sellMargin: sellMargin ?? 0,
+              }),
+            ),
+          }),
+      },
+    },
+  );
+
+  /**
+   * Each note's market kur, for the spread preview. Errors go quiet like the coin preview's: a shop can set a
+   * spread with the feed down.
+   */
+  private readonly cashRates = rxResource({
+    // The server's list, not the edit buffer: typing a spread must not refetch the kur on every key. No
+    // notes is nothing to fetch, and the resource stays idle.
+    params: () => {
+      const currencies = (this.saved()?.currencyRates ?? []).map(({ currency }) => currency);
+      return currencies.length === 0 ? undefined : currencies;
+    },
+    stream: ({ params }) =>
+      forkJoin(
+        params.map((currency) =>
+          this.exchangeRates.getCashRate({ Currency: currency }).pipe(
+            // Caught per call, not around the `forkJoin`: one note's feed failing must not blank the
+            // other note's already-fetched rate.
+            catchError(() => of(null)),
+          ),
+        ),
+      ).pipe(map((rates) => rates.filter((rate): rate is CashRateDto => rate !== null))),
+  });
+
+  private readonly cashRateList = valueOr(this.cashRates, [] as CashRateDto[]);
+
+  /**
+   * One row per note, index-aligned with `currencyForm.currencyRates`: the kur the counter will charge at the
+   * spread being typed — market bid less the buy spread, ask plus the sell spread.
+   */
+  protected readonly currencyRows = computed<CurrencyRow[]>(() => {
+    const rates = this.cashRateList();
+    // A kur's own places, as the counter prints one — the four the spread is typed to.
+    const kur = (value: number): string => formatRate(value, this.locale, 'TRY');
+
+    return this.currencySheet().currencyRates.map((draft) => {
+      const market = rates.find((rate) => rate.currency === draft.currency);
+      const bid = market?.bid ?? null;
+      const ask = market?.ask ?? null;
+
+      return {
+        buyKur: bid === null ? null : kur(bid - (draft.buyMargin ?? 0)),
+        sellKur: ask === null ? null : kur(ask + (draft.sellMargin ?? 0)),
+        atDefault: isAtDefault(draft, noSpread),
+      };
+    });
+  });
 
   /** One row per scrap hallmark, index-aligned with `scrapForm.scrapRates`. */
   protected readonly scrapRows = computed(() => hallmarkRows(this.scrapSheet().scrapRates));
@@ -530,6 +739,21 @@ export class ValuationSettings {
   private readonly quoted = valueOr(this.quote, null);
 
   /**
+   * What a figure in has grams costs at today's has rate, in the shop's own currency — or `null` while the
+   * feed has nothing, when the previews simply go quiet.
+   *
+   * <p>The feed's live figure and never the shop's has fiyatı: that one counts has, it does not price
+   * anything — `ValuationService` quotes a coin and the has line off the feed alone.</p>
+   */
+  private readonly priceOf = computed(() => {
+    const rate = this.quoted()?.gramRate ?? null;
+    const currency = this.lookup.preferredCurrency();
+
+    return (figure: number | null): string | null =>
+      rate !== null && figure !== null ? formatMoney(figure * rate, this.locale, currency) : null;
+  });
+
+  /**
    * One row per coin, index-aligned with `coinForm.coinRates`.
    *
    * <p>The price preview reads the edit buffer rather than the server's answer, so it follows the
@@ -537,20 +761,27 @@ export class ValuationSettings {
    * jeweler sees the money the counter will quote before pressing Kaydet.</p>
    */
   protected readonly coinRows = computed<CoinRow[]>(() => {
-    // The feed's live figure and never the shop's has fiyatı: that one counts has, it does not price
-    // anything — `ValuationService` quotes a coin off the feed alone.
-    const rate = this.quoted()?.gramRate ?? null;
-    const currency = this.lookup.preferredCurrency();
-
-    const price = (figure: number | null): string | null =>
-      rate !== null && figure !== null ? formatMoney(figure * rate, this.locale, currency) : null;
+    const price = this.priceOf();
 
     return this.coinSheet().coinRates.map((draft) => ({
       id: draft.goldCoinId,
       name: this.t(`goldCoin.${draft.code}`),
       buyPrice: price(draft.buyPureGoldGrams),
       sellPrice: price(draft.sellPureGoldGrams),
+      atDefault: isAtDefault(draft, atCatalog),
     }));
+  });
+
+  /** The has line as the board will quote it, at the figures being typed. */
+  protected readonly pureGoldRow = computed(() => {
+    const price = this.priceOf();
+    const rate = this.pureGoldSheet().pureGoldRate;
+
+    return {
+      buyPrice: price(rate.buyFineness),
+      sellPrice: price(rate.sellFineness),
+      atDefault: isAtDefault(rate, () => PURE_GOLD_DEFAULT),
+    };
   });
 
   /** One row per bar hallmark, index-aligned with `barForm.barRates`. */
@@ -616,14 +847,29 @@ export class ValuationSettings {
   /** Clears one pair's has fiyatı, which is how the shop hands it back to the feed. */
   protected clearFineRate(index: number): void {
     this.fineSheet.update((sheet) => ({
-      fineRates: sheet.fineRates.map((rate, at) =>
-        at === index ? { ...rate, gramPrice: null } : rate,
-      ),
+      fineRates: replaceAt(sheet.fineRates, index, (rate) => ({ ...rate, gramPrice: null })),
     }));
   }
 
+  /*
+   * Each row's "back to the default": the figure the counter uses when the shop has set nothing — the
+   * hallmark for hurda and külçe, the catalog's has for a coin, the has itself for the has line and no
+   * spread for a note. It only fills the boxes; Kaydet still saves, as with anything typed. Functions
+   * in fields rather than methods, because the template hands them to a shared button by reference.
+   */
+  protected readonly resetScrap = rowReset(this.scrapSheet, 'scrapRates', atHallmark);
+
+  protected readonly resetBar = rowReset(this.barSheet, 'barRates', atHallmark);
+
+  protected readonly resetCoin = rowReset(this.coinSheet, 'coinRates', atCatalog);
+
+  protected readonly resetPureGold = (): void =>
+    this.pureGoldSheet.set({ pureGoldRate: { ...PURE_GOLD_DEFAULT } });
+
+  protected readonly resetCurrency = rowReset(this.currencySheet, 'currencyRates', noSpread);
+
   /**
-   * Saves one section: its own rows, and empty lists for the other three, which the command leaves alone.
+   * Saves one section: its own rows, and empty lists for the other four, which the command leaves alone.
    *
    * <p>`submitToApi` rather than a bare call: the server names the row and the field it refused
    * (`scrapRates[3].pureFineness`), and this is what puts that message under the box that has to change
@@ -631,8 +877,9 @@ export class ValuationSettings {
    */
   private async save<T>(field: FieldTree<T>, part: Partial<SaveValuationSettingsCommand>) {
     const failure = await submitToApi(field, (options) =>
+      // No `pureGoldRate` unless this is the has card: left out, the command leaves the has line alone.
       this.api.saveValuationSettings(
-        { scrapRates: [], coinRates: [], barRates: [], fineRates: [], ...part },
+        { scrapRates: [], coinRates: [], barRates: [], fineRates: [], currencyRates: [], ...part },
         options,
       ),
     );
@@ -647,4 +894,12 @@ export class ValuationSettings {
   protected reload(): void {
     this.resource.reload();
   }
+}
+
+/** What a note row shows under its name. */
+interface CurrencyRow {
+  readonly buyKur: string | null;
+  readonly sellKur: string | null;
+  /** No spread on either side already, so there is nothing for the row's reset to put back. */
+  readonly atDefault: boolean;
 }

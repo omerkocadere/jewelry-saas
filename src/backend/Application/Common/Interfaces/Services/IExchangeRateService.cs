@@ -103,4 +103,10 @@ public interface IExchangeRateService
         DisplayCurrency currency,
         CancellationToken cancellationToken = default
     );
+
+    /// <summary>
+    /// The stamp of the rate copy this request prices from — a different number for every copy the process
+    /// loads. A cache of anything priced from the rates keys on it, so it cannot outlive the copy it came from.
+    /// </summary>
+    Task<long> GetSnapshotStampAsync(CancellationToken cancellationToken = default);
 }

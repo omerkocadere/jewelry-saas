@@ -82,9 +82,19 @@ export function getMenuItems(
     routerLink: '/home',
   };
 
-  // The counter, in the order it is worked: find the piece, show it to the customer, ring it up.
-  // Every role reaches all three — no gating. What the shop buys and sells sarrafiye at lives in
-  // Değerleme Ayarları, beside the scrap milyem it is the twin of.
+  // The day's prices, in a section of their own under the counter rather than among the products: a
+  // screen to look at, not a step of the sale. Every role reaches it — the live board is what the
+  // shop's TVs show the street, so nothing on it is withheld from a seller.
+  const livePrices: NavItem = {
+    id: 'live-prices',
+    label: t('nav.livePrices'),
+    icon: 'pi pi-wave-pulse',
+    description: t('nav.desc.livePrices'),
+    routerLink: '/live-prices',
+  };
+
+  // The counter, in the order it is worked: find the piece, show it to the customer, ring it up. Every
+  // role reaches all three — no gating.
   const counter: NavItem[] = [
     {
       id: 'products',
@@ -310,6 +320,13 @@ export function getMenuItems(
           routerLink: '/admin/valuation-settings',
         },
         {
+          id: 'admin-price-screens',
+          label: t('nav.priceScreens'),
+          icon: 'pi pi-desktop',
+          description: t('nav.desc.priceScreens'),
+          routerLink: '/admin/price-screens',
+        },
+        {
           id: 'admin-subscription',
           label: t('nav.subscriptionInfo'),
           icon: 'pi pi-credit-card',
@@ -433,7 +450,7 @@ export function getMenuItems(
   }
 
   // Filtered because a section can come out empty, and an empty one would still draw its divider.
-  return [[home], counter, items].filter((section) => section.length > 0);
+  return [[home], counter, [livePrices], items].filter((section) => section.length > 0);
 }
 
 /** Every entry in the menu, group headers and their children alike, in one flat walk. */

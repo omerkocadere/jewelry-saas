@@ -182,6 +182,10 @@ public static class IdentityServiceExtensions
         // duplicate registrations with the one registered by AddIdentityApiEndpoints.
         services.Replace(ServiceDescriptor.Scoped<ISecurityStampValidator, SessionVersionStampValidator>());
 
+        // A TV's own cookie, beside Identity's. AddAuthentication() with no argument keeps the default
+        // scheme AddIdentityApiEndpoints set; only the screen's endpoints ever name this one.
+        services.AddAuthentication().AddPriceScreenCookie(environment);
+
         return services;
     }
 }

@@ -19,7 +19,7 @@ public readonly record struct SubscriptionErrorResponse(
 
 /// <summary>
 /// Middleware that enforces subscription-based access control.
-/// Uses cache-first approach: reads status from IDistributedCache (in-memory for now, Redis-ready).
+/// Cache-first: reads status through <see cref="ISubscriptionStatusService"/>, which HybridCache backs.
 /// </summary>
 /// <remarks>
 ///
@@ -30,6 +30,9 @@ public readonly record struct SubscriptionErrorResponse(
 ///   <item><description>Suspended: Read-only access</description></item>
 ///   <item><description>Inactive: Payment page only</description></item>
 /// </list>
+///
+/// <para>Enforced at <see cref="SubscriptionStatusDto.EffectiveAccessLevel"/> — full for a VIP, whatever the
+/// status — the same reading the price boards pause on.</para>
 /// </remarks>
 public sealed partial class SubscriptionStatusMiddleware(
     RequestDelegate next,
@@ -54,6 +57,9 @@ public sealed partial class SubscriptionStatusMiddleware(
         "/api/users/identity/logout",
         "/api/impersonation",
         "/swagger/",
+        // A TV's own endpoints. The screen decides its pause itself (GetPriceScreenQuery), and the session
+        // this gate sees there is whatever staff login the TV's browser also holds — not the TV.
+        "/api/pricescreens/screen",
     ];
 
     // Read-only endpoints (GET requests that don't modify data)
@@ -65,6 +71,8 @@ public sealed partial class SubscriptionStatusMiddleware(
         "/api/users", // View user list and profile
         "/api/subscriptions", // View subscription status, usage, etc.
         "/api/tenantcategorysettings", // View category settings
+        // The app's live board: a suspended shop still sees its prices, as its TV in the window does.
+        "/api/pricescreens/live",
     ];
 
     public async Task InvokeAsync(
@@ -134,17 +142,10 @@ public sealed partial class SubscriptionStatusMiddleware(
             return;
         }
 
-        // 7. VIP bypass: VIP tenants receive full access regardless of subscription status.
-        //    Headers are already set (step 4) so the frontend SubscriptionStore receives IsVip=true
-        //    and can suppress banners/notifications on the client side.
-        if (status.IsVip)
-        {
-            await next(context);
-            return;
-        }
-
-        // 8. Enforce Access Control for non-whitelisted paths.
-        await EnforceAccessPolicyAsync(context, status.AccessLevel, tenantId, localizer);
+        // 7. Enforce access control for non-whitelisted paths, at the level VIP leaves — the same reading the
+        //    price boards pause on. Headers are already set (step 4), so the frontend SubscriptionStore still
+        //    receives IsVip=true and can suppress banners/notifications on the client side.
+        await EnforceAccessPolicyAsync(context, status.EffectiveAccessLevel(), tenantId, localizer);
     }
 
     /// <summary>

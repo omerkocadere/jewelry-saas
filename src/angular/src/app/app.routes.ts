@@ -35,6 +35,13 @@ export const routes: Routes = [
     loadComponent: () => import('./features/landing/landing').then((m) => m.Landing),
     title: 'landing',
   },
+  // Price screen — a shop's TV. No login and no shell: it pairs by code and carries its own screen
+  // cookie, so it matches before the authenticated shell below.
+  {
+    path: 'tv',
+    loadComponent: () => import('./features/price-screens/tv/tv-screen').then((m) => m.TvScreen),
+    title: 'tv',
+  },
   // Product detail - public route (QR code accessible)
   {
     path: 'product/:shortCode',
@@ -152,6 +159,14 @@ export const routes: Routes = [
       {
         path: 'sales',
         loadChildren: () => import('./features/pos/pos.routes').then((m) => m.salesRoutes),
+      },
+      {
+        // No guard: every tenant role reads the prices the shop's own TVs show the street. The
+        // endpoint's policy is the boundary; a platform account with no shop gets its 403 on the page.
+        path: 'live-prices',
+        loadComponent: () =>
+          import('./features/price-screens/live/live-prices').then((m) => m.LivePrices),
+        title: 'livePrices',
       },
       {
         path: 'transfers',

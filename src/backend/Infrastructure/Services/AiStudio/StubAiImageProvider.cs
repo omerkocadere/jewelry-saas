@@ -53,7 +53,7 @@ public sealed class StubAiImageProvider(HttpClient httpClient) : IAiImageProvide
         // image/webp, not image/png: these are the STORED bytes handed back unchanged, and everything this
         // pipeline stores is WebP. InMemory's contract is that the declared mime matches the actual bytes —
         // a real vendor behind the same seam rejects a data URI whose type lies about its payload.
-        return Result.Success<ProviderImageInput>(new ProviderImageInput.InMemory(ms, "image/webp"));
+        return Result.Success<ProviderImageInput>(new ProviderImageInput.InMemory(ms, WebpEncoding.ContentType));
     }
 
     public async Task<IReadOnlyList<Result<Stream>>> GenerateVariationsAsync(

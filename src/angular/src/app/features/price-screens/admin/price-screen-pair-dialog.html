@@ -1,0 +1,53 @@
+<app-dialog
+  [(visible)]="visible"
+  [title]="t('priceScreens.pair.title')"
+  [subtitle]="t('priceScreens.pair.subtitle')"
+  icon="pi pi-desktop"
+  [busy]="pairForm().submitting()"
+  submitFor="priceScreenPairForm"
+  [submitLabel]="t('priceScreens.pair.submit')"
+  submitIcon="pi-link"
+>
+  <form id="priceScreenPairForm" [formRoot]="pairForm" class="mt-2 flex flex-col gap-4">
+    <div class="flex flex-col gap-2">
+      <p-floatlabel variant="on">
+        <input
+          pInputText
+          id="priceScreenPairCode"
+          inputmode="numeric"
+          autocomplete="one-time-code"
+          fluid
+          class="tabular-nums"
+          [formField]="pairForm.code"
+        />
+        <label for="priceScreenPairCode">{{ t('priceScreens.pair.code') }}</label>
+      </p-floatlabel>
+      <app-field-error [field]="pairForm.code" [label]="t('priceScreens.pair.code')" />
+    </div>
+
+    <div class="flex flex-col gap-2">
+      <p-floatlabel variant="on">
+        <p-select
+          inputId="priceScreenPairStore"
+          [formField]="pairForm.storeId"
+          [options]="stores()"
+          optionLabel="name"
+          optionValue="id"
+          fluid
+        />
+        <label for="priceScreenPairStore">{{ t('priceScreens.store') }}</label>
+      </p-floatlabel>
+      <app-field-error [field]="pairForm.storeId" [label]="t('priceScreens.store')" />
+    </div>
+
+    <div class="flex flex-col gap-2">
+      <p-floatlabel variant="on">
+        <input pInputText id="priceScreenPairName" fluid [formField]="pairForm.name" />
+        <label for="priceScreenPairName">{{ t('priceScreens.name') }}</label>
+      </p-floatlabel>
+      <app-field-error [field]="pairForm.name" [label]="t('priceScreens.name')" />
+    </div>
+
+    <app-field-error [field]="pairForm" />
+  </form>
+</app-dialog>

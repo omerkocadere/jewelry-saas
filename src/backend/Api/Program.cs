@@ -123,6 +123,10 @@ app.UseRateLimiter();
 // 14. Business rule enforcement — subscription access gates (Full / ReadOnly / PaymentOnly)
 app.UseSubscriptionPolicy();
 
+// 14b. SSE shutdown — a Server-Sent Events request ends when the server stops, not only when its client
+//      leaves. Anywhere before the endpoints; next to the other request-wide rules.
+app.UseStreamShutdown();
+
 // 15. Authorization — resolves authorization policies after all enrichment and business rules
 app.UseAuthorization();
 

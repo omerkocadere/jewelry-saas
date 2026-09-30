@@ -7,12 +7,14 @@ using KuyumSmart.Application.Common;
 namespace KuyumSmart.Api.Common;
 
 /// <summary>
-/// The single, canonical Server-Sent Events pump shared by every SSE endpoint.
+/// The Server-Sent Events pump shared by every SSE endpoint that streams an event bus.
 ///
-/// Each SSE endpoint follows the same shape: subscribe to an in-process event bus, send one
+/// Each of those endpoints follows the same shape: subscribe to an in-process event bus, send one
 /// <c>initial-state</c> event, then stream live events forever with a 30-second <c>ping</c>
 /// keepalive, releasing the subscription when the client disconnects. This helper owns that
-/// loop so the endpoints differ only in <i>what</i> they stream, never in <i>how</i>.
+/// loop so the endpoints differ only in <i>what</i> they stream, never in <i>how</i>. The price
+/// boards have no bus — they ask again on every tick — so they run their own loop
+/// (<see cref="PriceScreenStream"/>) and share only <see cref="KeepAliveInterval"/>.
 ///
 /// The caller is responsible for the pre-stream work that can still produce an HTTP status:
 /// subscribe first (to avoid missing an event published between subscribe and the state query),
@@ -21,8 +23,11 @@ namespace KuyumSmart.Api.Common;
 /// </summary>
 internal static partial class ServerSentEventStream
 {
-    /// <summary>Keepalive heartbeat interval — emitted when no real event is pending to defeat proxy idle timeouts.</summary>
-    private static readonly TimeSpan KeepAliveInterval = TimeSpan.FromSeconds(30);
+    /// <summary>
+    /// Keepalive heartbeat interval — emitted when no real event is pending to defeat proxy idle timeouts. Every
+    /// SSE stream's, the price boards' too.
+    /// </summary>
+    internal static readonly TimeSpan KeepAliveInterval = TimeSpan.FromSeconds(30);
 
     /// <summary>
     /// Streams <paramref name="initialEvent"/> followed by every event drained from
@@ -35,7 +40,10 @@ internal static partial class ServerSentEventStream
     /// <param name="onDisconnect">Cleanup run in <c>finally</c> (typically <c>() =&gt; bus.Unsubscribe(key, reader)</c>).</param>
     /// <param name="logger">Logger for the open/close lifetime trace; identity (UserId/TenantId) is added by the ambient Serilog log context.</param>
     /// <param name="streamName">Short label identifying which SSE endpoint this is (e.g. <c>notifications</c>, <c>qr-scan</c>), so the two streams are distinguishable in logs.</param>
-    /// <param name="ct">Request-aborted token; cancellation ends the stream and runs <paramref name="onDisconnect"/>.</param>
+    /// <param name="ct">
+    /// Request-aborted token — linked to the server stopping by <c>StreamShutdownMiddleware</c>; cancellation ends
+    /// the stream and runs <paramref name="onDisconnect"/>.
+    /// </param>
     public static async IAsyncEnumerable<SseItem<string>> Stream<T>(
         SseItem<string> initialEvent,
         ChannelReader<T> reader,

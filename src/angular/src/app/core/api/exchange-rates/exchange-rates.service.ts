@@ -12,7 +12,13 @@ import { Injectable, inject } from '@angular/core';
 
 import type { Observable } from 'rxjs';
 
-import type { ExchangeRateStatusDto, GetMetalGramRateParams, MetalGramRateDto } from '../models';
+import type {
+  CashRateDto,
+  ExchangeRateStatusDto,
+  GetCashRateParams,
+  GetMetalGramRateParams,
+  MetalGramRateDto,
+} from '../models';
 
 import type { HttpHeaders, HttpResponse as AngularHttpResponse } from '@angular/common/http';
 
@@ -203,6 +209,51 @@ export class ExchangeRatesService {
     }
 
     return this.http.get<TData>(`/api/ExchangeRates/gram-rate`, {
+      ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      observe: 'body',
+      params: filteredParams,
+    });
+  }
+  /**
+   * The bid and ask the counter trades a dollar or euro note from, before the shop's own spread — for the
+   * valuation settings page to preview what a spread charges. Null prices mean no usable rate.
+   * @summary Get a foreign note's market kur against lira
+   */
+  getCashRate<TData = CashRateDto>(
+    params: GetCashRateParams,
+    options?: HttpClientBodyOptions,
+  ): Observable<TData>;
+  getCashRate<TData = CashRateDto>(
+    params: GetCashRateParams,
+    options?: HttpClientEventOptions,
+  ): Observable<HttpEvent<TData>>;
+  getCashRate<TData = CashRateDto>(
+    params: GetCashRateParams,
+    options?: HttpClientResponseOptions,
+  ): Observable<AngularHttpResponse<TData>>;
+  getCashRate<TData = CashRateDto>(
+    params: GetCashRateParams,
+    options?: HttpClientObserveOptions,
+  ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    const filteredParams = filterParams({ ...params, ...options?.params }, new Set<string>([]));
+
+    if (options?.observe === 'events') {
+      return this.http.get<TData>(`/api/ExchangeRates/cash-rate`, {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+        params: filteredParams,
+      });
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.get<TData>(`/api/ExchangeRates/cash-rate`, {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+        params: filteredParams,
+      });
+    }
+
+    return this.http.get<TData>(`/api/ExchangeRates/cash-rate`, {
       ...(options as Omit<NonNullable<typeof options>, 'observe'>),
       observe: 'body',
       params: filteredParams,

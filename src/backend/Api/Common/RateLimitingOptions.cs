@@ -56,6 +56,21 @@ public sealed class RateLimitingOptions
     /// <summary>forgotPassword and resendConfirmationEmail, per client IP — inbox-bombing a victim.</summary>
     [ValidateObjectMembers]
     public RateLimit SensitiveEmail { get; init; } = new() { PermitLimit = 5, Window = TimeSpan.FromMinutes(15) };
+
+    /// <summary>
+    /// A TV opening a pairing code, per client network. Each code holds server memory for ten minutes; a TV
+    /// opens one every ten minutes, and a shop setting up ten TVs opens ten at once. Polling for a claim is
+    /// not counted here — it holds nothing and answers only to the code's own secret.
+    /// </summary>
+    [ValidateObjectMembers]
+    public RateLimit PriceScreenCode { get; init; } = new() { PermitLimit = 10, Window = TimeSpan.FromMinutes(1) };
+
+    /// <summary>
+    /// A shop admin claiming a TV's code, per user. A jeweler types a code or two; a script guessing codes
+    /// that other shops' TVs are showing types hundreds.
+    /// </summary>
+    [ValidateObjectMembers]
+    public RateLimit PriceScreenClaim { get; init; } = new() { PermitLimit = 10, Window = TimeSpan.FromMinutes(1) };
 }
 
 /// <summary>A request budget: <see cref="PermitLimit"/> requests per <see cref="Window"/>.</summary>

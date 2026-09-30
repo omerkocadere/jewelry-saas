@@ -12,15 +12,17 @@
             eksigi tamamlar), saatleri is saatlerine yayar, saticilari
             "En cok satan kisi (Bugun)" karti tek adette kalmayacak sekilde
             dagitir — kaynak, once son @SalesSafeDays gunun satislari
+     - 4b   bugunun satislarinda eksik has altin muhrunu (SoldFineValue)
+            tamamlar — dolu olana dokunmaz
      - 5    bugun STOK GIRISI olmasini saglar: @TodayIntake parca ve en az
             @TodayIntakeGramsMin gram has altin. "Eklenen has altin" karti
             SoldAt'i degil `Created`'i okuyor, yani satisi tasimak onu
             DOLDURMUYOR — ayri adim olmasinin sebebi bu
 
    NE YAPMAZ. Satir eklemez, silmez; State, fiyat, gram, ayar, kategori
-   degismez. Yalnizca SoldAt / SoldByUserId / SoldByUserFullName (satis) ve
-   Created / LastModified (giris) kolonlarina dokunur. Baska tenant'a tek bir
-   yazma ifadesi gitmez.
+   degismez. Yalnizca SoldAt / SoldByUserId / SoldByUserFullName, bos kalmis
+   SoldFineValue (satis) ve Created / LastModified (giris) kolonlarina
+   dokunur. Baska tenant'a tek bir yazma ifadesi gitmez.
 
    TEKRAR CALISTIRILABILIR. Gun icinde tekrar kosarsan sayilar yine hedefte
    kalir: ustune eklemez, eksigi tamamlar. Yalnizca saatler o ana kadarki
@@ -331,6 +333,36 @@ JOIN #Sellers  s ON s.rn = CASE
 
 PRINT CONCAT(N'Bugunun satisi saticilara dagitildi: ', @@ROWCOUNT);
 
+/* --- 4b. Has altin muhru ---------------------------------------------------
+   GetSalesReportQuery "Satilan has altin" karti ve satici/kategori liderleri
+   icin NetWeight'ten YENIDEN HESAPLAMIYOR — sadece Product.SoldFineValue
+   kolonunu okuyor (Product.MarkSold'un kendi urettigi deger, ProductCost.FineOf
+   ile ayni formul: (milyem + iscilik) x net gram). Bu betik SoldAt'i tasiyor
+   ama bu kolona hic dokunmuyordu, o yuzden SealHasWhenAPieceIsMarkedSold
+   (2026-09-19) oncesinden kalma ya da baska sebeple hic muhurlenmemis bir
+   satir bugune tasinirsa "adet" kartlari dolar, "has altin" kartlari ve
+   "en cok satan kisi/kategori" (deger <= 0 satiri eler, bkz. pulse-metrics.ts
+   pickLeader) SIFIR/BOS kalir — adet 10, gram 0,00 gibi. Once tenant 1'in
+   PROD verisinde boyle yakalandi: satici/kategori kartlari "Henuz satis yok"
+   basiyordu.
+
+   Formul Product.MarkSold ile birebir — ayar katsayilari Karat.cs'teki
+   tablo (24 ayar 0,995; 21 ayar 0,875); NULL olani doldurur, doluyu
+   degistirmez.*/
+UPDATE p
+SET p.SoldFineValue = ROUND((CASE p.Purity
+                                 WHEN  8 THEN 0.333 WHEN 10 THEN 0.417
+                                 WHEN 14 THEN 0.585 WHEN 18 THEN 0.750
+                                 WHEN 21 THEN 0.875 WHEN 22 THEN 0.916 WHEN 24 THEN 0.995
+                             END + ISNULL(p.Workmanship, 0)) * p.NetWeight, 3)
+FROM Products p
+WHERE p.TenantId = @TenantId AND p.IsDeleted = 0 AND p.State = 4
+  AND p.SoldAt >= @DayStart
+  AND p.SoldFineValue IS NULL
+  AND p.PricingMode = 0 AND p.MetalType = 0 AND p.Purity IS NOT NULL AND p.NetWeight IS NOT NULL;
+
+PRINT CONCAT(N'Bugunun has altin muhru tamamlanan: ', @@ROWCOUNT);
+
 /* --- 5. Bugune stok girisi ------------------------------------------------
    Nabizdaki "Eklenen has altin" / "Eklenen has gumus" kartlari SoldAt'i degil
    `Created`'i okuyor (GetTenantReportQuery, intakeData). Satisi bugune tasimak
@@ -368,7 +400,7 @@ FROM Products p
 CROSS APPLY (VALUES (p.NetWeight * CASE p.Purity
                                        WHEN  8 THEN 0.333 WHEN 10 THEN 0.417
                                        WHEN 14 THEN 0.585 WHEN 18 THEN 0.750
-                                       WHEN 22 THEN 0.916 WHEN 24 THEN 0.999
+                                       WHEN 21 THEN 0.875 WHEN 22 THEN 0.916 WHEN 24 THEN 0.995
                                        ELSE 0 END)) f(PureGold)
 WHERE p.TenantId = @TenantId AND p.IsDeleted = 0 AND p.SoldAt IS NULL
   AND p.Created >= @DayStart
@@ -389,7 +421,7 @@ FROM Products p
 CROSS APPLY (VALUES (p.NetWeight * CASE p.Purity
                                        WHEN  8 THEN 0.333 WHEN 10 THEN 0.417
                                        WHEN 14 THEN 0.585 WHEN 18 THEN 0.750
-                                       WHEN 22 THEN 0.916 WHEN 24 THEN 0.999
+                                       WHEN 21 THEN 0.875 WHEN 22 THEN 0.916 WHEN 24 THEN 0.995
                                        ELSE 0 END)) f(PureGold)
 WHERE p.TenantId = @TenantId AND p.IsDeleted = 0 AND p.SoldAt IS NULL
   AND p.PricingMode = 0 AND p.MetalType = 0
@@ -420,7 +452,7 @@ BEGIN
         CROSS APPLY (VALUES (p.NetWeight * CASE p.Purity
                                                WHEN  8 THEN 0.333 WHEN 10 THEN 0.417
                                                WHEN 14 THEN 0.585 WHEN 18 THEN 0.750
-                                               WHEN 22 THEN 0.916 WHEN 24 THEN 0.999
+                                               WHEN 21 THEN 0.875 WHEN 22 THEN 0.916 WHEN 24 THEN 0.995
                                                ELSE 0 END)) f(PureGold)
         WHERE p.TenantId = @TenantId AND p.IsDeleted = 0 AND p.SoldAt IS NULL
           AND p.PricingMode = 0 AND p.MetalType = 0
@@ -576,7 +608,7 @@ SELECT @IntakeFinalCount = COUNT(*),
        @IntakeFinalGrams = ISNULL(SUM(p.NetWeight * CASE p.Purity
                                                         WHEN  8 THEN 0.333 WHEN 10 THEN 0.417
                                                         WHEN 14 THEN 0.585 WHEN 18 THEN 0.750
-                                                        WHEN 22 THEN 0.916 WHEN 24 THEN 0.999
+                                                        WHEN 21 THEN 0.875 WHEN 22 THEN 0.916 WHEN 24 THEN 0.995
                                                         ELSE 0 END), 0)
 FROM Products p
 WHERE p.TenantId = @TenantId AND p.IsDeleted = 0
@@ -625,6 +657,15 @@ IF EXISTS (
       AND NOT EXISTS (SELECT 1 FROM AspNetUsers u
                       WHERE u.Id = p.SoldByUserId AND u.TenantId = @TenantId))
     THROW 50116, N'DEGISMEZ: bugunun saticisi tenant 1 kullanicisi degil.', 1;
+
+/* Kart formuna (GramBased+Gold+Purity+NetWeight) uyan hicbir bugunku satis
+   muhursuz kalmamali — kalirsa "adet dolu, gram sifir" karti geri gelir. */
+IF EXISTS (SELECT 1 FROM Products
+           WHERE TenantId = @TenantId AND IsDeleted = 0 AND State = 4
+             AND SoldAt >= @DayStart
+             AND PricingMode = 0 AND MetalType = 0 AND Purity IS NOT NULL AND NetWeight IS NOT NULL
+             AND SoldFineValue IS NULL)
+    THROW 50122, N'DEGISMEZ: bugunku satisin has altin muhru eksik.', 1;
 
 /* "En cok satan kisi (Bugun)" karti berabere kalmamali: ust sirada tek kisi. */
 IF @SellerCount > 1 AND (
@@ -676,7 +717,7 @@ SELECT N'Satilan' AS Kalem,
        CAST(SUM(p.NetWeight * CASE p.Purity
                                   WHEN  8 THEN 0.333 WHEN 10 THEN 0.417
                                   WHEN 14 THEN 0.585 WHEN 18 THEN 0.750
-                                  WHEN 22 THEN 0.916 WHEN 24 THEN 0.999
+                                  WHEN 21 THEN 0.875 WHEN 22 THEN 0.916 WHEN 24 THEN 0.995
                                   ELSE 0 END) AS decimal(10, 2)) AS HasAltinGr
 FROM Products p
 WHERE p.TenantId = @TenantId AND p.IsDeleted = 0 AND p.State = 4
@@ -688,7 +729,7 @@ SELECT N'Eklenen',
        CAST(SUM(p.NetWeight * CASE p.Purity
                                   WHEN  8 THEN 0.333 WHEN 10 THEN 0.417
                                   WHEN 14 THEN 0.585 WHEN 18 THEN 0.750
-                                  WHEN 22 THEN 0.916 WHEN 24 THEN 0.999
+                                  WHEN 21 THEN 0.875 WHEN 22 THEN 0.916 WHEN 24 THEN 0.995
                                   ELSE 0 END) AS decimal(10, 2))
 FROM Products p
 WHERE p.TenantId = @TenantId AND p.IsDeleted = 0

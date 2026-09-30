@@ -1,4 +1,13 @@
-import { Component, computed, inject, input, linkedSignal, model, output } from '@angular/core';
+import {
+  Component,
+  computed,
+  inject,
+  input,
+  linkedSignal,
+  model,
+  output,
+  untracked,
+} from '@angular/core';
 import { disabled, form, maxLength } from '@angular/forms/signals';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { valueOr } from '@core/utils/resource-value';
@@ -133,13 +142,16 @@ export class VaultFormDialog {
    */
   protected readonly staffPending = computed(() => this.isEdit() && !this.assignedResource.hasValue());
 
+  // The default store is read untracked, as in `ProductFormDialog`: a linkedSignal's computation
+  // tracks what it reads, and the store list landing while "Yeni kasa" is open — a cold session —
+  // would re-seed the draft and wipe what had been typed. Reopening picks up the list.
   private readonly draft = linkedSignal({
     source: () => ({ vault: this.vault(), open: this.visible() }),
     computation: ({ vault }) => ({
       name: vault?.name ?? '',
       code: vault?.code ?? '',
       description: vault?.description ?? '',
-      storeId: vault?.storeId ?? this.lookup.stores()[0]?.id ?? 0,
+      storeId: vault?.storeId ?? untracked(this.lookup.stores)[0]?.id ?? 0,
       isActive: vault?.isActive ?? true,
     }),
   });

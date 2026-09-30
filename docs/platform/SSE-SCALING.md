@@ -15,6 +15,8 @@ untouched in every scenario.
 Both buses support multiple concurrent subscribers per key (multi-tab) via
 `ConcurrentDictionary<int, ImmutableArray<Channel<T>>>`.
 
+A third stream, the price board's (a TV's, or the app's own), has no bus at all — see below.
+
 ---
 
 ## QR Scan Bus
@@ -70,6 +72,34 @@ POST ──────────┘  ApproveTransferRequestCommandHandler
 Channel type: **Unbounded** — notifications are important; DropOldest is not acceptable.
 There is no `Close()` method: user sessions have no terminal event; channels are cleaned
 up individually as tabs disconnect.
+
+---
+
+## The Price-Screen Stream — a watcher, not a bus
+
+`/api/PriceScreens/screen/stream` (a TV) and `/api/PriceScreens/live/stream` (a person's board in the
+app) are one loop per open board (`Api/Common/PriceScreenStream.cs`): it waits on
+`IRateFeed.ChangedAsync`, re-reads the board in a fresh DI scope the moment that fires (or after a 5 s
+fallback if it never does), and sends only when the board changed, pinging every 30 s. `RateFeedWatcher`
+(`Infrastructure/Services/ExchangeRates/RateFeedWatcher.cs`) is what fires the signal: a `BackgroundService`
+that polls `MAX(Id)` on `ExchangeRates` every second and advances the process-local `RateFeed.Version`
+whenever it grows. Its cost is one board read per shop per tick — every board of a shop, TV or app,
+shares one `PriceScreenQuotes` entry, keyed on that rate version and the shop's margin version
+([CACHE-SYSTEM.md](CACHE-SYSTEM.md)). Re-measure with `tools/load-tests/price-screen-streams.mjs` before
+changing the watcher's interval, the fallback, or that cache.
+
+**The single-server trap.** `RateFeed` and `TenantRatesVersion` are both singletons, but not the same
+kind of state. `RateFeed.Version` is a mirror of a shared table — a second server's own watcher polls the
+same `ExchangeRates` row and converges to the same version within about a second, so nothing crashes and
+nothing goes stale there; a stream still gets its 5 s fallback regardless. `TenantRatesVersion` has no
+table behind it — it only moves when `SaveValuationSettingsCommand` calls `Advance` in that process, so a
+save handled by server A never reaches server B's counter. Server B keeps caching a shop's margins under
+its old, unmoved key, and a TV or a counter request landed on B can read the pre-save margin for up to
+that cache's own lifetime after the save — nominally `TenantRateSheet.Lifetime` (1 h), actually capped at
+10 min by `HybridCacheService`'s L1 ceiling today. The same key drives `PriceScreenQuotes`, so a board on
+B inherits it. Sticky sessions per shop close the gap; a shared version store removes it. Pairing codes
+are the same story as `TenantRatesVersion`: server-local, with no shared source
+([PRICE-SCREENS.md](../price-screens/PRICE-SCREENS.md) § Traps).
 
 ---
 
@@ -155,6 +185,18 @@ a one-class-per-bus Infrastructure change with no ripple effect to other layers.
 
 ---
 
+## Shutdown
+
+**Every stream ends on `IHostApplicationLifetime.ApplicationStopping`.** An SSE request never finishes
+on its own, and the host waits for open requests before it stops, so a stream not linked to that token
+holds every restart and deploy for the full shutdown timeout. `StreamShutdownMiddleware` links it once,
+for every request that asks for `text/event-stream` — which every `EventSource` sends — by replacing
+`HttpContext.RequestAborted` with the linked token, so the endpoint's own `CancellationToken` and the
+stream it returns both end with the server. A new stream needs nothing; every other request keeps
+draining at shutdown.
+
+---
+
 ## Observability & Logging
 
 SSE connections are **long-lived by design** — a healthy idle stream stays open for hours
@@ -177,7 +219,8 @@ opens and when it closes, the close line carrying the real connection lifetime
 (`SSE connection closed: {StreamName} (lasted {DurationSeconds} s)`). Duration is measured with a
 monotonic `Stopwatch`, not wall-clock. `StreamName` distinguishes the endpoints (`notifications`,
 `qr-scan`). Identity fields (`UserId`, `TenantId`, `UserName`) are attached automatically by the
-ambient Serilog log context (`LogContextMiddleware`).
+ambient Serilog log context (`LogContextMiddleware`). The price-screen loop writes the same pair itself,
+named `price-screen {ScreenId}` — a TV carries no user.
 
 Both signals sit at `Debug`: a connection that lived for hours is normal and not worth
 `Information`-level noise. **Raise the Debug threshold when diagnosing:**

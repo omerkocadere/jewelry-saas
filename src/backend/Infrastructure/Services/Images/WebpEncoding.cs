@@ -22,6 +22,9 @@ public static class WebpEncoding
     // Quality levels
     // ============================================================
 
+    /// <summary>The content type every WebP this codebase writes is stored under.</summary>
+    public const string ContentType = "image/webp";
+
     /// <summary>Small grid/table tiles — product Small/Medium variants only. Shown small; Q80 is the WebP
     /// sweet spot (higher just bloats bytes for a gain no one sees at tile size).</summary>
     public const int TileQuality = 80;

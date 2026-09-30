@@ -1,0 +1,318 @@
+/*
+ * A TV board: never scrolled, never zoomed, and read from across a room. Header and footer take their
+ * share of the screen — 11vh and 8vh on a landscape screen, what they need on a portrait one — and the
+ * prices the rest. The price area is a size container, and the price type is the smallest of three
+ * limits measured against it: a cap, so a short board does not turn into a poster; the area's height
+ * over the em-height of the fullest column (`--ems`, less a 1px rule per line, `--rules`); and its width
+ * over the ems its columns need across (`--span`). All three set by the component (`boardLayout`).
+ * Measured off the area itself rather than guessed from the viewport, so no window size can push the
+ * prices into the header or the footer.
+ */
+:host {
+  display: block;
+}
+
+.tv-board {
+  display: grid;
+  grid-template-rows: 11vh minmax(0, 1fr) 8vh;
+  grid-template-columns: minmax(0, 1fr);
+  height: 100dvh;
+  padding: 0 4vw;
+  overflow: hidden;
+}
+
+.tv-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4vw;
+  min-width: 0;
+}
+
+.tv-brand {
+  display: flex;
+  align-items: baseline;
+  gap: 2vw;
+  min-width: 0;
+}
+
+.tv-logo {
+  height: 7vh;
+  width: auto;
+  max-width: 40vw;
+  object-fit: contain;
+  align-self: center;
+}
+
+.tv-shop {
+  font-size: 4.4vh;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.tv-store {
+  font-size: 2.6vh;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Beside a logo the branch name is centred on it: an image has no text baseline to share, and on the
+   brand row's baseline the name rode up to the logo's top edge. Beside the shop's name set as text, the
+   two keep one baseline. */
+.tv-logo + .tv-store {
+  align-self: center;
+}
+
+.tv-clock {
+  display: flex;
+  align-items: baseline;
+  gap: 1.6vw;
+  white-space: nowrap;
+}
+
+.tv-time {
+  font-size: 5vh;
+  font-weight: 600;
+}
+
+.tv-date {
+  font-size: 2.4vh;
+}
+
+/* ── The prices ─────────────────────────────────────────────────────────── */
+
+/* Stretched to its grid track — a size container takes nothing from its content, so centring it would
+   collapse it to nothing. The columns inside do the centring. */
+.tv-groups {
+  container-type: size;
+  min-width: 0;
+  min-height: 0;
+}
+
+.tv-columns {
+  --cap: 6.4vh;
+  /* A browser without container units — a smart TV's own can be older than Chromium 105 — sizes off the
+     viewport as the board used to: the prices get about 78% of its height and 92% of its width. Without
+     this line such a browser would drop the whole declaration and draw the board at 16px. */
+  font-size: min(var(--cap), calc(78vh / var(--ems)), calc(92vw / var(--span)));
+  display: grid;
+  /* A column is never wider than a row reads well at: a lone section is centred, not stretched across. */
+  grid-template-columns: repeat(var(--cols), minmax(0, 24em));
+  justify-content: center;
+  column-gap: 3em;
+  align-items: start;
+  align-content: center;
+  height: 100%;
+}
+
+@supports (width: 1cqh) {
+  .tv-columns {
+    font-size: min(
+      var(--cap),
+      calc((100cqh - var(--rules) * 1px) / var(--ems)),
+      calc(100cqw / var(--span))
+    );
+  }
+}
+
+.tv-column {
+  min-width: 0;
+}
+
+.tv-group {
+  padding-bottom: 0.5em;
+}
+
+.tv-row {
+  display: grid;
+  /* Nine tabular characters ("41.798,12") are about 5em; the name takes what is left — about 8em. The
+     line-height and the group's padding are `boardLayout`'s ROW_EM and GAP_EM: change them together. */
+  grid-template-columns: minmax(0, 1fr) 5.3em 5.3em;
+  align-items: baseline;
+  gap: 1em;
+  line-height: 1.5;
+  border-bottom-width: 1px;
+}
+
+.tv-head {
+  line-height: 1.8;
+}
+
+.tv-head .tv-name {
+  font-size: 0.72em;
+  font-weight: 600;
+}
+
+.tv-col {
+  /* The section heading's size: at half a row, "Alış ₺" could not be read from across the shop. */
+  font-size: 0.72em;
+  text-align: right;
+}
+
+.tv-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tv-price {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  /* A moved figure is lit by a class for a moment; losing it fades the colour back. */
+  transition: color 1.2s ease-out;
+  /* The figure's arrow and its "ask", each against the figure's own type — see `BoardFigure`. */
+  --figure-move-gap: 0.2em;
+  --figure-move-size: 0.55em;
+  --figure-ask-size: 0.55em;
+}
+
+.tv-buy {
+  font-weight: 400;
+}
+
+/* The figure a customer walks in for, a step heavier than its neighbour. */
+.tv-sell {
+  font-weight: 600;
+}
+
+/*
+ * Portrait: one column down the screen. The screen is narrow, so everything sized by height on a
+ * landscape board is sized by width here — the header on two lines, shop over clock, and a type scale
+ * the row's ~19.5em fits across 92vw.
+ */
+@media (orientation: portrait) {
+  .tv-board {
+    grid-template-rows: auto minmax(0, 1fr) auto;
+  }
+
+  .tv-header {
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: center;
+    gap: 1.5vh;
+    padding: 3vh 0 2vh;
+  }
+
+  .tv-logo {
+    height: 9vw;
+    max-width: 80vw;
+  }
+
+  .tv-shop {
+    font-size: 7vw;
+  }
+
+  .tv-store {
+    font-size: 4vw;
+  }
+
+  .tv-time {
+    font-size: 6vw;
+  }
+
+  .tv-date {
+    font-size: 3.4vw;
+  }
+
+  .tv-columns {
+    --cap: 4.2vh;
+  }
+
+  .tv-footer {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 1.2vh;
+    padding: 1.6vh 0 2.4vh;
+    font-size: 3vw;
+  }
+
+  .tv-ticker-text {
+    font-size: 3.6vw;
+  }
+
+  .tv-dot {
+    width: 2vw;
+    height: 2vw;
+  }
+
+  .tv-offline-title {
+    font-size: 8vw;
+  }
+
+  .tv-offline-detail {
+    font-size: 3.6vw;
+  }
+}
+
+/* ── Cut off ────────────────────────────────────────────────────────────── */
+
+.tv-offline {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2vh;
+  text-align: center;
+}
+
+.tv-offline-title {
+  font-size: 6vh;
+  font-weight: 600;
+  max-width: 24ch;
+}
+
+.tv-offline-detail {
+  font-size: 2.8vh;
+}
+
+/* ── Footer ─────────────────────────────────────────────────────────────── */
+
+.tv-footer {
+  display: flex;
+  align-items: center;
+  gap: 3vw;
+  border-top-width: 1px;
+  font-size: 2.4vh;
+}
+
+.tv-ticker {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.tv-ticker-text {
+  display: inline-block;
+  padding-left: 100%;
+  font-size: 3vh;
+  animation: tv-ticker 22s linear infinite;
+}
+
+@keyframes tv-ticker {
+  to {
+    transform: translateX(-100%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tv-ticker-text {
+    padding-left: 0;
+    animation: none;
+  }
+}
+
+.tv-status {
+  display: flex;
+  align-items: center;
+  gap: 0.8vw;
+  white-space: nowrap;
+}
+
+.tv-dot {
+  width: 1.4vh;
+  height: 1.4vh;
+  border-radius: 50%;
+}

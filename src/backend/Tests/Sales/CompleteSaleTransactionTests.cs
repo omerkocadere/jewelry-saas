@@ -54,6 +54,12 @@ public class CompleteSaleTransactionTests(SqlServerFixture fixture)
             DisplayCurrency currency,
             CancellationToken cancellationToken = default
         ) => Task.FromResult(Result.Success(ValuationResult.Unquoted()));
+
+        public Task<decimal?> QuotePureGoldAsync(
+            ValuationSide side,
+            DisplayCurrency currency,
+            CancellationToken cancellationToken = default
+        ) => throw new NotSupportedException("A fiş never quotes the has line.");
     }
 
     [RequiresDockerFact]
@@ -194,7 +200,7 @@ public class CompleteSaleTransactionTests(SqlServerFixture fixture)
             feed,
             new VaultPosting(db),
             rates,
-            new Valuer(new TenantRateSheet(db, user, TimeProvider.System), catalog, rates),
+            new Valuer(RateSheets.Fresh(db, user), catalog, rates),
             new FixedTimeProvider(RungAt.AddHours(1)),
             NullLogger<CompleteSaleDocumentCommandHandler>.Instance
         );
@@ -240,6 +246,7 @@ public class CompleteSaleTransactionTests(SqlServerFixture fixture)
         await db.Products.ExecuteDeleteAsync();
         await db.Vaults.ExecuteDeleteAsync();
         await db.Categories.ExecuteDeleteAsync();
+        await db.PriceScreens.IgnoreQueryFilters().ExecuteDeleteAsync();
         await db.Stores.ExecuteDeleteAsync();
 
         if (!await db.Tenants.AnyAsync())

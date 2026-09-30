@@ -136,6 +136,7 @@ public static class LabelDocumentFactory
         if (qrCodes.Any(q => q is null))
             throw new ArgumentException("qrCodes must not contain null elements.", nameof(qrCodes));
 
+        QuestPdfRuntime.EnsureReady();
         return new ThermalLabelDocument(labelType, products, qrCodes);
     }
 
@@ -154,6 +155,7 @@ public static class LabelDocumentFactory
         if (qrCodes.Any(q => q is null))
             throw new ArgumentException("qrCodes must not contain null elements.", nameof(qrCodes));
 
+        QuestPdfRuntime.EnsureReady();
         return new SheetLabelDocument(labelType, sheetSize, products, qrCodes);
     }
 

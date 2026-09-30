@@ -52,13 +52,29 @@ public static class ImageDecoder
     /// <see cref="Error"/>. Decode exceptions propagate unchanged, so each caller keeps its own boundary
     /// (e.g. <c>UnknownImageFormatException</c> mapping).
     /// </summary>
-    public static async Task<Result<Image>> LoadNormalizedAsync(
+    public static Task<Result<Image>> LoadNormalizedAsync(
         Stream source,
         ImageOptions options,
         CancellationToken cancellationToken
+    ) => LoadNormalizedAsync(source, options, options.MinResolution, cancellationToken);
+
+    /// <summary>
+    /// <see cref="LoadNormalizedAsync(Stream, ImageOptions, CancellationToken)"/> with its own floor on the
+    /// shorter side — for an upload whose smallest honest size is not a product photo's.
+    /// </summary>
+    /// <param name="minResolution">
+    /// The fewest pixels either side may have. A shop logo passes 1: a sign is a strip, and 600 by 120 is an
+    /// ordinary logo that the photo floor would refuse. Every other limit — the format, the file size, the
+    /// ceiling — still comes from <paramref name="options"/>.
+    /// </param>
+    public static async Task<Result<Image>> LoadNormalizedAsync(
+        Stream source,
+        ImageOptions options,
+        int minResolution,
+        CancellationToken cancellationToken
     )
     {
-        var validationError = await ValidateAsync(source, options);
+        var validationError = await ValidateAsync(source, options, minResolution);
         if (validationError is not null)
             return Result.Failure<Image>(validationError);
 
@@ -72,11 +88,11 @@ public static class ImageDecoder
     // ============================================================
 
     /// <summary>
-    /// Validates format and dimensions against <paramref name="options"/> without decoding pixel data
+    /// Validates format and dimensions against <paramref name="options"/> and <paramref name="minResolution"/> without decoding pixel data
     /// (header/identify only). Returns a specific <see cref="Error"/> on failure, or <c>null</c> on success.
     /// Requires a seekable stream and leaves it positioned at 0.
     /// </summary>
-    private static async Task<Error?> ValidateAsync(Stream stream, ImageOptions options)
+    private static async Task<Error?> ValidateAsync(Stream stream, ImageOptions options, int minResolution)
     {
         if (!stream.CanSeek)
             return ImageErrors.NonSeekableStream;
@@ -96,8 +112,8 @@ public static class ImageDecoder
         if (info is null)
             return ImageErrors.InvalidFormat;
 
-        if (info.Width < options.MinResolution || info.Height < options.MinResolution)
-            return ImageErrors.ResolutionTooLow(options.MinResolution);
+        if (info.Width < minResolution || info.Height < minResolution)
+            return ImageErrors.ResolutionTooLow(minResolution);
 
         if (info.Width > options.MaxResolution || info.Height > options.MaxResolution)
             return ImageErrors.ResolutionTooHigh(options.MaxResolution);

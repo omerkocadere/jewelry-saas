@@ -8,8 +8,8 @@ using KuyumSmart.Domain.Valuables;
 namespace KuyumSmart.Application.ValuationSettings.SaveSettings;
 
 /// <summary>
-/// Sets the shop's own board: what it buys, sells and counts scrap, sarrafiye and bullion at, and what
-/// it says a gram of fine metal costs.
+/// Sets the shop's own board: what it buys, sells and counts scrap, sarrafiye and bullion at, what it
+/// quotes has at, and what it says a gram of fine metal costs.
 /// </summary>
 /// <remarks>
 /// <para><b>A row is all-or-nothing, and the screen sends the sheet whole.</b> These numbers are read
@@ -42,20 +42,27 @@ namespace KuyumSmart.Application.ValuationSettings.SaveSettings;
 /// reads with no tracking, so the sheet a command edits is loaded here with the same predicate rather
 /// than through it. A request with no shop is refused outright: there is no sheet to edit, and the
 /// TenantAdmin policy on the route is not where that belongs.</para>
+///
+/// <para><b>The has line is one row, so "left out" is <c>null</c></b> — the same rule as a list left
+/// empty: the screen saves one card at a time, and a save of the scrap card must not touch the has
+/// line.</para>
 /// </remarks>
+/// <param name="PureGoldRate">The has line's two milyem, or <c>null</c> to leave them as they are.</param>
 public sealed record SaveValuationSettingsCommand(
     IReadOnlyList<FinenessRateDto> ScrapRates,
-    IReadOnlyList<CoinRateDto> CoinRates,
+    IReadOnlyList<CoinRateInput> CoinRates,
     IReadOnlyList<FinenessRateDto> BarRates,
-    IReadOnlyList<FineRateInput> FineRates
+    IReadOnlyList<FineRateInput> FineRates,
+    IReadOnlyList<CurrencyRateDto> CurrencyRates,
+    PureGoldRateDto? PureGoldRate = null
 ) : ICommand, ITenantScoped;
 
 internal sealed class SaveValuationSettingsCommandHandler(
     IApplicationDbContext context,
     ICurrentUser currentUser,
-    TimeProvider timeProvider
-)
-    : ICommandHandler<SaveValuationSettingsCommand>
+    TimeProvider timeProvider,
+    TenantRatesVersion versions
+) : ICommandHandler<SaveValuationSettingsCommand>
 {
     public async Task<Result> Handle(SaveValuationSettingsCommand request, CancellationToken cancellationToken)
     {
@@ -66,8 +73,13 @@ internal sealed class SaveValuationSettingsCommandHandler(
         await ApplyCoinsAsync(request.CoinRates, tenantId, cancellationToken);
         await ApplyFinenessRatesAsync(context.TenantBarRates, request.BarRates, tenantId, cancellationToken);
         await ApplyFineRatesAsync(request.FineRates, tenantId, cancellationToken);
+        await ApplyCurrenciesAsync(request.CurrencyRates, tenantId, cancellationToken);
+        await ApplyPureGoldAsync(request.PureGoldRate, tenantId, cancellationToken);
 
         await context.SaveChangesAsync(cancellationToken);
+
+        // After the write, never before: a read racing the save lands on the old key and stays there.
+        versions.Advance(tenantId);
 
         return Result.Success();
     }
@@ -91,8 +103,7 @@ internal sealed class SaveValuationSettingsCommandHandler(
         foreach (var dto in rates)
         {
             var hallmark = dto.Purity.GetFineness();
-            var isDefault =
-                dto.BuyFineness == hallmark && dto.SellFineness == hallmark && dto.PureFineness == hallmark;
+            var isDefault = dto.BuyFineness == hallmark && dto.SellFineness == hallmark && dto.PureFineness == hallmark;
 
             if (existing.TryGetValue(dto.Purity, out var row))
             {
@@ -117,8 +128,81 @@ internal sealed class SaveValuationSettingsCommandHandler(
         }
     }
 
+    /// <summary>
+    /// A spread of zero on both sides is removed, not stored: it prices exactly like no row, and a row
+    /// that means nothing is a second way to say it.
+    /// </summary>
+    private async Task ApplyCurrenciesAsync(
+        IReadOnlyList<CurrencyRateDto> rates,
+        int tenantId,
+        CancellationToken cancellationToken
+    )
+    {
+        var existing = await context
+            .TenantCurrencyRates.Where(rate => rate.TenantId == tenantId)
+            .ToDictionaryAsync(r => r.Currency, cancellationToken);
+
+        foreach (var dto in rates)
+        {
+            var none = dto.BuyMargin == 0m && dto.SellMargin == 0m;
+
+            if (existing.TryGetValue(dto.Currency, out var row))
+            {
+                if (none)
+                {
+                    context.TenantCurrencyRates.Remove(row);
+                    continue;
+                }
+
+                row.BuyMargin = dto.BuyMargin;
+                row.SellMargin = dto.SellMargin;
+                continue;
+            }
+
+            if (!none)
+                context.TenantCurrencyRates.Add(
+                    new TenantCurrencyRate
+                    {
+                        Currency = dto.Currency,
+                        BuyMargin = dto.BuyMargin,
+                        SellMargin = dto.SellMargin,
+                    }
+                );
+        }
+    }
+
+    /// <summary>
+    /// The has line: written over the shop's row, added as one, or — at 1 and 1, which is the has itself and
+    /// what no row already means — removed.
+    /// </summary>
+    private async Task ApplyPureGoldAsync(PureGoldRateDto? rate, int tenantId, CancellationToken cancellationToken)
+    {
+        if (rate is null)
+            return;
+
+        var row = await context.TenantPureGoldRates.SingleOrDefaultAsync(r => r.TenantId == tenantId, cancellationToken);
+        var isDefault =
+            rate.BuyFineness == ValuationRates.PureFineness && rate.SellFineness == ValuationRates.PureFineness;
+
+        if (isDefault)
+        {
+            if (row is not null)
+                context.TenantPureGoldRates.Remove(row);
+            return;
+        }
+
+        if (row is null)
+        {
+            row = new TenantPureGoldRate();
+            context.TenantPureGoldRates.Add(row);
+        }
+
+        row.BuyFineness = rate.BuyFineness;
+        row.SellFineness = rate.SellFineness;
+    }
+
     private async Task ApplyCoinsAsync(
-        IReadOnlyList<CoinRateDto> rates,
+        IReadOnlyList<CoinRateInput> rates,
         int tenantId,
         CancellationToken cancellationToken
     )

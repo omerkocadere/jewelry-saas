@@ -46,7 +46,6 @@ public partial class ProductImageService(
     private const int MediumSize = 640;
     private const int LargeSize = 1600;
 
-    private const string WebpContentType = "image/webp";
 
     /// <summary>
     /// Encoding settings per stored variant: longest-side cap and WebP quality. The variant set itself is
@@ -204,7 +203,7 @@ public partial class ProductImageService(
     {
         try
         {
-            await storage.PutAsync(key, stream, WebpContentType, cancellationToken);
+            await storage.PutAsync(key, stream, WebpEncoding.ContentType, cancellationToken);
             return Result.Success();
         }
         catch (Exception ex)

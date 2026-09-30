@@ -15,6 +15,7 @@ public sealed class GetSubscriptionByTenantQueryHandler(
 ) : IQueryHandler<GetSubscriptionByTenantQuery, SubscriptionDetailDto?>
 {
     private readonly int _suspensionPeriodDays = subscriptionOptions.Value.SuspensionPeriodDays;
+    private readonly decimal _yearlyDiscountPercentage = subscriptionOptions.Value.YearlyDiscountPercentage;
 
     public async Task<Result<SubscriptionDetailDto?>> Handle(
         GetSubscriptionByTenantQuery request,
@@ -135,6 +136,7 @@ public sealed class GetSubscriptionByTenantQueryHandler(
                 Usage = usageDto,
                 StandardPrice = standardPrice,
                 MonthlyNet = monthlyNet,
+                StandardPeriodAmount = subscription.ComputePeriodAmount(_yearlyDiscountPercentage),
                 CancelAtPeriodEnd = subscription.CancelAtPeriodEnd,
                 // CancellationReason is an internal operator note — not disclosed to TenantAdmin.
                 CancellationReason = currentUser.IsSuperAdmin ? subscription.CancellationReason : null,

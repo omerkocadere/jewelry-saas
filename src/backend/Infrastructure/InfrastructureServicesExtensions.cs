@@ -1,6 +1,7 @@
 using Amazon.S3;
 using KuyumSmart.Application.Common.Interfaces.Security;
 using KuyumSmart.Infrastructure.Configuration;
+using KuyumSmart.Infrastructure.Services.Images;
 using KuyumSmart.Infrastructure.Services.CloudFront;
 using KuyumSmart.Infrastructure.Services.ExchangeRates;
 using KuyumSmart.Infrastructure.Services.Label;
@@ -60,6 +61,7 @@ internal static class InfrastructureServicesExtensions
             sp.GetRequiredService<ILogger<EnvironmentScopedObjectStorage>>()
         ));
         services.AddScoped<IProductImageService, ProductImageService>();
+        services.AddScoped<ITenantLogoStorage, TenantLogoStorage>();
 
         // CloudFront signed URL service — Singleton: RSA parameters imported once, per-call RSA instances
         // ensure thread safety. Falls back to direct S3 URLs when AWS:CloudFront is not configured.
@@ -68,10 +70,9 @@ internal static class InfrastructureServicesExtensions
         // QR code generation service — stateless and thread-safe (see QRCodeService XML doc)
         services.AddSingleton<IQRCodeService, QRCodeService>();
 
-        // QuestPDF license must be set once before any document is compiled.
-        QuestPDF.Settings.License = QuestPDF.Infrastructure.LicenseType.Community;
-
         // Thermal label generation service — stateless (injecting IQRCodeService, IOptions<LabelOptions> and ILogger only).
+        // QuestPDF's licence is set on first use (QuestPdfRuntime), not here: setting it loads the native libraries,
+        // and a deploy missing them must not keep the whole API from starting.
         services.AddSingleton<ILabelGenerationService, ThermalLabelService>();
 
         // ZPL label renderer for Zebra RFID printers — stateless, only depends on IOptions<LabelOptions>.

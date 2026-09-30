@@ -57,6 +57,13 @@ public sealed record SubscriptionDetailDto
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public decimal? MonthlyNet { get; init; }
 
+    /// <summary>
+    /// What one standard (non-supplementary) period costs right now, yearly discount included — the
+    /// per-period amount <c>RecordPaymentCommand</c> charges. The payment form multiplies it by the
+    /// chosen period count instead of re-deriving the discount, so the two can never drift.
+    /// </summary>
+    public required decimal StandardPeriodAmount { get; init; }
+
     public bool CancelAtPeriodEnd { get; init; }
 
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]

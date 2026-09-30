@@ -5,8 +5,8 @@ using KuyumSmart.Domain.Valuables;
 namespace KuyumSmart.Application.ValuationSettings.GetSettings;
 
 /// <summary>
-/// The shop's own board: what it buys, sells and counts scrap, sarrafiye and bullion at, and what it
-/// says a gram of fine metal costs.
+/// The shop's own board: what it buys, sells and counts scrap, sarrafiye and bullion at, what it quotes
+/// has at, and what it says a gram of fine metal costs.
 /// </summary>
 /// <remarks>
 /// <para>Not cacheable. It is read by one settings screen a few times a year, and a stale rate is a
@@ -25,11 +25,18 @@ namespace KuyumSmart.Application.ValuationSettings.GetSettings;
 /// while looking fine. Printing what the market says next to it is how the screen lets a jeweler see
 /// that at a glance — and <c>GetLastKnownMetalGramRateAsync</c> is the right door for it: it answers at
 /// any age, where the pricing door refuses a stale row.</para>
+///
+/// <para><b>Note spreads only for a shop that keeps its books in lira</b>
+/// (<see cref="ValuationRates.SpreadQuoteCurrency"/>). Every fiş is in the shop's own currency, and only a
+/// lira fiş trades a note at the shop's spread; a dollar or euro shop converts at the plain rate. Offered
+/// the rows anyway, it would save a spread the counter never charges. A shop that switches away from lira
+/// keeps what it had saved — hidden, not deleted — and gets it back if it switches back.</para>
 /// </remarks>
 public sealed record GetValuationSettingsQuery : IQuery<ValuationSettingsDto>, ITenantScoped;
 
 internal sealed class GetValuationSettingsQueryHandler(
     IApplicationDbContext context,
+    ICurrentUser currentUser,
     TenantRateSheet rateSheet,
     IExchangeRateService exchangeRates
 ) : IQueryHandler<GetValuationSettingsQuery, ValuationSettingsDto>
@@ -72,7 +79,8 @@ internal sealed class GetValuationSettingsQueryHandler(
                     coin.Code,
                     ValuationRates.CoinPureGoldGrams(coin, rate),
                     ValuationRates.CoinPayablePureGoldGrams(coin, rate, ValuationSide.Buy),
-                    ValuationRates.CoinPayablePureGoldGrams(coin, rate, ValuationSide.Sell)
+                    ValuationRates.CoinPayablePureGoldGrams(coin, rate, ValuationSide.Sell),
+                    coin.PureGoldGrams
                 );
             })
             .ToList();
@@ -110,7 +118,36 @@ internal sealed class GetValuationSettingsQueryHandler(
             }
         }
 
-        return Result.Success(new ValuationSettingsDto(scrapRates, coinRates, barRates, fineRates));
+        // Every note the feed quotes against lira, spread or not — the sheet shows a row to fill in, not
+        // an empty list the owner has to know to add to. None at all for a shop not in lira (remarks).
+        var currencyRates =
+            await context.GetPreferredCurrencyAsync(currentUser, cancellationToken) == ValuationRates.SpreadQuoteCurrency
+                ? await CurrencyRatesAsync(cancellationToken)
+                : [];
+
+        // Through the same fallback the board prices with, so the sheet shows exactly what the has line quotes.
+        var pureGold = await rateSheet.PureGoldAsync(cancellationToken);
+        var pureGoldRate = new PureGoldRateDto(
+            ValuationRates.PureGoldPayableFineness(pureGold, ValuationSide.Buy),
+            ValuationRates.PureGoldPayableFineness(pureGold, ValuationSide.Sell)
+        );
+
+        return Result.Success(
+            new ValuationSettingsDto(scrapRates, coinRates, barRates, fineRates, currencyRates, pureGoldRate)
+        );
+    }
+
+    private async Task<List<CurrencyRateDto>> CurrencyRatesAsync(CancellationToken cancellationToken)
+    {
+        var saved = await rateSheet.CurrenciesAsync(cancellationToken);
+
+        return ValuationRates
+            .SpreadCurrencies.Select(currency =>
+                saved.GetValueOrDefault(currency) is { } row
+                    ? new CurrencyRateDto(currency, row.BuyMargin, row.SellMargin)
+                    : new CurrencyRateDto(currency, 0m, 0m)
+            )
+            .ToList();
     }
 
     private static FinenessRateDto Row(IFinenessRate rate) =>

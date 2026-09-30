@@ -24,7 +24,12 @@ public interface ICacheService
     /// <param name="factory">Value factory invoked on cache miss.</param>
     /// <param name="tags">Optional tags for group invalidation via <see cref="RemoveByTagAsync"/>.</param>
     /// <param name="expiration">Optional TTL override. Defaults to the globally configured expiration.</param>
-    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <param name="cancellationToken">
+    /// Not honoured: neither the wait nor the factory can be cancelled. The factory runs inline on the
+    /// caller's own flow — the only place the request's tenant is visible to it — and callers sharing one
+    /// run must not have it cancelled by the first to leave. A cached read is one bounded query; the
+    /// implementation (<c>HybridCacheService</c>) says why in full.
+    /// </param>
     ValueTask<T> GetOrCreateAsync<T>(
         string key,
         Func<CancellationToken, ValueTask<T>> factory,

@@ -1,5 +1,5 @@
 import { formatNumber } from '@angular/common';
-import { computed, inject, Injectable, LOCALE_ID, type Signal } from '@angular/core';
+import { computed, inject, LOCALE_ID, Service, type Signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { GoldCoinsService } from '@core/api/gold-coins/gold-coins.service';
 import type {
@@ -567,11 +567,11 @@ export function isPricedAtPar(
 /**
  * The minted-coin catalog, fetched once and shared.
  *
- * `providedIn: 'root'` rather than per-component: the drawer list, the drawer card and the movement
+ * Provided at the root rather than per-component: the drawer list, the drawer card and the movement
  * dialog all name coins, and three copies would be three requests for eight rows that change about
  * never. The backend caches it too — this is about the round trip, not the query.
  */
-@Injectable({ providedIn: 'root' })
+@Service()
 export class GoldCoinCatalog {
   private readonly api = inject(GoldCoinsService);
 
@@ -617,7 +617,7 @@ export class GoldCoinCatalog {
  * never the server's `assetKey`, so a screen naming a valuable it has just built out of a form should
  * not have to invent one. A DTO still satisfies the narrower type.
  */
-@Injectable({ providedIn: 'root' })
+@Service()
 export class ValuableNamer {
   private readonly catalog = inject(GoldCoinCatalog);
   private readonly locale = inject(LOCALE_ID);

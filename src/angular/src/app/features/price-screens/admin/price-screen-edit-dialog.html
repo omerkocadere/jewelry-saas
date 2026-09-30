@@ -1,0 +1,109 @@
+<app-dialog
+  [(visible)]="visible"
+  [title]="t('priceScreens.edit.title')"
+  [subtitle]="screen()?.name"
+  icon="pi pi-desktop"
+  [editMode]="true"
+  [busy]="editForm().submitting()"
+  submitFor="priceScreenEditForm"
+  [submitLabel]="t('common.update')"
+>
+  <form id="priceScreenEditForm" [formRoot]="editForm" class="mt-2 flex flex-col gap-5">
+    <div class="flex flex-col gap-2">
+      <p-floatlabel variant="on">
+        <input pInputText id="priceScreenEditName" fluid [formField]="editForm.name" />
+        <label for="priceScreenEditName">{{ t('priceScreens.name') }}</label>
+      </p-floatlabel>
+      <app-field-error [field]="editForm.name" [label]="t('priceScreens.name')" />
+    </div>
+
+    <div class="flex flex-col gap-2">
+      <p-floatlabel variant="on">
+        <p-select
+          inputId="priceScreenEditStore"
+          [formField]="editForm.storeId"
+          [options]="stores()"
+          optionLabel="name"
+          optionValue="id"
+          fluid
+        />
+        <label for="priceScreenEditStore">{{ t('priceScreens.store') }}</label>
+      </p-floatlabel>
+      <app-field-error [field]="editForm.storeId" [label]="t('priceScreens.store')" />
+    </div>
+
+    <div class="flex flex-col gap-2">
+      <span id="priceScreenEditThemeLabel" class="text-color text-sm font-medium">
+        {{ t('priceScreens.theme.label') }}
+      </span>
+      <p-selectbutton
+        ariaLabelledBy="priceScreenEditThemeLabel"
+        [options]="themeOptions()"
+        optionLabel="label"
+        optionValue="value"
+        [allowEmpty]="false"
+        [formField]="editForm.theme"
+      />
+    </div>
+
+    <div class="flex flex-col gap-2">
+      <p-floatlabel variant="on">
+        <textarea
+          pTextarea
+          id="priceScreenEditAnnouncement"
+          rows="2"
+          [autoResize]="true"
+          fluid
+          [formField]="editForm.announcement"
+        ></textarea>
+        <label for="priceScreenEditAnnouncement">{{ t('priceScreens.edit.announcement') }}</label>
+      </p-floatlabel>
+      <div class="flex justify-between gap-3 text-sm">
+        <span class="text-muted-color">{{ t('priceScreens.edit.announcementHint') }}</span>
+        <span class="text-muted-color shrink-0 tabular-nums">
+          {{ editForm.announcement().value().length }}/{{ announcementMax }}
+        </span>
+      </div>
+      <app-field-error
+        [field]="editForm.announcement"
+        [label]="t('priceScreens.edit.announcement')"
+      />
+    </div>
+
+    <app-field-error [field]="editForm" />
+  </form>
+
+  <!-- What the board shows: the TV's own sections and names, each ticked on or off. Outside the
+       <form>: these are `ngModel` controls, and FormsModule's `NgForm` would otherwise attach itself
+       to the signal form's element and claim its submit. -->
+  <fieldset class="mt-5 flex flex-col gap-4">
+    <legend class="text-color mb-2 text-sm font-medium">{{ t('priceScreens.edit.items') }}</legend>
+
+    @for (section of sections(); track section.group) {
+      <div class="flex flex-col gap-2">
+        <span class="text-muted-color text-sm font-medium">{{ groupTitle(section.group) }}</span>
+        @if (section.group === 'currency' && !currenciesShown()) {
+          <p class="text-muted-color text-sm">{{ t('priceScreens.edit.currenciesOff') }}</p>
+        }
+        <div class="grid grid-cols-2 gap-x-4 gap-y-2">
+          @for (asset of section.rows; track asset.assetKey) {
+            <div class="flex min-w-0 items-center gap-2">
+              <p-checkbox
+                [inputId]="'priceScreenAsset-' + asset.assetKey"
+                [binary]="true"
+                [ngModel]="isShown(asset.assetKey)"
+                (ngModelChange)="setShown(asset.assetKey, $event)"
+              />
+              <label
+                class="text-color min-w-0 cursor-pointer truncate text-sm"
+                [for]="'priceScreenAsset-' + asset.assetKey"
+              >
+                {{ label(asset) }}
+              </label>
+            </div>
+          }
+        </div>
+      </div>
+    }
+  </fieldset>
+</app-dialog>

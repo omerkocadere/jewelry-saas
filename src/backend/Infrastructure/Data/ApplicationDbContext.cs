@@ -11,6 +11,7 @@ using KuyumSmart.Domain.ExchangeRates;
 using KuyumSmart.Domain.InventoryStocks;
 using KuyumSmart.Domain.Notifications;
 using KuyumSmart.Domain.Payments;
+using KuyumSmart.Domain.PriceScreens;
 using KuyumSmart.Domain.Products;
 using KuyumSmart.Domain.Sales;
 using KuyumSmart.Domain.Stores;
@@ -88,6 +89,9 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
     public DbSet<TenantCoinRate> TenantCoinRates => Set<TenantCoinRate>();
     public DbSet<TenantBarRate> TenantBarRates => Set<TenantBarRate>();
     public DbSet<TenantFineRate> TenantFineRates => Set<TenantFineRate>();
+    public DbSet<TenantCurrencyRate> TenantCurrencyRates => Set<TenantCurrencyRate>();
+    public DbSet<TenantPureGoldRate> TenantPureGoldRates => Set<TenantPureGoldRate>();
+    public DbSet<PriceScreen> PriceScreens => Set<PriceScreen>();
 
     // Vaults (kasa/depo/çekmece) — the drawers those valuables physically sit in
     public DbSet<Vault> Vaults => Set<Vault>();

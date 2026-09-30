@@ -1,0 +1,107 @@
+<p-card [header]="t('priceScreens.settingsTitle')">
+  <div class="flex flex-col gap-6">
+    <!-- The logo: what heads every board, or the shop's name set large where there is none. -->
+    <section class="flex flex-col gap-3" aria-labelledby="priceScreenLogoTitle">
+      <div class="flex flex-col gap-1">
+        <h3 id="priceScreenLogoTitle" class="text-color font-medium">
+          {{ t('priceScreens.logo.title') }}
+        </h3>
+        <p class="text-muted-color text-sm">{{ t('priceScreens.logo.hint') }}</p>
+        <!-- A recommendation, not a rule: any size is taken, up to the ceiling a photo has. A sign is a
+             strip as often as a square, and refusing one for being short is refusing the shop's logo. -->
+        <p class="text-muted-color text-sm">{{ t('priceScreens.logo.recommend') }}</p>
+      </div>
+
+      <div
+        class="bg-page border-surface rounded-border flex h-24 items-center justify-center border p-3 sm:max-w-sm"
+      >
+        @if (logo(); as url) {
+          <img
+            class="max-h-full max-w-full object-contain"
+            [src]="url"
+            [alt]="t('priceScreens.logo.alt')"
+          />
+        } @else {
+          <span class="text-muted-color text-sm">{{ t('priceScreens.logo.none') }}</span>
+        }
+      </div>
+
+      <div class="flex flex-wrap gap-2">
+        <button
+          pButton
+          type="button"
+          severity="secondary"
+          outlined
+          [disabled]="uploading()"
+          (click)="pickLogo()"
+        >
+          <i [class]="uploading() ? 'pi pi-spin pi-spinner' : 'pi pi-upload'"></i>
+          <span>{{ logo() ? t('priceScreens.logo.replace') : t('priceScreens.logo.upload') }}</span>
+        </button>
+        @if (logo()) {
+          <button
+            pButton
+            type="button"
+            severity="danger"
+            text
+            [disabled]="uploading()"
+            (click)="removeLogo()"
+          >
+            <i class="pi pi-trash"></i>
+            <span>{{ t('common.remove') }}</span>
+          </button>
+        }
+      </div>
+
+      <input
+        #logoInput
+        type="file"
+        class="hidden"
+        accept="image/png,image/jpeg,image/webp"
+        [attr.aria-label]="t('priceScreens.logo.upload')"
+        (change)="onLogoChange($event)"
+      />
+    </section>
+
+    <!-- Kurlar: off until the owner accepts the legal notice; the line says which it is now. -->
+    <section
+      class="border-surface flex flex-col gap-3 border-t pt-6"
+      aria-labelledby="priceScreenCurrenciesTitle"
+    >
+      <div class="flex flex-col gap-1">
+        <h3 id="priceScreenCurrenciesTitle" class="text-color font-medium">
+          {{ t('priceScreens.currencies.title') }}
+        </h3>
+        <p class="text-muted-color text-sm">
+          {{
+            currenciesShown() ? t('priceScreens.currencies.on') : t('priceScreens.currencies.off')
+          }}
+        </p>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
+        @if (currenciesShown()) {
+          <button
+            pButton
+            type="button"
+            severity="secondary"
+            outlined
+            [disabled]="savingCurrencies()"
+            (click)="hideCurrencies()"
+          >
+            <i [class]="savingCurrencies() ? 'pi pi-spin pi-spinner' : 'pi pi-eye-slash'"></i>
+            <span>{{ t('priceScreens.currencies.hide') }}</span>
+          </button>
+          <a routerLink="/admin/valuation-settings" class="text-primary text-sm font-medium">
+            {{ t('priceScreens.currencies.ratesLink') }}
+          </a>
+        } @else {
+          <button pButton type="button" severity="secondary" outlined (click)="showCurrencies()">
+            <i class="pi pi-eye"></i>
+            <span>{{ t('priceScreens.currencies.show') }}</span>
+          </button>
+        }
+      </div>
+    </section>
+  </div>
+</p-card>

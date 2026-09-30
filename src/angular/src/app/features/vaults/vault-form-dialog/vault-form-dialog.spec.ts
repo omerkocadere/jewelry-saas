@@ -112,3 +112,49 @@ describe('VaultFormDialog', () => {
     expect(updateVault.mock.calls[0][1].assignedUserIds).toEqual([7]);
   });
 });
+
+@Component({
+  imports: [VaultFormDialog],
+  template: `<app-vault-form-dialog [(visible)]="open" [vault]="null" />`,
+})
+class NewVaultHost {
+  readonly open = signal(true);
+}
+
+describe('VaultFormDialog, creating', () => {
+  /** A cold session: "Yeni kasa" opened before the store list has landed. */
+  it('keeps what was typed when the store list lands while it is open', async () => {
+    const stores = signal<{ id: number; name: string }[]>([]);
+
+    await TestBed.configureTestingModule({
+      imports: [NewVaultHost],
+      providers: [
+        providePrimeNG({}),
+        provideTranslocoTesting(),
+        {
+          provide: VaultsService,
+          useValue: { getVaultUsers: () => of([]), createVault: vi.fn() } as unknown as VaultsService,
+        },
+        {
+          provide: LookupData,
+          useValue: { users: signal([]), stores } as unknown as LookupData,
+        },
+        { provide: ToastHelper, useValue: { success: vi.fn() } },
+      ],
+    }).compileComponents();
+
+    const fixture = TestBed.createComponent(NewVaultHost);
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    const dialog = fixture.debugElement.query(By.directive(VaultFormDialog))
+      .componentInstance as unknown as { vaultForm: FieldTree<{ name: string }> };
+
+    dialog.vaultForm.name().value.set('Vitrin 2');
+    stores.set([{ id: 1, name: 'Avcılar' }]);
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(dialog.vaultForm.name().value()).toBe('Vitrin 2');
+  });
+});

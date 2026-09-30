@@ -17,14 +17,13 @@ public static class ClaimsPrincipalExtensions
     // Short name to keep cookie payload small.
     public const string SessionVersionClaimType = "sv";
 
+    /// <summary>The price screen a TV's cookie was issued for. Only ever on a screen's principal.</summary>
+    public const string PriceScreenIdClaimType = "screen_id";
+
     // C# 14 extension block — replaces individual `this ClaimsPrincipal` methods
     extension(ClaimsPrincipal user) // NOSONAR — S1144 false positive: compiler generates a private type for the extension receiver; SonarQube does not yet support C# 14 extension block syntax
     {
-        public int? GetUserId()
-        {
-            var claim = user.FindFirstValue(ClaimTypes.NameIdentifier);
-            return claim is not null && int.TryParse(claim, out var id) ? id : null;
-        }
+        public int? GetUserId() => NumericClaim(user, ClaimTypes.NameIdentifier);
 
         public string? GetUserName() => user.FindFirstValue(ClaimTypes.Name);
 
@@ -44,11 +43,7 @@ public static class ClaimsPrincipalExtensions
         /// Gets the tenant ID from the user's claims.
         /// Returns null for SuperAdmin users who don't belong to a specific tenant.
         /// </summary>
-        public int? GetTenantId()
-        {
-            var claim = user.FindFirstValue(TenantIdClaimType);
-            return claim is not null && int.TryParse(claim, out var id) ? id : null;
-        }
+        public int? GetTenantId() => NumericClaim(user, TenantIdClaimType);
 
         public bool IsSuperAdmin() => user.IsInRole(Roles.SuperAdmin);
 
@@ -62,21 +57,16 @@ public static class ClaimsPrincipalExtensions
         /// Gets the store ID from the user's claims.
         /// Returns null for TenantAdmin and SuperAdmin (no store restriction).
         /// </summary>
-        public int? GetStoreId()
-        {
-            var claim = user.FindFirstValue(StoreIdClaimType);
-            return claim is not null && int.TryParse(claim, out var id) ? id : null;
-        }
+        public int? GetStoreId() => NumericClaim(user, StoreIdClaimType);
 
         /// <summary>
         /// Gets the impersonator ID if this session is an impersonation.
         /// Returns null for regular (non-impersonated) sessions.
         /// </summary>
-        public int? GetImpersonatorId()
-        {
-            var claim = user.FindFirstValue(ImpersonatorIdClaimType);
-            return claim is not null && int.TryParse(claim, out var id) ? id : null;
-        }
+        public int? GetImpersonatorId() => NumericClaim(user, ImpersonatorIdClaimType);
+
+        /// <summary>The price screen this principal is, or <c>null</c> for anyone who is not a TV.</summary>
+        public int? GetPriceScreenId() => NumericClaim(user, PriceScreenIdClaimType);
 
         /// <summary>
         /// Checks if the current session is an impersonation session.
@@ -93,4 +83,8 @@ public static class ClaimsPrincipalExtensions
             return claim is not null && long.TryParse(claim, out var v) ? v : null;
         }
     }
+
+    /// <summary>A claim read as a number, or <c>null</c> when it is missing or not one.</summary>
+    private static int? NumericClaim(ClaimsPrincipal user, string type) =>
+        int.TryParse(user.FindFirstValue(type), out var value) ? value : null;
 }

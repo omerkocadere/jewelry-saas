@@ -1,3 +1,4 @@
+using KuyumSmart.Domain.PriceScreens;
 using KuyumSmart.Domain.Products;
 using KuyumSmart.Domain.Stores;
 using KuyumSmart.Domain.Tenants;
@@ -53,8 +54,8 @@ public class SoftDeleteInterceptor(TimeProvider timeProvider, ICurrentUser userC
 
     /// <summary>
     /// Cascades soft-delete to related entities based on entity type.
-    /// Tenant deletion cascades to: Users, Stores → Products
-    /// Store deletion cascades to: Products
+    /// Tenant deletion cascades to: Users, Stores → Products, price screens
+    /// Store deletion cascades to: Products, price screens
     /// </summary>
     private static void CascadeSoftDelete(
         DbContext context,
@@ -115,8 +116,14 @@ public class SoftDeleteInterceptor(TimeProvider timeProvider, ICurrentUser userC
     }
 
     /// <summary>
-    /// Cascades soft-delete from Store to all related Products.
+    /// Cascades soft-delete from Store to all related Products, and removes the store's price screens.
     /// </summary>
+    /// <remarks>
+    /// A screen hangs in a store; with the store gone it has nothing to show and nowhere to be. Hard deleted
+    /// like any removed screen — its TV hears screen-closed and goes back to its pairing code. Here rather
+    /// than in the store's own delete, so a tenant's deletion, which reaches its stores only through this
+    /// cascade, takes their screens too.
+    /// </remarks>
     private static void CascadeSoftDeleteStore(DbContext context, int storeId, DateTimeOffset now, int? currentUserId)
     {
         // Soft-delete all products belonging to this store
@@ -133,5 +140,8 @@ public class SoftDeleteInterceptor(TimeProvider timeProvider, ICurrentUser userC
             product.DeletedBy = currentUserId;
             context.Entry(product).State = EntityState.Modified;
         }
+
+        foreach (var screen in context.Set<PriceScreen>().IgnoreQueryFilters().Where(s => s.StoreId == storeId).ToList())
+            context.Entry(screen).State = EntityState.Deleted;
     }
 }

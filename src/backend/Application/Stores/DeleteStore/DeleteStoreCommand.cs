@@ -29,7 +29,7 @@ namespace KuyumSmart.Application.Stores.DeleteStore;
 public sealed record DeleteStoreCommand(int Id) : ICommand, ITenantScoped, ICacheInvalidating
 {
     IReadOnlyCollection<string> ICacheInvalidating.InvalidationTags =>
-        [CacheTags.Stores, CacheTags.TenantReport, CacheTags.SalesReport];
+        [CacheTags.Stores, CacheTags.TenantReport, CacheTags.SalesReport, CacheTags.PriceScreens];
 }
 
 internal sealed class DeleteStoreCommandHandler(IApplicationDbContext context, ICurrentUser currentUser)
@@ -68,7 +68,8 @@ internal sealed class DeleteStoreCommandHandler(IApplicationDbContext context, I
         if (hasPendingTransfer)
             return Result.Failure(StoreErrors.TransferPending);
 
-        // Soft deletes, both — SoftDeleteInterceptor turns each Remove into IsDeleted/DeletedAt/DeletedBy.
+        // Soft deletes, both — SoftDeleteInterceptor turns each Remove into IsDeleted/DeletedAt/DeletedBy,
+        // and removes the store's price screens with it.
         context.Vaults.RemoveRange(drawers);
         context.Stores.Remove(store);
 

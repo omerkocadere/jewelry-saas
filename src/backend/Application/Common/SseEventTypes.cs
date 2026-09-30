@@ -24,4 +24,10 @@ public static class SseEventTypes
 
     /// <summary>Keepalive heartbeat — sent every 30 s when no real event is pending. Clients should ignore it.</summary>
     public const string Ping = "ping";
+
+    /// <summary>A price screen's board — everything the TV draws. Sent on connect and whenever it changes.</summary>
+    public const string Board = "board";
+
+    /// <summary>The screen was removed or its shop paused; the TV goes back to its pairing code.</summary>
+    public const string ScreenClosed = "screen-closed";
 }

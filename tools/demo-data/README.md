@@ -372,12 +372,13 @@ Ayrıntısı [bilinen tuzaklar](#bilinen-tuzaklar)da. Kısası: panelin günü U
 
 ### Değişmezler
 
-Tek transaction, sonda **11 kontrol** (`50110`–`50121`): ürün sayısı, satılmış ürün sayısı, bugünkü
+Tek transaction, sonda **12 kontrol** (`50110`–`50122`): ürün sayısı, satılmış ürün sayısı, bugünkü
 satış sayısı hedefi tutuyor, bugün eklenen has altın gram tabanının üstünde, giriş adedi hedef
 aralığında, giriş yapan satırda `LastModified >= Created`, geleceğe tarih yok, `SoldAt >= Created`,
-`State` ile `SoldAt` tutarlı, bugünün her satıcısı tenant 1'in kullanıcısı, ve **bugünün en çok
-satan kişisi berabere değil** (düz dağıtım "en çok satan kişi: 1 adet" gösteriyordu). Biri tutmazsa
-hiçbir değişiklik kalmaz.
+`State` ile `SoldAt` tutarlı, bugünün her satıcısı tenant 1'in kullanıcısı, bugünün her gram bazlı
+altın satışında has mührü (`SoldFineValue`) var — adım 4b eksik olanı `Product.MarkSold`'un
+formülüyle tamamlıyor — ve **bugünün en çok satan kişisi berabere değil** (düz dağıtım "en çok
+satan kişi: 1 adet" gösteriyordu). Biri tutmazsa hiçbir değişiklik kalmaz.
 
 Gram kontrolü kartın kendi hesabıyla yapılıyor — `PureGrams` yalnızca `GramBased` + `Gold` + `Purity`
 dolu satırları topluyor, ayar katsayıları `Karat.cs`'teki tabloyla aynı. Adet tutup gramın sıfır

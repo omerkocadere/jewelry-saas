@@ -5,8 +5,8 @@ using KuyumSmart.Application.ValuationSettings.Common;
 using KuyumSmart.Application.ValuationSettings.GetSettings;
 using KuyumSmart.Application.ValuationSettings.SaveSettings;
 using KuyumSmart.Domain.Common;
-using KuyumSmart.Domain.Tenants;
 using KuyumSmart.Domain.Products;
+using KuyumSmart.Domain.Tenants;
 using KuyumSmart.Domain.Valuables;
 using KuyumSmart.Tests.TestSupport;
 using Microsoft.EntityFrameworkCore;
@@ -74,7 +74,7 @@ public class TenantRateSheetTests(SqlServerFixture fixture)
 
         var platformAdmin = FakeCurrentUser.SuperAdmin();
         await using var db = fixture.CreateContext(platformAdmin);
-        var sheet = new TenantRateSheet(db, platformAdmin, TimeProvider.System);
+        var sheet = RateSheets.Fresh(db, platformAdmin);
 
         Assert.Empty(await sheet.ScrapAsync(CancellationToken.None));
         Assert.Empty(await sheet.CoinsAsync(CancellationToken.None));
@@ -135,6 +135,22 @@ public class TenantRateSheetTests(SqlServerFixture fixture)
         Assert.Equal(OurCoinHas, await SavedCoinHasAsync(FakeCurrentUser.OnTenant(Us)));
         Assert.Equal(TheirCoinHas, await SavedCoinHasAsync(FakeCurrentUser.OnTenant(TheOtherShop)));
         Assert.Equal(CatalogCoinHas, await SavedCoinHasAsync(FakeCurrentUser.SuperAdmin()));
+    }
+
+    /// <summary>
+    /// Every coin row carries the catalog's figure beside the shop's, so the screen's "back to the default" puts
+    /// back the market's 1,605 — not a number it remembered.
+    /// </summary>
+    [RequiresDockerFact]
+    public async Task ACoinRow_CarriesTheCatalogsFigure_BesideTheShops()
+    {
+        await SeedTwoShopsAsync();
+        var us = FakeCurrentUser.OnTenant(Us);
+
+        await using var db = fixture.CreateContext(us);
+        var row = (await SheetAsync(db, us)).CoinRates.Single(r => r.Code == CoinCode);
+
+        Assert.Equal((OurCoinHas, CatalogCoinHas), (row.PureGoldGrams, row.CatalogPureGoldGrams));
     }
 
     /// <summary>A shop editing its own sheet leaves the shop next door's figures exactly as they were.</summary>
@@ -207,7 +223,8 @@ public class TenantRateSheetTests(SqlServerFixture fixture)
     {
         var handler = new GetValuationSettingsQueryHandler(
             db,
-            new TenantRateSheet(db, user, TimeProvider.System),
+            user,
+            RateSheets.Fresh(db, user),
             new StubExchangeRateService(HasAltinTry)
         );
 
@@ -217,9 +234,10 @@ public class TenantRateSheetTests(SqlServerFixture fixture)
     }
 
     private static Task<Result> SaveScrapAsync(IApplicationDbContext db, ICurrentUser user, decimal pureFineness) =>
-        new SaveValuationSettingsCommandHandler(db, user, TimeProvider.System).Handle(
+        new SaveValuationSettingsCommandHandler(db, user, TimeProvider.System, new TenantRatesVersion()).Handle(
             new SaveValuationSettingsCommand(
                 [new FinenessRateDto(Purity, OurBuyFineness, Purity.GetFineness(), pureFineness)],
+                [],
                 [],
                 [],
                 []
@@ -231,10 +249,16 @@ public class TenantRateSheetTests(SqlServerFixture fixture)
     {
         var coinId = await CoinIdAsync();
 
-        return await new SaveValuationSettingsCommandHandler(db, user, TimeProvider.System).Handle(
+        return await new SaveValuationSettingsCommandHandler(
+            db,
+            user,
+            TimeProvider.System,
+            new TenantRatesVersion()
+        ).Handle(
             new SaveValuationSettingsCommand(
                 [],
-                [new CoinRateDto(coinId, CoinCode, pureGoldGrams, pureGoldGrams, pureGoldGrams)],
+                [new CoinRateInput(coinId, pureGoldGrams, pureGoldGrams, pureGoldGrams)],
+                [],
                 [],
                 []
             ),
@@ -246,7 +270,7 @@ public class TenantRateSheetTests(SqlServerFixture fixture)
     {
         await using var db = fixture.CreateContext(user);
 
-        return (await new TenantRateSheet(db, user, TimeProvider.System).ScrapAsync(CancellationToken.None))[Purity].PureFineness;
+        return (await RateSheets.Fresh(db, user).ScrapAsync(CancellationToken.None))[Purity].PureFineness;
     }
 
     private async Task<decimal> BoardFinenessAsync(ICurrentUser user)
@@ -254,11 +278,7 @@ public class TenantRateSheetTests(SqlServerFixture fixture)
         await using var db = fixture.CreateContext(user);
 
         var feed = new StubExchangeRateService(HasAltinTry);
-        var valuer = new Valuer(
-            new TenantRateSheet(db, user, TimeProvider.System),
-            StubGoldCoinCatalog.Empty,
-            new FineGramRates(feed)
-        );
+        var valuer = new Valuer(RateSheets.Fresh(db, user), StubGoldCoinCatalog.Empty, new FineGramRates(feed));
 
         return (await valuer.BoardAsync(CancellationToken.None)).FineGramsPerUnitOf(ValuableRef.ScrapGold(Purity))
             ?? throw new InvalidOperationException($"The board carries no çarpan for {Purity}.");
@@ -269,7 +289,7 @@ public class TenantRateSheetTests(SqlServerFixture fixture)
         await using var db = fixture.CreateContext(user);
 
         var valuation = new ValuationService(
-            new TenantRateSheet(db, user, TimeProvider.System),
+            RateSheets.Fresh(db, user),
             new StubExchangeRateService(HasAltinTry),
             StubGoldCoinCatalog.Empty
         );
@@ -290,7 +310,11 @@ public class TenantRateSheetTests(SqlServerFixture fixture)
     {
         await using var db = fixture.CreateContext();
 
-        return await db.GoldCoins.AsNoTracking().Where(coin => coin.Code == CoinCode).Select(coin => coin.Id).SingleAsync();
+        return await db
+            .GoldCoins.AsNoTracking()
+            .Where(coin => coin.Code == CoinCode)
+            .Select(coin => coin.Id)
+            .SingleAsync();
     }
 
     /// <summary>Two shops, each counting and paying for 14K differently.</summary>

@@ -1,0 +1,38 @@
+using QuestPDF.Infrastructure;
+
+namespace KuyumSmart.Infrastructure.Services.Label;
+
+/// <summary>
+/// Readies QuestPDF for the label path, on first use rather than at startup.
+/// </summary>
+/// <remarks>
+/// Touching <c>QuestPDF.Settings</c> loads QuestPDF's native libraries (<c>QuestPdfSkia.dll</c>,
+/// <c>qpdf.dll</c>). Setting the licence while the services were registered therefore meant a deploy
+/// that arrived without them failed every request — POS, stock and sales — over a label printer.
+/// Here the same failure surfaces only where a PDF is asked for, is logged with QuestPDF's own
+/// diagnosis, and shows on <c>/healthz</c> through <see cref="LabelPdfHealthCheck"/>.
+/// </remarks>
+internal static class QuestPdfRuntime
+{
+    private static readonly Lock Gate = new();
+    private static bool _ready;
+
+    /// <summary>
+    /// Sets the licence once per process. Throws if the native libraries cannot be loaded — QuestPDF
+    /// remembers that failure for the life of the process, so every later call throws too.
+    /// </summary>
+    public static void EnsureReady()
+    {
+        if (_ready)
+            return;
+
+        lock (Gate)
+        {
+            if (_ready)
+                return;
+
+            QuestPDF.Settings.License = LicenseType.Community;
+            _ready = true;
+        }
+    }
+}

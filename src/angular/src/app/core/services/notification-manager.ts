@@ -2,13 +2,8 @@ import { computed, effect, inject, Service, signal } from '@angular/core';
 import type { NotificationDto, NotificationSseEvent } from '@core/api/models';
 import { NotificationsService } from '@core/api/notifications/notifications.service';
 import { SessionStore } from '@core/state';
-import { openSseStream, parseSseData } from '@core/utils/sse.utils';
+import { openSseStream, parseSseData, sseBackoff } from '@core/utils/sse.utils';
 import { Subject } from 'rxjs';
-
-/** Wait this long before the first reconnect attempt if the SSE connection drops. */
-const INITIAL_RECONNECT_DELAY_MS = 5_000;
-/** Repeated failures double the delay (10s, 20s) but never wait longer than this — reconnect-spam guard. */
-const MAX_RECONNECT_DELAY_MS = 30_000;
 
 @Service()
 export class NotificationManager {
@@ -32,19 +27,33 @@ export class NotificationManager {
 
   private eventSource: EventSource | null = null;
   private reconnectTimer: ReturnType<typeof setTimeout> | null = null;
-  private reconnectDelay = INITIAL_RECONNECT_DELAY_MS;
+  private readonly backoff = sseBackoff();
+
+  /**
+   * Whose stream is open: the signed-in user's id, or null while nobody is signed in.
+   *
+   * <p>The id, not `isAuthenticated`. The server binds a stream to the user its cookie named when it
+   * opened, and impersonation — and leaving it — swaps the cookie and the profile without a sign-out,
+   * so `isAuthenticated` reads true straight through the switch. Keyed on that, the bell went on
+   * listening as the SuperAdmin while the screen acted as the tenant's user; and after a refresh
+   * mid-impersonation it went on listening as that user once the SuperAdmin was back. A primitive, so
+   * a profile refetch for the same user is equal and leaves the stream alone.</p>
+   */
+  readonly #streamOwner = computed(() =>
+    this.sessionStore.isAuthenticated() ? (this.sessionStore.user()?.id ?? null) : null,
+  );
 
   constructor() {
-    // The stream mirrors the session: connect on login, and tear down both on logout (cleanup runs
-    // before the effect re-executes) and on service destruction — the latter is what a plain
-    // takeUntilDestroyed() subscription could never do, since it only stops the subscription and
-    // leaves the EventSource and reconnect timer alive.
+    // The stream mirrors the session: connect on login, reconnect when the user changes under it,
+    // and tear down both on logout (cleanup runs before the effect re-executes) and on service
+    // destruction — the latter is what a plain takeUntilDestroyed() subscription could never do,
+    // since it only stops the subscription and leaves the EventSource and reconnect timer alive.
     //
     // The body does exactly one thing: sync signal state to an imperative, non-signal API
-    // (EventSource). That is the use Angular's docs sanction for effect() — it derives nothing and
-    // writes no signal, so it can't turn into state propagation that a computed() should own.
+    // (EventSource). That is the use Angular's docs sanction for effect() — it derives nothing, so
+    // it can't turn into state propagation that a computed() should own.
     effect((onCleanup) => {
-      if (!this.sessionStore.isAuthenticated()) return;
+      if (this.#streamOwner() === null) return;
 
       this.connect();
       onCleanup(() => this.disconnect());
@@ -58,9 +67,7 @@ export class NotificationManager {
 
     // 'open' fires exactly once per successful (re)connect — the real signal that the backoff
     // should reset, rather than waiting for the first message to arrive.
-    this.eventSource.addEventListener('open', () => {
-      this.reconnectDelay = INITIAL_RECONNECT_DELAY_MS;
-    });
+    this.eventSource.addEventListener('open', () => this.backoff.reset());
 
     this.eventSource.addEventListener('initial-state', (event) => {
       const items = parseSseData<NotificationDto[]>(event);
@@ -101,12 +108,11 @@ export class NotificationManager {
   private scheduleReconnect(): void {
     if (this.reconnectTimer) clearTimeout(this.reconnectTimer);
 
+    // Each wait doubles the next; the stream's 'open' puts it back at the first.
     this.reconnectTimer = setTimeout(() => {
       this.reconnectTimer = null;
-      // Grow the backoff before retrying; the next frame that actually arrives resets it.
-      this.reconnectDelay = Math.min(this.reconnectDelay * 2, MAX_RECONNECT_DELAY_MS);
       if (this.sessionStore.isAuthenticated()) this.connect();
-    }, this.reconnectDelay);
+    }, this.backoff.next());
   }
 
   /**
@@ -121,6 +127,8 @@ export class NotificationManager {
       clearTimeout(this.reconnectTimer);
       this.reconnectTimer = null;
     }
+    // The next session starts its own schedule, not the tail of this one's failures.
+    this.backoff.reset();
     this.#notifications.set([]);
   }
 

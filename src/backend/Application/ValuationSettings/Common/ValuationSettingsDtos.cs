@@ -47,13 +47,37 @@ public sealed record FinenessRateDto(
 /// Alış milyemi. The buying price of one piece is this many grams at the day's has altın rate.
 /// </param>
 /// <param name="SellPureGoldGrams">Satış milyemi, the same way round.</param>
+/// <param name="CatalogPureGoldGrams">
+/// What the market counts one piece as — 1,605 for a çeyrek — and so what all three figures read when the
+/// shop has set nothing. Sent so the screen's "back to the default" puts back the catalog's number rather
+/// than one it remembered or worked out.
+/// </param>
 public sealed record CoinRateDto(
     int GoldCoinId,
     string Code,
     decimal PureGoldGrams,
     decimal BuyPureGoldGrams,
+    decimal SellPureGoldGrams,
+    decimal CatalogPureGoldGrams
+);
+
+/// <summary>One coin's three figures as the screen saves them.</summary>
+/// <remarks>
+/// Narrower than <see cref="CoinRateDto"/> on purpose, for <see cref="FineRateInput"/>'s reason: the code and
+/// the catalog figure are the screen's context, not the shop's to write.
+/// </remarks>
+public sealed record CoinRateInput(
+    int GoldCoinId,
+    decimal PureGoldGrams,
+    decimal BuyPureGoldGrams,
     decimal SellPureGoldGrams
 );
+
+/// <summary>The shop's alış and satış milyem on a gram of has altın — the has line of its price boards.</summary>
+/// <param name="BuyFineness">× the live has rate is what the board says the shop pays for a gram of has. At most 1.</param>
+/// <param name="SellFineness">× the live has rate is what it says the shop charges. At least 1.</param>
+/// <remarks>1 and 1 is the has itself on both sides — what a shop that has set nothing quotes.</remarks>
+public sealed record PureGoldRateDto(decimal BuyFineness, decimal SellFineness);
 
 /// <summary>
 /// The shop's own has fiyatı for one register and money, beside the feed's own figure for it.
@@ -114,9 +138,16 @@ public sealed record FineRateInput(FineMetal Metal, DisplayCurrency Currency, de
 /// dönüşüm çarpanı — a scrap karat per gram, a coin per piece — and a shop sets them in the same sitting,
 /// so they load and save together.</para>
 /// </remarks>
+/// <param name="PureGoldRate">The has line's two milyem — 1 and 1 when the shop has set none.</param>
 public sealed record ValuationSettingsDto(
     IReadOnlyList<FinenessRateDto> ScrapRates,
     IReadOnlyList<CoinRateDto> CoinRates,
     IReadOnlyList<FinenessRateDto> BarRates,
-    IReadOnlyList<ShopFineRateDto> FineRates
+    IReadOnlyList<ShopFineRateDto> FineRates,
+    IReadOnlyList<CurrencyRateDto> CurrencyRates,
+    PureGoldRateDto PureGoldRate
 );
+
+/// <summary>The shop's spread on a foreign note against lira: lira under the bid, lira over the ask.</summary>
+/// <remarks>Both zero is "no spread of our own" — the market's bid and ask, which is what no row means.</remarks>
+public sealed record CurrencyRateDto(SettlementUnit Currency, decimal BuyMargin, decimal SellMargin);
