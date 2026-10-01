@@ -51,7 +51,7 @@ public class SystemHealthDtoTests
         [
             new("database", AppStatus.Healthy, null, 12.3, true),
             new("rate-feed", AppStatus.Degraded, "Cannot read the rate table since 2026-10-01 02:31:35Z.", 0.2, false),
-            // A check that threw wrote no description of its own; its exception's message stands in.
+            // A check that handed back only its exception: the exception's message stands in.
             new("s3", AppStatus.Unhealthy, "S3 timed out", 30, true),
         ];
         Assert.Equal(expected, health.Checks);

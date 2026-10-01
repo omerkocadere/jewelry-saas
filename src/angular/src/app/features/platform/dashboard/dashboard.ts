@@ -86,6 +86,7 @@ export class Dashboard {
   });
 
   protected readonly serverChecks = valueOr(this.serverChecksResource, null);
+  protected readonly serverChecksLoading = computed(() => this.serverChecksResource.isLoading());
 
   // `hasValue()` guard on both: reading `value()` of an errored resource THROWS
   // (ResourceValueError). The template reads these while rendering, so an unguarded read on a failed
@@ -102,10 +103,15 @@ export class Dashboard {
   );
   readonly healthLoading = computed(() => this.healthResource.isLoading());
 
+  /** Any of the page's three loads in flight — what the refresh button spins and waits on. */
+  protected readonly refreshing = computed(
+    () => this.statsLoading() || this.healthLoading() || this.serverChecksLoading(),
+  );
+
   constructor() {
     // A wall-clock timer, not a derivation — `interval` is the one thing here that isn't reactive,
-    // so it drives the resource directly. `reload()` is a no-op while a load is already in flight,
-    // which is the behaviour we want: a poll that lands on a still-running fetch is redundant.
+    // so it drives the two health resources directly. `reload()` is a no-op while a load is already
+    // in flight, which is the behaviour we want: a poll that lands on a still-running fetch is redundant.
     interval(this.HEALTH_CHECK_INTERVAL_MS)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(() => {
@@ -266,10 +272,7 @@ export class Dashboard {
     };
   });
 
-  /**
-   * Reload both dashboard data and health information
-   * Triggers both rxResource loaders
-   */
+  /** Reload everything on the page: the figures, the rate status and the server checks. */
   refresh(): void {
     this.statsResource.reload();
     this.healthResource.reload();

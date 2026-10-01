@@ -82,7 +82,7 @@ app) are one loop per open board (`Api/Common/PriceScreenStream.cs`): it waits o
 `IRateFeed.ChangedAsync`, re-reads the board in a fresh DI scope the moment that fires (or after a 5 s
 fallback if it never does), and sends only when the board changed, pinging every 30 s. `RateFeedWatcher`
 (`Infrastructure/Services/ExchangeRates/RateFeedWatcher.cs`) is what fires the signal: a `BackgroundService`
-that polls `MAX(Id)` on `ExchangeRates` every second and advances the process-local `RateFeed.Version`
+that reads the newest `Id` on `ExchangeRates` every second and advances the process-local `RateFeed.Version`
 whenever it grows. Its cost is one board read per shop per tick — every board of a shop, TV or app,
 shares one `PriceScreenQuotes` entry, keyed on that rate version and the shop's margin version
 ([CACHE-SYSTEM.md](CACHE-SYSTEM.md)). Re-measure with `tools/load-tests/price-screen-streams.mjs` before

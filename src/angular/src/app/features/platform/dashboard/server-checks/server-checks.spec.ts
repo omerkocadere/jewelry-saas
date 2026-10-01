@@ -10,7 +10,13 @@ const REPORT: SystemHealthDto = {
   checkedAt: '2026-10-01T09:30:00Z',
   durationMs: 41.2,
   checks: [
-    { name: 'database', status: 'Healthy', description: null, durationMs: 12.3, partOfReadyz: true },
+    {
+      name: 'database',
+      status: 'Healthy',
+      description: null,
+      durationMs: 12.3,
+      partOfReadyz: true,
+    },
     {
       name: 'rate-feed',
       status: 'Degraded',
@@ -18,7 +24,13 @@ const REPORT: SystemHealthDto = {
       durationMs: 0.2,
       partOfReadyz: false,
     },
-    { name: 'new-check', status: 'Healthy', description: 'All good.', durationMs: 1, partOfReadyz: false },
+    {
+      name: 'new-check',
+      status: 'Healthy',
+      description: 'All good.',
+      durationMs: 1,
+      partOfReadyz: false,
+    },
   ],
 };
 

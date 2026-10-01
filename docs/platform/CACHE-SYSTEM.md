@@ -155,7 +155,7 @@ new key rather than clearing the old one:
 
 | Cache | Key | Version moves on | TTL |
 | --- | --- | --- | --- |
-| Rate copy (`ExchangeRateService`) | `exchange-rate-snapshot:{RateFeed.Version}` | `RateFeedWatcher` sees a larger `MAX(Id)` on `ExchangeRates` (polled every 1 s) | 5 s — fallback for when the watcher isn't running |
+| Rate copy (`ExchangeRateService`) | `exchange-rate-snapshot:{RateFeed.Version}` | `RateFeedWatcher` sees a newer `Id` on `ExchangeRates` (polled every 1 s) | 5 s — fallback for when the watcher isn't running |
 | A shop's margins (`TenantRateSheet`) | `t:{tenant}:tenant-rates:{shop day}:{margin version}` | `SaveValuationSettingsCommand` calls `TenantRatesVersion.Advance` after `SaveChangesAsync` | 1 h nominal, 10 min actual (L1 cap) — backstop for a version nobody bumps |
 | A shop's price-screen board (`PriceScreenQuotes`) | `t:{tenant}:price-screen-quotes:{currency}:{rate stamp}:{margin version}` | Either of the above | 10 s — cleanup only; the key moves with every rate copy (5 s) |
 
@@ -172,7 +172,7 @@ no such requirement and keeps `ICacheInvalidating` + `RemoveByTagAsync`; nothing
 it, and a version needs a place to live (see the trap below).
 
 **A restarted process never meets the last one's keys.** `RateFeed.Version` re-derives itself from
-`MAX(Id)` on every poll, so a restart is invisible to it — the next poll just catches back up.
+the newest `Id` on every poll, so a restart is invisible to it — the next poll just catches back up.
 `TenantRatesVersion` and the rate copy's own load-stamp (`RateSnapshot.Stamp` — what `PriceScreenQuotes`'
 key calls the rate stamp) have nothing in the database to re-derive them from, so each process counts them
 from a random origin of its own (`Random.Shared.NextInt64()`) rather than from zero. Counted from zero, a

@@ -33,14 +33,15 @@ public sealed class SystemHealth : IEndpointGroup
     {
         // The anonymous probes answer one word, as Microsoft's guidance asks of a public endpoint: a check's
         // description can name a bucket or carry an exception's message. The detail is here, for a person.
+        var askedAt = time.GetUtcNow();
         var report = await health.CheckHealthAsync(cancellationToken);
-        return Results.Ok(SystemHealthDto.From(report, time.GetUtcNow()));
+        return Results.Ok(SystemHealthDto.From(report, askedAt));
     }
 }
 
 /// <summary>The platform's health: every check's answer, and when they were asked.</summary>
 /// <param name="Status">The worst answer among the checks.</param>
-/// <param name="CheckedAt">When the checks ran.</param>
+/// <param name="CheckedAt">When the checks were asked for.</param>
 /// <param name="DurationMs">How long the checks took together.</param>
 /// <param name="Checks">Each check, in the order they were registered.</param>
 public sealed record SystemHealthDto(
@@ -59,7 +60,8 @@ public sealed record SystemHealthDto(
                 .. report.Entries.Select(entry => new HealthCheckDto(
                     entry.Key,
                     ToStatus(entry.Value.Status),
-                    // A check that threw wrote no description of its own; its exception's message stands in.
+                    // A thrown exception's message already is the description, and every check here writes its
+                    // own; a check that hands back only an exception would show nothing without this.
                     entry.Value.Description ?? entry.Value.Exception?.Message,
                     Milliseconds(entry.Value.Duration),
                     entry.Value.Tags.Contains(HealthCheckExtensions.ReadyTag)

@@ -18,7 +18,9 @@
           <span class="text-color text-sm font-medium">
             {{ check.label }}
             @if (check.partOfReadyz) {
-              <span class="text-muted-color font-normal">· {{ t('dashboard.serverChecks.critical') }}</span>
+              <span class="text-muted-color font-normal"
+                >· {{ t('dashboard.serverChecks.critical') }}</span
+              >
             }
           </span>
           @if (check.purpose) {
