@@ -37,9 +37,11 @@ export interface DayRange {
  * busiest day on a jeweler's counter — at the far end of one week and the near end of the next
  * depending on when you looked. The shop's week is the working week.</p>
  *
- * <p>Both ends are inclusive calendar days, matching the backend's own filter: `From` is anchored at
- * midnight UTC and `To` is taken to the end of that day. A month-to-date question therefore asks for
- * the whole month and simply has no fişler in its future half.</p>
+ * <p>Both ends are inclusive calendar days, and only days: the endpoint each screen asks decides where a
+ * day begins — midnight UTC for the counter's fişler (a shop's UTC and local days hold the same ones),
+ * midnight in Istanbul for the online orders, which arrive around the clock. Either way `To` runs to the
+ * end of its day, so a month-to-date question asks for the whole month and simply has nothing in its
+ * future half.</p>
  *
  * <p>`custom` is asked for only where the preset may be "custom" — a fixed window needs nothing but
  * the day it is counted from.</p>

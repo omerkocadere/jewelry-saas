@@ -91,13 +91,19 @@ public class IkasClientTests
         return services.BuildServiceProvider().GetRequiredService<HybridCache>();
     }
 
-    private static IkasClient Build(Wire wire, IkasOptions? options = null, HybridCache? cache = null) =>
-        new(
-            new HttpClient(wire),
-            cache ?? NewCache(),
-            Microsoft.Extensions.Options.Options.Create(options ?? Options()),
-            NullLogger<IkasClient>.Instance
+    /// <summary>The client as the container composes it, over one wire: its API, its search reader and its invoice files.</summary>
+    private static IkasClient Build(Wire wire, IkasOptions? options = null, HybridCache? cache = null, IkasCallBudget? budget = null)
+    {
+        var settings = Microsoft.Extensions.Options.Options.Create(options ?? Options());
+        var http = new HttpClient(wire);
+        cache ??= NewCache();
+        var api = new IkasAdminApi(http, cache, budget ?? new IkasCallBudget(settings), settings, NullLogger<IkasAdminApi>.Instance);
+        return new IkasClient(
+            api,
+            new IkasSearchReader(api, cache, settings),
+            new IkasInvoiceFiles(http, settings, NullLogger<IkasInvoiceFiles>.Instance)
         );
+    }
 
     /// <summary>A wire that issues tokens and answers every GraphQL call with <paramref name="graphQl"/>.</summary>
     private static Wire Answering(Func<string?, HttpResponseMessage> graphQl) =>
@@ -629,8 +635,7 @@ public class IkasClientTests
             CancellationToken.None
         );
 
-        Assert.Equal([7, 61], result.Value.Counts);
-        Assert.Null(result.Value.SearchScanLimit);
+        Assert.Equal([new(7, AtLeast: false), new(61, AtLeast: false)], result.Value.Periods);
         Assert.Equal(1, wire.GraphQlCalls);
 
         using var json = JsonDocument.Parse(wire.LastGraphQl.Body!);
@@ -673,8 +678,7 @@ public class IkasClientTests
             CancellationToken.None
         );
 
-        Assert.Equal([1, 2], result.Value.Counts);
-        Assert.Null(result.Value.SearchScanLimit);
+        Assert.Equal([new(1, AtLeast: false), new(2, AtLeast: false)], result.Value.Periods);
 
         var asked = Variables(Assert.Single(ListCalls(wire)).Body!);
         Assert.Equal("basak", asked.GetProperty("search").GetString());
@@ -682,11 +686,17 @@ public class IkasClientTests
         Assert.Equal(ThreeDays.To.ToUnixTimeMilliseconds(), asked.GetProperty("orderedAt").GetProperty("lt").GetInt64());
     }
 
-    /// <summary>Counts of a search read past every page it may read are a floor, and say so like the list does.</summary>
+    /// <summary>
+    /// Counts of a search read past every page it may read are a floor, and say so like the list does — but only for a
+    /// period reaching back past where the reading stopped. Newest first, it read every match of a later period.
+    /// </summary>
     [Fact]
-    public async Task TwoWordCounts_PastEveryPageRead_SaySo()
+    public async Task TwoWordCounts_PastEveryPageRead_AreAFloor_OnlyWhereTheReadingStopped()
     {
-        var wire = Searching([5000, 6000], _ => ListedPage(5000, hasNext: true, new Listed("3943", "Başak", "Kunalı", Day3)));
+        var wire = Searching(
+            [5000, 6000],
+            _ => ListedPage(5000, hasNext: true, new Listed("3943", "Başak", "Kunalı", Day3), new Listed("3200", "Başak", "Kunalı", Day1))
+        );
 
         var result = await Build(wire).CountOrdersAsync(
             Shop,
@@ -694,7 +704,118 @@ public class IkasClientTests
             CancellationToken.None
         );
 
-        Assert.Equal(2000, result.Value.SearchScanLimit);
+        // Today starts after the oldest order read (Day1): every one of its matches was read. Three days reach past it.
+        Assert.Equal([new(1, AtLeast: false), new(2, AtLeast: true)], result.Value.Periods);
+    }
+
+    /// <summary>
+    /// One word is counted by ikas, exactly — but the list of a period holding more matches than a search reads holds
+    /// only what it read, so the picker shows that, as a floor: a period's figure is the list it opens.
+    /// </summary>
+    [Fact]
+    public async Task OneWordCounts_PastWhatASearchReads_ShowWhatTheListHolds_AsAFloor()
+    {
+        var wire = Answering(_ => Json("""{"data":{"p0":{"count":7},"p1":{"count":3500}}}"""));
+
+        var result = await Build(wire).CountOrdersAsync(Shop, new IkasOrderCountSearch([Today, ThreeDays], null, "20"), CancellationToken.None);
+
+        Assert.Equal([new(7, AtLeast: false), new(2000, AtLeast: true)], result.Value.Periods);
+    }
+
+    /// <summary>Without a search ikas pages the list itself, so a count of any size is the list's, exactly.</summary>
+    [Fact]
+    public async Task CountsWithoutASearch_AreExact_HoweverLarge()
+    {
+        var wire = Answering(_ => Json("""{"data":{"p0":{"count":3500}}}"""));
+
+        var result = await Build(wire).CountOrdersAsync(Shop, new IkasOrderCountSearch([ThreeDays], null, null), CancellationToken.None);
+
+        Assert.Equal([new(3500, AtLeast: false)], result.Value.Periods);
+    }
+
+    // ─── the shop's budget at ikas ────────────────────────────────────────────
+
+    /// <summary>A budget of <paramref name="burst"/> calls at once, refilled by one more across a whole hour.</summary>
+    private static IkasOptions Budgeted(int burst) =>
+        new()
+        {
+            TokenUrl = TokenUrl,
+            GraphQlUrl = GraphQlUrl,
+            InvoiceHostSuffixes = ["myikas.com"],
+            CallBudget = burst + 1,
+            CallBurst = burst,
+            CallWindow = TimeSpan.FromHours(1),
+        };
+
+    /// <summary>
+    /// ikas allows an app 50 calls in ten seconds and counts every 429 past it toward the error rate that blocks the app
+    /// for an hour. A call that would wait past a whole window — the shop's budget spent, its queue full — is refused
+    /// here, never sent to be refused there.
+    /// </summary>
+    [Fact]
+    public async Task ACallPastTheShopsBudget_IsNeverSentToIkas()
+    {
+        var options = Budgeted(burst: 1);
+        using var budget = new IkasCallBudget(Microsoft.Extensions.Options.Options.Create(options));
+        using var leave = new CancellationTokenSource();
+        using var spent = await budget.TakeTurnAsync(Shop.ClientId, CancellationToken.None);
+        var queued = budget.TakeTurnAsync(Shop.ClientId, leave.Token);
+        var wire = Answering(_ => Json(OneOrder));
+
+        var result = await Build(wire, options, budget: budget).ListOrdersAsync(Shop, LastThreeDays, CancellationToken.None);
+
+        Assert.Equal(MarketplaceErrors.RateLimited, result.Error);
+        Assert.Empty(wire.Calls);
+        await leave.CancelAsync();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(async () => await queued);
+    }
+
+    /// <summary>A call past the burst waits for the budget to refill rather than failing: a busy second, not an error.</summary>
+    [Fact]
+    public async Task ACallPastTheBurst_WaitsItsTurn()
+    {
+        using var budget = new IkasCallBudget(
+            Microsoft.Extensions.Options.Options.Create(
+                new IkasOptions { CallBudget = 2, CallBurst = 1, CallWindow = TimeSpan.FromSeconds(1) }
+            )
+        );
+        using var first = await budget.TakeTurnAsync(Shop.ClientId, CancellationToken.None);
+
+        var next = budget.TakeTurnAsync(Shop.ClientId, CancellationToken.None);
+
+        Assert.False(next.IsCompleted);
+        using var turn = await next.AsTask().WaitAsync(TimeSpan.FromSeconds(10));
+        Assert.True(turn.IsAcquired);
+    }
+
+    /// <summary>The budget is ikas's per app, and every shop brings its own: one shop's burst never makes another wait.</summary>
+    [Fact]
+    public async Task OneShopsBurst_NeverSpendsAnothersBudget()
+    {
+        var options = Budgeted(burst: 1);
+        using var budget = new IkasCallBudget(Microsoft.Extensions.Options.Options.Create(options));
+        using var spent = await budget.TakeTurnAsync(Shop.ClientId, CancellationToken.None);
+
+        using var other = await budget.TakeTurnAsync("client-2", CancellationToken.None);
+
+        Assert.True(other.IsAcquired);
+    }
+
+    [Fact]
+    public void ABurstAsLargeAsTheBudget_IsRefusedAtStartup()
+    {
+        var options = new IkasOptions { CallBudget = 20, CallBurst = 20 };
+
+        var errors = new List<System.ComponentModel.DataAnnotations.ValidationResult>();
+        Assert.False(
+            System.ComponentModel.DataAnnotations.Validator.TryValidateObject(
+                options,
+                new System.ComponentModel.DataAnnotations.ValidationContext(options),
+                errors,
+                validateAllProperties: true
+            )
+        );
+        Assert.Contains(errors, e => e.MemberNames.Contains(nameof(IkasOptions.CallBurst)));
     }
 
     // ─── failures ─────────────────────────────────────────────────────────────
@@ -1057,22 +1178,42 @@ public class IkasClientTests
         Assert.Equal(MarketplaceErrors.InvoiceFileUnavailable, result.Error);
     }
 
-    [Fact]
-    public void TheRegisteredClient_NeverFollowsARedirectOnItsOwn()
+    /// <summary>
+    /// The unit wire above follows nothing, so the production handlers have to be asked directly: left to
+    /// SocketsHttpHandler's defaults they would follow up to 50 hops to any host — an invoice past its host check, the
+    /// API's bearer token to wherever a redirect points.
+    /// </summary>
+    [Theory]
+    [InlineData(nameof(IkasAdminApi))]
+    [InlineData(nameof(IkasInvoiceFiles))]
+    public void TheRegisteredClients_NeverFollowARedirectOnTheirOwn(string client)
     {
-        // The unit wire above follows nothing, so the production handler has to be asked directly: left to
-        // SocketsHttpHandler's defaults it would follow up to 50 hops to any host before the check above runs.
         var services = new ServiceCollection();
         services.AddOptions<IkasOptions>();
         services.AddMarketplaceInfrastructure();
         var factory = services.BuildServiceProvider().GetRequiredService<IHttpMessageHandlerFactory>();
 
-        HttpMessageHandler handler = factory.CreateHandler(nameof(Application.Common.Interfaces.Marketplace.IIkasClient));
+        HttpMessageHandler handler = factory.CreateHandler(client);
         while (handler is DelegatingHandler delegating)
             handler = delegating.InnerHandler!;
 
         var primary = Assert.IsType<SocketsHttpHandler>(handler);
         Assert.False(primary.AllowAutoRedirect);
+    }
+
+    /// <summary>The container puts the client together — its API, its search reader, its invoice files and the one budget.</summary>
+    [Fact]
+    public void TheContainer_ComposesTheClient()
+    {
+        var services = new ServiceCollection();
+        services.AddLogging();
+        services.AddHybridCache();
+        services.AddOptions<IkasOptions>();
+        services.AddMarketplaceInfrastructure();
+        using var provider = services.BuildServiceProvider(new ServiceProviderOptions { ValidateScopes = true, ValidateOnBuild = true });
+
+        Assert.IsType<IkasClient>(provider.GetRequiredService<Application.Common.Interfaces.Marketplace.IIkasClient>());
+        Assert.Same(provider.GetRequiredService<IkasCallBudget>(), provider.GetRequiredService<IkasCallBudget>());
     }
 
     [Fact]

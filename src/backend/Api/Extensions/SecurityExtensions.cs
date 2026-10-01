@@ -25,15 +25,24 @@ public static class SecurityExtensions
     /// </summary>
     public const string PriceScreenPolicy = "PriceScreen";
 
+    /// <summary>The roles <see cref="TenantAdminPolicy"/> admits.</summary>
+    /// <remarks>Also read by the rate budgets a shop shares (<c>RateLimitingExtensions</c>), so only a caller the
+    /// policy lets through spends one.</remarks>
+    public static readonly IReadOnlyList<string> TenantAdminRoles = [Roles.TenantAdmin];
+
+    /// <summary>The roles <see cref="CanManageStorePolicy"/> admits.</summary>
+    /// <remarks>Read by the shop-shared rate budgets too, as <see cref="TenantAdminRoles"/>.</remarks>
+    public static readonly IReadOnlyList<string> CanManageStoreRoles = [Roles.TenantAdmin, Roles.StockOfficer];
+
     public static IServiceCollection AddSecurity(this IServiceCollection services)
     {
         // Configure authorization policies
         services
             .AddAuthorizationBuilder()
             .AddPolicy(SuperAdminPolicy, policy => policy.RequireRole(Roles.SuperAdmin))
-            .AddPolicy(TenantAdminPolicy, policy => policy.RequireRole(Roles.TenantAdmin))
+            .AddPolicy(TenantAdminPolicy, policy => policy.RequireRole(TenantAdminRoles))
             .AddPolicy(TenantAdminOrSuperAdminPolicy, policy => policy.RequireRole(Roles.TenantAdmin, Roles.SuperAdmin))
-            .AddPolicy(CanManageStorePolicy, policy => policy.RequireRole(Roles.TenantAdmin, Roles.StockOfficer))
+            .AddPolicy(CanManageStorePolicy, policy => policy.RequireRole(CanManageStoreRoles))
             .AddPolicy(
                 CanManageStoreOrSuperAdminPolicy,
                 policy => policy.RequireRole(Roles.TenantAdmin, Roles.StockOfficer, Roles.SuperAdmin)

@@ -143,7 +143,7 @@ public class RateFeedWatcherTests(SqlServerFixture fixture)
     {
         await using var holder = new SqlConnection(fixture.ConnectionString);
         await holder.OpenAsync();
-        await using var purge = holder.BeginTransaction();
+        await using var purge = (SqlTransaction)await holder.BeginTransactionAsync();
         await using (var lockTable = new SqlCommand("SELECT COUNT(*) FROM ExchangeRates WITH (TABLOCKX, HOLDLOCK)", holder, purge))
             await lockTable.ExecuteScalarAsync();
 

@@ -20,16 +20,18 @@ namespace KuyumSmart.Tests.Common;
 /// </summary>
 public class ModuleGateEndpointFilterTests
 {
+    /// <param name="planModules">The plan's modules; null for a shop with no plan on file.</param>
     private static async Task<object?> Call(
         TenantModules groupModule,
-        TenantModules planModules,
+        TenantModules? planModules,
         int? tenantId = 1,
+        bool isVip = false,
         params object[] endpointMetadata
     )
     {
         var services = new ServiceCollection()
             .AddSingleton<ICurrentUser>(new FakeCurrentUser { TenantId = tenantId })
-            .AddSingleton<ISubscriptionStatusService>(new FixedSubscription(AccessLevel.Full, modules: planModules))
+            .AddSingleton<ISubscriptionStatusService>(new FixedSubscription(AccessLevel.Full, modules: planModules, isVip: isVip))
             .BuildServiceProvider();
         var http = new DefaultHttpContext { RequestServices = services };
         http.SetEndpoint(new Endpoint(null, new EndpointMetadataCollection(endpointMetadata), "under test"));
@@ -68,7 +70,35 @@ public class ModuleGateEndpointFilterTests
     /// </summary>
     [Fact]
     public async Task AnEndpointOpenToAnyone_IsNotClosedByThePlan() =>
-        Assert.IsType<Ok>(await Call(TenantModules.Core, TenantModules.Marketplace, 1, new AllowAnonymousAttribute()));
+        Assert.IsType<Ok>(
+            await Call(TenantModules.Core, TenantModules.Marketplace, endpointMetadata: new AllowAnonymousAttribute())
+        );
+
+    /// <summary>
+    /// A shop with no plan on file has no module, so the counter is shut — the same answer the middleware's
+    /// payment-only level gives it, never a way around it.
+    /// </summary>
+    [Fact]
+    public async Task AShopWithNoPlan_IsRefusedTheCounter()
+    {
+        var result = await Call(TenantModules.Core, planModules: null);
+
+        Assert.Equal(StatusCodes.Status403Forbidden, Assert.IsType<ProblemHttpResult>(result).StatusCode);
+    }
+
+    /// <summary>
+    /// VIP lifts every restriction the subscription would place (docs/SUBSCRIPTION-BILLING-SYSTEM.md, VIP bypass), the
+    /// plan's modules too: a VIP shop with no plan on file — the flag needs none — would otherwise be refused the whole
+    /// counter while the middleware lets it through.
+    /// </summary>
+    [Theory]
+    [InlineData(null)]
+    [InlineData(TenantModules.Core)]
+    public async Task AVipShop_OpensEveryModule_WhateverItsPlan(TenantModules? planModules)
+    {
+        Assert.IsType<Ok>(await Call(TenantModules.Core, planModules, isVip: true));
+        Assert.IsType<Ok>(await Call(TenantModules.Marketplace, planModules, isVip: true));
+    }
 
     /// <summary>
     /// The groups that belong to no product area, by name. Everything else is the counter's. A new group lands in

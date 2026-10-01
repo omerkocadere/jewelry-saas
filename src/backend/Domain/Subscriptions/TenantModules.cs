@@ -33,6 +33,10 @@ public enum TenantModules
 /// </remarks>
 public static class TenantModulesExtensions
 {
+    /// <summary>Every module, in declaration order — what a shop no plan restricts (a VIP) may open.</summary>
+    public static IReadOnlyList<TenantModules> All { get; } =
+        [.. Enum.GetValues<TenantModules>().Where(m => m is not TenantModules.None)];
+
     /// <summary>Each module the value holds, in declaration order. <see cref="TenantModules.None"/> is none of them.</summary>
     public static IReadOnlyList<TenantModules> Split(this TenantModules modules) =>
         [.. Enum.GetValues<TenantModules>().Where(m => m is not TenantModules.None && modules.HasFlag(m))];

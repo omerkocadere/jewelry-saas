@@ -172,19 +172,23 @@ public sealed class IkasOrderList(
 ) : PaginatedList<IkasOrderListItemDto>(items, totalCount, pageNumber, pageSize)
 {
     /// <summary>
-    /// Set when a search of several words matched more orders than are read: the list holds what matched among the
-    /// newest this many, and the screen says so. Null when every match was read.
+    /// Set when a search matched more orders than are read: the list holds what matched among the newest this many, and
+    /// the screen says so. Null when every match was read, and always without a search.
     /// </summary>
     public int? SearchScanLimit { get; } = searchScanLimit;
 }
 
-/// <summary>How many of the shop's ikas orders each period holds.</summary>
-/// <param name="Counts">One per period, in the order the periods were asked.</param>
-/// <param name="SearchScanLimit">
-/// Set when a search of several words matched more orders than are read: each count is then at least this much, not
-/// exactly. Null when every match was read.
+/// <summary>How many of the shop's ikas orders each period holds — each the list that period opens.</summary>
+/// <param name="Periods">One per period, in the order the periods were asked.</param>
+public sealed record IkasOrderCountsDto(IReadOnlyList<IkasPeriodCountDto> Periods);
+
+/// <summary>How many orders one period's list holds.</summary>
+/// <param name="Count">The orders the list for this period holds — never more than a search reads.</param>
+/// <param name="AtLeast">
+/// True when a search matched more orders in this period than are read: the period holds at least
+/// <paramref name="Count"/>, and the picker says "61+". False when the count is exact.
 /// </param>
-public sealed record IkasOrderCountsDto(IReadOnlyList<int> Counts, int? SearchScanLimit);
+public sealed record IkasPeriodCountDto(int Count, bool AtLeast);
 
 /// <summary>An invoice's PDF, ready to hand to the browser.</summary>
 public sealed record IkasInvoiceFile(byte[] Content, string FileName);

@@ -133,7 +133,8 @@ Gate UI on **roles and plan modules** via `SessionStore` — `isTenantAdmin()`, 
 permission-string API; the backend authorizes by role and module and the frontend mirrors exactly that.
 
 **Plan modules on the client.** `canUseModule(m)` is the server's module gate restated — always true
-for a SuperAdmin, otherwise the plan must include `m` — and `landingPath` is where a session starts
+for a SuperAdmin, otherwise the profile's `enabledModules` must include `m` (the plan's, or every module
+for a VIP — the server decides, the client never re-derives it) — and `landingPath` is where a session starts
 (`/home` with `Core`, `/marketplace/ikas` with only `Marketplace`). Like the backend's endpoint groups,
 both are **closed by default**: a counter route goes inside its routes file's `Core` group (one empty-path
 parent behind `moduleGuard('Core')`, placed after the plan-free routes, since the guard redirects rather

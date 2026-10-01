@@ -84,7 +84,13 @@ describe('IkasOrders', () => {
             },
             getIkasOrderCounts: (params: GetIkasOrderCountsParams) => {
               counted.push(params);
-              return of({ counts: [7, 61, 61, 7], searchScanLimit: scanLimit });
+              // A broad search's floor reaches only the longer periods — today's 7 was read whole.
+              return of({
+                periods: [7, 61, 61, 7].map((count) => ({
+                  count,
+                  atLeast: scanLimit !== null && count > 7,
+                })),
+              });
             },
           },
         },
@@ -268,8 +274,9 @@ describe('IkasOrders', () => {
     await settle();
 
     expect(el.textContent).toContain('marketplace.ikas.searchTooBroad');
-    // The counts of that search are a floor, not a figure.
+    // The counts of that search are a floor where the server says so, and a figure where it does not.
     expect(el.textContent).toContain('61+');
+    expect(el.textContent).not.toContain('7+');
   });
 
   /** Last year in one tap, from the range picker's own bar — no paging back twelve months. */

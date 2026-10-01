@@ -5,9 +5,8 @@
  * KuyumSmart Jewelry Management System API - Comprehensive endpoints for product management, inventory tracking, and business operations
  * OpenAPI spec version: v1
  */
+import type { IkasPeriodCountDto } from './ikasPeriodCountDto';
 
 export interface IkasOrderCountsDto {
-  counts: number[];
-  /** @nullable */
-  searchScanLimit: number | null;
+  periods: IkasPeriodCountDto[];
 }

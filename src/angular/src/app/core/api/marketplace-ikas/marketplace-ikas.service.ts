@@ -282,8 +282,9 @@ export class MarketplaceIkasService {
     });
   }
   /**
-   * How many orders each period holds under the list's status and search, in the order the periods were given — one
-   * call to ikas for all of them. Each period is yyyy-MM-dd/yyyy-MM-dd, both days included.
+   * How many orders each period holds under the list's status and search, in the order the periods were given — each
+   * the list that period opens, marked when it holds at least that many. Each period is yyyy-MM-dd/yyyy-MM-dd, both
+   * days included.
    * @summary Count the shop's ikas orders per period
    */
   getIkasOrderCounts<TData = IkasOrderCountsDto>(

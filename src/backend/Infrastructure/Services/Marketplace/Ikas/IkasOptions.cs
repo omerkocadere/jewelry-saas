@@ -7,7 +7,7 @@ namespace KuyumSmart.Infrastructure.Services.Marketplace.Ikas;
 /// are the production endpoints, verified against a live store on 2026-09-30. Credentials are not here — each
 /// shop brings its own, stored encrypted per tenant.
 /// </summary>
-public sealed class IkasOptions
+public sealed class IkasOptions : IValidatableObject
 {
     public const string SectionName = "Ikas";
 
@@ -52,4 +52,33 @@ public sealed class IkasOptions
     /// <summary>Largest invoice PDF accepted. A real one is tens of kilobytes.</summary>
     [Range(1024, 50 * 1024 * 1024)]
     public int MaxInvoiceBytes { get; init; } = 10 * 1024 * 1024;
+
+    /// <summary>
+    /// The most calls one shop's app makes in any <see cref="CallWindow"/> (<see cref="IkasCallBudget"/>). ikas allows
+    /// 50 in ten seconds and refuses the rest with a 429 that counts toward the error rate at which it blocks the app for
+    /// an hour; 40 leaves room for a call that ikas's window and this one place on different sides of an edge.
+    /// </summary>
+    [Range(2, 50)]
+    public int CallBudget { get; init; } = 40;
+
+    /// <summary>
+    /// Of <see cref="CallBudget"/>, how many may go out at once; the rest are spread across the window. A broad search of
+    /// several words and its counts are about twenty-two calls together, nearly all of them at once.
+    /// </summary>
+    [Range(1, 49)]
+    public int CallBurst { get; init; } = 20;
+
+    /// <summary>The window <see cref="CallBudget"/> is counted over — ikas's own.</summary>
+    [Range(typeof(TimeSpan), "00:00:01", "00:01:00")]
+    public TimeSpan CallWindow { get; init; } = TimeSpan.FromSeconds(10);
+
+    public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
+    {
+        if (CallBurst >= CallBudget)
+            yield return new ValidationResult(
+                $"Ikas:CallBurst ({CallBurst}) must be below Ikas:CallBudget ({CallBudget}): the burst is the part of the "
+                    + "budget that goes out at once, and the rest is what refills it.",
+                [nameof(CallBurst), nameof(CallBudget)]
+            );
+    }
 }

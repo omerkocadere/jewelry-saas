@@ -107,7 +107,9 @@ lambdas produce unusable OpenAPI operation names, which breaks the generated cli
 `Core`, so a new group is gated without anyone remembering to. `MapEndpoints()` adds
 `ModuleGateEndpointFilter` to each group whose module is not `None`: a tenant request whose plan lacks
 the module gets a 403 before any handler runs (a request with no `TenantId` — SuperAdmin — passes, and so
-does any `.AllowAnonymous()` endpoint, which answers a stranger and so cannot refuse a signed-in one). Set
+does any `.AllowAnonymous()` endpoint, which answers a stranger and so cannot refuse a signed-in one). The
+filter and the profile the menu reads ask one question, `SubscriptionStatusDto.EffectiveModules()` — every
+module for a VIP, plan or none — so the screens and the wire cannot disagree. Set
 `None` only for the account itself, which every plan keeps (users, notifications, stores, subscription,
 platform tooling); name `Marketplace` for the online orders. A new module needs its "not enabled" error
 in `ModuleAccess.NotEnabled` — a test fails until it has one. Never check modules inside a handler.
@@ -155,12 +157,17 @@ guards nothing, and one tight enough to matter would trip on a shop pairing ten 
 | `Register`           | 5 / hour   | client IP                 | tenant farming for welcome credit |
 | `PublicScan`         | 30 / min   | client IP                 | catalog enumeration / scraping    |
 | `PublicImage`        | 240 / min  | client IP                 | same, sized for an RFID sweep     |
-| `AiGeneration`       | 15 / min   | **tenant** (IP fallback)  | bursting the GPU render queue     |
+| `AiGeneration`       | 15 / min   | **tenant**, admitted roles only | bursting the GPU render queue     |
 | `SensitiveEmail`     | 5 / 15 min | client IP, **path-aware** | inbox-bombing via password reset  |
 | `PriceScreenCode`    | 10 / min   | client IP                 | a TV's code holding server memory |
 | `PriceScreenClaim`   | 10 / min   | **user** (IP fallback)    | guessing another shop's TV code   |
-| `IntegrationCredentials` | 5 / 10 min | **tenant** (IP fallback) | guessing a third party's credentials through us — each save is a live call to it |
+| `IntegrationCredentials` | 5 / 10 min | **tenant**, admitted roles only | guessing a third party's credentials through us — each save is a live call to it |
 
+- **A budget the whole shop shares is spent only by a role the endpoint admits** (`ShopBucket`, reading the
+  role lists `SecurityExtensions` builds its policies from). The limiter runs before authorization —
+  Microsoft's order, so a flood is shed before any work — and a bucket keyed by the tenant alone could be
+  drained by a StoreStaff whose calls authorization is about to refuse, locking the owner out. Anyone else
+  takes no permit there; authorization refuses them a step later and the global budget counts them.
 - **Budgets are configuration**, not code: `RateLimitingOptions` binds the `RateLimiting` section
   (`{ "PermitLimit", "Window" }` per budget), validated at startup and read once — a change needs a restart.
   A new policy means a constant in `RateLimitPolicies`, a `[ValidateObjectMembers]` budget in

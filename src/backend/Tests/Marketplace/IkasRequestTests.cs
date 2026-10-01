@@ -137,6 +137,33 @@ public class IkasRequestValidationTests
         result.ShouldHaveValidationErrorFor(x => x.ClientSecret);
     }
 
+    [Fact]
+    public void ConnectingWithNothingAtAll_IsRefused_NotAnError()
+    {
+        var result = Connect.TestValidate(new ConnectIkasCommand(null!, null!));
+
+        result.ShouldHaveValidationErrorFor(x => x.ClientId);
+        result.ShouldHaveValidationErrorFor(x => x.ClientSecret);
+    }
+
+    /// <summary>
+    /// OAuth writes both in visible ASCII (RFC 6749, appendix A), so an accented letter was mangled on its way from the ikas
+    /// panel. Refused here, it costs no failed call at ikas — and a secret of anything else could outgrow its column.
+    /// </summary>
+    [Fact]
+    public void ACredentialWithAnAccentedLetter_IsRefused()
+    {
+        var result = Connect.TestValidate(new ConnectIkasCommand("client-ı", "s_sécret"));
+
+        result.ShouldHaveValidationErrorFor(x => x.ClientId);
+        result.ShouldHaveValidationErrorFor(x => x.ClientSecret);
+    }
+
+    /// <summary>The handler trims what is pasted, so the line break a copy brings along is no reason to refuse it.</summary>
+    [Fact]
+    public void APastedCredential_IsCheckedWithoutItsLineBreak() =>
+        Connect.TestValidate(new ConnectIkasCommand(" client-1\n", "s_secret\r\n")).ShouldNotHaveAnyValidationErrors();
+
     /// <summary>The connection a screen reads names no secret — not even a masked one.</summary>
     [Fact]
     public void TheConnectionDto_CarriesNoSecret() =>
@@ -210,7 +237,11 @@ public class IkasRequestTests(SqlServerFixture fixture)
         )
         {
             Counted = search;
-            return Task.FromResult(Result.Success(new IkasOrderCountsDto([.. search.Periods.Select((_, i) => (i + 1) * 10)], ScanLimit)));
+            return Task.FromResult(
+                Result.Success(
+                    new IkasOrderCountsDto([.. search.Periods.Select((_, i) => new IkasPeriodCountDto((i + 1) * 10, AtLeast: ScanLimit is not null))])
+                )
+            );
         }
 
         public Task<Result<IkasOrderDetailDto>> GetOrderAsync(IkasCredentials credentials, string orderId, CancellationToken cancellationToken) =>
@@ -255,10 +286,10 @@ public class IkasRequestTests(SqlServerFixture fixture)
         var admin = AShop();
         var ikas = new FakeIkas();
 
-        var result = await ConnectAsync(admin, ikas);
+        var result = await ConnectAsync(admin, ikas, secret: "s_secret\r\n");
 
         Assert.True(result.Value.IsConnected);
-        Assert.Equal(("client-1", "s_secret"), ikas.Verified); // trimmed id, secret as typed
+        Assert.Equal(("client-1", "s_secret"), ikas.Verified); // both trimmed, as pasted from the ikas panel
         await using var db = fixture.CreateContext(admin);
         var row = await db.MarketplaceConnections.SingleAsync();
         Assert.Equal("client-1", row.ClientId);
@@ -328,6 +359,54 @@ public class IkasRequestTests(SqlServerFixture fixture)
         await using var check = fixture.CreateContext(admin);
         var row = await check.MarketplaceConnections.SingleAsync();
         Assert.Equal("client-1", row.ClientId);
+    }
+
+    /// <summary>Plays the other tab: disconnects the shop in the instant between this handler's read and its update.</summary>
+    private sealed class OtherTabDisconnectsFirst(SqlServerFixture fixture, FakeCurrentUser admin) : SaveChangesInterceptor
+    {
+        private bool _done;
+
+        public override async ValueTask<InterceptionResult<int>> SavingChangesAsync(
+            DbContextEventData eventData,
+            InterceptionResult<int> result,
+            CancellationToken cancellationToken = default
+        )
+        {
+            if (!_done)
+            {
+                _done = true;
+                await using var other = fixture.CreateContext(admin);
+                await new DisconnectIkasCommandHandler(other).Handle(new DisconnectIkasCommand(), cancellationToken);
+            }
+
+            return result;
+        }
+    }
+
+    /// <summary>
+    /// Replacing the credentials while another tab disconnects the store finds no row to update. That is a race, not a
+    /// fault: the connect is as verified as ever and lands as a fresh connection — never a 500.
+    /// </summary>
+    [RequiresDockerFact]
+    public async Task ReconnectingWhileAnotherTabDisconnects_EndsConnected_NotAnError()
+    {
+        var admin = AShop();
+        await ConnectAsync(admin, new FakeIkas());
+        var options = new DbContextOptionsBuilder<ApplicationDbContext>()
+            .UseSqlServer(fixture.ConnectionString)
+            .AddInterceptors(new TenantEntityInterceptor(admin), new OtherTabDisconnectsFirst(fixture, admin))
+            .Options;
+        await using var db = new ApplicationDbContext(options, admin);
+
+        var result = await new ConnectIkasCommandHandler(db, admin, new FakeIkas(), Protector, new FixedTimeProvider(Now)).Handle(
+            new ConnectIkasCommand("client-2", "s_rotated"),
+            CancellationToken.None
+        );
+
+        Assert.True(result.IsSuccess);
+        await using var check = fixture.CreateContext(admin);
+        var row = await check.MarketplaceConnections.SingleAsync();
+        Assert.Equal("client-2", row.ClientId);
     }
 
     [RequiresDockerFact]
@@ -480,8 +559,9 @@ public class IkasRequestTests(SqlServerFixture fixture)
             ],
             counted.Periods
         );
-        Assert.Equal(("DELIVERED", "Başak"), (counted.PackageStatus, counted.Search));
-        Assert.Equal([10, 20], result.Value.Counts);
+        // As typed, like the list's: IkasSearchText folds and trims it, on the client's side.
+        Assert.Equal(("DELIVERED", " Başak "), (counted.PackageStatus, counted.Search));
+        Assert.Equal([new(10, AtLeast: false), new(20, AtLeast: false)], result.Value.Periods);
     }
 
     [RequiresDockerFact]

@@ -316,6 +316,7 @@
   "Validation.Marketplace.DateRange.OutOfRange": "Tarihler {0} ile {1} yılları arasında olmalıdır.",
   "Validation.Marketplace.PackageStatus.Invalid": "Geçersiz sipariş durumu.",
   "Validation.Marketplace.Periods.TooMany": "En fazla {0} dönem sayılabilir.",
+  "Validation.Marketplace.Credential.NotAscii": "Bunu ikas yönetim panelinden yeniden kopyalayın: yalnızca aksansız harf, rakam ve sembol içerebilir.",
   "Validation.VaultTransactions.OrderBy": "Hareketler yalnızca işlem zamanına göre, yeniden eskiye ya da eskiden yeniye sıralanabilir.",
   "Validation.CurrentAccount.VaultRequired": "Paranın girdiği ya da çıktığı kasayı veya banka hesabını seçin.",
   "Validation.User.Role.Invalid": "Rol şunlardan biri olmalıdır: {0}.",
