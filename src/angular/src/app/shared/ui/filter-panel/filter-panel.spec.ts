@@ -25,18 +25,13 @@ const page = (totalCount: number) => ({
   imports: [FilterPanel],
   providers: [TableState],
   template: `
-    <app-filter-panel
-      [(collapsed)]="collapsed"
-      [summary]="summary()"
-      (refreshed)="refreshes.set(refreshes() + 1)"
-    >
+    <app-filter-panel [summary]="summary()" (refreshed)="refreshes.set(refreshes() + 1)">
       <input filterBar aria-label="search" />
       <span class="more-filters">more filters</span>
     </app-filter-panel>
   `,
 })
 class Host {
-  readonly collapsed = signal(true);
   readonly summary = signal<string | undefined>(undefined);
   readonly refreshes = signal(0);
   readonly table = inject(TableState<Row>);
@@ -78,43 +73,36 @@ describe('FilterPanel', () => {
     fixture.detectChanges();
     const el = fixture.nativeElement as HTMLElement;
     const header = () => el.querySelector('.p-panel-header') as HTMLElement;
-    return { fixture, el, header, host: fixture.componentInstance };
+    // PrimeNG hides a folded panel's content from assistive tech — the state the reader is shown.
+    const folded = () =>
+      el.querySelector('.p-panel-content-container')?.getAttribute('aria-hidden') === 'true';
+    return { fixture, el, header, folded, host: fixture.componentInstance };
   }
 
   it('keeps the bar in the header, in reach while the panel is folded', async () => {
-    const { header, host } = await render();
+    const { header, folded } = await render();
 
-    expect(host.collapsed()).toBe(true);
+    expect(folded()).toBe(true);
     expect(header().querySelector('[aria-label="search"]')).not.toBeNull();
     expect(header().querySelector('.more-filters')).toBeNull();
   });
 
   it('does not fold or unfold when the bar is tapped', async () => {
-    const { fixture, el, host } = await render();
+    const { fixture, el, folded } = await render();
 
     (el.querySelector('[aria-label="search"]') as HTMLElement).click();
     fixture.detectChanges();
 
-    expect(host.collapsed()).toBe(true);
+    expect(folded()).toBe(true);
   });
 
-  it('unfolds from its title, and the screen hears it', async () => {
-    const { fixture, el, host } = await render();
+  it('unfolds from its title', async () => {
+    const { fixture, el, folded } = await render();
 
     (el.querySelector('.p-panel-title') as HTMLElement).click();
     fixture.detectChanges();
 
-    expect(host.collapsed()).toBe(false);
-  });
-
-  it('can be unfolded by the screen', async () => {
-    const { fixture, el, host } = await render();
-
-    host.collapsed.set(false);
-    fixture.detectChanges();
-
-    expect(el.querySelector('.p-panel-content-container .more-filters')).not.toBeNull();
-    expect(el.querySelector('p-panel')?.getAttribute('data-p')).not.toContain('collapsed');
+    expect(folded()).toBe(false);
   });
 
   it('refreshes the table, then tells the screen', async () => {

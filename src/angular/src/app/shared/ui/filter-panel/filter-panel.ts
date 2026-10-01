@@ -1,5 +1,5 @@
 import { DecimalPipe } from '@angular/common';
-import { Component, computed, inject, input, model, output } from '@angular/core';
+import { Component, computed, inject, input, output, signal } from '@angular/core';
 import { injectT } from '@core/i18n';
 import { NavigationStore } from '@core/state';
 import { TableState } from '@core/ui';
@@ -34,11 +34,8 @@ export class FilterPanel {
   protected readonly hasActiveFilters = computed(() => this.tableState.activeFilterCount() > 0);
   protected readonly loading = computed(() => this.tableState.status() === 'loading');
 
-  /**
-   * Folded by default. A model, so a screen can open the panel itself — when a choice made in the bar
-   * needs a control that lives inside — and hear when the reader does.
-   */
-  readonly collapsed = model(true);
+  /** Folded by default; the reader opens it from the header. */
+  protected readonly collapsed = signal(true);
 
   /**
    * After the refresh button has refreshed the table. For a screen that keeps something beside the
