@@ -1,10 +1,11 @@
 import { CurrencyPipe, DatePipe, NgTemplateOutlet } from '@angular/common';
-import { Component, computed, inject, model, signal } from '@angular/core';
+import { Component, computed, inject, model } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { MarketplaceIkasService } from '@core/api/marketplace-ikas/marketplace-ikas.service';
 import type { IkasInvoiceDto } from '@core/api/models';
 import { injectT } from '@core/i18n';
 import { suppressErrors } from '@core/interceptors';
+import { problemMessage } from '@core/interceptors/error/http-utils';
 import { NavigationStore } from '@core/state';
 import {
   CLOSE_BUTTON_PROPS,
@@ -12,7 +13,10 @@ import {
   FileDownloadHelper,
   injectModalHistory,
 } from '@core/ui';
+import { valueOr } from '@core/utils/resource-value';
+import { PhonePipe } from '@shared/phone';
 import { LoadError } from '@shared/ui';
+import { createBusyTracker } from '@shared/utils/busy-tracker';
 import { ButtonDirective } from 'primeng/button';
 import { DrawerModule } from 'primeng/drawer';
 import { TableModule } from 'primeng/table';
@@ -21,7 +25,6 @@ import { lastValueFrom } from 'rxjs';
 import { personOf, placeOf, sameAddress } from '../ikas-address';
 import { ikasLabel, orderTags } from '../ikas-labels';
 import { lineAmount } from '../ikas-order-lines';
-import { ikasProblemMessage } from '../ikas-problem';
 
 /**
  * One ikas order, read in full when it is opened — the list carries only what a card shows.
@@ -45,6 +48,7 @@ import { ikasProblemMessage } from '../ikas-problem';
     DrawerScrollBlocker,
     LoadError,
     NgTemplateOutlet,
+    PhonePipe,
     TableModule,
     Tag,
   ],
@@ -77,13 +81,11 @@ export class IkasOrderDrawer {
     stream: ({ params }) => this.api.getIkasOrder(params, suppressErrors()),
   });
 
-  protected readonly order = computed(() =>
-    this.orderResource.hasValue() ? this.orderResource.value() : undefined,
-  );
+  protected readonly order = valueOr(this.orderResource, undefined);
   protected readonly loading = this.orderResource.isLoading;
   protected readonly failure = computed(() =>
     this.orderResource.error()
-      ? ikasProblemMessage(this.orderResource.error(), this.t('marketplace.ikas.orderLoadFailed'))
+      ? problemMessage(this.orderResource.error(), this.t('marketplace.ikas.orderLoadFailed'))
       : null,
   );
 
@@ -91,6 +93,12 @@ export class IkasOrderDrawer {
   protected readonly tags = computed(() => {
     const order = this.order();
     return order ? orderTags(order, this.t) : null;
+  });
+
+  /** Shipping, then the order's discounts and interest — what takes the subtotal to the total, in that order. */
+  protected readonly charges = computed(() => {
+    const order = this.order();
+    return order ? [...order.shippingLines, ...order.adjustments] : [];
   });
 
   protected readonly shipsToBillingAddress = computed(() =>
@@ -106,7 +114,7 @@ export class IkasOrderDrawer {
     ikasLabel(group, value, this.t);
 
   /** Which invoice is on its way down, so its button spins and a second tap cannot fetch it twice. */
-  protected readonly downloading = signal<string | null>(null);
+  protected readonly downloads = createBusyTracker<string>();
 
   protected retry(): void {
     this.orderResource.reload();
@@ -118,17 +126,16 @@ export class IkasOrderDrawer {
 
   protected async download(invoice: IkasInvoiceDto): Promise<void> {
     const orderId = this.orderId();
-    if (!orderId || this.downloading()) return;
+    if (!orderId) return;
 
-    this.downloading.set(invoice.id);
-    try {
-      const blob = await lastValueFrom(this.api.downloadIkasInvoice(orderId, invoice.id));
-      this.fileDownload.saveAs(blob, `ikas-fatura-${invoice.invoiceNumber}.pdf`);
-    } catch {
-      // Reported by the global interceptor — the drawer has nothing to add to it.
-    } finally {
-      this.downloading.set(null);
-    }
+    await this.downloads.run(invoice.id, async () => {
+      try {
+        const blob = await lastValueFrom(this.api.downloadIkasInvoice(orderId, invoice.id));
+        this.fileDownload.saveAs(blob, `ikas-fatura-${invoice.invoiceNumber}.pdf`);
+      } catch {
+        // Reported by the global interceptor — the drawer has nothing to add to it.
+      }
+    });
   }
 
   protected readonly personOf = personOf;

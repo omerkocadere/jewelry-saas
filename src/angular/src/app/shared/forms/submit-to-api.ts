@@ -1,7 +1,7 @@
 import { HttpContext, HttpErrorResponse, HttpStatusCode } from '@angular/common/http';
 import { isDevMode } from '@angular/core';
 import { FieldTree, TreeValidationResult } from '@angular/forms/signals';
-import type { ApiProblem } from '@core/interceptors/error/http-utils';
+import { apiProblem } from '@core/interceptors/error/http-utils';
 import { suppressErrors } from '@core/interceptors';
 import { lastValueFrom, Observable } from 'rxjs';
 
@@ -93,7 +93,7 @@ function fieldErrorsOf(error: unknown): Record<string, string[]> | undefined {
     return undefined;
   }
 
-  return (error.error as ApiProblem | null)?.errors;
+  return apiProblem(error)?.errors;
 }
 
 /**

@@ -1,7 +1,6 @@
 using KuyumSmart.Application.Common.Interfaces.Marketplace;
 using KuyumSmart.Application.Common.Interfaces.Security;
 using KuyumSmart.Application.Marketplace.Ikas.Common;
-using KuyumSmart.Application.Marketplace.Ikas.GetConnection;
 using KuyumSmart.Domain.Marketplace;
 
 namespace KuyumSmart.Application.Marketplace.Ikas.Connect;
@@ -72,6 +71,6 @@ internal sealed class ConnectIkasCommandHandler(
             await context.SaveChangesAsync(cancellationToken);
         }
 
-        return GetIkasConnectionQueryHandler.Connected(connection, requiresReconnect: false);
+        return IkasConnectionDto.Connected(connection, requiresReconnect: false);
     }
 }

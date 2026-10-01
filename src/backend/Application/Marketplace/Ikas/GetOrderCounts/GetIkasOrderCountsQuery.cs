@@ -8,7 +8,7 @@ namespace KuyumSmart.Application.Marketplace.Ikas.GetOrderCounts;
 /// The periods come from the screen: what "this week" means lives in one place, the picker, and is never restated
 /// here. Not cached, for the list's reasons — the owner wants today's answer.
 /// </remarks>
-public sealed record GetIkasOrderCountsQuery : IQuery<IkasOrderCountsDto>, ITenantScoped
+public sealed record GetIkasOrderCountsQuery : IQuery<IkasOrderCountsDto>, IIkasOrderFilter, ITenantScoped
 {
     /// <summary>The periods to count, each <c>yyyy-MM-dd/yyyy-MM-dd</c> with both days included. Answered in this order.</summary>
     public DayRange[]? Periods { get; init; }
@@ -29,11 +29,11 @@ internal sealed class GetIkasOrderCountsQueryHandler(IkasCredentialsReader crede
         if (credentials.IsFailure)
             return Result.Failure<IkasOrderCountsDto>(credentials.Error);
 
-        // Each period is the shop's days, as the list asks them: [From, To + 1) at Istanbul midnight.
+        // Each period is the shop's days, as the list asks them.
         var search = new IkasOrderCountSearch(
-            [.. request.Periods!.Select(p => new IkasOrderPeriod(p.From.AtShopMidnight(), p.To.AddDays(1).AtShopMidnight()))],
+            [.. request.Periods!.Select(p => IkasOrderPeriod.OfShopDays(p.From, p.To))],
             request.PackageStatus,
-            string.IsNullOrWhiteSpace(request.SearchTerm) ? null : request.SearchTerm.Trim()
+            request.SearchTerm
         );
 
         return await ikas.CountOrdersAsync(credentials.Value, search, cancellationToken);

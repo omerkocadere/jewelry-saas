@@ -1,3 +1,5 @@
+using KuyumSmart.Domain.Marketplace;
+
 namespace KuyumSmart.Application.Marketplace.Ikas.Common;
 
 /// <summary>Whether the shop has an ikas store connected. Never carries the secret.</summary>
@@ -16,6 +18,12 @@ public sealed record IkasConnectionDto(
 )
 {
     public static readonly IkasConnectionDto None = new(false, null, null, false);
+
+    public static IkasConnectionDto Connected(MarketplaceConnection connection, bool requiresReconnect) =>
+        new(true, Hint(connection.ClientId), connection.VerifiedAt, requiresReconnect);
+
+    /// <summary>Enough of the id to recognise the app ("5ce015a2…"), not the whole of it.</summary>
+    private static string Hint(string clientId) => clientId.Length <= 8 ? clientId : $"{clientId[..8]}…";
 }
 
 /// <summary>One order on the list: what a person scanning a phone needs to pick it out.</summary>
@@ -139,10 +147,6 @@ public sealed record IkasInvoiceDto(
     bool HasPdf,
     string? AppName
 );
-
-/// <summary>A page of orders as ikas counted them.</summary>
-/// <param name="SearchScanLimit">See <see cref="IkasOrderList.SearchScanLimit"/>.</param>
-public sealed record IkasOrderPage(IReadOnlyList<IkasOrderListItemDto> Items, int TotalCount, int? SearchScanLimit = null);
 
 /// <summary>A page of the shop's ikas orders.</summary>
 public sealed class IkasOrderList(

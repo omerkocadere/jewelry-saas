@@ -30,7 +30,6 @@ internal static class IkasGraphQlDocuments
             sort: $sort
           ) {
             count
-            hasNext
             data {
               id
               orderNumber
@@ -103,7 +102,6 @@ internal static class IkasGraphQlDocuments
         query GetOrder($id: String!) {
           listOrder(id: { eq: $id }, pagination: { page: 1, limit: 1 }) {
             count
-            hasNext
             data {
               id
               orderNumber

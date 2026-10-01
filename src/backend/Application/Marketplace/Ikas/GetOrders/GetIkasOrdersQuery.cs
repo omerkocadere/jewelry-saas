@@ -11,6 +11,7 @@ namespace KuyumSmart.Application.Marketplace.Ikas.GetOrders;
 public sealed record GetIkasOrdersQuery
     : QueryParamsBase,
         IQuery<IkasOrderList>,
+        IIkasOrderFilter,
         ITenantScoped
 {
     /// <summary>First day, the shop's calendar day. Required; nullable only for minimal-API binding.</summary>
@@ -35,27 +36,14 @@ internal sealed class GetIkasOrdersQueryHandler(IkasCredentialsReader credential
         if (credentials.IsFailure)
             return Result.Failure<IkasOrderList>(credentials.Error);
 
-        // The shop's days, not UTC's: online orders arrive around the clock, and one placed at 01:30 Istanbul
-        // belongs to the day the owner picked, not the day before. The last day is included — [From, To + 1).
         var search = new IkasOrderSearch(
-            request.From!.Value.AtShopMidnight(),
-            request.To!.Value.AddDays(1).AtShopMidnight(),
+            IkasOrderPeriod.OfShopDays(request.From!.Value, request.To!.Value),
             request.PackageStatus,
-            string.IsNullOrWhiteSpace(request.SearchTerm) ? null : request.SearchTerm.Trim(),
+            request.SearchTerm,
             request.PageNumberValue,
             request.PageSizeValue
         );
 
-        var page = await ikas.ListOrdersAsync(credentials.Value, search, cancellationToken);
-        if (page.IsFailure)
-            return Result.Failure<IkasOrderList>(page.Error);
-
-        return new IkasOrderList(
-            [.. page.Value.Items],
-            page.Value.TotalCount,
-            request.PageNumberValue,
-            request.PageSizeValue,
-            page.Value.SearchScanLimit
-        );
+        return await ikas.ListOrdersAsync(credentials.Value, search, cancellationToken);
     }
 }

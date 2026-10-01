@@ -73,7 +73,7 @@
             }
             @if (customer.phone) {
               <a class="text-primary tabular-nums" [href]="'tel:' + customer.phone">{{
-                customer.phone
+                customer.phone | phone
               }}</a>
             }
           } @else {
@@ -202,15 +202,7 @@
               {{ order.totalPrice | currency: order.currencyCode : 'symbol-narrow' }}
             </dd>
           </div>
-          @for (charge of order.shippingLines; track $index) {
-            <div class="flex justify-between gap-3">
-              <dt class="text-muted-color">{{ charge.name }}</dt>
-              <dd class="tabular-nums">
-                {{ charge.amount | currency: order.currencyCode : 'symbol-narrow' }}
-              </dd>
-            </div>
-          }
-          @for (charge of order.adjustments; track $index) {
+          @for (charge of charges(); track $index) {
             <div class="flex justify-between gap-3">
               <dt class="text-muted-color">{{ charge.name }}</dt>
               <dd class="tabular-nums">
@@ -262,12 +254,12 @@
                     severity="secondary"
                     [outlined]="true"
                     class="shrink-0"
-                    [disabled]="downloading() === invoice.id"
+                    [disabled]="downloads.busyId() === invoice.id"
                     (click)="download(invoice)"
                   >
                     <i
                       [class]="
-                        downloading() === invoice.id ? 'pi pi-spin pi-spinner' : 'pi pi-file-pdf'
+                        downloads.busyId() === invoice.id ? 'pi pi-spin pi-spinner' : 'pi pi-file-pdf'
                       "
                       aria-hidden="true"
                     ></i>
@@ -357,6 +349,8 @@
     </span>
   }
   @if (address.phone) {
-    <a class="text-primary tabular-nums" [href]="'tel:' + address.phone">{{ address.phone }}</a>
+    <a class="text-primary tabular-nums" [href]="'tel:' + address.phone">{{
+      address.phone | phone
+    }}</a>
   }
 </ng-template>

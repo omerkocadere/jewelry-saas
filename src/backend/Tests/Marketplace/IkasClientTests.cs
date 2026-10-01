@@ -27,8 +27,7 @@ public class IkasClientTests
     private static readonly IkasCredentials Shop = new("client-1", "s_secret", "1:1:100");
 
     private static readonly IkasOrderSearch LastThreeDays = new(
-        new DateTimeOffset(2026, 9, 27, 21, 0, 0, TimeSpan.Zero),
-        new DateTimeOffset(2026, 9, 30, 21, 0, 0, TimeSpan.Zero),
+        new IkasOrderPeriod(new DateTimeOffset(2026, 9, 27, 21, 0, 0, TimeSpan.Zero), new DateTimeOffset(2026, 9, 30, 21, 0, 0, TimeSpan.Zero)),
         PackageStatus: null,
         Search: null,
         Page: 1,
@@ -184,8 +183,8 @@ public class IkasClientTests
 
         using var json = JsonDocument.Parse(wire.LastGraphQl.Body!);
         var orderedAt = json.RootElement.GetProperty("variables").GetProperty("orderedAt");
-        Assert.Equal(LastThreeDays.From.ToUnixTimeMilliseconds(), orderedAt.GetProperty("gte").GetInt64());
-        Assert.Equal(LastThreeDays.To.ToUnixTimeMilliseconds(), orderedAt.GetProperty("lt").GetInt64());
+        Assert.Equal(LastThreeDays.Period.From.ToUnixTimeMilliseconds(), orderedAt.GetProperty("gte").GetInt64());
+        Assert.Equal(LastThreeDays.Period.To.ToUnixTimeMilliseconds(), orderedAt.GetProperty("lt").GetInt64());
         Assert.False(orderedAt.TryGetProperty("lte", out _));
     }
 
@@ -338,7 +337,7 @@ public class IkasClientTests
 
         var counted = Variables(wire.Calls.Single(c => IsWordCount(c.Body)).Body!);
         Assert.Equal(("basak", "kunali"), (counted.GetProperty("w0").GetString(), counted.GetProperty("w1").GetString()));
-        Assert.Equal(LastThreeDays.From.ToUnixTimeMilliseconds(), counted.GetProperty("orderedAt").GetProperty("gte").GetInt64());
+        Assert.Equal(LastThreeDays.Period.From.ToUnixTimeMilliseconds(), counted.GetProperty("orderedAt").GetProperty("gte").GetInt64());
 
         var listed = Variables(Assert.Single(ListCalls(wire)).Body!);
         Assert.Equal("basak", listed.GetProperty("search").GetString());
@@ -475,7 +474,7 @@ public class IkasClientTests
         new DateTimeOffset(2026, 9, 30, 21, 0, 0, TimeSpan.Zero)
     );
 
-    private static readonly IkasOrderPeriod ThreeDays = new(LastThreeDays.From, LastThreeDays.To);
+    private static readonly IkasOrderPeriod ThreeDays = LastThreeDays.Period;
 
     /// <summary>Every period counted in one call: one aliased <c>listOrder</c> each, asking for its count and nothing else.</summary>
     [Fact]

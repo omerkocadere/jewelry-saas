@@ -55,15 +55,15 @@ public class IkasSearchTextTests
     {
         var text = IkasSearchText.Parse("başak 3943")!;
 
-        Assert.True(text.Matches("3943", "3943", "Başak Kunalı", "Başak", "Kunalı", null));
-        Assert.True(text.Matches("3943", "3943", null, null, null, "Başak Kuyumculuk"));
-        Assert.False(text.Matches("basak", "3944", "Başak Kunalı", "Başak", "Kunalı", null));
+        Assert.NotNull(text.Rank("3943", "3943", "Başak Kunalı", null, null));
+        Assert.NotNull(text.Rank("3943", "3943", "Başak Kuyumculuk", null, null));
+        Assert.Null(text.Rank("basak", "3944", "Başak Kunalı", null, null));
     }
 
     /// <summary>ikas found the sent word somewhere — an e-mail, a phone — so only the other words are checked here.</summary>
     [Fact]
     public void TheSentWord_IsNotCheckedAgain() =>
-        Assert.True(IkasSearchText.Parse("ayse gmail.com")!.Matches("gmail.com", "3926", "Ayşe Yılmaz", "Ayşe", "Yılmaz", null));
+        Assert.NotNull(IkasSearchText.Parse("ayse gmail.com")!.Rank("gmail.com", "3926", "Ayşe Yılmaz", null, null));
 
     /// <summary>
     /// How plainly an order shows what was typed, lowest first: its own number, then a number it is part of, the
@@ -76,6 +76,10 @@ public class IkasSearchTextTests
     [InlineData("yahoo", 3)]
     [InlineData("3200", 4)]
     [InlineData("zzz", 5)]
-    public void Rank_FollowsWhereTheWordIsFound(string typed, int rank) =>
-        Assert.Equal(rank, IkasSearchText.Parse(typed)!.Rank("3943", "Başak Kunalı", "customer1@yahoo.com", "05323200741"));
+    public void Rank_FollowsWhereTheWordIsFound(string typed, int rank)
+    {
+        var text = IkasSearchText.Parse(typed)!;
+
+        Assert.Equal(rank, text.Rank(text.Words[0], "3943", "Başak Kunalı", "customer1@yahoo.com", "05323200741"));
+    }
 }

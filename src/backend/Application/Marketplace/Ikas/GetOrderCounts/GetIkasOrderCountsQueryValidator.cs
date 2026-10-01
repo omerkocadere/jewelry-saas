@@ -1,5 +1,4 @@
 using KuyumSmart.Application.Marketplace.Ikas.Common;
-using KuyumSmart.Application.Marketplace.Ikas.GetOrders;
 
 namespace KuyumSmart.Application.Marketplace.Ikas.GetOrderCounts;
 
@@ -10,6 +9,8 @@ public sealed class GetIkasOrderCountsQueryValidator : AbstractValidator<GetIkas
 
     public GetIkasOrderCountsQueryValidator(ILocalizer localizer)
     {
+        this.ApplyIkasOrderFilterRules(localizer);
+
         RuleFor(x => x.Periods).NotEmpty().WithName(localizer["PropertyName.Periods"]);
 
         When(
@@ -25,20 +26,11 @@ public sealed class GetIkasOrderCountsQueryValidator : AbstractValidator<GetIkas
                 // keep the list's own limit. That also bounds each period, which lies inside them.
                 RuleFor(x => x.Periods)
                     .Must(periods =>
-                        periods!.Max(p => p.To).DayNumber - periods!.Min(p => p.From).DayNumber
-                        < GetIkasOrdersQueryValidator.MaxDays
+                        periods!.Max(p => p.To).DayNumber - periods!.Min(p => p.From).DayNumber < IkasOrderFilterRules.MaxDays
                     )
-                    .WithMessage(localizer.Format("Validation.Marketplace.DateRange.TooLong", GetIkasOrdersQueryValidator.MaxDays))
+                    .WithMessage(localizer.Format("Validation.Marketplace.DateRange.TooLong", IkasOrderFilterRules.MaxDays))
                     .WithName(localizer["PropertyName.Periods"]);
             }
         );
-
-        RuleFor(x => x.PackageStatus)
-            .Must(status => IkasPackageStatuses.All.Contains(status!))
-            .When(x => x.PackageStatus is not null)
-            .WithMessage(localizer["Validation.Marketplace.PackageStatus.Invalid"])
-            .WithName(localizer["PropertyName.Status"]);
-
-        RuleFor(x => x.SearchTerm).MaximumLength(100).WithName(localizer["PropertyName.SearchTerm"]);
     }
 }

@@ -1,5 +1,5 @@
-import { HttpErrorResponse } from '@angular/common/http';
 import type { HttpValidationProblemDetails } from '@core/api/models';
+import { apiProblem } from '@core/interceptors/error/http-utils';
 
 /**
  * The code the server refuses with when the shop would lose on a line and only an owner may
@@ -45,9 +45,7 @@ export interface BelowCostLine extends BelowCostLoss {
  * draws its sentence and no table.</p>
  */
 export function belowCostLosses(error: unknown): BelowCostLoss[] | null {
-  if (!(error instanceof HttpErrorResponse)) return null;
-
-  const problem = error.error as HttpValidationProblemDetails | null | undefined;
+  const problem = apiProblem(error);
 
   if (problem?.code !== BELOW_COST) return null;
 

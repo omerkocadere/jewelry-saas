@@ -150,7 +150,7 @@ public class IkasRequestTests(SqlServerFixture fixture)
             return Task.FromResult(VerifyAnswer);
         }
 
-        public Task<Result<IkasOrderPage>> ListOrdersAsync(
+        public Task<Result<IkasOrderList>> ListOrdersAsync(
             IkasCredentials credentials,
             IkasOrderSearch search,
             CancellationToken cancellationToken
@@ -159,9 +159,11 @@ public class IkasRequestTests(SqlServerFixture fixture)
             Listed = (credentials, search);
             return Task.FromResult(
                 Result.Success(
-                    new IkasOrderPage(
+                    new IkasOrderList(
                         [new IkasOrderListItemDto("o-1", "3926", Now, "CREATED", "PAID", "DELIVERED", 1500m, "TRY", "Ayşe Yılmaz", false, 0, null, null)],
-                        TotalCount: 41,
+                        totalCount: 41,
+                        search.Page,
+                        search.PageSize,
                         ScanLimit
                     )
                 )
@@ -333,7 +335,7 @@ public class IkasRequestTests(SqlServerFixture fixture)
         var admin = AShop();
         await using var db = fixture.CreateContext(admin);
 
-        var result = await new GetIkasConnectionQueryHandler(db, admin, Protector).Handle(new GetIkasConnectionQuery(), CancellationToken.None);
+        var result = await new GetIkasConnectionQueryHandler(new IkasCredentialsReader(db, admin, Protector)).Handle(new GetIkasConnectionQuery(), CancellationToken.None);
 
         Assert.Equal(IkasConnectionDto.None, result.Value);
     }
@@ -350,7 +352,7 @@ public class IkasRequestTests(SqlServerFixture fixture)
         }
 
         await using var db = fixture.CreateContext(admin);
-        var connection = (await new GetIkasConnectionQueryHandler(db, admin, Protector).Handle(new GetIkasConnectionQuery(), CancellationToken.None)).Value;
+        var connection = (await new GetIkasConnectionQueryHandler(new IkasCredentialsReader(db, admin, Protector)).Handle(new GetIkasConnectionQuery(), CancellationToken.None)).Value;
         var orders = await new GetIkasOrdersQueryHandler(new IkasCredentialsReader(db, admin, Protector), new FakeIkas()).Handle(
             new GetIkasOrdersQuery { From = new DateOnly(2026, 9, 28), To = new DateOnly(2026, 9, 30) },
             CancellationToken.None
@@ -398,9 +400,10 @@ public class IkasRequestTests(SqlServerFixture fixture)
 
         var (credentials, search) = Assert.NotNull(ikas.Listed);
         Assert.Equal("s_secret", credentials.ClientSecret);
-        Assert.Equal(new DateTimeOffset(2026, 9, 27, 21, 0, 0, TimeSpan.Zero), search.From.ToUniversalTime());
-        Assert.Equal(new DateTimeOffset(2026, 9, 30, 21, 0, 0, TimeSpan.Zero), search.To.ToUniversalTime());
-        Assert.Equal(("DELIVERED", "3926", 2, 20), (search.PackageStatus, search.Search, search.Page, search.PageSize));
+        Assert.Equal(new DateTimeOffset(2026, 9, 27, 21, 0, 0, TimeSpan.Zero), search.Period.From.ToUniversalTime());
+        Assert.Equal(new DateTimeOffset(2026, 9, 30, 21, 0, 0, TimeSpan.Zero), search.Period.To.ToUniversalTime());
+        // As typed: the client folds and splits it (IkasSearchText), so nothing here second-guesses it.
+        Assert.Equal(("DELIVERED", " 3926 ", 2, 20), (search.PackageStatus, search.Search, search.Page, search.PageSize));
         Assert.Equal((41, 2, 3), (result.Value.TotalCount, result.Value.PageNumber, result.Value.TotalPages));
         Assert.Null(result.Value.SearchScanLimit);
     }
@@ -475,7 +478,7 @@ public class IkasRequestTests(SqlServerFixture fixture)
         var theirs = AShop();
 
         await using var db = fixture.CreateContext(theirs);
-        var result = await new GetIkasConnectionQueryHandler(db, theirs, Protector).Handle(new GetIkasConnectionQuery(), CancellationToken.None);
+        var result = await new GetIkasConnectionQueryHandler(new IkasCredentialsReader(db, theirs, Protector)).Handle(new GetIkasConnectionQuery(), CancellationToken.None);
 
         Assert.False(result.Value.IsConnected);
     }

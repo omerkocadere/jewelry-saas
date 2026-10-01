@@ -63,7 +63,9 @@ code — and the throw lands in change detection, blanking the whole view rather
 `valueOr(resource, fallback)` (`@core/utils/resource-value`), and **hoist it to a field** — it builds
 a computed, so calling it inside another computed rebuilds one per evaluation. An ESLint rule
 (`no-restricted-syntax` in `eslint.config.js`) fails the build on both broken shapes; Signal Forms'
-own `.value()` does not match it.
+own `.value()` does not match it. A value that must stay on screen while its next request is out —
+rows, counts beside a picker — is `heldValue(resource)` from the same file, never a hand-rolled
+`linkedSignal`: a params change drops the resource's value for the whole request.
 
 ## TableState
 

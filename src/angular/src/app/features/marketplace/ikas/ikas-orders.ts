@@ -6,23 +6,25 @@ import { MarketplaceIkasService } from '@core/api/marketplace-ikas/marketplace-i
 import type {
   GetIkasOrderCountsParams,
   GetIkasOrdersParams,
-  IkasOrderCountsDto,
   IkasOrderListItemDto,
 } from '@core/api/models';
 import { injectT } from '@core/i18n';
 import { suppressErrors } from '@core/interceptors';
+import { apiProblem, problemMessage } from '@core/interceptors/error/http-utils';
 import { NavigationStore, SessionStore } from '@core/state';
 import { InfiniteScroll, TableState, TableStateDirective, type Criteria } from '@core/ui';
+import { heldValue, valueOr } from '@core/utils/resource-value';
 import { SIGNAL_FORM } from '@shared/forms';
 import { PhonePipe } from '@shared/phone';
 import { EmptyState, FilterPanel, InfiniteScrollFooter, LoadError, PageHeader } from '@shared/ui';
 import {
+  datePresetLabel,
   datePresetOptions,
   rangeOf,
   type DatePreset,
   type DayRange,
 } from '@shared/utils/date-presets';
-import { formatDay } from '@shared/utils/date-range';
+import { formatDay, isCompleteRange, type DateRange } from '@shared/utils/date-range';
 import { addDays, format, subMonths } from 'date-fns';
 import { tap } from 'rxjs';
 import { ButtonDirective } from 'primeng/button';
@@ -40,7 +42,7 @@ import { Tag } from 'primeng/tag';
 import { IkasConnectDialog } from './ikas-connect-dialog/ikas-connect-dialog';
 import { IKAS_PACKAGE_STATUSES, orderTags, type IkasOrderTags } from './ikas-labels';
 import { IkasOrderDrawer } from './ikas-order-drawer/ikas-order-drawer';
-import { ikasProblem, ikasProblemMessage, RECONNECT_CODES } from './ikas-problem';
+import { RECONNECT_CODES } from './ikas-problem';
 import { searchHint, type SearchHint } from './ikas-search-hint';
 
 /**
@@ -49,23 +51,21 @@ import { searchHint, type SearchHint } from './ikas-search-hint';
  */
 interface Period {
   preset: DatePreset;
-  range: Date[] | null;
+  range: DateRange;
 }
 
 /** The ranges the range picker's bar sets in one tap — last year without paging back twelve months. */
 type RangeShortcut = Extract<DatePreset, 'today' | 'month' | 'lastMonth' | 'year' | 'lastYear'>;
 
-/** What the form holds: the period, and the filters inside the panel. */
-interface Draft {
-  period: Period;
-  packageStatus: string | null;
-  search: string;
-}
-
 /** The part of the draft the table debounces — everything but the period. */
 interface Filters {
   packageStatus: string | null;
   search: string;
+}
+
+/** What the form holds: the period, and the filters inside the panel. */
+interface Draft extends Filters {
+  period: Period;
 }
 
 /** An order with its tags worked out once per fetch, not once per change detection. */
@@ -152,9 +152,7 @@ export class IkasOrders {
     stream: () => this.api.getIkasConnection(suppressErrors()),
   });
 
-  protected readonly connection = computed(() =>
-    this.connectionResource.hasValue() ? this.connectionResource.value() : null,
-  );
+  protected readonly connection = valueOr(this.connectionResource, null);
   protected readonly connectionLoading = this.connectionResource.isLoading;
   protected readonly connectionFailed = computed(() => !!this.connectionResource.error());
 
@@ -165,7 +163,7 @@ export class IkasOrders {
   protected readonly needsReconnect = computed(
     () =>
       !!this.connection()?.requiresReconnect ||
-      RECONNECT_CODES.has(ikasProblem(this.orders.error())?.code ?? ''),
+      RECONNECT_CODES.has(apiProblem(this.orders.error())?.code ?? ''),
   );
 
   protected readonly ready = computed(
@@ -220,7 +218,7 @@ export class IkasOrders {
   private readonly today = signal(new Date());
 
   protected readonly presetOptions = computed(() =>
-    datePresetOptions(['today', 'last3Days', 'week', 'month', 'custom'] as const, this.t),
+    datePresetOptions([...COUNTED, 'custom'] as const, this.t),
   );
 
   protected readonly statusOptions = computed(() =>
@@ -238,10 +236,9 @@ export class IkasOrders {
    */
   protected readonly periodSummary = computed(() => {
     const { preset, range } = this.period();
-    const [from, to] = range ?? [];
-    return preset === 'custom' && from && to
-      ? `${format(from, 'dd.MM.yyyy')} – ${format(to, 'dd.MM.yyyy')}`
-      : this.t(`datePreset.${preset}`);
+    return preset === 'custom' && isCompleteRange(range)
+      ? `${format(range[0], 'dd.MM.yyyy')} – ${format(range[1], 'dd.MM.yyyy')}`
+      : datePresetLabel(preset, this.t);
   });
 
   protected readonly rangeShortcuts = computed(() =>
@@ -250,7 +247,7 @@ export class IkasOrders {
 
   /**
    * The last day the picker offers while a range is half picked: 365 days on from its first, the
-   * server's limit (`GetIkasOrdersQueryValidator.MaxDays` — the range must span fewer than 366). Picked
+   * server's limit (`IkasOrderFilterRules.MaxDays` — the range must span fewer than 366). Picked
    * out of reach rather than refused after the fact.
    */
   protected readonly lastPickable = computed(() => {
@@ -268,7 +265,7 @@ export class IkasOrders {
 
   /** A hand-picked window needs both ends before it is a question; the picker keeps them in order. */
   private static isComplete({ preset, range }: Period): boolean {
-    return preset !== 'custom' || (!!range?.[0] && !!range?.[1]);
+    return preset !== 'custom' || isCompleteRange(range);
   }
 
   private static rangeOf({ preset, range }: Period, today: Date): DayRange {
@@ -325,7 +322,7 @@ export class IkasOrders {
   /** A first page that failed for a reason other than the credentials — those get their own panel. */
   protected readonly listFailure = computed(() =>
     this.orders.status() === 'error' && !this.orders.loadMoreError() && !this.needsReconnect()
-      ? ikasProblemMessage(this.orders.error(), this.t('marketplace.ikas.loadFailed'))
+      ? problemMessage(this.orders.error(), this.t('marketplace.ikas.loadFailed'))
       : null,
   );
 
@@ -350,9 +347,7 @@ export class IkasOrders {
       const f = this.applied();
       const today = this.today();
       return {
-        Periods: COUNTED.map((preset) =>
-          interval(rangeOf(preset, today, { from: today, to: today })),
-        ),
+        Periods: COUNTED.map((preset) => interval(rangeOf(preset, today))),
         PackageStatus: f.packageStatus,
         SearchTerm: f.search?.trim() || undefined,
       };
@@ -366,27 +361,24 @@ export class IkasOrders {
     stream: ({ params }) => this.api.getIkasOrderCounts(params, suppressErrors()),
   });
 
+  /** Held through the next request — figures that blank and snap back on every search read as a flicker. */
+  private readonly heldCounts = heldValue(this.countsResource);
+
   /**
    * Each counted period's figure, keyed by preset, and whether they are a floor — a search broader than
-   * the pages a search may read counts only what it read, and the picker shows "61+". Held through the next request —
-   * figures that blank and snap back on every search read as a flicker — and dropped on a failure, which
-   * leaves the bare labels. String-keyed because the picker's item template hands its option over untyped.
+   * the pages a search may read counts only what it read, and the picker shows "61+". Dropped on a
+   * failure, which leaves the bare labels. String-keyed because the picker's item template hands its
+   * option over untyped.
    */
-  protected readonly counts = linkedSignal<
-    { loading: boolean; value: IkasOrderCountsDto | undefined },
-    { figures: Readonly<Record<string, number | undefined>>; floor: boolean }
-  >({
-    source: () => ({
-      loading: this.countsResource.isLoading(),
-      value: this.countsResource.hasValue() ? this.countsResource.value() : undefined,
-    }),
-    computation: ({ loading, value }, previous) => {
-      if (loading) return previous?.value ?? { figures: {}, floor: false };
-      return {
-        figures: Object.fromEntries(COUNTED.map((preset, i) => [preset, value?.counts[i]])),
-        floor: value?.searchScanLimit != null,
-      };
-    },
+  protected readonly counts = computed<{
+    figures: Readonly<Record<string, number | undefined>>;
+    floor: boolean;
+  }>(() => {
+    const counts = this.heldCounts();
+    return {
+      figures: Object.fromEntries(COUNTED.map((preset, i) => [preset, counts?.counts[i]])),
+      floor: counts?.searchScanLimit != null,
+    };
   });
 
   // ── commands ─────────────────────────────────────────────────────────────
@@ -396,8 +388,7 @@ export class IkasOrders {
    * previous-month arrow. It is a hand-picked range like any other, so the dates stay on show.
    */
   protected pickRange(shortcut: RangeShortcut, picker?: DatePicker): void {
-    const today = new Date();
-    const { from, to } = rangeOf(shortcut, today, { from: today, to: today });
+    const { from, to } = rangeOf(shortcut, new Date());
     this.draft.update((draft) => ({ ...draft, period: { preset: 'custom', range: [from, to] } }));
     picker?.hideOverlay();
   }

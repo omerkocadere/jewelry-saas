@@ -3,6 +3,7 @@ using KuyumSmart.Api.Endpoints;
 using KuyumSmart.Application.Common;
 using KuyumSmart.Application.Common.Interfaces.Authentication;
 using KuyumSmart.Application.Common.Interfaces.Subscriptions;
+using KuyumSmart.Application.Subscriptions.Common;
 using KuyumSmart.Domain.Common;
 using KuyumSmart.Domain.Subscriptions;
 using KuyumSmart.Tests.TestSupport;
@@ -22,7 +23,7 @@ public class ModuleGateEndpointFilterTests
     {
         var services = new ServiceCollection()
             .AddSingleton<ICurrentUser>(new FakeCurrentUser { TenantId = tenantId })
-            .AddSingleton<ISubscriptionStatusService>(new PlanWithModules(planModules))
+            .AddSingleton<ISubscriptionStatusService>(new FixedSubscription(AccessLevel.Full, modules: planModules))
             .BuildServiceProvider();
         var http = new DefaultHttpContext { RequestServices = services };
 

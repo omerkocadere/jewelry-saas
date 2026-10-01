@@ -33,4 +33,14 @@ public class PlanProductAreaTests
         Create.TestValidate(new CreateSubscriptionPlanCommand("Plan", modules, 10m, null)).ShouldHaveValidationErrorFor(x => x.EnabledModules);
         Update.TestValidate(new UpdateSubscriptionPlanCommand(1, "Plan", modules, 10m, null)).ShouldHaveValidationErrorFor(x => x.EnabledModules);
     }
+
+    /// <summary>The validators speak to the shop; the plan itself holds the rule for every other way in — the seeder's.</summary>
+    [Fact]
+    public void APlanOpeningNeither_CannotBeMade()
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(() => SubscriptionPlan.Create("Plan", TenantModules.None, 10m, null));
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            SubscriptionPlan.Create("Plan", TenantModules.Core, 10m, null).Update("Plan", TenantModules.None, 10m, null)
+        );
+    }
 }

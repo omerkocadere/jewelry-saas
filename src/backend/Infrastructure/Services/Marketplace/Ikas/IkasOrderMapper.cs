@@ -3,6 +3,10 @@ using KuyumSmart.Application.Marketplace.Ikas.Common;
 namespace KuyumSmart.Infrastructure.Services.Marketplace.Ikas;
 
 /// <summary>ikas's wire shapes into the DTOs the screens read.</summary>
+/// <remarks>
+/// Text goes through <see cref="StringExtensions.TrimToNull"/>: checkout forms send empty strings for skipped fields, and
+/// the screens want "absent".
+/// </remarks>
 internal static class IkasOrderMapper
 {
     public static IkasOrderListItemDto ToListItem(WireOrder order) =>
@@ -18,8 +22,8 @@ internal static class IkasOrderMapper
             CustomerName(order),
             IsCorporate(order.BillingAddress),
             order.Invoices?.Count ?? 0,
-            Blank(order.Customer?.Phone) ?? Blank(order.BillingAddress?.Phone),
-            Blank(order.Customer?.Email)
+            order.Customer?.Phone.TrimToNull() ?? order.BillingAddress?.Phone.TrimToNull(),
+            order.Customer?.Email.TrimToNull()
         );
 
     public static IkasOrderDetailDto ToDetail(WireOrder order) =>
@@ -36,15 +40,15 @@ internal static class IkasOrderMapper
             order.TotalFinalPrice ?? 0,
             order.CurrencyCode ?? "TRY",
             order.SalesChannel?.Name,
-            Blank(order.Note),
-            order.Customer is { } c ? new IkasCustomerDto(Blank(c.FullName), Blank(c.Email), Blank(c.Phone)) : null,
+            order.Note.TrimToNull(),
+            order.Customer is { } c ? new IkasCustomerDto(c.FullName.TrimToNull(), c.Email.TrimToNull(), c.Phone.TrimToNull()) : null,
             Address(order.BillingAddress),
             Address(order.ShippingAddress),
             [
                 .. (order.OrderLineItems ?? []).Select(line => new IkasOrderLineDto(
                     line.Id ?? string.Empty,
                     line.Variant?.Name ?? string.Empty,
-                    Blank(line.Variant?.Sku),
+                    line.Variant?.Sku.TrimToNull(),
                     line.Quantity ?? 0,
                     line.Price ?? 0,
                     line.DiscountPrice,
@@ -62,7 +66,7 @@ internal static class IkasOrderMapper
                 )),
             ],
             [.. (order.TaxLines ?? []).Select(t => new IkasTaxLineDto(t.Rate ?? 0, t.Price ?? 0))],
-            [.. (order.PaymentMethods ?? []).Select(p => new IkasPaymentDto(p.Type ?? "OTHER", Blank(p.PaymentGatewayName), p.Price))],
+            [.. (order.PaymentMethods ?? []).Select(p => new IkasPaymentDto(p.Type ?? "OTHER", p.PaymentGatewayName.TrimToNull(), p.Price))],
             [.. (order.Invoices ?? []).Select(Invoice)]
         );
 
@@ -73,7 +77,7 @@ internal static class IkasOrderMapper
             invoice.Type ?? "OTHER",
             Instant(invoice.CreatedAt),
             invoice.HasPdf ?? false,
-            Blank(invoice.AppName)
+            invoice.AppName.TrimToNull()
         );
 
     /// <summary>ikas timestamps are JavaScript dates: milliseconds since the Unix epoch.</summary>
@@ -84,35 +88,32 @@ internal static class IkasOrderMapper
     private static string? CustomerName(WireOrder order)
     {
         var billing = order.BillingAddress;
-        if (Blank(billing?.Company) is { } company)
+        if (billing?.Company.TrimToNull() is { } company)
             return company;
 
-        var person = Blank($"{billing?.FirstName} {billing?.LastName}".Trim());
-        return person ?? Blank(order.Customer?.FullName);
+        var person = $"{billing?.FirstName} {billing?.LastName}".TrimToNull();
+        return person ?? order.Customer?.FullName.TrimToNull();
     }
 
-    private static bool IsCorporate(WireAddress? billing) => Blank(billing?.TaxNumber) is not null;
+    private static bool IsCorporate(WireAddress? billing) => billing?.TaxNumber.TrimToNull() is not null;
 
     private static IkasAddressDto? Address(WireAddress? address) =>
         address is null
             ? null
             : new IkasAddressDto(
-                Blank(address.FirstName),
-                Blank(address.LastName),
-                Blank(address.Company),
-                Blank(address.TaxNumber),
-                Blank(address.TaxOffice),
-                Blank(address.IdentityNumber),
-                Blank(address.Phone),
-                Blank(address.AddressLine1),
-                Blank(address.AddressLine2),
-                Blank(address.PostalCode),
-                Blank(address.District?.Name),
-                Blank(address.City?.Name),
-                Blank(address.State?.Name),
-                Blank(address.Country?.Name)
+                address.FirstName.TrimToNull(),
+                address.LastName.TrimToNull(),
+                address.Company.TrimToNull(),
+                address.TaxNumber.TrimToNull(),
+                address.TaxOffice.TrimToNull(),
+                address.IdentityNumber.TrimToNull(),
+                address.Phone.TrimToNull(),
+                address.AddressLine1.TrimToNull(),
+                address.AddressLine2.TrimToNull(),
+                address.PostalCode.TrimToNull(),
+                address.District?.Name.TrimToNull(),
+                address.City?.Name.TrimToNull(),
+                address.State?.Name.TrimToNull(),
+                address.Country?.Name.TrimToNull()
             );
-
-    /// <summary>Checkout forms send empty strings for skipped fields; the screens want "absent".</summary>
-    private static string? Blank(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 }

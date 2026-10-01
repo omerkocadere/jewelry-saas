@@ -86,22 +86,15 @@ export class Dashboard {
   });
 
   protected readonly serverChecks = valueOr(this.serverChecksResource, null);
-  protected readonly serverChecksLoading = computed(() => this.serverChecksResource.isLoading());
+  protected readonly serverChecksLoading = this.serverChecksResource.isLoading;
 
-  // `hasValue()` guard on both: reading `value()` of an errored resource THROWS
-  // (ResourceValueError). The template reads these while rendering, so an unguarded read on a failed
-  // fetch takes the whole view down before the inline error banner below it can paint.
-  readonly stats = computed(() =>
-    this.statsResource.hasValue() ? this.statsResource.value() : null,
-  );
-  readonly statsLoading = computed(() => this.statsResource.isLoading());
+  readonly stats = valueOr(this.statsResource, null);
+  readonly statsLoading = this.statsResource.isLoading;
   /** Load failed — the template says so in the user's language; the raw error is for the console. */
   readonly statsFailed = computed(() => this.statsResource.error() !== undefined);
 
-  readonly health = computed(() =>
-    this.healthResource.hasValue() ? this.healthResource.value() : null,
-  );
-  readonly healthLoading = computed(() => this.healthResource.isLoading());
+  readonly health = valueOr(this.healthResource, null);
+  readonly healthLoading = this.healthResource.isLoading;
 
   /** Any of the page's three loads in flight — what the refresh button spins and waits on. */
   protected readonly refreshing = computed(

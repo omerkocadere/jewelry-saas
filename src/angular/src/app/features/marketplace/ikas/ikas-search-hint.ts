@@ -1,4 +1,5 @@
 import type { IkasOrderListItemDto } from '@core/api/models';
+import { phoneDigits } from '@shared/phone';
 
 /** What a row matched that it does not otherwise show. */
 export interface SearchHint {
@@ -18,8 +19,8 @@ type Searched = Pick<
 export function fold(text: string): string {
   return text
     .normalize('NFD')
-    .replace(/\p{Mn}/gu, '')
-    .replace(/ı/g, 'i')
+    .replaceAll(/\p{Mn}/gu, '')
+    .replaceAll('ı', 'i')
     .toLowerCase();
 }
 
@@ -30,14 +31,14 @@ export function fold(text: string): string {
  * number and the name do not hold is looked for in the phone (by its digits), then in the e-mail.
  */
 export function searchHint(order: Searched, term: string | undefined): SearchHint | null {
-  const words = fold((term ?? '').replace(/#/g, ' '))
+  const words = fold((term ?? '').replaceAll('#', ' '))
     .split(/\s+/)
     .filter(Boolean);
   const shown = fold(`${order.orderNumber} ${order.customerName ?? ''}`);
   const unseen = words.filter((word) => !shown.includes(word));
   if (!unseen.length) return null;
 
-  const digits = (order.customerPhone ?? '').replace(/\D/g, '');
+  const digits = phoneDigits(order.customerPhone) ?? '';
   const inPhone = (word: string) => /^\d+$/.test(word) && digits.includes(word);
   if (order.customerPhone && unseen.some(inPhone)) {
     return { field: 'phone', value: order.customerPhone };

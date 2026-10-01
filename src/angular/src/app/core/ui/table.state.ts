@@ -11,6 +11,7 @@ import {
 } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { isFilterValueActive } from '@core/utils/form.utils';
+import { heldValue } from '@core/utils/resource-value';
 import { SortEvent } from 'primeng/api';
 import { Table } from 'primeng/table';
 import { Observable } from 'rxjs';
@@ -332,25 +333,11 @@ export class TableState<TDto> {
    * The last loaded page, held through the next load so the rows and the record count stay on
    * screen for the length of the request instead of blanking and snapping back to a new number.
    *
-   * The resource cannot hold it itself. Every refetch here is a params change — filters, paging,
-   * sort and `#reloadTrigger` alike — and a params change drops the stream outright
-   * (`_resource-chunk.mjs`: `status = 'loading'` with no `stream` carried over), so `value()` reads
-   * `undefined` for the whole request. The `'reloading'` status, which is the one that keeps the
-   * value, only ever comes from `ResourceRef.reload()` — which this state deliberately never calls.
-   *
-   * Cleared on `idle` and on `error`: both mean "there is no page", not "the next one is coming".
+   * Every refetch here is a params change — filters, paging, sort and `#reloadTrigger` alike — so
+   * the resource drops its value for each one; see {@link heldValue}. This state never calls
+   * `ResourceRef.reload()`, the one path that would keep it.
    */
-  readonly #page = linkedSignal<
-    { loading: boolean; value: Page<TDto> | undefined },
-    Page<TDto> | undefined
-  >({
-    source: () => ({
-      loading: this.#resource.isLoading(),
-      // Guarded: reading the value of an errored resource throws, and templates read this on render.
-      value: this.#resource.hasValue() ? this.#resource.value() : undefined,
-    }),
-    computation: ({ loading, value }, previous) => (loading ? previous?.value : value),
-  }).asReadonly();
+  readonly #page = heldValue(this.#resource);
 
   /** Rows of the last loaded page. Stays put while the next one loads — see {@link #page}. */
   readonly items = computed<TDto[]>(() => this.#page()?.items ?? []);
@@ -363,7 +350,7 @@ export class TableState<TDto> {
    * connection that must be remade reads differently from a service that is down. `undefined` unless
    * `status()` is `'error'`.
    */
-  readonly error = computed(() => this.#resource.error());
+  readonly error = this.#resource.error;
 
   readonly status = computed<'idle' | 'loading' | 'success' | 'error'>(() => {
     if (this.#resource.error()) return 'error';

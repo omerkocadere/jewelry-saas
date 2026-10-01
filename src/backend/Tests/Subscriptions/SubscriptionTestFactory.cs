@@ -18,7 +18,7 @@ internal static class SubscriptionTestFactory
     public static readonly DateOnly Start = new(2026, 1, 1);
 
     public static SubscriptionPlan Plan(
-        TenantModules modules = TenantModules.None,
+        TenantModules modules = TenantModules.Core,
         decimal pricePerSeat = 10m,
         int? productLimit = 100
     ) => SubscriptionPlan.Create("Test Plan", modules, pricePerSeat, productLimit);

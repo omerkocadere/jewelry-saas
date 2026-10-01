@@ -6,10 +6,8 @@ namespace KuyumSmart.Infrastructure.Services.Marketplace.Ikas;
 // absent is nullable: a field ikas leaves out must not fail a whole page. Timestamps are epoch milliseconds,
 // money is a JSON float read straight into decimal.
 
-internal sealed record IkasTokenResponse(
-    [property: JsonPropertyName("access_token")] string? AccessToken,
-    [property: JsonPropertyName("expires_in")] int? ExpiresIn
-);
+// ikas's expires_in is not read: the token is cached for IkasOptions.TokenLifetime, set below what ikas grants.
+internal sealed record IkasTokenResponse([property: JsonPropertyName("access_token")] string? AccessToken);
 
 internal sealed record GraphQlEnvelope<TData>(TData? Data, IReadOnlyList<GraphQlError>? Errors)
     where TData : class;
@@ -22,7 +20,7 @@ internal sealed record ListOrderData(WireOrderPage? ListOrder);
 
 internal sealed record DownloadInvoiceData(string? DownloadOrderInvoice);
 
-internal sealed record WireOrderPage(int Count, bool HasNext, IReadOnlyList<WireOrder>? Data);
+internal sealed record WireOrderPage(int Count, IReadOnlyList<WireOrder>? Data);
 
 /// <summary>One aliased <c>listOrder</c> of <see cref="IkasGraphQlDocuments.CountOrders"/> — its count and nothing else.</summary>
 internal sealed record WireOrderCount(int Count);

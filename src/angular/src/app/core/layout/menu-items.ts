@@ -103,8 +103,7 @@ export function getMenuItems(
   // The online orders, under the prices: a second till the shop works from the same phone. Every
   // tenant role takes the orders it is sent — only connecting the ikas store is the owner's, and
   // that is decided on the page. Not a platform admin's: they have no shop to connect.
-  const tenantRole = session.isTenantAdmin() || session.isStockOfficer() || session.isStoreStaff();
-  const marketplace: NavItem[] = tenantRole
+  const marketplace: NavItem[] = session.hasTenantRole()
     ? [
         {
           id: 'marketplace-group',

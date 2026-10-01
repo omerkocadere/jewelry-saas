@@ -40,8 +40,13 @@ export interface DayRange {
  * <p>Both ends are inclusive calendar days, matching the backend's own filter: `From` is anchored at
  * midnight UTC and `To` is taken to the end of that day. A month-to-date question therefore asks for
  * the whole month and simply has no fişler in its future half.</p>
+ *
+ * <p>`custom` is asked for only where the preset may be "custom" — a fixed window needs nothing but
+ * the day it is counted from.</p>
  */
-export function rangeOf(preset: DatePreset, today: Date, custom: DayRange): DayRange {
+export function rangeOf(preset: Exclude<DatePreset, 'custom'>, today: Date): DayRange;
+export function rangeOf(preset: DatePreset, today: Date, custom: DayRange): DayRange;
+export function rangeOf(preset: DatePreset, today: Date, custom?: DayRange): DayRange {
   switch (preset) {
     case 'today':
       return { from: today, to: today };
@@ -66,7 +71,7 @@ export function rangeOf(preset: DatePreset, today: Date, custom: DayRange): DayR
       return { from: startOfYear(last), to: endOfYear(last) };
     }
     default:
-      return custom;
+      return custom ?? { from: today, to: today };
   }
 }
 
@@ -85,5 +90,10 @@ export function datePresetOptions<T extends string>(
   presets: readonly T[],
   t: TranslateFn,
 ): { value: T; label: string }[] {
-  return presets.map((value) => ({ value, label: t(`datePreset.${value}`) }));
+  return presets.map((value) => ({ value, label: datePresetLabel(value, t) }));
+}
+
+/** One preset's name, as {@link datePresetOptions} labels it — for a summary that names the window shown. */
+export function datePresetLabel(preset: string, t: TranslateFn): string {
+  return t(`datePreset.${preset}`);
 }

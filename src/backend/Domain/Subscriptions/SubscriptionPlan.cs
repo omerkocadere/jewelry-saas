@@ -32,10 +32,7 @@ public sealed class SubscriptionPlan : BaseAuditableEntity<int>
         int? defaultProductLimit
     )
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(name);
-        ArgumentOutOfRangeException.ThrowIfNegative(pricePerSeat);
-        if (defaultProductLimit is < 1)
-            throw new ArgumentOutOfRangeException(nameof(defaultProductLimit), "Must be null (unlimited) or >= 1.");
+        Guard(name, enabledModules, pricePerSeat, defaultProductLimit);
 
         return new SubscriptionPlan
         {
@@ -49,15 +46,25 @@ public sealed class SubscriptionPlan : BaseAuditableEntity<int>
 
     public void Update(string name, TenantModules enabledModules, decimal pricePerSeat, int? defaultProductLimit)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(name);
-        ArgumentOutOfRangeException.ThrowIfNegative(pricePerSeat);
-        if (defaultProductLimit is < 1)
-            throw new ArgumentOutOfRangeException(nameof(defaultProductLimit), "Must be null (unlimited) or >= 1.");
+        Guard(name, enabledModules, pricePerSeat, defaultProductLimit);
 
         Name = name.Trim();
         EnabledModules = enabledModules;
         PricePerSeat = pricePerSeat;
         DefaultProductLimit = defaultProductLimit;
+    }
+
+    private static void Guard(string name, TenantModules enabledModules, decimal pricePerSeat, int? defaultProductLimit)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(name);
+        ArgumentOutOfRangeException.ThrowIfNegative(pricePerSeat);
+        if (defaultProductLimit is < 1)
+            throw new ArgumentOutOfRangeException(nameof(defaultProductLimit), "Must be null (unlimited) or >= 1.");
+
+        // A plan that opens no area is a subscription to an empty app. The validators say so in the shop's language;
+        // this is what holds for every other path in, the seeder's included.
+        if (enabledModules == TenantModules.None)
+            throw new ArgumentOutOfRangeException(nameof(enabledModules), "A plan opens at least one module.");
     }
 
     public void Deactivate() => IsActive = false;

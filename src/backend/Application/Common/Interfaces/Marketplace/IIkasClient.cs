@@ -18,7 +18,8 @@ public interface IIkasClient
     /// </summary>
     Task<Result> VerifyCredentialsAsync(string clientId, string clientSecret, CancellationToken cancellationToken);
 
-    Task<Result<IkasOrderPage>> ListOrdersAsync(
+    /// <summary>One page of the shop's orders, ikas's own paging or — for a search, which is ranked — this side's.</summary>
+    Task<Result<IkasOrderList>> ListOrdersAsync(
         IkasCredentials credentials,
         IkasOrderSearch search,
         CancellationToken cancellationToken

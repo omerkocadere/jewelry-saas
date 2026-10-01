@@ -56,35 +56,33 @@ internal sealed class IkasSearchText
     }
 
     /// <summary>
-    /// Whether an order ikas returned for <paramref name="sent"/> also carries every other word. ikas found the sent
-    /// word itself, perhaps somewhere this side never reads, so that one is not checked again.
+    /// How plainly an order ikas returned for <paramref name="sent"/> shows what was typed — lowest first — or null when it
+    /// lacks one of the other words. ikas found the sent word itself, perhaps somewhere this side never reads, so that one
+    /// is not checked again. A number typed is first of all an order number: "4545" puts order #4545 above every phone
+    /// that holds 4545. Then a number the word is part of, the customer's name, the e-mail, the phone; and last a match
+    /// ikas made somewhere this side does not read.
     /// </summary>
-    public bool Matches(string sent, params ReadOnlySpan<string?> fields)
+    public int? Rank(string sent, string? orderNumber, string? name, string? email, string? phone)
     {
-        var haystack = new StringBuilder();
-        foreach (var field in fields)
-            haystack.Append(field).Append(' ');
+        // Each field folded once, for the match and the rank alike.
+        string[] fields =
+        [
+            Fold(orderNumber ?? string.Empty),
+            Fold(name ?? string.Empty),
+            Fold(email ?? string.Empty),
+            Fold(phone ?? string.Empty),
+        ];
+        static bool Holds(string field, string word) => field.Contains(word, StringComparison.Ordinal);
 
-        var text = Fold(haystack.ToString());
-        return Words.All(word => word == sent || text.Contains(word, StringComparison.Ordinal));
-    }
+        if (!Words.All(word => word == sent || fields.Any(field => Holds(field, word))))
+            return null;
 
-    /// <summary>
-    /// How plainly an order shows what was typed — lowest first. A number typed is first of all an order number:
-    /// "4545" puts order #4545 above every phone that holds 4545. Then a number the word is part of, the customer's
-    /// name, the e-mail, the phone; and last a match ikas made somewhere this side does not read.
-    /// </summary>
-    public int Rank(string? orderNumber, string? name, string? email, string? phone)
-    {
-        var number = Fold(orderNumber ?? string.Empty);
-        if (Words.Any(word => word == number))
+        if (Words.Any(word => word == fields[0]))
             return 0;
 
-        string?[] fields = [orderNumber, name, email, phone];
         for (var i = 0; i < fields.Length; i++)
         {
-            var field = Fold(fields[i] ?? string.Empty);
-            if (Words.Any(word => field.Contains(word, StringComparison.Ordinal)))
+            if (Words.Any(word => Holds(fields[i], word)))
                 return i + 1;
         }
 

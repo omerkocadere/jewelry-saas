@@ -1,6 +1,6 @@
 using KuyumSmart.Infrastructure.Services.ExchangeRates;
+using KuyumSmart.Tests.TestSupport;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
-using Microsoft.Extensions.Time.Testing;
 
 namespace KuyumSmart.Tests.ExchangeRates;
 
@@ -52,5 +52,5 @@ public class RateFeedHealthCheckTests
     }
 
     private static Task<HealthCheckResult> CheckAsync(RateFeed feed) =>
-        new RateFeedHealthCheck(feed, new FakeTimeProvider(Now)).CheckHealthAsync(new HealthCheckContext());
+        new RateFeedHealthCheck(feed, new FixedTimeProvider(Now)).CheckHealthAsync(new HealthCheckContext());
 }
