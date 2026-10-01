@@ -23,3 +23,21 @@ public enum TenantModules
     /// <summary>Pazar Yeri Siparişleri — the shop's online orders (ikas today), read live from the channel.</summary>
     Marketplace = 1 << 1,
 }
+
+/// <summary>
+/// A set of modules both ways: one flags value, as a plan stores it, and a list of names, as the wire carries it.
+/// </summary>
+/// <remarks>
+/// A list, because a <c>[Flags]</c> enum written whole is "Core, Marketplace" — one string the client would have to
+/// split and join itself, and the OpenAPI document cannot describe.
+/// </remarks>
+public static class TenantModulesExtensions
+{
+    /// <summary>Each module the value holds, in declaration order. <see cref="TenantModules.None"/> is none of them.</summary>
+    public static IReadOnlyList<TenantModules> Split(this TenantModules modules) =>
+        [.. Enum.GetValues<TenantModules>().Where(m => m is not TenantModules.None && modules.HasFlag(m))];
+
+    /// <summary>The modules as one value. Nothing is <see cref="TenantModules.None"/>.</summary>
+    public static TenantModules Combine(this IEnumerable<TenantModules> modules) =>
+        modules.Aggregate(TenantModules.None, (all, module) => all | module);
+}

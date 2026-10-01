@@ -10,6 +10,7 @@ import { SubscriptionPlansService } from '@core/api/subscription-plans/subscript
 import { TENANT_MODULES, type TenantModule } from '@core/constants';
 import { injectT } from '@core/i18n';
 import { ConfirmDialogHelper, ToastHelper } from '@core/ui';
+import { valueOr } from '@core/utils/resource-value';
 import { SIGNAL_FORM, requiredWhenTouched, submitToApi } from '@shared/forms';
 import { SettlementPipe } from '@shared/money';
 import { AppDialog, EmptyState, PageHeader } from '@shared/ui';
@@ -23,7 +24,7 @@ import { Skeleton } from 'primeng/skeleton';
 import { TableModule } from 'primeng/table';
 import { Tag } from 'primeng/tag';
 import { Tooltip } from 'primeng/tooltip';
-import { flagsOf, moduleBoxes, modulesOf, unknownModules } from './plan-modules';
+import { moduleBoxes, selectedModules, unknownModules } from './plan-modules';
 
 interface PlanFormModel {
   name: string;
@@ -66,23 +67,19 @@ export class SubscriptionPlans {
   protected readonly t = injectT();
 
   protected readonly modules = TENANT_MODULES;
-  protected readonly formatModules = modulesOf;
 
   protected readonly plansResource = rxResource({ stream: () => this.api.getAll() });
-  // `hasValue()` guard: reading `value()` of an errored resource THROWS (ResourceValueError).
   protected readonly plansLoaded = computed(() => this.plansResource.hasValue());
-  protected readonly plans = computed<SubscriptionPlanDto[]>(() =>
-    this.plansResource.hasValue() ? this.plansResource.value() : [],
-  );
+  protected readonly plans = valueOr(this.plansResource, [] as SubscriptionPlanDto[]);
 
   protected readonly dialogVisible = signal(false);
   /** The plan being edited, or `null` to create one. */
   private readonly editing = signal<SubscriptionPlanDto | null>(null);
   protected readonly isEditMode = computed(() => this.editing() !== null);
 
-  /** Flags the server sent that this screen has no box for — see {@link unknownModules}. */
-  private readonly unknownFlags = computed(() =>
-    unknownModules(this.editing()?.enabledModules ?? ''),
+  /** Modules the server sent that this screen has no box for — see {@link unknownModules}. */
+  private readonly carriedModules = computed(() =>
+    unknownModules(this.editing()?.enabledModules ?? []),
   );
 
   /**
@@ -100,7 +97,7 @@ export class SubscriptionPlans {
         pricePerSeat: plan?.pricePerSeat ?? null,
         defaultProductLimit: plan?.defaultProductLimit ?? null,
         // A new plan starts on the counter — the plan most shops buy; the online orders are the add.
-        enabledModules: moduleBoxes(plan?.enabledModules ?? 'Core'),
+        enabledModules: moduleBoxes(plan?.enabledModules ?? ['Core']),
       };
     },
   });
@@ -123,8 +120,8 @@ export class SubscriptionPlans {
       min(path.defaultProductLimit, 1);
 
       // No client rule on the module boxes: the one illegal combination — neither ticked — goes out as
-      // "None", is refused by the server (`NotEqual(TenantModules.None)`), and its message lands on the
-      // field's own error, under the boxes.
+      // an empty list, is refused by the server, and its message lands on the field's own error, under
+      // the boxes.
     },
     {
       submission: {
@@ -133,7 +130,7 @@ export class SubscriptionPlans {
 
           const shared = {
             name,
-            enabledModules: flagsOf(enabledModules, this.unknownFlags()),
+            enabledModules: selectedModules(enabledModules, this.carriedModules()),
             // Non-null by validation — `submit()` touches the tree before it reads validity.
             pricePerSeat: pricePerSeat!,
             defaultProductLimit,

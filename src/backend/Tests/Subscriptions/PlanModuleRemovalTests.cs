@@ -29,7 +29,7 @@ public class PlanModuleRemovalTests(SqlServerFixture fixture)
         new(db, new SubscriptionStatusChangeNotifier(new NoPublisher(), NullLogger<SubscriptionStatusChangeNotifier>.Instance));
 
     private static UpdateSubscriptionPlanCommand Edit(SubscriptionPlan plan, TenantModules modules) =>
-        new(plan.Id, plan.Name, modules, plan.PricePerSeat, plan.DefaultProductLimit);
+        new(plan.Id, plan.Name, modules.Split(), plan.PricePerSeat, plan.DefaultProductLimit);
 
     [RequiresDockerFact]
     public async Task APlanInUse_CanGainAModule_ButNeverLoseOne()

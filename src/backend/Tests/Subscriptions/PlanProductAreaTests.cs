@@ -21,17 +21,31 @@ public class PlanProductAreaTests
     [InlineData(TenantModules.Core | TenantModules.Marketplace)]
     public void APlanOpeningTheCounterOrTheOnlineOrders_IsAccepted(TenantModules modules)
     {
-        Create.TestValidate(new CreateSubscriptionPlanCommand("Plan", modules, 10m, null)).ShouldNotHaveAnyValidationErrors();
-        Update.TestValidate(new UpdateSubscriptionPlanCommand(1, "Plan", modules, 10m, null)).ShouldNotHaveAnyValidationErrors();
+        Create.TestValidate(new CreateSubscriptionPlanCommand("Plan", modules.Split(), 10m, null)).ShouldNotHaveAnyValidationErrors();
+        Update.TestValidate(new UpdateSubscriptionPlanCommand(1, "Plan", modules.Split(), 10m, null)).ShouldNotHaveAnyValidationErrors();
     }
 
-    [Fact]
-    public void APlanOpeningNeither_IsRefused()
+    /// <summary>Nothing ticked, or only the name of nothing — both are a plan that opens no screen.</summary>
+    [Theory]
+    [MemberData(nameof(Neither))]
+    public void APlanOpeningNeither_IsRefused(TenantModules[] modules)
     {
-        const TenantModules modules = TenantModules.None;
-
         Create.TestValidate(new CreateSubscriptionPlanCommand("Plan", modules, 10m, null)).ShouldHaveValidationErrorFor(x => x.EnabledModules);
         Update.TestValidate(new UpdateSubscriptionPlanCommand(1, "Plan", modules, 10m, null)).ShouldHaveValidationErrorFor(x => x.EnabledModules);
+    }
+
+    public static TheoryData<TenantModules[]> Neither => new() { Array.Empty<TenantModules>(), new[] { TenantModules.None } };
+
+    /// <summary>The wire carries one name per module, and a plan stores them as one value — both ways, losing nothing.</summary>
+    [Fact]
+    public void Modules_GoToTheWireAsNames_AndComeBackAsOneValue()
+    {
+        const TenantModules both = TenantModules.Core | TenantModules.Marketplace;
+
+        Assert.Equal([TenantModules.Core, TenantModules.Marketplace], both.Split());
+        Assert.Empty(TenantModules.None.Split());
+        Assert.Equal(both, both.Split().Combine());
+        Assert.Equal(TenantModules.None, Array.Empty<TenantModules>().Combine());
     }
 
     /// <summary>The validators speak to the shop; the plan itself holds the rule for every other way in — the seeder's.</summary>

@@ -180,7 +180,7 @@ public enum PaymentMethod { Manual = 0, BankTransfer = 1, CreditCard = 2 }
 public enum PaymentPurpose { Subscription = 0, CreditPurchase = 1 }
 ```
 
-> **On the wire a `[Flags]` enum is its names, comma-separated** (`"Core, Marketplace"`), and zero is `"None"`. An empty string is not a value: it fails model binding before any validator runs, and the client hears nothing useful. The former `Rfid`, `Ecommerce`, `EInvoice`, `Accounting` and `AiStudio` flags were folded into `Core`, with every stored plan and period rewritten to `Core`.
+> **The plan editor sends and reads modules as a list of names** (`["Core", "Marketplace"]`, via `TenantModulesExtensions.Split` / `Combine`) — a `[Flags]` enum written whole is one comma-separated string the OpenAPI document cannot describe. Nothing ticked is an empty list, which the validator refuses with a sentence; `SubscriptionPlan` itself refuses `None` for every other path in. The former `Rfid`, `Ecommerce`, `EInvoice`, `Accounting` and `AiStudio` flags were folded into `Core`, with every stored plan and period rewritten to `Core`.
 
 > **AI Studio credits are a separate billing axis.** The `Core` module only gates access; actual image generation is paid for from a **prepaid credit wallet** that is fully independent of subscription billing (own entities, FIFO lots, ledger). See [AI-STUDIO-SYSTEM.md](ai-studio/AI-STUDIO-SYSTEM.md).
 
@@ -311,7 +311,7 @@ Every endpoint group declares the module it belongs to, and one filter enforces 
 
 **`None` is only for the account itself**, which every plan keeps — identity and users, notifications, stores, the subscription, platform tooling. Everything else is `Core` by default, so a new group is gated without anyone remembering to. Never gate per request (a marker interface, a pipeline behaviour, a check in a handler): whatever does not opt in stays open.
 
-**Frontend mirror** (UX only — the filter is the boundary). `SessionStore.canUseModule(m)` restates the filter's rule; `moduleGuard(m)` sits on every counter route and on `/marketplace`, sending a refused session to `SessionStore.landingPath` (`/home`, else `/marketplace/ikas`, else `/profile` — never a loop); the menu keeps a missing module's rows, locked. **Anything loaded at startup must ask `canUseModule` first**, or a Marketplace-only session opens on a row of 403 toasts — rules in `.claude/rules/frontend.md`.
+**Frontend mirror** (UX only — the filter is the boundary). `SessionStore.canUseModule(m)` restates the filter's rule; `moduleGuard(m)` guards the counter's route group and `/marketplace`, sending a refused session to `SessionStore.landingPath` (`/home`, else `/marketplace/ikas`, else `/profile` — never a loop); the menu keeps a missing module's rows, locked. **Anything loaded at startup must ask `canUseModule` first**, or a Marketplace-only session opens on a row of 403 toasts — rules in `.claude/rules/frontend.md`.
 
 **Downgrade follows the grandfather rule**: existing data is preserved (never deleted), viewing/editing existing resources is always allowed, only new additions are blocked when the new limit would be exceeded.
 

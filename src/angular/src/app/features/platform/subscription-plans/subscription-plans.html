@@ -52,7 +52,7 @@
             <td class="font-semibold">{{ plan.name }}</td>
             <td>
               <div class="flex flex-wrap gap-1">
-                @for (mod of formatModules(plan.enabledModules); track mod) {
+                @for (mod of plan.enabledModules; track mod) {
                   <p-tag [value]="t('plans.module.' + mod)" severity="info" />
                 }
               </div>

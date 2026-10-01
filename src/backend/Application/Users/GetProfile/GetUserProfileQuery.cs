@@ -77,7 +77,6 @@ public sealed class GetUserProfileQueryHandler(
             return [];
 
         var status = await subscriptionStatus.GetStatusAsync(id, cancellationToken);
-        var enabled = status.Plan?.EnabledModules ?? TenantModules.None;
-        return [.. Enum.GetValues<TenantModules>().Where(m => m is not TenantModules.None && enabled.HasFlag(m))];
+        return (status.Plan?.EnabledModules ?? TenantModules.None).Split();
     }
 }

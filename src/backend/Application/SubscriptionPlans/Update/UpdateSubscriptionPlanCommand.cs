@@ -1,3 +1,4 @@
+using KuyumSmart.Application.SubscriptionPlans.Common;
 using KuyumSmart.Domain.Subscriptions;
 
 namespace KuyumSmart.Application.SubscriptionPlans.Update;
@@ -5,10 +6,10 @@ namespace KuyumSmart.Application.SubscriptionPlans.Update;
 public sealed record UpdateSubscriptionPlanCommand(
     int Id,
     string Name,
-    TenantModules EnabledModules,
+    IReadOnlyList<TenantModules> EnabledModules,
     decimal PricePerSeat,
     int? DefaultProductLimit
-) : ICommand, ICacheInvalidating
+) : ICommand, ISubscriptionPlanFields, ICacheInvalidating
 {
     IReadOnlyCollection<string> ICacheInvalidating.InvalidationTags => [CacheTags.SubscriptionPlans];
 }
@@ -37,7 +38,8 @@ public sealed class UpdateSubscriptionPlanCommandHandler(
         }
 
         // Taking a module away closes its screens for every shop on the plan at once; adding one is harmless.
-        var removed = plan.EnabledModules & ~request.EnabledModules;
+        var modules = request.EnabledModules.Combine();
+        var removed = plan.EnabledModules & ~modules;
         if (removed != TenantModules.None)
         {
             var shopsOnPlan = await dbContext.Subscriptions.CountAsync(s => s.PlanId == plan.Id, cancellationToken);
@@ -45,7 +47,7 @@ public sealed class UpdateSubscriptionPlanCommandHandler(
                 return Result.Failure(SubscriptionPlanErrors.ModuleInUse(shopsOnPlan));
         }
 
-        plan.Update(trimmed, request.EnabledModules, request.PricePerSeat, request.DefaultProductLimit);
+        plan.Update(trimmed, modules, request.PricePerSeat, request.DefaultProductLimit);
 
         await dbContext.SaveChangesAsync(cancellationToken);
 

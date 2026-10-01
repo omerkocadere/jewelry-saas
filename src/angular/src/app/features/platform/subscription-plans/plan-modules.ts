@@ -1,48 +1,35 @@
 import { TENANT_MODULES, type TenantModule } from '@core/constants';
 
 /**
- * A plan's `TenantModules` as the wire carries it. System.Text.Json writes a `[Flags]` enum as its
- * names, comma-separated ("Core, Marketplace"), and zero as the name of zero: "None". The generated
- * client types the field a bare `string`, so this file is the one place that spelling is known.
+ * A plan's modules between the wire and the editor's boxes. The wire carries one name per module
+ * (`["Core", "Marketplace"]`); the editor shows one box per module this screen knows.
  */
-const NONE = 'None';
 
-/** The module names in a flags string. "None" is the absence of modules, not one of them. */
-export function modulesOf(flags: string): string[] {
-  return flags
-    .split(',')
-    .map((m) => m.trim())
-    .filter((m) => m.length > 0 && m !== NONE);
-}
+const KNOWN: readonly string[] = TENANT_MODULES;
 
 /** One checkbox per module this screen knows, ticked where the plan has it. */
-export function moduleBoxes(flags: string): Record<TenantModule, boolean> {
-  const enabled = new Set(modulesOf(flags));
-  return Object.fromEntries(TENANT_MODULES.map((m) => [m, enabled.has(m)])) as Record<
+export function moduleBoxes(modules: readonly string[]): Record<TenantModule, boolean> {
+  return Object.fromEntries(TENANT_MODULES.map((m) => [m, modules.includes(m)])) as Record<
     TenantModule,
     boolean
   >;
 }
 
 /**
- * Flags the server sent that this screen has no box for — carried through an edit, so saving a plan
+ * Modules the server sent that this screen has no box for — carried through an edit, so saving a plan
  * from an outdated screen cannot silently strip a module added since.
  */
-export function unknownModules(flags: string): string[] {
-  const known = new Set<string>(TENANT_MODULES);
-  return modulesOf(flags).filter((m) => !known.has(m));
+export function unknownModules(modules: readonly string[]): string[] {
+  return modules.filter((m) => !KNOWN.includes(m));
 }
 
 /**
- * The flags string for the ticked boxes and whatever is carried.
- *
- * <p>Nothing ticked is "None", never an empty string. An empty string is not a `TenantModules` value
- * at all: the request failed in model binding, before the validator, and the dialog heard nothing.
- * "None" binds, reaches `NotEqual(TenantModules.None)`, and comes back as a sentence on the form.</p>
+ * The ticked boxes and whatever is carried. Nothing ticked is an empty list, which the server refuses
+ * with a sentence that lands under the boxes.
  */
-export function flagsOf(
+export function selectedModules(
   boxes: Record<TenantModule, boolean>,
   carried: readonly string[] = [],
-): string {
-  return [...TENANT_MODULES.filter((m) => boxes[m]), ...carried].join(', ') || NONE;
+): string[] {
+  return [...TENANT_MODULES.filter((m) => boxes[m]), ...carried];
 }
