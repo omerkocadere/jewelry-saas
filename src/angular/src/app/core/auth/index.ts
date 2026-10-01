@@ -13,6 +13,7 @@ export * from './can-manage-store.guard';
 export * from './cross-tab-auth.channel';
 export * from './guest.guard';
 export * from './impersonation-manager';
+export * from './module.guard';
 export * from './preload-when-authenticated';
 export * from './registration-enabled.guard';
 export * from './super-admin.guard';

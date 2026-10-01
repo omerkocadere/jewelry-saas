@@ -1,3 +1,4 @@
+using KuyumSmart.Domain.Subscriptions;
 using KuyumSmart.Application.Users.Common;
 using KuyumSmart.Application.Users.Create;
 using KuyumSmart.Application.Users.CreateSuperAdmin;
@@ -20,6 +21,9 @@ namespace KuyumSmart.Api.Endpoints;
 
 public class Users : IEndpointGroup
 {
+    /// <summary>The account itself — sign-in, profile, password, the shop's user list — on every plan.</summary>
+    public static TenantModules RequiredModule => TenantModules.None;
+
     public static void Map(RouteGroupBuilder groupBuilder)
     {
         // ── Identity sub-group ────────────────────────────────────────────────────

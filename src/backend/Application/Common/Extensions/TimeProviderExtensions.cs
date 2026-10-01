@@ -5,8 +5,8 @@ namespace KuyumSmart.Application.Common.Extensions;
 /// </summary>
 public static class TimeProviderExtensions
 {
-    /// <summary>The shops' own time zone — see <see cref="GetShopToday"/>.</summary>
-    private static readonly TimeZoneInfo ShopTimeZone = TimeZoneInfo.FindSystemTimeZoneById("Europe/Istanbul");
+    /// <summary>The shops' own time zone — see <see cref="GetShopToday"/>. Shared with <see cref="DateOnlyExtensions.AtShopMidnight"/>.</summary>
+    internal static readonly TimeZoneInfo ShopTimeZone = TimeZoneInfo.FindSystemTimeZoneById("Europe/Istanbul");
 
     /// <summary>
     /// Returns today's UTC date as <see cref="DateOnly"/>.

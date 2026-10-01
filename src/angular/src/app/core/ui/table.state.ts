@@ -348,6 +348,13 @@ export class TableState<TDto> {
   /** Backend says there is another page. Drives the scroll sentinel. */
   readonly hasMore = computed(() => this.#page()?.hasNextPage ?? false);
 
+  /**
+   * The failed load's error, for a screen whose error state depends on *which* failure it was — a
+   * connection that must be remade reads differently from a service that is down. `undefined` unless
+   * `status()` is `'error'`.
+   */
+  readonly error = computed(() => this.#resource.error());
+
   readonly status = computed<'idle' | 'loading' | 'success' | 'error'>(() => {
     if (this.#resource.error()) return 'error';
     if (this.#resource.isLoading()) return 'loading';

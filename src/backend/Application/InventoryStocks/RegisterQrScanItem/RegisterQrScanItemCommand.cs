@@ -5,7 +5,6 @@ using KuyumSmart.Application.Common.UserNames;
 using KuyumSmart.Application.InventoryStocks.Common;
 using KuyumSmart.Domain.InventoryStocks;
 using KuyumSmart.Domain.Products;
-using KuyumSmart.Domain.Subscriptions;
 
 namespace KuyumSmart.Application.InventoryStocks.RegisterQrScanItem;
 
@@ -22,10 +21,7 @@ public sealed record RegisterQrScanItemCommand(
     [property: JsonIgnore] int InventoryStockId = 0,
     string Code = "",
     QrScanCodeType CodeType = default
-) : ICommand, ITenantScoped, IRequiresModule
-{
-    TenantModules IRequiresModule.RequiredModule => TenantModules.Rfid;
-}
+) : ICommand, ITenantScoped;
 
 internal sealed class RegisterQrScanItemCommandHandler(
     IApplicationDbContext dbContext,

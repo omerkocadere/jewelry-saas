@@ -36,6 +36,15 @@ public sealed class UpdateSubscriptionPlanCommandHandler(
                 return Result.Failure(SubscriptionPlanErrors.NameAlreadyExists(trimmed));
         }
 
+        // Taking a module away closes its screens for every shop on the plan at once; adding one is harmless.
+        var removed = plan.EnabledModules & ~request.EnabledModules;
+        if (removed != TenantModules.None)
+        {
+            var shopsOnPlan = await dbContext.Subscriptions.CountAsync(s => s.PlanId == plan.Id, cancellationToken);
+            if (shopsOnPlan > 0)
+                return Result.Failure(SubscriptionPlanErrors.ModuleInUse(shopsOnPlan));
+        }
+
         plan.Update(trimmed, request.EnabledModules, request.PricePerSeat, request.DefaultProductLimit);
 
         await dbContext.SaveChangesAsync(cancellationToken);

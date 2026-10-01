@@ -34,7 +34,7 @@ import { InputText } from 'primeng/inputtext';
 import { Select } from 'primeng/select';
 import { SelectButton } from 'primeng/selectbutton';
 import { Tag } from 'primeng/tag';
-import { datePresetOptions, rangeOf, type DatePreset } from '../shared/date-presets';
+import { datePresetOptions, rangeOf, type DatePreset } from '@shared/utils/date-presets';
 import { badgeOf, type SaleBadge } from './sale-reading';
 
 /** The list's own extra window: not a period, and so not a member of {@link DatePreset}. */

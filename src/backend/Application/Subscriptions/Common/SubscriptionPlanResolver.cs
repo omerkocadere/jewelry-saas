@@ -25,15 +25,17 @@ public static class SubscriptionPlanResolver
         return Result.Success(plan);
     }
 
-    /// <summary>Resolves the default self-service plan — the cheapest active one (a deterministic entry
-    /// tier; unordered selection would pick an arbitrary plan when several are active).</summary>
+    /// <summary>Resolves the default self-service plan — the cheapest active one with the counter (a
+    /// deterministic entry tier; unordered selection would pick an arbitrary plan when several are active).</summary>
     public static async Task<Result<SubscriptionPlan>> ResolveDefaultActivePlanAsync(
         this IApplicationDbContext dbContext,
         CancellationToken cancellationToken
     )
     {
+        // A shop that registers itself is a jeweler buying the counter. An online-orders-only plan is the
+        // natural cheapest, and a trial on it would open with every counter screen locked.
         var plan = await dbContext
-            .SubscriptionPlans.Where(p => p.IsActive)
+            .SubscriptionPlans.Where(p => p.IsActive && (p.EnabledModules & TenantModules.Core) == TenantModules.Core)
             .OrderBy(p => p.PricePerSeat)
             .ThenBy(p => p.Id)
             .FirstOrDefaultAsync(cancellationToken);

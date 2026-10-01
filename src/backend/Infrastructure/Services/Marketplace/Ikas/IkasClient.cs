@@ -1,0 +1,470 @@
+using System.Net;
+using System.Net.Http.Headers;
+using System.Net.Http.Json;
+using System.Text;
+using System.Text.Json;
+using KuyumSmart.Application.Common.Interfaces.Marketplace;
+using KuyumSmart.Application.Marketplace.Ikas.Common;
+using KuyumSmart.Domain.Marketplace;
+using KuyumSmart.Infrastructure.Services.Common;
+using Microsoft.Extensions.Caching.Hybrid;
+
+namespace KuyumSmart.Infrastructure.Services.Marketplace.Ikas;
+
+/// <summary>
+/// The ikas Admin API over a typed <see cref="HttpClient"/>: a client-credentials token per shop, cached, and
+/// GraphQL reads with it. See <see cref="IIkasClient"/>.
+/// </summary>
+/// <remarks>
+/// <para><b>Three things about this wire, all verified live (2026-09-30).</b> An expired or refused token is
+/// HTTP 200 with <c>errors[].extensions.code = LOGIN_REQUIRED</c>, not a 401. A malformed query is HTTP 400.
+/// Money is a JSON float.</para>
+/// <para><b>One retry, and only one kind.</b> An auth refusal evicts the shop's token and tries once more with a
+/// fresh one — that is a token that expired early, not an error. Everything else fails at once: ikas locks an
+/// app out for an hour when more than a quarter of its calls in an hour fail, and a retry loop is how a shop gets
+/// there.</para>
+/// <para><b>Tokens stay in this process.</b> Cached in L1 only (<see cref="HybridCacheEntryFlags.DisableDistributedCache"/>),
+/// so turning Redis on never writes a shop's bearer token to it. The key carries
+/// <see cref="IkasCredentials.CacheScope"/>, which changes with the credentials, so a reconnect never reuses the
+/// old token.</para>
+/// </remarks>
+internal sealed partial class IkasClient(
+    HttpClient httpClient,
+    HybridCache cache,
+    IOptions<IkasOptions> options,
+    ILogger<IkasClient> logger
+) : IIkasClient
+{
+    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
+
+    /// <summary>GraphQL error codes that mean "this token is no good" — refresh once, then give up.</summary>
+    private static readonly HashSet<string> AuthCodes = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "LOGIN_REQUIRED",
+        "UNAUTHENTICATED",
+    };
+
+    private readonly IkasOptions _options = options.Value;
+
+    // ─── IIkasClient ──────────────────────────────────────────────────────────
+
+    public async Task<Result> VerifyCredentialsAsync(
+        string clientId,
+        string clientSecret,
+        CancellationToken cancellationToken
+    )
+    {
+        string token;
+        try
+        {
+            token = await RequestTokenAsync(clientId, clientSecret, cancellationToken);
+        }
+        catch (IkasFaultException fault)
+        {
+            return Result.Failure(
+                fault.Error == MarketplaceErrors.CredentialsRejected ? MarketplaceErrors.InvalidCredentials : fault.Error
+            );
+        }
+
+        // A token proves the credentials; one order proves the app may read orders.
+        var (result, authRejected) = await PostAsync<ListOrderData>(
+            token,
+            IkasGraphQlDocuments.ListOrders,
+            ListVariables(from: null, to: null, packageStatus: null, search: null, page: 1, pageSize: 1),
+            "verify",
+            cancellationToken
+        );
+
+        if (authRejected)
+            return Result.Failure(MarketplaceErrors.InvalidCredentials);
+        return result.IsFailure ? Result.Failure(result.Error) : Result.Success();
+    }
+
+    public async Task<Result<IkasOrderPage>> ListOrdersAsync(
+        IkasCredentials credentials,
+        IkasOrderSearch search,
+        CancellationToken cancellationToken
+    )
+    {
+        var result = await QueryAsync<ListOrderData>(
+            credentials,
+            IkasGraphQlDocuments.ListOrders,
+            ListVariables(search.From, search.To, search.PackageStatus, search.Search, search.Page, search.PageSize),
+            "listOrders",
+            cancellationToken
+        );
+        if (result.IsFailure)
+            return Result.Failure<IkasOrderPage>(result.Error);
+
+        var page = result.Value.ListOrder;
+        return new IkasOrderPage([.. (page?.Data ?? []).Select(IkasOrderMapper.ToListItem)], page?.Count ?? 0);
+    }
+
+    public async Task<Result<IkasOrderDetailDto>> GetOrderAsync(
+        IkasCredentials credentials,
+        string orderId,
+        CancellationToken cancellationToken
+    )
+    {
+        var result = await QueryAsync<ListOrderData>(
+            credentials,
+            IkasGraphQlDocuments.GetOrder,
+            new { id = orderId },
+            "getOrder",
+            cancellationToken
+        );
+        if (result.IsFailure)
+            return Result.Failure<IkasOrderDetailDto>(result.Error);
+
+        var order = result.Value.ListOrder?.Data?.FirstOrDefault(o => o.Id == orderId);
+        return order is null
+            ? Result.Failure<IkasOrderDetailDto>(MarketplaceErrors.OrderNotFound)
+            : IkasOrderMapper.ToDetail(order);
+    }
+
+    public async Task<Result<IkasInvoiceFile>> DownloadInvoiceAsync(
+        IkasCredentials credentials,
+        string orderId,
+        string invoiceId,
+        CancellationToken cancellationToken
+    )
+    {
+        // Read the order first: it proves the invoice is this order's, and names the file.
+        var order = await GetOrderAsync(credentials, orderId, cancellationToken);
+        if (order.IsFailure)
+            return Result.Failure<IkasInvoiceFile>(order.Error);
+
+        var invoice = order.Value.Invoices.FirstOrDefault(i => i.Id == invoiceId);
+        if (invoice is null)
+            return Result.Failure<IkasInvoiceFile>(MarketplaceErrors.InvoiceNotFound);
+
+        var download = await QueryAsync<DownloadInvoiceData>(
+            credentials,
+            IkasGraphQlDocuments.DownloadInvoice,
+            new { input = new { orderId, invoiceId } },
+            "downloadInvoice",
+            cancellationToken
+        );
+        if (download.IsFailure)
+            return Result.Failure<IkasInvoiceFile>(download.Error);
+
+        // ikas's docs do not say whether this is a URL or the file itself; both are handled.
+        var value = download.Value.DownloadOrderInvoice?.Trim();
+        if (string.IsNullOrEmpty(value))
+            return Result.Failure<IkasInvoiceFile>(MarketplaceErrors.InvoiceFileUnavailable);
+
+        var content = Uri.TryCreate(value, UriKind.Absolute, out var uri) && uri.Scheme is "http" or "https"
+            ? await FetchInvoiceAsync(uri, cancellationToken)
+            : DecodeBase64(value);
+
+        if (content is null || !IsPdf(content))
+            return Result.Failure<IkasInvoiceFile>(MarketplaceErrors.InvoiceFileUnavailable);
+
+        return new IkasInvoiceFile(content, FileName(invoice.InvoiceNumber));
+    }
+
+    // ─── the wire ─────────────────────────────────────────────────────────────
+
+    /// <summary>A shop's query, with its cached token, refreshed once if ikas says the token is no good.</summary>
+    private async Task<Result<TData>> QueryAsync<TData>(
+        IkasCredentials credentials,
+        string document,
+        object variables,
+        string operation,
+        CancellationToken cancellationToken
+    )
+        where TData : class
+    {
+        // The first refusal may be a token ikas expired early; a second one is the credentials themselves.
+        for (var attempt = 1; attempt <= MaxAttempts; attempt++)
+        {
+            var token = await CachedTokenAsync(credentials);
+            if (token.IsFailure)
+                return Result.Failure<TData>(token.Error);
+
+            var (result, authRejected) = await PostAsync<TData>(
+                token.Value,
+                document,
+                variables,
+                operation,
+                cancellationToken
+            );
+            if (!authRejected)
+                return result;
+
+            await cache.RemoveAsync(TokenKey(credentials), CancellationToken.None);
+        }
+
+        return Result.Failure<TData>(MarketplaceErrors.CredentialsRejected);
+    }
+
+    /// <summary>One call and one retry after a fresh token — never more: ikas blocks an app whose calls keep failing.</summary>
+    private const int MaxAttempts = 2;
+
+    private async Task<Result<string>> CachedTokenAsync(IkasCredentials credentials)
+    {
+        try
+        {
+            // CancellationToken.None: the fetch is shared by every caller waiting on this key, so the first one to
+            // leave must not cancel it for the rest (same reasoning as CachedSubscriptionStatusService). The
+            // HttpClient timeout still bounds it.
+            return await cache.GetOrCreateAsync(
+                TokenKey(credentials),
+                (Client: this, Credentials: credentials),
+                static async (state, token) =>
+                    await state.Client.RequestTokenAsync(state.Credentials.ClientId, state.Credentials.ClientSecret, token),
+                new HybridCacheEntryOptions
+                {
+                    Expiration = _options.TokenLifetime,
+                    LocalCacheExpiration = _options.TokenLifetime,
+                    Flags = HybridCacheEntryFlags.DisableDistributedCache,
+                },
+                cancellationToken: CancellationToken.None
+            );
+        }
+        catch (IkasFaultException fault)
+        {
+            // Thrown rather than returned inside the factory, so a refusal is never cached.
+            return Result.Failure<string>(fault.Error);
+        }
+    }
+
+    private static string TokenKey(IkasCredentials credentials) => $"marketplace:ikas:token:{credentials.CacheScope}";
+
+    /// <summary>A fresh client-credentials token. Throws <see cref="IkasFaultException"/> so the cache never keeps a failure.</summary>
+    private async Task<string> RequestTokenAsync(string clientId, string clientSecret, CancellationToken cancellationToken)
+    {
+        HttpResponseMessage response;
+        try
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Post, _options.TokenUrl)
+            {
+                Content = new FormUrlEncodedContent(
+                    [
+                        new("grant_type", "client_credentials"),
+                        new("client_id", clientId),
+                        new("client_secret", clientSecret),
+                    ]
+                ),
+            };
+            response = await httpClient.SendAsync(request, cancellationToken);
+        }
+        catch (Exception ex) when (ex is HttpRequestException or IOException or TaskCanceledException && ResultBoundary.IsFault(ex, cancellationToken))
+        {
+            LogUnavailable("token", null, ex);
+            throw new IkasFaultException(MarketplaceErrors.Unavailable);
+        }
+
+        using (response)
+        {
+            if (response.StatusCode == HttpStatusCode.TooManyRequests)
+                throw new IkasFaultException(MarketplaceErrors.RateLimited);
+            if ((int)response.StatusCode >= 500)
+            {
+                LogUnavailable("token", (int)response.StatusCode, null);
+                throw new IkasFaultException(MarketplaceErrors.Unavailable);
+            }
+            if (!response.IsSuccessStatusCode)
+                throw new IkasFaultException(MarketplaceErrors.CredentialsRejected);
+
+            var body = await ReadJsonAsync<IkasTokenResponse>(response, cancellationToken);
+            if (string.IsNullOrEmpty(body?.AccessToken))
+                throw new IkasFaultException(MarketplaceErrors.CredentialsRejected);
+
+            return body.AccessToken;
+        }
+    }
+
+    /// <summary>One GraphQL POST. Reports an auth refusal separately, for the caller to decide on its one retry.</summary>
+    private async Task<(Result<TData> Result, bool AuthRejected)> PostAsync<TData>(
+        string token,
+        string document,
+        object variables,
+        string operation,
+        CancellationToken cancellationToken
+    )
+        where TData : class
+    {
+        HttpResponseMessage response;
+        try
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Post, _options.GraphQlUrl)
+            {
+                Content = JsonContent.Create(new { query = document, variables }, options: Json),
+            };
+            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+            response = await httpClient.SendAsync(request, cancellationToken);
+        }
+        catch (Exception ex) when (ex is HttpRequestException or IOException or TaskCanceledException && ResultBoundary.IsFault(ex, cancellationToken))
+        {
+            LogUnavailable(operation, null, ex);
+            return (Result.Failure<TData>(MarketplaceErrors.Unavailable), false);
+        }
+
+        using (response)
+        {
+            var status = (int)response.StatusCode;
+            if (response.StatusCode == HttpStatusCode.Unauthorized)
+                return (Result.Failure<TData>(MarketplaceErrors.CredentialsRejected), true);
+            if (response.StatusCode == HttpStatusCode.TooManyRequests)
+                return (Result.Failure<TData>(MarketplaceErrors.RateLimited), false);
+            if (status >= 500)
+            {
+                LogUnavailable(operation, status, null);
+                return (Result.Failure<TData>(MarketplaceErrors.Unavailable), false);
+            }
+
+            GraphQlEnvelope<TData>? envelope;
+            try
+            {
+                envelope = await ReadJsonAsync<GraphQlEnvelope<TData>>(response, cancellationToken);
+            }
+            catch (JsonException)
+            {
+                LogRejected(operation, status, "UNPARSEABLE");
+                return (Result.Failure<TData>(MarketplaceErrors.RequestRejected), false);
+            }
+
+            if (envelope?.Errors is { Count: > 0 } errors)
+            {
+                var codes = errors.Select(e => e.Extensions?.Code ?? e.Message ?? "UNKNOWN").ToList();
+                if (codes.Any(AuthCodes.Contains))
+                    return (Result.Failure<TData>(MarketplaceErrors.CredentialsRejected), true);
+
+                LogRejected(operation, status, string.Join(",", codes.Distinct()));
+                return (Result.Failure<TData>(MarketplaceErrors.RequestRejected), false);
+            }
+
+            if (!response.IsSuccessStatusCode || envelope?.Data is null)
+            {
+                LogRejected(operation, status, "NO_DATA");
+                return (Result.Failure<TData>(MarketplaceErrors.RequestRejected), false);
+            }
+
+            return (envelope.Data, false);
+        }
+    }
+
+    private static object ListVariables(
+        DateTimeOffset? from,
+        DateTimeOffset? to,
+        string? packageStatus,
+        string? search,
+        int page,
+        int pageSize
+    ) =>
+        new
+        {
+            pagination = new { page, limit = pageSize },
+            // Half-open: [gte, lt). ikas timestamps are epoch milliseconds.
+            orderedAt = from is { } f && to is { } t
+                ? new { gte = f.ToUnixTimeMilliseconds(), lt = t.ToUnixTimeMilliseconds() }
+                : null,
+            orderPackageStatus = packageStatus is null ? null : new { eq = packageStatus },
+            search = string.IsNullOrWhiteSpace(search) ? null : search,
+            sort = "-orderedAt",
+        };
+
+    private static async Task<T?> ReadJsonAsync<T>(HttpResponseMessage response, CancellationToken cancellationToken)
+    {
+        await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken);
+        return await JsonSerializer.DeserializeAsync<T>(stream, Json, cancellationToken);
+    }
+
+    // ─── invoice file ─────────────────────────────────────────────────────────
+
+    /// <summary>
+    /// Fetches an invoice URL ikas handed back — only over https, only on one of ikas's own hosts, never with the
+    /// shop's token, and never more than <see cref="IkasOptions.MaxInvoiceBytes"/>. A redirect is followed here, not
+    /// by the handler (which is registered not to), so every hop passes the same host check as the first.
+    /// </summary>
+    private async Task<byte[]?> FetchInvoiceAsync(Uri uri, CancellationToken cancellationToken)
+    {
+        try
+        {
+            for (var hop = 0; hop <= MaxInvoiceRedirects; hop++)
+            {
+                if (uri.Scheme != Uri.UriSchemeHttps || !IsAllowedInvoiceHost(uri.Host))
+                {
+                    LogInvoiceHostRefused(uri.Host);
+                    return null;
+                }
+
+                using var response = await httpClient.GetAsync(uri, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
+                if (IsRedirect(response.StatusCode) && response.Headers.Location is { } location)
+                {
+                    uri = location.IsAbsoluteUri ? location : new Uri(uri, location);
+                    continue;
+                }
+
+                if (!response.IsSuccessStatusCode || response.Content.Headers.ContentLength > _options.MaxInvoiceBytes)
+                    return null;
+
+                await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken);
+                using var buffer = new MemoryStream();
+                var chunk = new byte[81920];
+                int read;
+                while ((read = await stream.ReadAsync(chunk, cancellationToken)) > 0)
+                {
+                    if (buffer.Length + read > _options.MaxInvoiceBytes)
+                        return null;
+                    await buffer.WriteAsync(chunk.AsMemory(0, read), cancellationToken);
+                }
+
+                return buffer.ToArray();
+            }
+
+            return null;
+        }
+        catch (Exception ex) when (ex is HttpRequestException or IOException or TaskCanceledException && ResultBoundary.IsFault(ex, cancellationToken))
+        {
+            LogUnavailable("invoiceFile", null, ex);
+            return null;
+        }
+    }
+
+    /// <summary>A file host bouncing to its CDN takes one hop, two at most; more than this is a loop or a detour.</summary>
+    private const int MaxInvoiceRedirects = 3;
+
+    private static bool IsRedirect(HttpStatusCode status) => (int)status is >= 300 and < 400;
+
+    private bool IsAllowedInvoiceHost(string host) =>
+        _options.InvoiceHostSuffixes.Any(suffix =>
+            host.Equals(suffix, StringComparison.OrdinalIgnoreCase)
+            || host.EndsWith("." + suffix, StringComparison.OrdinalIgnoreCase)
+        );
+
+    private byte[]? DecodeBase64(string value)
+    {
+        // A data URL ("data:application/pdf;base64,…") or the bare base64.
+        var comma = value.StartsWith("data:", StringComparison.OrdinalIgnoreCase) ? value.IndexOf(',') : -1;
+        var payload = comma >= 0 ? value[(comma + 1)..] : value;
+        if (payload.Length > _options.MaxInvoiceBytes / 3 * 4 + 4)
+            return null;
+
+        var bytes = new byte[payload.Length];
+        return Convert.TryFromBase64String(payload, bytes, out var written) ? bytes[..written] : null;
+    }
+
+    private static bool IsPdf(byte[] content) => content.AsSpan().StartsWith("%PDF-"u8);
+
+    /// <summary>The invoice number as a file name, with anything a file system or a header could choke on replaced.</summary>
+    private static string FileName(string invoiceNumber)
+    {
+        var safe = new StringBuilder(invoiceNumber.Length);
+        foreach (var c in invoiceNumber)
+            safe.Append(char.IsAsciiLetterOrDigit(c) || c is '-' or '_' ? c : '_');
+        return (safe.Length > 0 ? safe.ToString() : "invoice") + ".pdf";
+    }
+
+    // ─── logging: operation, status and ikas's error code only — never a token, a secret or a body ───
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "ikas {Operation} unavailable (HTTP {Status})")]
+    private partial void LogUnavailable(string operation, int? status, Exception? exception);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "ikas rejected {Operation} (HTTP {Status}, codes {Codes})")]
+    private partial void LogRejected(string operation, int status, string codes);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "ikas invoice URL on host {Host} refused — not an allowed invoice host")]
+    private partial void LogInvoiceHostRefused(string host);
+}

@@ -88,6 +88,16 @@ public static class RateLimitingExtensions
                 )
         );
 
+        // Per tenant: the shop's credentials, and the channel's error-rate block, are per shop.
+        options.AddPolicy(
+            RateLimitPolicies.IntegrationCredentials,
+            context =>
+                TokenBucket(
+                    context.User.GetTenantId() is int tenantId ? $"tenant:{tenantId}" : context.GetClientNetwork(),
+                    limits.IntegrationCredentials
+                )
+        );
+
         // Path-aware: the policy rides the whole Identity group (MapIdentityApi is one builder), but only the two
         // email-sending paths are throttled. The rest pass a no-op limiter, so a shared office IP can't lock a user out
         // of account management through a password reset elsewhere.

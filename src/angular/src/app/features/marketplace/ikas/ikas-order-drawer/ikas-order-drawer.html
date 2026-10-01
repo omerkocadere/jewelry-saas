@@ -1,0 +1,290 @@
+<!-- Full width on a phone, where the order is read at the counter; a side panel from `sm` up, so the
+     list stays in view beside it. `appScrollBlocker` goes with `blockScroll`, as on every drawer. -->
+<p-drawer
+  appScrollBlocker
+  [visible]="isOpen()"
+  (visibleChange)="setOpen($event)"
+  position="right"
+  [header]="
+    order()
+      ? t('marketplace.ikas.orderTitle', { number: order()!.orderNumber })
+      : t('marketplace.ikas.orderTitleLoading')
+  "
+  [blockScroll]="true"
+  styleClass="w-full sm:w-lg"
+  [closeButtonProps]="closeButtonProps"
+  [ariaCloseLabel]="t('common.close')"
+>
+  <ng-template #closeicon><i class="pi pi-times text-lg"></i></ng-template>
+
+  @if (failure(); as message) {
+    <app-load-error [message]="message" (retry)="retry()" />
+  } @else if (order(); as order) {
+    <div class="flex flex-col gap-5" [class.opacity-60]="loading()">
+      <!-- When, where the parcel is, whether it is paid, and what it came to. -->
+      <section class="flex flex-col gap-2">
+        <div class="flex flex-wrap items-center gap-2">
+          @if (packageTag(); as tag) {
+            <p-tag [value]="tag.label" [severity]="tag.severity" />
+          }
+          @if (paymentTag(); as tag) {
+            <p-tag [value]="tag.label" [severity]="tag.severity" />
+          }
+          @if (order.cancelledAt) {
+            <p-tag [value]="t('marketplace.ikas.cancelled')" severity="danger" />
+          }
+        </div>
+        <div class="flex items-baseline justify-between gap-3">
+          <span class="text-muted-color text-sm tabular-nums">
+            {{ order.orderedAt | date: 'dd.MM.yyyy HH:mm' }}
+            @if (order.salesChannel) {
+              · {{ order.salesChannel }}
+            }
+          </span>
+          <span class="text-xl font-semibold tabular-nums">
+            {{ order.totalFinalPrice | currency: order.currencyCode : 'symbol-narrow' }}
+          </span>
+        </div>
+      </section>
+
+      <!-- The question the screen exists for. -->
+      <section class="flex flex-col gap-2" aria-labelledby="ikas-invoices">
+        <h3 id="ikas-invoices" class="text-base font-semibold">
+          {{ t('marketplace.ikas.invoices') }}
+        </h3>
+        @for (invoice of order.invoices; track invoice.id) {
+          <div
+            class="border-surface rounded-border flex items-center justify-between gap-3 border p-3"
+          >
+            <div class="min-w-0 text-sm">
+              <div class="truncate font-medium">{{ invoice.invoiceNumber }}</div>
+              <div class="text-muted-color truncate">
+                {{ label('invoiceType', invoice.type) }}
+                @if (invoice.createdAt) {
+                  · {{ invoice.createdAt | date: 'dd.MM.yyyy' }}
+                }
+                @if (invoice.appName) {
+                  · {{ invoice.appName }}
+                }
+              </div>
+            </div>
+            @if (invoice.hasPdf) {
+              <button
+                pButton
+                type="button"
+                size="small"
+                severity="secondary"
+                [outlined]="true"
+                class="shrink-0"
+                [loading]="downloading() === invoice.id"
+                (click)="download(invoice)"
+              >
+                <i class="pi pi-file-pdf" aria-hidden="true"></i>
+                {{ t('marketplace.ikas.downloadPdf') }}
+              </button>
+            }
+          </div>
+        } @empty {
+          <!-- Honest about what an empty list means: ikas holds no invoice, which is not the same as
+               none having been cut. -->
+          <p class="text-muted-color text-sm">{{ t('marketplace.ikas.noInvoice') }}</p>
+        }
+      </section>
+
+      <section class="flex flex-col gap-2" aria-labelledby="ikas-billing">
+        <h3 id="ikas-billing" class="text-base font-semibold">
+          {{ t('marketplace.ikas.billingAddress') }}
+        </h3>
+        @if (order.billingAddress; as address) {
+          <ng-container
+            [ngTemplateOutlet]="addressBlock"
+            [ngTemplateOutletContext]="{ $implicit: address, billing: true }"
+          />
+        } @else {
+          <p class="text-muted-color text-sm">{{ t('marketplace.ikas.noAddress') }}</p>
+        }
+      </section>
+
+      @if (order.shippingAddress; as address) {
+        <section class="flex flex-col gap-2" aria-labelledby="ikas-shipping">
+          <h3 id="ikas-shipping" class="text-base font-semibold">
+            {{ t('marketplace.ikas.shippingAddress') }}
+          </h3>
+          <ng-container
+            [ngTemplateOutlet]="addressBlock"
+            [ngTemplateOutletContext]="{ $implicit: address, billing: false }"
+          />
+        </section>
+      }
+
+      @if (order.customer; as customer) {
+        <section class="flex flex-col gap-1 text-sm" aria-labelledby="ikas-customer">
+          <h3 id="ikas-customer" class="text-base font-semibold">
+            {{ t('marketplace.ikas.customer') }}
+          </h3>
+          @if (customer.fullName) {
+            <span class="font-medium">{{ customer.fullName }}</span>
+          }
+          @if (customer.email) {
+            <a class="text-primary truncate" [href]="'mailto:' + customer.email">{{
+              customer.email
+            }}</a>
+          }
+          @if (customer.phone) {
+            <a class="text-primary" [href]="'tel:' + customer.phone">{{ customer.phone }}</a>
+          }
+        </section>
+      }
+
+      <!-- Each line with its VAT rate: the figure an invoice for this order is cut from. -->
+      <section class="flex flex-col gap-2" aria-labelledby="ikas-lines">
+        <h3 id="ikas-lines" class="text-base font-semibold">{{ t('marketplace.ikas.lines') }}</h3>
+        <ul class="divide-surface flex flex-col divide-y">
+          @for (line of order.lines; track line.id) {
+            <li class="grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-0.5 py-2 text-sm">
+              <span class="font-medium">{{ line.name }}</span>
+              <span class="font-medium tabular-nums">
+                {{ lineAmount(line) | currency: order.currencyCode : 'symbol-narrow' }}
+              </span>
+              <span class="text-muted-color tabular-nums">
+                {{ line.quantity }} ×
+                {{
+                  line.salePrice ?? line.listPrice | currency: order.currencyCode : 'symbol-narrow'
+                }}
+                @if (line.sku) {
+                  · {{ line.sku }}
+                }
+              </span>
+              <span class="text-muted-color tabular-nums">
+                @if (line.taxRate !== null) {
+                  {{ t('marketplace.ikas.vatRate', { rate: line.taxRate }) }}
+                }
+              </span>
+            </li>
+          }
+        </ul>
+
+        <!-- The arithmetic from the lines to the price, in ikas's own figures: the lines add up to the
+             subtotal, shipping and the order's discounts and interest take it to the total. VAT is inside the
+             prices, so it comes after the total as what the total includes — never as a row added on. -->
+        <dl class="flex flex-col gap-1 text-sm">
+          <div class="flex justify-between gap-3">
+            <dt class="text-muted-color">{{ t('marketplace.ikas.subtotal') }}</dt>
+            <dd class="tabular-nums">
+              {{ order.totalPrice | currency: order.currencyCode : 'symbol-narrow' }}
+            </dd>
+          </div>
+          @for (charge of order.shippingLines; track $index) {
+            <div class="flex justify-between gap-3">
+              <dt class="text-muted-color">{{ charge.name }}</dt>
+              <dd class="tabular-nums">
+                {{ charge.amount | currency: order.currencyCode : 'symbol-narrow' }}
+              </dd>
+            </div>
+          }
+          @for (charge of order.adjustments; track $index) {
+            <div class="flex justify-between gap-3">
+              <dt class="text-muted-color">{{ charge.name }}</dt>
+              <dd class="tabular-nums">
+                {{ charge.isDiscount ? '−' : ''
+                }}{{ charge.amount | currency: order.currencyCode : 'symbol-narrow' }}
+              </dd>
+            </div>
+          }
+          <div class="border-surface flex justify-between gap-3 border-t pt-1 font-semibold">
+            <dt>{{ t('marketplace.ikas.total') }}</dt>
+            <dd class="tabular-nums">
+              {{ order.totalFinalPrice | currency: order.currencyCode : 'symbol-narrow' }}
+            </dd>
+          </div>
+          @for (tax of order.taxLines; track tax.rate) {
+            <div class="text-muted-color flex justify-between gap-3">
+              <dt>{{ t('marketplace.ikas.vatIncluded', { rate: tax.rate }) }}</dt>
+              <dd class="tabular-nums">
+                {{ tax.amount | currency: order.currencyCode : 'symbol-narrow' }}
+              </dd>
+            </div>
+          }
+        </dl>
+      </section>
+
+      @if (order.payments.length) {
+        <section class="flex flex-col gap-1 text-sm" aria-labelledby="ikas-payments">
+          <h3 id="ikas-payments" class="text-base font-semibold">
+            {{ t('marketplace.ikas.payments') }}
+          </h3>
+          @for (payment of order.payments; track $index) {
+            <div class="flex justify-between gap-3">
+              <span class="text-muted-color">
+                {{ label('paymentMethod', payment.type) }}
+                @if (payment.gatewayName) {
+                  · {{ payment.gatewayName }}
+                }
+              </span>
+              @if (payment.amount !== null) {
+                <span class="tabular-nums">
+                  {{ payment.amount | currency: order.currencyCode : 'symbol-narrow' }}
+                </span>
+              }
+            </div>
+          }
+        </section>
+      }
+
+      @if (order.note) {
+        <section class="flex flex-col gap-1 text-sm" aria-labelledby="ikas-note">
+          <h3 id="ikas-note" class="text-base font-semibold">{{ t('marketplace.ikas.note') }}</h3>
+          <p class="whitespace-pre-line">{{ order.note }}</p>
+        </section>
+      }
+    </div>
+  } @else if (loading()) {
+    <div class="text-muted-color flex justify-center py-12" role="status">
+      <i class="pi pi-spin pi-spinner text-2xl" aria-hidden="true"></i>
+      <span class="sr-only">{{ t('common.loading') }}</span>
+    </div>
+  }
+</p-drawer>
+
+<!-- One address, billing or shipping. The tax fields only on the billing side: they are what an
+     invoice is cut to, and a parcel's address has none. -->
+<ng-template #addressBlock let-address let-billing="billing">
+  <div class="border-surface rounded-border flex flex-col gap-0.5 border p-3 text-sm">
+    @if (address.company) {
+      <span class="font-medium">{{ address.company }}</span>
+    }
+    @if (personOf(address); as person) {
+      <span [class.font-medium]="!address.company">{{ person }}</span>
+    }
+    @if (billing) {
+      @if (address.taxNumber) {
+        <span>
+          {{ t('marketplace.ikas.taxNumber') }}: {{ address.taxNumber }}
+          @if (address.taxOffice) {
+            · {{ address.taxOffice }}
+          }
+        </span>
+      }
+      @if (address.identityNumber) {
+        <span>{{ t('marketplace.ikas.identityNumber') }}: {{ address.identityNumber }}</span>
+      }
+    }
+    @if (address.addressLine1) {
+      <span class="text-muted-color">{{ address.addressLine1 }}</span>
+    }
+    @if (address.addressLine2) {
+      <span class="text-muted-color">{{ address.addressLine2 }}</span>
+    }
+    @if (placeOf(address); as place) {
+      <span class="text-muted-color">
+        {{ place }}
+        @if (address.postalCode) {
+          · {{ address.postalCode }}
+        }
+      </span>
+    }
+    @if (address.phone) {
+      <a class="text-primary" [href]="'tel:' + address.phone">{{ address.phone }}</a>
+    }
+  </div>
+</ng-template>

@@ -3,6 +3,7 @@
 Multi-tenant SaaS subscription system with **per-seat pricing**, **DB-driven plans**, **module-flag feature gating**, **fair billing**, **grace / suspension windows**, and **per-tenant overrides** for negotiated deals.
 
 > Greenfield rewrite (April 2026). Replaces the legacy fixed-tier (enum-based) plan system.
+> **Rev 3 (October 2026):** modules collapsed to two — `Core` (the counter: everything) and `Marketplace` (the online orders, ikas). A plan is either or both, never neither; `Core` is no longer forced into every plan. Gating moved from a per-request pipeline behaviour to one filter per endpoint group — see [Module gating](#module-gating).
 > **Rev 2 (April 2026):** the per-tenant `PricePerSeatOverride` was removed in favour of a flat `MonthlyDiscount` applied to the gross monthly amount. Per-seat unit price is always the plan price; the override only reduces the total. `SubscriptionDto` was inlined into `SubscriptionDetailDto`.
 
 ---
@@ -23,6 +24,7 @@ Multi-tenant SaaS subscription system with **per-seat pricing**, **DB-driven pla
   - [Standard Payments](#standard-payments)
   - [Supplementary Payments](#supplementary-payments)
 - [Limits & Feature Gating](#limits--feature-gating)
+  - [Module gating](#module-gating)
 - [Access Control & Middleware](#access-control--middleware)
 - [Caching Strategy](#caching-strategy)
 - [API Endpoints](#api-endpoints)
@@ -74,8 +76,8 @@ Reactivation after lapse adds a new `SubscriptionPeriod` to the existing subscri
 | Property              | Type            | Description                                                                                             |
 | --------------------- | --------------- | ------------------------------------------------------------------------------------------------------- |
 | `Id`                  | `int`           | Primary key                                                                                             |
-| `Name`                | `string` (≤100) | Display label (e.g. `"Starter"`, `"Pro-RFID"`, `"Enterprise+EInvoice"`) — free-form, no enum            |
-| `EnabledModules`      | `TenantModules` | Bitmask of features. Factories always OR `Core` so every active plan has Core.                          |
+| `Name`                | `string` (≤100) | Display label (e.g. `"Basic"`, `"Online only"`) — free-form, no enum                                     |
+| `EnabledModules`      | `TenantModules` | `Core`, `Marketplace`, or both. Stored as given; the validators refuse `None`.                          |
 | `PricePerSeat`        | `decimal(18,2)` | Default per-seat monthly price **in USD**                                                               |
 | `DefaultProductLimit` | `int?`          | Default product cap. `null` = unlimited                                                                 |
 | `IsActive`            | `bool`          | When `false`, plan can no longer be assigned to new subscriptions (existing subscriptions keep working) |
@@ -108,7 +110,7 @@ Plans are **soft-deactivated** rather than deleted to preserve `PlanIdSnapshot` 
 | `GetEffectivePricePerSeat()` | `Plan.PricePerSeat` (no per-seat override exists; the unit price is always the plan price)                        |
 | `GetMonthlyNetAmount()`      | `max(0, SeatCount × Plan.PricePerSeat − MonthlyDiscount)` — net monthly charge, used as the base for renewal math |
 | `GetEffectiveProductLimit()` | `ProductLimitOverride ?? Plan.DefaultProductLimit` (`null`=unlim.)                                                |
-| `GetEffectiveModules()`      | `Plan.EnabledModules \| TenantModules.Core`                                                                       |
+| `GetEffectiveModules()`      | `Plan?.EnabledModules ?? TenantModules.None` — the plan's modules, nothing added                                  |
 
 ### SubscriptionPeriod (snapshot)
 
@@ -123,7 +125,7 @@ Plans are **soft-deactivated** rather than deleted to preserve `PlanIdSnapshot` 
 | `GracePeriodEnd`                | `DateOnly`      | `PeriodEnd + GracePeriodDays`                                          |
 | `Amount`                        | `decimal(18,2)` | Charged amount for this period                                         |
 | `PlanIdSnapshot`                | `int`           | Plan at moment of period creation                                      |
-| `EnabledModulesSnapshot`        | `TenantModules` | Effective modules at creation (`Plan ∪ Core`)                          |
+| `EnabledModulesSnapshot`        | `TenantModules` | The plan's modules at creation                                         |
 | `SeatCountSnapshot`             | `int`           | Seats at creation                                                      |
 | `EffectivePricePerSeatSnapshot` | `decimal`       | Effective per-seat price at creation (snapshot of `Plan.PricePerSeat`) |
 | `MonthlyDiscountSnapshot`       | `decimal`       | Flat per-month discount in effect at period creation (`0` if none)     |
@@ -156,13 +158,9 @@ Snapshots are immutable historical records — neither plan changes nor override
 [Flags]
 public enum TenantModules
 {
-    None       = 0,
-    Core       = 1 << 0,  // Always included for active plans
-    Rfid       = 1 << 1,  // RFID inventory scan workflow
-    Ecommerce  = 1 << 2,  // E-commerce integrations / public storefront
-    EInvoice   = 1 << 3,  // E-Fatura / E-Arşiv
-    Accounting = 1 << 4,  // Accounting integrations / GL exports
-    AiStudio   = 1 << 5,  // AI Studio access gate; generation additionally requires prepaid credits
+    None        = 0,       // never a valid plan — the validators refuse it
+    Core        = 1 << 0,  // the counter: every screen of the product, RFID and AI Studio included
+    Marketplace = 1 << 1,  // the online orders — ikas (docs/marketplace/IKAS-INTEGRATION.md)
 }
 
 public enum BillingCycle
@@ -182,7 +180,9 @@ public enum PaymentMethod { Manual = 0, BankTransfer = 1, CreditCard = 2 }
 public enum PaymentPurpose { Subscription = 0, CreditPurchase = 1 }
 ```
 
-> **AI Studio credits are a separate billing axis.** The `AiStudio` module flag only gates access; actual image generation is paid for from a **prepaid credit wallet** that is fully independent of subscription billing (own entities, FIFO lots, ledger). See [AI-STUDIO-SYSTEM.md](ai-studio/AI-STUDIO-SYSTEM.md).
+> **On the wire a `[Flags]` enum is its names, comma-separated** (`"Core, Marketplace"`), and zero is `"None"`. An empty string is not a value: it fails model binding before any validator runs, and the client hears nothing useful. The former `Rfid`, `Ecommerce`, `EInvoice`, `Accounting` and `AiStudio` flags were folded into `Core`, with every stored plan and period rewritten to `Core`.
+
+> **AI Studio credits are a separate billing axis.** The `Core` module only gates access; actual image generation is paid for from a **prepaid credit wallet** that is fully independent of subscription billing (own entities, FIFO lots, ledger). See [AI-STUDIO-SYSTEM.md](ai-studio/AI-STUDIO-SYSTEM.md).
 
 ### Status Computation
 
@@ -272,7 +272,7 @@ The payment-record UI previews the next period's start/end dates and per-month c
 Two orthogonal concerns:
 
 1. **Numeric limits** (seats, products) — enforced by `ISubscriptionLimitService` in command handlers.
-2. **Module access** — enforced by checking `subscription.GetEffectiveModules().HasFlag(TenantModules.X)` before invoking module-specific features.
+2. **Module access** — enforced once per endpoint group, never inside a handler. See [Module gating](#module-gating).
 
 ```csharp
 public interface ISubscriptionLimitService
@@ -296,6 +296,22 @@ var check = await limitService.CanAddProductAsync(tenantId);
 if (!check.IsAllowed)
     return Result.Failure<int>(SubscriptionErrors.ProductLimitReached(check.CurrentCount, check.Limit));
 ```
+
+### Module gating
+
+Every endpoint group declares the module it belongs to, and one filter enforces it:
+
+| Piece | Where | What it does |
+| --- | --- | --- |
+| `static virtual TenantModules RequiredModule` | `Api/Common/IEndpointGroup.cs` | Defaults to `Core`. A group opts out with `None` or names another module. |
+| `ModuleGateEndpointFilter` | `Api/Common/ModuleGateEndpointFilter.cs` | Added by `MapEndpoints()` to every group whose module is not `None`. Passes a request with no `TenantId` (SuperAdmin, anonymous — their own policies decide); otherwise reads the plan's modules from the cached `ISubscriptionStatusService` and answers **403** when the module is missing. |
+| `ModuleAccess.NotEnabled(module)` | `Application/Common/ModuleAccess.cs` | The one module → error map: `Core` → `Subscription.Module.CoreNotEnabled`, `Marketplace` → `Marketplace.Access.ModuleNotEnabled`. A module without an entry throws, and a test enumerates the enum so a new module cannot ship without its error. |
+
+**A plan in use can gain modules, never lose them** (`SubscriptionPlan.Update.ModuleInUse`, 409): an edit reaches every shop on the plan at once, and a lost module closes its screens for all of them. A downgrade is a new plan and a move. **Self-registration starts on the cheapest active plan that includes `Core`** — an online-orders-only plan is the natural cheapest and would open a new jeweler's trial with the counter locked.
+
+**`None` is only for the account itself**, which every plan keeps — identity and users, notifications, stores, the subscription, platform tooling. Everything else is `Core` by default, so a new group is gated without anyone remembering to. Never gate per request (a marker interface, a pipeline behaviour, a check in a handler): whatever does not opt in stays open.
+
+**Frontend mirror** (UX only — the filter is the boundary). `SessionStore.canUseModule(m)` restates the filter's rule; `moduleGuard(m)` sits on every counter route and on `/marketplace`, sending a refused session to `SessionStore.landingPath` (`/home`, else `/marketplace/ikas`, else `/profile` — never a loop); the menu keeps a missing module's rows, locked. **Anything loaded at startup must ask `canUseModule` first**, or a Marketplace-only session opens on a row of 403 toasts — rules in `.claude/rules/frontend.md`.
 
 **Downgrade follows the grandfather rule**: existing data is preserved (never deleted), viewing/editing existing resources is always allowed, only new additions are blocked when the new limit would be exceeded.
 

@@ -1,31 +1,25 @@
 namespace KuyumSmart.Domain.Subscriptions;
 
 /// <summary>
-/// Feature modules a tenant may have access to via their subscription plan.
-/// Combined as bit flags for compact storage and fast bitwise checks.
-/// <c>Core</c> is always included for any active plan.
+/// The product areas a plan opens. Two, and deliberately no more: a plan is the counter, the online orders, or
+/// both. Combined as bit flags for compact storage.
 /// </summary>
+/// <remarks>
+/// <para>Each endpoint group names the area it belongs to (<c>IEndpointGroup.RequiredModule</c>, Core by default),
+/// and one endpoint filter refuses a shop whose plan lacks it; the menu locks the same rows.</para>
+/// <para>RFID, AI Studio, e-commerce, e-invoice and accounting were modules of their own once. They were folded
+/// into <see cref="Core"/> (migration <c>CollapseModulesToCoreAndMarketplace</c>): every screen of the counter is
+/// part of "everything", and the online orders are the only thing sold apart from it.</para>
+/// </remarks>
 [Flags]
 public enum TenantModules
 {
-    /// <summary>No modules enabled — implicit when no active plan.</summary>
+    /// <summary>No area — never a plan's whole value; the plan validator refuses it.</summary>
     None = 0,
 
-    /// <summary>Core jewelry-store features (products, stores, basic reports). Always included.</summary>
+    /// <summary>Everything at the counter: products, POS, sales, customers, vaults, RFID, AI Studio, reports.</summary>
     Core = 1 << 0,
 
-    /// <summary>RFID / inventory scan workflow.</summary>
-    Rfid = 1 << 1,
-
-    /// <summary>E-commerce integrations and public storefront.</summary>
-    Ecommerce = 1 << 2,
-
-    /// <summary>E-Fatura / E-Arşiv invoicing.</summary>
-    EInvoice = 1 << 3,
-
-    /// <summary>Accounting integrations (general ledger, exports).</summary>
-    Accounting = 1 << 4,
-
-    /// <summary>AI Studio — AI-generated product visuals. Access gate; generation additionally requires prepaid credits.</summary>
-    AiStudio = 1 << 5,
+    /// <summary>Pazar Yeri Siparişleri — the shop's online orders (ikas today), read live from the channel.</summary>
+    Marketplace = 1 << 1,
 }

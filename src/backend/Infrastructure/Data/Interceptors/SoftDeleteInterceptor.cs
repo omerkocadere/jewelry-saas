@@ -1,3 +1,4 @@
+using KuyumSmart.Domain.Marketplace;
 using KuyumSmart.Domain.PriceScreens;
 using KuyumSmart.Domain.Products;
 using KuyumSmart.Domain.Stores;
@@ -54,7 +55,7 @@ public class SoftDeleteInterceptor(TimeProvider timeProvider, ICurrentUser userC
 
     /// <summary>
     /// Cascades soft-delete to related entities based on entity type.
-    /// Tenant deletion cascades to: Users, Stores → Products, price screens
+    /// Tenant deletion cascades to: Users, Stores → Products, price screens, marketplace credentials
     /// Store deletion cascades to: Products, price screens
     /// </summary>
     private static void CascadeSoftDelete(
@@ -77,7 +78,8 @@ public class SoftDeleteInterceptor(TimeProvider timeProvider, ICurrentUser userC
     }
 
     /// <summary>
-    /// Cascades soft-delete from Tenant to all related Users, Stores, and Products.
+    /// Cascades soft-delete from Tenant to all related Users, Stores, and Products, and removes its marketplace
+    /// credentials.
     /// </summary>
     private static void CascadeSoftDeleteTenant(DbContext context, int tenantId, DateTimeOffset now, int? currentUserId)
     {
@@ -113,6 +115,11 @@ public class SoftDeleteInterceptor(TimeProvider timeProvider, ICurrentUser userC
             // Cascade to products of this store
             CascadeSoftDeleteStore(context, store.Id, now, currentUserId);
         }
+
+        // A third party's secret, kept only so this shop could read its orders: with the shop gone it has no
+        // owner and no use. Hard deleted — a restored shop connects again, which asks ikas afresh.
+        foreach (var connection in context.Set<MarketplaceConnection>().IgnoreQueryFilters().Where(c => c.TenantId == tenantId).ToList())
+            context.Entry(connection).State = EntityState.Deleted;
     }
 
     /// <summary>

@@ -8,6 +8,7 @@ using KuyumSmart.Infrastructure.Services.AiStudio;
 using KuyumSmart.Infrastructure.Services.Background;
 using KuyumSmart.Infrastructure.Services.Caching;
 using KuyumSmart.Infrastructure.Services.ExchangeRates;
+using KuyumSmart.Infrastructure.Services.Marketplace;
 using KuyumSmart.Infrastructure.Services.PriceScreens;
 using KuyumSmart.Application.Common.Interfaces.Services;
 using KuyumSmart.Application.PriceScreens.Common;
@@ -74,6 +75,7 @@ public static class DependencyInjection
 
         services.AddHangfireInfrastructure(configuration, env);
         services.AddAiStudioInfrastructure(configuration);
+        services.AddMarketplaceInfrastructure();
 
         return services;
     }

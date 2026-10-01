@@ -58,12 +58,19 @@ export class LookupData {
     return { userId: this.#userId(), refresh: this.refreshTrigger() };
   }
 
+  /**
+   * Categories, settings and margins belong to the counter — the `Core` module — and its endpoints
+   * refuse a plan without it. A shop that bought only the online orders would otherwise start every
+   * session on three 403s, each one an error toast. Stores and users are the account's, open on
+   * every plan.
+   */
+  readonly #counter = computed(
+    () => this.sessionStore.isAuthenticated() && this.sessionStore.canUseModule('Core'),
+  );
+
   // Categories are localized server-side, so they also reload when the language changes.
   private readonly categoriesResource = rxResource({
-    params: () =>
-      this.sessionStore.isAuthenticated()
-        ? { ...this.#shared(), lang: this.activeLang() }
-        : undefined,
+    params: () => (this.#counter() ? { ...this.#shared(), lang: this.activeLang() } : undefined),
     stream: () => this.productsClient.getCategories(),
   });
 
@@ -74,7 +81,7 @@ export class LookupData {
 
   // Tenant settings: currency, label defaults.
   private readonly tenantSettingsResource = rxResource({
-    params: () => (this.sessionStore.isAuthenticated() ? this.#shared() : undefined),
+    params: () => (this.#counter() ? this.#shared() : undefined),
     stream: () => this.settingsClient.getSettings(),
   });
 
@@ -94,7 +101,7 @@ export class LookupData {
 
   // Backend requires the TenantAdminOrSuperAdmin policy, so non-admins never ask.
   private readonly tenantCategorySettingsResource = rxResource({
-    params: () => (this.sessionStore.isAnyAdmin() ? this.#shared() : undefined),
+    params: () => (this.sessionStore.isAnyAdmin() && this.#counter() ? this.#shared() : undefined),
     stream: () => this.tenantCategorySettingsClient.getTenantCategorySettings(),
   });
 

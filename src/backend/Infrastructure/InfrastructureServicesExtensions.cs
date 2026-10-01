@@ -84,6 +84,10 @@ internal static class InfrastructureServicesExtensions
             client.Timeout = TimeSpan.FromSeconds(10)
         );
 
+        // Encrypts secrets a shop hands us (an ikas client secret) before they are stored — stateless over
+        // the platform key, so one instance serves every request. See AesGcmSecretProtector for why not Data Protection.
+        services.AddSingleton<ISecretProtector, AesGcmSecretProtector>();
+
         return services;
     }
 }

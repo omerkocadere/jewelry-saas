@@ -1,5 +1,5 @@
 import type { TranslateFn } from '@core/i18n';
-import { endOfMonth, endOfWeek, startOfMonth, startOfWeek } from 'date-fns';
+import { endOfMonth, endOfWeek, startOfMonth, startOfWeek, subDays } from 'date-fns';
 
 /**
  * The windows a shop owner actually asks for, on any screen that reads a period.
@@ -12,7 +12,7 @@ import { endOfMonth, endOfWeek, startOfMonth, startOfWeek } from 'date-fns';
  * is not a window at all and so cannot be a member here: every value in this union resolves to a
  * pair of dates, and that is what {@link rangeOf} promises its callers.</p>
  */
-export type DatePreset = 'today' | 'week' | 'month' | 'custom';
+export type DatePreset = 'today' | 'last3Days' | 'week' | 'month' | 'custom';
 
 export interface DayRange {
   readonly from: Date;
@@ -34,6 +34,9 @@ export function rangeOf(preset: DatePreset, today: Date, custom: DayRange): DayR
   switch (preset) {
     case 'today':
       return { from: today, to: today };
+    case 'last3Days':
+      // Today and the two before it — the marketplace orders still being worked.
+      return { from: subDays(today, 2), to: today };
     case 'week':
       return {
         from: startOfWeek(today, { weekStartsOn: 1 }),

@@ -1,3 +1,5 @@
+using KuyumSmart.Domain.Subscriptions;
+
 namespace KuyumSmart.Application.SubscriptionPlans.Update;
 
 public sealed class UpdateSubscriptionPlanCommandValidator : AbstractValidator<UpdateSubscriptionPlanCommand>
@@ -22,5 +24,11 @@ public sealed class UpdateSubscriptionPlanCommandValidator : AbstractValidator<U
             .WithMessage(localizer["Validation.Subscription.ProductLimit.Invalid"])
             .WithName(localizer["PropertyName.ProductLimit"])
             .When(x => x.DefaultProductLimit.HasValue);
+
+        // Core is no longer implied: a plan must open the counter, the online orders, or both — or it opens no screen.
+        RuleFor(x => x.EnabledModules)
+            .NotEqual(TenantModules.None)
+            .WithMessage(localizer["Validation.SubscriptionPlan.Modules.NoProductArea"])
+            .WithName(localizer["PropertyName.Modules"]);
     }
 }

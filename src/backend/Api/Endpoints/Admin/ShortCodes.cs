@@ -1,3 +1,4 @@
+using KuyumSmart.Domain.Subscriptions;
 using KuyumSmart.Application.Admin.ShortCodes.Decode;
 using KuyumSmart.Application.Admin.ShortCodes.Encode;
 
@@ -9,6 +10,9 @@ namespace KuyumSmart.Api.Endpoints.Admin;
 /// </summary>
 public class ShortCodes : IEndpointGroup
 {
+    /// <summary>The platform's own screens: a platform admin has no shop and no plan.</summary>
+    public static TenantModules RequiredModule => TenantModules.None;
+
     public static void Map(RouteGroupBuilder groupBuilder)
     {
         groupBuilder.RequireAuthorization(SecurityExtensions.SuperAdminPolicy);

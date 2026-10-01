@@ -11,7 +11,7 @@ public sealed class SubscriptionPlan : BaseAuditableEntity<int>
     /// <summary>Display name (e.g. "Basic", "Pro", "Enterprise", "Premium-RFID").</summary>
     public string Name { get; private set; } = string.Empty;
 
-    /// <summary>Bitmask of enabled feature modules. <see cref="TenantModules.Core"/> is always included for assigned subscriptions.</summary>
+    /// <summary>Bitmask of enabled feature modules — exactly what the tenant gets; <see cref="TenantModules.Core"/> is not implied.</summary>
     public TenantModules EnabledModules { get; private set; }
 
     /// <summary>Default monthly price per seat (USD). Per-tenant flat discounts are applied via <c>Subscription.MonthlyDiscount</c>.</summary>
@@ -40,7 +40,7 @@ public sealed class SubscriptionPlan : BaseAuditableEntity<int>
         return new SubscriptionPlan
         {
             Name = name.Trim(),
-            EnabledModules = enabledModules | TenantModules.Core,
+            EnabledModules = enabledModules,
             PricePerSeat = pricePerSeat,
             DefaultProductLimit = defaultProductLimit,
             IsActive = true,
@@ -55,7 +55,7 @@ public sealed class SubscriptionPlan : BaseAuditableEntity<int>
             throw new ArgumentOutOfRangeException(nameof(defaultProductLimit), "Must be null (unlimited) or >= 1.");
 
         Name = name.Trim();
-        EnabledModules = enabledModules | TenantModules.Core;
+        EnabledModules = enabledModules;
         PricePerSeat = pricePerSeat;
         DefaultProductLimit = defaultProductLimit;
     }

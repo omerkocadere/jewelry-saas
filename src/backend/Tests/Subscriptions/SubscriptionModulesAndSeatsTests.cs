@@ -9,12 +9,26 @@ namespace KuyumSmart.Tests.Subscriptions;
 /// </summary>
 public class SubscriptionModulesAndSeatsTests
 {
+    /// <summary>
+    /// Core is a module like any other: a marketplace-only plan sells the online-orders screens without the
+    /// counter, and a Core the plan never named would open the counter anyway.
+    /// </summary>
     [Fact]
-    public void GetEffectiveModules_AlwaysIncludesCore_EvenOnAnEmptyPlan()
+    public void GetEffectiveModules_IsExactlyThePlans_CoreIncludedOnlyWhenThePlanNamesIt()
     {
-        var sub = Subscription.Create(1, Plan(TenantModules.None), BillingCycle.Monthly, Start, 1);
+        var marketplaceOnly = Subscription.Create(1, Plan(TenantModules.Marketplace), BillingCycle.Monthly, Start, 1);
 
-        Assert.True(sub.GetEffectiveModules().HasFlag(TenantModules.Core));
+        Assert.Equal(TenantModules.Marketplace, marketplaceOnly.GetEffectiveModules());
+    }
+
+    [Fact]
+    public void APlanCreatedWithoutCore_StaysWithoutCore_AndOneUpdatedToAddIt_HasIt()
+    {
+        var plan = SubscriptionPlan.Create("Pazar Yeri", TenantModules.Marketplace, 100m, null);
+        Assert.Equal(TenantModules.Marketplace, plan.EnabledModules);
+
+        plan.Update("Pazar Yeri + Temel", TenantModules.Marketplace | TenantModules.Core, 150m, null);
+        Assert.Equal(TenantModules.Marketplace | TenantModules.Core, plan.EnabledModules);
     }
 
     [Fact]
@@ -22,26 +36,22 @@ public class SubscriptionModulesAndSeatsTests
     {
         var sub = Subscription.Create(
             1,
-            Plan(TenantModules.AiStudio | TenantModules.Rfid),
+            Plan(TenantModules.Core | TenantModules.Marketplace),
             BillingCycle.Monthly,
             Start,
             1
         );
 
-        var modules = sub.GetEffectiveModules();
-
-        Assert.True(modules.HasFlag(TenantModules.AiStudio));
-        Assert.True(modules.HasFlag(TenantModules.Rfid));
-        Assert.True(modules.HasFlag(TenantModules.Core));
+        Assert.Equal(TenantModules.Core | TenantModules.Marketplace, sub.GetEffectiveModules());
     }
 
     [Fact]
     public void GetEffectiveModules_DoesNotInventModulesThePlanLacks()
     {
-        var sub = Subscription.Create(1, Plan(TenantModules.AiStudio), BillingCycle.Monthly, Start, 1);
+        var sub = Subscription.Create(1, Plan(TenantModules.Core), BillingCycle.Monthly, Start, 1);
 
-        // The plan has AiStudio but not Rfid — the RFID gate must therefore reject this tenant.
-        Assert.False(sub.GetEffectiveModules().HasFlag(TenantModules.Rfid));
+        // The counter without the online orders — the Marketplace gate must therefore reject this tenant.
+        Assert.False(sub.GetEffectiveModules().HasFlag(TenantModules.Marketplace));
     }
 
     [Fact]

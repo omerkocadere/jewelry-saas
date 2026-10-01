@@ -1,0 +1,576 @@
+using System.Net;
+using System.Text;
+using System.Text.Json;
+using KuyumSmart.Application.Marketplace.Ikas.Common;
+using KuyumSmart.Domain.Marketplace;
+using KuyumSmart.Infrastructure.Services.Marketplace;
+using KuyumSmart.Infrastructure.Services.Marketplace.Ikas;
+using Microsoft.Extensions.Caching.Hybrid;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
+
+namespace KuyumSmart.Tests.Marketplace;
+
+/// <summary>
+/// The ikas wire, as verified against a live store on 2026-09-30: a form-encoded client-credentials token, a
+/// GraphQL endpoint that reports an expired token as HTTP 200 with <c>LOGIN_REQUIRED</c> in the body, a malformed
+/// query as HTTP 400, and money as JSON floats. What must hold: a refused call is never retried more than the
+/// one token refresh (ikas blocks an app whose error rate climbs), the shop's free text never becomes part of
+/// the query, and nothing ikas says is turned into a 401 for our own frontend.
+/// </summary>
+public class IkasClientTests
+{
+    private const string TokenUrl = "https://api.myikas.com/api/admin/oauth/token";
+    private const string GraphQlUrl = "https://api.myikas.com/api/v2/admin/graphql";
+
+    private static readonly IkasCredentials Shop = new("client-1", "s_secret", "1:1:100");
+
+    private static readonly IkasOrderSearch LastThreeDays = new(
+        new DateTimeOffset(2026, 9, 27, 21, 0, 0, TimeSpan.Zero),
+        new DateTimeOffset(2026, 9, 30, 21, 0, 0, TimeSpan.Zero),
+        PackageStatus: null,
+        Search: null,
+        Page: 1,
+        PageSize: 20
+    );
+
+    private sealed class Wire(Func<HttpRequestMessage, string?, HttpResponseMessage> respond) : HttpMessageHandler
+    {
+        public List<(HttpRequestMessage Request, string? Body)> Calls { get; } = [];
+
+        public int TokenCalls => Calls.Count(c => c.Request.RequestUri!.AbsoluteUri == TokenUrl);
+
+        public int GraphQlCalls => Calls.Count(c => c.Request.RequestUri!.AbsoluteUri == GraphQlUrl);
+
+        public (HttpRequestMessage Request, string? Body) LastGraphQl => Calls.Last(c => c.Request.RequestUri!.AbsoluteUri == GraphQlUrl);
+
+        protected override async Task<HttpResponseMessage> SendAsync(
+            HttpRequestMessage request,
+            CancellationToken cancellationToken
+        )
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var body = request.Content is null ? null : await request.Content.ReadAsStringAsync(cancellationToken);
+            Calls.Add((request, body));
+            return respond(request, body);
+        }
+    }
+
+    private static HttpResponseMessage Json(string json, HttpStatusCode status = HttpStatusCode.OK) =>
+        new(status) { Content = new StringContent(json, Encoding.UTF8, "application/json") };
+
+    private static HttpResponseMessage Token(string token = "tok-1") =>
+        Json($$"""{"access_token":"{{token}}","token_type":"Bearer","expires_in":14400}""");
+
+    private const string LoginRequired =
+        """{"errors":[{"message":"LOGIN_REQUIRED","path":["listOrder"],"extensions":{"code":"LOGIN_REQUIRED"}}],"data":null}""";
+
+    private const string OneOrder = """
+        {"data":{"listOrder":{"count":96,"hasNext":true,"data":[{
+          "id":"1f481dc0","orderNumber":"3926","orderedAt":1790779987111,"status":"CREATED",
+          "orderPaymentStatus":"WAITING","orderPackageStatus":"UNFULFILLED","totalFinalPrice":1798.2,"currencyCode":"TRY",
+          "customer":{"fullName":"Ayşe Yılmaz"},
+          "billingAddress":{"firstName":"Ayşe","lastName":"Yılmaz","company":null,"taxNumber":null},
+          "invoices":[]
+        }]}}}
+        """;
+
+    private static IkasOptions Options(params string[] invoiceHosts) =>
+        new()
+        {
+            TokenUrl = TokenUrl,
+            GraphQlUrl = GraphQlUrl,
+            InvoiceHostSuffixes = invoiceHosts.Length > 0 ? invoiceHosts : ["myikas.com"],
+        };
+
+    private static IkasClient Build(Wire wire, IkasOptions? options = null)
+    {
+        var services = new ServiceCollection();
+        services.AddHybridCache();
+        var cache = services.BuildServiceProvider().GetRequiredService<HybridCache>();
+        return new IkasClient(
+            new HttpClient(wire),
+            cache,
+            Microsoft.Extensions.Options.Options.Create(options ?? Options()),
+            NullLogger<IkasClient>.Instance
+        );
+    }
+
+    /// <summary>A wire that issues tokens and answers every GraphQL call with <paramref name="graphQl"/>.</summary>
+    private static Wire Answering(Func<string?, HttpResponseMessage> graphQl) =>
+        new((request, body) => request.RequestUri!.AbsoluteUri == TokenUrl ? Token() : graphQl(body));
+
+    // ─── token ────────────────────────────────────────────────────────────────
+
+    [Fact]
+    public async Task TheToken_IsAFormEncodedClientCredentialsGrant()
+    {
+        var wire = Answering(_ => Json(OneOrder));
+
+        await Build(wire).ListOrdersAsync(Shop, LastThreeDays, CancellationToken.None);
+
+        var (request, body) = wire.Calls.First(c => c.Request.RequestUri!.AbsoluteUri == TokenUrl);
+        Assert.Equal(HttpMethod.Post, request.Method);
+        Assert.Equal("application/x-www-form-urlencoded", request.Content!.Headers.ContentType!.MediaType);
+        Assert.Equal("grant_type=client_credentials&client_id=client-1&client_secret=s_secret", body);
+    }
+
+    [Fact]
+    public async Task TwoCalls_ShareOneToken()
+    {
+        var wire = Answering(_ => Json(OneOrder));
+        var client = Build(wire);
+
+        await client.ListOrdersAsync(Shop, LastThreeDays, CancellationToken.None);
+        await client.ListOrdersAsync(Shop, LastThreeDays, CancellationToken.None);
+
+        Assert.Equal(1, wire.TokenCalls);
+    }
+
+    [Fact]
+    public async Task NewCredentials_NeverReuseTheOldToken()
+    {
+        var wire = Answering(_ => Json(OneOrder));
+        var client = Build(wire);
+
+        await client.ListOrdersAsync(Shop, LastThreeDays, CancellationToken.None);
+        await client.ListOrdersAsync(Shop with { CacheScope = "1:1:200" }, LastThreeDays, CancellationToken.None);
+
+        Assert.Equal(2, wire.TokenCalls);
+    }
+
+    [Fact]
+    public async Task ARefusedTokenRequest_IsCredentialsRejected_NeverA401()
+    {
+        var wire = new Wire((request, _) =>
+            request.RequestUri!.AbsoluteUri == TokenUrl
+                ? Json("""{"error":"invalid_client"}""", HttpStatusCode.Unauthorized)
+                : Json(OneOrder)
+        );
+
+        var result = await Build(wire).ListOrdersAsync(Shop, LastThreeDays, CancellationToken.None);
+
+        Assert.Equal(MarketplaceErrors.CredentialsRejected, result.Error);
+        Assert.Equal(0, wire.GraphQlCalls);
+    }
+
+    // ─── the query ────────────────────────────────────────────────────────────
+
+    [Fact]
+    public async Task TheQuery_CarriesTheBearer_AndTheShopsTextOnlyAsAVariable()
+    {
+        var wire = Answering(_ => Json(OneOrder));
+
+        await Build(wire).ListOrdersAsync(Shop, LastThreeDays with { Search = "3925\" } }" }, CancellationToken.None);
+
+        var (request, body) = wire.LastGraphQl;
+        Assert.Equal("Bearer", request.Headers.Authorization!.Scheme);
+        Assert.Equal("tok-1", request.Headers.Authorization.Parameter);
+
+        using var json = JsonDocument.Parse(body!);
+        Assert.DoesNotContain("3925", json.RootElement.GetProperty("query").GetString());
+        Assert.Equal("3925\" } }", json.RootElement.GetProperty("variables").GetProperty("search").GetString());
+    }
+
+    [Fact]
+    public async Task TheDayRange_TravelsAsEpochMilliseconds_HalfOpen()
+    {
+        var wire = Answering(_ => Json(OneOrder));
+
+        await Build(wire).ListOrdersAsync(Shop, LastThreeDays, CancellationToken.None);
+
+        using var json = JsonDocument.Parse(wire.LastGraphQl.Body!);
+        var orderedAt = json.RootElement.GetProperty("variables").GetProperty("orderedAt");
+        Assert.Equal(LastThreeDays.From.ToUnixTimeMilliseconds(), orderedAt.GetProperty("gte").GetInt64());
+        Assert.Equal(LastThreeDays.To.ToUnixTimeMilliseconds(), orderedAt.GetProperty("lt").GetInt64());
+        Assert.False(orderedAt.TryGetProperty("lte", out _));
+    }
+
+    [Fact]
+    public async Task APackageStatus_IsSentAsAnEnumFilter_AndNoneAsNull()
+    {
+        var wire = Answering(_ => Json(OneOrder));
+        var client = Build(wire);
+
+        await client.ListOrdersAsync(Shop, LastThreeDays with { PackageStatus = "DELIVERED" }, CancellationToken.None);
+        using (var json = JsonDocument.Parse(wire.LastGraphQl.Body!))
+            Assert.Equal(
+                "DELIVERED",
+                json.RootElement.GetProperty("variables").GetProperty("orderPackageStatus").GetProperty("eq").GetString()
+            );
+
+        await client.ListOrdersAsync(Shop, LastThreeDays, CancellationToken.None);
+        using (var json = JsonDocument.Parse(wire.LastGraphQl.Body!))
+            Assert.Equal(
+                JsonValueKind.Null,
+                json.RootElement.GetProperty("variables").GetProperty("orderPackageStatus").ValueKind
+            );
+    }
+
+    [Fact]
+    public async Task AnOrder_IsMapped_WithItsInstantItsMoneyAndItsBillingName()
+    {
+        var result = await Build(Answering(_ => Json(OneOrder))).ListOrdersAsync(Shop, LastThreeDays, CancellationToken.None);
+
+        var page = result.Value;
+        Assert.Equal(96, page.TotalCount);
+        var order = Assert.Single(page.Items);
+        Assert.Equal("3926", order.OrderNumber);
+        Assert.Equal(DateTimeOffset.FromUnixTimeMilliseconds(1790779987111), order.OrderedAt);
+        Assert.Equal(1798.2m, order.TotalFinalPrice);
+        Assert.Equal("Ayşe Yılmaz", order.CustomerName);
+        Assert.False(order.IsCorporate);
+        Assert.Equal(0, order.InvoiceCount);
+    }
+
+    [Fact]
+    public async Task ACompanyWithATaxNumber_IsNamedByTheCompany_AndCountsAsCorporate()
+    {
+        var corporate = OneOrder
+            .Replace("\"company\":null", "\"company\":\"Maryle Ltd\"")
+            .Replace("\"taxNumber\":null", "\"taxNumber\":\"1234567890\"")
+            .Replace("\"invoices\":[]", "\"invoices\":[{\"id\":\"inv-1\"}]");
+
+        var order = Assert.Single(
+            (await Build(Answering(_ => Json(corporate))).ListOrdersAsync(Shop, LastThreeDays, CancellationToken.None)).Value.Items
+        );
+
+        Assert.Equal("Maryle Ltd", order.CustomerName);
+        Assert.True(order.IsCorporate);
+        Assert.Equal(1, order.InvoiceCount);
+    }
+
+    // ─── failures ─────────────────────────────────────────────────────────────
+
+    [Fact]
+    public async Task LoginRequired_RefreshesTheTokenOnce_AndCarriesOn()
+    {
+        var answers = new Queue<string>([LoginRequired, OneOrder]);
+        var wire = Answering(_ => Json(answers.Dequeue()));
+
+        var result = await Build(wire).ListOrdersAsync(Shop, LastThreeDays, CancellationToken.None);
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal(2, wire.TokenCalls);
+        Assert.Equal(2, wire.GraphQlCalls);
+    }
+
+    [Fact]
+    public async Task LoginRequiredTwice_IsCredentialsRejected_AfterExactlyOneRetry()
+    {
+        var wire = Answering(_ => Json(LoginRequired));
+
+        var result = await Build(wire).ListOrdersAsync(Shop, LastThreeDays, CancellationToken.None);
+
+        Assert.Equal(MarketplaceErrors.CredentialsRejected, result.Error);
+        Assert.Equal(2, wire.GraphQlCalls);
+    }
+
+    [Fact]
+    public async Task AnHttp401_IsTreatedLikeLoginRequired()
+    {
+        var wire = Answering(_ => Json("{}", HttpStatusCode.Unauthorized));
+
+        var result = await Build(wire).ListOrdersAsync(Shop, LastThreeDays, CancellationToken.None);
+
+        Assert.Equal(MarketplaceErrors.CredentialsRejected, result.Error);
+        Assert.Equal(2, wire.GraphQlCalls);
+    }
+
+    [Theory]
+    [InlineData(HttpStatusCode.OK)]
+    [InlineData(HttpStatusCode.BadRequest)]
+    public async Task ARejectedQuery_FailsAtOnce_WithoutARetry(HttpStatusCode status)
+    {
+        var wire = Answering(_ =>
+            Json(
+                """{"errors":[{"message":"Cannot query field","extensions":{"code":"GRAPHQL_VALIDATION_FAILED"}}]}""",
+                status
+            )
+        );
+
+        var result = await Build(wire).ListOrdersAsync(Shop, LastThreeDays, CancellationToken.None);
+
+        Assert.Equal(MarketplaceErrors.RequestRejected, result.Error);
+        Assert.Equal(1, wire.GraphQlCalls);
+    }
+
+    [Fact]
+    public async Task Throttling_IsRateLimited_WithoutARetry()
+    {
+        var wire = Answering(_ => Json("{}", HttpStatusCode.TooManyRequests));
+
+        var result = await Build(wire).ListOrdersAsync(Shop, LastThreeDays, CancellationToken.None);
+
+        Assert.Equal(MarketplaceErrors.RateLimited, result.Error);
+        Assert.Equal(1, wire.GraphQlCalls);
+    }
+
+    [Fact]
+    public async Task AServerError_IsUnavailable()
+    {
+        var result = await Build(Answering(_ => Json("{}", HttpStatusCode.BadGateway)))
+            .ListOrdersAsync(Shop, LastThreeDays, CancellationToken.None);
+
+        Assert.Equal(MarketplaceErrors.Unavailable, result.Error);
+    }
+
+    /// <summary>A body whose connection drops halfway through — the headers said 200, the bytes never came.</summary>
+    private sealed class BrokenBody : Stream
+    {
+        public override bool CanRead => true;
+        public override bool CanSeek => false;
+        public override bool CanWrite => false;
+        public override long Length => throw new NotSupportedException();
+        public override long Position { get => 0; set => throw new NotSupportedException(); }
+        public override int Read(byte[] buffer, int offset, int count) => throw new IOException("connection reset");
+        public override void Flush() { }
+        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+        public override void SetLength(long value) => throw new NotSupportedException();
+        public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+    }
+
+    [Fact]
+    public async Task AConnectionDroppedMidBody_IsUnavailable_NotAnUnhandledError()
+    {
+        var result = await Build(
+                Answering(_ => new HttpResponseMessage(HttpStatusCode.OK) { Content = new StreamContent(new BrokenBody()) })
+            )
+            .ListOrdersAsync(Shop, LastThreeDays, CancellationToken.None);
+
+        Assert.Equal(MarketplaceErrors.Unavailable, result.Error);
+    }
+
+    [Fact]
+    public async Task ATimeout_IsUnavailable()
+    {
+        var wire = new Wire((request, _) =>
+            request.RequestUri!.AbsoluteUri == TokenUrl ? Token() : throw new TaskCanceledException("HttpClient.Timeout")
+        );
+
+        var result = await Build(wire).ListOrdersAsync(Shop, LastThreeDays, CancellationToken.None);
+
+        Assert.Equal(MarketplaceErrors.Unavailable, result.Error);
+    }
+
+    [Fact]
+    public async Task TheCallersOwnCancellation_Propagates()
+    {
+        using var cancelled = new CancellationTokenSource();
+        await cancelled.CancelAsync();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            Build(Answering(_ => Json(OneOrder))).ListOrdersAsync(Shop, LastThreeDays, cancelled.Token)
+        );
+    }
+
+    // ─── verifying a connect ──────────────────────────────────────────────────
+
+    [Fact]
+    public async Task Verifying_TakesAFreshToken_AndReadsOneOrder()
+    {
+        var wire = Answering(_ => Json(OneOrder));
+
+        var result = await Build(wire).VerifyCredentialsAsync("client-1", "s_secret", CancellationToken.None);
+
+        Assert.True(result.IsSuccess);
+        using var json = JsonDocument.Parse(wire.LastGraphQl.Body!);
+        Assert.Equal(1, json.RootElement.GetProperty("variables").GetProperty("pagination").GetProperty("limit").GetInt32());
+    }
+
+    [Fact]
+    public async Task VerifyingWrongCredentials_IsInvalidCredentials_AndCachesNothing()
+    {
+        var wire = new Wire((request, _) =>
+            request.RequestUri!.AbsoluteUri == TokenUrl
+                ? Json("""{"error":"invalid_client"}""", HttpStatusCode.BadRequest)
+                : Json(OneOrder)
+        );
+        var client = Build(wire);
+
+        Assert.Equal(
+            MarketplaceErrors.InvalidCredentials,
+            (await client.VerifyCredentialsAsync("client-1", "typo", CancellationToken.None)).Error
+        );
+        await client.VerifyCredentialsAsync("client-1", "typo", CancellationToken.None);
+
+        Assert.Equal(2, wire.TokenCalls);
+    }
+
+    // ─── one order ────────────────────────────────────────────────────────────
+
+    private const string FullOrder = """
+        {"data":{"listOrder":{"count":1,"hasNext":false,"data":[{
+          "id":"o-1","orderNumber":"3912","orderedAt":1790779987111,"paidAt":null,"cancelledAt":null,
+          "status":"CREATED","orderPaymentStatus":"PAID","orderPackageStatus":"DELIVERED",
+          "totalPrice":1998,"totalFinalPrice":1798.2,"currencyCode":"TRY","note":"Hediye paketi",
+          "salesChannel":{"name":"marylebonesilver"},
+          "customer":{"fullName":"Ayşe Yılmaz","email":"a@example.com","phone":"+905551112233"},
+          "billingAddress":{"firstName":"Ayşe","lastName":"Yılmaz","company":null,"taxNumber":null,"taxOffice":null,
+            "identityNumber":"11111111111","phone":"+905551112233","addressLine1":"Bağdat Cd. 1","addressLine2":null,
+            "postalCode":"34710","district":{"name":"Kadıköy"},"city":{"name":"İstanbul"},"state":null,"country":{"name":"Türkiye"}},
+          "shippingAddress":null,
+          "orderLineItems":[{"id":"l-1","quantity":1,"price":1099,"discountPrice":999,"finalPrice":899.1,"taxValue":20,
+            "status":"FULFILLED","variant":{"name":"Harfli Kolye","sku":null}}],
+          "shippingLines":[{"title":"Ücretsiz Kargo","finalPrice":0}],
+          "orderAdjustments":[{"name":"çokal az öde","amount":199.8,"type":"DECREMENT"}],
+          "taxLines":[{"price":299.7,"rate":20}],
+          "paymentMethods":[{"type":"CREDIT_CARD","paymentGatewayName":"iyzico","price":1798.2}],
+          "invoices":[{"id":"inv-1","invoiceNumber":"MRY2026000000012","type":"INDIVIDUAL","createdAt":1790779990000,"hasPdf":true,"appName":"Faturam"}]
+        }]}}}
+        """;
+
+    [Fact]
+    public async Task AnOrder_ComesWithItsBillingAddressLinesAndInvoices()
+    {
+        var result = await Build(Answering(_ => Json(FullOrder))).GetOrderAsync(Shop, "o-1", CancellationToken.None);
+
+        var order = result.Value;
+        Assert.Equal("Kadıköy", order.BillingAddress!.District);
+        Assert.Equal("11111111111", order.BillingAddress.IdentityNumber);
+        Assert.Null(order.ShippingAddress);
+        var line = Assert.Single(order.Lines);
+        Assert.Equal(("Harfli Kolye", 1099m, 999m, 899.1m, 20m), (line.Name, line.ListPrice, line.SalePrice, line.FinalPrice, line.TaxRate));
+        Assert.True(Assert.Single(order.Adjustments).IsDiscount);
+        Assert.Equal("MRY2026000000012", Assert.Single(order.Invoices).InvoiceNumber);
+        Assert.Equal(1798.2m, Assert.Single(order.Payments).Amount);
+    }
+
+    [Fact]
+    public async Task AnOrderIkasDoesNotHave_IsNotFound()
+    {
+        var result = await Build(Answering(_ => Json("""{"data":{"listOrder":{"count":0,"hasNext":false,"data":[]}}}""")))
+            .GetOrderAsync(Shop, "nope", CancellationToken.None);
+
+        Assert.Equal(MarketplaceErrors.OrderNotFound, result.Error);
+    }
+
+    // ─── invoice file ─────────────────────────────────────────────────────────
+
+    private static readonly byte[] Pdf = Encoding.ASCII.GetBytes("%PDF-1.7\n1 0 obj\n");
+
+    /// <summary>The order read first, then <c>downloadOrderInvoice</c> answering with <paramref name="download"/>.</summary>
+    private static Wire InvoiceWire(string download, Func<HttpRequestMessage, HttpResponseMessage>? elsewhere = null) =>
+        new((request, body) =>
+            request.RequestUri!.AbsoluteUri switch
+            {
+                TokenUrl => Token(),
+                GraphQlUrl when body!.Contains("downloadOrderInvoice") => Json(
+                    JsonSerializer.Serialize(new { data = new { downloadOrderInvoice = download } })
+                ),
+                GraphQlUrl => Json(FullOrder),
+                _ => elsewhere?.Invoke(request) ?? new HttpResponseMessage(HttpStatusCode.NotFound),
+            }
+        );
+
+    [Fact]
+    public async Task AnInvoiceUrl_OnIkassOwnHost_IsFetchedWithoutOurToken()
+    {
+        var wire = InvoiceWire(
+            "https://cdn.myikas.com/invoices/inv-1.pdf",
+            _ => new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(Pdf) }
+        );
+
+        var result = await Build(wire).DownloadInvoiceAsync(Shop, "o-1", "inv-1", CancellationToken.None);
+
+        Assert.Equal(Pdf, result.Value.Content);
+        Assert.Equal("MRY2026000000012.pdf", result.Value.FileName);
+        var fetch = wire.Calls.Single(c => c.Request.RequestUri!.Host == "cdn.myikas.com");
+        Assert.Null(fetch.Request.Headers.Authorization);
+    }
+
+    [Fact]
+    public async Task AnInvoiceUrl_OnAStrangersHost_IsNeverFetched()
+    {
+        var wire = InvoiceWire("https://evil.example.com/inv.pdf");
+
+        var result = await Build(wire).DownloadInvoiceAsync(Shop, "o-1", "inv-1", CancellationToken.None);
+
+        Assert.Equal(MarketplaceErrors.InvoiceFileUnavailable, result.Error);
+        Assert.DoesNotContain(wire.Calls, c => c.Request.RequestUri!.Host == "evil.example.com");
+    }
+
+    private static HttpResponseMessage RedirectTo(string location) =>
+        new(HttpStatusCode.Found) { Headers = { Location = new Uri(location) } };
+
+    [Fact]
+    public async Task AnInvoiceRedirect_IsFollowedOnlyWhileItStaysOnIkassHosts()
+    {
+        // An allowed host may bounce the file to a CDN of ikas's own — followed, and checked again at each hop.
+        var toCdn = InvoiceWire(
+            "https://myikas.com/invoices/inv-1.pdf",
+            request =>
+                request.RequestUri!.Host == "myikas.com"
+                    ? RedirectTo("https://cdn.myikas.com/inv-1.pdf")
+                    : new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(Pdf) }
+        );
+        Assert.Equal(Pdf, (await Build(toCdn).DownloadInvoiceAsync(Shop, "o-1", "inv-1", CancellationToken.None)).Value.Content);
+
+        // Anywhere else is never asked, however it was reached: the first host is not a licence for the next.
+        var toStranger = InvoiceWire("https://myikas.com/invoices/inv-1.pdf", _ => RedirectTo("https://10.0.0.5/admin"));
+        var refused = await Build(toStranger).DownloadInvoiceAsync(Shop, "o-1", "inv-1", CancellationToken.None);
+        Assert.Equal(MarketplaceErrors.InvoiceFileUnavailable, refused.Error);
+        Assert.DoesNotContain(toStranger.Calls, c => c.Request.RequestUri!.Host == "10.0.0.5");
+    }
+
+    [Fact]
+    public async Task AnInvoiceWhoseDownloadDrops_IsUnavailable_NotAnUnhandledError()
+    {
+        // The file is streamed rather than buffered, so a dropped connection surfaces while reading it — as an
+        // IOException, which HttpClient wraps for a buffered call but not for a stream the caller reads itself.
+        var wire = InvoiceWire(
+            "https://cdn.myikas.com/invoices/inv-1.pdf",
+            _ => new HttpResponseMessage(HttpStatusCode.OK) { Content = new StreamContent(new BrokenBody()) }
+        );
+
+        var result = await Build(wire).DownloadInvoiceAsync(Shop, "o-1", "inv-1", CancellationToken.None);
+
+        Assert.Equal(MarketplaceErrors.InvoiceFileUnavailable, result.Error);
+    }
+
+    [Fact]
+    public void TheRegisteredClient_NeverFollowsARedirectOnItsOwn()
+    {
+        // The unit wire above follows nothing, so the production handler has to be asked directly: left to
+        // SocketsHttpHandler's defaults it would follow up to 50 hops to any host before the check above runs.
+        var services = new ServiceCollection();
+        services.AddOptions<IkasOptions>();
+        services.AddMarketplaceInfrastructure();
+        var factory = services.BuildServiceProvider().GetRequiredService<IHttpMessageHandlerFactory>();
+
+        HttpMessageHandler handler = factory.CreateHandler(nameof(Application.Common.Interfaces.Marketplace.IIkasClient));
+        while (handler is DelegatingHandler delegating)
+            handler = delegating.InnerHandler!;
+
+        var primary = Assert.IsType<SocketsHttpHandler>(handler);
+        Assert.False(primary.AllowAutoRedirect);
+    }
+
+    [Fact]
+    public async Task ABase64Invoice_IsDecoded()
+    {
+        var result = await Build(InvoiceWire(Convert.ToBase64String(Pdf)))
+            .DownloadInvoiceAsync(Shop, "o-1", "inv-1", CancellationToken.None);
+
+        Assert.Equal(Pdf, result.Value.Content);
+    }
+
+    [Fact]
+    public async Task SomethingThatIsNotAPdf_IsRefused()
+    {
+        var result = await Build(InvoiceWire(Convert.ToBase64String(Encoding.ASCII.GetBytes("<html>login</html>"))))
+            .DownloadInvoiceAsync(Shop, "o-1", "inv-1", CancellationToken.None);
+
+        Assert.Equal(MarketplaceErrors.InvoiceFileUnavailable, result.Error);
+    }
+
+    [Fact]
+    public async Task AnInvoiceNotOnTheOrder_IsNotFound()
+    {
+        var result = await Build(InvoiceWire(Convert.ToBase64String(Pdf)))
+            .DownloadInvoiceAsync(Shop, "o-1", "someone-elses", CancellationToken.None);
+
+        Assert.Equal(MarketplaceErrors.InvoiceNotFound, result.Error);
+    }
+}

@@ -3,6 +3,7 @@ using KuyumSmart.Infrastructure.Data.Seeders;
 using KuyumSmart.Infrastructure.Services.AiStudio;
 using KuyumSmart.Infrastructure.Services.ExchangeRates;
 using KuyumSmart.Infrastructure.Services.Label;
+using KuyumSmart.Infrastructure.Services.Marketplace.Ikas;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace KuyumSmart.Infrastructure.Configuration;
@@ -30,6 +31,8 @@ internal static class OptionsServiceExtensions
             .AddValidatedOptions<TurnstileOptions>(TurnstileOptions.SectionName)
             .AddValidatedOptions<RegistrationOptions>(RegistrationOptions.SectionName)
             .AddValidatedOptions<DeviceAuthOptions>(DeviceAuthOptions.SectionName)
+            .AddValidatedOptions<SecretProtectionOptions>(SecretProtectionOptions.SectionName)
+            .AddValidatedOptions<IkasOptions>(IkasOptions.SectionName)
             .AddValidatedOptions<ProxyHeadersOptions>(ProxyHeadersOptions.SectionName);
 
         return services;

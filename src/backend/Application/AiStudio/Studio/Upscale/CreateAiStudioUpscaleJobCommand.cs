@@ -1,7 +1,6 @@
 using KuyumSmart.Application.Common.Interfaces.AiStudio;
 using KuyumSmart.Domain.AiStudio.Studio;
 using KuyumSmart.Domain.AiStudio.Studio.Events;
-using KuyumSmart.Domain.Subscriptions;
 
 namespace KuyumSmart.Application.AiStudio.Studio.Upscale;
 
@@ -17,12 +16,7 @@ namespace KuyumSmart.Application.AiStudio.Studio.Upscale;
 /// policy (CanManageStore) guarantees a tenant id. Upscaling an image that is itself a 4K master is
 /// rejected — the pixels are already at the print target, so a second pass would charge for zero gain.
 /// </remarks>
-public sealed record CreateAiStudioUpscaleJobCommand(int SourceAssetId) : ICommand<int>, ITenantScoped, IRequiresModule
-{
-    // Explicit implementation: ModuleGateBehaviour metadata, not request data — kept off the record's own
-    // public surface (and so off the JSON wire format/OpenAPI schema) the same way ICacheInvalidating does.
-    TenantModules IRequiresModule.RequiredModule => TenantModules.AiStudio;
-}
+public sealed record CreateAiStudioUpscaleJobCommand(int SourceAssetId) : ICommand<int>, ITenantScoped;
 
 internal sealed class CreateAiStudioUpscaleJobCommandHandler(
     IApplicationDbContext dbContext,
@@ -36,7 +30,7 @@ internal sealed class CreateAiStudioUpscaleJobCommandHandler(
     {
         var tenantId = currentUser.TenantId!.Value; // ITenantScoped + CanManageStore policy guarantee non-null
 
-        // The AiStudio module gate ran in ModuleGateBehaviour before this handler was ever invoked. This
+        // The plan's module gate (Core, on the AiStudio endpoint group) ran before this handler was invoked. This
         // handler has NO storage side effects at all (the job's source IS the existing asset image), so
         // nothing ever needs compensation before the single save below.
 

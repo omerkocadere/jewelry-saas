@@ -1,8 +1,14 @@
 import { Routes } from '@angular/router';
+// By file, never through `@core/auth`: a barrel imported from a lazy routes file drags its whole
+// closure into the initial chunk.
+import { moduleGuard } from '@core/auth/module.guard';
 
 /**
  * Admin Module Routes - TenantAdmin only.
  * Guard (adminGuard) is applied at the loadChildren boundary in app.routes.ts.
+ *
+ * Stores, users and the subscription are the account itself and stay open on every plan; the rest
+ * tune the counter and follow its module.
  */
 export const adminRoutes: Routes = [
   { path: '', redirectTo: 'stores', pathMatch: 'full' },
@@ -13,6 +19,7 @@ export const adminRoutes: Routes = [
   },
   {
     path: 'tenant-category-settings',
+    canMatch: [moduleGuard('Core')],
     loadComponent: () =>
       import('./tenant-category-settings/tenant-category-settings').then(
         (m) => m.TenantCategorySettings,
@@ -35,18 +42,21 @@ export const adminRoutes: Routes = [
   },
   {
     path: 'valuation-settings',
+    canMatch: [moduleGuard('Core')],
     loadComponent: () =>
       import('./valuation-settings/valuation-settings').then((m) => m.ValuationSettings),
     title: 'valuationSettings',
   },
   {
     path: 'price-screens',
+    canMatch: [moduleGuard('Core')],
     loadComponent: () =>
       import('@features/price-screens/admin/price-screen-list').then((m) => m.PriceScreenList),
     title: 'priceScreens',
   },
   {
     path: 'settings',
+    canMatch: [moduleGuard('Core')],
     loadComponent: () =>
       import('@features/admin/tenant-settings/tenant-settings').then((m) => m.TenantSettings),
     title: 'tenantSettings',

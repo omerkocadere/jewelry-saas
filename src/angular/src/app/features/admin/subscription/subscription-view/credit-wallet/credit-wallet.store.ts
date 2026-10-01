@@ -44,9 +44,17 @@ export class CreditWalletStore {
     this.sessionStore.isSuperAdmin() ? this.tenantId() : 0,
   );
 
-  // undefined ⇒ SuperAdmin with no tenant picked: stay idle, ask nothing.
+  /**
+   * Whether this session has a wallet to read. Credits buy AI Studio renders, and AI Studio is part of
+   * the counter — the `Core` module — whose endpoints refuse a plan without it. A shop that bought only
+   * the online orders has no wallet, and asking would only collect 403s. Always true for a SuperAdmin,
+   * who passes the module gate and may be looking at any tenant's wallet.
+   */
+  readonly available = computed(() => this.sessionStore.canUseModule('Core'));
+
+  // undefined ⇒ SuperAdmin with no tenant picked, or no wallet on this plan: stay idle, ask nothing.
   private readonly balanceResource = rxResource({
-    params: () => this.resolvedTenantId(),
+    params: () => (this.available() ? this.resolvedTenantId() : undefined),
     stream: ({ params: tenantId }) => this.client.getBalance(tenantId),
   });
 
@@ -65,10 +73,10 @@ export class CreditWalletStore {
    * non-SuperAdmins) and the SuperAdmin top-up dropdown ({@link CreditWallet}). One owner so the
    * same screen never fires `getPackages` twice (frontend.md § "Lookup data has one owner").
    *
-   * Global, not tenant-scoped, so unlike {@link balance} it has nothing to gate on `params`.
+   * Global, not tenant-scoped, so unlike {@link balance} its only gate is {@link available}.
    */
   private readonly packagesResource = rxResource({
-    params: () => true,
+    params: () => (this.available() ? true : undefined),
     stream: () => this.client.getPackages({ activeOnly: true }),
   });
 

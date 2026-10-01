@@ -1,6 +1,6 @@
 import { computed, signal, Service } from '@angular/core';
 import type { UserProfileDto } from '@core/api/models';
-import { AppRoles } from '@core/constants';
+import { AppRoles, type TenantModule } from '@core/constants';
 
 /**
  * Session Store — single source of truth for authentication state.
@@ -72,11 +72,23 @@ export class SessionStore {
   readonly storeId = computed(() => this.#user()?.storeId ?? null);
 
   /**
-   * Modules enabled by the tenant's plan (e.g. 'Rfid', 'AiStudio') — mirrors the backend's
-   * ModuleGateBehaviour truth, so menu gating can never disagree with command gating.
-   * Empty for SuperAdmin (no tenant) and tenants without a plan.
+   * Modules in the tenant's plan: `Core` (the counter — everything) and `Marketplace` (the online
+   * orders). Empty for SuperAdmin, who has no tenant, and for a tenant without a plan.
    */
   readonly enabledModules = computed(() => this.#user()?.enabledModules ?? []);
+
+  /**
+   * Where this session starts: the first screen its plan opens. The counter's home when there is one;
+   * a shop that bought only the online orders starts on them; a session with neither — no plan yet —
+   * on its profile, which every account reaches.
+   */
+  readonly landingPath = computed(() =>
+    this.canUseModule('Core')
+      ? '/home'
+      : this.canUseModule('Marketplace')
+        ? '/marketplace/ikas'
+        : '/profile',
+  );
 
   /**
    * True when the current session is an impersonation (SuperAdmin acting as this user).
@@ -120,11 +132,15 @@ export class SessionStore {
     );
   }
 
-  /** Whether the tenant's plan includes the given module. Backend enforces regardless — this is UX gating only. */
-  hasModule(
-    module: 'Core' | 'Rfid' | 'Ecommerce' | 'EInvoice' | 'Accounting' | 'AiStudio',
-  ): boolean {
-    return this.enabledModules().includes(module);
+  /**
+   * Whether the server's module gate lets this session into a module's screens — the mirror of
+   * `ModuleGateEndpointFilter`, which passes a request with no tenant and otherwise asks the plan. So
+   * a platform admin is always let through, and a tenant only into what its plan includes.
+   *
+   * UX only — the menu locks and the route guards read it; the endpoint group is the boundary.
+   */
+  canUseModule(module: TenantModule): boolean {
+    return this.isSuperAdmin() || this.enabledModules().includes(module);
   }
 
   /** Sets the active session. Every derived signal above follows from this one write. */

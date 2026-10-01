@@ -117,8 +117,16 @@ Never inject PrimeNG's `MessageService`/`ConfirmationService` directly — use `
 type-to-confirm, and global modals. There is no global loading indicator.
 
 Gate UI on **roles and plan modules** via `SessionStore` — `isTenantAdmin()`, `isAnyAdmin()`,
-`canManageStore()`, `isSuperAdmin()`, `canEditProduct(storeId)`, `hasModule('Rfid')`. There is no
+`canManageStore()`, `isSuperAdmin()`, `canEditProduct(storeId)`, `canUseModule('Core')`. There is no
 permission-string API; the backend authorizes by role and module and the frontend mirrors exactly that.
+
+**Plan modules on the client.** `canUseModule(m)` is the server's module gate restated — always true
+for a SuperAdmin, otherwise the plan must include `m` — and `landingPath` is where a session starts
+(`/home` with `Core`, `/marketplace/ikas` with only `Marketplace`). A counter route carries
+`moduleGuard('Core')` (import it by file in a lazy `*.routes.ts`); a counter menu row spreads the
+factory's `core` lock, so it stays visible but locked on a plan without it. **Anything that loads at
+startup must ask `canUseModule` first** — `LookupData`, the transfer badge and the credit wallet do —
+or a Marketplace-only shop opens every session on a row of 403 toasts.
 Hiding a control is an honest UI, **never** a security boundary — the endpoint's policy is.
 
 ## i18n

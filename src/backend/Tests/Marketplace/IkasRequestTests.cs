@@ -1,0 +1,371 @@
+using FluentValidation.TestHelper;
+using KuyumSmart.Application.Common.Interfaces.Marketplace;
+using KuyumSmart.Application.Common.Options;
+using KuyumSmart.Application.Marketplace.Ikas.Common;
+using KuyumSmart.Application.Marketplace.Ikas.Connect;
+using KuyumSmart.Application.Marketplace.Ikas.Disconnect;
+using KuyumSmart.Application.Marketplace.Ikas.GetConnection;
+using KuyumSmart.Application.Marketplace.Ikas.GetOrders;
+using KuyumSmart.Domain.Common;
+using KuyumSmart.Domain.Marketplace;
+using KuyumSmart.Infrastructure.Data;
+using KuyumSmart.Infrastructure.Data.Interceptors;
+using KuyumSmart.Infrastructure.Services.Security;
+using KuyumSmart.Tests.TestSupport;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
+
+namespace KuyumSmart.Tests.Marketplace;
+
+/// <summary>What must hold before anything is sent to ikas: a sane range, a known status, a real secret.</summary>
+public class IkasRequestValidationTests
+{
+    private static readonly GetIkasOrdersQueryValidator Orders = new(new FakeLocalizer());
+    private static readonly ConnectIkasCommandValidator Connect = new(new FakeLocalizer());
+
+    private static GetIkasOrdersQuery Range(DateOnly? from, DateOnly? to, string? packageStatus = null) =>
+        new() { From = from, To = to, PackageStatus = packageStatus };
+
+    [Fact]
+    public void LastThreeDays_IsAValidQuery() =>
+        Orders.TestValidate(Range(new DateOnly(2026, 9, 28), new DateOnly(2026, 9, 30))).ShouldNotHaveAnyValidationErrors();
+
+    [Fact]
+    public void AQueryWithoutARange_IsRefused()
+    {
+        var result = Orders.TestValidate(Range(null, null));
+
+        result.ShouldHaveValidationErrorFor(x => x.From);
+        result.ShouldHaveValidationErrorFor(x => x.To);
+    }
+
+    [Fact]
+    public void ABackwardsRange_IsRefused() =>
+        Orders.TestValidate(Range(new DateOnly(2026, 9, 30), new DateOnly(2026, 9, 1))).ShouldHaveValidationErrorFor(x => x.To);
+
+    [Fact]
+    public void ARangeLongerThanAYear_IsRefused() =>
+        Orders.TestValidate(Range(new DateOnly(2025, 1, 1), new DateOnly(2026, 9, 30))).ShouldHaveValidationErrorFor(x => x.To);
+
+    [Fact]
+    public void AStatusIkasDoesNotHave_IsRefused_ButItsOwnAreFine()
+    {
+        Orders.TestValidate(Range(new DateOnly(2026, 9, 28), new DateOnly(2026, 9, 30), "SHIPPED")).ShouldHaveValidationErrorFor(x => x.PackageStatus);
+        Orders.TestValidate(Range(new DateOnly(2026, 9, 28), new DateOnly(2026, 9, 30), "DELIVERED")).ShouldNotHaveAnyValidationErrors();
+    }
+
+    [Fact]
+    public void ConnectingNeedsBothTheIdAndTheSecret()
+    {
+        var result = Connect.TestValidate(new ConnectIkasCommand(" ", ""));
+
+        result.ShouldHaveValidationErrorFor(x => x.ClientId);
+        result.ShouldHaveValidationErrorFor(x => x.ClientSecret);
+    }
+
+    /// <summary>The connection a screen reads names no secret — not even a masked one.</summary>
+    [Fact]
+    public void TheConnectionDto_CarriesNoSecret() =>
+        Assert.DoesNotContain(
+            typeof(IkasConnectionDto).GetProperties(),
+            p => p.Name.Contains("Secret", StringComparison.OrdinalIgnoreCase)
+        );
+
+    [Fact]
+    public void TheOpenedCredentials_NeverPrintTheirSecret() =>
+        Assert.DoesNotContain("s_secret", new IkasCredentials("client-1", "s_secret", "1:1:1").ToString());
+}
+
+/// <summary>
+/// Connecting, reading the connection and querying orders against a real database. The secret goes in
+/// encrypted and bound to this shop, is saved only once ikas has accepted it, and comes back out only to call ikas.
+/// </summary>
+[Collection(SqlServerCollection.Name)]
+public class IkasRequestTests(SqlServerFixture fixture)
+{
+    private static readonly DateTimeOffset Now = new(2026, 9, 30, 9, 0, 0, TimeSpan.Zero);
+
+    private static readonly AesGcmSecretProtector Protector = new(
+        Microsoft.Extensions.Options.Options.Create(new SecretProtectionOptions { Key = Convert.ToBase64String(new byte[32]) })
+    );
+
+    /// <summary>ikas, as far as these handlers can tell: records what it was asked, answers what it is told to.</summary>
+    private sealed class FakeIkas : IIkasClient
+    {
+        public Result VerifyAnswer { get; init; } = Result.Success();
+
+        public (string ClientId, string ClientSecret)? Verified { get; private set; }
+
+        public (IkasCredentials Credentials, IkasOrderSearch Search)? Listed { get; private set; }
+
+        public Task<Result> VerifyCredentialsAsync(string clientId, string clientSecret, CancellationToken cancellationToken)
+        {
+            Verified = (clientId, clientSecret);
+            return Task.FromResult(VerifyAnswer);
+        }
+
+        public Task<Result<IkasOrderPage>> ListOrdersAsync(
+            IkasCredentials credentials,
+            IkasOrderSearch search,
+            CancellationToken cancellationToken
+        )
+        {
+            Listed = (credentials, search);
+            return Task.FromResult(
+                Result.Success(
+                    new IkasOrderPage(
+                        [new IkasOrderListItemDto("o-1", "3926", Now, "CREATED", "PAID", "DELIVERED", 1500m, "TRY", "Ayşe Yılmaz", false, 0)],
+                        TotalCount: 41
+                    )
+                )
+            );
+        }
+
+        public Task<Result<IkasOrderDetailDto>> GetOrderAsync(IkasCredentials credentials, string orderId, CancellationToken cancellationToken) =>
+            throw new NotSupportedException();
+
+        public Task<Result<IkasInvoiceFile>> DownloadInvoiceAsync(
+            IkasCredentials credentials,
+            string orderId,
+            string invoiceId,
+            CancellationToken cancellationToken
+        ) =>
+            throw new NotSupportedException();
+    }
+
+    /// <summary>A shop of its own per test, so the shared container never hands one test another's connection.</summary>
+    private static FakeCurrentUser AShop() => new() { TenantId = Random.Shared.Next(100_000, int.MaxValue) };
+
+    private async Task<Result<IkasConnectionDto>> ConnectAsync(FakeCurrentUser admin, FakeIkas ikas, string secret = "s_secret")
+    {
+        await using var db = fixture.CreateContext(admin);
+        return await new ConnectIkasCommandHandler(db, admin, ikas, Protector, new FixedTimeProvider(Now)).Handle(
+            new ConnectIkasCommand(" client-1 ", secret),
+            CancellationToken.None
+        );
+    }
+
+    [RequiresDockerFact]
+    public async Task CredentialsIkasRefuses_AreNeverSaved()
+    {
+        var admin = AShop();
+
+        var result = await ConnectAsync(admin, new FakeIkas { VerifyAnswer = Result.Failure(MarketplaceErrors.InvalidCredentials) });
+
+        Assert.Equal(MarketplaceErrors.InvalidCredentials, result.Error);
+        await using var db = fixture.CreateContext(admin);
+        Assert.False(await db.MarketplaceConnections.AnyAsync());
+    }
+
+    [RequiresDockerFact]
+    public async Task AcceptedCredentials_AreSavedEncrypted_AndBoundToTheShop()
+    {
+        var admin = AShop();
+        var ikas = new FakeIkas();
+
+        var result = await ConnectAsync(admin, ikas);
+
+        Assert.True(result.Value.IsConnected);
+        Assert.Equal(("client-1", "s_secret"), ikas.Verified); // trimmed id, secret as typed
+        await using var db = fixture.CreateContext(admin);
+        var row = await db.MarketplaceConnections.SingleAsync();
+        Assert.Equal("client-1", row.ClientId);
+        Assert.Equal(Now, row.VerifiedAt);
+        Assert.DoesNotContain("s_secret", row.ProtectedClientSecret);
+        Assert.True(
+            Protector.TryUnprotect(row.ProtectedClientSecret, MarketplaceConnection.SecretPurpose(admin.TenantId!.Value, MarketplaceChannel.Ikas), out var secret)
+        );
+        Assert.Equal("s_secret", secret);
+    }
+
+    [RequiresDockerFact]
+    public async Task Reconnecting_ReplacesTheCredentials_RatherThanAddingASecondConnection()
+    {
+        var admin = AShop();
+        await ConnectAsync(admin, new FakeIkas());
+
+        await ConnectAsync(admin, new FakeIkas(), secret: "s_rotated");
+
+        await using var db = fixture.CreateContext(admin);
+        var row = await db.MarketplaceConnections.SingleAsync();
+        Protector.TryUnprotect(row.ProtectedClientSecret, MarketplaceConnection.SecretPurpose(admin.TenantId!.Value, MarketplaceChannel.Ikas), out var secret);
+        Assert.Equal("s_rotated", secret);
+    }
+
+    /// <summary>Plays the other tab: connects the same shop in the instant between this handler's read and its insert.</summary>
+    private sealed class OtherTabConnectsFirst(SqlServerFixture fixture, FakeCurrentUser admin) : SaveChangesInterceptor
+    {
+        private bool _done;
+
+        public override async ValueTask<InterceptionResult<int>> SavingChangesAsync(
+            DbContextEventData eventData,
+            InterceptionResult<int> result,
+            CancellationToken cancellationToken = default
+        )
+        {
+            if (!_done)
+            {
+                _done = true;
+                await using var other = fixture.CreateContext(admin);
+                other.MarketplaceConnections.Add(
+                    MarketplaceConnection.Create(MarketplaceChannel.Ikas, "client-other-tab", "v1.other", Now)
+                );
+                await other.SaveChangesAsync(cancellationToken);
+            }
+
+            return result;
+        }
+    }
+
+    [RequiresDockerFact]
+    public async Task TwoTabsConnectingAtOnce_EndWithOneConnection_TheLastOne_NotAnError()
+    {
+        var admin = AShop();
+        var options = new DbContextOptionsBuilder<ApplicationDbContext>()
+            .UseSqlServer(fixture.ConnectionString)
+            .AddInterceptors(new TenantEntityInterceptor(admin), new OtherTabConnectsFirst(fixture, admin))
+            .Options;
+        await using var db = new ApplicationDbContext(options, admin);
+
+        var result = await new ConnectIkasCommandHandler(db, admin, new FakeIkas(), Protector, new FixedTimeProvider(Now)).Handle(
+            new ConnectIkasCommand("client-1", "s_secret"),
+            CancellationToken.None
+        );
+
+        Assert.True(result.IsSuccess);
+        await using var check = fixture.CreateContext(admin);
+        var row = await check.MarketplaceConnections.SingleAsync();
+        Assert.Equal("client-1", row.ClientId);
+    }
+
+    [RequiresDockerFact]
+    public async Task DeletingAShop_TakesItsIkasCredentialsWithIt()
+    {
+        // The one thing kept about a shop's ikas store is a third party's secret, and a shop that is gone has no
+        // use for it — the same way its TVs are taken down with it.
+        int shopId;
+        await using (var db = fixture.CreateContext())
+        {
+            var shop = new Domain.Tenants.Tenant { Name = "Goldman" };
+            db.Tenants.Add(shop);
+            await db.SaveChangesAsync();
+            shopId = shop.Id;
+        }
+
+        var admin = FakeCurrentUser.OnTenant(shopId);
+        Assert.True((await ConnectAsync(admin, new FakeIkas())).IsSuccess);
+
+        await using (var db = fixture.CreateContext(FakeCurrentUser.SuperAdmin()))
+        {
+            db.Tenants.Remove(await db.Tenants.SingleAsync(t => t.Id == shopId));
+            await db.SaveChangesAsync();
+        }
+
+        await using var read = fixture.CreateContext(FakeCurrentUser.SuperAdmin());
+        Assert.False(await read.MarketplaceConnections.IgnoreQueryFilters().AnyAsync(c => c.TenantId == shopId));
+    }
+
+    [RequiresDockerFact]
+    public async Task AShopThatNeverConnected_IsToldSo()
+    {
+        var admin = AShop();
+        await using var db = fixture.CreateContext(admin);
+
+        var result = await new GetIkasConnectionQueryHandler(db, admin, Protector).Handle(new GetIkasConnectionQuery(), CancellationToken.None);
+
+        Assert.Equal(IkasConnectionDto.None, result.Value);
+    }
+
+    [RequiresDockerFact]
+    public async Task ASecretThisServerCannotOpen_AsksForAReconnect()
+    {
+        var admin = AShop();
+        await using (var seed = fixture.CreateContext(admin))
+        {
+            // Written under another environment's key — a test database restored from production.
+            seed.MarketplaceConnections.Add(MarketplaceConnection.Create(MarketplaceChannel.Ikas, "client-1", "v1.AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA", Now));
+            await seed.SaveChangesAsync();
+        }
+
+        await using var db = fixture.CreateContext(admin);
+        var connection = (await new GetIkasConnectionQueryHandler(db, admin, Protector).Handle(new GetIkasConnectionQuery(), CancellationToken.None)).Value;
+        var orders = await new GetIkasOrdersQueryHandler(new IkasCredentialsReader(db, admin, Protector), new FakeIkas()).Handle(
+            new GetIkasOrdersQuery { From = new DateOnly(2026, 9, 28), To = new DateOnly(2026, 9, 30) },
+            CancellationToken.None
+        );
+
+        Assert.True(connection is { IsConnected: true, RequiresReconnect: true });
+        Assert.Equal(MarketplaceErrors.CredentialsUnreadable, orders.Error);
+    }
+
+    [RequiresDockerFact]
+    public async Task QueryingBeforeConnecting_IsNotConnected()
+    {
+        var admin = AShop();
+        await using var db = fixture.CreateContext(admin);
+
+        var result = await new GetIkasOrdersQueryHandler(new IkasCredentialsReader(db, admin, Protector), new FakeIkas()).Handle(
+            new GetIkasOrdersQuery { From = new DateOnly(2026, 9, 28), To = new DateOnly(2026, 9, 30) },
+            CancellationToken.None
+        );
+
+        Assert.Equal(MarketplaceErrors.NotConnected, result.Error);
+    }
+
+    /// <summary>The picked days are the shop's days: they open and close at Istanbul midnight, the last one included.</summary>
+    [RequiresDockerFact]
+    public async Task AQuery_AsksIkasForTheShopsDays_AndPagesAsIkasCounted()
+    {
+        var admin = AShop();
+        await ConnectAsync(admin, new FakeIkas());
+        var ikas = new FakeIkas();
+
+        await using var db = fixture.CreateContext(admin);
+        var result = await new GetIkasOrdersQueryHandler(new IkasCredentialsReader(db, admin, Protector), ikas).Handle(
+            new GetIkasOrdersQuery
+            {
+                From = new DateOnly(2026, 9, 28),
+                To = new DateOnly(2026, 9, 30),
+                PackageStatus = "DELIVERED",
+                SearchTerm = " 3926 ",
+                PageNumber = 2,
+                PageSize = 20,
+            },
+            CancellationToken.None
+        );
+
+        var (credentials, search) = Assert.NotNull(ikas.Listed);
+        Assert.Equal("s_secret", credentials.ClientSecret);
+        Assert.Equal(new DateTimeOffset(2026, 9, 27, 21, 0, 0, TimeSpan.Zero), search.From.ToUniversalTime());
+        Assert.Equal(new DateTimeOffset(2026, 9, 30, 21, 0, 0, TimeSpan.Zero), search.To.ToUniversalTime());
+        Assert.Equal(("DELIVERED", "3926", 2, 20), (search.PackageStatus, search.Search, search.Page, search.PageSize));
+        Assert.Equal((41, 2, 3), (result.Value.TotalCount, result.Value.PageNumber, result.Value.TotalPages));
+    }
+
+    [RequiresDockerFact]
+    public async Task Disconnecting_ForgetsTheCredentials()
+    {
+        var admin = AShop();
+        await ConnectAsync(admin, new FakeIkas());
+
+        await using (var db = fixture.CreateContext(admin))
+            Assert.True((await new DisconnectIkasCommandHandler(db).Handle(new DisconnectIkasCommand(), CancellationToken.None)).IsSuccess);
+
+        await using var check = fixture.CreateContext(admin);
+        Assert.False(await check.MarketplaceConnections.AnyAsync());
+    }
+
+    /// <summary>One shop's connection is invisible to another's session.</summary>
+    [RequiresDockerFact]
+    public async Task AnotherShop_NeverSeesThisShopsConnection()
+    {
+        var ours = AShop();
+        await ConnectAsync(ours, new FakeIkas());
+        var theirs = AShop();
+
+        await using var db = fixture.CreateContext(theirs);
+        var result = await new GetIkasConnectionQueryHandler(db, theirs, Protector).Handle(new GetIkasConnectionQuery(), CancellationToken.None);
+
+        Assert.False(result.Value.IsConnected);
+    }
+}

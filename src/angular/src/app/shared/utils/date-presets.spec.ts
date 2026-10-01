@@ -32,6 +32,14 @@ describe('rangeOf', () => {
     expect(month.to.getDate()).toBe(31);
   });
 
+  it('the last three days are today and the two before it', () => {
+    // Online orders are worked day by day: the three days are the ones still waiting to ship.
+    const recent = rangeOf('last3Days', thursday, custom);
+
+    expect(recent.from.getDate()).toBe(25);
+    expect(recent.to).toEqual(thursday);
+  });
+
   it('custom hands back exactly what was picked', () => {
     expect(rangeOf('custom', thursday, custom)).toBe(custom);
   });

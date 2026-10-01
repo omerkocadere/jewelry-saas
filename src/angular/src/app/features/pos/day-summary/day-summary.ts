@@ -21,7 +21,7 @@ import { Skeleton } from 'primeng/skeleton';
 import { EarningsPanel } from './earnings-panel/earnings-panel';
 import { GoodsFlow } from './goods-flow/goods-flow';
 import { MoneyFlow } from './money-flow/money-flow';
-import { datePresetOptions, rangeOf, type DatePreset } from '../shared/date-presets';
+import { datePresetOptions, rangeOf, type DatePreset } from '@shared/utils/date-presets';
 
 /**
  * ⭐ "Bugün ne aldık, ne verdik, ne kazandık" — closing time, on one screen.

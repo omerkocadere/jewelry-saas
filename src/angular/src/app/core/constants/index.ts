@@ -8,3 +8,4 @@ export * from './error-codes';
 export * from './money.constants';
 export * from './product-code.constants';
 export * from './role-display';
+export * from './tenant-modules';

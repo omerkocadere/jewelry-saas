@@ -14,6 +14,15 @@ public static class SubscriptionPlanErrors
         "Selected subscription plan is inactive and cannot be assigned to new subscriptions."
     );
 
+    // Conflict (409): a plan edit reaches every shop on the plan at once, and a module taken away closes those
+    // screens for all of them. A plan in use can gain modules; losing one means a new plan and a move.
+    public static Error ModuleInUse(int shopCount) =>
+        Error.Conflict(
+            "SubscriptionPlan.Update.ModuleInUse",
+            "{0} shops use this plan; a module cannot be removed from it. Create a new plan and move the shops instead.",
+            shopCount
+        );
+
     public static Error NameAlreadyExists(string name) =>
         Error.Conflict("SubscriptionPlan.Create.NameExists", "A subscription plan named '{0}' already exists.", name);
 }

@@ -477,7 +477,7 @@ KuyumSmart does **not** use `UseAntiforgery()` or `withXsrfConfiguration()`. Thi
 | `userInitials`    | `firstName[0] + lastName[0]`                        |
 
 Store-scoped checks take an argument, so they are methods rather than signals:
-`canEditProduct(storeId)`, `canMarkSold(storeId)`, `hasModule('Rfid')`.
+`canEditProduct(storeId)`, `canMarkSold(storeId)`, `canUseModule('Core')`.
 
 **Single source of truth**: All auth state derives from the backend profile. No client-side token storage, no localStorage, no sessionStorage. Gating is by **role and plan module** — there is no permission-string API.
 

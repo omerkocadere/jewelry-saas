@@ -6,7 +6,6 @@ using KuyumSmart.Domain.AiStudio.Studio.Directions;
 using KuyumSmart.Domain.AiStudio.Studio.Events;
 using KuyumSmart.Domain.AiStudio.Studio.Inspirations;
 using KuyumSmart.Domain.Products;
-using KuyumSmart.Domain.Subscriptions;
 
 namespace KuyumSmart.Application.AiStudio.Studio.Create;
 
@@ -26,10 +25,7 @@ public sealed record CreateAiStudioJobCommand(
     int VariationCount,
     AiStudioChannel Channel,
     string? UserDirection = null
-) : ICommand<int>, ITenantScoped, IRequiresModule
-{
-    TenantModules IRequiresModule.RequiredModule => TenantModules.AiStudio;
-}
+) : ICommand<int>, ITenantScoped;
 
 /// <summary>
 /// Where the source photo comes from. Closed: the private constructor means only the two cases below can

@@ -1,3 +1,4 @@
+using KuyumSmart.Domain.Subscriptions;
 using KuyumSmart.Application.SubscriptionPlans.Common;
 using KuyumSmart.Application.SubscriptionPlans.Create;
 using KuyumSmart.Application.SubscriptionPlans.GetAll;
@@ -12,6 +13,9 @@ namespace KuyumSmart.Api.Endpoints;
 /// </summary>
 public sealed class SubscriptionPlans : IEndpointGroup
 {
+    /// <summary>What a shop pays for, reachable whatever it pays for.</summary>
+    public static TenantModules RequiredModule => TenantModules.None;
+
     public static void Map(RouteGroupBuilder groupBuilder)
     {
         groupBuilder

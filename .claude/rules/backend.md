@@ -45,8 +45,8 @@ current state incompatible (`AiStudioErrors.AlreadyUpscaled` — a 4K master can
 ## Application
 
 **Pipeline order** (`Application/DependencyInjection.cs`): Logging → Validation → TenantValidation →
-ModuleGate → Performance → Caching → CacheInvalidation. Caching skips SuperAdmin (no TenantId to
-prefix the key); ModuleGate reads the cached `ISubscriptionStatusService`, never a raw DB hit.
+Performance → Caching → CacheInvalidation. Caching skips SuperAdmin (no TenantId to prefix the key).
+Module gating is not a behaviour — it happens per endpoint group, see **API** below.
 
 **CQRS** — use the custom interfaces in `Application/Common/Interfaces/Messaging/`, **not** raw
 MediatR `IRequest`. Command/Query + Handler go in the **same file**; the Validator in a **separate**
@@ -55,11 +55,6 @@ MediatR `IRequest`. Command/Query + Handler go in the **same file**; the Validat
 
 > **`ITenantScoped` goes on the command/query, never the handler.** Behaviours inspect the _request_
 > type at runtime — a handler marked instead compiles, runs, and silently skips tenant scoping.
-
-**`IRequiresModule`** gates a request behind a `TenantModules` flag. Implement only `RequiredModule`,
-via **explicit interface implementation** so the metadata stays off the JSON/OpenAPI surface (same as
-`ICacheInvalidating`). `ModuleGateBehaviour` resolves the "not enabled" error itself from a fixed map
-— add the module→error pair to `ModuleGateBehaviour.ModuleNotEnabledError`; commands never declare it.
 
 **Caching** — `ICacheableQuery` (`CacheKey`, `Expiration`, `Tags`) · `ICacheInvalidating` · default
 TTL 30 min. `ITenantScoped` queries get auto-prefixed keys `t:{tenantId}:{key}`. **Always use the
@@ -99,6 +94,14 @@ Endpoint groups implement `IEndpointGroup` (`Api/Common/IEndpointGroup.cs`); the
 the URL prefix (`Products` → `/api/Products`), overridable via `static virtual string? RoutePrefix`
 for nested paths. `MapEndpoints()` auto-discovers them. Use **named static methods, not lambdas** —
 lambdas produce unusable OpenAPI operation names, which breaks the generated client.
+
+**Every group belongs to a plan module** — `static virtual TenantModules RequiredModule`, default
+`Core`, so a new group is gated without anyone remembering to. `MapEndpoints()` adds
+`ModuleGateEndpointFilter` to each group whose module is not `None`: a tenant request whose plan lacks
+the module gets a 403 before any handler runs (a request with no `TenantId` — SuperAdmin — passes). Set
+`None` only for the account itself, which every plan keeps (users, notifications, stores, subscription,
+platform tooling); name `Marketplace` for the online orders. A new module needs its "not enabled" error
+in `ModuleAccess.NotEnabled` — a test fails until it has one. Never check modules inside a handler.
 
 **OpenAPI metadata is the handler's XML doc comment** (.NET 10 source generator, `GenerateDocumentationFile`):
 
@@ -143,6 +146,7 @@ guards nothing, and one tight enough to matter would trip on a shop pairing ten 
 | `SensitiveEmail`     | 5 / 15 min | client IP, **path-aware** | inbox-bombing via password reset  |
 | `PriceScreenCode`    | 10 / min   | client IP                 | a TV's code holding server memory |
 | `PriceScreenClaim`   | 10 / min   | **user** (IP fallback)    | guessing another shop's TV code   |
+| `IntegrationCredentials` | 5 / 10 min | **tenant** (IP fallback) | guessing a third party's credentials through us — each save is a live call to it |
 
 - **Budgets are configuration**, not code: `RateLimitingOptions` binds the `RateLimiting` section
   (`{ "PermitLimit", "Window" }` per budget), validated at startup and read once — a change needs a restart.
@@ -181,9 +185,9 @@ claim that survives SecurityStamp revalidation.
 ## Subscriptions & module gating
 
 Each tenant has one `Subscription` bound to a DB-driven `SubscriptionPlan` (per-seat pricing,
-`TenantModules` flags). Use `ISubscriptionLimitService` for numeric limits and
-`subscription.GetEffectiveModules()` for module gating — gate requests with `IRequiresModule` rather
-than checking modules inside a handler. Status (`Active`/`Overdue`/`Suspended`/`Inactive`) is
+`TenantModules` flags — `Core`, the counter, and `Marketplace`, the online orders; a plan is one or
+both). Use `ISubscriptionLimitService` for numeric limits; modules are gated per endpoint group
+(`IEndpointGroup.RequiredModule`, see **API**), never inside a handler. Status (`Active`/`Overdue`/`Suspended`/`Inactive`) is
 **computed at runtime, never stored**, enforced by `SubscriptionStatusMiddleware`.
 → **[docs/SUBSCRIPTION-BILLING-SYSTEM.md](../../docs/SUBSCRIPTION-BILLING-SYSTEM.md)**
 

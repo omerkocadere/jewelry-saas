@@ -5,10 +5,15 @@ import {
   canManageStoreGuard,
   canManageStoreOrSuperAdminGuard,
   guestGuard,
+  moduleGuard,
   registrationEnabledGuard,
   superAdminGuard,
 } from '@core/auth';
 // All guards are CanMatchFn — evaluated before route matching and before lazy bundle download.
+//
+// `moduleGuard('Core')` on every counter screen mirrors the module gate on its endpoint group: a shop
+// whose plan is only the online orders goes to its own start screen instead of into a page of 403s.
+// The screens every plan keeps — profile, payment, and the account screens under /admin — carry none.
 
 export const routes: Routes = [
   // Root: redirect to home; authGuard on the shell route handles unauthenticated users
@@ -58,7 +63,7 @@ export const routes: Routes = [
   // Kiosk mode - full-screen barcode-scan product viewer (no AppShell)
   {
     path: 'kiosk',
-    canMatch: [authGuard],
+    canMatch: [authGuard, moduleGuard('Core')],
     loadComponent: () => import('./features/products/kiosk/kiosk').then((m) => m.Kiosk),
     title: 'kiosk',
   },
@@ -76,6 +81,7 @@ export const routes: Routes = [
     children: [
       {
         path: 'home',
+        canMatch: [moduleGuard('Core')],
         loadComponent: () => import('./features/home/home').then((m) => m.Home),
         title: 'home',
       },
@@ -95,6 +101,7 @@ export const routes: Routes = [
       },
       {
         path: 'products',
+        canMatch: [moduleGuard('Core')],
         loadChildren: () =>
           import('./features/products/product.routes').then((m) => m.productRoutes),
       },
@@ -103,18 +110,19 @@ export const routes: Routes = [
         // narrowing moved down to the children: create and the tenant gallery keep
         // canManageStoreGuard, so a SuperAdmin still bounces to /home on those.
         path: 'ai-studio',
-        canMatch: [canManageStoreOrSuperAdminGuard],
+        canMatch: [moduleGuard('Core'), canManageStoreOrSuperAdminGuard],
         loadChildren: () =>
           import('./features/ai-studio/ai-studio.routes').then((m) => m.aiStudioRoutes),
       },
       {
         path: 'inventory',
-        canMatch: [canManageStoreGuard],
+        canMatch: [moduleGuard('Core'), canManageStoreGuard],
         loadChildren: () =>
           import('./features/inventory/inventory.routes').then((m) => m.inventoryRoutes),
       },
       {
         path: 'customers',
+        canMatch: [moduleGuard('Core')],
         loadChildren: () =>
           import('./features/customers/customers.routes').then((m) => m.customersRoutes),
       },
@@ -130,7 +138,7 @@ export const routes: Routes = [
         // carried no money; the has total times the gram rate a seller already reads is one
         // multiplication, and stock priced by the piece now carries its cost outright.
         path: 'assets',
-        canMatch: [adminGuard],
+        canMatch: [moduleGuard('Core'), adminGuard],
         loadComponent: () => import('./features/assets/assets').then((m) => m.Assets),
         title: 'myAssets',
       },
@@ -139,6 +147,7 @@ export const routes: Routes = [
         // by `Vault.WorkedBy` — their store's kasa plus whatever VaultUser assigns them, a
         // many-to-many that cannot ride in a claim, so no route guard could answer it anyway.
         path: 'my-vault',
+        canMatch: [moduleGuard('Core')],
         loadChildren: () => import('./features/vaults/vaults.routes').then((m) => m.vaultsRoutes),
       },
       {
@@ -146,7 +155,7 @@ export const routes: Routes = [
         // `/my-vault` rather than under it: the model has one Vault and the counter has two words,
         // and this address is the second one. See `banking.routes.ts`.
         path: 'bank',
-        canMatch: [adminGuard],
+        canMatch: [moduleGuard('Core'), adminGuard],
         loadChildren: () =>
           import('./features/banking/banking.routes').then((m) => m.bankingRoutes),
       },
@@ -154,26 +163,37 @@ export const routes: Routes = [
         // Same reasoning as the drawer screens: every tenant role rings up a sale, and which drawer
         // it may move is a server-side question.
         path: 'pos',
+        canMatch: [moduleGuard('Core')],
         loadChildren: () => import('./features/pos/pos.routes').then((m) => m.posRoutes),
       },
       {
         path: 'sales',
+        canMatch: [moduleGuard('Core')],
         loadChildren: () => import('./features/pos/pos.routes').then((m) => m.salesRoutes),
       },
       {
         // No guard: every tenant role reads the prices the shop's own TVs show the street. The
         // endpoint's policy is the boundary; a platform account with no shop gets its 403 on the page.
         path: 'live-prices',
+        canMatch: [moduleGuard('Core')],
         loadComponent: () =>
           import('./features/price-screens/live/live-prices').then((m) => m.LivePrices),
         title: 'livePrices',
       },
       {
         path: 'transfers',
-        canMatch: [canManageStoreGuard],
+        canMatch: [moduleGuard('Core'), canManageStoreGuard],
         loadComponent: () =>
           import('./features/transfers/transfer-list/transfer-list').then((m) => m.TransferList),
         title: 'transfers',
+      },
+      {
+        // The online orders — every tenant role, when the plan includes them. Connecting the store is
+        // the owner's alone, and that is the endpoint's policy, not a route's.
+        path: 'marketplace',
+        canMatch: [moduleGuard('Marketplace')],
+        loadChildren: () =>
+          import('./features/marketplace/marketplace.routes').then((m) => m.marketplaceRoutes),
       },
       // Platform routes - SuperAdmin only
       // canMatch: bundle is never downloaded for non-SuperAdmin users

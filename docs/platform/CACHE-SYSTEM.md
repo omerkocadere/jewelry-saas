@@ -143,7 +143,7 @@ every board at once. `PriceScreenQuotes` holds a shop's quotes for 10 s — clea
 under a versioned key, not a tag: see § Versioned keys.
 
 **Manual — `SubscriptionStatus`.** `CachedSubscriptionStatusService` (Infrastructure), called directly by
-`ModuleGateBehaviour` and `SubscriptionStatusMiddleware` — never via `mediator.Send`, so it can't be an
+`ModuleGateEndpointFilter` (the per-endpoint-group module gate) and `SubscriptionStatusMiddleware` — never via `mediator.Send`, so it can't be an
 `ICacheableQuery`. Key `subscription:status:{tenantId}`, TTL **bound to the next UTC midnight** (≤24 h)
 because status transitions happen at date boundaries with no event. Invalidated via
 `InvalidateCacheAsync(tenantId)`; a plan edit fans out to every tenant on that plan.

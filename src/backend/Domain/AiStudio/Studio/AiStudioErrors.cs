@@ -7,11 +7,6 @@ namespace KuyumSmart.Domain.AiStudio.Studio;
 public static class AiStudioErrors
 {
     // ─── Job creation ─────────────────────────────────────────────────────────
-    public static readonly Error ModuleNotEnabled = Error.Forbidden(
-        "AiStudio.Create.ModuleNotEnabled",
-        "AI Studio is not enabled for this tenant's subscription plan."
-    );
-
     /// <summary>Both reproduce sources named at once. A contradiction rather than a preference: each names a
     /// different recipe, so honouring one means silently dropping the other. The frontend models them as a
     /// union and cannot send both — nothing on the wire enforces that, which is why this exists.</summary>

@@ -15,6 +15,7 @@ export * from './exchange-rates/exchange-rates.service';
 export * from './gold-coins/gold-coins.service';
 export * from './impersonation/impersonation.service';
 export * from './inventory-stocks/inventory-stocks.service';
+export * from './marketplace-ikas/marketplace-ikas.service';
 export * from './notifications/notifications.service';
 export * from './price-screens/price-screens.service';
 export * from './products/products.service';

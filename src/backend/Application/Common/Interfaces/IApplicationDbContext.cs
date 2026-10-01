@@ -8,6 +8,7 @@ using KuyumSmart.Domain.CurrentAccounts;
 using KuyumSmart.Domain.Customers;
 using KuyumSmart.Domain.ExchangeRates;
 using KuyumSmart.Domain.InventoryStocks;
+using KuyumSmart.Domain.Marketplace;
 using KuyumSmart.Domain.Notifications;
 using KuyumSmart.Domain.Payments;
 using KuyumSmart.Domain.PriceScreens;
@@ -73,6 +74,9 @@ public interface IApplicationDbContext
 
     // Price screens — the TVs a shop pairs to show its own buy and sell prices
     DbSet<PriceScreen> PriceScreens { get; }
+
+    // Marketplace — a shop's credentials for its online channels (ikas); the orders themselves are read live
+    DbSet<MarketplaceConnection> MarketplaceConnections { get; }
 
     // Vaults (kasa/depo/çekmece) — the drawers those valuables physically sit in
     DbSet<Vault> Vaults { get; }

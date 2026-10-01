@@ -1,0 +1,101 @@
+using System.Text.Json.Serialization;
+
+namespace KuyumSmart.Infrastructure.Services.Marketplace.Ikas;
+
+// The shapes ikas sends, read with the web JSON defaults (camelCase, case-insensitive). Everything that can be
+// absent is nullable: a field ikas leaves out must not fail a whole page. Timestamps are epoch milliseconds,
+// money is a JSON float read straight into decimal.
+
+internal sealed record IkasTokenResponse(
+    [property: JsonPropertyName("access_token")] string? AccessToken,
+    [property: JsonPropertyName("expires_in")] int? ExpiresIn
+);
+
+internal sealed record GraphQlEnvelope<TData>(TData? Data, IReadOnlyList<GraphQlError>? Errors)
+    where TData : class;
+
+internal sealed record GraphQlError(string? Message, GraphQlErrorExtensions? Extensions);
+
+internal sealed record GraphQlErrorExtensions(string? Code);
+
+internal sealed record ListOrderData(WireOrderPage? ListOrder);
+
+internal sealed record DownloadInvoiceData(string? DownloadOrderInvoice);
+
+internal sealed record WireOrderPage(int Count, bool HasNext, IReadOnlyList<WireOrder>? Data);
+
+internal sealed record WireOrder(
+    string Id,
+    string? OrderNumber,
+    double? OrderedAt,
+    double? PaidAt,
+    double? CancelledAt,
+    string? Status,
+    string? OrderPaymentStatus,
+    string? OrderPackageStatus,
+    decimal? TotalPrice,
+    decimal? TotalFinalPrice,
+    string? CurrencyCode,
+    string? Note,
+    WireNamed? SalesChannel,
+    WireCustomer? Customer,
+    WireAddress? BillingAddress,
+    WireAddress? ShippingAddress,
+    IReadOnlyList<WireLine>? OrderLineItems,
+    IReadOnlyList<WireShippingLine>? ShippingLines,
+    IReadOnlyList<WireAdjustment>? OrderAdjustments,
+    IReadOnlyList<WireTaxLine>? TaxLines,
+    IReadOnlyList<WirePayment>? PaymentMethods,
+    IReadOnlyList<WireInvoice>? Invoices
+);
+
+internal sealed record WireNamed(string? Name);
+
+internal sealed record WireCustomer(string? FullName, string? Email, string? Phone);
+
+internal sealed record WireAddress(
+    string? FirstName,
+    string? LastName,
+    string? Company,
+    string? TaxNumber,
+    string? TaxOffice,
+    string? IdentityNumber,
+    string? Phone,
+    string? AddressLine1,
+    string? AddressLine2,
+    string? PostalCode,
+    WireNamed? District,
+    WireNamed? City,
+    WireNamed? State,
+    WireNamed? Country
+);
+
+internal sealed record WireLine(
+    string? Id,
+    decimal? Quantity,
+    decimal? Price,
+    decimal? DiscountPrice,
+    decimal? FinalPrice,
+    decimal? TaxValue,
+    string? Status,
+    WireVariant? Variant
+);
+
+internal sealed record WireVariant(string? Name, string? Sku);
+
+internal sealed record WireShippingLine(string? Title, decimal? FinalPrice);
+
+internal sealed record WireAdjustment(string? Name, decimal? Amount, string? Type);
+
+internal sealed record WireTaxLine(decimal? Price, decimal? Rate);
+
+internal sealed record WirePayment(string? Type, string? PaymentGatewayName, decimal? Price);
+
+internal sealed record WireInvoice(
+    string Id,
+    string? InvoiceNumber,
+    string? Type,
+    double? CreatedAt,
+    bool? HasPdf,
+    string? AppName
+);

@@ -65,7 +65,7 @@ public sealed class GetUserProfileQueryHandler(
 
     /// <summary>
     /// The tenant's plan modules as individual flag values — read from the same cached snapshot
-    /// <c>ModuleGateBehaviour</c> enforces against, so menu gating and command gating share one truth.
+    /// the endpoint-group module gate enforces against, so menu gating and endpoint gating share one truth.
     /// Empty when the user has no tenant (SuperAdmin) or the tenant has no plan.
     /// </summary>
     private async Task<IReadOnlyList<TenantModules>> GetEnabledModulesAsync(

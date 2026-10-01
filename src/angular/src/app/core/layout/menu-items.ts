@@ -4,7 +4,7 @@ import { SessionStore, SubscriptionStore } from '@core/state';
 /**
  * Why a row is in the menu but cannot be opened.
  *
- * Today only `module`: a feature this tenant could buy. Carried as the reason rather than as a
+ * Today only `module`: a screen of a module this tenant's plan does not include. Carried as the reason rather than as a
  * pre-rendered badge or tooltip string, so the *presentation* of "unavailable" — dimming, the lock
  * glyph, the explanation, where each of those survives on a 3rem rail — is decided once in
  * `SidebarNav` and not spread across this factory.
@@ -42,7 +42,7 @@ export interface NavItem {
   readonly children?: readonly NavItem[];
 }
 
-/** A feature that exists in the product but is not in this tenant's plan. */
+/** A screen of a module this tenant's plan does not include — shown, so the shop sees what it could add. */
 const LOCKED = { unavailable: 'module' } as const satisfies Pick<NavItem, 'unavailable'>;
 
 /**
@@ -57,7 +57,7 @@ export type NavSection = readonly NavItem[];
 /**
  * Menu factory — the whole navigation tree, in sections.
  *
- * @param session      who is looking (role and plan modules decide what exists)
+ * @param session      who is looking: the role decides which rows exist, the plan which of them open
  * @param subscription plan state; PaymentOnly users get no menu at all
  * @param t            translation function from `injectT()`
  *
@@ -75,11 +75,17 @@ export function getMenuItems(
 ): NavSection[] {
   if (subscription.isPaymentOnly()) return [];
 
+  // Every row below is the counter's — the `Core` module — except the account screens under
+  // Yönetim (stores, users, subscription), which every plan keeps, and the online orders. A plan
+  // without the counter still draws its rows, locked: the shop sees what the other plan adds.
+  const core = session.canUseModule('Core') ? {} : LOCKED;
+
   const home: NavItem = {
     id: 'home',
     label: t('nav.home'),
     icon: 'pi pi-home',
     routerLink: '/home',
+    ...core,
   };
 
   // The day's prices, in a section of their own under the counter rather than among the products: a
@@ -91,10 +97,35 @@ export function getMenuItems(
     icon: 'pi pi-wave-pulse',
     description: t('nav.desc.livePrices'),
     routerLink: '/live-prices',
+    ...core,
   };
 
+  // The online orders, under the prices: a second till the shop works from the same phone. Every
+  // tenant role takes the orders it is sent — only connecting the ikas store is the owner's, and
+  // that is decided on the page. Not a platform admin's: they have no shop to connect.
+  const tenantRole = session.isTenantAdmin() || session.isStockOfficer() || session.isStoreStaff();
+  const marketplace: NavItem[] = tenantRole
+    ? [
+        {
+          id: 'marketplace-group',
+          label: t('nav.marketplaceGroup'),
+          icon: 'pi pi-shopping-bag',
+          children: [
+            {
+              id: 'marketplace-ikas',
+              label: t('nav.ikas'),
+              icon: 'pi pi-shopping-bag',
+              description: t('nav.desc.ikas'),
+              routerLink: '/marketplace/ikas',
+              ...(session.canUseModule('Marketplace') ? {} : LOCKED),
+            },
+          ],
+        },
+      ]
+    : [];
+
   // The counter, in the order it is worked: find the piece, show it to the customer, ring it up. Every
-  // role reaches all three — no gating.
+  // role reaches all three; only the plan can lock them.
   const counter: NavItem[] = [
     {
       id: 'products',
@@ -102,6 +133,7 @@ export function getMenuItems(
       icon: 'pi pi-tag',
       description: t('nav.desc.products'),
       routerLink: '/products',
+      ...core,
     },
     {
       id: 'kiosk',
@@ -109,6 +141,7 @@ export function getMenuItems(
       icon: 'pi pi-qrcode',
       description: t('nav.desc.kiosk'),
       routerLink: '/kiosk',
+      ...core,
     },
     {
       id: 'pos',
@@ -116,6 +149,7 @@ export function getMenuItems(
       icon: 'pi pi-shopping-cart',
       description: t('nav.desc.pos'),
       routerLink: '/pos',
+      ...core,
     },
   ];
 
@@ -123,8 +157,6 @@ export function getMenuItems(
     // Store-management block — TenantAdmin and StockOfficer only. It opens the section under the
     // counter because that is the order of the day: stock arrives and is transferred, counted and dressed
     // for sale before anything can be rung up.
-    // Module-gated items render locked when the plan lacks the module — mirrors the backend
-    // ModuleGateBehaviour so users never click into a "module not enabled" error.
     ...(session.canManageStore()
       ? [
           {
@@ -133,6 +165,7 @@ export function getMenuItems(
             icon: 'pi pi-arrow-right-arrow-left',
             description: t('nav.desc.transfers'),
             routerLink: '/transfers',
+            ...core,
           },
           {
             id: 'inventory',
@@ -140,7 +173,7 @@ export function getMenuItems(
             icon: 'pi pi-wifi',
             description: t('nav.desc.inventory'),
             routerLink: '/inventory',
-            ...(session.hasModule('Rfid') ? {} : LOCKED),
+            ...core,
           },
           {
             id: 'ai-studio',
@@ -148,7 +181,7 @@ export function getMenuItems(
             icon: 'pi pi-sparkles',
             description: t('nav.desc.aiStudio'),
             routerLink: '/ai-studio',
-            ...(session.hasModule('AiStudio') ? {} : LOCKED),
+            ...core,
           },
           // The page is not built yet, so the row has no `routerLink`: it looks like any other and a
           // tap does nothing. Give it a `routerLink` the day `/invoices` exists.
@@ -173,6 +206,7 @@ export function getMenuItems(
             icon: 'pi pi-wallet',
             description: t('nav.desc.myAssets'),
             routerLink: '/assets',
+            ...core,
           },
         ]
       : []),
@@ -183,6 +217,7 @@ export function getMenuItems(
       icon: 'pi pi-receipt',
       description: t('nav.desc.sales'),
       routerLink: '/sales',
+      ...core,
     },
     // What the day took AND what it earned, on one row, because they are one question asked twice
     // over the same documents. They used to be two: the takings any role could reach, and a profit
@@ -193,6 +228,7 @@ export function getMenuItems(
       icon: 'pi pi-chart-bar',
       description: t('nav.desc.daySummary'),
       routerLink: '/sales/summary',
+      ...core,
     },
     // Three customer rows under one heading. Grouping is not cosmetic here: this list ran to
     // fourteen top-level rows, which on a phone is a sidebar nobody reaches the bottom of.
@@ -207,6 +243,7 @@ export function getMenuItems(
           icon: 'pi pi-users',
           description: t('nav.desc.customers'),
           routerLink: '/customers',
+          ...core,
         },
         {
           id: 'customer-balances',
@@ -214,6 +251,7 @@ export function getMenuItems(
           icon: 'pi pi-wallet',
           description: t('nav.desc.currentAccounts'),
           routerLink: '/customers/balances',
+          ...core,
         },
         {
           id: 'customer-tags',
@@ -221,6 +259,7 @@ export function getMenuItems(
           icon: 'pi pi-tags',
           description: t('nav.desc.customerTags'),
           routerLink: '/customers/tags',
+          ...core,
         },
       ],
     },
@@ -235,6 +274,7 @@ export function getMenuItems(
           icon: 'pi pi-inbox',
           description: t('nav.desc.myVaults'),
           routerLink: '/my-vault',
+          ...core,
         },
         {
           id: 'vault-transfers',
@@ -242,6 +282,7 @@ export function getMenuItems(
           icon: 'pi pi-arrows-h',
           description: t('nav.desc.vaultTransfers'),
           routerLink: '/my-vault/transfers',
+          ...core,
         },
         {
           id: 'vault-counts',
@@ -249,6 +290,7 @@ export function getMenuItems(
           icon: 'pi pi-check-square',
           description: t('nav.desc.vaultCounts'),
           routerLink: '/my-vault/counts',
+          ...core,
         },
       ],
     },
@@ -271,6 +313,7 @@ export function getMenuItems(
           icon: 'pi pi-building-columns',
           description: t('nav.desc.bankAccounts'),
           routerLink: '/bank/accounts',
+          ...core,
         },
         {
           id: 'bank-card-commissions',
@@ -278,6 +321,7 @@ export function getMenuItems(
           icon: 'pi pi-credit-card',
           description: t('nav.desc.cardCommissions'),
           routerLink: '/bank/card-commissions',
+          ...core,
         },
       ],
     });
@@ -302,6 +346,7 @@ export function getMenuItems(
           icon: 'pi pi-inbox',
           description: t('nav.desc.vaultManagement'),
           routerLink: '/my-vault/manage',
+          ...core,
         },
         // No "Raporlar" entry: the report is the TenantAdmin's landing page now, reached through
         // the first menu item, so a second link to it would point at where they already are.
@@ -311,6 +356,7 @@ export function getMenuItems(
           icon: 'pi pi-sliders-h',
           description: t('nav.desc.categoryMargins'),
           routerLink: '/admin/tenant-category-settings',
+          ...core,
         },
         {
           id: 'admin-valuation',
@@ -318,6 +364,7 @@ export function getMenuItems(
           icon: 'pi pi-percentage',
           description: t('nav.desc.valuationSettings'),
           routerLink: '/admin/valuation-settings',
+          ...core,
         },
         {
           id: 'admin-price-screens',
@@ -325,6 +372,7 @@ export function getMenuItems(
           icon: 'pi pi-desktop',
           description: t('nav.desc.priceScreens'),
           routerLink: '/admin/price-screens',
+          ...core,
         },
         {
           id: 'admin-subscription',
@@ -346,6 +394,7 @@ export function getMenuItems(
           icon: 'pi pi-sliders-v',
           description: t('nav.desc.tenantSettings'),
           routerLink: '/admin/settings',
+          ...core,
         },
       ],
     });
@@ -450,7 +499,9 @@ export function getMenuItems(
   }
 
   // Filtered because a section can come out empty, and an empty one would still draw its divider.
-  return [[home], counter, [livePrices], items].filter((section) => section.length > 0);
+  return [[home], counter, [livePrices], marketplace, items].filter(
+    (section) => section.length > 0,
+  );
 }
 
 /** Every entry in the menu, group headers and their children alike, in one flat walk. */
