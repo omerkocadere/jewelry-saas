@@ -88,8 +88,9 @@ internal sealed partial class IkasClient(
     {
         var text = IkasSearchText.Parse(search.Search);
 
-        // Several words: ikas answers for one, so the page and the total are taken from what matched here.
-        if (text is { NeedsLocalMatch: true })
+        // A search is ranked — the order whose number was typed first — so every match is read, and the page and the
+        // total are taken from them here. Without one, ikas pages the list itself.
+        if (text is not null)
         {
             var matches = await MatchingOrdersAsync(credentials, search.From, search.To, search.PackageStatus, text, cancellationToken);
             if (matches.IsFailure)
@@ -106,7 +107,7 @@ internal sealed partial class IkasClient(
         var result = await QueryAsync<ListOrderData>(
             credentials,
             IkasGraphQlDocuments.ListOrders,
-            ListVariables(search.From, search.To, search.PackageStatus, text?.Sent, search.Page, search.PageSize),
+            ListVariables(search.From, search.To, search.PackageStatus, search: null, search.Page, search.PageSize),
             "listOrders",
             cancellationToken
         );
@@ -150,7 +151,7 @@ internal sealed partial class IkasClient(
         var variables = new Dictionary<string, object?>
         {
             ["orderPackageStatus"] = PackageStatusFilter(search.PackageStatus),
-            ["search"] = text?.Sent,
+            ["search"] = text?.Words[0],
         };
         for (var i = 0; i < search.Periods.Count; i++)
             variables[$"p{i}"] = OrderedAt(search.Periods[i].From, search.Periods[i].To);
@@ -449,17 +450,26 @@ internal sealed partial class IkasClient(
 
     private static object? PackageStatusFilter(string? packageStatus) => packageStatus is null ? null : new { eq = packageStatus };
 
-    /// <summary>The most ikas hands back in one call — and so the most a search of several words reads.</summary>
-    private const int SearchScanLimit = 200;
+    /// <summary>The most ikas hands back in one call.</summary>
+    private const int IkasPageLimit = 200;
 
-    /// <summary>The orders a search of several words found.</summary>
-    /// <param name="ScanLimit">Null when every match of the sent word was read; else how many were.</param>
+    /// <summary>
+    /// The pages one search of several words may read — each a call against the app's budget at ikas, which blocks an
+    /// app that makes too many. 2,000 matches of the rarest word: only a search whose every word is in thousands of
+    /// orders gets there, and then the result says where it stopped.
+    /// </summary>
+    private const int MaxScannedPages = 10;
+
+    /// <summary>The orders a search found, best match first.</summary>
+    /// <param name="ScanLimit">Null when every match of the word ikas was asked for was read; else how many were.</param>
     private sealed record SearchMatches(List<WireOrder> Orders, int? ScanLimit);
 
     /// <summary>
-    /// The orders ikas finds for the sent word — one call, newest first — kept where they carry every other word too.
-    /// More matches than one call holds are not read, and the result says so: the screen asks for a narrower search
-    /// instead of showing a list that looks complete.
+    /// The orders that carry every typed word, best match first. ikas is asked for one word — of several, the one in the
+    /// fewest orders, counted first in one call, so "gmail ayse" reads the few Ayşes rather than hundreds of gmail
+    /// addresses — and every page of it is read; the other words are matched here, and a word in no order ends the
+    /// search. Then the order whose number was typed leads, as <see cref="IkasSearchText.Rank"/> says, newest first within
+    /// each rank.
     /// </summary>
     private async Task<Result<SearchMatches>> MatchingOrdersAsync(
         IkasCredentials credentials,
@@ -470,20 +480,27 @@ internal sealed partial class IkasClient(
         CancellationToken cancellationToken
     )
     {
-        var result = await QueryAsync<ListOrderData>(
-            credentials,
-            IkasGraphQlDocuments.ListOrders,
-            ListVariables(from, to, packageStatus, text.Sent, page: 1, pageSize: SearchScanLimit),
-            "searchOrders",
-            cancellationToken
-        );
-        if (result.IsFailure)
-            return Result.Failure<SearchMatches>(result.Error);
+        var sent = text.Words[0];
+        if (text.NeedsLocalMatch)
+        {
+            var counted = await CountWordsAsync(credentials, from, to, packageStatus, text, cancellationToken);
+            if (counted.IsFailure)
+                return Result.Failure<SearchMatches>(counted.Error);
 
-        var listed = result.Value.ListOrder;
-        var matching = (listed?.Data ?? [])
-            .Where(o =>
+            var (rarest, count) = counted.Value.MinBy(word => word.Count);
+            if (count == 0)
+                return new SearchMatches([], ScanLimit: null);
+            sent = rarest;
+        }
+
+        var read = await ReadEveryPageAsync(credentials, from, to, packageStatus, sent, cancellationToken);
+        if (read.IsFailure)
+            return Result.Failure<SearchMatches>(read.Error);
+
+        var ranked = read
+            .Value.Orders.Where(o =>
                 text.Matches(
+                    sent,
                     o.OrderNumber,
                     o.Customer?.FullName,
                     o.BillingAddress?.FirstName,
@@ -493,9 +510,121 @@ internal sealed partial class IkasClient(
                     o.Customer?.Email
                 )
             )
+            // OrderBy is stable: within a rank the orders keep ikas's newest-first.
+            .OrderBy(o =>
+                text.Rank(
+                    o.OrderNumber,
+                    $"{o.Customer?.FullName} {o.BillingAddress?.FirstName} {o.BillingAddress?.LastName} {o.BillingAddress?.Company}",
+                    o.Customer?.Email,
+                    o.Customer?.Phone
+                )
+            )
             .ToList();
 
-        return new SearchMatches(matching, listed is { HasNext: true } ? SearchScanLimit : null);
+        return new SearchMatches(ranked, read.Value.ScanLimit);
+    }
+
+    /// <summary>
+    /// Every page ikas holds for one word, newest first, up to <see cref="MaxScannedPages"/>. The first page says how many
+    /// there are, and the rest are asked for at once — ten pages one after another would keep the screen waiting.
+    /// </summary>
+    private async Task<Result<SearchMatches>> ReadEveryPageAsync(
+        IkasCredentials credentials,
+        DateTimeOffset from,
+        DateTimeOffset to,
+        string? packageStatus,
+        string word,
+        CancellationToken cancellationToken
+    )
+    {
+        var first = await ReadPageAsync(credentials, from, to, packageStatus, word, page: 1, cancellationToken);
+        if (first.IsFailure)
+            return Result.Failure<SearchMatches>(first.Error);
+
+        var total = first.Value?.Count ?? 0;
+        var pages = Math.Min((total + IkasPageLimit - 1) / IkasPageLimit, MaxScannedPages);
+        var rest = await Task.WhenAll(
+            Enumerable
+                .Range(2, Math.Max(0, pages - 1))
+                .Select(page => ReadPageAsync(credentials, from, to, packageStatus, word, page, cancellationToken))
+        );
+
+        var orders = new List<WireOrder>(first.Value?.Data ?? []);
+        foreach (var page in rest)
+        {
+            if (page.IsFailure)
+                return Result.Failure<SearchMatches>(page.Error);
+            orders.AddRange(page.Value?.Data ?? []);
+        }
+
+        // An order placed while the pages were read shifts them by one; never list the same order twice.
+        return new SearchMatches(
+            [.. orders.DistinctBy(o => o.Id)],
+            total > MaxScannedPages * IkasPageLimit ? MaxScannedPages * IkasPageLimit : null
+        );
+    }
+
+    private async Task<Result<WireOrderPage?>> ReadPageAsync(
+        IkasCredentials credentials,
+        DateTimeOffset from,
+        DateTimeOffset to,
+        string? packageStatus,
+        string word,
+        int page,
+        CancellationToken cancellationToken
+    )
+    {
+        var result = await QueryAsync<ListOrderData>(
+            credentials,
+            IkasGraphQlDocuments.ListOrders,
+            ListVariables(from, to, packageStatus, word, page, IkasPageLimit),
+            "searchOrders",
+            cancellationToken
+        );
+        return result.IsFailure ? Result.Failure<WireOrderPage?>(result.Error) : result.Value.ListOrder;
+    }
+
+    /// <summary>How many orders each typed word is found in, over the search's days and parcel state — one call.</summary>
+    private async Task<Result<List<(string Word, int Count)>>> CountWordsAsync(
+        IkasCredentials credentials,
+        DateTimeOffset from,
+        DateTimeOffset to,
+        string? packageStatus,
+        IkasSearchText text,
+        CancellationToken cancellationToken
+    )
+    {
+        var variables = new Dictionary<string, object?>
+        {
+            ["orderedAt"] = OrderedAt(from, to),
+            ["orderPackageStatus"] = PackageStatusFilter(packageStatus),
+        };
+        for (var i = 0; i < text.Words.Count; i++)
+            variables[$"w{i}"] = text.Words[i];
+
+        var result = await QueryAsync<Dictionary<string, WireOrderCount?>>(
+            credentials,
+            IkasGraphQlDocuments.CountWords(text.Words.Count),
+            variables,
+            "countWords",
+            cancellationToken
+        );
+        if (result.IsFailure)
+            return Result.Failure<List<(string Word, int Count)>>(result.Error);
+
+        var counts = new List<(string Word, int Count)>();
+        for (var i = 0; i < text.Words.Count; i++)
+        {
+            if (!result.Value.TryGetValue($"w{i}", out var count) || count is null)
+            {
+                LogRejected("countWords", (int)HttpStatusCode.OK, "MISSING_COUNT");
+                return Result.Failure<List<(string Word, int Count)>>(MarketplaceErrors.RequestRejected);
+            }
+
+            counts.Add((text.Words[i], count.Count));
+        }
+
+        return counts;
     }
 
     private static async Task<T?> ReadJsonAsync<T>(HttpResponseMessage response, CancellationToken cancellationToken)

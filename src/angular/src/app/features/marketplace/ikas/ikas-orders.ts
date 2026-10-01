@@ -23,7 +23,7 @@ import {
   type DayRange,
 } from '@shared/utils/date-presets';
 import { formatDay } from '@shared/utils/date-range';
-import { addDays, format } from 'date-fns';
+import { addDays, format, subMonths } from 'date-fns';
 import { tap } from 'rxjs';
 import { ButtonDirective } from 'primeng/button';
 import { Card } from 'primeng/card';
@@ -43,12 +43,17 @@ import { IkasOrderDrawer } from './ikas-order-drawer/ikas-order-drawer';
 import { ikasProblem, ikasProblemMessage, RECONNECT_CODES } from './ikas-problem';
 import { searchHint, type SearchHint } from './ikas-search-hint';
 
-/** The window the list shows: a preset, or the two days picked by hand. */
+/**
+ * The window the list shows: a preset, or a range picked by hand — `[from, to]`. Typed as the range
+ * picker types it; mid-pick it holds `[from, null]`, which `isComplete` reads as not yet a question.
+ */
 interface Period {
   preset: DatePreset;
-  from: Date | null;
-  to: Date | null;
+  range: Date[] | null;
 }
+
+/** The ranges the range picker's bar sets in one tap — last year without paging back twelve months. */
+type RangeShortcut = Extract<DatePreset, 'today' | 'month' | 'lastMonth' | 'year' | 'lastYear'>;
 
 /** What the form holds: the period, and the filters inside the panel. */
 interface Draft {
@@ -173,7 +178,7 @@ export class IkasOrders {
 
   /** The last three days: the orders still being packed, and the ones a customer is calling about. */
   private static defaultPeriod(): Period {
-    return { preset: 'last3Days', from: null, to: null };
+    return { preset: 'last3Days', range: null };
   }
 
   private static noFilters(): Filters {
@@ -232,29 +237,42 @@ export class IkasOrders {
    * lives inside the folded panel. The applied one, so a half-picked range never names days not asked.
    */
   protected readonly periodSummary = computed(() => {
-    const { preset, from, to } = this.period();
+    const { preset, range } = this.period();
+    const [from, to] = range ?? [];
     return preset === 'custom' && from && to
       ? `${format(from, 'dd.MM.yyyy')} – ${format(to, 'dd.MM.yyyy')}`
       : this.t(`datePreset.${preset}`);
   });
 
+  protected readonly rangeShortcuts = computed(() =>
+    datePresetOptions<RangeShortcut>(['today', 'month', 'lastMonth', 'year', 'lastYear'], this.t),
+  );
+
   /**
-   * The last day the "to" picker offers: 365 days on from the first, which is the server's limit
-   * (`GetIkasOrdersQueryValidator.MaxDays` — the range must span fewer than 366). Picked out of reach
-   * rather than refused after the fact.
+   * The last day the picker offers while a range is half picked: 365 days on from its first, the
+   * server's limit (`GetIkasOrdersQueryValidator.MaxDays` — the range must span fewer than 366). Picked
+   * out of reach rather than refused after the fact.
    */
   protected readonly lastPickable = computed(() => {
-    const from = this.draft().period.from;
-    return from ? addDays(from, 365) : null;
+    const [from, to] = this.draft().period.range ?? [];
+    return from && !to ? addDays(from, 365) : null;
   });
 
-  /** A hand-picked window needs both ends, in order, before it is a question. */
-  private static isComplete({ preset, from, to }: Period): boolean {
-    return preset !== 'custom' || (!!from && !!to && to >= from);
+  /**
+   * The month the empty picker opens on. Two months side by side end on this one rather than start on
+   * it — orders are in the past, and a calendar opening on next month shows nothing to pick.
+   */
+  protected readonly pickerOpensOn = computed(() =>
+    this.nav.isMobile() ? this.today() : subMonths(this.today(), 1),
+  );
+
+  /** A hand-picked window needs both ends before it is a question; the picker keeps them in order. */
+  private static isComplete({ preset, range }: Period): boolean {
+    return preset !== 'custom' || (!!range?.[0] && !!range?.[1]);
   }
 
-  private static rangeOf({ preset, from, to }: Period, today: Date): DayRange {
-    return rangeOf(preset, today, { from: from ?? today, to: to ?? today });
+  private static rangeOf({ preset, range }: Period, today: Date): DayRange {
+    return rangeOf(preset, today, { from: range?.[0] ?? today, to: range?.[1] ?? today });
   }
 
   // ── the list ─────────────────────────────────────────────────────────────
@@ -312,8 +330,8 @@ export class IkasOrders {
   );
 
   /**
-   * Set when the list's search matched more orders than one call to ikas reads — the list may be missing
-   * some, and the screen says so and asks for a narrower search rather than look complete.
+   * Set when the list's search matched more orders than the pages it may read — the oldest are not listed,
+   * and the screen says so rather than look complete.
    */
   protected readonly searchScanLimit = signal<number | null>(null);
 
@@ -350,7 +368,7 @@ export class IkasOrders {
 
   /**
    * Each counted period's figure, keyed by preset, and whether they are a floor — a search broader than
-   * one call to ikas counts only what it read, and the picker shows "61+". Held through the next request —
+   * the pages a search may read counts only what it read, and the picker shows "61+". Held through the next request —
    * figures that blank and snap back on every search read as a flicker — and dropped on a failure, which
    * leaves the bare labels. String-keyed because the picker's item template hands its option over untyped.
    */
@@ -372,6 +390,17 @@ export class IkasOrders {
   });
 
   // ── commands ─────────────────────────────────────────────────────────────
+
+  /**
+   * A whole range from the picker's bar, in one tap — "Geçen yıl" instead of twelve presses of the
+   * previous-month arrow. It is a hand-picked range like any other, so the dates stay on show.
+   */
+  protected pickRange(shortcut: RangeShortcut, picker?: DatePicker): void {
+    const today = new Date();
+    const { from, to } = rangeOf(shortcut, today, { from: today, to: today });
+    this.draft.update((draft) => ({ ...draft, period: { preset: 'custom', range: [from, to] } }));
+    picker?.hideOverlay();
+  }
 
   /** After the panel's refresh: the counts too — and today, should the page have stayed open past midnight. */
   protected onRefreshed(): void {

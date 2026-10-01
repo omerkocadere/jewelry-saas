@@ -9,24 +9,18 @@ namespace KuyumSmart.Infrastructure.Services.Marketplace.Ikas;
 /// word: "basak" and "BASAK" find "Başak", "kunal" finds "Kunalı", and the order number, the e-mail and the phone are
 /// searched too. But it does not fold what it is sent — "Başak", "Kunalı" and "Çiğdem" found nothing — and two words
 /// never match together: "basak kunali" found nothing either.</para>
-/// <para>So the text is folded here, and of several words ikas is sent one — the longest, the likeliest to narrow —
-/// while the others are matched on this side against the order number, the names, the phone and the e-mail.</para>
+/// <para>So the text is folded here, and of several words ikas is asked for one — the client picks the word in the
+/// fewest orders — while the others are matched on this side against the order number, the names, the phone and the
+/// e-mail.</para>
 /// </remarks>
 internal sealed class IkasSearchText
 {
-    private IkasSearchText(IReadOnlyList<string> words)
-    {
-        Words = words;
-        Sent = words.MaxBy(word => word.Length)!;
-    }
+    private IkasSearchText(IReadOnlyList<string> words) => Words = words;
 
     /// <summary>The distinct words, folded, in the order typed.</summary>
     public IReadOnlyList<string> Words { get; }
 
-    /// <summary>The one word ikas is asked for.</summary>
-    public string Sent { get; }
-
-    /// <summary>More than one word: ikas answers for <see cref="Sent"/> only, and the rest are matched here.</summary>
+    /// <summary>More than one word: ikas answers for one of them, and the rest are matched here.</summary>
     public bool NeedsLocalMatch => Words.Count > 1;
 
     /// <summary>The search, or null when nothing searchable was typed.</summary>
@@ -62,16 +56,38 @@ internal sealed class IkasSearchText
     }
 
     /// <summary>
-    /// Whether an order ikas returned for <see cref="Sent"/> also carries every other word. ikas may have found the sent
-    /// word in an e-mail or a phone this side never sees, so that one is not checked again.
+    /// Whether an order ikas returned for <paramref name="sent"/> also carries every other word. ikas found the sent
+    /// word itself, perhaps somewhere this side never reads, so that one is not checked again.
     /// </summary>
-    public bool Matches(params ReadOnlySpan<string?> fields)
+    public bool Matches(string sent, params ReadOnlySpan<string?> fields)
     {
         var haystack = new StringBuilder();
         foreach (var field in fields)
             haystack.Append(field).Append(' ');
 
         var text = Fold(haystack.ToString());
-        return Words.All(word => ReferenceEquals(word, Sent) || text.Contains(word, StringComparison.Ordinal));
+        return Words.All(word => word == sent || text.Contains(word, StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    /// How plainly an order shows what was typed — lowest first. A number typed is first of all an order number:
+    /// "4545" puts order #4545 above every phone that holds 4545. Then a number the word is part of, the customer's
+    /// name, the e-mail, the phone; and last a match ikas made somewhere this side does not read.
+    /// </summary>
+    public int Rank(string? orderNumber, string? name, string? email, string? phone)
+    {
+        var number = Fold(orderNumber ?? string.Empty);
+        if (Words.Any(word => word == number))
+            return 0;
+
+        string?[] fields = [orderNumber, name, email, phone];
+        for (var i = 0; i < fields.Length; i++)
+        {
+            var field = Fold(fields[i] ?? string.Empty);
+            if (Words.Any(word => field.Contains(word, StringComparison.Ordinal)))
+                return i + 1;
+        }
+
+        return fields.Length + 1;
     }
 }

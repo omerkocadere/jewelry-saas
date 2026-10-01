@@ -35,7 +35,7 @@ const NO_ORDERS = {
 /** The form the page edits, as the test drives it. */
 type Field<T> = () => { value: { set(v: T): void } };
 interface Filters {
-  period: { preset: Field<string>; from: Field<Date | null>; to: Field<Date | null> };
+  period: { preset: Field<string>; range: Field<(Date | null)[] | null> };
   packageStatus: Field<string | null>;
   search: Field<string>;
 }
@@ -57,7 +57,7 @@ const COUNTED_ON_OCT_1 = [
 describe('IkasOrders', () => {
   let asked: GetIkasOrdersParams[];
   let counted: GetIkasOrderCountsParams[];
-  /** Set when a test needs ikas to have matched more than one call reads. */
+  /** Set when a test needs ikas to have matched more than a search may read. */
   let scanLimit: number | null;
 
   beforeEach(() => {
@@ -166,11 +166,11 @@ describe('IkasOrders', () => {
 
     filters.period.preset().value.set('custom');
     await settle();
-    filters.period.from().value.set(new Date(2026, 8, 20));
+    filters.period.range().value.set([new Date(2026, 8, 20), null]);
     await settle();
     expect(asked).toHaveLength(1);
 
-    filters.period.to().value.set(new Date(2026, 8, 25));
+    filters.period.range().value.set([new Date(2026, 8, 20), new Date(2026, 8, 25)]);
     await settle();
     expect(asked.slice(1)).toEqual([
       expect.objectContaining({ From: '2026-09-20', To: '2026-09-25' }),
@@ -211,10 +211,10 @@ describe('IkasOrders', () => {
   });
 
   /**
-   * A search of several words reads one call's worth of matches. Past that the list is not complete, and the
-   * screen says so and asks for a narrower search — never a list that only looks complete.
+   * A search of several words reads every page of its rarest word, up to a limit. Past it the list is not
+   * complete, and the screen says so — never a list that only looks complete.
    */
-  it('says when a search was broader than it could read, and asks for a narrower one', async () => {
+  it('says when a search was broader than it could read', async () => {
     const { el, filters, settle } = await render();
     expect(el.textContent).not.toContain('marketplace.ikas.searchTooBroad');
 
@@ -225,5 +225,19 @@ describe('IkasOrders', () => {
     expect(el.textContent).toContain('marketplace.ikas.searchTooBroad');
     // The counts of that search are a floor, not a figure.
     expect(el.textContent).toContain('61+');
+  });
+
+  /** Last year in one tap, from the range picker's own bar — no paging back twelve months. */
+  it('picks a whole range from a shortcut, and asks for it once', async () => {
+    const { fixture, settle } = await render();
+
+    (fixture.componentInstance as unknown as { pickRange(shortcut: string): void }).pickRange(
+      'lastYear',
+    );
+    await settle();
+
+    expect(asked.slice(1)).toEqual([
+      expect.objectContaining({ From: '2025-01-01', To: '2025-12-31' }),
+    ]);
   });
 });

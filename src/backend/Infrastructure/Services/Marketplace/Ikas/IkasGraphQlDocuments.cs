@@ -73,6 +73,31 @@ internal static class IkasGraphQlDocuments
         return document.Append('}').ToString();
     }
 
+    /// <summary>
+    /// How many orders each of <paramref name="words"/> words is found in, in one call: an aliased <c>listOrder</c> per
+    /// word (<c>w0</c>, <c>w1</c>, …) over the same days and parcel state, each asking for its count and nothing else.
+    /// The words travel as variables; only the aliases vary.
+    /// </summary>
+    public static string CountWords(int words)
+    {
+        var document = new StringBuilder(
+            "query CountWords(\n  $orderedAt: DateFilterInput\n  $orderPackageStatus: OrderPackageStatusEnumInputFilter\n"
+        );
+        for (var i = 0; i < words; i++)
+            document.Append($"  $w{i}: String\n");
+
+        document.Append(") {\n");
+        for (var i = 0; i < words; i++)
+        {
+            document.Append(
+                $"  w{i}: listOrder(pagination: {{ page: 1, limit: 1 }}, orderedAt: $orderedAt, "
+                    + $"orderPackageStatus: $orderPackageStatus, search: $w{i}) {{ count }}\n"
+            );
+        }
+
+        return document.Append('}').ToString();
+    }
+
     /// <summary>One order in full, by its id.</summary>
     public const string GetOrder = """
         query GetOrder($id: String!) {

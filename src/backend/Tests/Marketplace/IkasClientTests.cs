@@ -52,7 +52,8 @@ public class IkasClientTests
         {
             cancellationToken.ThrowIfCancellationRequested();
             var body = request.Content is null ? null : await request.Content.ReadAsStringAsync(cancellationToken);
-            Calls.Add((request, body));
+            lock (Calls)
+                Calls.Add((request, body));
             return respond(request, body);
         }
     }
@@ -249,6 +250,29 @@ public class IkasClientTests
     private static string Orders(params (string Number, string FirstName, string LastName, long OrderedAt)[] orders) =>
         OrdersPage(hasNext: false, orders);
 
+    /// <summary>An order as a list page carries it, with the contact ikas's search also reads.</summary>
+    private sealed record Listed(string Number, string FirstName, string LastName, long OrderedAt, string? Email = null, string? Phone = null);
+
+    /// <summary>One page of orders, newest first, out of <paramref name="count"/> ikas holds for the question.</summary>
+    private static string ListedPage(int count, bool hasNext, params Listed[] orders)
+    {
+        var data = orders.Select(o => new
+        {
+            id = "id-" + o.Number,
+            orderNumber = o.Number,
+            orderedAt = o.OrderedAt,
+            status = "CREATED",
+            orderPaymentStatus = "PAID",
+            orderPackageStatus = "UNFULFILLED",
+            totalFinalPrice = 100,
+            currencyCode = "TRY",
+            customer = new { fullName = $"{o.FirstName} {o.LastName}", email = o.Email, phone = o.Phone },
+            billingAddress = new { firstName = o.FirstName, lastName = o.LastName, company = (string?)null, taxNumber = (string?)null },
+            invoices = Array.Empty<object>(),
+        });
+        return JsonSerializer.Serialize(new { data = new { listOrder = new { count, hasNext, data } } });
+    }
+
     /// <summary>One page of <see cref="Orders"/>, saying whether ikas holds another after it.</summary>
     private static string OrdersPage(bool hasNext, params (string Number, string FirstName, string LastName, long OrderedAt)[] orders)
     {
@@ -285,50 +309,163 @@ public class IkasClientTests
         Assert.Equal("basak", Variables(wire.LastGraphQl.Body!).GetProperty("search").GetString());
     }
 
+    private static bool IsWordCount(string? body) => body!.Contains("CountWords", StringComparison.Ordinal);
+
+    private static int AskedPage(string? body) => Variables(body!).GetProperty("pagination").GetProperty("page").GetInt32();
+
+    /// <summary>A wire that answers the word count with these counts, in the order typed, and each list page with <paramref name="page"/>.</summary>
+    private static Wire Searching(int[] wordCounts, Func<int, string> page) =>
+        Answering(body =>
+            IsWordCount(body)
+                ? Json(JsonSerializer.Serialize(new { data = wordCounts.Select((count, i) => (count, i)).ToDictionary(w => $"w{w.i}", w => new { w.count }) }))
+                : Json(page(AskedPage(body)))
+        );
+
+    private static IEnumerable<(HttpRequestMessage Request, string? Body)> ListCalls(Wire wire) =>
+        wire.Calls.Where(c => c.Request.RequestUri!.AbsoluteUri == GraphQlUrl && !IsWordCount(c.Body));
+
     /// <summary>
-    /// ikas matches no two words together, so it is asked for the longest — one call, one whole page of it — and the
-    /// other words are matched here, which is also where the page and the total come from.
+    /// ikas matches no two words together, so it is asked for one — the word in the fewest orders, counted first in one
+    /// call — and the other words are matched here, which is also where the page and the total come from. The longest
+    /// word is not the rarest: "gmail" is in hundreds of orders a month, "ayse" in a few.
     /// </summary>
     [Fact]
-    public async Task TwoWords_AskIkasForTheLongest_AndMatchTheRestHere()
+    public async Task SeveralWords_AskIkasForTheRarest_AndMatchTheRestHere()
     {
-        var wire = Answering(_ =>
-            Json(Orders(("3943", "Başak", "Kunalı", Day3), ("3101", "Elif", "Kunalı", Day3), ("3200", "Başak", "Kunalı", Day1)))
-        );
-        var client = Build(wire);
+        var wire = Searching([2, 40], _ => Orders(("3943", "Başak", "Kunalı", Day3), ("3343", "Başak", "Mutlu", Day3)));
 
-        var first = await client.ListOrdersAsync(Shop, LastThreeDays with { Search = "başak kunalı", PageSize = 1 }, CancellationToken.None);
-        var second = await client.ListOrdersAsync(
-            Shop,
-            LastThreeDays with { Search = "başak kunalı", Page = 2, PageSize = 1 },
-            CancellationToken.None
-        );
+        var result = await Build(wire).ListOrdersAsync(Shop, LastThreeDays with { Search = "Başak Kunalı" }, CancellationToken.None);
 
-        var asked = Variables(wire.LastGraphQl.Body!);
-        Assert.Equal("kunali", asked.GetProperty("search").GetString());
-        Assert.Equal(1, asked.GetProperty("pagination").GetProperty("page").GetInt32());
-        Assert.Equal(200, asked.GetProperty("pagination").GetProperty("limit").GetInt32());
+        var counted = Variables(wire.Calls.Single(c => IsWordCount(c.Body)).Body!);
+        Assert.Equal(("basak", "kunali"), (counted.GetProperty("w0").GetString(), counted.GetProperty("w1").GetString()));
+        Assert.Equal(LastThreeDays.From.ToUnixTimeMilliseconds(), counted.GetProperty("orderedAt").GetProperty("gte").GetInt64());
 
-        Assert.Equal(2, first.Value.TotalCount);
-        Assert.Equal("3943", Assert.Single(first.Value.Items).OrderNumber);
-        Assert.Equal("3200", Assert.Single(second.Value.Items).OrderNumber);
-        Assert.Null(first.Value.SearchScanLimit);
+        var listed = Variables(Assert.Single(ListCalls(wire)).Body!);
+        Assert.Equal("basak", listed.GetProperty("search").GetString());
+        Assert.Equal(200, listed.GetProperty("pagination").GetProperty("limit").GetInt32());
+
+        Assert.Equal("3943", Assert.Single(result.Value.Items).OrderNumber);
+        Assert.Equal(1, result.Value.TotalCount);
+        Assert.Null(result.Value.SearchScanLimit);
     }
 
-    /// <summary>
-    /// More matches of the sent word than one call holds are not read — and that is said, so the screen asks for a
-    /// narrower search instead of showing a list that looks complete.
-    /// </summary>
+    /// <summary>Every page of the rarest word is read before the others are matched — never only the first 200.</summary>
     [Fact]
-    public async Task ASearchBroaderThanOneCall_IsReadOnce_AndSaysSo()
+    public async Task SeveralWords_ReadEveryPageOfTheRarest()
     {
-        var wire = Answering(_ => Json(OrdersPage(hasNext: true, ("3943", "Başak", "Kunalı", Day3))));
+        var wire = Searching(
+            [300, 900],
+            page =>
+                page == 1
+                    ? ListedPage(300, hasNext: true, new Listed("3943", "Başak", "Kunalı", Day3), new Listed("3101", "Başak", "Yılmaz", Day3))
+                    : ListedPage(300, hasNext: false, new Listed("3200", "Başak", "Kunalı", Day1))
+        );
 
         var result = await Build(wire).ListOrdersAsync(Shop, LastThreeDays with { Search = "başak kunalı" }, CancellationToken.None);
 
+        Assert.Equal([1, 2], ListCalls(wire).Select(c => AskedPage(c.Body)).Order());
+        Assert.Equal(["3943", "3200"], result.Value.Items.Select(o => o.OrderNumber));
+        Assert.Null(result.Value.SearchScanLimit);
+    }
+
+    /// <summary>A word in no order means no order holds them all: the answer is empty, and nothing is listed to learn it.</summary>
+    [Fact]
+    public async Task AWordInNoOrder_EndsTheSearch_WithoutListingAnything()
+    {
+        var wire = Searching([2, 0], _ => throw new InvalidOperationException("nothing should be listed"));
+
+        var result = await Build(wire).ListOrdersAsync(Shop, LastThreeDays with { Search = "başak qwerty" }, CancellationToken.None);
+
         Assert.Equal(1, wire.GraphQlCalls);
-        Assert.Equal(200, result.Value.SearchScanLimit);
-        Assert.Equal("3943", Assert.Single(result.Value.Items).OrderNumber);
+        Assert.Empty(result.Value.Items);
+        Assert.Equal(0, result.Value.TotalCount);
+    }
+
+    /// <summary>
+    /// The reading stops somewhere — ikas blocks an app that calls it too much — and where it stopped is said, never left
+    /// for the list to look complete. Only a search whose every word is in thousands of orders gets there.
+    /// </summary>
+    [Fact]
+    public async Task ASearchPastEveryPageItReads_SaysWhereItStopped()
+    {
+        var wire = Searching([5000, 6000], _ => ListedPage(5000, hasNext: true, new Listed("3943", "Başak", "Kunalı", Day3)));
+
+        var result = await Build(wire).ListOrdersAsync(Shop, LastThreeDays with { Search = "başak kunalı" }, CancellationToken.None);
+
+        Assert.Equal(10, ListCalls(wire).Count());
+        Assert.Equal(2000, result.Value.SearchScanLimit);
+    }
+
+    /// <summary>A number typed is first of all an order number: that order leads, then the phones it is part of.</summary>
+    [Fact]
+    public async Task ANumber_PutsItsOrderFirst()
+    {
+        var wire = Answering(_ =>
+            Json(
+                ListedPage(
+                    3,
+                    hasNext: false,
+                    new Listed("3950", "Zerrin", "Kaymaz", Day3, Phone: "05563943222"),
+                    new Listed("3943", "Başak", "Kunalı", Day1),
+                    new Listed("3101", "Elif", "Karakuş", Day1, Phone: "05423943333")
+                )
+            )
+        );
+
+        var result = await Build(wire).ListOrdersAsync(Shop, LastThreeDays with { Search = "#3943" }, CancellationToken.None);
+
+        Assert.Equal(["3943", "3950", "3101"], result.Value.Items.Select(o => o.OrderNumber));
+    }
+
+    /// <summary>A word in the customer's name ranks above the same word inside an e-mail address, newest first within each.</summary>
+    [Fact]
+    public async Task AName_ComesBeforeAnEmailThatHoldsIt()
+    {
+        var wire = Answering(_ =>
+            Json(
+                ListedPage(
+                    3,
+                    hasNext: false,
+                    new Listed("3940", "Emre", "Kaya", Day3, Email: "emre.kaya@example.com"),
+                    new Listed("3939", "Ayşe", "Demir", Day3),
+                    new Listed("3800", "Ayşegül", "Kaya", Day1)
+                )
+            )
+        );
+
+        var result = await Build(wire).ListOrdersAsync(Shop, LastThreeDays with { Search = "Ayşe" }, CancellationToken.None);
+
+        Assert.Equal(["3939", "3800", "3940"], result.Value.Items.Select(o => o.OrderNumber));
+    }
+
+    /// <summary>
+    /// Ranking needs every match, so one word is read to its last page too — the first page says how many there are, and
+    /// the rest are asked for at once rather than one after another.
+    /// </summary>
+    [Fact]
+    public async Task OneWord_ReadsEveryPage_TheRestAtOnce()
+    {
+        var wire = Answering(body =>
+            Json(ListedPage(450, hasNext: AskedPage(body) < 3, new Listed($"39{AskedPage(body)}0", "Ayşe", "Demir", Day3)))
+        );
+
+        var result = await Build(wire).ListOrdersAsync(Shop, LastThreeDays with { Search = "ayse", PageSize = 25 }, CancellationToken.None);
+
+        Assert.Equal([1, 2, 3], ListCalls(wire).Select(c => AskedPage(c.Body)).Order());
+        Assert.Equal(["3910", "3920", "3930"], result.Value.Items.Select(o => o.OrderNumber));
+        Assert.Equal(3, result.Value.TotalCount);
+        Assert.Null(result.Value.SearchScanLimit);
+    }
+
+    [Fact]
+    public async Task OneWord_PastEveryPageItReads_SaysWhereItStopped()
+    {
+        var wire = Answering(body => Json(ListedPage(5000, hasNext: true, new Listed($"3{AskedPage(body)}", "Ayşe", "Demir", Day3))));
+
+        var result = await Build(wire).ListOrdersAsync(Shop, LastThreeDays with { Search = "gmail" }, CancellationToken.None);
+
+        Assert.Equal(10, wire.GraphQlCalls);
+        Assert.Equal(2000, result.Value.SearchScanLimit);
     }
 
     // ─── counting ─────────────────────────────────────────────────────────────
@@ -381,12 +518,13 @@ public class IkasClientTests
         Assert.Equal(MarketplaceErrors.RequestRejected, result.Error);
     }
 
-    /// <summary>Two words: the matches across every period at once, one call, and each period counted here.</summary>
+    /// <summary>Two words: the rarest word's matches across every period at once, and each period counted here.</summary>
     [Fact]
-    public async Task TwoWordCounts_AreCountedHere_FromOneCallAcrossThePeriods()
+    public async Task TwoWordCounts_AreCountedHere_FromTheRarestWordAcrossThePeriods()
     {
-        var wire = Answering(_ =>
-            Json(Orders(("3943", "Başak", "Kunalı", Day3), ("3101", "Elif", "Kunalı", Day3), ("3200", "Başak", "Kunalı", Day1)))
+        var wire = Searching(
+            [2, 40],
+            _ => Orders(("3943", "Başak", "Kunalı", Day3), ("3343", "Başak", "Mutlu", Day3), ("3200", "Başak", "Kunalı", Day1))
         );
 
         var result = await Build(wire).CountOrdersAsync(
@@ -396,20 +534,19 @@ public class IkasClientTests
         );
 
         Assert.Equal([1, 2], result.Value.Counts);
-        Assert.Equal(1, wire.GraphQlCalls);
+        Assert.Null(result.Value.SearchScanLimit);
 
-        var asked = Variables(wire.LastGraphQl.Body!);
-        Assert.Equal("kunali", asked.GetProperty("search").GetString());
-        Assert.Equal(200, asked.GetProperty("pagination").GetProperty("limit").GetInt32());
+        var asked = Variables(Assert.Single(ListCalls(wire)).Body!);
+        Assert.Equal("basak", asked.GetProperty("search").GetString());
         Assert.Equal(ThreeDays.From.ToUnixTimeMilliseconds(), asked.GetProperty("orderedAt").GetProperty("gte").GetInt64());
         Assert.Equal(ThreeDays.To.ToUnixTimeMilliseconds(), asked.GetProperty("orderedAt").GetProperty("lt").GetInt64());
     }
 
-    /// <summary>Counts of a search broader than one call are a floor, and say so like the list does.</summary>
+    /// <summary>Counts of a search read past every page it may read are a floor, and say so like the list does.</summary>
     [Fact]
-    public async Task TwoWordCounts_OfASearchBroaderThanOneCall_SaySo()
+    public async Task TwoWordCounts_PastEveryPageRead_SaySo()
     {
-        var wire = Answering(_ => Json(OrdersPage(hasNext: true, ("3943", "Başak", "Kunalı", Day3))));
+        var wire = Searching([5000, 6000], _ => ListedPage(5000, hasNext: true, new Listed("3943", "Başak", "Kunalı", Day3)));
 
         var result = await Build(wire).CountOrdersAsync(
             Shop,
@@ -417,8 +554,7 @@ public class IkasClientTests
             CancellationToken.None
         );
 
-        Assert.Equal(1, wire.GraphQlCalls);
-        Assert.Equal(200, result.Value.SearchScanLimit);
+        Assert.Equal(2000, result.Value.SearchScanLimit);
     }
 
     // ─── failures ─────────────────────────────────────────────────────────────

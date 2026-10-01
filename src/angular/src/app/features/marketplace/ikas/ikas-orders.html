@@ -132,8 +132,8 @@
           @if (isCustom()) {
             <!-- In the bar on a wide screen: which days the list shows stays readable while the
                  panel is folded. -->
-            <div class="grid grid-cols-2 gap-2 md:w-80">
-              <ng-container [ngTemplateOutlet]="rangePickers" />
+            <div class="md:w-72">
+              <ng-container [ngTemplateOutlet]="rangePicker" />
             </div>
           }
         }
@@ -166,9 +166,7 @@
             </ng-template>
           </p-select>
           @if (isCustom()) {
-            <div class="grid grid-cols-2 gap-2">
-              <ng-container [ngTemplateOutlet]="rangePickers" />
-            </div>
+            <ng-container [ngTemplateOutlet]="rangePicker" />
           }
         }
         <p-select
@@ -185,8 +183,9 @@
     </app-filter-panel>
 
     @if (!listFailure() && searchScanLimit(); as limit) {
-      <!-- Said, never hidden: past one call's worth of matches the list may be missing orders. -->
-      <p-message severity="warn" class="w-full">
+      <!-- Said, never hidden: past the pages a search may read the oldest matches are not listed. Only a search
+           whose every word is in thousands of orders gets here, so it informs rather than warns. -->
+      <p-message severity="info" class="w-full">
         {{ t('marketplace.ikas.searchTooBroad', { limit }) }}
       </p-message>
     }
@@ -394,34 +393,59 @@
   }
 </div>
 
-<!-- The hand-picked range: in the bar on a wide screen, inside the panel on a phone. One set of
-     pickers either way, so one pair of ids. `selectOtherMonths`, as on the fiş list: opened on the
-     first of a month, the first cell is yesterday, and a dead cell there is a tap that does nothing. -->
-<ng-template #rangePickers>
+<!-- The hand-picked range, one picker for both ends: in the bar on a wide screen, inside the panel on
+     a phone, two months side by side where there is room. Its bar sets a whole range in one tap — today,
+     this or last month, this or last year — and clears it; a click on the month or the year in its
+     header jumps to a month or year view. Read-only input: a range typed by hand is two dates to parse
+     and a separator to guess. `selectOtherMonths`, as on the fiş list: opened on the first of a month,
+     the first cell is yesterday, and a dead cell there is a tap that does nothing. -->
+<ng-template #rangePicker>
   <p-floatlabel variant="on">
     <p-datepicker
-      inputId="ikasFrom"
-      [formField]="filterForm.period.from"
+      #picker
+      inputId="ikasRange"
+      [formField]="filterForm.period.range"
+      selectionMode="range"
       dateFormat="dd.mm.yy"
+      [readonlyInput]="true"
       [showIcon]="true"
+      [showButtonBar]="true"
       [selectOtherMonths]="true"
-      fluid
-    />
-    <label for="ikasFrom">{{ t('marketplace.ikas.from') }}</label>
-  </p-floatlabel>
-
-  <p-floatlabel variant="on">
-    <p-datepicker
-      inputId="ikasTo"
-      [formField]="filterForm.period.to"
-      dateFormat="dd.mm.yy"
-      [showIcon]="true"
-      [selectOtherMonths]="true"
-      [minDate]="filterForm.period.from().value()"
+      [numberOfMonths]="nav.isMobile() ? 1 : 2"
       [maxDate]="lastPickable()"
+      [defaultDate]="pickerOpensOn()"
       fluid
-    />
-    <label for="ikasTo">{{ t('marketplace.ikas.to') }}</label>
+    >
+      <ng-template #buttonbar let-clearCallback="clearCallback">
+        <div class="flex w-full flex-wrap items-center justify-between gap-2">
+          <div class="flex flex-wrap gap-1">
+            @for (shortcut of rangeShortcuts(); track shortcut.value) {
+              <button
+                type="button"
+                pButton
+                size="small"
+                severity="secondary"
+                [text]="true"
+                (click)="pickRange(shortcut.value, picker)"
+              >
+                {{ shortcut.label }}
+              </button>
+            }
+          </div>
+          <button
+            type="button"
+            pButton
+            size="small"
+            severity="danger"
+            [text]="true"
+            (click)="clearCallback($event)"
+          >
+            {{ t('common.clear') }}
+          </button>
+        </div>
+      </ng-template>
+    </p-datepicker>
+    <label for="ikasRange">{{ t('marketplace.ikas.range') }}</label>
   </p-floatlabel>
 </ng-template>
 
