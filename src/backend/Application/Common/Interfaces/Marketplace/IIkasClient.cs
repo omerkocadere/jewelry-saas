@@ -24,6 +24,13 @@ public interface IIkasClient
         CancellationToken cancellationToken
     );
 
+    /// <summary>How many orders each period holds — one count per period, in the order asked, from a single call.</summary>
+    Task<Result<IkasOrderCountsDto>> CountOrdersAsync(
+        IkasCredentials credentials,
+        IkasOrderCountSearch search,
+        CancellationToken cancellationToken
+    );
+
     Task<Result<IkasOrderDetailDto>> GetOrderAsync(
         IkasCredentials credentials,
         string orderId,

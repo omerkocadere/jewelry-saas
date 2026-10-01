@@ -1,7 +1,12 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { MarketplaceIkasService } from '@core/api/marketplace-ikas/marketplace-ikas.service';
-import type { GetIkasOrdersParams, IkasConnectionDto, UserProfileDto } from '@core/api/models';
+import type {
+  GetIkasOrderCountsParams,
+  GetIkasOrdersParams,
+  IkasConnectionDto,
+  UserProfileDto,
+} from '@core/api/models';
 import { AppRoles } from '@core/constants';
 import { provideTranslocoTesting } from '@core/i18n/transloco-testing';
 import { SessionStore } from '@core/state';
@@ -19,7 +24,7 @@ const CONNECTED: IkasConnectionDto = {
 
 const NO_ORDERS = {
   pageNumber: 1,
-  pageSize: 20,
+  pageSize: 25,
   totalPages: 0,
   totalCount: 0,
   hasPreviousPage: false,
@@ -28,26 +33,40 @@ const NO_ORDERS = {
 };
 
 /** The form the page edits, as the test drives it. */
+type Field<T> = () => { value: { set(v: T): void } };
 interface Filters {
-  preset(): { value: { set(v: string): void } };
-  from(): { value: { set(v: Date | null): void } };
-  to(): { value: { set(v: Date | null): void } };
-  packageStatus(): { value: { set(v: string | null): void } };
-  search(): { value: { set(v: string): void } };
+  period: { preset: Field<string>; from: Field<Date | null>; to: Field<Date | null> };
+  packageStatus: Field<string | null>;
+  search: Field<string>;
 }
 
+/** Thursday 1 October 2026: its day, its last three, its Monday-to-Sunday week, its month. */
+const COUNTED_ON_OCT_1 = [
+  '2026-10-01/2026-10-01',
+  '2026-09-29/2026-10-01',
+  '2026-09-28/2026-10-04',
+  '2026-10-01/2026-10-31',
+];
+
 /**
- * The orders list asks ikas as the filters change, the way every other list here does — debounced, so
- * a typed order number is one question, not one per keystroke, and never with half a date range.
+ * The orders list asks ikas as the filters change. The period is the list's tab, so picking one asks at
+ * once; what is typed or chosen inside the panel waits out the debounce. The counts beside the periods
+ * follow the search and the status — never the period they sit beside — so they cost one call per
+ * question, not one per click.
  */
 describe('IkasOrders', () => {
   let asked: GetIkasOrdersParams[];
+  let counted: GetIkasOrderCountsParams[];
+  /** Set when a test needs ikas to have matched more than one call reads. */
+  let scanLimit: number | null;
 
   beforeEach(() => {
     vi.useFakeTimers();
     // A Thursday, mid-morning, in the shop's calendar.
     vi.setSystemTime(new Date(2026, 9, 1, 10, 0));
     asked = [];
+    counted = [];
+    scanLimit = null;
 
     TestBed.configureTestingModule({
       imports: [IkasOrders],
@@ -61,7 +80,11 @@ describe('IkasOrders', () => {
             getIkasConnection: () => of(CONNECTED),
             getIkasOrders: (params: GetIkasOrdersParams) => {
               asked.push(params);
-              return of(NO_ORDERS);
+              return of({ ...NO_ORDERS, searchScanLimit: scanLimit });
+            },
+            getIkasOrderCounts: (params: GetIkasOrderCountsParams) => {
+              counted.push(params);
+              return of({ counts: [7, 61, 61, 7], searchScanLimit: scanLimit });
             },
           },
         },
@@ -83,71 +106,124 @@ describe('IkasOrders', () => {
     await vi.advanceTimersByTimeAsync(0);
     fixture.detectChanges();
     const filters = (fixture.componentInstance as unknown as { filterForm: Filters }).filterForm;
-    const settle = async () => {
-      await vi.advanceTimersByTimeAsync(600);
+    const flush = async (ms = 0) => {
+      await vi.advanceTimersByTimeAsync(ms);
       fixture.detectChanges();
     };
-    return { fixture, filters, settle };
+    const settle = () => flush(600);
+    const el = fixture.nativeElement as HTMLElement;
+    return { fixture, filters, flush, settle, el };
   }
 
-  it('opens on the last three days, asked once', async () => {
-    await render();
+  it('opens on the last three days, and counts the four periods, once each', async () => {
+    const { el } = await render();
 
     expect(asked).toHaveLength(1);
     expect(asked[0]).toMatchObject({ From: '2026-09-29', To: '2026-10-01', PageNumber: 1 });
+    expect(counted).toEqual([{ Periods: COUNTED_ON_OCT_1 }]);
+    expect(el.textContent).toContain('61');
   });
 
-  it('asks again as soon as a period or a parcel state is picked', async () => {
+  it('asks for a picked period at once, and leaves the counts alone', async () => {
+    const { filters, flush } = await render();
+
+    filters.period.preset().value.set('today');
+    await flush();
+
+    expect(asked.slice(1)).toEqual([
+      expect.objectContaining({ From: '2026-10-01', To: '2026-10-01' }),
+    ]);
+    expect(counted).toHaveLength(1);
+  });
+
+  it('asks the list and the counts again, once, for a parcel state', async () => {
     const { filters, settle } = await render();
 
-    filters.preset().value.set('today');
-    await settle();
     filters.packageStatus().value.set('DELIVERED');
     await settle();
 
     expect(asked.slice(1)).toEqual([
-      expect.objectContaining({ From: '2026-10-01', To: '2026-10-01' }),
-      expect.objectContaining({ From: '2026-10-01', To: '2026-10-01', PackageStatus: 'DELIVERED' }),
+      expect.objectContaining({ From: '2026-09-29', PackageStatus: 'DELIVERED' }),
     ]);
+    expect(counted.slice(1)).toEqual([{ Periods: COUNTED_ON_OCT_1, PackageStatus: 'DELIVERED' }]);
   });
 
-  it('asks once for a typed order number, not once per key', async () => {
-    const { filters, settle } = await render();
+  it('asks once for a typed name, not once per key — the list and its counts alike', async () => {
+    const { filters, flush, settle } = await render();
 
-    for (const typed of ['3', '39', '394', '3940']) {
+    for (const typed of ['B', 'Ba', 'Baş', 'Başak']) {
       filters.search().value.set(typed);
-      await vi.advanceTimersByTimeAsync(100);
+      await flush(100);
     }
     await settle();
 
-    expect(asked.slice(1)).toEqual([expect.objectContaining({ SearchTerm: '3940' })]);
+    expect(asked.slice(1)).toEqual([expect.objectContaining({ SearchTerm: 'Başak' })]);
+    expect(counted.slice(1)).toEqual([{ Periods: COUNTED_ON_OCT_1, SearchTerm: 'Başak' }]);
   });
 
   it('waits for both ends of a hand-picked range, and keeps the list it has meanwhile', async () => {
     const { filters, settle } = await render();
 
-    filters.preset().value.set('custom');
+    filters.period.preset().value.set('custom');
     await settle();
-    filters.from().value.set(new Date(2026, 8, 20));
+    filters.period.from().value.set(new Date(2026, 8, 20));
     await settle();
     expect(asked).toHaveLength(1);
 
-    filters.to().value.set(new Date(2026, 8, 25));
+    filters.period.to().value.set(new Date(2026, 8, 25));
     await settle();
     expect(asked.slice(1)).toEqual([
       expect.objectContaining({ From: '2026-09-20', To: '2026-09-25' }),
     ]);
+    expect(counted).toHaveLength(1);
   });
 
-  it('asks again, once, on refresh — and for today, should the page have stayed open past midnight', async () => {
-    const { fixture, settle } = await render();
+  it('asks both again, once each, on refresh', async () => {
+    const { el, settle } = await render();
+
+    (el.querySelector('[aria-label="common.refresh"]') as HTMLElement).click();
+    await settle();
+
+    expect(asked).toHaveLength(2);
+    expect(counted).toHaveLength(2);
+  });
+
+  it('moves to the new day on a refresh past midnight', async () => {
+    const { el, settle } = await render();
 
     vi.setSystemTime(new Date(2026, 9, 2, 0, 30));
-    (fixture.componentInstance as unknown as { refresh(): void }).refresh();
+    (el.querySelector('[aria-label="common.refresh"]') as HTMLElement).click();
     await settle();
 
     expect(asked.slice(1)).toEqual([
       expect.objectContaining({ From: '2026-09-30', To: '2026-10-02' }),
     ]);
+    expect(counted.slice(1)).toEqual([
+      {
+        Periods: [
+          '2026-10-02/2026-10-02',
+          '2026-09-30/2026-10-02',
+          '2026-09-28/2026-10-04',
+          '2026-10-01/2026-10-31',
+        ],
+      },
+    ]);
+  });
+
+  /**
+   * A search of several words reads one call's worth of matches. Past that the list is not complete, and the
+   * screen says so and asks for a narrower search — never a list that only looks complete.
+   */
+  it('says when a search was broader than it could read, and asks for a narrower one', async () => {
+    const { el, filters, settle } = await render();
+    expect(el.textContent).not.toContain('marketplace.ikas.searchTooBroad');
+
+    scanLimit = 200;
+    filters.search().value.set('ayşe yılmaz');
+    await settle();
+
+    expect(el.textContent).toContain('marketplace.ikas.searchTooBroad');
+    // The counts of that search are a floor, not a figure.
+    expect(el.textContent).toContain('61+');
   });
 });

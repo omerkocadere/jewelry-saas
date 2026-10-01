@@ -24,6 +24,9 @@ internal sealed record DownloadInvoiceData(string? DownloadOrderInvoice);
 
 internal sealed record WireOrderPage(int Count, bool HasNext, IReadOnlyList<WireOrder>? Data);
 
+/// <summary>One aliased <c>listOrder</c> of <see cref="IkasGraphQlDocuments.CountOrders"/> — its count and nothing else.</summary>
+internal sealed record WireOrderCount(int Count);
+
 internal sealed record WireOrder(
     string Id,
     string? OrderNumber,

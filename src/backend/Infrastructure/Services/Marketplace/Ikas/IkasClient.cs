@@ -86,10 +86,27 @@ internal sealed partial class IkasClient(
         CancellationToken cancellationToken
     )
     {
+        var text = IkasSearchText.Parse(search.Search);
+
+        // Several words: ikas answers for one, so the page and the total are taken from what matched here.
+        if (text is { NeedsLocalMatch: true })
+        {
+            var matches = await MatchingOrdersAsync(credentials, search.From, search.To, search.PackageStatus, text, cancellationToken);
+            if (matches.IsFailure)
+                return Result.Failure<IkasOrderPage>(matches.Error);
+
+            var orders = matches.Value.Orders;
+            return new IkasOrderPage(
+                [.. orders.Skip((search.Page - 1) * search.PageSize).Take(search.PageSize).Select(IkasOrderMapper.ToListItem)],
+                orders.Count,
+                matches.Value.ScanLimit
+            );
+        }
+
         var result = await QueryAsync<ListOrderData>(
             credentials,
             IkasGraphQlDocuments.ListOrders,
-            ListVariables(search.From, search.To, search.PackageStatus, search.Search, search.Page, search.PageSize),
+            ListVariables(search.From, search.To, search.PackageStatus, text?.Sent, search.Page, search.PageSize),
             "listOrders",
             cancellationToken
         );
@@ -98,6 +115,70 @@ internal sealed partial class IkasClient(
 
         var page = result.Value.ListOrder;
         return new IkasOrderPage([.. (page?.Data ?? []).Select(IkasOrderMapper.ToListItem)], page?.Count ?? 0);
+    }
+
+    public async Task<Result<IkasOrderCountsDto>> CountOrdersAsync(
+        IkasCredentials credentials,
+        IkasOrderCountSearch search,
+        CancellationToken cancellationToken
+    )
+    {
+        var text = IkasSearchText.Parse(search.Search);
+
+        // Several words cannot be counted by ikas. One fetch across every period, then each period counted here — the
+        // same matches the list would page through, so a period's figure is the list it opens.
+        if (text is { NeedsLocalMatch: true })
+        {
+            var matches = await MatchingOrdersAsync(
+                credentials,
+                search.Periods.Min(p => p.From),
+                search.Periods.Max(p => p.To),
+                search.PackageStatus,
+                text,
+                cancellationToken
+            );
+            if (matches.IsFailure)
+                return Result.Failure<IkasOrderCountsDto>(matches.Error);
+
+            var placed = matches.Value.Orders.Select(o => IkasOrderMapper.Instant(o.OrderedAt)).ToList();
+            return new IkasOrderCountsDto(
+                [.. search.Periods.Select(p => placed.Count(at => at >= p.From && at < p.To))],
+                matches.Value.ScanLimit
+            );
+        }
+
+        var variables = new Dictionary<string, object?>
+        {
+            ["orderPackageStatus"] = PackageStatusFilter(search.PackageStatus),
+            ["search"] = text?.Sent,
+        };
+        for (var i = 0; i < search.Periods.Count; i++)
+            variables[$"p{i}"] = OrderedAt(search.Periods[i].From, search.Periods[i].To);
+
+        var result = await QueryAsync<Dictionary<string, WireOrderCount?>>(
+            credentials,
+            IkasGraphQlDocuments.CountOrders(search.Periods.Count),
+            variables,
+            "countOrders",
+            cancellationToken
+        );
+        if (result.IsFailure)
+            return Result.Failure<IkasOrderCountsDto>(result.Error);
+
+        var counts = new int[search.Periods.Count];
+        for (var i = 0; i < counts.Length; i++)
+        {
+            // A period ikas left unanswered is not a zero: the screen would show a figure nobody counted.
+            if (!result.Value.TryGetValue($"p{i}", out var count) || count is null)
+            {
+                LogRejected("countOrders", (int)HttpStatusCode.OK, "MISSING_COUNT");
+                return Result.Failure<IkasOrderCountsDto>(MarketplaceErrors.RequestRejected);
+            }
+
+            counts[i] = count.Count;
+        }
+
+        return new IkasOrderCountsDto(counts, SearchScanLimit: null);
     }
 
     public async Task<Result<IkasOrderDetailDto>> GetOrderAsync(
@@ -356,14 +437,66 @@ internal sealed partial class IkasClient(
         new
         {
             pagination = new { page, limit = pageSize },
-            // Half-open: [gte, lt). ikas timestamps are epoch milliseconds.
-            orderedAt = from is { } f && to is { } t
-                ? new { gte = f.ToUnixTimeMilliseconds(), lt = t.ToUnixTimeMilliseconds() }
-                : null,
-            orderPackageStatus = packageStatus is null ? null : new { eq = packageStatus },
+            orderedAt = from is { } f && to is { } t ? OrderedAt(f, t) : null,
+            orderPackageStatus = PackageStatusFilter(packageStatus),
             search = string.IsNullOrWhiteSpace(search) ? null : search,
             sort = "-orderedAt",
         };
+
+    /// <summary>Half-open: [gte, lt). ikas timestamps are epoch milliseconds.</summary>
+    private static object OrderedAt(DateTimeOffset from, DateTimeOffset to) =>
+        new { gte = from.ToUnixTimeMilliseconds(), lt = to.ToUnixTimeMilliseconds() };
+
+    private static object? PackageStatusFilter(string? packageStatus) => packageStatus is null ? null : new { eq = packageStatus };
+
+    /// <summary>The most ikas hands back in one call — and so the most a search of several words reads.</summary>
+    private const int SearchScanLimit = 200;
+
+    /// <summary>The orders a search of several words found.</summary>
+    /// <param name="ScanLimit">Null when every match of the sent word was read; else how many were.</param>
+    private sealed record SearchMatches(List<WireOrder> Orders, int? ScanLimit);
+
+    /// <summary>
+    /// The orders ikas finds for the sent word — one call, newest first — kept where they carry every other word too.
+    /// More matches than one call holds are not read, and the result says so: the screen asks for a narrower search
+    /// instead of showing a list that looks complete.
+    /// </summary>
+    private async Task<Result<SearchMatches>> MatchingOrdersAsync(
+        IkasCredentials credentials,
+        DateTimeOffset from,
+        DateTimeOffset to,
+        string? packageStatus,
+        IkasSearchText text,
+        CancellationToken cancellationToken
+    )
+    {
+        var result = await QueryAsync<ListOrderData>(
+            credentials,
+            IkasGraphQlDocuments.ListOrders,
+            ListVariables(from, to, packageStatus, text.Sent, page: 1, pageSize: SearchScanLimit),
+            "searchOrders",
+            cancellationToken
+        );
+        if (result.IsFailure)
+            return Result.Failure<SearchMatches>(result.Error);
+
+        var listed = result.Value.ListOrder;
+        var matching = (listed?.Data ?? [])
+            .Where(o =>
+                text.Matches(
+                    o.OrderNumber,
+                    o.Customer?.FullName,
+                    o.BillingAddress?.FirstName,
+                    o.BillingAddress?.LastName,
+                    o.BillingAddress?.Company,
+                    o.Customer?.Phone,
+                    o.Customer?.Email
+                )
+            )
+            .ToList();
+
+        return new SearchMatches(matching, listed is { HasNext: true } ? SearchScanLimit : null);
+    }
 
     private static async Task<T?> ReadJsonAsync<T>(HttpResponseMessage response, CancellationToken cancellationToken)
     {

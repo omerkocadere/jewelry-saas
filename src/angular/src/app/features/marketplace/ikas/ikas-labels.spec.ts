@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   IKAS_PACKAGE_STATUSES,
   ikasLabel,
+  orderTags,
   packageStatusTag,
   paymentStatusTag,
 } from './ikas-labels';
@@ -29,6 +30,59 @@ describe('ikas labels', () => {
   it('draws no tag where ikas sent no state', () => {
     expect(packageStatusTag(null, t)).toBeNull();
     expect(paymentStatusTag(null, t)).toBeNull();
+  });
+
+  it('names a refund ikas reports on the payment', () => {
+    expect(paymentStatusTag('REFUNDED', t)).toEqual({
+      label: '«marketplace.ikas.paymentStatus.REFUNDED»',
+      severity: 'secondary',
+    });
+  });
+
+  /**
+   * Live, 2026-10-01: 48 of 50 cancelled orders still read payment WAITING — a cash-on-delivery order
+   * cancelled before it was delivered, whose money ikas never marks as anything else.
+   */
+  describe('orderTags', () => {
+    const order = (status: string, packageStatus: string | null, paymentStatus: string | null) => ({
+      status,
+      packageStatus,
+      paymentStatus,
+    });
+
+    it('calls a cancelled order cancelled, and its never-taken payment not collected', () => {
+      expect(orderTags(order('CANCELLED', 'CANCELLED', 'WAITING'), t)).toEqual({
+        packageTag: { label: '«marketplace.ikas.cancelled»', severity: 'danger' },
+        paymentTag: { label: '«marketplace.ikas.notCollected»', severity: 'secondary' },
+        leadTag: { label: '«marketplace.ikas.cancelled»', severity: 'danger' },
+      });
+    });
+
+    it('keeps a refund on a cancelled order, and still leads with the cancellation', () => {
+      const tags = orderTags(order('CANCELLED', 'CANCELLED', 'REFUNDED'), t);
+
+      expect(tags.paymentTag?.label).toBe('«marketplace.ikas.paymentStatus.REFUNDED»');
+      expect(tags.leadTag?.label).toBe('«marketplace.ikas.cancelled»');
+    });
+
+    it('trusts the order over a parcel state ikas left behind', () => {
+      expect(orderTags(order('CANCELLED', 'UNFULFILLED', 'WAITING'), t).packageTag?.label).toBe(
+        '«marketplace.ikas.cancelled»',
+      );
+      expect(
+        orderTags({ ...order('CREATED', 'UNFULFILLED', 'WAITING'), cancelledAt: '2026-10-01' }, t)
+          .leadTag?.label,
+      ).toBe('«marketplace.ikas.cancelled»');
+    });
+
+    it('leads an open order with the payment while it is not in, else with the parcel', () => {
+      expect(orderTags(order('CREATED', 'UNFULFILLED', 'WAITING'), t).leadTag?.label).toBe(
+        '«marketplace.ikas.paymentStatus.WAITING»',
+      );
+      expect(orderTags(order('CREATED', 'READY_FOR_SHIPMENT', 'PAID'), t).leadTag?.label).toBe(
+        '«marketplace.ikas.packageStatus.READY_FOR_SHIPMENT»',
+      );
+    });
   });
 
   it('offers the filter exactly the parcel states the server accepts', () => {

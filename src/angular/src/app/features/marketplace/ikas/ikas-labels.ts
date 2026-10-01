@@ -38,6 +38,7 @@ const PAYMENT_STATUS: Record<string, TagSeverity> = {
   PARTIALLY_PAID: 'warn',
   FAILED: 'danger',
   HAS_NO_PAYMENT: 'secondary',
+  REFUNDED: 'secondary',
 };
 
 /** Labels without a colour — they are read inside the order, never scanned down a list. */
@@ -89,6 +90,48 @@ export const packageStatusTag = (value: string | null, t: TranslateFn) =>
 
 export const paymentStatusTag = (value: string | null, t: TranslateFn) =>
   tagOf('paymentStatus', PAYMENT_STATUS, value, t);
+
+/** An order's states as every screen draws them — the list's columns, the phone's row, the drawer. */
+export interface IkasOrderTags {
+  readonly packageTag: IkasTag | null;
+  readonly paymentTag: IkasTag | null;
+  /** The one state a row with room for one shows: the cancellation, else an unsettled payment, else the parcel. */
+  readonly leadTag: IkasTag | null;
+}
+
+/** Payment states that are not the usual "paid" and say something the parcel does not. */
+const UNSETTLED = new Set(['WAITING', 'PARTIALLY_PAID', 'FAILED', 'REFUNDED']);
+
+/**
+ * The states of one order, reconciled. ikas keeps three — the order's, the parcel's, the payment's —
+ * and does not keep them consistent: a cash-on-delivery order cancelled before delivery still reads
+ * payment WAITING (live, 2026-10-01: 48 of 50 cancelled orders), and `cancelledAt` stays empty. So the
+ * order's own status decides: a cancelled order is cancelled on every screen, and a payment it never
+ * took is "not collected" rather than awaited. A refund on it still shows — that money did move.
+ */
+export function orderTags(
+  order: {
+    status: string;
+    packageStatus: string | null;
+    paymentStatus: string | null;
+    cancelledAt?: string | null;
+  },
+  t: TranslateFn,
+): IkasOrderTags {
+  const cancelled =
+    order.status === 'CANCELLED' || order.packageStatus === 'CANCELLED' || !!order.cancelledAt;
+
+  const packageTag: IkasTag | null = cancelled
+    ? { label: t('marketplace.ikas.cancelled'), severity: 'danger' }
+    : packageStatusTag(order.packageStatus, t);
+  const paymentTag: IkasTag | null =
+    cancelled && order.paymentStatus === 'WAITING'
+      ? { label: t('marketplace.ikas.notCollected'), severity: 'secondary' }
+      : paymentStatusTag(order.paymentStatus, t);
+  const unsettled = !cancelled && UNSETTLED.has(order.paymentStatus ?? '');
+
+  return { packageTag, paymentTag, leadTag: unsettled ? paymentTag : packageTag };
+}
 
 /** A payment method or an invoice type, named — or as ikas spells it, when this release does not know it. */
 export function ikasLabel(group: keyof typeof PLAIN_GROUPS, value: string, t: TranslateFn): string {

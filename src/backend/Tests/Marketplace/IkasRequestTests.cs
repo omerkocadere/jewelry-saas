@@ -4,7 +4,9 @@ using KuyumSmart.Application.Common.Options;
 using KuyumSmart.Application.Marketplace.Ikas.Common;
 using KuyumSmart.Application.Marketplace.Ikas.Connect;
 using KuyumSmart.Application.Marketplace.Ikas.Disconnect;
+using KuyumSmart.Application.Common.Models;
 using KuyumSmart.Application.Marketplace.Ikas.GetConnection;
+using KuyumSmart.Application.Marketplace.Ikas.GetOrderCounts;
 using KuyumSmart.Application.Marketplace.Ikas.GetOrders;
 using KuyumSmart.Domain.Common;
 using KuyumSmart.Domain.Marketplace;
@@ -52,6 +54,50 @@ public class IkasRequestValidationTests
     {
         Orders.TestValidate(Range(new DateOnly(2026, 9, 28), new DateOnly(2026, 9, 30), "SHIPPED")).ShouldHaveValidationErrorFor(x => x.PackageStatus);
         Orders.TestValidate(Range(new DateOnly(2026, 9, 28), new DateOnly(2026, 9, 30), "DELIVERED")).ShouldNotHaveAnyValidationErrors();
+    }
+
+    // ─── the counts beside the period picker ──────────────────────────────────
+
+    private static readonly GetIkasOrderCountsQueryValidator Counts = new(new FakeLocalizer());
+
+    private static DayRange Days(string interval) => DayRange.Parse(interval, null);
+
+    private static GetIkasOrderCountsQuery CountsFor(params DayRange[] periods) => new() { Periods = periods };
+
+    [Fact]
+    public void ThePickersFourPeriods_AreAValidCount() =>
+        Counts
+            .TestValidate(
+                CountsFor(Days("2026-10-01/2026-10-01"), Days("2026-09-29/2026-10-01"), Days("2026-09-28/2026-10-04"), Days("2026-10-01/2026-10-31"))
+            )
+            .ShouldNotHaveAnyValidationErrors();
+
+    [Fact]
+    public void ACountOfNothing_IsRefused()
+    {
+        Counts.TestValidate(new GetIkasOrderCountsQuery()).ShouldHaveValidationErrorFor(x => x.Periods);
+        Counts.TestValidate(CountsFor()).ShouldHaveValidationErrorFor(x => x.Periods);
+    }
+
+    /// <summary>Each period is one alias in a single ikas query; a long list would be a heavy one.</summary>
+    [Fact]
+    public void MoreThanSixPeriods_AreRefused() =>
+        Counts.TestValidate(CountsFor([.. Enumerable.Repeat(Days("2026-10-01/2026-10-01"), 7)])).ShouldHaveValidationErrorFor(x => x.Periods);
+
+    /// <summary>Two words are counted from one fetch across every period, so the periods together obey the list's limit.</summary>
+    [Fact]
+    public void PeriodsSpanningMoreThanAYear_AreRefused() =>
+        Counts.TestValidate(CountsFor(Days("2025-01-01/2025-01-01"), Days("2026-09-30/2026-09-30"))).ShouldHaveValidationErrorFor(x => x.Periods);
+
+    [Fact]
+    public void ACountsStatusOrSearch_FollowsTheListsRules()
+    {
+        var result = Counts.TestValidate(
+            CountsFor(Days("2026-10-01/2026-10-01")) with { PackageStatus = "SHIPPED", SearchTerm = new string('x', 101) }
+        );
+
+        result.ShouldHaveValidationErrorFor(x => x.PackageStatus);
+        result.ShouldHaveValidationErrorFor(x => x.SearchTerm);
     }
 
     [Fact]
@@ -114,11 +160,27 @@ public class IkasRequestTests(SqlServerFixture fixture)
             return Task.FromResult(
                 Result.Success(
                     new IkasOrderPage(
-                        [new IkasOrderListItemDto("o-1", "3926", Now, "CREATED", "PAID", "DELIVERED", 1500m, "TRY", "Ayşe Yılmaz", false, 0)],
-                        TotalCount: 41
+                        [new IkasOrderListItemDto("o-1", "3926", Now, "CREATED", "PAID", "DELIVERED", 1500m, "TRY", "Ayşe Yılmaz", false, 0, null, null)],
+                        TotalCount: 41,
+                        ScanLimit
                     )
                 )
             );
+        }
+
+        public IkasOrderCountSearch? Counted { get; private set; }
+
+        /// <summary>What ikas's reading stopped at, for a search broader than what is read — null when it read everything.</summary>
+        public int? ScanLimit { get; init; }
+
+        public Task<Result<IkasOrderCountsDto>> CountOrdersAsync(
+            IkasCredentials credentials,
+            IkasOrderCountSearch search,
+            CancellationToken cancellationToken
+        )
+        {
+            Counted = search;
+            return Task.FromResult(Result.Success(new IkasOrderCountsDto([.. search.Periods.Select((_, i) => (i + 1) * 10)], ScanLimit)));
         }
 
         public Task<Result<IkasOrderDetailDto>> GetOrderAsync(IkasCredentials credentials, string orderId, CancellationToken cancellationToken) =>
@@ -340,6 +402,55 @@ public class IkasRequestTests(SqlServerFixture fixture)
         Assert.Equal(new DateTimeOffset(2026, 9, 30, 21, 0, 0, TimeSpan.Zero), search.To.ToUniversalTime());
         Assert.Equal(("DELIVERED", "3926", 2, 20), (search.PackageStatus, search.Search, search.Page, search.PageSize));
         Assert.Equal((41, 2, 3), (result.Value.TotalCount, result.Value.PageNumber, result.Value.TotalPages));
+        Assert.Null(result.Value.SearchScanLimit);
+    }
+
+    /// <summary>Where ikas's reading stopped reaches the screen with the page it limits.</summary>
+    [RequiresDockerFact]
+    public async Task ASearchBroaderThanWhatIsRead_ReachesTheScreen()
+    {
+        var admin = AShop();
+        await ConnectAsync(admin, new FakeIkas());
+
+        await using var db = fixture.CreateContext(admin);
+        var result = await new GetIkasOrdersQueryHandler(new IkasCredentialsReader(db, admin, Protector), new FakeIkas { ScanLimit = 200 }).Handle(
+            new GetIkasOrdersQuery { From = new DateOnly(2026, 9, 28), To = new DateOnly(2026, 9, 30), SearchTerm = "ayşe yılmaz" },
+            CancellationToken.None
+        );
+
+        Assert.Equal(200, result.Value.SearchScanLimit);
+    }
+
+    /// <summary>Each period is the shop's days, as a list question would be — and the counts come back in its order.</summary>
+    [RequiresDockerFact]
+    public async Task Counting_AsksIkasForTheShopsDays_PeriodByPeriod()
+    {
+        var admin = AShop();
+        await ConnectAsync(admin, new FakeIkas());
+        var ikas = new FakeIkas();
+
+        await using var db = fixture.CreateContext(admin);
+        var result = await new GetIkasOrderCountsQueryHandler(new IkasCredentialsReader(db, admin, Protector), ikas).Handle(
+            new GetIkasOrderCountsQuery
+            {
+                Periods = [DayRange.Parse("2026-09-30/2026-09-30", null), DayRange.Parse("2026-09-28/2026-09-30", null)],
+                PackageStatus = "DELIVERED",
+                SearchTerm = " Başak ",
+            },
+            CancellationToken.None
+        );
+
+        var counted = ikas.Counted;
+        Assert.NotNull(counted);
+        Assert.Equal(
+            [
+                new IkasOrderPeriod(new DateTimeOffset(2026, 9, 29, 21, 0, 0, TimeSpan.Zero), new DateTimeOffset(2026, 9, 30, 21, 0, 0, TimeSpan.Zero)),
+                new IkasOrderPeriod(new DateTimeOffset(2026, 9, 27, 21, 0, 0, TimeSpan.Zero), new DateTimeOffset(2026, 9, 30, 21, 0, 0, TimeSpan.Zero)),
+            ],
+            counted.Periods
+        );
+        Assert.Equal(("DELIVERED", "Başak"), (counted.PackageStatus, counted.Search));
+        Assert.Equal([10, 20], result.Value.Counts);
     }
 
     [RequiresDockerFact]

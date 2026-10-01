@@ -7,7 +7,9 @@
  */
 import type { IkasOrderListItemDto } from './ikasOrderListItemDto';
 
-export interface PaginatedListOfIkasOrderListItemDto {
+export interface IkasOrderList {
+  /** @nullable */
+  searchScanLimit: number | null;
   pageNumber: number;
   pageSize: number;
   totalPages: number;

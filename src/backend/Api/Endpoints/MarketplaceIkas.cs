@@ -5,6 +5,7 @@ using KuyumSmart.Application.Marketplace.Ikas.Disconnect;
 using KuyumSmart.Application.Marketplace.Ikas.GetConnection;
 using KuyumSmart.Application.Marketplace.Ikas.GetInvoiceFile;
 using KuyumSmart.Application.Marketplace.Ikas.GetOrder;
+using KuyumSmart.Application.Marketplace.Ikas.GetOrderCounts;
 using KuyumSmart.Application.Marketplace.Ikas.GetOrders;
 
 namespace KuyumSmart.Api.Endpoints;
@@ -29,7 +30,14 @@ public class MarketplaceIkas : IEndpointGroup
 
         marketplace
             .MapGet(GetIkasOrders, "orders")
-            .Produces<PaginatedList<IkasOrderListItemDto>>(StatusCodes.Status200OK)
+            .Produces<IkasOrderList>(StatusCodes.Status200OK)
+            .ProducesProblem(StatusCodes.Status409Conflict)
+            .ProducesProblem(StatusCodes.Status503ServiceUnavailable);
+
+        // A literal segment outranks a parameter, so "counts" never reaches orders/{orderId}.
+        marketplace
+            .MapGet(GetIkasOrderCounts, "orders/counts")
+            .Produces<IkasOrderCountsDto>(StatusCodes.Status200OK)
             .ProducesProblem(StatusCodes.Status409Conflict)
             .ProducesProblem(StatusCodes.Status503ServiceUnavailable);
 
@@ -93,6 +101,17 @@ public class MarketplaceIkas : IEndpointGroup
     /// <summary>List the shop's ikas orders</summary>
     /// <remarks>Orders placed in the given days (the shop's calendar, last day included), newest first, read live from ikas.</remarks>
     internal static async Task<IResult> GetIkasOrders(ISender sender, [AsParameters] GetIkasOrdersQuery query)
+    {
+        var result = await sender.Send(query);
+        return result.Match(Results.Ok, CustomResults.Problem);
+    }
+
+    /// <summary>Count the shop's ikas orders per period</summary>
+    /// <remarks>
+    /// How many orders each period holds under the list's status and search, in the order the periods were given — one
+    /// call to ikas for all of them. Each period is yyyy-MM-dd/yyyy-MM-dd, both days included.
+    /// </remarks>
+    internal static async Task<IResult> GetIkasOrderCounts(ISender sender, [AsParameters] GetIkasOrderCountsQuery query)
     {
         var result = await sender.Send(query);
         return result.Match(Results.Ok, CustomResults.Problem);

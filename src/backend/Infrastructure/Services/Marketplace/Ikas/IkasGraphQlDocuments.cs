@@ -1,3 +1,5 @@
+using System.Text;
+
 namespace KuyumSmart.Infrastructure.Services.Marketplace.Ikas;
 
 /// <summary>
@@ -11,7 +13,7 @@ namespace KuyumSmart.Infrastructure.Services.Marketplace.Ikas;
 /// </remarks>
 internal static class IkasGraphQlDocuments
 {
-    /// <summary>The list: only what a card on the phone shows, plus the invoice ids to count them.</summary>
+    /// <summary>The list: what a row shows, the invoice ids to count them, and the phone and e-mail ikas's search matches.</summary>
     public const string ListOrders = """
         query ListOrders(
           $pagination: PaginationInput
@@ -38,13 +40,38 @@ internal static class IkasGraphQlDocuments
               orderPackageStatus
               totalFinalPrice
               currencyCode
-              customer { fullName }
-              billingAddress { firstName lastName company taxNumber }
+              customer { fullName email phone }
+              billingAddress { firstName lastName company taxNumber phone }
               invoices { id }
             }
           }
         }
         """;
+
+    /// <summary>
+    /// How many orders each of <paramref name="periods"/> periods holds, in one call: an aliased <c>listOrder</c> per
+    /// period (<c>p0</c>, <c>p1</c>, …), each asking for its count and nothing else. Only the aliases vary — every value,
+    /// the periods included, travels as a variable.
+    /// </summary>
+    public static string CountOrders(int periods)
+    {
+        var document = new StringBuilder(
+            "query CountOrders(\n  $orderPackageStatus: OrderPackageStatusEnumInputFilter\n  $search: String\n"
+        );
+        for (var i = 0; i < periods; i++)
+            document.Append($"  $p{i}: DateFilterInput\n");
+
+        document.Append(") {\n");
+        for (var i = 0; i < periods; i++)
+        {
+            document.Append(
+                $"  p{i}: listOrder(pagination: {{ page: 1, limit: 1 }}, orderedAt: $p{i}, "
+                    + "orderPackageStatus: $orderPackageStatus, search: $search) { count }\n"
+            );
+        }
+
+        return document.Append('}').ToString();
+    }
 
     /// <summary>One order in full, by its id.</summary>
     public const string GetOrder = """

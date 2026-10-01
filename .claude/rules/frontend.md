@@ -92,6 +92,16 @@ this.table.connectSource({
 - `clear` restores the **defaults**, not empty.
 - Two filter fields that must move together (tenant → user) go in **one model write** — two writes mean
   two debounced requests. Bind that control with `(valueChange)`, not `[formField]`.
+- **A period picker is the list's tab, not a filter.** Keep it out of `criteria` and read it in
+  `params`: a tap asks at once instead of after the debounce, `clear` leaves it, and the badge does not
+  count it (`ikas-orders` is the reference).
+- **Something beside the table that asks the same question** — counts per period, a summary — reads
+  `appliedCriteria`: the filters the last request applied, debounced, a short search held back.
+
+**Every filtered list sits in `app-filter-panel`**, and the lists are moving onto its `[filterBar]`:
+one search box, plus the quick filters that must stay in reach while the panel is folded. That box is
+answered by the server across several columns — read `backend.md` → **Search boxes** before moving a
+list onto it.
 
 Template: bind `[(first)]`/`[(rows)]` and let PrimeNG write paging back; sort comes through `(onSort)`.
 Do not bind `onLazyLoad`, and do not bind `[sortField]` — that makes PrimeNG re-sort and emit `onSort`

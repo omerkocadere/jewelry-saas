@@ -70,7 +70,7 @@ public class IkasClientTests
         {"data":{"listOrder":{"count":96,"hasNext":true,"data":[{
           "id":"1f481dc0","orderNumber":"3926","orderedAt":1790779987111,"status":"CREATED",
           "orderPaymentStatus":"WAITING","orderPackageStatus":"UNFULFILLED","totalFinalPrice":1798.2,"currencyCode":"TRY",
-          "customer":{"fullName":"Ayşe Yılmaz"},
+          "customer":{"fullName":"Ayşe Yılmaz","email":"ayse@example.com","phone":"+905321112233"},
           "billingAddress":{"firstName":"Ayşe","lastName":"Yılmaz","company":null,"taxNumber":null},
           "invoices":[]
         }]}}}
@@ -162,7 +162,8 @@ public class IkasClientTests
     {
         var wire = Answering(_ => Json(OneOrder));
 
-        await Build(wire).ListOrdersAsync(Shop, LastThreeDays with { Search = "3925\" } }" }, CancellationToken.None);
+        // One word, so it reaches ikas whole: a space would split it into words, each its own search.
+        await Build(wire).ListOrdersAsync(Shop, LastThreeDays with { Search = "3925\"}}){" }, CancellationToken.None);
 
         var (request, body) = wire.LastGraphQl;
         Assert.Equal("Bearer", request.Headers.Authorization!.Scheme);
@@ -170,7 +171,7 @@ public class IkasClientTests
 
         using var json = JsonDocument.Parse(body!);
         Assert.DoesNotContain("3925", json.RootElement.GetProperty("query").GetString());
-        Assert.Equal("3925\" } }", json.RootElement.GetProperty("variables").GetProperty("search").GetString());
+        Assert.Equal("3925\"}}){", json.RootElement.GetProperty("variables").GetProperty("search").GetString());
     }
 
     [Fact]
@@ -220,6 +221,7 @@ public class IkasClientTests
         Assert.Equal(DateTimeOffset.FromUnixTimeMilliseconds(1790779987111), order.OrderedAt);
         Assert.Equal(1798.2m, order.TotalFinalPrice);
         Assert.Equal("Ayşe Yılmaz", order.CustomerName);
+        Assert.Equal(("+905321112233", "ayse@example.com"), (order.CustomerPhone, order.CustomerEmail));
         Assert.False(order.IsCorporate);
         Assert.Equal(0, order.InvoiceCount);
     }
@@ -239,6 +241,184 @@ public class IkasClientTests
         Assert.Equal("Maryle Ltd", order.CustomerName);
         Assert.True(order.IsCorporate);
         Assert.Equal(1, order.InvoiceCount);
+    }
+
+    // ─── the search box ───────────────────────────────────────────────────────
+
+    /// <summary>Orders newest first, as ikas sorts them; each name is the billing name ikas holds.</summary>
+    private static string Orders(params (string Number, string FirstName, string LastName, long OrderedAt)[] orders) =>
+        OrdersPage(hasNext: false, orders);
+
+    /// <summary>One page of <see cref="Orders"/>, saying whether ikas holds another after it.</summary>
+    private static string OrdersPage(bool hasNext, params (string Number, string FirstName, string LastName, long OrderedAt)[] orders)
+    {
+        var data = orders.Select(o => new
+        {
+            id = "id-" + o.Number,
+            orderNumber = o.Number,
+            orderedAt = o.OrderedAt,
+            status = "CREATED",
+            orderPaymentStatus = "PAID",
+            orderPackageStatus = "UNFULFILLED",
+            totalFinalPrice = 100,
+            currencyCode = "TRY",
+            customer = new { fullName = $"{o.FirstName} {o.LastName}" },
+            billingAddress = new { firstName = o.FirstName, lastName = o.LastName, company = (string?)null, taxNumber = (string?)null },
+            invoices = Array.Empty<object>(),
+        });
+        return JsonSerializer.Serialize(new { data = new { listOrder = new { count = orders.Length, hasNext, data } } });
+    }
+
+    private static readonly long Day1 = new DateTimeOffset(2026, 9, 28, 10, 0, 0, TimeSpan.Zero).ToUnixTimeMilliseconds();
+    private static readonly long Day3 = new DateTimeOffset(2026, 9, 30, 10, 0, 0, TimeSpan.Zero).ToUnixTimeMilliseconds();
+
+    private static JsonElement Variables(string body) => JsonDocument.Parse(body).RootElement.GetProperty("variables").Clone();
+
+    /// <summary>Live, 2026-10-01: "Başak" found nothing and "basak" found both Başaks. ikas folds its side only.</summary>
+    [Fact]
+    public async Task ATurkishName_IsSentFolded_TheWayIkasMatchesIt()
+    {
+        var wire = Answering(_ => Json(OneOrder));
+
+        await Build(wire).ListOrdersAsync(Shop, LastThreeDays with { Search = "#Başak" }, CancellationToken.None);
+
+        Assert.Equal("basak", Variables(wire.LastGraphQl.Body!).GetProperty("search").GetString());
+    }
+
+    /// <summary>
+    /// ikas matches no two words together, so it is asked for the longest — one call, one whole page of it — and the
+    /// other words are matched here, which is also where the page and the total come from.
+    /// </summary>
+    [Fact]
+    public async Task TwoWords_AskIkasForTheLongest_AndMatchTheRestHere()
+    {
+        var wire = Answering(_ =>
+            Json(Orders(("3943", "Başak", "Kunalı", Day3), ("3101", "Elif", "Kunalı", Day3), ("3200", "Başak", "Kunalı", Day1)))
+        );
+        var client = Build(wire);
+
+        var first = await client.ListOrdersAsync(Shop, LastThreeDays with { Search = "başak kunalı", PageSize = 1 }, CancellationToken.None);
+        var second = await client.ListOrdersAsync(
+            Shop,
+            LastThreeDays with { Search = "başak kunalı", Page = 2, PageSize = 1 },
+            CancellationToken.None
+        );
+
+        var asked = Variables(wire.LastGraphQl.Body!);
+        Assert.Equal("kunali", asked.GetProperty("search").GetString());
+        Assert.Equal(1, asked.GetProperty("pagination").GetProperty("page").GetInt32());
+        Assert.Equal(200, asked.GetProperty("pagination").GetProperty("limit").GetInt32());
+
+        Assert.Equal(2, first.Value.TotalCount);
+        Assert.Equal("3943", Assert.Single(first.Value.Items).OrderNumber);
+        Assert.Equal("3200", Assert.Single(second.Value.Items).OrderNumber);
+        Assert.Null(first.Value.SearchScanLimit);
+    }
+
+    /// <summary>
+    /// More matches of the sent word than one call holds are not read — and that is said, so the screen asks for a
+    /// narrower search instead of showing a list that looks complete.
+    /// </summary>
+    [Fact]
+    public async Task ASearchBroaderThanOneCall_IsReadOnce_AndSaysSo()
+    {
+        var wire = Answering(_ => Json(OrdersPage(hasNext: true, ("3943", "Başak", "Kunalı", Day3))));
+
+        var result = await Build(wire).ListOrdersAsync(Shop, LastThreeDays with { Search = "başak kunalı" }, CancellationToken.None);
+
+        Assert.Equal(1, wire.GraphQlCalls);
+        Assert.Equal(200, result.Value.SearchScanLimit);
+        Assert.Equal("3943", Assert.Single(result.Value.Items).OrderNumber);
+    }
+
+    // ─── counting ─────────────────────────────────────────────────────────────
+
+    private static readonly IkasOrderPeriod Today = new(
+        new DateTimeOffset(2026, 9, 29, 21, 0, 0, TimeSpan.Zero),
+        new DateTimeOffset(2026, 9, 30, 21, 0, 0, TimeSpan.Zero)
+    );
+
+    private static readonly IkasOrderPeriod ThreeDays = new(LastThreeDays.From, LastThreeDays.To);
+
+    /// <summary>Every period counted in one call: one aliased <c>listOrder</c> each, asking for its count and nothing else.</summary>
+    [Fact]
+    public async Task Counting_IsOneCall_WithOneAliasPerPeriod()
+    {
+        var wire = Answering(_ => Json("""{"data":{"p0":{"count":7},"p1":{"count":61}}}"""));
+
+        var result = await Build(wire).CountOrdersAsync(
+            Shop,
+            new IkasOrderCountSearch([Today, ThreeDays], "READY_FOR_SHIPMENT", "Çiğdem"),
+            CancellationToken.None
+        );
+
+        Assert.Equal([7, 61], result.Value.Counts);
+        Assert.Null(result.Value.SearchScanLimit);
+        Assert.Equal(1, wire.GraphQlCalls);
+
+        using var json = JsonDocument.Parse(wire.LastGraphQl.Body!);
+        var query = json.RootElement.GetProperty("query").GetString()!;
+        Assert.Contains("p0: listOrder", query);
+        Assert.Contains("p1: listOrder", query);
+        Assert.DoesNotContain("data {", query);
+        Assert.DoesNotContain("cigdem", query, StringComparison.OrdinalIgnoreCase);
+
+        var variables = json.RootElement.GetProperty("variables");
+        Assert.Equal("cigdem", variables.GetProperty("search").GetString());
+        Assert.Equal("READY_FOR_SHIPMENT", variables.GetProperty("orderPackageStatus").GetProperty("eq").GetString());
+        Assert.Equal(Today.From.ToUnixTimeMilliseconds(), variables.GetProperty("p0").GetProperty("gte").GetInt64());
+        Assert.Equal(ThreeDays.To.ToUnixTimeMilliseconds(), variables.GetProperty("p1").GetProperty("lt").GetInt64());
+    }
+
+    /// <summary>A period ikas left unanswered is not a zero — the screen would show a count nobody took.</summary>
+    [Fact]
+    public async Task ACountIkasLeftOut_IsRejected_NotZero()
+    {
+        var wire = Answering(_ => Json("""{"data":{"p0":{"count":7}}}"""));
+
+        var result = await Build(wire).CountOrdersAsync(Shop, new IkasOrderCountSearch([Today, ThreeDays], null, null), CancellationToken.None);
+
+        Assert.Equal(MarketplaceErrors.RequestRejected, result.Error);
+    }
+
+    /// <summary>Two words: the matches across every period at once, one call, and each period counted here.</summary>
+    [Fact]
+    public async Task TwoWordCounts_AreCountedHere_FromOneCallAcrossThePeriods()
+    {
+        var wire = Answering(_ =>
+            Json(Orders(("3943", "Başak", "Kunalı", Day3), ("3101", "Elif", "Kunalı", Day3), ("3200", "Başak", "Kunalı", Day1)))
+        );
+
+        var result = await Build(wire).CountOrdersAsync(
+            Shop,
+            new IkasOrderCountSearch([Today, ThreeDays], null, "Başak Kunalı"),
+            CancellationToken.None
+        );
+
+        Assert.Equal([1, 2], result.Value.Counts);
+        Assert.Equal(1, wire.GraphQlCalls);
+
+        var asked = Variables(wire.LastGraphQl.Body!);
+        Assert.Equal("kunali", asked.GetProperty("search").GetString());
+        Assert.Equal(200, asked.GetProperty("pagination").GetProperty("limit").GetInt32());
+        Assert.Equal(ThreeDays.From.ToUnixTimeMilliseconds(), asked.GetProperty("orderedAt").GetProperty("gte").GetInt64());
+        Assert.Equal(ThreeDays.To.ToUnixTimeMilliseconds(), asked.GetProperty("orderedAt").GetProperty("lt").GetInt64());
+    }
+
+    /// <summary>Counts of a search broader than one call are a floor, and say so like the list does.</summary>
+    [Fact]
+    public async Task TwoWordCounts_OfASearchBroaderThanOneCall_SaySo()
+    {
+        var wire = Answering(_ => Json(OrdersPage(hasNext: true, ("3943", "Başak", "Kunalı", Day3))));
+
+        var result = await Build(wire).CountOrdersAsync(
+            Shop,
+            new IkasOrderCountSearch([Today, ThreeDays], null, "Başak Kunalı"),
+            CancellationToken.None
+        );
+
+        Assert.Equal(1, wire.GraphQlCalls);
+        Assert.Equal(200, result.Value.SearchScanLimit);
     }
 
     // ─── failures ─────────────────────────────────────────────────────────────

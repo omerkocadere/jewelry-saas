@@ -160,6 +160,11 @@ so it never wanted `p-button-icon-only`, and a decorative glyph has no accessibl
 **Colour marks what needs doing, not what differs.** A verdict column names the state and the panel behind
 it lists the ways out. An explanation panel quotes only figures in the row — never a cause.
 
+**A phone list row is two lines, one box for the list.** Who and how much on the first; when and the one
+state that wants doing on the second — pick that state, never stack tags onto a third line (`ikas-orders`).
+Rows divide with `divide-surface` inside one bordered box. A desk table below `xl` has a tablet's width
+beside the open sidebar, so it merges its tag columns the same way rather than let a tag wrap.
+
 ## Dialogs
 
 **`<app-dialog>` is the only place `p-dialog` appears.** PrimeNG defaults `draggable`/`resizable` **true**

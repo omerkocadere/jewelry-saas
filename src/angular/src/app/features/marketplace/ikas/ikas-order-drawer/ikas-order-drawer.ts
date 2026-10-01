@@ -2,9 +2,10 @@ import { CurrencyPipe, DatePipe, NgTemplateOutlet } from '@angular/common';
 import { Component, computed, inject, model, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { MarketplaceIkasService } from '@core/api/marketplace-ikas/marketplace-ikas.service';
-import type { IkasAddressDto, IkasInvoiceDto } from '@core/api/models';
+import type { IkasInvoiceDto } from '@core/api/models';
 import { injectT } from '@core/i18n';
 import { suppressErrors } from '@core/interceptors';
+import { NavigationStore } from '@core/state';
 import {
   CLOSE_BUTTON_PROPS,
   DrawerScrollBlocker,
@@ -14,18 +15,21 @@ import {
 import { LoadError } from '@shared/ui';
 import { ButtonDirective } from 'primeng/button';
 import { DrawerModule } from 'primeng/drawer';
+import { TableModule } from 'primeng/table';
 import { Tag } from 'primeng/tag';
 import { lastValueFrom } from 'rxjs';
-import { ikasLabel, packageStatusTag, paymentStatusTag } from '../ikas-labels';
+import { personOf, placeOf, sameAddress } from '../ikas-address';
+import { ikasLabel, orderTags } from '../ikas-labels';
 import { lineAmount } from '../ikas-order-lines';
 import { ikasProblemMessage } from '../ikas-problem';
 
 /**
  * One ikas order, read in full when it is opened — the list carries only what a card shows.
  *
- * <p><b>Invoices first.</b> The question this screen was built to answer is "has this order been
- * invoiced, and to whom": the invoices ikas has on record, then the billing address an invoice is
- * cut to. The parcel's address, the lines and the money follow.</p>
+ * <p><b>Read whole, without scrolling, on a desk.</b> A wide panel in bands: the summary — the parcel,
+ * the payment and, first among them, whether ikas has an invoice — then the customer and the two
+ * addresses side by side, the lines as a table, and the invoices beside the money. A phone stacks the
+ * same bands, the money straight after the lines it adds up.</p>
  *
  * <p>An empty invoice list is stated, not left blank — and stated honestly: it means ikas has no
  * invoice on record, not that none was cut. A shop whose accountant invoices elsewhere sees every
@@ -41,6 +45,7 @@ import { ikasProblemMessage } from '../ikas-problem';
     DrawerScrollBlocker,
     LoadError,
     NgTemplateOutlet,
+    TableModule,
     Tag,
   ],
   templateUrl: './ikas-order-drawer.html',
@@ -82,12 +87,18 @@ export class IkasOrderDrawer {
       : null,
   );
 
-  protected readonly packageTag = computed(() =>
-    packageStatusTag(this.order()?.packageStatus ?? null, this.t),
+  /** The order's states, reconciled the way the list draws them — a cancelled order is cancelled here too. */
+  protected readonly tags = computed(() => {
+    const order = this.order();
+    return order ? orderTags(order, this.t) : null;
+  });
+
+  protected readonly shipsToBillingAddress = computed(() =>
+    sameAddress(this.order()?.billingAddress, this.order()?.shippingAddress),
   );
-  protected readonly paymentTag = computed(() =>
-    paymentStatusTag(this.order()?.paymentStatus ?? null, this.t),
-  );
+
+  /** The lines as two-line items on a phone, a table from 768 px — the list's own breakpoint. */
+  protected readonly isMobile = inject(NavigationStore).isMobile;
 
   protected readonly lineAmount = lineAmount;
 
@@ -120,15 +131,6 @@ export class IkasOrderDrawer {
     }
   }
 
-  /** "Ad Soyad", or nothing — an address ikas has only a company for is not a person's. */
-  protected personOf(address: IkasAddressDto): string {
-    return [address.firstName, address.lastName].filter(Boolean).join(' ');
-  }
-
-  /** "Kadıköy / İstanbul / Türkiye" — whichever ikas has; a state only where there is no city. */
-  protected placeOf(address: IkasAddressDto): string {
-    return [address.district, address.city ?? address.state, address.country]
-      .filter(Boolean)
-      .join(' / ');
-  }
+  protected readonly personOf = personOf;
+  protected readonly placeOf = placeOf;
 }

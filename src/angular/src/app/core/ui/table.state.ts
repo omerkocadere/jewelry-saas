@@ -245,6 +245,16 @@ export class TableState<TDto> {
   });
 
   /**
+   * The filters the last request applied — debounced, a too-short text held back, emptied keys
+   * dropped. For whatever else on the screen must ask the same question as the table, such as the
+   * counts beside a period picker, so it moves when the table does and never on a keystroke.
+   *
+   * Keyed as the screen's own criteria; the screen narrows it to its `Criteria<…>` type, which this
+   * state erased at {@link connectSource}.
+   */
+  readonly appliedCriteria: Signal<Readonly<Record<string, unknown>>> = this.#criteria.asReadonly();
+
+  /**
    * The request with its paging held still: every filter, plus every signal `params` reads on its
    * own — a tab, a view mode, a route id. In other words, *what* is being asked for, never which
    * page of it.
@@ -406,7 +416,9 @@ export class TableState<TDto> {
    * <p>Reads {@link visibleItems}, so it means "the list this screen shows is empty" on either
    * mode. An empty-state card gated on the wrong one of the two flashes between pages.</p>
    */
-  readonly isEmpty = computed(() => this.status() !== 'loading' && this.visibleItems().length === 0);
+  readonly isEmpty = computed(
+    () => this.status() !== 'loading' && this.visibleItems().length === 0,
+  );
 
   /**
    * A `loadMore()` failed, as opposed to an initial load — rows are already on screen. Grids show

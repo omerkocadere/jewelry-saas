@@ -10,7 +10,7 @@ namespace KuyumSmart.Application.Marketplace.Ikas.GetOrders;
 /// </remarks>
 public sealed record GetIkasOrdersQuery
     : QueryParamsBase,
-        IQuery<PaginatedList<IkasOrderListItemDto>>,
+        IQuery<IkasOrderList>,
         ITenantScoped
 {
     /// <summary>First day, the shop's calendar day. Required; nullable only for minimal-API binding.</summary>
@@ -24,16 +24,16 @@ public sealed record GetIkasOrdersQuery
 }
 
 internal sealed class GetIkasOrdersQueryHandler(IkasCredentialsReader credentialsReader, IIkasClient ikas)
-    : IQueryHandler<GetIkasOrdersQuery, PaginatedList<IkasOrderListItemDto>>
+    : IQueryHandler<GetIkasOrdersQuery, IkasOrderList>
 {
-    public async Task<Result<PaginatedList<IkasOrderListItemDto>>> Handle(
+    public async Task<Result<IkasOrderList>> Handle(
         GetIkasOrdersQuery request,
         CancellationToken cancellationToken
     )
     {
         var credentials = await credentialsReader.ReadAsync(cancellationToken);
         if (credentials.IsFailure)
-            return Result.Failure<PaginatedList<IkasOrderListItemDto>>(credentials.Error);
+            return Result.Failure<IkasOrderList>(credentials.Error);
 
         // The shop's days, not UTC's: online orders arrive around the clock, and one placed at 01:30 Istanbul
         // belongs to the day the owner picked, not the day before. The last day is included — [From, To + 1).
@@ -48,13 +48,14 @@ internal sealed class GetIkasOrdersQueryHandler(IkasCredentialsReader credential
 
         var page = await ikas.ListOrdersAsync(credentials.Value, search, cancellationToken);
         if (page.IsFailure)
-            return Result.Failure<PaginatedList<IkasOrderListItemDto>>(page.Error);
+            return Result.Failure<IkasOrderList>(page.Error);
 
-        return new PaginatedList<IkasOrderListItemDto>(
+        return new IkasOrderList(
             [.. page.Value.Items],
             page.Value.TotalCount,
             request.PageNumberValue,
-            request.PageSizeValue
+            request.PageSizeValue,
+            page.Value.SearchScanLimit
         );
     }
 }

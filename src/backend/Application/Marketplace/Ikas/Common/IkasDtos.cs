@@ -34,6 +34,8 @@ public sealed record IkasConnectionDto(
 /// <param name="CustomerName">The billing name, the company's when the order is billed to one.</param>
 /// <param name="IsCorporate">Billed to a company with a tax number — an e-Fatura candidate rather than e-Arşiv.</param>
 /// <param name="InvoiceCount">Invoices recorded on the order in ikas. Zero does not prove no invoice was issued elsewhere.</param>
+/// <param name="CustomerPhone">The customer's phone, else the billing one. ikas's search matches it, so the list shows it when a search was answered by it.</param>
+/// <param name="CustomerEmail">The customer's e-mail — matched by ikas's search as well.</param>
 public sealed record IkasOrderListItemDto(
     string Id,
     string OrderNumber,
@@ -45,7 +47,9 @@ public sealed record IkasOrderListItemDto(
     string CurrencyCode,
     string? CustomerName,
     bool IsCorporate,
-    int InvoiceCount
+    int InvoiceCount,
+    string? CustomerPhone,
+    string? CustomerEmail
 );
 
 /// <summary>One order in full: the parties, the lines, the money and the invoices.</summary>
@@ -137,7 +141,32 @@ public sealed record IkasInvoiceDto(
 );
 
 /// <summary>A page of orders as ikas counted them.</summary>
-public sealed record IkasOrderPage(IReadOnlyList<IkasOrderListItemDto> Items, int TotalCount);
+/// <param name="SearchScanLimit">See <see cref="IkasOrderList.SearchScanLimit"/>.</param>
+public sealed record IkasOrderPage(IReadOnlyList<IkasOrderListItemDto> Items, int TotalCount, int? SearchScanLimit = null);
+
+/// <summary>A page of the shop's ikas orders.</summary>
+public sealed class IkasOrderList(
+    IReadOnlyCollection<IkasOrderListItemDto> items,
+    int totalCount,
+    int pageNumber,
+    int pageSize,
+    int? searchScanLimit
+) : PaginatedList<IkasOrderListItemDto>(items, totalCount, pageNumber, pageSize)
+{
+    /// <summary>
+    /// Set when a search of several words matched more orders than are read: the list holds what matched among the
+    /// newest this many, and the screen says so. Null when every match was read.
+    /// </summary>
+    public int? SearchScanLimit { get; } = searchScanLimit;
+}
+
+/// <summary>How many of the shop's ikas orders each period holds.</summary>
+/// <param name="Counts">One per period, in the order the periods were asked.</param>
+/// <param name="SearchScanLimit">
+/// Set when a search of several words matched more orders than are read: each count is then at least this much, not
+/// exactly. Null when every match was read.
+/// </param>
+public sealed record IkasOrderCountsDto(IReadOnlyList<int> Counts, int? SearchScanLimit);
 
 /// <summary>An invoice's PDF, ready to hand to the browser.</summary>
 public sealed record IkasInvoiceFile(byte[] Content, string FileName);

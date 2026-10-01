@@ -17,7 +17,9 @@ internal static class IkasOrderMapper
             order.CurrencyCode ?? "TRY",
             CustomerName(order),
             IsCorporate(order.BillingAddress),
-            order.Invoices?.Count ?? 0
+            order.Invoices?.Count ?? 0,
+            Blank(order.Customer?.Phone) ?? Blank(order.BillingAddress?.Phone),
+            Blank(order.Customer?.Email)
         );
 
     public static IkasOrderDetailDto ToDetail(WireOrder order) =>
@@ -75,7 +77,7 @@ internal static class IkasOrderMapper
         );
 
     /// <summary>ikas timestamps are JavaScript dates: milliseconds since the Unix epoch.</summary>
-    private static DateTimeOffset? Instant(double? epochMilliseconds) =>
+    internal static DateTimeOffset? Instant(double? epochMilliseconds) =>
         epochMilliseconds is { } ms ? DateTimeOffset.FromUnixTimeMilliseconds((long)Math.Round(ms)) : null;
 
     /// <summary>The company when the order is billed to one, else the person on the bill, else the account.</summary>

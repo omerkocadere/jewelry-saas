@@ -69,6 +69,14 @@ the frontend. Terminate paging with `ProjectToPagedAsync<TDto>(request)` (Mapste
 usual choice) or `PageByAsync(request)` after a manual `.Select()` — never a bare `.ToListAsync()`.
 Soft-delete overrides: `.WithDeleted()`, `.OnlyDeleted()` (recycle bin), `.OnlyActive()`.
 
+**Search boxes** — the single box in a list's filter bar (`app-filter-panel`) is one term matched
+against several columns: a name, a phone, a code. Before a list moves onto it, its query must be
+answerable from an index. `LIKE '%term%'` cannot use one and scans the tenant's rows on every debounced
+keystroke; match a prefix (`LIKE 'term%'`, an indexed column per field) or put a full-text index on the
+columns, and read the query plan. Fold the term the way the column is collated — a Turkish name typed
+with or without its marks must find the same row. The ikas list is the one exception: ikas runs
+that search on its own side (`docs/marketplace/IKAS-INTEGRATION.md`).
+
 ---
 
 ## Infrastructure
@@ -114,6 +122,10 @@ in `ModuleAccess.NotEnabled` — a test fails until it has one. Never check modu
   the XML comment overwrites the first four silently, and the name comes from the method.
 - On a request/response type only `<summary>` reaches the schema; developer notes go in `<remarks>`.
 - The generator publishes the comment's raw XML, so keep `&`, `<`, `>` out of published text (`&amp;` ships literally).
+- **A query value with a shape of its own is an `IParsable<T>`** (`DayRange`: `?Periods=2026-09-29/2026-10-01`)
+  — minimal APIs bind arrays of them straight off the query string. The generator would draw it as an object
+  from its properties, so `OpenApiExtensions.DescribeParsableAsText` publishes it as a string, and the client
+  sends text.
 
 **Authorization** — named constants from `SecurityExtensions`, never inline role strings:
 

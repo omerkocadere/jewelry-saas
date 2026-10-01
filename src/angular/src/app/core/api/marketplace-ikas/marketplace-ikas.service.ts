@@ -14,10 +14,12 @@ import type { Observable } from 'rxjs';
 
 import type {
   ConnectIkasCommand,
+  GetIkasOrderCountsParams,
   GetIkasOrdersParams,
   IkasConnectionDto,
+  IkasOrderCountsDto,
   IkasOrderDetailDto,
-  PaginatedListOfIkasOrderListItemDto,
+  IkasOrderList,
 } from '../models';
 
 import type { HttpHeaders, HttpResponse as AngularHttpResponse } from '@angular/common/http';
@@ -239,19 +241,19 @@ export class MarketplaceIkasService {
    * Orders placed in the given days (the shop's calendar, last day included), newest first, read live from ikas.
    * @summary List the shop's ikas orders
    */
-  getIkasOrders<TData = PaginatedListOfIkasOrderListItemDto>(
+  getIkasOrders<TData = IkasOrderList>(
     params?: GetIkasOrdersParams,
     options?: HttpClientBodyOptions,
   ): Observable<TData>;
-  getIkasOrders<TData = PaginatedListOfIkasOrderListItemDto>(
+  getIkasOrders<TData = IkasOrderList>(
     params?: GetIkasOrdersParams,
     options?: HttpClientEventOptions,
   ): Observable<HttpEvent<TData>>;
-  getIkasOrders<TData = PaginatedListOfIkasOrderListItemDto>(
+  getIkasOrders<TData = IkasOrderList>(
     params?: GetIkasOrdersParams,
     options?: HttpClientResponseOptions,
   ): Observable<AngularHttpResponse<TData>>;
-  getIkasOrders<TData = PaginatedListOfIkasOrderListItemDto>(
+  getIkasOrders<TData = IkasOrderList>(
     params?: GetIkasOrdersParams,
     options?: HttpClientObserveOptions,
   ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
@@ -274,6 +276,51 @@ export class MarketplaceIkasService {
     }
 
     return this.http.get<TData>(`/api/marketplace/ikas/orders`, {
+      ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      observe: 'body',
+      params: filteredParams,
+    });
+  }
+  /**
+   * How many orders each period holds under the list's status and search, in the order the periods were given — one
+   * call to ikas for all of them. Each period is yyyy-MM-dd/yyyy-MM-dd, both days included.
+   * @summary Count the shop's ikas orders per period
+   */
+  getIkasOrderCounts<TData = IkasOrderCountsDto>(
+    params?: GetIkasOrderCountsParams,
+    options?: HttpClientBodyOptions,
+  ): Observable<TData>;
+  getIkasOrderCounts<TData = IkasOrderCountsDto>(
+    params?: GetIkasOrderCountsParams,
+    options?: HttpClientEventOptions,
+  ): Observable<HttpEvent<TData>>;
+  getIkasOrderCounts<TData = IkasOrderCountsDto>(
+    params?: GetIkasOrderCountsParams,
+    options?: HttpClientResponseOptions,
+  ): Observable<AngularHttpResponse<TData>>;
+  getIkasOrderCounts<TData = IkasOrderCountsDto>(
+    params?: GetIkasOrderCountsParams,
+    options?: HttpClientObserveOptions,
+  ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    const filteredParams = filterParams({ ...params, ...options?.params }, new Set<string>([]));
+
+    if (options?.observe === 'events') {
+      return this.http.get<TData>(`/api/marketplace/ikas/orders/counts`, {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+        params: filteredParams,
+      });
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.get<TData>(`/api/marketplace/ikas/orders/counts`, {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+        params: filteredParams,
+      });
+    }
+
+    return this.http.get<TData>(`/api/marketplace/ikas/orders/counts`, {
       ...(options as Omit<NonNullable<typeof options>, 'observe'>),
       observe: 'body',
       params: filteredParams,

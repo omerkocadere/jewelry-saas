@@ -21,4 +21,8 @@ export interface IkasOrderListItemDto {
   customerName: string | null;
   isCorporate: boolean;
   invoiceCount: number;
+  /** @nullable */
+  customerPhone: string | null;
+  /** @nullable */
+  customerEmail: string | null;
 }

@@ -2,35 +2,28 @@
   <app-page-header
     [title]="t('marketplace.ikas.title')"
     [subtitle]="t('marketplace.ikas.subtitle')"
+    tagline
+    stackUntil="never"
   >
     <ng-template #actions>
-      <!-- The orders are read live, so asking the same question again is a real action, not a reload
-           of the page. Only once there is a list to refresh. -->
-      @if (ready() && !needsReconnect()) {
-        <button
-          pButton
-          type="button"
-          severity="secondary"
-          [outlined]="true"
-          [loading]="orders.status() === 'loading' && !orders.loadMoreError()"
-          (click)="refresh()"
-        >
-          <i class="pi pi-refresh" aria-hidden="true"></i>
-          <span>{{ t('common.refresh') }}</span>
-        </button>
-      }
       <!-- The owner's way back to the connection once it exists; before that, the page itself is the
-           button. Never icon-only — "Bağlantı" is not something a link glyph says on its own. -->
+           button. A secondary action, so a bare `text` button; on a phone it keeps the title's row as
+           an icon with its name in `aria-label`, the design system's header rule. -->
       @if (isOwner() && connection()?.isConnected) {
+        @let mobile = nav.isMobile();
         <button
           pButton
           type="button"
           severity="secondary"
-          [outlined]="true"
+          [text]="true"
+          [iconOnly]="mobile"
+          [attr.aria-label]="t('marketplace.ikas.connection')"
           (click)="connectOpen.set(true)"
         >
           <i class="pi pi-link" aria-hidden="true"></i>
-          <span>{{ t('marketplace.ikas.connection') }}</span>
+          @if (!mobile) {
+            <span>{{ t('marketplace.ikas.connection') }}</span>
+          }
         </button>
       }
     </ng-template>
@@ -43,10 +36,10 @@
     />
   } @else if (!connection()) {
     @if (connectionLoading()) {
-      <div class="text-muted-color flex justify-center py-12" role="status">
+      <output class="text-muted-color flex justify-center py-12">
         <i class="pi pi-spin pi-spinner text-2xl" aria-hidden="true"></i>
         <span class="sr-only">{{ t('common.loading') }}</span>
-      </div>
+      </output>
     }
   } @else if (!connection()!.isConnected) {
     <!-- Nothing to list until the store is connected. The owner gets the button; everyone else is
@@ -95,147 +88,178 @@
       </div>
     </p-message>
   } @else {
-    <!-- 375 px: the window first, then the order number, then the parcel state. Every control is full
-         width on a phone and nothing scrolls sideways; the dates appear only once a window is being
-         picked by hand. Each change asks ikas on its own, after the list's debounce. -->
-    <form [formRoot]="filterForm" class="flex flex-col gap-3">
-      <!-- `flex-wrap`: five options take more than one row on a narrow phone, and a SelectButton that
-           overflows pushes the page sideways instead of wrapping. -->
-      <p-selectbutton
-        [formField]="filterForm.preset"
-        [options]="presetOptions()"
-        optionLabel="label"
-        optionValue="value"
-        [allowEmpty]="false"
-        [attr.aria-label]="t('datePreset.label')"
-        [pt]="{ root: { class: 'flex flex-wrap' } }"
-      />
-
-      @if (isCustom()) {
-        <!-- `selectOtherMonths`, as on the fiş list: opened on the first of a month, the first cell is
-             yesterday, and a dead cell there is a tap that does nothing and says nothing. -->
-        <div class="grid grid-cols-2 gap-3">
-          <p-floatlabel variant="on">
-            <p-datepicker
-              inputId="ikasFrom"
-              [formField]="filterForm.from"
-              dateFormat="dd.mm.yy"
-              [showIcon]="true"
-              [selectOtherMonths]="true"
-              fluid
-            />
-            <label for="ikasFrom">{{ t('marketplace.ikas.from') }}</label>
-          </p-floatlabel>
-
-          <p-floatlabel variant="on">
-            <p-datepicker
-              inputId="ikasTo"
-              [formField]="filterForm.to"
-              dateFormat="dd.mm.yy"
-              [showIcon]="true"
-              [selectOtherMonths]="true"
-              [minDate]="filterForm.from().value()"
-              [maxDate]="lastPickable()"
-              fluid
-            />
-            <label for="ikasTo">{{ t('marketplace.ikas.to') }}</label>
-          </p-floatlabel>
-        </div>
-      }
-
-      <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
-        <p-iconfield iconPosition="left">
+    <!-- On a phone only the search box stays out while the panel is folded — every line spent on
+         filters is an order not shown — and the period moves inside, its name kept beside the count.
+         From 768 px the periods sit in the bar, each with the number of orders it holds. -->
+    <app-filter-panel
+      [summary]="nav.isMobile() ? periodSummary() : undefined"
+      (refreshed)="onRefreshed()"
+    >
+      <div filterBar class="flex flex-col gap-2 md:flex-row md:flex-wrap md:items-center">
+        <p-iconfield iconPosition="left" class="md:w-72">
           <p-inputicon class="pi pi-search" />
           <input
             pInputText
             type="search"
+            fluid
             [formField]="filterForm.search"
             [placeholder]="t('marketplace.ikas.searchPlaceholder')"
             [attr.aria-label]="t('marketplace.ikas.searchPlaceholder')"
-            class="w-full"
           />
         </p-iconfield>
 
-        <p-floatlabel variant="on">
-          <p-select
-            inputId="ikasPackageStatus"
-            [formField]="filterForm.packageStatus"
-            [options]="statusOptions()"
+        @if (!nav.isMobile()) {
+          <p-selectbutton
+            [formField]="filterForm.period.preset"
+            [options]="presetOptions()"
             optionLabel="label"
             optionValue="value"
-            [showClear]="true"
-            fluid
-          />
-          <label for="ikasPackageStatus">{{ t('marketplace.ikas.packageStatusLabel') }}</label>
-        </p-floatlabel>
+            [allowEmpty]="false"
+            [attr.aria-label]="t('datePreset.label')"
+            [pt]="{ pcToggleButton: { root: { class: 'whitespace-nowrap' } } }"
+          >
+            <ng-template #item let-option>
+              <span>{{ option.label }}</span>
+              @let count = counts().figures[option.value];
+              @if (count !== undefined) {
+                <span class="ms-1.5 tabular-nums opacity-70"
+                  >{{ count | number }}{{ counts().floor ? '+' : '' }}</span
+                >
+              }
+            </ng-template>
+          </p-selectbutton>
+
+          @if (isCustom()) {
+            <!-- In the bar on a wide screen: which days the list shows stays readable while the
+                 panel is folded. -->
+            <div class="grid grid-cols-2 gap-2 md:w-80">
+              <ng-container [ngTemplateOutlet]="rangePickers" />
+            </div>
+          }
+        }
       </div>
-    </form>
+
+      <!-- Inside the panel: the filters a list is narrowed by less often — and, on a phone, the
+           period, as a list with each period's count. The badge on the folded panel says when a
+           filter is set; the period's name rides beside the record count. -->
+      <div class="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
+        @if (nav.isMobile()) {
+          <p-select
+            [formField]="filterForm.period.preset"
+            [options]="presetOptions()"
+            optionLabel="label"
+            optionValue="value"
+            [ariaLabel]="t('datePreset.label')"
+            fluid
+          >
+            <ng-template #selectedItem let-option>
+              <ng-container
+                [ngTemplateOutlet]="periodOption"
+                [ngTemplateOutletContext]="{ $implicit: option }"
+              />
+            </ng-template>
+            <ng-template #item let-option>
+              <ng-container
+                [ngTemplateOutlet]="periodOption"
+                [ngTemplateOutletContext]="{ $implicit: option }"
+              />
+            </ng-template>
+          </p-select>
+          @if (isCustom()) {
+            <div class="grid grid-cols-2 gap-2">
+              <ng-container [ngTemplateOutlet]="rangePickers" />
+            </div>
+          }
+        }
+        <p-select
+          [formField]="filterForm.packageStatus"
+          [options]="statusOptions()"
+          optionLabel="label"
+          optionValue="value"
+          [ariaLabel]="t('marketplace.ikas.packageStatusLabel')"
+          [placeholder]="t('marketplace.ikas.packageStatusLabel')"
+          [showClear]="true"
+          fluid
+        />
+      </div>
+    </app-filter-panel>
+
+    @if (!listFailure() && searchScanLimit(); as limit) {
+      <!-- Said, never hidden: past one call's worth of matches the list may be missing orders. -->
+      <p-message severity="warn" class="w-full">
+        {{ t('marketplace.ikas.searchTooBroad', { limit }) }}
+      </p-message>
+    }
 
     @if (listFailure(); as message) {
       <app-load-error [message]="message" (retry)="orders.retry()" />
-    } @else {
-      <!-- The previous answer stays on screen while the next is fetched; the line above it says so. -->
-      @if (orders.hasValue() || orders.status() === 'loading') {
-        <p class="text-muted-color flex items-center gap-2 text-sm" aria-live="polite">
-          @if (orders.status() === 'loading' && !orders.loadMoreError()) {
-            <i class="pi pi-spin pi-spinner text-xs" aria-hidden="true"></i>
-            {{ t('common.loading') }}
-          } @else {
-            {{ t('marketplace.ikas.found', { count: orders.totalCount() }) }}
-          }
-        </p>
-      }
-
-      <ul class="flex flex-col gap-2">
-        @for (row of rows(); track row.order.id) {
-          @let order = row.order;
-
-          <li>
-            <!-- A button, not a link: the order opens over the list, which keeps its scroll and its
-                 question, and Back closes it again. -->
-            <button
-              type="button"
-              class="bg-content border-surface rounded-border hover:bg-highlight grid w-full grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-3 gap-y-1.5 border p-3 text-left"
-              (click)="openOrderId.set(order.id)"
-            >
-              <span class="truncate text-base font-medium">
-                {{ order.customerName ?? t('marketplace.ikas.noCustomer') }}
-              </span>
-              <span class="text-lg font-semibold whitespace-nowrap tabular-nums">
-                {{ order.totalFinalPrice | currency: order.currencyCode : 'symbol-narrow' }}
-              </span>
-
-              <span class="text-muted-color truncate text-sm tabular-nums">
-                #{{ order.orderNumber }} · {{ order.orderedAt | date: 'dd.MM HH:mm' }}
-              </span>
-              <!-- Whether ikas holds an invoice for it: the question the screen was asked to answer,
-                   so it is on the card and not only in the order. -->
-              <span class="shrink-0 text-sm">
-                @if (order.invoiceCount) {
-                  <span class="text-accent-success inline-flex items-center gap-1 font-medium">
-                    <i class="pi pi-file-check text-xs" aria-hidden="true"></i>
-                    {{ t('marketplace.ikas.invoiced') }}
+    } @else if (nav.isMobile()) {
+      <!-- ── Phone: two lines an order, one box for all of them ─────────────────
+           Number and name on the first line with the total, the moment and the states on the second:
+           nothing on a line of its own. The payment shows only when it is not "paid", and the invoice
+           only when there is one — what is usual is not repeated on every row. -->
+      @if (rows().length) {
+        <ul class="bg-content border-surface rounded-border divide-surface divide-y border">
+          @for (row of rows(); track row.order.id) {
+            @let order = row.order;
+            <li>
+              <!-- A button, not a link: the order opens over the list, which keeps its scroll and its
+                   question, and Back closes it again. -->
+              <button
+                type="button"
+                class="hover:bg-emphasis grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 px-3 py-2.5 text-left"
+                (click)="openOrderId.set(order.id)"
+              >
+                <span class="flex min-w-0 items-baseline gap-2">
+                  <span class="text-muted-color shrink-0 text-sm tabular-nums"
+                    >#{{ order.orderNumber }}</span
+                  >
+                  <span class="truncate font-medium">
+                    {{ order.customerName ?? t('marketplace.ikas.noCustomer') }}
                   </span>
-                } @else {
-                  <span class="text-muted-color">{{ t('marketplace.ikas.notInvoiced') }}</span>
-                }
-              </span>
+                  @if (order.isCorporate) {
+                    <i
+                      class="pi pi-building text-muted-color shrink-0 text-xs"
+                      aria-hidden="true"
+                    ></i>
+                    <span class="sr-only">{{ t('marketplace.ikas.corporate') }}</span>
+                  }
+                </span>
+                <span class="font-semibold whitespace-nowrap tabular-nums">
+                  {{ order.totalFinalPrice | currency: order.currencyCode : 'symbol-narrow' }}
+                </span>
 
-              <span class="col-span-2 flex flex-wrap items-center gap-1.5">
-                @if (row.packageTag; as tag) {
-                  <p-tag [value]="tag.label" [severity]="tag.severity" />
+                <!-- One line, never two: the moment and the one state that wants doing — the payment
+                     while it is not in, else where the parcel is. -->
+                <span class="flex min-w-0 items-center gap-2 overflow-hidden text-sm">
+                  <span class="shrink-0 whitespace-nowrap tabular-nums">
+                    {{ order.orderedAt | date: 'dd.MM.yyyy' }}
+                    <span class="text-muted-color ms-1">{{ order.orderedAt | date: 'HH:mm' }}</span>
+                  </span>
+                  @if (row.leadTag; as tag) {
+                    <p-tag [value]="tag.label" [severity]="tag.severity" class="min-w-0 truncate" />
+                  }
+                </span>
+                <span class="text-sm">
+                  @if (order.invoiceCount) {
+                    <i class="pi pi-file-check text-accent-success" aria-hidden="true"></i>
+                    <span class="sr-only">{{ t('marketplace.ikas.invoiced') }}</span>
+                  }
+                </span>
+                <!-- Only while a search is answered by what the row does not show. -->
+                @if (row.hint; as hint) {
+                  <span class="col-span-2 flex min-w-0">
+                    <ng-container
+                      [ngTemplateOutlet]="matchHint"
+                      [ngTemplateOutletContext]="{ $implicit: hint }"
+                    />
+                  </span>
                 }
-                @if (row.paymentTag; as tag) {
-                  <p-tag [value]="tag.label" [severity]="tag.severity" />
-                }
-                @if (order.isCorporate) {
-                  <p-tag [value]="t('marketplace.ikas.corporate')" severity="contrast" />
-                }
-              </span>
-            </button>
-          </li>
-        }
-      </ul>
+              </button>
+            </li>
+          }
+        </ul>
+      }
 
       @if (orders.isEmpty() && orders.hasValue()) {
         <app-empty-state icon="pi pi-shopping-bag" [message]="t('marketplace.ikas.none')" />
@@ -253,9 +277,177 @@
         [state]="orders"
         [endOfResultsLabel]="t('marketplace.ikas.allShown')"
       />
+    } @else {
+      <!-- ── Desk: the same orders, one line each, in columns ────────────────── -->
+      <p-card>
+        <p-table
+          [appTableState]="orders"
+          [value]="rows()"
+          [lazy]="true"
+          [paginator]="true"
+          [(rows)]="orders.pageSize"
+          [(first)]="orders.first"
+          [rowsPerPageOptions]="[10, 25, 50]"
+          [showCurrentPageReport]="true"
+          [currentPageReportTemplate]="t('common.pageReport')"
+          [totalRecords]="orders.totalCount()"
+          [loading]="orders.status() === 'loading'"
+          [rowHover]="true"
+          size="small"
+          showGridlines
+          stripedRows
+        >
+          <ng-template #header>
+            <tr>
+              <th scope="col">{{ t('marketplace.ikas.order') }}</th>
+              <th scope="col">{{ t('marketplace.ikas.date') }}</th>
+              <th scope="col">{{ t('marketplace.ikas.customer') }}</th>
+              <!-- One status column until `xl`, two from there. Below 1280 px the open sidebar leaves
+                   the table about 770 px — a tablet's width — and two tag columns there wrap
+                   "Ödeme bekleniyor" onto a second line on every unpaid row. The one column shows
+                   what the phone row shows: the payment while it is not in, else the parcel. -->
+              <th scope="col" class="xl:hidden">{{ t('marketplace.ikas.status') }}</th>
+              <th scope="col" class="hidden xl:table-cell">
+                {{ t('marketplace.ikas.packageStatusLabel') }}
+              </th>
+              <th scope="col" class="hidden xl:table-cell">{{ t('marketplace.ikas.payment') }}</th>
+              <th scope="col" class="text-center">{{ t('marketplace.ikas.invoice') }}</th>
+              <th scope="col" class="text-right">{{ t('marketplace.ikas.amount') }}</th>
+            </tr>
+          </ng-template>
+
+          <ng-template #body let-row>
+            @let order = row.order;
+            <!-- The whole row opens the order, the customer list's way: `tabindex` + Enter, because a
+                 `tr` is not focusable and there is no other way to it from a keyboard. -->
+            <tr
+              class="cursor-pointer"
+              tabindex="0"
+              (click)="openOrderId.set(order.id)"
+              (keydown.enter)="openOrderId.set(order.id)"
+            >
+              <td class="font-medium whitespace-nowrap tabular-nums">#{{ order.orderNumber }}</td>
+              <td class="whitespace-nowrap tabular-nums">
+                {{ order.orderedAt | date: 'dd.MM.yyyy' }}
+                <span class="text-muted-color ms-2">{{ order.orderedAt | date: 'HH:mm' }}</span>
+              </td>
+              <td class="max-w-96">
+                <span class="flex min-w-0 items-center gap-2">
+                  <span class="truncate">
+                    {{ order.customerName ?? t('marketplace.ikas.noCustomer') }}
+                  </span>
+                  @if (order.isCorporate) {
+                    <p-tag [value]="t('marketplace.ikas.corporate')" severity="contrast" />
+                  }
+                  @if (row.hint; as hint) {
+                    <ng-container
+                      [ngTemplateOutlet]="matchHint"
+                      [ngTemplateOutletContext]="{ $implicit: hint }"
+                    />
+                  }
+                </span>
+              </td>
+              <td class="xl:hidden">
+                @if (row.leadTag; as tag) {
+                  <p-tag [value]="tag.label" [severity]="tag.severity" class="whitespace-nowrap" />
+                }
+              </td>
+              <td class="hidden xl:table-cell">
+                @if (row.packageTag; as tag) {
+                  <p-tag [value]="tag.label" [severity]="tag.severity" class="whitespace-nowrap" />
+                }
+              </td>
+              <td class="hidden xl:table-cell">
+                @if (row.paymentTag; as tag) {
+                  <p-tag [value]="tag.label" [severity]="tag.severity" class="whitespace-nowrap" />
+                }
+              </td>
+              <!-- Whether ikas holds an invoice for it: the question this screen was built to answer. -->
+              <td class="text-center whitespace-nowrap">
+                @if (order.invoiceCount) {
+                  <span class="text-accent-success inline-flex items-center gap-1 font-medium">
+                    <i class="pi pi-file-check" aria-hidden="true"></i>
+                    {{ t('marketplace.ikas.invoiced') }}
+                  </span>
+                } @else {
+                  <span class="text-muted-color" aria-hidden="true">—</span>
+                  <span class="sr-only">{{ t('marketplace.ikas.notInvoiced') }}</span>
+                }
+              </td>
+              <td class="text-right font-semibold whitespace-nowrap tabular-nums">
+                {{ order.totalFinalPrice | currency: order.currencyCode : 'symbol-narrow' }}
+              </td>
+            </tr>
+          </ng-template>
+
+          <ng-template #emptymessage>
+            <tr>
+              <!-- Eight cells in a row, one status shape hidden at any width. -->
+              <td colspan="8">
+                <app-empty-state icon="pi pi-shopping-bag" [message]="t('marketplace.ikas.none')" />
+              </td>
+            </tr>
+          </ng-template>
+        </p-table>
+      </p-card>
     }
   }
 </div>
+
+<!-- The hand-picked range: in the bar on a wide screen, inside the panel on a phone. One set of
+     pickers either way, so one pair of ids. `selectOtherMonths`, as on the fiş list: opened on the
+     first of a month, the first cell is yesterday, and a dead cell there is a tap that does nothing. -->
+<ng-template #rangePickers>
+  <p-floatlabel variant="on">
+    <p-datepicker
+      inputId="ikasFrom"
+      [formField]="filterForm.period.from"
+      dateFormat="dd.mm.yy"
+      [showIcon]="true"
+      [selectOtherMonths]="true"
+      fluid
+    />
+    <label for="ikasFrom">{{ t('marketplace.ikas.from') }}</label>
+  </p-floatlabel>
+
+  <p-floatlabel variant="on">
+    <p-datepicker
+      inputId="ikasTo"
+      [formField]="filterForm.period.to"
+      dateFormat="dd.mm.yy"
+      [showIcon]="true"
+      [selectOtherMonths]="true"
+      [minDate]="filterForm.period.from().value()"
+      [maxDate]="lastPickable()"
+      fluid
+    />
+    <label for="ikasTo">{{ t('marketplace.ikas.to') }}</label>
+  </p-floatlabel>
+</ng-template>
+
+<!-- A period as the phone's period list shows it: its name, and the orders it holds. -->
+<ng-template #periodOption let-option>
+  <span class="flex w-full items-center justify-between gap-3">
+    <span>{{ option.label }}</span>
+    @let count = counts().figures[option.value];
+    @if (count !== undefined) {
+      <span class="text-muted-color tabular-nums"
+        >{{ count | number }}{{ counts().floor ? '+' : '' }}</span
+      >
+    }
+  </span>
+</ng-template>
+
+<!-- What a search matched that the row does not otherwise show: ikas reads the phone and the e-mail
+     too, and without this "20" would bring back rows that seem to hold no "20" at all. -->
+<ng-template #matchHint let-hint>
+  <span class="text-muted-color inline-flex min-w-0 items-center gap-1 text-sm">
+    <i [class]="hint.field === 'phone' ? 'pi pi-phone' : 'pi pi-envelope'" aria-hidden="true"></i>
+    <span class="truncate tabular-nums">
+      {{ hint.field === 'phone' ? (hint.value | phone) : hint.value }}
+    </span>
+  </span>
+</ng-template>
 
 <app-ikas-order-drawer [(orderId)]="openOrderId" />
 
