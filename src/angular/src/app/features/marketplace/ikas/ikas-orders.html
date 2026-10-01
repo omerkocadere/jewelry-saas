@@ -120,11 +120,9 @@
           >
             <ng-template #item let-option>
               <span>{{ option.label }}</span>
-              @let count = counts().figures[option.value];
+              @let count = counts()[option.value];
               @if (count !== undefined) {
-                <span class="ms-1.5 tabular-nums opacity-70"
-                  >{{ count | number }}{{ counts().floor ? '+' : '' }}</span
-                >
+                <span class="ms-1.5 tabular-nums opacity-70">{{ count }}</span>
               }
             </ng-template>
           </p-selectbutton>
@@ -453,11 +451,9 @@
 <ng-template #periodOption let-option>
   <span class="flex w-full items-center justify-between gap-3">
     <span>{{ option.label }}</span>
-    @let count = counts().figures[option.value];
+    @let count = counts()[option.value];
     @if (count !== undefined) {
-      <span class="text-muted-color tabular-nums"
-        >{{ count | number }}{{ counts().floor ? '+' : '' }}</span
-      >
+      <span class="text-muted-color tabular-nums">{{ count }}</span>
     }
   </span>
 </ng-template>
@@ -466,9 +462,9 @@
      too, and without this "20" would bring back rows that seem to hold no "20" at all. -->
 <ng-template #matchHint let-hint>
   <span class="text-muted-color inline-flex min-w-0 items-center gap-1 text-sm">
-    <i [class]="hint.field === 'phone' ? 'pi pi-phone' : 'pi pi-envelope'" aria-hidden="true"></i>
+    <i [class]="hint.field === 'Phone' ? 'pi pi-phone' : 'pi pi-envelope'" aria-hidden="true"></i>
     <span class="truncate tabular-nums">
-      {{ hint.field === 'phone' ? (hint.value | phone) : hint.value }}
+      {{ hint.field === 'Phone' ? (hint.value | phone) : hint.value }}
     </span>
   </span>
 </ng-template>

@@ -43,7 +43,7 @@ export type Criteria<T> = { [K in keyof T]: Exclude<T[K], null> | undefined };
  * Annotate the `params` return type (`(f, page): GetProductsParams => …`) — that is what
  * type-checks the keys against the API contract.
  */
-export interface TableSource<TDto, TParams, TCriteria> {
+export interface TableSource<TDto, TParams, TCriteria, TPage extends Page<TDto> = Page<TDto>> {
   /** Filter values. Debounced, and emptied keys dropped, before they reach `params`. */
   criteria?: Signal<TCriteria>;
   /** Debounce on criteria changes. Default 500ms. */
@@ -56,7 +56,7 @@ export interface TableSource<TDto, TParams, TCriteria> {
    */
   clear?: () => void;
   params: (criteria: Criteria<TCriteria>, page: PageParams) => TParams | undefined;
-  fetch: (params: NoInfer<TParams>) => Observable<Page<TDto>>;
+  fetch: (params: NoInfer<TParams>) => Observable<TPage>;
 }
 
 const DEFAULT_DEBOUNCE_MS = 500;
@@ -128,7 +128,12 @@ function countActive(values: object, minLength: number): number {
 }
 
 /** The generics only matter at the `connectSource` call, so the stored source erases them. */
-type ErasedSource<TDto> = TableSource<TDto, unknown, Record<string, unknown>>;
+type ErasedSource<TDto, TPage extends Page<TDto>> = TableSource<
+  TDto,
+  unknown,
+  Record<string, unknown>,
+  TPage
+>;
 
 /**
  * Lazy table state for PrimeNG: paging, sorting, debounced filtering, selection.
@@ -145,6 +150,8 @@ type ErasedSource<TDto> = TableSource<TDto, unknown, Record<string, unknown>>;
  * ```ts
  * // providers: [TableState]
  * readonly table = inject(TableState<TenantDto>);
+ * // A response that carries more than the page — read it off `page()`:
+ * readonly orders = inject(TableState<IkasOrderListItemDto, IkasOrderList>);
  *
  * // The Signal Forms model *is* the criteria — `connectSource` takes a plain Signal, no bridge.
  * // A factory, not a constant: `clear` hands the result straight to the model, so a shared object
@@ -174,12 +181,12 @@ type ErasedSource<TDto> = TableSource<TDto, unknown, Record<string, unknown>>;
  * ```
  */
 @Service({ autoProvided: false })
-export class TableState<TDto> {
+export class TableState<TDto, TPage extends Page<TDto> = Page<TDto>> {
   readonly #injector = inject(Injector);
 
   // ── wiring: set once by connectSource / with* / attachTable ──────────────
 
-  readonly #source = signal<ErasedSource<TDto> | null>(null);
+  readonly #source = signal<ErasedSource<TDto, TPage> | null>(null);
 
   /**
    * The consumer renders {@link accumulatedItems} rather than {@link items}. Set by
@@ -339,6 +346,20 @@ export class TableState<TDto> {
    */
   readonly #page = heldValue(this.#resource);
 
+  /**
+   * The last loaded page, whole — for a response that carries more than the rows and the count (the
+   * ikas list's `searchScanLimit`), so the screen reads it here instead of copying it out of `fetch`.
+   * Held through the next load like the rows it came with, and gone on a failure.
+   */
+  readonly page = this.#page;
+
+  /**
+   * Ticks on every `reload()`, `refresh()` and `retry()`. For whatever beside the table asks the same
+   * question — counts per period — and must ask again whenever the table is asked again, whichever
+   * of the three did it. Read it in that resource's `params`.
+   */
+  readonly reloads = this.#reloadTrigger.asReadonly();
+
   /** Rows of the last loaded page. Stays put while the next one loads — see {@link #page}. */
   readonly items = computed<TDto[]>(() => this.#page()?.items ?? []);
   readonly totalCount = computed(() => this.#page()?.totalCount ?? 0);
@@ -424,7 +445,9 @@ export class TableState<TDto> {
    * subscribed to the old criteria signal for the component's lifetime. Nothing needs to re-connect
    * today — a source that has to change should read a signal inside `params`, which is reactive.
    */
-  connectSource<TParams, TCriteria extends object>(source: TableSource<TDto, TParams, TCriteria>) {
+  connectSource<TParams, TCriteria extends object>(
+    source: TableSource<TDto, TParams, TCriteria, TPage>,
+  ) {
     if (source.criteria) {
       // An explicit injector: `connectSource` is often called from `ngOnInit`, which is not an
       // injection context.
@@ -437,7 +460,7 @@ export class TableState<TDto> {
       );
     }
 
-    this.#source.set(source as unknown as ErasedSource<TDto>);
+    this.#source.set(source as unknown as ErasedSource<TDto, TPage>);
     return this;
   }
 

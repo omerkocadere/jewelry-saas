@@ -467,6 +467,41 @@ public class IkasClientTests
         Assert.Equal(2000, result.Value.SearchScanLimit);
     }
 
+    /// <summary>
+    /// ikas's search reads the phone and the e-mail, which a row does not show — so a row that matched there says
+    /// where, and one whose number or name holds the match says nothing.
+    /// </summary>
+    [Fact]
+    public async Task ASearchRow_SaysWhereItMatched_WhenTheRowCannotShowIt()
+    {
+        var wire = Answering(_ =>
+            Json(
+                ListedPage(
+                    3,
+                    hasNext: false,
+                    new Listed("3950", "Zerrin", "Kaymaz", Day3, Phone: "0555 320 07 41"),
+                    new Listed("3920", "Başak", "Kunalı", Day3),
+                    new Listed("3101", "Elif", "Karakuş", Day1, Email: "elif20@yahoo.com")
+                )
+            )
+        );
+
+        var result = await Build(wire).ListOrdersAsync(Shop, LastThreeDays with { Search = "20" }, CancellationToken.None);
+
+        // Ranked as ever — the number, then the e-mail, then the phone — and each saying where it matched.
+        (string, IkasSearchMatch?)[] expected = [("3920", null), ("3101", IkasSearchMatch.Email), ("3950", IkasSearchMatch.Phone)];
+        Assert.Equal(expected, result.Value.Items.Select(o => (o.OrderNumber, o.MatchedOn)));
+    }
+
+    /// <summary>Without a search, no row has anything to point at.</summary>
+    [Fact]
+    public async Task AListWithoutASearch_PointsAtNothing()
+    {
+        var result = await Build(Answering(_ => Json(OneOrder))).ListOrdersAsync(Shop, LastThreeDays, CancellationToken.None);
+
+        Assert.Null(Assert.Single(result.Value.Items).MatchedOn);
+    }
+
     // ─── counting ─────────────────────────────────────────────────────────────
 
     private static readonly IkasOrderPeriod Today = new(
@@ -746,7 +781,7 @@ public class IkasClientTests
         Assert.Equal("11111111111", order.BillingAddress.IdentityNumber);
         Assert.Null(order.ShippingAddress);
         var line = Assert.Single(order.Lines);
-        Assert.Equal(("Harfli Kolye", 1099m, 999m, 899.1m, 20m), (line.Name, line.ListPrice, line.SalePrice, line.FinalPrice, line.TaxRate));
+        Assert.Equal(("Harfli Kolye", 1099m, 999m, 20m), (line.Name, line.ListPrice, line.SalePrice, line.TaxRate));
         Assert.True(Assert.Single(order.Adjustments).IsDiscount);
         Assert.Equal("MRY2026000000012", Assert.Single(order.Invoices).InvoiceNumber);
         Assert.Equal(1798.2m, Assert.Single(order.Payments).Amount);

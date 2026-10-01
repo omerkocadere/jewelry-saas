@@ -31,7 +31,6 @@ internal static class IkasOrderMapper
             order.Id,
             order.OrderNumber ?? order.Id,
             Instant(order.OrderedAt) ?? DateTimeOffset.UnixEpoch,
-            Instant(order.PaidAt),
             Instant(order.CancelledAt),
             order.Status ?? "UNKNOWN",
             order.OrderPaymentStatus,
@@ -52,9 +51,7 @@ internal static class IkasOrderMapper
                     line.Quantity ?? 0,
                     line.Price ?? 0,
                     line.DiscountPrice,
-                    line.FinalPrice ?? line.DiscountPrice ?? line.Price ?? 0,
-                    line.TaxValue,
-                    line.Status
+                    line.TaxValue
                 )),
             ],
             [.. (order.ShippingLines ?? []).Select(s => new IkasChargeDto(s.Title ?? string.Empty, s.FinalPrice ?? 0, IsDiscount: false))],

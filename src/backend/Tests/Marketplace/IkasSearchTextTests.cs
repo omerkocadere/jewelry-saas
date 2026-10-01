@@ -1,3 +1,4 @@
+using KuyumSmart.Application.Marketplace.Ikas.Common;
 using KuyumSmart.Infrastructure.Services.Marketplace.Ikas;
 
 namespace KuyumSmart.Tests.Marketplace;
@@ -82,4 +83,35 @@ public class IkasSearchTextTests
 
         Assert.Equal(rank, text.Rank(text.Words[0], "3943", "Başak Kunalı", "customer1@yahoo.com", "05323200741"));
     }
+
+    // ─── what a row cannot show ───────────────────────────────────────────────
+
+    private static IkasSearchMatch? HiddenMatch(string typed, string number = "3943", string? phone = "05323200741", string? email = "customer1@yahoo.com") =>
+        IkasSearchText.Parse(typed)!.HiddenMatch(number, "Başak Kunalı", phone, email);
+
+    /// <summary>ikas found "20" in the phone of an order whose number and name hold none — the row says so.</summary>
+    [Fact]
+    public void DigitsTheRowDoesNotShow_AreInThePhone() => Assert.Equal(IkasSearchMatch.Phone, HiddenMatch("20"));
+
+    [Fact]
+    public void APhoneWrittenWithSpaces_IsReadByItsDigits() =>
+        Assert.Equal(IkasSearchMatch.Phone, HiddenMatch("3200", phone: "0532 320 07 41"));
+
+    [Fact]
+    public void TextTheRowDoesNotShow_IsInTheEmail() => Assert.Equal(IkasSearchMatch.Email, HiddenMatch("yahoo"));
+
+    [Theory]
+    [InlineData("#3943")]
+    [InlineData("başak")]
+    public void WhatTheRowShows_PointsAtNothing(string typed) => Assert.Null(HiddenMatch(typed));
+
+    [Fact]
+    public void ANumberTheRowsOwnNumberHolds_PointsAtNothing() => Assert.Null(HiddenMatch("20", number: "3920"));
+
+    /// <summary>A name and a number: the name is on the row, the number is in the phone.</summary>
+    [Fact]
+    public void TheWordTheRowDoesNotShow_IsTheOnePointedAt() => Assert.Equal(IkasSearchMatch.Phone, HiddenMatch("Başak 3200"));
+
+    [Fact]
+    public void AMatchInNothingThisSideReads_PointsAtNothing() => Assert.Null(HiddenMatch("20", phone: null, email: null));
 }

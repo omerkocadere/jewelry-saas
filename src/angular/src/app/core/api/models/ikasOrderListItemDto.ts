@@ -5,6 +5,7 @@
  * KuyumSmart Jewelry Management System API - Comprehensive endpoints for product management, inventory tracking, and business operations
  * OpenAPI spec version: v1
  */
+import type { IkasSearchMatch } from './ikasSearchMatch';
 
 export interface IkasOrderListItemDto {
   id: string;
@@ -25,4 +26,5 @@ export interface IkasOrderListItemDto {
   customerPhone: string | null;
   /** @nullable */
   customerEmail: string | null;
+  matchedOn?: null | IkasSearchMatch;
 }

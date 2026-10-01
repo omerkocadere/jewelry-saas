@@ -18,8 +18,6 @@ export interface IkasOrderDetailDto {
   orderNumber: string;
   orderedAt: string;
   /** @nullable */
-  paidAt: string | null;
-  /** @nullable */
   cancelledAt: string | null;
   status: string;
   /** @nullable */

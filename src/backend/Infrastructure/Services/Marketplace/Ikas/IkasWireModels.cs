@@ -29,7 +29,6 @@ internal sealed record WireOrder(
     string Id,
     string? OrderNumber,
     double? OrderedAt,
-    double? PaidAt,
     double? CancelledAt,
     string? Status,
     string? OrderPaymentStatus,
@@ -76,9 +75,7 @@ internal sealed record WireLine(
     decimal? Quantity,
     decimal? Price,
     decimal? DiscountPrice,
-    decimal? FinalPrice,
     decimal? TaxValue,
-    string? Status,
     WireVariant? Variant
 );
 

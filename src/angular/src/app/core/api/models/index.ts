@@ -187,6 +187,7 @@ export * from './ikasOrderLineDto';
 export * from './ikasOrderList';
 export * from './ikasOrderListItemDto';
 export * from './ikasPaymentDto';
+export * from './ikasSearchMatch';
 export * from './ikasTaxLineDto';
 export * from './infoRequest';
 export * from './infoResponse';

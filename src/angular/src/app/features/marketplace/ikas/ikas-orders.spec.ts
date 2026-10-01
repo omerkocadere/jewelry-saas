@@ -188,6 +188,51 @@ describe('IkasOrders', () => {
     expect(counted).toHaveLength(2);
   });
 
+  /** The list's own retry, after a failure, asks the counts again with it — not only the panel's refresh. */
+  it('asks the counts again when the list is retried', async () => {
+    const { fixture, settle } = await render();
+
+    (fixture.componentInstance as unknown as { orders: { retry(): void } }).orders.retry();
+    await settle();
+
+    expect(asked).toHaveLength(2);
+    expect(counted).toHaveLength(2);
+  });
+
+  /** Where a search matched that the row cannot show is the server's answer; the row prints it. */
+  it('points at the phone a search matched', async () => {
+    const { el, filters, settle } = await render();
+
+    const ayse = {
+      id: 'o-1',
+      orderNumber: '3950',
+      orderedAt: '2026-10-01T07:00:00Z',
+      status: 'CREATED',
+      paymentStatus: 'PAID',
+      packageStatus: 'UNFULFILLED',
+      totalFinalPrice: 100,
+      currencyCode: 'TRY',
+      customerName: 'Ayşe Yılmaz',
+      isCorporate: false,
+      invoiceCount: 0,
+      customerPhone: '+905323200741',
+      customerEmail: null,
+      matchedOn: 'Phone',
+    };
+    const service = TestBed.inject(MarketplaceIkasService) as unknown as {
+      getIkasOrders: (params: GetIkasOrdersParams) => unknown;
+    };
+    service.getIkasOrders = (params) => {
+      asked.push(params);
+      return of({ ...NO_ORDERS, totalCount: 1, totalPages: 1, items: [ayse] });
+    };
+
+    filters.search().value.set('3200');
+    await settle();
+
+    expect(el.querySelector('.pi-phone')).not.toBeNull();
+  });
+
   it('moves to the new day on a refresh past midnight', async () => {
     const { el, settle } = await render();
 

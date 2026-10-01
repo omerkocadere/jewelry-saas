@@ -58,7 +58,21 @@ public sealed record IkasOrderListItemDto(
     int InvoiceCount,
     string? CustomerPhone,
     string? CustomerEmail
-);
+)
+{
+    /// <summary>
+    /// On a search's rows: the field that holds a typed word the row's number and name do not — the phone or the
+    /// e-mail, which the row then shows. Null when the row shows what it matched, and without a search.
+    /// </summary>
+    public IkasSearchMatch? MatchedOn { get; init; }
+}
+
+/// <summary>Where a search found an order that its number and name do not show.</summary>
+public enum IkasSearchMatch
+{
+    Phone,
+    Email,
+}
 
 /// <summary>One order in full: the parties, the lines, the money and the invoices.</summary>
 /// <param name="TotalPrice">The lines at their sale prices, before order-level discounts and shipping.</param>
@@ -67,7 +81,6 @@ public sealed record IkasOrderDetailDto(
     string Id,
     string OrderNumber,
     DateTimeOffset OrderedAt,
-    DateTimeOffset? PaidAt,
     DateTimeOffset? CancelledAt,
     string Status,
     string? PaymentStatus,
@@ -112,9 +125,12 @@ public sealed record IkasAddressDto(
 );
 
 /// <summary>One product line.</summary>
+/// <remarks>
+/// Not ikas's <c>finalPrice</c>: it carries the line's share of the order's discounts and interest, so a screen drawing
+/// it and then the adjustments would count them twice. The lines at their sale prices add up to the subtotal.
+/// </remarks>
 /// <param name="ListPrice">The catalogue price, before any campaign.</param>
 /// <param name="SalePrice">The price it sold at, after product-level discounts.</param>
-/// <param name="FinalPrice">After order-level discounts too — what the line contributes to the total, VAT included.</param>
 /// <param name="TaxRate">VAT as a percentage (20 = %20).</param>
 public sealed record IkasOrderLineDto(
     string Id,
@@ -123,9 +139,7 @@ public sealed record IkasOrderLineDto(
     decimal Quantity,
     decimal ListPrice,
     decimal? SalePrice,
-    decimal FinalPrice,
-    decimal? TaxRate,
-    string? Status
+    decimal? TaxRate
 );
 
 /// <summary>A shipping line or an order-level adjustment: a named amount.</summary>

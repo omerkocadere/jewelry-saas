@@ -14,7 +14,7 @@ import type { HealthStatus } from './healthStatus';
 export interface SystemHealthDto {
   /** The worst answer among the checks. */
   status: HealthStatus;
-  /** When the checks ran. */
+  /** When the checks were asked for. */
   checkedAt: string;
   /** How long the checks took together. */
   durationMs: number;

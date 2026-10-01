@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text;
+using KuyumSmart.Application.Marketplace.Ikas.Common;
 
 namespace KuyumSmart.Infrastructure.Services.Marketplace.Ikas;
 
@@ -87,5 +88,27 @@ internal sealed class IkasSearchText
         }
 
         return fields.Length + 1;
+    }
+
+    /// <summary>
+    /// What a row matched that it does not show: a word in neither its number nor its name, but in the phone (by its
+    /// digits) or else the e-mail. ikas's search reads both, and a list that shows only the first two leaves "20"
+    /// looking as if it matched nothing — on the live store, eight of nine such rows had it in the phone.
+    /// </summary>
+    public IkasSearchMatch? HiddenMatch(string orderNumber, string? name, string? phone, string? email)
+    {
+        var shown = Fold($"{orderNumber} {name}");
+        var unseen = Words.Where(word => !shown.Contains(word, StringComparison.Ordinal)).ToList();
+        if (unseen.Count == 0)
+            return null;
+
+        var digits = string.Concat((phone ?? string.Empty).Where(char.IsAsciiDigit));
+        if (digits.Length > 0 && unseen.Any(word => word.All(char.IsAsciiDigit) && digits.Contains(word, StringComparison.Ordinal)))
+            return IkasSearchMatch.Phone;
+
+        var folded = Fold(email ?? string.Empty);
+        return folded.Length > 0 && unseen.Any(word => folded.Contains(word, StringComparison.Ordinal))
+            ? IkasSearchMatch.Email
+            : null;
     }
 }

@@ -1,12 +1,14 @@
-import { CurrencyPipe, DatePipe, DecimalPipe, NgTemplateOutlet } from '@angular/common';
-import { Component, computed, inject, linkedSignal, signal } from '@angular/core';
+import { CurrencyPipe, DatePipe, NgTemplateOutlet } from '@angular/common';
+import { Component, computed, inject, linkedSignal, LOCALE_ID, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { form, maxLength } from '@angular/forms/signals';
 import { MarketplaceIkasService } from '@core/api/marketplace-ikas/marketplace-ikas.service';
 import type {
   GetIkasOrderCountsParams,
   GetIkasOrdersParams,
+  IkasOrderList,
   IkasOrderListItemDto,
+  IkasSearchMatch,
 } from '@core/api/models';
 import { injectT } from '@core/i18n';
 import { suppressErrors } from '@core/interceptors';
@@ -26,7 +28,6 @@ import {
 } from '@shared/utils/date-presets';
 import { formatDay, isCompleteRange, type DateRange } from '@shared/utils/date-range';
 import { addDays, format, subMonths } from 'date-fns';
-import { tap } from 'rxjs';
 import { ButtonDirective } from 'primeng/button';
 import { Card } from 'primeng/card';
 import { DatePicker } from 'primeng/datepicker';
@@ -43,7 +44,6 @@ import { IkasConnectDialog } from './ikas-connect-dialog/ikas-connect-dialog';
 import { IKAS_PACKAGE_STATUSES, orderTags, type IkasOrderTags } from './ikas-labels';
 import { IkasOrderDrawer } from './ikas-order-drawer/ikas-order-drawer';
 import { RECONNECT_CODES } from './ikas-problem';
-import { searchHint, type SearchHint } from './ikas-search-hint';
 
 /**
  * The window the list shows: a preset, or a range picked by hand — `[from, to]`. Typed as the range
@@ -68,11 +68,27 @@ interface Draft extends Filters {
   period: Period;
 }
 
+/** What a search matched that the row does not otherwise show — the server says which field. */
+interface SearchHint {
+  readonly field: IkasSearchMatch;
+  readonly value: string;
+}
+
 /** An order with its tags worked out once per fetch, not once per change detection. */
 interface OrderRow extends IkasOrderTags {
   readonly order: IkasOrderListItemDto;
   /** What the search matched that the row does not show — the phone or the e-mail. */
   readonly hint: SearchHint | null;
+}
+
+function hintOf({
+  matchedOn,
+  customerPhone,
+  customerEmail,
+}: IkasOrderListItemDto): SearchHint | null {
+  const value =
+    matchedOn === 'Phone' ? customerPhone : matchedOn === 'Email' ? customerEmail : null;
+  return matchedOn && value ? { field: matchedOn, value } : null;
 }
 
 /** The periods counted beside the picker. "Custom" has no count of its own: it is what the list shows. */
@@ -110,7 +126,6 @@ const sameQuestion = <T>(a: T, b: T): boolean => JSON.stringify(a) === JSON.stri
     CurrencyPipe,
     DatePicker,
     DatePipe,
-    DecimalPipe,
     EmptyState,
     FilterPanel,
     FloatLabel,
@@ -138,7 +153,7 @@ const sameQuestion = <T>(a: T, b: T): boolean => JSON.stringify(a) === JSON.stri
 })
 export class IkasOrders {
   private readonly api = inject(MarketplaceIkasService);
-  protected readonly orders = inject(TableState<IkasOrderListItemDto>);
+  protected readonly orders = inject(TableState<IkasOrderListItemDto, IkasOrderList>);
   protected readonly nav = inject(NavigationStore);
   protected readonly t = injectT();
 
@@ -297,17 +312,13 @@ export class IkasOrders {
           };
         },
         // Suppressed: the list draws its own failure — a reconnect panel or a load error with a retry.
-        // The scan limit is read off each answer as it lands: it belongs to the list on screen.
-        fetch: (params) =>
-          this.api
-            .getIkasOrders(params, suppressErrors())
-            .pipe(tap((list) => this.searchScanLimit.set(list.searchScanLimit))),
+        fetch: (params) => this.api.getIkasOrders(params, suppressErrors()),
       });
   }
 
   /**
    * The filters the list was last asked with — debounced, a too-short search held back. Read by the
-   * row hints and the counts, so neither runs ahead of the list it sits beside.
+   * counts, so they never run ahead of the list they sit beside.
    */
   private readonly applied = computed(() => this.orders.appliedCriteria() as Criteria<Filters>);
 
@@ -315,7 +326,7 @@ export class IkasOrders {
     this.orders.visibleItems().map((order) => ({
       order,
       ...orderTags(order, this.t),
-      hint: searchHint(order, this.applied().search),
+      hint: hintOf(order),
     })),
   );
 
@@ -328,9 +339,9 @@ export class IkasOrders {
 
   /**
    * Set when the list's search matched more orders than the pages it may read — the oldest are not listed,
-   * and the screen says so rather than look complete.
+   * and the screen says so rather than look complete. Read off the page on screen, so it goes with it.
    */
-  protected readonly searchScanLimit = signal<number | null>(null);
+  protected readonly searchScanLimit = computed(() => this.orders.page()?.searchScanLimit ?? null);
 
   /** The order open in the drawer. */
   protected readonly openOrderId = signal<string | null>(null);
@@ -355,30 +366,39 @@ export class IkasOrders {
     { equal: sameQuestion },
   );
 
-  /** No load error of its own: a count that fails only hides the figures, so it is suppressed. */
+  /**
+   * No load error of its own: a count that fails only hides the figures, so it is suppressed. Asked
+   * again with the list whenever the list is asked again — its refresh, its retry, a reconnect —
+   * through the table's `reloads`, so no path that refreshes one can leave the other stale.
+   */
   private readonly countsResource = rxResource({
-    params: () => this.countQuestion(),
-    stream: ({ params }) => this.api.getIkasOrderCounts(params, suppressErrors()),
+    params: () => {
+      const question = this.countQuestion();
+      return question && { question, reload: this.orders.reloads() };
+    },
+    stream: ({ params }) => this.api.getIkasOrderCounts(params.question, suppressErrors()),
   });
 
   /** Held through the next request — figures that blank and snap back on every search read as a flicker. */
   private readonly heldCounts = heldValue(this.countsResource);
 
+  private readonly figure = new Intl.NumberFormat(inject(LOCALE_ID));
+
   /**
-   * Each counted period's figure, keyed by preset, and whether they are a floor — a search broader than
-   * the pages a search may read counts only what it read, and the picker shows "61+". Dropped on a
-   * failure, which leaves the bare labels. String-keyed because the picker's item template hands its
-   * option over untyped.
+   * Each counted period's figure as the picker prints it, keyed by preset — "61+" when it is a floor: a
+   * search broader than the pages a search may read counts only what it read. Dropped on a failure,
+   * which leaves the bare labels. String-keyed because the picker's item template hands its option
+   * over untyped.
    */
-  protected readonly counts = computed<{
-    figures: Readonly<Record<string, number | undefined>>;
-    floor: boolean;
-  }>(() => {
-    const counts = this.heldCounts();
-    return {
-      figures: Object.fromEntries(COUNTED.map((preset, i) => [preset, counts?.counts[i]])),
-      floor: counts?.searchScanLimit != null,
-    };
+  protected readonly counts = computed<Readonly<Record<string, string | undefined>>>(() => {
+    const held = this.heldCounts();
+    const floor = held?.searchScanLimit != null ? '+' : '';
+    return Object.fromEntries(
+      COUNTED.map((preset, i) => {
+        const count = held?.counts[i];
+        return [preset, count === undefined ? undefined : `${this.figure.format(count)}${floor}`];
+      }),
+    );
   });
 
   // ── commands ─────────────────────────────────────────────────────────────
@@ -393,10 +413,12 @@ export class IkasOrders {
     picker?.hideOverlay();
   }
 
-  /** After the panel's refresh: the counts too — and today, should the page have stayed open past midnight. */
+  /**
+   * After the panel's refresh, which asks the list and so the counts again: today too, should the page
+   * have stayed open past midnight.
+   */
   protected onRefreshed(): void {
     this.today.set(new Date());
-    this.countsResource.reload();
   }
 
   protected retryConnection(): void {
@@ -410,9 +432,6 @@ export class IkasOrders {
    */
   protected connectionChanged(change: 'connected' | 'disconnected'): void {
     this.connectionResource.reload();
-    if (change === 'connected' && this.ready()) {
-      this.orders.reload();
-      this.countsResource.reload();
-    }
+    if (change === 'connected' && this.ready()) this.orders.reload();
   }
 }

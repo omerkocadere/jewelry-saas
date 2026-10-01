@@ -15,9 +15,6 @@ export interface IkasOrderLineDto {
   listPrice: number;
   /** @nullable */
   salePrice: number | null;
-  finalPrice: number;
   /** @nullable */
   taxRate: number | null;
-  /** @nullable */
-  status: string | null;
 }

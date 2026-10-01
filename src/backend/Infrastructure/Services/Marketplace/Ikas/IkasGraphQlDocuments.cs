@@ -106,7 +106,6 @@ internal static class IkasGraphQlDocuments
               id
               orderNumber
               orderedAt
-              paidAt
               cancelledAt
               status
               orderPaymentStatus
@@ -128,7 +127,7 @@ internal static class IkasGraphQlDocuments
                 district { name } city { name } state { name } country { name }
               }
               orderLineItems {
-                id quantity price discountPrice finalPrice taxValue status
+                id quantity price discountPrice taxValue
                 variant { name sku }
               }
               shippingLines { title finalPrice }
@@ -136,6 +135,18 @@ internal static class IkasGraphQlDocuments
               taxLines { price rate }
               paymentMethods { type paymentGatewayName price }
               invoices { id invoiceNumber type createdAt hasPdf appName }
+            }
+          }
+        }
+        """;
+
+    /// <summary>An order's invoices and nothing else — what a download checks the invoice against, and names its file from.</summary>
+    public const string OrderInvoices = """
+        query OrderInvoices($id: String!) {
+          listOrder(id: { eq: $id }, pagination: { page: 1, limit: 1 }) {
+            data {
+              id
+              invoices { id invoiceNumber }
             }
           }
         }

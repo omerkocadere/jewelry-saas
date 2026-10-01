@@ -100,7 +100,7 @@ internal sealed partial class IkasClient(
 
             var orders = matches.Value.Orders;
             return new IkasOrderList(
-                [.. orders.Skip((search.Page - 1) * search.PageSize).Take(search.PageSize).Select(IkasOrderMapper.ToListItem)],
+                [.. orders.Skip((search.Page - 1) * search.PageSize).Take(search.PageSize).Select(o => Found(o, text))],
                 orders.Count,
                 search.Page,
                 search.PageSize,
@@ -126,6 +126,16 @@ internal sealed partial class IkasClient(
             search.PageSize,
             searchScanLimit: null
         );
+    }
+
+    /// <summary>A search's row, saying where it matched when the row cannot show it.</summary>
+    private static IkasOrderListItemDto Found(WireOrder order, IkasSearchText text)
+    {
+        var item = IkasOrderMapper.ToListItem(order);
+        return item with
+        {
+            MatchedOn = text.HiddenMatch(item.OrderNumber, item.CustomerName, item.CustomerPhone, item.CustomerEmail),
+        };
     }
 
     public async Task<Result<IkasOrderCountsDto>> CountOrdersAsync(
@@ -190,11 +200,14 @@ internal sealed partial class IkasClient(
         if (result.IsFailure)
             return Result.Failure<IkasOrderDetailDto>(result.Error);
 
-        var order = result.Value.ListOrder?.Data?.FirstOrDefault(o => o.Id == orderId);
-        return order is null
-            ? Result.Failure<IkasOrderDetailDto>(MarketplaceErrors.OrderNotFound)
-            : IkasOrderMapper.ToDetail(order);
+        return OrderIn(result.Value, orderId) is { } order
+            ? IkasOrderMapper.ToDetail(order)
+            : Result.Failure<IkasOrderDetailDto>(MarketplaceErrors.OrderNotFound);
     }
+
+    /// <summary>The order asked for by id — never another one ikas returned in its place.</summary>
+    private static WireOrder? OrderIn(ListOrderData data, string orderId) =>
+        data.ListOrder?.Data?.FirstOrDefault(o => o.Id == orderId);
 
     public async Task<Result<IkasInvoiceFile>> DownloadInvoiceAsync(
         IkasCredentials credentials,
@@ -203,12 +216,21 @@ internal sealed partial class IkasClient(
         CancellationToken cancellationToken
     )
     {
-        // Read the order first: it proves the invoice is this order's, and names the file.
-        var order = await GetOrderAsync(credentials, orderId, cancellationToken);
-        if (order.IsFailure)
-            return Result.Failure<IkasInvoiceFile>(order.Error);
+        // The order's invoices first: they prove the invoice is this order's, and name the file.
+        var read = await QueryAsync<ListOrderData>(
+            credentials,
+            IkasGraphQlDocuments.OrderInvoices,
+            new { id = orderId },
+            "orderInvoices",
+            cancellationToken
+        );
+        if (read.IsFailure)
+            return Result.Failure<IkasInvoiceFile>(read.Error);
 
-        var invoice = order.Value.Invoices.FirstOrDefault(i => i.Id == invoiceId);
+        if (OrderIn(read.Value, orderId) is not { } order)
+            return Result.Failure<IkasInvoiceFile>(MarketplaceErrors.OrderNotFound);
+
+        var invoice = order.Invoices?.FirstOrDefault(i => i.Id == invoiceId);
         if (invoice is null)
             return Result.Failure<IkasInvoiceFile>(MarketplaceErrors.InvoiceNotFound);
 
@@ -234,7 +256,7 @@ internal sealed partial class IkasClient(
         if (content is null || !IsPdf(content))
             return Result.Failure<IkasInvoiceFile>(MarketplaceErrors.InvoiceFileUnavailable);
 
-        return new IkasInvoiceFile(content, FileName(invoice.InvoiceNumber));
+        return new IkasInvoiceFile(content, FileName(invoice.InvoiceNumber ?? invoice.Id));
     }
 
     // ─── the wire ─────────────────────────────────────────────────────────────
