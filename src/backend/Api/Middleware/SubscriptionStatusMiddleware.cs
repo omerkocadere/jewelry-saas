@@ -73,6 +73,9 @@ public sealed partial class SubscriptionStatusMiddleware(
         "/api/tenantcategorysettings", // View category settings
         // The app's live board: a suspended shop still sees its prices, as its TV in the window does.
         "/api/pricescreens/live",
+        // The online orders — for a shop that bought only them, all there is to read. Connecting, replacing and
+        // removing the store are writes, and stay closed.
+        "/api/marketplace",
     ];
 
     public async Task InvokeAsync(

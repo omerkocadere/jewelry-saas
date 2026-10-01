@@ -84,18 +84,20 @@ public class IkasClientTests
             InvoiceHostSuffixes = invoiceHosts.Length > 0 ? invoiceHosts : ["myikas.com"],
         };
 
-    private static IkasClient Build(Wire wire, IkasOptions? options = null)
+    private static HybridCache NewCache()
     {
         var services = new ServiceCollection();
         services.AddHybridCache();
-        var cache = services.BuildServiceProvider().GetRequiredService<HybridCache>();
-        return new IkasClient(
+        return services.BuildServiceProvider().GetRequiredService<HybridCache>();
+    }
+
+    private static IkasClient Build(Wire wire, IkasOptions? options = null, HybridCache? cache = null) =>
+        new(
             new HttpClient(wire),
-            cache,
+            cache ?? NewCache(),
             Microsoft.Extensions.Options.Options.Create(options ?? Options()),
             NullLogger<IkasClient>.Instance
         );
-    }
 
     /// <summary>A wire that issues tokens and answers every GraphQL call with <paramref name="graphQl"/>.</summary>
     private static Wire Answering(Func<string?, HttpResponseMessage> graphQl) =>
@@ -493,6 +495,110 @@ public class IkasClientTests
         Assert.Equal(expected, result.Value.Items.Select(o => (o.OrderNumber, o.MatchedOn)));
     }
 
+    /// <summary>
+    /// Each word counted is one more search at ikas: a pasted address is counted by its longest few words, and the rest
+    /// are matched here like any other word ikas was not asked for.
+    /// </summary>
+    [Fact]
+    public async Task ManyWords_CountTheLongestFew_InOneCall()
+    {
+        var wire = Searching([3, 5, 9, 1], _ => Orders());
+
+        await Build(wire).ListOrdersAsync(Shop, LastThreeDays with { Search = "a Ayşe b Yılmaz c Kadıköy d 3200741" }, CancellationToken.None);
+
+        var count = wire.Calls.Single(c => IsWordCount(c.Body));
+        var counted = Variables(count.Body!);
+        Assert.Equal(
+            ["ayse", "yilmaz", "kadikoy", "3200741"],
+            Enumerable.Range(0, 4).Select(i => counted.GetProperty($"w{i}").GetString())
+        );
+        Assert.False(counted.TryGetProperty("w4", out _));
+        Assert.DoesNotContain("w4: listOrder", JsonDocument.Parse(count.Body!).RootElement.GetProperty("query").GetString());
+        Assert.Equal("3200741", Variables(Assert.Single(ListCalls(wire)).Body!).GetProperty("search").GetString());
+    }
+
+    /// <summary>Three pages of ikas, 450 Ayşes; each a row of its own.</summary>
+    private static Wire ThreePagesOfAyse() =>
+        Answering(body => Json(ListedPage(450, hasNext: AskedPage(body) < 3, new Listed($"39{AskedPage(body)}0", "Ayşe", "Demir", Day3))));
+
+    /// <summary>
+    /// A search's matches are read whole to rank them, so its later pages are cut from that one reading rather than
+    /// reading every page of ikas again — ikas allows an app 50 calls in ten seconds, and a phone scrolling a broad
+    /// search would spend them in a few flicks.
+    /// </summary>
+    [Fact]
+    public async Task ASearchsLaterPages_AreCutFromItsFirstReading()
+    {
+        var wire = ThreePagesOfAyse();
+        var client = Build(wire);
+        var search = LastThreeDays with { Search = "ayse", PageSize = 2 };
+
+        var first = await client.ListOrdersAsync(Shop, search, CancellationToken.None);
+        var second = await client.ListOrdersAsync(Shop, search with { Page = 2 }, CancellationToken.None);
+
+        Assert.Equal(3, ListCalls(wire).Count());
+        Assert.Equal(["3910", "3920"], first.Value.Items.Select(o => o.OrderNumber));
+        Assert.Equal(["3930"], second.Value.Items.Select(o => o.OrderNumber));
+        Assert.Equal((3, 3), (first.Value.TotalCount, second.Value.TotalCount));
+    }
+
+    /// <summary>The first page is the question asked — a new search, a refresh — and always reads ikas again.</summary>
+    [Fact]
+    public async Task ASearchsFirstPage_AlwaysAsksIkas()
+    {
+        var wire = ThreePagesOfAyse();
+        var client = Build(wire);
+        var search = LastThreeDays with { Search = "ayse", PageSize = 2 };
+
+        await client.ListOrdersAsync(Shop, search, CancellationToken.None);
+        await client.ListOrdersAsync(Shop, search, CancellationToken.None);
+
+        Assert.Equal(6, ListCalls(wire).Count());
+    }
+
+    /// <summary>A reading is the shop's own, of its own question: another shop's page, or another period's, asks ikas.</summary>
+    [Fact]
+    public async Task AnotherShopsOrPeriodsPage_IsNeverCutFromThisReading()
+    {
+        var wire = ThreePagesOfAyse();
+        var client = Build(wire);
+        var search = LastThreeDays with { Search = "ayse", PageSize = 2 };
+
+        await client.ListOrdersAsync(Shop, search, CancellationToken.None);
+        await client.ListOrdersAsync(Shop with { CacheScope = "2:7:100" }, search with { Page = 2 }, CancellationToken.None);
+        await client.ListOrdersAsync(Shop, search with { Page = 2, Period = Today }, CancellationToken.None);
+
+        Assert.Equal(9, ListCalls(wire).Count());
+    }
+
+    /// <summary>
+    /// The broadest search reads two thousand orders, more than a megabyte as JSON — past what HybridCache stores of a
+    /// value it serializes. The reading is held as it is, never serialized, so its later pages still come from it.
+    /// </summary>
+    [Fact]
+    public async Task TheBroadestSearch_IsHeldWhole()
+    {
+        var longEmail = new string('x', 600) + "@example.com";
+        var wire = Answering(body =>
+            Json(
+                ListedPage(
+                    2000,
+                    hasNext: true,
+                    [.. Enumerable.Range(0, 200).Select(i => new Listed($"{AskedPage(body)}-{i}", "Ayşe", "Demir", Day3, Email: longEmail))]
+                )
+            )
+        );
+        var client = Build(wire);
+        var search = LastThreeDays with { Search = "ayse", PageSize = 50 };
+
+        await client.ListOrdersAsync(Shop, search, CancellationToken.None);
+        var later = await client.ListOrdersAsync(Shop, search with { Page = 40 }, CancellationToken.None);
+
+        Assert.Equal(10, ListCalls(wire).Count());
+        Assert.Equal(50, later.Value.Items.Count);
+        Assert.Equal(2000, later.Value.TotalCount);
+    }
+
     /// <summary>Without a search, no row has anything to point at.</summary>
     [Fact]
     public async Task AListWithoutASearch_PointsAtNothing()
@@ -615,6 +721,53 @@ public class IkasClientTests
 
         Assert.Equal(MarketplaceErrors.CredentialsRejected, result.Error);
         Assert.Equal(2, wire.GraphQlCalls);
+    }
+
+    /// <summary>
+    /// A refusal drops the shop's token only while it is still the refused one. Calls read in parallel are refused
+    /// together; one of them has already fetched and stored a fresh token by the time another drops — and that one must
+    /// not drop the fresh token, or every call behind it fetches a token of its own.
+    /// </summary>
+    [Fact]
+    public async Task ARefusedToken_IsDropped_ButNeverAFresherOneAnotherCallStored()
+    {
+        var cache = NewCache();
+        var refused = false;
+        var wire = new Wire((request, _) =>
+        {
+            if (request.RequestUri!.AbsoluteUri == TokenUrl)
+                return Token("tok-1");
+            if (request.Headers.Authorization!.Parameter == "tok-1" && !refused)
+            {
+                refused = true;
+                // While this call waited on ikas, a parallel one was refused too, and fetched and stored a fresh token.
+                cache.SetAsync($"marketplace:ikas:token:{Shop.CacheScope}", "tok-2").AsTask().GetAwaiter().GetResult();
+                return Json(LoginRequired);
+            }
+            return Json(OneOrder);
+        });
+
+        var result = await Build(wire, cache: cache).ListOrdersAsync(Shop, LastThreeDays, CancellationToken.None);
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal(1, wire.TokenCalls);
+        Assert.Equal("tok-2", wire.LastGraphQl.Request.Headers.Authorization!.Parameter);
+    }
+
+    /// <summary>A token endpoint answering with a page rather than JSON — a maintenance page, a proxy — is ikas being down.</summary>
+    [Fact]
+    public async Task ATokenAnswerThatIsNotJson_IsUnavailable_NotAnUnhandledError()
+    {
+        var wire = new Wire((request, _) =>
+            request.RequestUri!.AbsoluteUri == TokenUrl
+                ? new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("<html>bakımdayız</html>", Encoding.UTF8, "text/html") }
+                : Json(OneOrder)
+        );
+        var client = Build(wire);
+
+        Assert.Equal(MarketplaceErrors.Unavailable, (await client.ListOrdersAsync(Shop, LastThreeDays, CancellationToken.None)).Error);
+        Assert.Equal(MarketplaceErrors.Unavailable, (await client.VerifyCredentialsAsync("client-1", "s_secret", CancellationToken.None)).Error);
+        Assert.Equal(0, wire.GraphQlCalls);
     }
 
     [Fact]
@@ -747,6 +900,31 @@ public class IkasClientTests
 
         Assert.Equal(2, wire.TokenCalls);
     }
+
+    /// <summary>
+    /// The token proves the pair; the one order read after it proves the app may read orders. A pair ikas accepts for
+    /// an app it refuses orders to is the owner's to fix in ikas — told so on the form, never a server error.
+    /// </summary>
+    [Fact]
+    public async Task VerifyingAnAppThatMayNotReadOrders_SaysSo()
+    {
+        var wire = Answering(_ =>
+            Json("""{"errors":[{"message":"Forbidden","extensions":{"code":"FORBIDDEN"}}],"data":null}""")
+        );
+
+        var result = await Build(wire).VerifyCredentialsAsync("client-1", "s_secret", CancellationToken.None);
+
+        Assert.Equal(MarketplaceErrors.OrdersNotReadable, result.Error);
+        Assert.Equal(1, wire.GraphQlCalls);
+    }
+
+    /// <summary>ikas being busy while a pair is checked says nothing about the app: try again, not "fix the app".</summary>
+    [Fact]
+    public async Task VerifyingWhileIkasThrottles_IsRateLimited() =>
+        Assert.Equal(
+            MarketplaceErrors.RateLimited,
+            (await Build(Answering(_ => Json("{}", HttpStatusCode.TooManyRequests))).VerifyCredentialsAsync("client-1", "s_secret", CancellationToken.None)).Error
+        );
 
     // ─── one order ────────────────────────────────────────────────────────────
 

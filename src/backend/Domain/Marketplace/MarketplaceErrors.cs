@@ -28,6 +28,15 @@ public static class MarketplaceErrors
         "ikas did not accept this client ID and secret."
     );
 
+    /// <summary>
+    /// ikas accepted the credentials typed on the connect form but refused the app the one order read after them — an
+    /// app not given access to orders in the ikas admin panel. Nothing was saved.
+    /// </summary>
+    public static readonly Error OrdersNotReadable = Error.Problem(
+        "Marketplace.Ikas.OrdersNotReadable",
+        "ikas accepted this client ID and secret, but the app may not read orders."
+    );
+
     /// <summary>The stored credentials stopped working — revoked or regenerated in ikas.</summary>
     public static readonly Error CredentialsRejected = Error.Conflict(
         "Marketplace.Ikas.CredentialsRejected",

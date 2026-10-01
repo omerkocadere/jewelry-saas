@@ -8,6 +8,7 @@ import {
   moduleGuard,
   registrationEnabledGuard,
   superAdminGuard,
+  tenantRoleGuard,
 } from '@core/auth';
 // All guards are CanMatchFn — evaluated before route matching and before lazy bundle download.
 //
@@ -98,10 +99,11 @@ export const routes: Routes = [
         title: 'payment',
       },
       {
-        // The online orders — every tenant role, when the plan includes them. Connecting the store is
-        // the owner's alone, and that is the endpoint's policy, not a route's.
+        // The online orders — every tenant role, when the plan includes them; a platform admin only
+        // while acting as one of the shop, since the endpoints answer a shop's own people. Connecting the
+        // store is the owner's alone, and that is the endpoint's policy, not a route's.
         path: 'marketplace',
-        canMatch: [moduleGuard('Marketplace')],
+        canMatch: [tenantRoleGuard, moduleGuard('Marketplace')],
         loadChildren: () =>
           import('./features/marketplace/marketplace.routes').then((m) => m.marketplaceRoutes),
       },

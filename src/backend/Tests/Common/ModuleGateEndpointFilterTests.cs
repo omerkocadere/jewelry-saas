@@ -7,6 +7,7 @@ using KuyumSmart.Application.Subscriptions.Common;
 using KuyumSmart.Domain.Common;
 using KuyumSmart.Domain.Subscriptions;
 using KuyumSmart.Tests.TestSupport;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.Extensions.DependencyInjection;
@@ -19,13 +20,19 @@ namespace KuyumSmart.Tests.Common;
 /// </summary>
 public class ModuleGateEndpointFilterTests
 {
-    private static async Task<object?> Call(TenantModules groupModule, TenantModules planModules, int? tenantId = 1)
+    private static async Task<object?> Call(
+        TenantModules groupModule,
+        TenantModules planModules,
+        int? tenantId = 1,
+        params object[] endpointMetadata
+    )
     {
         var services = new ServiceCollection()
             .AddSingleton<ICurrentUser>(new FakeCurrentUser { TenantId = tenantId })
             .AddSingleton<ISubscriptionStatusService>(new FixedSubscription(AccessLevel.Full, modules: planModules))
             .BuildServiceProvider();
         var http = new DefaultHttpContext { RequestServices = services };
+        http.SetEndpoint(new Endpoint(null, new EndpointMetadataCollection(endpointMetadata), "under test"));
 
         return await new ModuleGateEndpointFilter(groupModule).InvokeAsync(
             new DefaultEndpointFilterInvocationContext(http),
@@ -53,6 +60,15 @@ public class ModuleGateEndpointFilterTests
     {
         Assert.IsType<Ok>(await Call(TenantModules.Core, TenantModules.None, tenantId: null));
     }
+
+    /// <summary>
+    /// An endpoint open to anyone — a product's public QR page — answers a stranger with no session, so it cannot refuse
+    /// a signed-in one for the plan of a shop that does not own what it shows. The owner of an online-only shop scanning
+    /// another jeweler's label would otherwise be refused what the same phone gets signed out.
+    /// </summary>
+    [Fact]
+    public async Task AnEndpointOpenToAnyone_IsNotClosedByThePlan() =>
+        Assert.IsType<Ok>(await Call(TenantModules.Core, TenantModules.Marketplace, 1, new AllowAnonymousAttribute()));
 
     /// <summary>
     /// The groups that belong to no product area, by name. Everything else is the counter's. A new group lands in

@@ -5,8 +5,11 @@ namespace KuyumSmart.Application.Marketplace.Ikas.GetOrders;
 
 /// <summary>The shop's ikas orders placed in the picked days, newest first — read live from ikas.</summary>
 /// <remarks>
-/// Not cached: the owner asked ikas a question and expects today's answer, and the rows carry customers'
-/// personal data we have no reason to keep. <c>OrderBy</c> is ignored — ikas sorts, newest first.
+/// Not cached through the pipeline: the owner asked ikas a question and expects today's answer, and the rows carry
+/// customers' personal data we have no reason to keep. The one exception is the ikas client's own: a search's later
+/// pages are cut from the reading its first page made, for a few minutes, in this process only — a search reads up
+/// to ten ikas pages to rank them, and ikas allows an app 50 calls in ten seconds. <c>OrderBy</c> is ignored — ikas
+/// sorts, newest first.
 /// </remarks>
 public sealed record GetIkasOrdersQuery
     : QueryParamsBase,

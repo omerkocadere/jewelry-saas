@@ -19,6 +19,23 @@ internal static class IkasOrderFilterRules
     /// </summary>
     public const int MaxDays = 366;
 
+    /// <summary>
+    /// The first and last days a question may name. No shop has an online order from before 2000, and the calendar's own
+    /// edges cannot be asked at all: its last day has no next midnight to close the range at, its first no Istanbul
+    /// midnight — a 500, where a day out of reach should be a 400.
+    /// </summary>
+    public static readonly DateOnly FirstDay = new(2000, 1, 1);
+
+    /// <inheritdoc cref="FirstDay"/>
+    public static readonly DateOnly LastDay = new(2099, 12, 31);
+
+    /// <summary>A day a question may name — see <see cref="FirstDay"/>.</summary>
+    public static bool IsAskable(DateOnly day) => day >= FirstDay && day <= LastDay;
+
+    /// <summary>"Dates must fall between the years 2000 and 2099."</summary>
+    public static string DayOutOfReach(ILocalizer localizer) =>
+        localizer.Format("Validation.Marketplace.DateRange.OutOfRange", FirstDay.Year, LastDay.Year);
+
     public static void ApplyIkasOrderFilterRules<T>(this AbstractValidator<T> validator, ILocalizer localizer)
         where T : IIkasOrderFilter
     {

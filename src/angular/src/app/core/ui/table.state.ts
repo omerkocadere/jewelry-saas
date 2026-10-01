@@ -89,7 +89,12 @@ function normalizeForCompare(value: unknown): unknown {
   return value;
 }
 
-const deepEqual = <T>(a: T, b: T): boolean =>
+/**
+ * Whether two requests ask the same thing — by value, `null`, `undefined` and `''` alike. How this
+ * state decides a refetch is due, and exported for whatever beside the table asks the same question
+ * (the counts beside a period picker), so the two never disagree about whether it changed.
+ */
+export const sameRequest = <T>(a: T, b: T): boolean =>
   JSON.stringify(normalizeForCompare(a)) === JSON.stringify(normalizeForCompare(b));
 
 /**
@@ -249,7 +254,7 @@ export class TableState<TDto, TPage extends Page<TDto> = Page<TDto>> {
     source: this.#debouncedValues,
     computation: (values, previous) =>
       hasTooShortText(values, this.minLengthValue()) ? (previous?.value ?? {}) : stripEmpty(values),
-    equal: deepEqual,
+    equal: sameRequest,
   });
 
   /**
@@ -273,7 +278,7 @@ export class TableState<TDto, TPage extends Page<TDto> = Page<TDto>> {
    */
   readonly #query = computed(
     () => this.#source()?.params(this.#criteria() as Criteria<Record<string, unknown>>, FIXED_PAGE),
-    { equal: deepEqual },
+    { equal: sameRequest },
   );
 
   // ── which page of it ─────────────────────────────────────────────────────
@@ -328,7 +333,7 @@ export class TableState<TDto, TPage extends Page<TDto> = Page<TDto>> {
       // functions, so it plays no part in the equality check above.
       return { reload: this.#reloadTrigger(), params, fetch: source.fetch };
     },
-    { equal: deepEqual },
+    { equal: sameRequest },
   );
 
   readonly #resource = rxResource({
@@ -431,8 +436,14 @@ export class TableState<TDto, TPage extends Page<TDto> = Page<TDto>> {
   /**
    * A `loadMore()` failed, as opposed to an initial load — rows are already on screen. Grids show
    * an inline retry instead of "end of list", since `hasMore()` reads false on error.
+   *
+   * <p>Only where the list scrolls ({@link withInfiniteScroll}). A paginated table's later page is the
+   * whole view — its rows are gone with the failure — so that failure is the list's, for the screen's
+   * own error state; read as this, it left the table showing "no records" with no error and no retry.</p>
    */
-  readonly loadMoreError = computed(() => this.status() === 'error' && this.first() > 0);
+  readonly loadMoreError = computed(
+    () => this.status() === 'error' && this.first() > 0 && this.#infiniteScroll()(),
+  );
 
   // ── setup ────────────────────────────────────────────────────────────────
 
@@ -455,7 +466,7 @@ export class TableState<TDto, TPage extends Page<TDto> = Page<TDto>> {
         debounced(
           source.criteria as Signal<Record<string, unknown>>,
           source.debounceMs ?? DEFAULT_DEBOUNCE_MS,
-          { injector: this.#injector, equal: deepEqual },
+          { injector: this.#injector, equal: sameRequest },
         ),
       );
     }

@@ -64,8 +64,8 @@ public sealed class GetUserProfileQueryHandler(
     }
 
     /// <summary>
-    /// The tenant's plan modules as individual flag values — read from the same cached snapshot
-    /// the endpoint-group module gate enforces against, so menu gating and endpoint gating share one truth.
+    /// The tenant's plan modules, by name — read from the same cached snapshot the endpoint-group module
+    /// gate enforces against, so menu gating and endpoint gating share one truth.
     /// Empty when the user has no tenant (SuperAdmin) or the tenant has no plan.
     /// </summary>
     private async Task<IReadOnlyList<TenantModules>> GetEnabledModulesAsync(
@@ -77,6 +77,6 @@ public sealed class GetUserProfileQueryHandler(
             return [];
 
         var status = await subscriptionStatus.GetStatusAsync(id, cancellationToken);
-        return (status.Plan?.EnabledModules ?? TenantModules.None).Split();
+        return status.Plan?.EnabledModules ?? [];
     }
 }

@@ -25,7 +25,7 @@ internal sealed class FixedSubscription(
                     {
                         PlanId = 1,
                         PlanName = "Test",
-                        EnabledModules = enabled,
+                        EnabledModules = enabled.Split(),
                         PricePerSeat = 0,
                     }
                     : null,

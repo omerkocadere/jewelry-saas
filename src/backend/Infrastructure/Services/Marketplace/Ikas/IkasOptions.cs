@@ -35,6 +35,14 @@ public sealed class IkasOptions
     public TimeSpan TokenLifetime { get; init; } = TimeSpan.FromMinutes(230);
 
     /// <summary>
+    /// How long a search's ranked matches answer its later pages. A search is read whole to be ranked — up to ten ikas
+    /// calls — and ikas allows an app 50 calls in ten seconds, so each page after the first is cut from that reading
+    /// rather than reading it all again. The first page always reads ikas: it is the question asked, or a refresh.
+    /// </summary>
+    [Range(typeof(TimeSpan), "00:00:30", "00:30:00")]
+    public TimeSpan SearchLifetime { get; init; } = TimeSpan.FromMinutes(5);
+
+    /// <summary>
     /// Hosts an invoice URL handed back by <c>downloadOrderInvoice</c> may point at, matched on the host's suffix.
     /// Anything else is refused rather than fetched: the server would otherwise follow a URL someone else chose.
     /// </summary>

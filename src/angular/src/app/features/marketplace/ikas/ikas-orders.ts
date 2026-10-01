@@ -14,7 +14,13 @@ import { injectT } from '@core/i18n';
 import { suppressErrors } from '@core/interceptors';
 import { apiProblem, problemMessage } from '@core/interceptors/error/http-utils';
 import { NavigationStore, SessionStore } from '@core/state';
-import { InfiniteScroll, TableState, TableStateDirective, type Criteria } from '@core/ui';
+import {
+  InfiniteScroll,
+  sameRequest,
+  TableState,
+  TableStateDirective,
+  type Criteria,
+} from '@core/ui';
 import { heldValue, valueOr } from '@core/utils/resource-value';
 import { SIGNAL_FORM } from '@shared/forms';
 import { PhonePipe } from '@shared/phone';
@@ -96,8 +102,6 @@ const COUNTED: readonly Exclude<DatePreset, 'custom'>[] = ['today', 'last3Days',
 
 /** A span of days as the counts endpoint reads it: the ISO 8601 interval `from/to`. */
 const interval = ({ from, to }: DayRange): string => `${formatDay(from)}/${formatDay(to)}`;
-
-const sameQuestion = <T>(a: T, b: T): boolean => JSON.stringify(a) === JSON.stringify(b);
 
 /**
  * The shop's ikas orders, read live from ikas — nothing about them is stored here.
@@ -212,7 +216,7 @@ export class IkasOrders {
   /** What the table debounces. Equal by value, so moving the period never restarts the debounce. */
   private readonly filters = computed<Filters>(
     () => ({ packageStatus: this.draft().packageStatus, search: this.draft().search }),
-    { equal: sameQuestion },
+    { equal: sameRequest },
   );
 
   /**
@@ -330,7 +334,11 @@ export class IkasOrders {
     })),
   );
 
-  /** A first page that failed for a reason other than the credentials — those get their own panel. */
+  /**
+   * A page that failed for a reason other than the credentials — those get their own panel. The phone's
+   * first page, or any page of the desk's table, which is the whole view; a page the phone scrolled to
+   * keeps the rows above it and offers its retry in the list's footer.
+   */
   protected readonly listFailure = computed(() =>
     this.orders.status() === 'error' && !this.orders.loadMoreError() && !this.needsReconnect()
       ? problemMessage(this.orders.error(), this.t('marketplace.ikas.loadFailed'))
@@ -363,7 +371,7 @@ export class IkasOrders {
         SearchTerm: f.search?.trim() || undefined,
       };
     },
-    { equal: sameQuestion },
+    { equal: sameRequest },
   );
 
   /**

@@ -62,15 +62,8 @@ public sealed class GetSubscriptionByTenantQueryHandler(
         }
 
         // Plan is always loaded: ForTenant() always calls .Include(s => s.Plan).
-        var effectivePricePerSeat = subscription.GetEffectivePricePerSeat();
-
-        var planInfo = new PlanInfoDto
-        {
-            PlanId = subscription.Plan!.Id,
-            PlanName = subscription.Plan.Name,
-            EnabledModules = subscription.GetEffectiveModules(),
-            PricePerSeat = effectivePricePerSeat,
-        };
+        var planInfo = PlanInfoDto.Of(subscription);
+        var effectivePricePerSeat = planInfo.PricePerSeat;
 
         var paymentsDto = await dbContext
             .Payments.AsNoTracking()

@@ -11,7 +11,9 @@ public sealed class GetIkasOrderCountsQueryValidator : AbstractValidator<GetIkas
     {
         this.ApplyIkasOrderFilterRules(localizer);
 
-        RuleFor(x => x.Periods).NotEmpty().WithName(localizer["PropertyName.Periods"]);
+        var periodsName = localizer["PropertyName.Periods"];
+
+        RuleFor(x => x.Periods).NotEmpty().WithName(periodsName);
 
         When(
             x => x.Periods is { Length: > 0 },
@@ -20,7 +22,12 @@ public sealed class GetIkasOrderCountsQueryValidator : AbstractValidator<GetIkas
                 RuleFor(x => x.Periods)
                     .Must(periods => periods!.Length <= MaxPeriods)
                     .WithMessage(localizer.Format("Validation.Marketplace.Periods.TooMany", MaxPeriods))
-                    .WithName(localizer["PropertyName.Periods"]);
+                    .WithName(periodsName);
+
+                RuleFor(x => x.Periods)
+                    .Must(periods => periods!.All(p => IkasOrderFilterRules.IsAskable(p.From) && IkasOrderFilterRules.IsAskable(p.To)))
+                    .WithMessage(IkasOrderFilterRules.DayOutOfReach(localizer))
+                    .WithName(periodsName);
 
                 // Two typed words are counted from one fetch across every period at once, so the periods together
                 // keep the list's own limit. That also bounds each period, which lies inside them.
@@ -29,7 +36,7 @@ public sealed class GetIkasOrderCountsQueryValidator : AbstractValidator<GetIkas
                         periods!.Max(p => p.To).DayNumber - periods!.Min(p => p.From).DayNumber < IkasOrderFilterRules.MaxDays
                     )
                     .WithMessage(localizer.Format("Validation.Marketplace.DateRange.TooLong", IkasOrderFilterRules.MaxDays))
-                    .WithName(localizer["PropertyName.Periods"]);
+                    .WithName(periodsName);
             }
         );
     }

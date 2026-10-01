@@ -304,14 +304,14 @@ Every endpoint group declares the module it belongs to, and one filter enforces 
 | Piece | Where | What it does |
 | --- | --- | --- |
 | `static virtual TenantModules RequiredModule` | `Api/Common/IEndpointGroup.cs` | Defaults to `Core`. A group opts out with `None` or names another module. |
-| `ModuleGateEndpointFilter` | `Api/Common/ModuleGateEndpointFilter.cs` | Added by `MapEndpoints()` to every group whose module is not `None`. Passes a request with no `TenantId` (SuperAdmin, anonymous — their own policies decide); otherwise reads the plan's modules from the cached `ISubscriptionStatusService` and answers **403** when the module is missing. |
+| `ModuleGateEndpointFilter` | `Api/Common/ModuleGateEndpointFilter.cs` | Added by `MapEndpoints()` to every group whose module is not `None`. Passes a request with no `TenantId` (SuperAdmin, anonymous — their own policies decide), and any endpoint open to anyone (`.AllowAnonymous()`, e.g. a product's public QR page — it answers a stranger with no session, so it cannot refuse a signed-in one for its own shop's plan); otherwise reads the plan's modules from the cached `ISubscriptionStatusService` and answers **403** when the module is missing. |
 | `ModuleAccess.NotEnabled(module)` | `Application/Common/ModuleAccess.cs` | The one module → error map: `Core` → `Subscription.Module.CoreNotEnabled`, `Marketplace` → `Marketplace.Access.ModuleNotEnabled`. A module without an entry throws, and a test enumerates the enum so a new module cannot ship without its error. |
 
 **A plan in use can gain modules, never lose them** (`SubscriptionPlan.Update.ModuleInUse`, 409): an edit reaches every shop on the plan at once, and a lost module closes its screens for all of them. A downgrade is a new plan and a move. **Self-registration starts on the cheapest active plan that includes `Core`** — an online-orders-only plan is the natural cheapest and would open a new jeweler's trial with the counter locked.
 
 **`None` is only for the account itself**, which every plan keeps — identity and users, notifications, stores, the subscription, platform tooling. Everything else is `Core` by default, so a new group is gated without anyone remembering to. Never gate per request (a marker interface, a pipeline behaviour, a check in a handler): whatever does not opt in stays open.
 
-**Frontend mirror** (UX only — the filter is the boundary). `SessionStore.canUseModule(m)` restates the filter's rule; `moduleGuard(m)` guards the counter's route group and `/marketplace`, sending a refused session to `SessionStore.landingPath` (`/home`, else `/marketplace/ikas`, else `/profile` — never a loop); the menu keeps a missing module's rows, locked. **Anything loaded at startup must ask `canUseModule` first**, or a Marketplace-only session opens on a row of 403 toasts — rules in `.claude/rules/frontend.md`.
+**Frontend mirror** (UX only — the filter is the boundary). `SessionStore.canUseModule(m)` restates the filter's rule; `moduleGuard(m)` guards the counter's route group and `/marketplace` (which `tenantRoleGuard` also keeps to a shop's own people, as its endpoints' `AnyTenantRolePolicy` does — a platform admin passes the module gate but has no shop), sending a refused session to `SessionStore.landingPath` (`/home`, else `/marketplace/ikas`, else `/profile` — never a loop); the menu keeps a missing module's rows, locked. **Anything loaded at startup must ask `canUseModule` first**, or a Marketplace-only session opens on a row of 403 toasts — rules in `.claude/rules/frontend.md`.
 
 **Downgrade follows the grandfather rule**: existing data is preserved (never deleted), viewing/editing existing resources is always allowed, only new additions are blocked when the new limit would be exceeded.
 
@@ -361,9 +361,9 @@ Request
        └─ PaymentOnly → 402 Payment Required (Subscription.Inactive)
 ```
 
-**Whitelisted paths** (always accessible): `/api/subscriptions/record-payment`, `/api/users/login`, `/api/users/identity/refresh`, `/api/users/register`, `/api/users/profile`, `/api/users/logout`, `/api/users/identity/logout`, `/api/impersonation`, `/swagger/`.
+**Whitelisted paths** (always accessible): `/api/subscriptions`, `/api/users/login`, `/api/users/identity/refresh`, `/api/users/register`, `/api/users/profile`, `/api/users/logout`, `/api/users/identity/logout`, `/api/impersonation`, `/swagger/`, `/api/pricescreens/screen` (a TV decides its own pause).
 
-**Read-only paths** (allowed on GET/HEAD when Suspended): `/api/products`, `/api/stores`, `/api/users`, `/api/subscriptions`, `/api/tenantcategorysettings`.
+**Read-only paths** (allowed on GET/HEAD when Suspended): `/api/products`, `/api/stores`, `/api/users`, `/api/subscriptions`, `/api/tenantcategorysettings`, `/api/pricescreens/live`, `/api/marketplace` — the online orders, all a Marketplace-only shop has to read; connecting or removing the store is a write and stays closed.
 
 ### Response Headers
 
@@ -480,7 +480,7 @@ public sealed record UndoCancellationCommand(int TenantId) : ICommand;
 
 public sealed record CreateSubscriptionPlanCommand(
     string Name,
-    TenantModules EnabledModules,
+    IReadOnlyList<TenantModules> EnabledModules,      // by name; folded to the stored flags by Combine()
     decimal PricePerSeat,
     int? DefaultProductLimit
 ) : ICommand<int>;
@@ -488,7 +488,7 @@ public sealed record CreateSubscriptionPlanCommand(
 public sealed record UpdateSubscriptionPlanCommand(
     int Id,
     string Name,
-    TenantModules EnabledModules,
+    IReadOnlyList<TenantModules> EnabledModules,
     decimal PricePerSeat,
     int? DefaultProductLimit
 ) : ICommand;
@@ -503,8 +503,10 @@ public sealed record PlanInfoDto
 {
     public required int PlanId { get; init; }
     public required string PlanName { get; init; }
-    public required TenantModules EnabledModules { get; init; }
+    public required IReadOnlyList<TenantModules> EnabledModules { get; init; } // by name, never "Core, Marketplace"
     public required decimal PricePerSeat { get; init; }
+
+    public static PlanInfoDto Of(Subscription subscription);          // the one way it is built
 }
 
 public sealed record SubscriptionDetailDto
@@ -550,7 +552,7 @@ public sealed record SubscriptionPeriodDto
     public required DateOnly PeriodEnd { get; init; }
     public required decimal Amount { get; init; }
     public required int PlanIdSnapshot { get; init; }
-    public required TenantModules EnabledModulesSnapshot { get; init; }
+    public required IReadOnlyList<TenantModules> EnabledModulesSnapshot { get; init; } // SubscriptionPeriodMappingConfig splits the stored flags
     public required int SeatCountSnapshot { get; init; }
     public required decimal EffectivePricePerSeatSnapshot { get; init; }
     public required decimal MonthlyDiscountSnapshot { get; init; }

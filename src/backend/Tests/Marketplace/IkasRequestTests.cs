@@ -89,6 +89,34 @@ public class IkasRequestValidationTests
     public void PeriodsSpanningMoreThanAYear_AreRefused() =>
         Counts.TestValidate(CountsFor(Days("2025-01-01/2025-01-01"), Days("2026-09-30/2026-09-30"))).ShouldHaveValidationErrorFor(x => x.Periods);
 
+    /// <summary>
+    /// A day no shop has orders on is refused where it enters. The calendar's last day has no "day after" to close the
+    /// range at, and its first has no Istanbul midnight — either would be a 500 rather than a 400.
+    /// </summary>
+    [Theory]
+    [InlineData("9999-12-31", "9999-12-31")]
+    [InlineData("0001-01-01", "0001-01-01")]
+    [InlineData("1999-12-31", "2000-01-02")]
+    [InlineData("2099-12-30", "2100-01-01")]
+    public void ADayOutsideTheShopsYears_IsRefused(string from, string to)
+    {
+        var days = Days($"{from}/{to}");
+
+        Assert.False(Orders.TestValidate(Range(days.From, days.To)).IsValid);
+        Counts.TestValidate(CountsFor(days)).ShouldHaveValidationErrorFor(x => x.Periods);
+    }
+
+    [Theory]
+    [InlineData("2000-01-01/2000-01-01")]
+    [InlineData("2099-12-31/2099-12-31")]
+    public void TheShopsFirstAndLastDays_AreAsked(string interval)
+    {
+        var days = Days(interval);
+
+        Orders.TestValidate(Range(days.From, days.To)).ShouldNotHaveAnyValidationErrors();
+        Counts.TestValidate(CountsFor(days)).ShouldNotHaveAnyValidationErrors();
+    }
+
     [Fact]
     public void ACountsStatusOrSearch_FollowsTheListsRules()
     {

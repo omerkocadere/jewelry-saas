@@ -1,6 +1,7 @@
 using KuyumSmart.Application.Common;
 using KuyumSmart.Application.Common.Interfaces.Authentication;
 using KuyumSmart.Domain.Subscriptions;
+using Microsoft.AspNetCore.Authorization;
 
 namespace KuyumSmart.Api.Common;
 
@@ -10,22 +11,28 @@ namespace KuyumSmart.Api.Common;
 /// is hundreds of requests, and marking each one would be how one gets forgotten.
 /// </summary>
 /// <remarks>
-/// Reads the cached subscription status (<see cref="ISubscriptionStatusService"/>), so it costs no database round-trip. A request with
-/// no shop — a platform admin, an anonymous scan — has no plan to check and is left to the endpoint's own policy.
+/// <para>Reads the cached subscription status (<see cref="ISubscriptionStatusService"/>), so it costs no database
+/// round-trip. A request with no shop — a platform admin, an anonymous scan — has no plan to check and is left to the
+/// endpoint's own policy.</para>
+/// <para>So is an endpoint open to anyone (<see cref="IAllowAnonymous"/>), such as a product's public QR page: it answers
+/// a stranger with no session, so refusing a signed-in caller for its own shop's plan would only refuse what the same
+/// phone gets signed out.</para>
 /// </remarks>
 public sealed class ModuleGateEndpointFilter(TenantModules module) : IEndpointFilter
 {
     public async ValueTask<object?> InvokeAsync(EndpointFilterInvocationContext context, EndpointFilterDelegate next)
     {
-        var services = context.HttpContext.RequestServices;
+        var http = context.HttpContext;
+        if (http.GetEndpoint()?.Metadata.GetMetadata<IAllowAnonymous>() is not null)
+            return await next(context);
+
+        var services = http.RequestServices;
         if (services.GetRequiredService<ICurrentUser>().TenantId is not { } tenantId)
             return await next(context);
 
-        var status = await services
-            .GetRequiredService<ISubscriptionStatusService>()
-            .GetStatusAsync(tenantId, context.HttpContext.RequestAborted);
+        var status = await services.GetRequiredService<ISubscriptionStatusService>().GetStatusAsync(tenantId, http.RequestAborted);
 
-        return (status.Plan?.EnabledModules ?? TenantModules.None).HasFlag(module)
+        return status.Plan?.EnabledModules.Contains(module) == true
             ? await next(context)
             : CustomResults.Problem(Result.Failure(ModuleAccess.NotEnabled(module)));
     }

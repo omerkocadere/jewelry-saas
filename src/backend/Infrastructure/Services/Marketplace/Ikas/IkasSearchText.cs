@@ -16,10 +16,26 @@ namespace KuyumSmart.Infrastructure.Services.Marketplace.Ikas;
 /// </remarks>
 internal sealed class IkasSearchText
 {
-    private IkasSearchText(IReadOnlyList<string> words) => Words = words;
+    /// <summary>
+    /// The most words counted at ikas to find the rarest. Each is one more search inside the count call, so a pasted
+    /// address must not become fifty of them; past this many, the words left over are still matched here.
+    /// </summary>
+    public const int MaxCountedWords = 4;
+
+    private IkasSearchText(IReadOnlyList<string> words)
+    {
+        Words = words;
+        // The longest, because a word of one or two letters is in nearly every order and never the rarest; in the order
+        // typed, so the count call reads the way the search was written.
+        var longest = words.OrderByDescending(word => word.Length).Take(MaxCountedWords).ToHashSet(StringComparer.Ordinal);
+        CountedWords = [.. words.Where(longest.Contains)];
+    }
 
     /// <summary>The distinct words, folded, in the order typed.</summary>
     public IReadOnlyList<string> Words { get; }
+
+    /// <summary>The words ikas is asked to count, one of which it is then asked for: at most <see cref="MaxCountedWords"/>.</summary>
+    public IReadOnlyList<string> CountedWords { get; }
 
     /// <summary>More than one word: ikas answers for one of them, and the rest are matched here.</summary>
     public bool NeedsLocalMatch => Words.Count > 1;
@@ -65,25 +81,28 @@ internal sealed class IkasSearchText
     /// </summary>
     public int? Rank(string sent, string? orderNumber, string? name, string? email, string? phone)
     {
-        // Each field folded once, for the match and the rank alike.
-        string[] fields =
+        // Each field read once, for the match and the rank alike; the phone by its digits, however it was spaced.
+        var number = Fold(orderNumber ?? string.Empty);
+        var foldedName = Fold(name ?? string.Empty);
+        var foldedEmail = Fold(email ?? string.Empty);
+        var phoneDigits = Digits(phone);
+        Func<string, bool>[] fields =
         [
-            Fold(orderNumber ?? string.Empty),
-            Fold(name ?? string.Empty),
-            Fold(email ?? string.Empty),
-            Fold(phone ?? string.Empty),
+            word => number.Contains(word, StringComparison.Ordinal),
+            word => foldedName.Contains(word, StringComparison.Ordinal),
+            word => foldedEmail.Contains(word, StringComparison.Ordinal),
+            word => InPhone(phoneDigits, word),
         ];
-        static bool Holds(string field, string word) => field.Contains(word, StringComparison.Ordinal);
 
-        if (!Words.All(word => word == sent || fields.Any(field => Holds(field, word))))
+        if (!Words.All(word => word == sent || fields.Any(holds => holds(word))))
             return null;
 
-        if (Words.Any(word => word == fields[0]))
+        if (Words.Any(word => word == number))
             return 0;
 
         for (var i = 0; i < fields.Length; i++)
         {
-            if (Words.Any(word => Holds(fields[i], word)))
+            if (Words.Any(fields[i]))
                 return i + 1;
         }
 
@@ -102,8 +121,8 @@ internal sealed class IkasSearchText
         if (unseen.Count == 0)
             return null;
 
-        var digits = string.Concat((phone ?? string.Empty).Where(char.IsAsciiDigit));
-        if (digits.Length > 0 && unseen.Any(word => word.All(char.IsAsciiDigit) && digits.Contains(word, StringComparison.Ordinal)))
+        var phoneDigits = Digits(phone);
+        if (unseen.Any(word => InPhone(phoneDigits, word)))
             return IkasSearchMatch.Phone;
 
         var folded = Fold(email ?? string.Empty);
@@ -111,4 +130,19 @@ internal sealed class IkasSearchText
             ? IkasSearchMatch.Email
             : null;
     }
+
+    /// <summary>
+    /// A word written as a phone number is — digits, perhaps with <c>+ ( ) - .</c> — found among the phone's digits. A
+    /// phone is stored "+90 532 320 07 41" as often as "05323200741", and either must hold "3200741".
+    /// </summary>
+    private static bool InPhone(string phoneDigits, string word)
+    {
+        if (phoneDigits.Length == 0 || !word.All(c => char.IsAsciiDigit(c) || c is '+' or '(' or ')' or '-' or '.'))
+            return false;
+
+        var digits = Digits(word);
+        return digits.Length > 0 && phoneDigits.Contains(digits, StringComparison.Ordinal);
+    }
+
+    private static string Digits(string? text) => string.Concat((text ?? string.Empty).Where(char.IsAsciiDigit));
 }

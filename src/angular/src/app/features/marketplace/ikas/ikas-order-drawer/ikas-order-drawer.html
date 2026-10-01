@@ -217,7 +217,8 @@
               {{ order.totalFinalPrice | currency: order.currencyCode : 'symbol-narrow' }}
             </dd>
           </div>
-          @for (tax of order.taxLines; track tax.rate) {
+          <!-- By position, as the charges above: a rate is not an identity, and ikas may send two at 20%. -->
+          @for (tax of order.taxLines; track $index) {
             <div class="text-muted-color flex justify-between gap-3">
               <dt>{{ t('marketplace.ikas.vatIncluded', { rate: tax.rate }) }}</dt>
               <dd class="tabular-nums">

@@ -1,6 +1,6 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { of } from 'rxjs';
+import { of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { TableState } from './table.state';
 
@@ -75,5 +75,52 @@ describe('TableState.appliedCriteria', () => {
     await settle();
 
     expect(table.appliedCriteria()).toEqual({ status: 'READY' });
+  });
+});
+
+/**
+ * `loadMoreError` is a failed `loadMore()`: rows already on screen, and the grid's footer offers the
+ * retry. A paginated table's second page is not that — it is the whole view, and its failure is the
+ * list's failure, for the screen's own error state to show.
+ */
+describe('TableState.loadMoreError', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    TestBed.configureTestingModule({ providers: [TableState] });
+  });
+
+  afterEach(() => vi.useRealTimers());
+
+  async function onAFailedSecondPage(infiniteScroll: boolean) {
+    const table = TestBed.inject(TableState<Row>);
+    if (infiniteScroll) table.withInfiniteScroll();
+    table.connectSource({
+      params: (_, page) => page,
+      fetch: ({ PageNumber }) =>
+        PageNumber === 1
+          ? of({ ...NO_ROWS, items: [{ id: 1 }], totalCount: 20, hasNextPage: true })
+          : throwError(() => new Error('ikas is busy')),
+    });
+    await vi.advanceTimersByTimeAsync(0);
+    TestBed.tick();
+
+    table.loadMore();
+    await vi.advanceTimersByTimeAsync(0);
+    TestBed.tick();
+    return table;
+  }
+
+  it('is a scrolling grid whose next page failed', async () => {
+    const table = await onAFailedSecondPage(true);
+
+    expect(table.status()).toBe('error');
+    expect(table.loadMoreError()).toBe(true);
+  });
+
+  it('is never a paginated page that failed — that is the list failing', async () => {
+    const table = await onAFailedSecondPage(false);
+
+    expect(table.status()).toBe('error');
+    expect(table.loadMoreError()).toBe(false);
   });
 });

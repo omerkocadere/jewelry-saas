@@ -106,7 +106,8 @@ lambdas produce unusable OpenAPI operation names, which breaks the generated cli
 **Every group belongs to a plan module** — `static virtual TenantModules RequiredModule`, default
 `Core`, so a new group is gated without anyone remembering to. `MapEndpoints()` adds
 `ModuleGateEndpointFilter` to each group whose module is not `None`: a tenant request whose plan lacks
-the module gets a 403 before any handler runs (a request with no `TenantId` — SuperAdmin — passes). Set
+the module gets a 403 before any handler runs (a request with no `TenantId` — SuperAdmin — passes, and so
+does any `.AllowAnonymous()` endpoint, which answers a stranger and so cannot refuse a signed-in one). Set
 `None` only for the account itself, which every plan keeps (users, notifications, stores, subscription,
 platform tooling); name `Marketplace` for the online orders. A new module needs its "not enabled" error
 in `ModuleAccess.NotEnabled` — a test fails until it has one. Never check modules inside a handler.

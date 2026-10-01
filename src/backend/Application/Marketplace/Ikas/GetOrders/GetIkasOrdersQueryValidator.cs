@@ -9,21 +9,35 @@ public sealed class GetIkasOrdersQueryValidator : AbstractValidator<GetIkasOrder
         this.ApplyPagingRules(localizer);
         this.ApplyIkasOrderFilterRules(localizer);
 
-        RuleFor(x => x.From).NotNull().WithName(localizer["PropertyName.From"]);
-        RuleFor(x => x.To).NotNull().WithName(localizer["PropertyName.To"]);
+        var fromName = localizer["PropertyName.From"];
+        var toName = localizer["PropertyName.To"];
+        var outOfReach = IkasOrderFilterRules.DayOutOfReach(localizer);
+
+        RuleFor(x => x.From)
+            .NotNull()
+            .Must(day => IkasOrderFilterRules.IsAskable(day!.Value))
+            .When(x => x.From.HasValue, ApplyConditionTo.CurrentValidator)
+            .WithMessage(outOfReach)
+            .WithName(fromName);
+        RuleFor(x => x.To)
+            .NotNull()
+            .Must(day => IkasOrderFilterRules.IsAskable(day!.Value))
+            .When(x => x.To.HasValue, ApplyConditionTo.CurrentValidator)
+            .WithMessage(outOfReach)
+            .WithName(toName);
 
         When(
             x => x.From.HasValue && x.To.HasValue,
             () =>
             {
                 // A backwards range is not an empty list, it is a mistake.
-                RuleFor(x => x.To).GreaterThanOrEqualTo(x => x.From).WithName(localizer["PropertyName.To"]);
+                RuleFor(x => x.To).GreaterThanOrEqualTo(x => x.From).WithName(toName);
 
                 RuleFor(x => x.To)
                     .Must((query, to) => to!.Value.DayNumber - query.From!.Value.DayNumber < IkasOrderFilterRules.MaxDays)
                     .When(x => x.To >= x.From)
                     .WithMessage(localizer.Format("Validation.Marketplace.DateRange.TooLong", IkasOrderFilterRules.MaxDays))
-                    .WithName(localizer["PropertyName.To"]);
+                    .WithName(toName);
             }
         );
     }

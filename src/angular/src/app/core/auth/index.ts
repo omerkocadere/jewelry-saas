@@ -18,3 +18,4 @@ export * from './preload-when-authenticated';
 export * from './registration-enabled.guard';
 export * from './super-admin.guard';
 export * from './tenant-admin-or-super-admin.guard';
+export * from './tenant-role.guard';

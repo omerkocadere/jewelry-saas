@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
@@ -23,10 +24,10 @@ namespace KuyumSmart.Infrastructure.Services.Marketplace.Ikas;
 /// fresh one — that is a token that expired early, not an error. Everything else fails at once: ikas locks an
 /// app out for an hour when more than a quarter of its calls in an hour fail, and a retry loop is how a shop gets
 /// there.</para>
-/// <para><b>Tokens stay in this process.</b> Cached in L1 only (<see cref="HybridCacheEntryFlags.DisableDistributedCache"/>),
-/// so turning Redis on never writes a shop's bearer token to it. The key carries
-/// <see cref="IkasCredentials.CacheScope"/>, which changes with the credentials, so a reconnect never reuses the
-/// old token.</para>
+/// <para><b>What is kept stays in this process.</b> A shop's token, and a search's ranked rows for the pages after its
+/// first, are cached in L1 only (<see cref="HybridCacheEntryFlags.DisableDistributedCache"/>), so turning Redis on never
+/// writes a bearer token or a customer's name to it. Every key carries <see cref="IkasCredentials.CacheScope"/> — the
+/// shop, and credentials that change on every connect — so nothing is ever read across shops or reconnects.</para>
 /// </remarks>
 internal sealed partial class IkasClient(
     HttpClient httpClient,
@@ -64,7 +65,8 @@ internal sealed partial class IkasClient(
             );
         }
 
-        // A token proves the credentials; one order proves the app may read orders.
+        // A token proves the credentials; one order proves the app may read orders. That read refused — not throttled,
+        // not unreachable — is the app's access, which only the owner can grant, in the ikas admin panel.
         var (result, authRejected) = await PostAsync<ListOrderData>(
             token,
             IkasGraphQlDocuments.ListOrders,
@@ -75,7 +77,11 @@ internal sealed partial class IkasClient(
 
         if (authRejected)
             return Result.Failure(MarketplaceErrors.InvalidCredentials);
-        return result.IsFailure ? Result.Failure(result.Error) : Result.Success();
+        if (result.IsSuccess)
+            return Result.Success();
+        return Result.Failure(
+            result.Error == MarketplaceErrors.RequestRejected ? MarketplaceErrors.OrdersNotReadable : result.Error
+        );
     }
 
     public async Task<Result<IkasOrderList>> ListOrdersAsync(
@@ -90,21 +96,22 @@ internal sealed partial class IkasClient(
         // total are taken from them here. Without one, ikas pages the list itself.
         if (text is not null)
         {
-            var matches = await MatchingOrdersAsync(
+            var read = await RankedRowsAsync(
                 new Scope(credentials, search.Period, search.PackageStatus),
                 text,
+                fresh: search.Page == 1,
                 cancellationToken
             );
-            if (matches.IsFailure)
-                return Result.Failure<IkasOrderList>(matches.Error);
+            if (read.IsFailure)
+                return Result.Failure<IkasOrderList>(read.Error);
 
-            var orders = matches.Value.Orders;
+            var rows = read.Value.Rows;
             return new IkasOrderList(
-                [.. orders.Skip((search.Page - 1) * search.PageSize).Take(search.PageSize).Select(o => Found(o, text))],
-                orders.Count,
+                [.. rows.Skip((search.Page - 1) * search.PageSize).Take(search.PageSize)],
+                rows.Count,
                 search.Page,
                 search.PageSize,
-                matches.Value.ScanLimit
+                read.Value.ScanLimit
             );
         }
 
@@ -137,6 +144,63 @@ internal sealed partial class IkasClient(
             MatchedOn = text.HiddenMatch(item.OrderNumber, item.CustomerName, item.CustomerPhone, item.CustomerEmail),
         };
     }
+
+    /// <summary>
+    /// A search's every match as the rows the list shows, best first — the reading its pages are cut from.
+    /// </summary>
+    /// <remarks>
+    /// Sealed and <see cref="ImmutableObjectAttribute">immutable</see>, so HybridCache keeps this instance rather than a
+    /// serialized copy: the broadest reading is two thousand rows, past the payload size it would serialize.
+    /// </remarks>
+    [ImmutableObject(true)]
+    private sealed record RankedRows(IReadOnlyList<IkasOrderListItemDto> Rows, int? ScanLimit);
+
+    /// <summary>
+    /// A search's rows. The first page reads ikas — it is the question asked, or a refresh — and keeps that reading for
+    /// <see cref="IkasOptions.SearchLifetime"/>; the pages after it are cut from the reading, so paging through a search,
+    /// or scrolling it on a phone, costs ikas nothing. A later page that finds no reading makes one. A failure is never
+    /// kept: the factory throws it rather than returning it.
+    /// </summary>
+    private async Task<Result<RankedRows>> RankedRowsAsync(
+        Scope scope,
+        IkasSearchText text,
+        bool fresh,
+        CancellationToken cancellationToken
+    )
+    {
+        try
+        {
+            return await cache.GetOrCreateAsync(
+                SearchKey(scope, text),
+                (Client: this, Scope: scope, Text: text),
+                static async (state, token) =>
+                {
+                    var matches = await state.Client.MatchingOrdersAsync(state.Scope, state.Text, token);
+                    return matches.IsSuccess
+                        ? new RankedRows([.. matches.Value.Orders.Select(o => Found(o, state.Text))], matches.Value.ScanLimit)
+                        : throw new IkasFaultException(matches.Error);
+                },
+                new HybridCacheEntryOptions
+                {
+                    Expiration = _options.SearchLifetime,
+                    LocalCacheExpiration = _options.SearchLifetime,
+                    Flags = fresh
+                        ? HybridCacheEntryFlags.DisableDistributedCache | HybridCacheEntryFlags.DisableLocalCacheRead
+                        : HybridCacheEntryFlags.DisableDistributedCache,
+                },
+                cancellationToken: cancellationToken
+            );
+        }
+        catch (IkasFaultException fault)
+        {
+            return Result.Failure<RankedRows>(fault.Error);
+        }
+    }
+
+    /// <summary>One shop's question: its days, its parcel state and its words, folded — never another shop's or period's.</summary>
+    private static string SearchKey(Scope scope, IkasSearchText text) =>
+        $"marketplace:ikas:search:{scope.Credentials.CacheScope}:{scope.Period.From.ToUnixTimeMilliseconds()}"
+        + $":{scope.Period.To.ToUnixTimeMilliseconds()}:{scope.PackageStatus}:{string.Join(' ', text.Words)}";
 
     public async Task<Result<IkasOrderCountsDto>> CountOrdersAsync(
         IkasCredentials credentials,
@@ -288,11 +352,38 @@ internal sealed partial class IkasClient(
             if (!authRejected)
                 return result;
 
-            await cache.RemoveAsync(TokenKey(credentials), CancellationToken.None);
+            await EvictTokenAsync(credentials, token.Value);
         }
 
         return Result.Failure<TData>(MarketplaceErrors.CredentialsRejected);
     }
+
+    /// <summary>
+    /// Drops the shop's cached token if it is still the one ikas refused. Calls read in parallel are refused together,
+    /// and by the time the last of them gets here the first may have stored a fresh token — dropping that one would send
+    /// every call behind it for a token of its own.
+    /// </summary>
+    private async Task EvictTokenAsync(IkasCredentials credentials, string refused)
+    {
+        var key = TokenKey(credentials);
+        var cached = await cache.GetOrCreateAsync(
+            key,
+            static _ => ValueTask.FromResult<string?>(null),
+            PeekOnly,
+            cancellationToken: CancellationToken.None
+        );
+        if (cached == refused)
+            await cache.RemoveAsync(key, CancellationToken.None);
+    }
+
+    /// <summary>What the cache holds, and nothing else: no fetch on a miss, no write.</summary>
+    private static readonly HybridCacheEntryOptions PeekOnly = new()
+    {
+        Flags =
+            HybridCacheEntryFlags.DisableUnderlyingData
+            | HybridCacheEntryFlags.DisableLocalCacheWrite
+            | HybridCacheEntryFlags.DisableDistributedCache,
+    };
 
     /// <summary>One call and one retry after a fresh token — never more: ikas blocks an app whose calls keep failing.</summary>
     private const int MaxAttempts = 2;
@@ -363,7 +454,19 @@ internal sealed partial class IkasClient(
             if (!response.IsSuccessStatusCode)
                 throw new IkasFaultException(MarketplaceErrors.CredentialsRejected);
 
-            var body = await ReadJsonAsync<IkasTokenResponse>(response, cancellationToken);
+            IkasTokenResponse? body;
+            try
+            {
+                body = await ReadJsonAsync<IkasTokenResponse>(response, cancellationToken);
+            }
+            catch (JsonException ex)
+            {
+                // A page where the token should be — a maintenance page, a proxy in front of ikas — is ikas being down,
+                // not the credentials being wrong.
+                LogUnavailable("token", (int)response.StatusCode, ex);
+                throw new IkasFaultException(MarketplaceErrors.Unavailable);
+            }
+
             if (string.IsNullOrEmpty(body?.AccessToken))
                 throw new IkasFaultException(MarketplaceErrors.CredentialsRejected);
 
@@ -481,10 +584,10 @@ internal sealed partial class IkasClient(
 
     /// <summary>
     /// The orders that carry every typed word, best match first. ikas is asked for one word — of several, the one in the
-    /// fewest orders, counted first in one call, so "gmail ayse" reads the few Ayşes rather than hundreds of gmail
-    /// addresses — and every page of it is read; the other words are matched here, and a word in no order ends the
-    /// search. Then the order whose number was typed leads, as <see cref="IkasSearchText.Rank"/> says, newest first within
-    /// each rank.
+    /// fewest orders, counted first in one call (<see cref="IkasSearchText.CountedWords"/>), so "gmail ayse" reads the few
+    /// Ayşes rather than hundreds of gmail addresses — and every page of it is read; the other words are matched here, and
+    /// a counted word in no order ends the search. Then the order whose number was typed leads, as
+    /// <see cref="IkasSearchText.Rank"/> says, newest first within each rank.
     /// </summary>
     private async Task<Result<SearchMatches>> MatchingOrdersAsync(
         Scope scope,
@@ -595,33 +698,37 @@ internal sealed partial class IkasClient(
         return result.IsFailure ? Result.Failure<WireOrderPage?>(result.Error) : result.Value.ListOrder;
     }
 
-    /// <summary>How many orders each typed word is found in, over the search's days and parcel state — one call.</summary>
+    /// <summary>
+    /// How many orders each counted word is found in, over the search's days and parcel state — one call, with a search
+    /// at ikas for each word, which is why only <see cref="IkasSearchText.CountedWords"/> are counted.
+    /// </summary>
     private async Task<Result<List<(string Word, int Count)>>> CountWordsAsync(
         Scope scope,
         IkasSearchText text,
         CancellationToken cancellationToken
     )
     {
+        var words = text.CountedWords;
         var variables = new Dictionary<string, object?>
         {
             ["orderedAt"] = OrderedAt(scope.Period),
             ["orderPackageStatus"] = PackageStatusFilter(scope.PackageStatus),
         };
-        for (var i = 0; i < text.Words.Count; i++)
-            variables[$"w{i}"] = text.Words[i];
+        for (var i = 0; i < words.Count; i++)
+            variables[$"w{i}"] = words[i];
 
         var counts = await ReadCountsAsync(
             scope.Credentials,
-            IkasGraphQlDocuments.CountWords(text.Words.Count),
+            IkasGraphQlDocuments.CountWords(words.Count),
             variables,
             "w",
-            text.Words.Count,
+            words.Count,
             "countWords",
             cancellationToken
         );
         return counts.IsFailure
             ? Result.Failure<List<(string Word, int Count)>>(counts.Error)
-            : text.Words.Zip(counts.Value).ToList();
+            : words.Zip(counts.Value).ToList();
     }
 
     /// <summary>

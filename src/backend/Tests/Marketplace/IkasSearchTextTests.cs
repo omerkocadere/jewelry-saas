@@ -51,6 +51,23 @@ public class IkasSearchTextTests
     [Fact]
     public void ARepeatedWord_IsOneWord() => Assert.False(IkasSearchText.Parse("basak Başak")!.NeedsLocalMatch);
 
+    /// <summary>
+    /// Each counted word is one more search at ikas, so a pasted address does not become fifty: the longest few are
+    /// counted — a one-letter word is in nearly every order and never the rarest — and kept in the order typed.
+    /// </summary>
+    [Fact]
+    public void ManyWords_CountOnlyTheLongestFew()
+    {
+        var text = IkasSearchText.Parse("a ayse b yilmaz c kadikoy d 3200741")!;
+
+        Assert.Equal(["ayse", "yilmaz", "kadikoy", "3200741"], text.CountedWords);
+        Assert.Equal(8, text.Words.Count);
+    }
+
+    [Fact]
+    public void AFewWords_AreAllCounted() =>
+        Assert.Equal(["basak", "kunali"], IkasSearchText.Parse("Başak Kunalı")!.CountedWords);
+
     [Fact]
     public void TheRest_IsMatchedAgainstTheNumberAndTheNames()
     {
@@ -70,6 +87,26 @@ public class IkasSearchTextTests
     /// How plainly an order shows what was typed, lowest first: its own number, then a number it is part of, the
     /// customer's name, the e-mail, the phone — and last, a match ikas made somewhere this side does not read.
     /// </summary>
+    /// <summary>
+    /// The phone is read by its digits, as <see cref="IkasSearchText.HiddenMatch"/> reads it: ikas found "ayse", and the
+    /// typed number is in a phone stored with spaces — the order holds both words and stays.
+    /// </summary>
+    [Theory]
+    [InlineData("+90 532 320 07 41")]
+    [InlineData("0532-320-0741")]
+    public void ANumberInAPhoneWrittenWithSpaces_StillMatches(string phone) =>
+        Assert.NotNull(IkasSearchText.Parse("ayse 3200741")!.Rank("ayse", "3943", "Ayşe Yılmaz", null, phone));
+
+    /// <summary>A number typed the way a phone is written — a plus, a bracket, a dash — is its digits.</summary>
+    [Fact]
+    public void ANumberTypedAsAPhone_IsReadByItsDigits() =>
+        Assert.NotNull(IkasSearchText.Parse("ayse +90532")!.Rank("ayse", "3943", "Ayşe Yılmaz", null, "+90 (532) 320 07 41"));
+
+    /// <summary>A word with a letter in it is never a phone's, however many digits it holds.</summary>
+    [Fact]
+    public void AWordWithLetters_IsNeverInThePhone() =>
+        Assert.Null(IkasSearchText.Parse("ayse a3200")!.Rank("ayse", "3943", "Ayşe Yılmaz", null, "05323200741"));
+
     [Theory]
     [InlineData("#3943", 0)]
     [InlineData("394", 1)]
@@ -96,6 +133,10 @@ public class IkasSearchTextTests
     [Fact]
     public void APhoneWrittenWithSpaces_IsReadByItsDigits() =>
         Assert.Equal(IkasSearchMatch.Phone, HiddenMatch("3200", phone: "0532 320 07 41"));
+
+    [Fact]
+    public void ANumberTypedAsAPhone_PointsAtThePhone() =>
+        Assert.Equal(IkasSearchMatch.Phone, HiddenMatch("+90532", phone: "+90 532 320 07 41"));
 
     [Fact]
     public void TextTheRowDoesNotShow_IsInTheEmail() => Assert.Equal(IkasSearchMatch.Email, HiddenMatch("yahoo"));
