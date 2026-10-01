@@ -1,11 +1,5 @@
-using System.Security.Claims;
-using KuyumSmart.Api.Middleware;
-using KuyumSmart.Application.Common.Interfaces.Subscriptions;
-using KuyumSmart.Application.Subscriptions.Common;
 using KuyumSmart.Domain.Subscriptions;
 using KuyumSmart.Tests.TestSupport;
-using Microsoft.AspNetCore.Http;
-using Microsoft.Extensions.Logging.Abstractions;
 
 namespace KuyumSmart.Tests.PriceScreens;
 
@@ -24,7 +18,7 @@ public class PriceScreenSubscriptionGateTests
     public async Task ATvIsNeverJudgedByTheStaffSessionItsBrowserHolds(string method, string path)
     {
         foreach (var level in new[] { AccessLevel.PaymentOnly, AccessLevel.ReadOnly })
-            Assert.True(await ReachesTheEndpointAsync(method, path, level), $"{level} stopped {method} {path}");
+            Assert.True(await SubscriptionGate.LetsThroughAsync(method, path, level), $"{level} stopped {method} {path}");
     }
 
     /// <summary>
@@ -36,44 +30,15 @@ public class PriceScreenSubscriptionGateTests
     [InlineData("/api/PriceScreens/live/stream")]
     public async Task TheShopsOwnBoard_ShowsWhileSuspended_ButNotWhenDownToPayment(string path)
     {
-        Assert.True(await ReachesTheEndpointAsync("GET", path, AccessLevel.ReadOnly));
-        Assert.False(await ReachesTheEndpointAsync("GET", path, AccessLevel.PaymentOnly));
+        Assert.True(await SubscriptionGate.LetsThroughAsync("GET", path, AccessLevel.ReadOnly));
+        Assert.False(await SubscriptionGate.LetsThroughAsync("GET", path, AccessLevel.PaymentOnly));
     }
 
     /// <summary>The gate still stands for everything else — the check above is not a gate that never shuts.</summary>
     [Fact]
     public async Task TheStaffsOwnEndpoints_AreStillGated()
     {
-        Assert.False(await ReachesTheEndpointAsync("GET", "/api/Products", AccessLevel.PaymentOnly));
-        Assert.False(await ReachesTheEndpointAsync("POST", "/api/PriceScreens", AccessLevel.ReadOnly));
-    }
-
-    private static async Task<bool> ReachesTheEndpointAsync(string method, string path, AccessLevel level)
-    {
-        var reached = false;
-        var middleware = new SubscriptionStatusMiddleware(
-            _ =>
-            {
-                reached = true;
-                return Task.CompletedTask;
-            },
-            NullLogger<SubscriptionStatusMiddleware>.Instance
-        );
-
-        var context = new DefaultHttpContext
-        {
-            User = new ClaimsPrincipal(new ClaimsIdentity([new Claim("tenant_id", "7")], "Identity.Application")),
-        };
-        context.Request.Method = method;
-        context.Request.Path = path;
-        context.Response.Body = new MemoryStream();
-
-        await middleware.InvokeAsync(
-            context,
-            new FixedSubscription(level, SubscriptionStatus.Overdue),
-            FakeCurrentUser.OnTenant(7),
-            new FakeLocalizer()
-        );
-        return reached;
+        Assert.False(await SubscriptionGate.LetsThroughAsync("GET", "/api/Products", AccessLevel.PaymentOnly));
+        Assert.False(await SubscriptionGate.LetsThroughAsync("POST", "/api/PriceScreens", AccessLevel.ReadOnly));
     }
 }

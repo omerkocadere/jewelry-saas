@@ -1,6 +1,5 @@
 using KuyumSmart.Domain.InventoryStocks;
 using KuyumSmart.Domain.Products;
-using KuyumSmart.Domain.Subscriptions;
 
 namespace KuyumSmart.Application.InventoryStocks.StartQrScan;
 
@@ -19,11 +18,7 @@ namespace KuyumSmart.Application.InventoryStocks.StartQrScan;
 /// refreshes a cache (the tenant report).</remarks>
 public sealed record StartQrScanCommand(int StoreId, int? CategoryId = null, Karat? Purity = null, string? Notes = null)
     : ICommand<int>,
-        ITenantScoped,
-        IRequiresModule
-{
-    TenantModules IRequiresModule.RequiredModule => TenantModules.Rfid;
-}
+        ITenantScoped;
 
 internal sealed class StartQrScanCommandHandler(IApplicationDbContext dbContext, ICurrentUser currentUser)
     : ICommandHandler<StartQrScanCommand, int>

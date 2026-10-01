@@ -78,14 +78,17 @@ public static class RateLimitingExtensions
                 )
         );
 
-        // Per tenant, the billing unit — the CanManageStore endpoints carrying this policy always have a tenant_id claim.
+        // Per tenant, the billing unit, spent by the roles the CanManageStore endpoints carrying it admit.
         options.AddPolicy(
             RateLimitPolicies.AiGeneration,
-            context =>
-                TokenBucket(
-                    context.User.GetTenantId() is int tenantId ? $"tenant:{tenantId}" : context.GetClientNetwork(),
-                    limits.AiGeneration
-                )
+            context => ShopBucket(context, limits.AiGeneration, SecurityExtensions.CanManageStoreRoles)
+        );
+
+        // Per tenant: the shop's credentials, and the channel's error-rate block, are per shop. Spent by the owner only,
+        // whom the TenantAdmin endpoints carrying it admit.
+        options.AddPolicy(
+            RateLimitPolicies.IntegrationCredentials,
+            context => ShopBucket(context, limits.IntegrationCredentials, SecurityExtensions.TenantAdminRoles)
         );
 
         // Path-aware: the policy rides the whole Identity group (MapIdentityApi is one builder), but only the two
@@ -155,6 +158,22 @@ public static class RateLimitingExtensions
                 QueueLimit = 0,
             }
         );
+
+    /// <summary>
+    /// A budget the whole shop shares, spent only by a caller in <paramref name="admittedRoles"/> — the roles the
+    /// endpoint's authorization policy lets through.
+    /// </summary>
+    /// <remarks>
+    /// The limiter runs before authorization (Microsoft's order: shed a flood before doing any work), so a bucket keyed by
+    /// the tenant alone is one any member of the shop can drain: a StoreStaff's call that authorization is about to refuse
+    /// would still spend the owner's permits, and five of them would lock the owner out of connecting the store. Any other
+    /// caller — another role, a platform admin, a stranger — is refused by authorization one step later and is counted by
+    /// the global budget meanwhile, so it takes no permit here.
+    /// </remarks>
+    internal static RateLimitPartition<string> ShopBucket(HttpContext context, RateLimit limit, IReadOnlyList<string> admittedRoles) =>
+        context.User.GetTenantId() is int tenantId && admittedRoles.Any(context.User.IsInRole)
+            ? TokenBucket($"tenant:{tenantId}", limit)
+            : RateLimitPartition.GetNoLimiter("shop-budget-not-admitted");
 
     /// <summary>True for the two email-sending Identity endpoints that the sensitive-email limiter throttles.</summary>
     private static bool IsEmailSendingIdentityPath(string? path) =>

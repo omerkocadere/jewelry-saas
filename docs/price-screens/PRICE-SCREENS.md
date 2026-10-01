@@ -28,7 +28,7 @@ PriceScreenStream   ── one loop per open board, its Source naming the query 
                        change, pings every 30 s
         ▲
         │ IRateFeed.ChangedAsync
-RateFeedWatcher     ── polls MAX(Id) on ExchangeRates every 1 s, advances RateFeed.Version on a new row
+RateFeedWatcher     ── reads the newest Id on ExchangeRates every 1 s, advances RateFeed.Version on a new row
 ```
 
 Backend under `Application/PriceScreens/`, the TV's endpoints, the app's board and the admin's in one
@@ -139,7 +139,7 @@ than serializing it to tell. Its first board and its presence stamp are asked in
 every tick is: an SSE response keeps the request's scope for as long as the stream runs, and with it
 anything resolved there.
 
-**A stream wakes on a signal, or a 5 s fallback.** `RateFeedWatcher` polls `MAX(Id)` on `ExchangeRates`
+**A stream wakes on a signal, or a 5 s fallback.** `RateFeedWatcher` reads the newest `Id` on `ExchangeRates`
 every second and advances `RateFeed.Version` only when it grows; every open `PriceScreenStream` waits on
 `IRateFeed.ChangedAsync` and re-asks the moment it fires. The 5 s fallback catches everything a new row
 doesn't announce: the watcher stopped, a screen or currency setting changed, midnight, a rate ageing out

@@ -1,3 +1,4 @@
+using KuyumSmart.Domain.Subscriptions;
 using KuyumSmart.Application.Stores.Common;
 using KuyumSmart.Application.Stores.CreateStore;
 using KuyumSmart.Application.Stores.DeleteStore;
@@ -9,6 +10,9 @@ namespace KuyumSmart.Api.Endpoints;
 
 public class Stores : IEndpointGroup
 {
+    /// <summary>A shop's branches are its structure, not the counter: every plan assigns users to one.</summary>
+    public static TenantModules RequiredModule => TenantModules.None;
+
     public static void Map(RouteGroupBuilder groupBuilder)
     {
         var reads = groupBuilder.MapGroup(string.Empty).RequireAuthorization();

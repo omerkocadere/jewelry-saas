@@ -32,6 +32,39 @@ describe('rangeOf', () => {
     expect(month.to.getDate()).toBe(31);
   });
 
+  it('the last three days are today and the two before it', () => {
+    // Online orders are worked day by day: the three days are the ones still waiting to ship.
+    const recent = rangeOf('last3Days', thursday, custom);
+
+    expect(recent.from.getDate()).toBe(25);
+    expect(recent.to).toEqual(thursday);
+  });
+
+  it('last month is the whole calendar month before this one', () => {
+    const last = rangeOf('lastMonth', thursday, custom);
+
+    expect(last.from).toEqual(new Date(2026, 6, 1));
+    expect(last.to.getMonth()).toBe(6);
+    expect(last.to.getDate()).toBe(31);
+  });
+
+  it('the year is the whole calendar year, and last year the one before', () => {
+    const year = rangeOf('year', thursday, custom);
+    const lastYear = rangeOf('lastYear', thursday, custom);
+
+    expect([year.from, year.to.getMonth(), year.to.getDate()]).toEqual([
+      new Date(2026, 0, 1),
+      11,
+      31,
+    ]);
+    expect([
+      lastYear.from,
+      lastYear.to.getFullYear(),
+      lastYear.to.getMonth(),
+      lastYear.to.getDate(),
+    ]).toEqual([new Date(2025, 0, 1), 2025, 11, 31]);
+  });
+
   it('custom hands back exactly what was picked', () => {
     expect(rangeOf('custom', thursday, custom)).toBe(custom);
   });

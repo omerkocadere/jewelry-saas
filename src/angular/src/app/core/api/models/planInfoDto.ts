@@ -10,6 +10,6 @@ import type { TenantModules } from './tenantModules';
 export interface PlanInfoDto {
   planId: number;
   planName: string;
-  enabledModules: TenantModules;
+  enabledModules: TenantModules[];
   pricePerSeat: number;
 }

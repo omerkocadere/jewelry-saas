@@ -19,4 +19,19 @@ public static class DateOnlyExtensions
     /// UTC, so its UTC and local days hold the same fişler.</para>
     /// </remarks>
     public static DateTimeOffset AtMidnightUtc(this DateOnly date) => new(date.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero);
+
+    /// <summary>
+    /// The instant a calendar day opens at the shop — midnight in Istanbul, the zone
+    /// <see cref="TimeProviderExtensions.GetShopToday"/> trades in.
+    /// </summary>
+    /// <remarks>
+    /// For what happens around the clock, where <see cref="AtMidnightUtc"/>'s "a shop's UTC and local days
+    /// hold the same fişler" stops being true: an online order placed at 01:30 Istanbul is 22:30 UTC the day
+    /// before, and a UTC-anchored day would file it there.
+    /// </remarks>
+    public static DateTimeOffset AtShopMidnight(this DateOnly date)
+    {
+        var local = date.ToDateTime(TimeOnly.MinValue);
+        return new DateTimeOffset(local, TimeProviderExtensions.ShopTimeZone.GetUtcOffset(local));
+    }
 }

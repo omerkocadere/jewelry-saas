@@ -71,6 +71,15 @@ public sealed class RateLimitingOptions
     /// </summary>
     [ValidateObjectMembers]
     public RateLimit PriceScreenClaim { get; init; } = new() { PermitLimit = 10, Window = TimeSpan.FromMinutes(1) };
+
+    /// <summary>
+    /// Saving an integration's credentials (ikas), per tenant. Each attempt calls the channel with the typed
+    /// credentials; a wrong secret tried over and over is how a shop trips ikas's error-rate block (over 25% failed
+    /// calls in an hour locks the app out for an hour) and how a script would probe secrets through us. An owner
+    /// connects once and retries a typo or two.
+    /// </summary>
+    [ValidateObjectMembers]
+    public RateLimit IntegrationCredentials { get; init; } = new() { PermitLimit = 5, Window = TimeSpan.FromMinutes(10) };
 }
 
 /// <summary>A request budget: <see cref="PermitLimit"/> requests per <see cref="Window"/>.</summary>

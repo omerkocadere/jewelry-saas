@@ -9,6 +9,7 @@ using KuyumSmart.Domain.CurrentAccounts;
 using KuyumSmart.Domain.Customers;
 using KuyumSmart.Domain.ExchangeRates;
 using KuyumSmart.Domain.InventoryStocks;
+using KuyumSmart.Domain.Marketplace;
 using KuyumSmart.Domain.Notifications;
 using KuyumSmart.Domain.Payments;
 using KuyumSmart.Domain.PriceScreens;
@@ -92,6 +93,9 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
     public DbSet<TenantCurrencyRate> TenantCurrencyRates => Set<TenantCurrencyRate>();
     public DbSet<TenantPureGoldRate> TenantPureGoldRates => Set<TenantPureGoldRate>();
     public DbSet<PriceScreen> PriceScreens => Set<PriceScreen>();
+
+    // Marketplace — a shop's credentials for its online channels (ikas); the orders themselves are read live
+    public DbSet<MarketplaceConnection> MarketplaceConnections => Set<MarketplaceConnection>();
 
     // Vaults (kasa/depo/çekmece) — the drawers those valuables physically sit in
     public DbSet<Vault> Vaults => Set<Vault>();

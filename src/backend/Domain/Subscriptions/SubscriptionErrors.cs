@@ -8,6 +8,14 @@ public static class SubscriptionErrors
 {
     public static readonly Error NotFound = Error.NotFound("Subscription.Get.NotFound", "Subscription not found.");
 
+    /// <summary>
+    /// The counter's screens (products, POS, sales, …) on a plan without Core — an online-orders-only plan.
+    /// </summary>
+    public static readonly Error CoreModuleNotEnabled = Error.Forbidden(
+        "Subscription.Module.CoreNotEnabled",
+        "This screen is not part of this tenant's subscription plan."
+    );
+
     public static readonly Error TenantAlreadyHasSubscription = Error.Conflict(
         "Subscription.Create.AlreadyExists",
         "Tenant already has a subscription."

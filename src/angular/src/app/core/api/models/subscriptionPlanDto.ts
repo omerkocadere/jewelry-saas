@@ -10,7 +10,7 @@ import type { TenantModules } from './tenantModules';
 export interface SubscriptionPlanDto {
   id: number;
   name: string;
-  enabledModules: TenantModules;
+  enabledModules: TenantModules[];
   pricePerSeat: number;
   /** @nullable */
   defaultProductLimit?: number | null;

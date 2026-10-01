@@ -149,13 +149,14 @@ Two layers, both in `ExchangeRateService`:
 1. **Per request** — a field, so the fourteen instruments the status screen asks about cost one
    read between them.
 2. **Process-wide** — `HybridCache`, keyed `exchange-rate-snapshot:{RateFeed.Version}`. `RateFeedWatcher`
-   (`Infrastructure/Services/ExchangeRates/RateFeedWatcher.cs`) polls `MAX(Id)` on `ExchangeRates` every
+   (`Infrastructure/Services/ExchangeRates/RateFeedWatcher.cs`) reads the newest `Id` on `ExchangeRates` every
    second and advances `RateFeed.Version` only when it grows, so a new row reaches the next load within
    about a second and every load carries a stamp (`GetSnapshotStampAsync`) other caches key on
    ([CACHE-SYSTEM.md](../../../../../docs/platform/CACHE-SYSTEM.md) § Versioned keys). The version is a
    new key, not a delete — an old load can only ever write an old key, never overwrite a newer one.
    `SnapshotCacheTtlSeconds` is what still applies if the watcher stops. It also collapses a stampede: on
-   a cold cache one request loads and the rest wait on it.
+   a cold cache one request loads and the rest wait on it. Whether the watcher is reading right now is the
+   `rate-feed` health check's to say.
 
 The cache holds rows and baselines, never verdicts. Judging happens per read, so a change to
 `MaxDeviationPercentage` applies on the next request instead of waiting for the snapshot to turn over.
@@ -281,8 +282,14 @@ Infrastructure/Data/Configurations/ExchangeRateConfiguration.cs
 
 ## Future considerations
 
-- **Retention.** The table grows by tens of thousands of rows a day and nothing prunes it. The read is
-  now bounded regardless, but the storage is not.
+- **Retention — and the nightly lock it takes.** The outside job keeps seven days: measured 2026-10-01 on
+  prod, the oldest row was 7 days old, and one `DELETE` between 02:30 and 02:34 (+03:00) took the table
+  from 3.10 M rows to 2.63 M. The database runs without read-committed snapshot, so for those minutes every
+  reader of `ExchangeRates` waits: `RateFeedWatcher`'s poll timed out six times in a row at 30 s, and a
+  price read in that window would too. Nobody sells at 02:30, which is why nothing broke. The fix is the
+  job's, not this app's — delete in small batches (`DELETE TOP (5000)` in a loop) so the lock never
+  escalates to the table — or the database's: `READ_COMMITTED_SNAPSHOT ON` lets readers see the last
+  committed rows instead of waiting, a database-wide change to weigh on its own.
 - **A second feed.** Nothing in the code needs changing to accept one beyond writing rows with
   `Provider = 2`; the snapshot, the DTO and the dashboard all pick it up. Give it a real name at that
   point.

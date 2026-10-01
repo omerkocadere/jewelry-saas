@@ -35,4 +35,12 @@ public sealed record SubscriptionStatusDto
     /// one added later included, reads nothing, as the middleware refuses a level it does not know.
     /// </summary>
     public bool MayRead() => EffectiveAccessLevel() is AccessLevel.Full or AccessLevel.ReadOnly;
+
+    /// <summary>The product areas every module gate opens: all of them for a VIP, else the plan's — none without one.</summary>
+    /// <remarks>
+    /// The one reading for the endpoint-group gate and for the profile the menu locks its rows by, so the screens and
+    /// the wire cannot disagree. VIP lifts each restriction, the plan's modules included — a VIP shop with no plan on
+    /// file would otherwise be refused the whole counter.
+    /// </remarks>
+    public IReadOnlyList<TenantModules> EffectiveModules() => IsVip ? TenantModulesExtensions.All : Plan?.EnabledModules ?? [];
 }

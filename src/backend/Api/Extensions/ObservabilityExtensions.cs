@@ -1,5 +1,6 @@
 using KuyumSmart.Api.Middleware;
 using KuyumSmart.Infrastructure.Authentication;
+using KuyumSmart.Infrastructure.Services.ExchangeRates;
 using Serilog;
 using Serilog.Events;
 
@@ -105,4 +106,21 @@ public static class ObservabilityExtensions
         app.UseMiddleware<LogContextMiddleware>();
         return app;
     }
+
+    /// <summary>
+    /// Leaves the rate feed's successful poll out of every sink. Development logs each EF command at
+    /// Information, and a poll a second was 43% of a development day's lines — enough to scroll anything
+    /// that mattered out of the console. Only the success: a poll that fails or times out logs at Error and
+    /// still gets through, which is how the nightly lock on <c>ExchangeRates</c> was found. Production logs
+    /// commands at Warning, so there it changes nothing.
+    /// </summary>
+    public static LoggerConfiguration ExcludingRateFeedPoll(this LoggerConfiguration configuration) =>
+        configuration.Filter.ByExcluding(IsRateFeedPollSuccess);
+
+    /// <summary>Whether <paramref name="logEvent"/> is a logged command of the rate feed's poll, below Warning.</summary>
+    internal static bool IsRateFeedPollSuccess(LogEvent logEvent) =>
+        logEvent.Level < LogEventLevel.Warning
+        && logEvent.Properties.TryGetValue("commandText", out var sql)
+        && sql is ScalarValue { Value: string text }
+        && RateFeedPoll.IsPoll(text);
 }

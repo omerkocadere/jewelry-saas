@@ -187,7 +187,7 @@ export class SubscriptionView {
    * `onTabChange` can no longer write the value `p-tabs` hands back.
    */
   activeTab = linkedSignal<number>(() =>
-    this.tab() === AI_PLUS_SLUG ? AI_PLUS_TAB : OVERVIEW_TAB,
+    this.tab() === AI_PLUS_SLUG && this.creditWalletStore.available() ? AI_PLUS_TAB : OVERVIEW_TAB,
   );
   cancelDialogVisible = signal(false);
 
@@ -299,13 +299,15 @@ export class SubscriptionView {
       );
     }
 
-    // AI+ (credit wallet) — available to TenantAdmin and SuperAdmin alike.
-    baseTabs.push({
-      label: this.t('subscriptionView.tabAiPlus'),
-      value: AI_PLUS_TAB,
-      icon: 'pi-sparkles',
-      disabled: false,
-    });
+    // AI+ (credit wallet) — TenantAdmin and SuperAdmin alike, on a plan that has a wallet at all.
+    if (this.creditWalletStore.available()) {
+      baseTabs.push({
+        label: this.t('subscriptionView.tabAiPlus'),
+        value: AI_PLUS_TAB,
+        icon: 'pi-sparkles',
+        disabled: false,
+      });
+    }
 
     return baseTabs;
   });

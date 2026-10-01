@@ -54,13 +54,7 @@ public sealed class GetUsageQueryHandler(
             UserCount = usage.UserCount,
             ProductCount = usage.ProductCount,
             StoreCount = usage.StoreCount,
-            Plan = new PlanInfoDto
-            {
-                PlanId = subscription.Plan.Id,
-                PlanName = subscription.Plan.Name,
-                EnabledModules = subscription.GetEffectiveModules(),
-                PricePerSeat = subscription.GetEffectivePricePerSeat(),
-            },
+            Plan = PlanInfoDto.Of(subscription),
             Limits = new SubscriptionLimitsDto
             {
                 SeatCount = usage.Limits.SeatCount,

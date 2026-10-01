@@ -214,10 +214,12 @@
                       />
                     </div>
 
-                    <!-- AI Studio credit balance summary -->
-                    <div class="border-surface mt-1 border-t pt-3">
-                      <app-credit-balance-card />
-                    </div>
+                    <!-- AI Studio credit balance summary — only where the plan has a wallet. -->
+                    @if (creditWalletStore.available()) {
+                      <div class="border-surface mt-1 border-t pt-3">
+                        <app-credit-balance-card />
+                      </div>
+                    }
                   </div>
                 </p-card>
               }
@@ -814,10 +816,12 @@
             </p-tabpanel>
           }
 
-          <!-- AI+ (credit wallet) — all roles -->
-          <p-tabpanel [value]="aiPlusTab">
-            <app-credit-wallet />
-          </p-tabpanel>
+          <!-- AI+ (credit wallet) — all roles, on a plan that has a wallet. -->
+          @if (creditWalletStore.available()) {
+            <p-tabpanel [value]="aiPlusTab">
+              <app-credit-wallet />
+            </p-tabpanel>
+          }
         }
       </p-tabpanels>
     </p-tabs>

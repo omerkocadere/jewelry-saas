@@ -1,6 +1,5 @@
 using System.Text.Json;
 using KuyumSmart.Domain.InventoryStocks;
-using KuyumSmart.Domain.Subscriptions;
 
 namespace KuyumSmart.Application.InventoryStocks.FinalizeQrScan;
 
@@ -12,13 +11,10 @@ namespace KuyumSmart.Application.InventoryStocks.FinalizeQrScan;
 public sealed record FinalizeQrScanCommand(int InventoryStockId)
     : ICommand,
         ITenantScoped,
-        ICacheInvalidating,
-        IRequiresModule
+        ICacheInvalidating
 {
     // Closing a scan produces Found/Missing/Surplus counts that feed the tenant report — refresh that cache.
     IReadOnlyCollection<string> ICacheInvalidating.InvalidationTags => [CacheTags.TenantReport];
-
-    TenantModules IRequiresModule.RequiredModule => TenantModules.Rfid;
 }
 
 internal sealed class FinalizeQrScanCommandHandler(

@@ -1,0 +1,46 @@
+<p-card class="mb-3 block">
+  <div class="mb-1 flex flex-wrap items-center justify-between gap-2">
+    <h2 class="text-color text-lg font-semibold">{{ t('dashboard.serverChecks.title') }}</h2>
+    <div class="flex items-center gap-3">
+      <span class="text-muted-color text-sm">{{ health().checkedAt | date: 'mediumTime' }}</span>
+      <p-tag [value]="overall().label" [severity]="overall().severity" [icon]="overall().icon" />
+    </div>
+  </div>
+  <p class="text-muted-color mb-4 text-sm">{{ t('dashboard.serverChecks.hint') }}</p>
+
+  <!-- A phone stacks each row — what it is above, how it is below; from `sm` the two sit side by side. -->
+  <ul class="divide-surface flex flex-col divide-y">
+    @for (check of rows(); track check.name) {
+      <li
+        class="flex flex-col gap-2 py-3 first:pt-0 last:pb-0 sm:flex-row sm:items-start sm:justify-between sm:gap-4"
+      >
+        <div class="flex min-w-0 flex-col gap-0.5">
+          <span class="text-color text-sm font-medium">
+            {{ check.label }}
+            @if (check.partOfReadyz) {
+              <span class="text-muted-color font-normal"
+                >· {{ t('dashboard.serverChecks.critical') }}</span
+              >
+            }
+          </span>
+          @if (check.purpose) {
+            <span class="text-muted-color text-sm">{{ check.purpose }}</span>
+          }
+          @if (check.detail) {
+            <span class="text-color text-sm break-words">{{ check.detail }}</span>
+          }
+        </div>
+        <div class="flex shrink-0 items-center gap-3">
+          <span class="text-muted-color text-sm tabular-nums"
+            >{{ check.durationMs | number: '1.0-1' }} ms</span
+          >
+          <p-tag
+            [value]="check.display.label"
+            [severity]="check.display.severity"
+            [icon]="check.display.icon"
+          />
+        </div>
+      </li>
+    }
+  </ul>
+</p-card>

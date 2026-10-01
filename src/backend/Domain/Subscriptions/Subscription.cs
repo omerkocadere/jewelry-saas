@@ -103,7 +103,7 @@ public sealed class Subscription : BaseAuditableEntity<int>, ITenantEntity
                 GracePeriodEnd = startDate.AddDays(trialDays - 1 + gracePeriodDays),
                 Amount = 0,
                 PlanIdSnapshot = plan.Id,
-                EnabledModulesSnapshot = plan.EnabledModules | TenantModules.Core,
+                EnabledModulesSnapshot = plan.EnabledModules,
                 SeatCountSnapshot = seatCount,
                 EffectivePricePerSeatSnapshot = 0m,
                 MonthlyDiscountSnapshot = 0m,
@@ -186,8 +186,11 @@ public sealed class Subscription : BaseAuditableEntity<int>, ITenantEntity
     /// <summary>Product cap: tenant override if set, else plan default. <c>null</c> = unlimited.</summary>
     public int? GetEffectiveProductLimit() => ProductLimitOverride ?? Plan?.DefaultProductLimit;
 
-    /// <summary>Modules tenant has access to: from plan (Core always included).</summary>
-    public TenantModules GetEffectiveModules() => (Plan?.EnabledModules ?? TenantModules.None) | TenantModules.Core;
+    /// <summary>
+    /// Modules the tenant has access to: exactly the plan's. Core is a module like any other — a
+    /// marketplace-only plan sells the online-orders screens without the counter.
+    /// </summary>
+    public TenantModules GetEffectiveModules() => Plan?.EnabledModules ?? TenantModules.None;
 
     /// <summary>
     /// Price of one billing period: <c>monthlyNet × cycleMonths</c>, where

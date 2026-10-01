@@ -1,4 +1,5 @@
 using KuyumSmart.Application.SubscriptionPlans.Common;
+using KuyumSmart.Domain.Subscriptions;
 
 namespace KuyumSmart.Application.SubscriptionPlans.GetAll;
 
@@ -28,17 +29,19 @@ internal sealed class GetAllSubscriptionPlansQueryHandler(IApplicationDbContext 
             .WhereIf(request.ActiveOnly, p => p.IsActive)
             .OrderByDescending(p => p.IsActive)
             .ThenBy(p => p.PricePerSeat)
-            .Select(p => new SubscriptionPlanDto
+            .ToListAsync(cancellationToken);
+
+        // Mapped after the read: splitting the module flags into names is not something SQL can do.
+        return Result.Success<IReadOnlyList<SubscriptionPlanDto>>([
+            .. plans.Select(p => new SubscriptionPlanDto
             {
                 Id = p.Id,
                 Name = p.Name,
-                EnabledModules = p.EnabledModules,
+                EnabledModules = p.EnabledModules.Split(),
                 PricePerSeat = p.PricePerSeat,
                 DefaultProductLimit = p.DefaultProductLimit,
                 IsActive = p.IsActive,
-            })
-            .ToListAsync(cancellationToken);
-
-        return Result.Success<IReadOnlyList<SubscriptionPlanDto>>(plans);
+            }),
+        ]);
     }
 }

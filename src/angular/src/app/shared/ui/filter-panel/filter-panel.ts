@@ -1,5 +1,5 @@
 import { DecimalPipe } from '@angular/common';
-import { Component, computed, inject, input, signal } from '@angular/core';
+import { Component, computed, inject, input, output, signal } from '@angular/core';
 import { injectT } from '@core/i18n';
 import { NavigationStore } from '@core/state';
 import { TableState } from '@core/ui';
@@ -31,8 +31,24 @@ export class FilterPanel {
    * overflowed by 27px. Moving either to the other's breakpoint makes that one worse.
    */
   protected readonly isMobile = inject(NavigationStore).isMobile;
-  protected readonly collapsed = signal(true);
   protected readonly hasActiveFilters = computed(() => this.tableState.activeFilterCount() > 0);
+  protected readonly loading = computed(() => this.tableState.status() === 'loading');
+
+  /** Folded by default; the reader opens it from the header. */
+  protected readonly collapsed = signal(true);
+
+  /**
+   * After the refresh button has refreshed the table. For a screen that keeps something beside the
+   * table which the same click must re-read — counts, a "today" a page left open overnight would
+   * otherwise keep.
+   */
+  readonly refreshed = output<void>();
+
+  /**
+   * A few words beside the record count — what the list shows that is chosen inside the folded panel,
+   * such as the ikas list's period on a phone. Without it a folded panel hides which window is listed.
+   */
+  readonly summary = input<string>();
 
   readonly exportFn = input<(() => Observable<Blob>) | undefined>(undefined);
   /**
@@ -48,6 +64,7 @@ export class FilterPanel {
     // screen renders, and only the state knows that. It keeps the page on a paginated table and
     // restarts an infinite-scroll grid at page one — see TableState.refresh.
     this.tableState.refresh();
+    this.refreshed.emit();
   }
 
   protected onClearClick(e: Event): void {

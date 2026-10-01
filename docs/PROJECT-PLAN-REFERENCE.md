@@ -1,6 +1,6 @@
 # KuyumSmart — Project Reference
 
-**Last Updated**: August 16, 2026
+**Last Updated**: October 1, 2026
 
 The map: what exists, where it lives, and the decisions you can't read off the code. Depth lives in the
 specialist docs — this file points, it does not restate them.
@@ -15,6 +15,7 @@ specialist docs — this file points, it does not restate them.
 | Data access           | [EF-GLOBAL-QUERY-FILTER-WARNING.md](platform/EF-GLOBAL-QUERY-FILTER-WARNING.md)                              |
 | Frontend              | [DESIGN-SYSTEM.md](platform/DESIGN-SYSTEM.md) · [I18N-GUIDE.md](platform/I18N-GUIDE.md) · [PWA-SETUP.md](platform/PWA-SETUP.md) |
 | Inventory & transfers | [INVENTORY-SCAN.md](rfid/INVENTORY-SCAN.md) · [TRANSFER-REQUESTS.md](TRANSFER-REQUESTS.md)               |
+| Marketplace (ikas)    | [IKAS-INTEGRATION.md](marketplace/IKAS-INTEGRATION.md) · [PAYFLEX-EINVOICE-NOTES.md](marketplace/PAYFLEX-EINVOICE-NOTES.md) (Phase 2, not built) |
 | Media & labels        | [IMAGE-MANAGEMENT.md](platform/IMAGE-MANAGEMENT.md) · [ZPL.md](rfid/ZPL.md) · [RFID-DEVICE-PRODUCT-IMAGE.md](rfid/RFID-DEVICE-PRODUCT-IMAGE.md) |
 | POS, cash & cari      | [POS-SALES-SYSTEM.md](pos/POS-SALES-SYSTEM.md) · [VAULT-CASH-SYSTEM.md](pos/VAULT-CASH-SYSTEM.md) · [CUSTOMER-CURRENT-ACCOUNT.md](pos/CUSTOMER-CURRENT-ACCOUNT.md) · [VALUABLES-AND-VALUATION.md](pos/VALUABLES-AND-VALUATION.md) |
 | Price screens (TV)    | [PRICE-SCREENS.md](price-screens/PRICE-SCREENS.md)                                                           |
@@ -48,6 +49,10 @@ AWS S3 + CloudFront (OAC, signed URLs) · health checks `/healthz` (all checks),
 database, s3). `/healthz` also runs `label-pdf`, which reports **Degraded** when QuestPDF's native libraries
 (`QuestPdfSkia.dll`, `qpdf.dll`) don't load — open it right after a deploy. QuestPDF's licence is set on first
 use (`QuestPdfRuntime`), not at startup, so missing natives fail PDF labels only, never the boot.
+`/healthz` also runs `rate-feed`, untagged like `label-pdf`: prices still flow without the watcher, so it must
+never pull the API out of `/readyz`. Both probes are anonymous and answer one word; each check's own account is
+SuperAdmin-only, at `GET /api/SystemHealth`, read on the platform Dashboard (`/platform/dashboard`). Checks run
+on each request, never in the background.
 
 > **SixLabors.ImageSharp Community licence expires 2027-08-17** (`ctm_01krt8as09p4p1mzt86132m5xn`).
 > Upgrade to Commercial above $1M annual gross.
@@ -116,7 +121,9 @@ keyed by `Error.Code`.
 
 ### Pipeline (ordered)
 
-Logging → Validation → TenantValidation → ModuleGate → Performance → Caching → CacheInvalidation.
+Logging → Validation → TenantValidation → Performance → Caching → CacheInvalidation.
+Module gating is not a behaviour: every endpoint group declares `IEndpointGroup.RequiredModule`
+(default `Core`) and `ModuleGateEndpointFilter` enforces it before any handler runs.
 Unhandled exceptions are caught by `GlobalExceptionHandler` (`IExceptionHandler`), not a behaviour.
 
 | Marker               | Effect                                              |
@@ -124,7 +131,6 @@ Unhandled exceptions are caught by `GlobalExceptionHandler` (`IExceptionHandler`
 | `ICacheableQuery`    | Caches the query (`CacheKey`, `Tags`, `Expiration`) |
 | `ICacheInvalidating` | Drops tags after the command succeeds               |
 | `ITenantScoped`      | Tenant validation + automatic cache-key prefixing   |
-| `IRequiresModule`    | Gates behind a `TenantModules` flag                 |
 
 > **`ITenantScoped` goes on the command/query, never the handler.** Behaviours inspect the request type,
 > so a marked handler compiles, runs, and silently skips tenant scoping.
@@ -261,6 +267,7 @@ counts rejections per policy.
 | `SensitiveEmail`     | 5 / 15 min · IP       |
 | `PriceScreenCode`    | 10 / min · IP         |
 | `PriceScreenClaim`   | 10 / min · **user**   |
+| `IntegrationCredentials` | 5 / 10 min · **tenant** |
 
 Budgets live in the `RateLimiting` configuration section (`RateLimitingOptions`, validated at startup, read
 once — restart to apply). Every limiter is a **token bucket** refilling one permit per
@@ -312,7 +319,10 @@ Public: `/login` · `/register` (never matches while the flag is false) · `/lan
 
 Behind `authGuard` + AppShell: `/home` · `/profile` · `/payment` · `/products` (+ `/trash`) ·
 `/inventory` (+ `/:id`, `/qr-scan-start`, `/qr-scan/:id`) · `/transfers` (`transferRoleGuard`) ·
-`/ai-studio` (+ `/library`, `/inspirations`) · `adminGuard /admin/*` · `superAdminGuard /platform/*`.
+`/ai-studio` (+ `/library`, `/inspirations`) · `/marketplace/ikas` · `adminGuard /admin/*` ·
+`superAdminGuard /platform/*`. The counter routes sit in one group behind `moduleGuard('Core')`, after the
+plan-free ones, and `/marketplace` behind `moduleGuard('Marketplace')`; a refused session goes to
+`SessionStore.landingPath`, never to `/home`.
 
 > **An empty child path needs `pathMatch: 'full'` whenever a sibling exists.** Without it Angular matches
 > it as a *prefix*, so its `canMatch` runs for `/parent/child` too — and a guard returning a `UrlTree`
@@ -428,13 +438,14 @@ Angular builds into `src/backend/Api/wwwroot`.
 ## Subscriptions & AI Studio
 
 One `Subscription` per tenant, bound to a DB-driven `SubscriptionPlan` (per-seat pricing, `TenantModules`
-flags). Use `ISubscriptionLimitService` for numeric limits and `IRequiresModule` for module gating — never
-check modules inside a handler. **Status is computed at runtime, never stored**, and enforced by
+flags — `Core`, the counter, and `Marketplace`, the online orders). Use `ISubscriptionLimitService` for
+numeric limits; modules are gated per endpoint group (`IEndpointGroup.RequiredModule`) — never check
+modules inside a handler. **Status is computed at runtime, never stored**, and enforced by
 `SubscriptionStatusMiddleware`.
 
 **AI Studio** turns a product photo into creative-direction-driven variations, sold through a prepaid
-credit wallet. **Access needs both axes**: the `TenantModules.AiStudio` flag (403 if missing) *and* a
-positive credit balance (402 if empty). Domain in `Domain/AiStudio/`; renders on Hangfire behind the
+credit wallet. **Access needs both axes**: the plan's `Core` module (403 if missing — there is no separate
+AI Studio module) *and* a positive credit balance (402 if empty). Domain in `Domain/AiStudio/`; renders on Hangfire behind the
 `IAiImageProvider` seam.
 
 Two audiences share it. Tenants create, edit and manage their own library. A SuperAdmin gets **read-only

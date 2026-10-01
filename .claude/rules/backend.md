@@ -45,8 +45,8 @@ current state incompatible (`AiStudioErrors.AlreadyUpscaled` — a 4K master can
 ## Application
 
 **Pipeline order** (`Application/DependencyInjection.cs`): Logging → Validation → TenantValidation →
-ModuleGate → Performance → Caching → CacheInvalidation. Caching skips SuperAdmin (no TenantId to
-prefix the key); ModuleGate reads the cached `ISubscriptionStatusService`, never a raw DB hit.
+Performance → Caching → CacheInvalidation. Caching skips SuperAdmin (no TenantId to prefix the key).
+Module gating is not a behaviour — it happens per endpoint group, see **API** below.
 
 **CQRS** — use the custom interfaces in `Application/Common/Interfaces/Messaging/`, **not** raw
 MediatR `IRequest`. Command/Query + Handler go in the **same file**; the Validator in a **separate**
@@ -55,11 +55,6 @@ MediatR `IRequest`. Command/Query + Handler go in the **same file**; the Validat
 
 > **`ITenantScoped` goes on the command/query, never the handler.** Behaviours inspect the _request_
 > type at runtime — a handler marked instead compiles, runs, and silently skips tenant scoping.
-
-**`IRequiresModule`** gates a request behind a `TenantModules` flag. Implement only `RequiredModule`,
-via **explicit interface implementation** so the metadata stays off the JSON/OpenAPI surface (same as
-`ICacheInvalidating`). `ModuleGateBehaviour` resolves the "not enabled" error itself from a fixed map
-— add the module→error pair to `ModuleGateBehaviour.ModuleNotEnabledError`; commands never declare it.
 
 **Caching** — `ICacheableQuery` (`CacheKey`, `Expiration`, `Tags`) · `ICacheInvalidating` · default
 TTL 30 min. `ITenantScoped` queries get auto-prefixed keys `t:{tenantId}:{key}`. **Always use the
@@ -73,6 +68,14 @@ strings, null structs, and `false` bools. `.OrderBy("Name asc")` takes the sort 
 the frontend. Terminate paging with `ProjectToPagedAsync<TDto>(request)` (Mapster projection, the
 usual choice) or `PageByAsync(request)` after a manual `.Select()` — never a bare `.ToListAsync()`.
 Soft-delete overrides: `.WithDeleted()`, `.OnlyDeleted()` (recycle bin), `.OnlyActive()`.
+
+**Search boxes** — the single box in a list's filter bar (`app-filter-panel`) is one term matched
+against several columns: a name, a phone, a code. Before a list moves onto it, its query must be
+answerable from an index. `LIKE '%term%'` cannot use one and scans the tenant's rows on every debounced
+keystroke; match a prefix (`LIKE 'term%'`, an indexed column per field) or put a full-text index on the
+columns, and read the query plan. Fold the term the way the column is collated — a Turkish name typed
+with or without its marks must find the same row. The ikas list is the one exception: ikas runs
+that search on its own side (`docs/marketplace/IKAS-INTEGRATION.md`).
 
 ---
 
@@ -100,6 +103,17 @@ the URL prefix (`Products` → `/api/Products`), overridable via `static virtual
 for nested paths. `MapEndpoints()` auto-discovers them. Use **named static methods, not lambdas** —
 lambdas produce unusable OpenAPI operation names, which breaks the generated client.
 
+**Every group belongs to a plan module** — `static virtual TenantModules RequiredModule`, default
+`Core`, so a new group is gated without anyone remembering to. `MapEndpoints()` adds
+`ModuleGateEndpointFilter` to each group whose module is not `None`: a tenant request whose plan lacks
+the module gets a 403 before any handler runs (a request with no `TenantId` — SuperAdmin — passes, and so
+does any `.AllowAnonymous()` endpoint, which answers a stranger and so cannot refuse a signed-in one). The
+filter and the profile the menu reads ask one question, `SubscriptionStatusDto.EffectiveModules()` — every
+module for a VIP, plan or none — so the screens and the wire cannot disagree. Set
+`None` only for the account itself, which every plan keeps (users, notifications, stores, subscription,
+platform tooling); name `Marketplace` for the online orders. A new module needs its "not enabled" error
+in `ModuleAccess.NotEnabled` — a test fails until it has one. Never check modules inside a handler.
+
 **OpenAPI metadata is the handler's XML doc comment** (.NET 10 source generator, `GenerateDocumentationFile`):
 
 - **operationId = method name** — name the handler for the client (`GetExchangeRateStatus`, not `GetStatus`).
@@ -111,6 +125,10 @@ lambdas produce unusable OpenAPI operation names, which breaks the generated cli
   the XML comment overwrites the first four silently, and the name comes from the method.
 - On a request/response type only `<summary>` reaches the schema; developer notes go in `<remarks>`.
 - The generator publishes the comment's raw XML, so keep `&`, `<`, `>` out of published text (`&amp;` ships literally).
+- **A query value with a shape of its own is an `IParsable<T>`** (`DayRange`: `?Periods=2026-09-29/2026-10-01`)
+  — minimal APIs bind arrays of them straight off the query string. The generator would draw it as an object
+  from its properties, so `OpenApiExtensions.DescribeParsableAsText` publishes it as a string, and the client
+  sends text.
 
 **Authorization** — named constants from `SecurityExtensions`, never inline role strings:
 
@@ -139,11 +157,17 @@ guards nothing, and one tight enough to matter would trip on a shop pairing ten 
 | `Register`           | 5 / hour   | client IP                 | tenant farming for welcome credit |
 | `PublicScan`         | 30 / min   | client IP                 | catalog enumeration / scraping    |
 | `PublicImage`        | 240 / min  | client IP                 | same, sized for an RFID sweep     |
-| `AiGeneration`       | 15 / min   | **tenant** (IP fallback)  | bursting the GPU render queue     |
+| `AiGeneration`       | 15 / min   | **tenant**, admitted roles only | bursting the GPU render queue     |
 | `SensitiveEmail`     | 5 / 15 min | client IP, **path-aware** | inbox-bombing via password reset  |
 | `PriceScreenCode`    | 10 / min   | client IP                 | a TV's code holding server memory |
 | `PriceScreenClaim`   | 10 / min   | **user** (IP fallback)    | guessing another shop's TV code   |
+| `IntegrationCredentials` | 5 / 10 min | **tenant**, admitted roles only | guessing a third party's credentials through us — each save is a live call to it |
 
+- **A budget the whole shop shares is spent only by a role the endpoint admits** (`ShopBucket`, reading the
+  role lists `SecurityExtensions` builds its policies from). The limiter runs before authorization —
+  Microsoft's order, so a flood is shed before any work — and a bucket keyed by the tenant alone could be
+  drained by a StoreStaff whose calls authorization is about to refuse, locking the owner out. Anyone else
+  takes no permit there; authorization refuses them a step later and the global budget counts them.
 - **Budgets are configuration**, not code: `RateLimitingOptions` binds the `RateLimiting` section
   (`{ "PermitLimit", "Window" }` per budget), validated at startup and read once — a change needs a restart.
   A new policy means a constant in `RateLimitPolicies`, a `[ValidateObjectMembers]` budget in
@@ -181,9 +205,9 @@ claim that survives SecurityStamp revalidation.
 ## Subscriptions & module gating
 
 Each tenant has one `Subscription` bound to a DB-driven `SubscriptionPlan` (per-seat pricing,
-`TenantModules` flags). Use `ISubscriptionLimitService` for numeric limits and
-`subscription.GetEffectiveModules()` for module gating — gate requests with `IRequiresModule` rather
-than checking modules inside a handler. Status (`Active`/`Overdue`/`Suspended`/`Inactive`) is
+`TenantModules` flags — `Core`, the counter, and `Marketplace`, the online orders; a plan is one or
+both). Use `ISubscriptionLimitService` for numeric limits; modules are gated per endpoint group
+(`IEndpointGroup.RequiredModule`, see **API**), never inside a handler. Status (`Active`/`Overdue`/`Suspended`/`Inactive`) is
 **computed at runtime, never stored**, enforced by `SubscriptionStatusMiddleware`.
 → **[docs/SUBSCRIPTION-BILLING-SYSTEM.md](../../docs/SUBSCRIPTION-BILLING-SYSTEM.md)**
 

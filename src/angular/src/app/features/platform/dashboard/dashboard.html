@@ -1,10 +1,8 @@
 <div class="max-w-9xl mx-auto flex flex-col gap-4">
   <app-page-header [title]="t('dashboard.title')" [subtitle]="t('dashboard.subtitle')" tagline>
     <ng-template #actions>
-      <button pButton (click)="refresh()" [disabled]="statsLoading() || healthLoading()">
-        <i
-          [class]="statsLoading() || healthLoading() ? 'pi pi-spin pi-spinner' : 'pi pi-refresh'"
-        ></i>
+      <button pButton (click)="refresh()" [disabled]="refreshing()">
+        <i [class]="refreshing() ? 'pi pi-spin pi-spinner' : 'pi pi-refresh'"></i>
         {{ t('dashboard.refresh') }}
       </button>
     </ng-template>
@@ -20,8 +18,36 @@
     </div>
   }
 
+  <!-- Every skeleton below stands in only while there is nothing to show yet. A reload — the 30 s poll,
+       the refresh button — keeps what is on screen; a skeleton over it blinked the cards away each time. -->
+
+  <!-- The server's own checks — what /healthz answers in one word, row by row. -->
+  @if (serverChecks(); as report) {
+    <app-server-checks [health]="report" />
+  } @else if (serverChecksLoading()) {
+    <p-card class="mb-3 block">
+      <div class="mb-1 flex items-center justify-between gap-2">
+        <p-skeleton width="10rem" height="1.5rem" />
+        <p-skeleton width="5rem" height="2rem" borderRadius="1rem" />
+      </div>
+      <p-skeleton width="85%" height="0.875rem" class="mb-4" />
+      <div class="flex flex-col gap-4">
+        @for (row of [1, 2, 3, 4]; track row) {
+          <div class="flex flex-col gap-2">
+            <p-skeleton width="8rem" height="1rem" />
+            <p-skeleton width="70%" height="0.875rem" />
+            <div class="flex items-center gap-3">
+              <p-skeleton width="3rem" height="0.875rem" />
+              <p-skeleton width="4.5rem" height="1.5rem" borderRadius="1rem" />
+            </div>
+          </div>
+        }
+      </div>
+    </p-card>
+  }
+
   <!-- Health Widget Skeleton -->
-  @if (healthLoading()) {
+  @if (healthLoading() && !health()) {
     <p-card class="mb-3 block">
       <div class="flex items-center justify-between mb-4">
         <p-skeleton width="10rem" height="1.5rem" />
@@ -68,7 +94,7 @@
   }
 
   <!-- System Health Widget -->
-  @if (!healthLoading() && health()) {
+  @if (health()) {
     <p-card class="mb-3 block">
       <div class="flex items-center justify-between mb-4">
         <h2 class="text-lg font-semibold text-color">{{ t('dashboard.systemHealth') }}</h2>
@@ -94,7 +120,7 @@
   }
 
   <!-- Stats Skeleton -->
-  @if (statsLoading()) {
+  @if (statsLoading() && !stats()) {
     <!-- Summary Cards Skeleton -->
     <div>
       <p-skeleton width="8rem" height="1.5rem" class="mb-1" />

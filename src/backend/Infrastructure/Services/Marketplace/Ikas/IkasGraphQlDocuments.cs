@@ -1,0 +1,161 @@
+using System.Text;
+
+namespace KuyumSmart.Infrastructure.Services.Marketplace.Ikas;
+
+/// <summary>
+/// The GraphQL documents sent to ikas, fixed at compile time. Nothing a user typed is ever spliced into these —
+/// every input travels as a variable.
+/// </summary>
+/// <remarks>
+/// Validated against the live v2 schema (2026-09-30). A document ikas rejects is a bug on our side and fails
+/// without a retry, so change one only after checking it against the schema: an app whose error rate climbs
+/// past a quarter of its calls in an hour is locked out for an hour.
+/// </remarks>
+internal static class IkasGraphQlDocuments
+{
+    /// <summary>The list: what a row shows, the invoice ids to count them, and the phone and e-mail ikas's search matches.</summary>
+    public const string ListOrders = """
+        query ListOrders(
+          $pagination: PaginationInput
+          $orderedAt: DateFilterInput
+          $orderPackageStatus: OrderPackageStatusEnumInputFilter
+          $search: String
+          $sort: String
+        ) {
+          listOrder(
+            pagination: $pagination
+            orderedAt: $orderedAt
+            orderPackageStatus: $orderPackageStatus
+            search: $search
+            sort: $sort
+          ) {
+            count
+            data {
+              id
+              orderNumber
+              orderedAt
+              status
+              orderPaymentStatus
+              orderPackageStatus
+              totalFinalPrice
+              currencyCode
+              customer { fullName email phone }
+              billingAddress { firstName lastName company taxNumber phone }
+              invoices { id }
+            }
+          }
+        }
+        """;
+
+    /// <summary>
+    /// How many orders each of <paramref name="periods"/> periods holds, in one call: an aliased <c>listOrder</c> per
+    /// period (<c>p0</c>, <c>p1</c>, …), each asking for its count and nothing else. Only the aliases vary — every value,
+    /// the periods included, travels as a variable.
+    /// </summary>
+    public static string CountOrders(int periods)
+    {
+        var document = new StringBuilder(
+            "query CountOrders(\n  $orderPackageStatus: OrderPackageStatusEnumInputFilter\n  $search: String\n"
+        );
+        for (var i = 0; i < periods; i++)
+            document.Append($"  $p{i}: DateFilterInput\n");
+
+        document.Append(") {\n");
+        for (var i = 0; i < periods; i++)
+        {
+            document.Append(
+                $"  p{i}: listOrder(pagination: {{ page: 1, limit: 1 }}, orderedAt: $p{i}, "
+                    + "orderPackageStatus: $orderPackageStatus, search: $search) { count }\n"
+            );
+        }
+
+        return document.Append('}').ToString();
+    }
+
+    /// <summary>
+    /// How many orders each of <paramref name="words"/> words is found in, in one call: an aliased <c>listOrder</c> per
+    /// word (<c>w0</c>, <c>w1</c>, …) over the same days and parcel state, each asking for its count and nothing else.
+    /// The words travel as variables; only the aliases vary.
+    /// </summary>
+    public static string CountWords(int words)
+    {
+        var document = new StringBuilder(
+            "query CountWords(\n  $orderedAt: DateFilterInput\n  $orderPackageStatus: OrderPackageStatusEnumInputFilter\n"
+        );
+        for (var i = 0; i < words; i++)
+            document.Append($"  $w{i}: String\n");
+
+        document.Append(") {\n");
+        for (var i = 0; i < words; i++)
+        {
+            document.Append(
+                $"  w{i}: listOrder(pagination: {{ page: 1, limit: 1 }}, orderedAt: $orderedAt, "
+                    + $"orderPackageStatus: $orderPackageStatus, search: $w{i}) {{ count }}\n"
+            );
+        }
+
+        return document.Append('}').ToString();
+    }
+
+    /// <summary>One order in full, by its id.</summary>
+    public const string GetOrder = """
+        query GetOrder($id: String!) {
+          listOrder(id: { eq: $id }, pagination: { page: 1, limit: 1 }) {
+            count
+            data {
+              id
+              orderNumber
+              orderedAt
+              cancelledAt
+              status
+              orderPaymentStatus
+              orderPackageStatus
+              totalPrice
+              totalFinalPrice
+              currencyCode
+              note
+              salesChannel { name }
+              customer { fullName email phone }
+              billingAddress {
+                firstName lastName company taxNumber taxOffice identityNumber phone
+                addressLine1 addressLine2 postalCode
+                district { name } city { name } state { name } country { name }
+              }
+              shippingAddress {
+                firstName lastName company taxNumber taxOffice identityNumber phone
+                addressLine1 addressLine2 postalCode
+                district { name } city { name } state { name } country { name }
+              }
+              orderLineItems {
+                id quantity price discountPrice taxValue
+                variant { name sku }
+              }
+              shippingLines { title finalPrice }
+              orderAdjustments { name amount type }
+              taxLines { price rate }
+              paymentMethods { type paymentGatewayName price }
+              invoices { id invoiceNumber type createdAt hasPdf appName }
+            }
+          }
+        }
+        """;
+
+    /// <summary>An order's invoices and nothing else — what a download checks the invoice against, and names its file from.</summary>
+    public const string OrderInvoices = """
+        query OrderInvoices($id: String!) {
+          listOrder(id: { eq: $id }, pagination: { page: 1, limit: 1 }) {
+            data {
+              id
+              invoices { id invoiceNumber }
+            }
+          }
+        }
+        """;
+
+    /// <summary>An invoice's file: a URL or the PDF itself as base64, depending on how it was recorded.</summary>
+    public const string DownloadInvoice = """
+        mutation DownloadInvoice($input: GetOrderInvoicePdfUrlInput!) {
+          downloadOrderInvoice(input: $input)
+        }
+        """;
+}

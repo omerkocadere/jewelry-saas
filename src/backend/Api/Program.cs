@@ -22,6 +22,7 @@ var serviceInstanceId = Environment.GetEnvironmentVariable("OTEL_SERVICE_INSTANC
 Log.Logger = new LoggerConfiguration()
     .ReadFrom.Configuration(builder.Configuration)
     .Enrich.FromLogContext()
+    .ExcludingRateFeedPoll()
     .ConfigureSerilogOpenTelemetrySink(builder.Configuration, builder.Environment, serviceInstanceId)
     .CreateLogger();
 

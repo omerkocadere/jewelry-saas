@@ -55,14 +55,33 @@
                 <p-sidebar-menu-sub [id]="'nav-sub-' + item.id">
                   @for (child of item.children; track child.id) {
                     <p-sidebar-menu-sub-item>
-                      <a
-                        pSidebarMenuSubButton
-                        [routerLink]="child.routerLink"
-                        [isActive]="activeLink() === child.routerLink"
-                        [attr.aria-current]="activeLink() === child.routerLink ? 'page' : null"
-                      >
-                        <span>{{ child.label }}</span>
-                      </a>
+                      @if (child.unavailable) {
+                        <!-- The inert row below, at sub-row scale: PrimeNG dims
+                             `.p-sidebar-menu-sub-button[aria-disabled]` the same way, and takes its
+                             pointer events the same way, so they are put back for the tooltip. -->
+                        <button
+                          type="button"
+                          pSidebarMenuSubButton
+                          aria-disabled="true"
+                          class="pointer-events-auto! w-full cursor-default"
+                          [attr.aria-label]="child.label + ' — ' + reason()"
+                          [pTooltip]="reason()"
+                          tooltipEvent="both"
+                          tooltipPosition="right"
+                        >
+                          <span class="min-w-0 flex-1 truncate text-left">{{ child.label }}</span>
+                          <i [class]="unavailableIcon[child.unavailable] + ' shrink-0 text-xs'"></i>
+                        </button>
+                      } @else {
+                        <a
+                          pSidebarMenuSubButton
+                          [routerLink]="child.routerLink"
+                          [isActive]="activeLink() === child.routerLink"
+                          [attr.aria-current]="activeLink() === child.routerLink ? 'page' : null"
+                        >
+                          <span>{{ child.label }}</span>
+                        </a>
+                      }
                     </p-sidebar-menu-sub-item>
                   }
                 </p-sidebar-menu-sub>

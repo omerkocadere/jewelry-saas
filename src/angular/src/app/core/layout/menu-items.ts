@@ -1,10 +1,11 @@
+import type { TenantModule } from '@core/constants';
 import type { TranslateFn } from '@core/i18n';
 import { SessionStore, SubscriptionStore } from '@core/state';
 
 /**
  * Why a row is in the menu but cannot be opened.
  *
- * Today only `module`: a feature this tenant could buy. Carried as the reason rather than as a
+ * Today only `module`: a screen of a module this tenant's plan does not include. Carried as the reason rather than as a
  * pre-rendered badge or tooltip string, so the *presentation* of "unavailable" — dimming, the lock
  * glyph, the explanation, where each of those survives on a 3rem rail — is decided once in
  * `SidebarNav` and not spread across this factory.
@@ -42,8 +43,33 @@ export interface NavItem {
   readonly children?: readonly NavItem[];
 }
 
-/** A feature that exists in the product but is not in this tenant's plan. */
-const LOCKED = { unavailable: 'module' } as const satisfies Pick<NavItem, 'unavailable'>;
+/**
+ * A row as the factory writes it: a {@link NavItem} and the plan module it belongs to — the counter,
+ * `Core`, unless the row or its group says otherwise, and `null` for what every plan keeps. The same
+ * default the backend gives an endpoint group, so a new counter row is locked on a plan without the
+ * counter by being written, not by someone remembering to lock it. Read only here: what leaves the
+ * factory is a `NavItem`, locked or not.
+ */
+interface NavRow extends Omit<NavItem, 'unavailable' | 'children'> {
+  readonly module?: TenantModule | null;
+  readonly children?: readonly NavRow[];
+}
+
+/**
+ * Each leaf the plan lacks the module of, locked — shown, so the shop sees what it could add. A row
+ * without a module of its own takes its group's. Group headers are never locked themselves.
+ */
+function lockByPlan(
+  rows: readonly NavRow[],
+  session: SessionStore,
+  inherited: TenantModule | null = 'Core',
+): NavItem[] {
+  return rows.map(({ module, children, ...item }): NavItem => {
+    const own = module === undefined ? inherited : module;
+    if (children) return { ...item, children: lockByPlan(children, session, own) };
+    return own && !session.canUseModule(own) ? { ...item, unavailable: 'module' } : item;
+  });
+}
 
 /**
  * One block of the sidebar, drawn as its own `p-sidebar-group` with a divider above the next.
@@ -57,7 +83,7 @@ export type NavSection = readonly NavItem[];
 /**
  * Menu factory — the whole navigation tree, in sections.
  *
- * @param session      who is looking (role and plan modules decide what exists)
+ * @param session      who is looking: the role decides which rows exist, the plan which of them open
  * @param subscription plan state; PaymentOnly users get no menu at all
  * @param t            translation function from `injectT()`
  *
@@ -75,7 +101,11 @@ export function getMenuItems(
 ): NavSection[] {
   if (subscription.isPaymentOnly()) return [];
 
-  const home: NavItem = {
+  // Every row below is the counter's — `Core` — unless it says otherwise: the account screens under
+  // Yönetim (stores, users, subscription), which every plan keeps, the online orders, and the platform.
+  // A plan without the counter still draws its rows, locked: the shop sees what the other plan adds.
+
+  const home: NavRow = {
     id: 'home',
     label: t('nav.home'),
     icon: 'pi pi-home',
@@ -85,7 +115,7 @@ export function getMenuItems(
   // The day's prices, in a section of their own under the counter rather than among the products: a
   // screen to look at, not a step of the sale. Every role reaches it — the live board is what the
   // shop's TVs show the street, so nothing on it is withheld from a seller.
-  const livePrices: NavItem = {
+  const livePrices: NavRow = {
     id: 'live-prices',
     label: t('nav.livePrices'),
     icon: 'pi pi-wave-pulse',
@@ -93,9 +123,32 @@ export function getMenuItems(
     routerLink: '/live-prices',
   };
 
+  // The online orders, under the prices: a second till the shop works from the same phone. Every
+  // tenant role takes the orders it is sent — only connecting the ikas store is the owner's, and
+  // that is decided on the page. Not a platform admin's: they have no shop to connect.
+  const marketplace: NavRow[] = session.hasTenantRole()
+    ? [
+        {
+          id: 'marketplace-group',
+          label: t('nav.marketplaceGroup'),
+          icon: 'pi pi-shopping-bag',
+          module: 'Marketplace',
+          children: [
+            {
+              id: 'marketplace-ikas',
+              label: t('nav.ikas'),
+              icon: 'pi pi-shopping-bag',
+              description: t('nav.desc.ikas'),
+              routerLink: '/marketplace/ikas',
+            },
+          ],
+        },
+      ]
+    : [];
+
   // The counter, in the order it is worked: find the piece, show it to the customer, ring it up. Every
-  // role reaches all three — no gating.
-  const counter: NavItem[] = [
+  // role reaches all three; only the plan can lock them.
+  const counter: NavRow[] = [
     {
       id: 'products',
       label: t('nav.products'),
@@ -119,12 +172,10 @@ export function getMenuItems(
     },
   ];
 
-  const items: NavItem[] = [
+  const items: NavRow[] = [
     // Store-management block — TenantAdmin and StockOfficer only. It opens the section under the
     // counter because that is the order of the day: stock arrives and is transferred, counted and dressed
     // for sale before anything can be rung up.
-    // Module-gated items render locked when the plan lacks the module — mirrors the backend
-    // ModuleGateBehaviour so users never click into a "module not enabled" error.
     ...(session.canManageStore()
       ? [
           {
@@ -140,7 +191,6 @@ export function getMenuItems(
             icon: 'pi pi-wifi',
             description: t('nav.desc.inventory'),
             routerLink: '/inventory',
-            ...(session.hasModule('Rfid') ? {} : LOCKED),
           },
           {
             id: 'ai-studio',
@@ -148,7 +198,6 @@ export function getMenuItems(
             icon: 'pi pi-sparkles',
             description: t('nav.desc.aiStudio'),
             routerLink: '/ai-studio',
-            ...(session.hasModule('AiStudio') ? {} : LOCKED),
           },
           // The page is not built yet, so the row has no `routerLink`: it looks like any other and a
           // tap does nothing. Give it a `routerLink` the day `/invoices` exists.
@@ -295,6 +344,7 @@ export function getMenuItems(
           icon: 'pi pi-shop',
           description: t('nav.desc.stores'),
           routerLink: '/admin/stores',
+          module: null,
         },
         {
           id: 'vault-manage',
@@ -332,6 +382,7 @@ export function getMenuItems(
           icon: 'pi pi-credit-card',
           description: t('nav.desc.subscriptionInfo'),
           routerLink: '/admin/subscription',
+          module: null,
         },
         {
           id: 'admin-users',
@@ -339,6 +390,7 @@ export function getMenuItems(
           icon: 'pi pi-users',
           description: t('nav.desc.userManagement'),
           routerLink: '/admin/users',
+          module: null,
         },
         {
           id: 'admin-settings',
@@ -366,6 +418,7 @@ export function getMenuItems(
         id: 'ai-studio-platform',
         label: t('nav.aiStudio'),
         icon: 'pi pi-sparkles',
+        module: null,
         children: [
           {
             id: 'ai-studio-library',
@@ -401,6 +454,7 @@ export function getMenuItems(
         id: 'platform',
         label: t('nav.platformManagement'),
         icon: 'pi pi-server',
+        module: null,
         children: [
           {
             id: 'platform-dashboard',
@@ -450,7 +504,9 @@ export function getMenuItems(
   }
 
   // Filtered because a section can come out empty, and an empty one would still draw its divider.
-  return [[home], counter, [livePrices], items].filter((section) => section.length > 0);
+  return [[home], counter, [livePrices], marketplace, items]
+    .filter((section) => section.length > 0)
+    .map((section) => lockByPlan(section, session));
 }
 
 /** Every entry in the menu, group headers and their children alike, in one flat walk. */

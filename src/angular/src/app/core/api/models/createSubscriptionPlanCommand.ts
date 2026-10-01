@@ -9,7 +9,7 @@ import type { TenantModules } from './tenantModules';
 
 export interface CreateSubscriptionPlanCommand {
   name: string;
-  enabledModules: TenantModules;
+  enabledModules: TenantModules[];
   pricePerSeat: number;
   /** @nullable */
   defaultProductLimit: number | null;

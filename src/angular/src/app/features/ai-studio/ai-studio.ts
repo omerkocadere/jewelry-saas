@@ -1,5 +1,4 @@
 import { DecimalPipe, NgTemplateOutlet } from '@angular/common';
-import { HttpErrorResponse } from '@angular/common/http';
 import {
   Component,
   computed,
@@ -25,7 +24,7 @@ import type {
 import { ProductsService } from '@core/api/products/products.service';
 import { injectT } from '@core/i18n';
 import { suppressErrors } from '@core/interceptors';
-import type { ApiProblem } from '@core/interceptors/error/http-utils';
+import { apiProblem } from '@core/interceptors/error/http-utils';
 import { NavigationStore, SessionStore } from '@core/state';
 import { ConfirmDialogHelper, ToastHelper } from '@core/ui';
 import { ProductDetail } from '@features/products/product-detail/product-detail';
@@ -397,10 +396,7 @@ export class AiStudio {
         // refresh the gallery and fall into the replace flow. Other errors are toasted by the interceptor.
         // `code` sits at the top of the problem body (`CustomResults.BuildExtensions`), not under
         // `errors` — that key only exists on validator failures, and is an object, never an array.
-        if (
-          err instanceof HttpErrorResponse &&
-          (err.error as ApiProblem | null)?.code === 'AiStudio.Link.ProductImageLimitReached'
-        ) {
+        if (apiProblem(err)?.code === 'AiStudio.Link.ProductImageLimitReached') {
           this.productResource.reload();
           this.openReplaceDialog(asset);
         }

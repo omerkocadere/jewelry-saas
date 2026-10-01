@@ -1,3 +1,4 @@
+using KuyumSmart.Domain.Subscriptions;
 using System.Net.ServerSentEvents;
 using System.Text.Json;
 using KuyumSmart.Application.Common;
@@ -12,6 +13,9 @@ namespace KuyumSmart.Api.Endpoints;
 
 public sealed class Notifications : IEndpointGroup
 {
+    /// <summary>Every plan: each endpoint serves only the signed-in user's own notifications.</summary>
+    public static TenantModules RequiredModule => TenantModules.None;
+
     public static void Map(RouteGroupBuilder groupBuilder)
     {
         // The frontend consumes notifications via the SSE stream below, but this REST endpoint

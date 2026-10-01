@@ -1,3 +1,4 @@
+using KuyumSmart.Domain.Subscriptions;
 using KuyumSmart.Application.Admin.Impersonate;
 using Microsoft.AspNetCore.Mvc;
 
@@ -9,6 +10,9 @@ namespace KuyumSmart.Api.Endpoints.Admin;
 /// </summary>
 public class Impersonation : IEndpointGroup
 {
+    /// <summary>Exit runs as the impersonated shop user, whatever that shop's plan.</summary>
+    public static TenantModules RequiredModule => TenantModules.None;
+
     public static void Map(RouteGroupBuilder groupBuilder)
     {
         groupBuilder

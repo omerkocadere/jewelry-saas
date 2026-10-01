@@ -12,7 +12,7 @@ export interface SubscriptionPeriodDto {
   periodEnd: string;
   amount: number;
   planIdSnapshot: number;
-  enabledModulesSnapshot: TenantModules;
+  enabledModulesSnapshot: TenantModules[];
   seatCountSnapshot: number;
   effectivePricePerSeatSnapshot: number;
   monthlyDiscountSnapshot: number;

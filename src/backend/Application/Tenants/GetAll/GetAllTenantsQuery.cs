@@ -1,4 +1,3 @@
-using KuyumSmart.Application.Common.Options;
 using KuyumSmart.Application.Subscriptions.Common;
 using KuyumSmart.Application.Tenants.Common;
 using KuyumSmart.Domain.Subscriptions;
@@ -92,13 +91,7 @@ public class GetAllTenantsQueryHandler(
         {
             Status = snapshot.Status,
             AccessLevel = snapshot.AccessLevel,
-            Plan = new PlanInfoDto
-            {
-                PlanId = subscription.Plan!.Id,
-                PlanName = subscription.Plan.Name,
-                EnabledModules = subscription.GetEffectiveModules(),
-                PricePerSeat = subscription.GetEffectivePricePerSeat(),
-            },
+            Plan = PlanInfoDto.Of(subscription),
             DaysRemaining = snapshot.DaysRemaining,
             IsTrial = snapshot.IsTrial,
             IsVip = isVip,

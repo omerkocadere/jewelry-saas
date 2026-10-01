@@ -100,8 +100,10 @@ Angular/features/admin/subscription/…/credit-wallet/ → bakiye kartı + defte
 
 Erişim **iki bağımsız eksenin kesişimidir** — ikisi de gerekir:
 
-1. **Modül flag'i** — `TenantModules.AiStudio = 1 << 5`. Planın `EnabledModules`'ünde yoksa
-   `AiStudio.Create.ModuleNotEnabled` / 403.
+1. **Modül** — AI Studio sayacın (`TenantModules.Core`) parçasıdır; ayrı bir `AiStudio` modülü artık
+   yok (Ekim 2026'da `Core`'a katıldı). Planda `Core` yoksa AI Studio uç nokta grupları
+   `ModuleGateEndpointFilter`'da `Subscription.Module.CoreNotEnabled` / 403 döner — istek handler'a
+   hiç ulaşmaz.
 2. **Kredi bakiyesi** — modül açık olsa bile üretim kredi ister (varyasyon başına 1.0, kanaldan
    bağımsız · 4K upscale 1.0). Cüzdan abonelikten **tamamen bağımsızdır**.
 
@@ -224,7 +226,7 @@ AwaitingSource(6) ─MarkQueued→ Queued(0) ─StartValidating→ Validating(1)
 
 ### Create — `CreateAiStudioJobCommand`
 
-`ICommand<int>, ITenantScoped, IRequiresModule`. **İki kapalı tip taşır, beş opsiyonel alan değil:**
+`ICommand<int>, ITenantScoped`. **İki kapalı tip taşır, beş opsiyonel alan değil:**
 `AiStudioJobSource` (`Upload` | `ProductImage`) ve `AiStudioJobRecipe` (`Scene` | `ReuseAsset` |
 `Inspiration`). "Kaynak yok", "iki kaynak" ve "sahnesiz düz yol" böylece **kurulamaz** — validator'da
 kombinasyon kuralı yok, handler'da `!` yok. Ayrıca `VariationCount`, `Channel`, `UserDirection?` (≤500).
@@ -240,7 +242,7 @@ vision tespitiyle geri-doldurulur.
 
 Sıra:
 
-1. **Modül gate** (`IRequiresModule`).
+1. **Modül gate** — handler'dan önce, uç nokta grubunda (`AiStudio` grubu `Core` ister).
 2. **Yaratıcı yön çözümleme** (`ResolveDirectionAsync`) — reçete kapalı bir seçim olduğundan **tek
    dal koşar, öncelik sırası yoktur**:
    - **`Inspiration`** — anahtar ilham satırından okunur; tenant yüklemi gerekmez

@@ -1,31 +1,47 @@
 namespace KuyumSmart.Domain.Subscriptions;
 
 /// <summary>
-/// Feature modules a tenant may have access to via their subscription plan.
-/// Combined as bit flags for compact storage and fast bitwise checks.
-/// <c>Core</c> is always included for any active plan.
+/// The product areas a plan opens. Two, and deliberately no more: a plan is the counter, the online orders, or
+/// both. Combined as bit flags for compact storage.
 /// </summary>
+/// <remarks>
+/// <para>Each endpoint group names the area it belongs to (<c>IEndpointGroup.RequiredModule</c>, Core by default),
+/// and one endpoint filter refuses a shop whose plan lacks it; the menu locks the same rows.</para>
+/// <para>RFID, AI Studio, e-commerce, e-invoice and accounting were modules of their own once. They were folded
+/// into <see cref="Core"/> (migration <c>CollapseModulesToCoreAndMarketplace</c>): every screen of the counter is
+/// part of "everything", and the online orders are the only thing sold apart from it.</para>
+/// </remarks>
 [Flags]
 public enum TenantModules
 {
-    /// <summary>No modules enabled — implicit when no active plan.</summary>
+    /// <summary>No area — never a plan's whole value; the plan validator refuses it.</summary>
     None = 0,
 
-    /// <summary>Core jewelry-store features (products, stores, basic reports). Always included.</summary>
+    /// <summary>Everything at the counter: products, POS, sales, customers, vaults, RFID, AI Studio, reports.</summary>
     Core = 1 << 0,
 
-    /// <summary>RFID / inventory scan workflow.</summary>
-    Rfid = 1 << 1,
+    /// <summary>Pazar Yeri Siparişleri — the shop's online orders (ikas today), read live from the channel.</summary>
+    Marketplace = 1 << 1,
+}
 
-    /// <summary>E-commerce integrations and public storefront.</summary>
-    Ecommerce = 1 << 2,
+/// <summary>
+/// A set of modules both ways: one flags value, as a plan stores it, and a list of names, as the wire carries it.
+/// </summary>
+/// <remarks>
+/// A list, because a <c>[Flags]</c> enum written whole is "Core, Marketplace" — one string the client would have to
+/// split and join itself, and the OpenAPI document cannot describe.
+/// </remarks>
+public static class TenantModulesExtensions
+{
+    /// <summary>Every module, in declaration order — what a shop no plan restricts (a VIP) may open.</summary>
+    public static IReadOnlyList<TenantModules> All { get; } =
+        [.. Enum.GetValues<TenantModules>().Where(m => m is not TenantModules.None)];
 
-    /// <summary>E-Fatura / E-Arşiv invoicing.</summary>
-    EInvoice = 1 << 3,
+    /// <summary>Each module the value holds, in declaration order. <see cref="TenantModules.None"/> is none of them.</summary>
+    public static IReadOnlyList<TenantModules> Split(this TenantModules modules) =>
+        [.. Enum.GetValues<TenantModules>().Where(m => m is not TenantModules.None && modules.HasFlag(m))];
 
-    /// <summary>Accounting integrations (general ledger, exports).</summary>
-    Accounting = 1 << 4,
-
-    /// <summary>AI Studio — AI-generated product visuals. Access gate; generation additionally requires prepaid credits.</summary>
-    AiStudio = 1 << 5,
+    /// <summary>The modules as one value. Nothing is <see cref="TenantModules.None"/>.</summary>
+    public static TenantModules Combine(this IEnumerable<TenantModules> modules) =>
+        modules.Aggregate(TenantModules.None, (all, module) => all | module);
 }

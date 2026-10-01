@@ -1,4 +1,4 @@
-import { computed, type Signal } from '@angular/core';
+import { computed, linkedSignal, type Signal } from '@angular/core';
 
 /**
  * The narrow slice of `Resource` this file needs: something with a value and a way to ask whether
@@ -11,6 +11,11 @@ import { computed, type Signal } from '@angular/core';
 interface ReadableResource<T> {
   hasValue(): boolean;
   readonly value: Signal<T | undefined>;
+}
+
+/** {@link ReadableResource}, and whether a load is in flight. */
+interface LoadingResource<T> extends ReadableResource<T> {
+  readonly isLoading: Signal<boolean>;
 }
 
 /**
@@ -48,4 +53,28 @@ export function valueOr<T, F>(source: ReadableResource<T>, fallback: F): Signal<
     // rather than leaking `undefined` into every caller's type.
     return value === undefined ? fallback : value;
   });
+}
+
+/**
+ * A resource's last value, held through the next load — so what is on screen (rows, a record count,
+ * the figures beside a picker) stays put for the length of a request instead of blanking and
+ * snapping back. `undefined` before the first answer, while idle, and after a failure: those mean
+ * "there is nothing", not "the next one is coming".
+ *
+ * <p><b>Why the resource cannot hold it itself.</b> A params change drops the stream outright —
+ * `status` goes to `'loading'` with no value carried over, so `value()` reads `undefined` for the
+ * whole request. Only `ResourceRef.reload()` gives `'reloading'`, the one status that keeps the
+ * value, and a screen whose question changes never gets there.</p>
+ *
+ * <p>Hoist it to a field, like {@link valueOr}: it builds a `linkedSignal`, and one built inside a
+ * computed would start from nothing on every evaluation.</p>
+ */
+export function heldValue<T>(source: LoadingResource<T>): Signal<T | undefined> {
+  return linkedSignal<{ loading: boolean; value: T | undefined }, T | undefined>({
+    source: () => ({
+      loading: source.isLoading(),
+      value: source.hasValue() ? source.value() : undefined,
+    }),
+    computation: ({ loading, value }, previous) => (loading ? previous?.value : value),
+  }).asReadonly();
 }

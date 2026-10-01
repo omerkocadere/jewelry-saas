@@ -64,9 +64,9 @@ public sealed class GetUserProfileQueryHandler(
     }
 
     /// <summary>
-    /// The tenant's plan modules as individual flag values — read from the same cached snapshot
-    /// <c>ModuleGateBehaviour</c> enforces against, so menu gating and command gating share one truth.
-    /// Empty when the user has no tenant (SuperAdmin) or the tenant has no plan.
+    /// The modules the tenant may open, by name — the same reading of the same cached snapshot the endpoint-group
+    /// module gate enforces (<see cref="SubscriptionStatusDto.EffectiveModules"/>), so menu gating and endpoint gating
+    /// share one truth. Every module for a VIP; empty when the user has no tenant (SuperAdmin) or the tenant has no plan.
     /// </summary>
     private async Task<IReadOnlyList<TenantModules>> GetEnabledModulesAsync(
         int? tenantId,
@@ -77,7 +77,6 @@ public sealed class GetUserProfileQueryHandler(
             return [];
 
         var status = await subscriptionStatus.GetStatusAsync(id, cancellationToken);
-        var enabled = status.Plan?.EnabledModules ?? TenantModules.None;
-        return [.. Enum.GetValues<TenantModules>().Where(m => m is not TenantModules.None && enabled.HasFlag(m))];
+        return status.EffectiveModules();
     }
 }

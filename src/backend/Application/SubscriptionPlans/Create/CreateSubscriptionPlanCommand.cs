@@ -1,13 +1,14 @@
+using KuyumSmart.Application.SubscriptionPlans.Common;
 using KuyumSmart.Domain.Subscriptions;
 
 namespace KuyumSmart.Application.SubscriptionPlans.Create;
 
 public sealed record CreateSubscriptionPlanCommand(
     string Name,
-    TenantModules EnabledModules,
+    IReadOnlyList<TenantModules> EnabledModules,
     decimal PricePerSeat,
     int? DefaultProductLimit
-) : ICommand<int>, ICacheInvalidating
+) : ICommand<int>, ISubscriptionPlanFields, ICacheInvalidating
 {
     IReadOnlyCollection<string> ICacheInvalidating.InvalidationTags => [CacheTags.SubscriptionPlans];
 }
@@ -25,7 +26,7 @@ public sealed class CreateSubscriptionPlanCommandHandler(IApplicationDbContext d
 
         var plan = SubscriptionPlan.Create(
             trimmed,
-            request.EnabledModules,
+            request.EnabledModules.Combine(),
             request.PricePerSeat,
             request.DefaultProductLimit
         );

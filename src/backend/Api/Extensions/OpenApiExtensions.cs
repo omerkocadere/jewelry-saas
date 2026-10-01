@@ -48,8 +48,29 @@ public static class OpenApiExtensions
 
             // Puts the `code`/`traceId` extensions on the error schemas so the client gets them typed.
             options.AddSchemaTransformer(static (schema, context, _) => DescribeProblemExtensions(schema, context));
+
+            options.AddSchemaTransformer(static (schema, context, _) => DescribeParsableAsText(schema, context));
         });
         return services;
+    }
+
+    /// <summary>
+    /// A value the API binds through <see cref="IParsable{TSelf}"/> — <c>DayRange</c>'s <c>2026-09-29/2026-10-01</c> —
+    /// travels as text, but the generator draws it from its properties as an object. The client would then send
+    /// <c>Periods[0][from]=…</c>, which binds to nothing. Restricted to schemas drawn as objects, so the framework's own
+    /// parsable types (<c>DateOnly</c>, <c>Guid</c>, numbers), already strings and numbers with formats, are untouched.
+    /// </summary>
+    private static Task DescribeParsableAsText(OpenApiSchema schema, OpenApiSchemaTransformerContext context)
+    {
+        var type = context.JsonTypeInfo.Type;
+        var parsable = type.GetInterfaces().Any(i => i.IsGenericType && i.GetGenericTypeDefinition() == typeof(IParsable<>));
+        if (!parsable || schema.Type != JsonSchemaType.Object)
+            return Task.CompletedTask;
+
+        schema.Type = JsonSchemaType.String;
+        schema.Properties = null;
+        schema.Required = null;
+        return Task.CompletedTask;
     }
 
     /// <summary>

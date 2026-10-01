@@ -31,4 +31,7 @@ public static class RateLimitPolicies
 
     /// <summary>A shop admin typing a TV's code, per user — guessing another shop's waiting code.</summary>
     public const string PriceScreenClaim = "price-screen-claim";
+
+    /// <summary>A shop admin saving an integration's credentials (ikas), per tenant.</summary>
+    public const string IntegrationCredentials = "integration-credentials";
 }

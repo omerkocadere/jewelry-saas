@@ -7,8 +7,10 @@ import type {
   UpdateSubscriptionPlanCommand,
 } from '@core/api/models';
 import { SubscriptionPlansService } from '@core/api/subscription-plans/subscription-plans.service';
+import { TENANT_MODULES, type TenantModule } from '@core/constants';
 import { injectT } from '@core/i18n';
 import { ConfirmDialogHelper, ToastHelper } from '@core/ui';
+import { valueOr } from '@core/utils/resource-value';
 import { SIGNAL_FORM, requiredWhenTouched, submitToApi } from '@shared/forms';
 import { SettlementPipe } from '@shared/money';
 import { AppDialog, EmptyState, PageHeader } from '@shared/ui';
@@ -22,35 +24,17 @@ import { Skeleton } from 'primeng/skeleton';
 import { TableModule } from 'primeng/table';
 import { Tag } from 'primeng/tag';
 import { Tooltip } from 'primeng/tooltip';
-
-/**
- * Bit flags from `TenantModules` enum (backend). Serialized by System.Text.Json
- * as comma-separated names (e.g. "Core, Rfid, EInvoice"). `Core` is always included
- * by the domain on save; we surface it as a read-only chip in the UI.
- */
-const ALL_MODULES = ['Rfid', 'Ecommerce', 'EInvoice', 'Accounting'] as const;
-type OptionalModule = (typeof ALL_MODULES)[number];
+import { moduleBoxes, selectedModules, unknownModules } from './plan-modules';
 
 interface PlanFormModel {
   name: string;
   pricePerSeat: number | null;
   defaultProductLimit: number | null;
-  modules: Record<OptionalModule, boolean>;
-}
-
-const splitModules = (value: string): string[] =>
-  value
-    .split(',')
-    .map((m) => m.trim())
-    .filter((m) => m.length > 0);
-
-/** The checkbox map for a plan's module string. `Core` is implicit and never gets a box. */
-function moduleFlags(enabledModules: string): Record<OptionalModule, boolean> {
-  const enabled = new Set(splitModules(enabledModules));
-  return Object.fromEntries(ALL_MODULES.map((m) => [m, enabled.has(m)])) as Record<
-    OptionalModule,
-    boolean
-  >;
+  /**
+   * One box per module — a plan is the counter, the online orders, or both. Named for the command's
+   * property, so the server's refusal of a plan with neither lands under the boxes, not on the form.
+   */
+  enabledModules: Record<TenantModule, boolean>;
 }
 
 @Component({
@@ -82,29 +66,21 @@ export class SubscriptionPlans {
   private readonly confirm = inject(ConfirmDialogHelper);
   protected readonly t = injectT();
 
-  protected readonly optionalModules = ALL_MODULES;
-  protected readonly formatModules = splitModules;
+  protected readonly modules = TENANT_MODULES;
 
   protected readonly plansResource = rxResource({ stream: () => this.api.getAll() });
-  // `hasValue()` guard: reading `value()` of an errored resource THROWS (ResourceValueError).
   protected readonly plansLoaded = computed(() => this.plansResource.hasValue());
-  protected readonly plans = computed<SubscriptionPlanDto[]>(() =>
-    this.plansResource.hasValue() ? this.plansResource.value() : [],
-  );
+  protected readonly plans = valueOr(this.plansResource, [] as SubscriptionPlanDto[]);
 
   protected readonly dialogVisible = signal(false);
   /** The plan being edited, or `null` to create one. */
   private readonly editing = signal<SubscriptionPlanDto | null>(null);
   protected readonly isEditMode = computed(() => this.editing() !== null);
 
-  /**
-   * Module flags the backend returned that this screen has no checkbox for. Carried through an edit
-   * so saving an old plan from an outdated UI cannot silently strip a module added since.
-   */
-  private readonly unknownFlags = computed(() => {
-    const known = new Set<string>(['Core', ...ALL_MODULES]);
-    return splitModules(this.editing()?.enabledModules ?? '').filter((m) => !known.has(m));
-  });
+  /** Modules the server sent that this screen has no box for — see {@link unknownModules}. */
+  private readonly carriedModules = computed(() =>
+    unknownModules(this.editing()?.enabledModules ?? []),
+  );
 
   /**
    * Blank for a new plan, the selected one for an edit, and re-seeded every time the dialog opens —
@@ -120,7 +96,8 @@ export class SubscriptionPlans {
         name: plan?.name ?? '',
         pricePerSeat: plan?.pricePerSeat ?? null,
         defaultProductLimit: plan?.defaultProductLimit ?? null,
-        modules: moduleFlags(plan?.enabledModules ?? ''),
+        // A new plan starts on the counter — the plan most shops buy; the online orders are the add.
+        enabledModules: moduleBoxes(plan?.enabledModules ?? ['Core']),
       };
     },
   });
@@ -142,16 +119,18 @@ export class SubscriptionPlans {
       // `GreaterThan(0).When(DefaultProductLimit.HasValue)`.
       min(path.defaultProductLimit, 1);
 
-      // No rule on the module boxes: every combination is legal, and `Core` is added on save.
+      // No client rule on the module boxes: the one illegal combination — neither ticked — goes out as
+      // an empty list, is refused by the server, and its message lands on the field's own error, under
+      // the boxes.
     },
     {
       submission: {
         action: async (field) => {
-          const { name, pricePerSeat, defaultProductLimit, modules } = this.draft();
+          const { name, pricePerSeat, defaultProductLimit, enabledModules } = this.draft();
 
           const shared = {
             name,
-            enabledModules: this.enabledModulesOf(modules),
+            enabledModules: selectedModules(enabledModules, this.carriedModules()),
             // Non-null by validation — `submit()` touches the tree before it reads validity.
             pricePerSeat: pricePerSeat!,
             defaultProductLimit,
@@ -209,10 +188,5 @@ export class SubscriptionPlans {
       }),
       onSuccess: () => this.plansResource.reload(),
     });
-  }
-
-  /** Always `Core`, plus the ticked boxes, plus whatever this screen cannot show. */
-  private enabledModulesOf(modules: Record<OptionalModule, boolean>): string {
-    return ['Core', ...ALL_MODULES.filter((m) => modules[m]), ...this.unknownFlags()].join(', ');
   }
 }

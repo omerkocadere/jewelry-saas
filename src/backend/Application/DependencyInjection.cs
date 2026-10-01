@@ -23,7 +23,6 @@ public static class DependencyInjection
             cfg.AddOpenBehavior(typeof(LoggingBehaviour<,>));
             cfg.AddOpenBehavior(typeof(ValidationBehaviour<,>));
             cfg.AddOpenBehavior(typeof(TenantValidationBehaviour<,>));
-            cfg.AddOpenBehavior(typeof(ModuleGateBehaviour<,>));
             cfg.AddOpenBehavior(typeof(PerformanceBehaviour<,>));
             cfg.AddOpenBehavior(typeof(CachingBehaviour<,>));
             cfg.AddOpenBehavior(typeof(CacheInvalidationBehaviour<,>));
@@ -70,6 +69,9 @@ public static class DependencyInjection
         services.AddScoped<TenantProvisioningService>();
         services.AddScoped<SubscriptionStatusChangeNotifier>();
         services.AddScoped<AiStudioAssetEventNotifier>();
+
+        // Opens the shop's ikas secret for one request — scoped, over the request's DbContext and session.
+        services.AddScoped<Marketplace.Ikas.Common.IkasCredentialsReader>();
 
         return services;
     }

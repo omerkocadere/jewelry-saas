@@ -3,9 +3,10 @@ import { Component, computed, DestroyRef, inject } from '@angular/core';
 import { rxResource, takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { DashboardService } from '@core/api/dashboard/dashboard.service';
 import { ExchangeRatesService } from '@core/api/exchange-rates/exchange-rates.service';
-import type { HealthStatus } from '@core/api/models';
+import { SystemHealthService } from '@core/api/system-health/system-health.service';
 import { injectT } from '@core/i18n';
 import { suppressErrors } from '@core/interceptors';
+import { valueOr } from '@core/utils/resource-value';
 import {
   getAccessLevelDisplay,
   getSubscriptionStatusDisplay,
@@ -24,19 +25,12 @@ import { SkeletonModule } from 'primeng/skeleton';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { interval } from 'rxjs';
+import { healthStatusDisplay } from './health-status-display';
 import {
   ProviderCurrencyCard,
   ProviderCurrencyData,
 } from './provider-currency-card/provider-currency-card';
-
-/**
- * Type-safe health status display configuration
- */
-interface HealthStatusDisplay {
-  label: string;
-  severity: 'success' | 'warn' | 'danger';
-  icon: string;
-}
+import { ServerChecks } from './server-checks/server-checks';
 
 /**
  * SuperAdmin Dashboard Component
@@ -58,6 +52,7 @@ interface HealthStatusDisplay {
     DatePipe,
     SummaryCard,
     ProviderCurrencyCard,
+    ServerChecks,
     ChartCard,
   ],
   templateUrl: './dashboard.html',
@@ -65,6 +60,7 @@ interface HealthStatusDisplay {
 export class Dashboard {
   private readonly dashboardClient = inject(DashboardService);
   private readonly exchangeRatesClient = inject(ExchangeRatesService);
+  private readonly systemHealthClient = inject(SystemHealthService);
   private readonly destroyRef = inject(DestroyRef);
   protected readonly t = injectT();
 
@@ -83,33 +79,43 @@ export class Dashboard {
     stream: () => this.exchangeRatesClient.getExchangeRateStatus(),
   });
 
-  // `hasValue()` guard on both: reading `value()` of an errored resource THROWS
-  // (ResourceValueError). The template reads these while rendering, so an unguarded read on a failed
-  // fetch takes the whole view down before the inline error banner below it can paint.
-  readonly stats = computed(() =>
-    this.statsResource.hasValue() ? this.statsResource.value() : null,
-  );
-  readonly statsLoading = computed(() => this.statsResource.isLoading());
+  // The server's own checks — database, S3, label PDFs, the rate feed watcher. Like the rate status it
+  // has no inline error state, so a failed load is the toast's to report.
+  private readonly serverChecksResource = rxResource({
+    stream: () => this.systemHealthClient.getSystemHealth(),
+  });
+
+  protected readonly serverChecks = valueOr(this.serverChecksResource, null);
+  protected readonly serverChecksLoading = this.serverChecksResource.isLoading;
+
+  readonly stats = valueOr(this.statsResource, null);
+  readonly statsLoading = this.statsResource.isLoading;
   /** Load failed — the template says so in the user's language; the raw error is for the console. */
   readonly statsFailed = computed(() => this.statsResource.error() !== undefined);
 
-  readonly health = computed(() =>
-    this.healthResource.hasValue() ? this.healthResource.value() : null,
+  readonly health = valueOr(this.healthResource, null);
+  readonly healthLoading = this.healthResource.isLoading;
+
+  /** Any of the page's three loads in flight — what the refresh button spins and waits on. */
+  protected readonly refreshing = computed(
+    () => this.statsLoading() || this.healthLoading() || this.serverChecksLoading(),
   );
-  readonly healthLoading = computed(() => this.healthResource.isLoading());
 
   constructor() {
     // A wall-clock timer, not a derivation — `interval` is the one thing here that isn't reactive,
-    // so it drives the resource directly. `reload()` is a no-op while a load is already in flight,
-    // which is the behaviour we want: a poll that lands on a still-running fetch is redundant.
+    // so it drives the two health resources directly. `reload()` is a no-op while a load is already
+    // in flight, which is the behaviour we want: a poll that lands on a still-running fetch is redundant.
     interval(this.HEALTH_CHECK_INTERVAL_MS)
       .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe(() => this.healthResource.reload());
+      .subscribe(() => {
+        this.healthResource.reload();
+        this.serverChecksResource.reload();
+      });
   }
 
   readonly healthDisplay = computed(() => {
     const status = this.health()?.status;
-    return status ? this.getHealthStatusDisplay(status) : null;
+    return status ? healthStatusDisplay(status, this.t) : null;
   });
 
   readonly summaryCards = computed<SummaryCardData[]>(() => {
@@ -259,49 +265,10 @@ export class Dashboard {
     };
   });
 
-  /**
-   * Reload both dashboard data and health information
-   * Triggers both rxResource loaders
-   */
+  /** Reload everything on the page: the figures, the rate status and the server checks. */
   refresh(): void {
     this.statsResource.reload();
     this.healthResource.reload();
-  }
-
-  /**
-   * Get display configuration for health status
-   * Maps HealthStatus type to PrimeNG tag properties
-   *
-   * @private - Use healthDisplay() computed signal instead for better performance
-   */
-  private getHealthStatusDisplay(status: HealthStatus): HealthStatusDisplay {
-    switch (status) {
-      case 'Healthy':
-        return {
-          label: this.t('dashboard.healthHealthy'),
-          severity: 'success',
-          icon: 'pi pi-check-circle',
-        };
-      case 'Degraded':
-        return {
-          label: this.t('dashboard.healthDegraded'),
-          severity: 'warn',
-          icon: 'pi pi-exclamation-triangle',
-        };
-      case 'Unhealthy':
-        return {
-          label: this.t('dashboard.healthUnhealthy'),
-          severity: 'danger',
-          icon: 'pi pi-times-circle',
-        };
-      default:
-        // Exhaustiveness check - TypeScript will error if new status added
-        status satisfies never;
-        return {
-          label: this.t('dashboard.healthUnknown'),
-          severity: 'warn',
-          icon: 'pi pi-question-circle',
-        };
-    }
+    this.serverChecksResource.reload();
   }
 }

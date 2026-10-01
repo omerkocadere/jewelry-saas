@@ -8,6 +8,7 @@ using KuyumSmart.Infrastructure.Services.AiStudio;
 using KuyumSmart.Infrastructure.Services.Background;
 using KuyumSmart.Infrastructure.Services.Caching;
 using KuyumSmart.Infrastructure.Services.ExchangeRates;
+using KuyumSmart.Infrastructure.Services.Marketplace;
 using KuyumSmart.Infrastructure.Services.PriceScreens;
 using KuyumSmart.Application.Common.Interfaces.Services;
 using KuyumSmart.Application.PriceScreens.Common;
@@ -69,11 +70,14 @@ public static class DependencyInjection
         // ExchangeRate:UseDevFeed, so registering it unconditionally here is safe.
         services.AddHostedService<DevExchangeRateFeedService>();
 
-        // One poll of the rate table's newest id per second, for the whole process — see the type.
+        // One poll of the rate table's newest id per second, for the whole process — see the type. Its
+        // health is on /healthz beside it, registered here because the check reads the watcher's own feed.
         services.AddHostedService<RateFeedWatcher>();
+        services.AddHealthChecks().AddCheck<RateFeedHealthCheck>("rate-feed");
 
         services.AddHangfireInfrastructure(configuration, env);
         services.AddAiStudioInfrastructure(configuration);
+        services.AddMarketplaceInfrastructure();
 
         return services;
     }

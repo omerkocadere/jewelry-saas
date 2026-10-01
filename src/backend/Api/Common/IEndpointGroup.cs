@@ -1,3 +1,5 @@
+using KuyumSmart.Domain.Subscriptions;
+
 namespace KuyumSmart.Api.Common;
 
 /// <summary>
@@ -14,6 +16,14 @@ public interface IEndpointGroup
     /// Defaults to <c>/api/{ClassName}</c>. Override to specify a custom or nested path.
     /// </summary>
     static virtual string? RoutePrefix => null;
+
+    /// <summary>
+    /// The plan module this group belongs to — every endpoint in it refuses a shop whose plan lacks it
+    /// (<see cref="ModuleGateEndpointFilter"/>). Defaults to <see cref="TenantModules.Core"/>, the counter, so a new
+    /// group is closed to an online-orders-only plan until someone decides otherwise. Override with
+    /// <see cref="TenantModules.None"/> for what every plan needs: the account, the subscription, the platform.
+    /// </summary>
+    static virtual TenantModules RequiredModule => TenantModules.Core;
 
     static abstract void Map(RouteGroupBuilder groupBuilder);
 }

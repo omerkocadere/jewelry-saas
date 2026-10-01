@@ -11,6 +11,7 @@ import {
 } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { isFilterValueActive } from '@core/utils/form.utils';
+import { heldValue } from '@core/utils/resource-value';
 import { SortEvent } from 'primeng/api';
 import { Table } from 'primeng/table';
 import { Observable } from 'rxjs';
@@ -42,7 +43,7 @@ export type Criteria<T> = { [K in keyof T]: Exclude<T[K], null> | undefined };
  * Annotate the `params` return type (`(f, page): GetProductsParams => …`) — that is what
  * type-checks the keys against the API contract.
  */
-export interface TableSource<TDto, TParams, TCriteria> {
+export interface TableSource<TDto, TParams, TCriteria, TPage extends Page<TDto> = Page<TDto>> {
   /** Filter values. Debounced, and emptied keys dropped, before they reach `params`. */
   criteria?: Signal<TCriteria>;
   /** Debounce on criteria changes. Default 500ms. */
@@ -55,7 +56,7 @@ export interface TableSource<TDto, TParams, TCriteria> {
    */
   clear?: () => void;
   params: (criteria: Criteria<TCriteria>, page: PageParams) => TParams | undefined;
-  fetch: (params: NoInfer<TParams>) => Observable<Page<TDto>>;
+  fetch: (params: NoInfer<TParams>) => Observable<TPage>;
 }
 
 const DEFAULT_DEBOUNCE_MS = 500;
@@ -88,7 +89,12 @@ function normalizeForCompare(value: unknown): unknown {
   return value;
 }
 
-const deepEqual = <T>(a: T, b: T): boolean =>
+/**
+ * Whether two requests ask the same thing — by value, `null`, `undefined` and `''` alike. How this
+ * state decides a refetch is due, and exported for whatever beside the table asks the same question
+ * (the counts beside a period picker), so the two never disagree about whether it changed.
+ */
+export const sameRequest = <T>(a: T, b: T): boolean =>
   JSON.stringify(normalizeForCompare(a)) === JSON.stringify(normalizeForCompare(b));
 
 /**
@@ -127,7 +133,12 @@ function countActive(values: object, minLength: number): number {
 }
 
 /** The generics only matter at the `connectSource` call, so the stored source erases them. */
-type ErasedSource<TDto> = TableSource<TDto, unknown, Record<string, unknown>>;
+type ErasedSource<TDto, TPage extends Page<TDto>> = TableSource<
+  TDto,
+  unknown,
+  Record<string, unknown>,
+  TPage
+>;
 
 /**
  * Lazy table state for PrimeNG: paging, sorting, debounced filtering, selection.
@@ -144,6 +155,8 @@ type ErasedSource<TDto> = TableSource<TDto, unknown, Record<string, unknown>>;
  * ```ts
  * // providers: [TableState]
  * readonly table = inject(TableState<TenantDto>);
+ * // A response that carries more than the page — read it off `page()`:
+ * readonly orders = inject(TableState<IkasOrderListItemDto, IkasOrderList>);
  *
  * // The Signal Forms model *is* the criteria — `connectSource` takes a plain Signal, no bridge.
  * // A factory, not a constant: `clear` hands the result straight to the model, so a shared object
@@ -173,12 +186,12 @@ type ErasedSource<TDto> = TableSource<TDto, unknown, Record<string, unknown>>;
  * ```
  */
 @Service({ autoProvided: false })
-export class TableState<TDto> {
+export class TableState<TDto, TPage extends Page<TDto> = Page<TDto>> {
   readonly #injector = inject(Injector);
 
   // ── wiring: set once by connectSource / with* / attachTable ──────────────
 
-  readonly #source = signal<ErasedSource<TDto> | null>(null);
+  readonly #source = signal<ErasedSource<TDto, TPage> | null>(null);
 
   /**
    * The consumer renders {@link accumulatedItems} rather than {@link items}. Set by
@@ -241,8 +254,18 @@ export class TableState<TDto> {
     source: this.#debouncedValues,
     computation: (values, previous) =>
       hasTooShortText(values, this.minLengthValue()) ? (previous?.value ?? {}) : stripEmpty(values),
-    equal: deepEqual,
+    equal: sameRequest,
   });
+
+  /**
+   * The filters the last request applied — debounced, a too-short text held back, emptied keys
+   * dropped. For whatever else on the screen must ask the same question as the table, such as the
+   * counts beside a period picker, so it moves when the table does and never on a keystroke.
+   *
+   * Keyed as the screen's own criteria; the screen narrows it to its `Criteria<…>` type, which this
+   * state erased at {@link connectSource}.
+   */
+  readonly appliedCriteria: Signal<Readonly<Record<string, unknown>>> = this.#criteria.asReadonly();
 
   /**
    * The request with its paging held still: every filter, plus every signal `params` reads on its
@@ -255,7 +278,7 @@ export class TableState<TDto> {
    */
   readonly #query = computed(
     () => this.#source()?.params(this.#criteria() as Criteria<Record<string, unknown>>, FIXED_PAGE),
-    { equal: deepEqual },
+    { equal: sameRequest },
   );
 
   // ── which page of it ─────────────────────────────────────────────────────
@@ -310,7 +333,7 @@ export class TableState<TDto> {
       // functions, so it plays no part in the equality check above.
       return { reload: this.#reloadTrigger(), params, fetch: source.fetch };
     },
-    { equal: deepEqual },
+    { equal: sameRequest },
   );
 
   readonly #resource = rxResource({
@@ -322,31 +345,38 @@ export class TableState<TDto> {
    * The last loaded page, held through the next load so the rows and the record count stay on
    * screen for the length of the request instead of blanking and snapping back to a new number.
    *
-   * The resource cannot hold it itself. Every refetch here is a params change — filters, paging,
-   * sort and `#reloadTrigger` alike — and a params change drops the stream outright
-   * (`_resource-chunk.mjs`: `status = 'loading'` with no `stream` carried over), so `value()` reads
-   * `undefined` for the whole request. The `'reloading'` status, which is the one that keeps the
-   * value, only ever comes from `ResourceRef.reload()` — which this state deliberately never calls.
-   *
-   * Cleared on `idle` and on `error`: both mean "there is no page", not "the next one is coming".
+   * Every refetch here is a params change — filters, paging, sort and `#reloadTrigger` alike — so
+   * the resource drops its value for each one; see {@link heldValue}. This state never calls
+   * `ResourceRef.reload()`, the one path that would keep it.
    */
-  readonly #page = linkedSignal<
-    { loading: boolean; value: Page<TDto> | undefined },
-    Page<TDto> | undefined
-  >({
-    source: () => ({
-      loading: this.#resource.isLoading(),
-      // Guarded: reading the value of an errored resource throws, and templates read this on render.
-      value: this.#resource.hasValue() ? this.#resource.value() : undefined,
-    }),
-    computation: ({ loading, value }, previous) => (loading ? previous?.value : value),
-  }).asReadonly();
+  readonly #page = heldValue(this.#resource);
+
+  /**
+   * The last loaded page, whole — for a response that carries more than the rows and the count (the
+   * ikas list's `searchScanLimit`), so the screen reads it here instead of copying it out of `fetch`.
+   * Held through the next load like the rows it came with, and gone on a failure.
+   */
+  readonly page = this.#page;
+
+  /**
+   * Ticks on every `reload()`, `refresh()` and `retry()`. For whatever beside the table asks the same
+   * question — counts per period — and must ask again whenever the table is asked again, whichever
+   * of the three did it. Read it in that resource's `params`.
+   */
+  readonly reloads = this.#reloadTrigger.asReadonly();
 
   /** Rows of the last loaded page. Stays put while the next one loads — see {@link #page}. */
   readonly items = computed<TDto[]>(() => this.#page()?.items ?? []);
   readonly totalCount = computed(() => this.#page()?.totalCount ?? 0);
   /** Backend says there is another page. Drives the scroll sentinel. */
   readonly hasMore = computed(() => this.#page()?.hasNextPage ?? false);
+
+  /**
+   * The failed load's error, for a screen whose error state depends on *which* failure it was — a
+   * connection that must be remade reads differently from a service that is down. `undefined` unless
+   * `status()` is `'error'`.
+   */
+  readonly error = this.#resource.error;
 
   readonly status = computed<'idle' | 'loading' | 'success' | 'error'>(() => {
     if (this.#resource.error()) return 'error';
@@ -399,13 +429,21 @@ export class TableState<TDto> {
    * <p>Reads {@link visibleItems}, so it means "the list this screen shows is empty" on either
    * mode. An empty-state card gated on the wrong one of the two flashes between pages.</p>
    */
-  readonly isEmpty = computed(() => this.status() !== 'loading' && this.visibleItems().length === 0);
+  readonly isEmpty = computed(
+    () => this.status() !== 'loading' && this.visibleItems().length === 0,
+  );
 
   /**
    * A `loadMore()` failed, as opposed to an initial load — rows are already on screen. Grids show
    * an inline retry instead of "end of list", since `hasMore()` reads false on error.
+   *
+   * <p>Only where the list scrolls ({@link withInfiniteScroll}). A paginated table's later page is the
+   * whole view — its rows are gone with the failure — so that failure is the list's, for the screen's
+   * own error state; read as this, it left the table showing "no records" with no error and no retry.</p>
    */
-  readonly loadMoreError = computed(() => this.status() === 'error' && this.first() > 0);
+  readonly loadMoreError = computed(
+    () => this.status() === 'error' && this.first() > 0 && this.#infiniteScroll()(),
+  );
 
   // ── setup ────────────────────────────────────────────────────────────────
 
@@ -418,7 +456,9 @@ export class TableState<TDto> {
    * subscribed to the old criteria signal for the component's lifetime. Nothing needs to re-connect
    * today — a source that has to change should read a signal inside `params`, which is reactive.
    */
-  connectSource<TParams, TCriteria extends object>(source: TableSource<TDto, TParams, TCriteria>) {
+  connectSource<TParams, TCriteria extends object>(
+    source: TableSource<TDto, TParams, TCriteria, TPage>,
+  ) {
     if (source.criteria) {
       // An explicit injector: `connectSource` is often called from `ngOnInit`, which is not an
       // injection context.
@@ -426,12 +466,12 @@ export class TableState<TDto> {
         debounced(
           source.criteria as Signal<Record<string, unknown>>,
           source.debounceMs ?? DEFAULT_DEBOUNCE_MS,
-          { injector: this.#injector, equal: deepEqual },
+          { injector: this.#injector, equal: sameRequest },
         ),
       );
     }
 
-    this.#source.set(source as unknown as ErasedSource<TDto>);
+    this.#source.set(source as unknown as ErasedSource<TDto, TPage>);
     return this;
   }
 

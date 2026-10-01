@@ -51,7 +51,8 @@ export class TransferAlertsStore {
    */
   private readonly pendingCountResource = rxResource({
     params: () =>
-      this.session.canManageStore()
+      // Transfers are the counter's: a plan without it has no queue, and its endpoint answers 403.
+      this.session.canManageStore() && this.session.canUseModule('Core')
         ? {
             // StockOfficers only review requests targeting their own store; TenantAdmins see all.
             targetStoreId: this.session.isStockOfficer()

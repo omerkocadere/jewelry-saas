@@ -1,0 +1,136 @@
+using KuyumSmart.Domain.Subscriptions;
+using KuyumSmart.Application.Marketplace.Ikas.Common;
+using KuyumSmart.Application.Marketplace.Ikas.Connect;
+using KuyumSmart.Application.Marketplace.Ikas.Disconnect;
+using KuyumSmart.Application.Marketplace.Ikas.GetConnection;
+using KuyumSmart.Application.Marketplace.Ikas.GetInvoiceFile;
+using KuyumSmart.Application.Marketplace.Ikas.GetOrder;
+using KuyumSmart.Application.Marketplace.Ikas.GetOrderCounts;
+using KuyumSmart.Application.Marketplace.Ikas.GetOrders;
+
+namespace KuyumSmart.Api.Endpoints;
+
+/// <summary>
+/// Pazar Yeri Siparişleri — the shop's ikas store: its connection and its orders, read live from ikas.
+/// Route prefix: /api/marketplace/ikas
+/// </summary>
+public class MarketplaceIkas : IEndpointGroup
+{
+    /// <summary>The online orders — open on a plan with Marketplace, whether or not it has the counter.</summary>
+    public static TenantModules RequiredModule => TenantModules.Marketplace;
+
+    public static string? RoutePrefix => "/api/marketplace/ikas";
+
+    public static void Map(RouteGroupBuilder groupBuilder)
+    {
+        // ===== Every shop role — the module decides whether the screens exist at all =====
+        var marketplace = groupBuilder.MapGroup(string.Empty).RequireAuthorization(SecurityExtensions.AnyTenantRolePolicy);
+
+        marketplace.MapGet(GetIkasConnection, "connection").Produces<IkasConnectionDto>(StatusCodes.Status200OK);
+
+        marketplace
+            .MapGet(GetIkasOrders, "orders")
+            .Produces<IkasOrderList>(StatusCodes.Status200OK)
+            .ProducesProblem(StatusCodes.Status409Conflict)
+            .ProducesProblem(StatusCodes.Status503ServiceUnavailable);
+
+        // A literal segment outranks a parameter, so "counts" never reaches orders/{orderId}.
+        marketplace
+            .MapGet(GetIkasOrderCounts, "orders/counts")
+            .Produces<IkasOrderCountsDto>(StatusCodes.Status200OK)
+            .ProducesProblem(StatusCodes.Status409Conflict)
+            .ProducesProblem(StatusCodes.Status503ServiceUnavailable);
+
+        marketplace
+            .MapGet(GetIkasOrder, "orders/{orderId}")
+            .Produces<IkasOrderDetailDto>(StatusCodes.Status200OK)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict)
+            .ProducesProblem(StatusCodes.Status503ServiceUnavailable);
+
+        // Stream (not byte[]) → binary OpenAPI schema → the generated client returns the PDF bytes.
+        marketplace
+            .MapGet(DownloadIkasInvoice, "orders/{orderId}/invoices/{invoiceId}/file")
+            .Produces<Stream>(StatusCodes.Status200OK, ExportContentTypes.Pdf)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict)
+            .ProducesProblem(StatusCodes.Status503ServiceUnavailable);
+
+        // ===== The owner only: the credentials =====
+        var owner = groupBuilder.MapGroup(string.Empty).RequireAuthorization(SecurityExtensions.TenantAdminPolicy);
+
+        // Every attempt calls ikas with what was typed, so it is budgeted per shop: a secret tried over and over
+        // would both probe through us and trip ikas's error-rate block on the shop's app.
+        owner
+            .MapPut(ConnectIkas, "connection")
+            .Produces<IkasConnectionDto>(StatusCodes.Status200OK)
+            .ProducesValidationProblem()
+            .ProducesProblem(StatusCodes.Status429TooManyRequests)
+            .ProducesProblem(StatusCodes.Status503ServiceUnavailable)
+            .RequireRateLimiting(RateLimitPolicies.IntegrationCredentials);
+
+        owner.MapDelete(DisconnectIkas, "connection").Produces(StatusCodes.Status204NoContent);
+    }
+
+    /// <summary>Get the shop's ikas connection</summary>
+    /// <remarks>Whether an ikas store is connected and usable on this server. Never carries the secret.</remarks>
+    internal static async Task<IResult> GetIkasConnection(ISender sender)
+    {
+        var result = await sender.Send(new GetIkasConnectionQuery());
+        return result.Match(Results.Ok, CustomResults.Problem);
+    }
+
+    /// <summary>Connect the shop's ikas store</summary>
+    /// <remarks>
+    /// Checks the client ID and secret against ikas first and saves them only if ikas accepts them. Replaces the
+    /// credentials of a store already connected.
+    /// </remarks>
+    internal static async Task<IResult> ConnectIkas(ISender sender, ConnectIkasCommand command)
+    {
+        var result = await sender.Send(command);
+        return result.Match(Results.Ok, CustomResults.Problem);
+    }
+
+    /// <summary>Disconnect the shop's ikas store</summary>
+    internal static async Task<IResult> DisconnectIkas(ISender sender)
+    {
+        var result = await sender.Send(new DisconnectIkasCommand());
+        return result.Match(Results.NoContent, CustomResults.Problem);
+    }
+
+    /// <summary>List the shop's ikas orders</summary>
+    /// <remarks>Orders placed in the given days (the shop's calendar, last day included), newest first, read live from ikas.</remarks>
+    internal static async Task<IResult> GetIkasOrders(ISender sender, [AsParameters] GetIkasOrdersQuery query)
+    {
+        var result = await sender.Send(query);
+        return result.Match(Results.Ok, CustomResults.Problem);
+    }
+
+    /// <summary>Count the shop's ikas orders per period</summary>
+    /// <remarks>
+    /// How many orders each period holds under the list's status and search, in the order the periods were given — each
+    /// the list that period opens, marked when it holds at least that many. Each period is yyyy-MM-dd/yyyy-MM-dd, both
+    /// days included.
+    /// </remarks>
+    internal static async Task<IResult> GetIkasOrderCounts(ISender sender, [AsParameters] GetIkasOrderCountsQuery query)
+    {
+        var result = await sender.Send(query);
+        return result.Match(Results.Ok, CustomResults.Problem);
+    }
+
+    /// <summary>Get one ikas order in full</summary>
+    /// <remarks>Billing and shipping addresses, lines, totals and the invoices recorded on the order in ikas.</remarks>
+    internal static async Task<IResult> GetIkasOrder(ISender sender, string orderId)
+    {
+        var result = await sender.Send(new GetIkasOrderQuery(orderId));
+        return result.Match(Results.Ok, CustomResults.Problem);
+    }
+
+    /// <summary>Download an invoice recorded on an ikas order</summary>
+    /// <remarks>Returns the invoice as application/pdf.</remarks>
+    internal static async Task<IResult> DownloadIkasInvoice(ISender sender, string orderId, string invoiceId)
+    {
+        var result = await sender.Send(new GetIkasInvoiceFileQuery(orderId, invoiceId));
+        return result.Match(file => Results.File(file.Content, ExportContentTypes.Pdf, file.FileName), CustomResults.Problem);
+    }
+}

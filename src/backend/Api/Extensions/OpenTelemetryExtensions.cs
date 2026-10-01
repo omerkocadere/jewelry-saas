@@ -1,6 +1,7 @@
 using KuyumSmart.Application.Common.Telemetry;
 using KuyumSmart.Infrastructure.Configuration;
 using KuyumSmart.Infrastructure.Services.Background;
+using KuyumSmart.Infrastructure.Services.ExchangeRates;
 using OpenTelemetry.Exporter;
 using OpenTelemetry.Logs;
 using OpenTelemetry.Metrics;
@@ -99,8 +100,14 @@ public static class OpenTelemetryExtensions
                         options.RecordException = true;
                         // Hangfire's own storage traffic (200 ms queue poll, locks, expiration sweeps) is ~99%
                         // of all SQL the app runs — it buries the app's queries and burns the trace quota.
-                        // Recognised by the Application Name Hangfire connects under, never by SQL text.
-                        options.Filter = command => !HangfireSqlConnection.Owns(command);
+                        // Recognised by the Application Name Hangfire connects under.
+                        //
+                        // The rate feed's once-a-second poll is the same kind of traffic — half of all
+                        // production spans before it was left out. Recognised by the query tag it carries,
+                        // a marker put there for this, not by matching the SQL itself. The filter runs
+                        // before the command does, so a failed poll leaves no span either; it still logs
+                        // at Error, and the logs are where a stalled feed shows.
+                        options.Filter = command => !HangfireSqlConnection.Owns(command) && !RateFeedPoll.Owns(command);
                     })
                     // No EF Core instrumentation: it re-emits every SqlClient command as a parent span carrying
                     // the same SQL, and is still beta. Database tracing belongs at the ADO.NET layer — the

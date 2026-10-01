@@ -77,9 +77,19 @@ AiStudio__FalAi__ApiKey=...    # required when AiStudio:Provider=FalAi
 AiStudio__KieAi__ApiKey=...    # required when AiStudio:Provider=KieAi (both providers stay registered; the
                                # AiStudio:Provider value picks one and takes effect on the next job, no restart)
 DeviceAuth__Key=...            # shared secret the RFID handheld sends as X-Device-Key; REQUIRED — the app will not start without it
+SecretProtection__Key=...      # base64 of 32 random bytes; encrypts stored third-party credentials (ikas). REQUIRED — the app will not start without it
 ```
 
 Notes:
+
+- **`SecretProtection__Key` is per environment, and never shared between them.** Local `.env`, the Azure
+  test site and the prod IIS server each get their own — set it on both servers **before** deploying a
+  build that has it, or the app will not start. Generate one with
+  `[Convert]::ToBase64String([Security.Cryptography.RandomNumberGenerator]::GetBytes(32))` (PowerShell).
+  A credential stored under one key cannot be read under another; the ikas screen then asks the owner
+  to connect again, which is also why a test database restored from prod can never reach a real shop.
+  Losing or rotating the key has the same effect — every shop reconnects once. See
+  `docs/marketplace/IKAS-INTEGRATION.md`.
 
 - `.env` is NOT committed to git. Never commit real secret values.
 - In production, provide the same keys as real environment variables (Docker / ECS / Key Vault) — they override `.env`.

@@ -1,3 +1,4 @@
+using KuyumSmart.Domain.Subscriptions;
 using KuyumSmart.Application.Subscriptions.Cancel;
 using KuyumSmart.Application.Subscriptions.ChangeSeatCount;
 using KuyumSmart.Application.Subscriptions.Common;
@@ -16,6 +17,9 @@ namespace KuyumSmart.Api.Endpoints;
 /// </summary>
 public sealed class Subscriptions : IEndpointGroup
 {
+    /// <summary>What a shop pays for, reachable whatever it pays for.</summary>
+    public static TenantModules RequiredModule => TenantModules.None;
+
     public static void Map(RouteGroupBuilder groupBuilder)
     {
         // ===== ADMIN ENDPOINTS (Tenant-scoped) =====

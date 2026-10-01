@@ -1,3 +1,4 @@
+using KuyumSmart.Application.Common.Models;
 using KuyumSmart.Application.ExchangeRates.GetStatus;
 using KuyumSmart.Domain.Common;
 using KuyumSmart.Domain.ExchangeRates;

@@ -14,8 +14,8 @@ namespace KuyumSmart.Application.AiStudio.Studio.Inspirations.Promote;
 /// the whole recipe is written onto the new row, so the inspiration survives the source asset's deletion and the
 /// source tenant's. Nothing downstream ever reads back through <c>SourceAssetId</c>.</para>
 ///
-/// <para>Neither <c>ITenantScoped</c> nor <c>IRequiresModule</c>: this is a platform operation by a caller who
-/// has no tenant and no subscription plan to gate on.</para>
+/// <para>Not <c>ITenantScoped</c>: this is a platform operation by a caller who has no tenant and no
+/// subscription plan to gate on.</para>
 ///
 /// <para><b>One field, because promotion is one click.</b> There is no dialog in front of this any more, so
 /// there is nothing to carry a caption or a note — both are edited afterwards on the curation screen, where the

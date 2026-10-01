@@ -12,6 +12,31 @@ import type { HttpValidationProblemDetails } from '@core/api/models';
 export type ApiProblem = HttpValidationProblemDetails;
 
 /**
+ * The problem body of a failed request, or null when there is none — a network drop, a timeout, a
+ * blob not yet read ({@link parseErrorBody} is for those).
+ *
+ * <p>For a screen that claims its own failure with `suppressErrors()` and must draw it: the `code`
+ * decides <i>which</i> panel, and the server's localized sentence is what goes in it.</p>
+ */
+export function apiProblem(error: unknown): ApiProblem | null {
+  return error instanceof HttpErrorResponse && error.error && typeof error.error === 'object'
+    ? (error.error as ApiProblem)
+    : null;
+}
+
+/**
+ * What to tell the reader about a failure the screen draws itself: a refused field's message first —
+ * a 400 whose `detail` only says "validation failed" — then the server's sentence, then the caller's
+ * fallback.
+ */
+export function problemMessage(error: unknown, fallback: string): string {
+  const problem = apiProblem(error);
+  const fieldMessage = Object.values(problem?.errors ?? {})[0]?.[0];
+
+  return fieldMessage ?? problem?.detail ?? fallback;
+}
+
+/**
  * Safely parses a Blob or JSON body.
  * Returns a partial because an error response may carry no body at all.
  */

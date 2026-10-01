@@ -63,7 +63,9 @@ code — and the throw lands in change detection, blanking the whole view rather
 `valueOr(resource, fallback)` (`@core/utils/resource-value`), and **hoist it to a field** — it builds
 a computed, so calling it inside another computed rebuilds one per evaluation. An ESLint rule
 (`no-restricted-syntax` in `eslint.config.js`) fails the build on both broken shapes; Signal Forms'
-own `.value()` does not match it.
+own `.value()` does not match it. A value that must stay on screen while its next request is out —
+rows, counts beside a picker — is `heldValue(resource)` from the same file, never a hand-rolled
+`linkedSignal`: a params change drops the resource's value for the whole request.
 
 ## TableState
 
@@ -92,6 +94,16 @@ this.table.connectSource({
 - `clear` restores the **defaults**, not empty.
 - Two filter fields that must move together (tenant → user) go in **one model write** — two writes mean
   two debounced requests. Bind that control with `(valueChange)`, not `[formField]`.
+- **A period picker is the list's tab, not a filter.** Keep it out of `criteria` and read it in
+  `params`: a tap asks at once instead of after the debounce, `clear` leaves it, and the badge does not
+  count it (`ikas-orders` is the reference).
+- **Something beside the table that asks the same question** — counts per period, a summary — reads
+  `appliedCriteria`: the filters the last request applied, debounced, a short search held back.
+
+**Every filtered list sits in `app-filter-panel`**, and the lists are moving onto its `[filterBar]`:
+one search box, plus the quick filters that must stay in reach while the panel is folded. That box is
+answered by the server across several columns — read `backend.md` → **Search boxes** before moving a
+list onto it.
 
 Template: bind `[(first)]`/`[(rows)]` and let PrimeNG write paging back; sort comes through `(onSort)`.
 Do not bind `onLazyLoad`, and do not bind `[sortField]` — that makes PrimeNG re-sort and emit `onSort`
@@ -117,8 +129,19 @@ Never inject PrimeNG's `MessageService`/`ConfirmationService` directly — use `
 type-to-confirm, and global modals. There is no global loading indicator.
 
 Gate UI on **roles and plan modules** via `SessionStore` — `isTenantAdmin()`, `isAnyAdmin()`,
-`canManageStore()`, `isSuperAdmin()`, `canEditProduct(storeId)`, `hasModule('Rfid')`. There is no
+`canManageStore()`, `isSuperAdmin()`, `canEditProduct(storeId)`, `canUseModule('Core')`. There is no
 permission-string API; the backend authorizes by role and module and the frontend mirrors exactly that.
+
+**Plan modules on the client.** `canUseModule(m)` is the server's module gate restated — always true
+for a SuperAdmin, otherwise the profile's `enabledModules` must include `m` (the plan's, or every module
+for a VIP — the server decides, the client never re-derives it) — and `landingPath` is where a session starts
+(`/home` with `Core`, `/marketplace/ikas` with only `Marketplace`). Like the backend's endpoint groups,
+both are **closed by default**: a counter route goes inside its routes file's `Core` group (one empty-path
+parent behind `moduleGuard('Core')`, placed after the plan-free routes, since the guard redirects rather
+than declines), and a menu row belongs to `Core` unless it or its group names another module or `null` —
+locked, still visible, on a plan without it. **Anything that loads at
+startup must ask `canUseModule` first** — `LookupData`, the transfer badge and the credit wallet do —
+or a Marketplace-only shop opens every session on a row of 403 toasts.
 Hiding a control is an honest UI, **never** a security boundary — the endpoint's policy is.
 
 ## i18n
