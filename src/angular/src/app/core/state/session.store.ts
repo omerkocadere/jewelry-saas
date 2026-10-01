@@ -46,6 +46,15 @@ export class SessionStore {
   /** True for TenantAdmin or SuperAdmin — used for admin-only UI guards. */
   readonly isAnyAdmin = computed(() => this.isTenantAdmin() || this.isSuperAdmin());
 
+  /**
+   * Any of a shop's own roles — TenantAdmin, StockOfficer or StoreStaff. Mirrors `AnyTenantRolePolicy`, so
+   * a screen asks it before calling an endpoint that policy guards: a SuperAdmin, who has no shop, is
+   * refused there with a 403 the interceptor turns into "Erişim Engellendi".
+   */
+  readonly hasTenantRole = computed(
+    () => this.isTenantAdmin() || this.isStockOfficer() || this.isStoreStaff(),
+  );
+
   /** TenantAdmin or StockOfficer — can manage store inventory, create/edit/delete products, and initiate transfers. Use canEditProduct() for store-specific checks. */
   readonly canManageStore = computed(() => this.isTenantAdmin() || this.isStockOfficer());
 

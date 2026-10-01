@@ -4,6 +4,7 @@ import { rxResource } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { CustomersService } from '@core/api/customers/customers.service';
 import { injectT } from '@core/i18n';
+import { SessionStore } from '@core/state';
 import { valueOr } from '@core/utils/resource-value';
 import { whatsappUrl } from '@shared/ui';
 import { ButtonDirective } from 'primeng/button';
@@ -30,10 +31,14 @@ const WINDOW_DAYS = 14;
 })
 export class UpcomingDatesCard {
   private readonly api = inject(CustomersService);
+  private readonly session = inject(SessionStore);
   protected readonly t = injectT();
 
+  // Only for a shop's own people: the endpoint is `AnyTenantRolePolicy`, and a SuperAdmin on the home
+  // screen was refused with a 403 — an "Erişim Engellendi" toast on every visit, for a card with no
+  // customers to show. Asked again when the session changes, so an impersonation gets its card.
   private readonly resource = rxResource({
-    params: () => ({ days: WINDOW_DAYS }),
+    params: () => (this.session.hasTenantRole() ? { days: WINDOW_DAYS } : undefined),
     stream: ({ params }) => this.api.getUpcomingSpecialDates({ Days: params.days }),
   });
 
