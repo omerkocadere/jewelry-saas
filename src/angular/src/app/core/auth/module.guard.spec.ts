@@ -10,12 +10,21 @@ import { moduleGuard } from './module.guard';
 @Component({ template: '' })
 class Stub {}
 
-/** The app's shape: the counter behind `Core`, the online orders behind `Marketplace`, a profile behind nothing. */
+/**
+ * The app's shape: a profile behind nothing and the online orders behind `Marketplace`, then the counter
+ * as one group behind `Core` — last, as in `app.routes.ts`.
+ */
 const routes: Routes = [
-  { path: 'home', canMatch: [moduleGuard('Core')], component: Stub },
-  { path: 'products', canMatch: [moduleGuard('Core')], component: Stub },
-  { path: 'marketplace/ikas', canMatch: [moduleGuard('Marketplace')], component: Stub },
   { path: 'profile', component: Stub },
+  { path: 'marketplace/ikas', canMatch: [moduleGuard('Marketplace')], component: Stub },
+  {
+    path: '',
+    canMatch: [moduleGuard('Core')],
+    children: [
+      { path: 'home', component: Stub },
+      { path: 'products', component: Stub },
+    ],
+  },
   { path: '**', redirectTo: 'home' },
 ];
 
@@ -53,6 +62,11 @@ describe('moduleGuard', () => {
         '/marketplace/ikas',
       ),
     ).toEqual(['/marketplace/ikas', '/marketplace/ikas', '/marketplace/ikas', '/marketplace/ikas']);
+  });
+
+  /** The counter's guard redirects; the screens every plan keeps match before it is asked. */
+  it('leaves an online-orders-only shop its profile', async () => {
+    expect(await landings(AppRoles.StoreStaff, ['Marketplace'], '/profile')).toEqual(['/profile']);
   });
 
   it('sends a counter-only shop from the online orders home', async () => {

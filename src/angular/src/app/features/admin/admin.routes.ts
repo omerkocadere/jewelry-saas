@@ -8,7 +8,8 @@ import { moduleGuard } from '@core/auth/module.guard';
  * Guard (adminGuard) is applied at the loadChildren boundary in app.routes.ts.
  *
  * Stores, users and the subscription are the account itself and stay open on every plan; the rest
- * tune the counter and follow its module.
+ * tune the counter and sit in its group — after the account screens, since the group's guard
+ * redirects rather than declines.
  */
 export const adminRoutes: Routes = [
   { path: '', redirectTo: 'stores', pathMatch: 'full' },
@@ -16,15 +17,6 @@ export const adminRoutes: Routes = [
     path: 'stores',
     loadComponent: () => import('@features/stores/store-list/store-list').then((m) => m.StoreList),
     title: 'stores',
-  },
-  {
-    path: 'tenant-category-settings',
-    canMatch: [moduleGuard('Core')],
-    loadComponent: () =>
-      import('./tenant-category-settings/tenant-category-settings').then(
-        (m) => m.TenantCategorySettings,
-      ),
-    title: 'categoryMargins',
   },
   {
     path: 'subscription',
@@ -40,25 +32,37 @@ export const adminRoutes: Routes = [
       import('@features/admin/user-management/user-management').then((m) => m.UserManagement),
     title: 'userManagement',
   },
+  // The counter's settings — Core.
   {
-    path: 'valuation-settings',
+    path: '',
     canMatch: [moduleGuard('Core')],
-    loadComponent: () =>
-      import('./valuation-settings/valuation-settings').then((m) => m.ValuationSettings),
-    title: 'valuationSettings',
-  },
-  {
-    path: 'price-screens',
-    canMatch: [moduleGuard('Core')],
-    loadComponent: () =>
-      import('@features/price-screens/admin/price-screen-list').then((m) => m.PriceScreenList),
-    title: 'priceScreens',
-  },
-  {
-    path: 'settings',
-    canMatch: [moduleGuard('Core')],
-    loadComponent: () =>
-      import('@features/admin/tenant-settings/tenant-settings').then((m) => m.TenantSettings),
-    title: 'tenantSettings',
+    children: [
+      {
+        path: 'tenant-category-settings',
+        loadComponent: () =>
+          import('./tenant-category-settings/tenant-category-settings').then(
+            (m) => m.TenantCategorySettings,
+          ),
+        title: 'categoryMargins',
+      },
+      {
+        path: 'valuation-settings',
+        loadComponent: () =>
+          import('./valuation-settings/valuation-settings').then((m) => m.ValuationSettings),
+        title: 'valuationSettings',
+      },
+      {
+        path: 'price-screens',
+        loadComponent: () =>
+          import('@features/price-screens/admin/price-screen-list').then((m) => m.PriceScreenList),
+        title: 'priceScreens',
+      },
+      {
+        path: 'settings',
+        loadComponent: () =>
+          import('@features/admin/tenant-settings/tenant-settings').then((m) => m.TenantSettings),
+        title: 'tenantSettings',
+      },
+    ],
   },
 ];

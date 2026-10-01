@@ -320,8 +320,9 @@ Public: `/login` · `/register` (never matches while the flag is false) · `/lan
 Behind `authGuard` + AppShell: `/home` · `/profile` · `/payment` · `/products` (+ `/trash`) ·
 `/inventory` (+ `/:id`, `/qr-scan-start`, `/qr-scan/:id`) · `/transfers` (`transferRoleGuard`) ·
 `/ai-studio` (+ `/library`, `/inspirations`) · `/marketplace/ikas` · `adminGuard /admin/*` ·
-`superAdminGuard /platform/*`. Every counter route also carries `moduleGuard('Core')` and `/marketplace`
-`moduleGuard('Marketplace')`; a refused session goes to `SessionStore.landingPath`, never to `/home`.
+`superAdminGuard /platform/*`. The counter routes sit in one group behind `moduleGuard('Core')`, after the
+plan-free ones, and `/marketplace` behind `moduleGuard('Marketplace')`; a refused session goes to
+`SessionStore.landingPath`, never to `/home`.
 
 > **An empty child path needs `pathMatch: 'full'` whenever a sibling exists.** Without it Angular matches
 > it as a *prefix*, so its `canMatch` runs for `/parent/child` too — and a guard returning a `UrlTree`
