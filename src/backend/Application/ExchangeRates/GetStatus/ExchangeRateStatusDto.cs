@@ -2,20 +2,13 @@ using KuyumSmart.Domain.ExchangeRates;
 
 namespace KuyumSmart.Application.ExchangeRates.GetStatus;
 
-/// <summary>Gold-centric overall health: Healthy (primary), Degraded (fallback), Unhealthy (unavailable).</summary>
-public enum HealthStatus
-{
-    Healthy,
-    Degraded,
-    Unhealthy,
-}
-
 /// <summary>
 /// Unified exchange rate snapshot for the status bar and the platform dashboard.
 /// All rates are denominated in the tenant's display currency.
 /// </summary>
 public record ExchangeRateStatusDto
 {
+    /// <summary>Gold-centric overall health: Healthy (primary), Degraded (fallback), Unhealthy (unavailable).</summary>
     public required HealthStatus Status { get; init; }
     public required DateTimeOffset Timestamp { get; init; }
 

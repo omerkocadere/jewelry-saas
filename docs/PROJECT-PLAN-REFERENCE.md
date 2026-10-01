@@ -49,6 +49,12 @@ AWS S3 + CloudFront (OAC, signed URLs) · health checks `/healthz` (all checks),
 database, s3). `/healthz` also runs `label-pdf`, which reports **Degraded** when QuestPDF's native libraries
 (`QuestPdfSkia.dll`, `qpdf.dll`) don't load — open it right after a deploy. QuestPDF's licence is set on first
 use (`QuestPdfRuntime`), not at startup, so missing natives fail PDF labels only, never the boot.
+`/healthz` also runs `rate-feed`: **Degraded** while `RateFeedWatcher` cannot read the rate table, or has not
+read it for 10 s — prices still flow without it, so it never pulls the API out of `/readyz`. Both probes are
+anonymous and answer one word, for monitors. A person reads the same checks on the SuperAdmin **Panel**'s
+**Sunucu Kontrolleri** card — each check's status, duration, whether `/readyz` waits on it, and the reason when
+it is not Healthy — served by `GET /api/SystemHealth` (SuperAdmin policy) and re-asked every 30 s while the page
+is open. Checks run on each request, never in the background.
 
 > **SixLabors.ImageSharp Community licence expires 2027-08-17** (`ctm_01krt8as09p4p1mzt86132m5xn`).
 > Upgrade to Commercial above $1M annual gross.

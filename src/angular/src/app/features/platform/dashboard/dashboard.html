@@ -20,6 +20,11 @@
     </div>
   }
 
+  <!-- The server's own checks — what /healthz answers in one word, row by row. -->
+  @if (serverChecks(); as report) {
+    <app-server-checks [health]="report" />
+  }
+
   <!-- Health Widget Skeleton -->
   @if (healthLoading()) {
     <p-card class="mb-3 block">

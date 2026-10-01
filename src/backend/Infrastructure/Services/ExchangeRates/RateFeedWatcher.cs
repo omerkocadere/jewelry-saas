@@ -15,6 +15,11 @@ namespace KuyumSmart.Infrastructure.Services.ExchangeRates;
 /// <para><b>A read that fails is tried again next second.</b> The first failure of a run is a warning, the
 /// rest debug. While it fails nothing moves, and every cache falls back to its own short lifetime —
 /// which is how the system ran before there was a watcher.</para>
+///
+/// <para><b>Seen by its events, not a heartbeat.</b> A successful read logs nothing — once a second it
+/// buried everything else. The watcher says when it starts reading, when a run of failures begins and when
+/// it ends, with how long and how many; whether it is reading right now is <c>/healthz</c>'s to say
+/// (<see cref="RateFeedHealthCheck"/>).</para>
 /// </remarks>
 internal sealed partial class RateFeedWatcher(
     IServiceScopeFactory scopes,
@@ -28,7 +33,7 @@ internal sealed partial class RateFeedWatcher(
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         using var timer = new PeriodicTimer(Every, time);
-        var failing = false;
+        var failedReads = 0;
 
         try
         {
@@ -36,17 +41,25 @@ internal sealed partial class RateFeedWatcher(
             {
                 try
                 {
-                    feed.Advance(await NewestIdAsync(stoppingToken));
-                    failing = false;
+                    var newest = await NewestIdAsync(stoppingToken);
+                    feed.Advance(newest);
+
+                    if (feed.FailingSince is { } since)
+                        LogRecovered(logger, failedReads, since);
+                    if (feed.LastReadAt is null)
+                        LogStarted(logger, newest);
+
+                    feed.Read(time.GetUtcNow());
+                    failedReads = 0;
                 }
                 catch (Exception ex) when (!stoppingToken.IsCancellationRequested)
                 {
-                    if (failing)
-                        LogReadFailedAgain(logger, ex);
-                    else
+                    if (failedReads++ == 0)
                         LogReadFailed(logger, ex);
+                    else
+                        LogReadFailedAgain(logger, ex);
 
-                    failing = true;
+                    feed.Failed(time.GetUtcNow());
                 }
             } while (await timer.WaitForNextTickAsync(stoppingToken));
         }
@@ -72,6 +85,15 @@ internal sealed partial class RateFeedWatcher(
     /// </summary>
     internal static IQueryable<int> NewestId(IApplicationDbContext db) =>
         db.ExchangeRates.TagWith(RateFeedPoll.Tag).OrderByDescending(rate => rate.Id).Select(rate => rate.Id);
+
+    [LoggerMessage(LogLevel.Information, "Rate feed watcher is reading the rate table; newest rate id {NewestId}")]
+    private static partial void LogStarted(ILogger logger, long newestId);
+
+    [LoggerMessage(
+        LogLevel.Information,
+        "Rate feed watcher reads the rate table again, after {FailedReads} failed reads since {FailingSince:u}"
+    )]
+    private static partial void LogRecovered(ILogger logger, int failedReads, DateTimeOffset failingSince);
 
     [LoggerMessage(LogLevel.Warning, "Rate feed watcher could not read the newest rate; it tries again every second")]
     private static partial void LogReadFailed(ILogger logger, Exception exception);

@@ -26,6 +26,7 @@ export * from './short-codes/short-codes.service';
 export * from './stores/stores.service';
 export * from './subscription-plans/subscription-plans.service';
 export * from './subscriptions/subscriptions.service';
+export * from './system-health/system-health.service';
 export * from './tenant-category-settings/tenant-category-settings.service';
 export * from './tenants/tenants.service';
 export * from './transfer-requests/transfer-requests.service';

@@ -76,6 +76,7 @@ public class ModuleGateEndpointFilterTests
                 "Stores",
                 "SubscriptionPlans",
                 "Subscriptions",
+                "SystemHealth",
                 "Tenants",
                 "Users",
             ],

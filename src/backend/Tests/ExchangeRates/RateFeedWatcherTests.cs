@@ -61,10 +61,14 @@ public class RateFeedWatcherTests(SqlServerFixture fixture)
             time.Advance(RateFeedWatcher.Every);
         await Task.Delay(50);
         Assert.Equal(0, feed.Version);
+        // What /healthz reads: failing, and never yet read.
+        Assert.NotNull(feed.FailingSince);
+        Assert.Null(feed.LastReadAt);
 
         down = false;
         time.Advance(RateFeedWatcher.Every);
-        await WaitUntilAsync(() => feed.Version == newest);
+        await WaitUntilAsync(() => feed.Version == newest && feed.FailingSince is null);
+        Assert.NotNull(feed.LastReadAt);
         await watcher.StopAsync(CancellationToken.None);
     }
 

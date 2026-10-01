@@ -6,6 +6,9 @@ namespace KuyumSmart.Api.Extensions;
 
 public static class HealthCheckExtensions
 {
+    /// <summary>The tag a check carries when <c>/readyz</c> waits on it.</summary>
+    public const string ReadyTag = "ready";
+
     /// <summary>
     /// Registers health check services.
     /// Tags "ready" are used for the /readyz liveness-and-readiness endpoint.
@@ -14,8 +17,8 @@ public static class HealthCheckExtensions
     {
         services
             .AddHealthChecks()
-            .AddDbContextCheck<ApplicationDbContext>("database", tags: ["ready"])
-            .AddCheck<S3HealthCheck>("s3", tags: ["ready"])
+            .AddDbContextCheck<ApplicationDbContext>("database", tags: [ReadyTag])
+            .AddCheck<S3HealthCheck>("s3", tags: [ReadyTag])
             // Untagged on purpose: a label-PDF fault shows on /healthz but must not pull the API out of /readyz.
             .AddCheck<LabelPdfHealthCheck>("label-pdf");
 
@@ -28,13 +31,15 @@ public static class HealthCheckExtensions
     ///   <item><term>/healthz</term><description>All registered checks (liveness)</description></item>
     ///   <item><term>/readyz</term><description>Only "ready"-tagged checks (readiness)</description></item>
     /// </list>
-    /// Both endpoints are anonymous — no authentication required for infrastructure probes.
+    /// Both are anonymous and answer one word: a probe reads the status code, and an anonymous endpoint gives
+    /// away nothing more. Each check, one by one, is the SuperAdmin dashboard's (<c>/api/SystemHealth</c>).
+    /// Every request runs its checks afresh; nothing runs them in the background.
     /// </summary>
     public static WebApplication MapHealthCheckEndpoints(this WebApplication app)
     {
         app.MapHealthChecks("/healthz").AllowAnonymous();
 
-        app.MapHealthChecks("/readyz", new() { Predicate = r => r.Tags.Contains("ready") }).AllowAnonymous();
+        app.MapHealthChecks("/readyz", new() { Predicate = r => r.Tags.Contains(ReadyTag) }).AllowAnonymous();
 
         return app;
     }

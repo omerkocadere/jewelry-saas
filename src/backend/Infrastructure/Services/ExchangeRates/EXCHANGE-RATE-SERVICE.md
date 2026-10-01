@@ -155,7 +155,10 @@ Two layers, both in `ExchangeRateService`:
    ([CACHE-SYSTEM.md](../../../../../docs/platform/CACHE-SYSTEM.md) § Versioned keys). The version is a
    new key, not a delete — an old load can only ever write an old key, never overwrite a newer one.
    `SnapshotCacheTtlSeconds` is what still applies if the watcher stops. It also collapses a stampede: on
-   a cold cache one request loads and the rest wait on it.
+   a cold cache one request loads and the rest wait on it. The watcher logs events, not a heartbeat:
+   when it starts reading, when a run of failed reads begins, and when it ends with how many and since
+   when; `/healthz` (`rate-feed`) says whether it is reading right now. A successful read stays out of
+   traces and logs (`RateFeedPoll`).
 
 The cache holds rows and baselines, never verdicts. Judging happens per read, so a change to
 `MaxDeviationPercentage` applies on the next request instead of waiting for the snapshot to turn over.
