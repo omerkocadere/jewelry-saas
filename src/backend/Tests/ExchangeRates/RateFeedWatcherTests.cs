@@ -1,11 +1,18 @@
+using KuyumSmart.Api.Extensions;
 using KuyumSmart.Application.Common.Interfaces;
 using KuyumSmart.Domain.ExchangeRates;
+using KuyumSmart.Infrastructure.Data;
 using KuyumSmart.Infrastructure.Services.ExchangeRates;
 using KuyumSmart.Tests.TestSupport;
+using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
+using Serilog;
+using Serilog.Core;
+using Serilog.Events;
+using Serilog.Extensions.Logging;
 
 namespace KuyumSmart.Tests.ExchangeRates;
 
@@ -59,6 +66,98 @@ public class RateFeedWatcherTests(SqlServerFixture fixture)
         time.Advance(RateFeedWatcher.Every);
         await WaitUntilAsync(() => feed.Version == newest);
         await watcher.StopAsync(CancellationToken.None);
+    }
+
+    /// <summary>Once a second, forever: the end of the clustered key, not a MAX over a cast.</summary>
+    [Fact]
+    public void ThePoll_ReadsTheEndOfTheKey()
+    {
+        using var db = ModelOnlyContext.Create();
+
+        var sql = RateFeedWatcher.NewestId(db).Take(1).ToQueryString();
+
+        Assert.DoesNotContain("CAST", sql, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("ORDER BY [e].[Id] DESC", sql);
+    }
+
+    /// <summary>The tag is the command's whole first line — not any SQL, and not a tag that only begins with it.</summary>
+    [Fact]
+    public void OnlyThePollsOwnTag_IsThePoll()
+    {
+        Assert.False(RateFeedPoll.Owns(new SqlCommand("SELECT TOP(1) [e].[Id] FROM [ExchangeRates] AS [e]")));
+        Assert.False(RateFeedPoll.IsPoll($"-- {RateFeedPoll.Tag}-history\r\n\r\nSELECT 1"));
+        Assert.False(RateFeedPoll.IsPoll($"SELECT 1 -- {RateFeedPoll.Tag}\r\n"));
+    }
+
+    /// <summary>
+    /// Development logs every EF command, so the poll was a line a second. Its success is left out of the
+    /// logs; another query's is not, and neither is a poll that fails — the nightly purge locks the table,
+    /// the poll times out, and that line is how the lock was found. Real EF events and commands throughout:
+    /// both filters rest on the text EF writes.
+    /// </summary>
+    [RequiresDockerFact]
+    public async Task ThePollsSuccess_IsLeftOutOfTheLogs_ButOtherQueriesAndFailuresAreNot()
+    {
+        var all = new List<LogEvent>();
+        var kept = new List<LogEvent>();
+        using var logger = new LoggerConfiguration()
+            .MinimumLevel.Verbose()
+            .WriteTo.Sink(new Collect(all))
+            .WriteTo.Logger(filtered => filtered.ExcludingRateFeedPoll().WriteTo.Sink(new Collect(kept)))
+            .CreateLogger();
+        using var loggerFactory = new SerilogLoggerFactory(logger);
+
+        await using (var db = LoggedContext(loggerFactory))
+        {
+            await RateFeedWatcher.NewestId(db).FirstOrDefaultAsync();
+            await db.ExchangeRates.CountAsync();
+        }
+        await PollWhileTheTableIsLockedAsync(loggerFactory);
+
+        // The text EF ran is the text both filters read.
+        var poll = Assert.Single(all, e => Logged(e, "Executed DbCommand") && RateFeedPoll.IsPoll(CommandText(e)));
+
+        var keptCommands = kept.Where(e => Logged(e, "Executed DbCommand")).ToList();
+        Assert.DoesNotContain(poll, keptCommands);
+        Assert.Single(keptCommands);
+
+        var timedOut = Assert.Single(kept, e => Logged(e, "Failed executing DbCommand"));
+        Assert.True(RateFeedPoll.IsPoll(CommandText(timedOut)));
+    }
+
+    private ApplicationDbContext LoggedContext(SerilogLoggerFactory loggerFactory, int commandTimeoutSeconds = 30) =>
+        new(
+            new DbContextOptionsBuilder<ApplicationDbContext>()
+                .UseSqlServer(fixture.ConnectionString, sql => sql.CommandTimeout(commandTimeoutSeconds))
+                .UseLoggerFactory(loggerFactory)
+                .Options,
+            new FakeCurrentUser()
+        );
+
+    /// <summary>The nightly purge in miniature: the table held exclusively while the poll asks, until it times out.</summary>
+    private async Task PollWhileTheTableIsLockedAsync(SerilogLoggerFactory loggerFactory)
+    {
+        await using var holder = new SqlConnection(fixture.ConnectionString);
+        await holder.OpenAsync();
+        await using var purge = holder.BeginTransaction();
+        await using (var lockTable = new SqlCommand("SELECT COUNT(*) FROM ExchangeRates WITH (TABLOCKX, HOLDLOCK)", holder, purge))
+            await lockTable.ExecuteScalarAsync();
+
+        await using var db = LoggedContext(loggerFactory, commandTimeoutSeconds: 1);
+        await Assert.ThrowsAsync<SqlException>(() => RateFeedWatcher.NewestId(db).FirstOrDefaultAsync());
+    }
+
+    private static bool Logged(LogEvent logEvent, string message) =>
+        logEvent.MessageTemplate.Text.StartsWith(message, StringComparison.Ordinal);
+
+    private static string? CommandText(LogEvent logEvent) =>
+        logEvent.Properties.TryGetValue("commandText", out var sql) && sql is ScalarValue { Value: string text }
+            ? text
+            : null;
+
+    private sealed class Collect(List<LogEvent> events) : ILogEventSink
+    {
+        public void Emit(LogEvent logEvent) => events.Add(logEvent);
     }
 
     [Fact]

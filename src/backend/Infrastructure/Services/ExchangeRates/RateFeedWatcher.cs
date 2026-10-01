@@ -1,8 +1,5 @@
-using KuyumSmart.Application.Common.Interfaces;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
-using Microsoft.Extensions.Logging;
 
 namespace KuyumSmart.Infrastructure.Services.ExchangeRates;
 
@@ -11,8 +8,9 @@ namespace KuyumSmart.Infrastructure.Services.ExchangeRates;
 /// </summary>
 /// <remarks>
 /// <para><b>Why a poll.</b> An outside job writes the table and tells nobody. The newest id is the cheapest
-/// question the database can answer — the end of the clustered key, one row — and a price change always
-/// arrives as a new row (EXCHANGE-RATE-CONTRACT.md), so a larger id is the change.</para>
+/// question the database can answer — the end of the clustered key, one row (see <see cref="NewestId"/>) —
+/// and a price change always arrives as a new row (EXCHANGE-RATE-CONTRACT.md), so a larger id is the
+/// change.</para>
 ///
 /// <para><b>A read that fails is tried again next second.</b> The first failure of a run is a warning, the
 /// rest debug. While it fails nothing moves, and every cache falls back to its own short lifetime —
@@ -38,9 +36,7 @@ internal sealed partial class RateFeedWatcher(
             {
                 try
                 {
-                    if (await NewestIdAsync(stoppingToken) is { } newest)
-                        feed.Advance(newest);
-
+                    feed.Advance(await NewestIdAsync(stoppingToken));
                     failing = false;
                 }
                 catch (Exception ex) when (!stoppingToken.IsCancellationRequested)
@@ -60,13 +56,22 @@ internal sealed partial class RateFeedWatcher(
         }
     }
 
-    private async Task<long?> NewestIdAsync(CancellationToken cancellationToken)
+    private async Task<int> NewestIdAsync(CancellationToken cancellationToken)
     {
         await using var scope = scopes.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<IApplicationDbContext>();
 
-        return await db.ExchangeRates.MaxAsync(rate => (long?)rate.Id, cancellationToken);
+        return await NewestId(db).FirstOrDefaultAsync(cancellationToken);
     }
+
+    /// <summary>
+    /// The newest id, off the end of the clustered key: <c>TOP (1) … ORDER BY Id DESC</c>, three page reads.
+    /// Not <c>MaxAsync(rate =&gt; (long?)rate.Id)</c>, which is <c>MAX(CAST(Id AS bigint))</c> — measured on
+    /// prod, 31 reads against 3, every second. An empty table reads 0, which moves nothing. Tagged so
+    /// tracing leaves it out (<see cref="RateFeedPoll"/>).
+    /// </summary>
+    internal static IQueryable<int> NewestId(IApplicationDbContext db) =>
+        db.ExchangeRates.TagWith(RateFeedPoll.Tag).OrderByDescending(rate => rate.Id).Select(rate => rate.Id);
 
     [LoggerMessage(LogLevel.Warning, "Rate feed watcher could not read the newest rate; it tries again every second")]
     private static partial void LogReadFailed(ILogger logger, Exception exception);

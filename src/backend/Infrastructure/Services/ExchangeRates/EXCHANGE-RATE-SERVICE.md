@@ -281,8 +281,14 @@ Infrastructure/Data/Configurations/ExchangeRateConfiguration.cs
 
 ## Future considerations
 
-- **Retention.** The table grows by tens of thousands of rows a day and nothing prunes it. The read is
-  now bounded regardless, but the storage is not.
+- **Retention — and the nightly lock it takes.** The outside job keeps seven days: measured 2026-10-01 on
+  prod, the oldest row was 7 days old, and one `DELETE` between 02:30 and 02:34 (+03:00) took the table
+  from 3.10 M rows to 2.63 M. The database runs without read-committed snapshot, so for those minutes every
+  reader of `ExchangeRates` waits: `RateFeedWatcher`'s poll timed out six times in a row at 30 s, and a
+  price read in that window would too. Nobody sells at 02:30, which is why nothing broke. The fix is the
+  job's, not this app's — delete in small batches (`DELETE TOP (5000)` in a loop) so the lock never
+  escalates to the table — or the database's: `READ_COMMITTED_SNAPSHOT ON` lets readers see the last
+  committed rows instead of waiting, a database-wide change to weigh on its own.
 - **A second feed.** Nothing in the code needs changing to accept one beyond writing rows with
   `Provider = 2`; the snapshot, the DTO and the dashboard all pick it up. Give it a real name at that
   point.
