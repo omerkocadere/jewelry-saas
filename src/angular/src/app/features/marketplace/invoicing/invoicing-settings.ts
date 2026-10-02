@@ -1,7 +1,7 @@
 import { DatePipe } from '@angular/common';
 import { Component, computed, inject, linkedSignal, LOCALE_ID, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
-import { form } from '@angular/forms/signals';
+import { form, type FieldTree } from '@angular/forms/signals';
 import { FormsModule } from '@angular/forms';
 import { MarketplaceInvoicingService } from '@core/api/marketplace-invoicing/marketplace-invoicing.service';
 import type {
@@ -13,8 +13,7 @@ import type {
 } from '@core/api/models';
 import { injectT } from '@core/i18n';
 import { suppressErrors } from '@core/interceptors';
-import { NavigationStore } from '@core/state';
-import { ConfirmDialogHelper, ToastHelper } from '@core/ui';
+import { ConfirmDialogHelper, runBusy, ToastHelper } from '@core/ui';
 import { valueOr } from '@core/utils/resource-value';
 import { SIGNAL_FORM, requiredWhenTouched, submitToApi } from '@shared/forms';
 import { LoadError, PageHeader } from '@shared/ui';
@@ -40,6 +39,27 @@ interface RuleDraft {
   laborSharePercent: number | null;
   seller: SellerDraft;
   carrier: InvoiceCarrierDto;
+}
+
+/** One of the seller's or the carrier's text boxes: its field, and what sets its input apart from the rest. */
+interface PartyField {
+  readonly id: string;
+  /** The label's key — the error under the box names the field by it too. */
+  readonly label: string;
+  readonly field: FieldTree<string>;
+  /** Across both columns, once the container is wide enough for two. */
+  readonly wide?: boolean;
+  readonly type?: 'tel' | 'email' | 'url';
+  readonly inputmode?: 'numeric';
+  readonly placeholder?: string;
+}
+
+/** The seller or the carrier: a section of the form, its heading and its boxes. */
+interface Party {
+  readonly id: string;
+  readonly title: string;
+  readonly hint?: string;
+  readonly fields: readonly PartyField[];
 }
 
 function draftOf(settings: InvoicingSettingsDto | null): RuleDraft {
@@ -99,7 +119,6 @@ export class InvoicingSettings {
   private readonly confirm = inject(ConfirmDialogHelper);
   protected readonly t = injectT();
   protected readonly locale = inject(LOCALE_ID);
-  protected readonly nav = inject(NavigationStore);
 
   /** Suppressed: the page draws its own load error, with its retry. */
   private readonly settingsResource = rxResource({
@@ -172,16 +191,13 @@ export class InvoicingSettings {
   }
 
   private async applyMode(mode: InvoicingMode, previous: InvoicingMode): Promise<void> {
-    this.changingMode.set(true);
-    try {
-      this.keep(await lastValueFrom(this.api.changeInvoicingMode({ mode })));
-      this.toast.success(this.t(`marketplace.invoicing.mode.changed.${mode}`));
-    } catch {
-      // Reported by the global interceptor; the control goes back to what the shop still has.
-      this.mode.set(previous);
-    } finally {
-      this.changingMode.set(false);
-    }
+    const applied = await runBusy(
+      this.changingMode,
+      () => lastValueFrom(this.api.changeInvoicingMode({ mode }).pipe(tap(this.keep))),
+      () => this.toast.success(this.t(`marketplace.invoicing.mode.changed.${mode}`)),
+    );
+    // Refused, and reported by the global interceptor: the control goes back to what the shop still has.
+    if (!applied) this.mode.set(previous);
   }
 
   // ── the rule, the seller, the carrier ────────────────────────────────────
@@ -230,6 +246,87 @@ export class InvoicingSettings {
       },
     },
   );
+
+  /** The seller and the carrier, each box in the order the invoice prints it. */
+  protected readonly parties: readonly Party[] = [
+    {
+      id: 'invoicing-seller',
+      title: 'marketplace.invoicing.seller.title',
+      fields: [
+        {
+          id: 'sellerTitle',
+          label: 'marketplace.invoicing.seller.name',
+          field: this.ruleForm.seller.title,
+          wide: true,
+        },
+        {
+          id: 'sellerTaxNumber',
+          label: 'marketplace.invoicing.seller.taxNumber',
+          field: this.ruleForm.seller.taxNumber,
+          inputmode: 'numeric',
+        },
+        {
+          id: 'sellerTaxOffice',
+          label: 'marketplace.invoicing.seller.taxOffice',
+          field: this.ruleForm.seller.taxOffice,
+        },
+        {
+          id: 'sellerAddress',
+          label: 'marketplace.invoicing.seller.address',
+          field: this.ruleForm.seller.addressLine,
+          wide: true,
+        },
+        {
+          id: 'sellerDistrict',
+          label: 'marketplace.invoicing.seller.district',
+          field: this.ruleForm.seller.district,
+        },
+        {
+          id: 'sellerCity',
+          label: 'marketplace.invoicing.seller.city',
+          field: this.ruleForm.seller.city,
+        },
+        {
+          id: 'sellerPhone',
+          label: 'marketplace.invoicing.seller.phone',
+          field: this.ruleForm.seller.phone,
+          type: 'tel',
+        },
+        {
+          id: 'sellerEmail',
+          label: 'marketplace.invoicing.seller.email',
+          field: this.ruleForm.seller.email,
+          type: 'email',
+        },
+        {
+          id: 'sellerWeb',
+          label: 'marketplace.invoicing.seller.webAddress',
+          field: this.ruleForm.seller.webAddress,
+          type: 'url',
+          placeholder: 'https://',
+          wide: true,
+        },
+      ],
+    },
+    {
+      id: 'invoicing-carrier',
+      title: 'marketplace.invoicing.carrier.title',
+      hint: 'marketplace.invoicing.carrier.hint',
+      fields: [
+        {
+          id: 'carrierTitle',
+          label: 'marketplace.invoicing.carrier.name',
+          field: this.ruleForm.carrier.title,
+        },
+        {
+          id: 'carrierTaxNumber',
+          label: 'marketplace.invoicing.carrier.taxNumber',
+          field: this.ruleForm.carrier.taxNumber,
+          inputmode: 'numeric',
+        },
+      ],
+    },
+  ];
 
   // ── the PayFlex account ──────────────────────────────────────────────────
 
@@ -289,14 +386,10 @@ export class InvoicingSettings {
 
   /** Off at once: stopping the run takes nothing back. */
   protected async turnAutoOff(): Promise<void> {
-    this.savingAuto.set(true);
-    try {
-      this.keep(await lastValueFrom(this.api.setInvoiceAutoIssue({ enabled: false })));
-      this.toast.success(this.t('marketplace.invoicing.auto.off'));
-    } catch {
-      // Reported by the global interceptor.
-    } finally {
-      this.savingAuto.set(false);
-    }
+    await runBusy(
+      this.savingAuto,
+      () => lastValueFrom(this.api.setInvoiceAutoIssue({ enabled: false }).pipe(tap(this.keep))),
+      () => this.toast.success(this.t('marketplace.invoicing.auto.off')),
+    );
   }
 }

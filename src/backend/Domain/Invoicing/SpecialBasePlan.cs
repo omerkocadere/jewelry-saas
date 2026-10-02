@@ -58,13 +58,21 @@ public sealed record SpecialBasePlan(
     /// <summary>The workmanship, VAT included: the special base and the VAT on it.</summary>
     public decimal LaborGross => SpecialBase + Vat;
 
-    /// <summary>The gold: what the customer paid less the workmanship.</summary>
-    public decimal GoldValue => Total - LaborGross;
-
     /// <summary>The invoice without its VAT.</summary>
     public decimal TaxExclusive => Total - Vat;
 
-    public IReadOnlyList<OrderInvoiceLine> Lines => LinesOf(Total, SpecialBase, Vat);
+    /// <summary>
+    /// The invoice's lines: the gold, then the workmanship. A line too small to round to a kuruş — the workmanship of a
+    /// few kuruş' order — is left off rather than printed as nothing.
+    /// </summary>
+    public IReadOnlyList<OrderInvoiceLine> Lines =>
+        [
+            .. new[]
+            {
+                new OrderInvoiceLine(InvoiceLineKind.Gold, Total - SpecialBase - Vat, 0m, 0m),
+                new OrderInvoiceLine(InvoiceLineKind.Labor, SpecialBase, GoldJewelryTax.VatPercent, Vat),
+            }.Where(line => line.Amount > 0m),
+        ];
 
     /// <param name="total">What the customer paid, VAT included.</param>
     /// <param name="laborSharePercent">The share of it that is workmanship — above 0 and below 100.</param>
@@ -92,17 +100,4 @@ public sealed record SpecialBasePlan(
 
         return new SpecialBasePlan(total, laborSharePercent, specialBase, laborGross - specialBase, items);
     }
-
-    /// <summary>
-    /// An invoice's lines from its figures: the gold, then the workmanship. A line too small to round to a kuruş — the
-    /// workmanship of a few kuruş' order — is left off rather than printed as nothing.
-    /// </summary>
-    public static IReadOnlyList<OrderInvoiceLine> LinesOf(decimal total, decimal specialBase, decimal vat) =>
-        [
-            .. new[]
-            {
-                new OrderInvoiceLine(InvoiceLineKind.Gold, total - specialBase - vat, 0m, 0m),
-                new OrderInvoiceLine(InvoiceLineKind.Labor, specialBase, GoldJewelryTax.VatPercent, vat),
-            }.Where(line => line.Amount > 0m),
-        ];
 }

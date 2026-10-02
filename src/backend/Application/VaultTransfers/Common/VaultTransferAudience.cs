@@ -1,4 +1,4 @@
-using System.Text.Json;
+using KuyumSmart.Application.Notifications.Common;
 using KuyumSmart.Domain.Notifications;
 using KuyumSmart.Domain.Vaults;
 
@@ -72,17 +72,19 @@ internal static class VaultTransferAudience
         return [.. recipients.Where(id => id != actorUserId)];
     }
 
-    /// <summary>Builds the rows and hands back the serialized payload the SSE publish reuses.</summary>
-    public static (List<Notification> Rows, string Payload) Build(
+    /// <summary>The rows for <paramref name="recipientIds"/>, each carrying what the bell draws for the transfer.</summary>
+    public static List<Notification> Build(
         IReadOnlyList<int> recipientIds,
         NotificationType type,
         VaultTransfer transfer,
         string sourceVaultName,
         string targetVaultName,
         string actorName
-    )
-    {
-        var payload = JsonSerializer.Serialize(
+    ) =>
+        NotificationFanout.Rows(
+            recipientIds,
+            type,
+            transfer.Id,
             new VaultTransferNotificationPayload(
                 transfer.SourceVaultId,
                 transfer.TargetVaultId,
@@ -90,39 +92,6 @@ internal static class VaultTransferAudience
                 targetVaultName,
                 transfer.Items.Count,
                 actorName
-            ),
-            JsonDefaults.Web
+            )
         );
-
-        var rows = recipientIds
-            .Select(userId => new Notification
-            {
-                RecipientUserId = userId,
-                Type = type,
-                ReferenceId = transfer.Id,
-                Payload = payload,
-            })
-            .ToList();
-
-        return (rows, payload);
-    }
-
-    /// <summary>
-    /// Pushes the rows over SSE. <b>Call this after the transaction commits, never inside it</b> —
-    /// the execution strategy replays a transient failure, and a publish inside the delegate would
-    /// ring every phone twice for one transfer.
-    /// </summary>
-    public static void Publish(
-        INotificationEventBus bus,
-        IReadOnlyList<Notification> rows,
-        NotificationType type,
-        string payload
-    )
-    {
-        foreach (var row in rows)
-            bus.Publish(
-                row.RecipientUserId,
-                new NotificationSseEvent(row.Id, type, row.ReferenceId, payload, row.Created)
-            );
-    }
 }

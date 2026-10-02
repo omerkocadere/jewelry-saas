@@ -108,12 +108,7 @@ internal sealed class PayFlexClient(PayFlexChannels channels, ILogger<PayFlexCli
     }
 
     /// <summary>PayFlex's Turkish label folded for matching: lower case, Turkish letters to their plain ones.</summary>
-    private static string Folded(string? label) =>
-        (label ?? string.Empty)
-            .ToLowerInvariant()
-            .Replace('ş', 's')
-            .Replace('ı', 'i')
-            .Replace("i̇", "i", StringComparison.Ordinal);
+    private static string Folded(string? label) => (label ?? string.Empty).FoldDiacritics();
 
     public async Task<Result<string?>> FindEInvoiceMailboxAsync(
         PayFlexCredentials credentials,
@@ -285,12 +280,18 @@ internal sealed class PayFlexClient(PayFlexChannels channels, ILogger<PayFlexCli
         if (string.IsNullOrWhiteSpace(content))
             return Result.Failure<byte[]>(InvoicingErrors.FileUnavailable);
 
-        var bytes = new byte[content.Length];
-        return Convert.TryFromBase64String(content.Trim(), bytes, out var written)
-            && written > 4
-            && bytes.AsSpan(0, 5).SequenceEqual("%PDF-"u8)
-            ? bytes[..written]
-            : Result.Failure<byte[]>(InvoicingErrors.FileUnavailable);
+        // Decoded once, at its own size: an invoice PDF is large enough that a second copy is a large-object allocation.
+        byte[] bytes;
+        try
+        {
+            bytes = Convert.FromBase64String(content);
+        }
+        catch (FormatException)
+        {
+            return Result.Failure<byte[]>(InvoicingErrors.FileUnavailable);
+        }
+
+        return bytes.AsSpan().StartsWith("%PDF-"u8) ? bytes : Result.Failure<byte[]>(InvoicingErrors.FileUnavailable);
     }
 
     /// <summary>

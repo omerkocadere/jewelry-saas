@@ -37,11 +37,7 @@ public static class PayFlexInvoiceComposer
             invoice.Seller,
             buyer,
             invoice.Kind == InvoiceKind.EArchive ? OnlineSaleOf(order, invoice.Seller, invoice.Carrier, now) : null,
-            invoice.Lines,
-            invoice.Items,
-            invoice.Total,
-            invoice.SpecialBase,
-            invoice.VatAmount,
+            invoice.Plan,
             SendByEmail: live && buyer.Email is not null
         );
     }

@@ -24,8 +24,17 @@ internal sealed class PayFlexChannels(IOptions<InvoicingOptions> options) : IDis
     );
 
     /// <summary>A fresh channel to <paramref name="environment"/>. Close it after the call, or abort it after a failure.</summary>
-    public IClientInterfaceService Open(PayFlexEnvironment environment) =>
-        (environment == PayFlexEnvironment.Live ? _live : _test).Value.CreateChannel();
+    /// <exception cref="InvalidOperationException">Live, on a server that does not issue live invoices.</exception>
+    public IClientInterfaceService Open(PayFlexEnvironment environment)
+    {
+        // The last line, where every call to the live service passes. Each caller refuses a locked live mode first, with
+        // an answer the owner can read; one that forgot is a bug, and stops here rather than at a shop's real account —
+        // the test database is restored from production, live accounts and all.
+        if (environment == PayFlexEnvironment.Live && !options.Value.AllowLive)
+            throw new InvalidOperationException("Live invoicing is not enabled on this server; nothing is sent to PayFlex's live service.");
+
+        return (environment == PayFlexEnvironment.Live ? _live : _test).Value.CreateChannel();
+    }
 
     public void Dispose()
     {

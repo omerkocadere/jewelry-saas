@@ -1,9 +1,23 @@
 import { inject, linkedSignal, Service, signal } from '@angular/core';
 import { rxResource, takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import type { NotificationType } from '@core/api/models';
 import { TransferRequestsService } from '@core/api/transfer-requests/transfer-requests.service';
-import { INVOICING_NOTIFICATIONS, NotificationManager } from '@core/services/notification-manager';
+import { NotificationManager } from '@core/services/notification-manager';
 import { filter, map, merge } from 'rxjs';
 import { SessionStore } from './session.store';
+
+/**
+ * A transfer's events: the only ones that can move the count. The online orders' invoicing rings the same
+ * bell, and a re-count for it would only ask the server again for the same number.
+ */
+const TRANSFER_NOTIFICATIONS: ReadonlySet<NotificationType> = new Set<NotificationType>([
+  'TransferRequestCreated',
+  'TransferRequestApproved',
+  'TransferRequestRejected',
+  'VaultTransferCreated',
+  'VaultTransferApproved',
+  'VaultTransferRejected',
+]);
 
 /**
  * Drives the sidebar "Transfers" menu badge.
@@ -96,9 +110,10 @@ export class TransferAlertsStore {
     // Re-count on live notifications and on reconnect snapshots. Browsers usually
     // re-open EventSource after sleep and receive only initial-state, not the missed
     // live notification events; the snapshot trigger closes that badge drift.
-    // Only a transfer's event can move the count: the online orders' invoicing rings the same bell.
     merge(
-      this.notificationManager.sseEvents$.pipe(filter((event) => !INVOICING_NOTIFICATIONS.has(event.type))),
+      this.notificationManager.sseEvents$.pipe(
+        filter((event) => TRANSFER_NOTIFICATIONS.has(event.type)),
+      ),
       this.notificationManager.streamResynced$,
     )
       .pipe(takeUntilDestroyed())

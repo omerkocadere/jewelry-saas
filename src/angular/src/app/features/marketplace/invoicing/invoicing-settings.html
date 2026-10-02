@@ -61,168 +61,34 @@
               </p-message>
             </section>
 
-            <section class="flex flex-col gap-3" aria-labelledby="invoicing-seller">
-              <h2 id="invoicing-seller" class="font-semibold">
-                {{ t('marketplace.invoicing.seller.title') }}
-              </h2>
-              <div class="grid grid-cols-1 gap-3 @xl:grid-cols-2">
-                <div class="flex flex-col gap-2 @xl:col-span-2">
-                  <p-floatlabel variant="on">
-                    <input pInputText id="sellerTitle" fluid [formField]="ruleForm.seller.title" />
-                    <label for="sellerTitle">{{ t('marketplace.invoicing.seller.name') }}</label>
-                  </p-floatlabel>
-                  <app-field-error
-                    [field]="ruleForm.seller.title"
-                    [label]="t('marketplace.invoicing.seller.name')"
-                  />
+            <!-- The seller and the carrier: a heading, and the boxes the invoice prints them from. -->
+            @for (party of parties; track party.id) {
+              <section class="flex flex-col gap-3" [attr.aria-labelledby]="party.id">
+                <h2 [id]="party.id" class="font-semibold">{{ t(party.title) }}</h2>
+                @if (party.hint) {
+                  <p class="text-muted-color text-sm">{{ t(party.hint) }}</p>
+                }
+                <div class="grid grid-cols-1 gap-3 @xl:grid-cols-2">
+                  @for (box of party.fields; track box.id) {
+                    <div class="flex flex-col gap-2" [class]="box.wide ? '@xl:col-span-2' : ''">
+                      <p-floatlabel variant="on">
+                        <input
+                          pInputText
+                          [id]="box.id"
+                          fluid
+                          [attr.type]="box.type"
+                          [attr.inputmode]="box.inputmode"
+                          [attr.placeholder]="box.placeholder"
+                          [formField]="box.field"
+                        />
+                        <label [for]="box.id">{{ t(box.label) }}</label>
+                      </p-floatlabel>
+                      <app-field-error [field]="box.field" [label]="t(box.label)" />
+                    </div>
+                  }
                 </div>
-                <div class="flex flex-col gap-2">
-                  <p-floatlabel variant="on">
-                    <input
-                      pInputText
-                      id="sellerTaxNumber"
-                      fluid
-                      inputmode="numeric"
-                      [formField]="ruleForm.seller.taxNumber"
-                    />
-                    <label for="sellerTaxNumber">{{ t('marketplace.invoicing.seller.taxNumber') }}</label>
-                  </p-floatlabel>
-                  <app-field-error
-                    [field]="ruleForm.seller.taxNumber"
-                    [label]="t('marketplace.invoicing.seller.taxNumber')"
-                  />
-                </div>
-                <div class="flex flex-col gap-2">
-                  <p-floatlabel variant="on">
-                    <input pInputText id="sellerTaxOffice" fluid [formField]="ruleForm.seller.taxOffice" />
-                    <label for="sellerTaxOffice">{{ t('marketplace.invoicing.seller.taxOffice') }}</label>
-                  </p-floatlabel>
-                  <app-field-error
-                    [field]="ruleForm.seller.taxOffice"
-                    [label]="t('marketplace.invoicing.seller.taxOffice')"
-                  />
-                </div>
-                <div class="flex flex-col gap-2 @xl:col-span-2">
-                  <p-floatlabel variant="on">
-                    <input
-                      pInputText
-                      id="sellerAddress"
-                      fluid
-                      [formField]="ruleForm.seller.addressLine"
-                    />
-                    <label for="sellerAddress">{{ t('marketplace.invoicing.seller.address') }}</label>
-                  </p-floatlabel>
-                  <app-field-error
-                    [field]="ruleForm.seller.addressLine"
-                    [label]="t('marketplace.invoicing.seller.address')"
-                  />
-                </div>
-                <div class="flex flex-col gap-2">
-                  <p-floatlabel variant="on">
-                    <input pInputText id="sellerDistrict" fluid [formField]="ruleForm.seller.district" />
-                    <label for="sellerDistrict">{{ t('marketplace.invoicing.seller.district') }}</label>
-                  </p-floatlabel>
-                  <app-field-error
-                    [field]="ruleForm.seller.district"
-                    [label]="t('marketplace.invoicing.seller.district')"
-                  />
-                </div>
-                <div class="flex flex-col gap-2">
-                  <p-floatlabel variant="on">
-                    <input pInputText id="sellerCity" fluid [formField]="ruleForm.seller.city" />
-                    <label for="sellerCity">{{ t('marketplace.invoicing.seller.city') }}</label>
-                  </p-floatlabel>
-                  <app-field-error
-                    [field]="ruleForm.seller.city"
-                    [label]="t('marketplace.invoicing.seller.city')"
-                  />
-                </div>
-                <div class="flex flex-col gap-2">
-                  <p-floatlabel variant="on">
-                    <input
-                      pInputText
-                      id="sellerPhone"
-                      fluid
-                      type="tel"
-                      [formField]="ruleForm.seller.phone"
-                    />
-                    <label for="sellerPhone">{{ t('marketplace.invoicing.seller.phone') }}</label>
-                  </p-floatlabel>
-                  <app-field-error
-                    [field]="ruleForm.seller.phone"
-                    [label]="t('marketplace.invoicing.seller.phone')"
-                  />
-                </div>
-                <div class="flex flex-col gap-2">
-                  <p-floatlabel variant="on">
-                    <input
-                      pInputText
-                      id="sellerEmail"
-                      fluid
-                      type="email"
-                      [formField]="ruleForm.seller.email"
-                    />
-                    <label for="sellerEmail">{{ t('marketplace.invoicing.seller.email') }}</label>
-                  </p-floatlabel>
-                  <app-field-error
-                    [field]="ruleForm.seller.email"
-                    [label]="t('marketplace.invoicing.seller.email')"
-                  />
-                </div>
-                <div class="flex flex-col gap-2 @xl:col-span-2">
-                  <p-floatlabel variant="on">
-                    <input
-                      pInputText
-                      id="sellerWeb"
-                      fluid
-                      type="url"
-                      placeholder="https://"
-                      [formField]="ruleForm.seller.webAddress"
-                    />
-                    <label for="sellerWeb">{{ t('marketplace.invoicing.seller.webAddress') }}</label>
-                  </p-floatlabel>
-                  <app-field-error
-                    [field]="ruleForm.seller.webAddress"
-                    [label]="t('marketplace.invoicing.seller.webAddress')"
-                  />
-                </div>
-              </div>
-            </section>
-
-            <section class="flex flex-col gap-3" aria-labelledby="invoicing-carrier">
-              <h2 id="invoicing-carrier" class="font-semibold">
-                {{ t('marketplace.invoicing.carrier.title') }}
-              </h2>
-              <p class="text-muted-color text-sm">{{ t('marketplace.invoicing.carrier.hint') }}</p>
-              <div class="grid grid-cols-1 gap-3 @xl:grid-cols-2">
-                <div class="flex flex-col gap-2">
-                  <p-floatlabel variant="on">
-                    <input pInputText id="carrierTitle" fluid [formField]="ruleForm.carrier.title" />
-                    <label for="carrierTitle">{{ t('marketplace.invoicing.carrier.name') }}</label>
-                  </p-floatlabel>
-                  <app-field-error
-                    [field]="ruleForm.carrier.title"
-                    [label]="t('marketplace.invoicing.carrier.name')"
-                  />
-                </div>
-                <div class="flex flex-col gap-2">
-                  <p-floatlabel variant="on">
-                    <input
-                      pInputText
-                      id="carrierTaxNumber"
-                      fluid
-                      inputmode="numeric"
-                      [formField]="ruleForm.carrier.taxNumber"
-                    />
-                    <label for="carrierTaxNumber">{{ t('marketplace.invoicing.carrier.taxNumber') }}</label>
-                  </p-floatlabel>
-                  <app-field-error
-                    [field]="ruleForm.carrier.taxNumber"
-                    [label]="t('marketplace.invoicing.carrier.taxNumber')"
-                  />
-                </div>
-              </div>
-            </section>
+              </section>
+            }
 
             <app-field-error [field]="ruleForm" />
           </div>

@@ -24,4 +24,20 @@ public static class IkasPackageStatuses
         "REFUND_REQUEST_ACCEPTED",
         "REFUND_REJECTED",
     };
+
+    /// <summary>
+    /// Cancelled or refunded, or on the way to being — an order is not invoiced in any of them. ikas names its order's
+    /// own statuses the same, and does not keep the two consistent (a cash-on-delivery order cancelled before delivery
+    /// keeps payment WAITING and no <c>cancelledAt</c>), so both are read against this.
+    /// </summary>
+    public static readonly IReadOnlySet<string> Closed = new HashSet<string>(StringComparer.Ordinal)
+    {
+        "CANCELLED",
+        "PARTIALLY_CANCELLED",
+        "CANCEL_REQUESTED",
+        "REFUNDED",
+        "PARTIALLY_REFUNDED",
+        "REFUND_REQUESTED",
+        "REFUND_REQUEST_ACCEPTED",
+    };
 }

@@ -1,5 +1,8 @@
+using System.ServiceModel;
 using KuyumSmart.Application.Common.Options;
+using KuyumSmart.Domain.Invoicing;
 using KuyumSmart.Infrastructure.Services.Invoicing;
+using KuyumSmart.Infrastructure.Services.Invoicing.PayFlex;
 using Microsoft.Extensions.FileProviders;
 using Microsoft.Extensions.Hosting;
 
@@ -39,4 +42,15 @@ public class InvoicingOptionsTests
         Assert.True(
             new InvoicingEnvironmentValidator(new Environment("Development")).Validate(null, new InvoicingOptions()).Succeeded
         );
+
+    [Fact]
+    public void ALockedServer_OpensNoChannelToTheLiveService()
+    {
+        using var channels = new PayFlexChannels(Microsoft.Extensions.Options.Options.Create(new InvoicingOptions()));
+
+        Assert.Throws<InvalidOperationException>(() => channels.Open(PayFlexEnvironment.Live));
+
+        var test = (IClientChannel)channels.Open(PayFlexEnvironment.Test);
+        test.Abort();
+    }
 }

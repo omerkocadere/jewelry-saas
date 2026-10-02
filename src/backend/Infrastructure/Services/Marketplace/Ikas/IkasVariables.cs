@@ -28,7 +28,7 @@ internal static class IkasVariables
         {
             pagination = new { page, limit = PageLimit },
             updatedAt = new { gte = since.ToUnixTimeMilliseconds() },
-            orderPaymentStatus = new { eq = "PAID" },
+            orderPaymentStatus = new { eq = IkasPaymentStatuses.Paid },
             sort = "-orderedAt",
         };
 

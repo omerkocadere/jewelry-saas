@@ -1,5 +1,3 @@
-using KuyumSmart.Application.Common.Interfaces.Marketplace;
-using KuyumSmart.Application.Marketplace.Ikas.Common;
 using KuyumSmart.Application.Marketplace.Invoicing.Common;
 using KuyumSmart.Domain.Invoicing;
 
@@ -12,12 +10,8 @@ namespace KuyumSmart.Application.Marketplace.Invoicing.IssueOrderInvoice;
 /// </remarks>
 public sealed record IssueOrderInvoiceCommand(string OrderId) : ICommand<OrderInvoiceStateDto>, ITenantScoped;
 
-internal sealed class IssueOrderInvoiceCommandHandler(
-    OrderInvoiceIssuer issuer,
-    IkasCredentialsReader credentialsReader,
-    IIkasClient ikas,
-    ICurrentUser currentUser
-) : ICommandHandler<IssueOrderInvoiceCommand, OrderInvoiceStateDto>
+internal sealed class IssueOrderInvoiceCommandHandler(OrderInvoiceIssuer issuer, ICurrentUser currentUser)
+    : ICommandHandler<IssueOrderInvoiceCommand, OrderInvoiceStateDto>
 {
     public async Task<Result<OrderInvoiceStateDto>> Handle(IssueOrderInvoiceCommand request, CancellationToken cancellationToken)
     {
@@ -26,11 +20,7 @@ internal sealed class IssueOrderInvoiceCommandHandler(
         if (settings is null)
             return Result.Failure<OrderInvoiceStateDto>(InvoicingErrors.SettingsIncomplete);
 
-        var credentials = await credentialsReader.ReadAsync(tenantId, cancellationToken);
-        if (credentials.IsFailure)
-            return Result.Failure<OrderInvoiceStateDto>(credentials.Error);
-
-        var order = await ikas.GetInvoiceSourceAsync(credentials.Value, request.OrderId, cancellationToken);
+        var order = await issuer.ReadOrderAsync(tenantId, request.OrderId, cancellationToken);
         if (order.IsFailure)
             return Result.Failure<OrderInvoiceStateDto>(order.Error);
 

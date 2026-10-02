@@ -92,7 +92,7 @@ internal sealed class DemoInvoiceRenderer : IDemoInvoiceRenderer
                 column.Item().Text($"E-posta: {email}");
             column.Item().Text($"Web: {seller.WebAddress}");
             column.Item().Text($"Vergi Dairesi: {seller.TaxOffice}");
-            column.Item().Text($"{(seller.TaxNumber.Length == 11 ? "TCKN" : "VKN")}: {seller.TaxNumber}");
+            column.Item().Text($"{InvoiceParty.SchemeOf(seller.TaxNumber)}: {seller.TaxNumber}");
         });
 
     private static void Content(IContainer container, DemoInvoice invoice) =>
@@ -140,7 +140,7 @@ internal sealed class DemoInvoiceRenderer : IDemoInvoiceRenderer
             });
 
             var number = 0;
-            foreach (var line in invoice.Lines)
+            foreach (var line in invoice.Plan.Lines)
             {
                 number++;
                 table.Cell().Element(Cell).Text(number.ToString(Turkish));
@@ -161,24 +161,24 @@ internal sealed class DemoInvoiceRenderer : IDemoInvoiceRenderer
     private static void Totals(IContainer container, DemoInvoice invoice) =>
         container.Column(column =>
         {
-            column.Item().Element(c => Sum(c, "Mal / Hizmet Toplamı (KDV hariç)", invoice.Total - invoice.Vat, bold: false));
-            foreach (var line in invoice.Lines)
+            column.Item().Element(c => Sum(c, "Mal / Hizmet Toplamı (KDV hariç)", invoice.Plan.TaxExclusive, bold: false));
+            foreach (var line in invoice.Plan.Lines)
                 column.Item().Element(c => Sum(c, $"Hesaplanan KDV ({Percent(line.VatPercent)})", line.Vat, bold: false));
-            column.Item().Element(c => Sum(c, "Vergiler Dahil Toplam", invoice.Total, bold: false));
-            column.Item().Element(c => Sum(c, "Ödenecek Tutar", invoice.Total, bold: true));
+            column.Item().Element(c => Sum(c, "Vergiler Dahil Toplam", invoice.Plan.Total, bold: false));
+            column.Item().Element(c => Sum(c, "Ödenecek Tutar", invoice.Plan.Total, bold: true));
         });
 
     private static void Notes(IContainer container, DemoInvoice invoice) =>
         container.Background(Colors.Grey.Lighten4).Padding(8).Column(column =>
         {
             column.Item().Text($"Özel matrah nedeni: {GoldJewelryTax.SpecialBaseCode} — {GoldJewelryTax.SpecialBaseReason}");
-            if (InvoicedItem.Describe(invoice.Items) is { } products)
+            if (InvoicedItem.Describe(invoice.Plan.Items) is { } products)
                 column.Item().Text($"Ürünler: {products}");
             column.Item().Text(
-                $"Gönderiyi taşıyan: {invoice.Carrier.Title} ({(invoice.Carrier.TaxNumber.Length == 11 ? "TCKN" : "VKN")}: {invoice.Carrier.TaxNumber})"
+                $"Gönderiyi taşıyan: {invoice.Carrier.Title} ({InvoiceParty.SchemeOf(invoice.Carrier.TaxNumber)}: {invoice.Carrier.TaxNumber})"
             );
             column.Item().Text(
-                $"İşçilik payı %{invoice.LaborSharePercent.ToString("0.##", Turkish)} (KDV dahil): {Money(invoice.SpecialBase + invoice.Vat)}"
+                $"İşçilik payı %{invoice.Plan.LaborSharePercent.ToString("0.##", Turkish)} (KDV dahil): {Money(invoice.Plan.LaborGross)}"
             );
         });
 

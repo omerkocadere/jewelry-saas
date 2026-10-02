@@ -1,3 +1,4 @@
+using KuyumSmart.Application.Common.Extensions;
 using KuyumSmart.Application.Marketplace.Ikas.Common;
 using KuyumSmart.Infrastructure.Services.Marketplace.Ikas;
 
@@ -17,7 +18,7 @@ public class IkasSearchTextTests
     [InlineData("Ahıska", "ahiska")]
     [InlineData("İrem Öztürk", "irem ozturk")]
     [InlineData("Hâle", "hale")]
-    public void Folding_LeavesWhatIkasMatches(string typed, string folded) => Assert.Equal(folded, IkasSearchText.Fold(typed));
+    public void Folding_LeavesWhatIkasMatches(string typed, string folded) => Assert.Equal(folded, typed.FoldDiacritics());
 
     [Fact]
     public void AnOrderNumber_LosesItsHash() => Assert.Equal(["3943"], IkasSearchText.Parse("#3943")!.Words);

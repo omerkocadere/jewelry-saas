@@ -4,7 +4,10 @@ namespace KuyumSmart.Application.Marketplace.Invoicing.Common;
 
 /// <summary>The shop's invoicing settings as the settings screen reads them. Never carries the PayFlex password.</summary>
 /// <param name="LiveAllowed">This server issues real invoices. When false the live mode is shown, and locked.</param>
-/// <param name="CanIssue">An invoice could be issued under these settings now.</param>
+/// <param name="CanIssue">
+/// An invoice could be issued under these settings now: the rule and the seller set, a mode this server allows, and an
+/// account whose password opens.
+/// </param>
 /// <param name="AutoIssueCheckedUntil">
 /// How far the automatic run has looked — the moment it last got through every paid order. Long behind while automatic
 /// invoicing is on and not halted, the run is not running.
@@ -55,7 +58,9 @@ public sealed record InvoicingSettingsDto(
             settings.AutoIssueHalt,
             settings.AutoIssueHaltedAt,
             liveAllowed,
-            settings.CanIssue().IsSuccess && (InvoicingSettings.EnvironmentOf(settings.Mode) is null || passwordOpens),
+            settings.CanIssue().IsSuccess
+                && (settings.Mode != InvoicingMode.PayFlexLive || liveAllowed)
+                && (InvoicingSettings.EnvironmentOf(settings.Mode) is null || passwordOpens),
             GoldJewelryTax.SpecialBaseCode,
             GoldJewelryTax.VatPercent
         );
@@ -154,7 +159,7 @@ public sealed record OrderInvoiceStateDto(
             invoice.InvoiceNumber,
             invoice.ViewUrl,
             invoice.IssuedAt,
-            InvoiceFiguresDto.Of(invoice.Total, invoice.LaborSharePercent, invoice.SpecialBase, invoice.VatAmount),
+            InvoiceFiguresDto.Of(invoice.Plan),
             invoice.ErrorCode,
             invoice.ErrorMessage
         );
@@ -177,14 +182,8 @@ public sealed record InvoiceFiguresDto(
     IReadOnlyList<OrderInvoiceLineDto> Lines
 )
 {
-    public static InvoiceFiguresDto Of(decimal total, decimal laborSharePercent, decimal specialBase, decimal vat) =>
-        new(
-            total,
-            laborSharePercent,
-            specialBase + vat,
-            vat,
-            [.. SpecialBasePlan.LinesOf(total, specialBase, vat).Select(OrderInvoiceLineDto.From)]
-        );
+    public static InvoiceFiguresDto Of(SpecialBasePlan plan) =>
+        new(plan.Total, plan.LaborSharePercent, plan.LaborGross, plan.Vat, [.. plan.Lines.Select(OrderInvoiceLineDto.From)]);
 }
 
 /// <summary>One of an invoice's two lines.</summary>

@@ -26,6 +26,16 @@ internal static class IkasOrderMapper
             order.Customer?.Email.TrimToNull()
         );
 
+    public static IkasOrderChange ToChange(WireOrder order) =>
+        new(
+            order.Id,
+            Instant(order.OrderedAt) ?? DateTimeOffset.UnixEpoch,
+            order.Status ?? "UNKNOWN",
+            order.OrderPaymentStatus,
+            order.OrderPackageStatus,
+            order.Invoices?.Count ?? 0
+        );
+
     public static IkasOrderDetailDto ToDetail(WireOrder order) =>
         new(
             order.Id,

@@ -32,7 +32,7 @@ public interface IIkasClient
     /// Every paid order changed in ikas since <paramref name="since"/>, all pages of it — the automatic invoicing run's
     /// question. A payment taken late changes its order, so one paid at the door is found the turn after it is paid.
     /// </summary>
-    Task<Result<IReadOnlyList<IkasOrderListItemDto>>> ListPaidOrdersChangedSinceAsync(
+    Task<Result<IReadOnlyList<IkasOrderChange>>> ListPaidOrdersChangedSinceAsync(
         IkasCredentials credentials,
         DateTimeOffset since,
         CancellationToken cancellationToken

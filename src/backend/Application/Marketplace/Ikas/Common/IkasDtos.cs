@@ -27,6 +27,23 @@ public sealed record IkasConnectionDto(
     private static string Hint(string clientId) => clientId.Length <= 8 ? clientId : $"{clientId[..8]}…";
 }
 
+/// <summary>
+/// A paid order that changed, as the automatic invoicing run reads it: enough to tell whether it is new, open and not
+/// invoiced in ikas — and nobody's name. The run reads the buyer only from the one order it invoices.
+/// </summary>
+/// <param name="Status">ikas <c>OrderStatusEnum</c>.</param>
+/// <param name="PaymentStatus">ikas <c>OrderPaymentStatusEnum</c>.</param>
+/// <param name="PackageStatus">ikas <c>OrderPackageStatusEnum</c>.</param>
+/// <param name="InvoiceCount">Invoices recorded on the order in ikas.</param>
+public sealed record IkasOrderChange(
+    string Id,
+    DateTimeOffset OrderedAt,
+    string Status,
+    string? PaymentStatus,
+    string? PackageStatus,
+    int InvoiceCount
+);
+
 /// <summary>One order on the list: what a person scanning a phone needs to pick it out.</summary>
 /// <remarks>
 /// Statuses are ikas's own enum names as strings, so a value ikas adds tomorrow still arrives — the screen

@@ -40,6 +40,19 @@ public sealed class OrderInvoiceIssuer(
             .AsNoTracking()
             .FirstOrDefaultAsync(s => s.TenantId == tenantId, cancellationToken);
 
+    /// <summary>The shop's settings — the defaults, the demo with nothing set, when it never saved any.</summary>
+    public async Task<InvoicingSettings> SettingsOrDefaultAsync(int tenantId, CancellationToken cancellationToken) =>
+        await SettingsAsync(tenantId, cancellationToken) ?? new InvoicingSettings();
+
+    /// <summary>The order as its invoice reads it, from the shop's ikas store as it is now.</summary>
+    public async Task<Result<IkasInvoiceSource>> ReadOrderAsync(int tenantId, string orderId, CancellationToken cancellationToken)
+    {
+        var credentials = await ikasCredentials.ReadAsync(tenantId, cancellationToken);
+        return credentials.IsFailure
+            ? Result.Failure<IkasInvoiceSource>(credentials.Error)
+            : await ikas.GetInvoiceSourceAsync(credentials.Value, orderId, cancellationToken);
+    }
+
     /// <summary>The order's invoice in <paramref name="mode"/>, tracked — or null.</summary>
     public Task<OrderInvoice?> FindAsync(int tenantId, string orderId, InvoicingMode mode, CancellationToken cancellationToken) =>
         context

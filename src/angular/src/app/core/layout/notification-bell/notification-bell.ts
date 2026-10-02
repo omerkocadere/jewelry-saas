@@ -1,9 +1,9 @@
 import { DatePipe } from '@angular/common';
 import { Component, computed, inject, viewChild } from '@angular/core';
-import { Router } from '@angular/router';
+import { Router, type NavigationExtras } from '@angular/router';
 import type { NotificationDto, NotificationType } from '@core/api/models';
-import { injectT, LanguageManager } from '@core/i18n';
-import { INVOICING_NOTIFICATIONS, NotificationManager } from '@core/services/notification-manager';
+import { injectT, LanguageManager, type TranslateFn } from '@core/i18n';
+import { NotificationManager } from '@core/services/notification-manager';
 import { SubscriptionStore } from '@core/state';
 import { formatRelativeTime, injectMinuteTick } from '@core/utils/relative-time';
 import { SubscriptionAlert } from '../subscription-alert';
@@ -35,13 +35,62 @@ interface NotificationPayload {
 interface NotificationRow {
   notification: NotificationDto;
   payload: NotificationPayload;
-  /** The line under the title: who and where for a transfer, the order or the reason for invoicing. */
+  /**
+   * The line under the title an invoicing notification adds: the order, or why the run stopped. A
+   * transfer's stores and people are drawn from its payload instead.
+   */
   detail: string | null;
   icon: string;
   relativeTime: string;
 }
 
+/** How one type of notification reads in the feed, and where a tap on it goes. */
+interface NotificationKind {
+  readonly icon: string;
+  readonly detail?: (payload: NotificationPayload, t: TranslateFn) => string | null;
+  /** The router's arguments for what the notification is about. */
+  readonly target: (
+    notification: NotificationDto,
+    payload: NotificationPayload,
+  ) => readonly [commands: string[], extras?: NavigationExtras];
+}
 
+/** Any of the six transfer events: no line of its own, and a tap opens the transfer. */
+const TRANSFER: NotificationKind = {
+  icon: 'pi pi-arrow-right-arrow-left text-accent-primary',
+  // The lazy transfers route reads ?detail= and opens its detail dialog — works from any page.
+  target: (n) => [['/transfers'], { queryParams: { detail: n.referenceId } }],
+};
+
+/**
+ * Every type the server sends, each with its kind. A `Record`, so a type added to the contract fails the
+ * build until it is given one here.
+ */
+const KINDS: Record<NotificationType, NotificationKind> = {
+  TransferRequestCreated: TRANSFER,
+  TransferRequestApproved: TRANSFER,
+  TransferRequestRejected: TRANSFER,
+  VaultTransferCreated: TRANSFER,
+  VaultTransferApproved: TRANSFER,
+  VaultTransferRejected: TRANSFER,
+  OrderNotInvoiced: {
+    icon: 'pi pi-file-excel text-accent-error',
+    detail: (payload) => (payload.orderNumber ? `#${payload.orderNumber}` : null),
+    // The ikas list reads ?order= and opens the order's drawer, where it is retried or set aside.
+    target: (_, payload) => [['/marketplace/ikas'], { queryParams: { order: payload.orderId } }],
+  },
+  AutoInvoicingHalted: {
+    icon: 'pi pi-pause-circle text-accent-warn',
+    detail: (payload, t) => (payload.reason ? t(`notification.halt.${payload.reason}`) : null),
+    target: () => [['/marketplace/invoicing']],
+  },
+};
+
+/**
+ * A type newer than this bundle — the server updated under a tab left open — reads as a transfer, as
+ * every type did before there were others, rather than taking the whole bell down with it.
+ */
+const kindOf = (type: NotificationType): NotificationKind => KINDS[type] ?? TRANSFER;
 
 /** Decodes one row's JSON payload; an empty object for malformed/legacy rows. */
 function parsePayload(notification: NotificationDto): NotificationPayload {
@@ -89,11 +138,12 @@ export class NotificationBell {
     const locale = this.language.currentDateFnsLocale();
     return this.notificationManager.notifications().map((notification) => {
       const payload = parsePayload(notification);
+      const kind = kindOf(notification.type);
       return {
         notification,
         payload,
-        detail: this.detailOf(notification.type, payload),
-        icon: this.iconOf(notification.type),
+        detail: kind.detail?.(payload, this.t) ?? null,
+        icon: kind.icon,
         relativeTime: formatRelativeTime(notification.created, locale),
       };
     });
@@ -153,35 +203,6 @@ export class NotificationBell {
     const n = row.notification;
     this.notificationManager.markOneRead(n.id);
     this.popover().hide();
-
-    switch (n.type) {
-      case 'OrderNotInvoiced':
-        // The ikas list reads ?order= and opens the order's drawer, where it is retried or set aside.
-        void this.router.navigate(['/marketplace/ikas'], { queryParams: { order: row.payload.orderId } });
-        return;
-      case 'AutoInvoicingHalted':
-        void this.router.navigate(['/marketplace/invoicing']);
-        return;
-      default:
-        // The lazy transfers route reads ?detail= and opens its detail dialog — works from any page.
-        void this.router.navigate(['/transfers'], { queryParams: { detail: n.referenceId } });
-    }
-  }
-
-  private iconOf(type: NotificationType): string {
-    switch (type) {
-      case 'OrderNotInvoiced':
-        return 'pi pi-file-excel text-accent-error';
-      case 'AutoInvoicingHalted':
-        return 'pi pi-pause-circle text-accent-warn';
-      default:
-        return 'pi pi-arrow-right-arrow-left text-accent-primary';
-    }
-  }
-
-  private detailOf(type: NotificationType, payload: NotificationPayload): string | null {
-    if (!INVOICING_NOTIFICATIONS.has(type)) return null;
-    if (type === 'OrderNotInvoiced') return payload.orderNumber ? `#${payload.orderNumber}` : null;
-    return payload.reason ? this.t(`notification.halt.${payload.reason}`) : null;
+    void this.router.navigate(...kindOf(n.type).target(n, row.payload));
   }
 }

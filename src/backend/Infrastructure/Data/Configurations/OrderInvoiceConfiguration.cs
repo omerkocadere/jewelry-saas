@@ -7,7 +7,7 @@ public sealed class OrderInvoiceConfiguration : IEntityTypeConfiguration<OrderIn
 {
     public void Configure(EntityTypeBuilder<OrderInvoice> builder)
     {
-        builder.Property(i => i.ExternalOrderId).HasMaxLength(64);
+        builder.Property(i => i.ExternalOrderId).HasMaxLength(OrderInvoice.ExternalOrderIdMaxLength);
         builder.Property(i => i.OrderNumber).HasMaxLength(64);
         builder.Property(i => i.InvoiceNumber).HasMaxLength(32);
         builder.Property(i => i.ViewUrl).HasMaxLength(1000);
@@ -36,8 +36,8 @@ public sealed class OrderInvoiceConfiguration : IEntityTypeConfiguration<OrderIn
         );
         builder.ComplexCollection(i => i.Items, items => items.ToJson());
 
-        // Split from the figures on every read, never stored.
-        builder.Ignore(i => i.Lines);
+        // Gathered from the figures on every read, never stored.
+        builder.Ignore(i => i.Plan);
         builder.Ignore(i => i.IsUnresolved);
 
         builder.Property(i => i.RowVersion).IsRowVersion();
@@ -47,8 +47,13 @@ public sealed class OrderInvoiceConfiguration : IEntityTypeConfiguration<OrderIn
         // the way of a live one. Leads with TenantId, so it also serves the tenant filter.
         builder.HasIndex(i => new { i.TenantId, i.Channel, i.ExternalOrderId, i.Mode }).IsUnique();
 
-        // The automatic run asks after every unsettled attempt, across shops.
-        builder.HasIndex(i => i.Status).HasFilter("[Status] IN (1, 2)");
+        // The automatic run asks after every unsettled invoice, across shops, in two halves (InvoiceAutoIssueRun.Unsettled)
+        // — a filter cannot hold an OR. Both stay small: a row leaves its index once it settles. The second is named:
+        // on TenantId alone, unnamed, it would be the tenant filter's own index.
+        builder.HasIndex(i => new { i.TenantId, i.Status }).HasFilter("[Status] IN (1, 2)");
+        builder
+            .HasIndex(i => i.TenantId, "IX_OrderInvoices_TenantId_LiveNotRecorded")
+            .HasFilter("[Status] = 3 AND [Mode] = 3 AND [ChannelRecordedAt] IS NULL");
 
         // A shop's orders left without an invoice — refused or unissuable — newest first, for the owner's list.
         builder.HasIndex(i => new { i.TenantId, i.Mode, i.Created }).HasFilter("[Status] IN (4, 5)");

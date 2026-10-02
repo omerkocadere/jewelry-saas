@@ -2,10 +2,12 @@ import { describe, expect, it } from 'vitest';
 import {
   IKAS_PACKAGE_STATUSES,
   ikasLabel,
+  invoicingModeTag,
   orderInvoiceTag,
   orderTags,
   packageStatusTag,
   paymentStatusTag,
+  unissuableReason,
 } from './ikas-labels';
 
 const t = (key: string) => `«${key}»`;
@@ -120,6 +122,23 @@ describe('ikas labels', () => {
       expect(orderInvoiceTag({ status: 'InvoicedElsewhere', mode: 'PayFlexLive' }, t)?.severity).toBe(
         'secondary',
       );
+    });
+
+    it('badges a demo amber and a test blue, and a live one — or none yet — not at all', () => {
+      expect(invoicingModeTag('Simulation', t)).toEqual({
+        label: '«marketplace.invoicing.modeShort.Simulation»',
+        severity: 'warn',
+      });
+      expect(invoicingModeTag('PayFlexTest', t)?.severity).toBe('info');
+      expect(invoicingModeTag('PayFlexLive', t)).toBeNull();
+      expect(invoicingModeTag(undefined, t)).toBeNull();
+    });
+
+    it('says why an order cannot be invoiced here, and something general for a code it does not know', () => {
+      expect(unissuableReason('Invoicing.Order.UnsupportedCurrency')).toBe('currency');
+      expect(unissuableReason('Invoicing.Order.NothingToInvoice')).toBe('nothing');
+      expect(unissuableReason('Invoicing.Order.SomethingNew')).toBe('other');
+      expect(unissuableReason(null)).toBe('other');
     });
   });
 

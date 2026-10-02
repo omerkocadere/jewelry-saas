@@ -1,4 +1,4 @@
-using System.Text.Json;
+using KuyumSmart.Application.Notifications.Common;
 using KuyumSmart.Application.Transfers.Common;
 using KuyumSmart.Domain.Notifications;
 using KuyumSmart.Domain.Products;
@@ -91,22 +91,18 @@ internal sealed class CreateTransferRequestCommandHandler(
             .Where(id => id != currentUser.UserId)
             .ToList();
 
-        // 5. Build the notification payload up front (pure, no DB) so it can be reused inside the
-        // retriable block and for the post-commit SSE publish.
+        // 5. Build the notification payload up front (pure, no DB) so the retriable block only writes.
         // Enrich the payload with human-readable names so the notification bell can render
         // "Source → Target · N ürün · Requester" without any extra client-side lookups.
         // Store names are already in hand — no extra DB round-trip needed.
         // All products are from the same store (validated above), so any row carries the source name.
-        var payload = JsonSerializer.Serialize(
-            new TransferNotificationPayload(
-                sourceStoreId,
-                request.TargetStoreId,
-                productRows.Count,
-                productRows[0].SourceStoreName,
-                targetStore.Name,
-                currentUser.FullName
-            ),
-            JsonDefaults.Web
+        var payload = new TransferNotificationPayload(
+            sourceStoreId,
+            request.TargetStoreId,
+            productRows.Count,
+            productRows[0].SourceStoreName,
+            targetStore.Name,
+            currentUser.FullName
         );
 
         // Retry-on-failure is enabled, so the manual transaction runs through the execution strategy
@@ -140,15 +136,12 @@ internal sealed class CreateTransferRequestCommandHandler(
                 await dbContext.SaveChangesAsync(ct);
 
                 // 7. Persist notifications with real ReferenceId and Payload.
-                var created = recipientIds
-                    .Select(userId => new Notification
-                    {
-                        RecipientUserId = userId,
-                        Type = NotificationType.TransferRequestCreated,
-                        ReferenceId = transferRequest.Id,
-                        Payload = payload,
-                    })
-                    .ToList();
+                var created = NotificationFanout.Rows(
+                    recipientIds,
+                    NotificationType.TransferRequestCreated,
+                    transferRequest.Id,
+                    payload
+                );
                 dbContext.Notifications.AddRange(created);
                 await dbContext.SaveChangesAsync(ct);
 
@@ -161,24 +154,8 @@ internal sealed class CreateTransferRequestCommandHandler(
             return Result.Failure<int>(txResult.Error);
 
         // 8. Publish SSE after commit — DB is consistent
-        PublishCreatedEvents(txResult.Value.Notifications, payload);
+        NotificationFanout.Publish(notificationEventBus, txResult.Value.Notifications);
 
         return Result.Success(txResult.Value.Id);
-    }
-
-    /// <summary>Pushes a real-time "created" event to every recipient over SSE.</summary>
-    private void PublishCreatedEvents(List<Notification> notifications, string payload)
-    {
-        foreach (var notification in notifications)
-            notificationEventBus.Publish(
-                notification.RecipientUserId,
-                new NotificationSseEvent(
-                    notification.Id,
-                    NotificationType.TransferRequestCreated,
-                    notification.ReferenceId,
-                    payload,
-                    notification.Created
-                )
-            );
     }
 }

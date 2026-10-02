@@ -20,6 +20,9 @@ internal sealed class FakeCurrentUser : ICurrentUser
     /// <summary>The same TenantAdmin, standing in another shop.</summary>
     public static FakeCurrentUser OnTenant(int tenantId) => new() { TenantId = tenantId };
 
+    /// <summary>The TenantAdmin of a shop of its own, so a test on the shared database never meets another's rows.</summary>
+    public static FakeCurrentUser AShop() => new() { TenantId = Random.Shared.Next(100_000, int.MaxValue) };
+
     /// <summary>
     /// A platform admin: authenticated, and belonging to no shop at all.
     /// </summary>

@@ -13,7 +13,6 @@ public enum InvoicingMode
     PayFlexLive = 3,
 }
 
-/// <summary>The PayFlex environment an account belongs to — a test account and a shop's real one are different accounts.</summary>
 /// <summary>
 /// Why the automatic run stopped for a shop — each the owner's to fix. Whatever the owner saves next lifts it, and the
 /// run tries again; still broken, it stops again and says so again.
@@ -30,6 +29,7 @@ public enum AutoIssueHalt
     Settings = 3,
 }
 
+/// <summary>The PayFlex environment an account belongs to — a test account and a shop's real one are different accounts.</summary>
 public enum PayFlexEnvironment
 {
     Test = 1,
@@ -124,22 +124,11 @@ public class InvoicingSettings : BaseAuditableEntity<int>, ITenantEntity
 
     public ShippingCarrier Carrier { get; private set; } = new();
 
-    /// <summary>The environment the saved PayFlex account belongs to. Null when none is saved.</summary>
-    public PayFlexEnvironment? PayFlexEnvironment { get; private set; }
-
-    /// <summary>PayFlex's institution code (<i>kurum kodu</i>).</summary>
-    public long? PayFlexInstitutionId { get; private set; }
-
-    public string? PayFlexUsername { get; private set; }
+    /// <summary>The PayFlex account saved, if any.</summary>
+    public PayFlexAccount? PayFlexAccount { get; private set; }
 
     /// <summary>The PayFlex password, encrypted (<c>ISecretProtector</c>). Opened only to call PayFlex; never read back to a screen.</summary>
     public string? PayFlexProtectedPassword { get; private set; }
-
-    public string? EArchivePrefix { get; private set; }
-
-    public string? EInvoicePrefix { get; private set; }
-
-    public string? SenderAlias { get; private set; }
 
     /// <summary>When PayFlex last accepted the saved account — set only by a successful save.</summary>
     public DateTimeOffset? PayFlexVerifiedAt { get; private set; }
@@ -164,26 +153,13 @@ public class InvoicingSettings : BaseAuditableEntity<int>, ITenantEntity
 
     public DateTimeOffset? AutoIssueHaltedAt { get; private set; }
 
-    /// <summary>The PayFlex account saved, if any.</summary>
-    public PayFlexAccount? PayFlexAccount =>
-        PayFlexEnvironment is { } environment
-            ? new PayFlexAccount(
-                environment,
-                PayFlexInstitutionId!.Value,
-                PayFlexUsername!,
-                EArchivePrefix!,
-                EInvoicePrefix!,
-                SenderAlias!
-            )
-            : null;
-
     /// <summary>Invoices could be issued under these settings now, in their mode.</summary>
     public Result CanIssue()
     {
         if (LaborSharePercent is null || !Seller.IsComplete || !Carrier.IsComplete)
             return Result.Failure(InvoicingErrors.SettingsIncomplete);
 
-        return EnvironmentOf(Mode) is { } environment && PayFlexEnvironment != environment
+        return EnvironmentOf(Mode) is { } environment && PayFlexAccount?.Environment != environment
             ? Result.Failure(InvoicingErrors.PayFlexAccountMissing)
             : Result.Success();
     }
@@ -200,7 +176,7 @@ public class InvoicingSettings : BaseAuditableEntity<int>, ITenantEntity
     /// <remarks>Whether the server allows live invoicing at all is the caller's to ask — the server's switch is not the shop's.</remarks>
     public Result ChangeMode(InvoicingMode mode)
     {
-        if (EnvironmentOf(mode) is { } environment && PayFlexEnvironment != environment)
+        if (EnvironmentOf(mode) is { } environment && PayFlexAccount?.Environment != environment)
             return Result.Failure(InvoicingErrors.PayFlexAccountMissing);
 
         SwitchMode(mode);
@@ -253,13 +229,8 @@ public class InvoicingSettings : BaseAuditableEntity<int>, ITenantEntity
     public void SetPayFlexAccount(PayFlexAccount account, string protectedPassword, DateTimeOffset verifiedAt)
     {
         LiftAutoIssueHalt();
-        PayFlexEnvironment = account.Environment;
-        PayFlexInstitutionId = account.InstitutionId;
-        PayFlexUsername = account.Username;
+        PayFlexAccount = account;
         PayFlexProtectedPassword = protectedPassword;
-        EArchivePrefix = account.EArchivePrefix;
-        EInvoicePrefix = account.EInvoicePrefix;
-        SenderAlias = account.SenderAlias;
         PayFlexVerifiedAt = verifiedAt;
 
         if (EnvironmentOf(Mode) is { } environment && environment != account.Environment)
@@ -269,13 +240,8 @@ public class InvoicingSettings : BaseAuditableEntity<int>, ITenantEntity
     /// <summary>Forgets the PayFlex account. A shop invoicing through it goes back to the demo.</summary>
     public void ClearPayFlexAccount()
     {
-        PayFlexEnvironment = null;
-        PayFlexInstitutionId = null;
-        PayFlexUsername = null;
+        PayFlexAccount = null;
         PayFlexProtectedPassword = null;
-        EArchivePrefix = null;
-        EInvoicePrefix = null;
-        SenderAlias = null;
         PayFlexVerifiedAt = null;
 
         if (EnvironmentOf(Mode) is not null)
@@ -286,8 +252,8 @@ public class InvoicingSettings : BaseAuditableEntity<int>, ITenantEntity
     public static PayFlexEnvironment? EnvironmentOf(InvoicingMode mode) =>
         mode switch
         {
-            InvoicingMode.PayFlexTest => Invoicing.PayFlexEnvironment.Test,
-            InvoicingMode.PayFlexLive => Invoicing.PayFlexEnvironment.Live,
+            InvoicingMode.PayFlexTest => PayFlexEnvironment.Test,
+            InvoicingMode.PayFlexLive => PayFlexEnvironment.Live,
             _ => null,
         };
 

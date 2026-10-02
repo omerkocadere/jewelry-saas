@@ -52,6 +52,7 @@ import { Tag } from 'primeng/tag';
 import { IkasConnectDialog } from './ikas-connect-dialog/ikas-connect-dialog';
 import {
   IKAS_PACKAGE_STATUSES,
+  notLiveSeverity,
   orderInvoiceTag,
   orderTags,
   type IkasOrderTags,
@@ -225,7 +226,8 @@ export class IkasOrders {
   /** Invoices from here are not real ones — the demo, or PayFlex's test environment — and the owner is told so. */
   protected readonly invoicingNotLive = computed(() => {
     const mode = this.invoicing()?.mode;
-    return mode && mode !== 'PayFlexLive' ? mode : null;
+    const severity = notLiveSeverity(mode);
+    return mode && severity ? { mode, severity } : null;
   });
 
   // ── the question ─────────────────────────────────────────────────────────
@@ -404,11 +406,15 @@ export class IkasOrders {
   protected readonly view = signal<'orders' | 'unresolved'>('orders');
 
   /**
-   * The owner's: the endpoint is theirs. Suppressed — a list that cannot be read only hides its tab, and
-   * the orders still list. Asked again whenever the drawer moves an invoice.
+   * Bumped by {@link invoiceChanged}. Part of `params` rather than a `reload()` call, which is a no-op while
+   * a load is in flight — a change made then would leave the list as it was before it.
    */
   private readonly unresolvedReloads = signal(0);
 
+  /**
+   * The owner's: the endpoint is theirs. Suppressed — a list that cannot be read only hides its tab, and
+   * the orders still list. Asked again whenever the drawer moves an invoice.
+   */
   private readonly unresolvedResource = rxResource({
     params: () => (this.isOwner() && this.ready() ? { reload: this.unresolvedReloads() } : undefined),
     stream: () => this.invoicingApi.getUnresolvedOrderInvoices({ PageSize: 100 }, suppressErrors()),

@@ -19,13 +19,7 @@ public sealed class OrderInvoiceStates(IApplicationDbContext context)
         if (orderIds.Count == 0)
             return new Dictionary<string, OrderInvoiceStateDto>();
 
-        var mode =
-            await context
-                .InvoicingSettings.IgnoreQueryFilters([QueryFilters.Tenant])
-                .Where(s => s.TenantId == tenantId)
-                .Select(s => (InvoicingMode?)s.Mode)
-                .FirstOrDefaultAsync(cancellationToken)
-            ?? InvoicingMode.Simulation;
+        var mode = await context.GetInvoicingModeAsync(tenantId, cancellationToken);
 
         var invoices = await context
             .OrderInvoices.IgnoreQueryFilters([QueryFilters.Tenant])

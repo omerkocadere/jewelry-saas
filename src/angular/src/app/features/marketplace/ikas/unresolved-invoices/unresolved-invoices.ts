@@ -2,6 +2,7 @@ import { CurrencyPipe, DatePipe } from '@angular/common';
 import { Component, input, output } from '@angular/core';
 import type { UnresolvedOrderInvoiceDto } from '@core/api/models';
 import { injectT } from '@core/i18n';
+import { unissuableReason } from '../ikas-labels';
 
 /**
  * The online orders left without an invoice — refused by PayFlex, or not invoiceable here — each with
@@ -30,13 +31,6 @@ export class UnresolvedInvoices {
         ? this.t('marketplace.invoicing.unresolved.refusedBecause', { reason: item.errorMessage })
         : this.t('marketplace.invoicing.refused');
     }
-    switch (item.errorCode) {
-      case 'Invoicing.Order.UnsupportedCurrency':
-        return this.t('marketplace.invoicing.unresolved.reason.currency');
-      case 'Invoicing.Order.NothingToInvoice':
-        return this.t('marketplace.invoicing.unresolved.reason.nothing');
-      default:
-        return this.t('marketplace.invoicing.unresolved.reason.other');
-    }
+    return this.t(`marketplace.invoicing.unresolved.reason.${unissuableReason(item.errorCode)}`);
   }
 }

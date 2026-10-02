@@ -111,24 +111,28 @@ internal static class PayFlexContractMapper
             OrderReference = new OrderReference { ID = invoice.OrderNumber, IssueDate = invoice.OrderedAt.AtShop().DateTime },
             AccountingSupplierParty = new SupplierParty { Party = Seller(invoice.Seller) },
             AccountingCustomerParty = new CustomerParty { Party = Buyer(invoice.Buyer) },
-            InvoiceLine = [.. invoice.Lines.Select(Line)],
+            InvoiceLine = [.. invoice.Plan.Lines.Select(Line)],
             TaxTotal =
             [
-                new TaxTotal { TaxAmount = Money(invoice.Vat), TaxSubtotal = [.. invoice.Lines.Select(l => Subtotal(l, coded: true))] },
+                new TaxTotal
+                {
+                    TaxAmount = Money(invoice.Plan.Vat),
+                    TaxSubtotal = [.. invoice.Plan.Lines.Select(l => Subtotal(l, coded: true))],
+                },
             ],
             LegalMonetaryTotal = new MonetaryTotal
             {
-                LineExtensionAmount = Money(invoice.Total - invoice.Vat),
-                TaxExclusiveAmount = Money(invoice.Total - invoice.Vat),
-                TaxInclusiveAmount = Money(invoice.Total),
+                LineExtensionAmount = Money(invoice.Plan.TaxExclusive),
+                TaxExclusiveAmount = Money(invoice.Plan.TaxExclusive),
+                TaxInclusiveAmount = Money(invoice.Plan.Total),
                 AllowanceTotalAmount = Money(0m),
-                PayableAmount = Money(invoice.Total),
+                PayableAmount = Money(invoice.Plan.Total),
             },
         };
 
     /// <summary>The order's number, and what it sold: the lines say gold and workmanship, the note names the products.</summary>
     private static string[] NotesOf(PayFlexInvoice invoice) =>
-        InvoicedItem.Describe(invoice.Items) is { } products
+        InvoicedItem.Describe(invoice.Plan.Items) is { } products
             ? [$"Sipariş No: {invoice.OrderNumber}", $"Ürünler: {products}"]
             : [$"Sipariş No: {invoice.OrderNumber}"];
 
@@ -161,21 +165,18 @@ internal static class PayFlexContractMapper
             TaxCategoryExemptionReason = coded ? GoldJewelryTax.SpecialBaseReason : null,
         };
 
-    private static Party Seller(SellerIdentity seller)
-    {
-        var isPerson = seller.TaxNumber.Length == 11;
-        return new Party
+    private static Party Seller(SellerIdentity seller) =>
+        new()
         {
             PartyName = seller.Title,
             PartyIdentifications = [Identification(seller.TaxNumber)],
             PartyTax = seller.TaxOffice,
             // A sole trader taxed under a TCKN is a person on the invoice too.
-            Person = isPerson ? PersonOf(seller.Title) : null,
+            Person = InvoiceParty.IsPerson(seller.TaxNumber) ? PersonOf(seller.Title) : null,
             PostalAddress = Address(seller.AddressLine, seller.District, seller.City, "Türkiye"),
             Contact = new Contact { Telephone = seller.Phone, ElectronicMail = seller.Email },
             WebsiteURI = seller.WebAddress,
         };
-    }
 
     private static Party Buyer(InvoiceBuyer buyer) =>
         new()
@@ -190,14 +191,12 @@ internal static class PayFlexContractMapper
 
     /// <summary>A VKN is ten digits, a TCKN eleven: the first identification names which.</summary>
     private static PartyIdentification Identification(string number) =>
-        new() { SchemeID = number.Length == 11 ? "TCKN" : "VKN", Value = number };
+        new() { SchemeID = InvoiceParty.SchemeOf(number), Value = number };
 
     private static Person PersonOf(string fullName)
     {
-        var split = fullName.LastIndexOf(' ');
-        return split > 0
-            ? new Person { FirstName = fullName[..split], FamilyName = fullName[(split + 1)..] }
-            : new Person { FirstName = fullName, FamilyName = "-" };
+        var (first, family) = InvoiceParty.SplitName(fullName);
+        return new Person { FirstName = first, FamilyName = family };
     }
 
     private static Address Address(string line, string district, string city, string country) =>
@@ -216,7 +215,7 @@ internal static class PayFlexContractMapper
     /// <summary>The carrier: a company (VKN) by its title, a person (TCKN) by first and family name.</summary>
     private static OnlineSaleShippingInfo Shipping(ShippingCarrier carrier, DateTimeOffset shippedAt)
     {
-        var isPerson = carrier.TaxNumber.Length == 11;
+        var isPerson = InvoiceParty.IsPerson(carrier.TaxNumber);
         var person = isPerson ? PersonOf(carrier.Title) : null;
         return new OnlineSaleShippingInfo
         {

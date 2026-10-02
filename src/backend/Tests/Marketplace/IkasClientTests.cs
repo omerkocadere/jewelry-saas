@@ -1243,4 +1243,13 @@ public class IkasClientTests
 
         Assert.Equal(MarketplaceErrors.InvoiceNotFound, result.Error);
     }
+
+    [Fact]
+    public void TheAutomaticRunsRead_AsksForNobodysName()
+    {
+        // Asked every few minutes for every shop invoicing by itself: the buyer is read from the one order invoiced,
+        // never from the page of orders the run only sorts through.
+        Assert.DoesNotContain("customer", IkasGraphQlDocuments.ListPaidOrdersChangedSince, StringComparison.Ordinal);
+        Assert.DoesNotContain("Address", IkasGraphQlDocuments.ListPaidOrdersChangedSince, StringComparison.Ordinal);
+    }
 }

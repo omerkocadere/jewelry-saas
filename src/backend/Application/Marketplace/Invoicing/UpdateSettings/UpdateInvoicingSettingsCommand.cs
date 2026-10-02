@@ -14,11 +14,7 @@ internal sealed class UpdateInvoicingSettingsCommandHandler(InvoicingSettingsSer
 {
     public Task<Result<InvoicingSettingsDto>> Handle(UpdateInvoicingSettingsCommand request, CancellationToken cancellationToken) =>
         settings.ChangeAsync(
-            s =>
-            {
-                s.UpdateRule(request.LaborSharePercent, request.Seller.ToSeller(), request.Carrier.ToCarrier());
-                return Result.Success();
-            },
+            s => s.UpdateRule(request.LaborSharePercent, request.Seller.ToSeller(), request.Carrier.ToCarrier()),
             cancellationToken
         );
 }

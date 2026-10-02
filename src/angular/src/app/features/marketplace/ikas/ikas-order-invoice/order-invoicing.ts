@@ -11,7 +11,7 @@ import { injectT } from '@core/i18n';
 import { suppressErrors } from '@core/interceptors';
 import { problemMessage } from '@core/interceptors/error/http-utils';
 import { SessionStore } from '@core/state';
-import { ConfirmDialogHelper, FileDownloadHelper } from '@core/ui';
+import { ConfirmDialogHelper, FileDownloadHelper, runBusy } from '@core/ui';
 import { valueOr } from '@core/utils/resource-value';
 import { finalize, lastValueFrom } from 'rxjs';
 
@@ -31,6 +31,8 @@ export interface OrderInvoicing {
   readonly previewLoading: Signal<boolean>;
   /** Why the order gets no invoice: cancelled, invoiced in ikas, settings unfinished — the server's words. */
   readonly previewRefusal: Signal<string | null>;
+  /** An invoice may still come from here, for the owner: ikas has none, and ours is absent or was refused. */
+  readonly issuable: Signal<boolean>;
   /** The button may be offered: the owner, an order with no invoice anywhere (or ours refused), a preview in hand. */
   readonly canIssue: Signal<boolean>;
   readonly refreshing: Signal<boolean>;
@@ -98,6 +100,7 @@ export function injectOrderInvoicing(
     preview,
     previewLoading: previewResource.isLoading,
     previewRefusal,
+    issuable,
     canIssue: computed(() => issuable() && previewResource.hasValue()),
     refreshing: refreshing.asReadonly(),
     downloading: downloading.asReadonly(),
@@ -124,15 +127,8 @@ export function injectOrderInvoicing(
       const current = order();
       if (!current || refreshing()) return;
 
-      refreshing.set(true);
-      try {
-        await lastValueFrom(api.refreshIkasOrderInvoice(current.id));
-        changed();
-      } catch {
-        // Reported by the global interceptor — PayFlex not answering is its toast, not ours.
-      } finally {
-        refreshing.set(false);
-      }
+      // PayFlex not answering is the global interceptor's toast, not ours.
+      await runBusy(refreshing, () => lastValueFrom(api.refreshIkasOrderInvoice(current.id)), changed);
     },
 
     markInvoicedElsewhere(): void {
@@ -157,15 +153,10 @@ export function injectOrderInvoicing(
       const ours = invoice();
       if (!current || !ours || downloading()) return;
 
-      downloading.set(true);
-      try {
+      await runBusy(downloading, async () => {
         const blob = await lastValueFrom(api.downloadIkasOrderInvoice(current.id));
         fileDownload.saveAs(blob, `fatura-${ours.invoiceNumber ?? current.orderNumber}.pdf`);
-      } catch {
-        // Reported by the global interceptor.
-      } finally {
-        downloading.set(false);
-      }
+      });
     },
   };
 }

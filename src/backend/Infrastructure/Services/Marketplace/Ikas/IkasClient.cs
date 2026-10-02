@@ -100,13 +100,13 @@ internal sealed class IkasClient(IkasAdminApi api, IkasSearchReader searches, Ik
         );
     }
 
-    public async Task<Result<IReadOnlyList<IkasOrderListItemDto>>> ListPaidOrdersChangedSinceAsync(
+    public async Task<Result<IReadOnlyList<IkasOrderChange>>> ListPaidOrdersChangedSinceAsync(
         IkasCredentials credentials,
         DateTimeOffset since,
         CancellationToken cancellationToken
     )
     {
-        var rows = new List<IkasOrderListItemDto>();
+        var rows = new List<IkasOrderChange>();
         for (var page = 1; ; page++)
         {
             var result = await api.QueryAsync<ListOrderData>(
@@ -117,10 +117,10 @@ internal sealed class IkasClient(IkasAdminApi api, IkasSearchReader searches, Ik
                 cancellationToken
             );
             if (result.IsFailure)
-                return Result.Failure<IReadOnlyList<IkasOrderListItemDto>>(result.Error);
+                return Result.Failure<IReadOnlyList<IkasOrderChange>>(result.Error);
 
             var read = result.Value.ListOrder?.Data ?? [];
-            rows.AddRange(read.Select(IkasOrderMapper.ToListItem));
+            rows.AddRange(read.Select(IkasOrderMapper.ToChange));
             if (read.Count < IkasVariables.PageLimit || rows.Count >= (result.Value.ListOrder?.Count ?? 0))
                 return rows;
         }

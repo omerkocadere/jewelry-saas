@@ -12,7 +12,7 @@ public sealed record GetUnresolvedOrderInvoicesQuery
         IQuery<PaginatedList<UnresolvedOrderInvoiceDto>>,
         ITenantScoped;
 
-internal sealed class GetUnresolvedOrderInvoicesQueryHandler(OrderInvoiceIssuer issuer, IApplicationDbContext context, ICurrentUser currentUser)
+internal sealed class GetUnresolvedOrderInvoicesQueryHandler(IApplicationDbContext context, ICurrentUser currentUser)
     : IQueryHandler<GetUnresolvedOrderInvoicesQuery, PaginatedList<UnresolvedOrderInvoiceDto>>
 {
     public async Task<Result<PaginatedList<UnresolvedOrderInvoiceDto>>> Handle(
@@ -20,7 +20,7 @@ internal sealed class GetUnresolvedOrderInvoicesQueryHandler(OrderInvoiceIssuer 
         CancellationToken cancellationToken
     )
     {
-        var mode = (await issuer.SettingsAsync(currentUser.TenantId!.Value, cancellationToken))?.Mode ?? InvoicingMode.Simulation;
+        var mode = await context.GetInvoicingModeAsync(currentUser.TenantId!.Value, cancellationToken);
 
         // The tenant filter narrows to the shop: the query is ITenantScoped, so a request without a shop never gets here.
         return await context

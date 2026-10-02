@@ -11,22 +11,6 @@ namespace KuyumSmart.Application.Marketplace.Invoicing.Common;
 /// <param name="IsPaid">ikas reports the payment taken.</param>
 public sealed record OrderInvoiceDraft(SpecialBasePlan Plan, InvoiceBuyer Buyer, bool IsPaid)
 {
-    /// <summary>
-    /// States an order is not invoiced in — cancelled or refunded, or on the way to being. ikas does not keep them
-    /// consistent (a cash-on-delivery order cancelled before delivery keeps payment WAITING and no <c>cancelledAt</c>),
-    /// so the order's own status and its parcel's are both read.
-    /// </summary>
-    private static readonly IReadOnlySet<string> Closed = new HashSet<string>(StringComparer.Ordinal)
-    {
-        "CANCELLED",
-        "PARTIALLY_CANCELLED",
-        "CANCEL_REQUESTED",
-        "REFUNDED",
-        "PARTIALLY_REFUNDED",
-        "REFUND_REQUESTED",
-        "REFUND_REQUEST_ACCEPTED",
-    };
-
     public static Result<OrderInvoiceDraft> Prepare(InvoicingSettings settings, IkasInvoiceSource order)
     {
         if (settings.CanIssue() is { IsFailure: true } notReady)
@@ -48,7 +32,7 @@ public sealed record OrderInvoiceDraft(SpecialBasePlan Plan, InvoiceBuyer Buyer,
         if (plan.IsFailure)
             return Result.Failure<OrderInvoiceDraft>(plan.Error);
 
-        return new OrderInvoiceDraft(plan.Value, BuyerOf(order), string.Equals(order.PaymentStatus, "PAID", StringComparison.Ordinal));
+        return new OrderInvoiceDraft(plan.Value, BuyerOf(order), string.Equals(order.PaymentStatus, IkasPaymentStatuses.Paid, StringComparison.Ordinal));
     }
 
     /// <summary>Cancelled, refunded, or asked to be — never invoiced, by the button or by the run.</summary>
@@ -57,9 +41,9 @@ public sealed record OrderInvoiceDraft(SpecialBasePlan Plan, InvoiceBuyer Buyer,
 
     /// <summary>The same, from what a list row carries.</summary>
     public static bool IsClosed(string status, string? packageStatus, string? paymentStatus) =>
-        Closed.Contains(status)
-        || (packageStatus is { } parcel && Closed.Contains(parcel))
-        || string.Equals(paymentStatus, "REFUNDED", StringComparison.Ordinal);
+        IkasPackageStatuses.Closed.Contains(status)
+        || (packageStatus is { } parcel && IkasPackageStatuses.Closed.Contains(parcel))
+        || string.Equals(paymentStatus, IkasPaymentStatuses.Refunded, StringComparison.Ordinal);
 
     /// <summary>
     /// The buyer from the billing address — the shipping one, and the account, filling what it leaves out. A tax number
@@ -68,7 +52,7 @@ public sealed record OrderInvoiceDraft(SpecialBasePlan Plan, InvoiceBuyer Buyer,
     public static InvoiceBuyer BuyerOf(IkasInvoiceSource order)
     {
         var address = order.BillingAddress ?? order.ShippingAddress;
-        var taxNumber = Digits(address?.TaxNumber) is { Length: 10 or 11 } vkn ? vkn : null;
+        var taxNumber = address?.TaxNumber.DigitsOnly() is { Length: 10 or 11 } vkn ? vkn : null;
         var place = new
         {
             Line = string.Join(' ', new[] { address?.AddressLine1, address?.AddressLine2 }.Select(l => l.TrimToNull()).OfType<string>()),
@@ -98,7 +82,7 @@ public sealed record OrderInvoiceDraft(SpecialBasePlan Plan, InvoiceBuyer Buyer,
         }
 
         var person = PersonName(address, order.Customer);
-        var identity = Digits(address?.IdentityNumber) is { Length: 11 } tckn ? tckn : InvoiceBuyer.UnidentifiedPerson;
+        var identity = address?.IdentityNumber.DigitsOnly() is { Length: 11 } tckn ? tckn : InvoiceBuyer.UnidentifiedPerson;
         return new InvoiceBuyer(
             identity,
             IsCompany: false,
@@ -121,10 +105,7 @@ public sealed record OrderInvoiceDraft(SpecialBasePlan Plan, InvoiceBuyer Buyer,
             return (first, last, $"{first} {last}");
 
         var full = customer?.FullName ?? $"{address?.FirstName} {address?.LastName}".TrimToNull() ?? "-";
-        var split = full.LastIndexOf(' ');
-        return split > 0 ? (full[..split], full[(split + 1)..], full) : (full, "-", full);
+        var (firstName, familyName) = InvoiceParty.SplitName(full);
+        return (firstName, familyName, full);
     }
-
-    private static string? Digits(string? value) =>
-        value is null ? null : new string([.. value.Where(char.IsAsciiDigit)]).TrimToNull();
 }

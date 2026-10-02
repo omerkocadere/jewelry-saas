@@ -1,4 +1,3 @@
-using KuyumSmart.Infrastructure.Services.Label;
 using QuestPDF.Infrastructure;
 
 namespace KuyumSmart.Infrastructure.Services.Pdf;
@@ -11,7 +10,7 @@ namespace KuyumSmart.Infrastructure.Services.Pdf;
 /// <c>qpdf.dll</c>). Setting the licence while the services were registered therefore meant a deploy
 /// that arrived without them failed every request — POS, stock and sales — over a label printer.
 /// Here the same failure surfaces only where a PDF is asked for, is logged with QuestPDF's own
-/// diagnosis, and shows on <c>/healthz</c> through <see cref="LabelPdfHealthCheck"/>.
+/// diagnosis, and shows on <c>/healthz</c> through <see cref="QuestPdfHealthCheck"/>.
 /// </remarks>
 internal static class QuestPdfRuntime
 {

@@ -96,8 +96,7 @@ public sealed record OnlineSale(
 /// <param name="TrackNumber">This attempt's own number, sent as the ETTN too.</param>
 /// <param name="Prefix">The three letters the invoice number starts with — the e-Arşiv or the e-Fatura one.</param>
 /// <param name="ReceiverAlias">The buyer's e-Fatura mailbox. Null for e-Arşiv.</param>
-/// <param name="Lines">The gold and the workmanship.</param>
-/// <param name="Items">The order's products, named in the invoice's note.</param>
+/// <param name="Plan">The figures — the gold and the workmanship lines — and the products named in the invoice's note.</param>
 /// <param name="SendByEmail">
 /// e-Arşiv delivery by e-mail to <see cref="InvoiceBuyer.Email"/>. False outside live invoicing: a test invoice is
 /// never delivered to a real person.
@@ -114,10 +113,6 @@ public sealed record PayFlexInvoice(
     SellerIdentity Seller,
     InvoiceBuyer Buyer,
     OnlineSale? OnlineSale,
-    IReadOnlyList<OrderInvoiceLine> Lines,
-    IReadOnlyList<InvoicedItem> Items,
-    decimal Total,
-    decimal SpecialBase,
-    decimal Vat,
+    SpecialBasePlan Plan,
     bool SendByEmail
 );

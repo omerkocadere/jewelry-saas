@@ -5,8 +5,7 @@ import { injectT } from '@core/i18n';
 import { ButtonDirective } from 'primeng/button';
 import { Message } from 'primeng/message';
 import { Tag } from 'primeng/tag';
-import type { TagSeverity } from 'primeng/types/tag';
-import { orderInvoiceTag } from '../ikas-labels';
+import { invoicingModeTag, orderInvoiceTag, unissuableReason } from '../ikas-labels';
 import { InvoiceFigures } from './invoice-figures/invoice-figures';
 import { isUnresolved, type OrderInvoicing } from './order-invoicing';
 
@@ -37,23 +36,9 @@ export class IkasOrderInvoice {
   protected readonly statusTag = computed(() => orderInvoiceTag(this.invoice(), this.t));
 
   /** Where the invoice goes — or went. A real invoice needs no badge; a demo or a test one always says so. */
-  protected readonly modeBadge = computed((): { label: string; severity: TagSeverity } | null => {
-    const mode = this.invoice()?.mode ?? this.invoicing().preview()?.mode;
-    switch (mode) {
-      case 'Simulation':
-        return { label: this.t('marketplace.invoicing.modeShort.Simulation'), severity: 'warn' };
-      case 'PayFlexTest':
-        return { label: this.t('marketplace.invoicing.modeShort.PayFlexTest'), severity: 'info' };
-      default:
-        return null;
-    }
-  });
-
-  /** An invoice may still come from here: no invoice anywhere, or ours refused or unissuable. */
-  protected readonly issuable = computed(() => {
-    const ours = this.invoice();
-    return this.order().invoices.length === 0 && (!ours || isUnresolved(ours.status));
-  });
+  protected readonly modeBadge = computed(() =>
+    invoicingModeTag(this.invoice()?.mode ?? this.invoicing().preview()?.mode, this.t),
+  );
 
   /** Ours was figured and sent from here — refused or not — so it has figures and a kind to show. */
   protected readonly figured = computed(() => {
@@ -68,36 +53,26 @@ export class IkasOrderInvoice {
   });
 
   /** Ours left the order without an invoice: the owner retries it, or says it was invoiced elsewhere. */
-  protected readonly unresolved = computed(() => isUnresolved(this.invoice()?.status));
+  protected readonly canMarkElsewhere = computed(
+    () => this.invoicing().isOwner() && isUnresolved(this.invoice()?.status),
+  );
 
-  /**
-   * Why an order cannot be invoiced here, as the sentence that says what to do about it. Unknown codes
-   * get the general one rather than nothing.
-   */
-  protected readonly unissuableReason = computed(() => {
-    switch (this.invoice()?.errorCode) {
-      case 'Invoicing.Order.UnsupportedCurrency':
-        return 'currency';
-      case 'Invoicing.Order.NothingToInvoice':
-        return 'nothing';
-      default:
-        return 'other';
-    }
-  });
+  /** Why an order cannot be invoiced here, as the sentence that says what to do about it. */
+  protected readonly unissuableReason = computed(() => unissuableReason(this.invoice()?.errorCode));
 
   /** PayFlex is asked about an invoice it has not settled yet — never the demo's, which nobody holds. */
-  protected readonly canRefresh = computed(() => {
-    const ours = this.invoice();
-    return (
-      this.invoicing().isOwner() &&
-      !!ours &&
-      ours.mode !== 'Simulation' &&
-      (ours.status === 'Pending' || ours.status === 'Sent')
-    );
-  });
+  protected readonly canRefresh = computed(
+    () => this.invoicing().isOwner() && this.sent() && this.invoice()?.mode !== 'Simulation',
+  );
 
   protected readonly hasFile = computed(() => {
     const status = this.invoice()?.status;
     return status === 'Issued' || status === 'Sent';
   });
+
+  /** Anything at all to do with ours — the row of buttons is drawn only then. */
+  protected readonly hasActions = computed(
+    () =>
+      this.hasFile() || !!this.invoice()?.viewUrl || this.canMarkElsewhere() || this.canRefresh(),
+  );
 }

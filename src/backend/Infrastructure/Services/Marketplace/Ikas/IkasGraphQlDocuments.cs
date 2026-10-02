@@ -48,8 +48,9 @@ internal static class IkasGraphQlDocuments
         """;
 
     /// <summary>
-    /// The automatic invoicing run's read: paid orders changed since a moment (<c>updatedAt</c>), with what a list row
-    /// shows. Not by <c>orderedAt</c>: an order paid days after it was placed changes when it is paid.
+    /// The automatic invoicing run's read: paid orders changed since a moment (<c>updatedAt</c>). Not by
+    /// <c>orderedAt</c>: an order paid days after it was placed changes when it is paid. Only what the run decides on —
+    /// no customer, no address: it asks every few minutes, and reads the buyer of the one order it invoices.
     /// </summary>
     public const string ListPaidOrdersChangedSince = """
         query ListPaidOrdersChangedSince(
@@ -67,15 +68,10 @@ internal static class IkasGraphQlDocuments
             count
             data {
               id
-              orderNumber
               orderedAt
               status
               orderPaymentStatus
               orderPackageStatus
-              totalFinalPrice
-              currencyCode
-              customer { fullName email phone }
-              billingAddress { firstName lastName company taxNumber phone }
               invoices { id }
             }
           }

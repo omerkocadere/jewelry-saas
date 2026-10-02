@@ -71,7 +71,7 @@
         }
       }
 
-      @if (hasFile() || invoice.viewUrl || canRefresh() || (unresolved() && invoicing().isOwner())) {
+      @if (hasActions()) {
         <div class="flex flex-wrap gap-2">
           @if (hasFile()) {
             <button
@@ -104,7 +104,7 @@
               {{ t('marketplace.invoicing.viewAtPayFlex') }}
             </a>
           }
-          @if (unresolved() && invoicing().isOwner()) {
+          @if (canMarkElsewhere()) {
             <button
               pButton
               type="button"
@@ -141,7 +141,7 @@
 
   <!-- ── What the invoice would be — the owner's, while one can still be issued. The figures are the
        server's preview; a refusal is its reason, shown where the figures would be. -->
-  @if (invoicing().isOwner() && issuable()) {
+  @if (invoicing().issuable()) {
     @if (invoicing().previewRefusal(); as refusal) {
       <p-message severity="warn" size="small">{{ refusal }}</p-message>
     } @else if (invoicing().preview(); as preview) {

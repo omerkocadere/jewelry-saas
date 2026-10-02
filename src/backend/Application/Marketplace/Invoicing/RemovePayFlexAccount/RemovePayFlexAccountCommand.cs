@@ -9,12 +9,5 @@ internal sealed class RemovePayFlexAccountCommandHandler(InvoicingSettingsServic
     : ICommandHandler<RemovePayFlexAccountCommand, InvoicingSettingsDto>
 {
     public Task<Result<InvoicingSettingsDto>> Handle(RemovePayFlexAccountCommand request, CancellationToken cancellationToken) =>
-        settings.ChangeAsync(
-            s =>
-            {
-                s.ClearPayFlexAccount();
-                return Result.Success();
-            },
-            cancellationToken
-        );
+        settings.ChangeAsync(s => s.ClearPayFlexAccount(), cancellationToken);
 }

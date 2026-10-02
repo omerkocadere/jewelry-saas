@@ -15,7 +15,7 @@ internal sealed class MarkOrderInvoicedElsewhereCommandHandler(OrderInvoiceIssue
     public async Task<Result<OrderInvoiceStateDto>> Handle(MarkOrderInvoicedElsewhereCommand request, CancellationToken cancellationToken)
     {
         var tenantId = currentUser.TenantId!.Value;
-        var mode = (await issuer.SettingsAsync(tenantId, cancellationToken))?.Mode ?? InvoicingMode.Simulation;
+        var mode = await context.GetInvoicingModeAsync(tenantId, cancellationToken);
 
         var invoice = await issuer.FindAsync(tenantId, request.OrderId, mode, cancellationToken);
         if (invoice is null)

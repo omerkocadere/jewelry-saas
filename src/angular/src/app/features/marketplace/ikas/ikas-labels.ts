@@ -1,4 +1,4 @@
-import type { OrderInvoiceStateDto, OrderInvoiceStatus } from '@core/api/models';
+import type { InvoicingMode, OrderInvoiceStateDto, OrderInvoiceStatus } from '@core/api/models';
 import type { TranslateFn } from '@core/i18n';
 import type { TagSeverity } from 'primeng/types/tag';
 
@@ -147,6 +147,28 @@ const ORDER_INVOICE_STATUS: Record<OrderInvoiceStatus, TagSeverity> = {
 };
 
 /**
+ * How loudly a mode says its invoices are not real ones: the demo amber, PayFlex's test environment blue.
+ * Live says nothing — a real invoice needs no badge. Narrowed to the colours a tag and a message share,
+ * so the list's banner takes it as it is.
+ */
+const NOT_LIVE_SEVERITY: Record<InvoicingMode, 'warn' | 'info' | null> = {
+  Simulation: 'warn',
+  PayFlexTest: 'info',
+  PayFlexLive: null,
+};
+
+/** The colour of a mode whose invoices are not real ones, or null for live — and for no mode yet. */
+export function notLiveSeverity(mode: InvoicingMode | undefined): 'warn' | 'info' | null {
+  return mode ? NOT_LIVE_SEVERITY[mode] : null;
+}
+
+/** A demo or a test mode as a badge, named short; null for live, which needs none. */
+export function invoicingModeTag(mode: InvoicingMode | undefined, t: TranslateFn): IkasTag | null {
+  const severity = notLiveSeverity(mode);
+  return severity ? { label: t(`marketplace.invoicing.modeShort.${mode}`), severity } : null;
+}
+
+/**
  * Our invoice for an order — the one KuyumSmart issued — as a tag. A demo or a test invoice says so in the
  * same tag: a list where a demo invoice reads "Kesildi" alone would be a list that lies.
  */
@@ -157,13 +179,28 @@ export function orderInvoiceTag(
   if (!invoice) return null;
 
   const status = t(`marketplace.invoicing.status.${invoice.status}`);
+  const mode = invoicingModeTag(invoice.mode, t);
   return {
-    label:
-      invoice.mode === 'PayFlexLive'
-        ? status
-        : `${status} · ${t(`marketplace.invoicing.modeShort.${invoice.mode}`)}`,
+    label: mode ? `${status} · ${mode.label}` : status,
     severity: ORDER_INVOICE_STATUS[invoice.status],
   };
+}
+
+/**
+ * Why an order cannot be invoiced here, from the server's error code — the last part of the key the
+ * caller says it with. A code this release does not know gets the general reason rather than nothing.
+ */
+export function unissuableReason(
+  errorCode: string | null | undefined,
+): 'currency' | 'nothing' | 'other' {
+  switch (errorCode) {
+    case 'Invoicing.Order.UnsupportedCurrency':
+      return 'currency';
+    case 'Invoicing.Order.NothingToInvoice':
+      return 'nothing';
+    default:
+      return 'other';
+  }
 }
 
 /** A payment method or an invoice type, named — or as ikas spells it, when this release does not know it. */

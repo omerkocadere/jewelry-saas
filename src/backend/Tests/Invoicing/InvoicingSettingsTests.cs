@@ -1,4 +1,6 @@
+using KuyumSmart.Application.Marketplace.Invoicing.Common;
 using KuyumSmart.Domain.Invoicing;
+using static KuyumSmart.Tests.Invoicing.InvoicingTestData;
 
 namespace KuyumSmart.Tests.Invoicing;
 
@@ -8,31 +10,6 @@ namespace KuyumSmart.Tests.Invoicing;
 /// </summary>
 public class InvoicingSettingsTests
 {
-    private static readonly DateTimeOffset Now = new(2026, 10, 1, 12, 0, 0, TimeSpan.Zero);
-
-    private static readonly SellerIdentity CompleteSeller = new()
-    {
-        Title = "Altın Kuyumculuk",
-        TaxNumber = "1234567890",
-        TaxOffice = "Kadıköy",
-        AddressLine = "Moda Cad. 1",
-        District = "Kadıköy",
-        City = "İstanbul",
-        WebAddress = "https://altin.example",
-    };
-
-    private static readonly ShippingCarrier Carrier = new() { Title = "Yurtiçi Kargo Servisi A.Ş.", TaxNumber = "9860008925" };
-
-    private static PayFlexAccount Account(PayFlexEnvironment environment) =>
-        new(environment, 4242, "kuyumcu", "KGA", "KGF", "defaultgb");
-
-    private static InvoicingSettings Ready()
-    {
-        var settings = new InvoicingSettings();
-        settings.UpdateRule(20m, CompleteSeller, Carrier);
-        return settings;
-    }
-
     [Fact]
     public void ANewShop_InvoicesInTheDemo_AndCannotIssueUntilTheRuleAndSellerAreSet()
     {
@@ -41,20 +18,20 @@ public class InvoicingSettingsTests
         Assert.Equal(InvoicingMode.Simulation, settings.Mode);
         Assert.Equal(InvoicingErrors.SettingsIncomplete, settings.CanIssue().Error);
 
-        settings.UpdateRule(20m, CompleteSeller with { WebAddress = "" }, Carrier);
+        settings.UpdateRule(20m, Seller with { WebAddress = "" }, Carrier);
         Assert.Equal(InvoicingErrors.SettingsIncomplete, settings.CanIssue().Error);
 
-        settings.UpdateRule(20m, CompleteSeller, new ShippingCarrier());
+        settings.UpdateRule(20m, Seller, new ShippingCarrier());
         Assert.Equal(InvoicingErrors.SettingsIncomplete, settings.CanIssue().Error);
 
-        settings.UpdateRule(20m, CompleteSeller, Carrier);
+        settings.UpdateRule(20m, Seller, Carrier);
         Assert.True(settings.CanIssue().IsSuccess);
     }
 
     [Fact]
     public void APayFlexMode_NeedsAnAccountForItsEnvironment()
     {
-        var settings = Ready();
+        var settings = Settings();
 
         Assert.Equal(InvoicingErrors.PayFlexAccountMissing, settings.ChangeMode(InvoicingMode.PayFlexTest).Error);
 
@@ -69,7 +46,7 @@ public class InvoicingSettingsTests
     [Fact]
     public void ChangingTheMode_SwitchesTheAutomaticRunOff()
     {
-        var settings = Ready();
+        var settings = Settings();
         settings.SetPayFlexAccount(Account(PayFlexEnvironment.Test), "protected", Now);
         settings.SetAutoIssue(true, Now);
 
@@ -82,7 +59,7 @@ public class InvoicingSettingsTests
     [Fact]
     public void KeepingTheMode_KeepsTheAutomaticRun()
     {
-        var settings = Ready();
+        var settings = Settings();
         settings.SetAutoIssue(true, Now);
 
         settings.ChangeMode(InvoicingMode.Simulation);
@@ -94,7 +71,7 @@ public class InvoicingSettingsTests
     [Fact]
     public void TheAutomaticRun_StartsFromTheMomentItIsSwitchedOn_AndOnlyThen()
     {
-        var settings = Ready();
+        var settings = Settings();
 
         settings.SetAutoIssue(true, Now);
         settings.SetAutoIssue(true, Now.AddHours(5));
@@ -119,7 +96,7 @@ public class InvoicingSettingsTests
     [Fact]
     public void AnAccountForAnotherEnvironment_SendsTheShopBackToTheDemo()
     {
-        var settings = Ready();
+        var settings = Settings();
         settings.SetPayFlexAccount(Account(PayFlexEnvironment.Test), "protected", Now);
         settings.ChangeMode(InvoicingMode.PayFlexTest);
         settings.SetAutoIssue(true, Now);
@@ -133,7 +110,7 @@ public class InvoicingSettingsTests
     [Fact]
     public void ForgettingTheAccount_SendsTheShopBackToTheDemo()
     {
-        var settings = Ready();
+        var settings = Settings();
         settings.SetPayFlexAccount(Account(PayFlexEnvironment.Test), "protected", Now);
         settings.ChangeMode(InvoicingMode.PayFlexTest);
 
@@ -147,7 +124,7 @@ public class InvoicingSettingsTests
     [Fact]
     public void SwitchingTheRunOn_StartsItsCheckpointThere_AndOffClearsIt()
     {
-        var settings = Ready();
+        var settings = Settings();
 
         settings.SetAutoIssue(true, Now);
         Assert.Equal(Now, settings.AutoIssueCheckedUntil);
@@ -159,7 +136,7 @@ public class InvoicingSettingsTests
     [Fact]
     public void TheCheckpoint_OnlyMovesForward_AndOnlyWhileTheRunIsOn()
     {
-        var settings = Ready();
+        var settings = Settings();
         settings.AdvanceAutoIssue(Now);
         Assert.Null(settings.AutoIssueCheckedUntil);
 
@@ -173,7 +150,7 @@ public class InvoicingSettingsTests
     [Fact]
     public void AHalt_IsNewsOnce_SoTheOwnerIsToldOnce()
     {
-        var settings = Ready();
+        var settings = Settings();
         settings.SetAutoIssue(true, Now);
 
         Assert.True(settings.HaltAutoIssue(AutoIssueHalt.PayFlexAccount, Now));
@@ -185,11 +162,11 @@ public class InvoicingSettingsTests
     [Fact]
     public void WhateverTheOwnerSaves_LiftsAHalt()
     {
-        var settings = Ready();
+        var settings = Settings();
         settings.SetAutoIssue(true, Now);
 
         settings.HaltAutoIssue(AutoIssueHalt.Settings, Now);
-        settings.UpdateRule(25m, CompleteSeller, Carrier);
+        settings.UpdateRule(25m, Seller, Carrier);
         Assert.Null(settings.AutoIssueHalt);
 
         settings.HaltAutoIssue(AutoIssueHalt.PayFlexAccount, Now);
@@ -201,7 +178,7 @@ public class InvoicingSettingsTests
     [Fact]
     public void ChangingTheMode_ClearsTheCheckpointAndAnyHalt_WithTheRun()
     {
-        var settings = Ready();
+        var settings = Settings();
         settings.SetPayFlexAccount(Account(PayFlexEnvironment.Test), "protected", Now);
         settings.SetAutoIssue(true, Now);
         settings.HaltAutoIssue(AutoIssueHalt.IkasConnection, Now);
@@ -211,6 +188,19 @@ public class InvoicingSettingsTests
         Assert.False(settings.AutoIssueEnabled);
         Assert.Null(settings.AutoIssueCheckedUntil);
         Assert.Null(settings.AutoIssueHalt);
+    }
+
+    [Fact]
+    public void ALiveShop_CannotIssue_OnAServerThatDoesNotIssueLiveInvoices()
+    {
+        // The test database is restored from production: a shop's live mode arrives with it, and the screen must not
+        // offer what the server will refuse.
+        var settings = Settings();
+        settings.SetPayFlexAccount(Account(PayFlexEnvironment.Live), "protected", Now);
+        Assert.True(settings.ChangeMode(InvoicingMode.PayFlexLive).IsSuccess);
+
+        Assert.False(InvoicingSettingsDto.From(settings, liveAllowed: false, passwordOpens: true).CanIssue);
+        Assert.True(InvoicingSettingsDto.From(settings, liveAllowed: true, passwordOpens: true).CanIssue);
     }
 
     [Fact]

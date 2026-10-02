@@ -1,4 +1,4 @@
-using System.Text.Json;
+using KuyumSmart.Application.Notifications.Common;
 using KuyumSmart.Domain.Invoicing;
 using KuyumSmart.Domain.Notifications;
 
@@ -58,22 +58,10 @@ public sealed class InvoicingNotifier(IApplicationDbContext context, IUserManage
         if (recipients.Count == 0)
             return;
 
-        var json = JsonSerializer.Serialize(payload, JsonDefaults.Web);
-        var rows = recipients
-            .Select(userId => new Notification
-            {
-                TenantId = tenantId,
-                RecipientUserId = userId,
-                Type = type,
-                ReferenceId = referenceId,
-                Payload = json,
-            })
-            .ToList();
+        var rows = NotificationFanout.Rows(recipients, type, referenceId, payload, tenantId);
         context.Notifications.AddRange(rows);
         await context.SaveChangesAsync(cancellationToken);
 
-        // After the write: a tab told of a notification it cannot then load would show a ghost.
-        foreach (var row in rows)
-            bus.Publish(row.RecipientUserId, new NotificationSseEvent(row.Id, type, row.ReferenceId, json, row.Created));
+        NotificationFanout.Publish(bus, rows);
     }
 }

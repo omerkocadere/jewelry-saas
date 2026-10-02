@@ -44,7 +44,7 @@ public class OrderInvoiceTests
         Assert.Equal(333.33m, invoice.VatAmount);
         Assert.Equal(20m, invoice.LaborSharePercent);
         Assert.Equal("Bileklik", Assert.Single(invoice.Items).Name);
-        Assert.Equal([8_000m, 1_666.67m], invoice.Lines.Select(l => l.Amount));
+        Assert.Equal([8_000m, 1_666.67m], invoice.Plan.Lines.Select(l => l.Amount));
         Assert.Same(Seller, invoice.Seller);
     }
 
@@ -144,7 +144,7 @@ public class OrderInvoiceTests
         Assert.Equal(OrderInvoiceStatus.Unissuable, invoice.Status);
         Assert.Equal("Invoicing.Order.UnsupportedCurrency", invoice.ErrorCode);
         Assert.True(invoice.IsUnresolved);
-        Assert.Empty(invoice.Lines);
+        Assert.Empty(invoice.Plan.Lines);
     }
 
     [Fact]

@@ -48,6 +48,17 @@ public sealed class InvoicingSettingsService(
         }
     }
 
+    /// <summary>Applies a <paramref name="change"/> that cannot refuse.</summary>
+    public Task<Result<InvoicingSettingsDto>> ChangeAsync(Action<InvoicingSettings> change, CancellationToken cancellationToken) =>
+        ChangeAsync(
+            s =>
+            {
+                change(s);
+                return Result.Success();
+            },
+            cancellationToken
+        );
+
     private async Task<Result<InvoicingSettingsDto>> ApplyAsync(
         Func<InvoicingSettings, Result> change,
         CancellationToken cancellationToken

@@ -46,9 +46,9 @@
   </app-page-header>
 
   <!-- Said where the orders are invoiced from, while what is cut here is not a real invoice. -->
-  @if (invoicingNotLive(); as mode) {
-    <p-message [severity]="mode === 'Simulation' ? 'warn' : 'info'" class="w-full">
-      {{ t('marketplace.invoicing.banner.' + mode) }}
+  @if (invoicingNotLive(); as notLive) {
+    <p-message [severity]="notLive.severity" class="w-full">
+      {{ t('marketplace.invoicing.banner.' + notLive.mode) }}
       <a routerLink="/marketplace/invoicing" class="text-primary ms-1 font-medium">
         {{ t('marketplace.invoicing.settings.title') }}
       </a>

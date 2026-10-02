@@ -67,13 +67,6 @@ internal sealed class SavePayFlexAccountCommandHandler(
             request.SenderAlias.Trim()
         );
 
-        return await settings.ChangeAsync(
-            s =>
-            {
-                s.SetPayFlexAccount(account, protectedPassword, timeProvider.GetUtcNow());
-                return Result.Success();
-            },
-            cancellationToken
-        );
+        return await settings.ChangeAsync(s => s.SetPayFlexAccount(account, protectedPassword, timeProvider.GetUtcNow()), cancellationToken);
     }
 }

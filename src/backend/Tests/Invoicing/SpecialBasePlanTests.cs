@@ -24,7 +24,7 @@ public class SpecialBasePlanTests
         Assert.Equal(2_000m, plan.LaborGross);
         Assert.Equal(1_666.67m, plan.SpecialBase);
         Assert.Equal(333.33m, plan.Vat);
-        Assert.Equal(8_000m, plan.GoldValue);
+        Assert.Equal(8_000m, plan.Lines[0].Amount);
         Assert.Equal(9_666.67m, plan.TaxExclusive);
         Assert.Equal(10_000m, plan.Total);
     }

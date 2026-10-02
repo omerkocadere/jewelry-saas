@@ -187,9 +187,7 @@ public class IkasRequestTests(SqlServerFixture fixture)
 {
     private static readonly DateTimeOffset Now = new(2026, 9, 30, 9, 0, 0, TimeSpan.Zero);
 
-    private static readonly AesGcmSecretProtector Protector = new(
-        Microsoft.Extensions.Options.Options.Create(new SecretProtectionOptions { Key = Convert.ToBase64String(new byte[32]) })
-    );
+    private static readonly AesGcmSecretProtector Protector = TestSecretProtector.Instance;
 
     /// <summary>ikas, as far as these handlers can tell: records what it was asked, answers what it is told to.</summary>
     private sealed class FakeIkas : IIkasClient
@@ -270,16 +268,13 @@ public class IkasRequestTests(SqlServerFixture fixture)
         ) =>
             throw new NotSupportedException();
 
-        public Task<Result<IReadOnlyList<IkasOrderListItemDto>>> ListPaidOrdersChangedSinceAsync(
+        public Task<Result<IReadOnlyList<IkasOrderChange>>> ListPaidOrdersChangedSinceAsync(
             IkasCredentials credentials,
             DateTimeOffset since,
             CancellationToken cancellationToken
         ) =>
             throw new NotSupportedException();
     }
-
-    /// <summary>A shop of its own per test, so the shared container never hands one test another's connection.</summary>
-    private static FakeCurrentUser AShop() => new() { TenantId = Random.Shared.Next(100_000, int.MaxValue) };
 
     private async Task<Result<IkasConnectionDto>> ConnectAsync(FakeCurrentUser admin, FakeIkas ikas, string secret = "s_secret")
     {
@@ -293,7 +288,7 @@ public class IkasRequestTests(SqlServerFixture fixture)
     [RequiresDockerFact]
     public async Task CredentialsIkasRefuses_AreNeverSaved()
     {
-        var admin = AShop();
+        var admin = FakeCurrentUser.AShop();
 
         var result = await ConnectAsync(admin, new FakeIkas { VerifyAnswer = Result.Failure(MarketplaceErrors.InvalidCredentials) });
 
@@ -305,7 +300,7 @@ public class IkasRequestTests(SqlServerFixture fixture)
     [RequiresDockerFact]
     public async Task AcceptedCredentials_AreSavedEncrypted_AndBoundToTheShop()
     {
-        var admin = AShop();
+        var admin = FakeCurrentUser.AShop();
         var ikas = new FakeIkas();
 
         var result = await ConnectAsync(admin, ikas, secret: "s_secret\r\n");
@@ -326,7 +321,7 @@ public class IkasRequestTests(SqlServerFixture fixture)
     [RequiresDockerFact]
     public async Task Reconnecting_ReplacesTheCredentials_RatherThanAddingASecondConnection()
     {
-        var admin = AShop();
+        var admin = FakeCurrentUser.AShop();
         await ConnectAsync(admin, new FakeIkas());
 
         await ConnectAsync(admin, new FakeIkas(), secret: "s_rotated");
@@ -365,7 +360,7 @@ public class IkasRequestTests(SqlServerFixture fixture)
     [RequiresDockerFact]
     public async Task TwoTabsConnectingAtOnce_EndWithOneConnection_TheLastOne_NotAnError()
     {
-        var admin = AShop();
+        var admin = FakeCurrentUser.AShop();
         var options = new DbContextOptionsBuilder<ApplicationDbContext>()
             .UseSqlServer(fixture.ConnectionString)
             .AddInterceptors(new TenantEntityInterceptor(admin), new OtherTabConnectsFirst(fixture, admin))
@@ -412,7 +407,7 @@ public class IkasRequestTests(SqlServerFixture fixture)
     [RequiresDockerFact]
     public async Task ReconnectingWhileAnotherTabDisconnects_EndsConnected_NotAnError()
     {
-        var admin = AShop();
+        var admin = FakeCurrentUser.AShop();
         await ConnectAsync(admin, new FakeIkas());
         var options = new DbContextOptionsBuilder<ApplicationDbContext>()
             .UseSqlServer(fixture.ConnectionString)
@@ -461,7 +456,7 @@ public class IkasRequestTests(SqlServerFixture fixture)
     [RequiresDockerFact]
     public async Task AShopThatNeverConnected_IsToldSo()
     {
-        var admin = AShop();
+        var admin = FakeCurrentUser.AShop();
         await using var db = fixture.CreateContext(admin);
 
         var result = await new GetIkasConnectionQueryHandler(new IkasCredentialsReader(db, Protector), admin).Handle(new GetIkasConnectionQuery(), CancellationToken.None);
@@ -472,7 +467,7 @@ public class IkasRequestTests(SqlServerFixture fixture)
     [RequiresDockerFact]
     public async Task ASecretThisServerCannotOpen_AsksForAReconnect()
     {
-        var admin = AShop();
+        var admin = FakeCurrentUser.AShop();
         await using (var seed = fixture.CreateContext(admin))
         {
             // Written under another environment's key — a test database restored from production.
@@ -494,7 +489,7 @@ public class IkasRequestTests(SqlServerFixture fixture)
     [RequiresDockerFact]
     public async Task QueryingBeforeConnecting_IsNotConnected()
     {
-        var admin = AShop();
+        var admin = FakeCurrentUser.AShop();
         await using var db = fixture.CreateContext(admin);
 
         var result = await new GetIkasOrdersQueryHandler(new IkasCredentialsReader(db, Protector), new FakeIkas(), new OrderInvoiceStates(db), admin).Handle(
@@ -509,7 +504,7 @@ public class IkasRequestTests(SqlServerFixture fixture)
     [RequiresDockerFact]
     public async Task AQuery_AsksIkasForTheShopsDays_AndPagesAsIkasCounted()
     {
-        var admin = AShop();
+        var admin = FakeCurrentUser.AShop();
         await ConnectAsync(admin, new FakeIkas());
         var ikas = new FakeIkas();
 
@@ -541,7 +536,7 @@ public class IkasRequestTests(SqlServerFixture fixture)
     [RequiresDockerFact]
     public async Task ASearchBroaderThanWhatIsRead_ReachesTheScreen()
     {
-        var admin = AShop();
+        var admin = FakeCurrentUser.AShop();
         await ConnectAsync(admin, new FakeIkas());
 
         await using var db = fixture.CreateContext(admin);
@@ -557,7 +552,7 @@ public class IkasRequestTests(SqlServerFixture fixture)
     [RequiresDockerFact]
     public async Task Counting_AsksIkasForTheShopsDays_PeriodByPeriod()
     {
-        var admin = AShop();
+        var admin = FakeCurrentUser.AShop();
         await ConnectAsync(admin, new FakeIkas());
         var ikas = new FakeIkas();
 
@@ -589,7 +584,7 @@ public class IkasRequestTests(SqlServerFixture fixture)
     [RequiresDockerFact]
     public async Task Disconnecting_ForgetsTheCredentials()
     {
-        var admin = AShop();
+        var admin = FakeCurrentUser.AShop();
         await ConnectAsync(admin, new FakeIkas());
 
         await using (var db = fixture.CreateContext(admin))
@@ -603,9 +598,9 @@ public class IkasRequestTests(SqlServerFixture fixture)
     [RequiresDockerFact]
     public async Task AnotherShop_NeverSeesThisShopsConnection()
     {
-        var ours = AShop();
+        var ours = FakeCurrentUser.AShop();
         await ConnectAsync(ours, new FakeIkas());
-        var theirs = AShop();
+        var theirs = FakeCurrentUser.AShop();
 
         await using var db = fixture.CreateContext(theirs);
         var result = await new GetIkasConnectionQueryHandler(new IkasCredentialsReader(db, Protector), theirs).Handle(new GetIkasConnectionQuery(), CancellationToken.None);

@@ -60,7 +60,7 @@ public enum OrderInvoiceStatus
 /// until PayFlex is asked.</para>
 /// <para><b>What was issued is kept with it</b> — the figures, the share, the products, the seller and the carrier as they
 /// were — so a demo invoice drawn again tomorrow shows today's, whatever the owner changes in the meantime. The two lines
-/// are not stored: they are the figures, split by <see cref="SpecialBasePlan.LinesOf"/>.</para>
+/// are not stored: they are the figures, split by <see cref="SpecialBasePlan.Lines"/>.</para>
 /// </remarks>
 public partial class OrderInvoice : BaseAuditableEntity<int>, ITenantEntity
 {
@@ -69,6 +69,9 @@ public partial class OrderInvoice : BaseAuditableEntity<int>, ITenantEntity
 
     /// <summary>Room for PayFlex's codes and ours (<c>Invoicing.Order.UnsupportedCurrency</c>).</summary>
     public const int ErrorCodeMaxLength = 64;
+
+    /// <summary>Room for the channel's id of an order — ikas's is a UUID.</summary>
+    public const int ExternalOrderIdMaxLength = 64;
 
     public int TenantId { get; set; }
 
@@ -125,8 +128,8 @@ public partial class OrderInvoice : BaseAuditableEntity<int>, ITenantEntity
     /// <summary>The order's products, as the invoice's note names them.</summary>
     public List<InvoicedItem> Items { get; private set; } = [];
 
-    /// <summary>The invoice's lines — the gold and the workmanship — from its figures.</summary>
-    public IReadOnlyList<OrderInvoiceLine> Lines => SpecialBasePlan.LinesOf(Total, SpecialBase, VatAmount);
+    /// <summary>The figures as they were issued, the invoice's two lines with them.</summary>
+    public SpecialBasePlan Plan => new(Total, LaborSharePercent, SpecialBase, VatAmount, Items);
 
     public string? ErrorCode { get; private set; }
 

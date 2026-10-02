@@ -20,18 +20,21 @@ public sealed class UpdateInvoicingSettingsCommandValidator : AbstractValidator<
         RuleFor(x => x.Carrier).NotNull().SetValidator(new CarrierValidator(localizer));
     }
 
+    /// <summary>A VKN (10 digits) or a TCKN (11) — the seller's and the carrier's alike.</summary>
+    private static void TaxNumber<T>(IRuleBuilderInitial<T, string> rule, ILocalizer localizer, string propertyName) =>
+        rule.Cascade(CascadeMode.Stop)
+            .NotEmpty()
+            .Matches(@"^\s*(\d{10}|\d{11})\s*$")
+            .WithMessage(localizer["Validation.Invoicing.TaxNumber.Invalid"])
+            .WithName(localizer[propertyName]);
+
     private sealed class CarrierValidator : AbstractValidator<Common.InvoiceCarrierDto>
     {
         public CarrierValidator(ILocalizer localizer)
         {
             RuleFor(x => x.Title).NotEmpty().MaximumLength(200).WithName(localizer["PropertyName.CarrierTitle"]);
 
-            RuleFor(x => x.TaxNumber)
-                .Cascade(CascadeMode.Stop)
-                .NotEmpty()
-                .Matches(@"^\s*(\d{10}|\d{11})\s*$")
-                .WithMessage(localizer["Validation.Invoicing.TaxNumber.Invalid"])
-                .WithName(localizer["PropertyName.CarrierTaxNumber"]);
+            TaxNumber(RuleFor(x => x.TaxNumber), localizer, "PropertyName.CarrierTaxNumber");
         }
     }
 
@@ -41,12 +44,7 @@ public sealed class UpdateInvoicingSettingsCommandValidator : AbstractValidator<
         {
             RuleFor(x => x.Title).NotEmpty().MaximumLength(200).WithName(localizer["PropertyName.SellerTitle"]);
 
-            RuleFor(x => x.TaxNumber)
-                .Cascade(CascadeMode.Stop)
-                .NotEmpty()
-                .Matches(@"^\s*(\d{10}|\d{11})\s*$")
-                .WithMessage(localizer["Validation.Invoicing.TaxNumber.Invalid"])
-                .WithName(localizer["PropertyName.TaxNumber"]);
+            TaxNumber(RuleFor(x => x.TaxNumber), localizer, "PropertyName.TaxNumber");
 
             RuleFor(x => x.TaxOffice).NotEmpty().MaximumLength(100).WithName(localizer["PropertyName.TaxOffice"]);
             RuleFor(x => x.AddressLine).NotEmpty().MaximumLength(300).WithName(localizer["PropertyName.Address"]);

@@ -1,6 +1,4 @@
 using KuyumSmart.Application.Common.Interfaces.Invoicing;
-using KuyumSmart.Application.Common.Interfaces.Marketplace;
-using KuyumSmart.Application.Marketplace.Ikas.Common;
 using KuyumSmart.Application.Marketplace.Invoicing.Common;
 using KuyumSmart.Domain.Invoicing;
 
@@ -15,8 +13,6 @@ public sealed record GetOrderInvoiceFileQuery(string OrderId) : IQuery<OrderInvo
 
 internal sealed class GetOrderInvoiceFileQueryHandler(
     OrderInvoiceIssuer issuer,
-    IkasCredentialsReader credentialsReader,
-    IIkasClient ikas,
     IPayFlexClient payFlex,
     IDemoInvoiceRenderer renderer,
     ICurrentUser currentUser
@@ -25,7 +21,7 @@ internal sealed class GetOrderInvoiceFileQueryHandler(
     public async Task<Result<OrderInvoiceFile>> Handle(GetOrderInvoiceFileQuery request, CancellationToken cancellationToken)
     {
         var tenantId = currentUser.TenantId!.Value;
-        var settings = await issuer.SettingsAsync(tenantId, cancellationToken) ?? new InvoicingSettings();
+        var settings = await issuer.SettingsOrDefaultAsync(tenantId, cancellationToken);
 
         var invoice = await issuer.FindAsync(tenantId, request.OrderId, settings.Mode, cancellationToken);
         if (invoice is null)
@@ -45,11 +41,7 @@ internal sealed class GetOrderInvoiceFileQueryHandler(
         if (invoice.Status != OrderInvoiceStatus.Issued)
             return Result.Failure<byte[]>(InvoicingErrors.FileUnavailable);
 
-        var credentials = await credentialsReader.ReadAsync(tenantId, cancellationToken);
-        if (credentials.IsFailure)
-            return Result.Failure<byte[]>(credentials.Error);
-
-        var order = await ikas.GetInvoiceSourceAsync(credentials.Value, invoice.ExternalOrderId, cancellationToken);
+        var order = await issuer.ReadOrderAsync(tenantId, invoice.ExternalOrderId, cancellationToken);
         if (order.IsFailure)
             return Result.Failure<byte[]>(order.Error);
 
@@ -63,12 +55,7 @@ internal sealed class GetOrderInvoiceFileQueryHandler(
                 invoice.Seller,
                 invoice.Carrier,
                 OrderInvoiceDraft.BuyerOf(order.Value),
-                invoice.Lines,
-                invoice.Items,
-                invoice.Total,
-                invoice.LaborSharePercent,
-                invoice.SpecialBase,
-                invoice.VatAmount
+                invoice.Plan
             )
         );
     }

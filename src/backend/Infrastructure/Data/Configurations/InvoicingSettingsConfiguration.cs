@@ -18,17 +18,23 @@ public sealed class InvoicingSettingsConfiguration : IEntityTypeConfiguration<In
 
         builder.ComplexProperty(s => s.Carrier, carrier => ConfigureCarrier(carrier));
 
-        builder.Property(s => s.PayFlexUsername).HasMaxLength(100);
+        // The saved account as columns on the row, all of them null while none is saved. Named as they were before the
+        // account was one value.
+        builder.ComplexProperty(
+            s => s.PayFlexAccount,
+            account =>
+            {
+                account.Property(a => a.Environment).HasColumnName("PayFlexEnvironment");
+                account.Property(a => a.InstitutionId).HasColumnName("PayFlexInstitutionId");
+                account.Property(a => a.Username).HasColumnName("PayFlexUsername").HasMaxLength(100);
+                account.Property(a => a.EArchivePrefix).HasColumnName("EArchivePrefix").HasMaxLength(3).IsFixedLength();
+                account.Property(a => a.EInvoicePrefix).HasColumnName("EInvoicePrefix").HasMaxLength(3).IsFixedLength();
+                account.Property(a => a.SenderAlias).HasColumnName("SenderAlias").HasMaxLength(200);
+            }
+        );
 
         // "v1." + base64url(12 + password + 16): a 200-character password stays well inside this.
         builder.Property(s => s.PayFlexProtectedPassword).HasMaxLength(500);
-
-        builder.Property(s => s.EArchivePrefix).HasMaxLength(3).IsFixedLength();
-        builder.Property(s => s.EInvoicePrefix).HasMaxLength(3).IsFixedLength();
-        builder.Property(s => s.SenderAlias).HasMaxLength(200);
-
-        // A computed view of the columns above, not a column of its own.
-        builder.Ignore(s => s.PayFlexAccount);
 
         // One row per shop.
         builder.HasIndex(s => s.TenantId).IsUnique();

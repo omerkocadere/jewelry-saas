@@ -61,16 +61,19 @@ public sealed class InvoiceAutoIssueRun(
         /// <summary>PayFlex refused it for good: already marked, the owner told, on to the next.</summary>
         TellRefused,
 
-        /// <summary>No answer: the turn ends, the next one tries again.</summary>
+        /// <summary>No answer, or something the owner has to fix: the turn ends (<see cref="StopForAsync"/>).</summary>
         Stop,
     }
 
-    /// <summary>The shops the run has work for: automatic invoicing on, or an invoice not yet settled.</summary>
+    /// <summary>
+    /// The shops the run has work for: automatic invoicing on and not halted, or an invoice not yet settled. A halted
+    /// shop waits for its owner; its turn would only settle, which the second list already brings it for.
+    /// </summary>
     public async Task<IReadOnlyList<int>> ShopsAsync(CancellationToken cancellationToken)
     {
         var automatic = await context
             .InvoicingSettings.IgnoreQueryFilters([QueryFilters.Tenant])
-            .Where(s => s.AutoIssueEnabled)
+            .Where(s => s.AutoIssueEnabled && s.AutoIssueHalt == null)
             .Select(s => s.TenantId)
             .ToListAsync(cancellationToken);
 
@@ -146,12 +149,6 @@ public sealed class InvoiceAutoIssueRun(
                 continue;
             }
 
-            if (HaltFor(issued.Error) is { } halt)
-            {
-                await HaltAsync(tenantId, halt, cancellationToken);
-                return;
-            }
-
             switch (NextAfter(issued.Error))
             {
                 case Next.RecordUnissuable:
@@ -163,7 +160,7 @@ public sealed class InvoiceAutoIssueRun(
                         await notifier.OrderNotInvoicedAsync(tenantId, refused, cancellationToken);
                     break;
                 case Next.Stop:
-                    logger.LogWarning("Automatic invoicing stopped for shop {TenantId}: {Error}", tenantId, issued.Error.Code);
+                    await StopForAsync(tenantId, issued.Error, cancellationToken);
                     return;
             }
         }
@@ -179,7 +176,7 @@ public sealed class InvoiceAutoIssueRun(
         int tenantId,
         InvoicingMode mode,
         DateTimeOffset since,
-        IReadOnlyList<IkasOrderListItemDto> changed,
+        IReadOnlyList<IkasOrderChange> changed,
         CancellationToken cancellationToken
     )
     {
@@ -208,8 +205,8 @@ public sealed class InvoiceAutoIssueRun(
     private async Task<bool> SettleAsync(int tenantId, InvoicingSettings settings, CancellationToken cancellationToken)
     {
         var cutoff = timeProvider.GetUtcNow() - SettleAfter;
-        var invoices = await Unsettled(context.OrderInvoices.IgnoreQueryFilters([QueryFilters.Tenant]))
-            .Where(i => i.TenantId == tenantId && (i.Status != OrderInvoiceStatus.Pending || (i.LastModified ?? i.Created) < cutoff))
+        var invoices = await Unsettled(context.OrderInvoices.IgnoreQueryFilters([QueryFilters.Tenant]).Where(i => i.TenantId == tenantId))
+            .Where(i => i.Status != OrderInvoiceStatus.Pending || (i.LastModified ?? i.Created) < cutoff)
             .OrderBy(i => i.Id)
             .Take(SettleBatchSize)
             .ToListAsync(cancellationToken);
@@ -314,11 +311,18 @@ public sealed class InvoiceAutoIssueRun(
         return true;
     }
 
-    /// <summary>Invoices whose outcome is not settled: pending, sent, or delivered live and not yet recorded in ikas.</summary>
+    /// <summary>
+    /// Invoices whose outcome is not settled: pending or sent, and — the other half — delivered live and not yet recorded
+    /// in ikas. Two halves joined rather than one OR: each is read from its own filtered index
+    /// (<c>OrderInvoiceConfiguration</c>), and an index filter cannot hold an OR; the one query would read every invoice
+    /// ever issued, every turn.
+    /// </summary>
     private static IQueryable<OrderInvoice> Unsettled(IQueryable<OrderInvoice> invoices) =>
-        invoices.Where(i =>
-            i.Status == OrderInvoiceStatus.Pending
-            || i.Status == OrderInvoiceStatus.Sent
-            || (i.Status == OrderInvoiceStatus.Issued && i.Mode == InvoicingMode.PayFlexLive && i.ChannelRecordedAt == null)
-        );
+        invoices
+            .Where(i => i.Status == OrderInvoiceStatus.Pending || i.Status == OrderInvoiceStatus.Sent)
+            .Concat(
+                invoices.Where(i =>
+                    i.Status == OrderInvoiceStatus.Issued && i.Mode == InvoicingMode.PayFlexLive && i.ChannelRecordedAt == null
+                )
+            );
 }

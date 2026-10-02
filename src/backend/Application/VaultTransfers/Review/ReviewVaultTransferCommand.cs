@@ -1,3 +1,4 @@
+using KuyumSmart.Application.Notifications.Common;
 using KuyumSmart.Application.VaultTransfers.Common;
 using KuyumSmart.Application.Vaults.Common;
 using KuyumSmart.Domain.Notifications;
@@ -85,12 +86,8 @@ internal sealed class ReviewVaultTransferCommandHandler(
         if (written.IsFailure)
             return Result.Failure(written.Error);
 
-        VaultTransferAudience.Publish(
-            notificationEventBus,
-            written.Value.Rows,
-            written.Value.Type,
-            written.Value.Payload
-        );
+        // After the commit, never inside it: the execution strategy replays a transient failure.
+        NotificationFanout.Publish(notificationEventBus, written.Value);
 
         return Result.Success();
     }
@@ -101,7 +98,7 @@ internal sealed class ReviewVaultTransferCommandHandler(
     /// and detachment is asymmetric: rows this adds still save, while <c>transfer.Approve(...)</c>
     /// would write nothing at all, silently, leaving movements behind a transfer still marked pending.
     /// </remarks>
-    private async Task<Result<(List<Notification> Rows, string Payload, NotificationType Type)>> WriteAsync(
+    private async Task<Result<List<Notification>>> WriteAsync(
         ReviewVaultTransferCommand request,
         IReadOnlyList<int> recipientIds,
         string sourceName,
@@ -114,7 +111,7 @@ internal sealed class ReviewVaultTransferCommandHandler(
             .FirstOrDefaultAsync(t => t.Id == request.TransferId, cancellationToken);
 
         if (transfer is null)
-            return Result.Failure<(List<Notification>, string, NotificationType)>(
+            return Result.Failure<List<Notification>>(
                 VaultTransferErrors.NotFound(request.TransferId)
             );
 
@@ -129,7 +126,7 @@ internal sealed class ReviewVaultTransferCommandHandler(
         // Someone accepted, refused or took it back between the check above and this read. An ordinary
         // race between two people looking at the same list, and neither of them did anything wrong.
         if (!moved)
-            return Result.Failure<(List<Notification>, string, NotificationType)>(VaultTransferErrors.NotPending);
+            return Result.Failure<List<Notification>>(VaultTransferErrors.NotPending);
 
         var posted = await VaultTransferPosting.PostAsync(
             context,
@@ -144,11 +141,11 @@ internal sealed class ReviewVaultTransferCommandHandler(
             cancellationToken
         );
         if (posted.IsFailure)
-            return Result.Failure<(List<Notification>, string, NotificationType)>(posted.Error);
+            return Result.Failure<List<Notification>>(posted.Error);
 
         var type = approving ? NotificationType.VaultTransferApproved : NotificationType.VaultTransferRejected;
 
-        var (rows, payload) = VaultTransferAudience.Build(
+        var rows = VaultTransferAudience.Build(
             recipientIds,
             type,
             transfer,
@@ -168,9 +165,9 @@ internal sealed class ReviewVaultTransferCommandHandler(
             // Either the transfer's RowVersion moved — someone reviewed it in the same instant — or a
             // drawer balance did. Both are retryable and neither may be merged: the quantity this read
             // is stale, and merging would invent metal.
-            return Result.Failure<(List<Notification>, string, NotificationType)>(VaultErrors.BalanceChanged);
+            return Result.Failure<List<Notification>>(VaultErrors.BalanceChanged);
         }
 
-        return Result.Success((rows, payload, type));
+        return Result.Success(rows);
     }
 }

@@ -130,8 +130,8 @@ app.UseStreamShutdown();
 // 15. Authorization — resolves authorization policies after all enrichment and business rules
 app.UseAuthorization();
 
-// 16. Hangfire dashboard (SuperAdmin) + recurring jobs — after auth so the dashboard filter sees User claims.
-app.UseBackgroundJobs();
+// 16. Hangfire dashboard (SuperAdmin) — after auth so the dashboard filter sees User claims.
+app.UseHangfireDashboardForSuperAdmin();
 
 app.MapEndpoints(typeof(Program).Assembly);
 app.MapHealthCheckEndpoints();
