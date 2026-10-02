@@ -96,8 +96,7 @@ app.UseHttpsRedirection();
 
 // 7-8. Static files - early in pipeline to short-circuit static file requests
 // No authentication/CORS needed for static files (wwwroot)
-app.UseDefaultFiles();
-app.UseStaticFiles();
+app.UseSpaStaticFiles();
 
 // 9. CORS - MUST be after static files, before authentication
 // Per Microsoft: "Before components that use CORS"
@@ -167,8 +166,6 @@ app.MapFallback(
 );
 
 // SPA fallback routing - for Angular client-side routes
-// Creates the lowest priority (int.MaxValue) endpoint with the pattern {*path:nonfile}
-// Returns index.html when directly accessing or refreshing Angular routes
-app.MapFallbackToFile("index.html");
+app.MapSpaFallback();
 
 await app.RunAsync();
