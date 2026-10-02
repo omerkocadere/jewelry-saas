@@ -114,9 +114,10 @@
       </div>
     </p-message>
   } @else {
-    <!-- The owner's second list, while it holds anything: the orders left without an invoice. Read from
-         our records, so it is a list of its own rather than a filter on ikas's pages. -->
-    @if (isOwner() && (unresolvedCount() > 0 || view() === 'unresolved')) {
+    <!-- The owner's second list: the orders left without an invoice. Read from our records, so it is a
+         list of its own rather than a filter on ikas's pages. Always there, count and all — "0" is news
+         too: nothing went wrong. -->
+    @if (isOwner()) {
       <p-selectbutton
         [options]="viewOptions()"
         optionLabel="label"
