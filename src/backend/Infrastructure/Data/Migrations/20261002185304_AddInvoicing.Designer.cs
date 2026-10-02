@@ -13,8 +13,8 @@ using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 namespace KuyumSmart.Infrastructure.Data.Migrations
 {
     [DbContext(typeof(ApplicationDbContext))]
-    [Migration("20261002094122_AutoInvoicingCheckpointAndHalts")]
-    partial class AutoInvoicingCheckpointAndHalts
+    [Migration("20261002185304_AddInvoicing")]
+    partial class AddInvoicing
     {
         /// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -1519,16 +1519,6 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                     b.Property<int?>("CreatedBy")
                         .HasColumnType("int");
 
-                    b.Property<string>("EArchivePrefix")
-                        .HasMaxLength(3)
-                        .HasColumnType("nchar(3)")
-                        .IsFixedLength();
-
-                    b.Property<string>("EInvoicePrefix")
-                        .HasMaxLength(3)
-                        .HasColumnType("nchar(3)")
-                        .IsFixedLength();
-
                     b.Property<decimal?>("LaborSharePercent")
                         .HasPrecision(5, 2)
                         .HasColumnType("decimal(5,2)");
@@ -1542,26 +1532,12 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                     b.Property<int>("Mode")
                         .HasColumnType("int");
 
-                    b.Property<int?>("PayFlexEnvironment")
-                        .HasColumnType("int");
-
-                    b.Property<long?>("PayFlexInstitutionId")
-                        .HasColumnType("bigint");
-
                     b.Property<string>("PayFlexProtectedPassword")
                         .HasMaxLength(500)
                         .HasColumnType("nvarchar(500)");
 
-                    b.Property<string>("PayFlexUsername")
-                        .HasMaxLength(100)
-                        .HasColumnType("nvarchar(100)");
-
                     b.Property<DateTimeOffset?>("PayFlexVerifiedAt")
                         .HasColumnType("datetimeoffset");
-
-                    b.Property<string>("SenderAlias")
-                        .HasMaxLength(200)
-                        .HasColumnType("nvarchar(200)");
 
                     b.Property<int>("TenantId")
                         .HasColumnType("int");
@@ -1579,6 +1555,43 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                                 .IsRequired()
                                 .HasMaxLength(200)
                                 .HasColumnType("nvarchar(200)");
+                        });
+
+                    b.ComplexProperty(typeof(Dictionary<string, object>), "PayFlexAccount", "KuyumSmart.Domain.Invoicing.InvoicingSettings.PayFlexAccount#PayFlexAccount", b1 =>
+                        {
+                            b1.Property<string>("EArchivePrefix")
+                                .IsRequired()
+                                .HasMaxLength(3)
+                                .HasColumnType("nchar(3)")
+                                .HasColumnName("EArchivePrefix")
+                                .IsFixedLength();
+
+                            b1.Property<string>("EInvoicePrefix")
+                                .IsRequired()
+                                .HasMaxLength(3)
+                                .HasColumnType("nchar(3)")
+                                .HasColumnName("EInvoicePrefix")
+                                .IsFixedLength();
+
+                            b1.Property<int>("Environment")
+                                .HasColumnType("int")
+                                .HasColumnName("PayFlexEnvironment");
+
+                            b1.Property<long>("InstitutionId")
+                                .HasColumnType("bigint")
+                                .HasColumnName("PayFlexInstitutionId");
+
+                            b1.Property<string>("SenderAlias")
+                                .IsRequired()
+                                .HasMaxLength(200)
+                                .HasColumnType("nvarchar(200)")
+                                .HasColumnName("SenderAlias");
+
+                            b1.Property<string>("Username")
+                                .IsRequired()
+                                .HasMaxLength(100)
+                                .HasColumnType("nvarchar(100)")
+                                .HasColumnName("PayFlexUsername");
                         });
 
                     b.ComplexProperty(typeof(Dictionary<string, object>), "Seller", "KuyumSmart.Domain.Invoicing.InvoicingSettings.Seller#SellerIdentity", b1 =>
@@ -1648,6 +1661,9 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                     b.Property<int>("Attempt")
                         .HasColumnType("int");
 
+                    b.Property<DateTimeOffset>("AttemptedAt")
+                        .HasColumnType("datetimeoffset");
+
                     b.Property<bool>("BuyerIsCompany")
                         .HasColumnType("bit");
 
@@ -1655,6 +1671,9 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                         .HasColumnType("int");
 
                     b.Property<DateTimeOffset?>("ChannelRecordedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<DateTimeOffset?>("CheckedAt")
                         .HasColumnType("datetimeoffset");
 
                     b.Property<DateTimeOffset>("Created")
@@ -1706,6 +1725,9 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
 
                     b.Property<int>("Origin")
                         .HasColumnType("int");
+
+                    b.Property<long?>("PayFlexInstitutionId")
+                        .HasColumnType("bigint");
 
                     b.Property<long?>("ReferenceNumber")
                         .HasColumnType("bigint");
@@ -1817,7 +1839,7 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("Status")
+                    b.HasIndex("TenantId", "Status")
                         .HasFilter("[Status] IN (1, 2)");
 
                     b.HasIndex("TenantId", "Mode", "Created")
@@ -1825,6 +1847,9 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
 
                     b.HasIndex("TenantId", "Channel", "ExternalOrderId", "Mode")
                         .IsUnique();
+
+                    b.HasIndex(new[] { "TenantId" }, "IX_OrderInvoices_TenantId_LiveNotRecorded")
+                        .HasFilter("[Status] = 3 AND [Mode] = 3 AND [ChannelRecordedAt] IS NULL");
 
                     b.ToTable("OrderInvoices");
                 });

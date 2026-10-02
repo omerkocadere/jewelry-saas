@@ -20,18 +20,21 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                     TenantId = table.Column<int>(type: "int", nullable: false),
                     Mode = table.Column<int>(type: "int", nullable: false),
                     LaborSharePercent = table.Column<decimal>(type: "decimal(5,2)", precision: 5, scale: 2, nullable: true),
-                    PayFlexEnvironment = table.Column<int>(type: "int", nullable: true),
-                    PayFlexInstitutionId = table.Column<long>(type: "bigint", nullable: true),
-                    PayFlexUsername = table.Column<string>(type: "nvarchar(100)", maxLength: 100, nullable: true),
                     PayFlexProtectedPassword = table.Column<string>(type: "nvarchar(500)", maxLength: 500, nullable: true),
-                    EArchivePrefix = table.Column<string>(type: "nchar(3)", fixedLength: true, maxLength: 3, nullable: true),
-                    EInvoicePrefix = table.Column<string>(type: "nchar(3)", fixedLength: true, maxLength: 3, nullable: true),
-                    SenderAlias = table.Column<string>(type: "nvarchar(200)", maxLength: 200, nullable: true),
                     PayFlexVerifiedAt = table.Column<DateTimeOffset>(type: "datetimeoffset", nullable: true),
                     AutoIssueEnabled = table.Column<bool>(type: "bit", nullable: false),
                     AutoIssueSince = table.Column<DateTimeOffset>(type: "datetimeoffset", nullable: true),
+                    AutoIssueCheckedUntil = table.Column<DateTimeOffset>(type: "datetimeoffset", nullable: true),
+                    AutoIssueHalt = table.Column<int>(type: "int", nullable: true),
+                    AutoIssueHaltedAt = table.Column<DateTimeOffset>(type: "datetimeoffset", nullable: true),
                     Carrier_TaxNumber = table.Column<string>(type: "nvarchar(11)", maxLength: 11, nullable: false),
                     Carrier_Title = table.Column<string>(type: "nvarchar(200)", maxLength: 200, nullable: false),
+                    EArchivePrefix = table.Column<string>(type: "nchar(3)", fixedLength: true, maxLength: 3, nullable: true),
+                    EInvoicePrefix = table.Column<string>(type: "nchar(3)", fixedLength: true, maxLength: 3, nullable: true),
+                    PayFlexEnvironment = table.Column<int>(type: "int", nullable: true),
+                    PayFlexInstitutionId = table.Column<long>(type: "bigint", nullable: true),
+                    SenderAlias = table.Column<string>(type: "nvarchar(200)", maxLength: 200, nullable: true),
+                    PayFlexUsername = table.Column<string>(type: "nvarchar(100)", maxLength: 100, nullable: true),
                     Seller_AddressLine = table.Column<string>(type: "nvarchar(300)", maxLength: 300, nullable: false),
                     Seller_City = table.Column<string>(type: "nvarchar(100)", maxLength: 100, nullable: false),
                     Seller_District = table.Column<string>(type: "nvarchar(100)", maxLength: 100, nullable: false),
@@ -75,9 +78,12 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                     LaborSharePercent = table.Column<decimal>(type: "decimal(5,2)", precision: 5, scale: 2, nullable: false),
                     SpecialBase = table.Column<decimal>(type: "decimal(18,2)", precision: 18, scale: 2, nullable: false),
                     VatAmount = table.Column<decimal>(type: "decimal(18,2)", precision: 18, scale: 2, nullable: false),
-                    ErrorCode = table.Column<string>(type: "nvarchar(32)", maxLength: 32, nullable: true),
+                    ErrorCode = table.Column<string>(type: "nvarchar(64)", maxLength: 64, nullable: true),
                     ErrorMessage = table.Column<string>(type: "nvarchar(500)", maxLength: 500, nullable: true),
                     IssuedAt = table.Column<DateTimeOffset>(type: "datetimeoffset", nullable: true),
+                    PayFlexInstitutionId = table.Column<long>(type: "bigint", nullable: true),
+                    AttemptedAt = table.Column<DateTimeOffset>(type: "datetimeoffset", nullable: false),
+                    CheckedAt = table.Column<DateTimeOffset>(type: "datetimeoffset", nullable: true),
                     ChannelRecordedAt = table.Column<DateTimeOffset>(type: "datetimeoffset", nullable: true),
                     RowVersion = table.Column<byte[]>(type: "rowversion", rowVersion: true, nullable: false),
                     Created = table.Column<DateTimeOffset>(type: "datetimeoffset", nullable: false),
@@ -85,7 +91,7 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                     LastModified = table.Column<DateTimeOffset>(type: "datetimeoffset", nullable: true),
                     LastModifiedBy = table.Column<int>(type: "int", nullable: true),
                     Carrier = table.Column<string>(type: "nvarchar(max)", nullable: false),
-                    Lines = table.Column<string>(type: "nvarchar(max)", nullable: false),
+                    Items = table.Column<string>(type: "nvarchar(max)", nullable: false),
                     Seller = table.Column<string>(type: "nvarchar(max)", nullable: false)
                 },
                 constraints: table =>
@@ -100,16 +106,28 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                 unique: true);
 
             migrationBuilder.CreateIndex(
-                name: "IX_OrderInvoices_Status",
-                table: "OrderInvoices",
-                column: "Status",
-                filter: "[Status] IN (1, 2)");
-
-            migrationBuilder.CreateIndex(
                 name: "IX_OrderInvoices_TenantId_Channel_ExternalOrderId_Mode",
                 table: "OrderInvoices",
                 columns: new[] { "TenantId", "Channel", "ExternalOrderId", "Mode" },
                 unique: true);
+
+            migrationBuilder.CreateIndex(
+                name: "IX_OrderInvoices_TenantId_LiveNotRecorded",
+                table: "OrderInvoices",
+                column: "TenantId",
+                filter: "[Status] = 3 AND [Mode] = 3 AND [ChannelRecordedAt] IS NULL");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_OrderInvoices_TenantId_Mode_Created",
+                table: "OrderInvoices",
+                columns: new[] { "TenantId", "Mode", "Created" },
+                filter: "[Status] IN (4, 5)");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_OrderInvoices_TenantId_Status",
+                table: "OrderInvoices",
+                columns: new[] { "TenantId", "Status" },
+                filter: "[Status] IN (1, 2)");
         }
 
         /// <inheritdoc />
