@@ -203,6 +203,14 @@ export function unissuableReason(
   }
 }
 
+/**
+ * A refused attempt that PayFlex, asked well after, had never received. The code is the server's own, not
+ * PayFlex's, and comes with no words of PayFlex's — the screen says what happened itself.
+ */
+export function isNeverArrived(errorCode: string | null | undefined): boolean {
+  return errorCode === 'Invoicing.PayFlex.NeverArrived';
+}
+
 /** A payment method or an invoice type, named — or as ikas spells it, when this release does not know it. */
 export function ikasLabel(group: keyof typeof PLAIN_GROUPS, value: string, t: TranslateFn): string {
   return PLAIN_GROUPS[group].has(value) ? t(`marketplace.ikas.${group}.${value}`) : value;

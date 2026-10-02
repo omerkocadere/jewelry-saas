@@ -158,7 +158,7 @@ internal static class IkasGraphQlDocuments
                 district { name } city { name } state { name } country { name }
               }
               orderLineItems {
-                id quantity price discountPrice finalPrice
+                id quantity price discountPrice
                 variant { name sku }
               }
               shippingLines { title finalPrice }

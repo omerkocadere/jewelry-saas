@@ -349,7 +349,11 @@ internal sealed class PayFlexClient(PayFlexChannels channels, ILogger<PayFlexCli
         catch (Exception exception) when (exception is CommunicationException or TimeoutException)
         {
             channel.Abort();
-            logger.LogWarning(exception, "PayFlex {Operation} failed", operation);
+            // The type, never the exception: WCF writes the start of an unexpected reply into its message — PayFlex's
+            // body, which may echo the buyer's identity back.
+#pragma warning disable S6667
+            logger.LogWarning("PayFlex {Operation} failed: {ExceptionType}", operation, exception.GetType().Name);
+#pragma warning restore S6667
             return Result.Failure<TResponse>(InvoicingErrors.PayFlexUnavailable);
         }
         catch

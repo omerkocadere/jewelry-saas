@@ -43,12 +43,16 @@ Import services from `@core/api/{tag}/{tag}.service`, types from `@core/api/mode
 takes one params object — `getProducts({ PageNumber: 1, PageSize: 20 })`. Orval also writes a root
 `@core/api` barrel of every service; ESLint rejects importing it.
 
-**Reads vs commands — one shape each, no exceptions.**
+**Reads vs commands — one shape each.**
 
 - **Read** → `rxResource({ params, stream })`.
 - **Command** → `await lastValueFrom(...)`, never a resource: a resource aborts its in-flight load when
   its injection context dies, so a dialog closing mid-save would cancel the write with the server state
   unknown.
+- **A re-read that finishes a command** — the row a parent must be handed once the write has landed —
+  is awaited with it, `lastValueFrom` too, for the same reason: a resource's `reload()` dies with its
+  params, so a drawer closed meanwhile would never tell the list. `ikas-order-drawer` is the reference.
+  What a screen shows is still a resource — the re-read hands its value back to one (`.set`).
 - **"Fetch nothing yet"** → return `undefined` from `params`, and only that — `null` is a valid param
   value, so the request goes out. Never fake it inside `stream`: `of([])` reports `resolved` for data
   never fetched, `EMPTY` errors outright.

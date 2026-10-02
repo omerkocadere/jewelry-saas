@@ -45,15 +45,19 @@
       @switch (invoice.status) {
         @case ('Failed') {
           <p-message severity="error" size="small">
-            <div class="flex flex-col gap-1">
-              <span>
-                {{ t('marketplace.invoicing.refused') }}
-                @if (invoice.errorMessage) {
-                  {{ invoice.errorMessage }}
-                }
-              </span>
-              <span>{{ t('marketplace.invoicing.help.Failed') }}</span>
-            </div>
+            @if (neverArrived()) {
+              {{ t('marketplace.invoicing.neverArrived') }}
+            } @else {
+              <div class="flex flex-col gap-1">
+                <span>
+                  {{ t('marketplace.invoicing.refused') }}
+                  @if (invoice.errorMessage) {
+                    {{ invoice.errorMessage }}
+                  }
+                </span>
+                <span>{{ t('marketplace.invoicing.help.Failed') }}</span>
+              </div>
+            }
           </p-message>
         }
         @case ('Unissuable') {

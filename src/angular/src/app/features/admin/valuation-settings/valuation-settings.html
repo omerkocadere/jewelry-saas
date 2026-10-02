@@ -1,6 +1,7 @@
 <!-- The admin shell every settings screen uses. Each card is its own form with its own Kaydet, so there
-     is no page-level form and no page-level save bar. `@container` so the two-column switch follows the
-     page's own width — the open sidebar takes ~224px off it, which a viewport breakpoint would not see. -->
+     is no page-level form and no page-level save bar — each card keeps its Kaydet in reach while it is on
+     screen instead (`STICKY_CARD_FOOTER`: the coins card alone runs past three phone screens). `@container`
+     so the two-column switch follows the page's own width — the open sidebar takes ~224px off it, which a viewport breakpoint would not see. -->
 <div class="@container max-w-9xl mx-auto flex flex-col gap-4">
   <app-page-header
     [title]="t('valuationSettings.title')"
@@ -47,7 +48,7 @@
     <div class="grid items-start gap-4 @5xl:grid-cols-2">
       <div class="flex min-w-0 flex-col gap-4">
         <form [formRoot]="scrapForm" class="flex flex-col">
-          <p-card>
+          <p-card [pt]="stickyFooter">
             <!-- The hint is one line that keeps the third box from reading as a third price: alış and satış
                  make the money, the çarpan only ever decides what the metal counts for. The rest is the guide's. -->
             <ng-container
@@ -75,7 +76,7 @@
          than a milyem on a gram — which is why its two prices are named çarpan here, not milyem. Same
          columns in the same order, and the same markup from the phone up. -->
         <form [formRoot]="coinForm" class="flex flex-col">
-          <p-card>
+          <p-card [pt]="stickyFooter">
             <div class="flex flex-col gap-3">
               <header>
                 <h2 class="text-lg font-semibold">{{ t('valuationSettings.coins') }}</h2>
@@ -180,7 +181,7 @@
              card because it is no valuable: nothing at the counter is sold as has, so it has no çarpan and
              prices only the boards. Alış may not pass 1 and satış may not fall under it. -->
         <form [formRoot]="pureGoldForm" class="flex flex-col">
-          <p-card>
+          <p-card [pt]="stickyFooter">
             <div class="flex flex-col gap-3">
               <header>
                 <h2 class="text-lg font-semibold">{{ t('valuationSettings.pureGold') }}</h2>
@@ -263,7 +264,7 @@
          hallmarks (a bar exists at four, scrap at seven), and all three figures here may pass 1 where a
          scrap milyem may not. -->
         <form [formRoot]="barForm" class="flex flex-col">
-          <p-card>
+          <p-card [pt]="stickyFooter">
             <ng-container
               *ngTemplateOutlet="
                 hallmarkSheet;
@@ -288,7 +289,7 @@
         <!-- Günün has fiyatı: not a çarpan and never a price — the day's has is counted at it, for that
          day only. Last, because it is the one a shop may never touch. -->
         <form [formRoot]="fineForm" class="flex flex-col">
-          <p-card>
+          <p-card [pt]="stickyFooter">
             <div class="flex flex-col gap-3">
               <header>
                 <h2 class="text-lg font-semibold">{{ t('valuationSettings.hasPrice') }}</h2>
@@ -412,7 +413,7 @@
              lira trades no note at a spread, so the card is not there to fill in. -->
         @if (tradesNotes()) {
           <form [formRoot]="currencyForm" class="flex flex-col">
-            <p-card>
+            <p-card [pt]="stickyFooter">
               <div class="flex flex-col gap-3">
                 <header>
                   <h2 class="text-lg font-semibold">{{ t('valuationSettings.currencies') }}</h2>

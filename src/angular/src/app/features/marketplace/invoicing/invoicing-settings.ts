@@ -13,7 +13,7 @@ import type {
 } from '@core/api/models';
 import { injectT } from '@core/i18n';
 import { suppressErrors } from '@core/interceptors';
-import { ConfirmDialogHelper, runBusy, ToastHelper } from '@core/ui';
+import { ConfirmDialogHelper, runBusy, STICKY_CARD_FOOTER, ToastHelper } from '@core/ui';
 import { valueOr } from '@core/utils/resource-value';
 import { SIGNAL_FORM, requiredWhenTouched, submitToApi } from '@shared/forms';
 import { LoadError, PageHeader } from '@shared/ui';
@@ -119,6 +119,7 @@ export class InvoicingSettings {
   private readonly confirm = inject(ConfirmDialogHelper);
   protected readonly t = injectT();
   protected readonly locale = inject(LOCALE_ID);
+  protected readonly stickyFooter = STICKY_CARD_FOOTER;
 
   /** Suppressed: the page draws its own load error, with its retry. */
   private readonly settingsResource = rxResource({

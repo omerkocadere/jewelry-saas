@@ -43,7 +43,7 @@ public class PayFlexContractMapperTests
     private static IkasInvoiceSource TwoProducts() =>
         Order() with
         {
-            Lines = [new IkasInvoiceSourceLine("Yüzük", 2m, 6_000m), new IkasInvoiceSourceLine("Kolye", 1m, 4_000m)],
+            Lines = [new IkasInvoiceSourceLine("Yüzük", 2m), new IkasInvoiceSourceLine("Kolye", 1m)],
         };
 
     [Fact]

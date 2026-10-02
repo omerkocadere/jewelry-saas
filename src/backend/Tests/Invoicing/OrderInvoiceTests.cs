@@ -113,14 +113,14 @@ public class OrderInvoiceTests
     public void OnlyAPendingAttempt_CanHaveNeverArrived()
     {
         var pending = Claim();
-        pending.MarkNeverArrived("1008");
-        Assert.Equal((OrderInvoiceStatus.Failed, "1008"), (pending.Status, pending.ErrorCode));
+        pending.MarkNeverArrived();
+        Assert.Equal((OrderInvoiceStatus.Failed, OrderInvoice.NeverArrivedCode, (string?)null), (pending.Status, pending.ErrorCode, pending.ErrorMessage));
         Assert.True(pending.IsUnresolved);
 
         // Accepted by PayFlex, it stands there numbered — whatever a later inquiry says.
         var sent = Claim();
         sent.MarkSent("KGA2026000000001", 42, null);
-        Assert.Throws<InvalidOperationException>(() => sent.MarkNeverArrived("1008"));
+        Assert.Throws<InvalidOperationException>(() => sent.MarkNeverArrived());
     }
 
     [Fact]

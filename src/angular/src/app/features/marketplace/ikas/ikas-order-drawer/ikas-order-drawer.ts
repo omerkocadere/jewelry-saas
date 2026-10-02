@@ -113,6 +113,10 @@ export class IkasOrderDrawer {
    * Reads the order again after its invoice moved, and hands the list what it now says. The list cannot ask
    * for the one row itself: a phone's list is pages 1..N, and asking again for the last of them neither
    * reaches the row on an earlier page nor refreshes the rows it already holds.
+   *
+   * <p>Awaited like the command it finishes, not the resource's `reload()`: closing the drawer sets the
+   * resource's params to `undefined`, which drops a reload in flight — and the list would never hear that
+   * the invoice moved.</p>
    */
   private async readAgain(): Promise<void> {
     const orderId = this.orderId();

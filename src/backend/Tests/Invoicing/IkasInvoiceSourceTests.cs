@@ -1,10 +1,10 @@
+using KuyumSmart.Application.Marketplace.Ikas.Common;
 using KuyumSmart.Infrastructure.Services.Marketplace.Ikas;
 
 namespace KuyumSmart.Tests.Invoicing;
 
 /// <summary>
-/// An ikas order as it is invoiced. ikas never says whether a line's <c>finalPrice</c> is one piece or the whole line;
-/// each order is read the way that adds up to its total.
+/// An ikas order as it is invoiced: figured on its total alone, its lines only naming the products for the invoice's note.
 /// </summary>
 public class IkasInvoiceSourceTests
 {
@@ -33,37 +33,23 @@ public class IkasInvoiceSourceTests
             [new WireInvoice("inv-1", "MRY2026000000012", "INDIVIDUAL", null, true, "Faturam")]
         );
 
-    private static WireLine Line(string name, decimal quantity, decimal? finalPrice, decimal price = 0m) =>
-        new("l", quantity, price, null, finalPrice, new WireVariant(name, null));
+    private static WireLine Line(string? name, decimal? quantity) =>
+        new("l", quantity, 1_000m, null, name is null ? null : new WireVariant(name, null));
 
     [Fact]
-    public void AFinalPriceForTheWholeLine_IsTakenAsItIs()
+    public void TheProducts_AreNamedWithTheirQuantities()
     {
-        // Two rings at 3.000 each, finalPrice 6.000 for the line: the lines add up to the order as given.
-        var source = IkasOrderMapper.ToInvoiceSource(Order(10_000m, Line("Yüzük", 2m, 6_000m), Line("Kolye", 1m, 4_000m)));
+        var source = IkasOrderMapper.ToInvoiceSource(Order(10_000m, Line("Yüzük", 2m), Line("Kolye", 1m)));
 
-        Assert.Equal([6_000m, 4_000m], source.Lines.Select(l => l.Amount));
-        Assert.Equal([2m, 1m], source.Lines.Select(l => l.Quantity));
+        Assert.Equal(10_000m, source.TotalFinalPrice);
+        Assert.Equal([("Yüzük", 2m), ("Kolye", 1m)], source.Lines.Select(l => (l.Name, l.Quantity)));
     }
 
     [Fact]
-    public void AFinalPriceForOnePiece_IsTakenTimesTheQuantity()
-    {
-        // Two rings at 3.000 each, finalPrice 3.000: only times the quantity do the lines add up to the order.
-        var source = IkasOrderMapper.ToInvoiceSource(Order(10_000m, Line("Yüzük", 2m, 3_000m), Line("Kolye", 1m, 4_000m)));
-
-        Assert.Equal([6_000m, 4_000m], source.Lines.Select(l => l.Amount));
-    }
-
-    [Fact]
-    public void WithoutAFinalPrice_TheSalePriceStandsIn()
-    {
-        var source = IkasOrderMapper.ToInvoiceSource(Order(1_500m, Line("Küpe", 1m, finalPrice: null, price: 1_500m)));
-
-        Assert.Equal(1_500m, Assert.Single(source.Lines).Amount);
-    }
+    public void ALineWithoutAQuantityOrAName_IsStillOneProduct() =>
+        Assert.Equal(new IkasInvoiceSourceLine("-", 1m), Assert.Single(IkasOrderMapper.ToInvoiceSource(Order(100m, Line(null, null))).Lines));
 
     [Fact]
     public void TheInvoicesRecordedInIkas_AreCounted() =>
-        Assert.Equal(1, IkasOrderMapper.ToInvoiceSource(Order(100m, Line("Küpe", 1m, 100m))).InvoiceCount);
+        Assert.Equal(1, IkasOrderMapper.ToInvoiceSource(Order(100m, Line("Küpe", 1m))).InvoiceCount);
 }

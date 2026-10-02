@@ -953,7 +953,7 @@ public class OrderInvoiceRequestTests(SqlServerFixture fixture)
 
         var refreshed = await issuer.RefreshAsync(admin.TenantId.Value, await SettingsOfAsync(admin), seen.Id, CancellationToken.None);
 
-        Assert.Equal(OrderInvoiceStatus.Issued, refreshed.Value.Status);
+        Assert.Equal(OrderInvoiceStatus.Issued, refreshed.Value.Invoice.Status);
         Assert.Equal(0, payFlex.Inquiries);
     }
 

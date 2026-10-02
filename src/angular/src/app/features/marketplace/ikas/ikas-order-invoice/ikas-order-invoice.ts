@@ -5,7 +5,7 @@ import { injectT } from '@core/i18n';
 import { ButtonDirective } from 'primeng/button';
 import { Message } from 'primeng/message';
 import { Tag } from 'primeng/tag';
-import { invoicingModeTag, orderInvoiceTag, unissuableReason } from '../ikas-labels';
+import { invoicingModeTag, isNeverArrived, orderInvoiceTag, unissuableReason } from '../ikas-labels';
 import { InvoiceFigures } from './invoice-figures/invoice-figures';
 import { isUnresolved, type OrderInvoicing } from './order-invoicing';
 
@@ -59,6 +59,9 @@ export class IkasOrderInvoice {
 
   /** Why an order cannot be invoiced here, as the sentence that says what to do about it. */
   protected readonly unissuableReason = computed(() => unissuableReason(this.invoice()?.errorCode));
+
+  /** Not refused at all: PayFlex never received it, and nothing was issued. */
+  protected readonly neverArrived = computed(() => isNeverArrived(this.invoice()?.errorCode));
 
   /** PayFlex is asked about an invoice it has not settled yet — never the demo's, which nobody holds. */
   protected readonly canRefresh = computed(

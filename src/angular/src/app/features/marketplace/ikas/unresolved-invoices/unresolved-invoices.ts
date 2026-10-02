@@ -10,7 +10,7 @@ import { suppressErrors } from '@core/interceptors';
 import { problemMessage } from '@core/interceptors/error/http-utils';
 import { InfiniteScroll, TableState } from '@core/ui';
 import { EmptyState, InfiniteScrollFooter, LoadError } from '@shared/ui';
-import { unissuableReason } from '../ikas-labels';
+import { isNeverArrived, unissuableReason } from '../ikas-labels';
 
 /**
  * The online orders left without an invoice — refused by PayFlex, or not invoiceable here — each with
@@ -60,9 +60,13 @@ export class UnresolvedInvoices {
     this.list.reload();
   }
 
-  /** Why, in a few words: PayFlex's own for a refusal, ours for an order that cannot be invoiced here. */
+  /**
+   * Why, in a few words: PayFlex's own for a refusal; ours for an attempt PayFlex never received, and for
+   * an order that cannot be invoiced here.
+   */
   protected reason(item: UnresolvedOrderInvoiceDto): string {
     if (item.status === 'Failed') {
+      if (isNeverArrived(item.errorCode)) return this.t('marketplace.invoicing.unresolved.reason.neverArrived');
       return item.errorMessage
         ? this.t('marketplace.invoicing.unresolved.refusedBecause', { reason: item.errorMessage })
         : this.t('marketplace.invoicing.refused');

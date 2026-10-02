@@ -33,8 +33,23 @@ public sealed class OrderInvoiceIssuer(
     ILogger<OrderInvoiceIssuer> logger
 )
 {
-    /// <summary>How long an attempt PayFlex cannot find yet is given to arrive before it is taken as never arrived.</summary>
-    public static readonly TimeSpan ArrivalGrace = TimeSpan.FromMinutes(2);
+    /// <summary>How long PayFlex is given to file an attempt it has taken in before an inquiry finds it.</summary>
+    private static readonly TimeSpan FilingTime = TimeSpan.FromMinutes(1);
+
+    /// <summary>
+    /// An invoice asked after: as it now stands — and, when it was to be recorded on its ikas order and was not, why. The
+    /// owner's button leaves that to the next look; the automatic run stops over one no other invoice of the shop would
+    /// get past either.
+    /// </summary>
+    public sealed record Refreshed(OrderInvoice Invoice, Error? ChannelError);
+
+    /// <summary>
+    /// How long an attempt PayFlex cannot find yet is given to arrive before it is taken as never arrived. Counted from
+    /// the claim, made before the call: the longest the send may still be on its way (<c>PayFlexTimeout</c>), then the
+    /// time PayFlex takes to file it. Anything shorter would take a slow send still in flight for one that never arrived,
+    /// and open the order to a second legal invoice.
+    /// </summary>
+    public TimeSpan ArrivalGrace => options.Value.PayFlexTimeout + FilingTime;
 
     /// <summary>The shop's settings, or null when it has never saved any.</summary>
     public Task<InvoicingSettings?> SettingsAsync(int tenantId, CancellationToken cancellationToken) =>
@@ -102,8 +117,9 @@ public sealed class OrderInvoiceIssuer(
     }
 
     /// <summary>
-    /// Invoices <paramref name="order"/> in the shop's mode. A refusal comes back as an error and is kept on the row;
-    /// no answer from PayFlex comes back as unavailable, the row left pending for the next look.
+    /// Invoices <paramref name="order"/> in the shop's mode. A refusal comes back as an error and is kept on the row. No
+    /// answer from PayFlex comes back as unavailable, and an answer that takes no stand as the invoice still pending: the
+    /// row is left pending either way, for the next look.
     /// </summary>
     public async Task<Result<OrderInvoice>> IssueAsync(
         int tenantId,
@@ -162,10 +178,14 @@ public sealed class OrderInvoiceIssuer(
         catch (DbUpdateException)
         {
             // Another tap, tab or the automatic run claimed the order between our read and our write — the unique index
-            // refused our insert, or the row version our retry. Theirs stands; tell the caller what it is now.
+            // refused our insert, or the row version our retry. Theirs stands; tell the caller what it is now. No row
+            // standing means no one won: the write failed for a reason of its own, which is not swallowed as a race.
             context.ChangeTracker.Clear();
             var winner = await FindAsync(tenantId, order.Id, settings.Mode, cancellationToken);
-            return Result.Failure<OrderInvoice>(winner is null ? InvoicingErrors.InProgress : Settled(winner));
+            if (winner is null)
+                throw;
+
+            return Result.Failure<OrderInvoice>(Settled(winner));
         }
 
         if (credentials is null)
@@ -203,7 +223,7 @@ public sealed class OrderInvoiceIssuer(
 
         Apply(invoice, sent.Value, now);
         await context.SaveChangesAsync(CancellationToken.None);
-        await RecordInChannelAsync(tenantId, invoice, credentials, CancellationToken.None);
+        await RecordInChannelAsync(tenantId, settings, invoice, credentials, CancellationToken.None);
 
         return invoice.Status == OrderInvoiceStatus.Failed
             ? Result.Failure<OrderInvoice>(RefusalOf(invoice, settings.PayFlexAccount!))
@@ -236,8 +256,12 @@ public sealed class OrderInvoiceIssuer(
         }
         catch (DbUpdateException)
         {
-            // Claimed meanwhile, by the owner's button: theirs stands.
+            // Claimed meanwhile, by the owner's button: theirs stands. With no row there, nobody claimed it — the write
+            // failed for a reason of its own, and is not swallowed as a race.
             context.ChangeTracker.Clear();
+            if (await FindAsync(tenantId, order.Id, mode, cancellationToken) is null)
+                throw;
+
             return null;
         }
     }
@@ -246,8 +270,8 @@ public sealed class OrderInvoiceIssuer(
     /// Asks PayFlex what became of a pending or sent invoice and records it — and, once a live invoice is delivered,
     /// records it on the order in ikas if that has not happened yet. Refused as in progress while another look holds it.
     /// </summary>
-    /// <returns>The invoice as it now stands.</returns>
-    public async Task<Result<OrderInvoice>> RefreshAsync(
+    /// <returns>The invoice as it now stands, and why ikas was not told of it when it was to be and was not.</returns>
+    public async Task<Result<Refreshed>> RefreshAsync(
         int tenantId,
         InvoicingSettings settings,
         int invoiceId,
@@ -256,7 +280,7 @@ public sealed class OrderInvoiceIssuer(
     {
         await using var hold = await invoiceLock.TryHoldAsync(invoiceId, cancellationToken);
         if (hold is null)
-            return Result.Failure<OrderInvoice>(InvoicingErrors.InProgress);
+            return Result.Failure<Refreshed>(InvoicingErrors.InProgress);
 
         // Read once held: another look may have moved it while this one waited, so a copy this context read before is
         // let go rather than trusted. Not reloaded in place — EF's reload leaves the JSON products unread, and the
@@ -267,17 +291,19 @@ public sealed class OrderInvoiceIssuer(
             .OrderInvoices.IgnoreQueryFilters([QueryFilters.Tenant])
             .FirstOrDefaultAsync(i => i.Id == invoiceId && i.TenantId == tenantId, cancellationToken);
         if (invoice is null)
-            return Result.Failure<OrderInvoice>(InvoicingErrors.NotInvoiced);
+            return Result.Failure<Refreshed>(InvoicingErrors.NotInvoiced);
 
         var looked = await LookAsync(tenantId, settings, invoice, cancellationToken);
         invoice.MarkChecked(timeProvider.GetUtcNow());
         await context.SaveChangesAsync(CancellationToken.None);
         if (looked.IsFailure)
-            return Result.Failure<OrderInvoice>(looked.Error);
+            return Result.Failure<Refreshed>(looked.Error);
 
-        if (looked.Value is { } credentials)
-            await RecordInChannelAsync(tenantId, invoice, credentials, CancellationToken.None);
-        return invoice;
+        if (looked.Value is not { } credentials)
+            return new Refreshed(invoice, null);
+
+        var recorded = await RecordInChannelAsync(tenantId, settings, invoice, credentials, CancellationToken.None);
+        return new Refreshed(invoice, recorded.IsFailure ? recorded.Error : null);
     }
 
     /// <summary>What PayFlex says of the invoice now, applied to it — with the account it was asked on, none for the demo.</summary>
@@ -348,10 +374,11 @@ public sealed class OrderInvoiceIssuer(
 
     /// <summary>
     /// Records a delivered live invoice on its order in ikas — the PDF, its number, and where PayFlex shows it. Anything
-    /// short of that is left for the next look: the automatic run asks again.
+    /// short of that is left for the next look, and comes back as why.
     /// </summary>
-    private async Task RecordInChannelAsync(
+    private async Task<Result> RecordInChannelAsync(
         int tenantId,
+        InvoicingSettings settings,
         OrderInvoice invoice,
         PayFlexCredentials credentials,
         CancellationToken cancellationToken
@@ -363,27 +390,32 @@ public sealed class OrderInvoiceIssuer(
             || invoice.Status != OrderInvoiceStatus.Issued
             || invoice.ChannelRecordedAt is not null
         )
-            return;
+            return Result.Success();
+
+        // The shop's ikas connection has already refused us: asked again, it would only feed the error rate at which ikas
+        // locks the app out. Connecting ikas again lifts the halt, and the next look records the invoice.
+        if (settings.AutoIssueHalt == AutoIssueHalt.IkasConnection)
+            return Result.Success();
 
         var ikasAccount = await ikasCredentials.ReadAsync(tenantId, cancellationToken);
         if (ikasAccount.IsFailure)
-            return;
+            return ikasAccount;
 
         // Written once, ever: a write ikas took whose answer never reached us would otherwise be written again on the
         // next look — a second invoice on the customer's order. ikas is asked first; one already there is recorded here.
         var current = await ikas.GetOrderAsync(ikasAccount.Value, invoice.ExternalOrderId, cancellationToken);
         if (current.IsFailure)
-            return;
+            return current;
         if (current.Value.Invoices.Any(i => string.Equals(i.InvoiceNumber, invoice.InvoiceNumber, StringComparison.Ordinal)))
         {
             invoice.MarkRecordedInChannel(timeProvider.GetUtcNow());
             await context.SaveChangesAsync(cancellationToken);
-            return;
+            return Result.Success();
         }
 
         var pdf = await payFlex.DownloadPdfAsync(credentials, invoice.TrackNumber, cancellationToken);
         if (pdf.IsFailure)
-            return;
+            return pdf;
 
         var recorded = await ikas.AddOrderInvoiceAsync(
             ikasAccount.Value,
@@ -400,11 +432,12 @@ public sealed class OrderInvoiceIssuer(
         if (recorded.IsFailure)
         {
             logger.LogWarning("ikas did not record invoice {InvoiceId} ({Error})", invoice.Id, recorded.Error.Code);
-            return;
+            return recorded;
         }
 
         invoice.MarkRecordedInChannel(timeProvider.GetUtcNow());
         await context.SaveChangesAsync(cancellationToken);
+        return Result.Success();
     }
 
     /// <summary>What PayFlex said, applied to the invoice. Nothing to apply when it said nothing.</summary>
@@ -420,14 +453,14 @@ public sealed class OrderInvoiceIssuer(
                 invoice.MarkIssued(now, invoiceNumber: null, viewUrl: null);
                 break;
             case PayFlexOutcome.Refused:
-                invoice.MarkFailed(answer.Code ?? "REFUSED", answer.Reason ?? "PayFlex refused the invoice.");
+                invoice.MarkFailed(answer.Code ?? "REFUSED", answer.Reason);
                 break;
 
             // "Never heard of it" means never arrived only of an attempt PayFlex never took in, and only once it has had
             // time to file it. Of one it accepted the inquiry is not believed: the invoice stands there, numbered, and
             // taking it for lost would issue the order a second one.
             case PayFlexOutcome.NotFound when invoice.Status == OrderInvoiceStatus.Pending && now - invoice.AttemptedAt >= ArrivalGrace:
-                invoice.MarkNeverArrived(answer.Code ?? "NOTFOUND");
+                invoice.MarkNeverArrived();
                 break;
             case PayFlexOutcome.NotFound when invoice.Status == OrderInvoiceStatus.Sent:
                 logger.LogWarning(

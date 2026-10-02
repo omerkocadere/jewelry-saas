@@ -19,9 +19,11 @@ internal sealed class RefreshOrderInvoiceCommandHandler(OrderInvoiceIssuer issue
         if (invoice is null)
             return Result.Failure<OrderInvoiceStateDto>(InvoicingErrors.NotInvoiced);
 
+        // ikas not taking the invoice yet is not the owner's answer here: the drawer shows where the invoice stands, and
+        // the automatic run records it on the order once ikas does.
         var refreshed = await issuer.RefreshAsync(tenantId, settings, invoice.Id, cancellationToken);
         return refreshed.IsFailure
             ? Result.Failure<OrderInvoiceStateDto>(refreshed.Error)
-            : OrderInvoiceStateDto.From(refreshed.Value);
+            : OrderInvoiceStateDto.From(refreshed.Value.Invoice);
     }
 }

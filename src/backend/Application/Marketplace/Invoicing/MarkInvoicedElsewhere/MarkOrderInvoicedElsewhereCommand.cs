@@ -24,7 +24,17 @@ internal sealed class MarkOrderInvoicedElsewhereCommandHandler(OrderInvoiceIssue
             return Result.Failure<OrderInvoiceStateDto>(InvoicingErrors.NotUnresolved);
 
         invoice.MarkInvoicedElsewhere();
-        await context.SaveChangesAsync(cancellationToken);
+        try
+        {
+            await context.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            // The row moved between our read and our write — a retry from another tab, or this same press from one. It is
+            // no longer left without an invoice, which is what a read a moment later would have said.
+            return Result.Failure<OrderInvoiceStateDto>(InvoicingErrors.NotUnresolved);
+        }
+
         return OrderInvoiceStateDto.From(invoice);
     }
 }

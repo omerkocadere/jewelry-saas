@@ -245,7 +245,7 @@
           </button>
           @if (ikasVatOpen()) {
             <div id="ikas-vat" class="flex flex-col gap-1">
-              <p class="text-muted-color text-xs">{{ t('marketplace.ikas.ikasVat.hint') }}</p>
+              <p class="text-muted-color text-sm">{{ t('marketplace.ikas.ikasVat.hint') }}</p>
               <!-- By position, as the charges above: a rate is not an identity, and ikas may send two at 20%. -->
               <dl class="flex flex-col gap-1">
                 @for (tax of order.taxLines; track $index) {

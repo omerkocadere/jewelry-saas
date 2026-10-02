@@ -91,6 +91,12 @@ public partial class OrderInvoice : BaseAuditableEntity<int>, ITenantEntity
     /// <summary>Room for PayFlex's codes and ours (<c>Invoicing.Order.UnsupportedCurrency</c>).</summary>
     public const int ErrorCodeMaxLength = 64;
 
+    /// <summary>
+    /// Ours, not PayFlex's: an attempt PayFlex, asked well after, had no record of (<see cref="MarkNeverArrived"/>). The
+    /// screens say it in the user's language — there are no words of PayFlex's to show.
+    /// </summary>
+    public const string NeverArrivedCode = "Invoicing.PayFlex.NeverArrived";
+
     /// <summary>Room for the channel's id of an order — ikas's is a UUID.</summary>
     public const int ExternalOrderIdMaxLength = 64;
 
@@ -154,7 +160,10 @@ public partial class OrderInvoice : BaseAuditableEntity<int>, ITenantEntity
 
     public string? ErrorCode { get; private set; }
 
-    /// <summary>PayFlex's reason for a refusal — any run of 10 or 11 digits (a VKN, a TCKN) masked.</summary>
+    /// <summary>
+    /// PayFlex's reason for a refusal, in its own words — any run of 10 or 11 digits (a VKN, a TCKN) masked. Only ever
+    /// PayFlex's: null when it gave none, and the screens say what the code means instead.
+    /// </summary>
     public string? ErrorMessage { get; private set; }
 
     public DateTimeOffset? IssuedAt { get; private set; }
@@ -276,13 +285,16 @@ public partial class OrderInvoice : BaseAuditableEntity<int>, ITenantEntity
         InvoiceNumber = $"DEMO-{shopYear}-{Id:D6}";
     }
 
-    /// <summary>PayFlex refused the invoice for good — at the send, or later, on its way to the buyer or to GİB.</summary>
-    public void MarkFailed(string code, string reason)
+    /// <summary>
+    /// PayFlex refused the invoice for good — at the send, or later, on its way to the buyer or to GİB. The
+    /// <paramref name="reason"/> is PayFlex's own, null when it gave none.
+    /// </summary>
+    public void MarkFailed(string code, string? reason)
     {
         EnsureStatus(OrderInvoiceStatus.Pending, OrderInvoiceStatus.Sent);
         Status = OrderInvoiceStatus.Failed;
         ErrorCode = Code(code);
-        ErrorMessage = Masked(reason);
+        ErrorMessage = reason is null ? null : Masked(reason);
     }
 
     /// <summary>
@@ -290,12 +302,12 @@ public partial class OrderInvoice : BaseAuditableEntity<int>, ITenantEntity
     /// Only ever said of a pending attempt — one PayFlex accepted exists there, numbered, whatever an inquiry answers, and
     /// taking it for lost would issue the order a second legal invoice.
     /// </summary>
-    public void MarkNeverArrived(string code)
+    public void MarkNeverArrived()
     {
         EnsureStatus(OrderInvoiceStatus.Pending);
         Status = OrderInvoiceStatus.Failed;
-        ErrorCode = Code(code);
-        ErrorMessage = "PayFlex has no record of this attempt; it never arrived.";
+        ErrorCode = NeverArrivedCode;
+        ErrorMessage = null;
     }
 
     /// <summary>PayFlex, or ikas, was asked what became of the invoice — whatever it answered.</summary>

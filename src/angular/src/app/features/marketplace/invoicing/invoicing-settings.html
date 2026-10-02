@@ -1,6 +1,7 @@
 <!-- Fatura Ayarları. One column on a phone; from a wide container the rule form takes the left and the three
      small cards the right. `@container`, because the open sidebar takes ~224px a viewport breakpoint
-     would not see. Each card saves on its own — no page-level save bar. -->
+     would not see. Each card saves on its own — no page-level save bar; the long rule form keeps its Save in
+     reach while it is on screen (`STICKY_CARD_FOOTER`). -->
 <div class="@container max-w-9xl mx-auto flex flex-col gap-4">
   <app-page-header
     [title]="t('marketplace.invoicing.settings.title')"
@@ -24,7 +25,7 @@
     <div class="grid items-start gap-4 @5xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
       <!-- ── The rule, the seller and the carrier: one form, one save. ──────────────────────── -->
       <form [formRoot]="ruleForm" class="flex min-w-0 flex-col">
-        <p-card>
+        <p-card [pt]="stickyFooter">
           <div class="flex flex-col gap-6">
             <section class="flex flex-col gap-3" aria-labelledby="invoicing-rule">
               <h2 id="invoicing-rule" class="font-semibold">{{ t('marketplace.invoicing.rule.title') }}</h2>
@@ -270,7 +271,7 @@
                       {{ current.autoIssueSince | date: 'dd.MM.yyyy HH:mm' }}
                     </span>
                     @if (current.autoIssueCheckedUntil) {
-                      <span class="text-xs">
+                      <span>
                         {{
                           t('marketplace.invoicing.auto.checkedUntil', {
                             time: (current.autoIssueCheckedUntil | date: 'HH:mm'),
