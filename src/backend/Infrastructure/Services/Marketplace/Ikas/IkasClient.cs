@@ -100,6 +100,36 @@ internal sealed class IkasClient(IkasAdminApi api, IkasSearchReader searches, Ik
         );
     }
 
+    public async Task<Result<IReadOnlyList<IkasOrderChange>>> ListPaidOrdersChangedSinceAsync(
+        IkasCredentials credentials,
+        DateTimeOffset since,
+        CancellationToken cancellationToken
+    )
+    {
+        var rows = new List<IkasOrderChange>();
+        var page = 0;
+        var more = true;
+        while (more)
+        {
+            page++;
+            var result = await api.QueryAsync<ListOrderData>(
+                credentials,
+                IkasGraphQlDocuments.ListPaidOrdersChangedSince,
+                IkasVariables.PaidChangedSince(since, page),
+                "listPaidOrdersChangedSince",
+                cancellationToken
+            );
+            if (result.IsFailure)
+                return Result.Failure<IReadOnlyList<IkasOrderChange>>(result.Error);
+
+            var read = result.Value.ListOrder?.Data ?? [];
+            rows.AddRange(read.Select(IkasOrderMapper.ToChange));
+            more = read.Count >= IkasVariables.PageLimit && rows.Count < (result.Value.ListOrder?.Count ?? 0);
+        }
+
+        return rows;
+    }
+
     public async Task<Result<IkasOrderCountsDto>> CountOrdersAsync(
         IkasCredentials credentials,
         IkasOrderCountSearch search,
@@ -229,6 +259,76 @@ internal sealed class IkasClient(IkasAdminApi api, IkasSearchReader searches, Ik
         return await invoices.ReadAsync(answer, cancellationToken) is { } content
             ? new IkasInvoiceFile(content, IkasInvoiceFiles.FileName(invoice.InvoiceNumber ?? invoice.Id))
             : Result.Failure<IkasInvoiceFile>(MarketplaceErrors.InvoiceFileUnavailable);
+    }
+
+    public async Task<Result<IkasInvoiceSource>> GetInvoiceSourceAsync(
+        IkasCredentials credentials,
+        string orderId,
+        CancellationToken cancellationToken
+    )
+    {
+        var result = await api.QueryAsync<ListOrderData>(
+            credentials,
+            IkasGraphQlDocuments.GetOrder,
+            new { id = orderId },
+            "getInvoiceSource",
+            cancellationToken
+        );
+        if (result.IsFailure)
+            return Result.Failure<IkasInvoiceSource>(result.Error);
+
+        return OrderIn(result.Value, orderId) is { } order
+            ? IkasOrderMapper.ToInvoiceSource(order)
+            : Result.Failure<IkasInvoiceSource>(MarketplaceErrors.OrderNotFound);
+    }
+
+    public async Task<Result> AddOrderInvoiceAsync(
+        IkasCredentials credentials,
+        IkasOrderInvoiceRecord invoice,
+        CancellationToken cancellationToken
+    )
+    {
+        // The invoice is recorded as issued by the app these credentials belong to.
+        var app = await api.QueryAsync<AuthorizedAppData>(
+            credentials,
+            IkasGraphQlDocuments.GetAuthorizedApp,
+            new { },
+            "getAuthorizedApp",
+            cancellationToken
+        );
+        if (app.IsFailure)
+            return Result.Failure(app.Error);
+        if (app.Value.GetAuthorizedApp?.Id.TrimToNull() is not { } appId)
+            return Result.Failure(MarketplaceErrors.RequestRejected);
+
+        // ikas keeps the file itself, not a link to it; where PayFlex shows the invoice rides along in invoiceData. The
+        // customer is not notified from ikas: PayFlex already delivered the invoice.
+        var added = await api.QueryAsync<AddOrderInvoiceData>(
+            credentials,
+            IkasGraphQlDocuments.AddOrderInvoice,
+            new
+            {
+                input = new
+                {
+                    appId,
+                    orderId = invoice.OrderId,
+                    invoiceNumber = invoice.InvoiceNumber,
+                    type = invoice.IsCompany ? "COMPANY" : "INDIVIDUAL",
+                    base64 = Convert.ToBase64String(invoice.Pdf),
+                    sendNotificationToCustomer = false,
+                    invoiceData = new
+                    {
+                        source = "KuyumSmart",
+                        viewUrl = invoice.ViewUrl,
+                        ettn = invoice.Ettn,
+                    },
+                },
+            },
+            "addOrderInvoice",
+            cancellationToken
+        );
+
+        return added.IsFailure ? Result.Failure(added.Error) : Result.Success();
     }
 
     /// <summary>The order asked for by id — never another one ikas returned in its place.</summary>

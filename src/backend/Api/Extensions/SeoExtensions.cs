@@ -51,6 +51,8 @@ public static partial class SeoExtensions
                     var html = await RenderedPages.GetOrAdd(path, _ => RenderPageAsync(app.Environment, seo));
                     if (html is not null)
                     {
+                        // It is index.html under another title, and goes stale with it on a deploy.
+                        SpaHostingExtensions.Revalidate(context.Response);
                         context.Response.ContentType = "text/html; charset=utf-8";
                         await context.Response.WriteAsync(html);
                         return;

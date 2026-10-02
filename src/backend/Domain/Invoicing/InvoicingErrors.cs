@@ -1,0 +1,152 @@
+namespace KuyumSmart.Domain.Invoicing;
+
+/// <summary>
+/// Domain errors for invoicing the shop's online orders (e-Arşiv / e-Fatura through PayFlex).
+/// Pattern: {Entity}.{Feature}.{ErrorType}. DeveloperMessage is English (localized via AppTranslations by Code).
+/// </summary>
+/// <remarks>
+/// None of these is a 401: the frontend reads any 401 as "your session ended" and signs the user out. PayFlex refusing
+/// the shop's account is a 409 the screen explains.
+/// </remarks>
+public static class InvoicingErrors
+{
+    // ─── Settings ─────────────────────────────────────────────────────────────
+    public static readonly Error SettingsIncomplete = Error.Conflict(
+        "Invoicing.Settings.Incomplete",
+        "Set the workmanship share and the seller's details before issuing invoices."
+    );
+
+    /// <summary>Live invoicing is switched off on this server — the one switch no shop can turn.</summary>
+    public static readonly Error LiveLocked = Error.Conflict(
+        "Invoicing.Settings.LiveLocked",
+        "Live invoicing is not enabled on this server."
+    );
+
+    /// <summary>The shop's mode is not the one the owner confirmed the invoice in — another tab or admin moved it.</summary>
+    public static readonly Error ModeChanged = Error.Conflict(
+        "Invoicing.Settings.ModeChanged",
+        "The shop's invoicing mode has changed since this order was opened. Look at it again before issuing."
+    );
+
+    // ─── PayFlex account ──────────────────────────────────────────────────────
+    /// <summary>The mode asks PayFlex, and no account for its environment is saved.</summary>
+    public static readonly Error PayFlexAccountMissing = Error.Conflict(
+        "Invoicing.PayFlex.AccountMissing",
+        "Save a PayFlex account for this environment first."
+    );
+
+    /// <summary>PayFlex refused the account typed on the form — nothing was saved.</summary>
+    public static readonly Error PayFlexInvalidCredentials = Error.Problem(
+        "Invoicing.PayFlex.InvalidCredentials",
+        "PayFlex did not accept this institution code, user name and password."
+    );
+
+    /// <summary>A prefix typed on the form is not one PayFlex has for the institution — nothing was saved.</summary>
+    public static Error PayFlexUnknownPrefix(string prefix) =>
+        Error.Problem(
+            "Invoicing.PayFlex.UnknownPrefix",
+            "PayFlex has no invoice prefix '{0}' for this institution.",
+            prefix
+        );
+
+    /// <summary>
+    /// The e-Arşiv prefix PayFlex has, but not for internet sales: PayFlex keeps e-Arşiv prefixes apart for normal and
+    /// internet sales, and an online order is an internet sale.
+    /// </summary>
+    public static Error PayFlexPrefixNotForInternetSales(string prefix) =>
+        Error.Problem(
+            "Invoicing.PayFlex.PrefixNotForInternetSales",
+            "PayFlex has the prefix '{0}', but not as an e-Arşiv internet-sale prefix.",
+            prefix
+        );
+
+    /// <summary>The e-Fatura prefix PayFlex has, but as an e-Arşiv one.</summary>
+    public static Error PayFlexPrefixNotEInvoice(string prefix) =>
+        Error.Problem(
+            "Invoicing.PayFlex.PrefixNotEInvoice",
+            "PayFlex has the prefix '{0}', but not as an e-Fatura prefix.",
+            prefix
+        );
+
+    /// <summary>The saved account stopped working — its password changed at PayFlex.</summary>
+    public static readonly Error PayFlexCredentialsRejected = Error.Conflict(
+        "Invoicing.PayFlex.CredentialsRejected",
+        "PayFlex no longer accepts the saved account. Save it again."
+    );
+
+    /// <summary>The saved password will not open under this server's key — a database restored from elsewhere.</summary>
+    public static readonly Error PayFlexCredentialsUnreadable = Error.Conflict(
+        "Invoicing.PayFlex.CredentialsUnreadable",
+        "The saved PayFlex password cannot be read on this server. Save the account again."
+    );
+
+    /// <summary>
+    /// The invoice went out through another PayFlex account than the one saved now: only that one can say what became of
+    /// it, and another's "never heard of it" would open the order to a second invoice.
+    /// </summary>
+    public static readonly Error PayFlexAccountChanged = Error.Conflict(
+        "Invoicing.PayFlex.AccountChanged",
+        "This invoice was sent through another PayFlex account. Only that account can tell what became of it."
+    );
+
+    public static readonly Error PayFlexUnavailable = Error.ServiceUnavailable(
+        "Invoicing.PayFlex.Unavailable",
+        "PayFlex could not be reached. Try again shortly."
+    );
+
+    /// <summary>PayFlex refused the invoice itself. Its reason is passed on, any identity number in it masked.</summary>
+    public static Error PayFlexRejected(string reason) =>
+        Error.Conflict("Invoicing.PayFlex.Rejected", "PayFlex rejected the invoice: {0}", reason);
+
+    // ─── Orders ───────────────────────────────────────────────────────────────
+    public static readonly Error AlreadyInvoiced = Error.Conflict(
+        "Invoicing.Order.AlreadyInvoiced",
+        "This order already has an invoice."
+    );
+
+    /// <summary>An attempt is under way, or its outcome is not known yet: it is settled before anything is sent again.</summary>
+    public static readonly Error InProgress = Error.Conflict(
+        "Invoicing.Order.InProgress",
+        "This order's invoice is being issued. Check its status shortly."
+    );
+
+    /// <summary>ikas records an invoice on the order — cut elsewhere, so ours would be a second one.</summary>
+    public static readonly Error InvoicedInIkas = Error.Conflict(
+        "Invoicing.Order.InvoicedInIkas",
+        "ikas already records an invoice on this order."
+    );
+
+    public static readonly Error OrderCancelled = Error.Conflict(
+        "Invoicing.Order.Cancelled",
+        "A cancelled or refunded order is not invoiced."
+    );
+
+    public static Error UnsupportedCurrency(string currencyCode) =>
+        Error.Conflict(
+            "Invoicing.Order.UnsupportedCurrency",
+            "Only orders in Turkish lira are invoiced; this one is in {0}.",
+            currencyCode
+        );
+
+    public static readonly Error NothingToInvoice = Error.Conflict(
+        "Invoicing.Order.NothingToInvoice",
+        "The order's total is zero."
+    );
+
+    public static readonly Error NotInvoiced = Error.NotFound(
+        "Invoicing.Order.NotInvoiced",
+        "This order has no invoice from KuyumSmart."
+    );
+
+    /// <summary>"Invoiced elsewhere" is for an order left without an invoice — refused, or unissuable — and no other.</summary>
+    public static readonly Error NotUnresolved = Error.Conflict(
+        "Invoicing.Order.NotUnresolved",
+        "Only an order left without an invoice can be marked as invoiced elsewhere."
+    );
+
+    // ─── Files ────────────────────────────────────────────────────────────────
+    public static readonly Error FileUnavailable = Error.NotFound(
+        "Invoicing.File.Unavailable",
+        "This invoice has no file yet."
+    );
+}

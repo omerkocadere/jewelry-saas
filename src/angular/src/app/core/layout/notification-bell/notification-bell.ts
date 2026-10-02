@@ -1,8 +1,8 @@
 import { DatePipe } from '@angular/common';
 import { Component, computed, inject, viewChild } from '@angular/core';
-import { Router } from '@angular/router';
-import type { NotificationDto } from '@core/api/models';
-import { injectT, LanguageManager } from '@core/i18n';
+import { Router, type NavigationExtras } from '@angular/router';
+import type { NotificationDto, NotificationType } from '@core/api/models';
+import { injectT, LanguageManager, type TranslateFn } from '@core/i18n';
 import { NotificationManager } from '@core/services/notification-manager';
 import { SubscriptionStore } from '@core/state';
 import { formatRelativeTime, injectMinuteTick } from '@core/utils/relative-time';
@@ -14,26 +14,88 @@ import { Message } from 'primeng/message';
 import { Popover } from 'primeng/popover';
 import { Tooltip } from 'primeng/tooltip';
 
-/** Shape of the (enriched) JSON payload carried by transfer notifications. */
-interface TransferNotificationPayload {
+/**
+ * Shape of the (enriched) JSON payload a notification carries — a transfer's, or an online order's
+ * invoicing. Every member optional: a row of another kind, or an older one, simply lacks them.
+ */
+interface NotificationPayload {
   sourceStoreName?: string;
   targetStoreName?: string;
   productCount?: number;
   /** Requester (created) or reviewer (approved/rejected) full name. */
   actorName?: string;
+  /** An online order left without an invoice: ikas's id, opened in the order drawer. */
+  orderId?: string;
+  orderNumber?: string;
+  /** Why the automatic invoicing run stopped (`AutoIssueHalt`). */
+  reason?: string;
 }
 
 /** A notification paired with its decoded payload and label, so the template never computes. */
 interface NotificationRow {
   notification: NotificationDto;
-  payload: TransferNotificationPayload;
+  payload: NotificationPayload;
+  /**
+   * The line under the title an invoicing notification adds: the order, or why the run stopped. A
+   * transfer's stores and people are drawn from its payload instead.
+   */
+  detail: string | null;
+  icon: string;
   relativeTime: string;
 }
 
+/** How one type of notification reads in the feed, and where a tap on it goes. */
+interface NotificationKind {
+  readonly icon: string;
+  readonly detail?: (payload: NotificationPayload, t: TranslateFn) => string | null;
+  /** The router's arguments for what the notification is about. */
+  readonly target: (
+    notification: NotificationDto,
+    payload: NotificationPayload,
+  ) => readonly [commands: string[], extras?: NavigationExtras];
+}
+
+/** Any of the six transfer events: no line of its own, and a tap opens the transfer. */
+const TRANSFER: NotificationKind = {
+  icon: 'pi pi-arrow-right-arrow-left text-accent-primary',
+  // The lazy transfers route reads ?detail= and opens its detail dialog — works from any page.
+  target: (n) => [['/transfers'], { queryParams: { detail: n.referenceId } }],
+};
+
+/**
+ * Every type the server sends, each with its kind. A `Record`, so a type added to the contract fails the
+ * build until it is given one here.
+ */
+const KINDS: Record<NotificationType, NotificationKind> = {
+  TransferRequestCreated: TRANSFER,
+  TransferRequestApproved: TRANSFER,
+  TransferRequestRejected: TRANSFER,
+  VaultTransferCreated: TRANSFER,
+  VaultTransferApproved: TRANSFER,
+  VaultTransferRejected: TRANSFER,
+  OrderNotInvoiced: {
+    icon: 'pi pi-file-excel text-accent-error',
+    detail: (payload) => (payload.orderNumber ? `#${payload.orderNumber}` : null),
+    // The ikas list reads ?order= and opens the order's drawer, where it is retried or set aside.
+    target: (_, payload) => [['/marketplace/ikas'], { queryParams: { order: payload.orderId } }],
+  },
+  AutoInvoicingHalted: {
+    icon: 'pi pi-pause-circle text-accent-warn',
+    detail: (payload, t) => (payload.reason ? t(`notification.halt.${payload.reason}`) : null),
+    target: () => [['/marketplace/invoicing']],
+  },
+};
+
+/**
+ * A type newer than this bundle — the server updated under a tab left open — reads as a transfer, as
+ * every type did before there were others, rather than taking the whole bell down with it.
+ */
+const kindOf = (type: NotificationType): NotificationKind => KINDS[type] ?? TRANSFER;
+
 /** Decodes one row's JSON payload; an empty object for malformed/legacy rows. */
-function parsePayload(notification: NotificationDto): TransferNotificationPayload {
+function parsePayload(notification: NotificationDto): NotificationPayload {
   try {
-    return JSON.parse(notification.payload) as TransferNotificationPayload;
+    return JSON.parse(notification.payload) as NotificationPayload;
   } catch {
     return {};
   }
@@ -74,11 +136,17 @@ export class NotificationBell {
   protected readonly rows = computed<NotificationRow[]>(() => {
     this.tick();
     const locale = this.language.currentDateFnsLocale();
-    return this.notificationManager.notifications().map((notification) => ({
-      notification,
-      payload: parsePayload(notification),
-      relativeTime: formatRelativeTime(notification.created, locale),
-    }));
+    return this.notificationManager.notifications().map((notification) => {
+      const payload = parsePayload(notification);
+      const kind = kindOf(notification.type);
+      return {
+        notification,
+        payload,
+        detail: kind.detail?.(payload, this.t) ?? null,
+        icon: kind.icon,
+        relativeTime: formatRelativeTime(notification.created, locale),
+      };
+    });
   });
 
   /**
@@ -130,11 +198,11 @@ export class NotificationBell {
     this.popover().hide();
   }
 
-  /** Marks the notification read and opens the related transfer's detail dialog. */
-  openTransfer(n: NotificationDto): void {
+  /** Marks the notification read and opens what it is about — a transfer, an order, the invoicing settings. */
+  open(row: NotificationRow): void {
+    const n = row.notification;
     this.notificationManager.markOneRead(n.id);
     this.popover().hide();
-    // The lazy transfers route reads ?detail= and opens its detail dialog — works from any page.
-    void this.router.navigate(['/transfers'], { queryParams: { detail: n.referenceId } });
+    void this.router.navigate(...kindOf(n.type).target(n, row.payload));
   }
 }

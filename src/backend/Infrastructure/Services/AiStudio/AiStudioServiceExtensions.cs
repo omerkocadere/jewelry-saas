@@ -26,7 +26,8 @@ internal static class AiStudioServiceExtensions
     )
     {
         services.AddScoped<IAiStudioCreditService, CreditWalletService>();
-        services.AddScoped<ICreditExpirySweeper, CreditExpirySweeper>();
+        // Hangfire jobs are registered by their own type: Hangfire reads their filter attributes off that type.
+        services.AddScoped<CreditExpirySweeper>();
 
         // Always on, not config-gated: it closes the one window Hangfire cannot. A job row and its queue entry
         // are two separate writes, so a process death between them leaves a job nothing would ever pick up
@@ -147,7 +148,7 @@ internal static class AiStudioServiceExtensions
 
         services.AddScoped<IAiStudioAssetService, AiStudioAssetService>();
         services.AddScoped<IAiStudioJobQueue, AiStudioJobQueue>();
-        services.AddScoped<IAiStudioJobRunner, AiStudioJobRunner>();
+        services.AddScoped<AiStudioJobRunner>();
 
         return services;
     }

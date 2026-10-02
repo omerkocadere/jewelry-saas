@@ -1,3 +1,4 @@
+using KuyumSmart.Application.Marketplace.Invoicing.Common;
 using KuyumSmart.Domain.Marketplace;
 
 namespace KuyumSmart.Application.Marketplace.Ikas.Common;
@@ -25,6 +26,23 @@ public sealed record IkasConnectionDto(
     /// <summary>Enough of the id to recognise the app ("5ce015a2…"), not the whole of it.</summary>
     private static string Hint(string clientId) => clientId.Length <= 8 ? clientId : $"{clientId[..8]}…";
 }
+
+/// <summary>
+/// A paid order that changed, as the automatic invoicing run reads it: enough to tell whether it is new, open and not
+/// invoiced in ikas — and nobody's name. The run reads the buyer only from the one order it invoices.
+/// </summary>
+/// <param name="Status">ikas <c>OrderStatusEnum</c>.</param>
+/// <param name="PaymentStatus">ikas <c>OrderPaymentStatusEnum</c>.</param>
+/// <param name="PackageStatus">ikas <c>OrderPackageStatusEnum</c>.</param>
+/// <param name="InvoiceCount">Invoices recorded on the order in ikas.</param>
+public sealed record IkasOrderChange(
+    string Id,
+    DateTimeOffset OrderedAt,
+    string Status,
+    string? PaymentStatus,
+    string? PackageStatus,
+    int InvoiceCount
+);
 
 /// <summary>One order on the list: what a person scanning a phone needs to pick it out.</summary>
 /// <remarks>
@@ -65,6 +83,9 @@ public sealed record IkasOrderListItemDto(
     /// e-mail, which the row then shows. Null when the row shows what it matched, and without a search.
     /// </summary>
     public IkasSearchMatch? MatchedOn { get; init; }
+
+    /// <summary>The order's invoice from KuyumSmart, in the shop's current mode. Null when it has none.</summary>
+    public OrderInvoiceStateDto? Invoice { get; init; }
 }
 
 /// <summary>Where a search found an order that its number and name do not show.</summary>
@@ -99,7 +120,11 @@ public sealed record IkasOrderDetailDto(
     IReadOnlyList<IkasTaxLineDto> TaxLines,
     IReadOnlyList<IkasPaymentDto> Payments,
     IReadOnlyList<IkasInvoiceDto> Invoices
-);
+)
+{
+    /// <summary>The order's invoice from KuyumSmart, in the shop's current mode. Null when it has none.</summary>
+    public OrderInvoiceStateDto? Invoice { get; init; }
+}
 
 /// <summary>The account that placed the order. Absent for some point-of-sale orders.</summary>
 public sealed record IkasCustomerDto(string? FullName, string? Email, string? Phone);
@@ -131,22 +156,16 @@ public sealed record IkasAddressDto(
 /// </remarks>
 /// <param name="ListPrice">The catalogue price, before any campaign.</param>
 /// <param name="SalePrice">The price it sold at, after product-level discounts.</param>
-/// <param name="TaxRate">VAT as a percentage (20 = %20).</param>
-public sealed record IkasOrderLineDto(
-    string Id,
-    string Name,
-    string? Sku,
-    decimal Quantity,
-    decimal ListPrice,
-    decimal? SalePrice,
-    decimal? TaxRate
-);
+public sealed record IkasOrderLineDto(string Id, string Name, string? Sku, decimal Quantity, decimal ListPrice, decimal? SalePrice);
 
 /// <summary>A shipping line or an order-level adjustment: a named amount.</summary>
 /// <param name="IsDiscount">An adjustment that lowers the total (ikas's DECREMENT).</param>
 public sealed record IkasChargeDto(string Name, decimal Amount, bool IsDiscount);
 
-/// <summary>VAT at one rate, as included in the total.</summary>
+/// <summary>
+/// VAT at one rate, as ikas includes it in the total — its flat rate on the whole price, which is never a jeweler's VAT
+/// on gold: the invoice's, with VAT on the workmanship only, is the one that counts.
+/// </summary>
 public sealed record IkasTaxLineDto(decimal Rate, decimal Amount);
 
 /// <summary>How the order was paid.</summary>
@@ -192,3 +211,42 @@ public sealed record IkasPeriodCountDto(int Count, bool AtLeast);
 
 /// <summary>An invoice's PDF, ready to hand to the browser.</summary>
 public sealed record IkasInvoiceFile(byte[] Content, string FileName);
+
+/// <summary>An order as it is invoiced — what an invoice is figured from and addressed to.</summary>
+/// <remarks>
+/// Not a screen's DTO. The invoice is figured on <see cref="TotalFinalPrice"/> alone; its lines only name the products.
+/// </remarks>
+/// <param name="InvoiceCount">Invoices recorded on the order in ikas — an invoice cut elsewhere, when we did not write it.</param>
+public sealed record IkasInvoiceSource(
+    string Id,
+    string OrderNumber,
+    DateTimeOffset OrderedAt,
+    DateTimeOffset? CancelledAt,
+    string Status,
+    string? PaymentStatus,
+    string? PackageStatus,
+    decimal TotalFinalPrice,
+    string CurrencyCode,
+    IkasCustomerDto? Customer,
+    IkasAddressDto? BillingAddress,
+    IkasAddressDto? ShippingAddress,
+    IReadOnlyList<IkasInvoiceSourceLine> Lines,
+    IReadOnlyList<IkasPaymentDto> Payments,
+    int InvoiceCount
+);
+
+/// <summary>One product line as the invoice's note names it.</summary>
+public sealed record IkasInvoiceSourceLine(string Name, decimal Quantity);
+
+/// <summary>An invoice issued for an order, on its way to be recorded on it in ikas.</summary>
+/// <param name="IsCompany">The buyer is a company — ikas records the invoice as COMPANY, else INDIVIDUAL.</param>
+/// <param name="Pdf">The invoice itself: ikas keeps the file, not a link to it.</param>
+/// <param name="ViewUrl">Where PayFlex shows the invoice — kept with it in ikas, for the shop.</param>
+public sealed record IkasOrderInvoiceRecord(
+    string OrderId,
+    string InvoiceNumber,
+    bool IsCompany,
+    byte[] Pdf,
+    string? ViewUrl,
+    Guid Ettn
+);

@@ -77,7 +77,8 @@ AiStudio__FalAi__ApiKey=...    # required when AiStudio:Provider=FalAi
 AiStudio__KieAi__ApiKey=...    # required when AiStudio:Provider=KieAi (both providers stay registered; the
                                # AiStudio:Provider value picks one and takes effect on the next job, no restart)
 DeviceAuth__Key=...            # shared secret the RFID handheld sends as X-Device-Key; REQUIRED — the app will not start without it
-SecretProtection__Key=...      # base64 of 32 random bytes; encrypts stored third-party credentials (ikas). REQUIRED — the app will not start without it
+SecretProtection__Key=...      # base64 of 32 random bytes; encrypts stored third-party credentials (ikas, PayFlex). REQUIRED — the app will not start without it
+Invoicing__AllowLive=true      # prod IIS only, and only once live invoicing is meant to start — see the note below
 ```
 
 Notes:
@@ -90,6 +91,12 @@ Notes:
   to connect again, which is also why a test database restored from prod can never reach a real shop.
   Losing or rotating the key has the same effect — every shop reconnects once. See
   `docs/marketplace/IKAS-INTEGRATION.md`.
+
+- **`Invoicing__AllowLive` is the one switch between a demo and real invoices.** Unset (the
+  `appsettings.json` default is `false`), no shop can issue a live e-invoice or write one to ikas,
+  whatever it chooses on its own screen. Set it on the prod server only: anywhere but Production the app
+  refuses to start with it. The other `Invoicing:*` values in `appsettings.json` (PayFlex URLs, timeout,
+  the automatic run's switch and its worker count, `AutoIssueWorkers`) need no override.
 
 - `.env` is NOT committed to git. Never commit real secret values.
 - In production, provide the same keys as real environment variables (Docker / ECS / Key Vault) — they override `.env`.

@@ -33,6 +33,7 @@ internal static class OptionsServiceExtensions
             .AddValidatedOptions<DeviceAuthOptions>(DeviceAuthOptions.SectionName)
             .AddValidatedOptions<SecretProtectionOptions>(SecretProtectionOptions.SectionName)
             .AddValidatedOptions<IkasOptions>(IkasOptions.SectionName)
+            .AddValidatedOptions<InvoicingOptions>(InvoicingOptions.SectionName)
             .AddValidatedOptions<ProxyHeadersOptions>(ProxyHeadersOptions.SectionName);
 
         return services;

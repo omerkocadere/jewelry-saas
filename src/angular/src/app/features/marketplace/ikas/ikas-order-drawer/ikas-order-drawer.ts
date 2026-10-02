@@ -1,8 +1,8 @@
 import { CurrencyPipe, DatePipe, NgTemplateOutlet } from '@angular/common';
-import { Component, computed, inject, model } from '@angular/core';
+import { Component, computed, inject, linkedSignal, model, output } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { MarketplaceIkasService } from '@core/api/marketplace-ikas/marketplace-ikas.service';
-import type { IkasInvoiceDto } from '@core/api/models';
+import type { IkasInvoiceDto, IkasOrderDetailDto } from '@core/api/models';
 import { injectT } from '@core/i18n';
 import { suppressErrors } from '@core/interceptors';
 import { problemMessage } from '@core/interceptors/error/http-utils';
@@ -23,8 +23,17 @@ import { TableModule } from 'primeng/table';
 import { Tag } from 'primeng/tag';
 import { lastValueFrom } from 'rxjs';
 import { personOf, placeOf, sameAddress } from '../ikas-address';
-import { ikasLabel, orderTags } from '../ikas-labels';
+import { ikasLabel, orderInvoiceTag, orderTags } from '../ikas-labels';
+import { IkasOrderInvoice } from '../ikas-order-invoice/ikas-order-invoice';
+import { injectOrderInvoicing, isUnresolved } from '../ikas-order-invoice/order-invoicing';
 import { lineAmount } from '../ikas-order-lines';
+
+/** An order whose invoice from KuyumSmart the drawer just moved — issued, refused, asked after. */
+export interface OrderInvoiceMove {
+  readonly orderId: string;
+  /** The order as read again after the move — or null when it could not be, and the list must ask for itself. */
+  readonly order: IkasOrderDetailDto | null;
+}
 
 /**
  * One ikas order, read in full when it is opened — the list carries only what a card shows.
@@ -37,6 +46,10 @@ import { lineAmount } from '../ikas-order-lines';
  * <p>An empty invoice list is stated, not left blank — and stated honestly: it means ikas has no
  * invoice on record, not that none was cut. A shop whose accountant invoices elsewhere sees every
  * order that way until the invoice is written back to ikas.</p>
+ *
+ * <p><b>The invoice from KuyumSmart comes right after the summary</b> — the question the screen is
+ * opened for — and the button that issues it sits in the drawer's footer, which a phone keeps on screen
+ * however long the order runs.</p>
  */
 @Component({
   selector: 'app-ikas-order-drawer',
@@ -46,6 +59,7 @@ import { lineAmount } from '../ikas-order-lines';
     DatePipe,
     DrawerModule,
     DrawerScrollBlocker,
+    IkasOrderInvoice,
     LoadError,
     NgTemplateOutlet,
     PhonePipe,
@@ -62,6 +76,9 @@ export class IkasOrderDrawer {
 
   /** The order on screen; null closes the drawer. */
   readonly orderId = model<string | null>(null);
+
+  /** The order's invoice from KuyumSmart moved — issued, refused, asked after — so the list's row has too. */
+  readonly changed = output<OrderInvoiceMove>();
 
   protected readonly isOpen = computed(() => this.orderId() !== null);
 
@@ -89,11 +106,54 @@ export class IkasOrderDrawer {
       : null,
   );
 
+  /** Our invoice for the order: the preview, the issue, and what PayFlex says after. */
+  protected readonly invoicing = injectOrderInvoicing(this.order, () => void this.readAgain());
+
+  /**
+   * Reads the order again after its invoice moved, and hands the list what it now says. The list cannot ask
+   * for the one row itself: a phone's list is pages 1..N, and asking again for the last of them neither
+   * reaches the row on an earlier page nor refreshes the rows it already holds.
+   *
+   * <p>Awaited like the command it finishes, not the resource's `reload()`: closing the drawer sets the
+   * resource's params to `undefined`, which drops a reload in flight — and the list would never hear that
+   * the invoice moved.</p>
+   */
+  private async readAgain(): Promise<void> {
+    const orderId = this.orderId();
+    if (!orderId) return;
+
+    try {
+      const order = await lastValueFrom(this.api.getIkasOrder(orderId, suppressErrors()));
+      if (this.orderId() === orderId) this.orderResource.set(order);
+      this.changed.emit({ orderId, order });
+    } catch {
+      // The drawer draws its own failure, with its retry; the list asks for itself.
+      if (this.orderId() === orderId) this.orderResource.reload();
+      this.changed.emit({ orderId, order: null });
+    }
+  }
+
+  /** Our invoice's state, for the summary — where ikas records none. */
+  protected readonly ourInvoiceTag = computed(() => orderInvoiceTag(this.invoicing.invoice(), this.t));
+
+  /** The footer's words: what the button will cut, in the shop's mode — or that it tries again. */
+  protected readonly issueLabel = computed(() => {
+    if (isUnresolved(this.invoicing.invoice()?.status)) return this.t('marketplace.invoicing.retryIssue');
+    const mode = this.invoicing.preview()?.mode ?? 'Simulation';
+    return this.t(`marketplace.invoicing.issue.action.${mode}`);
+  });
+
   /** The order's states, reconciled the way the list draws them — a cancelled order is cancelled here too. */
   protected readonly tags = computed(() => {
     const order = this.order();
     return order ? orderTags(order, this.t) : null;
   });
+
+  /**
+   * ikas's VAT, folded away and folded again for every order: its flat rate on the whole price is never the
+   * jeweler's VAT, and open beside the invoice's it reads as a contradiction. There for whoever looks.
+   */
+  protected readonly ikasVatOpen = linkedSignal({ source: this.orderId, computation: () => false });
 
   /** Shipping, then the order's discounts and interest — what takes the subtotal to the total, in that order. */
   protected readonly charges = computed(() => {

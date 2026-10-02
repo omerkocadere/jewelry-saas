@@ -108,17 +108,20 @@
       @for (row of rows(); track row.notification.id) {
         <button
           type="button"
-          (click)="openTransfer(row.notification)"
+          (click)="open(row)"
           class="flex items-start gap-2 p-2 rounded-lg hover:bg-emphasis cursor-pointer text-left w-full"
           [class.opacity-60]="row.notification.isRead"
         >
-          <i class="pi pi-arrow-right-arrow-left text-accent-primary mt-0.5 shrink-0"></i>
+          <i [class]="row.icon + ' mt-0.5 shrink-0'" aria-hidden="true"></i>
           <div class="flex flex-col gap-0.5 flex-1 min-w-0">
-            <span class="text-xs font-medium text-color truncate">
+            <span class="text-sm font-medium text-color truncate">
               {{ t('notification.' + row.notification.type) }}
             </span>
+            @if (row.detail) {
+              <span class="text-sm text-muted-color truncate">{{ row.detail }}</span>
+            }
             @if (row.payload.sourceStoreName && row.payload.targetStoreName) {
-              <span class="text-xs text-muted-color truncate">
+              <span class="text-sm text-muted-color truncate">
                 {{ row.payload.sourceStoreName }} → {{ row.payload.targetStoreName }}
                 @if (row.payload.productCount) {
                   <span class="text-muted-color"
@@ -127,7 +130,7 @@
                 }
               </span>
             }
-            <span class="text-xs text-muted-color flex items-center gap-1.5 min-w-0">
+            <span class="text-sm text-muted-color flex items-center gap-1.5 min-w-0">
               @if (row.payload.actorName) {
                 <span class="inline-flex items-center gap-1 truncate">
                   <i class="pi pi-user text-[10px] shrink-0"></i>{{ row.payload.actorName }}

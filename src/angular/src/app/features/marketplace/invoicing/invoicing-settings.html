@@ -1,0 +1,326 @@
+<!-- Fatura Ayarları. One column on a phone; from a wide container the rule form takes the left and the three
+     small cards the right. `@container`, because the open sidebar takes ~224px a viewport breakpoint
+     would not see. Each card saves on its own — no page-level save bar; the long rule form keeps its Save in
+     reach while it is on screen (`STICKY_CARD_FOOTER`). -->
+<div class="@container max-w-9xl mx-auto flex flex-col gap-4">
+  <app-page-header
+    [title]="t('marketplace.invoicing.settings.title')"
+    [subtitle]="t('marketplace.invoicing.settings.subtitle')"
+    tagline
+    backTo="/marketplace/ikas"
+  />
+
+  @if (loadFailed()) {
+    <app-load-error [message]="t('marketplace.invoicing.settings.loadFailed')" (retry)="reload()" />
+  } @else if (!settings()) {
+    @if (loading()) {
+      <div class="flex flex-col gap-3">
+        @for (row of [1, 2, 3]; track row) {
+          <p-skeleton height="8rem" />
+        }
+      </div>
+    }
+  } @else {
+    @let current = settings()!;
+    <div class="grid items-start gap-4 @5xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+      <!-- ── The rule, the seller and the carrier: one form, one save. ──────────────────────── -->
+      <form [formRoot]="ruleForm" class="flex min-w-0 flex-col">
+        <p-card [pt]="stickyFooter">
+          <div class="flex flex-col gap-6">
+            <section class="flex flex-col gap-3" aria-labelledby="invoicing-rule">
+              <h2 id="invoicing-rule" class="font-semibold">{{ t('marketplace.invoicing.rule.title') }}</h2>
+              <p class="text-muted-color text-sm">{{ t('marketplace.invoicing.rule.hint') }}</p>
+
+              <div class="flex flex-col gap-2 sm:max-w-60">
+                <p-floatlabel variant="on">
+                  <p-inputnumber
+                    inputId="laborSharePercent"
+                    [formField]="ruleForm.laborSharePercent"
+                    suffix=" %"
+                    [min]="0.01"
+                    [max]="99.99"
+                    [maxFractionDigits]="2"
+                    [locale]="locale"
+                    fluid
+                  />
+                  <label for="laborSharePercent">{{ t('marketplace.invoicing.rule.laborShare') }}</label>
+                </p-floatlabel>
+                <app-field-error
+                  [field]="ruleForm.laborSharePercent"
+                  [label]="t('marketplace.invoicing.rule.laborShare')"
+                />
+              </div>
+
+              <!-- The law's part, not the shop's: shown so the owner can see what every invoice will say. -->
+              <p-message severity="secondary" size="small" variant="simple">
+                {{
+                  t('marketplace.invoicing.rule.law', {
+                    code: current.specialBaseCode,
+                    rate: current.vatPercent,
+                  })
+                }}
+              </p-message>
+            </section>
+
+            <!-- The seller and the carrier: a heading, and the boxes the invoice prints them from. -->
+            @for (party of parties; track party.id) {
+              <section class="flex flex-col gap-3" [attr.aria-labelledby]="party.id">
+                <h2 [id]="party.id" class="font-semibold">{{ t(party.title) }}</h2>
+                @if (party.hint) {
+                  <p class="text-muted-color text-sm">{{ t(party.hint) }}</p>
+                }
+                <div class="grid grid-cols-1 gap-3 @xl:grid-cols-2">
+                  @for (box of party.fields; track box.id) {
+                    <div class="flex flex-col gap-2" [class]="box.wide ? '@xl:col-span-2' : ''">
+                      <p-floatlabel variant="on">
+                        <input
+                          pInputText
+                          [id]="box.id"
+                          fluid
+                          [attr.type]="box.type"
+                          [attr.inputmode]="box.inputmode"
+                          [attr.placeholder]="box.placeholder"
+                          [formField]="box.field"
+                        />
+                        <label [for]="box.id">{{ t(box.label) }}</label>
+                      </p-floatlabel>
+                      <app-field-error [field]="box.field" [label]="t(box.label)" />
+                    </div>
+                  }
+                </div>
+              </section>
+            }
+
+            <app-field-error [field]="ruleForm" />
+          </div>
+
+          <ng-template #footer>
+            <div class="flex justify-end">
+              <button
+                pButton
+                type="submit"
+                class="w-full sm:w-auto"
+                [disabled]="ruleForm().submitting()"
+              >
+                <i
+                  [class]="ruleForm().submitting() ? 'pi pi-spin pi-spinner' : 'pi pi-check'"
+                  aria-hidden="true"
+                ></i>
+                {{ t('common.save') }}
+              </button>
+            </div>
+          </ng-template>
+        </p-card>
+      </form>
+
+      <div class="flex min-w-0 flex-col gap-4">
+        <!-- ── Where invoices go. ───────────────────────────────────────────────────────────── -->
+        <p-card>
+          <section class="flex flex-col gap-3" aria-labelledby="invoicing-mode">
+            <h2 id="invoicing-mode" class="font-semibold">{{ t('marketplace.invoicing.mode.title') }}</h2>
+            <p-selectbutton
+              ariaLabelledBy="invoicing-mode"
+              [options]="modeOptions()"
+              optionLabel="label"
+              optionValue="value"
+              optionDisabled="disabled"
+              [allowEmpty]="false"
+              [disabled]="changingMode()"
+              [ngModel]="mode()"
+              (ngModelChange)="changeMode($event)"
+            />
+            <p-message
+              [severity]="mode() === 'PayFlexLive' ? 'warn' : 'secondary'"
+              size="small"
+              variant="simple"
+            >
+              {{ t('marketplace.invoicing.mode.hint.' + mode()) }}
+            </p-message>
+            @if (!current.liveAllowed) {
+              <p class="text-muted-color text-sm">{{ t('marketplace.invoicing.mode.liveLocked') }}</p>
+            }
+            @if (current.autoIssueEnabled) {
+              <p class="text-muted-color text-sm">{{ t('marketplace.invoicing.mode.stopsAuto') }}</p>
+            }
+          </section>
+        </p-card>
+
+        <!-- ── The PayFlex account. ─────────────────────────────────────────────────────────── -->
+        <p-card>
+          <section class="flex flex-col gap-3" aria-labelledby="invoicing-payflex">
+            <h2 id="invoicing-payflex" class="font-semibold">
+              {{ t('marketplace.invoicing.payflex.title') }}
+            </h2>
+            @if (current.payFlexAccount; as account) {
+              <dl class="flex flex-col gap-1 text-sm">
+                <div class="flex justify-between gap-3">
+                  <dt class="text-muted-color">{{ t('marketplace.invoicing.payflex.environment') }}</dt>
+                  <dd>{{ t('marketplace.invoicing.payflex.env.' + account.environment) }}</dd>
+                </div>
+                <div class="flex justify-between gap-3">
+                  <dt class="text-muted-color">{{ t('marketplace.invoicing.payflex.institutionId') }}</dt>
+                  <dd class="tabular-nums">{{ account.institutionId }}</dd>
+                </div>
+                <div class="flex justify-between gap-3">
+                  <dt class="text-muted-color">{{ t('marketplace.invoicing.payflex.username') }}</dt>
+                  <dd class="truncate">{{ account.username }}</dd>
+                </div>
+                <div class="flex justify-between gap-3">
+                  <dt class="text-muted-color">{{ t('marketplace.invoicing.payflex.prefixes') }}</dt>
+                  <dd>{{ account.eArchivePrefix }} · {{ account.eInvoicePrefix }}</dd>
+                </div>
+                @if (account.verifiedAt) {
+                  <div class="flex justify-between gap-3">
+                    <dt class="text-muted-color">{{ t('marketplace.invoicing.payflex.verifiedAt') }}</dt>
+                    <dd class="tabular-nums">{{ account.verifiedAt | date: 'dd.MM.yyyy HH:mm' }}</dd>
+                  </div>
+                }
+              </dl>
+              @if (account.requiresResave) {
+                <p-message severity="warn" size="small">
+                  {{ t('marketplace.invoicing.payflex.requiresResave') }}
+                </p-message>
+              }
+            } @else {
+              <p class="text-muted-color text-sm">{{ t('marketplace.invoicing.payflex.none') }}</p>
+            }
+            <div class="flex flex-wrap gap-2">
+              <button
+                pButton
+                type="button"
+                severity="secondary"
+                [outlined]="true"
+                (click)="accountOpen.set(true)"
+              >
+                <i class="pi pi-key" aria-hidden="true"></i>
+                {{
+                  current.payFlexAccount
+                    ? t('marketplace.invoicing.payflex.replace')
+                    : t('marketplace.invoicing.payflex.add')
+                }}
+              </button>
+              @if (current.payFlexAccount) {
+                <button
+                  pButton
+                  type="button"
+                  severity="danger"
+                  [text]="true"
+                  (click)="removeAccount()"
+                >
+                  <i class="pi pi-times-circle" aria-hidden="true"></i>
+                  {{ t('common.remove') }}
+                </button>
+              }
+            </div>
+          </section>
+        </p-card>
+
+        <!-- ── Automatic invoicing. ─────────────────────────────────────────────────────────── -->
+        <p-card>
+          <section class="flex flex-col gap-3" aria-labelledby="invoicing-auto">
+            <div class="flex items-center gap-1">
+              <h2 id="invoicing-auto" class="font-semibold">{{ t('marketplace.invoicing.auto.title') }}</h2>
+              <!-- How the run works, for whoever asks — not in the way of whoever does not. Opened in
+                   place rather than as an overlay: six lines over a card at the bottom of a phone screen
+                   ran off its top. -->
+              <button
+                pButton
+                type="button"
+                severity="secondary"
+                [text]="true"
+                [rounded]="true"
+                size="small"
+                iconOnly
+                [attr.aria-label]="t('marketplace.invoicing.auto.help.title')"
+                [attr.aria-expanded]="autoHelpOpen()"
+                aria-controls="invoicing-auto-help"
+                (click)="autoHelpOpen.set(!autoHelpOpen())"
+              >
+                <i class="pi pi-question-circle" aria-hidden="true"></i>
+              </button>
+            </div>
+            @if (autoHelpOpen()) {
+              <div id="invoicing-auto-help" class="bg-emphasis rounded-border flex flex-col gap-2 p-3 text-sm">
+                <h3 class="font-semibold">{{ t('marketplace.invoicing.auto.help.title') }}</h3>
+                <ul class="flex list-disc flex-col gap-1.5 ps-4">
+                  @for (point of autoHelpPoints; track point) {
+                    <li>{{ t('marketplace.invoicing.auto.help.' + point) }}</li>
+                  }
+                </ul>
+              </div>
+            }
+            <p class="text-muted-color text-sm">{{ t('marketplace.invoicing.auto.hint') }}</p>
+            @if (current.autoIssueEnabled) {
+              @if (current.autoIssueHalt; as halt) {
+                <p-message severity="error" size="small">
+                  {{ t('marketplace.invoicing.auto.halted.' + halt) }}
+                </p-message>
+              } @else if (autoStale()) {
+                <p-message severity="warn" size="small">
+                  {{
+                    t('marketplace.invoicing.auto.stale', {
+                      time: (current.autoIssueCheckedUntil | date: 'dd.MM.yyyy HH:mm'),
+                    })
+                  }}
+                </p-message>
+              } @else {
+                <p-message severity="success" size="small">
+                  <div class="flex flex-col gap-0.5">
+                    <span>
+                      {{ t('marketplace.invoicing.auto.since') }}
+                      {{ current.autoIssueSince | date: 'dd.MM.yyyy HH:mm' }}
+                    </span>
+                    @if (current.autoIssueCheckedUntil) {
+                      <span>
+                        {{
+                          t('marketplace.invoicing.auto.checkedUntil', {
+                            time: (current.autoIssueCheckedUntil | date: 'HH:mm'),
+                          })
+                        }}
+                      </span>
+                    }
+                  </div>
+                </p-message>
+              }
+              <button
+                pButton
+                type="button"
+                severity="secondary"
+                [outlined]="true"
+                class="self-start"
+                [disabled]="savingAuto()"
+                (click)="turnAutoOff()"
+              >
+                <i
+                  [class]="savingAuto() ? 'pi pi-spin pi-spinner' : 'pi pi-pause'"
+                  aria-hidden="true"
+                ></i>
+                {{ t('marketplace.invoicing.auto.turnOff') }}
+              </button>
+            } @else {
+              @if (!current.canIssue) {
+                <p class="text-muted-color text-sm">{{ t('marketplace.invoicing.auto.notReady') }}</p>
+              }
+              <button
+                pButton
+                type="button"
+                class="self-start"
+                [disabled]="!current.canIssue"
+                (click)="turnAutoOn()"
+              >
+                <i class="pi pi-bolt" aria-hidden="true"></i>
+                {{ t('marketplace.invoicing.auto.turnOn') }}
+              </button>
+            }
+          </section>
+        </p-card>
+      </div>
+    </div>
+
+    <app-payflex-account-dialog
+      [(visible)]="accountOpen"
+      [settings]="current"
+      (saved)="accountSaved($event)"
+    />
+  }
+</div>

@@ -62,8 +62,8 @@ are not references — propose deleting them.
 | `pos/VAULT-CASH-SYSTEM.md` | Vaults (kasa/depo/çekmece): drawer balances, movement ledger, user↔vault authorization |
 | `pos/POS-SALES-SYSTEM.md` | Sale/purchase documents (fiş): multi-tender, balance invariant, cancellation, bank accounts |
 | `SUBSCRIPTION-BILLING-SYSTEM.md` | Plans, limits, billing, `TenantModules`, endpoint-group module gating |
-| `marketplace/IKAS-INTEGRATION.md` | ikas orders (live read), stored credentials, the Phase 2 hand-off |
-| `marketplace/PAYFLEX-EINVOICE-NOTES.md` | Innova PayFlex e-Fatura/e-Arşiv API, summarised from the vendor PDF (Phase 2, not built) |
+| `marketplace/IKAS-INTEGRATION.md` | ikas orders (live read), stored credentials, invoicing them (Phase 2): modes, the live lock, duplicates, automatic run |
+| `marketplace/PAYFLEX-EINVOICE-NOTES.md` | Innova PayFlex e-Fatura/e-Arşiv API: the vendor PDF summarised, and what its test service settled |
 | `rfid/INVENTORY-SCAN.md` | `InventoryStock`, RFID/QR scan workflow |
 | `PRICING-MODES.md` | `PricingMode`, karat constants, gram vs fixed |
 | `platform/IMAGE-MANAGEMENT.md` | Image pipeline, size variants, S3 keys, signed URLs |
@@ -78,7 +78,7 @@ are not references — propose deleting them.
 | `rfid/RFID-DEVICE-PRODUCT-IMAGE.md` | RFID device pairing and its product-image flow |
 | `DASHBOARD-THRESHOLDS.md` | The numbers on `/home` that decide what the reader is told |
 | `rfid/ZPL.md` | Zebra ZD621R RFID label printing |
-| `platform/PWA-SETUP.md` | Manifest, icons, service worker policy |
+| `platform/PWA-SETUP.md` | Manifest, icons, service worker policy, the static files' cache headers |
 | `platform/SSE-SCALING.md` | The two SSE buses and how far they scale |
 | `TRANSFER-REQUESTS.md` | Inter-store transfer lifecycle, SSE notifications, audit trail |
 | `platform/EF-GLOBAL-QUERY-FILTER-WARNING.md` | `PossibleIncorrectRequiredNavigationWithQueryFilterInteractionWarning` |

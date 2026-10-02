@@ -1,0 +1,177 @@
+<section class="flex flex-col gap-3" aria-labelledby="ikas-our-invoice">
+  <div class="flex flex-wrap items-center gap-2">
+    <h3 id="ikas-our-invoice" class="font-semibold">{{ t('marketplace.invoicing.section.title') }}</h3>
+    @if (modeBadge(); as badge) {
+      <p-tag [value]="badge.label" [severity]="badge.severity" />
+    }
+  </div>
+
+  @let currency = order().currencyCode;
+
+  <!-- ── Our invoice: its number, how far it has come, the figures it carries, and what can be done
+       with it. A refusal stays on it, in PayFlex's own words, until the next attempt. -->
+  @if (invoice(); as invoice) {
+    <div class="border-surface rounded-border flex flex-col gap-3 border p-3 text-sm">
+      <div class="flex flex-wrap items-start justify-between gap-2">
+        <div class="min-w-0">
+          <div class="truncate font-medium tabular-nums">
+            {{ invoice.invoiceNumber ?? (sent() ? t('marketplace.invoicing.noNumberYet') : t('marketplace.invoicing.notIssuedHere')) }}
+          </div>
+          <div class="text-muted-color">
+            <!-- An order never sent from here has no kind of invoice to name. -->
+            @if (figured()) {
+              {{ t('marketplace.invoicing.kind.' + invoice.kind) }}
+              @if (invoice.issuedAt) {
+                · {{ invoice.issuedAt | date: 'dd.MM.yyyy HH:mm' }}
+              }
+              @if (invoice.origin === 'Automatic') {
+                · {{ t('marketplace.invoicing.automatic') }}
+              }
+            } @else if (invoice.origin === 'Automatic') {
+              {{ t('marketplace.invoicing.automatic') }}
+            }
+          </div>
+        </div>
+        @if (statusTag(); as tag) {
+          <p-tag [value]="tag.label" [severity]="tag.severity" />
+        }
+      </div>
+
+      <!-- An order never figured here, or invoiced elsewhere, has no invoice here to show the money of. -->
+      @if (figured()) {
+        <app-invoice-figures [figures]="invoice.figures" [currency]="currency" />
+      }
+
+      @switch (invoice.status) {
+        @case ('Failed') {
+          <p-message severity="error" size="small">
+            @if (neverArrived()) {
+              {{ t('marketplace.invoicing.neverArrived') }}
+            } @else {
+              <div class="flex flex-col gap-1">
+                <span>
+                  {{ t('marketplace.invoicing.refused') }}
+                  @if (invoice.errorMessage) {
+                    {{ invoice.errorMessage }}
+                  }
+                </span>
+                <span>{{ t('marketplace.invoicing.help.Failed') }}</span>
+              </div>
+            }
+          </p-message>
+        }
+        @case ('Unissuable') {
+          <p-message severity="error" size="small">
+            {{ t('marketplace.invoicing.help.Unissuable.' + unissuableReason()) }}
+          </p-message>
+        }
+        @case ('InvoicedElsewhere') {
+          <p-message severity="secondary" size="small">
+            {{ t('marketplace.invoicing.help.InvoicedElsewhere') }}
+          </p-message>
+        }
+        @case ('Pending') {
+          <p-message severity="warn" size="small">{{ t('marketplace.invoicing.pendingHint') }}</p-message>
+        }
+      }
+
+      @if (hasActions()) {
+        <div class="flex flex-wrap gap-2">
+          @if (hasFile()) {
+            <button
+              pButton
+              type="button"
+              size="small"
+              severity="secondary"
+              [outlined]="true"
+              [disabled]="invoicing().downloading()"
+              (click)="invoicing().download()"
+            >
+              <i
+                [class]="invoicing().downloading() ? 'pi pi-spin pi-spinner' : 'pi pi-file-pdf'"
+                aria-hidden="true"
+              ></i>
+              {{ t('marketplace.ikas.downloadPdf') }}
+            </button>
+          }
+          @if (invoice.viewUrl) {
+            <a
+              pButton
+              size="small"
+              severity="secondary"
+              [outlined]="true"
+              [href]="invoice.viewUrl"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              <i class="pi pi-external-link" aria-hidden="true"></i>
+              {{ t('marketplace.invoicing.viewAtPayFlex') }}
+            </a>
+          }
+          @if (canMarkElsewhere()) {
+            <button
+              pButton
+              type="button"
+              size="small"
+              severity="secondary"
+              [outlined]="true"
+              (click)="invoicing().markInvoicedElsewhere()"
+            >
+              <i class="pi pi-check-square" aria-hidden="true"></i>
+              {{ t('marketplace.invoicing.elsewhere.button') }}
+            </button>
+          }
+          @if (canRefresh()) {
+            <button
+              pButton
+              type="button"
+              size="small"
+              severity="secondary"
+              [text]="true"
+              [disabled]="invoicing().refreshing()"
+              (click)="invoicing().refresh()"
+            >
+              <i
+                [class]="invoicing().refreshing() ? 'pi pi-spin pi-spinner' : 'pi pi-refresh'"
+                aria-hidden="true"
+              ></i>
+              {{ t('marketplace.invoicing.refresh') }}
+            </button>
+          }
+        </div>
+      }
+    </div>
+  }
+
+  <!-- ── What the invoice would be — the owner's, while one can still be issued. The figures are the
+       server's preview; a refusal is its reason, shown where the figures would be. -->
+  @if (invoicing().issuable()) {
+    @if (invoicing().previewRefusal(); as refusal) {
+      <p-message severity="warn" size="small">{{ refusal }}</p-message>
+    } @else if (invoicing().preview(); as preview) {
+      <app-invoice-figures [figures]="preview.figures" [currency]="currency" />
+
+      @if (!preview.isPaid) {
+        <p-message severity="warn" size="small">{{ t('marketplace.invoicing.unpaid') }}</p-message>
+      }
+      @if (preview.buyerIsCompany) {
+        <p-message severity="secondary" size="small" variant="simple">
+          {{ t('marketplace.invoicing.companyBuyer') }}
+        </p-message>
+      }
+      <p-message severity="secondary" size="small" variant="simple">
+        {{ t('marketplace.invoicing.modeHint.' + preview.mode) }}
+      </p-message>
+    } @else if (invoicing().previewLoading()) {
+      <output class="text-muted-color flex justify-center py-4">
+        <i class="pi pi-spin pi-spinner" aria-hidden="true"></i>
+        <span class="sr-only">{{ t('common.loading') }}</span>
+      </output>
+    }
+  } @else if (!invoice() && order().invoices.length === 0) {
+    <p class="text-muted-color text-sm">{{ t('marketplace.invoicing.none') }}</p>
+  } @else if (!invoice()) {
+    <!-- ikas holds an invoice we did not write: one cut elsewhere, and a second is never issued here. -->
+    <p class="text-muted-color text-sm">{{ t('marketplace.invoicing.invoicedElsewhere') }}</p>
+  }
+</section>

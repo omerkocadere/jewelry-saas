@@ -20,6 +20,9 @@ import type {
   IkasOrderCountsDto,
   IkasOrderDetailDto,
   IkasOrderList,
+  IssueOrderInvoiceCommand,
+  OrderInvoicePreviewDto,
+  OrderInvoiceStateDto,
 } from '../models';
 
 import type { HttpHeaders, HttpResponse as AngularHttpResponse } from '@angular/common/http';
@@ -411,5 +414,241 @@ export class MarketplaceIkasService {
       ...(options as Omit<NonNullable<typeof options>, 'observe'>),
       observe: 'body',
     }) as Observable<Blob>;
+  }
+  /**
+   * Returns the invoice as application/pdf.
+   * @summary Download the invoice KuyumSmart issued for an ikas order
+   */
+  downloadIkasOrderInvoice(orderId: string, options?: HttpClientBodyOptions): Observable<Blob>;
+  downloadIkasOrderInvoice(
+    orderId: string,
+    options?: HttpClientEventOptions,
+  ): Observable<HttpEvent<Blob>>;
+  downloadIkasOrderInvoice(
+    orderId: string,
+    options?: HttpClientResponseOptions,
+  ): Observable<AngularHttpResponse<Blob>>;
+  downloadIkasOrderInvoice(
+    orderId: string,
+    options?: HttpClientObserveOptions,
+  ): Observable<Blob | HttpEvent<Blob> | AngularHttpResponse<Blob>> {
+    if (options?.observe === 'events') {
+      return this.http.get(`/api/marketplace/ikas/orders/${orderId}/invoice/file`, {
+        responseType: 'blob',
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      }) as Observable<HttpEvent<Blob>>;
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.get(`/api/marketplace/ikas/orders/${orderId}/invoice/file`, {
+        responseType: 'blob',
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      }) as Observable<AngularHttpResponse<Blob>>;
+    }
+
+    return this.http.get(`/api/marketplace/ikas/orders/${orderId}/invoice/file`, {
+      responseType: 'blob',
+      ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      observe: 'body',
+    }) as Observable<Blob>;
+  }
+  /**
+   * The order's total split into gold and workmanship, the workmanship's special base and VAT, line by line — figured
+   * from the order as ikas has it now. Refused with the reason when the order gets no invoice.
+   * @summary Preview the invoice an ikas order would get
+   */
+  previewIkasOrderInvoice<TData = OrderInvoicePreviewDto>(
+    orderId: string,
+    options?: HttpClientBodyOptions,
+  ): Observable<TData>;
+  previewIkasOrderInvoice<TData = OrderInvoicePreviewDto>(
+    orderId: string,
+    options?: HttpClientEventOptions,
+  ): Observable<HttpEvent<TData>>;
+  previewIkasOrderInvoice<TData = OrderInvoicePreviewDto>(
+    orderId: string,
+    options?: HttpClientResponseOptions,
+  ): Observable<AngularHttpResponse<TData>>;
+  previewIkasOrderInvoice<TData = OrderInvoicePreviewDto>(
+    orderId: string,
+    options?: HttpClientObserveOptions,
+  ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.get<TData>(`/api/marketplace/ikas/orders/${orderId}/invoice/preview`, {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      });
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.get<TData>(`/api/marketplace/ikas/orders/${orderId}/invoice/preview`, {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      });
+    }
+
+    return this.http.get<TData>(`/api/marketplace/ikas/orders/${orderId}/invoice/preview`, {
+      ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      observe: 'body',
+    });
+  }
+  /**
+   * In the shop's invoicing mode: the demo, PayFlex's test environment, or live — refused unless it is still the mode
+   * the request names. An order gets one invoice per mode; a second request is refused.
+   * @summary Issue the invoice for an ikas order
+   */
+  issueIkasOrderInvoice<TData = OrderInvoiceStateDto>(
+    orderId: string,
+    issueOrderInvoiceCommand: IssueOrderInvoiceCommand,
+    options?: HttpClientBodyOptions,
+  ): Observable<TData>;
+  issueIkasOrderInvoice<TData = OrderInvoiceStateDto>(
+    orderId: string,
+    issueOrderInvoiceCommand: IssueOrderInvoiceCommand,
+    options?: HttpClientEventOptions,
+  ): Observable<HttpEvent<TData>>;
+  issueIkasOrderInvoice<TData = OrderInvoiceStateDto>(
+    orderId: string,
+    issueOrderInvoiceCommand: IssueOrderInvoiceCommand,
+    options?: HttpClientResponseOptions,
+  ): Observable<AngularHttpResponse<TData>>;
+  issueIkasOrderInvoice<TData = OrderInvoiceStateDto>(
+    orderId: string,
+    issueOrderInvoiceCommand: IssueOrderInvoiceCommand,
+    options?: HttpClientObserveOptions,
+  ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.post<TData>(
+        `/api/marketplace/ikas/orders/${orderId}/invoice`,
+        issueOrderInvoiceCommand,
+        {
+          ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+          observe: 'events',
+        },
+      );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.post<TData>(
+        `/api/marketplace/ikas/orders/${orderId}/invoice`,
+        issueOrderInvoiceCommand,
+        {
+          ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+          observe: 'response',
+        },
+      );
+    }
+
+    return this.http.post<TData>(
+      `/api/marketplace/ikas/orders/${orderId}/invoice`,
+      issueOrderInvoiceCommand,
+      {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+      },
+    );
+  }
+  /**
+   * @summary Ask PayFlex what became of an ikas order's invoice
+   */
+  refreshIkasOrderInvoice<TData = OrderInvoiceStateDto>(
+    orderId: string,
+    options?: HttpClientBodyOptions,
+  ): Observable<TData>;
+  refreshIkasOrderInvoice<TData = OrderInvoiceStateDto>(
+    orderId: string,
+    options?: HttpClientEventOptions,
+  ): Observable<HttpEvent<TData>>;
+  refreshIkasOrderInvoice<TData = OrderInvoiceStateDto>(
+    orderId: string,
+    options?: HttpClientResponseOptions,
+  ): Observable<AngularHttpResponse<TData>>;
+  refreshIkasOrderInvoice<TData = OrderInvoiceStateDto>(
+    orderId: string,
+    options?: HttpClientObserveOptions,
+  ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.post<TData>(
+        `/api/marketplace/ikas/orders/${orderId}/invoice/refresh`,
+        undefined,
+        {
+          ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+          observe: 'events',
+        },
+      );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.post<TData>(
+        `/api/marketplace/ikas/orders/${orderId}/invoice/refresh`,
+        undefined,
+        {
+          ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+          observe: 'response',
+        },
+      );
+    }
+
+    return this.http.post<TData>(
+      `/api/marketplace/ikas/orders/${orderId}/invoice/refresh`,
+      undefined,
+      {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+      },
+    );
+  }
+  /**
+   * For an order PayFlex refused, or one that cannot be invoiced here: takes it off the list, for good.
+   * @summary Mark an ikas order left without an invoice as invoiced elsewhere
+   */
+  markIkasOrderInvoicedElsewhere<TData = OrderInvoiceStateDto>(
+    orderId: string,
+    options?: HttpClientBodyOptions,
+  ): Observable<TData>;
+  markIkasOrderInvoicedElsewhere<TData = OrderInvoiceStateDto>(
+    orderId: string,
+    options?: HttpClientEventOptions,
+  ): Observable<HttpEvent<TData>>;
+  markIkasOrderInvoicedElsewhere<TData = OrderInvoiceStateDto>(
+    orderId: string,
+    options?: HttpClientResponseOptions,
+  ): Observable<AngularHttpResponse<TData>>;
+  markIkasOrderInvoicedElsewhere<TData = OrderInvoiceStateDto>(
+    orderId: string,
+    options?: HttpClientObserveOptions,
+  ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.post<TData>(
+        `/api/marketplace/ikas/orders/${orderId}/invoice/elsewhere`,
+        undefined,
+        {
+          ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+          observe: 'events',
+        },
+      );
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.post<TData>(
+        `/api/marketplace/ikas/orders/${orderId}/invoice/elsewhere`,
+        undefined,
+        {
+          ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+          observe: 'response',
+        },
+      );
+    }
+
+    return this.http.post<TData>(
+      `/api/marketplace/ikas/orders/${orderId}/invoice/elsewhere`,
+      undefined,
+      {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+      },
+    );
   }
 }

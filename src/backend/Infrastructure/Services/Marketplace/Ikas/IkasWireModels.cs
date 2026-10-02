@@ -20,6 +20,14 @@ internal sealed record ListOrderData(WireOrderPage? ListOrder);
 
 internal sealed record DownloadInvoiceData(string? DownloadOrderInvoice);
 
+internal sealed record AuthorizedAppData(WireAuthorizedApp? GetAuthorizedApp);
+
+internal sealed record WireAuthorizedApp(string? Id);
+
+internal sealed record AddOrderInvoiceData(WireOrderId? AddOrderInvoice);
+
+internal sealed record WireOrderId(string? Id);
+
 internal sealed record WireOrderPage(int Count, IReadOnlyList<WireOrder>? Data);
 
 /// <summary>One aliased <c>listOrder</c> of <see cref="IkasGraphQlDocuments.CountOrders"/> — its count and nothing else.</summary>
@@ -70,14 +78,7 @@ internal sealed record WireAddress(
     WireNamed? Country
 );
 
-internal sealed record WireLine(
-    string? Id,
-    decimal? Quantity,
-    decimal? Price,
-    decimal? DiscountPrice,
-    decimal? TaxValue,
-    WireVariant? Variant
-);
+internal sealed record WireLine(string? Id, decimal? Quantity, decimal? Price, decimal? DiscountPrice, WireVariant? Variant);
 
 internal sealed record WireVariant(string? Name, string? Sku);
 

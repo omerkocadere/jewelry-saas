@@ -8,12 +8,16 @@ public sealed record GetIkasInvoiceFileQuery(string OrderId, string InvoiceId)
     : IQuery<IkasInvoiceFile>,
         ITenantScoped;
 
-internal sealed class GetIkasInvoiceFileQueryHandler(IkasCredentialsReader credentialsReader, IIkasClient ikas)
+internal sealed class GetIkasInvoiceFileQueryHandler(
+    IkasCredentialsReader credentialsReader,
+    IIkasClient ikas,
+    ICurrentUser currentUser
+)
     : IQueryHandler<GetIkasInvoiceFileQuery, IkasInvoiceFile>
 {
     public async Task<Result<IkasInvoiceFile>> Handle(GetIkasInvoiceFileQuery request, CancellationToken cancellationToken)
     {
-        var credentials = await credentialsReader.ReadAsync(cancellationToken);
+        var credentials = await credentialsReader.ReadAsync(currentUser.TenantId!.Value, cancellationToken);
         return credentials.IsFailure
             ? Result.Failure<IkasInvoiceFile>(credentials.Error)
             : await ikas.DownloadInvoiceAsync(credentials.Value, request.OrderId, request.InvoiceId, cancellationToken);

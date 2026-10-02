@@ -3,6 +3,7 @@ using KuyumSmart.Domain.Products;
 using KuyumSmart.Domain.Stores;
 using KuyumSmart.Domain.Tenants;
 using KuyumSmart.Infrastructure.Services.Label;
+using KuyumSmart.Infrastructure.Services.Pdf;
 using KuyumSmart.Infrastructure.Services.QRCode;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -61,7 +62,7 @@ public class LabelPdfRuntimeTests
     [Fact]
     public async Task HealthCheckIsHealthyWhenTheNativeLibrariesLoad()
     {
-        var result = await new LabelPdfHealthCheck().CheckHealthAsync(new HealthCheckContext());
+        var result = await new QuestPdfHealthCheck().CheckHealthAsync(new HealthCheckContext());
 
         Assert.Equal(HealthStatus.Healthy, result.Status);
     }

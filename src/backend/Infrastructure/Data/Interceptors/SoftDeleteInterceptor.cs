@@ -1,3 +1,4 @@
+using KuyumSmart.Domain.Invoicing;
 using KuyumSmart.Domain.Marketplace;
 using KuyumSmart.Domain.PriceScreens;
 using KuyumSmart.Domain.Products;
@@ -120,6 +121,11 @@ public class SoftDeleteInterceptor(TimeProvider timeProvider, ICurrentUser userC
         // owner and no use. Hard deleted — a restored shop connects again, which asks ikas afresh.
         foreach (var connection in context.Set<MarketplaceConnection>().IgnoreQueryFilters().Where(c => c.TenantId == tenantId).ToList())
             context.Entry(connection).State = EntityState.Deleted;
+
+        // The PayFlex password goes the same way, for the same reason. The shop's order invoices stay: they hold no
+        // personal data, and should the shop be restored they are what stops its orders being invoiced a second time.
+        foreach (var settings in context.Set<InvoicingSettings>().IgnoreQueryFilters().Where(s => s.TenantId == tenantId).ToList())
+            context.Entry(settings).State = EntityState.Deleted;
     }
 
     /// <summary>

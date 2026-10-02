@@ -13,6 +13,7 @@ export * from './global-dialog.helper';
 export * from './infinite-scroll.directive';
 export * from './modal-history';
 export * from './run-busy';
+export * from './sticky-card-footer';
 export * from './table-state.directive';
 export * from './table.state';
 export * from './toast.helper';

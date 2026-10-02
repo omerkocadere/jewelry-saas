@@ -1,8 +1,8 @@
 namespace KuyumSmart.Application.Transfers.Common;
 
 // Typed payload shared across Create / Approve / Reject notification events.
-// camelCase JSON output is guaranteed by JsonDefaults.Web (JsonSerializerDefaults.Web),
-// which matches what the Angular notification bell expects.
+// camelCase JSON output is guaranteed by NotificationFanout, which writes every payload the way
+// the Angular notification bell reads it.
 internal record TransferNotificationPayload(
     int SourceStoreId,
     int TargetStoreId,

@@ -27,6 +27,14 @@ KuyumSmart gerçek zamanlı veritabanı verisiyle çalışan bir yönetim sistem
 
 > `ng add @angular/pwa` komutu Angular 21'de hâlâ aktif ve destekleniyor. Ama bizim kullanım senaryomuz için gereksiz.
 
+### Önbellek başlıkları
+
+Service worker olmayınca sürümü sunucunun `Cache-Control` başlığı taşır (`Api/Extensions/SpaHostingExtensions.cs`):
+adında içerik hash'i olan paketler (`main-*`, `chunk-*`, `styles-*`, `media/`) bir yıl `immutable`; `index.html`,
+Angular rotaları ve `assets/i18n/*.json` dahil **geri kalan her dosya `no-cache`** — her açılışta ETag ile sorulur,
+değişmediyse 304. Başlıksız bir dosyayı tarayıcı yaşının onda biri kadar kendiliğinden saklar: deploy'dan sonra
+saatlerce eski uygulama, yeni ekranlarda ham çeviri anahtarları. Elle yazılan bir HTML yanıtı da aynı başlığı alır.
+
 ---
 
 ## Dosya Yapısı

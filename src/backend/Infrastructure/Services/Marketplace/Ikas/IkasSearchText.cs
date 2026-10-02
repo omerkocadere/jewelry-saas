@@ -1,5 +1,3 @@
-using System.Globalization;
-using System.Text;
 using KuyumSmart.Application.Marketplace.Ikas.Common;
 
 namespace KuyumSmart.Infrastructure.Services.Marketplace.Ikas;
@@ -47,29 +45,12 @@ internal sealed class IkasSearchText
             return null;
 
         // "#3943" is how an order number is written on every screen, ikas's included; ikas stores the digits.
-        var words = Fold(typed.Replace("#", " ", StringComparison.Ordinal))
+        var words = typed.Replace("#", " ", StringComparison.Ordinal).FoldDiacritics()
             .Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)
             .Distinct(StringComparer.Ordinal)
             .ToList();
 
         return words.Count == 0 ? null : new IkasSearchText(words);
-    }
-
-    /// <summary>Lower case without diacritics: "Başak" → "basak", "İrem" → "irem", "Ahıska" → "ahiska".</summary>
-    public static string Fold(string text)
-    {
-        // FormD splits a letter from its mark (ş → s + cedilla, İ → I + dot above) so the mark can be dropped. The
-        // dotless ı is a letter of its own with no mark to drop, so it is mapped by hand.
-        var decomposed = text.Normalize(NormalizationForm.FormD);
-        var folded = new StringBuilder(decomposed.Length);
-        foreach (var c in decomposed)
-        {
-            if (CharUnicodeInfo.GetUnicodeCategory(c) == UnicodeCategory.NonSpacingMark)
-                continue;
-            folded.Append(c == 'ı' ? 'i' : char.ToLowerInvariant(c));
-        }
-
-        return folded.ToString();
     }
 
     /// <summary>
@@ -82,10 +63,10 @@ internal sealed class IkasSearchText
     public int? Rank(string sent, string? orderNumber, string? name, string? email, string? phone)
     {
         // Each field read once, for the match and the rank alike; the phone by its digits, however it was spaced.
-        var number = Fold(orderNumber ?? string.Empty);
-        var foldedName = Fold(name ?? string.Empty);
-        var foldedEmail = Fold(email ?? string.Empty);
-        var phoneDigits = Digits(phone);
+        var number = (orderNumber ?? string.Empty).FoldDiacritics();
+        var foldedName = (name ?? string.Empty).FoldDiacritics();
+        var foldedEmail = (email ?? string.Empty).FoldDiacritics();
+        var phoneDigits = phone.DigitsOnly();
         Func<string, bool>[] fields =
         [
             word => number.Contains(word, StringComparison.Ordinal),
@@ -116,16 +97,16 @@ internal sealed class IkasSearchText
     /// </summary>
     public IkasSearchMatch? HiddenMatch(string orderNumber, string? name, string? phone, string? email)
     {
-        var shown = Fold($"{orderNumber} {name}");
+        var shown = $"{orderNumber} {name}".FoldDiacritics();
         var unseen = Words.Where(word => !shown.Contains(word, StringComparison.Ordinal)).ToList();
         if (unseen.Count == 0)
             return null;
 
-        var phoneDigits = Digits(phone);
+        var phoneDigits = phone.DigitsOnly();
         if (unseen.Any(word => InPhone(phoneDigits, word)))
             return IkasSearchMatch.Phone;
 
-        var folded = Fold(email ?? string.Empty);
+        var folded = (email ?? string.Empty).FoldDiacritics();
         return folded.Length > 0 && unseen.Any(word => folded.Contains(word, StringComparison.Ordinal))
             ? IkasSearchMatch.Email
             : null;
@@ -140,9 +121,7 @@ internal sealed class IkasSearchText
         if (phoneDigits.Length == 0 || !word.All(c => char.IsAsciiDigit(c) || c is '+' or '(' or ')' or '-' or '.'))
             return false;
 
-        var digits = Digits(word);
+        var digits = word.DigitsOnly();
         return digits.Length > 0 && phoneDigits.Contains(digits, StringComparison.Ordinal);
     }
-
-    private static string Digits(string? text) => string.Concat((text ?? string.Empty).Where(char.IsAsciiDigit));
 }

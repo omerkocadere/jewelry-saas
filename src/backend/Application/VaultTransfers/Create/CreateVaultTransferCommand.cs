@@ -1,5 +1,6 @@
 using KuyumSmart.Application.Valuables.Common;
 using KuyumSmart.Application.Common.Interfaces.Services;
+using KuyumSmart.Application.Notifications.Common;
 using KuyumSmart.Application.Vaults.Common;
 using KuyumSmart.Application.VaultTransfers.Common;
 using KuyumSmart.Domain.Notifications;
@@ -127,12 +128,7 @@ internal sealed class CreateVaultTransferCommandHandler(
 
         // After the commit, never inside it: the execution strategy replays a transient failure, and a
         // publish inside the delegate would ring every phone twice for one transfer.
-        VaultTransferAudience.Publish(
-            notificationEventBus,
-            written.Value.Rows,
-            written.Value.Type,
-            written.Value.Payload
-        );
+        NotificationFanout.Publish(notificationEventBus, written.Value.Rows);
 
         return Result.Success(written.Value.TransferId);
     }
@@ -148,7 +144,7 @@ internal sealed class CreateVaultTransferCommandHandler(
     /// inside.
     /// </remarks>
     private async Task<
-        Result<(int TransferId, List<Notification> Rows, string Payload, NotificationType Type)>
+        Result<(int TransferId, List<Notification> Rows)>
     > WriteAsync(
         CreateVaultTransferCommand request,
         DateTimeOffset occurredAt,
@@ -184,7 +180,7 @@ internal sealed class CreateVaultTransferCommandHandler(
             cancellationToken
         );
         if (posted.IsFailure)
-            return Result.Failure<(int, List<Notification>, string, NotificationType)>(posted.Error);
+            return Result.Failure<(int, List<Notification>)>(posted.Error);
 
         if (!needsApproval)
         {
@@ -198,12 +194,12 @@ internal sealed class CreateVaultTransferCommandHandler(
                 cancellationToken
             );
             if (landed.IsFailure)
-                return Result.Failure<(int, List<Notification>, string, NotificationType)>(landed.Error);
+                return Result.Failure<(int, List<Notification>)>(landed.Error);
         }
 
         var type = needsApproval ? NotificationType.VaultTransferCreated : NotificationType.VaultTransferApproved;
 
-        var (rows, payload) = VaultTransferAudience.Build(
+        var rows = VaultTransferAudience.Build(
             recipientIds,
             type,
             transfer,
@@ -224,10 +220,10 @@ internal sealed class CreateVaultTransferCommandHandler(
             // same instant, and this write lost the race. Retryable and never merged: the quantity
             // this handler read is stale, and merging would invent metal. The failure also rolls the
             // transfer row back, so no header survives without the movements that explain it.
-            return Result.Failure<(int, List<Notification>, string, NotificationType)>(VaultErrors.BalanceChanged);
+            return Result.Failure<(int, List<Notification>)>(VaultErrors.BalanceChanged);
         }
 
-        return Result.Success((transfer.Id, rows, payload, type));
+        return Result.Success((transfer.Id, rows));
     }
 
     private async Task<VaultTransferApprovalMode> ApprovalModeAsync(CancellationToken cancellationToken)

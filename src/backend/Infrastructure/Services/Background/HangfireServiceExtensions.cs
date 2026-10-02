@@ -8,9 +8,9 @@ namespace KuyumSmart.Infrastructure.Services.Background;
 
 internal static class HangfireServiceExtensions
 {
-    // Hangfire (SQL-backed) — durable background orchestration for the AI Studio render pipeline and the
-    // recurring credit-lot expiry sweep. Shares the application database; Hangfire auto-creates its own
-    // [HangFire] schema on first run, so no EF migration is involved.
+    // Hangfire (SQL-backed) — durable background orchestration for the AI Studio render pipeline, the recurring
+    // credit-lot expiry sweep and the automatic invoicing of online orders. Shares the application database; Hangfire
+    // auto-creates its own [HangFire] schema on first run, so no EF migration is involved.
     internal static IServiceCollection AddHangfireInfrastructure(
         this IServiceCollection services,
         IConfiguration configuration,
@@ -37,7 +37,21 @@ internal static class HangfireServiceExtensions
                     }
                 )
         );
+        // The default queue: AI Studio's renders and the credit sweep.
         services.AddHangfireServer();
+
+        // Automatic invoicing, on a server and queue of its own: its worker count is how many shops are invoiced at once
+        // (see InvoiceAutoIssueJob), and an AI render waiting for a worker never holds up an invoice, nor one a render.
+        services.AddHangfireServer(
+            (provider, server) =>
+            {
+                server.ServerName = $"{Environment.MachineName}:{InvoiceAutoIssueJob.Queue}";
+                server.Queues = [InvoiceAutoIssueJob.Queue];
+                server.WorkerCount = provider.GetRequiredService<IOptions<InvoicingOptions>>().Value.AutoIssueWorkers;
+            }
+        );
+
+        services.AddHostedService<RecurringJobsKeeper>();
 
         return services;
     }

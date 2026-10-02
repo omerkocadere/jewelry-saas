@@ -36,7 +36,8 @@
     <PackageReference Include="QRCoder" />
     <PackageReference Include="QuestPDF" />
     <PackageReference Include="SixLabors.ImageSharp" />
-    <PackageReference Include="My.Extensions.Localization.Json" />
     <PackageReference Include="Sqids" />
+    <PackageReference Include="System.ServiceModel.Http" />
+    <PackageReference Include="System.ServiceModel.Primitives" />
   </ItemGroup>
 </Project>

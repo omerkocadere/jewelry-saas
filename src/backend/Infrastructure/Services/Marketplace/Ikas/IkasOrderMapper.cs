@@ -26,6 +26,16 @@ internal static class IkasOrderMapper
             order.Customer?.Email.TrimToNull()
         );
 
+    public static IkasOrderChange ToChange(WireOrder order) =>
+        new(
+            order.Id,
+            Instant(order.OrderedAt) ?? DateTimeOffset.UnixEpoch,
+            order.Status ?? "UNKNOWN",
+            order.OrderPaymentStatus,
+            order.OrderPackageStatus,
+            order.Invoices?.Count ?? 0
+        );
+
     public static IkasOrderDetailDto ToDetail(WireOrder order) =>
         new(
             order.Id,
@@ -50,8 +60,7 @@ internal static class IkasOrderMapper
                     line.Variant?.Sku.TrimToNull(),
                     line.Quantity ?? 0,
                     line.Price ?? 0,
-                    line.DiscountPrice,
-                    line.TaxValue
+                    line.DiscountPrice
                 )),
             ],
             [.. (order.ShippingLines ?? []).Select(s => new IkasChargeDto(s.Title ?? string.Empty, s.FinalPrice ?? 0, IsDiscount: false))],
@@ -66,6 +75,41 @@ internal static class IkasOrderMapper
             [.. (order.PaymentMethods ?? []).Select(p => new IkasPaymentDto(p.Type ?? "OTHER", p.PaymentGatewayName.TrimToNull(), p.Price))],
             [.. (order.Invoices ?? []).Select(Invoice)]
         );
+
+    /// <summary>An order as it is invoiced: the detail's parties and money, and the products the invoice names.</summary>
+    public static IkasInvoiceSource ToInvoiceSource(WireOrder order)
+    {
+        var detail = ToDetail(order);
+        return new IkasInvoiceSource(
+            detail.Id,
+            detail.OrderNumber,
+            detail.OrderedAt,
+            detail.CancelledAt,
+            detail.Status,
+            detail.PaymentStatus,
+            detail.PackageStatus,
+            detail.TotalFinalPrice,
+            detail.CurrencyCode,
+            detail.Customer,
+            detail.BillingAddress,
+            detail.ShippingAddress,
+            InvoiceLines(order),
+            detail.Payments,
+            detail.Invoices.Count
+        );
+    }
+
+    /// <summary>
+    /// The products as the invoice's note names them — no money: the invoice is figured on the order's total alone
+    /// (<c>SpecialBasePlan</c>), never line by line.
+    /// </summary>
+    private static IReadOnlyList<IkasInvoiceSourceLine> InvoiceLines(WireOrder order) =>
+        [
+            .. (order.OrderLineItems ?? []).Select(line => new IkasInvoiceSourceLine(
+                line.Variant?.Name.TrimToNull() ?? "-",
+                line.Quantity is > 0 ? line.Quantity.Value : 1
+            )),
+        ];
 
     public static IkasInvoiceDto Invoice(WireInvoice invoice) =>
         new(

@@ -16,4 +16,10 @@ public enum NotificationType
     VaultTransferApproved,
 
     VaultTransferRejected,
+
+    /// <summary>The automatic run could not invoice an online order — refused by PayFlex, or not invoiceable here.</summary>
+    OrderNotInvoiced,
+
+    /// <summary>The automatic run stopped for the shop: its PayFlex account, its ikas connection or its settings.</summary>
+    AutoInvoicingHalted,
 }

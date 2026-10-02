@@ -33,7 +33,7 @@ import { MAX_MONEY_AMOUNT } from '@core/constants/money.constants';
 import { LookupData } from '@core/data/lookup-data';
 import { injectT } from '@core/i18n';
 import { suppressErrors } from '@core/interceptors';
-import { ToastHelper } from '@core/ui';
+import { STICKY_CARD_FOOTER, ToastHelper } from '@core/ui';
 import { valueOr } from '@core/utils/resource-value';
 import { requiredWhenTouched, SIGNAL_FORM, submitToApi } from '@shared/forms';
 import {
@@ -491,6 +491,7 @@ export class ValuationSettings {
   private readonly toast = inject(ToastHelper);
   protected readonly locale = inject(LOCALE_ID);
   protected readonly t = injectT();
+  protected readonly stickyFooter = STICKY_CARD_FOOTER;
 
   // The spinners answer to the same bounds the schema validates against, so a box cannot reach a
   // value the sheet would then refuse to save.

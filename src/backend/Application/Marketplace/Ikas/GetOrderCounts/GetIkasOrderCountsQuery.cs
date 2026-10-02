@@ -20,12 +20,16 @@ public sealed record GetIkasOrderCountsQuery : IQuery<IkasOrderCountsDto>, IIkas
     public string? SearchTerm { get; init; }
 }
 
-internal sealed class GetIkasOrderCountsQueryHandler(IkasCredentialsReader credentialsReader, IIkasClient ikas)
+internal sealed class GetIkasOrderCountsQueryHandler(
+    IkasCredentialsReader credentialsReader,
+    IIkasClient ikas,
+    ICurrentUser currentUser
+)
     : IQueryHandler<GetIkasOrderCountsQuery, IkasOrderCountsDto>
 {
     public async Task<Result<IkasOrderCountsDto>> Handle(GetIkasOrderCountsQuery request, CancellationToken cancellationToken)
     {
-        var credentials = await credentialsReader.ReadAsync(cancellationToken);
+        var credentials = await credentialsReader.ReadAsync(currentUser.TenantId!.Value, cancellationToken);
         if (credentials.IsFailure)
             return Result.Failure<IkasOrderCountsDto>(credentials.Error);
 

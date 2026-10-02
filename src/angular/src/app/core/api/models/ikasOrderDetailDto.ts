@@ -12,6 +12,7 @@ import type { IkasInvoiceDto } from './ikasInvoiceDto';
 import type { IkasOrderLineDto } from './ikasOrderLineDto';
 import type { IkasPaymentDto } from './ikasPaymentDto';
 import type { IkasTaxLineDto } from './ikasTaxLineDto';
+import type { OrderInvoiceStateDto } from './orderInvoiceStateDto';
 
 export interface IkasOrderDetailDto {
   id: string;
@@ -40,4 +41,5 @@ export interface IkasOrderDetailDto {
   taxLines: IkasTaxLineDto[];
   payments: IkasPaymentDto[];
   invoices: IkasInvoiceDto[];
+  invoice?: null | OrderInvoiceStateDto;
 }

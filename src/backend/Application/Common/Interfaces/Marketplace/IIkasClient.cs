@@ -29,6 +29,16 @@ public interface IIkasClient
     );
 
     /// <summary>
+    /// Every paid order changed in ikas since <paramref name="since"/>, all pages of it — the automatic invoicing run's
+    /// question. A payment taken late changes its order, so one paid at the door is found the turn after it is paid.
+    /// </summary>
+    Task<Result<IReadOnlyList<IkasOrderChange>>> ListPaidOrdersChangedSinceAsync(
+        IkasCredentials credentials,
+        DateTimeOffset since,
+        CancellationToken cancellationToken
+    );
+
+    /// <summary>
     /// How many orders each period holds — one count per period, in the order asked, each the list that period opens.
     /// One call for every period; a search of several words, which ikas cannot count, reads its matches once across
     /// every period instead — a count of its words and up to ten pages — and counts them here.
@@ -49,6 +59,23 @@ public interface IIkasClient
         IkasCredentials credentials,
         string orderId,
         string invoiceId,
+        CancellationToken cancellationToken
+    );
+
+    /// <summary>One order as an invoice is figured from it — the same read as <see cref="GetOrderAsync"/>, shaped for invoicing.</summary>
+    Task<Result<IkasInvoiceSource>> GetInvoiceSourceAsync(
+        IkasCredentials credentials,
+        string orderId,
+        CancellationToken cancellationToken
+    );
+
+    /// <summary>
+    /// Records an issued invoice on its order in ikas (<c>addOrderInvoice</c>), so ikas — and the order list — show it.
+    /// The only write this client makes; the caller decides it may, and only for a live invoice.
+    /// </summary>
+    Task<Result> AddOrderInvoiceAsync(
+        IkasCredentials credentials,
+        IkasOrderInvoiceRecord invoice,
         CancellationToken cancellationToken
     );
 }

@@ -1,6 +1,7 @@
 using KuyumSmart.Application.Common.Interfaces.Marketplace;
 using KuyumSmart.Application.Common.Interfaces.Security;
 using KuyumSmart.Application.Marketplace.Ikas.Common;
+using KuyumSmart.Domain.Invoicing;
 using KuyumSmart.Domain.Marketplace;
 
 namespace KuyumSmart.Application.Marketplace.Ikas.Connect;
@@ -79,6 +80,11 @@ internal sealed class ConnectIkasCommandHandler(
         {
             connection.Replace(clientId, protectedSecret, now);
         }
+
+        // Automatic invoicing stopped over the old connection starts again with this one.
+        var invoicing = await context.InvoicingSettings.FirstOrDefaultAsync(cancellationToken);
+        if (invoicing?.AutoIssueHalt == AutoIssueHalt.IkasConnection)
+            invoicing.LiftAutoIssueHalt();
 
         await context.SaveChangesAsync(cancellationToken);
         return connection;

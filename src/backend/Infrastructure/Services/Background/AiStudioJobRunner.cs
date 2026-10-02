@@ -9,14 +9,6 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace KuyumSmart.Infrastructure.Services.Background;
 
-/// <summary>Background render execution for a single AI Studio job. Invoked by Hangfire (one job per enqueue).</summary>
-public interface IAiStudioJobRunner
-{
-    /// <param name="redelivered">True only when <see cref="AiStudioJobSweeper"/> re-queued this job because
-    /// it believed the original delivery was lost. Gates the abandoned-request guard — see its comment.</param>
-    Task RunAsync(int jobId, bool redelivered, CancellationToken cancellationToken);
-}
-
 /// <summary>
 /// Drives one queued AI Studio render job to completion: validate → remove background → charge credits →
 /// render N variations → persist library assets. Invoked once per Hangfire job enqueue.
@@ -25,7 +17,9 @@ public interface IAiStudioJobRunner
 /// Hangfire resolves this from a per-job DI scope, so the injected <see cref="ApplicationDbContext"/> and
 /// providers are scoped to this execution. <see cref="AutomaticRetryAttribute"/> is set to 0 attempts because
 /// credit charging is forward-only; an interrupted job is detected via the re-entrancy guard and failed cleanly
-/// with a refund so the tenant can re-create it.
+/// with a refund so the tenant can re-create it. Enqueued by this type, never an interface: Hangfire reads its filter
+/// attributes off the type it was handed, so on an interface that attribute would never be seen — and a failed render
+/// would be retried ten times, charging nothing back the first nine.
 /// </remarks>
 [AutomaticRetry(Attempts = 0)]
 public sealed partial class AiStudioJobRunner(
@@ -40,7 +34,7 @@ public sealed partial class AiStudioJobRunner(
     AiStudioAssetEventNotifier eventNotifier,
     IOptionsMonitor<AiStudioOptions> aiStudioOptions,
     ILogger<AiStudioJobRunner> logger
-) : IAiStudioJobRunner
+)
 {
     /// <summary>The tier this render actually runs at. Normally the channel's own; configuration can force one
     /// for every render, which is a Development-only knob for keeping prompt iteration cheap — see
@@ -54,6 +48,8 @@ public sealed partial class AiStudioJobRunner(
     // Entry point
     // ============================================================
 
+    /// <param name="redelivered">True only when <see cref="AiStudioJobSweeper"/> re-queued this job because
+    /// it believed the original delivery was lost. Gates the abandoned-request guard — see its comment.</param>
     public async Task RunAsync(int jobId, bool redelivered, CancellationToken cancellationToken)
     {
         // Reload fresh (bypass the tenant filter — no current user on the background thread).

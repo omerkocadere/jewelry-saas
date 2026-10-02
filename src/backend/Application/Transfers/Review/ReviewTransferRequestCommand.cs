@@ -1,4 +1,4 @@
-using System.Text.Json;
+using KuyumSmart.Application.Notifications.Common;
 using KuyumSmart.Application.Transfers.Common;
 using KuyumSmart.Domain.Notifications;
 using KuyumSmart.Domain.Transfers;
@@ -83,16 +83,13 @@ internal sealed class ReviewTransferRequestCommandHandler(
 
         // Enrich the payload with human-readable names so the notification bell can render
         // "Source → Target · N ürün · Reviewer" without any extra client-side lookups.
-        var payload = JsonSerializer.Serialize(
-            new TransferNotificationPayload(
-                transferRequest.SourceStoreId,
-                transferRequest.TargetStoreId,
-                productCount,
-                row.SourceStoreName,
-                row.TargetStoreName,
-                currentUser.FullName
-            ),
-            JsonDefaults.Web
+        var payload = new TransferNotificationPayload(
+            transferRequest.SourceStoreId,
+            transferRequest.TargetStoreId,
+            productCount,
+            row.SourceStoreName,
+            row.TargetStoreName,
+            currentUser.FullName
         );
 
         var notificationType =
@@ -117,16 +114,7 @@ internal sealed class ReviewTransferRequestCommandHandler(
             .Where(id => id != currentUser.UserId)
             .ToList();
 
-        var notifications = recipientIds
-            .Select(userId => new Notification
-            {
-                TenantId = currentUser.TenantId!.Value,
-                RecipientUserId = userId,
-                ReferenceId = transferRequest.Id,
-                Type = notificationType,
-                Payload = payload,
-            })
-            .ToList();
+        var notifications = NotificationFanout.Rows(recipientIds, notificationType, transferRequest.Id, payload);
 
         dbContext.Notifications.AddRange(notifications);
 
@@ -146,17 +134,7 @@ internal sealed class ReviewTransferRequestCommandHandler(
         }
 
         // Publish SSE after commit — DB is consistent at this point.
-        foreach (var notification in notifications)
-            notificationEventBus.Publish(
-                notification.RecipientUserId,
-                new NotificationSseEvent(
-                    notification.Id,
-                    notificationType,
-                    notification.ReferenceId,
-                    payload,
-                    notification.Created
-                )
-            );
+        NotificationFanout.Publish(notificationEventBus, notifications);
 
         return Result.Success();
     }

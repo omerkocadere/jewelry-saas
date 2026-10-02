@@ -1060,7 +1060,7 @@ public class IkasClientTests
             "identityNumber":"11111111111","phone":"+905551112233","addressLine1":"Bağdat Cd. 1","addressLine2":null,
             "postalCode":"34710","district":{"name":"Kadıköy"},"city":{"name":"İstanbul"},"state":null,"country":{"name":"Türkiye"}},
           "shippingAddress":null,
-          "orderLineItems":[{"id":"l-1","quantity":1,"price":1099,"discountPrice":999,"finalPrice":899.1,"taxValue":20,
+          "orderLineItems":[{"id":"l-1","quantity":1,"price":1099,"discountPrice":999,"finalPrice":899.1,
             "status":"FULFILLED","variant":{"name":"Harfli Kolye","sku":null}}],
           "shippingLines":[{"title":"Ücretsiz Kargo","finalPrice":0}],
           "orderAdjustments":[{"name":"çokal az öde","amount":199.8,"type":"DECREMENT"}],
@@ -1080,8 +1080,9 @@ public class IkasClientTests
         Assert.Equal("11111111111", order.BillingAddress.IdentityNumber);
         Assert.Null(order.ShippingAddress);
         var line = Assert.Single(order.Lines);
-        Assert.Equal(("Harfli Kolye", 1099m, 999m, 20m), (line.Name, line.ListPrice, line.SalePrice, line.TaxRate));
+        Assert.Equal(("Harfli Kolye", 1099m, 999m), (line.Name, line.ListPrice, line.SalePrice));
         Assert.True(Assert.Single(order.Adjustments).IsDiscount);
+        Assert.Equal(new IkasTaxLineDto(20m, 299.7m), Assert.Single(order.TaxLines));
         Assert.Equal("MRY2026000000012", Assert.Single(order.Invoices).InvoiceNumber);
         Assert.Equal(1798.2m, Assert.Single(order.Payments).Amount);
     }
@@ -1241,5 +1242,14 @@ public class IkasClientTests
             .DownloadInvoiceAsync(Shop, "o-1", "someone-elses", CancellationToken.None);
 
         Assert.Equal(MarketplaceErrors.InvoiceNotFound, result.Error);
+    }
+
+    [Fact]
+    public void TheAutomaticRunsRead_AsksForNobodysName()
+    {
+        // Asked every few minutes for every shop invoicing by itself: the buyer is read from the one order invoiced,
+        // never from the page of orders the run only sorts through.
+        Assert.DoesNotContain("customer", IkasGraphQlDocuments.ListPaidOrdersChangedSince, StringComparison.Ordinal);
+        Assert.DoesNotContain("Address", IkasGraphQlDocuments.ListPaidOrdersChangedSince, StringComparison.Ordinal);
     }
 }

@@ -8,6 +8,7 @@ using KuyumSmart.Domain.CurrentAccounts;
 using KuyumSmart.Domain.Customers;
 using KuyumSmart.Domain.ExchangeRates;
 using KuyumSmart.Domain.InventoryStocks;
+using KuyumSmart.Domain.Invoicing;
 using KuyumSmart.Domain.Marketplace;
 using KuyumSmart.Domain.Notifications;
 using KuyumSmart.Domain.Payments;
@@ -77,6 +78,10 @@ public interface IApplicationDbContext
 
     // Marketplace — a shop's credentials for its online channels (ikas); the orders themselves are read live
     DbSet<MarketplaceConnection> MarketplaceConnections { get; }
+
+    // Invoicing — how a shop invoices its online orders, and the one record kept of each order's invoice
+    DbSet<InvoicingSettings> InvoicingSettings { get; }
+    DbSet<OrderInvoice> OrderInvoices { get; }
 
     // Vaults (kasa/depo/çekmece) — the drawers those valuables physically sit in
     DbSet<Vault> Vaults { get; }
