@@ -1658,6 +1658,9 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                     b.Property<int>("Attempt")
                         .HasColumnType("int");
 
+                    b.Property<DateTimeOffset>("AttemptedAt")
+                        .HasColumnType("datetimeoffset");
+
                     b.Property<bool>("BuyerIsCompany")
                         .HasColumnType("bit");
 
@@ -1665,6 +1668,9 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                         .HasColumnType("int");
 
                     b.Property<DateTimeOffset?>("ChannelRecordedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<DateTimeOffset?>("CheckedAt")
                         .HasColumnType("datetimeoffset");
 
                     b.Property<DateTimeOffset>("Created")
@@ -1716,6 +1722,9 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
 
                     b.Property<int>("Origin")
                         .HasColumnType("int");
+
+                    b.Property<long?>("PayFlexInstitutionId")
+                        .HasColumnType("bigint");
 
                     b.Property<long?>("ReferenceNumber")
                         .HasColumnType("bigint");

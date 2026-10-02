@@ -48,7 +48,7 @@ KuyumSmart supports three languages — **Turkish**, **English**, and **German**
 | **Backend**  | Error messages, validation messages, identity errors     | JSON resource files + `IStringLocalizer` + `Accept-Language` header |
 | **Frontend** | UI text (labels, buttons, menus, placeholders, tooltips) | `@jsverse/transloco` v8 + static JSON files                         |
 
-The backend uses [`My.Extensions.Localization.Json`](https://github.com/hishamco/My.Extensions.Localization.Json) — [officially referenced by Microsoft Learn](https://learn.microsoft.com/aspnet/core/fundamentals/localization-extensibility?view=aspnetcore-10.0#localization-resources) — for JSON-based `IStringLocalizer` support instead of `.resx`.
+The backend serves its JSON files through its own `IStringLocalizer<AppTranslations>` (`AppTranslationsLocalizer`) instead of `.resx`. **Every language is read once, at startup, into frozen tables — never on a request.** Not `My.Extensions.Localization.Json`: it marks a file loaded before reading it and caches every key missed meanwhile as missing for good, so a page's first requests, fired at once, left validator field names untranslated until a restart.
 
 **Scope**: UI text and system messages only. Database content (product names, store names, user-entered data) is **not** translated — see [Design Decisions](#7-design-decisions--constraints).
 
@@ -137,7 +137,7 @@ public interface ILocalizer
 
 **Implementation**: `Infrastructure/Localization/Localizer.cs` — wraps `IStringLocalizer<AppTranslations>`. Registered as a **singleton** in `LocalizationServiceExtensions.cs`.
 
-**Path resolution**: `IStringLocalizer<AppTranslations>` resolves the marker class namespace `KuyumSmart.Infrastructure.Localization.AppTranslations` → strips assembly prefix → `Localization/AppTranslations` → prepends `ResourcesPath` → `Resources/Localization/AppTranslations.{culture}.json`, resolved relative to `Api/` (the startup project's `ContentRootPath`).
+**Lookup**: `AppTranslationsLocalizer` reads `Resources/Localization/AppTranslations.{language}.json` under the startup project's `ContentRootPath` (`Api/`) and answers by `CurrentUICulture`, then its parents (`tr-TR` reads `tr`). A key no language has — or a culture none is shipped for — comes back as the key, `ResourceNotFound`. A JSON edit needs a restart.
 
 ### 3.3 JSON Resource Files
 
@@ -793,8 +793,9 @@ Backend API errors arrive **already localized** in the user's language (via `Acc
 | `Domain/*/​*Errors.cs`                                         | Static error definitions per entity                                 |
 | `Application/Common/Interfaces/Localization/ILocalizer.cs`     | Unified localization interface                                      |
 | `Infrastructure/Localization/AppTranslations.cs`               | Marker class for `IStringLocalizer`                                 |
+| `Infrastructure/Localization/AppTranslationsLocalizer.cs`      | `IStringLocalizer<AppTranslations>` over the JSON files, read at startup |
 | `Infrastructure/Localization/Localizer.cs`                     | `ILocalizer` implementation                                         |
-| `Infrastructure/Localization/LocalizationServiceExtensions.cs` | DI registration (`AddJsonLocalization`, `AddSingleton<ILocalizer>`) |
+| `Infrastructure/Localization/LocalizationServiceExtensions.cs` | DI registration (`AppTranslationsLocalizer`, `ILocalizer`)          |
 | `Infrastructure/Identity/LocalizedIdentityErrorDescriber.cs`   | Identity errors using `IStringLocalizer<AppTranslations>`           |
 | `Infrastructure/Identity/ApplicationUser.cs`                   | `PreferredLanguage` property                                        |
 | `Api/Resources/Localization/AppTranslations.{en\|tr\|de}.json` | Backend translation files                                           |

@@ -109,12 +109,12 @@ internal sealed class DemoInvoiceRenderer : IDemoInvoiceRenderer
         container.Border(0.5f).BorderColor(Colors.Grey.Medium).Padding(8).Column(column =>
         {
             column.Item().Text("SAYIN").Bold();
-            column.Item().Text(buyer.IsCompany ? buyer.Name : $"{buyer.Name} {buyer.FamilyName}");
+            column.Item().Text(buyer.DisplayName);
             column.Item().Text(buyer.AddressLine);
             column.Item().Text($"{buyer.District} / {buyer.City} / {buyer.Country}");
             if (buyer.TaxOffice is { } office)
                 column.Item().Text($"Vergi Dairesi: {office}");
-            column.Item().Text($"{(buyer.IsCompany ? "VKN" : "TCKN")}: {buyer.IdentityNumber}");
+            column.Item().Text($"{InvoiceParty.SchemeOf(buyer.IdentityNumber)}: {buyer.IdentityNumber}");
         });
 
     private static void Lines(IContainer container, DemoInvoice invoice) =>

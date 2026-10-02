@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using KuyumSmart.Domain.Notifications;
 
 namespace KuyumSmart.Application.Notifications.Common;
@@ -9,6 +10,16 @@ namespace KuyumSmart.Application.Notifications.Common;
 /// </summary>
 public static class NotificationFanout
 {
+    /// <summary>
+    /// The payload as the client reads it: camelCase, and an enum by its name — the API's own wire rule
+    /// (<c>JsonExtensions</c>), which the bell's keys are built on. By number, a halt's reason would look up
+    /// <c>notification.halt.1</c>.
+    /// </summary>
+    private static readonly JsonSerializerOptions PayloadJson = new(JsonSerializerDefaults.Web)
+    {
+        Converters = { new JsonStringEnumConverter() },
+    };
+
     /// <summary>A row for each recipient, the payload serialized once for all of them.</summary>
     /// <param name="tenantId">
     /// The shop, where no session stamps it — the automatic invoicing run. Left out, the tenant interceptor fills it.
@@ -21,7 +32,7 @@ public static class NotificationFanout
         int? tenantId = null
     )
     {
-        var json = JsonSerializer.Serialize(payload, JsonDefaults.Web);
+        var json = JsonSerializer.Serialize(payload, PayloadJson);
         return
         [
             .. recipientIds.Select(userId => new Notification

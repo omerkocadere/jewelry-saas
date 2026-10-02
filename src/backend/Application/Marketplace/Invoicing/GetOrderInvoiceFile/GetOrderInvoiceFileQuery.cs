@@ -73,7 +73,7 @@ internal sealed class GetOrderInvoiceFileQueryHandler(
         if (issuer.EnsureAllowed(invoice.Mode) is { IsFailure: true } locked)
             return Result.Failure<byte[]>(locked.Error);
 
-        var credentials = issuer.OpenPayFlex(tenantId, settings, invoice.Mode);
+        var credentials = issuer.OpenPayFlex(tenantId, settings, invoice);
         return credentials.IsFailure
             ? Result.Failure<byte[]>(credentials.Error)
             : await payFlex.DownloadPdfAsync(credentials.Value, invoice.TrackNumber, cancellationToken);

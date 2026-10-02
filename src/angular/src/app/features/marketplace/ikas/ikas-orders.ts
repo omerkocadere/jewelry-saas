@@ -1,5 +1,14 @@
 import { CurrencyPipe, DatePipe, NgTemplateOutlet } from '@angular/common';
-import { Component, computed, inject, input, linkedSignal, LOCALE_ID, signal } from '@angular/core';
+import {
+  Component,
+  computed,
+  inject,
+  input,
+  linkedSignal,
+  LOCALE_ID,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { Router, RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
@@ -58,7 +67,7 @@ import {
   type IkasOrderTags,
   type IkasTag,
 } from './ikas-labels';
-import { IkasOrderDrawer } from './ikas-order-drawer/ikas-order-drawer';
+import { IkasOrderDrawer, type OrderInvoiceMove } from './ikas-order-drawer/ikas-order-drawer';
 import { UnresolvedInvoices } from './unresolved-invoices/unresolved-invoices';
 import { RECONNECT_CODES } from './ikas-problem';
 
@@ -365,14 +374,35 @@ export class IkasOrders {
    */
   private readonly applied = computed(() => this.orders.appliedCriteria() as Criteria<Filters>);
 
-  protected readonly rows = computed<OrderRow[]>(() =>
-    this.orders.visibleItems().map((order) => ({
-      order,
-      ...orderTags(order, this.t),
-      invoiceTag: orderInvoiceTag(order.invoice ?? null, this.t),
-      hint: hintOf(order),
-    })),
-  );
+  /**
+   * What the drawer read of an order's invoice after moving it, laid over the order's row — wherever the
+   * list holds it, a page the phone scrolled past included. An entry goes as soon as a page holding the
+   * order arrives: that page read it afresh.
+   */
+  private readonly invoiceMoves = linkedSignal<
+    IkasOrderList | undefined,
+    ReadonlyMap<string, Pick<IkasOrderListItemDto, 'invoice' | 'invoiceCount'>>
+  >({
+    source: this.orders.page,
+    computation: (page, previous) => {
+      const moves = new Map(previous?.value);
+      for (const order of page?.items ?? []) moves.delete(order.id);
+      return moves;
+    },
+  });
+
+  protected readonly rows = computed<OrderRow[]>(() => {
+    const moves = this.invoiceMoves();
+    return this.orders.visibleItems().map((listed) => {
+      const order = { ...listed, ...moves.get(listed.id) };
+      return {
+        order,
+        ...orderTags(order, this.t),
+        invoiceTag: orderInvoiceTag(order.invoice ?? null, this.t),
+        hint: hintOf(order),
+      };
+    });
+  });
 
   /**
    * A page that failed for a reason other than the credentials — those get their own panel. The phone's
@@ -405,31 +435,42 @@ export class IkasOrders {
   /** Which list the owner reads: the orders, or the ones left without an invoice. */
   protected readonly view = signal<'orders' | 'unresolved'>('orders');
 
+  /** The list behind the second tab, while it is the one on screen. It reads its own pages. */
+  private readonly unresolvedList = viewChild(UnresolvedInvoices);
+
   /**
-   * Bumped by {@link invoiceChanged}. Part of `params` rather than a `reload()` call, which is a no-op while
-   * a load is in flight — a change made then would leave the list as it was before it.
+   * Bumped by {@link invoiceMoved}. Part of `params` rather than a `reload()` call, which is a no-op while
+   * a load is in flight — a change made then would leave the count as it was before it.
    */
   private readonly unresolvedReloads = signal(0);
 
   /**
-   * The owner's: the endpoint is theirs. Suppressed — a list that cannot be read only hides its tab, and
-   * the orders still list. Asked again whenever the drawer moves an invoice.
+   * How many orders are left without an invoice, for the tab's label — one row asked for, the count is in
+   * the page. The owner's: the endpoint is theirs. Suppressed: a count that cannot be read only leaves the
+   * label without one, and the list behind the tab says why when it is opened.
    */
-  private readonly unresolvedResource = rxResource({
+  private readonly unresolvedCountResource = rxResource({
     params: () => (this.isOwner() && this.ready() ? { reload: this.unresolvedReloads() } : undefined),
-    stream: () => this.invoicingApi.getUnresolvedOrderInvoices({ PageSize: 100 }, suppressErrors()),
+    stream: () => this.invoicingApi.getUnresolvedOrderInvoices({ PageSize: 1 }, suppressErrors()),
   });
-  private readonly unresolvedPage = valueOr(this.unresolvedResource, null);
-  protected readonly unresolved = computed(() => this.unresolvedPage()?.items ?? []);
-  protected readonly unresolvedCount = computed(() => this.unresolvedPage()?.totalCount ?? 0);
 
-  protected readonly viewOptions = computed(() => [
-    { label: this.t('marketplace.invoicing.unresolved.orders'), value: 'orders' },
-    {
-      label: this.t('marketplace.invoicing.unresolved.title', { count: this.unresolvedCount() }),
-      value: 'unresolved',
-    },
-  ]);
+  /** Held through the next count, so the label does not drop its figure and snap back on every move. */
+  private readonly unresolvedCountPage = heldValue(this.unresolvedCountResource);
+  private readonly unresolvedCount = computed(() => this.unresolvedCountPage()?.totalCount);
+
+  protected readonly viewOptions = computed(() => {
+    const count = this.unresolvedCount();
+    return [
+      { label: this.t('marketplace.invoicing.unresolved.orders'), value: 'orders' },
+      {
+        label:
+          count === undefined
+            ? this.t('marketplace.invoicing.unresolved.label')
+            : this.t('marketplace.invoicing.unresolved.title', { count }),
+        value: 'unresolved',
+      },
+    ];
+  });
 
   /**
    * The drawer opened or closed. Closing drops `?order=` too, so following the same link again opens the
@@ -442,10 +483,19 @@ export class IkasOrders {
     }
   }
 
-  /** The drawer moved an invoice: its row in the list, and the list of those left without one. */
-  protected invoiceChanged(): void {
-    this.orders.retry();
+  /**
+   * The drawer moved an order's invoice: its row, from the order as the drawer read it again — or, when it
+   * could not, the list asked again from the top — and the orders left without one.
+   */
+  protected invoiceMoved({ orderId, order }: OrderInvoiceMove): void {
+    if (order) {
+      const move = { invoice: order.invoice ?? null, invoiceCount: order.invoices.length };
+      this.invoiceMoves.update((moves) => new Map(moves).set(orderId, move));
+    } else {
+      this.orders.refresh();
+    }
     this.unresolvedReloads.update((n) => n + 1);
+    this.unresolvedList()?.reload();
   }
 
   // ── the counts ───────────────────────────────────────────────────────────

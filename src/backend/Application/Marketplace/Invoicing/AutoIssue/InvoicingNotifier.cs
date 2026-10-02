@@ -24,8 +24,9 @@ public sealed record AutoInvoicingHaltedPayload(AutoIssueHalt Reason);
 /// </summary>
 /// <remarks>
 /// The run has no session, so the shop is named and its users read past the tenant filter. Each notification is written
-/// once, by the run that hit the trouble: an order refused is never tried again by the run, and a halt is reported only
-/// when it is news (<see cref="InvoicingSettings.HaltAutoIssue"/>).
+/// once, by the run that hit the trouble: an order refused for its own sake is never tried again by the run, an invoice
+/// refused on its way is refused once, and a halt is reported only when it is news
+/// (<see cref="InvoicingSettings.HaltAutoIssue"/>).
 /// </remarks>
 public sealed class InvoicingNotifier(IApplicationDbContext context, IUserManager userManager, INotificationEventBus bus)
 {

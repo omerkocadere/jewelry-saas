@@ -7,5 +7,6 @@ public sealed class IssueOrderInvoiceCommandValidator : AbstractValidator<IssueO
     public IssueOrderInvoiceCommandValidator(ILocalizer localizer)
     {
         RuleFor(x => x.OrderId).IkasOrderId(localizer);
+        RuleFor(x => x.Mode).IsInEnum().WithName(localizer["PropertyName.InvoicingMode"]);
     }
 }

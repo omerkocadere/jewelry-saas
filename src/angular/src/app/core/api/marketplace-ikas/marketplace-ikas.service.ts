@@ -20,6 +20,7 @@ import type {
   IkasOrderCountsDto,
   IkasOrderDetailDto,
   IkasOrderList,
+  IssueOrderInvoiceCommand,
   OrderInvoicePreviewDto,
   OrderInvoiceStateDto,
 } from '../models';
@@ -494,44 +495,60 @@ export class MarketplaceIkasService {
     });
   }
   /**
-   * In the shop's invoicing mode: the demo, PayFlex's test environment, or live. An order gets one invoice per mode;
-   * a second request is refused.
+   * In the shop's invoicing mode: the demo, PayFlex's test environment, or live — refused unless it is still the mode
+   * the request names. An order gets one invoice per mode; a second request is refused.
    * @summary Issue the invoice for an ikas order
    */
   issueIkasOrderInvoice<TData = OrderInvoiceStateDto>(
     orderId: string,
+    issueOrderInvoiceCommand: IssueOrderInvoiceCommand,
     options?: HttpClientBodyOptions,
   ): Observable<TData>;
   issueIkasOrderInvoice<TData = OrderInvoiceStateDto>(
     orderId: string,
+    issueOrderInvoiceCommand: IssueOrderInvoiceCommand,
     options?: HttpClientEventOptions,
   ): Observable<HttpEvent<TData>>;
   issueIkasOrderInvoice<TData = OrderInvoiceStateDto>(
     orderId: string,
+    issueOrderInvoiceCommand: IssueOrderInvoiceCommand,
     options?: HttpClientResponseOptions,
   ): Observable<AngularHttpResponse<TData>>;
   issueIkasOrderInvoice<TData = OrderInvoiceStateDto>(
     orderId: string,
+    issueOrderInvoiceCommand: IssueOrderInvoiceCommand,
     options?: HttpClientObserveOptions,
   ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
     if (options?.observe === 'events') {
-      return this.http.post<TData>(`/api/marketplace/ikas/orders/${orderId}/invoice`, undefined, {
-        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'events',
-      });
+      return this.http.post<TData>(
+        `/api/marketplace/ikas/orders/${orderId}/invoice`,
+        issueOrderInvoiceCommand,
+        {
+          ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+          observe: 'events',
+        },
+      );
     }
 
     if (options?.observe === 'response') {
-      return this.http.post<TData>(`/api/marketplace/ikas/orders/${orderId}/invoice`, undefined, {
-        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'response',
-      });
+      return this.http.post<TData>(
+        `/api/marketplace/ikas/orders/${orderId}/invoice`,
+        issueOrderInvoiceCommand,
+        {
+          ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+          observe: 'response',
+        },
+      );
     }
 
-    return this.http.post<TData>(`/api/marketplace/ikas/orders/${orderId}/invoice`, undefined, {
-      ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-      observe: 'body',
-    });
+    return this.http.post<TData>(
+      `/api/marketplace/ikas/orders/${orderId}/invoice`,
+      issueOrderInvoiceCommand,
+      {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'body',
+      },
+    );
   }
   /**
    * @summary Ask PayFlex what became of an ikas order's invoice

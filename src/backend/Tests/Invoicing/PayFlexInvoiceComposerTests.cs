@@ -22,17 +22,18 @@ public class PayFlexInvoiceComposerTests
         order ??= Order();
         var draft = OrderInvoiceDraft.Prepare(Settings(), order).Value;
         var invoice = OrderInvoice.Claim(
-            1,
-            MarketplaceChannel.Ikas,
-            order.Id,
-            order.OrderNumber,
+            new ChannelOrder(1, MarketplaceChannel.Ikas, order.Id, order.OrderNumber),
             environment == PayFlexEnvironment.Live ? InvoicingMode.PayFlexLive : InvoicingMode.PayFlexTest,
-            kind,
-            draft.Buyer.IsCompany,
-            InvoiceOrigin.Manual,
-            draft.Plan,
-            Seller,
-            Carrier
+            new InvoiceAttempt(
+                kind,
+                draft.Buyer.IsCompany,
+                InvoiceOrigin.Manual,
+                draft.Plan,
+                Seller,
+                Carrier,
+                Account(environment).InstitutionId,
+                Now
+            )
         );
 
         return PayFlexInvoiceComposer.Compose(invoice, draft, Account(environment), order, mailbox, Now);
@@ -44,7 +45,7 @@ public class PayFlexInvoiceComposerTests
         var invoice = Compose(PayFlexEnvironment.Test);
 
         Assert.Equal(InvoiceBuyer.UnidentifiedPerson, invoice.Buyer.IdentityNumber);
-        Assert.Equal(("TEST", "ALICI"), (invoice.Buyer.Name, invoice.Buyer.FamilyName));
+        Assert.Equal(("TEST", "ALICI"), (invoice.Buyer.FirstName, invoice.Buyer.FamilyName));
         Assert.Null(invoice.Buyer.Email);
         Assert.Null(invoice.Buyer.Phone);
         Assert.Equal("İstanbul", invoice.Buyer.City);
@@ -57,8 +58,18 @@ public class PayFlexInvoiceComposerTests
         var invoice = Compose(PayFlexEnvironment.Test, Order(billing: Address(company: "Parlak AŞ", taxNumber: "9876543210")));
 
         Assert.Equal("9876543210", invoice.Buyer.IdentityNumber);
-        Assert.Equal("Parlak AŞ", invoice.Buyer.Name);
+        Assert.Equal("Parlak AŞ", invoice.Buyer.Title);
         Assert.False(invoice.SendByEmail);
+    }
+
+    [Fact]
+    public void ATestInvoice_ToASoleTrader_NamesNoRealPersonEither()
+    {
+        // The TCKN a sole trader is taxed under is personal data, whatever title it bills under.
+        var invoice = Compose(PayFlexEnvironment.Test, Order(billing: Address(company: "Yılmaz Ticaret", taxNumber: "11223344556")));
+
+        Assert.Equal(InvoiceBuyer.UnidentifiedPerson, invoice.Buyer.IdentityNumber);
+        Assert.False(invoice.Buyer.IsCompany);
     }
 
     [Fact]

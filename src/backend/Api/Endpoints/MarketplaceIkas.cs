@@ -83,6 +83,7 @@ public class MarketplaceIkas : IEndpointGroup
         owner
             .MapPost(IssueIkasOrderInvoice, "orders/{orderId}/invoice")
             .Produces<OrderInvoiceStateDto>(StatusCodes.Status200OK)
+            .ProducesValidationProblem()
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict)
             .ProducesProblem(StatusCodes.Status503ServiceUnavailable);
@@ -181,12 +182,12 @@ public class MarketplaceIkas : IEndpointGroup
 
     /// <summary>Issue the invoice for an ikas order</summary>
     /// <remarks>
-    /// In the shop's invoicing mode: the demo, PayFlex's test environment, or live. An order gets one invoice per mode;
-    /// a second request is refused.
+    /// In the shop's invoicing mode: the demo, PayFlex's test environment, or live — refused unless it is still the mode
+    /// the request names. An order gets one invoice per mode; a second request is refused.
     /// </remarks>
-    internal static async Task<IResult> IssueIkasOrderInvoice(ISender sender, string orderId)
+    internal static async Task<IResult> IssueIkasOrderInvoice(ISender sender, string orderId, IssueOrderInvoiceCommand command)
     {
-        var result = await sender.Send(new IssueOrderInvoiceCommand(orderId));
+        var result = await sender.Send(command with { OrderId = orderId });
         return result.Match(Results.Ok, CustomResults.Problem);
     }
 

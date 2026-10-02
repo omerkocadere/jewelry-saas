@@ -55,9 +55,22 @@ public class OrderInvoiceDraftTests
             .Value.Buyer;
 
         Assert.True(buyer.IsCompany);
+        Assert.False(buyer.IsPerson);
         Assert.Equal("9876543210", buyer.IdentityNumber);
-        Assert.Equal("Parlak AŞ", buyer.Name);
+        Assert.Equal("Parlak AŞ", buyer.Title);
         Assert.Equal("Beşiktaş", buyer.TaxOffice);
+    }
+
+    [Fact]
+    public void ASoleTraderBilledUnderATckn_IsTheBusiness_AndThePersonBehindIt()
+    {
+        var buyer = OrderInvoiceDraft.Prepare(Settings(), Order(billing: Address(company: "Yılmaz Ticaret", taxNumber: "11223344556")))
+            .Value.Buyer;
+
+        Assert.True(buyer.IsCompany);
+        Assert.True(buyer.IsPerson);
+        Assert.Equal(("11223344556", "Yılmaz Ticaret"), (buyer.IdentityNumber, buyer.Title));
+        Assert.Equal(("Ayşe", "Yılmaz"), (buyer.FirstName, buyer.FamilyName));
     }
 
     [Fact]
@@ -66,8 +79,10 @@ public class OrderInvoiceDraftTests
         var buyer = OrderInvoiceDraft.Prepare(Settings(), Order()).Value.Buyer;
 
         Assert.False(buyer.IsCompany);
+        Assert.True(buyer.IsPerson);
         Assert.Equal("12345678901", buyer.IdentityNumber);
-        Assert.Equal(("Ayşe", "Yılmaz"), (buyer.Name, buyer.FamilyName));
+        Assert.Null(buyer.Title);
+        Assert.Equal(("Ayşe", "Yılmaz"), (buyer.FirstName, buyer.FamilyName));
         Assert.Equal("Bağdat Cad. 10 Daire 3", buyer.AddressLine);
     }
 
@@ -86,6 +101,6 @@ public class OrderInvoiceDraftTests
     {
         var buyer = OrderInvoiceDraft.Prepare(Settings(), Order(billing: Address(firstName: null, lastName: null))).Value.Buyer;
 
-        Assert.Equal(("Ayşe", "Yılmaz"), (buyer.Name, buyer.FamilyName));
+        Assert.Equal(("Ayşe", "Yılmaz"), (buyer.FirstName, buyer.FamilyName));
     }
 }

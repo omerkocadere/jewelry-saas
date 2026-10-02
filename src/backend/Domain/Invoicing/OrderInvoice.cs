@@ -47,6 +47,26 @@ public enum OrderInvoiceStatus
     InvoicedElsewhere = 6,
 }
 
+/// <summary>An order in a shop's sales channel, as its invoice names it.</summary>
+/// <param name="ExternalOrderId">The channel's id of the order.</param>
+/// <param name="OrderNumber">The order number the customer and the shop see.</param>
+public sealed record ChannelOrder(int TenantId, MarketplaceChannel Channel, string ExternalOrderId, string OrderNumber);
+
+/// <summary>One attempt at invoicing an order: what goes out, and through which PayFlex account.</summary>
+/// <param name="BuyerIsCompany">Billed to a tax number.</param>
+/// <param name="PayFlexInstitutionId">The PayFlex institution it is sent through — null for the demo, which sends nothing.</param>
+/// <param name="At">When it is claimed.</param>
+public sealed record InvoiceAttempt(
+    InvoiceKind Kind,
+    bool BuyerIsCompany,
+    InvoiceOrigin Origin,
+    SpecialBasePlan Plan,
+    SellerIdentity Seller,
+    ShippingCarrier Carrier,
+    long? PayFlexInstitutionId,
+    DateTimeOffset At
+);
+
 /// <summary>
 /// An invoice for one of the shop's online orders — and the claim that stops a second one. The one thing about an order
 /// that is kept: it carries no personal data, only the order's id and number, the money and what became of it.
@@ -57,7 +77,8 @@ public enum OrderInvoiceStatus
 /// insert fails. Demo and test rows never stand in the way of a live one.</para>
 /// <para><b>Nothing is sent twice blind.</b> A failed attempt is retried with a new <see cref="TrackNumber"/>, and only
 /// once PayFlex said no for good; an attempt whose outcome is unknown stays <see cref="OrderInvoiceStatus.Pending"/>
-/// until PayFlex is asked.</para>
+/// until PayFlex is asked — through the institution it was sent to (<see cref="PayFlexInstitutionId"/>), the only one
+/// whose "never heard of it" means anything.</para>
 /// <para><b>What was issued is kept with it</b> — the figures, the share, the products, the seller and the carrier as they
 /// were — so a demo invoice drawn again tomorrow shows today's, whatever the owner changes in the meantime. The two lines
 /// are not stored: they are the figures, split by <see cref="SpecialBasePlan.Lines"/>.</para>
@@ -138,6 +159,25 @@ public partial class OrderInvoice : BaseAuditableEntity<int>, ITenantEntity
 
     public DateTimeOffset? IssuedAt { get; private set; }
 
+    /// <summary>
+    /// The PayFlex institution this attempt was sent through — the only one that can say what became of it. Null for the
+    /// demo, and for an order never sent.
+    /// </summary>
+    public long? PayFlexInstitutionId { get; private set; }
+
+    /// <summary>
+    /// When this attempt was claimed — the earliest PayFlex can have heard of it. Its own column rather than
+    /// <c>LastModified</c>, which every look at the invoice moves (<see cref="CheckedAt"/>).
+    /// </summary>
+    public DateTimeOffset AttemptedAt { get; private set; }
+
+    /// <summary>
+    /// When PayFlex — or, for a delivered live invoice, ikas — was last asked what became of this attempt, by the
+    /// automatic run or the owner's button. The run asks the longest-unasked first, so no invoice that never settles can
+    /// keep the rest from being asked.
+    /// </summary>
+    public DateTimeOffset? CheckedAt { get; private set; }
+
     /// <summary>When the invoice was recorded on the order in the channel (ikas). Live invoices only.</summary>
     public DateTimeOffset? ChannelRecordedAt { get; private set; }
 
@@ -149,29 +189,17 @@ public partial class OrderInvoice : BaseAuditableEntity<int>, ITenantEntity
     /// A first attempt at invoicing an order, claimed before anything is sent. The shop is named here: the automatic run
     /// has no signed-in shop to take it from.
     /// </summary>
-    public static OrderInvoice Claim(
-        int tenantId,
-        MarketplaceChannel channel,
-        string externalOrderId,
-        string orderNumber,
-        InvoicingMode mode,
-        InvoiceKind kind,
-        bool buyerIsCompany,
-        InvoiceOrigin origin,
-        SpecialBasePlan plan,
-        SellerIdentity seller,
-        ShippingCarrier carrier
-    )
+    public static OrderInvoice Claim(ChannelOrder order, InvoicingMode mode, InvoiceAttempt attempt)
     {
         var invoice = new OrderInvoice
         {
-            TenantId = tenantId,
-            Channel = channel,
-            ExternalOrderId = externalOrderId,
-            OrderNumber = orderNumber,
+            TenantId = order.TenantId,
+            Channel = order.Channel,
+            ExternalOrderId = order.ExternalOrderId,
+            OrderNumber = order.OrderNumber,
             Mode = mode,
         };
-        invoice.Begin(kind, buyerIsCompany, origin, plan, seller, carrier);
+        invoice.Begin(attempt);
         return invoice;
     }
 
@@ -180,43 +208,35 @@ public partial class OrderInvoice : BaseAuditableEntity<int>, ITenantEntity
     /// leaves it alone and the owner sees it. Carries no figures: there is no invoice to figure.
     /// </summary>
     public static OrderInvoice Unissuable(
-        int tenantId,
-        MarketplaceChannel channel,
-        string externalOrderId,
-        string orderNumber,
+        ChannelOrder order,
         InvoicingMode mode,
         InvoiceOrigin origin,
-        Error reason
+        Error reason,
+        DateTimeOffset now
     ) =>
         new()
         {
-            TenantId = tenantId,
-            Channel = channel,
-            ExternalOrderId = externalOrderId,
-            OrderNumber = orderNumber,
+            TenantId = order.TenantId,
+            Channel = order.Channel,
+            ExternalOrderId = order.ExternalOrderId,
+            OrderNumber = order.OrderNumber,
             Mode = mode,
             Kind = InvoiceKind.EArchive,
             Origin = origin,
             Status = OrderInvoiceStatus.Unissuable,
             Attempt = 1,
             TrackNumber = Guid.CreateVersion7(),
+            AttemptedAt = now,
             ErrorCode = Code(reason.Code),
         };
 
     /// <summary>Another attempt after PayFlex refused this one for good — re-figured, with a new track number.</summary>
-    public void Retry(
-        InvoiceKind kind,
-        bool buyerIsCompany,
-        InvoiceOrigin origin,
-        SpecialBasePlan plan,
-        SellerIdentity seller,
-        ShippingCarrier carrier
-    )
+    public void Retry(InvoiceAttempt attempt)
     {
         if (!IsUnresolved)
             throw new InvalidOperationException($"Only a refused or unissuable invoice is attempted again; this one is {Status}.");
 
-        Begin(kind, buyerIsCompany, origin, plan, seller, carrier);
+        Begin(attempt);
     }
 
     /// <summary>PayFlex accepted the invoice and is delivering it.</summary>
@@ -256,7 +276,7 @@ public partial class OrderInvoice : BaseAuditableEntity<int>, ITenantEntity
         InvoiceNumber = $"DEMO-{shopYear}-{Id:D6}";
     }
 
-    /// <summary>PayFlex refused the invoice for good.</summary>
+    /// <summary>PayFlex refused the invoice for good — at the send, or later, on its way to the buyer or to GİB.</summary>
     public void MarkFailed(string code, string reason)
     {
         EnsureStatus(OrderInvoiceStatus.Pending, OrderInvoiceStatus.Sent);
@@ -264,6 +284,22 @@ public partial class OrderInvoice : BaseAuditableEntity<int>, ITenantEntity
         ErrorCode = Code(code);
         ErrorMessage = Masked(reason);
     }
+
+    /// <summary>
+    /// PayFlex, asked well after the send, has no record of this attempt: it never arrived, and another may be made.
+    /// Only ever said of a pending attempt — one PayFlex accepted exists there, numbered, whatever an inquiry answers, and
+    /// taking it for lost would issue the order a second legal invoice.
+    /// </summary>
+    public void MarkNeverArrived(string code)
+    {
+        EnsureStatus(OrderInvoiceStatus.Pending);
+        Status = OrderInvoiceStatus.Failed;
+        ErrorCode = Code(code);
+        ErrorMessage = "PayFlex has no record of this attempt; it never arrived.";
+    }
+
+    /// <summary>PayFlex, or ikas, was asked what became of the invoice — whatever it answered.</summary>
+    public void MarkChecked(DateTimeOffset at) => CheckedAt = at;
 
     /// <summary>The owner invoiced the order elsewhere — off the list of orders left without an invoice, for good.</summary>
     public void MarkInvoicedElsewhere()
@@ -291,21 +327,18 @@ public partial class OrderInvoice : BaseAuditableEntity<int>, ITenantEntity
         return masked.Length <= ErrorMessageMaxLength ? masked : masked[..ErrorMessageMaxLength];
     }
 
-    private void Begin(
-        InvoiceKind kind,
-        bool buyerIsCompany,
-        InvoiceOrigin origin,
-        SpecialBasePlan plan,
-        SellerIdentity seller,
-        ShippingCarrier carrier
-    )
+    private void Begin(InvoiceAttempt attempt)
     {
-        Kind = kind;
-        BuyerIsCompany = buyerIsCompany;
-        Origin = origin;
+        var plan = attempt.Plan;
+        Kind = attempt.Kind;
+        BuyerIsCompany = attempt.BuyerIsCompany;
+        Origin = attempt.Origin;
         Status = OrderInvoiceStatus.Pending;
         Attempt++;
         TrackNumber = Guid.CreateVersion7();
+        PayFlexInstitutionId = attempt.PayFlexInstitutionId;
+        AttemptedAt = attempt.At;
+        CheckedAt = null;
         InvoiceNumber = null;
         ReferenceNumber = null;
         ViewUrl = null;
@@ -316,8 +349,8 @@ public partial class OrderInvoice : BaseAuditableEntity<int>, ITenantEntity
         SpecialBase = plan.SpecialBase;
         VatAmount = plan.Vat;
         Items = [.. plan.Items];
-        Seller = seller;
-        Carrier = carrier;
+        Seller = attempt.Seller;
+        Carrier = attempt.Carrier;
     }
 
     private void EnsureStatus(params ReadOnlySpan<OrderInvoiceStatus> allowed)

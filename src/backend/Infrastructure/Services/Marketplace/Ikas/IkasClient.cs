@@ -107,8 +107,11 @@ internal sealed class IkasClient(IkasAdminApi api, IkasSearchReader searches, Ik
     )
     {
         var rows = new List<IkasOrderChange>();
-        for (var page = 1; ; page++)
+        var page = 0;
+        var more = true;
+        while (more)
         {
+            page++;
             var result = await api.QueryAsync<ListOrderData>(
                 credentials,
                 IkasGraphQlDocuments.ListPaidOrdersChangedSince,
@@ -121,9 +124,10 @@ internal sealed class IkasClient(IkasAdminApi api, IkasSearchReader searches, Ik
 
             var read = result.Value.ListOrder?.Data ?? [];
             rows.AddRange(read.Select(IkasOrderMapper.ToChange));
-            if (read.Count < IkasVariables.PageLimit || rows.Count >= (result.Value.ListOrder?.Count ?? 0))
-                return rows;
+            more = read.Count >= IkasVariables.PageLimit && rows.Count < (result.Value.ListOrder?.Count ?? 0);
         }
+
+        return rows;
     }
 
     public async Task<Result<IkasOrderCountsDto>> CountOrdersAsync(

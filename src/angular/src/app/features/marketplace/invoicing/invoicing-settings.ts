@@ -202,8 +202,19 @@ export class InvoicingSettings {
 
   // ── the rule, the seller, the carrier ────────────────────────────────────
 
-  /** Re-seeded from every save, so the form shows what the server kept. */
-  private readonly ruleDraft = linkedSignal(() => draftOf(this.settings()));
+  /**
+   * The rule, the seller and the carrier as saved — by value: every card's save answers with the whole
+   * settings, and a new object for the mode, the account or the run must not count as a new rule.
+   */
+  private readonly savedRule = computed(() => draftOf(this.settings()), {
+    equal: (a, b) => JSON.stringify(a) === JSON.stringify(b),
+  });
+
+  /**
+   * Re-seeded when the saved rule itself changes — this card's own save, or the page's first read — so the
+   * form shows what the server kept, and what the owner is typing survives a save on another card.
+   */
+  private readonly ruleDraft = linkedSignal(() => this.savedRule());
 
   protected readonly ruleForm = form(
     this.ruleDraft,

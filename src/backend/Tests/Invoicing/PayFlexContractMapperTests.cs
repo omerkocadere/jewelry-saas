@@ -15,23 +15,29 @@ public class PayFlexContractMapperTests
 {
     private static readonly PayFlexCredentials Credentials = new(PayFlexEnvironment.Test, 4242, "kuyumcu", "secret");
 
-    private static PayFlexInvoice Invoice(IkasInvoiceSource order, InvoiceKind kind = InvoiceKind.EArchive, string? mailbox = null)
+    private static PayFlexInvoice Invoice(
+        IkasInvoiceSource order,
+        InvoiceKind kind = InvoiceKind.EArchive,
+        string? mailbox = null,
+        PayFlexEnvironment environment = PayFlexEnvironment.Test
+    )
     {
         var draft = OrderInvoiceDraft.Prepare(Settings(), order).Value;
         var claimed = OrderInvoice.Claim(
-            1,
-            MarketplaceChannel.Ikas,
-            order.Id,
-            order.OrderNumber,
+            new ChannelOrder(1, MarketplaceChannel.Ikas, order.Id, order.OrderNumber),
             InvoicingMode.PayFlexTest,
-            kind,
-            draft.Buyer.IsCompany,
-            InvoiceOrigin.Manual,
-            draft.Plan,
-            Seller,
-            Carrier
+            new InvoiceAttempt(
+                kind,
+                draft.Buyer.IsCompany,
+                InvoiceOrigin.Manual,
+                draft.Plan,
+                Seller,
+                Carrier,
+                Account(environment).InstitutionId,
+                Now
+            )
         );
-        return PayFlexInvoiceComposer.Compose(claimed, draft, Account(), order, mailbox, Now);
+        return PayFlexInvoiceComposer.Compose(claimed, draft, Account(environment), order, mailbox, Now);
     }
 
     private static IkasInvoiceSource TwoProducts() =>
@@ -166,6 +172,29 @@ public class PayFlexContractMapperTests
         Assert.Equal("Parlak AŞ", buyer.PartyName);
         Assert.Equal(("VKN", "9876543210"), (buyer.PartyIdentifications[0].SchemeID, buyer.PartyIdentifications[0].Value));
         Assert.Null(buyer.Person);
+    }
+
+    [Fact]
+    public void ASoleTraderBuying_IsTheBusinessByTitle_AndThePersonItsTcknNames()
+    {
+        var order = Order(billing: Address(company: "Yılmaz Ticaret", taxNumber: "11223344556"));
+        var buyer = PayFlexContractMapper.ToSendRequest(Credentials, Invoice(order, environment: PayFlexEnvironment.Live))
+            .Invoices.Single().Body.AccountingCustomerParty.Party;
+
+        Assert.Equal("Yılmaz Ticaret", buyer.PartyName);
+        Assert.Equal(("TCKN", "11223344556"), (buyer.PartyIdentifications[0].SchemeID, buyer.PartyIdentifications[0].Value));
+        Assert.Equal(("Ayşe", "Yılmaz"), (buyer.Person.FirstName, buyer.Person.FamilyName));
+    }
+
+    [Fact]
+    public void APersonBuying_IsNamedAsOne()
+    {
+        var buyer = PayFlexContractMapper.ToSendRequest(Credentials, Invoice(Order(), environment: PayFlexEnvironment.Live))
+            .Invoices.Single().Body.AccountingCustomerParty.Party;
+
+        Assert.Null(buyer.PartyName);
+        Assert.Equal(("TCKN", "12345678901"), (buyer.PartyIdentifications[0].SchemeID, buyer.PartyIdentifications[0].Value));
+        Assert.Equal(("Ayşe", "Yılmaz"), (buyer.Person.FirstName, buyer.Person.FamilyName));
     }
 
     [Fact]

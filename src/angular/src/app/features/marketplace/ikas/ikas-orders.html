@@ -116,7 +116,7 @@
   } @else {
     <!-- The owner's second list: the orders left without an invoice. Read from our records, so it is a
          list of its own rather than a filter on ikas's pages. Always there, count and all — "0" is news
-         too: nothing went wrong. -->
+         too: nothing went wrong. A count that could not be read is left off rather than shown as 0. -->
     @if (isOwner()) {
       <p-selectbutton
         [options]="viewOptions()"
@@ -128,16 +128,7 @@
       />
     }
     @if (view() === 'unresolved') {
-      @if (unresolvedCount() > 0) {
-        <app-unresolved-invoices [items]="unresolved()" (opened)="openOrderId.set($event)" />
-      } @else {
-        <app-empty-state
-          framed
-          icon="pi pi-check-circle"
-          [title]="t('marketplace.invoicing.unresolved.none')"
-          [message]="t('marketplace.invoicing.unresolved.noneHint')"
-        />
-      }
+      <app-unresolved-invoices (opened)="openOrderId.set($event)" />
     } @else {
       <!-- On a phone only the search box stays out while the panel is folded — every line spent on
            filters is an order not shown — and the period moves inside, its name kept beside the count.
@@ -541,7 +532,7 @@
 <app-ikas-order-drawer
   [orderId]="openOrderId()"
   (orderIdChange)="drawerMoved($event)"
-  (changed)="invoiceChanged()"
+  (changed)="invoiceMoved($event)"
 />
 
 @if (isOwner()) {

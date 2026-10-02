@@ -53,7 +53,9 @@ export interface OrderInvoicing {
  * and the section in its content.</p>
  *
  * <p><b>Whatever the issue's outcome, the order is read again.</b> A refusal from PayFlex is kept on the
- * invoice — the toast says it once, and the drawer then shows it with the way to try again.</p>
+ * invoice — the toast says it once, and the drawer then shows it with the way to try again. So is a
+ * refusal because the shop's mode moved since the drawer opened: read again, the preview names the new
+ * one.</p>
  *
  * @param changed Reads the order again, and tells the list its invoice moved.
  */
@@ -79,9 +81,14 @@ export function injectOrderInvoicing(
   });
 
   // Suppressed: a refusal is an answer the section shows in place of the figures, not a fault to toast.
+  // Asked again whenever the order is read again, not only for another order: after an issue refused
+  // because the shop's mode moved, the confirm has to name the mode as it now is.
   const previewResource = rxResource({
-    params: () => (issuable() ? order()?.id : undefined),
-    stream: ({ params }) => api.previewIkasOrderInvoice(params, suppressErrors()),
+    params: () => {
+      const current = order();
+      return issuable() && current ? { orderId: current.id, read: current } : undefined;
+    },
+    stream: ({ params }) => api.previewIkasOrderInvoice(params.orderId, suppressErrors()),
   });
 
   const preview = valueOr(previewResource, undefined);
@@ -110,8 +117,11 @@ export function injectOrderInvoicing(
       const mode = preview()?.mode;
       if (!current || !mode) return;
 
+      // The mode the confirm names travels with the request: moved meanwhile — another tab, another admin — the
+      // server refuses rather than cut a real invoice the owner was told was a demo.
       confirm.confirmAction(
-        () => api.issueIkasOrderInvoice(current.id).pipe(finalize(changed)),
+        () =>
+          api.issueIkasOrderInvoice(current.id, { orderId: current.id, mode }).pipe(finalize(changed)),
         {
           header: t('marketplace.invoicing.issue.title', { number: current.orderNumber }),
           message: t(`marketplace.invoicing.issue.message.${mode}`),

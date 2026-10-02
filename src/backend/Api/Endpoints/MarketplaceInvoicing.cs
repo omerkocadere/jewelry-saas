@@ -34,7 +34,8 @@ public class MarketplaceInvoicing : IEndpointGroup
 
         owner
             .MapGet(GetUnresolvedOrderInvoices, "unresolved")
-            .Produces<PaginatedList<UnresolvedOrderInvoiceDto>>(StatusCodes.Status200OK);
+            .Produces<PaginatedList<UnresolvedOrderInvoiceDto>>(StatusCodes.Status200OK)
+            .ProducesValidationProblem();
 
         owner
             .MapPut(UpdateInvoicingSettings, "settings")

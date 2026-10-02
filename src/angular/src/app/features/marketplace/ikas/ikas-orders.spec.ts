@@ -6,6 +6,7 @@ import type {
   GetIkasOrderCountsParams,
   GetIkasOrdersParams,
   IkasConnectionDto,
+  IkasOrderDetailDto,
   UserProfileDto,
 } from '@core/api/models';
 import { AppRoles } from '@core/constants';
@@ -15,6 +16,7 @@ import { MessageService } from 'primeng/api';
 import { providePrimeNG } from 'primeng/config';
 import { of } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { OrderInvoiceMove } from './ikas-order-drawer/ikas-order-drawer';
 import { IkasOrders } from './ikas-orders';
 
 const CONNECTED: IkasConnectionDto = {
@@ -215,6 +217,52 @@ describe('IkasOrders', () => {
   });
 
   /** Where a search matched that the row cannot show is the server's answer; the row prints it. */
+  it("lays an invoice the drawer moved over the order's row, without asking for a page again", async () => {
+    const order = {
+      id: 'o-7',
+      orderNumber: '3980',
+      orderedAt: '2026-10-01T07:00:00Z',
+      status: 'CREATED',
+      paymentStatus: 'PAID',
+      packageStatus: 'UNFULFILLED',
+      totalFinalPrice: 1550,
+      currencyCode: 'TRY',
+      customerName: 'Dilara Yıldız',
+      isCorporate: false,
+      invoiceCount: 0,
+      customerPhone: null,
+      customerEmail: null,
+      invoice: null,
+    };
+    const service = TestBed.inject(MarketplaceIkasService) as unknown as {
+      getIkasOrders: (params: GetIkasOrdersParams) => unknown;
+    };
+    service.getIkasOrders = (params) => {
+      asked.push(params);
+      return of({ ...NO_ORDERS, totalCount: 1, totalPages: 1, items: [order] });
+    };
+    const { fixture, settle } = await render();
+    const page = fixture.componentInstance as unknown as {
+      rows: () => { order: { id: string }; invoiceTag: { severity: string } | null }[];
+      invoiceMoved(move: OrderInvoiceMove): void;
+    };
+    expect(page.rows()[0].invoiceTag).toBeNull();
+    const askedBefore = asked.length;
+
+    // A phone's list is pages 1..N: asking again for the last of them would not reach this row.
+    page.invoiceMoved({
+      orderId: 'o-7',
+      order: {
+        invoices: [],
+        invoice: { status: 'Issued', mode: 'Simulation' },
+      } as unknown as IkasOrderDetailDto,
+    });
+    await settle();
+
+    expect(page.rows()[0].invoiceTag?.severity).toBe('success');
+    expect(asked.length).toBe(askedBefore);
+  });
+
   it('points at the phone a search matched', async () => {
     const { el, filters, settle } = await render();
 

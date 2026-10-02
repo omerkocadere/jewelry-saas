@@ -22,6 +22,12 @@ public static class InvoicingErrors
         "Live invoicing is not enabled on this server."
     );
 
+    /// <summary>The shop's mode is not the one the owner confirmed the invoice in — another tab or admin moved it.</summary>
+    public static readonly Error ModeChanged = Error.Conflict(
+        "Invoicing.Settings.ModeChanged",
+        "The shop's invoicing mode has changed since this order was opened. Look at it again before issuing."
+    );
+
     // ─── PayFlex account ──────────────────────────────────────────────────────
     /// <summary>The mode asks PayFlex, and no account for its environment is saved.</summary>
     public static readonly Error PayFlexAccountMissing = Error.Conflict(
@@ -72,6 +78,15 @@ public static class InvoicingErrors
     public static readonly Error PayFlexCredentialsUnreadable = Error.Conflict(
         "Invoicing.PayFlex.CredentialsUnreadable",
         "The saved PayFlex password cannot be read on this server. Save the account again."
+    );
+
+    /// <summary>
+    /// The invoice went out through another PayFlex account than the one saved now: only that one can say what became of
+    /// it, and another's "never heard of it" would open the order to a second invoice.
+    /// </summary>
+    public static readonly Error PayFlexAccountChanged = Error.Conflict(
+        "Invoicing.PayFlex.AccountChanged",
+        "This invoice was sent through another PayFlex account. Only that account can tell what became of it."
     );
 
     public static readonly Error PayFlexUnavailable = Error.ServiceUnavailable(

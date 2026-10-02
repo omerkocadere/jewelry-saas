@@ -47,54 +47,31 @@ public sealed record OrderInvoiceDraft(SpecialBasePlan Plan, InvoiceBuyer Buyer,
 
     /// <summary>
     /// The buyer from the billing address — the shipping one, and the account, filling what it leaves out. A tax number
-    /// makes a company; a person without a valid TCKN is GİB's unidentified person.
+    /// bills a business: a company by its VKN, or a sole trader by the TCKN they are taxed under, who is a person on the
+    /// invoice too. A person without a valid TCKN is GİB's unidentified person.
     /// </summary>
     public static InvoiceBuyer BuyerOf(IkasInvoiceSource order)
     {
         var address = order.BillingAddress ?? order.ShippingAddress;
-        var taxNumber = address?.TaxNumber.DigitsOnly() is { Length: 10 or 11 } vkn ? vkn : null;
-        var place = new
-        {
-            Line = string.Join(' ', new[] { address?.AddressLine1, address?.AddressLine2 }.Select(l => l.TrimToNull()).OfType<string>()),
-            District = address?.District ?? address?.State ?? address?.City ?? "-",
-            City = address?.City ?? address?.State ?? "-",
-            Country = address?.Country ?? "Türkiye",
-        };
-        var email = order.Customer?.Email;
-        var phone = address?.Phone ?? order.Customer?.Phone;
-
-        if (taxNumber is not null)
-        {
-            var title = address?.Company ?? PersonName(address, order.Customer).Joined;
-            return new InvoiceBuyer(
-                taxNumber,
-                IsCompany: true,
-                title,
-                FamilyName: null,
-                address?.TaxOffice,
-                place.Line.TrimToNull() ?? "-",
-                place.District,
-                place.City,
-                place.Country,
-                email,
-                phone
-            );
-        }
-
         var person = PersonName(address, order.Customer);
-        var identity = address?.IdentityNumber.DigitsOnly() is { Length: 11 } tckn ? tckn : InvoiceBuyer.UnidentifiedPerson;
+        var line = string.Join(' ', new[] { address?.AddressLine1, address?.AddressLine2 }.Select(l => l.TrimToNull()).OfType<string>());
+        var taxNumber = address?.TaxNumber.DigitsOnly() is { Length: 10 or 11 } number ? number : null;
+        var identity =
+            taxNumber
+            ?? (address?.IdentityNumber.DigitsOnly() is { Length: 11 } tckn ? tckn : InvoiceBuyer.UnidentifiedPerson);
+
         return new InvoiceBuyer(
             identity,
-            IsCompany: false,
+            taxNumber is null ? null : address?.Company.TrimToNull() ?? person.Joined,
             person.First,
             person.Family,
-            TaxOffice: null,
-            place.Line.TrimToNull() ?? "-",
-            place.District,
-            place.City,
-            place.Country,
-            email,
-            phone
+            taxNumber is null ? null : address?.TaxOffice,
+            line.TrimToNull() ?? "-",
+            address?.District ?? address?.State ?? address?.City ?? "-",
+            address?.City ?? address?.State ?? "-",
+            address?.Country ?? "Türkiye",
+            order.Customer?.Email,
+            address?.Phone ?? order.Customer?.Phone
         );
     }
 

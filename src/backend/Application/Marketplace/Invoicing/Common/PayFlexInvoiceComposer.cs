@@ -5,10 +5,11 @@ namespace KuyumSmart.Application.Marketplace.Invoicing.Common;
 
 /// <summary>An order's claimed invoice put into PayFlex's terms — and, outside live invoicing, made harmless.</summary>
 /// <remarks>
-/// <para><b>A test invoice reaches no real person.</b> It is never e-mailed or texted, and a person buying is replaced by
-/// GİB's unidentified person ("TEST ALICI", 11111111111) with only the city and district kept — the test environment is
-/// PayFlex's, not ours, and a customer's TCKN has no business there. A company is a legal person, not personal data, and
-/// goes as it is: the e-Fatura path is tested against its real registration.</para>
+/// <para><b>A test invoice reaches no real person.</b> It is never e-mailed or texted, and anyone a TCKN names — a
+/// person, or a sole trader billed under one — is replaced by GİB's unidentified person ("TEST ALICI", 11111111111) with
+/// only the city and district kept: the test environment is PayFlex's, not ours, and a TCKN has no business there. A
+/// company's VKN is a legal person's, not personal data, and goes as it is: the e-Fatura path is tested against its real
+/// registration.</para>
 /// <para>Pure: what it builds depends on its arguments alone.</para>
 /// </remarks>
 public static class PayFlexInvoiceComposer
@@ -23,7 +24,7 @@ public static class PayFlexInvoiceComposer
     )
     {
         var live = account.Environment == PayFlexEnvironment.Live;
-        var buyer = live || draft.Buyer.IsCompany ? draft.Buyer : StandIn(draft.Buyer);
+        var buyer = BuyerFor(draft.Buyer, account.Environment);
 
         return new PayFlexInvoice(
             invoice.TrackNumber,
@@ -42,11 +43,18 @@ public static class PayFlexInvoiceComposer
         );
     }
 
+    /// <summary>
+    /// The buyer as PayFlex hears of them in <paramref name="environment"/> — from the first question, whether they take
+    /// e-Fatura, to the invoice itself: as they are for a live one, anyone a TCKN names replaced for a test one.
+    /// </summary>
+    public static InvoiceBuyer BuyerFor(InvoiceBuyer buyer, PayFlexEnvironment environment) =>
+        environment == PayFlexEnvironment.Live || !buyer.IsPerson ? buyer : StandIn(buyer);
+
     /// <summary>GİB's unidentified person in place of a real one: only where they are stays.</summary>
     public static InvoiceBuyer StandIn(InvoiceBuyer person) =>
         new(
             InvoiceBuyer.UnidentifiedPerson,
-            IsCompany: false,
+            Title: null,
             "TEST",
             "ALICI",
             TaxOffice: null,

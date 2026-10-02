@@ -21,6 +21,15 @@ public static class PayFlexCodes
 
     /// <summary>"Belge ön eki bulunamadı." — no such invoice prefix for the institution (live service, 2026-10-01).</summary>
     public const string UnknownPrefix = "1388";
+
+    /// <summary>
+    /// Every code that blames the account rather than the invoice. An order refused with one is no fault of its own: the
+    /// automatic run tries it again once the account is fixed.
+    /// </summary>
+    public static readonly IReadOnlySet<string> AccountFault = new HashSet<string>(WrongCredentials, StringComparer.Ordinal)
+    {
+        UnknownPrefix,
+    };
 }
 
 /// <summary>What became of an invoice at PayFlex, as far as it can tell us.</summary>
@@ -55,14 +64,18 @@ public sealed record PayFlexAnswer(
 );
 
 /// <summary>The buyer as an invoice names them.</summary>
-/// <param name="IdentityNumber">The VKN of a company, the TCKN of a person — 11111111111 for a person who gave none.</param>
-/// <param name="Name">A company's title; for a person, the first name.</param>
-/// <param name="FamilyName">A person's family name. Null for a company.</param>
+/// <param name="IdentityNumber">
+/// A company's VKN, or a TCKN — a person's own, or the one a sole trader is taxed under; 11111111111 for a person who gave
+/// none.
+/// </param>
+/// <param name="Title">The business billed, by its title — a company, or a sole trader. Null for a person buying as themselves.</param>
+/// <param name="FirstName">The person: the buyer, or the sole trader a TCKN names behind the title.</param>
+/// <param name="FamilyName">The person's family name, "-" when there is none.</param>
 public sealed record InvoiceBuyer(
     string IdentityNumber,
-    bool IsCompany,
-    string Name,
-    string? FamilyName,
+    string? Title,
+    string FirstName,
+    string FamilyName,
     string? TaxOffice,
     string AddressLine,
     string District,
@@ -74,6 +87,18 @@ public sealed record InvoiceBuyer(
 {
     /// <summary>GİB's identity number for a person who gave none.</summary>
     public const string UnidentifiedPerson = "11111111111";
+
+    /// <summary>Billed as a business, to a tax number: an e-Fatura if it is registered for one, else e-Arşiv.</summary>
+    public bool IsCompany => Title is not null;
+
+    /// <summary>
+    /// Named by a TCKN, and so a person on the invoice whatever title they bill under — UBL-TR wants a TCKN party's first
+    /// and family name, and the number is personal data.
+    /// </summary>
+    public bool IsPerson => InvoiceParty.IsPerson(IdentityNumber);
+
+    /// <summary>Who the invoice is addressed to.</summary>
+    public string DisplayName => Title ?? $"{FirstName} {FamilyName}";
 }
 
 /// <summary>How an internet sale was paid — an e-Arşiv invoice for an online order must say.</summary>

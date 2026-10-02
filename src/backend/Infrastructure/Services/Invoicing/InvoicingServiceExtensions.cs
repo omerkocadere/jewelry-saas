@@ -17,6 +17,7 @@ internal static class InvoicingServiceExtensions
         services.AddSingleton<PayFlexChannels>();
         services.AddTransient<IPayFlexClient, PayFlexClient>();
         services.AddSingleton<IDemoInvoiceRenderer, DemoInvoiceRenderer>();
+        services.AddScoped<IInvoiceLock, SqlInvoiceLock>();
 
         services.AddScoped<InvoiceAutoIssueJob>();
 

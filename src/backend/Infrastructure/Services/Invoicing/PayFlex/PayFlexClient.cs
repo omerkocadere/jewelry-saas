@@ -30,6 +30,9 @@ internal sealed class PayFlexClient(PayFlexChannels channels, ILogger<PayFlexCli
     /// <summary>"Bu zarf zaten sistemde var" — already in the system, reported as a success.</summary>
     private const string AlreadyInSystem = "9999";
 
+    /// <summary>"SİSTEM HATASI" — PayFlex failing on its own side: no word on what was asked.</summary>
+    private const string SystemError = "0001";
+
     /// <summary>
     /// The direction asked about: 2, an invoice we sent (1 is one received). Required by <c>InvoiceInquiry</c> on the live
     /// service ("'OperationDirectionType' alanı boş olmamalıdır"), though the 2019 document does not list the field; with
@@ -132,8 +135,14 @@ internal sealed class PayFlexClient(PayFlexChannels channels, ILogger<PayFlexCli
         if (answer.IsFailure)
             return Result.Failure<string?>(answer.Error);
 
-        if (PayFlexCodes.WrongCredentials.Contains(answer.Value.Header?.ResponseCode ?? string.Empty))
+        var header = answer.Value.Header;
+        if (PayFlexCodes.WrongCredentials.Contains(header?.ResponseCode ?? string.Empty))
             return Result.Failure<string?>(InvoicingErrors.PayFlexCredentialsRejected);
+
+        // No answer to the question is not "no": PayFlex saying to try again, or failing on its side, would otherwise
+        // send an e-Arşiv to a registered company — a wrong legal document, and one that cannot be taken back.
+        if (header is null or { Status: -2 } or { ResponseCode: SystemError })
+            return Result.Failure<string?>(InvoicingErrors.PayFlexUnavailable);
 
         // A tax number without a mailbox comes back as an error message rather than an empty list: either way it is
         // not registered for e-Fatura, and gets e-Arşiv.
@@ -166,7 +175,7 @@ internal sealed class PayFlexClient(PayFlexChannels channels, ILogger<PayFlexCli
         // leave the invoice's fate to a later question.
         if (item is null)
         {
-            return header is { Status: -1 } && header.ResponseCode is not "0001"
+            return header is { Status: -1 } && header.ResponseCode is not SystemError
                 ? new PayFlexAnswer(PayFlexOutcome.Refused, Code: header.ResponseCode, Reason: header.Message)
                 : new PayFlexAnswer(PayFlexOutcome.Unknown, Code: header?.ResponseCode, Reason: header?.Message);
         }
@@ -180,7 +189,7 @@ internal sealed class PayFlexClient(PayFlexChannels channels, ILogger<PayFlexCli
                 item.ViewUrl.TrimToNull(),
                 item.ResponseCode
             ),
-            -1 when item.ResponseCode is not "0001" => new PayFlexAnswer(
+            -1 when item.ResponseCode is not SystemError => new PayFlexAnswer(
                 PayFlexOutcome.Refused,
                 Code: item.ResponseCode,
                 Reason: item.ResponseDescription

@@ -1,24 +1,50 @@
-<!-- One button per order: the whole row is the way into it, on a phone and on a desk alike. -->
-<ul class="border-surface rounded-border divide-surface flex flex-col divide-y border">
-  @for (item of items(); track item.id) {
-    <li>
-      <button
-        type="button"
-        class="hover:bg-emphasis grid w-full grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-0.5 p-3 text-left text-sm"
-        (click)="opened.emit(item.orderId)"
-      >
-        <span class="font-medium tabular-nums">#{{ item.orderNumber }}</span>
-        <span class="text-muted-color tabular-nums">{{ item.at | date: 'dd.MM.yyyy HH:mm' }}</span>
-        <span class="text-accent-error col-span-2 flex min-w-0 items-start gap-1.5">
-          <i class="pi pi-exclamation-circle mt-0.5 shrink-0" aria-hidden="true"></i>
-          <span class="min-w-0 break-words">{{ reason(item) }}</span>
-        </span>
-        @if (item.total > 0) {
-          <span class="text-muted-color col-span-2 tabular-nums">
-            {{ item.total | currency: 'TRY' : 'symbol-narrow' }}
-          </span>
-        }
-      </button>
-    </li>
+@if (failure(); as message) {
+  <app-load-error [message]="message" (retry)="list.retry()" />
+} @else if (list.isEmpty() && list.hasValue()) {
+  <app-empty-state
+    framed
+    icon="pi pi-check-circle"
+    [title]="t('marketplace.invoicing.unresolved.none')"
+    [message]="t('marketplace.invoicing.unresolved.noneHint')"
+  />
+} @else {
+  <!-- One button per order: the whole row is the way into it, on a phone and on a desk alike. -->
+  @if (list.visibleItems().length) {
+    <ul class="border-surface rounded-border divide-surface flex flex-col divide-y border">
+      @for (item of list.visibleItems(); track item.id) {
+        <li>
+          <button
+            type="button"
+            class="hover:bg-emphasis grid w-full grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-0.5 p-3 text-left text-sm"
+            (click)="opened.emit(item.orderId)"
+          >
+            <span class="font-medium tabular-nums">#{{ item.orderNumber }}</span>
+            <span class="text-muted-color tabular-nums">{{ item.at | date: 'dd.MM.yyyy HH:mm' }}</span>
+            <span class="text-accent-error col-span-2 flex min-w-0 items-start gap-1.5">
+              <i class="pi pi-exclamation-circle mt-0.5 shrink-0" aria-hidden="true"></i>
+              <span class="min-w-0 wrap-break-word">{{ reason(item) }}</span>
+            </span>
+            @if (item.total > 0) {
+              <span class="text-muted-color col-span-2 tabular-nums">
+                {{ item.total | currency: 'TRY' : 'symbol-narrow' }}
+              </span>
+            }
+          </button>
+        </li>
+      }
+    </ul>
   }
-</ul>
+
+  @if (list.hasMore()) {
+    <div
+      appInfiniteScroll
+      [disabled]="list.status() === 'loading'"
+      (scrolled)="list.loadMore()"
+      aria-hidden="true"
+    ></div>
+  }
+  <app-infinite-scroll-footer
+    [state]="list"
+    [endOfResultsLabel]="t('marketplace.invoicing.unresolved.allShown')"
+  />
+}

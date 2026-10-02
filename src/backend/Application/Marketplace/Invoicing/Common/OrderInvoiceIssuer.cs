@@ -16,6 +16,8 @@ namespace KuyumSmart.Application.Marketplace.Invoicing.Common;
 /// <para><b>The claim before the call.</b> The invoice row is saved before PayFlex hears of it; its unique index is what
 /// stops a second invoice for the order (<see cref="OrderInvoice"/>). PayFlex's answer is saved after — and with no
 /// answer, the row stays pending until PayFlex is asked, never sent again.</para>
+/// <para><b>One conversation about an invoice at a time</b> (<see cref="IInvoiceLock"/>): the send and every question
+/// after it hold the invoice, so the owner's button and the automatic run never answer for it at once.</para>
 /// <para><b>Live invoicing is checked here as well</b> as where the shop picks its mode: the test database is restored
 /// from production, and a shop's live mode — or a live invoice — arrives with it.</para>
 /// </remarks>
@@ -25,13 +27,14 @@ public sealed class OrderInvoiceIssuer(
     IIkasClient ikas,
     IkasCredentialsReader ikasCredentials,
     ISecretProtector protector,
+    IInvoiceLock invoiceLock,
     IOptions<InvoicingOptions> options,
     TimeProvider timeProvider,
     ILogger<OrderInvoiceIssuer> logger
 )
 {
-    /// <summary>How long a sent invoice PayFlex cannot find yet is given before it is taken as never arrived.</summary>
-    private static readonly TimeSpan ArrivalGrace = TimeSpan.FromMinutes(2);
+    /// <summary>How long an attempt PayFlex cannot find yet is given to arrive before it is taken as never arrived.</summary>
+    public static readonly TimeSpan ArrivalGrace = TimeSpan.FromMinutes(2);
 
     /// <summary>The shop's settings, or null when it has never saved any.</summary>
     public Task<InvoicingSettings?> SettingsAsync(int tenantId, CancellationToken cancellationToken) =>
@@ -84,6 +87,21 @@ public sealed class OrderInvoiceIssuer(
     }
 
     /// <summary>
+    /// The PayFlex account <paramref name="invoice"/> went out through, its password opened — the only one whose answer
+    /// about it means anything. Another institution saved since has never heard of it, and saying so is not "never arrived".
+    /// </summary>
+    public Result<PayFlexCredentials> OpenPayFlex(int tenantId, InvoicingSettings settings, OrderInvoice invoice)
+    {
+        var credentials = OpenPayFlex(tenantId, settings, invoice.Mode);
+        if (credentials.IsFailure)
+            return credentials;
+
+        return credentials.Value.InstitutionId == invoice.PayFlexInstitutionId
+            ? credentials
+            : Result.Failure<PayFlexCredentials>(InvoicingErrors.PayFlexAccountChanged);
+    }
+
+    /// <summary>
     /// Invoices <paramref name="order"/> in the shop's mode. A refusal comes back as an error and is kept on the row;
     /// no answer from PayFlex comes back as unavailable, the row left pending for the next look.
     /// </summary>
@@ -102,11 +120,17 @@ public sealed class OrderInvoiceIssuer(
         if (existing is { IsUnresolved: false })
             return Result.Failure<OrderInvoice>(Settled(existing));
 
-        var draft = OrderInvoiceDraft.Prepare(settings, order);
-        if (draft.IsFailure)
-            return Result.Failure<OrderInvoice>(draft.Error);
+        var prepared = OrderInvoiceDraft.Prepare(settings, order);
+        if (prepared.IsFailure)
+            return Result.Failure<OrderInvoice>(prepared.Error);
 
-        var route = await RouteAsync(tenantId, settings, draft.Value.Buyer, cancellationToken);
+        // The buyer as PayFlex will hear of them, from the first question on — whether they take e-Fatura — to the
+        // invoice: in its test environment, nobody a TCKN names.
+        var draft = InvoicingSettings.EnvironmentOf(settings.Mode) is { } environment
+            ? prepared.Value with { Buyer = PayFlexInvoiceComposer.BuyerFor(prepared.Value.Buyer, environment) }
+            : prepared.Value;
+
+        var route = await RouteAsync(tenantId, settings, draft.Buyer, cancellationToken);
         if (route.IsFailure)
             return Result.Failure<OrderInvoice>(route.Error);
         var (kind, credentials, mailbox) = route.Value;
@@ -114,23 +138,22 @@ public sealed class OrderInvoiceIssuer(
         // A refused attempt is attempted again on its own row, with a new track number. Refused means PayFlex said so —
         // or, asked later, had never heard of it — so nothing of it can be standing at PayFlex. An unissuable one was
         // never sent at all.
-        var invoice = existing ?? OrderInvoice.Claim(
-            tenantId,
-            MarketplaceChannel.Ikas,
-            order.Id,
-            order.OrderNumber,
-            settings.Mode,
+        var claimedAt = timeProvider.GetUtcNow();
+        var attempt = new InvoiceAttempt(
             kind,
-            draft.Value.Buyer.IsCompany,
+            draft.Buyer.IsCompany,
             origin,
-            draft.Value.Plan,
+            draft.Plan,
             settings.Seller,
-            settings.Carrier
+            settings.Carrier,
+            credentials?.InstitutionId,
+            claimedAt
         );
+        var invoice = existing ?? OrderInvoice.Claim(ChannelOrderOf(tenantId, order), settings.Mode, attempt);
         if (existing is null)
             context.OrderInvoices.Add(invoice);
         else
-            existing.Retry(kind, draft.Value.Buyer.IsCompany, origin, draft.Value.Plan, settings.Seller, settings.Carrier);
+            existing.Retry(attempt);
 
         try
         {
@@ -145,19 +168,27 @@ public sealed class OrderInvoiceIssuer(
             return Result.Failure<OrderInvoice>(winner is null ? InvoicingErrors.InProgress : Settled(winner));
         }
 
-        var now = timeProvider.GetUtcNow();
         if (credentials is null)
         {
-            invoice.IssueAsDemo(now, timeProvider.GetShopToday().Year);
+            invoice.IssueAsDemo(claimedAt, timeProvider.GetShopToday().Year);
             await context.SaveChangesAsync(cancellationToken);
             return invoice;
         }
 
         // From here the call runs to the end whatever the caller does: a send abandoned halfway is an invoice whose
-        // outcome nobody recorded.
+        // outcome nobody recorded. Held while it runs, so a question about it waits for its answer.
+        await using var hold = await invoiceLock.TryHoldAsync(invoice.Id, CancellationToken.None);
+        if (hold is null)
+        {
+            // Nobody else knows the row yet; a pending claim left unsent is taken as never arrived once asked about.
+            logger.LogWarning("Invoice {InvoiceId} was held by another look the moment it was claimed; not sent", invoice.Id);
+            return Result.Failure<OrderInvoice>(InvoicingErrors.InProgress);
+        }
+
+        var now = timeProvider.GetUtcNow();
         var sent = await payFlex.SendAsync(
             credentials,
-            PayFlexInvoiceComposer.Compose(invoice, draft.Value, settings.PayFlexAccount!, order, mailbox, now),
+            PayFlexInvoiceComposer.Compose(invoice, draft, settings.PayFlexAccount!, order, mailbox, now),
             CancellationToken.None
         );
         if (sent.IsFailure)
@@ -196,7 +227,7 @@ public sealed class OrderInvoiceIssuer(
         if (await FindAsync(tenantId, order.Id, mode, cancellationToken) is not null)
             return null;
 
-        var row = OrderInvoice.Unissuable(tenantId, MarketplaceChannel.Ikas, order.Id, order.OrderNumber, mode, origin, reason);
+        var row = OrderInvoice.Unissuable(ChannelOrderOf(tenantId, order), mode, origin, reason, timeProvider.GetUtcNow());
         context.OrderInvoices.Add(row);
         try
         {
@@ -213,9 +244,44 @@ public sealed class OrderInvoiceIssuer(
 
     /// <summary>
     /// Asks PayFlex what became of a pending or sent invoice and records it — and, once a live invoice is delivered,
-    /// records it on the order in ikas if that has not happened yet.
+    /// records it on the order in ikas if that has not happened yet. Refused as in progress while another look holds it.
     /// </summary>
+    /// <returns>The invoice as it now stands.</returns>
     public async Task<Result<OrderInvoice>> RefreshAsync(
+        int tenantId,
+        InvoicingSettings settings,
+        int invoiceId,
+        CancellationToken cancellationToken
+    )
+    {
+        await using var hold = await invoiceLock.TryHoldAsync(invoiceId, cancellationToken);
+        if (hold is null)
+            return Result.Failure<OrderInvoice>(InvoicingErrors.InProgress);
+
+        // Read once held: another look may have moved it while this one waited, so a copy this context read before is
+        // let go rather than trusted. Not reloaded in place — EF's reload leaves the JSON products unread, and the
+        // invoice then never saves.
+        if (context.ChangeTracker.Entries<OrderInvoice>().FirstOrDefault(e => e.Entity.Id == invoiceId) is { } seen)
+            seen.State = EntityState.Detached;
+        var invoice = await context
+            .OrderInvoices.IgnoreQueryFilters([QueryFilters.Tenant])
+            .FirstOrDefaultAsync(i => i.Id == invoiceId && i.TenantId == tenantId, cancellationToken);
+        if (invoice is null)
+            return Result.Failure<OrderInvoice>(InvoicingErrors.NotInvoiced);
+
+        var looked = await LookAsync(tenantId, settings, invoice, cancellationToken);
+        invoice.MarkChecked(timeProvider.GetUtcNow());
+        await context.SaveChangesAsync(CancellationToken.None);
+        if (looked.IsFailure)
+            return Result.Failure<OrderInvoice>(looked.Error);
+
+        if (looked.Value is { } credentials)
+            await RecordInChannelAsync(tenantId, invoice, credentials, CancellationToken.None);
+        return invoice;
+    }
+
+    /// <summary>What PayFlex says of the invoice now, applied to it — with the account it was asked on, none for the demo.</summary>
+    private async Task<Result<PayFlexCredentials?>> LookAsync(
         int tenantId,
         InvoicingSettings settings,
         OrderInvoice invoice,
@@ -227,41 +293,28 @@ public sealed class OrderInvoiceIssuer(
             // The demo issues in the same breath as it claims; a claim left pending is a request that died in between.
             // Nothing left KuyumSmart, so finishing it is safe.
             if (invoice.Status == OrderInvoiceStatus.Pending)
-            {
                 invoice.IssueAsDemo(timeProvider.GetUtcNow(), timeProvider.GetShopToday().Year);
-                await context.SaveChangesAsync(cancellationToken);
-            }
 
-            return invoice;
+            return Result.Success<PayFlexCredentials?>(null);
         }
 
         if (EnsureAllowed(invoice.Mode) is { IsFailure: true } locked)
-            return Result.Failure<OrderInvoice>(locked.Error);
+            return Result.Failure<PayFlexCredentials?>(locked.Error);
 
-        var credentials = OpenPayFlex(tenantId, settings, invoice.Mode);
+        var credentials = OpenPayFlex(tenantId, settings, invoice);
         if (credentials.IsFailure)
-            return Result.Failure<OrderInvoice>(credentials.Error);
+            return Result.Failure<PayFlexCredentials?>(credentials.Error);
 
         if (invoice.Status is OrderInvoiceStatus.Pending or OrderInvoiceStatus.Sent)
         {
             var answer = await payFlex.InquireAsync(credentials.Value, invoice.TrackNumber, cancellationToken);
             if (answer.IsFailure)
-                return Result.Failure<OrderInvoice>(answer.Error);
+                return Result.Failure<PayFlexCredentials?>(answer.Error);
 
-            var now = timeProvider.GetUtcNow();
-
-            // Just sent, PayFlex may not have filed it yet: "never heard of it" means never arrived only once it has had
-            // time to.
-            var justSent = now - (invoice.LastModified ?? invoice.Created) < ArrivalGrace;
-            if (!(answer.Value.Outcome == PayFlexOutcome.NotFound && justSent))
-            {
-                Apply(invoice, answer.Value, now);
-                await context.SaveChangesAsync(CancellationToken.None);
-            }
+            Apply(invoice, answer.Value, timeProvider.GetUtcNow());
         }
 
-        await RecordInChannelAsync(tenantId, invoice, credentials.Value, CancellationToken.None);
-        return invoice;
+        return credentials.Value;
     }
 
     /// <summary>
@@ -355,7 +408,7 @@ public sealed class OrderInvoiceIssuer(
     }
 
     /// <summary>What PayFlex said, applied to the invoice. Nothing to apply when it said nothing.</summary>
-    private static void Apply(OrderInvoice invoice, PayFlexAnswer answer, DateTimeOffset now)
+    private void Apply(OrderInvoice invoice, PayFlexAnswer answer, DateTimeOffset now)
     {
         switch (answer.Outcome)
         {
@@ -369,11 +422,25 @@ public sealed class OrderInvoiceIssuer(
             case PayFlexOutcome.Refused:
                 invoice.MarkFailed(answer.Code ?? "REFUSED", answer.Reason ?? "PayFlex refused the invoice.");
                 break;
-            case PayFlexOutcome.NotFound:
-                invoice.MarkFailed(answer.Code ?? "NOTFOUND", "PayFlex has no record of this attempt; it never arrived.");
+
+            // "Never heard of it" means never arrived only of an attempt PayFlex never took in, and only once it has had
+            // time to file it. Of one it accepted the inquiry is not believed: the invoice stands there, numbered, and
+            // taking it for lost would issue the order a second one.
+            case PayFlexOutcome.NotFound when invoice.Status == OrderInvoiceStatus.Pending && now - invoice.AttemptedAt >= ArrivalGrace:
+                invoice.MarkNeverArrived(answer.Code ?? "NOTFOUND");
+                break;
+            case PayFlexOutcome.NotFound when invoice.Status == OrderInvoiceStatus.Sent:
+                logger.LogWarning(
+                    "PayFlex accepted invoice {InvoiceId} but cannot find it now ({Code}); it stays sent",
+                    invoice.Id,
+                    answer.Code
+                );
                 break;
         }
     }
+
+    private static ChannelOrder ChannelOrderOf(int tenantId, IkasInvoiceSource order) =>
+        new(tenantId, MarketplaceChannel.Ikas, order.Id, order.OrderNumber);
 
     /// <summary>Why an order with an invoice row, not refused, gets no other.</summary>
     private static Error Settled(OrderInvoice invoice) =>

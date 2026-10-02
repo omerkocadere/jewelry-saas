@@ -209,6 +209,7 @@ export * from './invoiceOrigin';
 export * from './invoiceSellerDto';
 export * from './invoicingMode';
 export * from './invoicingSettingsDto';
+export * from './issueOrderInvoiceCommand';
 export * from './jewelryType';
 export * from './karat';
 export * from './labelSheetSize';

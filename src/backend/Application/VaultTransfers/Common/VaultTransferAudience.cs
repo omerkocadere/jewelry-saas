@@ -10,7 +10,7 @@ namespace KuyumSmart.Application.VaultTransfers.Common;
 /// <remarks>
 /// Drawer names are carried rather than ids: the bell shows "Kasa A → Vitrin · 3 kalem" on a phone,
 /// and looking each id up would be two requests to draw one line. camelCase is guaranteed by
-/// <c>JsonDefaults.Web</c>, which is what the Angular bell expects.
+/// <see cref="NotificationFanout"/>, which writes it the way the Angular bell reads it.
 /// </remarks>
 internal sealed record VaultTransferNotificationPayload(
     int SourceVaultId,

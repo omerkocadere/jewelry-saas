@@ -10,7 +10,9 @@ namespace KuyumSmart.Infrastructure.Services.Background;
 /// <remarks>
 /// <para><b>The dispatcher only dispatches.</b> It reads which shops have automatic invoicing on or an invoice
 /// unsettled, and enqueues one <see cref="RunShopAsync"/> for each — no ikas, no PayFlex, so it is over in a moment
-/// however many shops there are.</para>
+/// however many shops there are. A shop whose last turn is still waiting for a worker gets no second one: when the
+/// workers cannot get through every shop in five minutes, the queue would otherwise grow by every shop each dispatch,
+/// and each shop run turn after turn as its stale jobs came up.</para>
 /// <para><b>Its own queue</b> (<see cref="Queue"/>), served only by the invoicing server
 /// (<c>HangfireServiceExtensions</c>): its workers, <see cref="InvoicingOptions.AutoIssueWorkers"/>, are how many shops
 /// are invoiced at once, an AI render waiting for a worker never holds up an invoice nor an invoice a render, and a
@@ -46,8 +48,27 @@ public sealed class InvoiceAutoIssueJob(
         if (!options.Value.AutoIssueEnabled)
             return;
 
-        foreach (var tenantId in await run.ShopsAsync(cancellationToken))
+        var waiting = WaitingShops();
+        foreach (var tenantId in (await run.ShopsAsync(cancellationToken)).Where(shop => !waiting.Contains(shop)))
             jobs.Enqueue<InvoiceAutoIssueJob>(Queue, job => job.RunShopAsync(tenantId, CancellationToken.None));
+    }
+
+    /// <summary>The shops with a turn in the queue that no worker has taken yet.</summary>
+    private HashSet<int> WaitingShops()
+    {
+        var monitoring = storage.GetMonitoringApi();
+        var count = (int)Math.Min(monitoring.EnqueuedCount(Queue), int.MaxValue);
+        if (count == 0)
+            return [];
+
+        return
+        [
+            .. monitoring
+                .EnqueuedJobs(Queue, 0, count)
+                .Select(entry => entry.Value?.Job)
+                .Where(job => job?.Type == typeof(InvoiceAutoIssueJob) && job.Method.Name == nameof(RunShopAsync))
+                .Select(job => (int)job!.Args[0]),
+        ];
     }
 
     /// <summary>One shop's turn, under the shop's lock — or nothing, if another turn holds it.</summary>
@@ -62,7 +83,11 @@ public sealed class InvoiceAutoIssueJob(
         }
         catch (DistributedLockTimeoutException)
         {
+            // Not a fault but the answer: Hangfire says "held" only by throwing, and a stack trace for every turn that
+            // finds its shop busy would bury the log.
+#pragma warning disable S6667
             logger.LogInformation("Automatic invoicing: shop {TenantId} is still in its last turn", tenantId);
+#pragma warning restore S6667
             return;
         }
 

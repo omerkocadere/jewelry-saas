@@ -181,10 +181,11 @@ internal static class PayFlexContractMapper
     private static Party Buyer(InvoiceBuyer buyer) =>
         new()
         {
-            PartyName = buyer.IsCompany ? buyer.Name : null,
+            PartyName = buyer.Title,
             PartyIdentifications = [Identification(buyer.IdentityNumber)],
             PartyTax = buyer.TaxOffice,
-            Person = buyer.IsCompany ? null : new Person { FirstName = buyer.Name, FamilyName = buyer.FamilyName ?? "-" },
+            // A TCKN names a person, whatever title they bill under — a sole trader buying, as the seller above.
+            Person = buyer.IsPerson ? new Person { FirstName = buyer.FirstName, FamilyName = buyer.FamilyName } : null,
             PostalAddress = Address(buyer.AddressLine, buyer.District, buyer.City, buyer.Country),
             Contact = new Contact { Telephone = buyer.Phone, ElectronicMail = buyer.Email },
         };

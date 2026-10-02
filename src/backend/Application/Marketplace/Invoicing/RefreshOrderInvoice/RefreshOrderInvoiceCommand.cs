@@ -19,7 +19,7 @@ internal sealed class RefreshOrderInvoiceCommandHandler(OrderInvoiceIssuer issue
         if (invoice is null)
             return Result.Failure<OrderInvoiceStateDto>(InvoicingErrors.NotInvoiced);
 
-        var refreshed = await issuer.RefreshAsync(tenantId, settings, invoice, cancellationToken);
+        var refreshed = await issuer.RefreshAsync(tenantId, settings, invoice.Id, cancellationToken);
         return refreshed.IsFailure
             ? Result.Failure<OrderInvoiceStateDto>(refreshed.Error)
             : OrderInvoiceStateDto.From(refreshed.Value);
