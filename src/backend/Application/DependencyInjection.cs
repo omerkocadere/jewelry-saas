@@ -70,8 +70,15 @@ public static class DependencyInjection
         services.AddScoped<SubscriptionStatusChangeNotifier>();
         services.AddScoped<AiStudioAssetEventNotifier>();
 
-        // Opens the shop's ikas secret for one request — scoped, over the request's DbContext and session.
+        // Opens a shop's ikas secret for one call — scoped, over the request's (or the run's) DbContext.
         services.AddScoped<Marketplace.Ikas.Common.IkasCredentialsReader>();
+
+        // Invoicing the online orders: the owner's button and the automatic run share the issuer.
+        services.AddScoped<Marketplace.Invoicing.Common.OrderInvoiceIssuer>();
+        services.AddScoped<Marketplace.Invoicing.Common.InvoicingSettingsService>();
+        services.AddScoped<Marketplace.Invoicing.Common.OrderInvoiceStates>();
+        services.AddScoped<Marketplace.Invoicing.AutoIssue.InvoiceAutoIssueRun>();
+        services.AddScoped<Marketplace.Invoicing.AutoIssue.InvoicingNotifier>();
 
         return services;
     }

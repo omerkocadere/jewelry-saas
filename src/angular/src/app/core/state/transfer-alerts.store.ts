@@ -1,8 +1,8 @@
 import { inject, linkedSignal, Service, signal } from '@angular/core';
 import { rxResource, takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { TransferRequestsService } from '@core/api/transfer-requests/transfer-requests.service';
-import { NotificationManager } from '@core/services/notification-manager';
-import { map, merge } from 'rxjs';
+import { INVOICING_NOTIFICATIONS, NotificationManager } from '@core/services/notification-manager';
+import { filter, map, merge } from 'rxjs';
 import { SessionStore } from './session.store';
 
 /**
@@ -96,7 +96,11 @@ export class TransferAlertsStore {
     // Re-count on live notifications and on reconnect snapshots. Browsers usually
     // re-open EventSource after sleep and receive only initial-state, not the missed
     // live notification events; the snapshot trigger closes that badge drift.
-    merge(this.notificationManager.sseEvents$, this.notificationManager.streamResynced$)
+    // Only a transfer's event can move the count: the online orders' invoicing rings the same bell.
+    merge(
+      this.notificationManager.sseEvents$.pipe(filter((event) => !INVOICING_NOTIFICATIONS.has(event.type))),
+      this.notificationManager.streamResynced$,
+    )
       .pipe(takeUntilDestroyed())
       .subscribe(() => this.refresh());
   }

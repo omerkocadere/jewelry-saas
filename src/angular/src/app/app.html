@@ -39,7 +39,8 @@
      inputs that cannot take the undefined of an unset config. -->
 @if (confirmDialogHelper.config(); as config) {
   <app-alert-dialog
-    [(visible)]="confirmDialogHelper.visible"
+    [visible]="confirmDialogHelper.visible()"
+    (visibleChange)="confirmDialogHelper.onVisibleChange($event)"
     [busy]="confirmDialogHelper.loading()"
     [severity]="config.severity"
     [header]="config.header"
@@ -81,7 +82,7 @@
           [disabled]="confirmDialogHelper.loading()"
           (click)="confirmDialogHelper.onReject()"
         >
-          <i class="pi pi-times"></i>
+          <i class="pi pi-times" aria-hidden="true"></i>
           {{ config.rejectLabel }}
         </button>
         <!--
@@ -97,6 +98,7 @@
         >
           <i
             [class]="confirmDialogHelper.loading() ? 'pi pi-spin pi-spinner' : config.acceptIcon"
+            aria-hidden="true"
           ></i>
           {{ config.acceptLabel }}
         </button>

@@ -1,0 +1,351 @@
+using System.ServiceModel;
+using KuyumSmart.Application.Common.Interfaces.Invoicing;
+using KuyumSmart.Application.Marketplace.Invoicing.Common;
+using KuyumSmart.Domain.Invoicing;
+using KuyumSmart.Infrastructure.Services.Invoicing.PayFlex.Generated;
+
+namespace KuyumSmart.Infrastructure.Services.Invoicing.PayFlex;
+
+/// <summary>
+/// Innova PayFlex's ClientInterface — SOAP, the only interface PayFlex offers (its test host answers nothing but the
+/// WSDL; the vendor document names no REST). The proxy is generated from the live WSDL by <c>dotnet-svcutil</c>
+/// (<c>Generated/dotnet-svcutil.params.json</c> regenerates it); this class turns its answers into ours.
+/// </summary>
+/// <remarks>
+/// <para><b>PayFlex's own words decide.</b> Every response carries <c>Status</c> (0 success, −1 failure, −2 try again);
+/// a send carries one per invoice too, and a call can succeed while its invoice failed. The live service answers a wrong
+/// user name or password with <c>1375</c>, not the document's <c>0006</c>; both are read as such.</para>
+/// <para><b>Nothing is logged but the operation and PayFlex's code</b> — never a body: it holds the password and the
+/// buyer's identity. A transport failure is <see cref="InvoicingErrors.PayFlexUnavailable"/>; for a send that means the
+/// outcome is unknown, and the caller asks rather than sends again.</para>
+/// </remarks>
+internal sealed class PayFlexClient(PayFlexChannels channels, ILogger<PayFlexClient> logger) : IPayFlexClient
+{
+    /// <summary>
+    /// No such invoice: <c>0008</c> "RefNumber tanımlı değil" in the vendor document; <c>1008</c> "Fatura bulunamadı."
+    /// from the live service (2026-10-01).
+    /// </summary>
+    private static readonly IReadOnlySet<string> NoSuchInvoice = new HashSet<string>(StringComparer.Ordinal) { "0008", "1008" };
+
+    /// <summary>"Bu zarf zaten sistemde var" — already in the system, reported as a success.</summary>
+    private const string AlreadyInSystem = "9999";
+
+    /// <summary>
+    /// The direction asked about: 2, an invoice we sent (1 is one received). Required by <c>InvoiceInquiry</c> on the live
+    /// service ("'OperationDirectionType' alanı boş olmamalıdır"), though the 2019 document does not list the field; with
+    /// it, the invoice is found by its UUID or number — not by its track number (measured 2026-10-01).
+    /// </summary>
+    private const int Outgoing = 2;
+
+    /// <summary>The PDF rendering (<c>ViewContentType</c>).</summary>
+    private const int PdfContent = 4;
+
+    /// <summary>Envelope states that end an invoice's journey in failure (PayFlex <c>EnvelopeStatus</c>).</summary>
+    private static readonly IReadOnlySet<int> FailedEnvelope = new HashSet<int>
+    {
+        1, 3, 4, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 35, 36,
+        38, 40, 41, 42, 43, 44, 45,
+    };
+
+    public async Task<Result> VerifyAsync(
+        PayFlexCredentials credentials,
+        string eArchivePrefix,
+        string eInvoicePrefix,
+        CancellationToken cancellationToken
+    )
+    {
+        // PayFlex types its prefixes, in Turkish: "E-Arşiv Ön Eki" with a sub-type "Normal Satış" or "Internet Satış", or
+        // "E-Fatura Ön Eki" (live service, 2026-10-01). An online order is an internet sale — a normal-sale prefix is
+        // refused when the invoice is sent ("Belge ön eki bulunamadı"), so it is refused here, before it is saved.
+        var eArchive = await PrefixAsync(credentials, eArchivePrefix, cancellationToken);
+        if (eArchive.IsFailure)
+            return eArchive;
+        if (!Folded(eArchive.Value.PrefixType).Contains("arsiv") || !Folded(eArchive.Value.SubPrefixType).Contains("internet"))
+            return Result.Failure(InvoicingErrors.PayFlexPrefixNotForInternetSales(eArchivePrefix));
+
+        var eInvoice = await PrefixAsync(credentials, eInvoicePrefix, cancellationToken);
+        if (eInvoice.IsFailure)
+            return eInvoice;
+        if (Folded(eInvoice.Value.PrefixType).Contains("arsiv") || !Folded(eInvoice.Value.PrefixType).Contains("fatura"))
+            return Result.Failure(InvoicingErrors.PayFlexPrefixNotEInvoice(eInvoicePrefix));
+
+        return Result.Success();
+    }
+
+    /// <summary>The prefix as PayFlex has it for the institution — or why it has none.</summary>
+    private async Task<Result<GetPrefixResponse>> PrefixAsync(
+        PayFlexCredentials credentials,
+        string prefix,
+        CancellationToken cancellationToken
+    )
+    {
+        var answer = await CallAsync(
+            credentials,
+            "GetPrefix",
+            service =>
+                service.GetPrefixAsync(
+                    new GetPrefixRequest
+                    {
+                        Header = PayFlexContractMapper.Header(credentials),
+                        Prefix = prefix,
+                        WithTemplateContent = false,
+                    }
+                ),
+            cancellationToken
+        );
+        if (answer.IsFailure)
+            return answer;
+
+        var header = answer.Value.Header;
+        if (header is { Status: 0 })
+            return answer;
+        if (PayFlexCodes.WrongCredentials.Contains(header?.ResponseCode ?? string.Empty))
+            return Result.Failure<GetPrefixResponse>(InvoicingErrors.PayFlexInvalidCredentials);
+
+        return Result.Failure<GetPrefixResponse>(
+            header?.ResponseCode == PayFlexCodes.UnknownPrefix ? InvoicingErrors.PayFlexUnknownPrefix(prefix) : InvoicingErrors.PayFlexUnavailable
+        );
+    }
+
+    /// <summary>PayFlex's Turkish label folded for matching: lower case, Turkish letters to their plain ones.</summary>
+    private static string Folded(string? label) =>
+        (label ?? string.Empty)
+            .ToLowerInvariant()
+            .Replace('ş', 's')
+            .Replace('ı', 'i')
+            .Replace("i̇", "i", StringComparison.Ordinal);
+
+    public async Task<Result<string?>> FindEInvoiceMailboxAsync(
+        PayFlexCredentials credentials,
+        string taxNumber,
+        CancellationToken cancellationToken
+    )
+    {
+        var answer = await CallAsync(
+            credentials,
+            "CustomerInquiry",
+            service =>
+                service.CustomerInquiryAsync(
+                    new CustomerInquiryRequest
+                    {
+                        Header = PayFlexContractMapper.Header(credentials),
+                        IdentityNumbers = [taxNumber],
+                    }
+                ),
+            cancellationToken
+        );
+        if (answer.IsFailure)
+            return Result.Failure<string?>(answer.Error);
+
+        if (PayFlexCodes.WrongCredentials.Contains(answer.Value.Header?.ResponseCode ?? string.Empty))
+            return Result.Failure<string?>(InvoicingErrors.PayFlexCredentialsRejected);
+
+        // A tax number without a mailbox comes back as an error message rather than an empty list: either way it is
+        // not registered for e-Fatura, and gets e-Arşiv.
+        var customer = answer.Value.Customers?.FirstOrDefault(c => c.IdentityNumber == taxNumber && c.IsExists);
+
+        // Explicit: "no mailbox" is an answer, not a failure — the implicit conversion would make null one.
+        return Result.Success(customer?.ReceiverAliasses?.Select(a => a.Alias).FirstOrDefault(a => !string.IsNullOrWhiteSpace(a)));
+    }
+
+    public async Task<Result<PayFlexAnswer>> SendAsync(
+        PayFlexCredentials credentials,
+        PayFlexInvoice invoice,
+        CancellationToken cancellationToken
+    )
+    {
+        var answer = await CallAsync(
+            credentials,
+            "SendInvoices",
+            service => service.SendInvoicesAsync(PayFlexContractMapper.ToSendRequest(credentials, invoice)),
+            cancellationToken
+        );
+        if (answer.IsFailure)
+            return Result.Failure<PayFlexAnswer>(answer.Error);
+
+        var header = answer.Value.Header;
+        var track = PayFlexContractMapper.Track(invoice.TrackNumber);
+        var item = answer.Value.Items?.FirstOrDefault(i => i.TrackNumber == track) ?? answer.Value.Items?.FirstOrDefault();
+
+        // The call itself refused: nothing was taken in — unless PayFlex says to try again, or had a system error, which
+        // leave the invoice's fate to a later question.
+        if (item is null)
+        {
+            return header is { Status: -1 } && header.ResponseCode is not "0001"
+                ? new PayFlexAnswer(PayFlexOutcome.Refused, Code: header.ResponseCode, Reason: header.Message)
+                : new PayFlexAnswer(PayFlexOutcome.Unknown, Code: header?.ResponseCode, Reason: header?.Message);
+        }
+
+        return item.ResponseStatus switch
+        {
+            0 => new PayFlexAnswer(
+                PayFlexOutcome.Accepted,
+                item.InvoiceNumber.TrimToNull(),
+                item.ReferenceNumber > 0 ? item.ReferenceNumber : null,
+                item.ViewUrl.TrimToNull(),
+                item.ResponseCode
+            ),
+            -1 when item.ResponseCode is not "0001" => new PayFlexAnswer(
+                PayFlexOutcome.Refused,
+                Code: item.ResponseCode,
+                Reason: item.ResponseDescription
+            ),
+            _ => new PayFlexAnswer(PayFlexOutcome.Unknown, Code: item.ResponseCode, Reason: item.ResponseDescription),
+        };
+    }
+
+    public async Task<Result<PayFlexAnswer>> InquireAsync(
+        PayFlexCredentials credentials,
+        Guid trackNumber,
+        CancellationToken cancellationToken
+    )
+    {
+        var answer = await CallAsync(
+            credentials,
+            "InvoiceInquiry",
+            service =>
+                service.InvoiceInquiryAsync(
+                    new InvoiceInquiryRequest
+                    {
+                        Header = PayFlexContractMapper.Header(credentials),
+                        UUID = trackNumber.ToString(),
+                        OperationDirectionType = Outgoing,
+                    }
+                ),
+            cancellationToken
+        );
+        if (answer.IsFailure)
+            return Result.Failure<PayFlexAnswer>(answer.Error);
+
+        var inquiry = answer.Value;
+        var header = inquiry.Header;
+        if (PayFlexCodes.WrongCredentials.Contains(header?.ResponseCode ?? string.Empty))
+            return Result.Failure<PayFlexAnswer>(InvoicingErrors.PayFlexCredentialsRejected);
+        if (NoSuchInvoice.Contains(header?.ResponseCode ?? string.Empty))
+            return new PayFlexAnswer(PayFlexOutcome.NotFound, Code: header!.ResponseCode, Reason: header.Message);
+        if (header is not { Status: 0 } && header?.ResponseCode != AlreadyInSystem)
+            return new PayFlexAnswer(PayFlexOutcome.Unknown, Code: header?.ResponseCode, Reason: header?.Message);
+
+        var number = inquiry.InvoiceNumber.TrimToNull();
+        var viewUrl = inquiry.ViewUrl.TrimToNull();
+
+        // The states alone — codes, no text — are what explain an invoice that stays sent and never completes.
+        logger.LogInformation(
+            "PayFlex InvoiceInquiry {TrackNumber}: invoice status {InvoiceStatus}, envelope status {EnvelopeStatus}, completed {IsCompleted}",
+            trackNumber,
+            inquiry.InvoiceStatus,
+            inquiry.EnvelopeStatus,
+            inquiry.IsCompleted
+        );
+
+        // InvoiceStatus: 1 error, 2 processing, 3 completed, 4 awaiting the buyer, 5 accepted, 6 rejected.
+        if (inquiry.InvoiceStatus is 1 or 6 || FailedEnvelope.Contains(inquiry.EnvelopeStatus))
+        {
+            return new PayFlexAnswer(
+                PayFlexOutcome.Refused,
+                number,
+                Code: $"E{inquiry.EnvelopeStatus}",
+                Reason: inquiry.EnvelopeStatusDescription.TrimToNull() ?? inquiry.InvoiceStatusDescription
+            );
+        }
+
+        return inquiry.IsCompleted || inquiry.InvoiceStatus is 3 or 5
+            ? new PayFlexAnswer(PayFlexOutcome.Delivered, number, ViewUrl: viewUrl)
+            : new PayFlexAnswer(PayFlexOutcome.Accepted, number, ViewUrl: viewUrl);
+    }
+
+    public async Task<Result<byte[]>> DownloadPdfAsync(
+        PayFlexCredentials credentials,
+        Guid trackNumber,
+        CancellationToken cancellationToken
+    )
+    {
+        var answer = await CallAsync(
+            credentials,
+            "DownloadInvoice",
+            service =>
+                service.DownloadInvoiceAsync(
+                    new DownloadInvoiceRequest
+                    {
+                        Header = PayFlexContractMapper.Header(credentials),
+                        TrackNumber = PayFlexContractMapper.Track(trackNumber),
+                        ViewContentType = PdfContent,
+                    }
+                ),
+            cancellationToken
+        );
+        if (answer.IsFailure)
+            return Result.Failure<byte[]>(answer.Error);
+
+        if (PayFlexCodes.WrongCredentials.Contains(answer.Value.Header?.ResponseCode ?? string.Empty))
+            return Result.Failure<byte[]>(InvoicingErrors.PayFlexCredentialsRejected);
+
+        // Base64 of a PDF, or nothing usable: a file that does not start as a PDF is not handed to a browser as one.
+        var content = answer.Value.ViewContent;
+        if (string.IsNullOrWhiteSpace(content))
+            return Result.Failure<byte[]>(InvoicingErrors.FileUnavailable);
+
+        var bytes = new byte[content.Length];
+        return Convert.TryFromBase64String(content.Trim(), bytes, out var written)
+            && written > 4
+            && bytes.AsSpan(0, 5).SequenceEqual("%PDF-"u8)
+            ? bytes[..written]
+            : Result.Failure<byte[]>(InvoicingErrors.FileUnavailable);
+    }
+
+    /// <summary>
+    /// One call on a fresh channel: closed after it, aborted after a failure. A fault, a timeout or a broken connection
+    /// is <see cref="InvoicingErrors.PayFlexUnavailable"/> — logged with the operation and the exception type only.
+    /// </summary>
+    private async Task<Result<TResponse>> CallAsync<TResponse>(
+        PayFlexCredentials credentials,
+        string operation,
+        Func<IClientInterfaceService, Task<TResponse>> call,
+        CancellationToken cancellationToken
+    )
+        where TResponse : ResponseBase
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+
+        var service = channels.Open(credentials.Environment);
+        var channel = (IClientChannel)service;
+        try
+        {
+            var response = await call(service).WaitAsync(cancellationToken);
+            channel.Close();
+
+            if (response.Header is { Status: not 0 } header)
+            {
+                logger.LogInformation(
+                    "PayFlex {Operation} answered {ResponseCode} (status {Status})",
+                    operation,
+                    header.ResponseCode,
+                    header.Status
+                );
+            }
+
+            return response;
+        }
+        catch (FaultException fault)
+        {
+            channel.Abort();
+            // A fault's text is PayFlex's own and may echo what was sent — the buyer's identity among it — so only its
+            // code is logged.
+#pragma warning disable S6667
+            logger.LogWarning("PayFlex {Operation} answered with fault {FaultCode}", operation, fault.Code?.Name);
+#pragma warning restore S6667
+            return Result.Failure<TResponse>(InvoicingErrors.PayFlexUnavailable);
+        }
+        catch (Exception exception) when (exception is CommunicationException or TimeoutException)
+        {
+            channel.Abort();
+            logger.LogWarning(exception, "PayFlex {Operation} failed", operation);
+            return Result.Failure<TResponse>(InvoicingErrors.PayFlexUnavailable);
+        }
+        catch
+        {
+            channel.Abort();
+            throw;
+        }
+    }
+}

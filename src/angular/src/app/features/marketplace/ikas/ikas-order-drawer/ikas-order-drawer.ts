@@ -1,5 +1,5 @@
 import { CurrencyPipe, DatePipe, NgTemplateOutlet } from '@angular/common';
-import { Component, computed, inject, model } from '@angular/core';
+import { Component, computed, inject, linkedSignal, model, output } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { MarketplaceIkasService } from '@core/api/marketplace-ikas/marketplace-ikas.service';
 import type { IkasInvoiceDto } from '@core/api/models';
@@ -23,7 +23,9 @@ import { TableModule } from 'primeng/table';
 import { Tag } from 'primeng/tag';
 import { lastValueFrom } from 'rxjs';
 import { personOf, placeOf, sameAddress } from '../ikas-address';
-import { ikasLabel, orderTags } from '../ikas-labels';
+import { ikasLabel, orderInvoiceTag, orderTags } from '../ikas-labels';
+import { IkasOrderInvoice } from '../ikas-order-invoice/ikas-order-invoice';
+import { injectOrderInvoicing, isUnresolved } from '../ikas-order-invoice/order-invoicing';
 import { lineAmount } from '../ikas-order-lines';
 
 /**
@@ -37,6 +39,10 @@ import { lineAmount } from '../ikas-order-lines';
  * <p>An empty invoice list is stated, not left blank — and stated honestly: it means ikas has no
  * invoice on record, not that none was cut. A shop whose accountant invoices elsewhere sees every
  * order that way until the invoice is written back to ikas.</p>
+ *
+ * <p><b>The invoice from KuyumSmart comes right after the summary</b> — the question the screen is
+ * opened for — and the button that issues it sits in the drawer's footer, which a phone keeps on screen
+ * however long the order runs.</p>
  */
 @Component({
   selector: 'app-ikas-order-drawer',
@@ -46,6 +52,7 @@ import { lineAmount } from '../ikas-order-lines';
     DatePipe,
     DrawerModule,
     DrawerScrollBlocker,
+    IkasOrderInvoice,
     LoadError,
     NgTemplateOutlet,
     PhonePipe,
@@ -62,6 +69,9 @@ export class IkasOrderDrawer {
 
   /** The order on screen; null closes the drawer. */
   readonly orderId = model<string | null>(null);
+
+  /** The order's invoice from KuyumSmart moved — issued, refused, asked after — so the list's row has too. */
+  readonly changed = output<void>();
 
   protected readonly isOpen = computed(() => this.orderId() !== null);
 
@@ -89,11 +99,33 @@ export class IkasOrderDrawer {
       : null,
   );
 
+  /** Our invoice for the order: the preview, the issue, and what PayFlex says after. */
+  protected readonly invoicing = injectOrderInvoicing(this.order, () => {
+    this.orderResource.reload();
+    this.changed.emit();
+  });
+
+  /** Our invoice's state, for the summary — where ikas records none. */
+  protected readonly ourInvoiceTag = computed(() => orderInvoiceTag(this.invoicing.invoice(), this.t));
+
+  /** The footer's words: what the button will cut, in the shop's mode — or that it tries again. */
+  protected readonly issueLabel = computed(() => {
+    if (isUnresolved(this.invoicing.invoice()?.status)) return this.t('marketplace.invoicing.retryIssue');
+    const mode = this.invoicing.preview()?.mode ?? 'Simulation';
+    return this.t(`marketplace.invoicing.issue.action.${mode}`);
+  });
+
   /** The order's states, reconciled the way the list draws them — a cancelled order is cancelled here too. */
   protected readonly tags = computed(() => {
     const order = this.order();
     return order ? orderTags(order, this.t) : null;
   });
+
+  /**
+   * ikas's VAT, folded away and folded again for every order: its flat rate on the whole price is never the
+   * jeweler's VAT, and open beside the invoice's it reads as a contradiction. There for whoever looks.
+   */
+  protected readonly ikasVatOpen = linkedSignal({ source: this.orderId, computation: () => false });
 
   /** Shipping, then the order's discounts and interest — what takes the subtotal to the total, in that order. */
   protected readonly charges = computed(() => {

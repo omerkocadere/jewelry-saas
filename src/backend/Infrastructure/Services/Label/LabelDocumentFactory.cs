@@ -1,5 +1,6 @@
 ﻿using System.Globalization;
 using KuyumSmart.Domain.Products;
+using KuyumSmart.Infrastructure.Services.Pdf;
 using QuestPDF.Fluent;
 using QuestPDF.Helpers;
 using QuestPDF.Infrastructure;

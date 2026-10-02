@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { MarketplaceIkasService } from '@core/api/marketplace-ikas/marketplace-ikas.service';
+import { MarketplaceInvoicingService } from '@core/api/marketplace-invoicing/marketplace-invoicing.service';
 import type {
   GetIkasOrderCountsParams,
   GetIkasOrdersParams,
@@ -10,6 +11,7 @@ import type {
 import { AppRoles } from '@core/constants';
 import { provideTranslocoTesting } from '@core/i18n/transloco-testing';
 import { SessionStore } from '@core/state';
+import { MessageService } from 'primeng/api';
 import { providePrimeNG } from 'primeng/config';
 import { of } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -74,6 +76,13 @@ describe('IkasOrders', () => {
         providePrimeNG({}),
         provideRouter([]),
         provideTranslocoTesting(),
+        // The order drawer can confirm an invoice, and its confirm reports through the app's toasts.
+        MessageService,
+        // The owner's banner reads the invoicing mode; these tests sign in as staff, who never ask.
+        {
+          provide: MarketplaceInvoicingService,
+          useValue: { getInvoicingSettings: () => of(null) },
+        },
         {
           provide: MarketplaceIkasService,
           useValue: {

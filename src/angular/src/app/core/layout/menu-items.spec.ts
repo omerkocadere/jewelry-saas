@@ -59,6 +59,7 @@ describe('getMenuItems', () => {
       'admin-subscription',
       'admin-users',
       'marketplace-ikas',
+      'marketplace-invoicing',
     ]);
     expect(row('products')?.unavailable).toBe('module');
     expect(row('customers')?.unavailable).toBe('module');

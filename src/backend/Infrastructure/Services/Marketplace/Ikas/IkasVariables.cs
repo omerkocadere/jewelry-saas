@@ -22,6 +22,16 @@ internal static class IkasVariables
             sort = "-orderedAt",
         };
 
+    /// <summary>A page of the paid orders changed at or after <paramref name="since"/>, oldest placed last as the list sorts.</summary>
+    public static object PaidChangedSince(DateTimeOffset since, int page) =>
+        new
+        {
+            pagination = new { page, limit = PageLimit },
+            updatedAt = new { gte = since.ToUnixTimeMilliseconds() },
+            orderPaymentStatus = new { eq = "PAID" },
+            sort = "-orderedAt",
+        };
+
     /// <summary>Half-open: [gte, lt). ikas timestamps are epoch milliseconds.</summary>
     public static object OrderedAt(IkasOrderPeriod period) =>
         new { gte = period.From.ToUnixTimeMilliseconds(), lt = period.To.ToUnixTimeMilliseconds() };

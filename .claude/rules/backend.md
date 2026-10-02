@@ -92,6 +92,11 @@ injected into a singleton). Sweeps run with **no tenant context**, so call `.Ign
 they return nothing. Wrap each sweep in try/catch + `ILogger`. Reference: `BusinessMetricsService`,
 `QrScanAutoCancelService`.
 
+**Hangfire jobs are enqueued and registered by their concrete type, never an interface.** Hangfire reads
+`[AutomaticRetry]`, `[DisableConcurrentExecution]` and the rest off the type it was handed: on an interface
+they silently do nothing (a render retried ten times, a sweep run twice). Recurring jobs are registered by
+`RecurringJobsKeeper`, again every few minutes.
+
 Configuration lives in `src/backend/Api/.env` — see `.claude/CLAUDE.md`.
 
 ---

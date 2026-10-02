@@ -26,4 +26,7 @@ public static class TimeProviderExtensions
     /// </remarks>
     public static DateOnly GetShopToday(this TimeProvider timeProvider) =>
         DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(timeProvider.GetUtcNow(), ShopTimeZone).DateTime);
+
+    /// <summary>The same instant on the shop's clock — what a document the shop issues prints as its time.</summary>
+    public static DateTimeOffset AtShop(this DateTimeOffset instant) => TimeZoneInfo.ConvertTime(instant, ShopTimeZone);
 }

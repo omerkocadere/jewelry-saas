@@ -48,6 +48,41 @@ internal static class IkasGraphQlDocuments
         """;
 
     /// <summary>
+    /// The automatic invoicing run's read: paid orders changed since a moment (<c>updatedAt</c>), with what a list row
+    /// shows. Not by <c>orderedAt</c>: an order paid days after it was placed changes when it is paid.
+    /// </summary>
+    public const string ListPaidOrdersChangedSince = """
+        query ListPaidOrdersChangedSince(
+          $pagination: PaginationInput
+          $updatedAt: DateFilterInput
+          $orderPaymentStatus: OrderPaymentStatusEnumInputFilter
+          $sort: String
+        ) {
+          listOrder(
+            pagination: $pagination
+            updatedAt: $updatedAt
+            orderPaymentStatus: $orderPaymentStatus
+            sort: $sort
+          ) {
+            count
+            data {
+              id
+              orderNumber
+              orderedAt
+              status
+              orderPaymentStatus
+              orderPackageStatus
+              totalFinalPrice
+              currencyCode
+              customer { fullName email phone }
+              billingAddress { firstName lastName company taxNumber phone }
+              invoices { id }
+            }
+          }
+        }
+        """;
+
+    /// <summary>
     /// How many orders each of <paramref name="periods"/> periods holds, in one call: an aliased <c>listOrder</c> per
     /// period (<c>p0</c>, <c>p1</c>, …), each asking for its count and nothing else. Only the aliases vary — every value,
     /// the periods included, travels as a variable.
@@ -127,7 +162,7 @@ internal static class IkasGraphQlDocuments
                 district { name } city { name } state { name } country { name }
               }
               orderLineItems {
-                id quantity price discountPrice taxValue
+                id quantity price discountPrice finalPrice
                 variant { name sku }
               }
               shippingLines { title finalPrice }
@@ -156,6 +191,24 @@ internal static class IkasGraphQlDocuments
     public const string DownloadInvoice = """
         mutation DownloadInvoice($input: GetOrderInvoicePdfUrlInput!) {
           downloadOrderInvoice(input: $input)
+        }
+        """;
+
+    /// <summary>The app these credentials belong to — <c>addOrderInvoice</c> names the app the invoice is issued by.</summary>
+    /// <remarks>Shape from ikas's own example app (ikascom/ikas-app-examples, <c>graphql-requests.ts</c>).</remarks>
+    public const string GetAuthorizedApp = """
+        query GetAuthorizedApp {
+          getAuthorizedApp { id }
+        }
+        """;
+
+    /// <summary>
+    /// Records an issued invoice on its order: the PDF as base64, its number, and our own data about it. The only write
+    /// this client makes. <c>AddOrderInvoiceInput</c> per ikas's schema docs (read 2026-10-01); not yet sent to a live store.
+    /// </summary>
+    public const string AddOrderInvoice = """
+        mutation AddOrderInvoice($input: AddOrderInvoiceInput!) {
+          addOrderInvoice(input: $input) { id }
         }
         """;
 }

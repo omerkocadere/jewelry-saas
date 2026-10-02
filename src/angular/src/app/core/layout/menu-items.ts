@@ -141,6 +141,18 @@ export function getMenuItems(
               description: t('nav.desc.ikas'),
               routerLink: '/marketplace/ikas',
             },
+            // Invoicing those orders is the owner's to set up, as the endpoints say.
+            ...(session.isTenantAdmin()
+              ? [
+                  {
+                    id: 'marketplace-invoicing',
+                    label: t('nav.invoicingSettings'),
+                    icon: 'pi pi-file-edit',
+                    description: t('nav.desc.invoicingSettings'),
+                    routerLink: '/marketplace/invoicing',
+                  },
+                ]
+              : []),
           ],
         },
       ]

@@ -1,3 +1,4 @@
+using KuyumSmart.Infrastructure.Services.Pdf;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 
 namespace KuyumSmart.Infrastructure.Services.Label;

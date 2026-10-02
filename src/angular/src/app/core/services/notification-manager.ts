@@ -1,9 +1,15 @@
 import { computed, effect, inject, Service, signal } from '@angular/core';
-import type { NotificationDto, NotificationSseEvent } from '@core/api/models';
+import type { NotificationDto, NotificationSseEvent, NotificationType } from '@core/api/models';
 import { NotificationsService } from '@core/api/notifications/notifications.service';
 import { SessionStore } from '@core/state';
 import { openSseStream, parseSseData, sseBackoff } from '@core/utils/sse.utils';
 import { Subject } from 'rxjs';
+
+/** The online orders' invoicing notifications — the rest of the feed is the transfers'. */
+export const INVOICING_NOTIFICATIONS: ReadonlySet<NotificationType> = new Set<NotificationType>([
+  'OrderNotInvoiced',
+  'AutoInvoicingHalted',
+]);
 
 @Service()
 export class NotificationManager {

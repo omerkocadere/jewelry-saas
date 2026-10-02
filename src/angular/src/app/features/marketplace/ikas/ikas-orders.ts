@@ -1,8 +1,11 @@
 import { CurrencyPipe, DatePipe, NgTemplateOutlet } from '@angular/common';
-import { Component, computed, inject, linkedSignal, LOCALE_ID, signal } from '@angular/core';
+import { Component, computed, inject, input, linkedSignal, LOCALE_ID, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
+import { Router, RouterLink } from '@angular/router';
+import { FormsModule } from '@angular/forms';
 import { form, maxLength } from '@angular/forms/signals';
 import { MarketplaceIkasService } from '@core/api/marketplace-ikas/marketplace-ikas.service';
+import { MarketplaceInvoicingService } from '@core/api/marketplace-invoicing/marketplace-invoicing.service';
 import type {
   GetIkasOrderCountsParams,
   GetIkasOrdersParams,
@@ -47,8 +50,15 @@ import { SelectButton } from 'primeng/selectbutton';
 import { TableModule } from 'primeng/table';
 import { Tag } from 'primeng/tag';
 import { IkasConnectDialog } from './ikas-connect-dialog/ikas-connect-dialog';
-import { IKAS_PACKAGE_STATUSES, orderTags, type IkasOrderTags } from './ikas-labels';
+import {
+  IKAS_PACKAGE_STATUSES,
+  orderInvoiceTag,
+  orderTags,
+  type IkasOrderTags,
+  type IkasTag,
+} from './ikas-labels';
 import { IkasOrderDrawer } from './ikas-order-drawer/ikas-order-drawer';
+import { UnresolvedInvoices } from './unresolved-invoices/unresolved-invoices';
 import { RECONNECT_CODES } from './ikas-problem';
 
 /**
@@ -83,6 +93,8 @@ interface SearchHint {
 /** An order with its tags worked out once per fetch, not once per change detection. */
 interface OrderRow extends IkasOrderTags {
   readonly order: IkasOrderListItemDto;
+  /** Our invoice's state — the one KuyumSmart issued, in the shop's current mode. */
+  readonly invoiceTag: IkasTag | null;
   /** What the search matched that the row does not show — the phone or the e-mail. */
   readonly hint: SearchHint | null;
 }
@@ -133,6 +145,7 @@ const interval = ({ from, to }: DayRange): string => `${formatDay(from)}/${forma
     DatePipe,
     EmptyState,
     FilterPanel,
+    FormsModule,
     FloatLabel,
     IconField,
     IkasConnectDialog,
@@ -146,18 +159,22 @@ const interval = ({ from, to }: DayRange): string => `${formatDay(from)}/${forma
     NgTemplateOutlet,
     PageHeader,
     PhonePipe,
+    RouterLink,
     Select,
     SelectButton,
     SIGNAL_FORM,
     TableModule,
     TableStateDirective,
     Tag,
+    UnresolvedInvoices,
   ],
   providers: [TableState],
   templateUrl: './ikas-orders.html',
 })
 export class IkasOrders {
   private readonly api = inject(MarketplaceIkasService);
+  private readonly invoicingApi = inject(MarketplaceInvoicingService);
+  private readonly router = inject(Router);
   protected readonly orders = inject(TableState<IkasOrderListItemDto, IkasOrderList>);
   protected readonly nav = inject(NavigationStore);
   protected readonly t = injectT();
@@ -191,6 +208,25 @@ export class IkasOrders {
   );
 
   protected readonly connectOpen = signal(false);
+
+  // ── invoicing ────────────────────────────────────────────────────────────
+
+  /**
+   * The shop's invoicing mode, for the owner's banner — the endpoint is the owner's. Suppressed: the banner
+   * is a reminder, and a list that cannot say it still lists the orders.
+   */
+  private readonly invoicingResource = rxResource({
+    params: () => (this.isOwner() ? true : undefined),
+    stream: () => this.invoicingApi.getInvoicingSettings(suppressErrors()),
+  });
+
+  private readonly invoicing = valueOr(this.invoicingResource, null);
+
+  /** Invoices from here are not real ones — the demo, or PayFlex's test environment — and the owner is told so. */
+  protected readonly invoicingNotLive = computed(() => {
+    const mode = this.invoicing()?.mode;
+    return mode && mode !== 'PayFlexLive' ? mode : null;
+  });
 
   // ── the question ─────────────────────────────────────────────────────────
 
@@ -331,6 +367,7 @@ export class IkasOrders {
     this.orders.visibleItems().map((order) => ({
       order,
       ...orderTags(order, this.t),
+      invoiceTag: orderInvoiceTag(order.invoice ?? null, this.t),
       hint: hintOf(order),
     })),
   );
@@ -352,8 +389,58 @@ export class IkasOrders {
    */
   protected readonly searchScanLimit = computed(() => this.orders.page()?.searchScanLimit ?? null);
 
-  /** The order open in the drawer. */
-  protected readonly openOrderId = signal<string | null>(null);
+  /**
+   * `?order=` — an order to open as the page opens: what a notification links to. Bound by the router
+   * (`withComponentInputBinding`).
+   */
+  readonly order = input<string>();
+
+  /** The order open in the drawer — the linked one first, whatever is tapped after. */
+  protected readonly openOrderId = linkedSignal<string | null>(() => this.order() ?? null);
+
+  // ── the orders left without an invoice ───────────────────────────────────
+
+  /** Which list the owner reads: the orders, or the ones left without an invoice. */
+  protected readonly view = signal<'orders' | 'unresolved'>('orders');
+
+  /**
+   * The owner's: the endpoint is theirs. Suppressed — a list that cannot be read only hides its tab, and
+   * the orders still list. Asked again whenever the drawer moves an invoice.
+   */
+  private readonly unresolvedReloads = signal(0);
+
+  private readonly unresolvedResource = rxResource({
+    params: () => (this.isOwner() && this.ready() ? { reload: this.unresolvedReloads() } : undefined),
+    stream: () => this.invoicingApi.getUnresolvedOrderInvoices({ PageSize: 100 }, suppressErrors()),
+  });
+  private readonly unresolvedPage = valueOr(this.unresolvedResource, null);
+  protected readonly unresolved = computed(() => this.unresolvedPage()?.items ?? []);
+  protected readonly unresolvedCount = computed(() => this.unresolvedPage()?.totalCount ?? 0);
+
+  protected readonly viewOptions = computed(() => [
+    { label: this.t('marketplace.invoicing.unresolved.orders'), value: 'orders' },
+    {
+      label: this.t('marketplace.invoicing.unresolved.title', { count: this.unresolvedCount() }),
+      value: 'unresolved',
+    },
+  ]);
+
+  /**
+   * The drawer opened or closed. Closing drops `?order=` too, so following the same link again opens the
+   * order again — a router input that does not change would leave the drawer shut.
+   */
+  protected drawerMoved(orderId: string | null): void {
+    this.openOrderId.set(orderId);
+    if (orderId === null && this.order()) {
+      void this.router.navigate([], { queryParams: { order: null }, queryParamsHandling: 'merge', replaceUrl: true });
+    }
+  }
+
+  /** The drawer moved an invoice: its row in the list, and the list of those left without one. */
+  protected invoiceChanged(): void {
+    this.orders.retry();
+    this.unresolvedReloads.update((n) => n + 1);
+  }
 
   // ── the counts ───────────────────────────────────────────────────────────
 

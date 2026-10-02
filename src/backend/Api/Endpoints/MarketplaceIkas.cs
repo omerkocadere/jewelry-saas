@@ -7,6 +7,12 @@ using KuyumSmart.Application.Marketplace.Ikas.GetInvoiceFile;
 using KuyumSmart.Application.Marketplace.Ikas.GetOrder;
 using KuyumSmart.Application.Marketplace.Ikas.GetOrderCounts;
 using KuyumSmart.Application.Marketplace.Ikas.GetOrders;
+using KuyumSmart.Application.Marketplace.Invoicing.Common;
+using KuyumSmart.Application.Marketplace.Invoicing.GetOrderInvoiceFile;
+using KuyumSmart.Application.Marketplace.Invoicing.IssueOrderInvoice;
+using KuyumSmart.Application.Marketplace.Invoicing.MarkInvoicedElsewhere;
+using KuyumSmart.Application.Marketplace.Invoicing.PreviewOrderInvoice;
+using KuyumSmart.Application.Marketplace.Invoicing.RefreshOrderInvoice;
 
 namespace KuyumSmart.Api.Endpoints;
 
@@ -56,8 +62,44 @@ public class MarketplaceIkas : IEndpointGroup
             .ProducesProblem(StatusCodes.Status409Conflict)
             .ProducesProblem(StatusCodes.Status503ServiceUnavailable);
 
-        // ===== The owner only: the credentials =====
+        // Our invoice's PDF: drawn (the demo) or fetched from PayFlex on request, never stored.
+        marketplace
+            .MapGet(DownloadIkasOrderInvoice, "orders/{orderId}/invoice/file")
+            .Produces<Stream>(StatusCodes.Status200OK, ExportContentTypes.Pdf)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict)
+            .ProducesProblem(StatusCodes.Status503ServiceUnavailable);
+
+        // ===== The owner only: the credentials, and invoicing an order =====
         var owner = groupBuilder.MapGroup(string.Empty).RequireAuthorization(SecurityExtensions.TenantAdminPolicy);
+
+        owner
+            .MapGet(PreviewIkasOrderInvoice, "orders/{orderId}/invoice/preview")
+            .Produces<OrderInvoicePreviewDto>(StatusCodes.Status200OK)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict)
+            .ProducesProblem(StatusCodes.Status503ServiceUnavailable);
+
+        owner
+            .MapPost(IssueIkasOrderInvoice, "orders/{orderId}/invoice")
+            .Produces<OrderInvoiceStateDto>(StatusCodes.Status200OK)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict)
+            .ProducesProblem(StatusCodes.Status503ServiceUnavailable);
+
+        owner
+            .MapPost(RefreshIkasOrderInvoice, "orders/{orderId}/invoice/refresh")
+            .Produces<OrderInvoiceStateDto>(StatusCodes.Status200OK)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict)
+            .ProducesProblem(StatusCodes.Status503ServiceUnavailable);
+
+        owner
+            .MapPost(MarkIkasOrderInvoicedElsewhere, "orders/{orderId}/invoice/elsewhere")
+            .Produces<OrderInvoiceStateDto>(StatusCodes.Status200OK)
+            .ProducesValidationProblem()
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict);
 
         // Every attempt calls ikas with what was typed, so it is budgeted per shop: a secret tried over and over
         // would both probe through us and trip ikas's error-rate block on the shop's app.
@@ -124,6 +166,51 @@ public class MarketplaceIkas : IEndpointGroup
     {
         var result = await sender.Send(new GetIkasOrderQuery(orderId));
         return result.Match(Results.Ok, CustomResults.Problem);
+    }
+
+    /// <summary>Preview the invoice an ikas order would get</summary>
+    /// <remarks>
+    /// The order's total split into gold and workmanship, the workmanship's special base and VAT, line by line — figured
+    /// from the order as ikas has it now. Refused with the reason when the order gets no invoice.
+    /// </remarks>
+    internal static async Task<IResult> PreviewIkasOrderInvoice(ISender sender, string orderId)
+    {
+        var result = await sender.Send(new PreviewOrderInvoiceQuery(orderId));
+        return result.Match(Results.Ok, CustomResults.Problem);
+    }
+
+    /// <summary>Issue the invoice for an ikas order</summary>
+    /// <remarks>
+    /// In the shop's invoicing mode: the demo, PayFlex's test environment, or live. An order gets one invoice per mode;
+    /// a second request is refused.
+    /// </remarks>
+    internal static async Task<IResult> IssueIkasOrderInvoice(ISender sender, string orderId)
+    {
+        var result = await sender.Send(new IssueOrderInvoiceCommand(orderId));
+        return result.Match(Results.Ok, CustomResults.Problem);
+    }
+
+    /// <summary>Ask PayFlex what became of an ikas order's invoice</summary>
+    internal static async Task<IResult> RefreshIkasOrderInvoice(ISender sender, string orderId)
+    {
+        var result = await sender.Send(new RefreshOrderInvoiceCommand(orderId));
+        return result.Match(Results.Ok, CustomResults.Problem);
+    }
+
+    /// <summary>Mark an ikas order left without an invoice as invoiced elsewhere</summary>
+    /// <remarks>For an order PayFlex refused, or one that cannot be invoiced here: takes it off the list, for good.</remarks>
+    internal static async Task<IResult> MarkIkasOrderInvoicedElsewhere(ISender sender, string orderId)
+    {
+        var result = await sender.Send(new MarkOrderInvoicedElsewhereCommand(orderId));
+        return result.Match(Results.Ok, CustomResults.Problem);
+    }
+
+    /// <summary>Download the invoice KuyumSmart issued for an ikas order</summary>
+    /// <remarks>Returns the invoice as application/pdf.</remarks>
+    internal static async Task<IResult> DownloadIkasOrderInvoice(ISender sender, string orderId)
+    {
+        var result = await sender.Send(new GetOrderInvoiceFileQuery(orderId));
+        return result.Match(file => Results.File(file.Content, ExportContentTypes.Pdf, file.FileName), CustomResults.Problem);
     }
 
     /// <summary>Download an invoice recorded on an ikas order</summary>

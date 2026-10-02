@@ -1,0 +1,16 @@
+{
+  "providerId": "Microsoft.Tools.ServiceModel.Svcutil",
+  "version": "8.0.0",
+  "options": {
+    "inputs": [
+      "https://efaturatest.innova.com.tr/ClientInterfaceService?singleWsdl"
+    ],
+    "internalTypeAccess": true,
+    "namespaceMappings": [
+      "*, KuyumSmart.Infrastructure.Services.Invoicing.PayFlex.Generated"
+    ],
+    "outputFile": "Reference.cs",
+    "targetFramework": "net10.0",
+    "typeReuseMode": "All"
+  }
+}

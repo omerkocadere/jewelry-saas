@@ -1,0 +1,324 @@
+using KuyumSmart.Application.Common.Interfaces.Marketplace;
+using KuyumSmart.Application.Marketplace.Ikas.Common;
+using KuyumSmart.Application.Marketplace.Invoicing.Common;
+using KuyumSmart.Domain.Invoicing;
+using KuyumSmart.Domain.Marketplace;
+using KuyumSmart.Domain.Subscriptions;
+
+namespace KuyumSmart.Application.Marketplace.Invoicing.AutoIssue;
+
+/// <summary>
+/// One shop's turn of the automatic run: its unsettled invoices asked after, then its newly paid orders invoiced, one at
+/// a time. The job runs it under the shop's own lock, so no shop is ever in two turns at once.
+/// </summary>
+/// <remarks>
+/// <para><b>Which orders.</b> Paid in ikas and changed since the shop's checkpoint
+/// (<see cref="InvoicingSettings.AutoIssueCheckedUntil"/>, less <see cref="Overlap"/>) — a payment taken late changes its
+/// order, so one paid at the door is found the turn after; placed after automatic invoicing was switched on — never one
+/// before it, which may have been invoiced in another program; not cancelled, not invoiced in ikas, and never tried by us
+/// in this mode. A refused order is not tried again: the owner retries it once its data is fixed.</para>
+/// <para><b>The checkpoint moves only when a turn got through everything it found.</b> A turn stopped halfway — PayFlex
+/// or ikas not answering, the server going down — leaves it where it was; the next reads the same orders and skips those
+/// already claimed. Nothing is lost and nothing is invoiced twice.</para>
+/// <para><b>What happens when something goes wrong.</b> No answer, from PayFlex or ikas, stops the turn quietly — the
+/// next one tries again, one call later rather than one per order. A refusal that is the order's own marks that order
+/// and goes on. An account, a connection or settings that cannot work stop the shop's run
+/// (<see cref="InvoicingSettings.AutoIssueHalt"/>) until the owner saves something, and the owner is told once — retrying
+/// a revoked ikas app every turn would only feed the error rate at which ikas locks the app out. An order that cannot be
+/// invoiced here — another currency, nothing to invoice — is recorded as such, and the owner is told.</para>
+/// <para><b>Whose shop.</b> No session: the shop is named on every call, and a shop is skipped when its plan has no
+/// online orders or its subscription does not let it act — the middleware that checks a request never sees this run.</para>
+/// </remarks>
+public sealed class InvoiceAutoIssueRun(
+    IApplicationDbContext context,
+    OrderInvoiceIssuer issuer,
+    IkasCredentialsReader credentialsReader,
+    IIkasClient ikas,
+    ISubscriptionStatusService subscriptions,
+    InvoicingNotifier notifier,
+    TimeProvider timeProvider,
+    ILogger<InvoiceAutoIssueRun> logger
+)
+{
+    /// <summary>How far before its checkpoint a turn reads again — room for ikas's clock and ours to disagree.</summary>
+    public static readonly TimeSpan Overlap = TimeSpan.FromMinutes(5);
+
+    /// <summary>How many unsettled invoices one shop's turn asks after.</summary>
+    private const int SettleBatchSize = 50;
+
+    /// <summary>How long a pending invoice is given to arrive at PayFlex before it is asked about.</summary>
+    private static readonly TimeSpan SettleAfter = TimeSpan.FromMinutes(2);
+
+    /// <summary>What a turn does with an order it could not invoice.</summary>
+    private enum Next
+    {
+        /// <summary>Nothing to do for it — on to the next order.</summary>
+        Skip,
+
+        /// <summary>It cannot be invoiced here: recorded, the owner told, on to the next.</summary>
+        RecordUnissuable,
+
+        /// <summary>PayFlex refused it for good: already marked, the owner told, on to the next.</summary>
+        TellRefused,
+
+        /// <summary>No answer: the turn ends, the next one tries again.</summary>
+        Stop,
+    }
+
+    /// <summary>The shops the run has work for: automatic invoicing on, or an invoice not yet settled.</summary>
+    public async Task<IReadOnlyList<int>> ShopsAsync(CancellationToken cancellationToken)
+    {
+        var automatic = await context
+            .InvoicingSettings.IgnoreQueryFilters([QueryFilters.Tenant])
+            .Where(s => s.AutoIssueEnabled)
+            .Select(s => s.TenantId)
+            .ToListAsync(cancellationToken);
+
+        var unsettled = await Unsettled(context.OrderInvoices.IgnoreQueryFilters([QueryFilters.Tenant]))
+            .Select(i => i.TenantId)
+            .Distinct()
+            .ToListAsync(cancellationToken);
+
+        return [.. automatic.Union(unsettled).Order()];
+    }
+
+    /// <summary>The shop's turn. A shop's own trouble ends its turn, never the job.</summary>
+    public async Task RunAsync(int tenantId, CancellationToken cancellationToken)
+    {
+        var settings = await issuer.SettingsAsync(tenantId, cancellationToken);
+        if (settings is null)
+            return;
+
+        // PayFlex not answering the questions will not answer the sends either.
+        if (!await SettleAsync(tenantId, settings, cancellationToken))
+            return;
+
+        if (settings is not { AutoIssueEnabled: true, AutoIssueSince: { } since, AutoIssueHalt: null })
+            return;
+        if (!await MayActAsync(tenantId, settings, cancellationToken))
+            return;
+
+        await IssueAsync(tenantId, settings, since, cancellationToken);
+    }
+
+    /// <summary>Invoices the shop's newly paid orders, oldest first, and moves the checkpoint if it got through them all.</summary>
+    private async Task IssueAsync(int tenantId, InvoicingSettings settings, DateTimeOffset since, CancellationToken cancellationToken)
+    {
+        var credentials = await credentialsReader.ReadAsync(tenantId, cancellationToken);
+        if (credentials.IsFailure)
+        {
+            await StopForAsync(tenantId, credentials.Error, cancellationToken);
+            return;
+        }
+
+        // Read before anything is invoiced: whatever changes after this moment is the next turn's.
+        var startedAt = timeProvider.GetUtcNow();
+        var changed = await ikas.ListPaidOrdersChangedSinceAsync(
+            credentials.Value,
+            (settings.AutoIssueCheckedUntil ?? since) - Overlap,
+            cancellationToken
+        );
+        if (changed.IsFailure)
+        {
+            await StopForAsync(tenantId, changed.Error, cancellationToken);
+            return;
+        }
+
+        foreach (var orderId in await CandidatesAsync(tenantId, settings.Mode, since, changed.Value, cancellationToken))
+        {
+            var order = await ikas.GetInvoiceSourceAsync(credentials.Value, orderId, cancellationToken);
+            if (order.IsFailure)
+            {
+                if (order.Error == MarketplaceErrors.OrderNotFound)
+                    continue;
+
+                await StopForAsync(tenantId, order.Error, cancellationToken);
+                return;
+            }
+
+            var issued = await issuer.IssueAsync(tenantId, settings, order.Value, InvoiceOrigin.Automatic, cancellationToken);
+            if (issued.IsSuccess)
+            {
+                // Sent, and PayFlex took no stand on it: what it is doing with the rest is no clearer. Asked next turn.
+                if (issued.Value.Status == OrderInvoiceStatus.Pending)
+                    return;
+
+                continue;
+            }
+
+            if (HaltFor(issued.Error) is { } halt)
+            {
+                await HaltAsync(tenantId, halt, cancellationToken);
+                return;
+            }
+
+            switch (NextAfter(issued.Error))
+            {
+                case Next.RecordUnissuable:
+                    if (await issuer.RecordUnissuableAsync(tenantId, settings.Mode, order.Value, InvoiceOrigin.Automatic, issued.Error, cancellationToken) is { } unissuable)
+                        await notifier.OrderNotInvoicedAsync(tenantId, unissuable, cancellationToken);
+                    break;
+                case Next.TellRefused:
+                    if (await issuer.FindAsync(tenantId, orderId, settings.Mode, cancellationToken) is { } refused)
+                        await notifier.OrderNotInvoicedAsync(tenantId, refused, cancellationToken);
+                    break;
+                case Next.Stop:
+                    logger.LogWarning("Automatic invoicing stopped for shop {TenantId}: {Error}", tenantId, issued.Error.Code);
+                    return;
+            }
+        }
+
+        await ChangeSettingsAsync(tenantId, s => s.AdvanceAutoIssue(startedAt), cancellationToken);
+    }
+
+    /// <summary>
+    /// The orders of <paramref name="changed"/> the run would invoice, oldest first: placed after
+    /// <paramref name="since"/>, not closed, nothing in ikas, and never tried by us in this mode.
+    /// </summary>
+    private async Task<IReadOnlyList<string>> CandidatesAsync(
+        int tenantId,
+        InvoicingMode mode,
+        DateTimeOffset since,
+        IReadOnlyList<IkasOrderListItemDto> changed,
+        CancellationToken cancellationToken
+    )
+    {
+        var open = changed
+            .Where(o =>
+                o.OrderedAt >= since
+                && o.InvoiceCount == 0
+                && !OrderInvoiceDraft.IsClosed(o.Status, o.PackageStatus, o.PaymentStatus)
+            )
+            .ToList();
+        if (open.Count == 0)
+            return [];
+
+        var ids = open.Select(o => o.Id).ToList();
+        var tried = await context
+            .OrderInvoices.IgnoreQueryFilters([QueryFilters.Tenant])
+            .Where(i => i.TenantId == tenantId && i.Channel == MarketplaceChannel.Ikas && i.Mode == mode && ids.Contains(i.ExternalOrderId))
+            .Select(i => i.ExternalOrderId)
+            .ToListAsync(cancellationToken);
+
+        return [.. open.Where(o => !tried.Contains(o.Id)).OrderBy(o => o.OrderedAt).Select(o => o.Id)];
+    }
+
+    /// <summary>Asks after the shop's invoices whose outcome is not settled yet — and records delivered live ones in ikas.</summary>
+    /// <returns>False when PayFlex did not answer: the turn ends there.</returns>
+    private async Task<bool> SettleAsync(int tenantId, InvoicingSettings settings, CancellationToken cancellationToken)
+    {
+        var cutoff = timeProvider.GetUtcNow() - SettleAfter;
+        var invoices = await Unsettled(context.OrderInvoices.IgnoreQueryFilters([QueryFilters.Tenant]))
+            .Where(i => i.TenantId == tenantId && (i.Status != OrderInvoiceStatus.Pending || (i.LastModified ?? i.Created) < cutoff))
+            .OrderBy(i => i.Id)
+            .Take(SettleBatchSize)
+            .ToListAsync(cancellationToken);
+
+        foreach (var invoice in invoices)
+        {
+            var refreshed = await issuer.RefreshAsync(tenantId, settings, invoice, cancellationToken);
+            if (refreshed.IsSuccess)
+                continue;
+            if (refreshed.Error == InvoicingErrors.PayFlexUnavailable)
+                return false;
+
+            logger.LogInformation("Could not settle invoice {InvoiceId} of shop {TenantId}: {Error}", invoice.Id, tenantId, refreshed.Error.Code);
+        }
+
+        return true;
+    }
+
+    /// <summary>Ends the turn over <paramref name="error"/> — and stops the shop's run if it is one the owner has to fix.</summary>
+    private async Task StopForAsync(int tenantId, Error error, CancellationToken cancellationToken)
+    {
+        if (HaltFor(error) is { } halt)
+        {
+            await HaltAsync(tenantId, halt, cancellationToken);
+            return;
+        }
+
+        logger.LogWarning("Automatic invoicing stopped for shop {TenantId}: {Error}", tenantId, error.Code);
+    }
+
+    private async Task HaltAsync(int tenantId, AutoIssueHalt reason, CancellationToken cancellationToken)
+    {
+        var news = false;
+        await ChangeSettingsAsync(tenantId, s => news = s.HaltAutoIssue(reason, timeProvider.GetUtcNow()), cancellationToken);
+        logger.LogWarning("Automatic invoicing halted for shop {TenantId}: {Reason}", tenantId, reason);
+
+        if (news)
+            await notifier.AutoIssueHaltedAsync(tenantId, reason, cancellationToken);
+    }
+
+    /// <summary>
+    /// One change to the shop's settings, on a fresh read: the owner may have changed them meanwhile, and only what the
+    /// run touches is written.
+    /// </summary>
+    private async Task ChangeSettingsAsync(int tenantId, Action<InvoicingSettings> change, CancellationToken cancellationToken)
+    {
+        var settings = await context
+            .InvoicingSettings.IgnoreQueryFilters([QueryFilters.Tenant])
+            .FirstOrDefaultAsync(s => s.TenantId == tenantId, cancellationToken);
+        if (settings is null)
+            return;
+
+        change(settings);
+        await context.SaveChangesAsync(cancellationToken);
+    }
+
+    /// <summary>Failures no order of the shop's gets past until the owner fixes something, and what they stop the run for.</summary>
+    private static readonly IReadOnlyDictionary<string, AutoIssueHalt> Halts = new Dictionary<string, AutoIssueHalt>(StringComparer.Ordinal)
+    {
+        [InvoicingErrors.SettingsIncomplete.Code] = AutoIssueHalt.Settings,
+        [InvoicingErrors.PayFlexAccountMissing.Code] = AutoIssueHalt.PayFlexAccount,
+        [InvoicingErrors.PayFlexInvalidCredentials.Code] = AutoIssueHalt.PayFlexAccount,
+        [InvoicingErrors.PayFlexCredentialsRejected.Code] = AutoIssueHalt.PayFlexAccount,
+        [InvoicingErrors.PayFlexCredentialsUnreadable.Code] = AutoIssueHalt.PayFlexAccount,
+        [InvoicingErrors.PayFlexUnknownPrefix(string.Empty).Code] = AutoIssueHalt.PayFlexAccount,
+        [InvoicingErrors.PayFlexPrefixNotForInternetSales(string.Empty).Code] = AutoIssueHalt.PayFlexAccount,
+        [InvoicingErrors.PayFlexPrefixNotEInvoice(string.Empty).Code] = AutoIssueHalt.PayFlexAccount,
+        [MarketplaceErrors.NotConnected.Code] = AutoIssueHalt.IkasConnection,
+        [MarketplaceErrors.CredentialsRejected.Code] = AutoIssueHalt.IkasConnection,
+        [MarketplaceErrors.CredentialsUnreadable.Code] = AutoIssueHalt.IkasConnection,
+    };
+
+    /// <summary>Order-level failures and what the turn does after each; anything else ends it, to be looked at.</summary>
+    private static readonly IReadOnlyDictionary<string, Next> AfterOrderFailure = new Dictionary<string, Next>(StringComparer.Ordinal)
+    {
+        [InvoicingErrors.OrderCancelled.Code] = Next.Skip,
+        [InvoicingErrors.InvoicedInIkas.Code] = Next.Skip,
+        [InvoicingErrors.AlreadyInvoiced.Code] = Next.Skip,
+        [InvoicingErrors.InProgress.Code] = Next.Skip,
+        [InvoicingErrors.UnsupportedCurrency(string.Empty).Code] = Next.RecordUnissuable,
+        [InvoicingErrors.NothingToInvoice.Code] = Next.RecordUnissuable,
+        [InvoicingErrors.PayFlexRejected(string.Empty).Code] = Next.TellRefused,
+    };
+
+    private static AutoIssueHalt? HaltFor(Error error) => Halts.TryGetValue(error.Code, out var halt) ? halt : null;
+
+    private static Next NextAfter(Error error) => AfterOrderFailure.GetValueOrDefault(error.Code, Next.Stop);
+
+    /// <summary>The shop's plan has the online orders, its subscription lets it act, and this server allows its mode.</summary>
+    private async Task<bool> MayActAsync(int tenantId, InvoicingSettings settings, CancellationToken cancellationToken)
+    {
+        var status = await subscriptions.GetStatusAsync(tenantId, cancellationToken);
+        if (status.EffectiveAccessLevel() != AccessLevel.Full || !status.EffectiveModules().Contains(TenantModules.Marketplace))
+            return false;
+
+        if (issuer.EnsureAllowed(settings.Mode) is { IsFailure: true })
+        {
+            logger.LogWarning("Automatic invoicing skipped shop {TenantId}: live invoicing is locked on this server", tenantId);
+            return false;
+        }
+
+        return true;
+    }
+
+    /// <summary>Invoices whose outcome is not settled: pending, sent, or delivered live and not yet recorded in ikas.</summary>
+    private static IQueryable<OrderInvoice> Unsettled(IQueryable<OrderInvoice> invoices) =>
+        invoices.Where(i =>
+            i.Status == OrderInvoiceStatus.Pending
+            || i.Status == OrderInvoiceStatus.Sent
+            || (i.Status == OrderInvoiceStatus.Issued && i.Mode == InvoicingMode.PayFlexLive && i.ChannelRecordedAt == null)
+        );
+}

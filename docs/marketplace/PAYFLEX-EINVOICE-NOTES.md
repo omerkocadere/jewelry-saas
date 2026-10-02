@@ -1,8 +1,8 @@
 # PayFlex e-Fatura / e-Arşiv Integration Notes
 
-**Last Updated**: October 1, 2026
+**Last Updated**: October 2, 2026 (what the test service settled — §9.0)
 
-Implementation reference for **Phase 2 of the ikas integration** ([IKAS-INTEGRATION.md](IKAS-INTEGRATION.md)): issuing Turkish e-Fatura and e-Arşiv invoices through Innova PayFlex for orders pulled from ikas. It distils the vendor spec *PayFlex e-Fatura – e-Arşiv ClientInterface ISD 1.2.25* (135 pages, Turkish) so the implementer never needs the PDF open. Every section and table cites its source page as `(PDF p. N)`. Where the PDF is silent, ambiguous or contradicts itself, this document says so rather than filling the gap. Paragraphs marked **Our note** are implementation guidance from us, not from PayFlex.
+Reference for **Phase 2 of the ikas integration** ([IKAS-INTEGRATION.md](IKAS-INTEGRATION.md)): issuing Turkish e-Fatura and e-Arşiv invoices through Innova PayFlex for orders pulled from ikas — built on it in `Infrastructure/Services/Invoicing/PayFlex/`. It distils the vendor spec *PayFlex e-Fatura – e-Arşiv ClientInterface ISD 1.2.25* (135 pages, Turkish) so the implementer never needs the PDF open. Every section and table cites its source page as `(PDF p. N)`. Where the PDF is silent, ambiguous or contradicts itself, this document says so rather than filling the gap; where the test service has since answered, **[§9.0](#90-settled-by-the-test-service)** says what it answered, and wins over the PDF. Paragraphs marked **Our note** are implementation guidance from us, not from PayFlex.
 
 > **Reading conventions**
 > - **Req.** is the PDF's *Zorunluluk* column: `Yes` = *Evet*, `No` = *Hayır*; conditions are translated in the cell.
@@ -61,7 +61,7 @@ What PayFlex does after it accepts a send (PDF p. 74–76):
 - **Finding out whether the buyer is an e-Fatura taxpayer:** `CustomerInquiry` takes a list of tax IDs and returns their mailboxes (PDF p. 73). `GetCustomers` returns the full list of e-Fatura taxpayers and their aliases (PDF p. 87).
 - **What a wrong choice costs:** an e-Fatura whose receiver is not an e-Fatura member fails on its own while the rest of the batch goes through (PDF p. 75). The matching code is `0003` *Alıcı efatura üyesi değil.* (PDF p. 100).
 - **Not in the PDF:** the regulatory rule that decides when e-Fatura is mandatory and when e-Arşiv is allowed (for example "a registered buyer must get an e-Fatura"). It has to be confirmed; see [§9](#9-open-questions-for-phase-2).
-- **The scenario (`ProfileID`) is a separate axis.** `ScenarioType` has four values: 1 Basic/Temel, 2 Commercial/Ticari, 3 Custom/İhracat, 4 TaxFree/YolcuBeraber (PDF p. 102). **There is no e-Arşiv scenario** in the enum, and the strings `TEMELFATURA`, `TICARIFATURA` and `EARSIVFATURA` appear nowhere in the PDF. The only UBL `ProfileID` strings it names are `IHRACAT` (PDF p. 109) and `YOLCUBERABERFATURA` (PDF p. 106). The PDF does not say which `ProfileID` an e-Arşiv invoice carries.
+- **The scenario (`ProfileID`) is a separate axis.** `ScenarioType` has four values: 1 Basic/Temel, 2 Commercial/Ticari, 3 Custom/İhracat, 4 TaxFree/YolcuBeraber (PDF p. 102). **There is no e-Arşiv scenario** in the enum, and the strings `TEMELFATURA`, `TICARIFATURA` and `EARSIVFATURA` appear nowhere in the PDF. The only UBL `ProfileID` strings it names are `IHRACAT` (PDF p. 109) and `YOLCUBERABERFATURA` (PDF p. 106). The PDF does not say which `ProfileID` an e-Arşiv invoice carries — the test service does, [§9.0](#90-settled-by-the-test-service).
 
 ---
 
@@ -178,7 +178,7 @@ Used by `GetInvoices`, `GetInvoicesRaw`, `DownloadInvoice`, `PreviewInvoice` and
 | 3 | HTML |
 | 4 | PDF |
 
-The revision history says "PDF-related additions were removed" (v1.1.6) and "PDF invoice retrieval was removed, so InvoiceMeta was removed" (v1.1.8) (PDF p. 7). The current tables still offer `4 = PDF`, so test PDF output in the test environment before relying on it.
+The revision history says "PDF-related additions were removed" (v1.1.6) and "PDF invoice retrieval was removed, so InvoiceMeta was removed" (v1.1.8) (PDF p. 7). The current tables still offer `4 = PDF`; the test service returns it ([§9.0](#90-settled-by-the-test-service)).
 
 ---
 
@@ -383,7 +383,7 @@ Queries the status of invoices and commercial replies sent through the system. P
 | `ReferenceNumber` | long | Yes | PayFlex's unique number for the invoice (from `InvoiceResultItem.ReferenceNumber`) |
 | `TrackNumber` | string | No | The invoice's tracking number. "Can be used **instead of** `ReferenceNumber`" |
 
-`ReferenceNumber` is marked required and is a `long`, yet `TrackNumber` may replace it. The PDF does not say what to send in `ReferenceNumber` when querying by `TrackNumber`.
+`ReferenceNumber` is marked required and is a `long`, yet `TrackNumber` may replace it. The PDF does not say what to send in `ReferenceNumber` when querying by `TrackNumber`. **The live service asks for neither** — it wants a field the PDF does not list; see [§9.0](#90-settled-by-the-test-service).
 
 **Response** (PDF p. 83)
 
@@ -474,7 +474,7 @@ Downloads an invoice. "Content is fetched by `ReferenceNumber` or `TrackNumber`.
 | `Header` | ResponseHeader | |
 | `ViewContent` | string | The invoice in the requested format, **base64** |
 
-**Flow:** `0000` with the invoice, "an appropriate error message", or `0001` (PDF p. 89). The purpose line says "downloading invoices of **e-Fatura** taxpayers"; whether e-Arşiv invoices download the same way is not stated.
+**Flow:** `0000` with the invoice, "an appropriate error message", or `0001` (PDF p. 89). The purpose line says "downloading invoices of **e-Fatura** taxpayers"; whether e-Arşiv invoices download the same way is not stated — they do ([§9.0](#90-settled-by-the-test-service)).
 
 ---
 
@@ -1019,7 +1019,7 @@ Observations on the examples (PDF p. 128–131):
 - Dates inside `ID` are written `29-09-2014`, i.e. `dd-MM-yyyy`.
 - The example's Ödeme Şekli value is `BANKA KARTI/KREDİ KARTI`, while `OnlineSaleInfoDTO.PaymentType` lists `KREDIKARTI/BANKAKARTI`.
 - For `DIGER`, an extra entry is added: `<cbc:ID schemeID="Diğer Ödeme Şekli">DIGER</cbc:ID>` (PDF p. 130–131).
-- The PDF does not say whether `SendInvoices` generates these entries from `OnlineSaleInfo` or whether both must be sent. See [§9](#9-open-questions-for-phase-2).
+- The PDF does not say whether `SendInvoices` generates these entries from `OnlineSaleInfo` or whether both must be sent. `OnlineSaleInfo` alone is enough ([§9.0](#90-settled-by-the-test-service)).
 
 ### 4.12 ÖKC (cash-register) sales (PDF p. 37, 104–105, 130)
 
@@ -1364,7 +1364,7 @@ An ISO-style list of about 170 codes. The ones that matter here: `TRY` Turkish L
 | 810 | Telefon kartı ve jeton satışları |
 | 811 | Türkiye Şoförler ve Otomobilciler Federasyonu tarafından araç plakaları ile sürücü kurslarında kullanılan bir kısım evrakın basımı |
 
-- **Which field carries the code: not stated.** The PDF has no özel matrah example and never names the element that holds 801–811. v1.2.1 says only that the new types (3 Withholding, 4 Exceptional, 6 SpecialBase) "must be used together with the related new fields", without naming them (PDF p. 9). The only coded tax-reason field in the object model is `TaxSubtotal.TaxCategoryExemptionReasonCode`, with free-text `TaxCategoryExemptionReason` (PDF p. 48). The export example uses that slot for exemption code 301 (PDF p. 112). **Putting 805 / 808 there is our inference, not the PDF's.** Confirm it with PayFlex.
+- **Which field carries the code: not stated.** The PDF has no özel matrah example and never names the element that holds 801–811. v1.2.1 says only that the new types (3 Withholding, 4 Exceptional, 6 SpecialBase) "must be used together with the related new fields", without naming them (PDF p. 9). The only coded tax-reason field in the object model is `TaxSubtotal.TaxCategoryExemptionReasonCode`, with free-text `TaxCategoryExemptionReason` (PDF p. 48). The export example uses that slot for exemption code 301 (PDF p. 112). **Putting 805 / 808 there is our inference, not the PDF's** — the test service accepts 805 there, on the workmanship line and on the invoice, on an e-Arşiv internet sale ([§9.0](#90-settled-by-the-test-service)).
 - **The base amount:** `TaxSubtotal.TaxableAmount` is "the amount the tax is calculated on (matrah)" (PDF p. 47). **The PDF gives no rule for computing a special base and no example.**
 - **Line or invoice level:** `TaxTotal` exists at invoice level (mandatory) and line level (optional) (PDF p. 47). The PDF does not say where the özel matrah code must sit, nor whether an invoice may mix özel matrah lines with normal-VAT lines (e.g. a gold ring and a leather strap).
 - **e-Arşiv:** `InvoiceTypeCode` is marked `+` for e-Arşiv, so type 6 is not excluded on paper. Nothing more is said.
@@ -1511,9 +1511,8 @@ An ISO-style list of about 170 codes. The ones that matter here: `TRY` Turkish L
 
 ### 6.5 What the PDF does not tell a jeweler
 
-- Which field carries özel matrah codes 805 / 808, and how the special base (`TaxableAmount`) is computed ([§6.1](#61-special-tax-base--özel-matrah-pdf-p-9-102-122)).
+- Which field carries özel matrah codes 805 / 808, and how the special base (`TaxableAmount`) is computed ([§6.1](#61-special-tax-base--özel-matrah-pdf-p-9-102-122)) — the field is settled for 805 ([§9.0](#90-settled-by-the-test-service)); the base is ours, in `Domain/Invoicing/SpecialBasePlan.cs`.
 - Whether a single invoice may mix özel matrah, exempt and normal-VAT lines.
-- Whether özel matrah is allowed on e-Arşiv internet sales.
 - Any VAT rate. The PDF lists no KDV percentages.
 
 ---
@@ -1550,14 +1549,14 @@ An ISO-style list of about 170 codes. The ones that matter here: `TRY` Turkish L
 ### 7.4 Polling status
 
 - Right after `SendInvoices`, the invoice has only been **accepted for processing**. PayFlex reports it as *ALINDI* and delivers it asynchronously (PDF p. 82).
-- Poll `InvoiceInquiry` with `ReferenceNumber` (from `InvoiceResultItem`) or `TrackNumber` (PDF p. 83).
+- Poll `InvoiceInquiry` with `ReferenceNumber` (from `InvoiceResultItem`) or `TrackNumber` (PDF p. 83). **The live service finds neither that way** — it takes the `UUID` or invoice number, [§9.0](#90-settled-by-the-test-service).
 - **`IsCompleted`** says whether the sender – GİB – receiver flow has finished. **`InvoiceStatus`** ([§5.3](#53-invoicestatustype-pdf-p-100)) and **`EnvelopeStatus`** ([§5.4](#54-envelopestatus-pdf-p-100101)) give the detail. For a commercial e-Fatura, `4 PendingReply` precedes `5 Accepted` / `6 Rejected`. For e-Arşiv, also read `EmailStatus` ([§5.5](#55-emailstatustype-pdf-p-103)) and `IsCancelled`.
 - **Not specified:** a polling interval, how long an invoice can stay in progress, which `EnvelopeStatus` values are final, and whether `IsCompleted = true` also covers failures.
 
 **Our note:**
 
 1. Persist the invoice attempt before calling PayFlex: tenant, ikas order, `TrackNumber`, and the `UUID` (ETTN) generated once. Afterwards record the `ReferenceNumber` and `InvoiceNumber` returned. Polling, cancel and download all need this row. It is a deliberate exception to Phase 1's "nothing about an order is stored" rule ([IKAS-INTEGRATION.md](IKAS-INTEGRATION.md)).
-2. Treat a timeout or an unknown outcome as "maybe sent". Run `InvoiceInquiry` by `TrackNumber` before any resend.
+2. Treat a timeout or an unknown outcome as "maybe sent". Run `InvoiceInquiry` by the `UUID` before any resend.
 3. Never set `IsOverrideWithRetry` automatically. It changes the content of a legal document.
 4. Check every `InvoiceResultItem`, not only the call's `ResponseCode`. A batch answers `0000` even when some invoices failed (PDF p. 75).
 
@@ -1605,7 +1604,7 @@ The PDF gives these outcomes without a response code:
 - `ApproveDraftInvoice`: draft not found (PDF p. 94).
 - `RepeatEArchiveSms`: *"Girdiğiniz bilgiler hatalıdır"*, *"Sms içeriği 160 karakter ile sınırlıdır!"*, *"Cep Telefonu formatı (+90)5_________ şeklinde olmalıdır."* (PDF p. 95–96).
 
-**Our note:** because the PDF is silent on SOAP faults and timeouts, treat any transport failure during `SendInvoices` as "outcome unknown" and settle it with `InvoiceInquiry` by `TrackNumber` ([§7.4](#74-polling-status)). Retry freely only for read-only calls (`CustomerInquiry`, `GetCustomers`, `InvoiceInquiry`, `DownloadInvoice`, `PreviewInvoice`) and for `Status −2`.
+**Our note:** because the PDF is silent on SOAP faults and timeouts, treat any transport failure during `SendInvoices` as "outcome unknown" and settle it with `InvoiceInquiry` by the `UUID` ([§7.4](#74-polling-status)). Retry freely only for read-only calls (`CustomerInquiry`, `GetCustomers`, `InvoiceInquiry`, `DownloadInvoice`, `PreviewInvoice`) and for `Status −2`.
 
 ---
 
@@ -1613,57 +1612,67 @@ The PDF gives these outcomes without a response code:
 
 (Derived from the gaps noted above; page references point to the relevant PDF passage.)
 
+### 9.0 Settled by the test service
+
+Asked of `efaturatest.innova.com.tr` with the test institution Innova handed over (October 2026). Where these contradict the PDF, these win. **Only e-Arşiv internet sales have been sent**; an e-Fatura send has never been tried.
+
+- **SOAP 1.1 only** — the test host answers nothing but the WSDL; there is no REST. The header field is `Username`.
+- **Codes the PDF does not list:** wrong institution, user or password is `1375` *Girdiğiniz bilgiler hatalıdır.* (not `0006`); a prefix the institution lacks is `1388`; an invoice `InvoiceInquiry` cannot find is `1008` (not `0008`).
+- **An e-Arşiv prefix is either for normal (counter) sales or for internet sales** (`GetPrefix`: `PrefixType`, `SubPrefixType`), and an ikas order needs an internet-sale one — a normal-sale prefix is refused at send with `1388`. The test institution has `ARI` (e-Arşiv, internet), `KGA` (e-Arşiv, normal) and `KGF` (e-Fatura). Saving an account checks the kind of each prefix.
+- **PayFlex numbers the invoice** from the prefix when `InvoiceBody.ID` is empty, and prints our `UUID` as the ETTN.
+- **e-Arşiv header:** `InvoiceMembershipType` 2, `SenderAlias` `earchive`, `ReceiverAlias` empty, `ProfileID` 1 — PayFlex prints the scenario as `EARSIVFATURA` itself; 5 is refused.
+- **An internet sale needs `OnlineSaleInfo.ShippingInfo`** — the carrier's title and tax number — or it is refused. `OnlineSaleInfo` alone is enough: PayFlex writes the OnlineSale references and "Bu satış internet üzerinden yapılmıştır" itself. `KREDIKARTI/BANKAKARTI` is accepted.
+- **Özel matrah 805 is accepted with a 0% gold line and a 20% workmanship line** (`InvoiceTypeCode` 6): the workmanship line's `TaxSubtotal` has `TaxableAmount` = its amount, `Percent` 20 and `TaxCategoryExemptionReasonCode` 805 with its reason text; the gold line's has `Percent` 0 and no code. The invoice's `TaxTotal` has one subtotal per line, **both** coded 805 with the reason — a 0% subtotal without it is refused (`1050` *vergi muafiyeti girilmelidir*). `TaxExclusiveAmount` = total − VAT. PayFlex prints the 805 reason once for every **line** that carries the code, which is why the gold line carries none. A normal sale (type 1) with a 351 gold line is accepted too — not used.
+- **The seller's tax number printed is the institution's**, whatever the payload carries.
+- **`InvoiceInquiry` needs `OperationDirectionType` 2** (outgoing, a field the PDF does not list) and the `UUID` or the invoice number — not the `TrackNumber`, and no `ReferenceNumber`. An e-Arşiv invoice reads `InvoiceStatus` 3, `IsCompleted` true, `EnvelopeStatus` −1 within minutes of being sent.
+- **`DownloadInvoice`** by `TrackNumber` with `ViewContentType` 4 returns an e-Arşiv invoice's PDF.
+- **Throughput, one institution:** a send takes ~0.5 s; one `SendInvoices` call took 50 invoices without complaint but at the same ~0.4 s each, and eight sends at once finished in the time of ~eight in a row — sends for one institution (one prefix's numbering) look serialised, so neither batching nor parallel calls speed up a single shop. Inquiries scale (16 at once, no refusal). No throttling was hit; whether other institutions' sends wait on each other, and the real limits, are Innova's to answer (§9.1).
+
 ### 9.1 Ask PayFlex / Innova
 
 1. **Credentials per environment:** `InstitutionId`, `UserName`, `Password` and `OriginatorUserId` for test and production. Is `InstitutionId` per taxpayer, so that each jeweler tenant has its own and credentials are stored per tenant, or can KuyumSmart act as one integrator for many tenants? (PDF p. 22–23)
-2. **Current spec and WSDL:** is v1.2.25 (last revised 27.06.2019) still current? We need the production WSDL URL, the `ClientInterfaceService.wsdl`, `ÖrnekKod.txt` and the SGK sample files, which are referenced but not embedded, and confirmation that the 2019 code lists (istisna, tevkifat, units) match what the service validates today. (PDF p. 15, 22, 128, 134)
-3. **Özel matrah 805 / 808:** which field carries the code in `SendInvoices` (`TaxCategoryExemptionReasonCode`?), how the special base (`TaxableAmount`) must be computed, whether it is line-level, invoice-level or both, whether özel matrah and normal-VAT lines may share one invoice, and whether it is allowed on e-Arşiv internet sales. A worked example, please. (PDF p. 9, 47–48, 102, 122)
-4. **e-Arşiv `ProfileID`:** `ScenarioType` has no e-Arşiv value. Which `ProfileID` does an e-Arşiv invoice take? (PDF p. 28, 102)
-5. **`ReceiverAlias` for e-Arşiv:** it is marked required (`Evet`) yet `−` for e-Arşiv. Should it be empty, omitted, or a placeholder? (PDF p. 27)
-6. **`SenderAlias` and `InvoiceNumberPrefix`:** which aliases and prefixes are defined for the shop, whether e-Fatura and e-Arşiv need separate prefixes, and what the e-Arşiv note "required if the invoice number will not be generated by the system" means. Does PayFlex generate `InvoiceBody.ID`, or do we? (PDF p. 4, 27–28)
-7. **Duplicate behaviour:** what happens when a `TrackNumber` is resent without `IsOverrideWithRetry`? What is `TrackNumber`'s uniqueness scope, maximum length and allowed characters (can it be the ikas order id)? When is `IsOverrideWithRetry` allowed? Does `9999` apply to invoices or only to envelopes? (PDF p. 4, 27, 100)
-8. **`InvoiceInquiry` by `TrackNumber`:** what goes in the required `long ReferenceNumber`? Which statuses are final? Does `IsCompleted = true` mean success? What polling interval is acceptable, and are there rate limits? (PDF p. 83)
-9. **Limits:** maximum invoices per `SendInvoices` call, maximum payload size (`0007`), timeouts, and throttling. (PDF p. 75, 100)
-10. **SOAP faults:** does the service ever return SOAP faults or non-200 HTTP statuses, and for what?
-11. **`CustomerInquiry`:** does it accept a TCKN? What does a mixed request return (some registered, some not; error or `IsExists = false`)? Is there a maximum list size? Is caching `GetCustomers` recommended? (PDF p. 73–74, 87)
-12. **Online-sale data:** in `SendInvoices`, does PayFlex build the `AdditionalDocumentReference` OnlineSale entries from `OnlineSaleInfo`, or must both be sent? Which `PaymentType` spelling is validated (`KREDIKARTI/BANKAKARTI` vs `BANKA KARTI/KREDİ KARTI`), and which date format? (PDF p. 28, 36, 50, 128–129)
-13. **`CancelInvoice`:** is there a time window, may `CancellationTime` be backdated, and is the buyer notified? How is an issued **e-Fatura** reversed, given the API has no cancel for it? (PDF p. 92–93)
-14. **`DownloadInvoice`:** does it work for e-Arşiv invoices by `TrackNumber`, and is PDF (`ViewContentType = 4`) still supported despite the removal notes in the revision history? (PDF p. 7, 88–89)
-15. **SMS:** where does the SmartMessage (ODC) `JobId` come from, and is the `(+90)` in the GSM format literal? (PDF p. 70–71, 95)
-16. **Unexplained fields:** `OperationSourceCode`, `ExternalDepartmentId`, `InvoiceLabels`, `OriginatorUserId` and `InstitutionSourceCode`: what are they for, and should a multi-store tenant set them? (PDF p. 23, 27–28, 79)
-17. **Reconciliation:** are `DoReconciliation`, `GetReconciliationDetail` and `GetReconciliationInquiry` expected of an integrator? What values does `ReconciliationStatus` take? (PDF p. 96–99)
-18. **İstisna list:** is `204` valid or removed? Which codes are partial exemptions? Does the "Sale and Return may use only `351`" rule still hold? (PDF p. 12–13, 120–122)
+2. **Current spec and WSDL:** is v1.2.25 (last revised 27.06.2019) still current? We need the production WSDL URL, `ÖrnekKod.txt` and the SGK sample files, which are referenced but not embedded, and confirmation that the 2019 code lists (istisna, tevkifat, units) match what the service validates today. (PDF p. 15, 22, 128, 134)
+3. **Özel matrah 808 and mixed invoices:** whether 808 (silver) takes the same shape as 805, and whether özel matrah and normal-VAT lines may share one invoice. (PDF p. 9, 47–48, 102, 122)
+4. **e-Fatura sends:** the `SenderAlias` and `ReceiverAlias` an e-Fatura takes, and whether it accepts the same special-base shape — never tried. (PDF p. 27–28)
+5. **Duplicate behaviour:** what happens when a `TrackNumber` or `UUID` is resent without `IsOverrideWithRetry`? What is `TrackNumber`'s uniqueness scope? When is `IsOverrideWithRetry` allowed? Does `9999` apply to invoices or only to envelopes? (PDF p. 4, 27, 100)
+6. **Inquiry:** which statuses are final for an e-Fatura, what polling interval is acceptable, and are there rate limits? (PDF p. 83)
+7. **Limits:** maximum invoices per `SendInvoices` call, maximum payload size (`0007`), timeouts, and throttling. (PDF p. 75, 100)
+8. **SOAP faults:** does the service ever return SOAP faults or non-200 HTTP statuses, and for what?
+9. **`CustomerInquiry`:** does it accept a TCKN? What does a mixed request return (some registered, some not; error or `IsExists = false`)? Is there a maximum list size? Is caching `GetCustomers` recommended? (PDF p. 73–74, 87)
+10. **`CancelInvoice`:** is there a time window, may `CancellationTime` be backdated, and is the buyer notified? How is an issued **e-Fatura** reversed, given the API has no cancel for it? (PDF p. 92–93)
+11. **SMS:** where does the SmartMessage (ODC) `JobId` come from, and is the `(+90)` in the GSM format literal? (PDF p. 70–71, 95)
+12. **Unexplained fields:** `OperationSourceCode`, `ExternalDepartmentId`, `InvoiceLabels`, `OriginatorUserId` and `InstitutionSourceCode`: what are they for, and should a multi-store tenant set them? (PDF p. 23, 27–28, 79)
+13. **Reconciliation:** are `DoReconciliation`, `GetReconciliationDetail` and `GetReconciliationInquiry` expected of an integrator? What values does `ReconciliationStatus` take? (PDF p. 96–99)
+14. **İstisna list:** is `204` valid or removed? Which codes are partial exemptions? Does the "Sale and Return may use only `351`" rule still hold? (PDF p. 12–13, 120–122)
 
 ### 9.2 Ask the shop (and its accountant)
 
-1. **Orders already invoiced elsewhere:** the shop cuts invoices outside KuyumSmart today. Either set a start date from which KuyumSmart invoices, or add a per-order "invoiced elsewhere" mark. PayFlex cannot detect an invoice issued through another provider; its only duplicate key is our `TrackNumber`. (PDF p. 27)
-2. **e-Fatura vs e-Arşiv rule:** confirm with the accountant when a buyer with a VKN must get an e-Fatura, and what to do when an ikas order carries no TCKN or VKN. The PDF requires `ReceiverIdentityNumber` and at least one `PartyIdentification`, and gives no fallback value. (PDF p. 27, 38, 50)
-3. **e-Arşiv delivery:** e-mail (`InvoiceSendType` 1) or paper (2), and whether to add SMS (needs a SmartMessage `JobId` and an `SmsBody` template). (PDF p. 28, 70–71, 102)
-4. **Draft or direct:** issue directly, or send `IsDraft = true` and approve in PayFlex (`ApproveDraftInvoice`)? (PDF p. 27, 93)
-5. **`IsWayBill`:** should internet-sale invoices be marked *irsaliye yerine geçer*? The field is required. (PDF p. 28)
-6. **Tax treatment per product:** which lines are özel matrah 805 (gold jewelry, coins), 808 (silver), exempt 230 (bullion, precious stones), or normal VAT. Which unit codes to use (`GRM`, `C62` / `NIU`, `AYR`), and whether weight goes on a `SubInvoiceLine`. (PDF p. 45, 120–126)
-7. **Returns and refunds:** the PDF defines `InvoiceType` 2 (*İade*) as issued **by the buyer**. For a returned ikas order, is the answer `CancelInvoice` (e-Arşiv only), a buyer-issued return invoice, or something else? (PDF p. 92, 102)
-8. **Timing:** how soon after the ikas order or shipment the invoice must be issued, which date goes in `IssueDateTime`, and whether `ShippingDate` and carrier details are available from ikas at that point. (PDF p. 29, 50–51)
+Orders invoiced elsewhere are decided — see [IKAS-INTEGRATION.md § Phase 2](IKAS-INTEGRATION.md#phase-2--payflex-e-invoicing).
+
+1. **e-Fatura vs e-Arşiv rule:** confirm with the accountant when a buyer with a VKN must get an e-Fatura, and what to do when an ikas order carries no TCKN or VKN. The PDF requires `ReceiverIdentityNumber` and at least one `PartyIdentification`, and gives no fallback value. (PDF p. 27, 38, 50)
+2. **e-Arşiv delivery:** e-mail (`InvoiceSendType` 1) or paper (2), and whether to add SMS (needs a SmartMessage `JobId` and an `SmsBody` template). (PDF p. 28, 70–71, 102)
+3. **Draft or direct:** issue directly, or send `IsDraft = true` and approve in PayFlex (`ApproveDraftInvoice`)? (PDF p. 27, 93)
+4. **`IsWayBill`:** should internet-sale invoices be marked *irsaliye yerine geçer*? The field is required. (PDF p. 28)
+5. **Tax treatment per product:** which lines are özel matrah 805 (gold jewelry, coins), 808 (silver), exempt 230 (bullion, precious stones), or normal VAT. Which unit codes to use (`GRM`, `C62` / `NIU`, `AYR`), and whether weight goes on a `SubInvoiceLine`. (PDF p. 45, 120–126)
+6. **Returns and refunds:** the PDF defines `InvoiceType` 2 (*İade*) as issued **by the buyer**. For a returned ikas order, is the answer `CancelInvoice` (e-Arşiv only), a buyer-issued return invoice, or something else? (PDF p. 92, 102)
+7. **Timing:** how soon after the ikas order or shipment the invoice must be issued, and which date goes in `IssueDateTime`. (PDF p. 29, 50–51)
 
 ### 9.3 Contradictions in the PDF to settle against the live WSDL
 
+Those the test service settled (`Username`, the inquiry keys, e-Arşiv's `ReceiverAlias`, the payment-type spelling, PDF output) are in [§9.0](#90-settled-by-the-test-service).
+
 | # | Contradiction | Source |
 | --- | --- | --- |
-| 1 | `UserName` (table) vs `Username` (SOAP sample) | PDF p. 23, 131 |
-| 2 | `SendInvoicesResponse` "has no field besides ResponseHeader", yet lists `Items` (also `SendInvoicesRawResponse`) | PDF p. 74–75, 77 |
-| 3 | `InvoiceInquiry.ReferenceNumber` is required, yet `TrackNumber` can be used "instead" | PDF p. 83 |
-| 4 | `DownloadInvoice` marks both keys `Evet`; the prose says "at least one" | PDF p. 88–89 |
-| 5 | `InvoiceNumberPrefix` is required; history says an empty value falls back to the first prefix | PDF p. 4, 27 |
-| 6 | `InvoiceBody` lists both `AllowanceCharges` and `AllowanceCharge`; `InvoiceLine` lists both `Notes` and `Note` (renamed in v1.2.3) | PDF p. 12, 31, 34, 44 |
-| 7 | `ReceiverAlias` is `Evet` but `−` for e-Arşiv | PDF p. 27 |
-| 8 | `DocumentReference.IssueDate` is required; the OnlineSale examples send it nil | PDF p. 35, 128 |
-| 9 | Payment type spellings differ between the DTO and the UBL example | PDF p. 50, 129 |
-| 10 | ÖKC data: `OKCBF` / `BillingReference` (p. 105) vs `OnOffSale` entries (p. 130); receipt-type spellings `E-FATURA` vs `EFATURA` | PDF p. 103, 105, 130 |
-| 11 | `204` is "removed" yet still listed | PDF p. 13, 120 |
-| 12 | PDF output: "removed" in the history, still offered as `ViewContentType = 4` | PDF p. 7, 79, 89 |
-| 13 | Reconciliation headers: none (`DoReconciliation`), `ResponseHeader` on a request (`GetReconciliationDetail`), `RequestHeader` on a response (`GetReconciliationInquiry`); three count fields untyped | PDF p. 96–98 |
-| 14 | Operation names: `DonwloadInvoice`, `ReconciliationInquiry` vs heading `GetReconciliationInquiry`, `PreviewInvoice Raw` | PDF p. 88, 91, 98 |
-| 15 | `InvoiceFormatType` and `InvoiceMetaData` are in the history but in no current table | PDF p. 6–7 |
-| 16 | The e-Arşiv failure flow repeats the e-Fatura text "receiver is not an e-Fatura receiver" | PDF p. 76, 78 |
-| 17 | The `InvoiceInquiry` flow speaks of `RefProvision` / batch status; the response is single-invoice | PDF p. 2, 83–84 |
-| 18 | `0002` has three different messages (table, `SendInvoices` flow, `SendInvoicesRaw` flow) | PDF p. 75, 78, 100 |
+| 1 | `SendInvoicesResponse` "has no field besides ResponseHeader", yet lists `Items` (also `SendInvoicesRawResponse`) | PDF p. 74–75, 77 |
+| 2 | `DownloadInvoice` marks both keys `Evet`; the prose says "at least one" | PDF p. 88–89 |
+| 3 | `InvoiceNumberPrefix` is required; history says an empty value falls back to the first prefix | PDF p. 4, 27 |
+| 4 | `InvoiceBody` lists both `AllowanceCharges` and `AllowanceCharge`; `InvoiceLine` lists both `Notes` and `Note` (renamed in v1.2.3) | PDF p. 12, 31, 34, 44 |
+| 5 | `DocumentReference.IssueDate` is required; the OnlineSale examples send it nil | PDF p. 35, 128 |
+| 6 | ÖKC data: `OKCBF` / `BillingReference` (p. 105) vs `OnOffSale` entries (p. 130); receipt-type spellings `E-FATURA` vs `EFATURA` | PDF p. 103, 105, 130 |
+| 7 | `204` is "removed" yet still listed | PDF p. 13, 120 |
+| 8 | Reconciliation headers: none (`DoReconciliation`), `ResponseHeader` on a request (`GetReconciliationDetail`), `RequestHeader` on a response (`GetReconciliationInquiry`); three count fields untyped | PDF p. 96–98 |
+| 9 | Operation names: `DonwloadInvoice`, `ReconciliationInquiry` vs heading `GetReconciliationInquiry`, `PreviewInvoice Raw` | PDF p. 88, 91, 98 |
+| 10 | `InvoiceFormatType` and `InvoiceMetaData` are in the history but in no current table | PDF p. 6–7 |
+| 11 | The e-Arşiv failure flow repeats the e-Fatura text "receiver is not an e-Fatura receiver" | PDF p. 76, 78 |
+| 12 | The `InvoiceInquiry` flow speaks of `RefProvision` / batch status; the response is single-invoice | PDF p. 2, 83–84 |
+| 13 | `0002` has three different messages (table, `SendInvoices` flow, `SendInvoicesRaw` flow) | PDF p. 75, 78, 100 |

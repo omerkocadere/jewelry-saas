@@ -23,6 +23,8 @@ interface ConfirmationConfig {
   icon?: string;
   messageHeader?: string;
   onSuccess?: () => void;
+  /** Closed without the operation succeeding — Cancel, the X, Escape, Back. */
+  onDismiss?: () => void;
   /** When set, user must type this phrase (case-insensitive) to enable the accept button. */
   confirmPhrase?: string;
 }
@@ -51,6 +53,11 @@ interface ConfirmCustomOptions {
   icon?: string;
   messageHeader?: string;
   onSuccess?: () => void;
+  /**
+   * The dialog closed without the operation succeeding, however it was closed. For a control that
+   * moved before it asked — a select button — and has to go back.
+   */
+  onDismiss?: () => void;
 }
 
 /** Options for {@link ConfirmDialogHelper.confirmCancel}: the words are the caller's, the look is not. */
@@ -76,15 +83,15 @@ export class ConfirmDialogHelper {
   readonly #confirmPhraseInput = signal('');
 
   /**
-   * Writable on purpose. PrimeNG's Dialog declares `visible` as a `model()` and writes to it itself
-   * (Escape, mask click, close icon), so the template must bind `[(visible)]` or the two drift apart
-   * permanently — the helper keeps believing the dialog is open and its next show() sets an already
-   * true signal, which changes nothing and never reopens it. Today only `[closable]="false"` keeps
-   * this dialog safe, and that's a UX decision, not a state guarantee.
+   * PrimeNG's Dialog declares `visible` as a `model()` and writes to it itself (Escape, the X, Back),
+   * so the template hands every such write to {@link onVisibleChange}. Otherwise the two drift apart
+   * permanently — the helper keeps believing the dialog is open, and its next show() sets an already
+   * true signal, which changes nothing and never reopens it.
    */
-  readonly visible = signal(false);
+  readonly #visible = signal(false);
 
   // ============ PUBLIC READ-ONLY SIGNALS ============
+  readonly visible = this.#visible.asReadonly();
   readonly loading = this.#loading.asReadonly();
   readonly config = this.#config.asReadonly();
   readonly confirmPhraseInput = this.#confirmPhraseInput.asReadonly();
@@ -155,6 +162,7 @@ export class ConfirmDialogHelper {
       icon: options.icon,
       messageHeader: options.messageHeader,
       onSuccess: options.onSuccess,
+      onDismiss: options.onDismiss,
       operation,
     });
   }
@@ -179,7 +187,7 @@ export class ConfirmDialogHelper {
       )
       .subscribe({
         next: () => {
-          this.visible.set(false);
+          this.#visible.set(false);
           this.#confirmPhraseInput.set('');
           this.toastHelper.success(currentConfig.successMessage, currentConfig.messageHeader);
           currentConfig.onSuccess?.();
@@ -195,8 +203,16 @@ export class ConfirmDialogHelper {
   /** Called when user clicks the reject button. */
   onReject(): void {
     if (this.#loading()) return;
-    this.#confirmPhraseInput.set('');
-    this.visible.set(false);
+    this.dismiss();
+  }
+
+  /**
+   * The dialog's own exits — the X, Escape, Back — close it by writing `visible`; they are a refusal
+   * like the Cancel button and go the same way. A success closes it from `onAccept` instead.
+   */
+  onVisibleChange(visible: boolean): void {
+    if (visible) this.#visible.set(true);
+    else if (this.#visible()) this.dismiss();
   }
 
   /** Called from the template input event for type-to-confirm. */
@@ -205,6 +221,12 @@ export class ConfirmDialogHelper {
   }
 
   // ============ PRIVATE ============
+
+  private dismiss(): void {
+    this.#confirmPhraseInput.set('');
+    this.#visible.set(false);
+    this.#config()?.onDismiss?.();
+  }
 
   /**
    * Delete and remove are the same danger dialog under two names — the wording and the accept icon
@@ -234,6 +256,6 @@ export class ConfirmDialogHelper {
   private showDialog(config: ConfirmationConfig): void {
     this.#config.set(config);
     this.#confirmPhraseInput.set('');
-    this.visible.set(true);
+    this.#visible.set(true);
   }
 }

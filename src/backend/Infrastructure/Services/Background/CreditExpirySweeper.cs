@@ -1,5 +1,4 @@
 using Hangfire;
-using KuyumSmart.Application.Common.Interfaces.AiStudio;
 using KuyumSmart.Domain.AiStudio.Credits;
 using KuyumSmart.Infrastructure.Data;
 
@@ -13,14 +12,15 @@ namespace KuyumSmart.Infrastructure.Services.Background;
 /// <remarks>
 /// Bypasses the tenant filter since there's no logged-in user on a background worker. Safe to run twice:
 /// already-expired lots are skipped, so a retry can't double-charge. <see cref="DisableConcurrentExecutionAttribute"/>
-/// stops the startup one-off run (see <c>HangfireExtensions</c>) from overlapping the scheduled daily run.
+/// stops the startup one-off run (see <see cref="RecurringJobsKeeper"/>) from overlapping the scheduled daily run —
+/// scheduled by this type, so Hangfire sees the attribute.
 /// </remarks>
 [DisableConcurrentExecution(timeoutInSeconds: 5 * 60)]
 public sealed partial class CreditExpirySweeper(
     ApplicationDbContext dbContext,
     TimeProvider timeProvider,
     ILogger<CreditExpirySweeper> logger
-) : ICreditExpirySweeper
+)
 {
     private const int MaxConcurrencyRetries = 3;
 

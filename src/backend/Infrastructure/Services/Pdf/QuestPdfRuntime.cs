@@ -1,9 +1,10 @@
+using KuyumSmart.Infrastructure.Services.Label;
 using QuestPDF.Infrastructure;
 
-namespace KuyumSmart.Infrastructure.Services.Label;
+namespace KuyumSmart.Infrastructure.Services.Pdf;
 
 /// <summary>
-/// Readies QuestPDF for the label path, on first use rather than at startup.
+/// Readies QuestPDF — for labels and demo invoices — on first use rather than at startup.
 /// </summary>
 /// <remarks>
 /// Touching <c>QuestPDF.Settings</c> loads QuestPDF's native libraries (<c>QuestPdfSkia.dll</c>,

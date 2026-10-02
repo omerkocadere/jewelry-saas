@@ -1,0 +1,223 @@
+using System.Globalization;
+using KuyumSmart.Application.Common.Interfaces.Invoicing;
+using KuyumSmart.Application.Marketplace.Invoicing.Common;
+using KuyumSmart.Domain.Invoicing;
+using KuyumSmart.Infrastructure.Services.Pdf;
+using QuestPDF.Fluent;
+using QuestPDF.Helpers;
+using QuestPDF.Infrastructure;
+
+namespace KuyumSmart.Infrastructure.Services.Invoicing;
+
+/// <summary>A demo invoice drawn the way an e-Arşiv invoice reads — and stamped, on every page, as no invoice at all.</summary>
+/// <remarks>
+/// It shows the shop exactly what its real invoice will carry — the gold and the workmanship on lines of their own under
+/// special base 805, VAT only on the workmanship — and cannot pass for one: "DEMO – GEÇERSİZ" runs across every page, the number is DEMO-…, and the foot
+/// says so in words. Turkish only: it stands in for a Turkish tax document.
+/// </remarks>
+internal sealed class DemoInvoiceRenderer : IDemoInvoiceRenderer
+{
+    private static readonly CultureInfo Turkish = CultureInfo.GetCultureInfo("tr-TR");
+
+    private const string Watermark = "DEMO – GEÇERSİZ";
+
+    public byte[] Render(DemoInvoice invoice)
+    {
+        QuestPdfRuntime.EnsureReady();
+
+        return Document
+            .Create(document =>
+                document.Page(page =>
+                {
+                    page.Size(PageSizes.A4);
+                    page.Margin(1.5f, Unit.Centimetre);
+                    page.DefaultTextStyle(TextStyle.Default.FontFamily("Arial").FontSize(9));
+
+                    page.Header().Element(c => Header(c, invoice));
+                    page.Content().PaddingVertical(12).Element(c => Content(c, invoice));
+                    page.Footer().Element(Footer);
+
+                    page.Foreground()
+                        .AlignCenter()
+                        .AlignMiddle()
+                        .Rotate(-35)
+                        .Text(Watermark)
+                        .FontSize(64)
+                        .Bold()
+                        .FontColor("#40D32F2F");
+                })
+            )
+            .GeneratePdf();
+    }
+
+    private static void Header(IContainer container, DemoInvoice invoice) =>
+        container.Column(column =>
+        {
+            column.Item()
+                .Background(Colors.Red.Lighten4)
+                .Padding(6)
+                .AlignCenter()
+                .Text("DEMO FATURA — MALİ DEĞERİ YOKTUR, GİB'E İLETİLMEMİŞTİR")
+                .Bold()
+                .FontColor(Colors.Red.Darken3);
+
+            column.Item().PaddingTop(10).Row(row =>
+            {
+                row.RelativeItem().Element(c => Seller(c, invoice.Seller));
+
+                row.ConstantItem(200).Column(info =>
+                {
+                    info.Item()
+                        .Text(invoice.Kind == InvoiceKind.EInvoice ? "e-FATURA" : "e-ARŞİV FATURA")
+                        .FontSize(16)
+                        .Bold();
+                    info.Item().PaddingTop(4).Element(c => Fact(c, "Fatura No", invoice.InvoiceNumber));
+                    info.Item().Element(c => Fact(c, "Fatura Tarihi", invoice.IssuedAt.AtShop().ToString("dd.MM.yyyy HH:mm", Turkish)));
+                    info.Item().Element(c => Fact(c, "Fatura Tipi", "ÖZEL MATRAH"));
+                    info.Item().Element(c => Fact(c, "Sipariş No", invoice.OrderNumber));
+                    info.Item().Element(c => Fact(c, "Sipariş Tarihi", invoice.OrderedAt.AtShop().ToString("dd.MM.yyyy", Turkish)));
+                });
+            });
+        });
+
+    private static void Seller(IContainer container, SellerIdentity seller) =>
+        container.Column(column =>
+        {
+            column.Item().Text(seller.Title).Bold().FontSize(11);
+            column.Item().Text(seller.AddressLine);
+            column.Item().Text($"{seller.District} / {seller.City}");
+            if (seller.Phone is { } phone)
+                column.Item().Text($"Tel: {phone}");
+            if (seller.Email is { } email)
+                column.Item().Text($"E-posta: {email}");
+            column.Item().Text($"Web: {seller.WebAddress}");
+            column.Item().Text($"Vergi Dairesi: {seller.TaxOffice}");
+            column.Item().Text($"{(seller.TaxNumber.Length == 11 ? "TCKN" : "VKN")}: {seller.TaxNumber}");
+        });
+
+    private static void Content(IContainer container, DemoInvoice invoice) =>
+        container.Column(column =>
+        {
+            column.Spacing(12);
+            column.Item().Element(c => Buyer(c, invoice.Buyer));
+            column.Item().Element(c => Lines(c, invoice));
+            column.Item().AlignRight().Width(280).Element(c => Totals(c, invoice));
+            column.Item().Element(c => Notes(c, invoice));
+        });
+
+    private static void Buyer(IContainer container, InvoiceBuyer buyer) =>
+        container.Border(0.5f).BorderColor(Colors.Grey.Medium).Padding(8).Column(column =>
+        {
+            column.Item().Text("SAYIN").Bold();
+            column.Item().Text(buyer.IsCompany ? buyer.Name : $"{buyer.Name} {buyer.FamilyName}");
+            column.Item().Text(buyer.AddressLine);
+            column.Item().Text($"{buyer.District} / {buyer.City} / {buyer.Country}");
+            if (buyer.TaxOffice is { } office)
+                column.Item().Text($"Vergi Dairesi: {office}");
+            column.Item().Text($"{(buyer.IsCompany ? "VKN" : "TCKN")}: {buyer.IdentityNumber}");
+        });
+
+    private static void Lines(IContainer container, DemoInvoice invoice) =>
+        container.Table(table =>
+        {
+            table.ColumnsDefinition(columns =>
+            {
+                // The narrow columns are sized to their bold headers, which would otherwise break mid-word.
+                columns.ConstantColumn(32);
+                columns.RelativeColumn(3);
+                columns.ConstantColumn(44);
+                columns.RelativeColumn();
+                columns.ConstantColumn(46);
+                columns.RelativeColumn();
+                columns.RelativeColumn();
+                columns.RelativeColumn();
+            });
+
+            table.Header(header =>
+            {
+                foreach (var title in new[] { "Sıra", "Mal / Hizmet", "Miktar", "Birim Fiyat", "KDV %", "KDV", "Tutar", "Özel Matrah" })
+                    header.Cell().Background(Colors.Grey.Lighten3).Padding(4).Text(title).Bold();
+            });
+
+            var number = 0;
+            foreach (var line in invoice.Lines)
+            {
+                number++;
+                table.Cell().Element(Cell).Text(number.ToString(Turkish));
+                table.Cell().Element(Cell).Text(line.Name);
+                table.Cell().Element(Cell).AlignRight().Text("1 Adet");
+                table.Cell().Element(Cell).AlignRight().Text(Money(line.Amount));
+                table.Cell().Element(Cell).AlignRight().Text(Percent(line.VatPercent));
+                table.Cell().Element(Cell).AlignRight().Text(Money(line.Vat));
+                table.Cell().Element(Cell).AlignRight().Text(Money(line.Amount));
+                // As PayFlex prints it: only the workmanship has a special base to show.
+                table.Cell().Element(Cell).AlignRight().Text(line.Kind == InvoiceLineKind.Labor ? Money(line.SpecialBase) : string.Empty);
+            }
+
+            static IContainer Cell(IContainer cell) =>
+                cell.BorderBottom(0.5f).BorderColor(Colors.Grey.Lighten1).PaddingVertical(4).PaddingHorizontal(3);
+        });
+
+    private static void Totals(IContainer container, DemoInvoice invoice) =>
+        container.Column(column =>
+        {
+            column.Item().Element(c => Sum(c, "Mal / Hizmet Toplamı (KDV hariç)", invoice.Total - invoice.Vat, bold: false));
+            foreach (var line in invoice.Lines)
+                column.Item().Element(c => Sum(c, $"Hesaplanan KDV ({Percent(line.VatPercent)})", line.Vat, bold: false));
+            column.Item().Element(c => Sum(c, "Vergiler Dahil Toplam", invoice.Total, bold: false));
+            column.Item().Element(c => Sum(c, "Ödenecek Tutar", invoice.Total, bold: true));
+        });
+
+    private static void Notes(IContainer container, DemoInvoice invoice) =>
+        container.Background(Colors.Grey.Lighten4).Padding(8).Column(column =>
+        {
+            column.Item().Text($"Özel matrah nedeni: {GoldJewelryTax.SpecialBaseCode} — {GoldJewelryTax.SpecialBaseReason}");
+            if (InvoicedItem.Describe(invoice.Items) is { } products)
+                column.Item().Text($"Ürünler: {products}");
+            column.Item().Text(
+                $"Gönderiyi taşıyan: {invoice.Carrier.Title} ({(invoice.Carrier.TaxNumber.Length == 11 ? "TCKN" : "VKN")}: {invoice.Carrier.TaxNumber})"
+            );
+            column.Item().Text(
+                $"İşçilik payı %{invoice.LaborSharePercent.ToString("0.##", Turkish)} (KDV dahil): {Money(invoice.SpecialBase + invoice.Vat)}"
+            );
+        });
+
+    private static void Footer(IContainer container) =>
+        container.Row(row =>
+        {
+            row.RelativeItem()
+                .Text("Bu belge KuyumSmart demo modunda üretilmiştir; fatura değildir ve hiçbir yere iletilmemiştir.")
+                .FontSize(7)
+                .FontColor(Colors.Grey.Darken1);
+            row.ConstantItem(60).AlignRight().Text(text =>
+            {
+                text.DefaultTextStyle(style => style.FontSize(7).FontColor(Colors.Grey.Darken1));
+                text.CurrentPageNumber();
+                text.Span(" / ");
+                text.TotalPages();
+            });
+        });
+
+    private static void Fact(IContainer container, string label, string value) =>
+        container.Row(row =>
+        {
+            row.ConstantItem(80).Text($"{label}:").FontColor(Colors.Grey.Darken2);
+            row.RelativeItem().Text(value).Bold();
+        });
+
+    private static void Sum(IContainer container, string label, decimal amount, bool bold) =>
+        container.BorderBottom(0.5f).BorderColor(Colors.Grey.Lighten1).PaddingVertical(3).Row(row =>
+        {
+            var text = row.RelativeItem().Text(label);
+            var figure = row.ConstantItem(90).AlignRight().Text(Money(amount));
+            if (bold)
+            {
+                text.Bold();
+                figure.Bold();
+            }
+        });
+
+    private static string Money(decimal amount) => $"{amount.ToString("N2", Turkish)} TL";
+
+    private static string Percent(decimal rate) => $"%{rate.ToString("0.##", Turkish)}";
+}

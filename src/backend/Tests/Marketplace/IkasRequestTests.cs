@@ -2,6 +2,7 @@ using FluentValidation.TestHelper;
 using KuyumSmart.Application.Common.Interfaces.Marketplace;
 using KuyumSmart.Application.Common.Options;
 using KuyumSmart.Application.Marketplace.Ikas.Common;
+using KuyumSmart.Application.Marketplace.Invoicing.Common;
 using KuyumSmart.Application.Marketplace.Ikas.Connect;
 using KuyumSmart.Application.Marketplace.Ikas.Disconnect;
 using KuyumSmart.Application.Common.Models;
@@ -254,6 +255,27 @@ public class IkasRequestTests(SqlServerFixture fixture)
             CancellationToken cancellationToken
         ) =>
             throw new NotSupportedException();
+
+        public Task<Result<IkasInvoiceSource>> GetInvoiceSourceAsync(
+            IkasCredentials credentials,
+            string orderId,
+            CancellationToken cancellationToken
+        ) =>
+            throw new NotSupportedException();
+
+        public Task<Result> AddOrderInvoiceAsync(
+            IkasCredentials credentials,
+            IkasOrderInvoiceRecord invoice,
+            CancellationToken cancellationToken
+        ) =>
+            throw new NotSupportedException();
+
+        public Task<Result<IReadOnlyList<IkasOrderListItemDto>>> ListPaidOrdersChangedSinceAsync(
+            IkasCredentials credentials,
+            DateTimeOffset since,
+            CancellationToken cancellationToken
+        ) =>
+            throw new NotSupportedException();
     }
 
     /// <summary>A shop of its own per test, so the shared container never hands one test another's connection.</summary>
@@ -442,7 +464,7 @@ public class IkasRequestTests(SqlServerFixture fixture)
         var admin = AShop();
         await using var db = fixture.CreateContext(admin);
 
-        var result = await new GetIkasConnectionQueryHandler(new IkasCredentialsReader(db, admin, Protector)).Handle(new GetIkasConnectionQuery(), CancellationToken.None);
+        var result = await new GetIkasConnectionQueryHandler(new IkasCredentialsReader(db, Protector), admin).Handle(new GetIkasConnectionQuery(), CancellationToken.None);
 
         Assert.Equal(IkasConnectionDto.None, result.Value);
     }
@@ -459,8 +481,8 @@ public class IkasRequestTests(SqlServerFixture fixture)
         }
 
         await using var db = fixture.CreateContext(admin);
-        var connection = (await new GetIkasConnectionQueryHandler(new IkasCredentialsReader(db, admin, Protector)).Handle(new GetIkasConnectionQuery(), CancellationToken.None)).Value;
-        var orders = await new GetIkasOrdersQueryHandler(new IkasCredentialsReader(db, admin, Protector), new FakeIkas()).Handle(
+        var connection = (await new GetIkasConnectionQueryHandler(new IkasCredentialsReader(db, Protector), admin).Handle(new GetIkasConnectionQuery(), CancellationToken.None)).Value;
+        var orders = await new GetIkasOrdersQueryHandler(new IkasCredentialsReader(db, Protector), new FakeIkas(), new OrderInvoiceStates(db), admin).Handle(
             new GetIkasOrdersQuery { From = new DateOnly(2026, 9, 28), To = new DateOnly(2026, 9, 30) },
             CancellationToken.None
         );
@@ -475,7 +497,7 @@ public class IkasRequestTests(SqlServerFixture fixture)
         var admin = AShop();
         await using var db = fixture.CreateContext(admin);
 
-        var result = await new GetIkasOrdersQueryHandler(new IkasCredentialsReader(db, admin, Protector), new FakeIkas()).Handle(
+        var result = await new GetIkasOrdersQueryHandler(new IkasCredentialsReader(db, Protector), new FakeIkas(), new OrderInvoiceStates(db), admin).Handle(
             new GetIkasOrdersQuery { From = new DateOnly(2026, 9, 28), To = new DateOnly(2026, 9, 30) },
             CancellationToken.None
         );
@@ -492,7 +514,7 @@ public class IkasRequestTests(SqlServerFixture fixture)
         var ikas = new FakeIkas();
 
         await using var db = fixture.CreateContext(admin);
-        var result = await new GetIkasOrdersQueryHandler(new IkasCredentialsReader(db, admin, Protector), ikas).Handle(
+        var result = await new GetIkasOrdersQueryHandler(new IkasCredentialsReader(db, Protector), ikas, new OrderInvoiceStates(db), admin).Handle(
             new GetIkasOrdersQuery
             {
                 From = new DateOnly(2026, 9, 28),
@@ -523,7 +545,7 @@ public class IkasRequestTests(SqlServerFixture fixture)
         await ConnectAsync(admin, new FakeIkas());
 
         await using var db = fixture.CreateContext(admin);
-        var result = await new GetIkasOrdersQueryHandler(new IkasCredentialsReader(db, admin, Protector), new FakeIkas { ScanLimit = 200 }).Handle(
+        var result = await new GetIkasOrdersQueryHandler(new IkasCredentialsReader(db, Protector), new FakeIkas { ScanLimit = 200 }, new OrderInvoiceStates(db), admin).Handle(
             new GetIkasOrdersQuery { From = new DateOnly(2026, 9, 28), To = new DateOnly(2026, 9, 30), SearchTerm = "ayşe yılmaz" },
             CancellationToken.None
         );
@@ -540,7 +562,7 @@ public class IkasRequestTests(SqlServerFixture fixture)
         var ikas = new FakeIkas();
 
         await using var db = fixture.CreateContext(admin);
-        var result = await new GetIkasOrderCountsQueryHandler(new IkasCredentialsReader(db, admin, Protector), ikas).Handle(
+        var result = await new GetIkasOrderCountsQueryHandler(new IkasCredentialsReader(db, Protector), ikas, admin).Handle(
             new GetIkasOrderCountsQuery
             {
                 Periods = [DayRange.Parse("2026-09-30/2026-09-30", null), DayRange.Parse("2026-09-28/2026-09-30", null)],
@@ -586,7 +608,7 @@ public class IkasRequestTests(SqlServerFixture fixture)
         var theirs = AShop();
 
         await using var db = fixture.CreateContext(theirs);
-        var result = await new GetIkasConnectionQueryHandler(new IkasCredentialsReader(db, theirs, Protector)).Handle(new GetIkasConnectionQuery(), CancellationToken.None);
+        var result = await new GetIkasConnectionQueryHandler(new IkasCredentialsReader(db, Protector), theirs).Handle(new GetIkasConnectionQuery(), CancellationToken.None);
 
         Assert.False(result.Value.IsConnected);
     }

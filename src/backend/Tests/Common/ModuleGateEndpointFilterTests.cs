@@ -129,9 +129,13 @@ public class ModuleGateEndpointFilterTests
             ],
             groups.Where(g => g.Value == TenantModules.None).Select(g => g.Key).Order(StringComparer.Ordinal)
         );
-        Assert.Equal(TenantModules.Marketplace, groups["MarketplaceIkas"]);
+        // The online orders, and invoicing them.
+        Assert.Equal(
+            ["MarketplaceIkas", "MarketplaceInvoicing"],
+            groups.Where(g => g.Value == TenantModules.Marketplace).Select(g => g.Key).Order(StringComparer.Ordinal)
+        );
         Assert.All(
-            groups.Where(g => g.Value != TenantModules.None && g.Key != "MarketplaceIkas"),
+            groups.Where(g => g.Value is not (TenantModules.None or TenantModules.Marketplace)),
             g => Assert.Equal(TenantModules.Core, g.Value)
         );
     }

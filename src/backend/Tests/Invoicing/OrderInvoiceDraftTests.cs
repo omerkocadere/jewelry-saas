@@ -1,0 +1,91 @@
+using KuyumSmart.Application.Marketplace.Invoicing.Common;
+using KuyumSmart.Domain.Invoicing;
+using static KuyumSmart.Tests.Invoicing.InvoicingTestData;
+
+namespace KuyumSmart.Tests.Invoicing;
+
+/// <summary>What an ikas order's invoice would be — or why it gets none.</summary>
+public class OrderInvoiceDraftTests
+{
+    [Fact]
+    public void APaidOrder_IsFiguredByTheShopsShare()
+    {
+        var draft = OrderInvoiceDraft.Prepare(Settings(), Order()).Value;
+
+        Assert.Equal(10_000m, draft.Plan.Total);
+        Assert.Equal(1_666.67m, draft.Plan.SpecialBase);
+        Assert.Equal(333.33m, draft.Plan.Vat);
+        Assert.True(draft.IsPaid);
+    }
+
+    [Fact]
+    public void AnUnpaidOrder_IsStillFigured_AndSaysSo() =>
+        Assert.False(OrderInvoiceDraft.Prepare(Settings(), Order(paymentStatus: "WAITING")).Value.IsPaid);
+
+    [Fact]
+    public void AShopThatSetNothing_IssuesNothing() =>
+        Assert.Equal(InvoicingErrors.SettingsIncomplete, OrderInvoiceDraft.Prepare(new InvoicingSettings(), Order()).Error);
+
+    [Theory]
+    [InlineData("CANCELLED", null, "PAID")]
+    [InlineData("CREATED", "REFUND_REQUESTED", "PAID")]
+    [InlineData("CREATED", "PARTIALLY_CANCELLED", "PAID")]
+    [InlineData("CREATED", "DELIVERED", "REFUNDED")]
+    public void ACancelledOrRefundedOrder_IsNotInvoiced(string status, string? parcel, string payment) =>
+        Assert.Equal(
+            InvoicingErrors.OrderCancelled,
+            OrderInvoiceDraft.Prepare(Settings(), Order(status: status, packageStatus: parcel, paymentStatus: payment)).Error
+        );
+
+    [Fact]
+    public void AnOrderIkasCancelledButStillWaitingForPayment_IsNotInvoiced() =>
+        Assert.Equal(
+            InvoicingErrors.OrderCancelled,
+            OrderInvoiceDraft.Prepare(Settings(), Order(paymentStatus: "WAITING", cancelledAt: Now)).Error
+        );
+
+    [Fact]
+    public void AnOrderWithAnInvoiceInIkas_WasInvoicedElsewhere() =>
+        Assert.Equal(InvoicingErrors.InvoicedInIkas, OrderInvoiceDraft.Prepare(Settings(), Order(invoiceCount: 1)).Error);
+
+    [Fact]
+    public void ABuyerWithATaxNumber_IsTheCompany()
+    {
+        var buyer = OrderInvoiceDraft.Prepare(Settings(), Order(billing: Address(company: "Parlak AŞ", taxNumber: "987 654 3210")))
+            .Value.Buyer;
+
+        Assert.True(buyer.IsCompany);
+        Assert.Equal("9876543210", buyer.IdentityNumber);
+        Assert.Equal("Parlak AŞ", buyer.Name);
+        Assert.Equal("Beşiktaş", buyer.TaxOffice);
+    }
+
+    [Fact]
+    public void APerson_IsNamedByTheirTckn()
+    {
+        var buyer = OrderInvoiceDraft.Prepare(Settings(), Order()).Value.Buyer;
+
+        Assert.False(buyer.IsCompany);
+        Assert.Equal("12345678901", buyer.IdentityNumber);
+        Assert.Equal(("Ayşe", "Yılmaz"), (buyer.Name, buyer.FamilyName));
+        Assert.Equal("Bağdat Cad. 10 Daire 3", buyer.AddressLine);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("1234")]
+    public void APersonWithoutAValidTckn_IsGibsUnidentifiedPerson(string? identity) =>
+        Assert.Equal(
+            InvoiceBuyer.UnidentifiedPerson,
+            OrderInvoiceDraft.Prepare(Settings(), Order(billing: Address(identityNumber: identity))).Value.Buyer.IdentityNumber
+        );
+
+    [Fact]
+    public void ABillWithoutAName_TakesTheAccounts_SplitAtItsLastSpace()
+    {
+        var buyer = OrderInvoiceDraft.Prepare(Settings(), Order(billing: Address(firstName: null, lastName: null))).Value.Buyer;
+
+        Assert.Equal(("Ayşe", "Yılmaz"), (buyer.Name, buyer.FamilyName));
+    }
+}

@@ -1,0 +1,28 @@
+@let f = figures();
+<dl class="flex flex-col gap-1 text-sm">
+  @for (line of f.lines; track line.kind) {
+    <div class="flex justify-between gap-3">
+      <dt>
+        {{ t('marketplace.invoicing.line.' + line.kind) }}
+        <span class="text-muted-color">· {{ t('marketplace.invoicing.vatRate', { rate: line.vatPercent }) }}</span>
+      </dt>
+      <dd class="tabular-nums">{{ line.amount | currency: currency() : 'symbol-narrow' }}</dd>
+    </div>
+  }
+  <div class="flex justify-between gap-3">
+    <dt class="text-muted-color">{{ t('marketplace.invoicing.vat') }}</dt>
+    <dd class="tabular-nums">{{ f.vat | currency: currency() : 'symbol-narrow' }}</dd>
+  </div>
+  <div class="border-surface flex justify-between gap-3 border-t pt-1 font-semibold">
+    <dt>{{ t('marketplace.invoicing.total') }}</dt>
+    <dd class="tabular-nums">{{ f.total | currency: currency() : 'symbol-narrow' }}</dd>
+  </div>
+</dl>
+<p class="text-muted-color text-xs">
+  {{
+    t('marketplace.invoicing.laborShare', {
+      percent: f.laborSharePercent,
+      amount: (f.laborGross | currency: currency() : 'symbol-narrow'),
+    })
+  }}
+</p>

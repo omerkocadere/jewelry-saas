@@ -9,7 +9,6 @@ const line = (quantity: number, listPrice: number, salePrice: number | null): Ik
   quantity,
   listPrice,
   salePrice,
-  taxRate: 20,
 });
 
 describe('lineAmount', () => {

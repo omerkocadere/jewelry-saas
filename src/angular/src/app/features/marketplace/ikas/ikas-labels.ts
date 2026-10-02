@@ -1,3 +1,4 @@
+import type { OrderInvoiceStateDto, OrderInvoiceStatus } from '@core/api/models';
 import type { TranslateFn } from '@core/i18n';
 import type { TagSeverity } from 'primeng/types/tag';
 
@@ -57,7 +58,9 @@ const PLAIN_GROUPS = {
     'DIRECT_DEBIT',
     'OTHER',
   ]),
-  invoiceType: new Set(['SALE', 'REFUND']),
+  // ikas's `InvoiceTypeEnum` is who the invoice was cut to, not what kind it is (schema docs and a live
+  // order, 2026-10-01: "INDIVIDUAL"). An earlier guess of SALE/REFUND left every real one untranslated.
+  invoiceType: new Set(['COMPANY', 'INDIVIDUAL', 'OTHER']),
 } as const;
 
 /**
@@ -131,6 +134,36 @@ export function orderTags(
   const unsettled = !cancelled && UNSETTLED.has(order.paymentStatus ?? '');
 
   return { packageTag, paymentTag, leadTag: unsettled ? paymentTag : packageTag };
+}
+
+/** How far our own invoice has come, coloured by what it asks of the shop. */
+const ORDER_INVOICE_STATUS: Record<OrderInvoiceStatus, TagSeverity> = {
+  Issued: 'success',
+  Sent: 'success',
+  Pending: 'warn',
+  Failed: 'danger',
+  Unissuable: 'danger',
+  InvoicedElsewhere: 'secondary',
+};
+
+/**
+ * Our invoice for an order — the one KuyumSmart issued — as a tag. A demo or a test invoice says so in the
+ * same tag: a list where a demo invoice reads "Kesildi" alone would be a list that lies.
+ */
+export function orderInvoiceTag(
+  invoice: Pick<OrderInvoiceStateDto, 'status' | 'mode'> | null,
+  t: TranslateFn,
+): IkasTag | null {
+  if (!invoice) return null;
+
+  const status = t(`marketplace.invoicing.status.${invoice.status}`);
+  return {
+    label:
+      invoice.mode === 'PayFlexLive'
+        ? status
+        : `${status} · ${t(`marketplace.invoicing.modeShort.${invoice.mode}`)}`,
+    severity: ORDER_INVOICE_STATUS[invoice.status],
+  };
 }
 
 /** A payment method or an invoice type, named — or as ikas spells it, when this release does not know it. */

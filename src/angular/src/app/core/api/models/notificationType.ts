@@ -15,4 +15,6 @@ export const NotificationType = {
   VaultTransferCreated: 'VaultTransferCreated',
   VaultTransferApproved: 'VaultTransferApproved',
   VaultTransferRejected: 'VaultTransferRejected',
+  OrderNotInvoiced: 'OrderNotInvoiced',
+  AutoInvoicingHalted: 'AutoInvoicingHalted',
 } as const;

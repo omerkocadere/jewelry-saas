@@ -131,7 +131,7 @@ app.UseStreamShutdown();
 app.UseAuthorization();
 
 // 16. Hangfire dashboard (SuperAdmin) + recurring jobs — after auth so the dashboard filter sees User claims.
-app.UseAiStudioBackgroundJobs();
+app.UseBackgroundJobs();
 
 app.MapEndpoints(typeof(Program).Assembly);
 app.MapHealthCheckEndpoints();

@@ -19,6 +19,19 @@
 >
   <ng-template #closeicon><i class="pi pi-times text-lg"></i></ng-template>
 
+  <!-- The one action the drawer has, in its footer: outside the scrolling content, so a phone reaches it
+       however long the order is. Only while an invoice can be issued — the preview said yes. -->
+  <ng-template #footer>
+    @if (invoicing.canIssue()) {
+      <div class="flex justify-end">
+        <button pButton type="button" class="w-full sm:w-auto" (click)="invoicing.issue()">
+          <i class="pi pi-file-plus" aria-hidden="true"></i>
+          {{ issueLabel() }}
+        </button>
+      </div>
+    }
+  </ng-template>
+
   @if (failure(); as message) {
     <app-load-error [message]="message" (retry)="retry()" />
   } @else if (order(); as order) {
@@ -38,6 +51,8 @@
             severity="success"
             icon="pi pi-file-check"
           />
+        } @else if (ourInvoiceTag(); as tag) {
+          <p-tag [value]="tag.label" [severity]="tag.severity" icon="pi pi-file" />
         } @else {
           <p-tag [value]="t('marketplace.ikas.notInvoiced')" severity="secondary" />
         }
@@ -52,6 +67,9 @@
           {{ order.totalFinalPrice | currency: order.currencyCode : 'symbol-narrow' }}
         </span>
       </section>
+
+      <!-- ── Our invoice, straight after the summary: what was issued, or what would be. -->
+      <app-ikas-order-invoice [order]="order" [invoicing]="invoicing" />
 
       <!-- ── The parties, side by side from `lg`: who bought, who is invoiced, where it goes. -->
       <div class="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
@@ -119,8 +137,10 @@
         }
       </div>
 
-      <!-- ── The lines: a table from `md`, each with its VAT rate — the figure an invoice for this order
-           is cut from. Two lines per item on a phone, where five columns do not fit. -->
+      <!-- ── The lines: what the parcel holds — a table from `md`, two lines per item on a phone, where
+           four columns do not fit. No VAT rate here: ikas puts its flat rate on the whole price, which is
+           never a jeweler's VAT — the invoice above carries the one that counts (gold 0%, workmanship 20%),
+           and ikas's waits folded under the total. -->
       <section class="flex flex-col gap-2" aria-labelledby="ikas-lines">
         <h3 id="ikas-lines" class="font-semibold">{{ t('marketplace.ikas.lines') }}</h3>
         @if (isMobile()) {
@@ -131,7 +151,7 @@
                 <span class="font-medium tabular-nums">
                   {{ lineAmount(line) | currency: order.currencyCode : 'symbol-narrow' }}
                 </span>
-                <span class="text-muted-color tabular-nums">
+                <span class="text-muted-color col-span-2 tabular-nums">
                   {{ line.quantity }} ×
                   {{
                     line.salePrice ?? line.listPrice
@@ -139,11 +159,6 @@
                   }}
                   @if (line.sku) {
                     · {{ line.sku }}
-                  }
-                </span>
-                <span class="text-muted-color tabular-nums">
-                  @if (line.taxRate !== null) {
-                    {{ t('marketplace.ikas.vatRate', { rate: line.taxRate }) }}
                   }
                 </span>
               </li>
@@ -156,7 +171,6 @@
                 <th scope="col">{{ t('marketplace.ikas.product') }}</th>
                 <th scope="col" class="text-right">{{ t('marketplace.ikas.quantity') }}</th>
                 <th scope="col" class="text-right">{{ t('marketplace.ikas.unitPrice') }}</th>
-                <th scope="col" class="text-right">{{ t('marketplace.ikas.vat') }}</th>
                 <th scope="col" class="text-right">{{ t('marketplace.ikas.amount') }}</th>
               </tr>
             </ng-template>
@@ -175,11 +189,6 @@
                       | currency: order.currencyCode : 'symbol-narrow'
                   }}
                 </td>
-                <td class="text-right whitespace-nowrap tabular-nums">
-                  @if (line.taxRate !== null) {
-                    %{{ line.taxRate }}
-                  }
-                </td>
                 <td class="text-right font-medium whitespace-nowrap tabular-nums">
                   {{ lineAmount(line) | currency: order.currencyCode : 'symbol-narrow' }}
                 </td>
@@ -193,9 +202,10 @@
            of the lines just read. -->
       <div class="grid grid-cols-1 gap-x-8 gap-y-5 lg:grid-cols-2">
         <!-- The arithmetic from the lines to the price, in ikas's own figures: the lines add up to the
-             subtotal, shipping and the order's discounts and interest take it to the total. VAT is inside
-             the prices, so it comes after the total as what the total includes — never as a row added on. -->
-        <dl class="flex flex-col gap-1 text-sm lg:order-last">
+             subtotal, shipping and the order's discounts and interest take it to the total. ikas's VAT
+             comes after, folded: what the total includes by ikas's reckoning, not the invoice's. -->
+        <div class="flex flex-col gap-1 text-sm lg:order-last">
+        <dl class="flex flex-col gap-1">
           <div class="flex justify-between gap-3">
             <dt class="text-muted-color">{{ t('marketplace.ikas.subtotal') }}</dt>
             <dd class="tabular-nums">
@@ -217,16 +227,40 @@
               {{ order.totalFinalPrice | currency: order.currencyCode : 'symbol-narrow' }}
             </dd>
           </div>
-          <!-- By position, as the charges above: a rate is not an identity, and ikas may send two at 20%. -->
-          @for (tax of order.taxLines; track $index) {
-            <div class="text-muted-color flex justify-between gap-3">
-              <dt>{{ t('marketplace.ikas.vatIncluded', { rate: tax.rate }) }}</dt>
-              <dd class="tabular-nums">
-                {{ tax.amount | currency: order.currencyCode : 'symbol-narrow' }}
-              </dd>
+        </dl>
+        @if (order.taxLines.length > 0) {
+          <button
+            pButton
+            type="button"
+            size="small"
+            severity="secondary"
+            [text]="true"
+            class="self-start"
+            [attr.aria-expanded]="ikasVatOpen()"
+            aria-controls="ikas-vat"
+            (click)="ikasVatOpen.set(!ikasVatOpen())"
+          >
+            <i [class]="ikasVatOpen() ? 'pi pi-chevron-up' : 'pi pi-chevron-down'" aria-hidden="true"></i>
+            {{ t('marketplace.ikas.ikasVat.toggle') }}
+          </button>
+          @if (ikasVatOpen()) {
+            <div id="ikas-vat" class="flex flex-col gap-1">
+              <p class="text-muted-color text-xs">{{ t('marketplace.ikas.ikasVat.hint') }}</p>
+              <!-- By position, as the charges above: a rate is not an identity, and ikas may send two at 20%. -->
+              <dl class="flex flex-col gap-1">
+                @for (tax of order.taxLines; track $index) {
+                  <div class="text-muted-color flex justify-between gap-3">
+                    <dt>{{ t('marketplace.ikas.vatIncluded', { rate: tax.rate }) }}</dt>
+                    <dd class="tabular-nums">
+                      {{ tax.amount | currency: order.currencyCode : 'symbol-narrow' }}
+                    </dd>
+                  </div>
+                }
+              </dl>
             </div>
           }
-        </dl>
+        }
+        </div>
 
         <div class="flex flex-col gap-4">
           <section class="flex flex-col gap-2" aria-labelledby="ikas-invoices">

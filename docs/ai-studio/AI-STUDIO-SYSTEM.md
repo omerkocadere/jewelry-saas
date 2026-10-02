@@ -62,7 +62,7 @@ Domain/AiStudio/
 
 Application/
 ├── Common/Interfaces/AiStudio/  → IAiStudioCreditService, IAiImageProvider, IAiStudioAssetService,
-│                                  IAiStudioJobQueue, ICreditExpirySweeper, ISceneComposer,
+│                                  IAiStudioJobQueue, ISceneComposer,
 │                                  ICreativeSetPlanner, IPlannerClient
 └── AiStudio/
     ├── Credits/     → Purchase, Grant, CreditPackages (Get), GetBalance, GetLedger
@@ -145,7 +145,7 @@ Açık DB-transaction yok; rowversion + tek-SaveChanges yeterli. Her işlem **ke
 
 ### `CreditExpirySweeper`
 
-Hangfire recurring (`Cron.Daily`, kayıt `UseAiStudioBackgroundJobs`) + açılışta bir fire-and-forget tur
+Hangfire recurring (`Cron.Daily`, kayıt `RecurringJobsKeeper` — sınıfın kendisiyle, 5 dakikada bir yeniden) + açılışta bir fire-and-forget tur
 (down iken lapse olan lot'lar için). `IgnoreQueryFilters()` ile tüm tenant'larda `Status==Active &&
 ExpiresAt<now` lot'larını `Expire()` eder (kalan krediler için `Expiry` ledger kaydı).
 `[DisableConcurrentExecution]` açılış turunun recurring run ile çakışmasını engeller. Eşzamanlı
@@ -267,7 +267,8 @@ Sıra:
 ### Orchestration — Hangfire (SQL-backed)
 
 `IAiStudioJobQueue` (Application seam) → `AiStudioJobQueue` (Infrastructure) →
-`BackgroundJob.Enqueue<IAiStudioJobRunner>`. Application Hangfire'ı görmez. Hangfire iş başına DI scope
+`BackgroundJob.Enqueue<AiStudioJobRunner>` — arayüzle değil, sınıfın kendisiyle: Hangfire filtre
+attribute'larını (`[AutomaticRetry]`) kuyruğa verilen tipten okur. Application Hangfire'ı görmez. Hangfire iş başına DI scope
 açar; SQL storage restart'a dayanıklı, tek-worker dequeue çift-kapmayı engeller. `[HangFire]` şeması ilk
 açılışta otomatik kurulur — **EF migration gerekmez**. Dashboard `/hangfire`, sadece SuperAdmin.
 
