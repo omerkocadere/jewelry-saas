@@ -560,14 +560,20 @@ a second line for the same product is the same ring sold twice and is refused.
 
 A sale fiş gets one e-Arşiv / e-Fatura per invoicing mode, by a button — on the fiş, on its card in the
 fiş list, on its entry in the customer's ledger — and by nothing else. Only what a fiş adds to the
-engine is here.
+engine is here; the modes, and a real invoice standing in all of them, are the engine's
+([IKAS-INTEGRATION.md § Rules](../marketplace/IKAS-INTEGRATION.md#rules)).
 
 - **One rule says what a plain sale is** (`SaleInvoiceRules`): completed, a customer on it, in TRY,
   nothing taken in goods, something sold. The issue and the badge on all three read paths ask that one
   rule, so no screen offers what the issue would refuse. **Purchases, exchanges and scrap are not
   invoiced, and no automatic run invoices fişler** — deliberately not built.
+- **Why a sale gets no invoice is said in one place**: on the fiş's own screen, to whoever issues, of a
+  sale that stands (`SaleInvoiceBadgeDto.Refusal` — no customer, goods taken in exchange, another
+  currency). The lists say nothing of an invoice there will not be, and neither does a purchase or a
+  cancelled fiş.
 - **The fiş's kind picks how it is taxed** (`SaleInvoiceDraft.SchemeOf`): gold is special base 805,
-  silver 808, a fixed-cost fiş a standard invoice with a line per item. **Bullion is invoiced like coin
+  silver 808, a fixed-cost fiş a standard invoice with a line per item — each one piece, as a product row
+  is; `StandardPlan` refuses any other quantity rather than send it as one unit. **Bullion is invoiced like coin
   and jewellery, under 805** — the owner's decision. The scheme is not the issuer's to change; a gold
   piece priced at a fixed cost rings on a fixed-cost fiş and gets a standard invoice.
 - **The share and the VAT rate are the issuer's, per invoice.** The shop's share and 20% are where the
@@ -577,8 +583,8 @@ engine is here.
   not invoiced, and neither is a card commission the customer bore.
 - **The buyer is the fiş's customer, as their card reads at that moment** — when it is issued, and
   again when a demo PDF is drawn: the invoice keeps nobody. No TCKN is `11111111111`; a company's card
-  needs a 10- or 11-digit tax number or the fiş is refused. The card has no district; the invoice
-  prints "-".
+  needs a 10- or 11-digit tax number or the fiş is refused — at the issue only: an invoice already
+  issued is drawn whatever its card has lost since. The card has no district; the invoice prints "-".
 - **All five endpoints are the supervisor's, the reads included** (`CanManageStorePolicy`): the PDF
   carries the buyer's identity. Which fiş is the drawer's question (`VaultAccess`), as on the fiş
   screen. A seller is told only that a fiş was invoiced (`SaleInvoiceBadgeDto`) — and on the ledger,
@@ -590,8 +596,8 @@ engine is here.
   PayFlex.
 - **Outside the demo, a person's fiş needs the PayFlex account's counter prefix** — refused by the
   preview, before PayFlex is asked anything. A company's may be an e-Fatura, numbered from another
-  prefix, and is left to the issue. **No counter sale has yet been sent to PayFlex**
-  ([PAYFLEX-EINVOICE-NOTES.md §9.0](../marketplace/PAYFLEX-EINVOICE-NOTES.md#90-settled-by-the-test-service)).
+  prefix, and is left to the issue. What PayFlex's test service takes of a counter sale is in
+  [PAYFLEX-EINVOICE-NOTES.md §9.0](../marketplace/PAYFLEX-EINVOICE-NOTES.md#90-settled-by-the-test-service).
 
 For the accountant, before the first real one: bullion under 805 rather than exempt (230); a flat share
 standing in for the KDV 23 base, and the same share for silver; `11111111111` for a buyer with no TCKN.

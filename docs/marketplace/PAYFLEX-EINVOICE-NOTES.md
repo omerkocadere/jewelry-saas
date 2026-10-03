@@ -1,6 +1,6 @@
 # PayFlex e-Fatura / e-Arşiv Integration Notes
 
-**Last Updated**: October 2, 2026 (what the test service settled — §9.0)
+**Last Updated**: October 3, 2026 (what the test service settled, counter sales included — §9.0)
 
 Reference for **Phase 2 of the ikas integration** ([IKAS-INTEGRATION.md](IKAS-INTEGRATION.md)): issuing Turkish e-Fatura and e-Arşiv invoices through Innova PayFlex for orders pulled from ikas — built on it in `Infrastructure/Services/Invoicing/PayFlex/`. It distils the vendor spec *PayFlex e-Fatura – e-Arşiv ClientInterface ISD 1.2.25* (135 pages, Turkish) so the implementer never needs the PDF open. Every section and table cites its source page as `(PDF p. N)`. Where the PDF is silent, ambiguous or contradicts itself, this document says so rather than filling the gap; where the test service has since answered, **[§9.0](#90-settled-by-the-test-service)** says what it answered, and wins over the PDF. Paragraphs marked **Our note** are implementation guidance from us, not from PayFlex.
 
@@ -1614,7 +1614,7 @@ The PDF gives these outcomes without a response code:
 
 ### 9.0 Settled by the test service
 
-Asked of `efaturatest.innova.com.tr` with the test institution Innova handed over (October 2026). Where these contradict the PDF, these win. **Only e-Arşiv internet sales under code 805 at 20% have been sent.** Never tried: an e-Fatura; and anything a counter sale (a fiş) sends — an e-Arşiv from the normal-sale prefix with no `OnlineSaleInfo`, a standard invoice (`InvoiceTypeCode` 1) with a line per item, silver under 808, a special base at 1% or 10%. Those four are written as opt-in probes in `PayFlexTestEnvironmentTests` and have not been run; until they are, a fiş's invoice is proven in the demo only.
+Asked of `efaturatest.innova.com.tr` with the test institution Innova handed over (October 2026). Where these contradict the PDF, these win. **Only e-Arşiv invoices have been sent** — internet sales and counter sales (a fiş). Never tried: an e-Fatura. The probes are `PayFlexTestEnvironmentTests`, opt-in on the `PAYFLEX_TEST_*` environment variables.
 
 - **SOAP 1.1 only** — the test host answers nothing but the WSDL; there is no REST. The header field is `Username`.
 - **Codes the PDF does not list:** wrong institution, user or password is `1375` *Girdiğiniz bilgiler hatalıdır.* (not `0006`); a prefix the institution lacks is `1388`; an invoice `InvoiceInquiry` cannot find is `1008` (not `0008`).
@@ -1623,6 +1623,10 @@ Asked of `efaturatest.innova.com.tr` with the test institution Innova handed ove
 - **e-Arşiv header:** `InvoiceMembershipType` 2, `SenderAlias` `earchive`, `ReceiverAlias` empty, `ProfileID` 1 — PayFlex prints the scenario as `EARSIVFATURA` itself; 5 is refused.
 - **An internet sale needs `OnlineSaleInfo.ShippingInfo`** — the carrier's title and tax number — or it is refused. `OnlineSaleInfo` alone is enough: PayFlex writes the OnlineSale references and "Bu satış internet üzerinden yapılmıştır" itself. `KREDIKARTI/BANKAKARTI` is accepted.
 - **Özel matrah 805 is accepted with a 0% gold line and a 20% workmanship line** (`InvoiceTypeCode` 6): the workmanship line's `TaxSubtotal` has `TaxableAmount` = its amount, `Percent` 20 and `TaxCategoryExemptionReasonCode` 805 with its reason text; the gold line's has `Percent` 0 and no code. The invoice's `TaxTotal` has one subtotal per line, **both** coded 805 with the reason — a 0% subtotal without it is refused (`1050` *vergi muafiyeti girilmelidir*). `TaxExclusiveAmount` = total − VAT. PayFlex prints the 805 reason once for every **line** that carries the code, which is why the gold line carries none. A normal sale (type 1) with a 351 gold line is accepted too — not used.
+- **A counter sale's e-Arşiv is accepted from the normal-sale prefix** with `InvoiceSaleType` 1, no `OnlineSaleInfo` and no `OrderReference`.
+- **A standard invoice (`InvoiceTypeCode` 1) is accepted with a line per item**, each one unit at its net price, and one invoice-level `TaxSubtotal` per rate — not one per line. PayFlex prints the type as `SATIS`.
+- **Silver's special base, code 808, is accepted** in the place 805 goes; **a special base is accepted at 1% and at 10%** as at 20%.
+- **PayFlex's test template prints an invoice's notes on one line**, with nothing between them ("Fiş No: 2026-00002Ürünler: …") — its rendering, not our payload: they are sent as separate notes.
 - **The seller's tax number printed is the institution's**, whatever the payload carries.
 - **`InvoiceInquiry` needs `OperationDirectionType` 2** (outgoing, a field the PDF does not list) and the `UUID` or the invoice number — not the `TrackNumber`, and no `ReferenceNumber`. An e-Arşiv invoice reads `InvoiceStatus` 3, `IsCompleted` true, `EnvelopeStatus` −1 within minutes of being sent.
 - **`DownloadInvoice`** by `TrackNumber` with `ViewContentType` 4 returns an e-Arşiv invoice's PDF.
