@@ -73,7 +73,8 @@ public sealed record InvoiceAttempt(
 /// neither (<c>InvoiceConfiguration</c>).</para>
 /// <para><b>The claim comes first.</b> The row is saved before PayFlex is called, and one sale has one row per mode
 /// (a unique index per source): two taps, two tabs, or a tap racing the automatic run cannot both send an invoice — the
-/// second insert fails. Demo and test rows never stand in the way of a live one.</para>
+/// second insert fails. Demo and test rows never stand in the way of a live one; a live one PayFlex may hold stands in
+/// the way of every other, and is read as the sale's invoice from any mode (<c>InvoiceQueries</c>).</para>
 /// <para><b>Nothing is sent twice blind.</b> A failed attempt is retried with a new <see cref="TrackNumber"/>, and only
 /// once PayFlex said no for good; an attempt whose outcome is unknown stays <see cref="InvoiceStatus.Pending"/>
 /// until PayFlex is asked — through the institution it was sent to (<see cref="PayFlexInstitutionId"/>), the only one

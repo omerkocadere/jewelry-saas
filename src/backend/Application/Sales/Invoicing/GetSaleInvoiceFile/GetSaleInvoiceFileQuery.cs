@@ -34,16 +34,11 @@ internal sealed class GetSaleInvoiceFileQueryHandler(
 
         return await files.ReadAsync(tenantId, settings, invoice, ReadPartyAsync, cancellationToken);
 
-        // The buyer as their card is now: the invoice's row keeps nobody's identity to draw them from.
-        async Task<Result<SaleParty>> ReadPartyAsync(CancellationToken ct)
-        {
-            if (await sales.CustomerOfAsync(fis, ct) is not { } customer)
-                return Result.Failure<SaleParty>(InvoicingErrors.SaleCustomerRequired);
-
-            var buyer = SaleInvoiceDraft.BuyerOf(customer);
-            return buyer.IsFailure
-                ? Result.Failure<SaleParty>(buyer.Error)
-                : new SaleParty(buyer.Value, fis.OccurredAt);
-        }
+        // The buyer as their card is now: the invoice's row keeps nobody's identity to draw them from. Not asked whether
+        // the card could be invoiced today — this invoice was.
+        async Task<Result<SaleParty>> ReadPartyAsync(CancellationToken ct) =>
+            await sales.CustomerOfAsync(fis, ct) is { } customer
+                ? new SaleParty(SaleInvoiceDraft.BuyerAsIssued(customer), fis.OccurredAt)
+                : Result.Failure<SaleParty>(InvoicingErrors.SaleCustomerRequired);
     }
 }

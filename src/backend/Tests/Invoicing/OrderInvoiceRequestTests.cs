@@ -462,6 +462,67 @@ public class OrderInvoiceRequestTests(SqlServerFixture fixture) : IAsyncLifetime
     }
 
     [RequiresDockerFact]
+    public async Task TheOrderList_ShowsARealInvoice_WhateverModeTheShopHasMovedTo()
+    {
+        var admin = await ShopAsync(InvoicingMode.PayFlexLive);
+        var payFlex = new FakePayFlex { SendAnswer = new PayFlexAnswer(PayFlexOutcome.Delivered, "KGA2026000000009", 9, "https://view/9") };
+        await using (var db = fixture.CreateContext(admin))
+            Assert.Equal(InvoiceStatus.Issued, (await IssueAsync(db, admin, new FakeIkas(Order()), payFlex, allowLive: true)).Value.Status);
+
+        // The owner leaves live — the account replaced, the demo tried out. What went to GİB is no less the order's invoice.
+        await using (var db = fixture.CreateContext(admin))
+        {
+            (await db.InvoicingSettings.SingleAsync()).ChangeMode(InvoicingMode.Simulation);
+            await db.SaveChangesAsync();
+        }
+
+        await using var check = fixture.CreateContext(admin);
+        var shown = Assert.Single(await new OrderInvoiceStates(check).ForOrdersAsync(admin.TenantId!.Value, ["o-1"], CancellationToken.None));
+        Assert.Equal(("o-1", InvoicingMode.PayFlexLive, "KGA2026000000009"), (shown.Key, shown.Value.Mode, shown.Value.InvoiceNumber));
+
+        // And the order gets no demo invoice beside it.
+        Assert.Equal(InvoicingErrors.AlreadyInvoiced, (await IssueAsync(check, admin, new FakeIkas(Order()))).Error);
+        Assert.Equal(1, await check.Invoices.CountAsync());
+    }
+
+    [RequiresDockerFact]
+    public async Task AnOrderReallyInvoiced_IsNotLeftWithoutAnInvoice_InTheModeThatCouldNotInvoiceIt()
+    {
+        var admin = await ShopAsync(InvoicingMode.PayFlexLive);
+
+        // The demo could make nothing of the order once; live, the shop then invoiced it.
+        await using (var db = fixture.CreateContext(admin))
+        {
+            db.Invoices.Add(
+                Invoice.Unissuable(
+                    InvoiceSource.Order(admin.TenantId!.Value, MarketplaceChannel.Ikas, "o-1", "1001"),
+                    InvoicingMode.Simulation,
+                    InvoiceOrigin.Automatic,
+                    InvoicingErrors.NothingToInvoice,
+                    Now
+                )
+            );
+            await db.SaveChangesAsync();
+
+            var payFlex = new FakePayFlex { SendAnswer = new PayFlexAnswer(PayFlexOutcome.Delivered, "ARI2026000000009", 9, "https://view/9") };
+            Assert.Equal(InvoiceStatus.Issued, (await IssueAsync(db, admin, new FakeIkas(Order()), payFlex, allowLive: true)).Value.Status);
+        }
+
+        await using (var db = fixture.CreateContext(admin))
+        {
+            (await db.InvoicingSettings.SingleAsync()).ChangeMode(InvoicingMode.Simulation);
+            await db.SaveChangesAsync();
+        }
+
+        await using var check = fixture.CreateContext(admin);
+        Assert.Equal(2, await check.Invoices.CountAsync());
+        var listed = (
+            await new GetUnresolvedOrderInvoicesQueryHandler(check, admin).Handle(new GetUnresolvedOrderInvoicesQuery(), CancellationToken.None)
+        ).Value;
+        Assert.Empty(listed.Items);
+    }
+
+    [RequiresDockerFact]
     public async Task DeletingAShop_TakesItsPayFlexPassword_ButKeepsItsInvoices()
     {
         int shopId;

@@ -207,8 +207,9 @@ public sealed class InvoiceAutoIssueRun(
 
     /// <summary>
     /// The orders of <paramref name="changed"/> the run would invoice, oldest first: placed after
-    /// <paramref name="since"/>, not closed, nothing in ikas, and never tried by us in this mode — save one refused for
-    /// the account's sake, not its own, which goes again now that the run does.
+    /// <paramref name="since"/>, not closed, nothing in ikas, and never tried by us in this mode nor really invoiced in
+    /// another (<see cref="InvoiceQueries"/>) — save one refused for the account's sake, not its own, which goes again
+    /// now that the run does.
     /// </summary>
     private async Task<IReadOnlyList<string>> CandidatesAsync(
         int tenantId,
@@ -232,7 +233,8 @@ public sealed class InvoiceAutoIssueRun(
         var accountFault = PayFlexCodes.AccountFault.ToList();
         var tried = await context
             .Invoices.IgnoreQueryFilters([QueryFilters.Tenant])
-            .Where(i => i.TenantId == tenantId && i.Channel == MarketplaceChannel.Ikas && i.Mode == mode && ids.Contains(i.ExternalOrderId!))
+            .Where(i => i.TenantId == tenantId && i.Channel == MarketplaceChannel.Ikas && ids.Contains(i.ExternalOrderId!))
+            .StandingIn(mode)
             .Where(i => !(i.Status == InvoiceStatus.Failed && i.ErrorCode != null && accountFault.Contains(i.ErrorCode)))
             .Select(i => i.ExternalOrderId!)
             .ToListAsync(cancellationToken);

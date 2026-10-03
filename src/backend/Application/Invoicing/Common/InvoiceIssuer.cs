@@ -18,6 +18,8 @@ namespace KuyumSmart.Application.Invoicing.Common;
 /// <para><b>The claim before the call.</b> The invoice row is saved before PayFlex hears of it; its unique index is what
 /// stops a second invoice for the sale (<see cref="Invoice"/>). PayFlex's answer is saved after — and with no
 /// answer, the row stays pending until PayFlex is asked, never sent again.</para>
+/// <para><b>A real invoice binds every mode</b> (<see cref="InvoiceQueries"/>): a shop that leaves live is still shown
+/// what it issued there, and issues nothing beside it — not a demo either.</para>
 /// <para><b>One conversation about an invoice at a time</b> (<see cref="IInvoiceLock"/>): the send and every question
 /// after it hold the invoice, so a button and the automatic run never answer for it at once.</para>
 /// <para><b>Live invoicing is checked here as well</b> as where the shop picks its mode: the test database is restored
@@ -63,7 +65,7 @@ public sealed class InvoiceIssuer(
     public async Task<InvoicingSettings> SettingsOrDefaultAsync(int tenantId, CancellationToken cancellationToken) =>
         await SettingsAsync(tenantId, cancellationToken) ?? new InvoicingSettings();
 
-    /// <summary>The order's invoice in <paramref name="mode"/>, tracked — or null.</summary>
+    /// <summary>The order's invoice for a shop in <paramref name="mode"/> (<see cref="InvoiceQueries"/>), tracked — or null.</summary>
     public Task<Invoice?> FindForOrderAsync(
         int tenantId,
         MarketplaceChannel channel,
@@ -73,9 +75,18 @@ public sealed class InvoiceIssuer(
     ) =>
         Of(tenantId, mode).FirstOrDefaultAsync(i => i.Channel == channel && i.ExternalOrderId == orderId, cancellationToken);
 
-    /// <summary>The fiş's invoice in <paramref name="mode"/>, tracked — or null.</summary>
+    /// <summary>The fiş's invoice for a shop in <paramref name="mode"/> (<see cref="InvoiceQueries"/>), tracked — or null.</summary>
     public Task<Invoice?> FindForSaleAsync(int tenantId, int saleDocumentId, InvoicingMode mode, CancellationToken cancellationToken) =>
         Of(tenantId, mode).FirstOrDefaultAsync(i => i.SaleDocumentId == saleDocumentId, cancellationToken);
+
+    /// <summary>
+    /// Refuses a sale that has its invoice, or one on its way — what <see cref="IssueAsync"/> would answer, for whoever
+    /// asks before anything is figured.
+    /// </summary>
+    public async Task<Result> EnsureNotInvoicedAsync(InvoiceSource source, InvoicingMode mode, CancellationToken cancellationToken) =>
+        await FindAsync(source, mode, cancellationToken) is { IsUnresolved: false } settled
+            ? Result.Failure(Settled(settled))
+            : Result.Success();
 
     /// <summary>Refuses a live mode on a server that does not issue live invoices.</summary>
     public Result EnsureAllowed(InvoicingMode mode) =>
@@ -130,6 +141,7 @@ public sealed class InvoiceIssuer(
         if (EnsureAllowed(settings.Mode) is { IsFailure: true } locked)
             return Result.Failure<Invoice>(locked.Error);
 
+        // Left unresolved, the row found is this mode's own: another mode's is found only while it stands.
         var existing = await FindAsync(source, settings.Mode, cancellationToken);
         if (existing is { IsUnresolved: false })
             return Result.Failure<Invoice>(Settled(existing));
@@ -305,11 +317,11 @@ public sealed class InvoiceIssuer(
         return new Refreshed(invoice, recorded.IsFailure ? recorded.Error : null);
     }
 
-    /// <summary>The shop's invoices in <paramref name="mode"/>, tracked.</summary>
+    /// <summary>The shop's invoices that count in <paramref name="mode"/>, tracked — a sale's real one ahead of its other.</summary>
     private IQueryable<Invoice> Of(int tenantId, InvoicingMode mode) =>
-        context.Invoices.IgnoreQueryFilters([QueryFilters.Tenant]).Where(i => i.TenantId == tenantId && i.Mode == mode);
+        context.Invoices.IgnoreQueryFilters([QueryFilters.Tenant]).Where(i => i.TenantId == tenantId).StandingIn(mode).RealFirst();
 
-    /// <summary>The invoice of <paramref name="source"/> in <paramref name="mode"/>, tracked — or null.</summary>
+    /// <summary>The invoice of <paramref name="source"/> for a shop in <paramref name="mode"/>, tracked — or null.</summary>
     private Task<Invoice?> FindAsync(InvoiceSource source, InvoicingMode mode, CancellationToken cancellationToken) =>
         source.SaleDocumentId is { } saleDocumentId
             ? FindForSaleAsync(source.TenantId, saleDocumentId, mode, cancellationToken)

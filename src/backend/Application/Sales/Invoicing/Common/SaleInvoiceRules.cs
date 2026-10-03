@@ -24,6 +24,15 @@ public sealed record SaleInvoiceFacts(
             [.. document.Items.Select(item => item.Kind)],
             [.. document.Tenders.Select(tender => tender.Kind)]
         );
+
+    /// <summary>Something that is not money left the counter: the customer took goods away.</summary>
+    public bool SoldGoods => ItemKinds.Any(kind => kind.ItemToGoodsKind() is not null);
+
+    /// <summary>
+    /// A sale that stands — goods sold, the fiş not cancelled — whether or not it can be invoiced: the fiş whose invoice
+    /// somebody would look for, and be told why there is none.
+    /// </summary>
+    public bool IsASale => Status == SaleDocumentStatus.Completed && SoldGoods;
 }
 
 /// <summary>
@@ -54,6 +63,6 @@ public static class SaleInvoiceRules
         if (fis.TenderKinds.Any(kind => kind.ToGoodsKind() is not null))
             return InvoicingErrors.SaleNotASale;
 
-        return fis.ItemKinds.Any(kind => kind.ItemToGoodsKind() is not null) ? null : InvoicingErrors.SaleNothingSold;
+        return fis.SoldGoods ? null : InvoicingErrors.SaleNothingSold;
     }
 }

@@ -520,6 +520,8 @@ public class EarningsConfidentialityTests
                     nameof(SaleInvoiceBadgeDto.Mode),
                     nameof(SaleInvoiceBadgeDto.InvoiceNumber),
                     nameof(SaleInvoiceBadgeDto.CanIssue),
+                    // Why a sale gets no invoice — an error code, and null for a seller, who issues none.
+                    nameof(SaleInvoiceBadgeDto.Refusal),
                 ]
             },
             {

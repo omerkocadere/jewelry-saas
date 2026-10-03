@@ -174,26 +174,34 @@ public static class SaleInvoiceDraft
         };
 
     /// <summary>
-    /// The buyer from the customer's card. A company is billed to its VKN — or, a sole trader, the TCKN it is taxed
-    /// under, who is a person on the invoice too. A person without a valid TCKN is GİB's unidentified person.
+    /// The buyer an invoice is issued to, from the customer's card. A company is billed to its VKN — or, a sole trader,
+    /// the TCKN it is taxed under, who is a person on the invoice too — and to nothing else: a card with neither is
+    /// refused. A person without a valid TCKN is GİB's unidentified person.
     /// </summary>
-    public static Result<InvoiceBuyer> BuyerOf(Customer customer)
+    public static Result<InvoiceBuyer> BuyerOf(Customer customer) =>
+        IdentityOf(customer) is { } identity
+            ? Named(customer, identity)
+            : Result.Failure<InvoiceBuyer>(InvoicingErrors.SaleCustomerTaxNumberInvalid);
+
+    /// <summary>
+    /// The buyer of an invoice already issued, as their card reads now. Never refused: the invoice is there, whatever
+    /// has been taken off the card since — a company left with no tax number is drawn without one.
+    /// </summary>
+    public static InvoiceBuyer BuyerAsIssued(Customer customer) => Named(customer, IdentityOf(customer) ?? "-");
+
+    /// <summary>The number the card bills to; null for a company whose card has none that could be one.</summary>
+    private static string? IdentityOf(Customer customer)
+    {
+        if (customer.Type == CustomerType.Corporate)
+            return customer.TaxNumber.DigitsOnly() is { Length: 10 or 11 } taxNumber ? taxNumber : null;
+
+        return customer.NationalId.DigitsOnly() is { Length: 11 } tckn ? tckn : InvoiceBuyer.UnidentifiedPerson;
+    }
+
+    private static InvoiceBuyer Named(Customer customer, string identity)
     {
         var (first, family) = InvoiceParty.SplitName(customer.FullName);
         var company = customer.Type == CustomerType.Corporate;
-
-        string identity;
-        if (company)
-        {
-            if (customer.TaxNumber.DigitsOnly() is not { Length: 10 or 11 } taxNumber)
-                return Result.Failure<InvoiceBuyer>(InvoicingErrors.SaleCustomerTaxNumberInvalid);
-
-            identity = taxNumber;
-        }
-        else
-        {
-            identity = customer.NationalId.DigitsOnly() is { Length: 11 } tckn ? tckn : InvoiceBuyer.UnidentifiedPerson;
-        }
 
         return new InvoiceBuyer(
             identity,

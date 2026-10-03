@@ -9,8 +9,8 @@ namespace KuyumSmart.Application.Sales.Invoicing.PreviewSaleInvoice;
 /// <param name="VatPercent">The VAT rate to figure it at; left empty, the law's ordinary one.</param>
 /// <remarks>
 /// Asked again as the issuer changes the share or the rate: the figures are always the server's. Refused with the reason
-/// a fiş gets no invoice — cancelled, no customer on it, not a plain sale, settings unfinished, a company's card with no
-/// tax number.
+/// a fiş gets no invoice — it has one already, cancelled, no customer on it, not a plain sale, settings unfinished, a
+/// company's card with no tax number.
 /// </remarks>
 public sealed record PreviewSaleInvoiceQuery(int Id, decimal? LaborSharePercent, decimal? VatPercent)
     : IQuery<SaleInvoicePreviewDto>,
@@ -31,11 +31,18 @@ internal sealed class PreviewSaleInvoiceQueryHandler(
         if (sale.IsFailure)
             return Result.Failure<SaleInvoicePreviewDto>(sale.Error);
 
-        var settings = await issuer.SettingsOrDefaultAsync(currentUser.TenantId!.Value, cancellationToken);
+        var tenantId = currentUser.TenantId!.Value;
+        var settings = await issuer.SettingsOrDefaultAsync(tenantId, cancellationToken);
         if (issuer.EnsureAllowed(settings.Mode) is { IsFailure: true } locked)
             return Result.Failure<SaleInvoicePreviewDto>(locked.Error);
 
         var (document, customer, coinCodes) = sale.Value;
+
+        // What the issue itself would answer first: a screen that has not heard of the fiş's invoice yet learns of it
+        // here, not after its figures were read and its button pressed.
+        var source = InvoiceSource.Sale(tenantId, document.Id, document.DocumentNo);
+        if (await issuer.EnsureNotInvoicedAsync(source, settings.Mode, cancellationToken) is { IsFailure: true } invoiced)
+            return Result.Failure<SaleInvoicePreviewDto>(invoiced.Error);
         var figured = SaleInvoiceDraft.BasisOf(settings, document, customer, coinCodes);
         if (figured.IsFailure)
             return Result.Failure<SaleInvoicePreviewDto>(figured.Error);

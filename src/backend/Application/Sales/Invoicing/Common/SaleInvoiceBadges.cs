@@ -14,10 +14,14 @@ namespace KuyumSmart.Application.Sales.Invoicing.Common;
 /// <para><b>The drawer decides here too.</b> A customer's ledger lists every fiş that left a debt, whichever store rang
 /// it; a fiş the reader could not open (<see cref="VaultAccess"/>) says nothing of its invoice and is offered to nobody
 /// — every invoice endpoint would refuse them.</para>
-/// <para><b>The shop's current mode only</b>, as an order's invoice is shown: a demo's invoice is not shown once the
-/// shop invoices through PayFlex — it never stood in the way of a real one, and is not one.</para>
+/// <para><b>The invoice of the mode the shop is in — or its real one, whatever the mode</b>
+/// (<see cref="InvoiceQueries"/>), as an order's is shown. A badge names the mode its invoice was issued in, so a real
+/// one read from the demo is not taken for a demo; with no invoice, the mode one would be issued in.</para>
 /// <para><b>"May issue" is asked only for whoever issues</b> — an owner or a stock officer. A seller's rows cost no
 /// second read, and are never offered what the endpoint would refuse.</para>
+/// <para><b>Why not is said in one place</b>: on the fiş's own screen, to one who issues, of a sale — where the button is
+/// looked for and missed. A list has no room for reasons, and nobody looks for the invoice of a purchase or of a fiş
+/// that was cancelled.</para>
 /// </remarks>
 public sealed class SaleInvoiceBadges(IApplicationDbContext context, ICurrentUser currentUser)
 {
@@ -51,25 +55,30 @@ public sealed class SaleInvoiceBadges(IApplicationDbContext context, ICurrentUse
         var (mode, invoices) = await InvoicesOfAsync([document.Id], cancellationToken);
         var invoice = invoices.GetValueOrDefault(document.Id);
 
-        var mayIssue =
-            currentUser.CanManageStore
-            && (invoice is null || IsUnresolved(invoice.Status))
-            && SaleInvoiceRules.Refusal(SaleInvoiceFacts.Of(document)) is null;
+        if (!currentUser.CanManageStore || invoice is { } settled && !IsUnresolved(settled.Status))
+            return BadgeOf(mode, invoice, mayIssue: false);
 
-        return BadgeOf(mode, invoice, mayIssue);
+        var facts = SaleInvoiceFacts.Of(document);
+        var refusal = SaleInvoiceRules.Refusal(facts);
+        return BadgeOf(mode, invoice, mayIssue: refusal is null, refusal: facts.IsASale ? refusal?.Code : null);
     }
 
-    private sealed record InvoiceRow(int SaleDocumentId, InvoiceStatus Status, string? InvoiceNumber);
+    private sealed record InvoiceRow(int SaleDocumentId, InvoicingMode Mode, InvoiceStatus Status, string? InvoiceNumber);
 
     private static bool IsUnresolved(InvoiceStatus status) =>
         status is InvoiceStatus.Failed or InvoiceStatus.Unissuable;
 
-    private static SaleInvoiceBadgeDto? BadgeOf(InvoicingMode mode, InvoiceRow? invoice, bool mayIssue) =>
-        invoice is null && !mayIssue
+    private static SaleInvoiceBadgeDto? BadgeOf(
+        InvoicingMode mode,
+        InvoiceRow? invoice,
+        bool mayIssue,
+        string? refusal = null
+    ) =>
+        invoice is null && !mayIssue && refusal is null
             ? null
-            : new SaleInvoiceBadgeDto(invoice?.Status, mode, invoice?.InvoiceNumber, mayIssue);
+            : new SaleInvoiceBadgeDto(invoice?.Status, invoice?.Mode ?? mode, invoice?.InvoiceNumber, mayIssue, refusal);
 
-    /// <summary>The shop's mode, and the invoices these fişler have in it.</summary>
+    /// <summary>The shop's mode, and the invoice each of these fişler has for a shop in it.</summary>
     private async Task<(InvoicingMode Mode, Dictionary<int, InvoiceRow> Invoices)> InvoicesOfAsync(
         IReadOnlyCollection<int> saleDocumentIds,
         CancellationToken cancellationToken
@@ -78,14 +87,17 @@ public sealed class SaleInvoiceBadges(IApplicationDbContext context, ICurrentUse
         var mode = await context.GetInvoicingModeAsync(currentUser.TenantId!.Value, cancellationToken);
         var readable = Readable();
 
-        var invoices = await context
+        var rows = await context
             .Invoices.AsNoTracking()
-            .Where(i => i.Mode == mode && i.SaleDocumentId != null && saleDocumentIds.Contains(i.SaleDocumentId.Value))
+            .StandingIn(mode)
+            .Where(i => i.SaleDocumentId != null && saleDocumentIds.Contains(i.SaleDocumentId.Value))
             .Where(i => readable.Any(d => d.Id == i.SaleDocumentId))
-            .Select(i => new InvoiceRow(i.SaleDocumentId!.Value, i.Status, i.InvoiceNumber))
-            .ToDictionaryAsync(i => i.SaleDocumentId, cancellationToken);
+            .RealFirst()
+            .Select(i => new InvoiceRow(i.SaleDocumentId!.Value, i.Mode, i.Status, i.InvoiceNumber))
+            .ToListAsync(cancellationToken);
 
-        return (mode, invoices);
+        // Real first, so the first row of a fiş is its invoice.
+        return (mode, rows.DistinctBy(row => row.SaleDocumentId).ToDictionary(row => row.SaleDocumentId));
     }
 
     /// <summary>The fişler of the drawers this reader works — the fiş screen's own rule, inlined as a subquery.</summary>
