@@ -1,3 +1,4 @@
+using KuyumSmart.Application.Invoicing.Common;
 using KuyumSmart.Application.Marketplace.Invoicing.Common;
 using KuyumSmart.Domain.Invoicing;
 
@@ -7,7 +8,7 @@ namespace KuyumSmart.Application.Marketplace.Invoicing.PreviewOrderInvoice;
 /// <remarks>Refused with the reason an order gets no invoice: cancelled, already invoiced in ikas, settings unfinished.</remarks>
 public sealed record PreviewOrderInvoiceQuery(string OrderId) : IQuery<OrderInvoicePreviewDto>, ITenantScoped;
 
-internal sealed class PreviewOrderInvoiceQueryHandler(OrderInvoiceIssuer issuer, ICurrentUser currentUser)
+internal sealed class PreviewOrderInvoiceQueryHandler(InvoiceIssuer issuer, ICurrentUser currentUser)
     : IQueryHandler<PreviewOrderInvoiceQuery, OrderInvoicePreviewDto>
 {
     public async Task<Result<OrderInvoicePreviewDto>> Handle(PreviewOrderInvoiceQuery request, CancellationToken cancellationToken)

@@ -1,3 +1,4 @@
+using KuyumSmart.Application.Invoicing.Common;
 using KuyumSmart.Application.Marketplace.Ikas.Common;
 using KuyumSmart.Application.Marketplace.Invoicing.Common;
 using KuyumSmart.Domain.Invoicing;
@@ -15,7 +16,7 @@ public class PayFlexContractMapperTests
 {
     private static readonly PayFlexCredentials Credentials = new(PayFlexEnvironment.Test, 4242, "kuyumcu", "secret");
 
-    private static PayFlexInvoice Invoice(
+    private static PayFlexInvoice Composed(
         IkasInvoiceSource order,
         InvoiceKind kind = InvoiceKind.EArchive,
         string? mailbox = null,
@@ -23,8 +24,8 @@ public class PayFlexContractMapperTests
     )
     {
         var draft = OrderInvoiceDraft.Prepare(Settings(), order).Value;
-        var claimed = OrderInvoice.Claim(
-            new ChannelOrder(1, MarketplaceChannel.Ikas, order.Id, order.OrderNumber),
+        var claimed = Invoice.Claim(
+            new InvoiceSource(1, MarketplaceChannel.Ikas, order.Id, order.OrderNumber),
             InvoicingMode.PayFlexTest,
             new InvoiceAttempt(
                 kind,
@@ -49,7 +50,7 @@ public class PayFlexContractMapperTests
     [Fact]
     public void TheInvoice_IsASpecialBaseOne_InHeaderAndBody()
     {
-        var sent = PayFlexContractMapper.ToSendRequest(Credentials, Invoice(Order())).Invoices.Single();
+        var sent = PayFlexContractMapper.ToSendRequest(Credentials, Composed(Order())).Invoices.Single();
 
         Assert.Equal(6, sent.Header.InvoiceTypeCode);
         Assert.Equal(6, sent.Body.InvoiceTypeCode);
@@ -59,7 +60,7 @@ public class PayFlexContractMapperTests
     [Fact]
     public void TheLines_AreTheGoldAtNothing_AndTheWorkmanshipAtTwenty_HoweverManyProducts()
     {
-        var lines = PayFlexContractMapper.ToSendRequest(Credentials, Invoice(TwoProducts())).Invoices.Single().Body.InvoiceLine;
+        var lines = PayFlexContractMapper.ToSendRequest(Credentials, Composed(TwoProducts())).Invoices.Single().Body.InvoiceLine;
 
         Assert.Collection(
             lines,
@@ -102,7 +103,7 @@ public class PayFlexContractMapperTests
     [Fact]
     public void TheTotals_CloseTheWayGibAddsThemUp()
     {
-        var body = PayFlexContractMapper.ToSendRequest(Credentials, Invoice(TwoProducts())).Invoices.Single().Body;
+        var body = PayFlexContractMapper.ToSendRequest(Credentials, Composed(TwoProducts())).Invoices.Single().Body;
         var invoiceTax = Assert.Single(body.TaxTotal);
 
         // Both rates, each once and each under 805: a 0% subtotal without a reason is refused.
@@ -119,7 +120,7 @@ public class PayFlexContractMapperTests
     [Fact]
     public void TheProducts_AreNamedInTheNote()
     {
-        var body = PayFlexContractMapper.ToSendRequest(Credentials, Invoice(TwoProducts())).Invoices.Single().Body;
+        var body = PayFlexContractMapper.ToSendRequest(Credentials, Composed(TwoProducts())).Invoices.Single().Body;
 
         Assert.Equal(["Sipariş No: 1001", "Ürünler: Yüzük × 2, Kolye × 1"], body.Notes);
     }
@@ -127,7 +128,7 @@ public class PayFlexContractMapperTests
     [Fact]
     public void TheTrackNumber_IsTheEttnToo()
     {
-        var invoice = Invoice(Order());
+        var invoice = Composed(Order());
         var sent = PayFlexContractMapper.ToSendRequest(Credentials, invoice).Invoices.Single();
 
         Assert.Equal(invoice.TrackNumber.ToString("N"), sent.Header.TrackNumber);
@@ -139,7 +140,7 @@ public class PayFlexContractMapperTests
     [Fact]
     public void ATestInvoice_GoesOnPaper_ToNoMailbox()
     {
-        var header = PayFlexContractMapper.ToSendRequest(Credentials, Invoice(Order())).Invoices.Single().Header;
+        var header = PayFlexContractMapper.ToSendRequest(Credentials, Composed(Order())).Invoices.Single().Header;
 
         Assert.Equal(2, header.InvoiceSendType);
         Assert.Null(header.InvoiceMailList);
@@ -148,7 +149,7 @@ public class PayFlexContractMapperTests
     [Fact]
     public void AnEArchiveInvoice_IsAnInternetSale()
     {
-        var header = PayFlexContractMapper.ToSendRequest(Credentials, Invoice(Order())).Invoices.Single().Header;
+        var header = PayFlexContractMapper.ToSendRequest(Credentials, Composed(Order())).Invoices.Single().Header;
 
         Assert.Equal(2, header.InvoiceMembershipType);
         Assert.Equal(2, header.InvoiceSaleType);
@@ -161,7 +162,7 @@ public class PayFlexContractMapperTests
     public void AnEInvoice_GoesToTheCompanysMailbox()
     {
         var order = Order(billing: Address(company: "Parlak AŞ", taxNumber: "9876543210"));
-        var sent = PayFlexContractMapper.ToSendRequest(Credentials, Invoice(order, InvoiceKind.EInvoice, "urn:mail:pk@parlak.com"))
+        var sent = PayFlexContractMapper.ToSendRequest(Credentials, Composed(order, InvoiceKind.EInvoice, "urn:mail:pk@parlak.com"))
             .Invoices.Single();
 
         Assert.Equal(1, sent.Header.InvoiceMembershipType);
@@ -178,7 +179,7 @@ public class PayFlexContractMapperTests
     public void ASoleTraderBuying_IsTheBusinessByTitle_AndThePersonItsTcknNames()
     {
         var order = Order(billing: Address(company: "Yılmaz Ticaret", taxNumber: "11223344556"));
-        var buyer = PayFlexContractMapper.ToSendRequest(Credentials, Invoice(order, environment: PayFlexEnvironment.Live))
+        var buyer = PayFlexContractMapper.ToSendRequest(Credentials, Composed(order, environment: PayFlexEnvironment.Live))
             .Invoices.Single().Body.AccountingCustomerParty.Party;
 
         Assert.Equal("Yılmaz Ticaret", buyer.PartyName);
@@ -189,7 +190,7 @@ public class PayFlexContractMapperTests
     [Fact]
     public void APersonBuying_IsNamedAsOne()
     {
-        var buyer = PayFlexContractMapper.ToSendRequest(Credentials, Invoice(Order(), environment: PayFlexEnvironment.Live))
+        var buyer = PayFlexContractMapper.ToSendRequest(Credentials, Composed(Order(), environment: PayFlexEnvironment.Live))
             .Invoices.Single().Body.AccountingCustomerParty.Party;
 
         Assert.Null(buyer.PartyName);
@@ -200,7 +201,7 @@ public class PayFlexContractMapperTests
     [Fact]
     public void ThePassword_TravelsOnlyInTheHeader()
     {
-        var request = PayFlexContractMapper.ToSendRequest(Credentials, Invoice(Order()));
+        var request = PayFlexContractMapper.ToSendRequest(Credentials, Composed(Order()));
 
         Assert.Equal(("kuyumcu", "secret", 4242L), (request.Header.Username, request.Header.Password, request.Header.InstitutionId));
         Assert.DoesNotContain("secret", Credentials.ToString());

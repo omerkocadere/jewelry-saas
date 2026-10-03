@@ -1,4 +1,5 @@
 using KuyumSmart.Application.Common.Interfaces.Marketplace;
+using KuyumSmart.Application.Invoicing.Common;
 using KuyumSmart.Application.Marketplace.Ikas.Common;
 using KuyumSmart.Application.Marketplace.Invoicing.Common;
 using KuyumSmart.Domain.Invoicing;
@@ -34,7 +35,7 @@ namespace KuyumSmart.Application.Marketplace.Invoicing.AutoIssue;
 /// recorded in ikas for a shop halted over its connection until it is connected again. An order that cannot be invoiced
 /// here — another currency, nothing to invoice — is recorded as such, and the owner is told; so is an invoice PayFlex
 /// accepted and then refused on its way, at GİB or by the buyer.</para>
-/// <para><b>Unsettled invoices are asked after longest-unasked first</b> (<see cref="OrderInvoice.CheckedAt"/>), every
+/// <para><b>Unsettled invoices are asked after longest-unasked first</b> (<see cref="Invoice.CheckedAt"/>), every
 /// turn for a day and hourly after: one that never settles — an order deleted in ikas, an account since removed — can
 /// neither crowd the rest out of a turn nor be asked about every five minutes for ever.</para>
 /// <para><b>Whose shop.</b> No session: the shop is named on every call. A shop whose plan has no online orders, or whose
@@ -44,7 +45,7 @@ namespace KuyumSmart.Application.Marketplace.Invoicing.AutoIssue;
 /// </remarks>
 public sealed class InvoiceAutoIssueRun(
     IApplicationDbContext context,
-    OrderInvoiceIssuer issuer,
+    InvoiceIssuer issuer,
     IkasCredentialsReader credentialsReader,
     IIkasClient ikas,
     ISubscriptionStatusService subscriptions,
@@ -101,7 +102,7 @@ public sealed class InvoiceAutoIssueRun(
         // Only a shop with settings has a turn to take (RunAsync). A deleted shop's settings go with it while its invoices
         // stay; sent for on their account, it would be dispatched every five minutes for ever, to do nothing.
         var withSettings = shops.Select(s => s.TenantId);
-        var unsettled = await Due(Unsettled(context.OrderInvoices.IgnoreQueryFilters([QueryFilters.Tenant])), timeProvider.GetUtcNow(), issuer.ArrivalGrace)
+        var unsettled = await Due(Unsettled(context.Invoices.IgnoreQueryFilters([QueryFilters.Tenant])), timeProvider.GetUtcNow(), issuer.ArrivalGrace)
             .Select(i => i.TenantId)
             .Where(tenantId => withSettings.Contains(tenantId))
             .Distinct()
@@ -178,7 +179,7 @@ public sealed class InvoiceAutoIssueRun(
             if (issued.IsSuccess)
             {
                 // Sent, and PayFlex took no stand on it: what it is doing with the rest is no clearer. Asked next turn.
-                if (issued.Value.Status == OrderInvoiceStatus.Pending)
+                if (issued.Value.Status == InvoiceStatus.Pending)
                     return;
 
                 continue;
@@ -229,9 +230,9 @@ public sealed class InvoiceAutoIssueRun(
         var ids = open.Select(o => o.Id).ToList();
         var accountFault = PayFlexCodes.AccountFault.ToList();
         var tried = await context
-            .OrderInvoices.IgnoreQueryFilters([QueryFilters.Tenant])
+            .Invoices.IgnoreQueryFilters([QueryFilters.Tenant])
             .Where(i => i.TenantId == tenantId && i.Channel == MarketplaceChannel.Ikas && i.Mode == mode && ids.Contains(i.ExternalOrderId))
-            .Where(i => !(i.Status == OrderInvoiceStatus.Failed && i.ErrorCode != null && accountFault.Contains(i.ErrorCode)))
+            .Where(i => !(i.Status == InvoiceStatus.Failed && i.ErrorCode != null && accountFault.Contains(i.ErrorCode)))
             .Select(i => i.ExternalOrderId)
             .ToListAsync(cancellationToken);
 
@@ -248,7 +249,7 @@ public sealed class InvoiceAutoIssueRun(
     /// </returns>
     private async Task<bool> SettleAsync(int tenantId, InvoicingSettings settings, CancellationToken cancellationToken)
     {
-        var shop = context.OrderInvoices.IgnoreQueryFilters([QueryFilters.Tenant]).Where(i => i.TenantId == tenantId);
+        var shop = context.Invoices.IgnoreQueryFilters([QueryFilters.Tenant]).Where(i => i.TenantId == tenantId);
         var due = await Due(Unsettled(shop), timeProvider.GetUtcNow(), issuer.ArrivalGrace)
             .OrderBy(i => i.CheckedAt)
             .ThenBy(i => i.Id)
@@ -269,7 +270,7 @@ public sealed class InvoiceAutoIssueRun(
             }
 
             var (current, channelError) = refreshed.Value;
-            if (invoice.Status is OrderInvoiceStatus.Pending or OrderInvoiceStatus.Sent && current.Status == OrderInvoiceStatus.Failed)
+            if (invoice.Status is InvoiceStatus.Pending or InvoiceStatus.Sent && current.Status == InvoiceStatus.Failed)
                 await notifier.OrderNotInvoicedAsync(tenantId, current, cancellationToken);
 
             // Not recorded in ikas over something of the shop's rather than the invoice's: the next invoice would only
@@ -388,15 +389,15 @@ public sealed class InvoiceAutoIssueRun(
     /// <summary>
     /// Invoices whose outcome is not settled: pending or sent, and — the other half — delivered live and not yet recorded
     /// in ikas. Two halves joined rather than one OR: each is read from its own filtered index
-    /// (<c>OrderInvoiceConfiguration</c>), and an index filter cannot hold an OR; the one query would read every invoice
+    /// (<c>InvoiceConfiguration</c>), and an index filter cannot hold an OR; the one query would read every invoice
     /// ever issued, every turn.
     /// </summary>
-    private static IQueryable<OrderInvoice> Unsettled(IQueryable<OrderInvoice> invoices) =>
+    private static IQueryable<Invoice> Unsettled(IQueryable<Invoice> invoices) =>
         invoices
-            .Where(i => i.Status == OrderInvoiceStatus.Pending || i.Status == OrderInvoiceStatus.Sent)
+            .Where(i => i.Status == InvoiceStatus.Pending || i.Status == InvoiceStatus.Sent)
             .Concat(
                 invoices.Where(i =>
-                    i.Status == OrderInvoiceStatus.Issued && i.Mode == InvoicingMode.PayFlexLive && i.ChannelRecordedAt == null
+                    i.Status == InvoiceStatus.Issued && i.Mode == InvoicingMode.PayFlexLive && i.ChannelRecordedAt == null
                 )
             );
 
@@ -404,7 +405,7 @@ public sealed class InvoiceAutoIssueRun(
     /// Those of <paramref name="invoices"/> due a question at <paramref name="now"/>: a pending one once it has had
     /// <paramref name="arrivalGrace"/> to arrive at PayFlex; then every turn for a day after it was sent, hourly from there.
     /// </summary>
-    private static IQueryable<OrderInvoice> Due(IQueryable<OrderInvoice> invoices, DateTimeOffset now, TimeSpan arrivalGrace)
+    private static IQueryable<Invoice> Due(IQueryable<Invoice> invoices, DateTimeOffset now, TimeSpan arrivalGrace)
     {
         var arrived = now - arrivalGrace;
         var recent = now - AskEveryTurnFor;
@@ -412,7 +413,7 @@ public sealed class InvoiceAutoIssueRun(
         var lastHour = now - AskHourly;
 
         return invoices.Where(i =>
-            (i.Status != OrderInvoiceStatus.Pending || i.AttemptedAt < arrived)
+            (i.Status != InvoiceStatus.Pending || i.AttemptedAt < arrived)
             && (i.CheckedAt == null || i.CheckedAt < lastHour || (i.AttemptedAt > recent && i.CheckedAt < lastTurn))
         );
     }

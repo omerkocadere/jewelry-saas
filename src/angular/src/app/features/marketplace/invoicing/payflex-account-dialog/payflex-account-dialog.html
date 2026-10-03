@@ -1,19 +1,19 @@
 <app-dialog
   [(visible)]="visible"
-  [title]="t('marketplace.invoicing.payflex.dialogTitle')"
+  [title]="t('invoicing.payflex.dialogTitle')"
   icon="pi-key"
   [busy]="accountForm().submitting()"
   width="max-w-lg"
   submitFor="payFlexAccountForm"
-  [submitLabel]="t('marketplace.invoicing.payflex.save')"
+  [submitLabel]="t('invoicing.payflex.save')"
   submitIcon="pi-check"
 >
   <form id="payFlexAccountForm" [formRoot]="accountForm" class="mt-2 flex flex-col gap-4">
-    <p class="text-muted-color text-sm">{{ t('marketplace.invoicing.payflex.help') }}</p>
+    <p class="text-muted-color text-sm">{{ t('invoicing.payflex.help') }}</p>
 
     <div class="flex flex-col gap-2">
       <span id="payFlexEnvironmentLabel" class="text-sm font-medium">
-        {{ t('marketplace.invoicing.payflex.environment') }}
+        {{ t('invoicing.payflex.environment') }}
       </span>
       <p-selectbutton
         ariaLabelledBy="payFlexEnvironmentLabel"
@@ -36,11 +36,11 @@
             [locale]="locale"
             fluid
           />
-          <label for="payFlexInstitution">{{ t('marketplace.invoicing.payflex.institutionId') }}</label>
+          <label for="payFlexInstitution">{{ t('invoicing.payflex.institutionId') }}</label>
         </p-floatlabel>
         <app-field-error
           [field]="accountForm.institutionId"
-          [label]="t('marketplace.invoicing.payflex.institutionId')"
+          [label]="t('invoicing.payflex.institutionId')"
         />
       </div>
 
@@ -54,11 +54,11 @@
             spellcheck="false"
             [formField]="accountForm.username"
           />
-          <label for="payFlexUsername">{{ t('marketplace.invoicing.payflex.username') }}</label>
+          <label for="payFlexUsername">{{ t('invoicing.payflex.username') }}</label>
         </p-floatlabel>
         <app-field-error
           [field]="accountForm.username"
-          [label]="t('marketplace.invoicing.payflex.username')"
+          [label]="t('invoicing.payflex.username')"
         />
       </div>
     </div>
@@ -74,11 +74,11 @@
           autocomplete="new-password"
           [formField]="accountForm.password"
         />
-        <label for="payFlexPassword">{{ t('marketplace.invoicing.payflex.password') }}</label>
+        <label for="payFlexPassword">{{ t('invoicing.payflex.password') }}</label>
       </p-floatlabel>
       <app-field-error
         [field]="accountForm.password"
-        [label]="t('marketplace.invoicing.payflex.password')"
+        [label]="t('invoicing.payflex.password')"
       />
     </div>
 
@@ -94,12 +94,12 @@
             [formField]="accountForm.eArchivePrefix"
           />
           <label for="payFlexEArchivePrefix">
-            {{ t('marketplace.invoicing.payflex.eArchivePrefix') }}
+            {{ t('invoicing.payflex.eArchivePrefix') }}
           </label>
         </p-floatlabel>
         <app-field-error
           [field]="accountForm.eArchivePrefix"
-          [label]="t('marketplace.invoicing.payflex.eArchivePrefix')"
+          [label]="t('invoicing.payflex.eArchivePrefix')"
         />
       </div>
 
@@ -114,12 +114,12 @@
             [formField]="accountForm.eInvoicePrefix"
           />
           <label for="payFlexEInvoicePrefix">
-            {{ t('marketplace.invoicing.payflex.eInvoicePrefix') }}
+            {{ t('invoicing.payflex.eInvoicePrefix') }}
           </label>
         </p-floatlabel>
         <app-field-error
           [field]="accountForm.eInvoicePrefix"
-          [label]="t('marketplace.invoicing.payflex.eInvoicePrefix')"
+          [label]="t('invoicing.payflex.eInvoicePrefix')"
         />
       </div>
     </div>
@@ -127,7 +127,7 @@
     <!-- The trap the test environment showed: PayFlex keeps e-Arşiv prefixes apart for counter and
          internet sales, and an online order needs the internet one. -->
     <p-message severity="secondary" size="small" variant="simple">
-      {{ t('marketplace.invoicing.payflex.prefixHint') }}
+      {{ t('invoicing.payflex.prefixHint') }}
     </p-message>
 
     <div class="flex flex-col gap-2">
@@ -140,11 +140,11 @@
           spellcheck="false"
           [formField]="accountForm.senderAlias"
         />
-        <label for="payFlexSenderAlias">{{ t('marketplace.invoicing.payflex.senderAlias') }}</label>
+        <label for="payFlexSenderAlias">{{ t('invoicing.payflex.senderAlias') }}</label>
       </p-floatlabel>
       <app-field-error
         [field]="accountForm.senderAlias"
-        [label]="t('marketplace.invoicing.payflex.senderAlias')"
+        [label]="t('invoicing.payflex.senderAlias')"
       />
     </div>
 

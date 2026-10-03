@@ -1,4 +1,4 @@
-namespace KuyumSmart.Application.Marketplace.Invoicing.SavePayFlexAccount;
+namespace KuyumSmart.Application.Invoicing.SavePayFlexAccount;
 
 public sealed class SavePayFlexAccountCommandValidator : AbstractValidator<SavePayFlexAccountCommand>
 {

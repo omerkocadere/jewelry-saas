@@ -79,10 +79,10 @@ export class PayFlexAccountDialog {
 
   /** Live is offered only where this server issues real invoices. */
   protected readonly environmentOptions = computed(() => [
-    { value: 'Test', label: this.t('marketplace.invoicing.payflex.env.Test'), disabled: false },
+    { value: 'Test', label: this.t('invoicing.payflex.env.Test'), disabled: false },
     {
       value: 'Live',
-      label: this.t('marketplace.invoicing.payflex.env.Live'),
+      label: this.t('invoicing.payflex.env.Live'),
       disabled: !this.settings().liveAllowed,
     },
   ]);
@@ -120,7 +120,7 @@ export class PayFlexAccountDialog {
           );
           if (failure) return failure;
 
-          this.toast.success(this.t('marketplace.invoicing.payflex.saved'));
+          this.toast.success(this.t('invoicing.payflex.saved'));
           this.visible.set(false);
           return undefined;
         },

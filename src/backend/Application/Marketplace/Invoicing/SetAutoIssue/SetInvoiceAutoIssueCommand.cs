@@ -1,4 +1,4 @@
-using KuyumSmart.Application.Marketplace.Invoicing.Common;
+using KuyumSmart.Application.Invoicing.Common;
 using KuyumSmart.Domain.Invoicing;
 
 namespace KuyumSmart.Application.Marketplace.Invoicing.SetAutoIssue;
@@ -12,7 +12,7 @@ public sealed record SetInvoiceAutoIssueCommand(bool Enabled) : ICommand<Invoici
 
 internal sealed class SetInvoiceAutoIssueCommandHandler(
     InvoicingSettingsService settings,
-    OrderInvoiceIssuer issuer,
+    InvoiceIssuer issuer,
     ICurrentUser currentUser,
     TimeProvider timeProvider
 ) : ICommandHandler<SetInvoiceAutoIssueCommand, InvoicingSettingsDto>

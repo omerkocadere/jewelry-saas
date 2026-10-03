@@ -1,4 +1,5 @@
 using KuyumSmart.Application.Common.Options;
+using KuyumSmart.Application.Invoicing.Common;
 using KuyumSmart.Application.Marketplace.Invoicing.Common;
 using KuyumSmart.Domain.Invoicing;
 using KuyumSmart.Domain.Marketplace;
@@ -120,8 +121,8 @@ public class PayFlexTestEnvironmentTests(ITestOutputHelper output)
         var settings = Settings();
         settings.UpdateRule(20m, Seller with { TaxNumber = SellerTaxNumber }, Carrier);
         var draft = OrderInvoiceDraft.Prepare(settings, order).Value;
-        var claimed = OrderInvoice.Claim(
-            new ChannelOrder(1, MarketplaceChannel.Ikas, order.Id, order.OrderNumber),
+        var claimed = Invoice.Claim(
+            new InvoiceSource(1, MarketplaceChannel.Ikas, order.Id, order.OrderNumber),
             InvoicingMode.PayFlexTest,
             new InvoiceAttempt(
                 InvoiceKind.EArchive,

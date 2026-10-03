@@ -3,24 +3,24 @@
   @for (line of f.lines; track line.kind) {
     <div class="flex justify-between gap-3">
       <dt>
-        {{ t('marketplace.invoicing.line.' + line.kind) }}
-        <span class="text-muted-color">· {{ t('marketplace.invoicing.vatRate', { rate: line.vatPercent }) }}</span>
+        {{ t('invoicing.line.' + line.kind) }}
+        <span class="text-muted-color">· {{ t('invoicing.vatRate', { rate: line.vatPercent }) }}</span>
       </dt>
       <dd class="tabular-nums">{{ line.amount | currency: currency() : 'symbol-narrow' }}</dd>
     </div>
   }
   <div class="flex justify-between gap-3">
-    <dt class="text-muted-color">{{ t('marketplace.invoicing.vat') }}</dt>
+    <dt class="text-muted-color">{{ t('invoicing.vat') }}</dt>
     <dd class="tabular-nums">{{ f.vat | currency: currency() : 'symbol-narrow' }}</dd>
   </div>
   <div class="border-surface flex justify-between gap-3 border-t pt-1 font-semibold">
-    <dt>{{ t('marketplace.invoicing.total') }}</dt>
+    <dt>{{ t('invoicing.total') }}</dt>
     <dd class="tabular-nums">{{ f.total | currency: currency() : 'symbol-narrow' }}</dd>
   </div>
 </dl>
 <p class="text-muted-color text-sm">
   {{
-    t('marketplace.invoicing.laborShare', {
+    t('invoicing.laborShare', {
       percent: f.laborSharePercent,
       amount: (f.laborGross | currency: currency() : 'symbol-narrow'),
     })

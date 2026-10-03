@@ -20,7 +20,7 @@ public enum InvoiceOrigin
     Automatic = 2,
 }
 
-public enum OrderInvoiceStatus
+public enum InvoiceStatus
 {
     /// <summary>
     /// Claimed, and sent or about to be — its outcome not known. A call that timed out stays here: the invoice may well
@@ -50,7 +50,7 @@ public enum OrderInvoiceStatus
 /// <summary>An order in a shop's sales channel, as its invoice names it.</summary>
 /// <param name="ExternalOrderId">The channel's id of the order.</param>
 /// <param name="OrderNumber">The order number the customer and the shop see.</param>
-public sealed record ChannelOrder(int TenantId, MarketplaceChannel Channel, string ExternalOrderId, string OrderNumber);
+public sealed record InvoiceSource(int TenantId, MarketplaceChannel Channel, string ExternalOrderId, string OrderNumber);
 
 /// <summary>One attempt at invoicing an order: what goes out, and through which PayFlex account.</summary>
 /// <param name="BuyerIsCompany">Billed to a tax number.</param>
@@ -76,14 +76,14 @@ public sealed record InvoiceAttempt(
 /// (a unique index): two taps, two tabs, or a tap racing the automatic run cannot both send an invoice — the second
 /// insert fails. Demo and test rows never stand in the way of a live one.</para>
 /// <para><b>Nothing is sent twice blind.</b> A failed attempt is retried with a new <see cref="TrackNumber"/>, and only
-/// once PayFlex said no for good; an attempt whose outcome is unknown stays <see cref="OrderInvoiceStatus.Pending"/>
+/// once PayFlex said no for good; an attempt whose outcome is unknown stays <see cref="InvoiceStatus.Pending"/>
 /// until PayFlex is asked — through the institution it was sent to (<see cref="PayFlexInstitutionId"/>), the only one
 /// whose "never heard of it" means anything.</para>
 /// <para><b>What was issued is kept with it</b> — the figures, the share, the products, the seller and the carrier as they
 /// were — so a demo invoice drawn again tomorrow shows today's, whatever the owner changes in the meantime. The two lines
 /// are not stored: they are the figures, split by <see cref="SpecialBasePlan.Lines"/>.</para>
 /// </remarks>
-public partial class OrderInvoice : BaseAuditableEntity<int>, ITenantEntity
+public partial class Invoice : BaseAuditableEntity<int>, ITenantEntity
 {
     /// <summary>How long a reason PayFlex gives is kept.</summary>
     public const int ErrorMessageMaxLength = 500;
@@ -119,7 +119,7 @@ public partial class OrderInvoice : BaseAuditableEntity<int>, ITenantEntity
 
     public InvoiceOrigin Origin { get; private set; }
 
-    public OrderInvoiceStatus Status { get; private set; }
+    public InvoiceStatus Status { get; private set; }
 
     /// <summary>1 for the first attempt; each retry after a refusal adds one.</summary>
     public int Attempt { get; private set; }
@@ -192,15 +192,15 @@ public partial class OrderInvoice : BaseAuditableEntity<int>, ITenantEntity
 
     public byte[] RowVersion { get; set; } = [];
 
-    private OrderInvoice() { }
+    private Invoice() { }
 
     /// <summary>
     /// A first attempt at invoicing an order, claimed before anything is sent. The shop is named here: the automatic run
     /// has no signed-in shop to take it from.
     /// </summary>
-    public static OrderInvoice Claim(ChannelOrder order, InvoicingMode mode, InvoiceAttempt attempt)
+    public static Invoice Claim(InvoiceSource order, InvoicingMode mode, InvoiceAttempt attempt)
     {
-        var invoice = new OrderInvoice
+        var invoice = new Invoice
         {
             TenantId = order.TenantId,
             Channel = order.Channel,
@@ -216,8 +216,8 @@ public partial class OrderInvoice : BaseAuditableEntity<int>, ITenantEntity
     /// An order that cannot be invoiced as it stands, recorded with why (<paramref name="reason"/>'s code) — so the run
     /// leaves it alone and the owner sees it. Carries no figures: there is no invoice to figure.
     /// </summary>
-    public static OrderInvoice Unissuable(
-        ChannelOrder order,
+    public static Invoice Unissuable(
+        InvoiceSource order,
         InvoicingMode mode,
         InvoiceOrigin origin,
         Error reason,
@@ -232,7 +232,7 @@ public partial class OrderInvoice : BaseAuditableEntity<int>, ITenantEntity
             Mode = mode,
             Kind = InvoiceKind.EArchive,
             Origin = origin,
-            Status = OrderInvoiceStatus.Unissuable,
+            Status = InvoiceStatus.Unissuable,
             Attempt = 1,
             TrackNumber = Guid.CreateVersion7(),
             AttemptedAt = now,
@@ -251,8 +251,8 @@ public partial class OrderInvoice : BaseAuditableEntity<int>, ITenantEntity
     /// <summary>PayFlex accepted the invoice and is delivering it.</summary>
     public void MarkSent(string? invoiceNumber, long? referenceNumber, string? viewUrl)
     {
-        EnsureStatus(OrderInvoiceStatus.Pending, OrderInvoiceStatus.Sent);
-        Status = OrderInvoiceStatus.Sent;
+        EnsureStatus(InvoiceStatus.Pending, InvoiceStatus.Sent);
+        Status = InvoiceStatus.Sent;
         InvoiceNumber = invoiceNumber ?? InvoiceNumber;
         ReferenceNumber = referenceNumber ?? ReferenceNumber;
         ViewUrl = viewUrl ?? ViewUrl;
@@ -261,8 +261,8 @@ public partial class OrderInvoice : BaseAuditableEntity<int>, ITenantEntity
     /// <summary>PayFlex reports the invoice delivered.</summary>
     public void MarkIssued(DateTimeOffset at, string? invoiceNumber, string? viewUrl)
     {
-        EnsureStatus(OrderInvoiceStatus.Pending, OrderInvoiceStatus.Sent);
-        Status = OrderInvoiceStatus.Issued;
+        EnsureStatus(InvoiceStatus.Pending, InvoiceStatus.Sent);
+        Status = InvoiceStatus.Issued;
         IssuedAt = at;
         InvoiceNumber = invoiceNumber ?? InvoiceNumber;
         ViewUrl = viewUrl ?? ViewUrl;
@@ -279,8 +279,8 @@ public partial class OrderInvoice : BaseAuditableEntity<int>, ITenantEntity
         if (Id <= 0)
             throw new InvalidOperationException("A demo invoice is numbered from its saved row.");
 
-        EnsureStatus(OrderInvoiceStatus.Pending);
-        Status = OrderInvoiceStatus.Issued;
+        EnsureStatus(InvoiceStatus.Pending);
+        Status = InvoiceStatus.Issued;
         IssuedAt = at;
         InvoiceNumber = $"DEMO-{shopYear}-{Id:D6}";
     }
@@ -291,8 +291,8 @@ public partial class OrderInvoice : BaseAuditableEntity<int>, ITenantEntity
     /// </summary>
     public void MarkFailed(string code, string? reason)
     {
-        EnsureStatus(OrderInvoiceStatus.Pending, OrderInvoiceStatus.Sent);
-        Status = OrderInvoiceStatus.Failed;
+        EnsureStatus(InvoiceStatus.Pending, InvoiceStatus.Sent);
+        Status = InvoiceStatus.Failed;
         ErrorCode = Code(code);
         ErrorMessage = reason is null ? null : Masked(reason);
     }
@@ -304,8 +304,8 @@ public partial class OrderInvoice : BaseAuditableEntity<int>, ITenantEntity
     /// </summary>
     public void MarkNeverArrived()
     {
-        EnsureStatus(OrderInvoiceStatus.Pending);
-        Status = OrderInvoiceStatus.Failed;
+        EnsureStatus(InvoiceStatus.Pending);
+        Status = InvoiceStatus.Failed;
         ErrorCode = NeverArrivedCode;
         ErrorMessage = null;
     }
@@ -316,17 +316,17 @@ public partial class OrderInvoice : BaseAuditableEntity<int>, ITenantEntity
     /// <summary>The owner invoiced the order elsewhere — off the list of orders left without an invoice, for good.</summary>
     public void MarkInvoicedElsewhere()
     {
-        EnsureStatus(OrderInvoiceStatus.Failed, OrderInvoiceStatus.Unissuable);
-        Status = OrderInvoiceStatus.InvoicedElsewhere;
+        EnsureStatus(InvoiceStatus.Failed, InvoiceStatus.Unissuable);
+        Status = InvoiceStatus.InvoicedElsewhere;
     }
 
     /// <summary>Refused or unissuable: the order still has no invoice, and the owner has something to do.</summary>
-    public bool IsUnresolved => Status is OrderInvoiceStatus.Failed or OrderInvoiceStatus.Unissuable;
+    public bool IsUnresolved => Status is InvoiceStatus.Failed or InvoiceStatus.Unissuable;
 
     /// <summary>The invoice was recorded on the order in the channel.</summary>
     public void MarkRecordedInChannel(DateTimeOffset at)
     {
-        EnsureStatus(OrderInvoiceStatus.Issued);
+        EnsureStatus(InvoiceStatus.Issued);
         ChannelRecordedAt = at;
     }
 
@@ -345,7 +345,7 @@ public partial class OrderInvoice : BaseAuditableEntity<int>, ITenantEntity
         Kind = attempt.Kind;
         BuyerIsCompany = attempt.BuyerIsCompany;
         Origin = attempt.Origin;
-        Status = OrderInvoiceStatus.Pending;
+        Status = InvoiceStatus.Pending;
         Attempt++;
         TrackNumber = Guid.CreateVersion7();
         PayFlexInstitutionId = attempt.PayFlexInstitutionId;
@@ -365,7 +365,7 @@ public partial class OrderInvoice : BaseAuditableEntity<int>, ITenantEntity
         Carrier = attempt.Carrier;
     }
 
-    private void EnsureStatus(params ReadOnlySpan<OrderInvoiceStatus> allowed)
+    private void EnsureStatus(params ReadOnlySpan<InvoiceStatus> allowed)
     {
         if (!allowed.Contains(Status))
             throw new InvalidOperationException($"The invoice is {Status}; this step does not follow from it.");

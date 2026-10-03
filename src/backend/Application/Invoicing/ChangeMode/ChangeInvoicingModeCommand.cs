@@ -1,7 +1,7 @@
-using KuyumSmart.Application.Marketplace.Invoicing.Common;
+using KuyumSmart.Application.Invoicing.Common;
 using KuyumSmart.Domain.Invoicing;
 
-namespace KuyumSmart.Application.Marketplace.Invoicing.ChangeMode;
+namespace KuyumSmart.Application.Invoicing.ChangeMode;
 
 /// <summary>Moves the shop's invoices to the demo, PayFlex's test environment, or live invoicing.</summary>
 /// <remarks>
@@ -10,7 +10,7 @@ namespace KuyumSmart.Application.Marketplace.Invoicing.ChangeMode;
 /// </remarks>
 public sealed record ChangeInvoicingModeCommand(InvoicingMode Mode) : ICommand<InvoicingSettingsDto>, ITenantScoped;
 
-internal sealed class ChangeInvoicingModeCommandHandler(InvoicingSettingsService settings, OrderInvoiceIssuer issuer)
+internal sealed class ChangeInvoicingModeCommandHandler(InvoicingSettingsService settings, InvoiceIssuer issuer)
     : ICommandHandler<ChangeInvoicingModeCommand, InvoicingSettingsDto>
 {
     public async Task<Result<InvoicingSettingsDto>> Handle(ChangeInvoicingModeCommand request, CancellationToken cancellationToken)

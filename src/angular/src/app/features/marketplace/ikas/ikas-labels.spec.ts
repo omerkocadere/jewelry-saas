@@ -101,17 +101,17 @@ describe('ikas labels', () => {
 
     it('says a demo or a test invoice is one, in the same tag', () => {
       expect(orderInvoiceTag({ status: 'Issued', mode: 'Simulation' }, t)).toEqual({
-        label: '«marketplace.invoicing.status.Issued» · «marketplace.invoicing.modeShort.Simulation»',
+        label: '«invoicing.status.Issued» · «invoicing.modeShort.Simulation»',
         severity: 'success',
       });
       expect(orderInvoiceTag({ status: 'Sent', mode: 'PayFlexTest' }, t)?.label).toBe(
-        '«marketplace.invoicing.status.Sent» · «marketplace.invoicing.modeShort.PayFlexTest»',
+        '«invoicing.status.Sent» · «invoicing.modeShort.PayFlexTest»',
       );
     });
 
     it('needs no badge for a real invoice', () => {
       expect(orderInvoiceTag({ status: 'Issued', mode: 'PayFlexLive' }, t)?.label).toBe(
-        '«marketplace.invoicing.status.Issued»',
+        '«invoicing.status.Issued»',
       );
     });
 
@@ -126,7 +126,7 @@ describe('ikas labels', () => {
 
     it('badges a demo amber and a test blue, and a live one — or none yet — not at all', () => {
       expect(invoicingModeTag('Simulation', t)).toEqual({
-        label: '«marketplace.invoicing.modeShort.Simulation»',
+        label: '«invoicing.modeShort.Simulation»',
         severity: 'warn',
       });
       expect(invoicingModeTag('PayFlexTest', t)?.severity).toBe('info');

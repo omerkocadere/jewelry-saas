@@ -1,7 +1,7 @@
 using KuyumSmart.Application.Common.Interfaces.Security;
 using KuyumSmart.Domain.Invoicing;
 
-namespace KuyumSmart.Application.Marketplace.Invoicing.Common;
+namespace KuyumSmart.Application.Invoicing.Common;
 
 /// <summary>The signed-in shop's invoicing settings: read, described for the screen, and changed.</summary>
 /// <remarks>Serves <see cref="ITenantScoped"/> requests: the row is the session's shop's, through the tenant filter.</remarks>

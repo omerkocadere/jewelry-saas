@@ -100,7 +100,7 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
 
     // Invoicing — how a shop invoices its online orders, and the one record kept of each order's invoice
     public DbSet<InvoicingSettings> InvoicingSettings => Set<InvoicingSettings>();
-    public DbSet<OrderInvoice> OrderInvoices => Set<OrderInvoice>();
+    public DbSet<Invoice> Invoices => Set<Invoice>();
 
     // Vaults (kasa/depo/çekmece) — the drawers those valuables physically sit in
     public DbSet<Vault> Vaults => Set<Vault>();

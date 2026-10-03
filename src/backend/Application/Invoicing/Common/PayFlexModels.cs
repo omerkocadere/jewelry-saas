@@ -1,6 +1,6 @@
 using KuyumSmart.Domain.Invoicing;
 
-namespace KuyumSmart.Application.Marketplace.Invoicing.Common;
+namespace KuyumSmart.Application.Invoicing.Common;
 
 /// <summary>A PayFlex account with its password opened, on its way to one call.</summary>
 public sealed record PayFlexCredentials(PayFlexEnvironment Environment, long InstitutionId, string Username, string Password)

@@ -94,7 +94,7 @@ export function injectOrderInvoicing(
   const preview = valueOr(previewResource, undefined);
   const previewRefusal = computed(() =>
     previewResource.error()
-      ? problemMessage(previewResource.error(), t('marketplace.invoicing.previewFailed'))
+      ? problemMessage(previewResource.error(), t('invoicing.previewFailed'))
       : null,
   );
 
@@ -123,11 +123,11 @@ export function injectOrderInvoicing(
         () =>
           api.issueIkasOrderInvoice(current.id, { orderId: current.id, mode }).pipe(finalize(changed)),
         {
-          header: t('marketplace.invoicing.issue.title', { number: current.orderNumber }),
-          message: t(`marketplace.invoicing.issue.message.${mode}`),
-          successMessage: t(`marketplace.invoicing.issue.success.${mode}`),
+          header: t('invoicing.issue.title', { number: current.orderNumber }),
+          message: t(`invoicing.issue.message.${mode}`),
+          successMessage: t(`invoicing.issue.success.${mode}`),
           severity: mode === 'PayFlexLive' ? 'warn' : 'info',
-          acceptLabel: t('marketplace.invoicing.issue.button'),
+          acceptLabel: t('invoicing.issue.button'),
           acceptIcon: 'pi pi-file-plus',
         },
       );
@@ -148,11 +148,11 @@ export function injectOrderInvoicing(
       confirm.confirmAction(
         () => api.markIkasOrderInvoicedElsewhere(current.id).pipe(finalize(changed)),
         {
-          header: t('marketplace.invoicing.elsewhere.title', { number: current.orderNumber }),
-          message: t('marketplace.invoicing.elsewhere.message'),
-          successMessage: t('marketplace.invoicing.elsewhere.done'),
+          header: t('invoicing.elsewhere.title', { number: current.orderNumber }),
+          message: t('invoicing.elsewhere.message'),
+          successMessage: t('invoicing.elsewhere.done'),
           severity: 'info',
-          acceptLabel: t('marketplace.invoicing.elsewhere.button'),
+          acceptLabel: t('invoicing.elsewhere.button'),
           acceptIcon: 'pi pi-check-square',
         },
       );

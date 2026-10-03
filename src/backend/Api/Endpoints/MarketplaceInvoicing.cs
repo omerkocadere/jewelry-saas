@@ -1,11 +1,12 @@
-using KuyumSmart.Application.Marketplace.Invoicing.ChangeMode;
+using KuyumSmart.Application.Invoicing.ChangeMode;
+using KuyumSmart.Application.Invoicing.Common;
+using KuyumSmart.Application.Invoicing.GetSettings;
 using KuyumSmart.Application.Marketplace.Invoicing.Common;
-using KuyumSmart.Application.Marketplace.Invoicing.GetSettings;
 using KuyumSmart.Application.Marketplace.Invoicing.GetUnresolved;
-using KuyumSmart.Application.Marketplace.Invoicing.RemovePayFlexAccount;
-using KuyumSmart.Application.Marketplace.Invoicing.SavePayFlexAccount;
+using KuyumSmart.Application.Invoicing.RemovePayFlexAccount;
+using KuyumSmart.Application.Invoicing.SavePayFlexAccount;
 using KuyumSmart.Application.Marketplace.Invoicing.SetAutoIssue;
-using KuyumSmart.Application.Marketplace.Invoicing.UpdateSettings;
+using KuyumSmart.Application.Invoicing.UpdateSettings;
 using KuyumSmart.Domain.Subscriptions;
 
 namespace KuyumSmart.Api.Endpoints;

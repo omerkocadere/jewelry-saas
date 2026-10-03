@@ -1,4 +1,4 @@
-using KuyumSmart.Application.Marketplace.Invoicing.Common;
+using KuyumSmart.Application.Invoicing.Common;
 
 namespace KuyumSmart.Application.Common.Interfaces.Invoicing;
 

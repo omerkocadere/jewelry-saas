@@ -74,8 +74,8 @@ public static class DependencyInjection
         services.AddScoped<Marketplace.Ikas.Common.IkasCredentialsReader>();
 
         // Invoicing the online orders: the owner's button and the automatic run share the issuer.
-        services.AddScoped<Marketplace.Invoicing.Common.OrderInvoiceIssuer>();
-        services.AddScoped<Marketplace.Invoicing.Common.InvoicingSettingsService>();
+        services.AddScoped<Invoicing.Common.InvoiceIssuer>();
+        services.AddScoped<Invoicing.Common.InvoicingSettingsService>();
         services.AddScoped<Marketplace.Invoicing.Common.OrderInvoiceStates>();
         services.AddScoped<Marketplace.Invoicing.AutoIssue.InvoiceAutoIssueRun>();
         services.AddScoped<Marketplace.Invoicing.AutoIssue.InvoicingNotifier>();

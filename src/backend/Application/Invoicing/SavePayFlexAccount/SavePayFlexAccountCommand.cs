@@ -1,9 +1,9 @@
 using KuyumSmart.Application.Common.Interfaces.Invoicing;
 using KuyumSmart.Application.Common.Interfaces.Security;
-using KuyumSmart.Application.Marketplace.Invoicing.Common;
+using KuyumSmart.Application.Invoicing.Common;
 using KuyumSmart.Domain.Invoicing;
 
-namespace KuyumSmart.Application.Marketplace.Invoicing.SavePayFlexAccount;
+namespace KuyumSmart.Application.Invoicing.SavePayFlexAccount;
 
 /// <summary>Saves the shop's PayFlex account — or replaces the one saved.</summary>
 /// <param name="InstitutionId">PayFlex's institution code (<i>kurum kodu</i>).</param>
@@ -23,7 +23,7 @@ public sealed record SavePayFlexAccountCommand(
 
 internal sealed class SavePayFlexAccountCommandHandler(
     InvoicingSettingsService settings,
-    OrderInvoiceIssuer issuer,
+    InvoiceIssuer issuer,
     IPayFlexClient payFlex,
     ISecretProtector protector,
     ICurrentUser currentUser,

@@ -51,7 +51,7 @@ export class UnresolvedInvoices {
   /** The first page failed: the whole list is the error. A later one keeps its rows, its retry below them. */
   protected readonly failure = computed(() =>
     this.list.status() === 'error' && !this.list.loadMoreError()
-      ? problemMessage(this.list.error(), this.t('marketplace.invoicing.unresolved.loadFailed'))
+      ? problemMessage(this.list.error(), this.t('invoicing.unresolved.loadFailed'))
       : null,
   );
 
@@ -66,11 +66,11 @@ export class UnresolvedInvoices {
    */
   protected reason(item: UnresolvedOrderInvoiceDto): string {
     if (item.status === 'Failed') {
-      if (isNeverArrived(item.errorCode)) return this.t('marketplace.invoicing.unresolved.reason.neverArrived');
+      if (isNeverArrived(item.errorCode)) return this.t('invoicing.unresolved.reason.neverArrived');
       return item.errorMessage
-        ? this.t('marketplace.invoicing.unresolved.refusedBecause', { reason: item.errorMessage })
-        : this.t('marketplace.invoicing.refused');
+        ? this.t('invoicing.unresolved.refusedBecause', { reason: item.errorMessage })
+        : this.t('invoicing.refused');
     }
-    return this.t(`marketplace.invoicing.unresolved.reason.${unissuableReason(item.errorCode)}`);
+    return this.t(`invoicing.unresolved.reason.${unissuableReason(item.errorCode)}`);
   }
 }

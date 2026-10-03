@@ -1,6 +1,8 @@
-using KuyumSmart.Application.Marketplace.Invoicing.Common;
+using KuyumSmart.Application.Invoicing.Common;
 using KuyumSmart.Domain.Invoicing;
 using KuyumSmart.Infrastructure.Services.Invoicing.PayFlex.Generated;
+using InvoiceLine = KuyumSmart.Domain.Invoicing.InvoiceLine;
+using WireInvoiceLine = KuyumSmart.Infrastructure.Services.Invoicing.PayFlex.Generated.InvoiceLine;
 
 namespace KuyumSmart.Infrastructure.Services.Invoicing.PayFlex;
 
@@ -137,7 +139,7 @@ internal static class PayFlexContractMapper
             : [$"Sipariş No: {invoice.OrderNumber}"];
 
     /// <summary>One of the two lines, a single piece at its whole amount.</summary>
-    private static InvoiceLine Line(OrderInvoiceLine line) =>
+    private static WireInvoiceLine Line(InvoiceLine line) =>
         new()
         {
             InvoicedQuantityUnitCode = PieceUnit,
@@ -153,7 +155,7 @@ internal static class PayFlexContractMapper
         };
 
     /// <summary>A line's VAT: its special base, its rate and the VAT on it — under code 805 when <paramref name="coded"/>.</summary>
-    private static TaxSubtotal Subtotal(OrderInvoiceLine line, bool coded) =>
+    private static TaxSubtotal Subtotal(InvoiceLine line, bool coded) =>
         new()
         {
             TaxableAmount = Money(line.SpecialBase),

@@ -1,3 +1,5 @@
+using KuyumSmart.Application.Invoicing.Common;
+using KuyumSmart.Application.Marketplace.Invoicing.Common;
 using KuyumSmart.Domain.Subscriptions;
 using KuyumSmart.Application.Marketplace.Ikas.Common;
 using KuyumSmart.Application.Marketplace.Ikas.Connect;
@@ -7,7 +9,6 @@ using KuyumSmart.Application.Marketplace.Ikas.GetInvoiceFile;
 using KuyumSmart.Application.Marketplace.Ikas.GetOrder;
 using KuyumSmart.Application.Marketplace.Ikas.GetOrderCounts;
 using KuyumSmart.Application.Marketplace.Ikas.GetOrders;
-using KuyumSmart.Application.Marketplace.Invoicing.Common;
 using KuyumSmart.Application.Marketplace.Invoicing.GetOrderInvoiceFile;
 using KuyumSmart.Application.Marketplace.Invoicing.IssueOrderInvoice;
 using KuyumSmart.Application.Marketplace.Invoicing.MarkInvoicedElsewhere;
@@ -82,7 +83,7 @@ public class MarketplaceIkas : IEndpointGroup
 
         owner
             .MapPost(IssueIkasOrderInvoice, "orders/{orderId}/invoice")
-            .Produces<OrderInvoiceStateDto>(StatusCodes.Status200OK)
+            .Produces<InvoiceStateDto>(StatusCodes.Status200OK)
             .ProducesValidationProblem()
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict)
@@ -90,14 +91,14 @@ public class MarketplaceIkas : IEndpointGroup
 
         owner
             .MapPost(RefreshIkasOrderInvoice, "orders/{orderId}/invoice/refresh")
-            .Produces<OrderInvoiceStateDto>(StatusCodes.Status200OK)
+            .Produces<InvoiceStateDto>(StatusCodes.Status200OK)
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict)
             .ProducesProblem(StatusCodes.Status503ServiceUnavailable);
 
         owner
             .MapPost(MarkIkasOrderInvoicedElsewhere, "orders/{orderId}/invoice/elsewhere")
-            .Produces<OrderInvoiceStateDto>(StatusCodes.Status200OK)
+            .Produces<InvoiceStateDto>(StatusCodes.Status200OK)
             .ProducesValidationProblem()
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict);

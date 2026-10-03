@@ -138,9 +138,9 @@ export class IkasOrderDrawer {
 
   /** The footer's words: what the button will cut, in the shop's mode — or that it tries again. */
   protected readonly issueLabel = computed(() => {
-    if (isUnresolved(this.invoicing.invoice()?.status)) return this.t('marketplace.invoicing.retryIssue');
+    if (isUnresolved(this.invoicing.invoice()?.status)) return this.t('invoicing.retryIssue');
     const mode = this.invoicing.preview()?.mode ?? 'Simulation';
-    return this.t(`marketplace.invoicing.issue.action.${mode}`);
+    return this.t(`invoicing.issue.action.${mode}`);
   });
 
   /** The order's states, reconciled the way the list draws them — a cancelled order is cancelled here too. */

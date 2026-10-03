@@ -1,6 +1,6 @@
 using KuyumSmart.Domain.Invoicing;
 
-namespace KuyumSmart.Application.Marketplace.Invoicing.Common;
+namespace KuyumSmart.Application.Invoicing.Common;
 
 /// <summary>One owner for "which mode does this shop invoice in".</summary>
 public static class InvoicingSettingsExtensions

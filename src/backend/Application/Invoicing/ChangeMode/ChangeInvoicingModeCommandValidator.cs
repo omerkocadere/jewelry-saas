@@ -1,4 +1,4 @@
-namespace KuyumSmart.Application.Marketplace.Invoicing.ChangeMode;
+namespace KuyumSmart.Application.Invoicing.ChangeMode;
 
 public sealed class ChangeInvoicingModeCommandValidator : AbstractValidator<ChangeInvoicingModeCommand>
 {

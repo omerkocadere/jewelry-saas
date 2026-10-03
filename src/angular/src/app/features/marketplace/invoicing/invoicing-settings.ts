@@ -147,15 +147,15 @@ export class InvoicingSettings {
     const settings = this.settings();
     const account = settings?.payFlexAccount?.environment;
     return [
-      { value: 'Simulation', label: this.t('marketplace.invoicing.mode.Simulation'), disabled: false },
+      { value: 'Simulation', label: this.t('invoicing.mode.Simulation'), disabled: false },
       {
         value: 'PayFlexTest',
-        label: this.t('marketplace.invoicing.mode.PayFlexTest'),
+        label: this.t('invoicing.mode.PayFlexTest'),
         disabled: account !== 'Test',
       },
       {
         value: 'PayFlexLive',
-        label: this.t('marketplace.invoicing.mode.PayFlexLive'),
+        label: this.t('invoicing.mode.PayFlexLive'),
         disabled: !settings?.liveAllowed || account !== 'Live',
       },
     ];
@@ -181,11 +181,11 @@ export class InvoicingSettings {
     }
 
     this.confirm.confirmAction(() => this.api.changeInvoicingMode({ mode }).pipe(tap(this.keep)), {
-      header: this.t('marketplace.invoicing.mode.autoOff.title'),
-      message: this.t('marketplace.invoicing.mode.autoOff.message'),
-      successMessage: this.t(`marketplace.invoicing.mode.changed.${mode}`),
+      header: this.t('invoicing.mode.autoOff.title'),
+      message: this.t('invoicing.mode.autoOff.message'),
+      successMessage: this.t(`invoicing.mode.changed.${mode}`),
       severity: 'warn',
-      acceptLabel: this.t('marketplace.invoicing.mode.autoOff.accept'),
+      acceptLabel: this.t('invoicing.mode.autoOff.accept'),
       acceptIcon: 'pi pi-arrow-right-arrow-left',
       onDismiss: () => this.mode.set(previous),
     });
@@ -195,7 +195,7 @@ export class InvoicingSettings {
     const applied = await runBusy(
       this.changingMode,
       () => lastValueFrom(this.api.changeInvoicingMode({ mode }).pipe(tap(this.keep))),
-      () => this.toast.success(this.t(`marketplace.invoicing.mode.changed.${mode}`)),
+      () => this.toast.success(this.t(`invoicing.mode.changed.${mode}`)),
     );
     // Refused, and reported by the global interceptor: the control goes back to what the shop still has.
     if (!applied) this.mode.set(previous);
@@ -252,7 +252,7 @@ export class InvoicingSettings {
           );
           if (failure) return failure;
 
-          this.toast.success(this.t('marketplace.invoicing.rule.saved'));
+          this.toast.success(this.t('invoicing.rule.saved'));
           return undefined;
         },
       },
@@ -263,56 +263,56 @@ export class InvoicingSettings {
   protected readonly parties: readonly Party[] = [
     {
       id: 'invoicing-seller',
-      title: 'marketplace.invoicing.seller.title',
+      title: 'invoicing.seller.title',
       fields: [
         {
           id: 'sellerTitle',
-          label: 'marketplace.invoicing.seller.name',
+          label: 'invoicing.seller.name',
           field: this.ruleForm.seller.title,
           wide: true,
         },
         {
           id: 'sellerTaxNumber',
-          label: 'marketplace.invoicing.seller.taxNumber',
+          label: 'invoicing.seller.taxNumber',
           field: this.ruleForm.seller.taxNumber,
           inputmode: 'numeric',
         },
         {
           id: 'sellerTaxOffice',
-          label: 'marketplace.invoicing.seller.taxOffice',
+          label: 'invoicing.seller.taxOffice',
           field: this.ruleForm.seller.taxOffice,
         },
         {
           id: 'sellerAddress',
-          label: 'marketplace.invoicing.seller.address',
+          label: 'invoicing.seller.address',
           field: this.ruleForm.seller.addressLine,
           wide: true,
         },
         {
           id: 'sellerDistrict',
-          label: 'marketplace.invoicing.seller.district',
+          label: 'invoicing.seller.district',
           field: this.ruleForm.seller.district,
         },
         {
           id: 'sellerCity',
-          label: 'marketplace.invoicing.seller.city',
+          label: 'invoicing.seller.city',
           field: this.ruleForm.seller.city,
         },
         {
           id: 'sellerPhone',
-          label: 'marketplace.invoicing.seller.phone',
+          label: 'invoicing.seller.phone',
           field: this.ruleForm.seller.phone,
           type: 'tel',
         },
         {
           id: 'sellerEmail',
-          label: 'marketplace.invoicing.seller.email',
+          label: 'invoicing.seller.email',
           field: this.ruleForm.seller.email,
           type: 'email',
         },
         {
           id: 'sellerWeb',
-          label: 'marketplace.invoicing.seller.webAddress',
+          label: 'invoicing.seller.webAddress',
           field: this.ruleForm.seller.webAddress,
           type: 'url',
           placeholder: 'https://',
@@ -322,17 +322,17 @@ export class InvoicingSettings {
     },
     {
       id: 'invoicing-carrier',
-      title: 'marketplace.invoicing.carrier.title',
-      hint: 'marketplace.invoicing.carrier.hint',
+      title: 'invoicing.carrier.title',
+      hint: 'invoicing.carrier.hint',
       fields: [
         {
           id: 'carrierTitle',
-          label: 'marketplace.invoicing.carrier.name',
+          label: 'invoicing.carrier.name',
           field: this.ruleForm.carrier.title,
         },
         {
           id: 'carrierTaxNumber',
-          label: 'marketplace.invoicing.carrier.taxNumber',
+          label: 'invoicing.carrier.taxNumber',
           field: this.ruleForm.carrier.taxNumber,
           inputmode: 'numeric',
         },
@@ -346,9 +346,9 @@ export class InvoicingSettings {
 
   protected removeAccount(): void {
     this.confirm.confirmAction(() => this.api.removePayFlexAccount().pipe(tap(this.keep)), {
-      header: this.t('marketplace.invoicing.payflex.remove.title'),
-      message: this.t('marketplace.invoicing.payflex.remove.message'),
-      successMessage: this.t('marketplace.invoicing.payflex.remove.success'),
+      header: this.t('invoicing.payflex.remove.title'),
+      message: this.t('invoicing.payflex.remove.message'),
+      successMessage: this.t('invoicing.payflex.remove.success'),
       severity: 'error',
       acceptLabel: this.t('common.remove'),
       acceptIcon: 'pi pi-times-circle',
@@ -387,11 +387,11 @@ export class InvoicingSettings {
    */
   protected turnAutoOn(): void {
     this.confirm.confirmAction(() => this.api.setInvoiceAutoIssue({ enabled: true }).pipe(tap(this.keep)), {
-      header: this.t('marketplace.invoicing.auto.confirm.title'),
-      message: this.t(`marketplace.invoicing.auto.confirm.message.${this.settings()?.mode ?? 'Simulation'}`),
-      successMessage: this.t('marketplace.invoicing.auto.on'),
+      header: this.t('invoicing.auto.confirm.title'),
+      message: this.t(`invoicing.auto.confirm.message.${this.settings()?.mode ?? 'Simulation'}`),
+      successMessage: this.t('invoicing.auto.on'),
       severity: this.settings()?.mode === 'PayFlexLive' ? 'warn' : 'info',
-      acceptLabel: this.t('marketplace.invoicing.auto.confirm.accept'),
+      acceptLabel: this.t('invoicing.auto.confirm.accept'),
       acceptIcon: 'pi pi-bolt',
     });
   }
@@ -401,7 +401,7 @@ export class InvoicingSettings {
     await runBusy(
       this.savingAuto,
       () => lastValueFrom(this.api.setInvoiceAutoIssue({ enabled: false }).pipe(tap(this.keep))),
-      () => this.toast.success(this.t('marketplace.invoicing.auto.off')),
+      () => this.toast.success(this.t('invoicing.auto.off')),
     );
   }
 }

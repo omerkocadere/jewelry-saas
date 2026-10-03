@@ -40,7 +40,7 @@ public sealed class InvoicingSettingsConfiguration : IEntityTypeConfiguration<In
         builder.HasIndex(s => s.TenantId).IsUnique();
     }
 
-    /// <summary>The seller block's columns — shared with <see cref="OrderInvoiceConfiguration"/>, which keeps it as JSON.</summary>
+    /// <summary>The seller block's columns — shared with <see cref="InvoiceConfiguration"/>, which keeps it as JSON.</summary>
     internal static void ConfigureSeller(ComplexPropertyBuilder<SellerIdentity> seller)
     {
         seller.Property(s => s.Title).HasMaxLength(200);
@@ -55,7 +55,7 @@ public sealed class InvoicingSettingsConfiguration : IEntityTypeConfiguration<In
         seller.Ignore(s => s.IsComplete);
     }
 
-    /// <summary>The carrier's columns — shared with <see cref="OrderInvoiceConfiguration"/>, which keeps it as JSON.</summary>
+    /// <summary>The carrier's columns — shared with <see cref="InvoiceConfiguration"/>, which keeps it as JSON.</summary>
     internal static void ConfigureCarrier(ComplexPropertyBuilder<ShippingCarrier> carrier)
     {
         carrier.Property(c => c.Title).HasMaxLength(200);

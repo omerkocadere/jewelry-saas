@@ -1,4 +1,4 @@
-using KuyumSmart.Application.Marketplace.Invoicing.Common;
+using KuyumSmart.Application.Invoicing.Common;
 using KuyumSmart.Domain.Marketplace;
 
 namespace KuyumSmart.Application.Marketplace.Ikas.Common;
@@ -85,7 +85,7 @@ public sealed record IkasOrderListItemDto(
     public IkasSearchMatch? MatchedOn { get; init; }
 
     /// <summary>The order's invoice from KuyumSmart, in the shop's current mode. Null when it has none.</summary>
-    public OrderInvoiceStateDto? Invoice { get; init; }
+    public InvoiceStateDto? Invoice { get; init; }
 }
 
 /// <summary>Where a search found an order that its number and name do not show.</summary>
@@ -123,7 +123,7 @@ public sealed record IkasOrderDetailDto(
 )
 {
     /// <summary>The order's invoice from KuyumSmart, in the shop's current mode. Null when it has none.</summary>
-    public OrderInvoiceStateDto? Invoice { get; init; }
+    public InvoiceStateDto? Invoice { get; init; }
 }
 
 /// <summary>The account that placed the order. Absent for some point-of-sale orders.</summary>

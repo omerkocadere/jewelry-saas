@@ -1,3 +1,4 @@
+using KuyumSmart.Application.Invoicing.Common;
 using KuyumSmart.Application.Marketplace.Invoicing.Common;
 using KuyumSmart.Domain.Invoicing;
 
@@ -24,8 +25,8 @@ internal sealed class GetUnresolvedOrderInvoicesQueryHandler(IApplicationDbConte
 
         // The tenant filter narrows to the shop: the query is ITenantScoped, so a request without a shop never gets here.
         return await context
-            .OrderInvoices.AsNoTracking()
-            .Where(i => i.Mode == mode && (i.Status == OrderInvoiceStatus.Failed || i.Status == OrderInvoiceStatus.Unissuable))
+            .Invoices.AsNoTracking()
+            .Where(i => i.Mode == mode && (i.Status == InvoiceStatus.Failed || i.Status == InvoiceStatus.Unissuable))
             .OrderByDescending(i => i.Created)
             .ThenByDescending(i => i.Id)
             .Select(i => new UnresolvedOrderInvoiceDto(

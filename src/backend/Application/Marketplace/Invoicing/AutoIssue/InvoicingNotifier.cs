@@ -10,7 +10,7 @@ namespace KuyumSmart.Application.Marketplace.Invoicing.AutoIssue;
 public sealed record OrderNotInvoicedPayload(
     string OrderId,
     string OrderNumber,
-    OrderInvoiceStatus Status,
+    InvoiceStatus Status,
     string? ErrorCode,
     string? Reason
 );
@@ -30,7 +30,7 @@ public sealed record AutoInvoicingHaltedPayload(AutoIssueHalt Reason);
 /// </remarks>
 public sealed class InvoicingNotifier(IApplicationDbContext context, IUserManager userManager, INotificationEventBus bus)
 {
-    public Task OrderNotInvoicedAsync(int tenantId, OrderInvoice invoice, CancellationToken cancellationToken) =>
+    public Task OrderNotInvoicedAsync(int tenantId, Invoice invoice, CancellationToken cancellationToken) =>
         NotifyAsync(
             tenantId,
             NotificationType.OrderNotInvoiced,

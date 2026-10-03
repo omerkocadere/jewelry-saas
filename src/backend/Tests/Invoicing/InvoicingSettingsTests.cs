@@ -1,4 +1,4 @@
-using KuyumSmart.Application.Marketplace.Invoicing.Common;
+using KuyumSmart.Application.Invoicing.Common;
 using KuyumSmart.Domain.Invoicing;
 using static KuyumSmart.Tests.Invoicing.InvoicingTestData;
 

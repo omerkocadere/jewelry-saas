@@ -165,7 +165,7 @@ export function notLiveSeverity(mode: InvoicingMode | undefined): 'warn' | 'info
 /** A demo or a test mode as a badge, named short; null for live, which needs none. */
 export function invoicingModeTag(mode: InvoicingMode | undefined, t: TranslateFn): IkasTag | null {
   const severity = notLiveSeverity(mode);
-  return severity ? { label: t(`marketplace.invoicing.modeShort.${mode}`), severity } : null;
+  return severity ? { label: t(`invoicing.modeShort.${mode}`), severity } : null;
 }
 
 /**
@@ -178,7 +178,7 @@ export function orderInvoiceTag(
 ): IkasTag | null {
   if (!invoice) return null;
 
-  const status = t(`marketplace.invoicing.status.${invoice.status}`);
+  const status = t(`invoicing.status.${invoice.status}`);
   const mode = invoicingModeTag(invoice.mode, t);
   return {
     label: mode ? `${status} · ${mode.label}` : status,

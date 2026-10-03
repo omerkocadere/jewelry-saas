@@ -81,7 +81,7 @@ public interface IApplicationDbContext
 
     // Invoicing — how a shop invoices its online orders, and the one record kept of each order's invoice
     DbSet<InvoicingSettings> InvoicingSettings { get; }
-    DbSet<OrderInvoice> OrderInvoices { get; }
+    DbSet<Invoice> Invoices { get; }
 
     // Vaults (kasa/depo/çekmece) — the drawers those valuables physically sit in
     DbSet<Vault> Vaults { get; }

@@ -1,6 +1,6 @@
-using KuyumSmart.Application.Marketplace.Invoicing.Common;
+using KuyumSmart.Application.Invoicing.Common;
 
-namespace KuyumSmart.Application.Marketplace.Invoicing.GetSettings;
+namespace KuyumSmart.Application.Invoicing.GetSettings;
 
 /// <summary>The shop's invoicing settings. A shop that never saved any reads the defaults: the demo, nothing set.</summary>
 public sealed record GetInvoicingSettingsQuery : IQuery<InvoicingSettingsDto>, ITenantScoped;

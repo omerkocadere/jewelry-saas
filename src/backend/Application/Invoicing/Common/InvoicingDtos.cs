@@ -1,6 +1,6 @@
 using KuyumSmart.Domain.Invoicing;
 
-namespace KuyumSmart.Application.Marketplace.Invoicing.Common;
+namespace KuyumSmart.Application.Invoicing.Common;
 
 /// <summary>The shop's invoicing settings as the settings screen reads them. Never carries the PayFlex password.</summary>
 /// <param name="LiveAllowed">This server issues real invoices. When false the live mode is shown, and locked.</param>
@@ -133,10 +133,10 @@ public sealed record PayFlexAccountDto(
 /// <summary>An order's invoice from KuyumSmart, in the shop's current mode.</summary>
 /// <param name="ErrorCode">Why it has no invoice, when it has none: PayFlex's code, or ours for an unissuable order.</param>
 /// <param name="ErrorMessage">Why PayFlex refused it, when it did — identity numbers masked.</param>
-public sealed record OrderInvoiceStateDto(
+public sealed record InvoiceStateDto(
     int Id,
     InvoicingMode Mode,
-    OrderInvoiceStatus Status,
+    InvoiceStatus Status,
     InvoiceKind Kind,
     InvoiceOrigin Origin,
     int Attempt,
@@ -148,7 +148,7 @@ public sealed record OrderInvoiceStateDto(
     string? ErrorMessage
 )
 {
-    public static OrderInvoiceStateDto From(OrderInvoice invoice) =>
+    public static InvoiceStateDto From(Invoice invoice) =>
         new(
             invoice.Id,
             invoice.Mode,
@@ -165,11 +165,6 @@ public sealed record OrderInvoiceStateDto(
         );
 }
 
-/// <summary>The invoice an order would get — figured, not issued.</summary>
-/// <param name="BuyerIsCompany">Billed to a tax number: an e-Fatura if the company is registered for it, else e-Arşiv.</param>
-/// <param name="IsPaid">ikas reports the payment taken. An unpaid order can still be invoiced by hand, with a warning.</param>
-public sealed record OrderInvoicePreviewDto(InvoicingMode Mode, bool BuyerIsCompany, bool IsPaid, InvoiceFiguresDto Figures);
-
 /// <summary>An invoice's money as the invoice prints it — its two lines, the gold and the workmanship — and the rule behind it.</summary>
 /// <param name="Total">What the customer paid, VAT included — the invoice's total.</param>
 /// <param name="LaborSharePercent">The share of the total that is workmanship.</param>
@@ -179,37 +174,19 @@ public sealed record InvoiceFiguresDto(
     decimal LaborSharePercent,
     decimal LaborGross,
     decimal Vat,
-    IReadOnlyList<OrderInvoiceLineDto> Lines
+    IReadOnlyList<InvoiceLineDto> Lines
 )
 {
     public static InvoiceFiguresDto Of(SpecialBasePlan plan) =>
-        new(plan.Total, plan.LaborSharePercent, plan.LaborGross, plan.Vat, [.. plan.Lines.Select(OrderInvoiceLineDto.From)]);
+        new(plan.Total, plan.LaborSharePercent, plan.LaborGross, plan.Vat, [.. plan.Lines.Select(InvoiceLineDto.From)]);
 }
 
 /// <summary>One of an invoice's two lines.</summary>
 /// <param name="Amount">The line without its VAT — what the invoice prints for it.</param>
-public sealed record OrderInvoiceLineDto(InvoiceLineKind Kind, decimal Amount, decimal VatPercent, decimal Vat)
+public sealed record InvoiceLineDto(InvoiceLineKind Kind, decimal Amount, decimal VatPercent, decimal Vat)
 {
-    public static OrderInvoiceLineDto From(OrderInvoiceLine line) => new(line.Kind, line.Amount, line.VatPercent, line.Vat);
+    public static InvoiceLineDto From(InvoiceLine line) => new(line.Kind, line.Amount, line.VatPercent, line.Vat);
 }
 
-/// <summary>An online order left without an invoice: refused by PayFlex, or not invoiceable here.</summary>
-/// <param name="OrderId">ikas's id — the drawer opens with it.</param>
-/// <param name="ErrorCode">PayFlex's code for a refusal, or ours for an unissuable order.</param>
-/// <param name="ErrorMessage">PayFlex's own words for a refusal, identity numbers masked.</param>
-/// <param name="Total">What the invoice would have come to. Nothing for an unissuable order, which was never figured.</param>
-/// <param name="At">When it was last tried.</param>
-public sealed record UnresolvedOrderInvoiceDto(
-    int Id,
-    string OrderId,
-    string OrderNumber,
-    OrderInvoiceStatus Status,
-    InvoiceOrigin Origin,
-    string? ErrorCode,
-    string? ErrorMessage,
-    decimal Total,
-    DateTimeOffset At
-);
-
 /// <summary>An invoice's PDF, ready to hand to the browser.</summary>
-public sealed record OrderInvoiceFile(byte[] Content, string FileName);
+public sealed record InvoiceFile(byte[] Content, string FileName);

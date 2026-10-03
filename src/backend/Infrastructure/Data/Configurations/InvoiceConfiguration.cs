@@ -3,16 +3,19 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace KuyumSmart.Infrastructure.Data.Configurations;
 
-public sealed class OrderInvoiceConfiguration : IEntityTypeConfiguration<OrderInvoice>
+public sealed class InvoiceConfiguration : IEntityTypeConfiguration<Invoice>
 {
-    public void Configure(EntityTypeBuilder<OrderInvoice> builder)
+    public void Configure(EntityTypeBuilder<Invoice> builder)
     {
-        builder.Property(i => i.ExternalOrderId).HasMaxLength(OrderInvoice.ExternalOrderIdMaxLength);
+        // The table keeps its first name until the migration that gives an invoice a second source renames it.
+        builder.ToTable("OrderInvoices");
+
+        builder.Property(i => i.ExternalOrderId).HasMaxLength(Invoice.ExternalOrderIdMaxLength);
         builder.Property(i => i.OrderNumber).HasMaxLength(64);
         builder.Property(i => i.InvoiceNumber).HasMaxLength(32);
         builder.Property(i => i.ViewUrl).HasMaxLength(1000);
-        builder.Property(i => i.ErrorCode).HasMaxLength(OrderInvoice.ErrorCodeMaxLength);
-        builder.Property(i => i.ErrorMessage).HasMaxLength(OrderInvoice.ErrorMessageMaxLength);
+        builder.Property(i => i.ErrorCode).HasMaxLength(Invoice.ErrorCodeMaxLength);
+        builder.Property(i => i.ErrorMessage).HasMaxLength(Invoice.ErrorMessageMaxLength);
 
         builder.Property(i => i.LaborSharePercent).HasPrecision(5, 2);
 

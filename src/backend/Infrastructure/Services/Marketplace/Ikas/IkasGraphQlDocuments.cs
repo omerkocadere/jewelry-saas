@@ -172,8 +172,8 @@ internal static class IkasGraphQlDocuments
         """;
 
     /// <summary>An order's invoices and nothing else — what a download checks the invoice against, and names its file from.</summary>
-    public const string OrderInvoices = """
-        query OrderInvoices($id: String!) {
+    public const string Invoices = """
+        query Invoices($id: String!) {
           listOrder(id: { eq: $id }, pagination: { page: 1, limit: 1 }) {
             data {
               id

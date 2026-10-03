@@ -1,4 +1,4 @@
-using KuyumSmart.Application.Marketplace.Invoicing.Common;
+using KuyumSmart.Application.Invoicing.Common;
 using KuyumSmart.Domain.Invoicing;
 
 namespace KuyumSmart.Application.Marketplace.Invoicing.IssueOrderInvoice;
@@ -11,27 +11,27 @@ namespace KuyumSmart.Application.Marketplace.Invoicing.IssueOrderInvoice;
 /// <para>Refused when the shop's mode is no longer the one confirmed — moved by another tab or another admin while the
 /// order was open — or the owner, told it was a demo, would issue a real invoice.</para>
 /// </remarks>
-public sealed record IssueOrderInvoiceCommand(string OrderId, InvoicingMode Mode) : ICommand<OrderInvoiceStateDto>, ITenantScoped;
+public sealed record IssueOrderInvoiceCommand(string OrderId, InvoicingMode Mode) : ICommand<InvoiceStateDto>, ITenantScoped;
 
-internal sealed class IssueOrderInvoiceCommandHandler(OrderInvoiceIssuer issuer, ICurrentUser currentUser)
-    : ICommandHandler<IssueOrderInvoiceCommand, OrderInvoiceStateDto>
+internal sealed class IssueOrderInvoiceCommandHandler(InvoiceIssuer issuer, ICurrentUser currentUser)
+    : ICommandHandler<IssueOrderInvoiceCommand, InvoiceStateDto>
 {
-    public async Task<Result<OrderInvoiceStateDto>> Handle(IssueOrderInvoiceCommand request, CancellationToken cancellationToken)
+    public async Task<Result<InvoiceStateDto>> Handle(IssueOrderInvoiceCommand request, CancellationToken cancellationToken)
     {
         var tenantId = currentUser.TenantId!.Value;
         var settings = await issuer.SettingsAsync(tenantId, cancellationToken);
         if (settings is null)
-            return Result.Failure<OrderInvoiceStateDto>(InvoicingErrors.SettingsIncomplete);
+            return Result.Failure<InvoiceStateDto>(InvoicingErrors.SettingsIncomplete);
         if (settings.Mode != request.Mode)
-            return Result.Failure<OrderInvoiceStateDto>(InvoicingErrors.ModeChanged);
+            return Result.Failure<InvoiceStateDto>(InvoicingErrors.ModeChanged);
 
         var order = await issuer.ReadOrderAsync(tenantId, request.OrderId, cancellationToken);
         if (order.IsFailure)
-            return Result.Failure<OrderInvoiceStateDto>(order.Error);
+            return Result.Failure<InvoiceStateDto>(order.Error);
 
         var issued = await issuer.IssueAsync(tenantId, settings, order.Value, InvoiceOrigin.Manual, cancellationToken);
         return issued.IsFailure
-            ? Result.Failure<OrderInvoiceStateDto>(issued.Error)
-            : OrderInvoiceStateDto.From(issued.Value);
+            ? Result.Failure<InvoiceStateDto>(issued.Error)
+            : InvoiceStateDto.From(issued.Value);
     }
 }

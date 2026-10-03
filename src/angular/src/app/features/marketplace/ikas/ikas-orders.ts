@@ -461,12 +461,12 @@ export class IkasOrders {
   protected readonly viewOptions = computed(() => {
     const count = this.unresolvedCount();
     return [
-      { label: this.t('marketplace.invoicing.unresolved.orders'), value: 'orders' },
+      { label: this.t('invoicing.unresolved.orders'), value: 'orders' },
       {
         label:
           count === undefined
-            ? this.t('marketplace.invoicing.unresolved.label')
-            : this.t('marketplace.invoicing.unresolved.title', { count }),
+            ? this.t('invoicing.unresolved.label')
+            : this.t('invoicing.unresolved.title', { count }),
         value: 'unresolved',
       },
     ];

@@ -1,6 +1,6 @@
-using KuyumSmart.Application.Marketplace.Invoicing.Common;
+using KuyumSmart.Application.Invoicing.Common;
 
-namespace KuyumSmart.Application.Marketplace.Invoicing.UpdateSettings;
+namespace KuyumSmart.Application.Invoicing.UpdateSettings;
 
 /// <summary>Sets the invoicing rule, the seller every invoice names, and the carrier that delivers the orders.</summary>
 /// <param name="LaborSharePercent">The share of an order's total that is workmanship, VAT included — above 0, below 100.</param>

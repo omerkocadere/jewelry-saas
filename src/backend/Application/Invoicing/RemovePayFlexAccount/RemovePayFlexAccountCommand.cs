@@ -1,6 +1,6 @@
-using KuyumSmart.Application.Marketplace.Invoicing.Common;
+using KuyumSmart.Application.Invoicing.Common;
 
-namespace KuyumSmart.Application.Marketplace.Invoicing.RemovePayFlexAccount;
+namespace KuyumSmart.Application.Invoicing.RemovePayFlexAccount;
 
 /// <summary>Forgets the shop's PayFlex account. A shop invoicing through it goes back to the demo.</summary>
 public sealed record RemovePayFlexAccountCommand : ICommand<InvoicingSettingsDto>, ITenantScoped;

@@ -1,4 +1,4 @@
-namespace KuyumSmart.Application.Marketplace.Invoicing.UpdateSettings;
+namespace KuyumSmart.Application.Invoicing.UpdateSettings;
 
 /// <summary>The rule and the seller as an invoice can carry them.</summary>
 /// <remarks>

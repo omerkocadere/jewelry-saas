@@ -1,7 +1,8 @@
 using KuyumSmart.Application.Marketplace.Ikas.Common;
+using KuyumSmart.Application.Marketplace.Invoicing.Common;
 using KuyumSmart.Domain.Invoicing;
 
-namespace KuyumSmart.Application.Marketplace.Invoicing.Common;
+namespace KuyumSmart.Application.Invoicing.Common;
 
 /// <summary>An order's claimed invoice put into PayFlex's terms — and, outside live invoicing, made harmless.</summary>
 /// <remarks>
@@ -15,7 +16,7 @@ namespace KuyumSmart.Application.Marketplace.Invoicing.Common;
 public static class PayFlexInvoiceComposer
 {
     public static PayFlexInvoice Compose(
-        OrderInvoice invoice,
+        Invoice invoice,
         OrderInvoiceDraft draft,
         PayFlexAccount account,
         IkasInvoiceSource order,

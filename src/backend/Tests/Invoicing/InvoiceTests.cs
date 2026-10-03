@@ -4,7 +4,7 @@ using KuyumSmart.Domain.Marketplace;
 namespace KuyumSmart.Tests.Invoicing;
 
 /// <summary>An order's invoice: claimed before anything is sent, settled by what PayFlex answers, never sent twice blind.</summary>
-public class OrderInvoiceTests
+public class InvoiceTests
 {
     private static readonly DateTimeOffset Now = new(2026, 10, 1, 12, 0, 0, TimeSpan.Zero);
 
@@ -15,7 +15,7 @@ public class OrderInvoiceTests
 
     private static readonly ShippingCarrier Carrier = new() { Title = "Kargo A.Ş.", TaxNumber = "9860008925" };
 
-    private static readonly ChannelOrder TheOrder = new(7, MarketplaceChannel.Ikas, "order-1", "1001");
+    private static readonly InvoiceSource TheOrder = new(7, MarketplaceChannel.Ikas, "order-1", "1001");
 
     /// <summary>An attempt through PayFlex institution 4242 — none for the demo, which sends nothing.</summary>
     private static InvoiceAttempt Attempt(
@@ -36,8 +36,8 @@ public class OrderInvoiceTests
             at ?? Now
         );
 
-    private static OrderInvoice Claim(InvoicingMode mode = InvoicingMode.PayFlexTest) =>
-        OrderInvoice.Claim(TheOrder, mode, Attempt(mode));
+    private static Invoice Claim(InvoicingMode mode = InvoicingMode.PayFlexTest) =>
+        Invoice.Claim(TheOrder, mode, Attempt(mode));
 
     [Fact]
     public void AClaim_IsTheFirstAttempt_PendingAndCarryingWhatWillBeInvoiced()
@@ -45,7 +45,7 @@ public class OrderInvoiceTests
         var invoice = Claim();
 
         Assert.Equal(7, invoice.TenantId);
-        Assert.Equal(OrderInvoiceStatus.Pending, invoice.Status);
+        Assert.Equal(InvoiceStatus.Pending, invoice.Status);
         Assert.Equal(4242, invoice.PayFlexInstitutionId);
         Assert.Equal(1, invoice.Attempt);
         Assert.NotEqual(Guid.Empty, invoice.TrackNumber);
@@ -66,7 +66,7 @@ public class OrderInvoiceTests
         invoice.MarkSent("KGA2026000000001", 42, "https://view/1");
         invoice.MarkIssued(Now, invoiceNumber: null, viewUrl: null);
 
-        Assert.Equal(OrderInvoiceStatus.Issued, invoice.Status);
+        Assert.Equal(InvoiceStatus.Issued, invoice.Status);
         Assert.Equal("KGA2026000000001", invoice.InvoiceNumber);
         Assert.Equal(42, invoice.ReferenceNumber);
         Assert.Equal("https://view/1", invoice.ViewUrl);
@@ -83,7 +83,7 @@ public class OrderInvoiceTests
 
         invoice.Retry(Attempt(buyerIsCompany: true, origin: InvoiceOrigin.Automatic, total: 5_000m, at: Now.AddHours(1)));
 
-        Assert.Equal(OrderInvoiceStatus.Pending, invoice.Status);
+        Assert.Equal(InvoiceStatus.Pending, invoice.Status);
         Assert.Equal(2, invoice.Attempt);
         Assert.NotEqual(first, invoice.TrackNumber);
         // A new attempt is asked about from its own start, and has not been asked about yet.
@@ -114,7 +114,7 @@ public class OrderInvoiceTests
     {
         var pending = Claim();
         pending.MarkNeverArrived();
-        Assert.Equal((OrderInvoiceStatus.Failed, OrderInvoice.NeverArrivedCode, (string?)null), (pending.Status, pending.ErrorCode, pending.ErrorMessage));
+        Assert.Equal((InvoiceStatus.Failed, Invoice.NeverArrivedCode, (string?)null), (pending.Status, pending.ErrorCode, pending.ErrorMessage));
         Assert.True(pending.IsUnresolved);
 
         // Accepted by PayFlex, it stands there numbered — whatever a later inquiry says.
@@ -131,7 +131,7 @@ public class OrderInvoiceTests
 
         invoice.MarkFailed("E10", "Zarf GİB'e iletilemedi");
 
-        Assert.Equal(OrderInvoiceStatus.Failed, invoice.Status);
+        Assert.Equal(InvoiceStatus.Failed, invoice.Status);
     }
 
     [Fact]
@@ -149,28 +149,28 @@ public class OrderInvoiceTests
     [InlineData("Satır 3, tutar 123456789", "Satır 3, tutar 123456789")]
     [InlineData("Uzun 123456789012 sayı", "Uzun 123456789012 sayı")]
     public void AReasonPayFlexGives_IsKeptWithoutIdentityNumbers(string reason, string kept) =>
-        Assert.Equal(kept, OrderInvoice.Masked(reason));
+        Assert.Equal(kept, Invoice.Masked(reason));
 
     [Fact]
     public void AReasonPayFlexGives_IsCutToItsColumn() =>
-        Assert.Equal(OrderInvoice.ErrorMessageMaxLength, OrderInvoice.Masked(new string('x', 900)).Length);
+        Assert.Equal(Invoice.ErrorMessageMaxLength, Invoice.Masked(new string('x', 900)).Length);
 
     [Fact]
     public void TheDemo_NumbersItsInvoiceFromItsRow_InAShapeGibNeverIssues()
     {
         var invoice = Claim(InvoicingMode.Simulation);
-        typeof(OrderInvoice).GetProperty(nameof(OrderInvoice.Id))!.SetValue(invoice, 123);
+        typeof(Invoice).GetProperty(nameof(Invoice.Id))!.SetValue(invoice, 123);
 
         invoice.IssueAsDemo(Now, 2026);
 
-        Assert.Equal(OrderInvoiceStatus.Issued, invoice.Status);
+        Assert.Equal(InvoiceStatus.Issued, invoice.Status);
         Assert.Equal("DEMO-2026-000123", invoice.InvoiceNumber);
     }
 
     [Fact]
     public void AnUnissuableOrder_IsRecordedWithWhy_AndNoFigures()
     {
-        var invoice = OrderInvoice.Unissuable(
+        var invoice = Invoice.Unissuable(
             TheOrder,
             InvoicingMode.PayFlexTest,
             InvoiceOrigin.Automatic,
@@ -178,7 +178,7 @@ public class OrderInvoiceTests
             Now
         );
 
-        Assert.Equal(OrderInvoiceStatus.Unissuable, invoice.Status);
+        Assert.Equal(InvoiceStatus.Unissuable, invoice.Status);
         Assert.Equal("Invoicing.Order.UnsupportedCurrency", invoice.ErrorCode);
         Assert.True(invoice.IsUnresolved);
         Assert.Empty(invoice.Plan.Lines);
@@ -188,11 +188,11 @@ public class OrderInvoiceTests
     [Fact]
     public void AnUnissuableOrder_MayBeTriedAgain_OnceItCanBeInvoiced()
     {
-        var invoice = OrderInvoice.Unissuable(TheOrder, InvoicingMode.Simulation, InvoiceOrigin.Automatic, InvoicingErrors.NothingToInvoice, Now);
+        var invoice = Invoice.Unissuable(TheOrder, InvoicingMode.Simulation, InvoiceOrigin.Automatic, InvoicingErrors.NothingToInvoice, Now);
 
         invoice.Retry(Attempt(InvoicingMode.Simulation));
 
-        Assert.Equal((OrderInvoiceStatus.Pending, 2), (invoice.Status, invoice.Attempt));
+        Assert.Equal((InvoiceStatus.Pending, 2), (invoice.Status, invoice.Attempt));
         Assert.Equal(10_000m, invoice.Total);
     }
 
@@ -204,7 +204,7 @@ public class OrderInvoiceTests
 
         refused.MarkInvoicedElsewhere();
 
-        Assert.Equal(OrderInvoiceStatus.InvoicedElsewhere, refused.Status);
+        Assert.Equal(InvoiceStatus.InvoicedElsewhere, refused.Status);
         Assert.False(refused.IsUnresolved);
         Assert.Throws<InvalidOperationException>(refused.MarkInvoicedElsewhere);
         Assert.Throws<InvalidOperationException>(Claim().MarkInvoicedElsewhere);

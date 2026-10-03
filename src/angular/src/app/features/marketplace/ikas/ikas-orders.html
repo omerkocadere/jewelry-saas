@@ -17,11 +17,11 @@
           [text]="true"
           [iconOnly]="nav.isMobile()"
           routerLink="/marketplace/invoicing"
-          [attr.aria-label]="t('marketplace.invoicing.settings.title')"
+          [attr.aria-label]="t('invoicing.settings.title')"
         >
           <i class="pi pi-file-edit" aria-hidden="true"></i>
           @if (!nav.isMobile()) {
-            <span>{{ t('marketplace.invoicing.settings.title') }}</span>
+            <span>{{ t('invoicing.settings.title') }}</span>
           }
         </a>
       }
@@ -48,9 +48,9 @@
   <!-- Said where the orders are invoiced from, while what is cut here is not a real invoice. -->
   @if (invoicingNotLive(); as notLive) {
     <p-message [severity]="notLive.severity" class="w-full">
-      {{ t('marketplace.invoicing.banner.' + notLive.mode) }}
+      {{ t('invoicing.banner.' + notLive.mode) }}
       <a routerLink="/marketplace/invoicing" class="text-primary ms-1 font-medium">
-        {{ t('marketplace.invoicing.settings.title') }}
+        {{ t('invoicing.settings.title') }}
       </a>
     </p-message>
   }
@@ -124,7 +124,7 @@
         optionValue="value"
         [allowEmpty]="false"
         [(ngModel)]="view"
-        [attr.aria-label]="t('marketplace.invoicing.unresolved.views')"
+        [attr.aria-label]="t('invoicing.unresolved.views')"
       />
     }
     @if (view() === 'unresolved') {

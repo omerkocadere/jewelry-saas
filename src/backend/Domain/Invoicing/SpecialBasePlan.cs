@@ -30,7 +30,7 @@ public enum InvoiceLineKind
 
 /// <summary>One of the invoice's two lines.</summary>
 /// <param name="Amount">The line without its VAT — what the invoice prints for it.</param>
-public sealed record OrderInvoiceLine(InvoiceLineKind Kind, decimal Amount, decimal VatPercent, decimal Vat)
+public sealed record InvoiceLine(InvoiceLineKind Kind, decimal Amount, decimal VatPercent, decimal Vat)
 {
     public string Name => Kind == InvoiceLineKind.Gold ? GoldJewelryTax.GoldLineName : GoldJewelryTax.LaborLineName;
 
@@ -65,12 +65,12 @@ public sealed record SpecialBasePlan(
     /// The invoice's lines: the gold, then the workmanship. A line too small to round to a kuruş — the workmanship of a
     /// few kuruş' order — is left off rather than printed as nothing.
     /// </summary>
-    public IReadOnlyList<OrderInvoiceLine> Lines =>
+    public IReadOnlyList<InvoiceLine> Lines =>
         [
             .. new[]
             {
-                new OrderInvoiceLine(InvoiceLineKind.Gold, Total - SpecialBase - Vat, 0m, 0m),
-                new OrderInvoiceLine(InvoiceLineKind.Labor, SpecialBase, GoldJewelryTax.VatPercent, Vat),
+                new InvoiceLine(InvoiceLineKind.Gold, Total - SpecialBase - Vat, 0m, 0m),
+                new InvoiceLine(InvoiceLineKind.Labor, SpecialBase, GoldJewelryTax.VatPercent, Vat),
             }.Where(line => line.Amount > 0m),
         ];
 

@@ -1,3 +1,4 @@
+using KuyumSmart.Application.Invoicing.Common;
 using KuyumSmart.Application.Marketplace.Ikas.Common;
 using KuyumSmart.Application.Marketplace.Invoicing.Common;
 using KuyumSmart.Domain.Invoicing;
@@ -21,8 +22,8 @@ public class PayFlexInvoiceComposerTests
     {
         order ??= Order();
         var draft = OrderInvoiceDraft.Prepare(Settings(), order).Value;
-        var invoice = OrderInvoice.Claim(
-            new ChannelOrder(1, MarketplaceChannel.Ikas, order.Id, order.OrderNumber),
+        var invoice = Invoice.Claim(
+            new InvoiceSource(1, MarketplaceChannel.Ikas, order.Id, order.OrderNumber),
             environment == PayFlexEnvironment.Live ? InvoicingMode.PayFlexLive : InvoicingMode.PayFlexTest,
             new InvoiceAttempt(
                 kind,

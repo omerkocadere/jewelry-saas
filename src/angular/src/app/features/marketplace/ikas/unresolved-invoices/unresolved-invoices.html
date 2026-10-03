@@ -4,8 +4,8 @@
   <app-empty-state
     framed
     icon="pi pi-check-circle"
-    [title]="t('marketplace.invoicing.unresolved.none')"
-    [message]="t('marketplace.invoicing.unresolved.noneHint')"
+    [title]="t('invoicing.unresolved.none')"
+    [message]="t('invoicing.unresolved.noneHint')"
   />
 } @else {
   <!-- One button per order: the whole row is the way into it, on a phone and on a desk alike. -->
@@ -45,6 +45,6 @@
   }
   <app-infinite-scroll-footer
     [state]="list"
-    [endOfResultsLabel]="t('marketplace.invoicing.unresolved.allShown')"
+    [endOfResultsLabel]="t('invoicing.unresolved.allShown')"
   />
 }
