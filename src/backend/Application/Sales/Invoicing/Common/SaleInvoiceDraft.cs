@@ -103,6 +103,17 @@ public static class SaleInvoiceDraft
     /// Everything but the figures — or why the fiş gets no invoice: its own reason first, then the shop's settings, then
     /// the customer's card.
     /// </summary>
+    /// <summary>
+    /// What can be said of the invoice's number before PayFlex is asked anything. A person's invoice is always an
+    /// e-Arşiv, so an account with no counter prefix cannot number it — and the preview says so, rather than the issue
+    /// after the button was pressed. A company's may be an e-Fatura, numbered from another prefix; only PayFlex knows
+    /// which, and that is left to the issue. The demo numbers its own.
+    /// </summary>
+    private static bool CanBeNumbered(InvoicingSettings settings, InvoiceBuyer buyer) =>
+        buyer.IsCompany
+        || InvoicingSettings.EnvironmentOf(settings.Mode) is null
+        || settings.PayFlexAccount?.PrefixFor(InvoiceKind.EArchive, InvoiceSourceKind.SaleDocument) is not null;
+
     public static Result<SaleInvoiceBasis> BasisOf(
         InvoicingSettings settings,
         SaleDocument document,
@@ -123,6 +134,9 @@ public static class SaleInvoiceDraft
         var buyer = BuyerOf(customer);
         if (buyer.IsFailure)
             return Result.Failure<SaleInvoiceBasis>(buyer.Error);
+
+        if (!CanBeNumbered(settings, buyer.Value))
+            return Result.Failure<SaleInvoiceBasis>(InvoicingErrors.PayFlexCounterPrefixMissing);
 
         var scheme = SchemeOf(document.Kind);
         var goods = document.Items.Where(item => item.Kind.ItemToGoodsKind() is not null).ToList();

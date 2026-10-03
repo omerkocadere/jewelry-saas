@@ -119,6 +119,51 @@ public class SaleInvoiceDraftTests
             new SaleInvoiceTerms(share, vat)
         );
 
+    /// <summary>A shop invoicing through PayFlex's test environment, with the prefixes its account was saved with.</summary>
+    private static InvoicingSettings ThroughPayFlex(string? counterPrefix)
+    {
+        var settings = Settings();
+        settings.SetPayFlexAccount(
+            new PayFlexAccount(PayFlexEnvironment.Test, 4242, "kuyumcu", "ARI", counterPrefix, "KGF", "defaultgb"),
+            "ciphertext",
+            Now
+        );
+        Assert.True(settings.ChangeMode(InvoicingMode.PayFlexTest).IsSuccess);
+        return settings;
+    }
+
+    [Fact]
+    public void APersonsFis_IsRefused_WhileTheAccountHasNoCounterPrefixToNumberItFrom()
+    {
+        // A person's invoice is always an e-Arşiv, so this is known before PayFlex is asked — and said by the
+        // preview, rather than by the issue after the button was pressed.
+        var refused = Prepare(AGoldFis(), Person(), ThroughPayFlex(counterPrefix: null));
+
+        Assert.Equal(InvoicingErrors.PayFlexCounterPrefixMissing, refused.Error);
+        Assert.True(Prepare(AGoldFis(), Person(), ThroughPayFlex(counterPrefix: "KGA")).IsSuccess);
+    }
+
+    [Fact]
+    public void ACompanysFis_IsLeftToTheIssue_WhichAsksPayFlexWhatKindOfInvoiceItGets()
+    {
+        // Registered for e-Fatura, it is numbered from the e-Fatura prefix and needs no counter one; only PayFlex
+        // knows whether it is.
+        Assert.True(Prepare(AGoldFis(), Company(), ThroughPayFlex(counterPrefix: null)).IsSuccess);
+    }
+
+    [Fact]
+    public void TheDemo_NumbersItsOwnInvoices_AndAsksForNoPrefix()
+    {
+        var settings = Settings();
+        settings.SetPayFlexAccount(
+            new PayFlexAccount(PayFlexEnvironment.Test, 4242, "kuyumcu", "ARI", null, "KGF", "defaultgb"),
+            "ciphertext",
+            Now
+        );
+
+        Assert.True(Prepare(AGoldFis(), Person(), settings).IsSuccess);
+    }
+
     [Fact]
     public void AGoldFis_IsTheSpecialBaseOfGold_AtTheShopsShare()
     {
