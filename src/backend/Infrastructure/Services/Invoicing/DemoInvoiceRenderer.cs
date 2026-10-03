@@ -125,25 +125,47 @@ internal sealed class DemoInvoiceRenderer : IDemoInvoiceRenderer
             column.Item().Text($"{InvoiceParty.SchemeOf(buyer.IdentityNumber)}: {buyer.IdentityNumber}");
         });
 
+    /// <summary>
+    /// The line table's columns: its heading, and how wide it is — a fixed width where a bold heading would
+    /// otherwise break mid-word, a share of the rest where it would not.
+    /// </summary>
+    private static readonly (string Title, float? Width, float Share)[] LineColumns =
+    [
+        ("Sıra", 32, 0),
+        ("Mal / Hizmet", null, 3),
+        ("Miktar", 44, 0),
+        ("Birim Fiyat", null, 1),
+        ("KDV %", 46, 0),
+        ("KDV", null, 1),
+        ("Tutar", null, 1),
+    ];
+
+    /// <summary>
+    /// The column a special-base invoice adds. A standard invoice has no special base, and no column to leave empty
+    /// for one.
+    /// </summary>
+    private static readonly (string Title, float? Width, float Share) SpecialBaseColumn = ("Özel Matrah", null, 1);
+
     private static void Lines(IContainer container, DemoInvoice invoice) =>
         container.Table(table =>
         {
+            var showsSpecialBase = invoice.Plan.Scheme.IsSpecialBase();
+            var shown = showsSpecialBase ? [.. LineColumns, SpecialBaseColumn] : LineColumns;
+
             table.ColumnsDefinition(columns =>
             {
-                // The narrow columns are sized to their bold headers, which would otherwise break mid-word.
-                columns.ConstantColumn(32);
-                columns.RelativeColumn(3);
-                columns.ConstantColumn(44);
-                columns.RelativeColumn();
-                columns.ConstantColumn(46);
-                columns.RelativeColumn();
-                columns.RelativeColumn();
-                columns.RelativeColumn();
+                foreach (var (_, width, share) in shown)
+                {
+                    if (width is { } points)
+                        columns.ConstantColumn(points);
+                    else
+                        columns.RelativeColumn(share);
+                }
             });
 
             table.Header(header =>
             {
-                foreach (var title in new[] { "Sıra", "Mal / Hizmet", "Miktar", "Birim Fiyat", "KDV %", "KDV", "Tutar", "Özel Matrah" })
+                foreach (var (title, _, _) in shown)
                     header.Cell().Background(Colors.Grey.Lighten3).Padding(4).Text(title).Bold();
             });
 
@@ -153,18 +175,27 @@ internal sealed class DemoInvoiceRenderer : IDemoInvoiceRenderer
                 number++;
                 table.Cell().Element(Cell).Text(number.ToString(Turkish));
                 table.Cell().Element(Cell).Text(line.Name);
-                table.Cell().Element(Cell).AlignRight().Text("1 Adet");
-                table.Cell().Element(Cell).AlignRight().Text(Money(line.Amount));
-                table.Cell().Element(Cell).AlignRight().Text(Percent(line.VatPercent));
-                table.Cell().Element(Cell).AlignRight().Text(Money(line.Vat));
-                table.Cell().Element(Cell).AlignRight().Text(Money(line.Amount));
-                // As PayFlex prints it: only the workmanship has a special base to show.
-                table.Cell().Element(Cell).AlignRight().Text(line.Kind == InvoiceLineKind.Labor ? Money(line.TaxableAmount) : string.Empty);
+                foreach (var figure in FiguresOf(line, showsSpecialBase))
+                    table.Cell().Element(Cell).AlignRight().Text(figure);
             }
 
             static IContainer Cell(IContainer cell) =>
                 cell.BorderBottom(0.5f).BorderColor(Colors.Grey.Lighten1).PaddingVertical(4).PaddingHorizontal(3);
         });
+
+    /// <summary>A line's right-aligned cells, in the order of the columns after its name.</summary>
+    private static IEnumerable<string> FiguresOf(InvoiceLine line, bool showsSpecialBase)
+    {
+        yield return "1 Adet";
+        yield return Money(line.Amount);
+        yield return Percent(line.VatPercent);
+        yield return Money(line.Vat);
+        yield return Money(line.Amount);
+
+        // As PayFlex prints it: only the workmanship has a special base to show.
+        if (showsSpecialBase)
+            yield return line.Kind == InvoiceLineKind.Labor ? Money(line.TaxableAmount) : string.Empty;
+    }
 
     private static void Totals(IContainer container, DemoInvoice invoice) =>
         container.Column(column =>
