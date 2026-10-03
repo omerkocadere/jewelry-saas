@@ -81,3 +81,5 @@ One invoice per order, issued through Innova PayFlex — by the owner from the o
 ### Before the first live invoice
 
 For the accountant: shipping and discounts absorbed into the two lines; a flat workmanship share standing in for the KDV 23 base; `11111111111` for a buyer with no TCKN; cash-on-delivery and unpaid orders; `IsWayBill`; returns and cancellations; the e-Fatura rule for a buyer with a VKN. An e-Fatura has never been sent to the test service.
+
+Open in the code, whatever was sold: **a screen knows only the invoice of the shop's current mode** — a sale invoiced live reads as not invoiced, and a fiş is cancelled without its warning, once the shop has left live mode (a removed PayFlex account puts it back in the demo). And **a standard invoice's line is one unit at the whole amount**, its multiplicity in the name ("Kordon × 2"): fine in the demo, to be split properly before a real one.
