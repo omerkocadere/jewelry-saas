@@ -168,6 +168,45 @@ public static class InvoicingErrors
         "Only an order left without an invoice can be marked as invoiced elsewhere."
     );
 
+    // ─── Counter sales ────────────────────────────────────────────────────────
+    public static readonly Error SaleCancelled = Error.Conflict(
+        "Invoicing.Sale.Cancelled",
+        "A cancelled fiş is not invoiced."
+    );
+
+    /// <summary>An invoice is issued to someone, and a fiş rung up for nobody names nobody.</summary>
+    public static readonly Error SaleCustomerRequired = Error.Conflict(
+        "Invoicing.Sale.CustomerRequired",
+        "A fiş with no customer on it is not invoiced."
+    );
+
+    /// <summary>
+    /// The customer handed goods over as well — an exchange, or a purchase. Only a plain sale is invoiced from here: what
+    /// is bought from a customer is another document's business.
+    /// </summary>
+    public static readonly Error SaleNotASale = Error.Conflict(
+        "Invoicing.Sale.NotASale",
+        "Only a plain sale is invoiced here: on this fiş the customer handed goods over as well."
+    );
+
+    /// <summary>Money both ways and nothing else — dollars changed for lira.</summary>
+    public static readonly Error SaleNothingSold = Error.Conflict(
+        "Invoicing.Sale.NothingSold",
+        "Nothing was sold on this fiş."
+    );
+
+    /// <summary>A company is billed to a tax number, and the customer's card carries none an invoice can name.</summary>
+    public static readonly Error SaleCustomerTaxNumberInvalid = Error.Conflict(
+        "Invoicing.Sale.CustomerTaxNumberInvalid",
+        "The customer's card has no valid tax number: a 10-digit VKN, or the 11-digit TCKN it is taxed under."
+    );
+
+    /// <summary>A gold or silver sale is figured by a workmanship share, and neither the shop nor the request gave one.</summary>
+    public static readonly Error SaleLaborShareRequired = Error.Conflict(
+        "Invoicing.Sale.LaborShareRequired",
+        "Enter the workmanship share for this invoice."
+    );
+
     // ─── Files ────────────────────────────────────────────────────────────────
     public static readonly Error FileUnavailable = Error.NotFound(
         "Invoicing.File.Unavailable",

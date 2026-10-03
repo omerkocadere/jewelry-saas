@@ -1,3 +1,4 @@
+using KuyumSmart.Application.Sales.Invoicing.Common;
 using KuyumSmart.Domain.CurrentAccounts;
 using KuyumSmart.Domain.Valuables;
 
@@ -15,6 +16,10 @@ namespace KuyumSmart.Application.CurrentAccounts.Common;
 /// has no use for which çekmece took their money, while the shop reconciling a count has every use for
 /// it. Closed and deleted vaults still name themselves.
 /// </param>
+/// <param name="Invoice">
+/// On the entry a fiş itself left here — its veresiye — the fiş's invoice: whether it has one, and whether this
+/// reader may issue it. Null on every other entry, and on a fiş with neither an invoice nor one to issue.
+/// </param>
 public sealed record CurrentAccountEntryDto(
     int Id,
     DateTimeOffset OccurredAt,
@@ -26,7 +31,8 @@ public sealed record CurrentAccountEntryDto(
     string? Description,
     string ActorFullName,
     int? VaultId,
-    string? VaultName
+    string? VaultName,
+    SaleInvoiceBadgeDto? Invoice
 );
 
 /// <summary>One line of an account statement, in the columns a Turkish ledger prints.</summary>

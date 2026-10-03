@@ -26,6 +26,8 @@ internal static class EmptyDrawer
         await using var db = fixture.CreateContext();
 
         await db.VaultBalances.ExecuteDeleteAsync();
+        // A fiş's invoice holds the fiş in place: it goes first, whichever test left it.
+        await db.Invoices.IgnoreQueryFilters().Where(i => i.SaleDocumentId != null).ExecuteDeleteAsync();
         await db.SaleDocuments.ExecuteDeleteAsync();
         await db.Products.ExecuteDeleteAsync();
         await db.Vaults.ExecuteDeleteAsync();

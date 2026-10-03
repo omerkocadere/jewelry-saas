@@ -1,4 +1,5 @@
 using KuyumSmart.Application.CurrentAccounts.Common;
+using KuyumSmart.Application.Sales.Invoicing.Common;
 using KuyumSmart.Application.Vaults.Common;
 using KuyumSmart.Domain.CurrentAccounts;
 using KuyumSmart.Domain.Valuables;
@@ -21,8 +22,10 @@ public sealed record GetCurrentAccountEntriesQuery
     public DateTimeOffset? To { get; init; }
 }
 
-internal sealed class GetCurrentAccountEntriesQueryHandler(IApplicationDbContext context)
-    : IQueryHandler<GetCurrentAccountEntriesQuery, PaginatedList<CurrentAccountEntryDto>>
+internal sealed class GetCurrentAccountEntriesQueryHandler(
+    IApplicationDbContext context,
+    SaleInvoiceBadges invoiceBadges
+) : IQueryHandler<GetCurrentAccountEntriesQuery, PaginatedList<CurrentAccountEntryDto>>
 {
     public async Task<Result<PaginatedList<CurrentAccountEntryDto>>> Handle(
         GetCurrentAccountEntriesQuery request,
@@ -60,6 +63,7 @@ internal sealed class GetCurrentAccountEntriesQueryHandler(IApplicationDbContext
                 e.Description,
                 e.ActorFullName,
                 e.VaultId,
+                null,
                 null
             ))
             .PageByAsync(request, cancellationToken);
@@ -68,8 +72,25 @@ internal sealed class GetCurrentAccountEntriesQueryHandler(IApplicationDbContext
         // an entry whose drawer has since gone must still say where its money went.
         var names = await context.VaultNamesAsync(page.Items.Select(e => e.VaultId), cancellationToken);
 
+        // The invoice rides on the entry the fiş itself left — its veresiye — and on no other: the correction a
+        // cancellation writes beside it carries the same fiş, and is not a sale.
+        var invoices = await invoiceBadges.ForSalesAsync(
+            [.. page.Items.Where(IsAFissOwnEntry).Select(e => e.SourceId!.Value).Distinct()],
+            cancellationToken
+        );
+
         return Result.Success(
-            page.Map(e => e with { VaultName = e.VaultId is { } id ? names.GetValueOrDefault(id) : null })
+            page.Map(e =>
+                e with
+                {
+                    VaultName = e.VaultId is { } id ? names.GetValueOrDefault(id) : null,
+                    Invoice = IsAFissOwnEntry(e) ? invoices.GetValueOrDefault(e.SourceId!.Value) : null,
+                }
+            )
         );
     }
+
+    private static bool IsAFissOwnEntry(CurrentAccountEntryDto entry) =>
+        entry is { SourceKind: CurrentAccountSourceKind.SaleDocument, SourceId: not null }
+        && entry.EntryType != CurrentAccountEntryType.Adjustment;
 }

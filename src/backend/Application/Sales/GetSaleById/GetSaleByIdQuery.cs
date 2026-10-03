@@ -1,5 +1,6 @@
 using KuyumSmart.Application.Confidentiality;
 using KuyumSmart.Application.Sales.Common;
+using KuyumSmart.Application.Sales.Invoicing.Common;
 using KuyumSmart.Application.Vaults.Common;
 using KuyumSmart.Domain.Sales;
 using KuyumSmart.Domain.Vaults;
@@ -9,8 +10,11 @@ namespace KuyumSmart.Application.Sales.GetSaleById;
 /// <summary>One fiş in full — every leg, and what it earned for a reader who may know.</summary>
 public sealed record GetSaleByIdQuery(int Id) : IQuery<SaleDocumentDto>, ITenantScoped;
 
-internal sealed class GetSaleByIdQueryHandler(IApplicationDbContext context, ICurrentUser currentUser)
-    : IQueryHandler<GetSaleByIdQuery, SaleDocumentDto>
+internal sealed class GetSaleByIdQueryHandler(
+    IApplicationDbContext context,
+    ICurrentUser currentUser,
+    SaleInvoiceBadges invoiceBadges
+) : IQueryHandler<GetSaleByIdQuery, SaleDocumentDto>
 {
     public async Task<Result<SaleDocumentDto>> Handle(GetSaleByIdQuery request, CancellationToken cancellationToken)
     {
@@ -43,6 +47,7 @@ internal sealed class GetSaleByIdQueryHandler(IApplicationDbContext context, ICu
             : null;
 
         var vaultNames = await context.VaultNamesAsync(SaleLegProjection.PlacesOf(document), cancellationToken);
+        var invoice = await invoiceBadges.ForSaleAsync(document, cancellationToken);
 
         // What the shop makes is the owner's business. StoreStaff ring the sale and never see the
         // margin behind it — the same rule that already nulls ProfitMargin and Workmanship on a
@@ -81,7 +86,8 @@ internal sealed class GetSaleByIdQueryHandler(IApplicationDbContext context, ICu
                     document.Notes,
                     document.CancelledAt,
                     document.CancelledByFullName,
-                    SaleLegProjection.Of(document, vaultNames)
+                    SaleLegProjection.Of(document, vaultNames),
+                    invoice
                 ),
                 currentUser.CanSeeEarnings
             )

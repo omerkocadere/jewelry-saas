@@ -1,3 +1,4 @@
+using KuyumSmart.Application.Sales.Invoicing.Common;
 using KuyumSmart.Application.Vaults.Common;
 using KuyumSmart.Domain.ExchangeRates;
 using KuyumSmart.Domain.Sales;
@@ -73,6 +74,10 @@ public sealed record FineTotalDto(SettlementUnit Unit, decimal? Amount);
 /// Where <paramref name="PureGoldRate"/> came from — the feed, or somebody at the counter who typed
 /// it because the feed had nothing to say. <c>null</c> exactly where <paramref name="PureGoldRate"/> is.
 /// </param>
+/// <param name="Invoice">
+/// The fiş's invoice: whether it has one, and whether this reader may issue it. <c>null</c> when there is neither an
+/// invoice to show nor one to issue.
+/// </param>
 public sealed record SaleDocumentListItemDto(
     int Id,
     string DocumentNo,
@@ -93,7 +98,8 @@ public sealed record SaleDocumentListItemDto(
     IReadOnlyList<ProfitAmountDto> Profits,
     bool? IsProfitUncomputed,
     decimal? PureGoldRate,
-    PureGoldRateSource? PureGoldRateSource
+    PureGoldRateSource? PureGoldRateSource,
+    SaleInvoiceBadgeDto? Invoice
 );
 
 /// <summary>A fiş in full.</summary>
@@ -128,6 +134,10 @@ public sealed record SaleDocumentListItemDto(
 /// Everything that crossed the counter, in the order the fiş reads: what left, what arrived, and what
 /// was left on the account. See <see cref="LegDto"/>.
 /// </param>
+/// <param name="Invoice">
+/// The fiş's invoice: whether it has one, and whether this reader may issue it. <c>null</c> when there is neither an
+/// invoice to show nor one to issue.
+/// </param>
 public sealed record SaleDocumentDto(
     int Id,
     string DocumentNo,
@@ -156,7 +166,8 @@ public sealed record SaleDocumentDto(
     string? Notes,
     DateTimeOffset? CancelledAt,
     string? CancelledByFullName,
-    IReadOnlyList<LegDto> Legs
+    IReadOnlyList<LegDto> Legs,
+    SaleInvoiceBadgeDto? Invoice
 );
 
 /// <summary>

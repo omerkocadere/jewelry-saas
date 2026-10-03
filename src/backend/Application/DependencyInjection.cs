@@ -80,6 +80,8 @@ public static class DependencyInjection
 
         // The online orders' side of it: an order read from ikas and figured, and its invoice written back there.
         services.AddScoped<Invoicing.Common.IChannelInvoiceRecorder, Marketplace.Invoicing.Common.IkasInvoiceRecorder>();
+        services.AddScoped<Sales.Invoicing.Common.SaleInvoiceReader>();
+        services.AddScoped<Sales.Invoicing.Common.SaleInvoiceBadges>();
         services.AddScoped<Marketplace.Invoicing.Common.OrderInvoiceIssuer>();
         services.AddScoped<Marketplace.Invoicing.Common.OrderInvoiceStates>();
         services.AddScoped<Marketplace.Invoicing.AutoIssue.InvoiceAutoIssueRun>();

@@ -1,5 +1,6 @@
 using KuyumSmart.Application.Confidentiality;
 using KuyumSmart.Application.Sales.Common;
+using KuyumSmart.Application.Sales.Invoicing.Common;
 using KuyumSmart.Application.Vaults.Common;
 using KuyumSmart.Domain.Sales;
 
@@ -35,8 +36,11 @@ public sealed record GetSalesQuery
     // SearchTerm comes from QueryParamsBase and satisfies ISaleFilter as it stands.
 }
 
-internal sealed class GetSalesQueryHandler(IApplicationDbContext context, ICurrentUser currentUser)
-    : IQueryHandler<GetSalesQuery, PaginatedList<SaleDocumentListItemDto>>
+internal sealed class GetSalesQueryHandler(
+    IApplicationDbContext context,
+    ICurrentUser currentUser,
+    SaleInvoiceBadges invoiceBadges
+) : IQueryHandler<GetSalesQuery, PaginatedList<SaleDocumentListItemDto>>
 {
     public async Task<Result<PaginatedList<SaleDocumentListItemDto>>> Handle(
         GetSalesQuery request,
@@ -84,10 +88,19 @@ internal sealed class GetSalesQueryHandler(IApplicationDbContext context, ICurre
                 d.Profits.OrderBy(p => p.Unit).Select(p => new ProfitAmountDto(p.Unit, p.Amount)).ToList(),
                 d.IsProfitUncomputed,
                 d.PureGoldRate,
-                d.PureGoldRateSource
+                d.PureGoldRateSource,
+                null
             ))
             .PageByAsync(request, documents, cancellationToken);
 
-        return Result.Success(page.Map(row => EarningsConfidentiality.Redact(row, showsEarnings)));
+        // Each row's invoice, read for the page rather than joined into it: whether a fiş can still be invoiced is a
+        // rule over its lines, asked in code — the same rule the issue applies.
+        var invoices = await invoiceBadges.ForSalesAsync([.. page.Items.Select(row => row.Id)], cancellationToken);
+
+        return Result.Success(
+            page.Map(row =>
+                EarningsConfidentiality.Redact(row with { Invoice = invoices.GetValueOrDefault(row.Id) }, showsEarnings)
+            )
+        );
     }
 }

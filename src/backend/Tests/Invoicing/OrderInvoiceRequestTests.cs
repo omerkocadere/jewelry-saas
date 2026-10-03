@@ -154,40 +154,6 @@ public class OrderInvoiceRequestTests(SqlServerFixture fixture) : IAsyncLifetime
             new(o.Id, o.OrderNumber, o.OrderedAt, o.Status, o.PaymentStatus, o.PackageStatus, o.TotalFinalPrice, o.CurrencyCode, "Ayşe Yılmaz", false, o.InvoiceCount, null, null);
     }
 
-    /// <summary>PayFlex, answering what it is told to and counting what it was sent.</summary>
-    private sealed class FakePayFlex : IPayFlexClient
-    {
-        public Result<PayFlexAnswer> SendAnswer { get; set; } = new PayFlexAnswer(PayFlexOutcome.Accepted, "KGA2026000000001", 42, "https://view/1");
-
-        public Result<PayFlexAnswer> InquiryAnswer { get; set; } = new PayFlexAnswer(PayFlexOutcome.Delivered, "KGA2026000000001", ViewUrl: "https://view/1");
-
-        public List<PayFlexInvoice> Sent { get; } = [];
-
-        /// <summary>How many times it was asked what became of an invoice.</summary>
-        public int Inquiries { get; private set; }
-
-        public Task<Result> VerifyAsync(PayFlexCredentials credentials, PayFlexPrefixes prefixes, CancellationToken cancellationToken) =>
-            Task.FromResult(Result.Success());
-
-        public Task<Result<string?>> FindEInvoiceMailboxAsync(PayFlexCredentials credentials, string taxNumber, CancellationToken cancellationToken) =>
-            Task.FromResult(Result.Success<string?>(null));
-
-        public Task<Result<PayFlexAnswer>> SendAsync(PayFlexCredentials credentials, PayFlexInvoice invoice, CancellationToken cancellationToken)
-        {
-            Sent.Add(invoice);
-            return Task.FromResult(SendAnswer);
-        }
-
-        public Task<Result<PayFlexAnswer>> InquireAsync(PayFlexCredentials credentials, Guid trackNumber, CancellationToken cancellationToken)
-        {
-            Inquiries++;
-            return Task.FromResult(InquiryAnswer);
-        }
-
-        public Task<Result<byte[]>> DownloadPdfAsync(PayFlexCredentials credentials, Guid trackNumber, CancellationToken cancellationToken) =>
-            Task.FromResult(Result.Success("%PDF-1.7 demo"u8.ToArray()));
-    }
-
     /// <summary>A shop with ikas connected and invoicing set up in <paramref name="mode"/> — a PayFlex mode with its account.</summary>
     private async Task<FakeCurrentUser> ShopAsync(
         InvoicingMode mode = InvoicingMode.Simulation,

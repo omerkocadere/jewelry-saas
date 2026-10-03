@@ -5,6 +5,7 @@ using KuyumSmart.Application.Confidentiality;
 using KuyumSmart.Application.CurrentAccounts.Common;
 using KuyumSmart.Application.Customers.Common;
 using KuyumSmart.Application.Sales.Common;
+using KuyumSmart.Application.Sales.Invoicing.Common;
 using KuyumSmart.Application.Vaults.Common;
 using KuyumSmart.Domain.Common;
 using KuyumSmart.Domain.Customers;
@@ -120,7 +121,8 @@ public class EarningsConfidentialityTests
                     Card = new LegCardDto(1, 2.5m, CommissionBearer.Store, 2_000m, 1_950m),
                 },
                 Leg("residual:418", LegKind.Receivable, LegDirection.In) with { FineValue = 0.714m },
-            ]
+            ],
+            Invoice: null
         );
 
     /// <summary>The same fiş as the list draws it.</summary>
@@ -145,7 +147,8 @@ public class EarningsConfidentialityTests
             Profits: [new ProfitAmountDto(SettlementUnit.PureGoldGram, 0.054m)],
             IsProfitUncomputed: false,
             PureGoldRate: 7_000m,
-            PureGoldRateSource: PureGoldRateSource.Entered
+            PureGoldRateSource: PureGoldRateSource.Entered,
+            Invoice: null
         );
 
     /// <summary>
@@ -480,6 +483,8 @@ public class EarningsConfidentialityTests
                     nameof(SaleDocumentDto.CancelledByFullName),
                     // The legs travel; what each may carry is the LegDto row's question.
                     nameof(SaleDocumentDto.Legs),
+                    // That the fiş was invoiced; what it may carry is the SaleInvoiceBadgeDto row's question.
+                    nameof(SaleDocumentDto.Invoice),
                 ]
             },
             {
@@ -503,6 +508,18 @@ public class EarningsConfidentialityTests
                     nameof(SaleDocumentListItemDto.Kind),
                     nameof(SaleDocumentListItemDto.PureGoldRate),
                     nameof(SaleDocumentListItemDto.PureGoldRateSource),
+                    nameof(SaleDocumentListItemDto.Invoice),
+                ]
+            },
+            {
+                // Whether the sale was invoiced, and under which number — the customer standing there asks
+                // the seller. No figure of the invoice travels here, and nobody's identity.
+                typeof(SaleInvoiceBadgeDto),
+                [
+                    nameof(SaleInvoiceBadgeDto.Status),
+                    nameof(SaleInvoiceBadgeDto.Mode),
+                    nameof(SaleInvoiceBadgeDto.InvoiceNumber),
+                    nameof(SaleInvoiceBadgeDto.CanIssue),
                 ]
             },
             {
