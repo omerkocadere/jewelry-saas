@@ -181,6 +181,159 @@ public class PayFlexTestEnvironmentTests(ITestOutputHelper output)
             await File.WriteAllBytesAsync(path, pdf.Value);
     }
 
+    // ── A fiş rung up at the counter ─────────────────────────────────────────────────────────────────────────────
+    //
+    // What the vendor document leaves open for a counter sale, asked of PayFlex itself. Each sends one test invoice
+    // numbered from the normal-sale prefix: no internet-sale block, no order reference, no carrier. What PayFlex
+    // answers decides what a shop may do outside the demo — see docs/marketplace/PAYFLEX-EINVOICE-NOTES.md.
+
+    /// <summary>Runs only when the PayFlex test account is in the environment — once per case.</summary>
+    [AttributeUsage(AttributeTargets.Method)]
+    private sealed class RequiresPayFlexTestTheoryAttribute : TheoryAttribute
+    {
+        public override string? Skip
+        {
+            get => Credentials is null ? "PayFlex test account not in the environment" : base.Skip;
+            set => base.Skip = value;
+        }
+    }
+
+    /// <summary>The stand-in a test invoice is issued to: nobody's identity, an address that is no one's.</summary>
+    private static readonly InvoiceBuyer CounterBuyer = new(
+        InvoiceBuyer.UnidentifiedPerson,
+        Title: null,
+        "TEST",
+        "ALICI",
+        TaxOffice: null,
+        "-",
+        "-",
+        "İstanbul",
+        "Türkiye",
+        Email: null,
+        Phone: null
+    );
+
+    /// <summary>Sends a counter sale's e-Arşiv invoice taxed by <paramref name="plan"/>, as the issuer would compose it.</summary>
+    private async Task<PayFlexAnswer> SendCounterSaleAsync(InvoicePlan plan, string what)
+    {
+        var now = DateTimeOffset.UtcNow;
+        var draft = new InvoiceDraft(plan, CounterBuyer, SoldAt: now.AddMinutes(-5), Payment: null);
+        var claimed = Invoice.Claim(
+            InvoiceSource.Sale(1, saleDocumentId: 1, $"T-{now:yyyyMMddHHmmss}"),
+            InvoicingMode.PayFlexTest,
+            new InvoiceAttempt(
+                InvoiceKind.EArchive,
+                BuyerIsCompany: false,
+                InvoiceOrigin.Manual,
+                plan,
+                // A counter-only shop: no site to name, nothing shipped.
+                Seller with
+                {
+                    TaxNumber = SellerTaxNumber,
+                    WebAddress = "",
+                },
+                new ShippingCarrier(),
+                Credentials!.InstitutionId,
+                now
+            )
+        );
+        var account = new PayFlexAccount(
+            PayFlexEnvironment.Test,
+            Credentials.InstitutionId,
+            Credentials.Username,
+            OnlineEArchivePrefix: null,
+            CounterEArchivePrefix,
+            EInvoicePrefix,
+            SenderAlias
+        );
+        var invoice = PayFlexInvoiceComposer.Compose(claimed, draft, account, null, now);
+
+        var sent = await Client().SendAsync(Credentials, invoice, CancellationToken.None);
+        Assert.True(sent.IsSuccess, sent.IsFailure ? sent.Error.Code : null);
+        output.WriteLine(
+            $"{what}: {sent.Value.Outcome} code={sent.Value.Code} number={sent.Value.InvoiceNumber} url={sent.Value.ViewUrl} reason={sent.Value.Reason}"
+        );
+        return sent.Value;
+    }
+
+    private static readonly InvoicedItem[] ABracelet = [new InvoicedItem { Name = "22 Ayar Bilezik", Quantity = 1m }];
+
+    [RequiresPayFlexTestFact]
+    public async Task ACounterSalesEArchive_OfGold_IsTaken_FromTheNormalSalePrefix()
+    {
+        var plan = SpecialBasePlan.Create(TaxScheme.GoldSpecialBase, 10_000m, "TRY", 20m, 20m, ABracelet).Value;
+
+        var answer = await SendCounterSaleAsync(plan, "counter e-Arşiv, gold 805");
+
+        // Refused: a fiş is invoiced in the demo only, and Innova is asked what a counter sale's invoice needs.
+        Assert.Equal(PayFlexOutcome.Accepted, answer.Outcome);
+        Assert.StartsWith(CounterEArchivePrefix, answer.InvoiceNumber);
+    }
+
+    [RequiresPayFlexTestFact]
+    public async Task AStandardInvoice_OfAFixedPriceFis_IsTaken_WithALinePerItem()
+    {
+        // A watch and a strap: two lines at 20%, and one tax subtotal for the rate — not one per line.
+        var plan = StandardPlan
+            .Create(
+                "TRY",
+                20m,
+                [
+                    new InvoicedItem
+                    {
+                        Name = "Kol Saati",
+                        Quantity = 1m,
+                        Total = 12_000m,
+                    },
+                    new InvoicedItem
+                    {
+                        Name = "Saat Kordonu",
+                        Quantity = 2m,
+                        Total = 1_500m,
+                    },
+                ]
+            )
+            .Value;
+
+        var answer = await SendCounterSaleAsync(plan, "counter e-Arşiv, standard");
+
+        // Refused: the VAT is figured on the invoice's total and spread by largest remainder; at the last, one line.
+        Assert.Equal(PayFlexOutcome.Accepted, answer.Outcome);
+    }
+
+    [RequiresPayFlexTestFact]
+    public async Task ASilverFis_IsTaken_UnderCode808()
+    {
+        var plan = SpecialBasePlan
+            .Create(
+                TaxScheme.SilverSpecialBase,
+                4_000m,
+                "TRY",
+                20m,
+                20m,
+                [new InvoicedItem { Name = "925 Ayar Gümüş Kolye", Quantity = 1m }]
+            )
+            .Value;
+
+        var answer = await SendCounterSaleAsync(plan, "counter e-Arşiv, silver 808");
+
+        // Refused: a silver fiş is refused outside the demo with PayFlex's own reason; the demo still invoices it.
+        Assert.Equal(PayFlexOutcome.Accepted, answer.Outcome);
+    }
+
+    [RequiresPayFlexTestTheory]
+    [InlineData(1)]
+    [InlineData(10)]
+    public async Task ASpecialBaseInvoice_IsTaken_AtARateOtherThanTwenty(int vatPercent)
+    {
+        var plan = SpecialBasePlan.Create(TaxScheme.GoldSpecialBase, 10_000m, "TRY", 20m, vatPercent, ABracelet).Value;
+
+        var answer = await SendCounterSaleAsync(plan, $"counter e-Arşiv, gold 805 at {vatPercent}%");
+
+        // Refused: the rate of a special-base fiş is held at 20 — the dialog offers no other.
+        Assert.Equal(PayFlexOutcome.Accepted, answer.Outcome);
+    }
+
     [RequiresPayFlexTestFact]
     public async Task ACompanysTaxNumber_IsLookedUpForAnEInvoiceMailbox()
     {
