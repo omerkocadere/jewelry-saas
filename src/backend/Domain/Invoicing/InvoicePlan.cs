@@ -19,9 +19,6 @@ public sealed record InvoicedItem
     /// </summary>
     public decimal? Total { get; init; }
 
-    /// <summary>The item as a line of its own names it: its name, and how many when it is more than one piece.</summary>
-    public string LineName => Quantity == 1m ? Name : $"{Name} × {Quantity.ToString("0.##", Turkish)}";
-
     /// <summary>The products as the invoice's note lists them — "Yüzük × 2, Kolye × 1". Null when there are none.</summary>
     public static string? Describe(IReadOnlyCollection<InvoicedItem> items) =>
         items.Count == 0 ? null : string.Join(", ", items.Select(i => $"{i.Name} × {i.Quantity.ToString("0.##", Turkish)}"));

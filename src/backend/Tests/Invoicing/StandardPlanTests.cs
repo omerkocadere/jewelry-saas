@@ -61,14 +61,15 @@ public class StandardPlanTests
         Assert.Equal(issued.Lines, rebuilt.Lines);
     }
 
-    [Fact]
-    public void SeveralOfAPiece_AreOneLine_ThatSaysSo()
-    {
-        var plan = Plan(20m, Item("Kordon", 1_200m, quantity: 2m));
-
-        var line = Assert.Single(plan.Lines);
-        Assert.Equal(("Kordon × 2", 1_000m, 200m), (line.Name, line.Amount, line.Vat));
-    }
+    /// <summary>
+    /// A line goes out as one unit at its price. Two straps for 1.200 sent as one unit of 1.000 named "× 2" would be an
+    /// invoice whose quantity and unit price are both wrong — so there is no such line, rather than a line that lies.
+    /// </summary>
+    [Theory]
+    [InlineData(2)]
+    [InlineData(0.5)]
+    public void AnItemThatIsNotOnePiece_IsNotALine(decimal quantity) =>
+        Assert.Throws<ArgumentException>(() => StandardPlan.Create("TRY", 20m, [Item("Kordon", 1_200m, quantity)]));
 
     [Fact]
     public void NothingSold_IsNothingToInvoice()

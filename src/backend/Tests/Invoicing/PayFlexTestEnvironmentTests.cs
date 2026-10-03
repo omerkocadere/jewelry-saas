@@ -273,7 +273,8 @@ public class PayFlexTestEnvironmentTests(ITestOutputHelper output)
     [RequiresPayFlexTestFact]
     public async Task AStandardInvoice_OfAFixedPriceFis_IsTaken_WithALinePerItem()
     {
-        // A watch and a strap: two lines at 20%, and one tax subtotal for the rate — not one per line.
+        // A watch and two straps, each a piece and a line of its own: three lines at 20%, and one tax subtotal for the
+        // rate — not one per line.
         var plan = StandardPlan
             .Create(
                 "TRY",
@@ -288,8 +289,14 @@ public class PayFlexTestEnvironmentTests(ITestOutputHelper output)
                     new InvoicedItem
                     {
                         Name = "Saat Kordonu",
-                        Quantity = 2m,
-                        Total = 1_500m,
+                        Quantity = 1m,
+                        Total = 750m,
+                    },
+                    new InvoicedItem
+                    {
+                        Name = "Saat Kordonu",
+                        Quantity = 1m,
+                        Total = 750m,
                     },
                 ]
             )
