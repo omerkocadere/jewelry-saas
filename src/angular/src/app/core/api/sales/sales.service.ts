@@ -18,8 +18,12 @@ import type {
   ExportSalesParams,
   GetSalesParams,
   GetSummaryParams,
+  InvoiceStateDto,
+  IssueSaleInvoiceCommand,
   PaginatedListOfSaleDocumentListItemDto,
+  PreviewSaleInvoiceParams,
   SaleDocumentDto,
+  SaleInvoicePreviewDto,
   SalesSummaryDto,
   VaultRailTakingsDto,
 } from '../models';
@@ -416,5 +420,210 @@ export class SalesService {
       ...(options as Omit<NonNullable<typeof options>, 'observe'>),
       observe: 'body',
     });
+  }
+  /**
+   * @summary The invoice a fiş has, in the shop's invoicing mode
+   */
+  getSaleInvoice<TData = InvoiceStateDto>(
+    id: number,
+    options?: HttpClientBodyOptions,
+  ): Observable<TData>;
+  getSaleInvoice<TData = InvoiceStateDto>(
+    id: number,
+    options?: HttpClientEventOptions,
+  ): Observable<HttpEvent<TData>>;
+  getSaleInvoice<TData = InvoiceStateDto>(
+    id: number,
+    options?: HttpClientResponseOptions,
+  ): Observable<AngularHttpResponse<TData>>;
+  getSaleInvoice<TData = InvoiceStateDto>(
+    id: number,
+    options?: HttpClientObserveOptions,
+  ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.get<TData>(`/api/Sales/${id}/invoice`, {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      });
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.get<TData>(`/api/Sales/${id}/invoice`, {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      });
+    }
+
+    return this.http.get<TData>(`/api/Sales/${id}/invoice`, {
+      ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      observe: 'body',
+    });
+  }
+  /**
+   * To the customer on the fiş, in the shop's invoicing mode — refused unless it is still the mode the request names.
+   * A fiş gets one invoice per mode; a second request is refused.
+   * @summary Issue the invoice of a sale fiş
+   */
+  issueSaleInvoice<TData = InvoiceStateDto>(
+    id: number,
+    issueSaleInvoiceCommand: IssueSaleInvoiceCommand,
+    options?: HttpClientBodyOptions,
+  ): Observable<TData>;
+  issueSaleInvoice<TData = InvoiceStateDto>(
+    id: number,
+    issueSaleInvoiceCommand: IssueSaleInvoiceCommand,
+    options?: HttpClientEventOptions,
+  ): Observable<HttpEvent<TData>>;
+  issueSaleInvoice<TData = InvoiceStateDto>(
+    id: number,
+    issueSaleInvoiceCommand: IssueSaleInvoiceCommand,
+    options?: HttpClientResponseOptions,
+  ): Observable<AngularHttpResponse<TData>>;
+  issueSaleInvoice<TData = InvoiceStateDto>(
+    id: number,
+    issueSaleInvoiceCommand: IssueSaleInvoiceCommand,
+    options?: HttpClientObserveOptions,
+  ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.post<TData>(`/api/Sales/${id}/invoice`, issueSaleInvoiceCommand, {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      });
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.post<TData>(`/api/Sales/${id}/invoice`, issueSaleInvoiceCommand, {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      });
+    }
+
+    return this.http.post<TData>(`/api/Sales/${id}/invoice`, issueSaleInvoiceCommand, {
+      ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      observe: 'body',
+    });
+  }
+  /**
+   * Figured from the fiş at the workmanship share and the VAT rate given, or at the shop's own when they are left out.
+   * Names the buyer and carries nothing that identifies them. Refused with the reason when the fiş gets no invoice.
+   * @summary Preview the invoice a sale fiş would get
+   */
+  previewSaleInvoice<TData = SaleInvoicePreviewDto>(
+    id: number,
+    params?: PreviewSaleInvoiceParams,
+    options?: HttpClientBodyOptions,
+  ): Observable<TData>;
+  previewSaleInvoice<TData = SaleInvoicePreviewDto>(
+    id: number,
+    params?: PreviewSaleInvoiceParams,
+    options?: HttpClientEventOptions,
+  ): Observable<HttpEvent<TData>>;
+  previewSaleInvoice<TData = SaleInvoicePreviewDto>(
+    id: number,
+    params?: PreviewSaleInvoiceParams,
+    options?: HttpClientResponseOptions,
+  ): Observable<AngularHttpResponse<TData>>;
+  previewSaleInvoice<TData = SaleInvoicePreviewDto>(
+    id: number,
+    params?: PreviewSaleInvoiceParams,
+    options?: HttpClientObserveOptions,
+  ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    const filteredParams = filterParams({ ...params, ...options?.params }, new Set<string>([]));
+
+    if (options?.observe === 'events') {
+      return this.http.get<TData>(`/api/Sales/${id}/invoice/preview`, {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+        params: filteredParams,
+      });
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.get<TData>(`/api/Sales/${id}/invoice/preview`, {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+        params: filteredParams,
+      });
+    }
+
+    return this.http.get<TData>(`/api/Sales/${id}/invoice/preview`, {
+      ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      observe: 'body',
+      params: filteredParams,
+    });
+  }
+  /**
+   * @summary Ask PayFlex what became of a fiş's invoice
+   */
+  refreshSaleInvoice<TData = InvoiceStateDto>(
+    id: number,
+    options?: HttpClientBodyOptions,
+  ): Observable<TData>;
+  refreshSaleInvoice<TData = InvoiceStateDto>(
+    id: number,
+    options?: HttpClientEventOptions,
+  ): Observable<HttpEvent<TData>>;
+  refreshSaleInvoice<TData = InvoiceStateDto>(
+    id: number,
+    options?: HttpClientResponseOptions,
+  ): Observable<AngularHttpResponse<TData>>;
+  refreshSaleInvoice<TData = InvoiceStateDto>(
+    id: number,
+    options?: HttpClientObserveOptions,
+  ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.post<TData>(`/api/Sales/${id}/invoice/refresh`, undefined, {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      });
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.post<TData>(`/api/Sales/${id}/invoice/refresh`, undefined, {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      });
+    }
+
+    return this.http.post<TData>(`/api/Sales/${id}/invoice/refresh`, undefined, {
+      ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      observe: 'body',
+    });
+  }
+  /**
+   * Returns the invoice as application/pdf.
+   * @summary Download the invoice of a sale fiş
+   */
+  downloadSaleInvoice(id: number, options?: HttpClientBodyOptions): Observable<Blob>;
+  downloadSaleInvoice(id: number, options?: HttpClientEventOptions): Observable<HttpEvent<Blob>>;
+  downloadSaleInvoice(
+    id: number,
+    options?: HttpClientResponseOptions,
+  ): Observable<AngularHttpResponse<Blob>>;
+  downloadSaleInvoice(
+    id: number,
+    options?: HttpClientObserveOptions,
+  ): Observable<Blob | HttpEvent<Blob> | AngularHttpResponse<Blob>> {
+    if (options?.observe === 'events') {
+      return this.http.get(`/api/Sales/${id}/invoice/file`, {
+        responseType: 'blob',
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      }) as Observable<HttpEvent<Blob>>;
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.get(`/api/Sales/${id}/invoice/file`, {
+        responseType: 'blob',
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      }) as Observable<AngularHttpResponse<Blob>>;
+    }
+
+    return this.http.get(`/api/Sales/${id}/invoice/file`, {
+      responseType: 'blob',
+      ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      observe: 'body',
+    }) as Observable<Blob>;
   }
 }

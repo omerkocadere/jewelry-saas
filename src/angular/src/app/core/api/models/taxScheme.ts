@@ -5,11 +5,11 @@
  * KuyumSmart Jewelry Management System API - Comprehensive endpoints for product management, inventory tracking, and business operations
  * OpenAPI spec version: v1
  */
-import type { InvoiceLineKind } from './invoiceLineKind';
 
-export interface OrderInvoiceLineDto {
-  kind: InvoiceLineKind;
-  amount: number;
-  vatPercent: number;
-  vat: number;
-}
+export type TaxScheme = (typeof TaxScheme)[keyof typeof TaxScheme];
+
+export const TaxScheme = {
+  GoldSpecialBase: 'GoldSpecialBase',
+  SilverSpecialBase: 'SilverSpecialBase',
+  Standard: 'Standard',
+} as const;

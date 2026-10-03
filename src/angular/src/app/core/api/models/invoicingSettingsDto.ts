@@ -27,7 +27,8 @@ export interface InvoicingSettingsDto {
   /** @nullable */
   autoIssueHaltedAt: string | null;
   liveAllowed: boolean;
-  canIssue: boolean;
+  canIssueOnline: boolean;
+  canIssueCounter: boolean;
   specialBaseCode: string;
   vatPercent: number;
 }

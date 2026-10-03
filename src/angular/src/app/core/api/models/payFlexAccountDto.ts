@@ -11,7 +11,10 @@ export interface PayFlexAccountDto {
   environment: PayFlexEnvironment;
   institutionId: number;
   username: string;
-  eArchivePrefix: string;
+  /** @nullable */
+  onlineEArchivePrefix: string | null;
+  /** @nullable */
+  counterEArchivePrefix: string | null;
   eInvoicePrefix: string;
   senderAlias: string;
   /** @nullable */

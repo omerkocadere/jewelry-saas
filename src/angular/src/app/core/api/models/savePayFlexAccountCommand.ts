@@ -12,7 +12,10 @@ export interface SavePayFlexAccountCommand {
   institutionId: number;
   username: string;
   password: string;
-  eArchivePrefix: string;
+  /** @nullable */
+  onlineEArchivePrefix: string | null;
+  /** @nullable */
+  counterEArchivePrefix: string | null;
   eInvoicePrefix: string;
   senderAlias: string;
 }

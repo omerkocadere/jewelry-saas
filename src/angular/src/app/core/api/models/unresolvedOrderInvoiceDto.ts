@@ -6,13 +6,13 @@
  * OpenAPI spec version: v1
  */
 import type { InvoiceOrigin } from './invoiceOrigin';
-import type { OrderInvoiceStatus } from './orderInvoiceStatus';
+import type { InvoiceStatus } from './invoiceStatus';
 
 export interface UnresolvedOrderInvoiceDto {
   id: number;
   orderId: string;
   orderNumber: string;
-  status: OrderInvoiceStatus;
+  status: InvoiceStatus;
   origin: InvoiceOrigin;
   /** @nullable */
   errorCode: string | null;

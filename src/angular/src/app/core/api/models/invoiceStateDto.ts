@@ -8,13 +8,13 @@
 import type { InvoiceFiguresDto } from './invoiceFiguresDto';
 import type { InvoiceKind } from './invoiceKind';
 import type { InvoiceOrigin } from './invoiceOrigin';
+import type { InvoiceStatus } from './invoiceStatus';
 import type { InvoicingMode } from './invoicingMode';
-import type { OrderInvoiceStatus } from './orderInvoiceStatus';
 
-export interface OrderInvoiceStateDto {
+export interface InvoiceStateDto {
   id: number;
   mode: InvoicingMode;
-  status: OrderInvoiceStatus;
+  status: InvoiceStatus;
   kind: InvoiceKind;
   origin: InvoiceOrigin;
   attempt: number;

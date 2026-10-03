@@ -9,7 +9,8 @@ import type { InvoiceCarrierDto } from './invoiceCarrierDto';
 import type { InvoiceSellerDto } from './invoiceSellerDto';
 
 export interface UpdateInvoicingSettingsCommand {
-  laborSharePercent: number;
+  /** @nullable */
+  laborSharePercent: number | null;
   seller: InvoiceSellerDto;
   carrier: InvoiceCarrierDto;
 }

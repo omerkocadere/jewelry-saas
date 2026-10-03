@@ -7,6 +7,7 @@
  */
 import type { CurrentAccountEntryType } from './currentAccountEntryType';
 import type { CurrentAccountSourceKind } from './currentAccountSourceKind';
+import type { SaleInvoiceBadgeDto } from './saleInvoiceBadgeDto';
 import type { SettlementUnit } from './settlementUnit';
 
 export interface CurrentAccountEntryDto {
@@ -25,4 +26,5 @@ export interface CurrentAccountEntryDto {
   vaultId: number | null;
   /** @nullable */
   vaultName: string | null;
+  invoice: null | SaleInvoiceBadgeDto;
 }

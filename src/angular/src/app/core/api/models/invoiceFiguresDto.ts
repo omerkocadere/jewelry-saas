@@ -5,12 +5,17 @@
  * KuyumSmart Jewelry Management System API - Comprehensive endpoints for product management, inventory tracking, and business operations
  * OpenAPI spec version: v1
  */
-import type { OrderInvoiceLineDto } from './orderInvoiceLineDto';
+import type { InvoiceLineDto } from './invoiceLineDto';
+import type { TaxScheme } from './taxScheme';
 
 export interface InvoiceFiguresDto {
+  scheme: TaxScheme;
   total: number;
-  laborSharePercent: number;
-  laborGross: number;
+  /** @nullable */
+  laborSharePercent: number | null;
+  /** @nullable */
+  laborGross: number | null;
+  vatPercent: number;
   vat: number;
-  lines: OrderInvoiceLineDto[];
+  lines: InvoiceLineDto[];
 }

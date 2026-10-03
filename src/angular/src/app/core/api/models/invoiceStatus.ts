@@ -6,9 +6,9 @@
  * OpenAPI spec version: v1
  */
 
-export type OrderInvoiceStatus = (typeof OrderInvoiceStatus)[keyof typeof OrderInvoiceStatus];
+export type InvoiceStatus = (typeof InvoiceStatus)[keyof typeof InvoiceStatus];
 
-export const OrderInvoiceStatus = {
+export const InvoiceStatus = {
   Pending: 'Pending',
   Sent: 'Sent',
   Issued: 'Issued',

@@ -7,6 +7,8 @@
  */
 
 export interface InvoiceCarrierDto {
-  title: string;
-  taxNumber: string;
+  /** @nullable */
+  title: string | null;
+  /** @nullable */
+  taxNumber: string | null;
 }
