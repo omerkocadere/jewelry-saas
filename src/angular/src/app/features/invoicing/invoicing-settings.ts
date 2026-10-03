@@ -146,6 +146,9 @@ export class InvoicingSettings {
   /** The shop takes online orders: their invoices name a site and a carrier, and may be issued by a run. */
   protected readonly online = computed(() => this.session.canUseModule('Marketplace'));
 
+  /** The shop sells at the counter: its fişler are invoiced from here too. */
+  protected readonly counter = computed(() => this.session.canUseModule('Core'));
+
   /** Suppressed: the page draws its own load error, with its retry. */
   private readonly settingsResource = rxResource({
     stream: () => this.api.getInvoicingSettings(suppressErrors()),
@@ -382,6 +385,22 @@ export class InvoicingSettings {
   // ── the PayFlex account ──────────────────────────────────────────────────
 
   protected readonly accountOpen = signal(false);
+
+  /**
+   * The ways the shop sells that the saved account cannot number an e-Arşiv for. The server takes an
+   * account with one e-Arşiv prefix — a shop may only invoice one way through PayFlex — so a shop that
+   * sells both ways can save one that leaves the other unable to issue. Said here, to the owner: at the
+   * counter it is a stock officer who would meet the refusal, and they cannot change the account.
+   */
+  protected readonly unnumbered = computed<readonly ('counter' | 'online')[]>(() => {
+    const account = this.settings()?.payFlexAccount;
+    if (!account) return [];
+
+    return [
+      ...(this.counter() && !account.counterEArchivePrefix ? (['counter'] as const) : []),
+      ...(this.online() && !account.onlineEArchivePrefix ? (['online'] as const) : []),
+    ];
+  });
 
   protected removeAccount(): void {
     this.confirm.confirmAction(() => this.api.removePayFlexAccount().pipe(tap(this.keep)), {

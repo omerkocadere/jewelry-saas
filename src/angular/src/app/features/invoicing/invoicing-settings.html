@@ -139,6 +139,14 @@
             @if (!current.liveAllowed) {
               <p class="text-muted-color text-sm">{{ t('invoicing.mode.liveLocked') }}</p>
             }
+            <!-- The server's own word on whether a fiş can be invoiced as things stand — the seller
+                 unfinished, or this mode's account missing or without a counter prefix. Said to the
+                 owner here, rather than to whoever presses "Fatura kes" with a customer waiting. -->
+            @if (counter() && !current.canIssueCounter) {
+              <p-message severity="warn" size="small" data-testid="counter-not-ready">
+                {{ t('invoicing.settings.counterNotReady') }}
+              </p-message>
+            }
             @if (current.autoIssueEnabled) {
               <p class="text-muted-color text-sm">{{ t('invoicing.mode.stopsAuto') }}</p>
             }
@@ -198,6 +206,16 @@
               @if (account.requiresResave) {
                 <p-message severity="warn" size="small">
                   {{ t('invoicing.payflex.requiresResave') }}
+                </p-message>
+              }
+              <!-- A way the shop sells that this account cannot number an e-Arşiv for. -->
+              @for (missing of unnumbered(); track missing) {
+                <p-message
+                  severity="warn"
+                  size="small"
+                  [attr.data-testid]="'payflex-missing-' + missing"
+                >
+                  {{ t('invoicing.payflex.missing.' + missing) }}
                 </p-message>
               }
             } @else {
