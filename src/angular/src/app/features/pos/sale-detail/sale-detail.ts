@@ -17,7 +17,7 @@ import { suppressErrors } from '@core/interceptors';
 import { SessionStore } from '@core/state';
 import { ConfirmDialogHelper } from '@core/ui';
 import { valueOr } from '@core/utils/resource-value';
-import { isUnresolved } from '@shared/invoicing/invoice-labels';
+import { isUnresolved, saleRefusalReason } from '@shared/invoicing/invoice-labels';
 import { SaleInvoiceChip } from '@shared/invoicing/sale-invoice-chip/sale-invoice-chip';
 import { SaleInvoiceDialog } from '@shared/invoicing/sale-invoice-dialog/sale-invoice-dialog';
 import type { SaleInvoiceTarget } from '@shared/invoicing/sale-invoice-dialog/sale-invoice-target';
@@ -215,6 +215,11 @@ export class SaleDetail {
 
   /** The fiş as the dialog is opened for it — handed over at the tap, and the dialog's own from there. */
   protected readonly invoiceFis = signal<SaleInvoiceTarget | null>(null);
+
+  /** Why this sale gets no invoice from here — the words that stand where the button would. */
+  protected readonly invoiceRefusal = computed(() =>
+    saleRefusalReason(this.sale()?.invoice?.refusal),
+  );
 
   /**
    * Opens the fiş's invoice: to read it where there is one, to issue it where there is none. The chip

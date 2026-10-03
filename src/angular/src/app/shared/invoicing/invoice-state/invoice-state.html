@@ -65,7 +65,7 @@
       </p-message>
     }
     @case ('Pending') {
-      <p-message severity="warn" size="small">{{ t('invoicing.pendingHint') }}</p-message>
+      <p-message severity="warn" size="small">{{ t(pendingHint()) }}</p-message>
     }
   }
 

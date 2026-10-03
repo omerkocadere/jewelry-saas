@@ -87,6 +87,14 @@
       <!-- The fiş's invoice: a button for whoever issues, a plain state for everyone else. Not on paper —
            the page the customer keeps says it is not an invoice, and that stays true of the page. -->
       <app-sale-invoice-chip data-print="hide" [badge]="s.invoice" (open)="openInvoice()" />
+
+      <!-- A sale with no button: said here, where the button is looked for. The server tells only whoever
+           issues, and only of a sale. -->
+      @if (invoiceRefusal(); as reason) {
+        <span data-print="hide" data-testid="invoice-refusal" class="text-muted-color text-sm">
+          {{ t('invoicing.sale.refusal.' + reason) }}
+        </span>
+      }
     </div>
 
     @if (s.status === 'Cancelled' && s.cancelledAt) {

@@ -6,6 +6,7 @@ import {
   isNeverArrived,
   isUnresolved,
   saleBadgeOf,
+  saleRefusalReason,
   unissuableReason,
 } from './invoice-labels';
 
@@ -57,6 +58,16 @@ describe('invoice labels', () => {
     expect(unissuableReason('Invoicing.Invoice.NothingToInvoice')).toBe('nothing');
     expect(unissuableReason('Invoicing.Invoice.SomethingNew')).toBe('other');
     expect(unissuableReason(null)).toBe('other');
+  });
+
+  it('says why a sale gets no invoice — and nothing for a reason it does not know', () => {
+    expect(saleRefusalReason('Invoicing.Sale.CustomerRequired')).toBe('customer');
+    expect(saleRefusalReason('Invoicing.Sale.NotASale')).toBe('exchange');
+    expect(saleRefusalReason('Invoicing.Invoice.UnsupportedCurrency')).toBe('currency');
+    // Said vaguely, a reason is worse than none: the note is not drawn at all.
+    expect(saleRefusalReason('Invoicing.Sale.SomethingNew')).toBeNull();
+    expect(saleRefusalReason(null)).toBeNull();
+    expect(saleRefusalReason(undefined)).toBeNull();
   });
 
   it('knows an attempt PayFlex never received from one it refused', () => {

@@ -93,6 +93,26 @@ export function unissuableReason(
 }
 
 /**
+ * Why a sale gets no invoice from here, from the server's refusal code — the last part of the key the fiş's
+ * screen says it with. Null for a code this release does not know, and for none: a reason said vaguely is
+ * worse than no reason, so nothing is drawn.
+ */
+export function saleRefusalReason(
+  refusal: string | null | undefined,
+): 'customer' | 'exchange' | 'currency' | null {
+  switch (refusal) {
+    case 'Invoicing.Sale.CustomerRequired':
+      return 'customer';
+    case 'Invoicing.Sale.NotASale':
+      return 'exchange';
+    case 'Invoicing.Invoice.UnsupportedCurrency':
+      return 'currency';
+    default:
+      return null;
+  }
+}
+
+/**
  * A refused attempt that PayFlex, asked well after, had never received. The code is the server's own, not
  * PayFlex's, and comes with no words of PayFlex's — the screen says what happened itself.
  */

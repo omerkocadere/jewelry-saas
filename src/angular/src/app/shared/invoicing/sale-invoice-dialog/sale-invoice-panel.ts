@@ -15,7 +15,7 @@ import type { InvoiceStateDto, PreviewSaleInvoiceParams } from '@core/api/models
 import { SalesService } from '@core/api/sales/sales.service';
 import { injectT } from '@core/i18n';
 import { suppressErrors } from '@core/interceptors';
-import { problemMessage } from '@core/interceptors/error/http-utils';
+import { apiProblem, problemMessage } from '@core/interceptors/error/http-utils';
 import { FileDownloadHelper, runBusy, ToastHelper } from '@core/ui';
 import { heldValue, valueOr } from '@core/utils/resource-value';
 import { SIGNAL_FORM } from '@shared/forms';
@@ -24,7 +24,7 @@ import { FloatLabel } from 'primeng/floatlabel';
 import { InputNumber } from 'primeng/inputnumber';
 import { Message } from 'primeng/message';
 import { SelectButton } from 'primeng/selectbutton';
-import { lastValueFrom } from 'rxjs';
+import { catchError, lastValueFrom, of, tap, throwError } from 'rxjs';
 import { InvoiceFigures } from '../invoice-figures/invoice-figures';
 import { isUnresolved, saleBadgeOf } from '../invoice-labels';
 import { InvoiceState } from '../invoice-state/invoice-state';
@@ -32,6 +32,15 @@ import type { SaleInvoiceChange, SaleInvoiceTarget } from './sale-invoice-target
 
 /** A fiş is invoiced in lira and in nothing else — the server refuses any other. */
 const INVOICE_CURRENCY = 'TRY';
+
+/** The server's answer to "the fiş's invoice" where it has none in the shop's mode. */
+const NOT_INVOICED = 'Invoicing.Invoice.NotFound';
+
+/** Its refusal to figure or issue an invoice for a fiş that has one — issued, or on its way. */
+const HAS_ITS_INVOICE: ReadonlySet<string | null | undefined> = new Set([
+  'Invoicing.Invoice.AlreadyIssued',
+  'Invoicing.Invoice.InProgress',
+]);
 
 /** How long the figures wait for the typing to stop before the server is asked again. */
 const RETYPE_DEBOUNCE_MS = 400;
@@ -62,6 +71,11 @@ const movedOff = (typed: number | null, own: number | null): number | undefined 
  *
  * <p><b>The dialog is the confirmation.</b> It names the buyer, shows the invoice to the kuruş and says
  * which mode it goes out in; a second "are you sure" over that would only be tapped through.</p>
+ *
+ * <p><b>The badge it is opened with is a hint, the server's answer the fact.</b> The screen behind drew its
+ * chip a while ago: the fiş may have been invoiced since from another tab, its invoice may have settled, or
+ * the shop may have changed mode and the invoice named be another mode's. Whichever the server says, the
+ * panel follows — and tells the screen behind what it learned.</p>
  */
 @Component({
   selector: 'app-sale-invoice-panel',
@@ -92,13 +106,27 @@ export class SaleInvoicePanel {
 
   // ── the invoice the fiş has ──────────────────────────────────────────────
 
+  /** The fiş has an invoice, as far as this opening knows: its badge's word, until the server's corrects it. */
+  private readonly invoiced = linkedSignal(() => this.fis().badge.status !== null);
+
   /**
-   * Asked only where the fiş's badge says there is one: a fiş with none has nothing to read, and asking
-   * would be answered with a refusal. Suppressed: the panel draws its own failure, with its retry.
+   * Asked only where the fiş is known to have one: a fiş with none has nothing to read, and asking would be
+   * answered with a refusal. Suppressed: the panel draws its own failure, with its retry.
    */
   private readonly invoiceResource = rxResource({
-    params: () => (this.fis().badge.status === null ? undefined : { id: this.fis().id }),
-    stream: ({ params }) => this.api.getSaleInvoice(params.id, suppressErrors()),
+    params: () => (this.invoiced() ? { id: this.fis().id } : undefined),
+    stream: ({ params }) =>
+      this.api.getSaleInvoice(params.id, suppressErrors()).pipe(
+        tap((invoice) => this.tellIfMoved(invoice)),
+        catchError((error: unknown) => {
+          if (apiProblem(error)?.code !== NOT_INVOICED) return throwError(() => error);
+
+          // The invoice the badge named is not the fiş's in the mode the shop is in now. "None" is an
+          // answer, not a fault: the fiş is offered the invoice it would get.
+          this.invoiced.set(false);
+          return of(null);
+        }),
+      ),
   });
 
   protected readonly invoice = valueOr(this.invoiceResource, null);
@@ -112,7 +140,7 @@ export class SaleInvoicePanel {
   /** An invoice may still come from here: the fiş has none, or the one it has was refused. */
   readonly issuable = computed(() => {
     const invoice = this.invoice();
-    return invoice ? isUnresolved(invoice.status) : this.fis().badge.status === null;
+    return invoice ? isUnresolved(invoice.status) : !this.invoiced();
   });
 
   /** What every command here answers with: the invoice as it now is — shown, and told to the screen behind. */
@@ -121,11 +149,42 @@ export class SaleInvoicePanel {
     this.changed.emit({ saleId: this.fis().id, badge: saleBadgeOf(invoice) });
   }
 
+  /**
+   * An invoice just read is told to the screen behind only where it is news to it — settled since its chip
+   * was drawn, or one the chip had not heard of. The same again would only make that screen redraw.
+   */
+  private tellIfMoved(invoice: InvoiceStateDto): void {
+    const read = saleBadgeOf(invoice);
+    const shown = this.fis().badge;
+    if (
+      read.status !== shown.status ||
+      read.mode !== shown.mode ||
+      read.invoiceNumber !== shown.invoiceNumber
+    ) {
+      this.changed.emit({ saleId: this.fis().id, badge: read });
+    }
+  }
+
+  /**
+   * The server says the fiş has its invoice where this opening thought it had none, or only a refused
+   * one — issued since, from another tab or by another hand. It is read, and shown in place of the offer.
+   */
+  private readItsInvoice(): void {
+    if (this.invoiced()) this.invoiceResource.reload();
+    else this.invoiced.set(true);
+  }
+
   // ── the invoice it would get ─────────────────────────────────────────────
 
   private preview$(id: number, moved?: PreviewSaleInvoiceParams) {
     // Suppressed: a refusal is an answer shown in place of the figures, not a fault to toast.
-    return this.api.previewSaleInvoice(id, moved, suppressErrors());
+    return this.api.previewSaleInvoice(id, moved, suppressErrors()).pipe(
+      tap({
+        error: (error: unknown) => {
+          if (HAS_ITS_INVOICE.has(apiProblem(error)?.code)) this.readItsInvoice();
+        },
+      }),
+    );
   }
 
   /**

@@ -1,3 +1,4 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { Component, signal } from '@angular/core';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
@@ -82,6 +83,10 @@ const invoice = (over: Partial<InvoiceStateDto> = {}): InvoiceStateDto => ({
   ...over,
 });
 
+/** The server's refusal as the client receives it: a problem body with the error's code. */
+const refusal = (status: number, code: string) =>
+  throwError(() => new HttpErrorResponse({ status, error: { code, detail: code } }));
+
 /** The panel's own seams, reached the way its template and the dialog's footer reach them. */
 interface PanelSeams {
   terms: { set(terms: { laborSharePercent: number | null; vatPercent: number | null }): void };
@@ -97,6 +102,7 @@ describe('SaleInvoiceDialog', () => {
   let previews: PreviewSaleInvoiceParams[];
   let issued: IssueSaleInvoiceCommand[];
   let reads: number;
+  let previewAnswer: (moved?: PreviewSaleInvoiceParams) => Observable<SaleInvoicePreviewDto>;
   let issueAnswer: () => Observable<InvoiceStateDto>;
   let readAnswer: () => Observable<InvoiceStateDto>;
   let toast: { success: ReturnType<typeof vi.fn> };
@@ -106,6 +112,7 @@ describe('SaleInvoiceDialog', () => {
     previews = [];
     issued = [];
     reads = 0;
+    previewAnswer = (moved) => of(preview(moved));
     issueAnswer = () => of(invoice());
     readAnswer = () => of(invoice());
     toast = { success: vi.fn() };
@@ -122,7 +129,7 @@ describe('SaleInvoiceDialog', () => {
           useValue: {
             previewSaleInvoice: (_: number, moved?: PreviewSaleInvoiceParams) => {
               previews.push(moved ?? {});
-              return of(preview(moved));
+              return previewAnswer(moved);
             },
             issueSaleInvoice: (_: number, command: IssueSaleInvoiceCommand) => {
               issued.push(command);
@@ -234,7 +241,7 @@ describe('SaleInvoiceDialog', () => {
   });
 
   it('reads the invoice of a fiş that has one, and previews nothing', async () => {
-    const { panel, flush } = await open({
+    const { host, panel, flush } = await open({
       status: 'Issued',
       mode: 'Simulation',
       invoiceNumber: 'DEMO-2026-000001',
@@ -246,6 +253,103 @@ describe('SaleInvoiceDialog', () => {
     expect(previews).toEqual([]);
     expect(panel().invoice()?.status).toBe('Issued');
     expect(panel().issueLabel()).toBeNull();
+    // What it read is what the screen behind already shows: there is nothing to tell it.
+    expect(host.changes).toEqual([]);
+  });
+
+  it('tells the screen behind where the invoice has moved since its chip was drawn', async () => {
+    // Sent when the list was read; delivered since, by the automatic run.
+    readAnswer = () => of(invoice({ mode: 'PayFlexTest', invoiceNumber: 'KGA2026000000007' }));
+    const { host, flush } = await open({
+      status: 'Sent',
+      mode: 'PayFlexTest',
+      invoiceNumber: null,
+      canIssue: false,
+    });
+    await flush();
+
+    expect(host.changes).toEqual([
+      {
+        saleId: 7,
+        badge: {
+          status: 'Issued',
+          mode: 'PayFlexTest',
+          invoiceNumber: 'KGA2026000000007',
+          canIssue: false,
+        },
+      },
+    ]);
+  });
+
+  it('offers the invoice where the one its chip named is no longer the fiş’s — the shop changed mode', async () => {
+    readAnswer = () => refusal(404, 'Invoicing.Invoice.NotFound');
+    const { fixture, panel, flush } = await open({
+      status: 'Issued',
+      mode: 'Simulation',
+      invoiceNumber: 'DEMO-2026-000001',
+      canIssue: false,
+    });
+    await flush(1_000);
+
+    // "None" is an answer, not a fault: no retry panel, and the fiş is offered the invoice it would get.
+    expect(fixture.debugElement.query(By.css('app-load-error'))).toBeNull();
+    expect(panel().invoice()).toBeNull();
+    expect(previews).toEqual([{}]);
+    expect(panel().canIssue()).toBe(true);
+  });
+
+  it('still shows a read that failed for a reason of its own, with its retry', async () => {
+    readAnswer = () => refusal(500, 'Server.Error');
+    const { fixture, panel, flush } = await open({
+      status: 'Issued',
+      mode: 'Simulation',
+      invoiceNumber: 'DEMO-2026-000001',
+      canIssue: false,
+    });
+    await flush(1_000);
+
+    expect(fixture.debugElement.query(By.css('app-load-error'))).not.toBeNull();
+    expect(previews).toEqual([]);
+    expect(panel().issuable()).toBe(false);
+  });
+
+  it.each(['Invoicing.Invoice.AlreadyIssued', 'Invoicing.Invoice.InProgress'])(
+    'reads the invoice where the preview says the fiş has one its chip had not heard of (%s)',
+    async (code) => {
+      previewAnswer = () => refusal(409, code);
+      readAnswer = () => of(invoice({ mode: 'PayFlexLive', invoiceNumber: 'KGA2026000000001' }));
+      const { host, panel, flush } = await open();
+      await flush(1_000);
+
+      expect(previews).toEqual([{}]);
+      expect(reads).toBe(1);
+      expect(panel().invoice()?.invoiceNumber).toBe('KGA2026000000001');
+      expect(panel().issuable()).toBe(false);
+      expect(panel().issueLabel()).toBeNull();
+      expect(host.changes.at(-1)?.badge).toMatchObject({
+        status: 'Issued',
+        mode: 'PayFlexLive',
+        invoiceNumber: 'KGA2026000000001',
+      });
+    },
+  );
+
+  it('reads a refused invoice again where the preview says it has been issued since', async () => {
+    let answers = [invoice({ status: 'Failed', invoiceNumber: null }), invoice()];
+    readAnswer = () => of(answers.shift() ?? invoice());
+    previewAnswer = () => refusal(409, 'Invoicing.Invoice.AlreadyIssued');
+    const { panel, flush } = await open({
+      status: 'Failed',
+      mode: 'Simulation',
+      invoiceNumber: null,
+      canIssue: true,
+    });
+    await flush(1_000);
+
+    expect(reads).toBe(2);
+    expect(panel().invoice()?.status).toBe('Issued');
+    expect(panel().issuable()).toBe(false);
+    answers = [];
   });
 
   it('shows what PayFlex refused, and offers to try it again', async () => {

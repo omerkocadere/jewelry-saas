@@ -66,9 +66,15 @@ export class InvoiceState {
   /** Not refused at all: PayFlex never received it, and nothing was issued. */
   protected readonly neverArrived = computed(() => isNeverArrived(this.invoice().errorCode));
 
-  /** PayFlex is asked about an invoice it has not settled yet — never the demo's, which nobody holds. */
-  protected readonly canRefresh = computed(
-    () => this.canAct() && this.sent() && this.invoice().mode !== 'Simulation',
+  /**
+   * An invoice not settled yet is asked after. The demo's too: nobody holds it, but one left pending is a
+   * request that died between the claim and the number, and asking is what finishes it.
+   */
+  protected readonly canRefresh = computed(() => this.canAct() && this.sent());
+
+  /** What a pending invoice is waiting for: PayFlex's answer — or, the demo's, only to be asked after. */
+  protected readonly pendingHint = computed(() =>
+    this.invoice().mode === 'Simulation' ? 'invoicing.pendingHintDemo' : 'invoicing.pendingHint',
   );
 
   protected readonly hasFile = computed(() => {
