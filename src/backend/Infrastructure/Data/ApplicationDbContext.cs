@@ -98,7 +98,7 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
     // Marketplace — a shop's credentials for its online channels (ikas); the orders themselves are read live
     public DbSet<MarketplaceConnection> MarketplaceConnections => Set<MarketplaceConnection>();
 
-    // Invoicing — how a shop invoices its online orders, and the one record kept of each order's invoice
+    // Invoicing — how a shop invoices its sales, and the one record kept of each invoice: an online order's, or a fiş's
     public DbSet<InvoicingSettings> InvoicingSettings => Set<InvoicingSettings>();
     public DbSet<Invoice> Invoices => Set<Invoice>();
 

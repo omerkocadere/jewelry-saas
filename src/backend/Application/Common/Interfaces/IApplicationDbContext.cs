@@ -79,7 +79,7 @@ public interface IApplicationDbContext
     // Marketplace — a shop's credentials for its online channels (ikas); the orders themselves are read live
     DbSet<MarketplaceConnection> MarketplaceConnections { get; }
 
-    // Invoicing — how a shop invoices its online orders, and the one record kept of each order's invoice
+    // Invoicing — how a shop invoices its sales, and the one record kept of each invoice: an online order's, or a fiş's
     DbSet<InvoicingSettings> InvoicingSettings { get; }
     DbSet<Invoice> Invoices { get; }
 

@@ -1487,6 +1487,233 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                     b.ToTable("InventoryStockProductSnapshots");
                 });
 
+            modelBuilder.Entity("KuyumSmart.Domain.Invoicing.Invoice", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("Attempt")
+                        .HasColumnType("int");
+
+                    b.Property<DateTimeOffset>("AttemptedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<bool>("BuyerIsCompany")
+                        .HasColumnType("bit");
+
+                    b.Property<int?>("Channel")
+                        .HasColumnType("int");
+
+                    b.Property<DateTimeOffset?>("ChannelRecordedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<DateTimeOffset?>("CheckedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<DateTimeOffset>("Created")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<int?>("CreatedBy")
+                        .HasColumnType("int");
+
+                    b.Property<string>("ErrorCode")
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<string>("ErrorMessage")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<string>("ExternalOrderId")
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<string>("InvoiceNumber")
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
+
+                    b.Property<DateTimeOffset?>("IssuedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<int>("Kind")
+                        .HasColumnType("int");
+
+                    b.Property<decimal?>("LaborSharePercent")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("decimal(5,2)");
+
+                    b.Property<DateTimeOffset?>("LastModified")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<int?>("LastModifiedBy")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Mode")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Origin")
+                        .HasColumnType("int");
+
+                    b.Property<long?>("PayFlexInstitutionId")
+                        .HasColumnType("bigint");
+
+                    b.Property<long?>("ReferenceNumber")
+                        .HasColumnType("bigint");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<int?>("SaleDocumentId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Scheme")
+                        .HasColumnType("int");
+
+                    b.Property<string>("SourceNumber")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<decimal>("SpecialBase")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("int");
+
+                    b.Property<int>("TenantId")
+                        .HasColumnType("int");
+
+                    b.Property<decimal>("Total")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<Guid>("TrackNumber")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<decimal>("VatAmount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<decimal>("VatPercent")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("decimal(5,2)");
+
+                    b.Property<string>("ViewUrl")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.ComplexProperty(typeof(Dictionary<string, object>), "Carrier", "KuyumSmart.Domain.Invoicing.Invoice.Carrier#ShippingCarrier", b1 =>
+                        {
+                            b1.IsRequired();
+
+                            b1.Property<string>("TaxNumber")
+                                .IsRequired()
+                                .HasMaxLength(11);
+
+                            b1.Property<string>("Title")
+                                .IsRequired()
+                                .HasMaxLength(200);
+
+                            b1
+                                .ToJson("Carrier")
+                                .HasColumnType("nvarchar(max)");
+                        });
+
+                    b.ComplexCollection(typeof(List<Dictionary<string, object>>), "Items", "KuyumSmart.Domain.Invoicing.Invoice.Items#InvoicedItem", b1 =>
+                        {
+                            b1.IsRequired();
+
+                            b1.Property<string>("Name")
+                                .IsRequired();
+
+                            b1.Property<decimal>("Quantity");
+
+                            b1.Property<decimal?>("Total");
+
+                            b1
+                                .ToJson("Items")
+                                .HasColumnType("nvarchar(max)");
+                        });
+
+                    b.ComplexProperty(typeof(Dictionary<string, object>), "Seller", "KuyumSmart.Domain.Invoicing.Invoice.Seller#SellerIdentity", b1 =>
+                        {
+                            b1.IsRequired();
+
+                            b1.Property<string>("AddressLine")
+                                .IsRequired()
+                                .HasMaxLength(300);
+
+                            b1.Property<string>("City")
+                                .IsRequired()
+                                .HasMaxLength(100);
+
+                            b1.Property<string>("District")
+                                .IsRequired()
+                                .HasMaxLength(100);
+
+                            b1.Property<string>("Email")
+                                .HasMaxLength(200);
+
+                            b1.Property<string>("Phone")
+                                .HasMaxLength(30);
+
+                            b1.Property<string>("TaxNumber")
+                                .IsRequired()
+                                .HasMaxLength(11);
+
+                            b1.Property<string>("TaxOffice")
+                                .IsRequired()
+                                .HasMaxLength(100);
+
+                            b1.Property<string>("Title")
+                                .IsRequired()
+                                .HasMaxLength(200);
+
+                            b1.Property<string>("WebAddress")
+                                .IsRequired()
+                                .HasMaxLength(300);
+
+                            b1
+                                .ToJson("Seller")
+                                .HasColumnType("nvarchar(max)");
+                        });
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("SaleDocumentId");
+
+                    b.HasIndex("TenantId");
+
+                    b.HasIndex("TenantId", "Status")
+                        .HasFilter("[Status] IN (1, 2)");
+
+                    b.HasIndex("TenantId", "Mode", "Created")
+                        .HasFilter("[Status] IN (4, 5) AND [ExternalOrderId] IS NOT NULL");
+
+                    b.HasIndex("TenantId", "SaleDocumentId", "Mode")
+                        .IsUnique()
+                        .HasFilter("[SaleDocumentId] IS NOT NULL");
+
+                    b.HasIndex("TenantId", "Channel", "ExternalOrderId", "Mode")
+                        .IsUnique()
+                        .HasFilter("[ExternalOrderId] IS NOT NULL");
+
+                    b.HasIndex(new[] { "TenantId" }, "IX_Invoices_TenantId_LiveNotRecorded")
+                        .HasFilter("[Status] = 3 AND [Mode] = 3 AND [ChannelRecordedAt] IS NULL AND [ExternalOrderId] IS NOT NULL");
+
+                    b.ToTable("Invoices", t =>
+                        {
+                            t.HasCheckConstraint("CK_Invoices_OneSource", "([SaleDocumentId] IS NOT NULL AND [ExternalOrderId] IS NULL AND [Channel] IS NULL) OR ([SaleDocumentId] IS NULL AND [ExternalOrderId] IS NOT NULL AND [Channel] IS NOT NULL)");
+                        });
+                });
+
             modelBuilder.Entity("KuyumSmart.Domain.Invoicing.InvoicingSettings", b =>
                 {
                     b.Property<int>("Id")
@@ -1556,11 +1783,10 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
 
                     b.ComplexProperty(typeof(Dictionary<string, object>), "PayFlexAccount", "KuyumSmart.Domain.Invoicing.InvoicingSettings.PayFlexAccount#PayFlexAccount", b1 =>
                         {
-                            b1.Property<string>("EArchivePrefix")
-                                .IsRequired()
+                            b1.Property<string>("CounterEArchivePrefix")
                                 .HasMaxLength(3)
                                 .HasColumnType("nchar(3)")
-                                .HasColumnName("EArchivePrefix")
+                                .HasColumnName("CounterEArchivePrefix")
                                 .IsFixedLength();
 
                             b1.Property<string>("EInvoicePrefix")
@@ -1577,6 +1803,12 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                             b1.Property<long>("InstitutionId")
                                 .HasColumnType("bigint")
                                 .HasColumnName("PayFlexInstitutionId");
+
+                            b1.Property<string>("OnlineEArchivePrefix")
+                                .HasMaxLength(3)
+                                .HasColumnType("nchar(3)")
+                                .HasColumnName("OnlineEArchivePrefix")
+                                .IsFixedLength();
 
                             b1.Property<string>("SenderAlias")
                                 .IsRequired()
@@ -1645,210 +1877,6 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                         .IsUnique();
 
                     b.ToTable("InvoicingSettings");
-                });
-
-            modelBuilder.Entity("KuyumSmart.Domain.Invoicing.OrderInvoice", b =>
-                {
-                    b.Property<int>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("int");
-
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
-
-                    b.Property<int>("Attempt")
-                        .HasColumnType("int");
-
-                    b.Property<DateTimeOffset>("AttemptedAt")
-                        .HasColumnType("datetimeoffset");
-
-                    b.Property<bool>("BuyerIsCompany")
-                        .HasColumnType("bit");
-
-                    b.Property<int>("Channel")
-                        .HasColumnType("int");
-
-                    b.Property<DateTimeOffset?>("ChannelRecordedAt")
-                        .HasColumnType("datetimeoffset");
-
-                    b.Property<DateTimeOffset?>("CheckedAt")
-                        .HasColumnType("datetimeoffset");
-
-                    b.Property<DateTimeOffset>("Created")
-                        .HasColumnType("datetimeoffset");
-
-                    b.Property<int?>("CreatedBy")
-                        .HasColumnType("int");
-
-                    b.Property<string>("ErrorCode")
-                        .HasMaxLength(64)
-                        .HasColumnType("nvarchar(64)");
-
-                    b.Property<string>("ErrorMessage")
-                        .HasMaxLength(500)
-                        .HasColumnType("nvarchar(500)");
-
-                    b.Property<string>("ExternalOrderId")
-                        .IsRequired()
-                        .HasMaxLength(64)
-                        .HasColumnType("nvarchar(64)");
-
-                    b.Property<string>("InvoiceNumber")
-                        .HasMaxLength(32)
-                        .HasColumnType("nvarchar(32)");
-
-                    b.Property<DateTimeOffset?>("IssuedAt")
-                        .HasColumnType("datetimeoffset");
-
-                    b.Property<int>("Kind")
-                        .HasColumnType("int");
-
-                    b.Property<decimal>("LaborSharePercent")
-                        .HasPrecision(5, 2)
-                        .HasColumnType("decimal(5,2)");
-
-                    b.Property<DateTimeOffset?>("LastModified")
-                        .HasColumnType("datetimeoffset");
-
-                    b.Property<int?>("LastModifiedBy")
-                        .HasColumnType("int");
-
-                    b.Property<int>("Mode")
-                        .HasColumnType("int");
-
-                    b.Property<string>("OrderNumber")
-                        .IsRequired()
-                        .HasMaxLength(64)
-                        .HasColumnType("nvarchar(64)");
-
-                    b.Property<int>("Origin")
-                        .HasColumnType("int");
-
-                    b.Property<long?>("PayFlexInstitutionId")
-                        .HasColumnType("bigint");
-
-                    b.Property<long?>("ReferenceNumber")
-                        .HasColumnType("bigint");
-
-                    b.Property<byte[]>("RowVersion")
-                        .IsConcurrencyToken()
-                        .IsRequired()
-                        .ValueGeneratedOnAddOrUpdate()
-                        .HasColumnType("rowversion");
-
-                    b.Property<decimal>("SpecialBase")
-                        .HasPrecision(18, 2)
-                        .HasColumnType("decimal(18,2)");
-
-                    b.Property<int>("Status")
-                        .HasColumnType("int");
-
-                    b.Property<int>("TenantId")
-                        .HasColumnType("int");
-
-                    b.Property<decimal>("Total")
-                        .HasPrecision(18, 2)
-                        .HasColumnType("decimal(18,2)");
-
-                    b.Property<Guid>("TrackNumber")
-                        .HasColumnType("uniqueidentifier");
-
-                    b.Property<decimal>("VatAmount")
-                        .HasPrecision(18, 2)
-                        .HasColumnType("decimal(18,2)");
-
-                    b.Property<string>("ViewUrl")
-                        .HasMaxLength(1000)
-                        .HasColumnType("nvarchar(1000)");
-
-                    b.ComplexProperty(typeof(Dictionary<string, object>), "Carrier", "KuyumSmart.Domain.Invoicing.OrderInvoice.Carrier#ShippingCarrier", b1 =>
-                        {
-                            b1.IsRequired();
-
-                            b1.Property<string>("TaxNumber")
-                                .IsRequired()
-                                .HasMaxLength(11);
-
-                            b1.Property<string>("Title")
-                                .IsRequired()
-                                .HasMaxLength(200);
-
-                            b1
-                                .ToJson("Carrier")
-                                .HasColumnType("nvarchar(max)");
-                        });
-
-                    b.ComplexCollection(typeof(List<Dictionary<string, object>>), "Items", "KuyumSmart.Domain.Invoicing.OrderInvoice.Items#InvoicedItem", b1 =>
-                        {
-                            b1.IsRequired();
-
-                            b1.Property<string>("Name")
-                                .IsRequired();
-
-                            b1.Property<decimal>("Quantity");
-
-                            b1
-                                .ToJson("Items")
-                                .HasColumnType("nvarchar(max)");
-                        });
-
-                    b.ComplexProperty(typeof(Dictionary<string, object>), "Seller", "KuyumSmart.Domain.Invoicing.OrderInvoice.Seller#SellerIdentity", b1 =>
-                        {
-                            b1.IsRequired();
-
-                            b1.Property<string>("AddressLine")
-                                .IsRequired()
-                                .HasMaxLength(300);
-
-                            b1.Property<string>("City")
-                                .IsRequired()
-                                .HasMaxLength(100);
-
-                            b1.Property<string>("District")
-                                .IsRequired()
-                                .HasMaxLength(100);
-
-                            b1.Property<string>("Email")
-                                .HasMaxLength(200);
-
-                            b1.Property<string>("Phone")
-                                .HasMaxLength(30);
-
-                            b1.Property<string>("TaxNumber")
-                                .IsRequired()
-                                .HasMaxLength(11);
-
-                            b1.Property<string>("TaxOffice")
-                                .IsRequired()
-                                .HasMaxLength(100);
-
-                            b1.Property<string>("Title")
-                                .IsRequired()
-                                .HasMaxLength(200);
-
-                            b1.Property<string>("WebAddress")
-                                .IsRequired()
-                                .HasMaxLength(300);
-
-                            b1
-                                .ToJson("Seller")
-                                .HasColumnType("nvarchar(max)");
-                        });
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("TenantId", "Status")
-                        .HasFilter("[Status] IN (1, 2)");
-
-                    b.HasIndex("TenantId", "Mode", "Created")
-                        .HasFilter("[Status] IN (4, 5)");
-
-                    b.HasIndex("TenantId", "Channel", "ExternalOrderId", "Mode")
-                        .IsUnique();
-
-                    b.HasIndex(new[] { "TenantId" }, "IX_OrderInvoices_TenantId_LiveNotRecorded")
-                        .HasFilter("[Status] = 3 AND [Mode] = 3 AND [ChannelRecordedAt] IS NULL");
-
-                    b.ToTable("OrderInvoices");
                 });
 
             modelBuilder.Entity("KuyumSmart.Domain.Marketplace.MarketplaceConnection", b =>
@@ -4535,6 +4563,15 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                         .HasForeignKey("InventoryStockId");
 
                     b.Navigation("InventoryStock");
+                });
+
+            modelBuilder.Entity("KuyumSmart.Domain.Invoicing.Invoice", b =>
+                {
+                    b.HasOne("KuyumSmart.Domain.Sales.SaleDocument", null)
+                        .WithMany()
+                        .HasForeignKey("SaleDocumentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("FK_Invoices_SaleDocuments_SaleDocumentId");
                 });
 
             modelBuilder.Entity("KuyumSmart.Domain.Payments.Payment", b =>

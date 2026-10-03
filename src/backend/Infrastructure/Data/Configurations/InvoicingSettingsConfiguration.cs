@@ -18,8 +18,7 @@ public sealed class InvoicingSettingsConfiguration : IEntityTypeConfiguration<In
 
         builder.ComplexProperty(s => s.Carrier, carrier => ConfigureCarrier(carrier));
 
-        // The saved account as columns on the row, all of them null while none is saved. Named as they were before the
-        // account was one value.
+        // The saved account as columns on the row, all of them null while none is saved.
         builder.ComplexProperty(
             s => s.PayFlexAccount,
             account =>
@@ -27,7 +26,7 @@ public sealed class InvoicingSettingsConfiguration : IEntityTypeConfiguration<In
                 account.Property(a => a.Environment).HasColumnName("PayFlexEnvironment");
                 account.Property(a => a.InstitutionId).HasColumnName("PayFlexInstitutionId");
                 account.Property(a => a.Username).HasColumnName("PayFlexUsername").HasMaxLength(100);
-                account.Property(a => a.OnlineEArchivePrefix).HasColumnName("EArchivePrefix").HasMaxLength(3).IsFixedLength();
+                account.Property(a => a.OnlineEArchivePrefix).HasColumnName("OnlineEArchivePrefix").HasMaxLength(3).IsFixedLength();
                 account.Property(a => a.CounterEArchivePrefix).HasColumnName("CounterEArchivePrefix").HasMaxLength(3).IsFixedLength();
                 account.Property(a => a.EInvoicePrefix).HasColumnName("EInvoicePrefix").HasMaxLength(3).IsFixedLength();
                 account.Property(a => a.SenderAlias).HasColumnName("SenderAlias").HasMaxLength(200);
