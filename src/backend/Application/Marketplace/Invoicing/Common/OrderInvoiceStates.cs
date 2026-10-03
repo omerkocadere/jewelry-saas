@@ -29,10 +29,10 @@ public sealed class OrderInvoiceStates(IApplicationDbContext context)
                 i.TenantId == tenantId
                 && i.Channel == MarketplaceChannel.Ikas
                 && i.Mode == mode
-                && orderIds.Contains(i.ExternalOrderId)
+                && orderIds.Contains(i.ExternalOrderId!)
             )
             .ToListAsync(cancellationToken);
 
-        return invoices.ToDictionary(i => i.ExternalOrderId, InvoiceStateDto.From);
+        return invoices.ToDictionary(i => i.ExternalOrderId!, InvoiceStateDto.From);
     }
 }

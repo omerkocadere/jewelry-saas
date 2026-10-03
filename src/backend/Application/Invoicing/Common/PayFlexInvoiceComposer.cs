@@ -30,11 +30,11 @@ public static class PayFlexInvoiceComposer
         return new PayFlexInvoice(
             invoice.TrackNumber,
             invoice.Kind,
-            invoice.Kind == InvoiceKind.EInvoice ? account.EInvoicePrefix : account.EArchivePrefix,
+            account.PrefixFor(invoice.Kind, invoice.SourceKind) ?? string.Empty,
             account.SenderAlias,
             invoice.Kind == InvoiceKind.EInvoice ? receiverAlias : null,
             now,
-            invoice.OrderNumber,
+            invoice.SourceNumber,
             order.OrderedAt,
             invoice.Seller,
             buyer,

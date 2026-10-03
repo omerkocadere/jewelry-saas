@@ -308,7 +308,7 @@ public class OrderInvoiceRequestTests(SqlServerFixture fixture)
                 var draft = OrderInvoiceDraft.Prepare(Settings(), Order()).Value;
                 other.Invoices.Add(
                     Invoice.Claim(
-                        new InvoiceSource(admin.TenantId!.Value, MarketplaceChannel.Ikas, "o-1", "1001"),
+                        InvoiceSource.Order(admin.TenantId!.Value, MarketplaceChannel.Ikas, "o-1", "1001"),
                         InvoicingMode.Simulation,
                         new InvoiceAttempt(InvoiceKind.EArchive, false, InvoiceOrigin.Automatic, draft.Plan, Seller, Carrier, null, Now)
                     )
@@ -492,7 +492,7 @@ public class OrderInvoiceRequestTests(SqlServerFixture fixture)
             var draft = OrderInvoiceDraft.Prepare(Settings(), Order()).Value;
             db.Invoices.Add(
                 Invoice.Claim(
-                    new InvoiceSource(shopId, MarketplaceChannel.Ikas, "o-1", "1001"),
+                    InvoiceSource.Order(shopId, MarketplaceChannel.Ikas, "o-1", "1001"),
                     InvoicingMode.Simulation,
                     new InvoiceAttempt(InvoiceKind.EArchive, false, InvoiceOrigin.Manual, draft.Plan, Seller, Carrier, null, Now)
                 )
@@ -688,13 +688,13 @@ public class OrderInvoiceRequestTests(SqlServerFixture fixture)
 
         static Invoice Claimed(FakeCurrentUser shop, InvoicingMode mode) =>
             Invoice.Claim(
-                new InvoiceSource(shop.TenantId!.Value, MarketplaceChannel.Ikas, "o-1", "1001"),
+                InvoiceSource.Order(shop.TenantId!.Value, MarketplaceChannel.Ikas, "o-1", "1001"),
                 mode,
                 new InvoiceAttempt(
                     InvoiceKind.EArchive,
                     false,
                     InvoiceOrigin.Automatic,
-                    SpecialBasePlan.Create(10_000m, "TRY", 20m, []).Value,
+                    SpecialBasePlan.Create(TaxScheme.GoldSpecialBase, 10_000m, "TRY", 20m, 20m, []).Value,
                     Seller,
                     Carrier,
                     Account().InstitutionId,
@@ -852,7 +852,7 @@ public class OrderInvoiceRequestTests(SqlServerFixture fixture)
 
         await using var check = fixture.CreateContext(shop);
         var row = await check.Invoices.SingleAsync();
-        Assert.Equal((InvoiceStatus.Unissuable, "Invoicing.Order.UnsupportedCurrency"), (row.Status, row.ErrorCode));
+        Assert.Equal((InvoiceStatus.Unissuable, "Invoicing.Invoice.UnsupportedCurrency"), (row.Status, row.ErrorCode));
         Assert.Equal([NotificationType.OrderNotInvoiced], (await NotificationsOfAsync(owner)).Select(n => n.Type));
     }
 

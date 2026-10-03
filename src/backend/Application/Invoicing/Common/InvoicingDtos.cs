@@ -45,7 +45,7 @@ public sealed record InvoicingSettingsDto(
                     account.Environment,
                     account.InstitutionId,
                     account.Username,
-                    account.EArchivePrefix,
+                    account.OnlineEArchivePrefix ?? string.Empty,
                     account.EInvoicePrefix,
                     account.SenderAlias,
                     settings.PayFlexVerifiedAt,
@@ -58,11 +58,11 @@ public sealed record InvoicingSettingsDto(
             settings.AutoIssueHalt,
             settings.AutoIssueHaltedAt,
             liveAllowed,
-            settings.CanIssue().IsSuccess
+            settings.CanIssue(InvoiceSourceKind.ChannelOrder).IsSuccess
                 && (settings.Mode != InvoicingMode.PayFlexLive || liveAllowed)
                 && (InvoicingSettings.EnvironmentOf(settings.Mode) is null || passwordOpens),
-            GoldJewelryTax.SpecialBaseCode,
-            GoldJewelryTax.VatPercent
+            TaxScheme.GoldSpecialBase.SpecialBaseCode()!,
+            TaxSchemes.DefaultVatPercent
         );
     }
 }
@@ -165,27 +165,43 @@ public sealed record InvoiceStateDto(
         );
 }
 
-/// <summary>An invoice's money as the invoice prints it — its two lines, the gold and the workmanship — and the rule behind it.</summary>
+/// <summary>An invoice's money as the invoice prints it — its lines — and the rule behind it.</summary>
+/// <param name="Scheme">How it is taxed: by the special base of gold or of silver, or on all of it.</param>
 /// <param name="Total">What the customer paid, VAT included — the invoice's total.</param>
-/// <param name="LaborSharePercent">The share of the total that is workmanship.</param>
-/// <param name="LaborGross">That share: the workmanship line and its VAT.</param>
+/// <param name="LaborSharePercent">The share of the total that is workmanship. Null on a standard invoice, which has no such split.</param>
+/// <param name="LaborGross">That share: the workmanship line and its VAT. Null on a standard invoice.</param>
+/// <param name="VatPercent">The rate the taxed part carries.</param>
 public sealed record InvoiceFiguresDto(
+    TaxScheme Scheme,
     decimal Total,
-    decimal LaborSharePercent,
-    decimal LaborGross,
+    decimal? LaborSharePercent,
+    decimal? LaborGross,
+    decimal VatPercent,
     decimal Vat,
     IReadOnlyList<InvoiceLineDto> Lines
 )
 {
-    public static InvoiceFiguresDto Of(SpecialBasePlan plan) =>
-        new(plan.Total, plan.LaborSharePercent, plan.LaborGross, plan.Vat, [.. plan.Lines.Select(InvoiceLineDto.From)]);
+    public static InvoiceFiguresDto Of(InvoicePlan plan)
+    {
+        var special = plan as SpecialBasePlan;
+        return new InvoiceFiguresDto(
+            plan.Scheme,
+            plan.Total,
+            special?.LaborSharePercent,
+            special?.LaborGross,
+            plan.VatPercent,
+            plan.Vat,
+            [.. plan.Lines.Select(InvoiceLineDto.From)]
+        );
+    }
 }
 
-/// <summary>One of an invoice's two lines.</summary>
-/// <param name="Amount">The line without its VAT — what the invoice prints for it.</param>
-public sealed record InvoiceLineDto(InvoiceLineKind Kind, decimal Amount, decimal VatPercent, decimal Vat)
+/// <summary>One of an invoice's lines.</summary>
+/// <param name="Name">What the invoice prints for it: the metal, the workmanship, or the piece sold.</param>
+/// <param name="Amount">The line without its VAT.</param>
+public sealed record InvoiceLineDto(InvoiceLineKind Kind, string Name, decimal Amount, decimal VatPercent, decimal Vat)
 {
-    public static InvoiceLineDto From(InvoiceLine line) => new(line.Kind, line.Amount, line.VatPercent, line.Vat);
+    public static InvoiceLineDto From(InvoiceLine line) => new(line.Kind, line.Name, line.Amount, line.VatPercent, line.Vat);
 }
 
 /// <summary>An invoice's PDF, ready to hand to the browser.</summary>

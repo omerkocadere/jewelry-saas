@@ -1,7 +1,7 @@
 namespace KuyumSmart.Domain.Invoicing;
 
 /// <summary>
-/// Domain errors for invoicing the shop's online orders (e-Arşiv / e-Fatura through PayFlex).
+/// Domain errors for invoicing the shop's sales — online orders and counter fişler (e-Arşiv / e-Fatura through PayFlex).
 /// Pattern: {Entity}.{Feature}.{ErrorType}. DeveloperMessage is English (localized via AppTranslations by Code).
 /// </summary>
 /// <remarks>
@@ -13,7 +13,7 @@ public static class InvoicingErrors
     // ─── Settings ─────────────────────────────────────────────────────────────
     public static readonly Error SettingsIncomplete = Error.Conflict(
         "Invoicing.Settings.Incomplete",
-        "Set the workmanship share and the seller's details before issuing invoices."
+        "Complete the invoicing settings before issuing invoices."
     );
 
     /// <summary>Live invoicing is switched off on this server — the one switch no shop can turn.</summary>
@@ -25,7 +25,7 @@ public static class InvoicingErrors
     /// <summary>The shop's mode is not the one the owner confirmed the invoice in — another tab or admin moved it.</summary>
     public static readonly Error ModeChanged = Error.Conflict(
         "Invoicing.Settings.ModeChanged",
-        "The shop's invoicing mode has changed since this order was opened. Look at it again before issuing."
+        "The shop's invoicing mode has changed since this was opened. Look at it again before issuing."
     );
 
     // ─── PayFlex account ──────────────────────────────────────────────────────
@@ -82,7 +82,7 @@ public static class InvoicingErrors
 
     /// <summary>
     /// The invoice went out through another PayFlex account than the one saved now: only that one can say what became of
-    /// it, and another's "never heard of it" would open the order to a second invoice.
+    /// it, and another's "never heard of it" would open the sale to a second invoice.
     /// </summary>
     public static readonly Error PayFlexAccountChanged = Error.Conflict(
         "Invoicing.PayFlex.AccountChanged",
@@ -98,18 +98,36 @@ public static class InvoicingErrors
     public static Error PayFlexRejected(string reason) =>
         Error.Conflict("Invoicing.PayFlex.Rejected", "PayFlex rejected the invoice: {0}", reason);
 
-    // ─── Orders ───────────────────────────────────────────────────────────────
+    // ─── Any invoice ──────────────────────────────────────────────────────────
     public static readonly Error AlreadyInvoiced = Error.Conflict(
-        "Invoicing.Order.AlreadyInvoiced",
-        "This order already has an invoice."
+        "Invoicing.Invoice.AlreadyIssued",
+        "Its invoice has already been issued."
     );
 
     /// <summary>An attempt is under way, or its outcome is not known yet: it is settled before anything is sent again.</summary>
     public static readonly Error InProgress = Error.Conflict(
-        "Invoicing.Order.InProgress",
-        "This order's invoice is being issued. Check its status shortly."
+        "Invoicing.Invoice.InProgress",
+        "Its invoice is being issued. Check its status shortly."
     );
 
+    public static Error UnsupportedCurrency(string currencyCode) =>
+        Error.Conflict(
+            "Invoicing.Invoice.UnsupportedCurrency",
+            "Only sales in Turkish lira are invoiced; this one is in {0}.",
+            currencyCode
+        );
+
+    public static readonly Error NothingToInvoice = Error.Conflict(
+        "Invoicing.Invoice.NothingToInvoice",
+        "There is nothing to invoice: the total is zero."
+    );
+
+    public static readonly Error NotInvoiced = Error.NotFound(
+        "Invoicing.Invoice.NotFound",
+        "It has no invoice from KuyumSmart."
+    );
+
+    // ─── Online orders ────────────────────────────────────────────────────────
     /// <summary>ikas records an invoice on the order — cut elsewhere, so ours would be a second one.</summary>
     public static readonly Error InvoicedInIkas = Error.Conflict(
         "Invoicing.Order.InvoicedInIkas",
@@ -119,23 +137,6 @@ public static class InvoicingErrors
     public static readonly Error OrderCancelled = Error.Conflict(
         "Invoicing.Order.Cancelled",
         "A cancelled or refunded order is not invoiced."
-    );
-
-    public static Error UnsupportedCurrency(string currencyCode) =>
-        Error.Conflict(
-            "Invoicing.Order.UnsupportedCurrency",
-            "Only orders in Turkish lira are invoiced; this one is in {0}.",
-            currencyCode
-        );
-
-    public static readonly Error NothingToInvoice = Error.Conflict(
-        "Invoicing.Order.NothingToInvoice",
-        "The order's total is zero."
-    );
-
-    public static readonly Error NotInvoiced = Error.NotFound(
-        "Invoicing.Order.NotInvoiced",
-        "This order has no invoice from KuyumSmart."
     );
 
     /// <summary>"Invoiced elsewhere" is for an order left without an invoice — refused, or unissuable — and no other.</summary>

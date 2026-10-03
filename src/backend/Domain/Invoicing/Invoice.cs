@@ -47,20 +47,16 @@ public enum InvoiceStatus
     InvoicedElsewhere = 6,
 }
 
-/// <summary>An order in a shop's sales channel, as its invoice names it.</summary>
-/// <param name="ExternalOrderId">The channel's id of the order.</param>
-/// <param name="OrderNumber">The order number the customer and the shop see.</param>
-public sealed record InvoiceSource(int TenantId, MarketplaceChannel Channel, string ExternalOrderId, string OrderNumber);
-
-/// <summary>One attempt at invoicing an order: what goes out, and through which PayFlex account.</summary>
+/// <summary>One attempt at invoicing a sale: what goes out, and through which PayFlex account.</summary>
 /// <param name="BuyerIsCompany">Billed to a tax number.</param>
+/// <param name="Carrier">Who carries an online order's goods; empty for a sale handed over at the counter.</param>
 /// <param name="PayFlexInstitutionId">The PayFlex institution it is sent through — null for the demo, which sends nothing.</param>
 /// <param name="At">When it is claimed.</param>
 public sealed record InvoiceAttempt(
     InvoiceKind Kind,
     bool BuyerIsCompany,
     InvoiceOrigin Origin,
-    SpecialBasePlan Plan,
+    InvoicePlan Plan,
     SellerIdentity Seller,
     ShippingCarrier Carrier,
     long? PayFlexInstitutionId,
@@ -68,27 +64,30 @@ public sealed record InvoiceAttempt(
 );
 
 /// <summary>
-/// An invoice for one of the shop's online orders — and the claim that stops a second one. The one thing about an order
-/// that is kept: it carries no personal data, only the order's id and number, the money and what became of it.
+/// An invoice for one of the shop's sales — an online order, or a fiş rung up at the counter — and the claim that stops
+/// a second one. It carries no personal data: only what it is for, the money and what became of it.
 /// </summary>
 /// <remarks>
-/// <para><b>The claim comes first.</b> The row is saved before PayFlex is called, and one order has one row per mode
-/// (a unique index): two taps, two tabs, or a tap racing the automatic run cannot both send an invoice — the second
-/// insert fails. Demo and test rows never stand in the way of a live one.</para>
+/// <para><b>One source, never two.</b> An invoice is for an order (<see cref="Channel"/> and
+/// <see cref="ExternalOrderId"/>) or for a fiş (<see cref="SaleDocumentId"/>); the table refuses a row naming both or
+/// neither (<c>InvoiceConfiguration</c>).</para>
+/// <para><b>The claim comes first.</b> The row is saved before PayFlex is called, and one sale has one row per mode
+/// (a unique index per source): two taps, two tabs, or a tap racing the automatic run cannot both send an invoice — the
+/// second insert fails. Demo and test rows never stand in the way of a live one.</para>
 /// <para><b>Nothing is sent twice blind.</b> A failed attempt is retried with a new <see cref="TrackNumber"/>, and only
 /// once PayFlex said no for good; an attempt whose outcome is unknown stays <see cref="InvoiceStatus.Pending"/>
 /// until PayFlex is asked — through the institution it was sent to (<see cref="PayFlexInstitutionId"/>), the only one
 /// whose "never heard of it" means anything.</para>
-/// <para><b>What was issued is kept with it</b> — the figures, the share, the products, the seller and the carrier as they
-/// were — so a demo invoice drawn again tomorrow shows today's, whatever the owner changes in the meantime. The two lines
-/// are not stored: they are the figures, split by <see cref="SpecialBasePlan.Lines"/>.</para>
+/// <para><b>What was issued is kept with it</b> — the scheme, the figures, the share, the rate, what was sold, the seller
+/// and the carrier as they were — so a demo invoice drawn again tomorrow shows today's, whatever the owner changes in the
+/// meantime. The lines are not stored: they are the figures, set out by <see cref="InvoicePlan.Lines"/>.</para>
 /// </remarks>
 public partial class Invoice : BaseAuditableEntity<int>, ITenantEntity
 {
     /// <summary>How long a reason PayFlex gives is kept.</summary>
     public const int ErrorMessageMaxLength = 500;
 
-    /// <summary>Room for PayFlex's codes and ours (<c>Invoicing.Order.UnsupportedCurrency</c>).</summary>
+    /// <summary>Room for PayFlex's codes and ours (<c>Invoicing.Invoice.UnsupportedCurrency</c>).</summary>
     public const int ErrorCodeMaxLength = 64;
 
     /// <summary>
@@ -102,19 +101,29 @@ public partial class Invoice : BaseAuditableEntity<int>, ITenantEntity
 
     public int TenantId { get; set; }
 
-    public MarketplaceChannel Channel { get; private set; }
+    /// <summary>The sales channel of the order invoiced; null for a fiş.</summary>
+    public MarketplaceChannel? Channel { get; private set; }
 
-    /// <summary>The channel's id of the order.</summary>
-    public string ExternalOrderId { get; private set; } = string.Empty;
+    /// <summary>The channel's id of the order invoiced; null for a fiş.</summary>
+    public string? ExternalOrderId { get; private set; }
 
-    /// <summary>The order number the customer and the shop see.</summary>
-    public string OrderNumber { get; private set; } = string.Empty;
+    /// <summary>The fiş invoiced (<c>SaleDocument</c>); null for an order.</summary>
+    public int? SaleDocumentId { get; private set; }
+
+    /// <summary>The number the customer and the shop see: the order's, or the fiş's.</summary>
+    public string SourceNumber { get; private set; } = string.Empty;
+
+    /// <summary>Where the sale was made — read off which of the two sources the row names.</summary>
+    public InvoiceSourceKind SourceKind => SaleDocumentId is null ? InvoiceSourceKind.ChannelOrder : InvoiceSourceKind.SaleDocument;
 
     public InvoicingMode Mode { get; private set; }
 
     public InvoiceKind Kind { get; private set; }
 
-    /// <summary>Billed to a tax number. Not personal data: the buyer's identity itself is read live from the channel.</summary>
+    /// <summary>
+    /// Billed to a tax number. Not personal data: the buyer's identity itself is read live — from the channel for an
+    /// order, from the customer's card for a fiş.
+    /// </summary>
     public bool BuyerIsCompany { get; private set; }
 
     public InvoiceOrigin Origin { get; private set; }
@@ -139,24 +148,36 @@ public partial class Invoice : BaseAuditableEntity<int>, ITenantEntity
     /// <summary>Where PayFlex shows the invoice.</summary>
     public string? ViewUrl { get; private set; }
 
+    /// <summary>How the invoice is taxed. Means nothing on a row that was never figured (<see cref="InvoiceStatus.Unissuable"/>).</summary>
+    public TaxScheme Scheme { get; private set; } = TaxScheme.GoldSpecialBase;
+
     /// <summary>What the customer paid, VAT included.</summary>
     public decimal Total { get; private set; }
 
-    public decimal LaborSharePercent { get; private set; }
+    /// <summary>The share of the total that is workmanship; null on a standard invoice, which has no such split.</summary>
+    public decimal? LaborSharePercent { get; private set; }
 
+    /// <summary>The rate the taxed part carries.</summary>
+    public decimal VatPercent { get; private set; } = TaxSchemes.DefaultVatPercent;
+
+    /// <summary>The workmanship without its VAT; zero on a standard invoice.</summary>
     public decimal SpecialBase { get; private set; }
 
     public decimal VatAmount { get; private set; }
 
     public SellerIdentity Seller { get; private set; } = new();
 
+    /// <summary>Who carried an online order's goods. Empty for a fiş: nothing was shipped.</summary>
     public ShippingCarrier Carrier { get; private set; } = new();
 
-    /// <summary>The order's products, as the invoice's note names them.</summary>
+    /// <summary>What was sold: named in a special-base invoice's note, the lines of a standard one.</summary>
     public List<InvoicedItem> Items { get; private set; } = [];
 
-    /// <summary>The figures as they were issued, the invoice's two lines with them.</summary>
-    public SpecialBasePlan Plan => new(Total, LaborSharePercent, SpecialBase, VatAmount, Items);
+    /// <summary>The figures as they were issued, the invoice's lines with them.</summary>
+    public InvoicePlan Plan =>
+        Scheme == TaxScheme.Standard
+            ? StandardPlan.From(VatPercent, Items)
+            : new SpecialBasePlan(Scheme, Total, LaborSharePercent ?? 0m, VatPercent, SpecialBase, VatAmount, Items);
 
     public string? ErrorCode { get; private set; }
 
@@ -195,48 +216,49 @@ public partial class Invoice : BaseAuditableEntity<int>, ITenantEntity
     private Invoice() { }
 
     /// <summary>
-    /// A first attempt at invoicing an order, claimed before anything is sent. The shop is named here: the automatic run
-    /// has no signed-in shop to take it from.
+    /// A first attempt at invoicing a sale, claimed before anything is sent. The shop is named by the source: the
+    /// automatic run has no signed-in shop to take it from.
     /// </summary>
-    public static Invoice Claim(InvoiceSource order, InvoicingMode mode, InvoiceAttempt attempt)
+    public static Invoice Claim(InvoiceSource source, InvoicingMode mode, InvoiceAttempt attempt)
     {
-        var invoice = new Invoice
-        {
-            TenantId = order.TenantId,
-            Channel = order.Channel,
-            ExternalOrderId = order.ExternalOrderId,
-            OrderNumber = order.OrderNumber,
-            Mode = mode,
-        };
+        var invoice = For(source, mode);
         invoice.Begin(attempt);
         return invoice;
     }
 
     /// <summary>
-    /// An order that cannot be invoiced as it stands, recorded with why (<paramref name="reason"/>'s code) — so the run
+    /// A sale that cannot be invoiced as it stands, recorded with why (<paramref name="reason"/>'s code) — so the run
     /// leaves it alone and the owner sees it. Carries no figures: there is no invoice to figure.
     /// </summary>
     public static Invoice Unissuable(
-        InvoiceSource order,
+        InvoiceSource source,
         InvoicingMode mode,
         InvoiceOrigin origin,
         Error reason,
         DateTimeOffset now
-    ) =>
+    )
+    {
+        var invoice = For(source, mode);
+        invoice.Kind = InvoiceKind.EArchive;
+        invoice.Origin = origin;
+        invoice.Status = InvoiceStatus.Unissuable;
+        invoice.Attempt = 1;
+        invoice.TrackNumber = Guid.CreateVersion7();
+        invoice.AttemptedAt = now;
+        invoice.ErrorCode = Code(reason.Code);
+        return invoice;
+    }
+
+    /// <summary>A row for <paramref name="source"/> in <paramref name="mode"/> — the two things about it that never change.</summary>
+    private static Invoice For(InvoiceSource source, InvoicingMode mode) =>
         new()
         {
-            TenantId = order.TenantId,
-            Channel = order.Channel,
-            ExternalOrderId = order.ExternalOrderId,
-            OrderNumber = order.OrderNumber,
+            TenantId = source.TenantId,
+            Channel = source.Channel,
+            ExternalOrderId = source.ExternalOrderId,
+            SaleDocumentId = source.SaleDocumentId,
+            SourceNumber = source.Number,
             Mode = mode,
-            Kind = InvoiceKind.EArchive,
-            Origin = origin,
-            Status = InvoiceStatus.Unissuable,
-            Attempt = 1,
-            TrackNumber = Guid.CreateVersion7(),
-            AttemptedAt = now,
-            ErrorCode = Code(reason.Code),
         };
 
     /// <summary>Another attempt after PayFlex refused this one for good — re-figured, with a new track number.</summary>
@@ -324,8 +346,12 @@ public partial class Invoice : BaseAuditableEntity<int>, ITenantEntity
     public bool IsUnresolved => Status is InvoiceStatus.Failed or InvoiceStatus.Unissuable;
 
     /// <summary>The invoice was recorded on the order in the channel.</summary>
+    /// <exception cref="InvalidOperationException">The invoice is for a fiş: there is no channel to record it in.</exception>
     public void MarkRecordedInChannel(DateTimeOffset at)
     {
+        if (SourceKind != InvoiceSourceKind.ChannelOrder)
+            throw new InvalidOperationException("Only an order's invoice is recorded in a sales channel.");
+
         EnsureStatus(InvoiceStatus.Issued);
         ChannelRecordedAt = at;
     }
@@ -356,11 +382,14 @@ public partial class Invoice : BaseAuditableEntity<int>, ITenantEntity
         ViewUrl = null;
         ErrorCode = null;
         ErrorMessage = null;
+        Scheme = plan.Scheme;
         Total = plan.Total;
-        LaborSharePercent = plan.LaborSharePercent;
-        SpecialBase = plan.SpecialBase;
+        VatPercent = plan.VatPercent;
         VatAmount = plan.Vat;
         Items = [.. plan.Items];
+        (LaborSharePercent, SpecialBase) = plan is SpecialBasePlan special
+            ? (special.LaborSharePercent, special.SpecialBase)
+            : ((decimal?)null, 0m);
         Seller = attempt.Seller;
         Carrier = attempt.Carrier;
     }

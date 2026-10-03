@@ -122,7 +122,7 @@ public class PayFlexTestEnvironmentTests(ITestOutputHelper output)
         settings.UpdateRule(20m, Seller with { TaxNumber = SellerTaxNumber }, Carrier);
         var draft = OrderInvoiceDraft.Prepare(settings, order).Value;
         var claimed = Invoice.Claim(
-            new InvoiceSource(1, MarketplaceChannel.Ikas, order.Id, order.OrderNumber),
+            InvoiceSource.Order(1, MarketplaceChannel.Ikas, order.Id, order.OrderNumber),
             InvoicingMode.PayFlexTest,
             new InvoiceAttempt(
                 InvoiceKind.EArchive,
@@ -135,7 +135,7 @@ public class PayFlexTestEnvironmentTests(ITestOutputHelper output)
                 DateTimeOffset.UtcNow
             )
         );
-        var account = new PayFlexAccount(PayFlexEnvironment.Test, Credentials.InstitutionId, Credentials.Username, EArchivePrefix, EInvoicePrefix, SenderAlias);
+        var account = new PayFlexAccount(PayFlexEnvironment.Test, Credentials.InstitutionId, Credentials.Username, EArchivePrefix, null, EInvoicePrefix, SenderAlias);
         var invoice = PayFlexInvoiceComposer.Compose(claimed, draft, account, order, null, DateTimeOffset.UtcNow);
 
         var sent = await client.SendAsync(Credentials, invoice, CancellationToken.None);

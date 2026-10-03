@@ -404,7 +404,7 @@ public sealed class InvoiceIssuer(
 
         // Written once, ever: a write ikas took whose answer never reached us would otherwise be written again on the
         // next look — a second invoice on the customer's order. ikas is asked first; one already there is recorded here.
-        var current = await ikas.GetOrderAsync(ikasAccount.Value, invoice.ExternalOrderId, cancellationToken);
+        var current = await ikas.GetOrderAsync(ikasAccount.Value, invoice.ExternalOrderId!, cancellationToken);
         if (current.IsFailure)
             return current;
         if (current.Value.Invoices.Any(i => string.Equals(i.InvoiceNumber, invoice.InvoiceNumber, StringComparison.Ordinal)))
@@ -474,7 +474,7 @@ public sealed class InvoiceIssuer(
     }
 
     private static InvoiceSource SourceOf(int tenantId, IkasInvoiceSource order) =>
-        new(tenantId, MarketplaceChannel.Ikas, order.Id, order.OrderNumber);
+        InvoiceSource.Order(tenantId, MarketplaceChannel.Ikas, order.Id, order.OrderNumber);
 
     /// <summary>Why an order with an invoice row, not refused, gets no other.</summary>
     private static Error Settled(Invoice invoice) =>
@@ -490,9 +490,7 @@ public sealed class InvoiceIssuer(
         invoice.ErrorCode switch
         {
             { } code when PayFlexCodes.WrongCredentials.Contains(code) => InvoicingErrors.PayFlexCredentialsRejected,
-            PayFlexCodes.UnknownPrefix => InvoicingErrors.PayFlexUnknownPrefix(
-                invoice.Kind == InvoiceKind.EInvoice ? account.EInvoicePrefix : account.EArchivePrefix
-            ),
+            PayFlexCodes.UnknownPrefix => InvoicingErrors.PayFlexUnknownPrefix(account.PrefixFor(invoice.Kind, invoice.SourceKind) ?? "-"),
             _ => InvoicingErrors.PayFlexRejected(invoice.ErrorMessage ?? invoice.ErrorCode ?? "-"),
         };
 }

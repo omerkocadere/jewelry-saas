@@ -135,9 +135,9 @@ describe('ikas labels', () => {
     });
 
     it('says why an order cannot be invoiced here, and something general for a code it does not know', () => {
-      expect(unissuableReason('Invoicing.Order.UnsupportedCurrency')).toBe('currency');
-      expect(unissuableReason('Invoicing.Order.NothingToInvoice')).toBe('nothing');
-      expect(unissuableReason('Invoicing.Order.SomethingNew')).toBe('other');
+      expect(unissuableReason('Invoicing.Invoice.UnsupportedCurrency')).toBe('currency');
+      expect(unissuableReason('Invoicing.Invoice.NothingToInvoice')).toBe('nothing');
+      expect(unissuableReason('Invoicing.Invoice.SomethingNew')).toBe('other');
       expect(unissuableReason(null)).toBe('other');
     });
   });

@@ -27,7 +27,8 @@ public sealed class InvoicingSettingsConfiguration : IEntityTypeConfiguration<In
                 account.Property(a => a.Environment).HasColumnName("PayFlexEnvironment");
                 account.Property(a => a.InstitutionId).HasColumnName("PayFlexInstitutionId");
                 account.Property(a => a.Username).HasColumnName("PayFlexUsername").HasMaxLength(100);
-                account.Property(a => a.EArchivePrefix).HasColumnName("EArchivePrefix").HasMaxLength(3).IsFixedLength();
+                account.Property(a => a.OnlineEArchivePrefix).HasColumnName("EArchivePrefix").HasMaxLength(3).IsFixedLength();
+                account.Property(a => a.CounterEArchivePrefix).HasColumnName("CounterEArchivePrefix").HasMaxLength(3).IsFixedLength();
                 account.Property(a => a.EInvoicePrefix).HasColumnName("EInvoicePrefix").HasMaxLength(3).IsFixedLength();
                 account.Property(a => a.SenderAlias).HasColumnName("SenderAlias").HasMaxLength(200);
             }
@@ -53,6 +54,7 @@ public sealed class InvoicingSettingsConfiguration : IEntityTypeConfiguration<In
         seller.Property(s => s.Email).HasMaxLength(200);
         seller.Property(s => s.WebAddress).HasMaxLength(300);
         seller.Ignore(s => s.IsComplete);
+        seller.Ignore(s => s.HasWebAddress);
     }
 
     /// <summary>The carrier's columns — shared with <see cref="InvoiceConfiguration"/>, which keeps it as JSON.</summary>

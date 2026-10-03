@@ -31,8 +31,8 @@ internal sealed class GetUnresolvedOrderInvoicesQueryHandler(IApplicationDbConte
             .ThenByDescending(i => i.Id)
             .Select(i => new UnresolvedOrderInvoiceDto(
                 i.Id,
-                i.ExternalOrderId,
-                i.OrderNumber,
+                i.ExternalOrderId!,
+                i.SourceNumber,
                 i.Status,
                 i.Origin,
                 i.ErrorCode,

@@ -10,7 +10,7 @@ namespace KuyumSmart.Tests.Invoicing;
 public class SpecialBasePlanTests
 {
     private static SpecialBasePlan Plan(decimal total, decimal percent = 20m, params InvoicedItem[] items) =>
-        SpecialBasePlan.Create(total, "TRY", percent, items).Value;
+        SpecialBasePlan.Create(TaxScheme.GoldSpecialBase, total, "TRY", percent, 20m, items).Value;
 
     private static InvoicedItem Item(string name, decimal quantity = 1m) => new() { Name = name, Quantity = quantity };
 
@@ -44,7 +44,7 @@ public class SpecialBasePlanTests
                 Assert.Equal(799.20m, gold.Amount);
                 Assert.Equal(0m, gold.VatPercent);
                 Assert.Equal(0m, gold.Vat);
-                Assert.Equal(0m, gold.SpecialBase);
+                Assert.Equal(0m, gold.TaxableAmount);
             },
             labor =>
             {
@@ -53,7 +53,7 @@ public class SpecialBasePlanTests
                 Assert.Equal(166.50m, labor.Amount);
                 Assert.Equal(20m, labor.VatPercent);
                 Assert.Equal(33.30m, labor.Vat);
-                Assert.Equal(166.50m, labor.SpecialBase);
+                Assert.Equal(166.50m, labor.TaxableAmount);
             }
         );
     }
@@ -71,7 +71,7 @@ public class SpecialBasePlanTests
         Assert.Equal(plan.Total, plan.Lines.Sum(l => l.Amount + l.Vat));
         Assert.Equal(plan.TaxExclusive, plan.Lines.Sum(l => l.Amount));
         Assert.Equal(plan.Vat, plan.Lines.Sum(l => l.Vat));
-        Assert.Equal(plan.SpecialBase, plan.Lines.Sum(l => l.SpecialBase));
+        Assert.Equal(plan.SpecialBase, plan.Lines.Sum(l => l.TaxableAmount));
         Assert.Equal(plan.LaborGross, plan.SpecialBase + plan.Vat);
         Assert.All(plan.Lines, l => Assert.Equal(decimal.Round(l.Amount, 2), l.Amount));
     }
@@ -107,7 +107,7 @@ public class SpecialBasePlanTests
     [InlineData(-1)]
     public void NothingToInvoice_IsRefused(decimal total)
     {
-        var result = SpecialBasePlan.Create(total, "TRY", 20m, []);
+        var result = SpecialBasePlan.Create(TaxScheme.GoldSpecialBase, total, "TRY", 20m, 20m, []);
 
         Assert.Equal(InvoicingErrors.NothingToInvoice, result.Error);
     }
@@ -115,7 +115,7 @@ public class SpecialBasePlanTests
     [Fact]
     public void AnOrderInAnotherCurrency_IsRefused()
     {
-        var result = SpecialBasePlan.Create(100m, "USD", 20m, []);
+        var result = SpecialBasePlan.Create(TaxScheme.GoldSpecialBase, 100m, "USD", 20m, 20m, []);
 
         Assert.Equal(InvoicingErrors.UnsupportedCurrency("USD").Code, result.Error.Code);
     }
@@ -126,6 +126,60 @@ public class SpecialBasePlanTests
     [InlineData(-5)]
     public void AShareThatIsNotAShare_IsRefused(decimal percent)
     {
-        Assert.Throws<ArgumentOutOfRangeException>(() => SpecialBasePlan.Create(100m, "TRY", percent, []));
+        Assert.Throws<ArgumentOutOfRangeException>(() => SpecialBasePlan.Create(TaxScheme.GoldSpecialBase, 100m, "TRY", percent, 20m, []));
+    }
+
+    [Fact]
+    public void Silver_IsTheSameSplit_UnderItsOwnNameAndCode()
+    {
+        var plan = SpecialBasePlan.Create(TaxScheme.SilverSpecialBase, 999m, "TRY", 20m, 20m, []).Value;
+
+        Assert.Equal(TaxScheme.SilverSpecialBase, plan.Scheme);
+        Assert.Equal([(InvoiceLineKind.Silver, "Gümüş", 799.20m), (InvoiceLineKind.Labor, "İşçilik", 166.50m)], plan.Lines.Select(l => (l.Kind, l.Name, l.Amount)));
+        Assert.Equal("808", TaxScheme.SilverSpecialBase.SpecialBaseCode());
+        Assert.Equal("805", TaxScheme.GoldSpecialBase.SpecialBaseCode());
+        Assert.Null(TaxScheme.Standard.SpecialBaseCode());
+    }
+
+    [Fact]
+    public void AnotherVatRate_MovesOnlyTheBaseAndTheVat()
+    {
+        // 10.000 TL, 20% of it workmanship, taxed at 10%: the same 2.000 of workmanship is 1.818,18 and 181,82 of VAT.
+        var plan = SpecialBasePlan.Create(TaxScheme.GoldSpecialBase, 10_000m, "TRY", 20m, 10m, []).Value;
+
+        Assert.Equal(10m, plan.VatPercent);
+        Assert.Equal(2_000m, plan.LaborGross);
+        Assert.Equal(1_818.18m, plan.SpecialBase);
+        Assert.Equal(181.82m, plan.Vat);
+        Assert.Equal([8_000m, 1_818.18m], plan.Lines.Select(l => l.Amount));
+        Assert.Equal([0m, 10m], plan.Lines.Select(l => l.VatPercent));
+    }
+
+    [Theory]
+    [InlineData(1_234.56, 12.5, 1)]
+    [InlineData(999_999.99, 33.33, 10)]
+    [InlineData(17.03, 99.99, 1)]
+    public void EverySum_ClosesToTheKurus_AtEveryRate(decimal total, decimal percent, decimal vatPercent)
+    {
+        var plan = SpecialBasePlan.Create(TaxScheme.GoldSpecialBase, total, "TRY", percent, vatPercent, []).Value;
+
+        Assert.Equal(plan.Total, plan.Lines.Sum(l => l.Amount + l.Vat));
+        Assert.Equal(plan.TaxExclusive, plan.Lines.Sum(l => l.Amount));
+        Assert.Equal(plan.LaborGross, plan.SpecialBase + plan.Vat);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(18)]
+    [InlineData(-20)]
+    public void ARateTheLawDoesNotHave_IsRefused(decimal vatPercent)
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(() => SpecialBasePlan.Create(TaxScheme.GoldSpecialBase, 100m, "TRY", 20m, vatPercent, []));
+    }
+
+    [Fact]
+    public void AStandardSale_IsNotASpecialBase()
+    {
+        Assert.Throws<ArgumentException>(() => SpecialBasePlan.Create(TaxScheme.Standard, 100m, "TRY", 20m, 20m, []));
     }
 }

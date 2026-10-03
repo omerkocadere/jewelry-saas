@@ -58,18 +58,23 @@ public sealed record SellerIdentity
 
     public string? Email { get; init; }
 
-    /// <summary>The online store's address — an e-Arşiv internet sale must name the site it was made on.</summary>
+    /// <summary>
+    /// The online store's address — an e-Arşiv internet sale must name the site it was made on. Empty for a shop that
+    /// only sells over the counter.
+    /// </summary>
     public string WebAddress { get; init; } = string.Empty;
 
-    /// <summary>Everything an invoice cannot be issued without.</summary>
+    /// <summary>Everything no invoice can be issued without — wherever the sale was made.</summary>
     public bool IsComplete =>
         !string.IsNullOrWhiteSpace(Title)
         && !string.IsNullOrWhiteSpace(TaxNumber)
         && !string.IsNullOrWhiteSpace(TaxOffice)
         && !string.IsNullOrWhiteSpace(AddressLine)
         && !string.IsNullOrWhiteSpace(District)
-        && !string.IsNullOrWhiteSpace(City)
-        && !string.IsNullOrWhiteSpace(WebAddress);
+        && !string.IsNullOrWhiteSpace(City);
+
+    /// <summary>The site an internet sale's invoice has to name is set.</summary>
+    public bool HasWebAddress => !string.IsNullOrWhiteSpace(WebAddress);
 }
 
 /// <summary>The cargo company that carries the shop's online orders.</summary>
@@ -89,19 +94,38 @@ public sealed record ShippingCarrier
 }
 
 /// <summary>A PayFlex account as PayFlex confirmed it, without its password.</summary>
-/// <param name="EArchivePrefix">The three letters e-Arşiv invoice numbers start with.</param>
-/// <param name="EInvoicePrefix">The three letters e-Fatura invoice numbers start with.</param>
+/// <remarks>
+/// PayFlex keeps e-Arşiv prefixes apart for internet sales and for normal ones, and refuses an invoice numbered from
+/// the wrong kind — so a shop that sells both ways has one of each, and one that sells one way has only that one.
+/// </remarks>
+/// <param name="OnlineEArchivePrefix">The three letters the e-Arşiv invoices of online orders start with — an internet-sale prefix. Null for a shop with no online orders.</param>
+/// <param name="CounterEArchivePrefix">The three letters the e-Arşiv invoices of counter sales start with — a normal-sale prefix. Null for a shop that invoices no fiş.</param>
+/// <param name="EInvoicePrefix">The three letters e-Fatura invoice numbers start with, wherever the sale was made.</param>
 /// <param name="SenderAlias">The shop's e-Fatura sender unit (<i>gönderici birim</i>).</param>
 public sealed record PayFlexAccount(
     PayFlexEnvironment Environment,
     long InstitutionId,
     string Username,
-    string EArchivePrefix,
+    string? OnlineEArchivePrefix,
+    string? CounterEArchivePrefix,
     string EInvoicePrefix,
     string SenderAlias
-);
+)
+{
+    /// <summary>
+    /// The prefix an invoice of <paramref name="kind"/> is numbered from, for a sale made at <paramref name="source"/> —
+    /// or null when the shop has none for it, and the invoice cannot go out through this account.
+    /// </summary>
+    public string? PrefixFor(InvoiceKind kind, InvoiceSourceKind source) =>
+        (kind, source) switch
+        {
+            (InvoiceKind.EInvoice, _) => EInvoicePrefix,
+            (_, InvoiceSourceKind.ChannelOrder) => OnlineEArchivePrefix,
+            _ => CounterEArchivePrefix,
+        };
+}
 
-/// <summary>A shop's invoicing for its online orders: the rule, the seller, where the invoices go, and whether the system issues them by itself.</summary>
+/// <summary>A shop's invoicing: the rule, the seller, where the invoices go, and whether the system issues its online orders' by itself.</summary>
 /// <remarks>
 /// <para><b>One row per shop</b>, created the first time the owner saves. Its own table rather than columns on
 /// <c>TenantSettings</c>: it holds a third party's credentials, like <c>MarketplaceConnection</c>, and is hard-deleted
@@ -117,7 +141,10 @@ public class InvoicingSettings : BaseAuditableEntity<int>, ITenantEntity
 
     public InvoicingMode Mode { get; private set; } = InvoicingMode.Simulation;
 
-    /// <summary>The share of an order's total that is workmanship, VAT included. Null until the owner sets it.</summary>
+    /// <summary>
+    /// The share of a gold or silver sale's total that is workmanship, VAT included. Null until the owner sets it. An
+    /// online order is invoiced at exactly this; a fiş starts from it, and whoever issues its invoice may change it.
+    /// </summary>
     public decimal? LaborSharePercent { get; private set; }
 
     public SellerIdentity Seller { get; private set; } = new();
@@ -153,10 +180,20 @@ public class InvoicingSettings : BaseAuditableEntity<int>, ITenantEntity
 
     public DateTimeOffset? AutoIssueHaltedAt { get; private set; }
 
-    /// <summary>Invoices could be issued under these settings now, in their mode.</summary>
-    public Result CanIssue()
+    /// <summary>
+    /// An invoice for a sale made at <paramref name="source"/> could be issued under these settings now, in their mode.
+    /// </summary>
+    /// <remarks>
+    /// Every invoice needs the seller. An online order needs the rest as well: its share is the shop's and nobody
+    /// else's to give, and an internet sale names the site and who carried the goods. A fiş needs none of the three —
+    /// nothing was shipped, there is no site, and its share is asked for when it is invoiced.
+    /// </remarks>
+    public Result CanIssue(InvoiceSourceKind source)
     {
-        if (LaborSharePercent is null || !Seller.IsComplete || !Carrier.IsComplete)
+        if (!Seller.IsComplete)
+            return Result.Failure(InvoicingErrors.SettingsIncomplete);
+
+        if (source == InvoiceSourceKind.ChannelOrder && (LaborSharePercent is null || !Seller.HasWebAddress || !Carrier.IsComplete))
             return Result.Failure(InvoicingErrors.SettingsIncomplete);
 
         return EnvironmentOf(Mode) is { } environment && PayFlexAccount?.Environment != environment
@@ -164,7 +201,9 @@ public class InvoicingSettings : BaseAuditableEntity<int>, ITenantEntity
             : Result.Success();
     }
 
-    public void UpdateRule(decimal laborSharePercent, SellerIdentity seller, ShippingCarrier carrier)
+    /// <param name="laborSharePercent">Null for a shop that has not set one — it sells nothing by the share, or types it per invoice.</param>
+    /// <param name="carrier">Empty for a shop that ships nothing.</param>
+    public void UpdateRule(decimal? laborSharePercent, SellerIdentity seller, ShippingCarrier carrier)
     {
         LiftAutoIssueHalt();
         LaborSharePercent = laborSharePercent;
@@ -189,7 +228,8 @@ public class InvoicingSettings : BaseAuditableEntity<int>, ITenantEntity
         if (enabled == AutoIssueEnabled)
             return Result.Success();
 
-        if (enabled && CanIssue() is { IsFailure: true } notReady)
+        // The run invoices online orders and nothing else.
+        if (enabled && CanIssue(InvoiceSourceKind.ChannelOrder) is { IsFailure: true } notReady)
             return notReady;
 
         AutoIssueEnabled = enabled;

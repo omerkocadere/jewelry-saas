@@ -23,7 +23,7 @@ public class PayFlexInvoiceComposerTests
         order ??= Order();
         var draft = OrderInvoiceDraft.Prepare(Settings(), order).Value;
         var invoice = Invoice.Claim(
-            new InvoiceSource(1, MarketplaceChannel.Ikas, order.Id, order.OrderNumber),
+            InvoiceSource.Order(1, MarketplaceChannel.Ikas, order.Id, order.OrderNumber),
             environment == PayFlexEnvironment.Live ? InvoicingMode.PayFlexLive : InvoicingMode.PayFlexTest,
             new InvoiceAttempt(
                 kind,
@@ -88,7 +88,7 @@ public class PayFlexInvoiceComposerTests
     {
         var invoice = Compose(PayFlexEnvironment.Test);
 
-        Assert.Equal("KGA", invoice.Prefix);
+        Assert.Equal("ARI", invoice.Prefix);
         Assert.Null(invoice.ReceiverAlias);
         Assert.NotNull(invoice.OnlineSale);
         Assert.Equal("https://altin.example", invoice.OnlineSale.WebAddress);

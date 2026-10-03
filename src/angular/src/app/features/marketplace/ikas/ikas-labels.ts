@@ -194,9 +194,9 @@ export function unissuableReason(
   errorCode: string | null | undefined,
 ): 'currency' | 'nothing' | 'other' {
   switch (errorCode) {
-    case 'Invoicing.Order.UnsupportedCurrency':
+    case 'Invoicing.Invoice.UnsupportedCurrency':
       return 'currency';
-    case 'Invoicing.Order.NothingToInvoice':
+    case 'Invoicing.Invoice.NothingToInvoice':
       return 'nothing';
     default:
       return 'other';

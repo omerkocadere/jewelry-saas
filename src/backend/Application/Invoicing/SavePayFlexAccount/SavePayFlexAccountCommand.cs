@@ -63,6 +63,7 @@ internal sealed class SavePayFlexAccountCommandHandler(
             request.InstitutionId,
             credentials.Username,
             eArchivePrefix,
+            null,
             eInvoicePrefix,
             request.SenderAlias.Trim()
         );

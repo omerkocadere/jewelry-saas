@@ -13,5 +13,5 @@ public sealed record DemoInvoice(
     SellerIdentity Seller,
     ShippingCarrier Carrier,
     InvoiceBuyer Buyer,
-    SpecialBasePlan Plan
+    InvoicePlan Plan
 );

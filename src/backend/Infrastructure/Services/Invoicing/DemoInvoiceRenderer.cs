@@ -73,7 +73,7 @@ internal sealed class DemoInvoiceRenderer : IDemoInvoiceRenderer
                         .Bold();
                     info.Item().PaddingTop(4).Element(c => Fact(c, "Fatura No", invoice.InvoiceNumber));
                     info.Item().Element(c => Fact(c, "Fatura Tarihi", invoice.IssuedAt.AtShop().ToString("dd.MM.yyyy HH:mm", Turkish)));
-                    info.Item().Element(c => Fact(c, "Fatura Tipi", "ÖZEL MATRAH"));
+                    info.Item().Element(c => Fact(c, "Fatura Tipi", invoice.Plan.Scheme.IsSpecialBase() ? "ÖZEL MATRAH" : "SATIŞ"));
                     info.Item().Element(c => Fact(c, "Sipariş No", invoice.OrderNumber));
                     info.Item().Element(c => Fact(c, "Sipariş Tarihi", invoice.OrderedAt.AtShop().ToString("dd.MM.yyyy", Turkish)));
                 });
@@ -151,7 +151,7 @@ internal sealed class DemoInvoiceRenderer : IDemoInvoiceRenderer
                 table.Cell().Element(Cell).AlignRight().Text(Money(line.Vat));
                 table.Cell().Element(Cell).AlignRight().Text(Money(line.Amount));
                 // As PayFlex prints it: only the workmanship has a special base to show.
-                table.Cell().Element(Cell).AlignRight().Text(line.Kind == InvoiceLineKind.Labor ? Money(line.SpecialBase) : string.Empty);
+                table.Cell().Element(Cell).AlignRight().Text(line.Kind == InvoiceLineKind.Labor ? Money(line.TaxableAmount) : string.Empty);
             }
 
             static IContainer Cell(IContainer cell) =>
@@ -162,8 +162,9 @@ internal sealed class DemoInvoiceRenderer : IDemoInvoiceRenderer
         container.Column(column =>
         {
             column.Item().Element(c => Sum(c, "Mal / Hizmet Toplamı (KDV hariç)", invoice.Plan.TaxExclusive, bold: false));
-            foreach (var line in invoice.Plan.Lines)
-                column.Item().Element(c => Sum(c, $"Hesaplanan KDV ({Percent(line.VatPercent)})", line.Vat, bold: false));
+            // One row per rate, as an invoice prints its VAT: every line at a rate adds to it.
+            foreach (var rate in invoice.Plan.Lines.GroupBy(line => line.VatPercent))
+                column.Item().Element(c => Sum(c, $"Hesaplanan KDV ({Percent(rate.Key)})", rate.Sum(line => line.Vat), bold: false));
             column.Item().Element(c => Sum(c, "Vergiler Dahil Toplam", invoice.Plan.Total, bold: false));
             column.Item().Element(c => Sum(c, "Ödenecek Tutar", invoice.Plan.Total, bold: true));
         });
@@ -171,15 +172,19 @@ internal sealed class DemoInvoiceRenderer : IDemoInvoiceRenderer
     private static void Notes(IContainer container, DemoInvoice invoice) =>
         container.Background(Colors.Grey.Lighten4).Padding(8).Column(column =>
         {
-            column.Item().Text($"Özel matrah nedeni: {GoldJewelryTax.SpecialBaseCode} — {GoldJewelryTax.SpecialBaseReason}");
+            if (invoice.Plan.Scheme.SpecialBaseCode() is { } code)
+                column.Item().Text($"Özel matrah nedeni: {code} — {invoice.Plan.Scheme.SpecialBaseReason()}");
             if (InvoicedItem.Describe(invoice.Plan.Items) is { } products)
                 column.Item().Text($"Ürünler: {products}");
             column.Item().Text(
                 $"Gönderiyi taşıyan: {invoice.Carrier.Title} ({InvoiceParty.SchemeOf(invoice.Carrier.TaxNumber)}: {invoice.Carrier.TaxNumber})"
             );
-            column.Item().Text(
-                $"İşçilik payı %{invoice.Plan.LaborSharePercent.ToString("0.##", Turkish)} (KDV dahil): {Money(invoice.Plan.LaborGross)}"
-            );
+            if (invoice.Plan is SpecialBasePlan special)
+            {
+                column.Item().Text(
+                    $"İşçilik payı %{special.LaborSharePercent.ToString("0.##", Turkish)} (KDV dahil): {Money(special.LaborGross)}"
+                );
+            }
         });
 
     private static void Footer(IContainer container) =>

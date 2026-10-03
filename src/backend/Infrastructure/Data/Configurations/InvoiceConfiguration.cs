@@ -11,13 +11,14 @@ public sealed class InvoiceConfiguration : IEntityTypeConfiguration<Invoice>
         builder.ToTable("OrderInvoices");
 
         builder.Property(i => i.ExternalOrderId).HasMaxLength(Invoice.ExternalOrderIdMaxLength);
-        builder.Property(i => i.OrderNumber).HasMaxLength(64);
+        builder.Property(i => i.SourceNumber).HasMaxLength(64);
         builder.Property(i => i.InvoiceNumber).HasMaxLength(32);
         builder.Property(i => i.ViewUrl).HasMaxLength(1000);
         builder.Property(i => i.ErrorCode).HasMaxLength(Invoice.ErrorCodeMaxLength);
         builder.Property(i => i.ErrorMessage).HasMaxLength(Invoice.ErrorMessageMaxLength);
 
         builder.Property(i => i.LaborSharePercent).HasPrecision(5, 2);
+        builder.Property(i => i.VatPercent).HasPrecision(5, 2);
 
         // What was issued, as it was: the seller, the carrier and the products are a snapshot nobody queries into, so each
         // is one JSON column rather than columns and a child table.
@@ -42,6 +43,7 @@ public sealed class InvoiceConfiguration : IEntityTypeConfiguration<Invoice>
         // Gathered from the figures on every read, never stored.
         builder.Ignore(i => i.Plan);
         builder.Ignore(i => i.IsUnresolved);
+        builder.Ignore(i => i.SourceKind);
 
         builder.Property(i => i.RowVersion).IsRowVersion();
 

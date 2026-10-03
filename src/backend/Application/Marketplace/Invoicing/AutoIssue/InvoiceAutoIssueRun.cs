@@ -231,9 +231,9 @@ public sealed class InvoiceAutoIssueRun(
         var accountFault = PayFlexCodes.AccountFault.ToList();
         var tried = await context
             .Invoices.IgnoreQueryFilters([QueryFilters.Tenant])
-            .Where(i => i.TenantId == tenantId && i.Channel == MarketplaceChannel.Ikas && i.Mode == mode && ids.Contains(i.ExternalOrderId))
+            .Where(i => i.TenantId == tenantId && i.Channel == MarketplaceChannel.Ikas && i.Mode == mode && ids.Contains(i.ExternalOrderId!))
             .Where(i => !(i.Status == InvoiceStatus.Failed && i.ErrorCode != null && accountFault.Contains(i.ErrorCode)))
-            .Select(i => i.ExternalOrderId)
+            .Select(i => i.ExternalOrderId!)
             .ToListAsync(cancellationToken);
 
         return [.. open.Where(o => !tried.Contains(o.Id)).OrderBy(o => o.OrderedAt).Select(o => o.Id)];

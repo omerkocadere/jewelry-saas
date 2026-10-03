@@ -14,7 +14,7 @@ public sealed record OrderInvoiceDraft(SpecialBasePlan Plan, InvoiceBuyer Buyer,
 {
     public static Result<OrderInvoiceDraft> Prepare(InvoicingSettings settings, IkasInvoiceSource order)
     {
-        if (settings.CanIssue() is { IsFailure: true } notReady)
+        if (settings.CanIssue(InvoiceSourceKind.ChannelOrder) is { IsFailure: true } notReady)
             return Result.Failure<OrderInvoiceDraft>(notReady.Error);
 
         if (IsClosed(order))
@@ -25,9 +25,11 @@ public sealed record OrderInvoiceDraft(SpecialBasePlan Plan, InvoiceBuyer Buyer,
             return Result.Failure<OrderInvoiceDraft>(InvoicingErrors.InvoicedInIkas);
 
         var plan = SpecialBasePlan.Create(
+            TaxScheme.GoldSpecialBase,
             order.TotalFinalPrice,
             order.CurrencyCode,
             settings.LaborSharePercent!.Value,
+            TaxSchemes.DefaultVatPercent,
             [.. order.Lines.Select(l => new InvoicedItem { Name = l.Name, Quantity = l.Quantity > 0m ? l.Quantity : 1m })]
         );
         if (plan.IsFailure)

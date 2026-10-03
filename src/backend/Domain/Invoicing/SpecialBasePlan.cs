@@ -1,103 +1,84 @@
-using System.Globalization;
 using KuyumSmart.Domain.Valuables;
 
 namespace KuyumSmart.Domain.Invoicing;
 
-/// <summary>A product of the order being invoiced — named in the invoice's note; its money is in the two lines.</summary>
-/// <remarks>No personal data: a product and its quantity. The buyer is read live from the channel.</remarks>
-public sealed record InvoicedItem
-{
-    private static readonly CultureInfo Turkish = CultureInfo.GetCultureInfo("tr-TR");
-
-    public required string Name { get; init; }
-
-    public required decimal Quantity { get; init; }
-
-    /// <summary>The products as the invoice's note lists them — "Yüzük × 2, Kolye × 1". Null when there are none.</summary>
-    public static string? Describe(IReadOnlyCollection<InvoicedItem> items) =>
-        items.Count == 0 ? null : string.Join(", ", items.Select(i => $"{i.Name} × {i.Quantity.ToString("0.##", Turkish)}"));
-}
-
-/// <summary>Which of the invoice's two lines.</summary>
-public enum InvoiceLineKind
-{
-    /// <summary>The gold: no VAT on it.</summary>
-    Gold = 1,
-
-    /// <summary>The workmanship: VAT on all of it.</summary>
-    Labor = 2,
-}
-
-/// <summary>One of the invoice's two lines.</summary>
-/// <param name="Amount">The line without its VAT — what the invoice prints for it.</param>
-public sealed record InvoiceLine(InvoiceLineKind Kind, decimal Amount, decimal VatPercent, decimal Vat)
-{
-    public string Name => Kind == InvoiceLineKind.Gold ? GoldJewelryTax.GoldLineName : GoldJewelryTax.LaborLineName;
-
-    /// <summary>The line's special base under 805: the workmanship is taxed on all of it, the gold on none of it.</summary>
-    public decimal SpecialBase => Kind == InvoiceLineKind.Labor ? Amount : 0m;
-}
-
 /// <summary>
-/// An order's total split the way the shop invoices it: a share of it is workmanship, VAT included — the special base
-/// and the VAT on it — and the rest is the gold, which carries no VAT. One line each.
+/// A sale's total split the way the shop invoices gold and silver: a share of it is workmanship, VAT included — the
+/// special base and the VAT on it — and the rest is the metal, which carries no VAT. One line each.
 /// </summary>
 /// <remarks>
-/// Figured on the order's total, never per product: 20% of a 10.000 TL order is 2.000 TL of workmanship whether it is
-/// one bracelet or three rings. Every sum closes — the lines' amounts plus <see cref="Vat"/> are <see cref="Total"/>,
-/// what the customer paid.
+/// Figured on the sale's total, never per product: 20% of a 10.000 TL sale is 2.000 TL of workmanship whether it is
+/// one bracelet or three rings. Every sum closes — the lines' amounts plus <see cref="InvoicePlan.Vat"/> are
+/// <see cref="InvoicePlan.Total"/>, what the customer paid.
 /// </remarks>
+/// <param name="LaborSharePercent">The share of the total that is workmanship.</param>
+/// <param name="SpecialBase">The workmanship without its VAT — what the VAT is charged on.</param>
 public sealed record SpecialBasePlan(
+    TaxScheme Scheme,
     decimal Total,
     decimal LaborSharePercent,
+    decimal VatPercent,
     decimal SpecialBase,
     decimal Vat,
     IReadOnlyList<InvoicedItem> Items
-)
+) : InvoicePlan(Scheme, Total, VatPercent, Vat, Items)
 {
     /// <summary>The workmanship, VAT included: the special base and the VAT on it.</summary>
     public decimal LaborGross => SpecialBase + Vat;
 
-    /// <summary>The invoice without its VAT.</summary>
-    public decimal TaxExclusive => Total - Vat;
-
     /// <summary>
-    /// The invoice's lines: the gold, then the workmanship. A line too small to round to a kuruş — the workmanship of a
-    /// few kuruş' order — is left off rather than printed as nothing.
+    /// The metal, then the workmanship. A line too small to round to a kuruş — the workmanship of a few kuruş' sale — is
+    /// left off rather than printed as nothing.
     /// </summary>
-    public IReadOnlyList<InvoiceLine> Lines =>
-        [
-            .. new[]
-            {
-                new InvoiceLine(InvoiceLineKind.Gold, Total - SpecialBase - Vat, 0m, 0m),
-                new InvoiceLine(InvoiceLineKind.Labor, SpecialBase, GoldJewelryTax.VatPercent, Vat),
-            }.Where(line => line.Amount > 0m),
-        ];
+    public override IReadOnlyList<InvoiceLine> Lines
+    {
+        get
+        {
+            var (metalKind, metalName) = Scheme.MetalLine();
+            return
+            [
+                .. new[]
+                {
+                    new InvoiceLine(metalKind, metalName, Total - SpecialBase - Vat, 0m, 0m),
+                    new InvoiceLine(InvoiceLineKind.Labor, TaxSchemes.LaborLineName, SpecialBase, VatPercent, Vat),
+                }.Where(line => line.Amount > 0m),
+            ];
+        }
+    }
 
+    /// <param name="scheme">Gold or silver — <see cref="TaxScheme.Standard"/> has no special base.</param>
     /// <param name="total">What the customer paid, VAT included.</param>
     /// <param name="laborSharePercent">The share of it that is workmanship — above 0 and below 100.</param>
-    /// <param name="items">The order's products, for the invoice's note.</param>
+    /// <param name="vatPercent">The rate the workmanship carries — one of <see cref="TaxSchemes.AllowedVatPercents"/>.</param>
+    /// <param name="items">What was sold, for the invoice's note.</param>
     public static Result<SpecialBasePlan> Create(
+        TaxScheme scheme,
         decimal total,
         string currencyCode,
         decimal laborSharePercent,
+        decimal vatPercent,
         IReadOnlyList<InvoicedItem> items
     )
     {
-        // The share is a setting its validator keeps inside (0, 100): outside it is a bug, not an order to refuse.
+        if (!scheme.IsSpecialBase())
+            throw new ArgumentException($"{scheme} has no special base to split a total by.", nameof(scheme));
+
+        // The share is a figure its validator keeps inside (0, 100): outside it is a bug, not a sale to refuse.
         if (laborSharePercent is <= 0m or >= 100m)
             throw new ArgumentOutOfRangeException(nameof(laborSharePercent), laborSharePercent, "Must be above 0 and below 100.");
 
-        if (!string.Equals(currencyCode, "TRY", StringComparison.OrdinalIgnoreCase))
-            return Result.Failure<SpecialBasePlan>(InvoicingErrors.UnsupportedCurrency(currencyCode));
+        TaxSchemes.EnsureAllowed(vatPercent);
+
+        if (EnsureLira(currencyCode) is { IsFailure: true } notLira)
+            return Result.Failure<SpecialBasePlan>(notLira.Error);
 
         total = ValuationMath.RoundMoney(total);
         if (total <= 0m)
             return Result.Failure<SpecialBasePlan>(InvoicingErrors.NothingToInvoice);
 
         var laborGross = ValuationMath.RoundMoney(total * laborSharePercent / 100m);
-        var specialBase = ValuationMath.RoundMoney(laborGross / (1m + GoldJewelryTax.VatPercent / 100m));
+        var specialBase = ValuationMath.RoundMoney(laborGross / (1m + vatPercent / 100m));
 
-        return new SpecialBasePlan(total, laborSharePercent, specialBase, laborGross - specialBase, items);
+        return new SpecialBasePlan(scheme, total, laborSharePercent, vatPercent, specialBase, laborGross - specialBase, items);
     }
 }

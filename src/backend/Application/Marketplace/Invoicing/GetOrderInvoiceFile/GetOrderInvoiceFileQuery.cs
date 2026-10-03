@@ -34,7 +34,7 @@ internal sealed class GetOrderInvoiceFileQueryHandler(
 
         return content.IsFailure
             ? Result.Failure<InvoiceFile>(content.Error)
-            : new InvoiceFile(content.Value, $"{invoice.InvoiceNumber ?? invoice.OrderNumber}.pdf");
+            : new InvoiceFile(content.Value, $"{invoice.InvoiceNumber ?? invoice.SourceNumber}.pdf");
     }
 
     private async Task<Result<byte[]>> DrawDemoAsync(int tenantId, Invoice invoice, CancellationToken cancellationToken)
@@ -42,7 +42,7 @@ internal sealed class GetOrderInvoiceFileQueryHandler(
         if (invoice.Status != InvoiceStatus.Issued)
             return Result.Failure<byte[]>(InvoicingErrors.FileUnavailable);
 
-        var order = await issuer.ReadOrderAsync(tenantId, invoice.ExternalOrderId, cancellationToken);
+        var order = await issuer.ReadOrderAsync(tenantId, invoice.ExternalOrderId!, cancellationToken);
         if (order.IsFailure)
             return Result.Failure<byte[]>(order.Error);
 
@@ -51,7 +51,7 @@ internal sealed class GetOrderInvoiceFileQueryHandler(
                 invoice.InvoiceNumber!,
                 invoice.IssuedAt!.Value,
                 invoice.Kind,
-                invoice.OrderNumber,
+                invoice.SourceNumber,
                 order.Value.OrderedAt,
                 invoice.Seller,
                 invoice.Carrier,

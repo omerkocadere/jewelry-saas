@@ -138,6 +138,6 @@ public sealed record PayFlexInvoice(
     SellerIdentity Seller,
     InvoiceBuyer Buyer,
     OnlineSale? OnlineSale,
-    SpecialBasePlan Plan,
+    InvoicePlan Plan,
     bool SendByEmail
 );

@@ -35,7 +35,7 @@ public sealed class InvoicingNotifier(IApplicationDbContext context, IUserManage
             tenantId,
             NotificationType.OrderNotInvoiced,
             invoice.Id,
-            new OrderNotInvoicedPayload(invoice.ExternalOrderId, invoice.OrderNumber, invoice.Status, invoice.ErrorCode, invoice.ErrorMessage),
+            new OrderNotInvoicedPayload(invoice.ExternalOrderId!, invoice.SourceNumber, invoice.Status, invoice.ErrorCode, invoice.ErrorMessage),
             cancellationToken
         );
 

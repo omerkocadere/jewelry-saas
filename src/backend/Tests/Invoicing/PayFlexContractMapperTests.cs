@@ -25,7 +25,7 @@ public class PayFlexContractMapperTests
     {
         var draft = OrderInvoiceDraft.Prepare(Settings(), order).Value;
         var claimed = Invoice.Claim(
-            new InvoiceSource(1, MarketplaceChannel.Ikas, order.Id, order.OrderNumber),
+            InvoiceSource.Order(1, MarketplaceChannel.Ikas, order.Id, order.OrderNumber),
             InvoicingMode.PayFlexTest,
             new InvoiceAttempt(
                 kind,
@@ -153,7 +153,7 @@ public class PayFlexContractMapperTests
 
         Assert.Equal(2, header.InvoiceMembershipType);
         Assert.Equal(2, header.InvoiceSaleType);
-        Assert.Equal("KGA", header.InvoiceNumberPrefix);
+        Assert.Equal("ARI", header.InvoiceNumberPrefix);
         Assert.Equal("https://altin.example", header.OnlineSaleInfo.WebAddress);
         Assert.Null(header.ReceiverAlias);
     }

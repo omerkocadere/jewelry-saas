@@ -2,13 +2,14 @@ using KuyumSmart.Application.Invoicing.Common;
 using KuyumSmart.Domain.Invoicing;
 using KuyumSmart.Infrastructure.Services.Invoicing.PayFlex.Generated;
 using InvoiceLine = KuyumSmart.Domain.Invoicing.InvoiceLine;
+using TaxScheme = KuyumSmart.Domain.Invoicing.TaxScheme;
 using WireInvoiceLine = KuyumSmart.Infrastructure.Services.Invoicing.PayFlex.Generated.InvoiceLine;
 
 namespace KuyumSmart.Infrastructure.Services.Invoicing.PayFlex;
 
 /// <summary>Our invoice in PayFlex's object model (<c>SendInvoices</c>, ClientInterface).</summary>
 /// <remarks>
-/// <para><b>Two lines under special base 805</b> (<see cref="GoldJewelryTax"/>): the gold at 0%, the workmanship at
+/// <para><b>Two lines under special base 805</b> (<see cref="TaxSchemes"/>): the gold at 0%, the workmanship at
 /// 20% on all of it — invoice type 6, <c>OZELMATRAH</c>. The code goes in <c>TaxCategoryExemptionReasonCode</c>, the one
 /// coded slot the model has; PayFlex's own document names no other. Only the workmanship line carries it: PayFlex prints
 /// the reason once for every line that does, and the gold has no special base to give a reason for. The invoice's tax
@@ -113,13 +114,13 @@ internal static class PayFlexContractMapper
             OrderReference = new OrderReference { ID = invoice.OrderNumber, IssueDate = invoice.OrderedAt.AtShop().DateTime },
             AccountingSupplierParty = new SupplierParty { Party = Seller(invoice.Seller) },
             AccountingCustomerParty = new CustomerParty { Party = Buyer(invoice.Buyer) },
-            InvoiceLine = [.. invoice.Plan.Lines.Select(Line)],
+            InvoiceLine = [.. invoice.Plan.Lines.Select(line => Line(line, invoice.Plan.Scheme))],
             TaxTotal =
             [
                 new TaxTotal
                 {
                     TaxAmount = Money(invoice.Plan.Vat),
-                    TaxSubtotal = [.. invoice.Plan.Lines.Select(l => Subtotal(l, coded: true))],
+                    TaxSubtotal = [.. invoice.Plan.Lines.Select(line => Subtotal(line, invoice.Plan.Scheme, coded: true))],
                 },
             ],
             LegalMonetaryTotal = new MonetaryTotal
@@ -139,7 +140,7 @@ internal static class PayFlexContractMapper
             : [$"Sipariş No: {invoice.OrderNumber}"];
 
     /// <summary>One of the two lines, a single piece at its whole amount.</summary>
-    private static WireInvoiceLine Line(InvoiceLine line) =>
+    private static WireInvoiceLine Line(InvoiceLine line, TaxScheme scheme) =>
         new()
         {
             InvoicedQuantityUnitCode = PieceUnit,
@@ -150,21 +151,21 @@ internal static class PayFlexContractMapper
             TaxTotal = new TaxTotal
             {
                 TaxAmount = Money(line.Vat),
-                TaxSubtotal = [Subtotal(line, coded: line.Kind == InvoiceLineKind.Labor)],
+                TaxSubtotal = [Subtotal(line, scheme, coded: line.Kind == InvoiceLineKind.Labor)],
             },
         };
 
     /// <summary>A line's VAT: its special base, its rate and the VAT on it — under code 805 when <paramref name="coded"/>.</summary>
-    private static TaxSubtotal Subtotal(InvoiceLine line, bool coded) =>
+    private static TaxSubtotal Subtotal(InvoiceLine line, TaxScheme scheme, bool coded) =>
         new()
         {
-            TaxableAmount = Money(line.SpecialBase),
+            TaxableAmount = Money(line.TaxableAmount),
             TaxAmount = Money(line.Vat),
             Percent = line.VatPercent,
             TaxCategorySchemeCode = VatSchemeCode,
             TaxCategorySchemeName = VatSchemeName,
-            TaxCategoryExemptionReasonCode = coded ? GoldJewelryTax.SpecialBaseCode : null,
-            TaxCategoryExemptionReason = coded ? GoldJewelryTax.SpecialBaseReason : null,
+            TaxCategoryExemptionReasonCode = coded ? scheme.SpecialBaseCode() : null,
+            TaxCategoryExemptionReason = coded ? scheme.SpecialBaseReason() : null,
         };
 
     private static Party Seller(SellerIdentity seller) =>

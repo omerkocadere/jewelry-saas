@@ -16,16 +16,16 @@ public class InvoicingSettingsTests
         var settings = new InvoicingSettings();
 
         Assert.Equal(InvoicingMode.Simulation, settings.Mode);
-        Assert.Equal(InvoicingErrors.SettingsIncomplete, settings.CanIssue().Error);
+        Assert.Equal(InvoicingErrors.SettingsIncomplete, settings.CanIssue(InvoiceSourceKind.ChannelOrder).Error);
 
         settings.UpdateRule(20m, Seller with { WebAddress = "" }, Carrier);
-        Assert.Equal(InvoicingErrors.SettingsIncomplete, settings.CanIssue().Error);
+        Assert.Equal(InvoicingErrors.SettingsIncomplete, settings.CanIssue(InvoiceSourceKind.ChannelOrder).Error);
 
         settings.UpdateRule(20m, Seller, new ShippingCarrier());
-        Assert.Equal(InvoicingErrors.SettingsIncomplete, settings.CanIssue().Error);
+        Assert.Equal(InvoicingErrors.SettingsIncomplete, settings.CanIssue(InvoiceSourceKind.ChannelOrder).Error);
 
         settings.UpdateRule(20m, Seller, Carrier);
-        Assert.True(settings.CanIssue().IsSuccess);
+        Assert.True(settings.CanIssue(InvoiceSourceKind.ChannelOrder).IsSuccess);
     }
 
     [Fact]
@@ -206,4 +206,47 @@ public class InvoicingSettingsTests
     [Fact]
     public void ThePasswordsPurpose_NamesTheShop() =>
         Assert.NotEqual(InvoicingSettings.SecretPurpose(1), InvoicingSettings.SecretPurpose(2));
+
+    [Fact]
+    public void ACounterInvoice_NeedsTheSeller_AndNeitherCarrierNorWebAddressNorShare()
+    {
+        var settings = new InvoicingSettings();
+        Assert.Equal(InvoicingErrors.SettingsIncomplete, settings.CanIssue(InvoiceSourceKind.SaleDocument).Error);
+
+        // A shop that only sells over the counter ships nothing and has no site.
+        settings.UpdateRule(null, Seller with { WebAddress = "" }, new ShippingCarrier());
+
+        Assert.True(settings.CanIssue(InvoiceSourceKind.SaleDocument).IsSuccess);
+        Assert.Equal(InvoicingErrors.SettingsIncomplete, settings.CanIssue(InvoiceSourceKind.ChannelOrder).Error);
+    }
+
+    [Fact]
+    public void TheAutomaticRun_NeedsWhatAnOnlineInvoiceNeeds()
+    {
+        var settings = new InvoicingSettings();
+        settings.UpdateRule(null, Seller with { WebAddress = "" }, new ShippingCarrier());
+
+        Assert.Equal(InvoicingErrors.SettingsIncomplete, settings.SetAutoIssue(true, Now).Error);
+        Assert.False(settings.AutoIssueEnabled);
+    }
+
+    [Fact]
+    public void ThePrefix_IsTheOneForTheKindAndWhereItWasSold()
+    {
+        var account = Account();
+
+        Assert.Equal("ARI", account.PrefixFor(InvoiceKind.EArchive, InvoiceSourceKind.ChannelOrder));
+        Assert.Equal("KGA", account.PrefixFor(InvoiceKind.EArchive, InvoiceSourceKind.SaleDocument));
+        Assert.Equal("KGF", account.PrefixFor(InvoiceKind.EInvoice, InvoiceSourceKind.ChannelOrder));
+        Assert.Equal("KGF", account.PrefixFor(InvoiceKind.EInvoice, InvoiceSourceKind.SaleDocument));
+    }
+
+    [Fact]
+    public void AShopWithoutACounterPrefix_HasNoneToNumberACounterInvoiceFrom()
+    {
+        var account = Account() with { CounterEArchivePrefix = null };
+
+        Assert.Null(account.PrefixFor(InvoiceKind.EArchive, InvoiceSourceKind.SaleDocument));
+        Assert.Equal("ARI", account.PrefixFor(InvoiceKind.EArchive, InvoiceSourceKind.ChannelOrder));
+    }
 }

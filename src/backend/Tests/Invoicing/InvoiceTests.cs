@@ -9,13 +9,15 @@ public class InvoiceTests
     private static readonly DateTimeOffset Now = new(2026, 10, 1, 12, 0, 0, TimeSpan.Zero);
 
     private static SpecialBasePlan Plan(decimal total = 10_000m) =>
-        SpecialBasePlan.Create(total, "TRY", 20m, [new InvoicedItem { Name = "Bileklik", Quantity = 1m }]).Value;
+        SpecialBasePlan.Create(TaxScheme.GoldSpecialBase, total, "TRY", 20m, 20m, [new InvoicedItem { Name = "Bileklik", Quantity = 1m }]).Value;
 
     private static readonly SellerIdentity Seller = new() { Title = "Kuyumcu", TaxNumber = "1234567890" };
 
     private static readonly ShippingCarrier Carrier = new() { Title = "Kargo A.Ş.", TaxNumber = "9860008925" };
 
-    private static readonly InvoiceSource TheOrder = new(7, MarketplaceChannel.Ikas, "order-1", "1001");
+    private static readonly InvoiceSource TheOrder = InvoiceSource.Order(7, MarketplaceChannel.Ikas, "order-1", "1001");
+
+    private static readonly InvoiceSource TheSale = InvoiceSource.Sale(7, 42, "2026-00042");
 
     /// <summary>An attempt through PayFlex institution 4242 — none for the demo, which sends nothing.</summary>
     private static InvoiceAttempt Attempt(
@@ -179,7 +181,7 @@ public class InvoiceTests
         );
 
         Assert.Equal(InvoiceStatus.Unissuable, invoice.Status);
-        Assert.Equal("Invoicing.Order.UnsupportedCurrency", invoice.ErrorCode);
+        Assert.Equal("Invoicing.Invoice.UnsupportedCurrency", invoice.ErrorCode);
         Assert.True(invoice.IsUnresolved);
         Assert.Empty(invoice.Plan.Lines);
         Assert.Null(invoice.PayFlexInstitutionId);
@@ -213,4 +215,75 @@ public class InvoiceTests
     [Fact]
     public void OnlyTheDemo_IssuesByItself() =>
         Assert.Throws<InvalidOperationException>(() => Claim(InvoicingMode.PayFlexTest).IssueAsDemo(Now, 2026));
+
+    [Fact]
+    public void AnOrdersInvoice_NamesItsChannelAndItsOrder()
+    {
+        var invoice = Claim();
+
+        Assert.Equal(InvoiceSourceKind.ChannelOrder, invoice.SourceKind);
+        Assert.Equal((MarketplaceChannel.Ikas, "order-1", "1001"), (invoice.Channel, invoice.ExternalOrderId, invoice.SourceNumber));
+        Assert.Null(invoice.SaleDocumentId);
+    }
+
+    [Fact]
+    public void ASaleInvoice_IsClaimedForItsFis_AndNamesNoChannel()
+    {
+        var invoice = Invoice.Claim(TheSale, InvoicingMode.Simulation, Attempt(InvoicingMode.Simulation));
+
+        Assert.Equal(InvoiceSourceKind.SaleDocument, invoice.SourceKind);
+        Assert.Equal((7, 42, "2026-00042"), (invoice.TenantId, invoice.SaleDocumentId, invoice.SourceNumber));
+        Assert.Null(invoice.Channel);
+        Assert.Null(invoice.ExternalOrderId);
+        Assert.Equal(InvoiceStatus.Pending, invoice.Status);
+    }
+
+    [Fact]
+    public void ASaleInvoice_IsNeverRecordedInAChannel()
+    {
+        var invoice = Invoice.Claim(TheSale, InvoicingMode.PayFlexLive, Attempt(InvoicingMode.PayFlexLive));
+        invoice.MarkIssued(Now, "KGA2026000000001", null);
+
+        Assert.Throws<InvalidOperationException>(() => invoice.MarkRecordedInChannel(Now));
+        Assert.Null(invoice.ChannelRecordedAt);
+    }
+
+    [Fact]
+    public void AnUnissuableSale_IsRecordedForItsFis()
+    {
+        var invoice = Invoice.Unissuable(TheSale, InvoicingMode.Simulation, InvoiceOrigin.Manual, InvoicingErrors.NothingToInvoice, Now);
+
+        Assert.Equal((InvoiceSourceKind.SaleDocument, 42), (invoice.SourceKind, invoice.SaleDocumentId));
+        Assert.Empty(invoice.Plan.Lines);
+    }
+
+    [Fact]
+    public void ASpecialBaseInvoice_KeepsItsSchemeItsShareAndItsRate()
+    {
+        var plan = SpecialBasePlan.Create(TaxScheme.SilverSpecialBase, 10_000m, "TRY", 30m, 10m, []).Value;
+
+        var invoice = Invoice.Claim(TheSale, InvoicingMode.Simulation, Attempt(InvoicingMode.Simulation) with { Plan = plan });
+
+        Assert.Equal((TaxScheme.SilverSpecialBase, 30m, 10m), (invoice.Scheme, invoice.LaborSharePercent, invoice.VatPercent));
+        Assert.Equal(plan.Lines, invoice.Plan.Lines);
+    }
+
+    [Fact]
+    public void AStandardInvoice_KeepsItsItemsAndItsRate_AndHasNoShare()
+    {
+        var plan = StandardPlan.Create(
+            "TRY",
+            20m,
+            [new InvoicedItem { Name = "Saat", Quantity = 1m, Total = 12_000m }, new InvoicedItem { Name = "Kordon", Quantity = 1m, Total = 600m }]
+        ).Value;
+
+        var invoice = Invoice.Claim(TheSale, InvoicingMode.Simulation, Attempt(InvoicingMode.Simulation) with { Plan = plan });
+
+        Assert.Equal((TaxScheme.Standard, 20m, 12_600m, 2_100m), (invoice.Scheme, invoice.VatPercent, invoice.Total, invoice.VatAmount));
+        Assert.Null(invoice.LaborSharePercent);
+        Assert.Equal(0m, invoice.SpecialBase);
+        // Rebuilt from what the row keeps — the items and the rate — the lines are the ones issued.
+        Assert.Equal(plan.Lines, invoice.Plan.Lines);
+        Assert.Equal(10_500m, invoice.Plan.TaxExclusive);
+    }
 }
