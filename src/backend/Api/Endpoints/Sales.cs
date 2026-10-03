@@ -1,12 +1,19 @@
+using KuyumSmart.Application.Common.Helpers;
+using KuyumSmart.Application.Invoicing.Common;
 using KuyumSmart.Application.Sales.CancelSale;
 using KuyumSmart.Application.Sales.Common;
-using KuyumSmart.Application.Common.Helpers;
 using KuyumSmart.Application.Sales.CompleteSale;
 using KuyumSmart.Application.Sales.Export;
 using KuyumSmart.Application.Sales.GetSaleById;
 using KuyumSmart.Application.Sales.GetSales;
 using KuyumSmart.Application.Sales.GetSalesSummary;
 using KuyumSmart.Application.Sales.GetVaultRailTakings;
+using KuyumSmart.Application.Sales.Invoicing.Common;
+using KuyumSmart.Application.Sales.Invoicing.GetSaleInvoice;
+using KuyumSmart.Application.Sales.Invoicing.GetSaleInvoiceFile;
+using KuyumSmart.Application.Sales.Invoicing.IssueSaleInvoice;
+using KuyumSmart.Application.Sales.Invoicing.PreviewSaleInvoice;
+using KuyumSmart.Application.Sales.Invoicing.RefreshSaleInvoice;
 
 namespace KuyumSmart.Api.Endpoints;
 
@@ -68,6 +75,50 @@ public sealed class Sales : IEndpointGroup
             .ProducesProblem(StatusCodes.Status403Forbidden)
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict);
+
+        // The fiş's invoice. All five are the supervisor's, the reads included: the PDF carries the buyer's identity
+        // number and address, and the preview is the first step of issuing. A seller is told whether a fiş was
+        // invoiced by the fiş itself (SaleDocumentDto.Invoice). Which fişler a stock officer may ask about is the
+        // drawer's question, answered in the handlers.
+        supervisor
+            .MapGet(GetSaleInvoice, "{id:int}/invoice")
+            .Produces<InvoiceStateDto>(StatusCodes.Status200OK)
+            .ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status404NotFound);
+
+        supervisor
+            .MapGet(PreviewSaleInvoice, "{id:int}/invoice/preview")
+            .Produces<SaleInvoicePreviewDto>(StatusCodes.Status200OK)
+            .ProducesValidationProblem()
+            .ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict);
+
+        supervisor
+            .MapPost(IssueSaleInvoice, "{id:int}/invoice")
+            .Produces<InvoiceStateDto>(StatusCodes.Status200OK)
+            .ProducesValidationProblem()
+            .ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict)
+            .ProducesProblem(StatusCodes.Status503ServiceUnavailable);
+
+        supervisor
+            .MapPost(RefreshSaleInvoice, "{id:int}/invoice/refresh")
+            .Produces<InvoiceStateDto>(StatusCodes.Status200OK)
+            .ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict)
+            .ProducesProblem(StatusCodes.Status503ServiceUnavailable);
+
+        // Drawn (the demo) or fetched from PayFlex on request, never stored.
+        supervisor
+            .MapGet(DownloadSaleInvoice, "{id:int}/invoice/file")
+            .Produces<Stream>(StatusCodes.Status200OK, ExportContentTypes.Pdf)
+            .ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict)
+            .ProducesProblem(StatusCodes.Status503ServiceUnavailable);
     }
 
     /// <summary>The fiş list, newest first</summary>
@@ -123,5 +174,57 @@ public sealed class Sales : IEndpointGroup
     {
         var result = await sender.Send(command with { Id = id });
         return result.Match(Results.NoContent, CustomResults.Problem);
+    }
+
+    /// <summary>The invoice a fiş has, in the shop's invoicing mode</summary>
+    internal static async Task<IResult> GetSaleInvoice(int id, ISender sender)
+    {
+        var result = await sender.Send(new GetSaleInvoiceQuery(id));
+        return result.Match(Results.Ok, CustomResults.Problem);
+    }
+
+    /// <summary>Preview the invoice a sale fiş would get</summary>
+    /// <remarks>
+    /// Figured from the fiş at the workmanship share and the VAT rate given, or at the shop's own when they are left out.
+    /// Names the buyer and carries nothing that identifies them. Refused with the reason when the fiş gets no invoice.
+    /// </remarks>
+    internal static async Task<IResult> PreviewSaleInvoice(
+        int id,
+        decimal? laborSharePercent,
+        decimal? vatPercent,
+        ISender sender
+    )
+    {
+        var result = await sender.Send(new PreviewSaleInvoiceQuery(id, laborSharePercent, vatPercent));
+        return result.Match(Results.Ok, CustomResults.Problem);
+    }
+
+    /// <summary>Issue the invoice of a sale fiş</summary>
+    /// <remarks>
+    /// To the customer on the fiş, in the shop's invoicing mode — refused unless it is still the mode the request names.
+    /// A fiş gets one invoice per mode; a second request is refused.
+    /// </remarks>
+    internal static async Task<IResult> IssueSaleInvoice(int id, IssueSaleInvoiceCommand command, ISender sender)
+    {
+        var result = await sender.Send(command with { Id = id });
+        return result.Match(Results.Ok, CustomResults.Problem);
+    }
+
+    /// <summary>Ask PayFlex what became of a fiş's invoice</summary>
+    internal static async Task<IResult> RefreshSaleInvoice(int id, ISender sender)
+    {
+        var result = await sender.Send(new RefreshSaleInvoiceCommand(id));
+        return result.Match(Results.Ok, CustomResults.Problem);
+    }
+
+    /// <summary>Download the invoice of a sale fiş</summary>
+    /// <remarks>Returns the invoice as application/pdf.</remarks>
+    internal static async Task<IResult> DownloadSaleInvoice(int id, ISender sender)
+    {
+        var result = await sender.Send(new GetSaleInvoiceFileQuery(id));
+        return result.Match(
+            file => Results.File(file.Content, ExportContentTypes.Pdf, file.FileName),
+            CustomResults.Problem
+        );
     }
 }

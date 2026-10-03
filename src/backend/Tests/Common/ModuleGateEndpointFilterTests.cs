@@ -118,6 +118,8 @@ public class ModuleGateEndpointFilterTests
                 "CacheManagement",
                 "Dashboard",
                 "Impersonation",
+                // How the shop invoices — its counter's sales as much as its online orders, so no one module's.
+                "Invoicing",
                 "Notifications",
                 "ShortCodes",
                 "Stores",
@@ -129,7 +131,7 @@ public class ModuleGateEndpointFilterTests
             ],
             groups.Where(g => g.Value == TenantModules.None).Select(g => g.Key).Order(StringComparer.Ordinal)
         );
-        // The online orders, and invoicing them.
+        // The online orders, and what invoicing has that only they use: the automatic run and its leftovers.
         Assert.Equal(
             ["MarketplaceIkas", "MarketplaceInvoicing"],
             groups.Where(g => g.Value == TenantModules.Marketplace).Select(g => g.Key).Order(StringComparer.Ordinal)
