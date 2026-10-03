@@ -116,8 +116,9 @@ does any `.AllowAnonymous()` endpoint, which answers a stranger and so cannot re
 filter and the profile the menu reads ask one question, `SubscriptionStatusDto.EffectiveModules()` — every
 module for a VIP, plan or none — so the screens and the wire cannot disagree. Set
 `None` only for the account itself, which every plan keeps (users, notifications, stores, subscription,
-platform tooling); name `Marketplace` for the online orders. A new module needs its "not enabled" error
-in `ModuleAccess.NotEnabled` — a test fails until it has one. Never check modules inside a handler.
+platform tooling) and for the invoicing settings, which both modules share; name `Marketplace` for the
+online orders. A new module needs its "not enabled" error in `ModuleAccess.NotEnabled` — a test fails
+until it has one. Never check modules inside a handler.
 
 **OpenAPI metadata is the handler's XML doc comment** (.NET 10 source generator, `GenerateDocumentationFile`):
 

@@ -60,9 +60,9 @@ are not references — propose deleting them.
 | `pos/CUSTOMER-CURRENT-ACCOUNT.md` | Customer card, CRM, cari ledger, ageing, statement, KVKK consent |
 | `pos/VALUABLES-AND-VALUATION.md` | Unbarcoded valuables, coin catalog, fineness and buying-rate arithmetic |
 | `pos/VAULT-CASH-SYSTEM.md` | Vaults (kasa/depo/çekmece): drawer balances, movement ledger, user↔vault authorization |
-| `pos/POS-SALES-SYSTEM.md` | Sale/purchase documents (fiş): multi-tender, balance invariant, cancellation, bank accounts |
+| `pos/POS-SALES-SYSTEM.md` | Sale/purchase documents (fiş): multi-tender, balance invariant, cancellation, bank accounts, what invoicing a fiş adds |
 | `SUBSCRIPTION-BILLING-SYSTEM.md` | Plans, limits, billing, `TenantModules`, endpoint-group module gating |
-| `marketplace/IKAS-INTEGRATION.md` | ikas orders (live read), stored credentials, invoicing them (Phase 2): modes, the live lock, duplicates, automatic run |
+| `marketplace/IKAS-INTEGRATION.md` | ikas orders (live read), stored credentials, and the invoice engine an order and a fiş share (Phase 2): modes, the live lock, duplicates, the orders' automatic run |
 | `marketplace/PAYFLEX-EINVOICE-NOTES.md` | Innova PayFlex e-Fatura/e-Arşiv API: the vendor PDF summarised, and what its test service settled |
 | `rfid/INVENTORY-SCAN.md` | `InventoryStock`, RFID/QR scan workflow |
 | `PRICING-MODES.md` | `PricingMode`, karat constants, gram vs fixed |

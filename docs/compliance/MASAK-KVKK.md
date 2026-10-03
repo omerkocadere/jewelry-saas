@@ -302,8 +302,9 @@ Bugünkü altyapı (kod taraması, 25.09.2026):
 - Ürün fotoğrafları ve AI Studio görselleri **AWS S3, eu-north-1 (Stockholm)**.
 - AI Studio çağrıları **kie.ai** ve **OpenAI**'ye (ABD'li, bölgesiz uç noktalar) gider.
 - Üretim veritabanı `<db-host>` **Türkiye'de** (sahip teyidi, 25.09.2026).
-- ikas siparişlerinin e-faturası **Innova PayFlex**'e gider; alıcının kimliği yalnız o çağrıda taşınır.
-  KuyumSmart'taki fatura kaydı (`OrderInvoice`) alıcı verisi tutmaz, fatura PDF'i hiç saklanmaz —
+- ikas siparişlerinin ve satış fişlerinin e-faturası **Innova PayFlex**'e gider; alıcının kimliği yalnız o
+  çağrıda taşınır — fişte müşteri kartından, o anda okunur. KuyumSmart'taki fatura kaydı (`Invoice`) alıcı
+  verisi tutmaz, fatura PDF'i hiç saklanmaz —
   istendiğinde üretilir ya da PayFlex'ten akıtılır; S3'e, CloudFront'a, loglara gitmez.
 
 → Kimlik verisi (T.C. kimlik no, belge no, doğum tarihi, adres, imza, KNSK beyanı, liste eşleşmeleri,

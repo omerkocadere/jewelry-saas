@@ -1614,11 +1614,11 @@ The PDF gives these outcomes without a response code:
 
 ### 9.0 Settled by the test service
 
-Asked of `efaturatest.innova.com.tr` with the test institution Innova handed over (October 2026). Where these contradict the PDF, these win. **Only e-Arşiv internet sales have been sent**; an e-Fatura send has never been tried.
+Asked of `efaturatest.innova.com.tr` with the test institution Innova handed over (October 2026). Where these contradict the PDF, these win. **Only e-Arşiv internet sales under code 805 at 20% have been sent.** Never tried: an e-Fatura; and anything a counter sale (a fiş) sends — an e-Arşiv from the normal-sale prefix with no `OnlineSaleInfo`, a standard invoice (`InvoiceTypeCode` 1) with a line per item, silver under 808, a special base at 1% or 10%. Those four are written as opt-in probes in `PayFlexTestEnvironmentTests` and have not been run; until they are, a fiş's invoice is proven in the demo only.
 
 - **SOAP 1.1 only** — the test host answers nothing but the WSDL; there is no REST. The header field is `Username`.
 - **Codes the PDF does not list:** wrong institution, user or password is `1375` *Girdiğiniz bilgiler hatalıdır.* (not `0006`); a prefix the institution lacks is `1388`; an invoice `InvoiceInquiry` cannot find is `1008` (not `0008`).
-- **An e-Arşiv prefix is either for normal (counter) sales or for internet sales** (`GetPrefix`: `PrefixType`, `SubPrefixType`), and an ikas order needs an internet-sale one — a normal-sale prefix is refused at send with `1388`. The test institution has `ARI` (e-Arşiv, internet), `KGA` (e-Arşiv, normal) and `KGF` (e-Fatura). Saving an account checks the kind of each prefix.
+- **An e-Arşiv prefix is either for normal (counter) sales or for internet sales** (`GetPrefix`: `PrefixType`, `SubPrefixType`), and an ikas order needs an internet-sale one — a normal-sale prefix is refused at send with `1388`; a fiş is numbered from the normal-sale one. The test institution has `ARI` (e-Arşiv, internet), `KGA` (e-Arşiv, normal) and `KGF` (e-Fatura). Saving an account checks the kind of each prefix.
 - **PayFlex numbers the invoice** from the prefix when `InvoiceBody.ID` is empty, and prints our `UUID` as the ETTN.
 - **e-Arşiv header:** `InvoiceMembershipType` 2, `SenderAlias` `earchive`, `ReceiverAlias` empty, `ProfileID` 1 — PayFlex prints the scenario as `EARSIVFATURA` itself; 5 is refused.
 - **An internet sale needs `OnlineSaleInfo.ShippingInfo`** — the carrier's title and tax number — or it is refused. `OnlineSaleInfo` alone is enough: PayFlex writes the OnlineSale references and "Bu satış internet üzerinden yapılmıştır" itself. `KREDIKARTI/BANKAKARTI` is accepted.

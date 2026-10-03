@@ -1,6 +1,6 @@
 # POS & Sales Documents
 
-**Last Updated**: September 17, 2026
+**Last Updated**: October 3, 2026
 
 The counter document — fiş — that records what a customer took away, what they handed over, and what
 was left between the two.
@@ -9,6 +9,8 @@ was left between the two.
 > For the ledger it posts to, see [CUSTOMER-CURRENT-ACCOUNT.md](CUSTOMER-CURRENT-ACCOUNT.md).
 > For `ValuableRef` and the fineness arithmetic, see
 > [VALUABLES-AND-VALUATION.md](VALUABLES-AND-VALUATION.md).
+> For the invoice engine a fiş's invoice goes through — modes, the live lock, what is stored — see
+> [IKAS-INTEGRATION.md § Phase 2](../marketplace/IKAS-INTEGRATION.md#phase-2--payflex-e-invoicing).
 
 ---
 
@@ -23,8 +25,9 @@ was left between the two.
 7. [What a fiş earned](#what-a-fiş-earned)
 8. [What a seller may agree to](#what-a-seller-may-agree-to)
 9. [Money & metal invariants](#money--metal-invariants)
-10. [Things that will bite](#things-that-will-bite)
-11. [Where things live](#where-things-live)
+10. [Invoicing a fiş](#invoicing-a-fiş)
+11. [Things that will bite](#things-that-will-bite)
+12. [Where things live](#where-things-live)
 
 ---
 
@@ -553,6 +556,48 @@ a second line for the same product is the same ring sold twice and is refused.
 
 ---
 
+## Invoicing a fiş
+
+A sale fiş gets one e-Arşiv / e-Fatura per invoicing mode, by a button — on the fiş, on its card in the
+fiş list, on its entry in the customer's ledger — and by nothing else. Only what a fiş adds to the
+engine is here.
+
+- **One rule says what a plain sale is** (`SaleInvoiceRules`): completed, a customer on it, in TRY,
+  nothing taken in goods, something sold. The issue and the badge on all three read paths ask that one
+  rule, so no screen offers what the issue would refuse. **Purchases, exchanges and scrap are not
+  invoiced, and no automatic run invoices fişler** — deliberately not built.
+- **The fiş's kind picks how it is taxed** (`SaleInvoiceDraft.SchemeOf`): gold is special base 805,
+  silver 808, a fixed-cost fiş a standard invoice with a line per item. **Bullion is invoiced like coin
+  and jewellery, under 805** — the owner's decision. The scheme is not the issuer's to change; a gold
+  piece priced at a fixed cost rings on a fixed-cost fiş and gets a standard invoice.
+- **The share and the VAT rate are the issuer's, per invoice.** The shop's share and 20% are where the
+  dialog starts; the rate is one of `TaxSchemes.AllowedVatPercents`. The request carries those two
+  numbers and nothing else — every figure is worked out on the server, by the rule that issues it.
+- **The total is the goods'.** A cash line in the items basket — change, a currency handed back — is
+  not invoiced, and neither is a card commission the customer bore.
+- **The buyer is the fiş's customer, as their card reads at that moment** — when it is issued, and
+  again when a demo PDF is drawn: the invoice keeps nobody. No TCKN is `11111111111`; a company's card
+  needs a 10- or 11-digit tax number or the fiş is refused. The card has no district; the invoice
+  prints "-".
+- **All five endpoints are the supervisor's, the reads included** (`CanManageStorePolicy`): the PDF
+  carries the buyer's identity. Which fiş is the drawer's question (`VaultAccess`), as on the fiş
+  screen. A seller is told only that a fiş was invoiced (`SaleInvoiceBadgeDto`) — and on the ledger,
+  which lists every store's fişler, a fiş the reader could not open carries no badge at all.
+- **A fiş paid in full leaves nothing on the customer's ledger**, so it is invoiced from the fiş or the
+  list; only a veresiye fiş has an entry to carry the button.
+- **Cancelling an invoiced fiş does not cancel its invoice.** The fiş is reversed like any other, the
+  invoice stays, and the confirm says so. Cancelling or returning an invoice is not built: it is done at
+  PayFlex.
+- **Outside the demo, a person's fiş needs the PayFlex account's counter prefix** — refused by the
+  preview, before PayFlex is asked anything. A company's may be an e-Fatura, numbered from another
+  prefix, and is left to the issue. **No counter sale has yet been sent to PayFlex**
+  ([PAYFLEX-EINVOICE-NOTES.md §9.0](../marketplace/PAYFLEX-EINVOICE-NOTES.md#90-settled-by-the-test-service)).
+
+For the accountant, before the first real one: bullion under 805 rather than exempt (230); a flat share
+standing in for the KDV 23 base, and the same share for silver; `11111111111` for a buyer with no TCKN.
+
+---
+
 ## Things that will bite
 
 - **A card total that appears in a drawer.** If `SettlesAtABank` ever returns false for `CreditCard` or
@@ -601,10 +646,12 @@ a second line for the same product is the same ring sold twice and is refused.
 | Bank accounts (a `Vault` of kind `Bank`) | `Domain/Vaults/`, `Application/BankAccounts/` |
 | Card commission rates | `Domain/Banking/` |
 | Handlers | `Application/Sales/`, `Application/BankAccounts/` |
+| A fiş's invoice: the rule, the draft, the badge | `Application/Sales/Invoicing/` |
 | Drawer posting, shared with manual movements | `Application/Vaults/Common/VaultPosting.cs` |
 | Live price for a line; one unit of everything for the trays | `Application/Valuables/ValueValuable/`, `GetPriceBoard/` |
 | Endpoints | `Api/Endpoints/Sales.cs`, `BankAccounts.cs`, `Valuations.cs` |
 | POS screen, fiş list and detail | `src/angular/src/app/features/pos/` |
+| The invoice chip and dialog, shared with the customer's ledger and the ikas drawer | `shared/invoicing/` |
 | Basket state and its arithmetic | `features/pos/shared/sale-draft.ts` |
 | Live price, refresh and the par rule, shared by both dialogs | `features/pos/shared/valuable-quote.ts` |
 | Quantity + price fields, shared by both dialogs | `features/pos/shared/valuable-line-fields/` |
