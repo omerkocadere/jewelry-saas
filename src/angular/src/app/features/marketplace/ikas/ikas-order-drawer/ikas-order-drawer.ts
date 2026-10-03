@@ -14,6 +14,7 @@ import {
   injectModalHistory,
 } from '@core/ui';
 import { valueOr } from '@core/utils/resource-value';
+import { invoiceTag, isUnresolved } from '@shared/invoicing/invoice-labels';
 import { PhonePipe } from '@shared/phone';
 import { LoadError } from '@shared/ui';
 import { createBusyTracker } from '@shared/utils/busy-tracker';
@@ -23,9 +24,9 @@ import { TableModule } from 'primeng/table';
 import { Tag } from 'primeng/tag';
 import { lastValueFrom } from 'rxjs';
 import { personOf, placeOf, sameAddress } from '../ikas-address';
-import { ikasLabel, orderInvoiceTag, orderTags } from '../ikas-labels';
+import { ikasLabel, orderTags } from '../ikas-labels';
 import { IkasOrderInvoice } from '../ikas-order-invoice/ikas-order-invoice';
-import { injectOrderInvoicing, isUnresolved } from '../ikas-order-invoice/order-invoicing';
+import { injectOrderInvoicing } from '../ikas-order-invoice/order-invoicing';
 import { lineAmount } from '../ikas-order-lines';
 
 /** An order whose invoice from KuyumSmart the drawer just moved — issued, refused, asked after. */
@@ -134,7 +135,7 @@ export class IkasOrderDrawer {
   }
 
   /** Our invoice's state, for the summary — where ikas records none. */
-  protected readonly ourInvoiceTag = computed(() => orderInvoiceTag(this.invoicing.invoice(), this.t));
+  protected readonly ourInvoiceTag = computed(() => invoiceTag(this.invoicing.invoice(), this.t));
 
   /** The footer's words: what the button will cut, in the shop's mode — or that it tries again. */
   protected readonly issueLabel = computed(() => {

@@ -55,15 +55,28 @@ describe('getMenuItems', () => {
     signIn(AppRoles.TenantAdmin, ['Marketplace']);
 
     expect(openLeaves()).toEqual([
+      'admin-invoicing',
       'admin-stores',
       'admin-subscription',
       'admin-users',
       'marketplace-ikas',
-      'marketplace-invoicing',
     ]);
     expect(row('products')?.unavailable).toBe('module');
     expect(row('customers')?.unavailable).toBe('module');
     expect(row('home')?.unavailable).toBe('module');
+  });
+
+  it('opens the invoicing settings to the owner on a counter-only plan too: a fiş is invoiced as an order is', () => {
+    signIn(AppRoles.TenantAdmin, ['Core']);
+
+    expect(row('admin-invoicing')?.unavailable).toBeUndefined();
+    expect(row('admin-invoicing')?.routerLink).toBe('/admin/invoicing');
+  });
+
+  it('keeps the invoicing settings the owner’s: a stock officer issues invoices and sets none up', () => {
+    signIn(AppRoles.StockOfficer, ['Core', 'Marketplace']);
+
+    expect(row('admin-invoicing')).toBeUndefined();
   });
 
   it('on an online-orders-only plan, leaves the counter staff ikas alone', () => {

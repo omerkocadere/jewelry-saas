@@ -16,7 +16,7 @@
           severity="secondary"
           [text]="true"
           [iconOnly]="nav.isMobile()"
-          routerLink="/marketplace/invoicing"
+          routerLink="/admin/invoicing"
           [attr.aria-label]="t('invoicing.settings.title')"
         >
           <i class="pi pi-file-edit" aria-hidden="true"></i>
@@ -49,7 +49,7 @@
   @if (invoicingNotLive(); as notLive) {
     <p-message [severity]="notLive.severity" class="w-full">
       {{ t('invoicing.banner.' + notLive.mode) }}
-      <a routerLink="/marketplace/invoicing" class="text-primary ms-1 font-medium">
+      <a routerLink="/admin/invoicing" class="text-primary ms-1 font-medium">
         {{ t('invoicing.settings.title') }}
       </a>
     </p-message>

@@ -4,9 +4,9 @@ import type { InvoiceFiguresDto } from '@core/api/models';
 import { injectT } from '@core/i18n';
 
 /**
- * An invoice's money the way the invoice prints it: the gold line, the workmanship line, the VAT and
- * the total — and under them the share that made the split. The same block for the invoice issued and
- * for the one a preview figures, so the drawer never shows a figure the PDF does not.
+ * An invoice's money the way the invoice prints it: its lines, the VAT and the total — and, where a share
+ * made the split, the share under them. The same block for the invoice issued and for the one a preview
+ * figures, for an online order and for a fiş alike, so no screen shows a figure the PDF does not.
  */
 @Component({
   selector: 'app-invoice-figures',

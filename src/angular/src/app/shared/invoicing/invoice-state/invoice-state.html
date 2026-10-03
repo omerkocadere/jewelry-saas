@@ -1,0 +1,125 @@
+@let current = invoice();
+
+<!-- Its number, how far it has come, the figures it carries, and what can be done with it. A refusal stays
+     on it, in PayFlex's own words, until the next attempt. -->
+<div class="border-surface rounded-border flex flex-col gap-3 border p-3 text-sm">
+  <div class="flex flex-wrap items-start justify-between gap-2">
+    <div class="min-w-0">
+      <div class="truncate font-medium tabular-nums">
+        {{
+          current.invoiceNumber ??
+            (sent() ? t('invoicing.noNumberYet') : t('invoicing.notIssuedHere'))
+        }}
+      </div>
+      <div class="text-muted-color">
+        <!-- A sale never sent from here has no kind of invoice to name. -->
+        @if (figured()) {
+          {{ t('invoicing.kind.' + current.kind) }}
+          @if (current.issuedAt) {
+            · {{ current.issuedAt | date: 'dd.MM.yyyy HH:mm' }}
+          }
+          @if (current.origin === 'Automatic') {
+            · {{ t('invoicing.automatic') }}
+          }
+        } @else if (current.origin === 'Automatic') {
+          {{ t('invoicing.automatic') }}
+        }
+      </div>
+    </div>
+    @if (statusTag(); as tag) {
+      <p-tag [value]="tag.label" [severity]="tag.severity" />
+    }
+  </div>
+
+  <!-- A sale never figured here, or invoiced elsewhere, has no invoice here to show the money of. -->
+  @if (figured()) {
+    <app-invoice-figures [figures]="current.figures" [currency]="currency()" />
+  }
+
+  @switch (current.status) {
+    @case ('Failed') {
+      <p-message severity="error" size="small">
+        @if (neverArrived()) {
+          {{ t('invoicing.neverArrived') }}
+        } @else {
+          <div class="flex flex-col gap-1">
+            <span>
+              {{ t('invoicing.refused') }}
+              @if (current.errorMessage) {
+                {{ current.errorMessage }}
+              }
+            </span>
+            <span>{{ failedHelp() }}</span>
+          </div>
+        }
+      </p-message>
+    }
+    @case ('Unissuable') {
+      <p-message severity="error" size="small">
+        {{ t('invoicing.help.Unissuable.' + unissuableReason()) }}
+      </p-message>
+    }
+    @case ('InvoicedElsewhere') {
+      <p-message severity="secondary" size="small">
+        {{ t('invoicing.help.InvoicedElsewhere') }}
+      </p-message>
+    }
+    @case ('Pending') {
+      <p-message severity="warn" size="small">{{ t('invoicing.pendingHint') }}</p-message>
+    }
+  }
+
+  @if (hasActions()) {
+    <div class="flex flex-wrap gap-2">
+      @if (hasFile()) {
+        <button
+          pButton
+          type="button"
+          size="small"
+          severity="secondary"
+          [outlined]="true"
+          [disabled]="downloading()"
+          (click)="download.emit()"
+        >
+          <i
+            [class]="downloading() ? 'pi pi-spin pi-spinner' : 'pi pi-file-pdf'"
+            aria-hidden="true"
+          ></i>
+          {{ t('invoicing.downloadPdf') }}
+        </button>
+      }
+      @if (current.viewUrl) {
+        <a
+          pButton
+          size="small"
+          severity="secondary"
+          [outlined]="true"
+          [href]="current.viewUrl"
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          <i class="pi pi-external-link" aria-hidden="true"></i>
+          {{ t('invoicing.viewAtPayFlex') }}
+        </a>
+      }
+      <ng-content />
+      @if (canRefresh()) {
+        <button
+          pButton
+          type="button"
+          size="small"
+          severity="secondary"
+          [text]="true"
+          [disabled]="refreshing()"
+          (click)="refresh.emit()"
+        >
+          <i
+            [class]="refreshing() ? 'pi pi-spin pi-spinner' : 'pi pi-refresh'"
+            aria-hidden="true"
+          ></i>
+          {{ t('invoicing.refresh') }}
+        </button>
+      }
+    </div>
+  }
+</div>

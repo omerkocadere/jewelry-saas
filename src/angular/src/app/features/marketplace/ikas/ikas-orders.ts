@@ -13,6 +13,7 @@ import { rxResource } from '@angular/core/rxjs-interop';
 import { Router, RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { form, maxLength } from '@angular/forms/signals';
+import { InvoicingService } from '@core/api/invoicing/invoicing.service';
 import { MarketplaceIkasService } from '@core/api/marketplace-ikas/marketplace-ikas.service';
 import { MarketplaceInvoicingService } from '@core/api/marketplace-invoicing/marketplace-invoicing.service';
 import type {
@@ -59,14 +60,8 @@ import { SelectButton } from 'primeng/selectbutton';
 import { TableModule } from 'primeng/table';
 import { Tag } from 'primeng/tag';
 import { IkasConnectDialog } from './ikas-connect-dialog/ikas-connect-dialog';
-import {
-  IKAS_PACKAGE_STATUSES,
-  notLiveSeverity,
-  orderInvoiceTag,
-  orderTags,
-  type IkasOrderTags,
-  type IkasTag,
-} from './ikas-labels';
+import { invoiceTag, notLiveSeverity, type InvoiceTag } from '@shared/invoicing/invoice-labels';
+import { IKAS_PACKAGE_STATUSES, orderTags, type IkasOrderTags } from './ikas-labels';
 import { IkasOrderDrawer, type OrderInvoiceMove } from './ikas-order-drawer/ikas-order-drawer';
 import { UnresolvedInvoices } from './unresolved-invoices/unresolved-invoices';
 import { RECONNECT_CODES } from './ikas-problem';
@@ -104,7 +99,7 @@ interface SearchHint {
 interface OrderRow extends IkasOrderTags {
   readonly order: IkasOrderListItemDto;
   /** Our invoice's state — the one KuyumSmart issued, in the shop's current mode. */
-  readonly invoiceTag: IkasTag | null;
+  readonly invoiceTag: InvoiceTag | null;
   /** What the search matched that the row does not show — the phone or the e-mail. */
   readonly hint: SearchHint | null;
 }
@@ -184,6 +179,7 @@ const interval = ({ from, to }: DayRange): string => `${formatDay(from)}/${forma
 export class IkasOrders {
   private readonly api = inject(MarketplaceIkasService);
   private readonly invoicingApi = inject(MarketplaceInvoicingService);
+  private readonly invoicingSettingsApi = inject(InvoicingService);
   private readonly router = inject(Router);
   protected readonly orders = inject(TableState<IkasOrderListItemDto, IkasOrderList>);
   protected readonly nav = inject(NavigationStore);
@@ -227,7 +223,7 @@ export class IkasOrders {
    */
   private readonly invoicingResource = rxResource({
     params: () => (this.isOwner() ? true : undefined),
-    stream: () => this.invoicingApi.getInvoicingSettings(suppressErrors()),
+    stream: () => this.invoicingSettingsApi.getInvoicingSettings(suppressErrors()),
   });
 
   private readonly invoicing = valueOr(this.invoicingResource, null);
@@ -398,7 +394,7 @@ export class IkasOrders {
       return {
         order,
         ...orderTags(order, this.t),
-        invoiceTag: orderInvoiceTag(order.invoice ?? null, this.t),
+        invoiceTag: invoiceTag(order.invoice ?? null, this.t),
         hint: hintOf(order),
       };
     });

@@ -1,5 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
+import { InvoicingService } from '@core/api/invoicing/invoicing.service';
 import { MarketplaceIkasService } from '@core/api/marketplace-ikas/marketplace-ikas.service';
 import { MarketplaceInvoicingService } from '@core/api/marketplace-invoicing/marketplace-invoicing.service';
 import type {
@@ -80,11 +81,10 @@ describe('IkasOrders', () => {
         provideTranslocoTesting(),
         // The order drawer can confirm an invoice, and its confirm reports through the app's toasts.
         MessageService,
-        // The owner's banner reads the invoicing mode; these tests sign in as staff, who never ask.
-        {
-          provide: MarketplaceInvoicingService,
-          useValue: { getInvoicingSettings: () => of(null) },
-        },
+        // The owner's banner reads the invoicing mode and the tab counts the orders left without an
+        // invoice; these tests sign in as staff, who ask neither.
+        { provide: InvoicingService, useValue: { getInvoicingSettings: () => of(null) } },
+        { provide: MarketplaceInvoicingService, useValue: {} },
         {
           provide: MarketplaceIkasService,
           useValue: {

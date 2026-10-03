@@ -1,0 +1,19 @@
+<!-- No form id: the two boxes re-figure the invoice as they change, and Enter in one must not issue it. The
+     button is the dialog's own, in reach under a long invoice on a phone. -->
+<app-dialog
+  [(visible)]="visible"
+  [title]="t('invoicing.sale.title')"
+  [subtitle]="documentNo()"
+  icon="pi-file"
+  width="max-w-lg"
+  [busy]="issuing()"
+  [submitLabel]="issueLabel()"
+  submitIcon="pi-file-plus"
+  [submitSeverity]="issueSeverity()"
+  [submitDisabled]="!canIssue()"
+  (submitAction)="issue()"
+>
+  @for (opening of openings(); track opening) {
+    <app-sale-invoice-panel [fis]="opening.fis" (changed)="changed.emit($event)" />
+  }
+</app-dialog>

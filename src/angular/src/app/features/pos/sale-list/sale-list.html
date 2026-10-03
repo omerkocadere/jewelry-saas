@@ -105,20 +105,18 @@
     @for (row of rows(); track row.sale.id) {
       @let sale = row.sale;
 
-      <li>
-        <a
-          [routerLink]="['/sales', sale.id]"
-          class="bg-content border-surface rounded-border hover:bg-highlight flex overflow-hidden border"
-        >
-          <!-- The verdict, and the only thing on the card that is one: green where the fiş made
-               money, red where it lost, plain where there is nothing to say — including for a reader
-               who may not see earnings, whose cards are all plain rather than coded by something
-               else. On the edge rather than on the figure: a bright number on every row is a page
-               that shouts every line equally, which is the same as shouting none. -->
-          <span class="w-1.5 shrink-0 {{ row.stripe }}" aria-hidden="true"></span>
+      <li class="bg-content border-surface rounded-border flex overflow-hidden border">
+        <!-- The verdict, and the only thing on the card that is one: green where the fiş made
+             money, red where it lost, plain where there is nothing to say — including for a reader
+             who may not see earnings, whose cards are all plain rather than coded by something
+             else. On the edge rather than on the figure: a bright number on every row is a page
+             that shouts every line equally, which is the same as shouting none. -->
+        <span class="w-1.5 shrink-0 {{ row.stripe }}" aria-hidden="true"></span>
 
-          <div
-            class="grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-3 gap-y-1.5 p-3"
+        <div class="flex min-w-0 flex-1 flex-col">
+          <a
+            [routerLink]="['/sales', sale.id]"
+            class="hover:bg-highlight grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-3 gap-y-1.5 p-3"
           >
             <div class="flex min-w-0 items-center gap-2">
               <!-- Which way the gold went, as a word — or, on a silver or fixed-cost fiş, which kind
@@ -210,8 +208,17 @@
                 {{ sale.currentAccountAmount | settlement: sale.currency : true }}
               </span>
             }
-          </div>
-        </a>
+          </a>
+
+          <!-- The fiş's invoice, in a strip of its own under the link rather than inside it: a button
+               within a link is two targets in one, and a tap meant for "Fatura kes" would open the fiş.
+               Drawn only where there is something in it. -->
+          @if (row.showsInvoice) {
+            <div class="border-surface flex justify-end border-t px-3 py-2">
+              <app-sale-invoice-chip [badge]="row.invoice" (open)="openInvoice(row)" />
+            </div>
+          }
+        </div>
       </li>
     }
   </ul>
@@ -229,4 +236,11 @@
     ></div>
   }
   <app-infinite-scroll-footer [state]="sales" [endOfResultsLabel]="t('sale.allShown')" />
+
+  <!-- One dialog for the whole list: each card's chip only says which fiş. -->
+  <app-sale-invoice-dialog
+    [(visible)]="invoiceOpen"
+    [fis]="invoiceFis()"
+    (changed)="invoices.record($event)"
+  />
 </div>

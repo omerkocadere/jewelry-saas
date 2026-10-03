@@ -56,10 +56,7 @@
           />
           <label for="payFlexUsername">{{ t('invoicing.payflex.username') }}</label>
         </p-floatlabel>
-        <app-field-error
-          [field]="accountForm.username"
-          [label]="t('invoicing.payflex.username')"
-        />
+        <app-field-error [field]="accountForm.username" [label]="t('invoicing.payflex.username')" />
       </div>
     </div>
 
@@ -76,32 +73,55 @@
         />
         <label for="payFlexPassword">{{ t('invoicing.payflex.password') }}</label>
       </p-floatlabel>
-      <app-field-error
-        [field]="accountForm.password"
-        [label]="t('invoicing.payflex.password')"
-      />
+      <app-field-error [field]="accountForm.password" [label]="t('invoicing.payflex.password')" />
     </div>
 
-    <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-      <div class="flex flex-col gap-2">
-        <p-floatlabel variant="on">
-          <input
-            pInputText
-            id="payFlexEArchivePrefix"
-            fluid
-            autocapitalize="characters"
-            spellcheck="false"
-            [formField]="accountForm.eArchivePrefix"
+    <!-- One box per kind of invoice the shop issues. Labels this long want a row each: side by side at
+         375px, a floating label is cut before the word that tells the two e-Arşiv boxes apart. -->
+    <div class="flex flex-col gap-4">
+      @if (counter()) {
+        <div class="flex flex-col gap-2">
+          <p-floatlabel variant="on">
+            <input
+              pInputText
+              id="payFlexCounterEArchivePrefix"
+              fluid
+              autocapitalize="characters"
+              spellcheck="false"
+              [formField]="accountForm.counterEArchivePrefix"
+            />
+            <label for="payFlexCounterEArchivePrefix">
+              {{ t('invoicing.payflex.counterEArchivePrefix') }}
+            </label>
+          </p-floatlabel>
+          <app-field-error
+            [field]="accountForm.counterEArchivePrefix"
+            [label]="t('invoicing.payflex.counterEArchivePrefix')"
           />
-          <label for="payFlexEArchivePrefix">
-            {{ t('invoicing.payflex.eArchivePrefix') }}
-          </label>
-        </p-floatlabel>
-        <app-field-error
-          [field]="accountForm.eArchivePrefix"
-          [label]="t('invoicing.payflex.eArchivePrefix')"
-        />
-      </div>
+        </div>
+      }
+
+      @if (online()) {
+        <div class="flex flex-col gap-2">
+          <p-floatlabel variant="on">
+            <input
+              pInputText
+              id="payFlexOnlineEArchivePrefix"
+              fluid
+              autocapitalize="characters"
+              spellcheck="false"
+              [formField]="accountForm.onlineEArchivePrefix"
+            />
+            <label for="payFlexOnlineEArchivePrefix">
+              {{ t('invoicing.payflex.onlineEArchivePrefix') }}
+            </label>
+          </p-floatlabel>
+          <app-field-error
+            [field]="accountForm.onlineEArchivePrefix"
+            [label]="t('invoicing.payflex.onlineEArchivePrefix')"
+          />
+        </div>
+      }
 
       <div class="flex flex-col gap-2">
         <p-floatlabel variant="on">
@@ -125,7 +145,7 @@
     </div>
 
     <!-- The trap the test environment showed: PayFlex keeps e-Arşiv prefixes apart for counter and
-         internet sales, and an online order needs the internet one. -->
+         internet sales, and refuses an invoice numbered from the wrong one. -->
     <p-message severity="secondary" size="small" variant="simple">
       {{ t('invoicing.payflex.prefixHint') }}
     </p-message>

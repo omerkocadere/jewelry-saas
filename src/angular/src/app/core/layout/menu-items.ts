@@ -141,18 +141,6 @@ export function getMenuItems(
               description: t('nav.desc.ikas'),
               routerLink: '/marketplace/ikas',
             },
-            // Invoicing those orders is the owner's to set up, as the endpoints say.
-            ...(session.isTenantAdmin()
-              ? [
-                  {
-                    id: 'marketplace-invoicing',
-                    label: t('nav.invoicingSettings'),
-                    icon: 'pi pi-file-edit',
-                    description: t('nav.desc.invoicingSettings'),
-                    routerLink: '/marketplace/invoicing',
-                  },
-                ]
-              : []),
           ],
         },
       ]
@@ -387,6 +375,15 @@ export function getMenuItems(
           icon: 'pi pi-desktop',
           description: t('nav.desc.priceScreens'),
           routerLink: '/admin/price-screens',
+        },
+        // How the shop invoices — a counter's fiş and an online order alike, so on every plan.
+        {
+          id: 'admin-invoicing',
+          label: t('nav.invoicingSettings'),
+          icon: 'pi pi-file-edit',
+          description: t('nav.desc.invoicingSettings'),
+          routerLink: '/admin/invoicing',
+          module: null,
         },
         {
           id: 'admin-subscription',

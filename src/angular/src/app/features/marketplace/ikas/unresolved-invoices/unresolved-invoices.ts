@@ -9,8 +9,8 @@ import { injectT } from '@core/i18n';
 import { suppressErrors } from '@core/interceptors';
 import { problemMessage } from '@core/interceptors/error/http-utils';
 import { InfiniteScroll, TableState } from '@core/ui';
+import { isNeverArrived, unissuableReason } from '@shared/invoicing/invoice-labels';
 import { EmptyState, InfiniteScrollFooter, LoadError } from '@shared/ui';
-import { isNeverArrived, unissuableReason } from '../ikas-labels';
 
 /**
  * The online orders left without an invoice — refused by PayFlex, or not invoiceable here — each with

@@ -1,21 +1,21 @@
 import { DatePipe } from '@angular/common';
 import { Component, computed, inject, linkedSignal, LOCALE_ID, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
-import { form, type FieldTree } from '@angular/forms/signals';
 import { FormsModule } from '@angular/forms';
+import { form, type FieldTree } from '@angular/forms/signals';
+import { InvoicingService } from '@core/api/invoicing/invoicing.service';
 import { MarketplaceInvoicingService } from '@core/api/marketplace-invoicing/marketplace-invoicing.service';
 import type {
-  InvoiceCarrierDto,
-  InvoiceSellerDto,
   InvoicingMode,
   InvoicingSettingsDto,
   UpdateInvoicingSettingsCommand,
 } from '@core/api/models';
 import { injectT } from '@core/i18n';
 import { suppressErrors } from '@core/interceptors';
+import { SessionStore } from '@core/state';
 import { ConfirmDialogHelper, runBusy, STICKY_CARD_FOOTER, ToastHelper } from '@core/ui';
 import { valueOr } from '@core/utils/resource-value';
-import { SIGNAL_FORM, requiredWhenTouched, submitToApi } from '@shared/forms';
+import { SIGNAL_FORM, requiredWhen, requiredWhenTouched, submitToApi } from '@shared/forms';
 import { LoadError, PageHeader } from '@shared/ui';
 import { ButtonDirective } from 'primeng/button';
 import { Card } from 'primeng/card';
@@ -31,14 +31,24 @@ import { PayFlexAccountDialog } from './payflex-account-dialog/payflex-account-d
 /** Three missed turns of the five-minute run, and the owner is told it is not running. */
 const AUTO_STALE_AFTER_MS = 15 * 60_000;
 
-/** The seller as its text boxes hold it: the optional phone and e-mail empty rather than null. */
-type SellerDraft = Omit<InvoiceSellerDto, 'phone' | 'email'> & { phone: string; email: string };
+/** The seller as its text boxes hold it: what may be left out is empty rather than null. */
+interface SellerDraft {
+  title: string;
+  taxNumber: string;
+  taxOffice: string;
+  addressLine: string;
+  district: string;
+  city: string;
+  phone: string;
+  email: string;
+  webAddress: string;
+}
 
 /** The rule, the seller and the carrier as the form edits them — the percent empty until the owner sets it. */
 interface RuleDraft {
   laborSharePercent: number | null;
   seller: SellerDraft;
-  carrier: InvoiceCarrierDto;
+  carrier: { title: string; taxNumber: string };
 }
 
 /** One of the seller's or the carrier's text boxes: its field, and what sets its input apart from the rest. */
@@ -83,12 +93,22 @@ function draftOf(settings: InvoicingSettingsDto | null): RuleDraft {
   };
 }
 
+/** An optional box as the server takes it: what was typed, or nothing. */
+const orNull = (text: string): string | null => text.trim() || null;
+
 /**
- * Fatura Ayarları — how the shop invoices its online orders. The owner's alone.
+ * Fatura Ayarları — how the shop invoices what it sells, at the counter and online. The owner's alone.
  *
  * <p>Four things, each saved on its own: <b>where invoices go</b> (the demo, PayFlex's test environment,
- * live — the last locked unless this server issues real invoices), <b>the rule</b> with the seller and
- * the carrier every invoice names, <b>the PayFlex account</b>, and <b>automatic invoicing</b>.</p>
+ * live — the last locked unless this server issues real invoices), <b>the rule</b> with the seller every
+ * invoice names, <b>the PayFlex account</b>, and — for a shop with online orders — <b>automatic
+ * invoicing</b>.</p>
+ *
+ * <p><b>What only an online order's invoice needs is asked only of a shop that has online orders</b>: the
+ * web address, the carrier, the workmanship share as a must, the internet-sale prefix, the automatic run.
+ * A counter-only shop is shown none of them — it has no site and ships nothing — and one with only the
+ * online orders is not asked for the counter's prefix. The server takes either shape; which fields this
+ * screen insists on is the plan's question, and the plan is the client's to read.</p>
  *
  * <p>Every change answers with the settings as they now are, and the screen takes them as its own: what
  * the server kept is what is shown, never what was typed at it.</p>
@@ -114,12 +134,17 @@ function draftOf(settings: InvoicingSettingsDto | null): RuleDraft {
   templateUrl: './invoicing-settings.html',
 })
 export class InvoicingSettings {
-  private readonly api = inject(MarketplaceInvoicingService);
+  private readonly api = inject(InvoicingService);
+  private readonly onlineApi = inject(MarketplaceInvoicingService);
+  private readonly session = inject(SessionStore);
   private readonly toast = inject(ToastHelper);
   private readonly confirm = inject(ConfirmDialogHelper);
   protected readonly t = injectT();
   protected readonly locale = inject(LOCALE_ID);
   protected readonly stickyFooter = STICKY_CARD_FOOTER;
+
+  /** The shop takes online orders: their invoices name a site and a carrier, and may be issued by a run. */
+  protected readonly online = computed(() => this.session.canUseModule('Marketplace'));
 
   /** Suppressed: the page draws its own load error, with its retry. */
   private readonly settingsResource = rxResource({
@@ -162,7 +187,9 @@ export class InvoicingSettings {
   });
 
   /** The control's value: moved at once, put back if the owner thinks again or the server refuses. */
-  protected readonly mode = linkedSignal<InvoicingMode>(() => this.settings()?.mode ?? 'Simulation');
+  protected readonly mode = linkedSignal<InvoicingMode>(
+    () => this.settings()?.mode ?? 'Simulation',
+  );
   protected readonly changingMode = signal(false);
 
   /**
@@ -220,31 +247,36 @@ export class InvoicingSettings {
   protected readonly ruleForm = form(
     this.ruleDraft,
     (path) => {
-      // Mirrors `UpdateInvoicingSettingsCommandValidator`: every field the invoice prints is required;
-      // the share's bounds, the tax numbers' digits and the web address's shape are the server's to police.
-      requiredWhenTouched(path.laborSharePercent);
+      // What every invoice prints is required of every shop, as `UpdateInvoicingSettingsCommandValidator`
+      // requires it. What only an online order's invoice needs, the server leaves open — a counter-only
+      // shop has none of it — and is required here of a shop that takes online orders. The share's bounds,
+      // the tax numbers' digits and the web address's shape are the server's to police.
       requiredWhenTouched(path.seller.title);
       requiredWhenTouched(path.seller.taxNumber);
       requiredWhenTouched(path.seller.taxOffice);
       requiredWhenTouched(path.seller.addressLine);
       requiredWhenTouched(path.seller.district);
       requiredWhenTouched(path.seller.city);
-      requiredWhenTouched(path.seller.webAddress);
-      requiredWhenTouched(path.carrier.title);
-      requiredWhenTouched(path.carrier.taxNumber);
+
+      const online = () => this.online();
+      requiredWhen(path.laborSharePercent, online, 'required');
+      requiredWhen(path.seller.webAddress, online, 'required');
+      requiredWhen(path.carrier.title, online, 'required');
+      requiredWhen(path.carrier.taxNumber, online, 'required');
     },
     {
       submission: {
         action: async (field) => {
           const { laborSharePercent, seller, carrier } = this.ruleDraft();
           const command: UpdateInvoicingSettingsCommand = {
-            laborSharePercent: laborSharePercent ?? 0,
+            laborSharePercent,
             seller: {
               ...seller,
-              phone: seller.phone.trim() || null,
-              email: seller.email.trim() || null,
+              phone: orNull(seller.phone),
+              email: orNull(seller.email),
+              webAddress: orNull(seller.webAddress),
             },
-            carrier,
+            carrier: { title: orNull(carrier.title), taxNumber: orNull(carrier.taxNumber) },
           };
 
           const failure = await submitToApi(field, (o) =>
@@ -259,86 +291,93 @@ export class InvoicingSettings {
     },
   );
 
-  /** The seller and the carrier, each box in the order the invoice prints it. */
-  protected readonly parties: readonly Party[] = [
+  /** The seller's boxes, in the order the invoice prints them. The site is an online order's invoice's. */
+  private readonly sellerFields: readonly PartyField[] = [
     {
-      id: 'invoicing-seller',
-      title: 'invoicing.seller.title',
-      fields: [
-        {
-          id: 'sellerTitle',
-          label: 'invoicing.seller.name',
-          field: this.ruleForm.seller.title,
-          wide: true,
-        },
-        {
-          id: 'sellerTaxNumber',
-          label: 'invoicing.seller.taxNumber',
-          field: this.ruleForm.seller.taxNumber,
-          inputmode: 'numeric',
-        },
-        {
-          id: 'sellerTaxOffice',
-          label: 'invoicing.seller.taxOffice',
-          field: this.ruleForm.seller.taxOffice,
-        },
-        {
-          id: 'sellerAddress',
-          label: 'invoicing.seller.address',
-          field: this.ruleForm.seller.addressLine,
-          wide: true,
-        },
-        {
-          id: 'sellerDistrict',
-          label: 'invoicing.seller.district',
-          field: this.ruleForm.seller.district,
-        },
-        {
-          id: 'sellerCity',
-          label: 'invoicing.seller.city',
-          field: this.ruleForm.seller.city,
-        },
-        {
-          id: 'sellerPhone',
-          label: 'invoicing.seller.phone',
-          field: this.ruleForm.seller.phone,
-          type: 'tel',
-        },
-        {
-          id: 'sellerEmail',
-          label: 'invoicing.seller.email',
-          field: this.ruleForm.seller.email,
-          type: 'email',
-        },
-        {
-          id: 'sellerWeb',
-          label: 'invoicing.seller.webAddress',
-          field: this.ruleForm.seller.webAddress,
-          type: 'url',
-          placeholder: 'https://',
-          wide: true,
-        },
-      ],
+      id: 'sellerTitle',
+      label: 'invoicing.seller.name',
+      field: this.ruleForm.seller.title,
+      wide: true,
     },
     {
-      id: 'invoicing-carrier',
-      title: 'invoicing.carrier.title',
-      hint: 'invoicing.carrier.hint',
-      fields: [
-        {
-          id: 'carrierTitle',
-          label: 'invoicing.carrier.name',
-          field: this.ruleForm.carrier.title,
-        },
-        {
-          id: 'carrierTaxNumber',
-          label: 'invoicing.carrier.taxNumber',
-          field: this.ruleForm.carrier.taxNumber,
-          inputmode: 'numeric',
-        },
-      ],
+      id: 'sellerTaxNumber',
+      label: 'invoicing.seller.taxNumber',
+      field: this.ruleForm.seller.taxNumber,
+      inputmode: 'numeric',
+    },
+    {
+      id: 'sellerTaxOffice',
+      label: 'invoicing.seller.taxOffice',
+      field: this.ruleForm.seller.taxOffice,
+    },
+    {
+      id: 'sellerAddress',
+      label: 'invoicing.seller.address',
+      field: this.ruleForm.seller.addressLine,
+      wide: true,
+    },
+    {
+      id: 'sellerDistrict',
+      label: 'invoicing.seller.district',
+      field: this.ruleForm.seller.district,
+    },
+    {
+      id: 'sellerCity',
+      label: 'invoicing.seller.city',
+      field: this.ruleForm.seller.city,
+    },
+    {
+      id: 'sellerPhone',
+      label: 'invoicing.seller.phone',
+      field: this.ruleForm.seller.phone,
+      type: 'tel',
+    },
+    {
+      id: 'sellerEmail',
+      label: 'invoicing.seller.email',
+      field: this.ruleForm.seller.email,
+      type: 'email',
     },
   ];
+
+  private readonly webAddressField: PartyField = {
+    id: 'sellerWeb',
+    label: 'invoicing.seller.webAddress',
+    field: this.ruleForm.seller.webAddress,
+    type: 'url',
+    placeholder: 'https://',
+    wide: true,
+  };
+
+  private readonly carrier: Party = {
+    id: 'invoicing-carrier',
+    title: 'invoicing.carrier.title',
+    hint: 'invoicing.carrier.hint',
+    fields: [
+      {
+        id: 'carrierTitle',
+        label: 'invoicing.carrier.name',
+        field: this.ruleForm.carrier.title,
+      },
+      {
+        id: 'carrierTaxNumber',
+        label: 'invoicing.carrier.taxNumber',
+        field: this.ruleForm.carrier.taxNumber,
+        inputmode: 'numeric',
+      },
+    ],
+  };
+
+  /** The seller — and, for a shop with online orders, its site and the carrier that ships them. */
+  protected readonly parties = computed<readonly Party[]>(() => {
+    const online = this.online();
+    const seller: Party = {
+      id: 'invoicing-seller',
+      title: 'invoicing.seller.title',
+      fields: online ? [...this.sellerFields, this.webAddressField] : this.sellerFields,
+    };
+    return online ? [seller, this.carrier] : [seller];
+  });
 
   // ── the PayFlex account ──────────────────────────────────────────────────
 
@@ -360,7 +399,7 @@ export class InvoicingSettings {
     this.keep(settings);
   }
 
-  // ── automatic invoicing ──────────────────────────────────────────────────
+  // ── automatic invoicing — the online orders' ─────────────────────────────
 
   protected readonly savingAuto = signal(false);
 
@@ -376,7 +415,8 @@ export class InvoicingSettings {
    */
   protected readonly autoStale = computed(() => {
     const settings = this.settings();
-    if (!settings?.autoIssueEnabled || settings.autoIssueHalt || !settings.autoIssueCheckedUntil) return false;
+    if (!settings?.autoIssueEnabled || settings.autoIssueHalt || !settings.autoIssueCheckedUntil)
+      return false;
     return Date.now() - new Date(settings.autoIssueCheckedUntil).getTime() > AUTO_STALE_AFTER_MS;
   });
 
@@ -386,21 +426,25 @@ export class InvoicingSettings {
    * go on showing "on" for a run that never started.
    */
   protected turnAutoOn(): void {
-    this.confirm.confirmAction(() => this.api.setInvoiceAutoIssue({ enabled: true }).pipe(tap(this.keep)), {
-      header: this.t('invoicing.auto.confirm.title'),
-      message: this.t(`invoicing.auto.confirm.message.${this.settings()?.mode ?? 'Simulation'}`),
-      successMessage: this.t('invoicing.auto.on'),
-      severity: this.settings()?.mode === 'PayFlexLive' ? 'warn' : 'info',
-      acceptLabel: this.t('invoicing.auto.confirm.accept'),
-      acceptIcon: 'pi pi-bolt',
-    });
+    this.confirm.confirmAction(
+      () => this.onlineApi.setInvoiceAutoIssue({ enabled: true }).pipe(tap(this.keep)),
+      {
+        header: this.t('invoicing.auto.confirm.title'),
+        message: this.t(`invoicing.auto.confirm.message.${this.settings()?.mode ?? 'Simulation'}`),
+        successMessage: this.t('invoicing.auto.on'),
+        severity: this.settings()?.mode === 'PayFlexLive' ? 'warn' : 'info',
+        acceptLabel: this.t('invoicing.auto.confirm.accept'),
+        acceptIcon: 'pi pi-bolt',
+      },
+    );
   }
 
   /** Off at once: stopping the run takes nothing back. */
   protected async turnAutoOff(): Promise<void> {
     await runBusy(
       this.savingAuto,
-      () => lastValueFrom(this.api.setInvoiceAutoIssue({ enabled: false }).pipe(tap(this.keep))),
+      () =>
+        lastValueFrom(this.onlineApi.setInvoiceAutoIssue({ enabled: false }).pipe(tap(this.keep))),
       () => this.toast.success(this.t('invoicing.auto.off')),
     );
   }

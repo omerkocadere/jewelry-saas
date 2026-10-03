@@ -1,0 +1,83 @@
+import { DatePipe } from '@angular/common';
+import { booleanAttribute, Component, computed, input, output } from '@angular/core';
+import type { InvoiceStateDto } from '@core/api/models';
+import { injectT } from '@core/i18n';
+import { ButtonDirective } from 'primeng/button';
+import { Message } from 'primeng/message';
+import { Tag } from 'primeng/tag';
+import { InvoiceFigures } from '../invoice-figures/invoice-figures';
+import { invoiceTag, isNeverArrived, unissuableReason } from '../invoice-labels';
+
+/**
+ * An invoice KuyumSmart issued, as a card: its number, how far it has come, the figures it carries, what
+ * went wrong if anything did, and what can be done with it. One card for an online order's invoice and
+ * for a fiş's — the invoice is the same thing whichever was sold.
+ *
+ * <p>It holds no request of its own: asking PayFlex after it and fetching its PDF are the caller's, said
+ * through {@link refresh} and {@link download}, because only the caller knows which sale the invoice is
+ * of. A caller with an action of its own — an order "invoiced elsewhere" — projects its button and says so
+ * with {@link extraActions}.</p>
+ */
+@Component({
+  selector: 'app-invoice-state',
+  imports: [ButtonDirective, DatePipe, InvoiceFigures, Message, Tag],
+  templateUrl: './invoice-state.html',
+})
+export class InvoiceState {
+  protected readonly t = injectT();
+
+  readonly invoice = input.required<InvoiceStateDto>();
+  readonly currency = input.required<string>();
+
+  /**
+   * What to do about a refusal, in the caller's words: an order is put right in ikas, a fiş on its
+   * customer's card.
+   */
+  readonly failedHelp = input.required<string>();
+
+  /** The reader may ask PayFlex after the invoice — whoever issues it. */
+  readonly canAct = input(false, { transform: booleanAttribute });
+  readonly refreshing = input(false);
+  readonly downloading = input(false);
+
+  /** The caller projects a button of its own into the row of actions. */
+  readonly extraActions = input(false);
+
+  readonly refresh = output<void>();
+  readonly download = output<void>();
+
+  protected readonly statusTag = computed(() => invoiceTag(this.invoice(), this.t));
+
+  /** It was figured and sent from here — refused or not — so it has figures and a kind to show. */
+  protected readonly figured = computed(() => {
+    const status = this.invoice().status;
+    return status !== 'Unissuable' && status !== 'InvoicedElsewhere';
+  });
+
+  /** On its way at PayFlex: its number is still to come. */
+  protected readonly sent = computed(() => {
+    const status = this.invoice().status;
+    return status === 'Pending' || status === 'Sent';
+  });
+
+  /** Why a sale cannot be invoiced here, as the sentence that says what to do about it. */
+  protected readonly unissuableReason = computed(() => unissuableReason(this.invoice().errorCode));
+
+  /** Not refused at all: PayFlex never received it, and nothing was issued. */
+  protected readonly neverArrived = computed(() => isNeverArrived(this.invoice().errorCode));
+
+  /** PayFlex is asked about an invoice it has not settled yet — never the demo's, which nobody holds. */
+  protected readonly canRefresh = computed(
+    () => this.canAct() && this.sent() && this.invoice().mode !== 'Simulation',
+  );
+
+  protected readonly hasFile = computed(() => {
+    const status = this.invoice().status;
+    return status === 'Issued' || status === 'Sent';
+  });
+
+  /** Anything at all to do with it — the row of buttons is drawn only then. */
+  protected readonly hasActions = computed(
+    () => this.hasFile() || !!this.invoice().viewUrl || this.extraActions() || this.canRefresh(),
+  );
+}

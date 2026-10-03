@@ -15,8 +15,8 @@ import { Popover } from 'primeng/popover';
 import { Tooltip } from 'primeng/tooltip';
 
 /**
- * Shape of the (enriched) JSON payload a notification carries — a transfer's, or an online order's
- * invoicing. Every member optional: a row of another kind, or an older one, simply lacks them.
+ * Shape of the (enriched) JSON payload a notification carries — a transfer's, or an invoice's that was
+ * not issued. Every member optional: a row of another kind simply lacks them.
  */
 interface NotificationPayload {
   sourceStoreName?: string;
@@ -26,7 +26,10 @@ interface NotificationPayload {
   actorName?: string;
   /** An online order left without an invoice: ikas's id, opened in the order drawer. */
   orderId?: string;
-  orderNumber?: string;
+  /** A fiş left without an invoice: its id, opened on the fiş's own screen. */
+  saleDocumentId?: number;
+  /** What the sale left without an invoice is called by — the order's number, or the fiş's. */
+  number?: string;
   /** Why the automatic invoicing run stopped (`AutoIssueHalt`). */
   reason?: string;
 }
@@ -36,8 +39,8 @@ interface NotificationRow {
   notification: NotificationDto;
   payload: NotificationPayload;
   /**
-   * The line under the title an invoicing notification adds: the order, or why the run stopped. A
-   * transfer's stores and people are drawn from its payload instead.
+   * The line under the title an invoicing notification adds: the order or the fiş, or why the run
+   * stopped. A transfer's stores and people are drawn from its payload instead.
    */
   detail: string | null;
   icon: string;
@@ -75,14 +78,18 @@ const KINDS: Record<NotificationType, NotificationKind> = {
   VaultTransferRejected: TRANSFER,
   OrderNotInvoiced: {
     icon: 'pi pi-file-excel text-accent-error',
-    detail: (payload) => (payload.orderNumber ? `#${payload.orderNumber}` : null),
-    // The ikas list reads ?order= and opens the order's drawer, where it is retried or set aside.
-    target: (_, payload) => [['/marketplace/ikas'], { queryParams: { order: payload.orderId } }],
+    detail: (payload) => (payload.number ? `#${payload.number}` : null),
+    // A fiş opens on its own screen, where its chip tries the invoice again. An order: the ikas list reads
+    // ?order= and opens the order's drawer, where it is retried or set aside.
+    target: (_, payload) =>
+      payload.saleDocumentId
+        ? [['/sales', String(payload.saleDocumentId)]]
+        : [['/marketplace/ikas'], { queryParams: { order: payload.orderId } }],
   },
   AutoInvoicingHalted: {
     icon: 'pi pi-pause-circle text-accent-warn',
     detail: (payload, t) => (payload.reason ? t(`notification.halt.${payload.reason}`) : null),
-    target: () => [['/marketplace/invoicing']],
+    target: () => [['/admin/invoicing']],
   },
 };
 
@@ -198,7 +205,7 @@ export class NotificationBell {
     this.popover().hide();
   }
 
-  /** Marks the notification read and opens what it is about — a transfer, an order, the invoicing settings. */
+  /** Marks the notification read and opens what it is about — a transfer, an order, a fiş, the invoicing settings. */
   open(row: NotificationRow): void {
     const n = row.notification;
     this.notificationManager.markOneRead(n.id);

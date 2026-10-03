@@ -1,0 +1,111 @@
+<div class="flex flex-col gap-4">
+  <!-- ── The invoice the fiş has. A refused one stays on screen above the form that tries it again. -->
+  @if (invoiceFailed()) {
+    <app-load-error [message]="t('invoicing.sale.loadFailed')" (retry)="reloadInvoice()" />
+  } @else if (invoice(); as current) {
+    <app-invoice-state
+      [invoice]="current"
+      [currency]="currency"
+      [failedHelp]="t('invoicing.sale.failedHelp')"
+      canAct
+      [refreshing]="refreshing()"
+      [downloading]="downloading()"
+      (refresh)="refresh()"
+      (download)="download()"
+    />
+  } @else if (invoiceLoading()) {
+    <output class="text-muted-color flex justify-center py-4">
+      <i class="pi pi-spin pi-spinner" aria-hidden="true"></i>
+      <span class="sr-only">{{ t('common.loading') }}</span>
+    </output>
+  }
+
+  <!-- ── The invoice it would get: who it goes to, the two things that may be changed, and what they
+       come to. A refusal is the server's reason, shown where the figures would be. -->
+  @if (issuable()) {
+    @if (basis(); as basis) {
+      <dl class="flex flex-col gap-1 text-sm">
+        <div class="flex justify-between gap-3">
+          <dt class="text-muted-color shrink-0">{{ t('invoicing.sale.buyer') }}</dt>
+          <dd class="min-w-0 truncate font-medium">{{ basis.buyerName }}</dd>
+        </div>
+        <div class="flex justify-between gap-3">
+          <dt class="text-muted-color shrink-0">{{ t('invoicing.sale.scheme') }}</dt>
+          <dd class="min-w-0 text-right">{{ t('invoicing.scheme.' + basis.scheme) }}</dd>
+        </div>
+      </dl>
+
+      <!-- One column on a phone: the share is typed, the rate is tapped — three buttons, not a list to open. -->
+      <form [formRoot]="termsForm" class="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:items-end">
+        @if (splitByShare()) {
+          <p-floatlabel variant="on">
+            <p-inputnumber
+              inputId="saleInvoiceLaborShare"
+              [formField]="termsForm.laborSharePercent"
+              suffix=" %"
+              [min]="0.01"
+              [max]="99.99"
+              [maxFractionDigits]="2"
+              [locale]="locale"
+              fluid
+            />
+            <label for="saleInvoiceLaborShare">{{ t('invoicing.rule.laborShare') }}</label>
+          </p-floatlabel>
+        }
+
+        <div class="flex flex-col gap-1">
+          <span id="saleInvoiceVatLabel" class="text-muted-color text-sm">
+            {{ t('invoicing.sale.vatRate') }}
+          </span>
+          <p-selectbutton
+            ariaLabelledBy="saleInvoiceVatLabel"
+            [formField]="termsForm.vatPercent"
+            [options]="vatOptions()"
+            optionLabel="label"
+            optionValue="value"
+            [allowEmpty]="false"
+            fluid
+          />
+        </div>
+      </form>
+
+      @if (previewRefusal(); as refusal) {
+        <p-message severity="warn" size="small">{{ refusal }}</p-message>
+      } @else if (figures(); as figures) {
+        <!-- Dimmed while a figure just typed is being worked out: what is drawn is the one before it. -->
+        <div
+          class="flex flex-col gap-1 transition-opacity"
+          [class.opacity-50]="previewLoading()"
+          [attr.aria-busy]="previewLoading()"
+        >
+          <app-invoice-figures [figures]="figures" [currency]="currency" />
+        </div>
+      } @else {
+        <!-- A shop that never set a share has no figures until one is typed here. -->
+        <p-message severity="warn" size="small">{{ t('invoicing.sale.shareNeeded') }}</p-message>
+      }
+
+      @if (basis.buyerIsCompany) {
+        <p-message severity="secondary" size="small" variant="simple">
+          {{ t('invoicing.companyBuyer') }}
+        </p-message>
+      } @else if (!basis.buyerIdentified) {
+        <p-message severity="secondary" size="small" variant="simple">
+          {{ t('invoicing.sale.unidentified') }}
+        </p-message>
+      }
+
+      <!-- What the button does, said where it is pressed: this dialog is the confirmation. -->
+      <p-message [severity]="mode() === 'PayFlexLive' ? 'warn' : 'secondary'" size="small">
+        {{ t('invoicing.sale.confirm.' + mode()) }}
+      </p-message>
+    } @else if (previewRefusal(); as refusal) {
+      <p-message severity="warn" size="small">{{ refusal }}</p-message>
+    } @else if (previewLoading()) {
+      <output class="text-muted-color flex justify-center py-4">
+        <i class="pi pi-spin pi-spinner" aria-hidden="true"></i>
+        <span class="sr-only">{{ t('common.loading') }}</span>
+      </output>
+    }
+  }
+</div>

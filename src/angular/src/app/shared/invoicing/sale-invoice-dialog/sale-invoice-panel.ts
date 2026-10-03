@@ -1,0 +1,324 @@
+import {
+  Component,
+  computed,
+  debounced,
+  inject,
+  input,
+  linkedSignal,
+  LOCALE_ID,
+  output,
+  signal,
+} from '@angular/core';
+import { rxResource } from '@angular/core/rxjs-interop';
+import { form } from '@angular/forms/signals';
+import type { InvoiceStateDto, PreviewSaleInvoiceParams } from '@core/api/models';
+import { SalesService } from '@core/api/sales/sales.service';
+import { injectT } from '@core/i18n';
+import { suppressErrors } from '@core/interceptors';
+import { problemMessage } from '@core/interceptors/error/http-utils';
+import { FileDownloadHelper, runBusy, ToastHelper } from '@core/ui';
+import { heldValue, valueOr } from '@core/utils/resource-value';
+import { SIGNAL_FORM } from '@shared/forms';
+import { LoadError } from '@shared/ui';
+import { FloatLabel } from 'primeng/floatlabel';
+import { InputNumber } from 'primeng/inputnumber';
+import { Message } from 'primeng/message';
+import { SelectButton } from 'primeng/selectbutton';
+import { lastValueFrom } from 'rxjs';
+import { InvoiceFigures } from '../invoice-figures/invoice-figures';
+import { isUnresolved, saleBadgeOf } from '../invoice-labels';
+import { InvoiceState } from '../invoice-state/invoice-state';
+import type { SaleInvoiceChange, SaleInvoiceTarget } from './sale-invoice-target';
+
+/** A fiş is invoiced in lira and in nothing else — the server refuses any other. */
+const INVOICE_CURRENCY = 'TRY';
+
+/** How long the figures wait for the typing to stop before the server is asked again. */
+const RETYPE_DEBOUNCE_MS = 400;
+
+/** The share and the rate the invoice is issued at, as the two boxes hold them. */
+interface Terms {
+  laborSharePercent: number | null;
+  vatPercent: number | null;
+}
+
+const sameTerms = (a: Terms | undefined, b: Terms | undefined): boolean =>
+  a?.laborSharePercent === b?.laborSharePercent && a?.vatPercent === b?.vatPercent;
+
+/** The typed value where it differs from the shop's own; nothing where it does not, or the box is empty. */
+const movedOff = (typed: number | null, own: number | null): number | undefined =>
+  typed === null || typed === own ? undefined : typed;
+
+/**
+ * One opening of the fiş's invoice dialog: the invoice the fiş has — its state, its PDF — or, while it has
+ * none, the one it would get and the button's worth of issuing it.
+ *
+ * <p><b>A new one per opening</b> ({@link SaleInvoiceDialog} keys it so): what is typed, what was previewed
+ * and what was issued here belong to this opening alone, and none of it has to be reset for the next.</p>
+ *
+ * <p><b>The figures are the server's.</b> The share and the rate are the only things typed; every change
+ * of either is sent back and the invoice figured again there — the same rule that issues it. Nothing is
+ * issued until the figures on screen are the ones those two boxes give.</p>
+ *
+ * <p><b>The dialog is the confirmation.</b> It names the buyer, shows the invoice to the kuruş and says
+ * which mode it goes out in; a second "are you sure" over that would only be tapped through.</p>
+ */
+@Component({
+  selector: 'app-sale-invoice-panel',
+  imports: [
+    FloatLabel,
+    InputNumber,
+    InvoiceFigures,
+    InvoiceState,
+    LoadError,
+    Message,
+    SelectButton,
+    SIGNAL_FORM,
+  ],
+  templateUrl: './sale-invoice-panel.html',
+})
+export class SaleInvoicePanel {
+  private readonly api = inject(SalesService);
+  private readonly toast = inject(ToastHelper);
+  private readonly fileDownload = inject(FileDownloadHelper);
+  protected readonly t = injectT();
+  protected readonly locale = inject(LOCALE_ID);
+  protected readonly currency = INVOICE_CURRENCY;
+
+  readonly fis = input.required<SaleInvoiceTarget>();
+
+  /** The invoice moved under this opening; the screen behind the dialog redraws its chip from it. */
+  readonly changed = output<SaleInvoiceChange>();
+
+  // ── the invoice the fiş has ──────────────────────────────────────────────
+
+  /**
+   * Asked only where the fiş's badge says there is one: a fiş with none has nothing to read, and asking
+   * would be answered with a refusal. Suppressed: the panel draws its own failure, with its retry.
+   */
+  private readonly invoiceResource = rxResource({
+    params: () => (this.fis().badge.status === null ? undefined : { id: this.fis().id }),
+    stream: ({ params }) => this.api.getSaleInvoice(params.id, suppressErrors()),
+  });
+
+  protected readonly invoice = valueOr(this.invoiceResource, null);
+  protected readonly invoiceLoading = this.invoiceResource.isLoading;
+  protected readonly invoiceFailed = computed(() => !!this.invoiceResource.error());
+
+  protected reloadInvoice(): void {
+    this.invoiceResource.reload();
+  }
+
+  /** An invoice may still come from here: the fiş has none, or the one it has was refused. */
+  readonly issuable = computed(() => {
+    const invoice = this.invoice();
+    return invoice ? isUnresolved(invoice.status) : this.fis().badge.status === null;
+  });
+
+  /** What every command here answers with: the invoice as it now is — shown, and told to the screen behind. */
+  private keep(invoice: InvoiceStateDto): void {
+    this.invoiceResource.set(invoice);
+    this.changed.emit({ saleId: this.fis().id, badge: saleBadgeOf(invoice) });
+  }
+
+  // ── the invoice it would get ─────────────────────────────────────────────
+
+  private preview$(id: number, moved?: PreviewSaleInvoiceParams) {
+    // Suppressed: a refusal is an answer shown in place of the figures, not a fault to toast.
+    return this.api.previewSaleInvoice(id, moved, suppressErrors());
+  }
+
+  /**
+   * The invoice at the shop's own share and rate — and with it who the buyer is, how the fiş is taxed and
+   * which rates it may take. Asked once per opening; what is typed afterwards is {@link retypedResource}'s.
+   */
+  private readonly basisResource = rxResource({
+    params: () => (this.issuable() ? { id: this.fis().id } : undefined),
+    stream: ({ params }) => this.preview$(params.id),
+  });
+
+  protected readonly basis = valueOr(this.basisResource, undefined);
+
+  /** The shop's own share and rate for this fiş, once the first preview has brought them. */
+  private readonly own = computed<Terms | undefined>(
+    () => {
+      const basis = this.basis();
+      return (
+        basis && {
+          laborSharePercent: basis.defaultLaborSharePercent,
+          vatPercent: basis.defaultVatPercent,
+        }
+      );
+    },
+    { equal: sameTerms },
+  );
+
+  /** Seeded with the shop's own share and rate when they arrive; the issuer's from there on. */
+  private readonly terms = linkedSignal<Terms>(() => ({
+    laborSharePercent: this.own()?.laborSharePercent ?? null,
+    vatPercent: this.own()?.vatPercent ?? null,
+  }));
+
+  /** No validators: the bounds are the input's own, the rate is one of the server's, and the server polices both. */
+  protected readonly termsForm = form(this.terms);
+
+  /** The two boxes once the typing has stopped. */
+  private readonly typed = debounced(this.terms, RETYPE_DEBOUNCE_MS, { equal: sameTerms });
+
+  /** The figures on screen are those the two boxes give: nothing typed is still waiting to be figured. */
+  private readonly settled = computed(
+    () => this.typed.hasValue() && sameTerms(this.typed.value(), this.terms()),
+  );
+
+  /**
+   * What was moved off the shop's own share and rate — nothing while both boxes still hold them, or are
+   * empty. By value, so typing a figure and typing it back asks nothing twice.
+   */
+  private readonly moved = computed<(PreviewSaleInvoiceParams & { id: number }) | undefined>(
+    () => {
+      const own = this.own();
+      if (!own || !this.issuable() || !this.typed.hasValue()) return undefined;
+
+      const typed = this.typed.value();
+      const laborSharePercent = movedOff(typed.laborSharePercent, own.laborSharePercent);
+      const vatPercent = movedOff(typed.vatPercent, own.vatPercent);
+      return laborSharePercent === undefined && vatPercent === undefined
+        ? undefined
+        : { id: this.fis().id, laborSharePercent, vatPercent };
+    },
+    {
+      equal: (a, b) =>
+        a?.id === b?.id &&
+        a?.laborSharePercent === b?.laborSharePercent &&
+        a?.vatPercent === b?.vatPercent,
+    },
+  );
+
+  /** The invoice at the share and the rate typed — asked only while they differ from the shop's own. */
+  private readonly retypedResource = rxResource({
+    params: () => this.moved(),
+    stream: ({ params: { id, ...moved } }) => this.preview$(id, moved),
+  });
+
+  /** Held through the next one, so the figures stay put while a figure just typed is worked out. */
+  private readonly retyped = heldValue(this.retypedResource);
+
+  /** The figures the two boxes give: the retyped ones while anything is moved, the shop's own otherwise. */
+  protected readonly figures = computed(
+    () => (this.moved() ? (this.retyped() ?? this.basis()) : this.basis())?.figures ?? null,
+  );
+
+  protected readonly previewLoading = computed(
+    () => this.basisResource.isLoading() || this.retypedResource.isLoading(),
+  );
+
+  /** Why the fiş gets no invoice — no customer, an exchange, settings unfinished — in the server's words. */
+  protected readonly previewRefusal = computed(() => {
+    const error =
+      this.basisResource.error() ?? (this.moved() ? this.retypedResource.error() : undefined);
+    return error ? problemMessage(error, this.t('invoicing.previewFailed')) : null;
+  });
+
+  /** A gold or a silver fiş is split by a share; a fixed-price one is taxed whole and has none to type. */
+  protected readonly splitByShare = computed(() => this.basis()?.scheme !== 'Standard');
+
+  /** The rates the law allows, each written the way the reader's language writes a percentage. */
+  protected readonly vatOptions = computed(() =>
+    (this.basis()?.allowedVatPercents ?? []).map((rate) => ({
+      value: rate,
+      label: this.t('invoicing.sale.vatOption', { rate }),
+    })),
+  );
+
+  // ── issuing it ───────────────────────────────────────────────────────────
+
+  readonly issuing = signal(false);
+  protected readonly refreshing = signal(false);
+  protected readonly downloading = signal(false);
+
+  /** The mode the invoice would go out in — the button is named and coloured by it. */
+  readonly mode = computed(() => this.basis()?.mode ?? this.fis().badge.mode);
+
+  /** What the button says: what it will cut, in the shop's mode — or that it tries a refused one again. */
+  readonly issueLabel = computed(() => {
+    if (!this.issuable()) return null;
+    return isUnresolved(this.invoice()?.status)
+      ? this.t('invoicing.retryIssue')
+      : this.t(`invoicing.issue.action.${this.mode()}`);
+  });
+
+  /** There are figures, they are the ones the boxes give, and nothing is in flight. */
+  readonly canIssue = computed(
+    () =>
+      this.issuable() &&
+      !!this.figures() &&
+      !this.previewRefusal() &&
+      !this.previewLoading() &&
+      this.settled(),
+  );
+
+  /**
+   * Issues the invoice at the share and the rate on screen, in the mode the dialog named.
+   *
+   * <p>The mode travels with the request: moved meanwhile — another tab, another admin — the server refuses
+   * rather than cut a real invoice the issuer was told was a demo.</p>
+   *
+   * <p><b>Whatever the outcome, what the fiş now has is read.</b> A refusal from PayFlex is kept on the
+   * invoice: the toast says it once, and the panel then shows it with the way to try again.</p>
+   */
+  async issue(): Promise<void> {
+    const basis = this.basis();
+    if (!basis || !this.canIssue() || this.issuing()) return;
+
+    const { id } = this.fis();
+    const { laborSharePercent, vatPercent } = this.terms();
+    const mode = basis.mode;
+
+    await runBusy(this.issuing, async () => {
+      try {
+        const issued = await lastValueFrom(
+          this.api.issueSaleInvoice(id, { id, mode, laborSharePercent, vatPercent }),
+        );
+        this.keep(issued);
+        this.toast.success(this.t(`invoicing.issue.success.${mode}`));
+      } catch {
+        // Reported by the global interceptor. Held busy while what it left behind is read.
+        await this.readAfterRefusal(id);
+      }
+    });
+  }
+
+  /**
+   * After a refused issue: the invoice PayFlex refused, if the attempt got that far — or, where nothing
+   * was claimed (the mode moved, the card changed), the preview again, which now says so.
+   */
+  private async readAfterRefusal(id: number): Promise<void> {
+    try {
+      // Suppressed: "no invoice" is the ordinary answer here, not a fault.
+      this.keep(await lastValueFrom(this.api.getSaleInvoice(id, suppressErrors())));
+    } catch {
+      this.basisResource.reload();
+    }
+  }
+
+  /** Asks PayFlex what became of an invoice it has not settled yet. Its not answering is the interceptor's toast. */
+  protected async refresh(): Promise<void> {
+    if (this.refreshing()) return;
+
+    const { id } = this.fis();
+    await runBusy(this.refreshing, async () =>
+      this.keep(await lastValueFrom(this.api.refreshSaleInvoice(id))),
+    );
+  }
+
+  protected async download(): Promise<void> {
+    const invoice = this.invoice();
+    if (!invoice || this.downloading()) return;
+
+    const { id, documentNo } = this.fis();
+    await runBusy(this.downloading, async () => {
+      const blob = await lastValueFrom(this.api.downloadSaleInvoice(id));
+      this.fileDownload.saveAs(blob, `fatura-${invoice.invoiceNumber ?? documentNo ?? id}.pdf`);
+    });
+  }
+}

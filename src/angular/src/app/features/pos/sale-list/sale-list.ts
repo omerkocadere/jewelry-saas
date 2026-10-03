@@ -7,11 +7,20 @@ import type {
   GetSalesParams,
   SaleDocumentListItemDto,
   SaleDocumentStatus,
+  SaleInvoiceBadgeDto,
 } from '@core/api/models';
 import { SalesService } from '@core/api/sales/sales.service';
 import { injectT } from '@core/i18n';
+import { SessionStore } from '@core/state';
 import { InfiniteScroll, TableState } from '@core/ui';
 import { SIGNAL_FORM } from '@shared/forms';
+import {
+  SaleInvoiceChip,
+  showsSaleInvoice,
+} from '@shared/invoicing/sale-invoice-chip/sale-invoice-chip';
+import { SaleInvoiceDialog } from '@shared/invoicing/sale-invoice-dialog/sale-invoice-dialog';
+import type { SaleInvoiceTarget } from '@shared/invoicing/sale-invoice-dialog/sale-invoice-target';
+import { saleInvoiceMoves } from '@shared/invoicing/sale-invoice-moves';
 import { balanceToneClass, SettlementPipe } from '@shared/money';
 import {
   EmptyState,
@@ -83,6 +92,13 @@ interface SaleRow {
    * on its own, with a word, instead of hiding inside a pair of totals the reader has to subtract.</p>
    */
   readonly amount: number;
+
+  /**
+   * The fiş's invoice — what the list read, or what the dialog has since done to it — and whether the card
+   * makes room for it: its state for every reader, the offer to issue one only for whoever issues.
+   */
+  readonly invoice: SaleInvoiceBadgeDto | null;
+  readonly showsInvoice: boolean;
 }
 
 /**
@@ -133,6 +149,8 @@ interface SaleRow {
     InfiniteScroll,
     InfiniteScrollFooter,
     ProfitAmounts,
+    SaleInvoiceChip,
+    SaleInvoiceDialog,
     SettlementPipe,
     SIGNAL_FORM,
   ],
@@ -141,6 +159,7 @@ interface SaleRow {
 })
 export class SaleList {
   private readonly api = inject(SalesService);
+  private readonly session = inject(SessionStore);
   protected readonly sales = inject(TableState<SaleDocumentListItemDto>);
   protected readonly t = injectT();
 
@@ -225,10 +244,13 @@ export class SaleList {
    * <p>Derived once per fetch rather than per row per change detection — {@link badgeOf} is cheap,
    * but a template calling it is a function call in a binding, which runs on every pass.</p>
    */
-  protected readonly rows = computed<SaleRow[]>(() =>
-    this.sales.accumulatedItems().map((sale) => {
+  protected readonly rows = computed<SaleRow[]>(() => {
+    const issues = this.session.canManageStore();
+
+    return this.sales.accumulatedItems().map((sale) => {
       const style = SaleList.styles[badgeOf(sale)];
       const profit = readDocumentEarning(sale);
+      const invoice = this.invoices.badgeOf(sale.id, sale.invoice);
 
       return {
         sale,
@@ -238,9 +260,28 @@ export class SaleList {
         badgeLabel: this.t(style.labelKey),
         profit,
         rate: sale.kind === 'Gold' ? sale.pureGoldRate : null,
+        invoice,
+        showsInvoice: showsSaleInvoice(invoice, issues),
       };
-    }),
-  );
+    });
+  });
+
+  // ── a fiş's invoice ──────────────────────────────────────────────────────
+
+  /** What the dialog did to a fiş's invoice, laid over its card without reading the list again. */
+  protected readonly invoices = saleInvoiceMoves(this.sales.page, (sale) => sale.id);
+
+  protected readonly invoiceOpen = signal(false);
+
+  /** The fiş the one dialog is opened for — handed over at the tap. */
+  protected readonly invoiceFis = signal<SaleInvoiceTarget | null>(null);
+
+  protected openInvoice({ sale, invoice }: SaleRow): void {
+    if (!invoice) return;
+
+    this.invoiceFis.set({ id: sale.id, documentNo: sale.documentNo, badge: invoice });
+    this.invoiceOpen.set(true);
+  }
 
   /**
    * The icon, tint and words each badge wears.

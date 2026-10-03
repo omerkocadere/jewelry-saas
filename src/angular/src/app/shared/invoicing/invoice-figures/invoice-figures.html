@@ -1,12 +1,20 @@
 @let f = figures();
 <dl class="flex flex-col gap-1 text-sm">
-  @for (line of f.lines; track line.kind) {
+  <!-- By position: a standard invoice has a line per thing sold, and two of them may be alike in every way.
+       A thing sold is named as the invoice names it; the metal and the workmanship in the reader's language. -->
+  @for (line of f.lines; track $index) {
     <div class="flex justify-between gap-3">
-      <dt>
-        {{ t('invoicing.line.' + line.kind) }}
-        <span class="text-muted-color">· {{ t('invoicing.vatRate', { rate: line.vatPercent }) }}</span>
+      <dt class="min-w-0">
+        <span class="wrap-break-word">
+          {{ line.kind === 'Goods' ? line.name : t('invoicing.line.' + line.kind) }}
+        </span>
+        <span class="text-muted-color whitespace-nowrap">
+          · {{ t('invoicing.vatRate', { rate: line.vatPercent }) }}
+        </span>
       </dt>
-      <dd class="tabular-nums">{{ line.amount | currency: currency() : 'symbol-narrow' }}</dd>
+      <dd class="shrink-0 tabular-nums">
+        {{ line.amount | currency: currency() : 'symbol-narrow' }}
+      </dd>
     </div>
   }
   <div class="flex justify-between gap-3">
@@ -18,11 +26,14 @@
     <dd class="tabular-nums">{{ f.total | currency: currency() : 'symbol-narrow' }}</dd>
   </div>
 </dl>
-<p class="text-muted-color text-sm">
-  {{
-    t('invoicing.laborShare', {
-      percent: f.laborSharePercent,
-      amount: (f.laborGross | currency: currency() : 'symbol-narrow'),
-    })
-  }}
-</p>
+<!-- Only an invoice split by a share has one to state; a standard invoice taxes every line whole. -->
+@if (f.laborSharePercent !== null) {
+  <p class="text-muted-color text-sm">
+    {{
+      t('invoicing.laborShare', {
+        percent: f.laborSharePercent,
+        amount: (f.laborGross | currency: currency() : 'symbol-narrow'),
+      })
+    }}
+  </p>
+}

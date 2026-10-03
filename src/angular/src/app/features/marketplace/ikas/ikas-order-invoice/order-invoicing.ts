@@ -1,31 +1,22 @@
 import { computed, inject, signal, type Signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { MarketplaceIkasService } from '@core/api/marketplace-ikas/marketplace-ikas.service';
-import type {
-  IkasOrderDetailDto,
-  OrderInvoicePreviewDto,
-  OrderInvoiceStateDto,
-  OrderInvoiceStatus,
-} from '@core/api/models';
+import type { IkasOrderDetailDto, InvoiceStateDto, OrderInvoicePreviewDto } from '@core/api/models';
 import { injectT } from '@core/i18n';
 import { suppressErrors } from '@core/interceptors';
 import { problemMessage } from '@core/interceptors/error/http-utils';
 import { SessionStore } from '@core/state';
 import { ConfirmDialogHelper, FileDownloadHelper, runBusy } from '@core/ui';
 import { valueOr } from '@core/utils/resource-value';
+import { isUnresolved } from '@shared/invoicing/invoice-labels';
 import { finalize, lastValueFrom } from 'rxjs';
-
-/** Our invoice left the order without one — PayFlex refused it, or it cannot be invoiced here. */
-export function isUnresolved(status: OrderInvoiceStatus | undefined): boolean {
-  return status === 'Failed' || status === 'Unissuable';
-}
 
 /** Everything the order drawer shows and does about the order's invoice from KuyumSmart. */
 export interface OrderInvoicing {
   /** Only the owner issues, asks after or retries an invoice; everyone reads it. */
   readonly isOwner: Signal<boolean>;
   /** Our invoice for the order in the shop's current mode, or null. */
-  readonly invoice: Signal<OrderInvoiceStateDto | null>;
+  readonly invoice: Signal<InvoiceStateDto | null>;
   /** The invoice the order would get — figured by the server, not issued. */
   readonly preview: Signal<OrderInvoicePreviewDto | undefined>;
   readonly previewLoading: Signal<boolean>;

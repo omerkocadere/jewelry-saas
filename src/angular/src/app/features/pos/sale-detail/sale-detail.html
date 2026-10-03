@@ -83,6 +83,10 @@
           {{ s.customerName }}
         </a>
       }
+
+      <!-- The fiş's invoice: a button for whoever issues, a plain state for everyone else. Not on paper —
+           the page the customer keeps says it is not an invoice, and that stays true of the page. -->
+      <app-sale-invoice-chip data-print="hide" [badge]="s.invoice" (open)="openInvoice()" />
     </div>
 
     @if (s.status === 'Cancelled' && s.cancelledAt) {
@@ -183,4 +187,6 @@
       </button>
     }
   }
+
+  <app-sale-invoice-dialog [(visible)]="invoiceOpen" [fis]="invoiceFis()" (changed)="reload()" />
 </div>
