@@ -1,6 +1,7 @@
 using KuyumSmart.Application.Invoicing.Common;
 using KuyumSmart.Application.Marketplace.Ikas.Common;
 using KuyumSmart.Domain.Invoicing;
+using KuyumSmart.Domain.Marketplace;
 
 namespace KuyumSmart.Application.Marketplace.Invoicing.Common;
 
@@ -8,10 +9,22 @@ namespace KuyumSmart.Application.Marketplace.Invoicing.Common;
 /// The invoice an ikas order would get under the shop's settings — or why it gets none. Figured, not issued: the preview
 /// shows it, and the issuer claims it.
 /// </summary>
+/// <param name="Plan">Gold's special base at the shop's own share: an order carries nothing a share could be read from.</param>
 /// <param name="Buyer">The buyer as the order names them. A test invoice replaces a person with a stand-in later.</param>
 /// <param name="IsPaid">ikas reports the payment taken.</param>
-public sealed record OrderInvoiceDraft(SpecialBasePlan Plan, InvoiceBuyer Buyer, bool IsPaid)
+/// <param name="OrderedAt">When the order was placed.</param>
+/// <param name="Payment">How it was paid — an internet sale's e-Arşiv invoice says.</param>
+public sealed record OrderInvoiceDraft(
+    SpecialBasePlan Plan,
+    InvoiceBuyer Buyer,
+    bool IsPaid,
+    DateTimeOffset OrderedAt,
+    OnlinePayment Payment
+)
 {
+    /// <summary>The draft as the issuer takes it.</summary>
+    public InvoiceDraft Invoice => new(Plan, Buyer, OrderedAt, Payment);
+
     public static Result<OrderInvoiceDraft> Prepare(InvoicingSettings settings, IkasInvoiceSource order)
     {
         if (settings.CanIssue(InvoiceSourceKind.ChannelOrder) is { IsFailure: true } notReady)
@@ -35,8 +48,18 @@ public sealed record OrderInvoiceDraft(SpecialBasePlan Plan, InvoiceBuyer Buyer,
         if (plan.IsFailure)
             return Result.Failure<OrderInvoiceDraft>(plan.Error);
 
-        return new OrderInvoiceDraft(plan.Value, BuyerOf(order), string.Equals(order.PaymentStatus, IkasPaymentStatuses.Paid, StringComparison.Ordinal));
+        return new OrderInvoiceDraft(
+            plan.Value,
+            BuyerOf(order),
+            string.Equals(order.PaymentStatus, IkasPaymentStatuses.Paid, StringComparison.Ordinal),
+            order.OrderedAt,
+            PaymentOf(order)
+        );
     }
+
+    /// <summary>The order as its invoice names it.</summary>
+    public static InvoiceSource SourceOf(int tenantId, IkasInvoiceSource order) =>
+        InvoiceSource.Order(tenantId, MarketplaceChannel.Ikas, order.Id, order.OrderNumber);
 
     /// <summary>Cancelled, refunded, or asked to be — never invoiced, by the button or by the run.</summary>
     public static bool IsClosed(IkasInvoiceSource order) =>
@@ -76,6 +99,25 @@ public sealed record OrderInvoiceDraft(SpecialBasePlan Plan, InvoiceBuyer Buyer,
             order.Customer?.Email,
             address?.Phone ?? order.Customer?.Phone
         );
+    }
+
+    /// <summary>
+    /// How the order was paid, in PayFlex's words. The first payment decides — ikas records one per order but for split
+    /// payments, where the card one comes first. Anything this side does not know is DIGER, with ikas's own name for it.
+    /// </summary>
+    public static OnlinePayment PaymentOf(IkasInvoiceSource order)
+    {
+        var payment = order.Payments.FirstOrDefault();
+        var type = payment?.Type switch
+        {
+            "CREDIT_CARD" or "DEBIT_CARD" => "KREDIKARTI/BANKAKARTI",
+            "CASH_ON_DELIVERY" or "CREDIT_CARD_ON_DELIVERY" => "KAPIDAODEME",
+            "MONEY_ORDER" or "BANK_REDIRECT" or "BANK_TRANSFER" => "EFT/HAVALE",
+            "APP_PAYMENT" or "WALLET" => "ODEMEARACISI",
+            _ => "DIGER",
+        };
+
+        return new OnlinePayment(type, order.OrderedAt, payment?.GatewayName, type == "DIGER" ? payment?.Type ?? "Diğer" : null);
     }
 
     /// <summary>The person on the bill, else the account's name split at its last space.</summary>

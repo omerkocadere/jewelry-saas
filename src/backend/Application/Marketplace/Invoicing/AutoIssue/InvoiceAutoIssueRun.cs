@@ -46,6 +46,7 @@ namespace KuyumSmart.Application.Marketplace.Invoicing.AutoIssue;
 public sealed class InvoiceAutoIssueRun(
     IApplicationDbContext context,
     InvoiceIssuer issuer,
+    OrderInvoiceIssuer orders,
     IkasCredentialsReader credentialsReader,
     IIkasClient ikas,
     ISubscriptionStatusService subscriptions,
@@ -175,7 +176,7 @@ public sealed class InvoiceAutoIssueRun(
                 return;
             }
 
-            var issued = await issuer.IssueAsync(tenantId, current, order.Value, InvoiceOrigin.Automatic, cancellationToken);
+            var issued = await orders.IssueAsync(tenantId, current, order.Value, InvoiceOrigin.Automatic, cancellationToken);
             if (issued.IsSuccess)
             {
                 // Sent, and PayFlex took no stand on it: what it is doing with the rest is no clearer. Asked next turn.
@@ -188,12 +189,12 @@ public sealed class InvoiceAutoIssueRun(
             switch (NextAfter(issued.Error))
             {
                 case Next.RecordUnissuable:
-                    if (await issuer.RecordUnissuableAsync(tenantId, settings.Mode, order.Value, InvoiceOrigin.Automatic, issued.Error, cancellationToken) is { } unissuable)
-                        await notifier.OrderNotInvoicedAsync(tenantId, unissuable, cancellationToken);
+                    if (await orders.RecordUnissuableAsync(tenantId, settings.Mode, order.Value, InvoiceOrigin.Automatic, issued.Error, cancellationToken) is { } unissuable)
+                        await notifier.NotInvoicedAsync(tenantId, unissuable, cancellationToken);
                     break;
                 case Next.TellRefused:
-                    if (await issuer.FindAsync(tenantId, orderId, settings.Mode, cancellationToken) is { } refused)
-                        await notifier.OrderNotInvoicedAsync(tenantId, refused, cancellationToken);
+                    if (await orders.FindAsync(tenantId, orderId, settings.Mode, cancellationToken) is { } refused)
+                        await notifier.NotInvoicedAsync(tenantId, refused, cancellationToken);
                     break;
                 case Next.Stop:
                     await StopForAsync(tenantId, issued.Error, cancellationToken);
@@ -271,7 +272,7 @@ public sealed class InvoiceAutoIssueRun(
 
             var (current, channelError) = refreshed.Value;
             if (invoice.Status is InvoiceStatus.Pending or InvoiceStatus.Sent && current.Status == InvoiceStatus.Failed)
-                await notifier.OrderNotInvoicedAsync(tenantId, current, cancellationToken);
+                await notifier.NotInvoicedAsync(tenantId, current, cancellationToken);
 
             // Not recorded in ikas over something of the shop's rather than the invoice's: the next invoice would only
             // be refused the same way, and a refused call counts toward the rate at which ikas locks the app out.
@@ -341,6 +342,7 @@ public sealed class InvoiceAutoIssueRun(
         [InvoicingErrors.PayFlexUnknownPrefix(string.Empty).Code] = AutoIssueHalt.PayFlexAccount,
         [InvoicingErrors.PayFlexPrefixNotForInternetSales(string.Empty).Code] = AutoIssueHalt.PayFlexAccount,
         [InvoicingErrors.PayFlexPrefixNotEInvoice(string.Empty).Code] = AutoIssueHalt.PayFlexAccount,
+        [InvoicingErrors.PayFlexOnlinePrefixMissing.Code] = AutoIssueHalt.PayFlexAccount,
         [MarketplaceErrors.NotConnected.Code] = AutoIssueHalt.IkasConnection,
         [MarketplaceErrors.CredentialsRejected.Code] = AutoIssueHalt.IkasConnection,
         [MarketplaceErrors.CredentialsUnreadable.Code] = AutoIssueHalt.IkasConnection,
@@ -387,17 +389,24 @@ public sealed class InvoiceAutoIssueRun(
     }
 
     /// <summary>
-    /// Invoices whose outcome is not settled: pending or sent, and — the other half — delivered live and not yet recorded
-    /// in ikas. Two halves joined rather than one OR: each is read from its own filtered index
-    /// (<c>InvoiceConfiguration</c>), and an index filter cannot hold an OR; the one query would read every invoice
-    /// ever issued, every turn.
+    /// Invoices whose outcome is not settled: pending or sent — an order's or a fiş's alike — and, the other half, an
+    /// order's delivered live and not yet recorded in ikas. Two halves joined rather than one OR: each is read from its
+    /// own filtered index (<c>InvoiceConfiguration</c>), and an index filter cannot hold an OR; the one query would read
+    /// every invoice ever issued, every turn.
     /// </summary>
+    /// <remarks>
+    /// The second half is an order's alone. A fiş's invoice is recorded nowhere but here, so a delivered one is settled:
+    /// left in, it would be asked after every hour for ever.
+    /// </remarks>
     private static IQueryable<Invoice> Unsettled(IQueryable<Invoice> invoices) =>
         invoices
             .Where(i => i.Status == InvoiceStatus.Pending || i.Status == InvoiceStatus.Sent)
             .Concat(
                 invoices.Where(i =>
-                    i.Status == InvoiceStatus.Issued && i.Mode == InvoicingMode.PayFlexLive && i.ChannelRecordedAt == null
+                    i.Status == InvoiceStatus.Issued
+                    && i.Mode == InvoicingMode.PayFlexLive
+                    && i.ChannelRecordedAt == null
+                    && i.ExternalOrderId != null
                 )
             );
 

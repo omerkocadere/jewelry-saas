@@ -24,9 +24,11 @@ internal sealed class GetUnresolvedOrderInvoicesQueryHandler(IApplicationDbConte
         var mode = await context.GetInvoicingModeAsync(currentUser.TenantId!.Value, cancellationToken);
 
         // The tenant filter narrows to the shop: the query is ITenantScoped, so a request without a shop never gets here.
+        // Orders only: a fiş left without an invoice is seen on the fiş, and the rows here open an order's drawer.
         return await context
             .Invoices.AsNoTracking()
-            .Where(i => i.Mode == mode && (i.Status == InvoiceStatus.Failed || i.Status == InvoiceStatus.Unissuable))
+            .Where(i => i.ExternalOrderId != null && i.Mode == mode)
+            .Where(i => i.Status == InvoiceStatus.Failed || i.Status == InvoiceStatus.Unissuable)
             .OrderByDescending(i => i.Created)
             .ThenByDescending(i => i.Id)
             .Select(i => new UnresolvedOrderInvoiceDto(

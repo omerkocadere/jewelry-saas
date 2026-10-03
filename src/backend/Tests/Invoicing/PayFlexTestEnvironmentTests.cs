@@ -61,7 +61,14 @@ public class PayFlexTestEnvironmentTests(ITestOutputHelper output)
     /// <summary>An e-Arşiv prefix for internet sales — in the test institution, ARI. Its KGA is for normal sales.</summary>
     private static readonly string EArchivePrefix = System.Environment.GetEnvironmentVariable("PAYFLEX_TEST_EARCHIVE_PREFIX") ?? "ARI";
 
+    /// <summary>An e-Arşiv prefix for normal sales — what a fiş rung up at the counter is numbered from. In the test institution, KGA.</summary>
+    private static readonly string CounterEArchivePrefix = System.Environment.GetEnvironmentVariable("PAYFLEX_TEST_COUNTER_EARCHIVE_PREFIX") ?? "KGA";
+
     private static readonly string EInvoicePrefix = System.Environment.GetEnvironmentVariable("PAYFLEX_TEST_EINVOICE_PREFIX") ?? "KGF";
+
+    /// <summary>The account's prefixes as a shop selling both ways would save them.</summary>
+    private static PayFlexPrefixes Prefixes(string? online = null, string? counter = null, string? eInvoice = null) =>
+        new(online ?? EArchivePrefix, counter, eInvoice ?? EInvoicePrefix);
 
     private static readonly string SenderAlias = System.Environment.GetEnvironmentVariable("PAYFLEX_TEST_SENDER_ALIAS") ?? "defaultgb";
 
@@ -70,10 +77,28 @@ public class PayFlexTestEnvironmentTests(ITestOutputHelper output)
     [RequiresPayFlexTestFact]
     public async Task TheAccountAndItsPrefixes_CheckOut()
     {
-        var verified = await Client().VerifyAsync(Credentials!, EArchivePrefix, EInvoicePrefix, CancellationToken.None);
+        var verified = await Client().VerifyAsync(Credentials!, Prefixes(counter: CounterEArchivePrefix), CancellationToken.None);
 
         output.WriteLine($"verify: {(verified.IsSuccess ? "ok" : verified.Error.Code)}");
         Assert.True(verified.IsSuccess);
+    }
+
+    [RequiresPayFlexTestFact]
+    public async Task AShopThatOnlySellsOverTheCounter_NeedsNoInternetPrefix()
+    {
+        var verified = await Client().VerifyAsync(Credentials!, new PayFlexPrefixes(null, CounterEArchivePrefix, EInvoicePrefix), CancellationToken.None);
+
+        output.WriteLine($"counter only: {(verified.IsSuccess ? "ok" : verified.Error.Code)}");
+        Assert.True(verified.IsSuccess);
+    }
+
+    [RequiresPayFlexTestFact]
+    public async Task AnInternetSalePrefix_IsNoUseAtTheCounter()
+    {
+        var verified = await Client().VerifyAsync(Credentials!, Prefixes(counter: EArchivePrefix), CancellationToken.None);
+
+        output.WriteLine($"internet prefix at the counter: {verified.Error.Code}");
+        Assert.Equal("Invoicing.PayFlex.PrefixNotForCounterSales", verified.Error.Code);
     }
 
     [RequiresPayFlexTestFact]
@@ -81,7 +106,7 @@ public class PayFlexTestEnvironmentTests(ITestOutputHelper output)
     {
         var wrong = Credentials! with { Password = "not-the-password" };
 
-        var verified = await Client().VerifyAsync(wrong, EArchivePrefix, EInvoicePrefix, CancellationToken.None);
+        var verified = await Client().VerifyAsync(wrong, Prefixes(), CancellationToken.None);
 
         output.WriteLine($"wrong password: {verified.Error.Code}");
         Assert.Equal(InvoicingErrors.PayFlexInvalidCredentials, verified.Error);
@@ -90,7 +115,7 @@ public class PayFlexTestEnvironmentTests(ITestOutputHelper output)
     [RequiresPayFlexTestFact]
     public async Task APrefixTheInstitutionLacks_IsNamed()
     {
-        var verified = await Client().VerifyAsync(Credentials!, "QQZ", EInvoicePrefix, CancellationToken.None);
+        var verified = await Client().VerifyAsync(Credentials!, Prefixes(online: "QQZ"), CancellationToken.None);
 
         output.WriteLine($"unknown prefix: {verified.Error.Code} {string.Join(",", verified.Error.MessageArgs ?? [])}");
         Assert.Equal("Invoicing.PayFlex.UnknownPrefix", verified.Error.Code);
@@ -99,7 +124,7 @@ public class PayFlexTestEnvironmentTests(ITestOutputHelper output)
     [RequiresPayFlexTestFact]
     public async Task ANormalSalePrefix_IsNoUseForOnlineOrders()
     {
-        var verified = await Client().VerifyAsync(Credentials!, "KGA", EInvoicePrefix, CancellationToken.None);
+        var verified = await Client().VerifyAsync(Credentials!, Prefixes(online: CounterEArchivePrefix), CancellationToken.None);
 
         output.WriteLine($"normal-sale prefix: {verified.Error.Code}");
         Assert.Equal("Invoicing.PayFlex.PrefixNotForInternetSales", verified.Error.Code);
@@ -108,7 +133,7 @@ public class PayFlexTestEnvironmentTests(ITestOutputHelper output)
     [RequiresPayFlexTestFact]
     public async Task AnEArchivePrefix_IsNoEInvoicePrefix()
     {
-        var verified = await Client().VerifyAsync(Credentials!, EArchivePrefix, EArchivePrefix, CancellationToken.None);
+        var verified = await Client().VerifyAsync(Credentials!, Prefixes(eInvoice: EArchivePrefix), CancellationToken.None);
 
         Assert.Equal("Invoicing.PayFlex.PrefixNotEInvoice", verified.Error.Code);
     }
@@ -136,7 +161,7 @@ public class PayFlexTestEnvironmentTests(ITestOutputHelper output)
             )
         );
         var account = new PayFlexAccount(PayFlexEnvironment.Test, Credentials.InstitutionId, Credentials.Username, EArchivePrefix, null, EInvoicePrefix, SenderAlias);
-        var invoice = PayFlexInvoiceComposer.Compose(claimed, draft, account, order, null, DateTimeOffset.UtcNow);
+        var invoice = PayFlexInvoiceComposer.Compose(claimed, draft.Invoice, account, null, DateTimeOffset.UtcNow);
 
         var sent = await client.SendAsync(Credentials, invoice, CancellationToken.None);
         Assert.True(sent.IsSuccess, sent.IsFailure ? sent.Error.Code : null);

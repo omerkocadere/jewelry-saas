@@ -1,10 +1,8 @@
-using KuyumSmart.Application.Marketplace.Ikas.Common;
-using KuyumSmart.Application.Marketplace.Invoicing.Common;
 using KuyumSmart.Domain.Invoicing;
 
 namespace KuyumSmart.Application.Invoicing.Common;
 
-/// <summary>An order's claimed invoice put into PayFlex's terms — and, outside live invoicing, made harmless.</summary>
+/// <summary>A claimed invoice put into PayFlex's terms — and, outside live invoicing, made harmless.</summary>
 /// <remarks>
 /// <para><b>A test invoice reaches no real person.</b> It is never e-mailed or texted, and anyone a TCKN names — a
 /// person, or a sole trader billed under one — is replaced by GİB's unidentified person ("TEST ALICI", 11111111111) with
@@ -15,30 +13,41 @@ namespace KuyumSmart.Application.Invoicing.Common;
 /// </remarks>
 public static class PayFlexInvoiceComposer
 {
+    /// <param name="invoice">The claim: it carries the kind, the figures, and the seller and carrier as they were claimed.</param>
+    /// <param name="draft">What the claim does not keep: the buyer, when the sale was made, and how an online order was paid.</param>
+    /// <exception cref="InvalidOperationException">
+    /// The account has no prefix for this invoice. The issuer refuses such an invoice before it claims it, so reaching
+    /// here without one is a bug, not a sale to refuse.
+    /// </exception>
     public static PayFlexInvoice Compose(
         Invoice invoice,
-        OrderInvoiceDraft draft,
+        InvoiceDraft draft,
         PayFlexAccount account,
-        IkasInvoiceSource order,
         string? receiverAlias,
         DateTimeOffset now
     )
     {
         var live = account.Environment == PayFlexEnvironment.Live;
         var buyer = BuyerFor(draft.Buyer, account.Environment);
+        var prefix =
+            account.PrefixFor(invoice.Kind, invoice.SourceKind)
+            ?? throw new InvalidOperationException($"The PayFlex account has no {invoice.Kind} prefix for a {invoice.SourceKind} invoice.");
 
         return new PayFlexInvoice(
             invoice.TrackNumber,
             invoice.Kind,
-            account.PrefixFor(invoice.Kind, invoice.SourceKind) ?? string.Empty,
+            invoice.SourceKind,
+            prefix,
             account.SenderAlias,
             invoice.Kind == InvoiceKind.EInvoice ? receiverAlias : null,
             now,
             invoice.SourceNumber,
-            order.OrderedAt,
+            draft.SoldAt,
             invoice.Seller,
             buyer,
-            invoice.Kind == InvoiceKind.EArchive ? OnlineSaleOf(order, invoice.Seller, invoice.Carrier, now) : null,
+            invoice.Kind == InvoiceKind.EArchive && draft.Payment is { } payment
+                ? OnlineSaleOf(payment, invoice.Seller, invoice.Carrier, now)
+                : null,
             invoice.Plan,
             SendByEmail: live && buyer.Email is not null
         );
@@ -67,35 +76,15 @@ public static class PayFlexInvoiceComposer
             Phone: null
         );
 
-    /// <summary>
-    /// How the order was paid, in PayFlex's words. The first payment decides — ikas records one per order but for split
-    /// payments, where the card one comes first. Anything this side does not know is DIGER, with ikas's own name for it.
-    /// </summary>
-    public static OnlineSale OnlineSaleOf(
-        IkasInvoiceSource order,
-        SellerIdentity seller,
-        ShippingCarrier carrier,
-        DateTimeOffset shippedAt
-    )
-    {
-        var payment = order.Payments.FirstOrDefault();
-        var type = payment?.Type switch
-        {
-            "CREDIT_CARD" or "DEBIT_CARD" => "KREDIKARTI/BANKAKARTI",
-            "CASH_ON_DELIVERY" or "CREDIT_CARD_ON_DELIVERY" => "KAPIDAODEME",
-            "MONEY_ORDER" or "BANK_REDIRECT" or "BANK_TRANSFER" => "EFT/HAVALE",
-            "APP_PAYMENT" or "WALLET" => "ODEMEARACISI",
-            _ => "DIGER",
-        };
-
-        return new OnlineSale(
+    /// <summary>The internet sale an online order's e-Arşiv invoice describes: the seller's site, the payment, and the carrier.</summary>
+    private static OnlineSale OnlineSaleOf(OnlinePayment payment, SellerIdentity seller, ShippingCarrier carrier, DateTimeOffset shippedAt) =>
+        new(
             seller.WebAddress,
-            type,
-            order.OrderedAt,
-            payment?.GatewayName,
-            type == "DIGER" ? payment?.Type ?? "Diğer" : null,
+            payment.PaymentType,
+            payment.PaymentDate,
+            payment.PaymentAgent,
+            payment.OtherExplanation,
             carrier,
             shippedAt
         );
-    }
 }

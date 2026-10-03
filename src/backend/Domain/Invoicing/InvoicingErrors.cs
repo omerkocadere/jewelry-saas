@@ -60,6 +60,29 @@ public static class InvoicingErrors
             prefix
         );
 
+    /// <summary>
+    /// The e-Arşiv prefix PayFlex has, but for internet sales: a sale rung up at the counter is a normal sale, and PayFlex
+    /// refuses one numbered from an internet-sale prefix.
+    /// </summary>
+    public static Error PayFlexPrefixNotForCounterSales(string prefix) =>
+        Error.Problem(
+            "Invoicing.PayFlex.PrefixNotForCounterSales",
+            "PayFlex has the prefix '{0}', but not as an e-Arşiv normal-sale prefix.",
+            prefix
+        );
+
+    /// <summary>The account has no e-Arşiv prefix to number a counter sale's invoice from.</summary>
+    public static readonly Error PayFlexCounterPrefixMissing = Error.Conflict(
+        "Invoicing.PayFlex.CounterPrefixMissing",
+        "The PayFlex account has no e-Arşiv prefix for counter sales. Add one to the account."
+    );
+
+    /// <summary>The account has no e-Arşiv prefix to number an online order's invoice from.</summary>
+    public static readonly Error PayFlexOnlinePrefixMissing = Error.Conflict(
+        "Invoicing.PayFlex.OnlinePrefixMissing",
+        "The PayFlex account has no e-Arşiv prefix for internet sales. Add one to the account."
+    );
+
     /// <summary>The e-Fatura prefix PayFlex has, but as an e-Arşiv one.</summary>
     public static Error PayFlexPrefixNotEInvoice(string prefix) =>
         Error.Problem(

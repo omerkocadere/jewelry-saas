@@ -11,9 +11,10 @@ namespace KuyumSmart.Infrastructure.Services.Invoicing;
 
 /// <summary>A demo invoice drawn the way an e-Arşiv invoice reads — and stamped, on every page, as no invoice at all.</summary>
 /// <remarks>
-/// It shows the shop exactly what its real invoice will carry — the gold and the workmanship on lines of their own under
-/// special base 805, VAT only on the workmanship — and cannot pass for one: "DEMO – GEÇERSİZ" runs across every page, the number is DEMO-…, and the foot
-/// says so in words. Turkish only: it stands in for a Turkish tax document.
+/// It shows the shop exactly what its real invoice will carry — for gold and silver, the metal and the workmanship on
+/// lines of their own under the special base, VAT only on the workmanship; for anything else, a line per piece — and
+/// cannot pass for one: "DEMO – GEÇERSİZ" runs across every page, the number is DEMO-…, and the foot says so in words.
+/// Turkish only: it stands in for a Turkish tax document.
 /// </remarks>
 internal sealed class DemoInvoiceRenderer : IDemoInvoiceRenderer
 {
@@ -74,8 +75,12 @@ internal sealed class DemoInvoiceRenderer : IDemoInvoiceRenderer
                     info.Item().PaddingTop(4).Element(c => Fact(c, "Fatura No", invoice.InvoiceNumber));
                     info.Item().Element(c => Fact(c, "Fatura Tarihi", invoice.IssuedAt.AtShop().ToString("dd.MM.yyyy HH:mm", Turkish)));
                     info.Item().Element(c => Fact(c, "Fatura Tipi", invoice.Plan.Scheme.IsSpecialBase() ? "ÖZEL MATRAH" : "SATIŞ"));
-                    info.Item().Element(c => Fact(c, "Sipariş No", invoice.OrderNumber));
-                    info.Item().Element(c => Fact(c, "Sipariş Tarihi", invoice.OrderedAt.AtShop().ToString("dd.MM.yyyy", Turkish)));
+                    // What it was cut for, in the shop's own words: an online order, or a fiş rung up at the counter.
+                    var (number, date) = invoice.Source == InvoiceSourceKind.ChannelOrder
+                        ? ("Sipariş No", "Sipariş Tarihi")
+                        : ("Fiş No", "Satış Tarihi");
+                    info.Item().Element(c => Fact(c, number, invoice.SourceNumber));
+                    info.Item().Element(c => Fact(c, date, invoice.SoldAt.AtShop().ToString("dd.MM.yyyy", Turkish)));
                 });
             });
         });
@@ -90,7 +95,8 @@ internal sealed class DemoInvoiceRenderer : IDemoInvoiceRenderer
                 column.Item().Text($"Tel: {phone}");
             if (seller.Email is { } email)
                 column.Item().Text($"E-posta: {email}");
-            column.Item().Text($"Web: {seller.WebAddress}");
+            if (seller.HasWebAddress)
+                column.Item().Text($"Web: {seller.WebAddress}");
             column.Item().Text($"Vergi Dairesi: {seller.TaxOffice}");
             column.Item().Text($"{InvoiceParty.SchemeOf(seller.TaxNumber)}: {seller.TaxNumber}");
         });
@@ -102,7 +108,9 @@ internal sealed class DemoInvoiceRenderer : IDemoInvoiceRenderer
             column.Item().Element(c => Buyer(c, invoice.Buyer));
             column.Item().Element(c => Lines(c, invoice));
             column.Item().AlignRight().Width(280).Element(c => Totals(c, invoice));
-            column.Item().Element(c => Notes(c, invoice));
+            // A standard counter sale has nothing to note: no special base, nothing shipped. No empty box is drawn for it.
+            if (invoice.Plan.Scheme.IsSpecialBase() || invoice.Carrier.IsComplete)
+                column.Item().Element(c => Notes(c, invoice));
         });
 
     private static void Buyer(IContainer container, InvoiceBuyer buyer) =>
@@ -174,11 +182,16 @@ internal sealed class DemoInvoiceRenderer : IDemoInvoiceRenderer
         {
             if (invoice.Plan.Scheme.SpecialBaseCode() is { } code)
                 column.Item().Text($"Özel matrah nedeni: {code} — {invoice.Plan.Scheme.SpecialBaseReason()}");
-            if (InvoicedItem.Describe(invoice.Plan.Items) is { } products)
+            // The pieces of a standard invoice are its lines; only a special-base one has them to name here.
+            if (invoice.Plan.Scheme.IsSpecialBase() && InvoicedItem.Describe(invoice.Plan.Items) is { } products)
                 column.Item().Text($"Ürünler: {products}");
-            column.Item().Text(
-                $"Gönderiyi taşıyan: {invoice.Carrier.Title} ({InvoiceParty.SchemeOf(invoice.Carrier.TaxNumber)}: {invoice.Carrier.TaxNumber})"
-            );
+            // Nothing was shipped from the counter.
+            if (invoice.Carrier.IsComplete)
+            {
+                column.Item().Text(
+                    $"Gönderiyi taşıyan: {invoice.Carrier.Title} ({InvoiceParty.SchemeOf(invoice.Carrier.TaxNumber)}: {invoice.Carrier.TaxNumber})"
+                );
+            }
             if (invoice.Plan is SpecialBasePlan special)
             {
                 column.Item().Text(

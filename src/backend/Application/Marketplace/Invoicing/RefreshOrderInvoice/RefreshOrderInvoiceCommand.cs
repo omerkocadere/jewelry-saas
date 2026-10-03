@@ -1,4 +1,5 @@
 using KuyumSmart.Application.Invoicing.Common;
+using KuyumSmart.Application.Marketplace.Invoicing.Common;
 using KuyumSmart.Domain.Invoicing;
 
 namespace KuyumSmart.Application.Marketplace.Invoicing.RefreshOrderInvoice;
@@ -7,7 +8,7 @@ namespace KuyumSmart.Application.Marketplace.Invoicing.RefreshOrderInvoice;
 /// <remarks>The automatic run asks the same every few minutes; this is the owner not waiting for it.</remarks>
 public sealed record RefreshOrderInvoiceCommand(string OrderId) : ICommand<InvoiceStateDto>, ITenantScoped;
 
-internal sealed class RefreshOrderInvoiceCommandHandler(InvoiceIssuer issuer, ICurrentUser currentUser)
+internal sealed class RefreshOrderInvoiceCommandHandler(InvoiceIssuer issuer, OrderInvoiceIssuer orders, ICurrentUser currentUser)
     : ICommandHandler<RefreshOrderInvoiceCommand, InvoiceStateDto>
 {
     public async Task<Result<InvoiceStateDto>> Handle(RefreshOrderInvoiceCommand request, CancellationToken cancellationToken)
@@ -15,7 +16,7 @@ internal sealed class RefreshOrderInvoiceCommandHandler(InvoiceIssuer issuer, IC
         var tenantId = currentUser.TenantId!.Value;
         var settings = await issuer.SettingsOrDefaultAsync(tenantId, cancellationToken);
 
-        var invoice = await issuer.FindAsync(tenantId, request.OrderId, settings.Mode, cancellationToken);
+        var invoice = await orders.FindAsync(tenantId, request.OrderId, settings.Mode, cancellationToken);
         if (invoice is null)
             return Result.Failure<InvoiceStateDto>(InvoicingErrors.NotInvoiced);
 

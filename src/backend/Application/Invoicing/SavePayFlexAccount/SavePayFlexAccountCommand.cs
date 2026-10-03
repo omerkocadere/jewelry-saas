@@ -8,15 +8,18 @@ namespace KuyumSmart.Application.Invoicing.SavePayFlexAccount;
 /// <summary>Saves the shop's PayFlex account — or replaces the one saved.</summary>
 /// <param name="InstitutionId">PayFlex's institution code (<i>kurum kodu</i>).</param>
 /// <param name="Password">Stored encrypted; never read back to a screen.</param>
-/// <param name="EArchivePrefix">The three characters e-Arşiv invoice numbers start with.</param>
+/// <param name="OnlineEArchivePrefix">The three characters the e-Arşiv invoices of online orders start with — an internet-sale prefix. Empty for a shop with no online orders.</param>
+/// <param name="CounterEArchivePrefix">The three characters the e-Arşiv invoices of counter sales start with — a normal-sale prefix. Empty for a shop that invoices no fiş.</param>
 /// <param name="EInvoicePrefix">The three characters e-Fatura invoice numbers start with.</param>
 /// <param name="SenderAlias">The shop's e-Fatura sender unit (<i>gönderici birim</i>).</param>
+/// <remarks>At least one of the two e-Arşiv prefixes is needed: an account with neither could invoice nobody but a registered company.</remarks>
 public sealed record SavePayFlexAccountCommand(
     PayFlexEnvironment Environment,
     long InstitutionId,
     string Username,
     string Password,
-    string EArchivePrefix,
+    string? OnlineEArchivePrefix,
+    string? CounterEArchivePrefix,
     string EInvoicePrefix,
     string SenderAlias
 ) : ICommand<InvoicingSettingsDto>, ITenantScoped;
@@ -45,12 +48,15 @@ internal sealed class SavePayFlexAccountCommandHandler(
             request.Username.Trim(),
             request.Password.Trim()
         );
-        var eArchivePrefix = request.EArchivePrefix.Trim().ToUpperInvariant();
-        var eInvoicePrefix = request.EInvoicePrefix.Trim().ToUpperInvariant();
+        var prefixes = new PayFlexPrefixes(
+            Prefix(request.OnlineEArchivePrefix),
+            Prefix(request.CounterEArchivePrefix),
+            Prefix(request.EInvoicePrefix)!
+        );
 
         // Asked of PayFlex first: an account it refuses is never saved, so a typo cannot replace a working one — and a
         // prefix it does not have for the institution, which would fail every invoice, is refused now rather than then.
-        var verified = await payFlex.VerifyAsync(credentials, eArchivePrefix, eInvoicePrefix, cancellationToken);
+        var verified = await payFlex.VerifyAsync(credentials, prefixes, cancellationToken);
         if (verified.IsFailure)
             return Result.Failure<InvoicingSettingsDto>(verified.Error);
 
@@ -62,12 +68,15 @@ internal sealed class SavePayFlexAccountCommandHandler(
             request.Environment,
             request.InstitutionId,
             credentials.Username,
-            eArchivePrefix,
-            null,
-            eInvoicePrefix,
+            prefixes.OnlineEArchive,
+            prefixes.CounterEArchive,
+            prefixes.EInvoice,
             request.SenderAlias.Trim()
         );
 
         return await settings.ChangeAsync(s => s.SetPayFlexAccount(account, protectedPassword, timeProvider.GetUtcNow()), cancellationToken);
     }
+
+    /// <summary>A prefix as PayFlex has it — upper case, nothing around it — or null for one left empty.</summary>
+    private static string? Prefix(string? typed) => typed.TrimToNull()?.ToUpperInvariant();
 }

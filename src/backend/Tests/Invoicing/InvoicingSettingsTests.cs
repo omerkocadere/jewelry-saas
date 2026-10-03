@@ -199,8 +199,60 @@ public class InvoicingSettingsTests
         settings.SetPayFlexAccount(Account(PayFlexEnvironment.Live), "protected", Now);
         Assert.True(settings.ChangeMode(InvoicingMode.PayFlexLive).IsSuccess);
 
-        Assert.False(InvoicingSettingsDto.From(settings, liveAllowed: false, passwordOpens: true).CanIssue);
-        Assert.True(InvoicingSettingsDto.From(settings, liveAllowed: true, passwordOpens: true).CanIssue);
+        var locked = InvoicingSettingsDto.From(settings, liveAllowed: false, passwordOpens: true);
+        Assert.False(locked.CanIssueOnline);
+        Assert.False(locked.CanIssueCounter);
+
+        var allowed = InvoicingSettingsDto.From(settings, liveAllowed: true, passwordOpens: true);
+        Assert.True(allowed.CanIssueOnline);
+        Assert.True(allowed.CanIssueCounter);
+    }
+
+    [Fact]
+    public void TheScreenIsTold_WhichSalesTheShopCanInvoice()
+    {
+        // A counter-only shop in the demo: its seller is all it has set, and all a fiş's invoice needs.
+        var counterOnly = new InvoicingSettings();
+        counterOnly.UpdateRule(null, Seller with { WebAddress = "" }, new ShippingCarrier());
+
+        var told = InvoicingSettingsDto.From(counterOnly, liveAllowed: false, passwordOpens: true);
+
+        Assert.True(told.CanIssueCounter);
+        Assert.False(told.CanIssueOnline);
+    }
+
+    [Theory]
+    [InlineData(false, true, true, false)]
+    [InlineData(true, false, false, true)]
+    [InlineData(true, true, true, true)]
+    public void ThroughPayFlex_ASaleIsInvoicedOnlyWhereTheAccountHasAPrefixForIt(bool online, bool counter, bool canCounter, bool canOnline)
+    {
+        var settings = Settings();
+        var account = Account(PayFlexEnvironment.Test) with
+        {
+            OnlineEArchivePrefix = online ? "ARI" : null,
+            CounterEArchivePrefix = counter ? "KGA" : null,
+        };
+        settings.SetPayFlexAccount(account, "protected", Now);
+        Assert.True(settings.ChangeMode(InvoicingMode.PayFlexTest).IsSuccess);
+
+        var told = InvoicingSettingsDto.From(settings, liveAllowed: false, passwordOpens: true);
+
+        Assert.Equal((canCounter, canOnline), (told.CanIssueCounter, told.CanIssueOnline));
+        Assert.Equal((online ? "ARI" : null, counter ? "KGA" : null), (told.PayFlexAccount!.OnlineEArchivePrefix, told.PayFlexAccount.CounterEArchivePrefix));
+    }
+
+    [Fact]
+    public void APasswordThatWillNotOpen_InvoicesNothingThroughPayFlex()
+    {
+        var settings = Settings();
+        settings.SetPayFlexAccount(Account(PayFlexEnvironment.Test), "protected", Now);
+        settings.ChangeMode(InvoicingMode.PayFlexTest);
+
+        var told = InvoicingSettingsDto.From(settings, liveAllowed: false, passwordOpens: false);
+
+        Assert.False(told.CanIssueOnline);
+        Assert.False(told.CanIssueCounter);
     }
 
     [Fact]

@@ -73,9 +73,14 @@ public static class DependencyInjection
         // Opens a shop's ikas secret for one call — scoped, over the request's (or the run's) DbContext.
         services.AddScoped<Marketplace.Ikas.Common.IkasCredentialsReader>();
 
-        // Invoicing the online orders: the owner's button and the automatic run share the issuer.
+        // Invoicing: one issuer for every sale — an online order's or a fiş's, by a button or by the automatic run.
         services.AddScoped<Invoicing.Common.InvoiceIssuer>();
+        services.AddScoped<Invoicing.Common.InvoiceFiles>();
         services.AddScoped<Invoicing.Common.InvoicingSettingsService>();
+
+        // The online orders' side of it: an order read from ikas and figured, and its invoice written back there.
+        services.AddScoped<Invoicing.Common.IChannelInvoiceRecorder, Marketplace.Invoicing.Common.IkasInvoiceRecorder>();
+        services.AddScoped<Marketplace.Invoicing.Common.OrderInvoiceIssuer>();
         services.AddScoped<Marketplace.Invoicing.Common.OrderInvoiceStates>();
         services.AddScoped<Marketplace.Invoicing.AutoIssue.InvoiceAutoIssueRun>();
         services.AddScoped<Marketplace.Invoicing.AutoIssue.InvoicingNotifier>();

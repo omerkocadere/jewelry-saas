@@ -101,7 +101,10 @@ public sealed record InvoiceBuyer(
     public string DisplayName => Title ?? $"{FirstName} {FamilyName}";
 }
 
-/// <summary>How an internet sale was paid — an e-Arşiv invoice for an online order must say.</summary>
+/// <summary>
+/// What an e-Arşiv invoice for an internet sale has to say beyond the sale itself: the site, how it was paid, and who
+/// carried the goods.
+/// </summary>
 /// <param name="PaymentType">One of PayFlex's: KREDIKARTI/BANKAKARTI, EFT/HAVALE, KAPIDAODEME, ODEMEARACISI, DIGER.</param>
 /// <param name="PaymentAgent">The payment intermediary, when there is one.</param>
 /// <param name="OtherExplanation">What "DIGER" was — PayFlex requires it with that payment type.</param>
@@ -117,11 +120,21 @@ public sealed record OnlineSale(
     DateTimeOffset ShippedAt
 );
 
+/// <summary>The three prefixes of a PayFlex account as its owner types them, before PayFlex has confirmed any.</summary>
+/// <param name="OnlineEArchive">For the e-Arşiv invoices of online orders — an internet-sale prefix. Null when the shop has none.</param>
+/// <param name="CounterEArchive">For the e-Arşiv invoices of counter sales — a normal-sale prefix. Null when the shop has none.</param>
+/// <param name="EInvoice">For e-Fatura invoices, wherever the sale was made.</param>
+public sealed record PayFlexPrefixes(string? OnlineEArchive, string? CounterEArchive, string EInvoice);
+
 /// <summary>An invoice ready for PayFlex — everything <c>SendInvoices</c> needs, in our terms.</summary>
 /// <param name="TrackNumber">This attempt's own number, sent as the ETTN too.</param>
-/// <param name="Prefix">The three letters the invoice number starts with — the e-Arşiv or the e-Fatura one.</param>
+/// <param name="Source">Where the sale was made: it decides what the invoice refers to — an order, or a fiş.</param>
+/// <param name="Prefix">The three letters the invoice number starts with — the e-Fatura one, or the e-Arşiv one for where it was sold.</param>
 /// <param name="ReceiverAlias">The buyer's e-Fatura mailbox. Null for e-Arşiv.</param>
-/// <param name="Plan">The figures — the gold and the workmanship lines — and the products named in the invoice's note.</param>
+/// <param name="SourceNumber">The order's number, or the fiş's.</param>
+/// <param name="SoldAt">When the order was placed, or the fiş rung up.</param>
+/// <param name="OnlineSale">Set on the e-Arşiv invoice of an online order, and on no other: its absence is a normal sale.</param>
+/// <param name="Plan">The figures, the lines they make, and what was sold.</param>
 /// <param name="SendByEmail">
 /// e-Arşiv delivery by e-mail to <see cref="InvoiceBuyer.Email"/>. False outside live invoicing: a test invoice is
 /// never delivered to a real person.
@@ -129,12 +142,13 @@ public sealed record OnlineSale(
 public sealed record PayFlexInvoice(
     Guid TrackNumber,
     InvoiceKind Kind,
+    InvoiceSourceKind Source,
     string Prefix,
     string SenderAlias,
     string? ReceiverAlias,
     DateTimeOffset IssuedAt,
-    string OrderNumber,
-    DateTimeOffset OrderedAt,
+    string SourceNumber,
+    DateTimeOffset SoldAt,
     SellerIdentity Seller,
     InvoiceBuyer Buyer,
     OnlineSale? OnlineSale,

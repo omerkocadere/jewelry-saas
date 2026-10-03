@@ -1,4 +1,5 @@
 using KuyumSmart.Application.Invoicing.Common;
+using KuyumSmart.Application.Marketplace.Invoicing.Common;
 using KuyumSmart.Domain.Invoicing;
 
 namespace KuyumSmart.Application.Marketplace.Invoicing.MarkInvoicedElsewhere;
@@ -9,7 +10,7 @@ namespace KuyumSmart.Application.Marketplace.Invoicing.MarkInvoicedElsewhere;
 /// </summary>
 public sealed record MarkOrderInvoicedElsewhereCommand(string OrderId) : ICommand<InvoiceStateDto>, ITenantScoped;
 
-internal sealed class MarkOrderInvoicedElsewhereCommandHandler(InvoiceIssuer issuer, IApplicationDbContext context, ICurrentUser currentUser)
+internal sealed class MarkOrderInvoicedElsewhereCommandHandler(OrderInvoiceIssuer orders, IApplicationDbContext context, ICurrentUser currentUser)
     : ICommandHandler<MarkOrderInvoicedElsewhereCommand, InvoiceStateDto>
 {
     public async Task<Result<InvoiceStateDto>> Handle(MarkOrderInvoicedElsewhereCommand request, CancellationToken cancellationToken)
@@ -17,7 +18,7 @@ internal sealed class MarkOrderInvoicedElsewhereCommandHandler(InvoiceIssuer iss
         var tenantId = currentUser.TenantId!.Value;
         var mode = await context.GetInvoicingModeAsync(tenantId, cancellationToken);
 
-        var invoice = await issuer.FindAsync(tenantId, request.OrderId, mode, cancellationToken);
+        var invoice = await orders.FindAsync(tenantId, request.OrderId, mode, cancellationToken);
         if (invoice is null)
             return Result.Failure<InvoiceStateDto>(InvoicingErrors.NotInvoiced);
         if (!invoice.IsUnresolved)

@@ -15,17 +15,12 @@ namespace KuyumSmart.Application.Common.Interfaces.Invoicing;
 public interface IPayFlexClient
 {
     /// <summary>
-    /// Asks PayFlex about the account's two prefixes — proving the account, and that each numbers what it is meant to:
-    /// <paramref name="eArchivePrefix"/> e-Arşiv internet sales, <paramref name="eInvoicePrefix"/> e-Fatura. Refused as
-    /// <c>PayFlexInvalidCredentials</c>, <c>PayFlexUnknownPrefix</c>, <c>PayFlexPrefixNotForInternetSales</c> or
+    /// Asks PayFlex about the account's prefixes — proving the account, and that each one given numbers what it is meant
+    /// to: e-Arşiv internet sales, e-Arşiv normal sales, e-Fatura. Refused as <c>PayFlexInvalidCredentials</c>,
+    /// <c>PayFlexUnknownPrefix</c>, <c>PayFlexPrefixNotForInternetSales</c>, <c>PayFlexPrefixNotForCounterSales</c> or
     /// <c>PayFlexPrefixNotEInvoice</c>.
     /// </summary>
-    Task<Result> VerifyAsync(
-        PayFlexCredentials credentials,
-        string eArchivePrefix,
-        string eInvoicePrefix,
-        CancellationToken cancellationToken
-    );
+    Task<Result> VerifyAsync(PayFlexCredentials credentials, PayFlexPrefixes prefixes, CancellationToken cancellationToken);
 
     /// <summary>The buyer's e-Fatura mailbox, when the tax number is registered for e-Fatura; null when it is not.</summary>
     Task<Result<string?>> FindEInvoiceMailboxAsync(

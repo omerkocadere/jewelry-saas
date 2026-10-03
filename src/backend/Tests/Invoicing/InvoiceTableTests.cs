@@ -1,12 +1,6 @@
-using KuyumSmart.Domain.Common;
-using KuyumSmart.Domain.ExchangeRates;
 using KuyumSmart.Domain.Invoicing;
 using KuyumSmart.Domain.Marketplace;
-using KuyumSmart.Domain.Sales;
-using KuyumSmart.Domain.Stores;
 using KuyumSmart.Domain.Tenants;
-using KuyumSmart.Domain.Valuables;
-using KuyumSmart.Domain.Vaults;
 using KuyumSmart.Infrastructure.Data.Configurations;
 using KuyumSmart.Tests.TestSupport;
 using Microsoft.Data.SqlClient;
@@ -29,75 +23,37 @@ public class InvoiceTableTests(SqlServerFixture fixture) : IAsyncLifetime
 {
     private const int Tenant = 1;
 
-    private const string DrawerName = "Fatura Kasası";
-
     private int _fis;
     private int _otherFis;
 
     public async Task InitializeAsync()
     {
-        await using var db = fixture.CreateContext();
-
-        await db.Invoices.IgnoreQueryFilters().ExecuteDeleteAsync();
-        await db.SaleDocuments.ExecuteDeleteAsync();
-
-        if (!await db.Tenants.AnyAsync())
+        await using (var db = fixture.CreateContext())
         {
-            db.Tenants.Add(new Tenant { Name = "Goldman" });
-            await db.SaveChangesAsync();
+            await db.Invoices.IgnoreQueryFilters().ExecuteDeleteAsync();
+            await db.SaleDocuments.ExecuteDeleteAsync();
+
+            if (!await db.Tenants.AnyAsync())
+            {
+                db.Tenants.Add(new Tenant { Name = "Goldman" });
+                await db.SaveChangesAsync();
+            }
         }
 
-        // The drawer the fişler hang off is made once and kept: a drawer's name is unique in a shop, and the neighbours
-        // that clear drawers clear this one with theirs.
-        var vault = await db.Vaults.FirstOrDefaultAsync(v => v.Name == DrawerName);
-        if (vault is null)
-        {
-            var store = new Store { TenantId = Tenant, Name = "Fatura Şubesi" };
-            db.Stores.Add(store);
-            await db.SaveChangesAsync();
-
-            vault = Vault.OpenDrawer(DrawerName, store.Id);
-            vault.TenantId = Tenant;
-            db.Vaults.Add(vault);
-            await db.SaveChangesAsync();
-        }
-
-        var fis = Fis("2026-90001", vault.StoreId!.Value, vault.Id);
-        var otherFis = Fis("2026-90002", vault.StoreId!.Value, vault.Id);
-        db.SaleDocuments.AddRange(fis, otherFis);
-        await db.SaveChangesAsync();
-
-        (_fis, _otherFis) = (fis.Id, otherFis.Id);
+        _fis = await FisSeed.BareAsync(fixture, Tenant, "2026-90001", Now);
+        _otherFis = await FisSeed.BareAsync(fixture, Tenant, "2026-90002", Now);
     }
 
     /// <summary>
-    /// The invoices go with the test: every other seeder on this server deletes the fişler it finds, and a fiş with an
-    /// invoice on it cannot be deleted.
+    /// The invoices and the fişler go with the test: every other seeder on this server deletes the fişler and drawers it
+    /// finds, and neither can go while an invoice or a fiş still points at it.
     /// </summary>
     public async Task DisposeAsync()
     {
-        await using var db = fixture.CreateContext();
-        await db.Invoices.IgnoreQueryFilters().ExecuteDeleteAsync();
-    }
+        await using (var db = fixture.CreateContext())
+            await db.Invoices.IgnoreQueryFilters().ExecuteDeleteAsync();
 
-    /// <summary>A fiş as the table needs it — a row to point at; what was sold on it is not this test's business.</summary>
-    private static SaleDocument Fis(string no, int storeId, int vaultId)
-    {
-        var fis = SaleDocument.Complete(
-            no,
-            storeId,
-            vaultId,
-            customerId: null,
-            DisplayCurrency.TRY,
-            SaleKind.Gold,
-            items: [],
-            tenders: [],
-            LedgerResidual.InMoney(SettlementUnit.TRY, 0m),
-            new SaleSeal(7_000m, PureGoldRateSource.Feed, null, 0m),
-            new SaleDocumentContext(Now, null, "Ayşe")
-        );
-        fis.TenantId = Tenant;
-        return fis;
+        await FisSeed.RemoveAsync(fixture, [_fis, _otherFis]);
     }
 
     private static Invoice Claim(InvoiceSource source, InvoicingMode mode = InvoicingMode.Simulation) =>

@@ -50,27 +50,29 @@ internal sealed class PayFlexClient(PayFlexChannels channels, ILogger<PayFlexCli
         38, 40, 41, 42, 43, 44, 45,
     };
 
-    public async Task<Result> VerifyAsync(
-        PayFlexCredentials credentials,
-        string eArchivePrefix,
-        string eInvoicePrefix,
-        CancellationToken cancellationToken
-    )
+    public async Task<Result> VerifyAsync(PayFlexCredentials credentials, PayFlexPrefixes prefixes, CancellationToken cancellationToken)
     {
-        // PayFlex types its prefixes, in Turkish: "E-Arşiv Ön Eki" with a sub-type "Normal Satış" or "Internet Satış", or
-        // "E-Fatura Ön Eki" (live service, 2026-10-01). An online order is an internet sale — a normal-sale prefix is
-        // refused when the invoice is sent ("Belge ön eki bulunamadı"), so it is refused here, before it is saved.
-        var eArchive = await PrefixAsync(credentials, eArchivePrefix, cancellationToken);
-        if (eArchive.IsFailure)
-            return eArchive;
-        if (!Folded(eArchive.Value.PrefixType).Contains("arsiv") || !Folded(eArchive.Value.SubPrefixType).Contains("internet"))
-            return Result.Failure(InvoicingErrors.PayFlexPrefixNotForInternetSales(eArchivePrefix));
+        // An invoice numbered from a prefix of the wrong kind is refused when it is sent ("Belge ön eki bulunamadı"):
+        // an online order is an internet sale, a fiş a normal one. So each prefix is refused here, before it is saved.
+        // The e-Fatura one is asked last and always, so the account is proved even for a shop with one e-Arşiv prefix.
+        (string? Prefix, PayFlexPrefixKind Kind, Func<string, Error> Refusal)[] expected =
+        [
+            (prefixes.OnlineEArchive, PayFlexPrefixKind.InternetEArchive, InvoicingErrors.PayFlexPrefixNotForInternetSales),
+            (prefixes.CounterEArchive, PayFlexPrefixKind.CounterEArchive, InvoicingErrors.PayFlexPrefixNotForCounterSales),
+            (prefixes.EInvoice, PayFlexPrefixKind.EInvoice, InvoicingErrors.PayFlexPrefixNotEInvoice),
+        ];
 
-        var eInvoice = await PrefixAsync(credentials, eInvoicePrefix, cancellationToken);
-        if (eInvoice.IsFailure)
-            return eInvoice;
-        if (Folded(eInvoice.Value.PrefixType).Contains("arsiv") || !Folded(eInvoice.Value.PrefixType).Contains("fatura"))
-            return Result.Failure(InvoicingErrors.PayFlexPrefixNotEInvoice(eInvoicePrefix));
+        foreach (var (prefix, kind, refusal) in expected)
+        {
+            if (prefix is null)
+                continue;
+
+            var found = await PrefixAsync(credentials, prefix, cancellationToken);
+            if (found.IsFailure)
+                return found;
+            if (PayFlexPrefixKinds.Of(found.Value.PrefixType, found.Value.SubPrefixType) != kind)
+                return Result.Failure(refusal(prefix));
+        }
 
         return Result.Success();
     }
@@ -109,9 +111,6 @@ internal sealed class PayFlexClient(PayFlexChannels channels, ILogger<PayFlexCli
             header?.ResponseCode == PayFlexCodes.UnknownPrefix ? InvoicingErrors.PayFlexUnknownPrefix(prefix) : InvoicingErrors.PayFlexUnavailable
         );
     }
-
-    /// <summary>PayFlex's Turkish label folded for matching: lower case, Turkish letters to their plain ones.</summary>
-    private static string Folded(string? label) => (label ?? string.Empty).FoldDiacritics();
 
     public async Task<Result<string?>> FindEInvoiceMailboxAsync(
         PayFlexCredentials credentials,
