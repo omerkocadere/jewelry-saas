@@ -14,4 +14,6 @@ export interface SaleInvoiceBadgeDto {
   /** @nullable */
   invoiceNumber: string | null;
   canIssue: boolean;
+  /** @nullable */
+  refusal?: string | null;
 }
