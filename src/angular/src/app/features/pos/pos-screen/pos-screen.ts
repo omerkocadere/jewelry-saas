@@ -654,9 +654,10 @@ export class PosScreen {
    *
    * <p>Silenced while one of this screen's own dialogs is up. They carry text fields and their own
    * buttons, and a piece read into the basket behind an open dialog is a line the seller never saw
-   * arrive — the same failure `product-detail` records at length. That gate is asked as a code is
-   * accepted and no later: a code already queued or in flight is held back by {@link addProduct}
-   * itself, which waits for the dialogs to close.</p>
+   * arrive — the same failure `product-detail` records at length. Silenced while a fiş is on its
+   * way, too: a basket that is being sealed takes no piece. Both are one rule,
+   * {@link takesNoPiece}. That gate is asked as a code is accepted and no later: a code already
+   * queued or in flight is held back by {@link addProduct} itself, which waits on the same rule.</p>
    *
    * <p><b>And silenced until the drawer list has landed.</b> Every piece is judged against the drawers
    * this seller can sell through — {@link SaleDraft.drawerFor} — and before the list arrives there
@@ -664,7 +665,7 @@ export class PosScreen {
    * no drawer chosen is different: the piece's own store names one, and the scan goes ahead.</p>
    */
   protected readonly scanner = injectScanner({
-    enabled: computed(() => this.gate() === 'ready' && !this.anyDialogOpen()),
+    enabled: computed(() => this.gate() === 'ready' && !this.takesNoPiece()),
     handle: (code, source) => this.addProduct(code, source),
   });
 
@@ -778,6 +779,12 @@ export class PosScreen {
    * the scanner's queue holds whatever was swept after it. Settling as the dialog opened let the
    * next piece in the queue take the question's place — the first piece gone with nothing said —
    * or land in the basket behind it.</p>
+   *
+   * <p><b>And no line into a basket that is being sealed.</b> A piece whose answer arrives while a
+   * fiş is on its way waits the same way ({@link takesNoPiece}), and is judged against the basket
+   * there is once {@link complete} has let go of it. Every piece comes through here — the reader's,
+   * the typed box's, and the one handed over by another screen, which never sees the scanner's
+   * gate — so the wait is here rather than at any one of their doors.</p>
    */
   private async addProduct(code: string, source: PieceArrival, reread = false): Promise<void> {
     const rateLockId = await this.pricingLock();
@@ -793,7 +800,7 @@ export class PosScreen {
       // Read again after every wait, and nothing awaited from here to the line going in or the
       // question going up: two pieces can be let through by the same closing dialog, and the
       // second has to find the first one's question open.
-      while (this.anyDialogOpen()) await whenFalse(this.anyDialogOpen, this.injector);
+      while (this.takesNoPiece()) await whenFalse(this.takesNoPiece, this.injector);
 
       // The basket left this lock while the price was in flight — see `SaleDraft.pricedOnHeldLock`.
       // Read once more, on the lock it holds now; a second miss is a failed scan, and the seller
@@ -1133,8 +1140,8 @@ export class PosScreen {
 
   /**
    * True while any of this screen's dialogs is up: the three line dialogs, and the owner's loss
-   * question. What takes the reader off this screen — and what a scan already on its way waits on,
-   * see {@link addProduct}.
+   * question. Half of {@link takesNoPiece}, and what the scan that asked a price waits on for its
+   * own question to close — see {@link addProduct}.
    *
    * <p>The loss question counts. It was asked about the basket as it stood, so a piece that went in
    * behind it would be agreed to unseen; and a price question opening over it would be one dialog
@@ -1143,6 +1150,34 @@ export class PosScreen {
   protected readonly anyDialogOpen = computed(
     () => this.itemEdit() !== null || this.tenderEdit() !== null || this.belowCost() !== null,
   );
+
+  /**
+   * True while the basket takes no scanned piece: a dialog of this screen is up, or a fiş is on its
+   * way. What silences the reader ({@link scanner}), and what a piece already on its way waits on
+   * ({@link addProduct}) — one rule read in both places, so the two can never disagree about when
+   * a piece may go in.
+   *
+   * <p><b>A basket that is being sealed takes no piece.</b> {@link complete} builds its command
+   * from the lines as they stand, awaits the server, and resets the basket. A piece that landed in
+   * between was wiped with the lines that were sold, and nothing was said beyond "sale completed";
+   * or, when the answer was the owner's loss question, it sat in the basket under that question and
+   * was sold by a "yes" that never listed it. Held back instead, it is judged against the basket
+   * there is once the fiş has been answered — and what that is depends on the answer:</p>
+   *
+   * <ul>
+   *   <li>sealed, and the screen left for the fiş: the wait ends with the screen and the piece is
+   *       dropped, as any scan waiting when the till is left is;</li>
+   *   <li>sealed, and the screen kept (the navigation did not happen): the basket is a fresh one on
+   *       no lock, so the piece's price is read once more on the lock it takes;</li>
+   *   <li>refused: the basket is as it was, and the piece is judged against it;</li>
+   *   <li>the loss question: it goes up in the same synchronous stretch in which the fiş stops
+   *       being on its way, so this never reads false in between and the piece goes on waiting
+   *       behind the question. "Yes" sends the fiş again before the question closes, so the piece
+   *       is still waiting when the basket it was not part of is sealed; "no" closes the question
+   *       and the piece is judged against the basket the owner declined to sell.</li>
+   * </ul>
+   */
+  private readonly takesNoPiece = computed(() => this.anyDialogOpen() || this.isCompleting());
 
   private readonly editingItemIndex = computed(() => this.itemEdit()?.index ?? null);
   private readonly editingTenderIndex = computed(() => this.tenderEdit()?.index ?? null);

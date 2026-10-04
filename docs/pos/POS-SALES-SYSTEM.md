@@ -289,7 +289,12 @@ once no dialog of the till is open — a line dialog or the owner's loss questio
 it is by then, as if it had just been scanned; and the scan that asks a price does not settle until its
 dialog has closed, saved or not, so the scanner's queue holds whatever was swept after it
 (`PosScreen.addProduct`, `whenFalse`). A second piece swept behind an unpriced one used to take the
-question's place — the first gone with nothing said — or land in the basket behind it.
+question's place — the first gone with nothing said — or land in the basket behind it. A basket that is
+being sealed takes no piece either: while a fiş is on its way the reader is silent and a piece already on
+its way waits exactly as it waits behind a dialog (`PosScreen.takesNoPiece`), to be judged against the
+basket there is once the fiş has been answered — it used to land between the command being built and the
+basket being reset, and was wiped with the lines that were sold, or sold under a loss question that never
+listed it.
 
 **A line carries one price and says which figure it is.** `PriceBasis` is `PerUnit` or `Lot`, and
 `LinePricing.Of` derives the other two figures; the client sends the basis and the one number the
