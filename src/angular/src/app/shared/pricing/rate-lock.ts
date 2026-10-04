@@ -88,7 +88,10 @@ export class RateLockHolder {
   /** The open in flight, shared by everyone who asks while it is. */
   #pending: Promise<string> | null = null;
   #timer: ReturnType<typeof setTimeout> | undefined;
-  /** Moved by {@link release}: an answer that lands after it belongs to a basket that is gone. */
+  /**
+   * Moved by {@link release}: an answer that lands after it belongs to a basket that is gone, is
+   * not held, and is never handed out — its waiters are given the current basket's lock instead.
+   */
   #epoch = 0;
 
   /** @param open Asks the server for a new lock — `ValuationsService.openRateLock`, awaited. */
@@ -150,6 +153,10 @@ export class RateLockHolder {
    * <p><b>What is held stays held until the new one is here.</b> If the open fails, a lapsed lock is
    * still a lapsed lock: dropped instead, the basket would look as if it had never been priced, and a
    * fiş could be sealed on a fresh lock without its prices ever being read again.</p>
+   *
+   * <p><b>Released mid-open.</b> A waiter whose open lands after {@link release} is not rejected and
+   * is not handed that lock: it is given what {@link ensure} gives for the basket there is now, so
+   * the id it resolves with is always one the holder actually holds.</p>
    */
   renew(): Promise<string> {
     if (this.#pending !== null) return this.#pending;
@@ -159,8 +166,13 @@ export class RateLockHolder {
 
     const pending = this.open()
       .then((lock) => {
-        if (epoch === this.#epoch) this.#hold(heldLockOf(lock, Date.now()));
+        // Released while this was opening: the basket it was opened for is gone and nobody holds
+        // this lock. Whoever is still waiting is handed the lock of the basket there is now — never
+        // an id the holder does not hold, which the next pricing action would quietly replace,
+        // leaving a line priced on one lock in a basket sealed on another.
+        if (epoch !== this.#epoch) return this.ensure();
 
+        this.#hold(heldLockOf(lock, Date.now()));
         return lock.id;
       })
       .finally(() => {

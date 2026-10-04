@@ -1558,6 +1558,31 @@ describe('SaleDraft rate lock', () => {
     expect(basket.items()).toEqual([ring]);
   });
 
+  it("prices a scan that was in flight when the basket was reset on the new basket's lock", async () => {
+    let landFirst!: (answer: RateLockDto) => void;
+    let opened = 0;
+    const open = vi.fn((): Promise<RateLockDto> => {
+      opened++;
+      if (opened === 1) return new Promise((resolve) => (landFirst = resolve));
+
+      return Promise.resolve({
+        id: 'second',
+        expiresAt: '2026-10-03T09:10:00Z',
+        lifetimeSeconds: 600,
+      });
+    });
+    const basket = draftOn(open);
+
+    const waiting = basket.lockForPricing();
+    basket.reset();
+    landFirst({ id: 'first', expiresAt: '2026-10-03T09:10:00Z', lifetimeSeconds: 600 });
+
+    const id = await waiting;
+
+    expect(id).toBe('second');
+    expect(id).toBe(basket.rateLock.id());
+  });
+
   it('forgets the lock with the rest of the basket', async () => {
     const basket = draftOn(server());
     await basket.lockForPricing();

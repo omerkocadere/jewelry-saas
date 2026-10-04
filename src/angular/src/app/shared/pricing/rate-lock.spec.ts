@@ -226,17 +226,23 @@ describe('RateLockHolder', () => {
     expect(holder.expired()).toBe(false);
   });
 
-  it('does not hold a lock that lands after it was released', async () => {
-    let land!: (answer: RateLockDto) => void;
-    const holder = new RateLockHolder(scripted(() => new Promise((resolve) => (land = resolve))));
+  it('hands a waiter the lock of the basket there is now, never one that landed after a release', async () => {
+    let landFirst!: (answer: RateLockDto) => void;
+    const open = scripted(
+      () => new Promise((resolve) => (landFirst = resolve)),
+      async () => lock('B'),
+    );
+    const holder = new RateLockHolder(open);
 
-    const opening = holder.ensure();
-    // The fiş was completed, or the screen left, while the answer was on its way.
+    const waiting = holder.ensure();
+    // The fiş was completed while the answer was on its way: the basket it was asked for is gone.
     holder.release();
-    land(lock('lock-1'));
-    await opening;
+    landFirst(lock('A'));
 
-    expect(holder.id()).toBeNull();
+    expect(await waiting).toBe('B');
+    expect(holder.id()).toBe('B');
+    expect(holder.liveId()).toBe('B');
+    expect(open).toHaveBeenCalledTimes(2);
   });
 });
 
