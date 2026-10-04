@@ -1696,7 +1696,10 @@ export class PosScreen {
     let rateLockId: string | null = null;
 
     // A plain await, not a resource: a resource aborts its in-flight load when its injection context
-    // dies, so navigating away mid-save would cancel the write with the server state unknown.
+    // dies, so navigating away mid-save would cancel the write with the server state unknown. That
+    // holds from the moment the lock is in hand. A till left while the lock is still being opened
+    // sends nothing at all — the holder is ended with its screen and never answers
+    // (`RateLockHolder.end`) — so there is no write to be unsure of.
     try {
       // The basket's own lock — the snapshot every price in it was read from — so the fiş is sealed
       // at the rate its prices were told at. A lapsed one is not replaced here: that rejects, the

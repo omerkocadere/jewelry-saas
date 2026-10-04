@@ -47,7 +47,10 @@ export class ValidationMessage {
    *
    * <p><b>Anything that is not a number is left as it was handed over.</b> A caller that has
    * already spelled its figure — a quantity with its unit, from the valuable namer — passes a
-   * string, and that is also how a rule keeps a number out of this: a year, or a code.</p>
+   * string, and that is also how a rule of the app's own keeps a number out of this: a year, or a
+   * code. The built-ins cannot: `min()` and `max()` always carry a number, so the one bound in the
+   * app that is not a quantity — the largest id the shortcode utility accepts — is grouped like
+   * any other ("2.147.483.647"). Accepted: it is still the figure, on a SuperAdmin screen.</p>
    */
   resolve(error: ValidationError, field?: string): string {
     if (error.message) return error.message;

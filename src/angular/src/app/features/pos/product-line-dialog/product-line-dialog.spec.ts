@@ -442,6 +442,7 @@ describe('ProductLineDialog', () => {
       panelsTakeTimeToLeave();
       cancelButton().click();
       pass();
+      expect(host.open()).toBe(false);
       expect(panelStillLeaving()).toBe(true);
 
       host.editing.set(null);
