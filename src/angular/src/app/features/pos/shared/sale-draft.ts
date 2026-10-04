@@ -691,15 +691,42 @@ export class SaleDraft {
   }
 
   /**
-   * Installs both baskets as a rate renewal re-priced them — see `rate-renewal.ts`.
+   * Installs a rate renewal's outcome, but only into the basket it was worked out for.
+   *
+   * <p>`outcome` is what to install — a renewal's `kept` or `moved`. `readFor` is the basket the shop
+   * prices were read for: the very two arrays that went into `readShopPrices` and `renewalOf`.
+   * `rateLockId` is the lock those prices were read on. Returns whether it was installed; a refusal
+   * leaves the basket exactly as it was.</p>
+   *
+   * <p><b>The basket owns this rule, so no caller can forget it.</b> A renewal is read across an
+   * await, and the basket moves meanwhile. Two things make it an answer about something else: the
+   * basket left the lock the prices were read on ({@link pricedOnHeldLock} — reset, renewed, or a new
+   * lock opening), or a line was added, dropped or corrected since the read. In the second case the
+   * renewal pairs its prices to lines by index, so installing it would put back what was dropped and
+   * drop what was added.</p>
+   *
+   * <p><b>Identity is the right comparison.</b> Every write to the baskets — {@link addItem},
+   * {@link removeItem}, {@link updateItem}, the tender twins, a plan applied, {@link reset} — sets a
+   * new array and none edits one in place, so "the same array" is exactly "nothing was written".
+   * No field-by-field comparison could be as cheap, or as sure to notice a correction.</p>
    *
    * <p>Lines only. The customer, the drawer and how the residual is carried are not the rate's to
    * touch. Folded like every other write to the baskets, so the rule that no two rows differ only in
    * quantity holds here too.</p>
    */
-  reprice(basket: Baskets): void {
-    this.items.set(coalesce(basket.items));
-    this.tenders.set(coalesce(basket.tenders, foldableTender));
+  reprice(outcome: Baskets, readFor: Baskets, rateLockId: string): boolean {
+    if (
+      !this.pricedOnHeldLock(rateLockId) ||
+      this.items() !== readFor.items ||
+      this.tenders() !== readFor.tenders
+    ) {
+      return false;
+    }
+
+    this.items.set(coalesce(outcome.items));
+    this.tenders.set(coalesce(outcome.tenders, foldableTender));
+
+    return true;
   }
 
   /** Clears everything but the drawer, which the seller keeps working out of. */

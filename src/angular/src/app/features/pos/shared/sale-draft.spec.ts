@@ -1708,7 +1708,34 @@ describe('isAtLabel', () => {
 
 /** What a rate renewal writes back: both baskets at once, with nothing else of the fiş disturbed. */
 describe('SaleDraft reprice', () => {
-  const draft = () => new SaleDraft(signal<DisplayCurrency>('TRY').asReadonly(), () => [], noLock);
+  /** A server handing out lock-1, lock-2, … */
+  const server = () => {
+    let opened = 0;
+
+    return vi.fn(
+      async (): Promise<RateLockDto> => ({
+        id: `lock-${++opened}`,
+        expiresAt: '2026-10-03T09:10:00Z',
+        lifetimeSeconds: 600,
+      }),
+    );
+  };
+
+  const draft = (open: () => Promise<RateLockDto> = server()) =>
+    new SaleDraft(signal<DisplayCurrency>('TRY').asReadonly(), () => [], open);
+
+  /** A basket holding a ring and its payment, on a live lock, and what a renewal would read of it. */
+  const filled = async () => {
+    const basket = draft();
+    const lockId = await basket.lockForPricing();
+    basket.addItem(ring(21_233.14, 21_233.14));
+    basket.addTender(cash(21_233.14));
+    const readFor = { items: basket.items(), tenders: basket.tenders() };
+
+    return { basket, lockId, readFor };
+  };
+
+
 
   const ring = (price: number, labelPrice: number): DraftItem => ({
     productId: 7,
@@ -1741,17 +1768,67 @@ describe('SaleDraft reprice', () => {
     label: 'TL',
   });
 
-  it('installs both baskets, and what is left to pay follows', () => {
-    const basket = draft();
-    basket.addItem(ring(21_233.14, 21_233.14));
-    basket.addTender(cash(21_233.14));
+  const renewed = () => ({ items: [ring(21_240.02, 21_240.02)], tenders: [cash(21_233.14)] });
+
+  it('installs a renewal read for the basket it holds, on the lock it holds', async () => {
+    const { basket, lockId, readFor } = await filled();
     basket.notes.set('hediye paketi');
 
-    basket.reprice({ items: [ring(21_240.02, 21_240.02)], tenders: [cash(21_233.14)] });
+    expect(basket.reprice(renewed(), readFor, lockId)).toBe(true);
 
     expect(basket.items()[0]).toMatchObject({ price: 21_240.02, labelPrice: 21_240.02 });
     expect(basket.currentAccountAmount()).toBe(6.88);
     // The rest of the fiş is not the rate's to touch.
     expect(basket.notes()).toBe('hediye paketi');
+  });
+
+  it('refuses a renewal read on a lock the basket has left', async () => {
+    const { basket, lockId, readFor } = await filled();
+    await basket.rateLock.renew();
+
+    expect(basket.reprice(renewed(), readFor, lockId)).toBe(false);
+
+    expect(basket.items()).toBe(readFor.items);
+    expect(basket.tenders()).toBe(readFor.tenders);
+  });
+
+  it('refuses a renewal once the basket was reset and filled again', async () => {
+    const { basket, lockId, readFor } = await filled();
+    basket.reset();
+    const newLock = await basket.lockForPricing();
+    basket.addItem(ring(100, 100));
+    const before = basket.items();
+
+    expect(newLock).not.toBe(lockId);
+    expect(basket.reprice(renewed(), readFor, lockId)).toBe(false);
+    expect(basket.items()).toBe(before);
+  });
+
+  it('refuses a renewal once a line was added since the read', async () => {
+    const { basket, lockId, readFor } = await filled();
+    basket.addItem(ring(5_000, 5_000));
+
+    expect(basket.reprice(renewed(), readFor, lockId)).toBe(false);
+
+    expect(basket.items()).toHaveLength(2);
+    expect(basket.items()[1]).toMatchObject({ price: 5_000 });
+  });
+
+  it('refuses a renewal once a line was removed since the read', async () => {
+    const { basket, lockId, readFor } = await filled();
+    basket.removeItem(0);
+
+    expect(basket.reprice(renewed(), readFor, lockId)).toBe(false);
+
+    expect(basket.items()).toHaveLength(0);
+  });
+
+  it('refuses a renewal while its lock is being replaced', async () => {
+    const { basket, lockId, readFor } = await filled();
+    void basket.rateLock.renew();
+
+    expect(basket.rateLock.opening()).toBe(true);
+    expect(basket.reprice(renewed(), readFor, lockId)).toBe(false);
+    expect(basket.items()).toBe(readFor.items);
   });
 });
