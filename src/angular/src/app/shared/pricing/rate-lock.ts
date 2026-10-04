@@ -71,6 +71,17 @@ export function isRateLockExpired(error: unknown): boolean {
 }
 
 /**
+ * A promise that never settles: what a holder whose screen is gone hands whoever still asks it.
+ *
+ * <p><b>A new one each time, never one kept.</b> Whatever awaits a promise is held by it, so one
+ * kept for the life of the tab would keep every path that ever waited on it — and the screen
+ * behind each.</p>
+ */
+function unanswered(): Promise<never> {
+  return new Promise<never>(() => undefined);
+}
+
+/**
  * One rate lock, held for as long as what was priced on it is still on screen.
  *
  * <p><b>Why a lock at all.</b> A price is worked out from the gold rate of one moment and a fiş is
@@ -81,7 +92,7 @@ export function isRateLockExpired(error: unknown): boolean {
  *
  * <p><b>A plain class, not a service.</b> A lock belongs to one basket: the till's `SaleDraft` owns
  * one, the product screen's quick sale another. Whoever owns it calls {@link release} when the
- * basket goes.</p>
+ * basket goes, and {@link end} when the screen itself does.</p>
  *
  * <p><b>Nothing here asks the server on a clock.</b> The timer flips {@link expired} and that is
  * all. A lapsed lock is renewed when somebody taps — a tab left open overnight asks for nothing.</p>
@@ -99,6 +110,8 @@ export class RateLockHolder {
    * not held, and is never handed out — its waiters are given the current basket's lock instead.
    */
   #epoch = 0;
+  /** Set by {@link end} and never unset: the screen this holder was on is gone. */
+  #ended = false;
 
   /** @param open Asks the server for a new lock — `ValuationsService.openRateLock`, awaited. */
   constructor(private readonly open: () => Promise<RateLockDto>) {}
@@ -139,8 +152,11 @@ export class RateLockHolder {
    * <p>Rejects with {@link RateLockLapsed} when the held one is past its time. It does not open
    * another by itself: whatever was priced on the old one has to be read again first, and that is
    * the owner's to do — see {@link renew}.</p>
+   *
+   * <p>Never answers once the holder has ended — see {@link end}.</p>
    */
   ensure(): Promise<string> {
+    if (this.#ended) return unanswered();
     if (this.#pending !== null) return this.#pending;
 
     const held = this.#held();
@@ -173,8 +189,12 @@ export class RateLockHolder {
    * return, the failure used to escape with the holder already marked as opening and nothing in
    * flight to unmark it — no lock live, and none coming. It is turned into a rejection, and takes
    * the same way out as any other.</p>
+   *
+   * <p><b>Ended mid-open</b>, or asked after the end: nothing is opened, nothing held, and nobody
+   * is answered — see {@link end}.</p>
    */
   renew(): Promise<string> {
+    if (this.#ended) return unanswered();
     if (this.#pending !== null) return this.#pending;
 
     const epoch = this.#epoch;
@@ -187,11 +207,18 @@ export class RateLockHolder {
         // Released while this was opening: the basket it was opened for is gone and nobody holds
         // this lock. Whoever is still waiting is handed the lock of the basket there is now — never
         // an id the holder does not hold, which the next pricing action would quietly replace,
-        // leaving a line priced on one lock in a basket sealed on another.
+        // leaving a line priced on one lock in a basket sealed on another. Ended while it was
+        // opening, there is no such basket: `ensure` opens nothing then, and never answers.
         if (epoch !== this.#epoch) return this.ensure();
 
         this.#hold(heldLockOf(lock, sentAt));
         return lock.id;
+      })
+      .catch((error: unknown) => {
+        // A failure that lands after the screen has gone is nobody's to hear either.
+        if (this.#ended) return unanswered();
+
+        throw error;
       })
       .finally(() => {
         if (this.#pending === pending) {
@@ -214,12 +241,38 @@ export class RateLockHolder {
     if (this.#held()?.id === id) this.#lapse();
   }
 
-  /** Forgets the lock — the basket it belonged to is gone. */
+  /**
+   * Forgets the lock — the basket it belonged to is gone. The screen stays, and its next basket
+   * takes a lock of its own; for a screen that goes, see {@link end}.
+   */
   release(): void {
     this.#epoch++;
     this.#pending = null;
     this.#opening.set(false);
     this.#drop();
+  }
+
+  /**
+   * The screen this holder was on is gone, and the holder with it — for good.
+   *
+   * <p><b>From here it opens nothing, holds nothing, runs no timer and tells nobody anything.</b>
+   * {@link release} is not that: it is for a basket that goes on a screen that stays, so it hands
+   * an open that lands late to the basket there is now, and opens another lock for it. With the
+   * screen gone there is no such basket. Released there, a till left with its lock still on the way
+   * opened a second one when the first landed — a request from a screen nobody was on, and a lock
+   * held, with its timer running, by a holder nobody would ever release.</p>
+   *
+   * <p><b>{@link ensure} and {@link renew} never answer afterwards — and never reject.</b> The
+   * same goes for whoever was waiting on an open in flight, whether it then lands or fails. A
+   * rejection would arrive in the callers' `catch` blocks, which were written for a lock that would
+   * not open or one that had lapsed, and some of them say so to the seller — over whatever screen
+   * is open by then. A wait that never ends resumes nobody: nothing is written, and nothing said.
+   * The till's own waits end the same way once it has been left (`whenFalse`, `whileOnScreen`),
+   * for the same reason.</p>
+   */
+  end(): void {
+    this.#ended = true;
+    this.release();
   }
 
   /**

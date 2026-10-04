@@ -589,8 +589,12 @@ export class PosScreen {
   protected readonly barHint = computed(() => this.blockers().at(0) ?? null);
 
   constructor() {
-    // The basket goes with the screen, and so does its lock — the timer counting it down included.
-    this.destroyRef.onDestroy(() => this.draft.rateLock.release());
+    // The basket goes with the screen, and so does its lock, for good — ended, not released, and
+    // the timer counting it down with it. A released holder hands an open that lands late to the
+    // basket there is now, and opens another lock for it: `draft.reset()` on a live till. Here
+    // there is no basket to come, and that was a second lock opened and held by a till nobody was
+    // at.
+    this.destroyRef.onDestroy(() => this.draft.rateLock.end());
 
     // ResizeObserver, not a signal read per row: the bar's height depends on which of several
     // independent conditions are showing (customer picked vs. search box, settled vs. not, a
@@ -795,7 +799,10 @@ export class PosScreen {
    * and could toast a refusal over whatever screen was open by then. So each of its own requests,
    * the lock and the lookup, is awaited through {@link whileOnScreen}: an answer that lands after
    * the till was left never resumes this — the re-read, which comes back through here, included —
-   * exactly as its waits on {@link whenFalse} never do.</p>
+   * exactly as its waits on {@link whenFalse} never do. And the lock is ended there, not released
+   * (`RateLockHolder.end`): a re-read whose turn comes in the very moment the till is left still
+   * asks for its lock — the ask is made before {@link whileOnScreen} looks — and is asked of a
+   * holder that opens nothing and never answers.</p>
    */
   private async addProduct(code: string, source: PieceArrival, reread = false): Promise<void> {
     const rateLockId = await whileOnScreen(this.pricingLock(), this.destroyRef);

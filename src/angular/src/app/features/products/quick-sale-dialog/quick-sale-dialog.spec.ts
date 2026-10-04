@@ -194,6 +194,8 @@ describe('QuickSaleDialog', () => {
       host: fixture.componentInstance,
       dialog,
       flush,
+      /** The page the dialog sits on is left: the dialog goes with it. */
+      leave: () => fixture.destroy(),
       openRateLock,
       /** The figure in the price box. */
       box: () => dialog.saleForm.salePrice().value(),
@@ -751,6 +753,36 @@ describe('QuickSaleDialog', () => {
       await pressed;
 
       expect(sent()).toEqual([fis(false, 'late-3')]);
+    });
+
+    it('opens no second lock when the page is left with the tap’s own still on its way', async () => {
+      // Not a close: there is no next opening for a lock to belong to. The holder is ended with
+      // the dialog. Released instead, it took the late answer for a closed opening's and opened
+      // another lock — from a screen that was gone, for a dialog nobody could press.
+      const opens: Subject<RateLockDto>[] = [];
+      const { dialog, flush, leave, openRateLock } = await open(sold);
+      openRateLock.mockImplementation(() => {
+        const opening = new Subject<RateLockDto>();
+        opens.push(opening);
+        return opening;
+      });
+
+      void dialog.fillLivePrice();
+      await flush();
+      expect(opens).toHaveLength(1);
+
+      leave();
+      opens[0].next({
+        id: 'late-1',
+        expiresAt: '2026-10-04T09:10:00Z',
+        lifetimeSeconds: LIFETIME_MS / 1_000,
+      });
+      opens[0].complete();
+      await vi.advanceTimersByTimeAsync(0);
+
+      expect(opens).toHaveLength(1);
+      // The count the holder would have started on a lock it held.
+      expect(vi.getTimerCount()).toBe(0);
     });
   });
 });

@@ -325,6 +325,99 @@ describe('RateLockHolder', () => {
     holder.release();
     expect(holder.opening()).toBe(false);
   });
+
+  /**
+   * `end`, where `release` is for a basket that goes on a screen that stays. A released holder
+   * hands a late open to the basket there is now, and opens another lock for it; with the screen
+   * gone there is no such basket, and nobody to hear an answer or a failure.
+   */
+  describe('once the screen it was on is gone', () => {
+    /** Whether whoever asked has been told anything at all: an id, or a failure. */
+    function heardBy(asked: Promise<string>) {
+      const heard = vi.fn();
+      asked.then(heard, heard);
+
+      return heard;
+    }
+
+    /** Lets everything that is going to land, land. */
+    const settle = () => vi.advanceTimersByTimeAsync(0);
+
+    it('opens no second lock and holds none when its open lands afterwards', async () => {
+      // The finding this pins. The till was left with its lock still on the way; the answer found
+      // nothing held, took that for a basket that had moved on, and opened a second lock — held,
+      // with its timer running, by a holder nobody would ever release.
+      let land!: (answer: RateLockDto) => void;
+      const open = scripted(
+        () => new Promise((resolve) => (land = resolve)),
+        async () => lock('B'),
+      );
+      const holder = new RateLockHolder(open);
+      const waiter = heardBy(holder.ensure());
+
+      holder.end();
+      land(lock('A'));
+      await settle();
+
+      expect(open).toHaveBeenCalledTimes(1);
+      expect(holder.id()).toBeNull();
+      expect(holder.liveId()).toBeNull();
+      expect(holder.opening()).toBe(false);
+      expect(vi.getTimerCount()).toBe(0);
+      // And whoever was waiting is never resumed: there is no basket left to price on the id.
+      expect(waiter).not.toHaveBeenCalled();
+    });
+
+    it('says nothing of an open that fails afterwards', async () => {
+      // A rejection would land in a catch written for a lock that would not open — on a screen
+      // that is no longer there to say so.
+      let fail!: (error: Error) => void;
+      const open = scripted(() => new Promise((_, reject) => (fail = reject)));
+      const holder = new RateLockHolder(open);
+      const waiter = heardBy(holder.ensure());
+
+      holder.end();
+      fail(new Error('offline'));
+      await settle();
+
+      expect(waiter).not.toHaveBeenCalled();
+      expect(open).toHaveBeenCalledTimes(1);
+      expect(holder.opening()).toBe(false);
+    });
+
+    it.each([
+      ['ensure', (holder: RateLockHolder) => holder.ensure()],
+      ['renew', (holder: RateLockHolder) => holder.renew()],
+    ])('opens nothing when %s is asked afterwards, and never answers', async (_, ask) => {
+      // A pricing action whose turn comes just as the screen goes: it still asks, and is asked of
+      // a holder that has nothing to give it.
+      const open = server();
+      const holder = new RateLockHolder(open);
+      await holder.ensure();
+
+      holder.end();
+      const asker = heardBy(ask(holder));
+      await settle();
+
+      expect(open).toHaveBeenCalledTimes(1);
+      expect(holder.id()).toBeNull();
+      expect(holder.opening()).toBe(false);
+      expect(vi.getTimerCount()).toBe(0);
+      expect(asker).not.toHaveBeenCalled();
+    });
+
+    it('takes the count of the lock it held with it', async () => {
+      const holder = new RateLockHolder(server());
+      await holder.ensure();
+      expect(vi.getTimerCount()).toBe(1);
+
+      holder.end();
+
+      expect(vi.getTimerCount()).toBe(0);
+      expect(holder.id()).toBeNull();
+      expect(holder.expired()).toBe(false);
+    });
+  });
 });
 
 describe('reportingRefusal', () => {

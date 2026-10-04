@@ -131,7 +131,8 @@ export class QuickSaleDialog {
    * the tap and the fiş sealed at the rate of the press, seconds of market apart. One lock for both,
    * and the piece is sold at the rate its price was told at.</p>
    *
-   * <p>One opening of the dialog, one lock — released as it closes; see the constructor.</p>
+   * <p>One opening of the dialog, one lock — released as it closes, and ended with the screen; see
+   * the constructor.</p>
    */
   private readonly rateLock = new RateLockHolder(() =>
     lastValueFrom(this.valuations.openRateLock()),
@@ -144,8 +145,11 @@ export class QuickSaleDialog {
       if (!this.visible()) untracked(() => this.rateLock.release());
     });
 
-    // The holder counts its lock down on a timer; a screen that is left takes it along.
-    inject(DestroyRef).onDestroy(() => this.rateLock.release());
+    // A screen that is left takes the holder along, for good — ended, where a close releases it.
+    // A release lets the next opening take a lock, which is why one that lands late is answered
+    // with another: here there is no next opening, and that was a lock opened by a screen that had
+    // gone. The timer counting a held lock down goes with it too.
+    inject(DestroyRef).onDestroy(() => this.rateLock.end());
   }
 
   /** The document's money. Product prices already arrive in it, so there is nothing to convert. */
