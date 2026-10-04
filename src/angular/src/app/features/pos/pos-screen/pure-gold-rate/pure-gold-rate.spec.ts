@@ -765,6 +765,24 @@ describe('PureGoldRate — the countdown’s clock runs only while a lock counts
       expect(stopped).toHaveBeenCalledWith(clocks()[0].value);
     });
   });
+
+  it('stops it when the screen is left with the lock still counting down', async () => {
+    await underFakeTimers(async () => {
+      // Navigated away mid-basket: the count had minutes to run, and nothing is left to read it.
+      const { fixture, flush, clocks, stopped } = await renderWatched();
+
+      fixture.componentInstance.lockId.set('lock-1');
+      fixture.componentInstance.deadline.set(Date.now() + 90_000);
+      await flush();
+
+      expect(clocks()).toHaveLength(1);
+      expect(stopped).not.toHaveBeenCalledWith(clocks()[0].value);
+
+      fixture.destroy();
+
+      expect(stopped).toHaveBeenCalledWith(clocks()[0].value);
+    });
+  });
 });
 
 describe('PureGoldRate — a lock opened in the feed’s silence can be renewed from the read-out', () => {
