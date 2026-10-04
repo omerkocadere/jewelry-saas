@@ -159,15 +159,22 @@ export class PureGoldRate {
   readonly idPrefix = input('pureGoldRate');
 
   /**
-   * The rate lock the basket holds — live or lapsed — or null while it holds none.
+   * The rate lock the basket's rate is shown on — live or lapsed — or null while there is none to
+   * show. Which that is belongs to the basket: `SaleDraft.readOutLock`.
    *
    * <p>With one, the rate is asked <i>on it</i>: the figure drawn is the snapshot's, the one every
    * price in the basket was worked out from and the one the fiş will be sealed at, however far the
    * market has moved since. Without one it is the rate of this moment, as it always was.</p>
    *
-   * <p><b>The held id, lapsed or not.</b> A lock running out changes nothing here: the basket was
-   * still priced on it, and swapping to the live rate at that instant would be a request made by a
-   * clock. The basket's next rate arrives with its next lock.</p>
+   * <p><b>The held id, lapsed or not, while a line is priced on it.</b> A lock running out under a
+   * basket changes nothing here: the basket was still priced on it, and swapping to the live rate
+   * at that instant would be a request made by a clock. The basket's next rate arrives with its
+   * next lock.</p>
+   *
+   * <p><b>An empty basket hands down none once its lock has lapsed</b>: nothing was priced on it,
+   * and nothing on screen would renew it. This then asks the rate of the moment again, as it does
+   * on a till that never took a lock — the one request here a lapse can cause, and it opens no lock
+   * and prices nothing.</p>
    *
    * <p><b>A lock opened in the feed's silence is silent too.</b> Its snapshot holds no rate, so this
    * goes on asking the counter for one, and the figure they typed stands for as long as the lock

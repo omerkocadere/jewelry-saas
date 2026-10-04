@@ -1650,6 +1650,91 @@ describe('SaleDraft rate lock', () => {
     expect(basket.rateLock.liveId()).toBeNull();
   });
 
+  describe('what the rate read-out is handed', () => {
+    /** No lock, no deadline, no lapse: the market's live rate, as on a till that never took a lock. */
+    const NONE = { id: null, deadline: null, expired: false };
+
+    /** A lock taken at `takenAt`, as the read-out is handed it. */
+    const held = (id: string, takenAt: number, expired = false) => ({
+      id,
+      deadline: takenAt + HELD_FOR_MS,
+      expired,
+    });
+
+    it('is the basket’s lock while that lock is live, with lines or without', async () => {
+      const basket = draftOn(server());
+      expect(basket.readOutLock()).toEqual(NONE);
+
+      const takenAt = Date.now();
+      await basket.lockForPricing();
+      expect(basket.readOutLock()).toEqual(held('lock-1', takenAt));
+
+      basket.addItem(ring);
+      expect(basket.readOutLock()).toEqual(held('lock-1', takenAt));
+    });
+
+    it('is that lock, lapsed, while a line priced on it is still in the basket', async () => {
+      // The ring was priced at this rate: the read-out keeps it, muted, and the bar says "Kur eskidi".
+      const basket = draftOn(server());
+      const takenAt = Date.now();
+      await basket.lockForPricing();
+      basket.addItem(ring);
+
+      vi.advanceTimersByTime(HELD_FOR_MS);
+
+      expect(basket.readOutLock()).toEqual(held('lock-1', takenAt, true));
+    });
+
+    it('is none once the lock has lapsed over an empty basket, and the holder is left as it was', async () => {
+      // A tray opened and nothing taken from it. Ten minutes on there is no basket for that rate to
+      // be the rate of, and nothing on screen that renews it.
+      const basket = draftOn(server());
+      await basket.lockForPricing();
+
+      vi.advanceTimersByTime(HELD_FOR_MS);
+
+      expect(basket.readOutLock()).toEqual(NONE);
+      // Only what is shown: a dialog left open on that lock still reads it, and says "Kur eskidi".
+      expect(basket.rateLock.id()).toBe('lock-1');
+      expect(basket.rateLock.expired()).toBe(true);
+    });
+
+    it('is none the moment the last line leaves a basket whose lock had lapsed', async () => {
+      const basket = draftOn(server());
+      const takenAt = Date.now();
+      await basket.lockForPricing();
+      basket.addItem(ring);
+      vi.advanceTimersByTime(HELD_FOR_MS);
+      expect(basket.readOutLock()).toEqual(held('lock-1', takenAt, true));
+
+      basket.removeItem(0);
+
+      expect(basket.readOutLock()).toEqual(NONE);
+    });
+
+    it('is none when a lock is given up over an empty basket', async () => {
+      // A renewal interrupted by the basket being emptied gives its new lock up at once.
+      const basket = draftOn(server());
+      const id = await basket.lockForPricing();
+
+      basket.rateLock.refuse(id);
+
+      expect(basket.readOutLock()).toEqual(NONE);
+    });
+
+    it('is the new lock once the next pricing action has taken one', async () => {
+      const basket = draftOn(server());
+      await basket.lockForPricing();
+      vi.advanceTimersByTime(HELD_FOR_MS);
+      expect(basket.readOutLock()).toEqual(NONE);
+
+      const takenAt = Date.now();
+      expect(await basket.lockForPricing()).toBe('lock-2');
+
+      expect(basket.readOutLock()).toEqual(held('lock-2', takenAt));
+    });
+  });
+
   it('is stale when the server refuses its lock, with every line where it was', async () => {
     // The server restarted and forgot the lock, or its ten minutes ran out while "Tamamla" was on
     // its way. The basket is the seller's work; none of it may be lost to that.

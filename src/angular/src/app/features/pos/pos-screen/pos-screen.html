@@ -662,14 +662,15 @@
 <!-- The has-gram rate this fiş will seal at — a quiet read-out while the feed answers, a required
      field the instant it goes silent. Never folded: the field is the one thing the button can be
      waiting on that the seller has to type. Once the basket holds a lock it is that lock's rate,
-     with the time left on it and the way to renew it. -->
+     with the time left on it and the way to renew it — which lock that is, and when there is none
+     to show, is the basket's to say: `SaleDraft.readOutLock`. -->
 <ng-template #rate>
   <app-pure-gold-rate
     [currency]="draft.currency()"
     [(enteredRate)]="enteredPureGoldRate"
-    [rateLockId]="draft.rateLock.id()"
-    [lockDeadline]="draft.rateLock.deadline()"
-    [lockExpired]="draft.rateLock.expired()"
+    [rateLockId]="draft.readOutLock().id"
+    [lockDeadline]="draft.readOutLock().deadline"
+    [lockExpired]="draft.readOutLock().expired"
     [renewing]="renewal.renewing()"
     [renewBlocked]="isCompleting()"
     (rateInForceChange)="goldRateInForce.set($event)"

@@ -228,6 +228,14 @@ kararlar:
   cevabın yolda geçirdiği süre 5 saniyelik paydan yeniyordu; gönderim anı her zaman güvenli taraftır.
 - **Süre dolumu ekran okuyucuya bir kez söylenir.** "Tamamla"nın yerini "Kur eskidi" aldığında gizli bir
   durum satırı "Kur eskidi. Önce kuru yenile." der; geri sayım hiçbir canlı bölgede değildir.
+- **Boş sepetin süresi dolmuş kilidi kur okumasında gösterilmez.** "Süre dolunca kur okuması tutulan kurda
+  kalır" kuralı sepette satır varken geçerlidir: satırlar o kurdan fiyatlanmıştır. Boş sepette o kilitten
+  fiyatlanmış bir şey yoktur ve ekranda onu yenileyen bir düğme de çıkmaz ("Kur eskidi" yalnız dolu sepette
+  görünür); kasa bayat bir "Sepet kuru" ya da düğmesiz bir "Kur beslemesi yok" ile kalıyordu. Artık kur
+  okumasına kilit verilmez (`SaleDraft.readOutLock`) ve okuma, hiç kilit almamış kasadaki gibi canlı piyasa
+  kurunu gösterir. Kilidin kendisine dokunulmaz: açık kalmış bir satır diyaloğu "Kur eskidi" demeye devam
+  eder, sıradaki fiyatlama eylemi yeni kilit açar. Kilit boş sepette saatle dolarsa okuma canlı kuru bir
+  kez sorar; kilit açmaz, hiçbir şeyi fiyatlamaz.
 - **Fiyat sorusu sırasını bekler ve sırasını tutar.** Okuyucu bir diyalog açıkken susar, ama yalnız kod
   kabul edilirken; kuyruktaki ya da yoldaki kod yine gelir. Bu yüzden okutulan ürün ancak kasada hiçbir
   diyalog (satır diyaloğu ya da sahibin zarar sorusu) açık değilken, sepetin o andaki haline göre ve yeni

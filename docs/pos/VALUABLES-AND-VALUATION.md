@@ -222,6 +222,15 @@ if that one has a rate the typed figure is dropped, and if the feed is still sil
 scanned in that silence has no price on the lock and is asked for, never added at zero — see
 `POS-SALES-SYSTEM.md`.
 
+**An empty basket whose lock has lapsed has no basket rate to show.** Under lines a lapsed lock is still
+their rate: the read-out keeps it, muted, and the bar says "Kur eskidi". Over an empty basket nothing was
+priced on it and nothing on screen renews it, so the read-out is handed no lock at all
+(`SaleDraft.readOutLock`) and goes back to the market's live rate, as on a till that never took one —
+instead of a stale "Sepet kuru", or "Kur beslemesi yok" with nothing to tap. Only what is shown changes:
+the holder is left as it is, a line dialog still open on that lock goes on saying "Kur eskidi", and the
+next pricing action takes a new lock. When the lock runs out on the clock over an empty basket the
+read-out asks the live rate once; it opens no lock and prices nothing.
+
 **The till counts a lock on its own clock, from the moment it asked for it** (`heldLockOf`): the server's
 `LifetimeSeconds`, less five seconds, from when the open was sent — never the server's timestamp, and never
 from when the answer arrived, which would let the answer's journey eat the margin. The countdown on screen
