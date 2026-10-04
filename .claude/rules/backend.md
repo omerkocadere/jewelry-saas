@@ -45,7 +45,9 @@ current state incompatible (`AiStudioErrors.AlreadyUpscaled` — a 4K master can
 ## Application
 
 **Pipeline order** (`Application/DependencyInjection.cs`): Logging → Validation → TenantValidation →
-Performance → Caching → CacheInvalidation. Caching skips SuperAdmin (no TenantId to prefix the key).
+RateLock → Performance → Caching → CacheInvalidation. Caching skips SuperAdmin (no TenantId to prefix the
+key). RateLock pins a request that carries a rate lock (`IRateLocked`, on the request) to that lock's rate
+copy before any handler reads a rate; such a request is never `ICacheableQuery`.
 Module gating is not a behaviour — it happens per endpoint group, see **API** below.
 
 **CQRS** — use the custom interfaces in `Application/Common/Interfaces/Messaging/`, **not** raw

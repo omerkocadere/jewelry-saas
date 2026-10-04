@@ -171,3 +171,30 @@ ve satıcı kuru bir dokunuşla yeniler.
   fiyata gider, elle yazılan kalır; "eski fiyat kalsın" fiyatı tutar.
 - **Tarayıcı, 375×667:** okut → tamamla → fişte kâr 0,000; kilit süresi kısaltılıp süre dolumu ve iki
   seçenek; hızlı satış.
+
+## Uygulamada netleşenler (2026-10-04)
+
+Plan uygulanırken incelemelerin ve tarayıcı denemesinin çıkardığı, yukarıdaki metinden farklı ya da ona ek
+kararlar:
+
+- **Etiketten satış kuruş altı farkla "zarar" sayılmaz (Görev B6).** Etiket, maliyetin kuruşa yuvarlanmış
+  halidir; zarar kontrolü ise fiyatı yuvarlanmamış maliyetle kıyaslıyordu. %0 marjlı ürün etiketinden
+  satılınca, etiket aşağı yuvarlandıysa sahibe ₺0,00'lık zarar onayı çıkıyor, personel reddediliyordu. Zarar
+  çizgisi artık kuruşa yuvarlanarak kıyaslanır (`SalePolicy`), etiket de modülün tek yuvarlama kuralını
+  kullanır (`ValuationMath.RoundMoney`). Bu daldan önce de vardı; "zarar onayı sormaz" vaadi onsuz tutmuyordu.
+- **Fiyat, sepetin tuttuğu kilitten gelmediyse sepete girmez.** Okutma yoldayken sepet o kilidi bırakmış
+  olabilir; satır bir kez daha, sepetin tuttuğu kilitten okunur (`SaleDraft.pricedOnHeldLock`).
+- **Soru, hiçbir şey yazılmadan sorulur; cevaplanmayan soru tekrar sorulur.** Plan etiketleri sorudan önce
+  yeniliyordu; soru geri çekilince (süre dolar, sepet değişir) eski fiyatlar kimse cevap vermeden yeni kurdan
+  mühürlenirdi. Artık sepet cevaba kadar olduğu gibi kalır; cevapsız soru "eski fiyat kalsın" sayılmaz.
+- **Yenileme sonucu yalnız okunduğu sepete yazılır.** Araya satır eklenir, silinir ya da kilit değişirse
+  sepet sonucu reddeder ve satıcıya "Sepet değişti. Kuru yeniden yenile." denir.
+- **Fiyatlanamayan ürün sıfırdan önerilmez.** Sunucunun 0'ı "kur yok" demektir; yenilemede o satır fiyatını
+  korur, etiketini yitirir. Hızlı satış ₺0,00'ı "anlık fiyat" diye göstermez.
+- **Diyalog "Kur yok" demeden önce kilidi bekler; süresi dolmuş kilitte "Kur eskidi" der.**
+- **Hızlı satış, biten bir açılışın cevabını atar** ve zarar sorusu açıkken rakam değiştiyse soruyu kapatıp
+  yeniden sorar.
+- **Yenileme akışı kendi sınıfında** (`RateRenewalFlow`), kasa bileşeninin dışında ve testli.
+
+Bu plana girmeyen, önceden var olan ve sahibine bırakılan açık: besleme kesikken okutulan ürün sepete
+₺0,00 ile girer (değerlilerde bu `needsPrice` ile kapatılmıştı; ürün okutmada kapatılmadı).

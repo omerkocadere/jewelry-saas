@@ -58,10 +58,15 @@ bakarak) — aşağıdaki "Kilo → gram istisnası" bölümüne bak.
 | `EUR_TRY` | `galaxy2` | `EURTRY` | — | — |
 | `EUR_USD` | `galaxy2` | `EURUSD` | — | — |
 
-**Dükkânın kendi has fiyatı beslemeyi geçer.** `TenantFineRate` bir satır taşıyorsa o metal ve para
-birimi için besleme okunmaz; satır silinince yine beslemeye dönülür. Fişte elle girilen kur ise yalnız
-beslemenin sustuğu anda geçerlidir — biri dükkân sahibinin kararı, öbürü tezgâhtaki kişinin çaresi, ve
-ikisinin yetkisi aynı değil (`PureGoldRateSource`).
+**Mağazanın kendi has fiyatı yalnız stoku sayar.** `TenantFineRate` bugün için bir satır taşıyorsa kasadaki
+ve varlıklardaki has değeri o rakamdan hesaplanır; satır silinince ya da gün dönünce yine beslemeye
+dönülür. Fiş bu rakamı hiç okumaz: her zaman beslemeden, sepetin kur kilidindeki kopyadan mühürlenir. Fişte
+elle girilen kur yalnız beslemenin sustuğu anda geçerlidir (`PureGoldRateSource`).
+
+**Kur kilidi.** `POST /api/Valuations/rate-locks` o isteğin okuduğu kur kopyasını
+`ExchangeRate:RateLockMinutes` (10) dakika bir kimlik altında saklar; kimliği taşıyan istekler o kopyadan
+okur, fiş o kopyadan mühürlenir. Kilitler süreç belleğindedir. Ayrıntı:
+`docs/pos/VALUABLES-AND-VALUATION.md` § 3c.
 
 **Coinler artık bu tabloda yok.** Sarrafiye fiyatı kiracının kendi has çarpanı (`TenantCoinRate`) ×
 `HAS_ALTIN` — bir sağlayıcı kotasyonuna hiç bakmıyor (bkz.

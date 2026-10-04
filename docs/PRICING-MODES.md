@@ -238,7 +238,7 @@ Product pricing errors are defined as `static readonly` in `ProductErrors.cs`. C
 **GramBased formula:**
 
 ```
-Price = round((Workmanship + Fineness) * NetWeight * MetalRate * (1 + ProfitMargin / 100), 2)
+Price = RoundMoney((Workmanship + Fineness) * NetWeight * MetalRate * (1 + ProfitMargin / 100))
 ```
 
 Where:
@@ -249,14 +249,14 @@ Where:
 **FixedCost formula:**
 
 ```
-Price = round(FixedCost * ConversionRate * (1 + ProfitMargin / 100), 2)
+Price = RoundMoney(FixedCost * ConversionRate * (1 + ProfitMargin / 100))
 ```
 
 Where:
 
 - **ConversionRate** = multiplier from `FixedCostCurrency` to the tenant's display currency (e.g. USD -> TRY). Self-conversion = 1.0. Must be `> 0m` — a zero or null rate produces `(0, displayCurrency)`.
 
-All prices are rounded to 2 decimal places via `Math.Round(price, 2)`. Returns `(0, displayCurrency)` when required rates are unavailable.
+All prices are rounded with `ValuationMath.RoundMoney` — two decimals, half away from zero, the one rule every money figure in the module uses. Returns `(0, displayCurrency)` when required rates are unavailable.
 
 ### PriceCalculationContext
 

@@ -401,7 +401,8 @@ document is written. **A fiş of nothing but banknotes is a gold fiş**: changin
 is a gold dealer's trade and its margin is has altın.
 
 **Per-leg has value** (`FineValuation`, pure — no rate fetched, no tenant read; every leg of one
-document is measured against one `ValuationBoard` snapshot, read once by `Valuer`):
+document is measured against one `ValuationBoard`, built by `Valuer.DocumentBoardAsync` from the basket's
+rate lock — see `VALUABLES-AND-VALUATION.md` § 3c):
 
 | Leg | Has value |
 | --- | --- |
@@ -409,7 +410,7 @@ document is measured against one `ValuationBoard` snapshot, read once by `Valuer
 | Sarrafiye | Count × the shop's çarpan for that coin, or the catalog default |
 | Hurda | Grams × the shop's çarpan for that ayar, or the ayar's own milyemi |
 | Bullion (gram altın / gümüş külçe) | Grams × the shop's çarpan for that hallmark, or the hallmark itself |
-| Cash | Amount ÷ the fiş's own metal rate — the shop's own has fiyatı where it has set one, otherwise has altın (`HAS_ALTIN`/`HAS_USD`/`HAS_EUR`) on a gold fiş and has gümüş (`GUMUS_TL`/`XAG_USD`/`XAG_EUR`) on a silver one |
+| Cash | Amount ÷ the fiş's own metal rate on the basket's rate lock — has altın (`HAS_ALTIN`/`HAS_USD`/`HAS_EUR`) on a gold fiş and has gümüş (`GUMUS_TL`/`XAG_USD`/`XAG_EUR`) on a silver one. Never the shop's own has fiyatı, which counts holdings only |
 | Card / havale | The same, on the **net** that actually lands (`SettledQuantity`) — the bank's cut lowers the fiş's profit by itself, with nobody folding it in by hand |
 | Veresiye residual | Whichever side of the difference the ledger already put it on — a receivable arrives, a payable leaves |
 

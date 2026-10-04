@@ -159,21 +159,59 @@ a customer settling it with 22K jewelry brings `13 ÷ 0.916 = 14.19` g of metal.
 that unit therefore divides by the **has** gram rate (`HAS_ALTIN`), never by a bar quote
 (`GRAM_ALTIN`): a bar quote is the price of a manufactured product, not of the metal.
 
-**The preview and the write read one board.** The till asks `GET /api/Valuations/counter-rate`
-(`GetCounterRateQuery`), which answers off `Valuer.BoardAsync` — the board `CompleteSaleDocumentCommand`
-seals from: the shop's own has fiyatı for today, else the feed's has rate. They used to come apart twice
-over. First the POS previewed the conversion off a 24K *bar* quote's ask while the handler wrote it off
-the *has* bid — 0.6% apart, so a 100.000 TL residual read out loud as **13,981 g** and landed in the ledger
-as **14,069 g**. Then the till asked the feed alone while the fiş was sealed at the shop's own has fiyatı,
-and asked the counter to type a rate in an outage that figure already covered.
+**The preview and the write read one snapshot.** The till asks `GET /api/Valuations/counter-rate`
+(`GetCounterRateQuery`) with its basket's rate lock, and `CompleteSaleDocumentCommand` seals on that same
+lock: the feed's has rate as it stood when the basket was first priced (§ 3c). They used to come apart
+three times over. First the POS previewed the conversion off a 24K *bar* quote's ask while the handler
+wrote it off the *has* bid — 0.6% apart, so a 100.000 TL residual read out loud as **13,981 g** and landed
+in the ledger as **14,069 g**. Then the till asked the feed alone while the fiş was sealed at the shop's
+own has fiyatı. Last, the preview was worked out when the screen was drawn and the write when "Tamamla"
+was tapped, seconds of market apart.
 
 `PureGoldRate` holds the has altın answer and reports the rate in force (`rateInForceChange`) — the
 board's, or in its absence what the counter typed — which is what the residual preview divides by; only a
 residual carried in silver fetches the silver pair of its own. The typed figure alone is ever declared.
 
-The preview is still only a preview — the handler reads the board again at completion, because a rate the
-client sent would record what the shop was *told* it was quoted. What is guaranteed is the **source**,
-not the instant.
+The preview and the write are now one figure, because both read the basket's rate lock. A rate the client
+sent is still never accepted — it would record what the shop was *told* it was quoted. The till sends the
+lock's id, and the figure is the server's own copy.
+
+### 3c. A basket is priced and sealed on one rate lock
+
+**One snapshot per basket.** The first pricing action on an empty basket — a scan, a counter tray or a
+line dialog opening — asks `POST /api/Valuations/rate-locks`, and the server keeps the exchange-rate snapshot that
+request read under an id for `ExchangeRate:RateLockMinutes` (10). Every price the till then asks for
+carries the id (`scanProduct`, `getProductById`, `valueValuable`, `getPriceBoard`, `getCounterRate`), and
+so does `CompleteSaleDocumentCommand`, which is refused without one. `RateLockBehaviour` pins the request's
+`IExchangeRateService` to the locked snapshot before the handler runs, so no handler knows a lock exists:
+the label, the standard values, the cost, the has rates and the fixed-cost conversions all read one copy.
+
+**Why.** A label used to be priced when the piece was scanned and the fiş sealed when "Tamamla" was
+tapped. Has altın moves every few seconds: prod fiş `2026-00001` was priced at 6.645,74 and sealed at
+6.647,03, so a 0%-margin sale reported −0,001 has and asked the owner to confirm a ₺4,12 loss. On one
+snapshot the fiş's rate reproduces its own prices.
+
+**The rate never comes from the client.** The till carries an id; the figures are the server's own copy.
+An unknown or expired id is `RateLock.Expired` (409) — which is also what a restart looks like, since the
+locks live in process memory (`RateLocks`, shaped after `PriceScreenPairings`).
+
+**A price enters the basket only on the lock the basket holds.** A scan awaits its lock, then its price,
+then adds the line; the basket can leave that lock in between (the sale before it completed and the basket
+was reset; an empty basket took a new lock for another pricing action). `SaleDraft.pricedOnHeldLock` is asked
+before the line goes in, and a price that came back on a lock the basket has left is read once more on the
+one it holds. Trays and dialogs are keyed on the live lock id, so they show no price while a new lock is on
+its way.
+
+**A price may be kept; a rate may not.** Past the ten minutes the bar says "Kur eskidi" where "Tamamla" was,
+and the till renews on a tap (`RateRenewalFlow`): a new lock, every line's shop price read again on it
+(`readShopPrices`), both outcomes worked out (`renewalOf`). If the lines still at their label come to the same
+money, they are written back and "Tamamla" returns. If not, the question is put **before anything is
+written** — "Yeni fiyat ₺Y" or "Eski fiyat ₺X kalsın" — and the basket takes the answer only if it is still
+the basket the prices were read for, on the lock it holds (`SaleDraft.reprice`). A question nobody answered —
+its lock ran out, the basket was edited — is not "eski fiyat kalsın": the bar goes back to "Kur eskidi" and
+the next renewal asks again. A line that cannot be read stops the whole renewal and is named; a piece nothing
+can price on the new lock keeps its price and loses its label (the server's 0 is "no rate", never a price).
+Nothing in a basket re-prices by itself, and a hand-typed price is never touched.
 
 ### 4. Quantity is always positive
 
@@ -535,22 +573,28 @@ holds, or a duplicate row.
 
 **A çarpan meets two has figures, and the screen names both.** A **price** is always çarpan × the
 feed's live has altın **alış (bid)** — `ValuationService`, never the satış, never the `KULCEALTIN` bar,
-and never the shop's has fiyatı: trading at the live Harem rate is the product. The **has count** — a
-fiş's has equivalent and profit, the drawer's has value — is `Valuer`'s, measured at the shop's own
-günün has fiyatı when it has one: the figure the owner fixes in the morning so the evening's has
-turnover does not move with the market. The sarrafiye price preview reads the feed for that reason.
+and never the shop's has fiyatı: trading at the live Harem rate is the product. **A fiş's has count** —
+its has equivalent, its profit, its loss check — is measured at that same feed rate, on the basket's
+rate lock (`Valuer.DocumentBoardAsync`). **The has value of what the shop holds** — the drawer's, and
+Varlıklarım's — is `Valuer.HoldingsBoardAsync`, measured at the shop's own günün has fiyatı when it has
+one. The sarrafiye price preview reads the feed for the first reason.
 
 ---
 
 ## The shop's own has price
 
 `TenantFineRate` is **günün has fiyatı**: the figure the owner sets in the morning, per metal and per
-currency — "bugün has 7.000". Two rules, both the owner's (2026-09):
+currency — "bugün has 7.000". Three rules, all the owner's (2026-09; the second reversed 2026-10-03):
 
 - **It never prices anything.** Alış and satış always come off the live feed (`ValuationService`); the
   shop trades at the Harem rate, which is the product.
-- **It counts the day's has.** A fiş's has equivalent, its profit and the drawer's has value are measured
-  at it (`Valuer`), so the evening's "how much has did we turn" does not move with the market.
+- **It never counts a fiş.** A fiş is where profit and loss are decided, so everything on it runs on one
+  rate, the market's: its label, its loss check, the has its money counts for, and a debt carried in
+  grams. Sealed at the shop's figure instead, a fiş's profit was the margin plus the gap between two
+  rates, and the label the till printed could sit under the floor the server enforced.
+- **It counts what the shop holds.** The drawer's has value (Kasa), Varlıklarım and a transfer's has are
+  measured at it (`Valuer.HoldingsBoardAsync`): 100.000 ₺ in the drawer is one has figure, not a patchwork
+  of whatever rate each fiş happened to be rung at.
 
 **It is for one day.** `TenantFineRate.Day` is the shop day the figure was set for, and
 `TenantRateSheet.FineRatesAsync` reads only today's rows (`TimeProviderExtensions.GetShopToday` — Turkey's
@@ -563,8 +607,8 @@ every existing row on the day it was last set, which retired them all at once.
 
 `GramPrice` arriving as `null` deletes the row — an absent row already means "the feed".
 
-**Where it sits among the sources.** `PureGoldRateSource` names three, in order of authority for the has
-count:
+**Where it sits among the sources.** `PureGoldRateSource` names three. On a fiş only `Feed` and `Entered`
+ever appear; `Shop` outranks both for the has value of holdings, and nowhere else:
 
 | Source | Who | When it wins |
 | --- | --- | --- |
@@ -577,12 +621,14 @@ document's profit in the hands of whoever happened to be at the till. An owner s
 fiyatı is declaring policy, exactly as they declare a çarpan.
 
 **Composed in one place.** `FineGramRates` answers what the market said, or what the counter typed in its
-silence, and knows nothing of the shop's row; `Valuer` lays the shop's board over it, where the shop's
-çarpanları are already composed.
+silence, and knows nothing of the shop's row; `Valuer` lays the shop's board over it for holdings
+(`HoldingsBoardAsync`), where the shop's çarpanları are already composed, and leaves it off for a
+document (`DocumentBoardAsync`).
 
 **Both registers, through one door.** `IExchangeRateService.GetMetalGramRateAsync` answers for has altın
-and has gümüş alike, so `FineGramRates` covers both, and a shop that sets its own figures can still count
-has during a feed outage.
+and has gümüş alike, so `FineGramRates` covers both, and a shop that sets its own figures can still value
+its drawer during a feed outage. A fiş cannot lean on that figure: in the feed's silence a gold fiş takes
+the rate the counter types, and a silver fiş reports no profit.
 
 **What the settings screen shows beside it:** the date it was set; the market's own newest figure,
 however old (`GetLastKnownMetalGramRateAsync`), with the feed symbol it was read from and a note when it
