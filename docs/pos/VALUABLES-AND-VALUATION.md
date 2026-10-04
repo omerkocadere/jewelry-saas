@@ -207,7 +207,10 @@ and the till renews on a tap (`RateRenewalFlow`): a new lock, every line's shop 
 (`readShopPrices`), both outcomes worked out (`renewalOf`). If the lines still at their label come to the same
 money, they are written back and "Tamamla" returns. If not, the question is put **before anything is
 written** — "Yeni fiyat ₺Y" or "Eski fiyat ₺X kalsın" — and the basket takes the answer only if it is still
-the basket the prices were read for, on the lock it holds (`SaleDraft.reprice`). A question nobody answered —
+the basket the prices were read for, on the lock it holds (`SaleDraft.reprice`). Both figures are the lines
+at their label netted as the fiş nets them, and both are stated in the direction the old one runs: the new
+one is under zero only when a trade-in's net has crossed to the other side — the customer was to pay ₺10
+and the shop now pays ₺15 is "Yeni fiyat −₺15,00". A question nobody answered —
 its lock ran out, the basket was edited — is not "eski fiyat kalsın": the bar goes back to "Kur eskidi" and
 the next renewal asks again. A line that cannot be read stops the whole renewal and is named; a piece nothing
 can price on the new lock keeps its price and loses its label (the server's 0 is "no rate", never a price).

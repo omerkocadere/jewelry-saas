@@ -25,7 +25,10 @@ export interface RenewalReports {
 
 /** The two figures a question carries, in the fiş's own money. */
 export interface RenewalOffer {
-  /** What the lines at their label come to on the new lock — "Yeni fiyat". */
+  /**
+   * What the lines at their label come to on the new lock — "Yeni fiyat". Under zero when the money
+   * now runs the other way from {@link kept}: see `Renewal.movedTotal`.
+   */
   readonly moved: number;
   /** What they come to as they stand — "Eski fiyat kalsın". */
   readonly kept: number;

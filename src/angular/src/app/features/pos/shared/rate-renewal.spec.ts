@@ -240,6 +240,41 @@ describe('renewalOf', () => {
     expect(renewal.moved.tenders[0]).toMatchObject({ price: 5_910, labelPrice: 5_910 });
   });
 
+  it('states a new figure that runs the other way under zero, whichever way the old one ran', () => {
+    // A ring out against hurda in, ₺10 apart: the customer was to pay ten. On the new lock the
+    // hurda has outrun the ring and the shop is the one paying fifteen. Two bare magnitudes —
+    // "Yeni fiyat ₺15,00", "Eski fiyat ₺10,00 kalsın" — would read as the same payment grown by five.
+    const customerPaid = renewalOf(
+      { items: [piece(7, 1_000)], tenders: [scrap(1, 990)] },
+      { items: [1_005], tenders: [1_020] },
+    );
+
+    expect(customerPaid.changed).toBe(true);
+    expect(customerPaid.keptTotal).toBe(10);
+    expect(customerPaid.movedTotal).toBe(-15);
+
+    // And from the other side: the shop was to pay fifty, and now the customer pays eighty.
+    const shopPaid = renewalOf(
+      { items: [coins(1, 11_250)], tenders: [scrap(2, 5_650)] },
+      { items: [11_400], tenders: [5_660] },
+    );
+
+    expect(shopPaid.changed).toBe(true);
+    expect(shopPaid.keptTotal).toBe(50);
+    expect(shopPaid.movedTotal).toBe(-80);
+  });
+
+  it('states the new figure as a magnitude when the old one was nought, which runs neither way', () => {
+    const renewal = renewalOf(
+      { items: [piece(7, 1_000)], tenders: [scrap(1, 1_000)] },
+      { items: [1_010], tenders: [1_030] },
+    );
+
+    expect(renewal.changed).toBe(true);
+    expect(renewal.keptTotal).toBe(0);
+    expect(renewal.movedTotal).toBe(20);
+  });
+
   it('shows what is paid for the metal on a purchase, with nothing given at all', () => {
     // Hurda bought over the counter and nothing sold: the fiş has one side, and the figure asked
     // about is what the shop pays for it.

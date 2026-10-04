@@ -228,6 +228,11 @@ kararlar:
   cevabın yolda geçirdiği süre 5 saniyelik paydan yeniyordu; gönderim anı her zaman güvenli taraftır.
 - **Süre dolumu ekran okuyucuya bir kez söylenir.** "Tamamla"nın yerini "Kur eskidi" aldığında gizli bir
   durum satırı "Kur eskidi. Önce kuru yenile." der; geri sayım hiçbir canlı bölgede değildir.
+- **Yenileme sorusundaki iki rakam, eski rakamın yönünde söylenir.** Rakamlar etiket fiyatındaki
+  verilenler eksi alınanlardır ve çoğu zaman ikisi de büyüklüktür. Başa baş bir takasta net yön
+  değiştirebilir (müşteri ₺10 ödeyecekken yeni kurda mağaza ₺15 öder); o zaman yeni rakam eksi yazılır
+  ("Yeni fiyat −₺15,00"), çünkü iki çıplak rakam aynı ödemenin beş lira artmış hali gibi okunuyordu. Eski
+  net sıfırsa yeni rakam büyüklüğüyle yazılır.
 - **Boş sepetin süresi dolmuş kilidi kur okumasında gösterilmez.** "Süre dolunca kur okuması tutulan kurda
   kalır" kuralı sepette satır varken geçerlidir: satırlar o kurdan fiyatlanmıştır. Boş sepette o kilitten
   fiyatlanmış bir şey yoktur ve ekranda onu yenileyen bir düğme de çıkmaz ("Kur eskidi" yalnız dolu sepette

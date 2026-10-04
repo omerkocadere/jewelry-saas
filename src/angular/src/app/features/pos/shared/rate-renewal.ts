@@ -122,7 +122,16 @@ export interface Renewal {
    * a purchase what is paid for the metal, on a trade-in the difference.
    */
   readonly keptTotal: number;
-  /** {@link keptTotal}, at the new labels. */
+  /**
+   * {@link keptTotal}, at the new labels — <b>stated in the direction the old figure runs</b>.
+   *
+   * <p>A magnitude, then, whenever the money still runs the way it did, which is nearly always. On a
+   * trade-in close to even the two sides can cross: the customer was to pay ₺10 and now the shop pays
+   * ₺15. That is −15 here, and the button prints the sign, because two bare figures — "Yeni fiyat
+   * ₺15,00", "Eski fiyat ₺10,00 kalsın" — read as the same payment grown by five.</p>
+   *
+   * <p>An old figure of nought runs neither way, so the new one beside it is a magnitude.</p>
+   */
   readonly movedTotal: number;
   /** Whether the two totals differ — whether there is anything to ask the seller. */
   readonly changed: boolean;
@@ -159,9 +168,19 @@ export function renewalOf(basket: Baskets, prices: ShopPrices): Renewal {
     kept: { items: items.map((line) => line.kept), tenders: tenders.map((line) => line.kept) },
     moved: { items: items.map((line) => line.moved), tenders: tenders.map((line) => line.moved) },
     keptTotal: Math.abs(keptNet),
-    movedTotal: Math.abs(movedNet),
+    movedTotal: inDirectionOf(keptNet, movedNet),
     changed: keptNet !== movedNet,
   };
+}
+
+/**
+ * `net`, stated in the direction `reference` runs: its magnitude where the two run the same way —
+ * or where either is nought and runs neither — and under zero where they run against each other.
+ */
+function inDirectionOf(reference: number, net: number): number {
+  const opposed = reference !== 0 && net !== 0 && Math.sign(net) !== Math.sign(reference);
+
+  return opposed ? -Math.abs(net) : Math.abs(net);
 }
 
 /** One line, both ways, and what it counts for in the totals — nothing unless it may move. */
