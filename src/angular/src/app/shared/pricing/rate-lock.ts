@@ -17,10 +17,10 @@ export const RATE_LOCK_EXPIRED = 'RateLock.Expired';
 /**
  * How much sooner than the server this side calls a lock lapsed.
  *
- * <p>The deadline is counted from the moment the answer <i>arrived</i>, which is later than the
- * moment the server started its own count by however long the answer took to travel. Five seconds
- * is that journey with room to spare: a fiş sent in the lock's last second would otherwise be
- * refused by a server whose count ran out first.</p>
+ * <p>The deadline is counted from the moment the open was <i>sent</i> — see {@link heldLockOf} —
+ * so this side's count already ends no later than the server's. The margin is for the journey the
+ * other way: a fiş sent in the lock's last second still has to reach a server whose own count is
+ * about to run out, and five seconds is that journey with room to spare.</p>
  */
 export const RATE_LOCK_MARGIN_MS = 5_000;
 
@@ -38,11 +38,17 @@ export interface HeldRateLock {
  * than anyone checks, and comparing the server's timestamp against it would end a lock early on one
  * counter and never on the next. A duration measured on one clock needs no agreement between
  * two.</p>
+ *
+ * <p><b>Counted from `sentAt`, the moment the open left this device.</b> The server starts its own
+ * count somewhere between the request leaving and its answer arriving, and this side cannot know
+ * where. Counted from the arrival, the time the answer spent on its way back came out of the
+ * margin: on a slow line the lock was still being sent after the server had dropped it. Counted
+ * from the send, the error can only run the other way — a lock given up a moment early.</p>
  */
-export function heldLockOf(lock: RateLockDto, receivedAt: number): HeldRateLock {
+export function heldLockOf(lock: RateLockDto, sentAt: number): HeldRateLock {
   return {
     id: lock.id,
-    deadline: receivedAt + lock.lifetimeSeconds * 1_000 - RATE_LOCK_MARGIN_MS,
+    deadline: sentAt + lock.lifetimeSeconds * 1_000 - RATE_LOCK_MARGIN_MS,
   };
 }
 
@@ -160,14 +166,21 @@ export class RateLockHolder {
    * <p><b>Released mid-open.</b> A waiter whose open lands after {@link release} is not rejected and
    * is not handed that lock: it is given what {@link ensure} gives for the basket there is now, so
    * the id it resolves with is always one the holder actually holds.</p>
+   *
+   * <p><b>An opener that throws is an open that failed.</b> Thrown before it had a promise to
+   * return, the failure used to escape with the holder already marked as opening and nothing in
+   * flight to unmark it — no lock live, and none coming. It is turned into a rejection, and takes
+   * the same way out as any other.</p>
    */
   renew(): Promise<string> {
     if (this.#pending !== null) return this.#pending;
 
     const epoch = this.#epoch;
+    // Before the request leaves: the lock's time is counted from here — see `heldLockOf`.
+    const sentAt = Date.now();
     this.#opening.set(true);
 
-    const pending = this.open()
+    const pending = this.#sendOpen()
       .then((lock) => {
         // Released while this was opening: the basket it was opened for is gone and nobody holds
         // this lock. Whoever is still waiting is handed the lock of the basket there is now — never
@@ -175,7 +188,7 @@ export class RateLockHolder {
         // leaving a line priced on one lock in a basket sealed on another.
         if (epoch !== this.#epoch) return this.ensure();
 
-        this.#hold(heldLockOf(lock, Date.now()));
+        this.#hold(heldLockOf(lock, sentAt));
         return lock.id;
       })
       .finally(() => {
@@ -205,6 +218,14 @@ export class RateLockHolder {
     this.#pending = null;
     this.#opening.set(false);
     this.#drop();
+  }
+
+  /**
+   * Asks for a lock. `async` for one reason: a throw on the way to the request becomes this
+   * promise's rejection instead of escaping {@link renew} — see its note.
+   */
+  async #sendOpen(): Promise<RateLockDto> {
+    return await this.open();
   }
 
   #hold(lock: HeldRateLock): void {

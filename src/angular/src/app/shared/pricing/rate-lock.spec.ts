@@ -1,5 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import type { RateLockDto } from '@core/api/models';
+import { throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   heldLockOf,
@@ -8,6 +9,7 @@ import {
   RateLockHolder,
   RateLockLapsed,
   recordLapse,
+  reportingRefusal,
 } from './rate-lock';
 
 /** Ten minutes, as the server grants them. */
@@ -39,9 +41,9 @@ const refusal = (code: string, status = 409) => new HttpErrorResponse({ status, 
 
 describe('heldLockOf', () => {
   it('counts the lifetime on this device, five seconds short of the server', () => {
-    const received = NOW.getTime();
+    const sent = NOW.getTime();
 
-    expect(heldLockOf(lock('a'), received)).toEqual({ id: 'a', deadline: received + HELD_FOR_MS });
+    expect(heldLockOf(lock('a'), sent)).toEqual({ id: 'a', deadline: sent + HELD_FOR_MS });
   });
 
   it('never reads the server clock: a phone an hour out still gets its ten minutes', () => {
@@ -215,6 +217,50 @@ describe('RateLockHolder', () => {
     expect(await holder.ensure()).toBe('lock-1');
   });
 
+  it('treats an opener that throws as an open that failed', async () => {
+    // Thrown before any promise exists — a client that could not build its request. Left to escape,
+    // it took the holder with it: marked as opening with nothing in flight, so no lock was live and
+    // none ever would be.
+    const open = scripted(
+      async () => lock('lock-1'),
+      () => {
+        throw new Error('no client');
+      },
+      async () => lock('lock-2'),
+    );
+    const holder = new RateLockHolder(open);
+    await holder.ensure();
+
+    await expect(holder.renew()).rejects.toThrow('no client');
+
+    expect(holder.opening()).toBe(false);
+    expect(holder.liveId()).toBe('lock-1');
+    expect(await holder.renew()).toBe('lock-2');
+  });
+
+  it('counts a lock from the moment its open was sent, not from when the answer arrived', async () => {
+    // Three seconds on the way back. The server began its own count before the answer left, so a
+    // count begun on arrival ends after the server's by the length of the journey — out of the
+    // margin. Begun as the request leaves, it can only end early.
+    const ON_THE_WAY_MS = 3_000;
+    const open = scripted(
+      () => new Promise((resolve) => setTimeout(() => resolve(lock('lock-1')), ON_THE_WAY_MS)),
+    );
+    const holder = new RateLockHolder(open);
+
+    const opening = holder.ensure();
+    await vi.advanceTimersByTimeAsync(ON_THE_WAY_MS);
+    await opening;
+
+    expect(holder.deadline()).toBe(NOW.getTime() + HELD_FOR_MS);
+
+    vi.advanceTimersByTime(HELD_FOR_MS - ON_THE_WAY_MS - 1);
+    expect(holder.expired()).toBe(false);
+
+    vi.advanceTimersByTime(1);
+    expect(holder.expired()).toBe(true);
+  });
+
   it('forgets everything on release, the timer included', async () => {
     const holder = new RateLockHolder(server());
     await holder.ensure();
@@ -278,6 +324,48 @@ describe('RateLockHolder', () => {
 
     holder.release();
     expect(holder.opening()).toBe(false);
+  });
+});
+
+describe('reportingRefusal', () => {
+  /** A priced request that fails with `error`, as a resource's stream sees it. */
+  const failing = (error: unknown) => throwError(() => error);
+
+  /** Runs the request through the operator; answers what `refuse` was told and what came out. */
+  function report(error: unknown, id: string | null | undefined) {
+    const refuse = vi.fn<(id: string) => void>();
+    let passedOn: unknown = null;
+
+    failing(error)
+      .pipe(reportingRefusal(refuse, id))
+      .subscribe({ error: (seen: unknown) => (passedOn = seen) });
+
+    return { refuse, passedOn };
+  }
+
+  it('reports the lock the request carried, and only when the server no longer knows it', () => {
+    expect(report(refusal(RATE_LOCK_EXPIRED), 'lock-1').refuse).toHaveBeenCalledExactlyOnceWith(
+      'lock-1',
+    );
+
+    // A request that carried no lock has none to report, whatever it failed with.
+    expect(report(refusal(RATE_LOCK_EXPIRED), null).refuse).not.toHaveBeenCalled();
+    expect(report(refusal(RATE_LOCK_EXPIRED), undefined).refuse).not.toHaveBeenCalled();
+
+    // Any other failure says nothing about the lock: it is still the basket's.
+    expect(report(refusal('Vault.InsufficientQuantity'), 'lock-1').refuse).not.toHaveBeenCalled();
+    expect(report(new Error('offline'), 'lock-1').refuse).not.toHaveBeenCalled();
+  });
+
+  it('lets the failure through, reported or not', () => {
+    const expired = refusal(RATE_LOCK_EXPIRED);
+    const offline = new Error('offline');
+
+    // Whoever reads the request still has to see it fail: a quote with no answer, not a quote of
+    // nothing.
+    expect(report(expired, 'lock-1').passedOn).toBe(expired);
+    expect(report(expired, null).passedOn).toBe(expired);
+    expect(report(offline, 'lock-1').passedOn).toBe(offline);
   });
 });
 
