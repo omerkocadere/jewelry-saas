@@ -61,7 +61,6 @@ import {
   KARAT_OPTIONS,
   toMilyem,
 } from '@shared/utils/product-helpers';
-import { Card } from 'primeng/card';
 import { Checkbox } from 'primeng/checkbox';
 import { FloatLabel } from 'primeng/floatlabel';
 import { InputNumber } from 'primeng/inputnumber';
@@ -121,7 +120,6 @@ const PRODUCT_API = {
   selector: 'app-product-form-dialog',
   imports: [
     AppDialog,
-    Card,
     Checkbox,
     DecimalPipe,
     Explain,
@@ -168,11 +166,18 @@ export class ProductFormDialog {
 
   // ── Upload Phase Text ─────────────────────────────────────────────────
   // The tracker owns upload state; only the localized phase label lives here (i18n stays in the view).
-  protected readonly uploadPhaseText = computed(() => {
-    if (this.upload.processing()) return this.t('productForm.processingImages');
-    if (this.upload.progress() > 0) return this.t('productForm.uploading');
-    return '';
-  });
+  protected readonly uploadPhaseText = computed(() =>
+    this.t(this.upload.processing() ? 'productForm.processingImages' : 'productForm.uploading'),
+  );
+
+  // Pass-through for the bar. `!` because the preset's height and radius tokens out-specify a plain
+  // class (PrimeNG's own template example does the same); `aria-label` names the progressbar role,
+  // which a `[attr.aria-label]` on `<p-progressbar>` would put on the host instead. Hoisted so the
+  // object is built once per phase, not once per change-detection pass.
+  protected readonly uploadBarPt = computed(() => ({
+    root: { class: 'h-2! rounded-full!', 'aria-label': this.uploadPhaseText() },
+    value: { class: 'bg-accent-info! rounded-full!' },
+  }));
 
   // ── Product Resource ──────────────────────────────────────────────────
   // Create mode has no id and so nothing to fetch: `undefined` params keep the resource idle,
