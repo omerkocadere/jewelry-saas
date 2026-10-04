@@ -149,6 +149,7 @@
   "ExchangeRate.Status.Anomalous": "auffällig",
   "ExchangeRate.Status.Missing": "keine Daten",
   "ExchangeRate.CashRate.NoteOnly": "Nur Dollar oder Euro können abgefragt werden.",
+  "RateLock.Expired": "Der Kurs ist abgelaufen. Aktualisieren Sie den Kurs und versuchen Sie es erneut.",
 
   "Category.YZK.Name": "Ring",
   "Category.KLY.Name": "Halskette",

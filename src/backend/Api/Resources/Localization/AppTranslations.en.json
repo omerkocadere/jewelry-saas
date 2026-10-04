@@ -149,6 +149,7 @@
   "ExchangeRate.Status.Anomalous": "anomalous",
   "ExchangeRate.Status.Missing": "no data",
   "ExchangeRate.CashRate.NoteOnly": "Only dollars or euros can be asked for.",
+  "RateLock.Expired": "The rate has expired. Refresh the rate and try again.",
 
   "Category.YZK.Name": "Ring",
   "Category.KLY.Name": "Necklace",

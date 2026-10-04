@@ -149,6 +149,7 @@
   "ExchangeRate.Status.Anomalous": "anomali",
   "ExchangeRate.Status.Missing": "veri yok",
   "ExchangeRate.CashRate.NoteOnly": "Yalnız dolar ya da euro sorulabilir.",
+  "RateLock.Expired": "Kur eskidi. Kuru yenileyip tekrar dene.",
 
   "Category.YZK.Name": "Yüzük",
   "Category.KLY.Name": "Kolye",
