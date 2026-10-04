@@ -47,7 +47,10 @@ interface Question {
  * Renewing a basket's rate, from the tap to the seller's answer.
  *
  * <p><b>On a tap, never on a clock.</b> A lock lapsing turns the screen and asks the server
- * nothing; {@link renew} is the only thing that does, and somebody pressed it.</p>
+ * nothing; {@link renew} is the only thing that does, and somebody pressed it. Two controls ask
+ * for it: the bar's "Kur eskidi · Kuru yenile", wherever {@link mustRenew} holds, and the rate
+ * read-out's own "Kuru yenile", over any held lock that is not stale under lines — a live one,
+ * or a lapsed one over an empty basket, where this opens a new lock and installs nothing.</p>
  *
  * <p><b>The question is put before anything is written.</b> A renewal opens a new lock and reads
  * every line's shop price on it. Where the lines at their label come to the same money as before

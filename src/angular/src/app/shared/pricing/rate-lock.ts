@@ -108,7 +108,9 @@ export class RateLockHolder {
    *
    * <p>What a read-out of the basket's own rate is asked on. It does not change when the lock
    * lapses: the basket was still priced on it, and swapping the figure at that instant would be a
-   * request made by a clock.</p>
+   * request made by a clock. That holds over an empty basket as well, where nothing was priced on
+   * it — the read-out is handed the lock that is held, lapsed or not, and a lapsed one stays the
+   * one held until a tap renews it.</p>
    */
   readonly id = computed(() => this.#held()?.id ?? null);
 
