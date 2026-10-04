@@ -72,7 +72,7 @@ import { labelOfPiece } from '@shared/pricing/label-of-piece';
 import { isRateLockExpired, recordLapse, reportingRefusal } from '@shared/pricing/rate-lock';
 import { VaultContentsDrawer } from '../shared/vault-contents-drawer/vault-contents-drawer';
 import { kindsInStock, vaultStock } from '../shared/vault-stock';
-import { isRateRefusal, PureGoldRate } from './pure-gold-rate/pure-gold-rate';
+import { declaredRate, isRateRefusal, PureGoldRate } from './pure-gold-rate/pure-gold-rate';
 import { BASKET_TONE, type Basket } from './basket-tone';
 import { whenFalse } from './when-false';
 import { FormsModule } from '@angular/forms';
@@ -1558,6 +1558,9 @@ export class PosScreen {
    * <p>Written by `PureGoldRate`, which never puts the feed's own figure in here. That is what keeps
    * the fiş from declaring a rate nobody chose: the server reads this only in the feed's silence and
    * stamps whatever it finds `Entered`.</p>
+   *
+   * <p>The rate box's own value, so a typed 0 lands here too — and a zero is no rate. The command
+   * declares what `declaredRate` makes of this, never the signal itself.</p>
    */
   protected readonly enteredPureGoldRate = signal<number | null>(null);
 
@@ -1681,6 +1684,9 @@ export class PosScreen {
       // so an open that fails leaves the basket as it was and the button usable again.
       rateLockId = await this.draft.lockForSealing();
 
+      // What the figure in the rate box declares — nothing, for an empty box or a typed 0.
+      const enteredRate = declaredRate(this.enteredPureGoldRate());
+
       const command: CompleteSaleDocumentCommand = {
         vaultId: this.draft.vaultId()!,
         customerId: this.draft.customer()?.id ?? null,
@@ -1699,9 +1705,7 @@ export class PosScreen {
         // (built to disambiguate across several) never holds more than the document's own rate. Null
         // whenever nobody typed one, which is what tells the server the feed was speaking.
         enteredPureGoldRates:
-          this.enteredPureGoldRate() === null
-            ? null
-            : [{ currency: this.draft.currency(), rate: this.enteredPureGoldRate()! }],
+          enteredRate === null ? null : [{ currency: this.draft.currency(), rate: enteredRate }],
         // An id, never a rate: the figures are the server's own copy.
         rateLockId,
       };

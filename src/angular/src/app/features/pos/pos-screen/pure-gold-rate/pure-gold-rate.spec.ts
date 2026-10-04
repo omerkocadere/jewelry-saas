@@ -5,6 +5,7 @@ import type { CounterRateDto, DisplayCurrency, GetCounterRateParams } from '@cor
 import { ValuationsService } from '@core/api/valuations/valuations.service';
 import { LanguageManager } from '@core/i18n';
 import { provideTranslocoTesting } from '@core/i18n/transloco-testing';
+import { numberBox } from '@shared/forms/number-box-testing';
 import { formatMoney } from '@shared/money';
 import { providePrimeNG } from 'primeng/config';
 import {
@@ -19,7 +20,7 @@ import {
 } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
 import { deviationPercent } from '@shared/money';
-import { formatCountdown, needsEntry, PureGoldRate } from './pure-gold-rate';
+import { declaredRate, formatCountdown, needsEntry, PureGoldRate } from './pure-gold-rate';
 
 describe('pure gold rate', () => {
   it('is a display while the feed can answer', () => {
@@ -358,6 +359,107 @@ describe('PureGoldRate — the rate in force', () => {
 function textOf(fixture: ComponentFixture<HostComponent>): string {
   return (fixture.nativeElement as HTMLElement).textContent ?? '';
 }
+
+describe('declaredRate', () => {
+  it('is the figure typed', () => {
+    expect(declaredRate(7100)).toBe(7100);
+    expect(declaredRate(0.01)).toBe(0.01);
+  });
+
+  it('is nothing for an empty box', () => {
+    expect(declaredRate(null)).toBeNull();
+  });
+
+  it('is nothing for a zero, which is no rate at all', () => {
+    expect(declaredRate(0)).toBeNull();
+  });
+});
+
+/**
+ * The rate typed through the box PrimeNG draws, not written to the model. The box used to be told a
+ * least of ₺0,01, and a bound handed to that box is a clamp: as focus leaves it, and on Enter, a
+ * typed 0 became ₺0,01 — a rate in force, declared on the fiş and stamped `Entered`, that nobody
+ * typed.
+ */
+describe('PureGoldRate — a rate typed in the box itself', () => {
+  /** The rate box as PrimeNG drew it. */
+  const rateInput = (fixture: ComponentFixture<HostComponent>) =>
+    (fixture.nativeElement as HTMLElement).querySelector<HTMLInputElement>('#pureGoldRateRate')!;
+
+  /** Lets what the box told the model reach the report the parent reads. */
+  async function settle(fixture: ComponentFixture<HostComponent>): Promise<void> {
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+  }
+
+  /** The two ways an entry ends: focus leaves the box, or Enter. */
+  const ENDINGS = [
+    ['the box is left', 'leave'],
+    ['Enter in the box', 'enter'],
+  ] as const;
+
+  it.each(ENDINGS)('reads a typed 0 as no rate at all, once %s', async (_, ending) => {
+    const fixture = await renderResolved(SILENT);
+    const box = numberBox(rateInput(fixture));
+
+    box.type('0');
+    box[ending]();
+    await settle(fixture);
+
+    // Exactly an empty box: no rate in force, so the fiş has nothing to be sealed at.
+    expect(fixture.componentInstance.rateInForce()).toBeNull();
+    expect(fixture.componentInstance.satisfied()).toBe(false);
+    expect(declaredRate(fixture.componentInstance.enteredRate())).toBeNull();
+    // Still what the seller typed: the box has not turned it into a rate of its own.
+    expect(rateInput(fixture).value).toBe('₺0.00');
+    // And nothing measures how far "no rate" is from the last known one.
+    expect(textOf(fixture)).not.toContain('rate.farFromLastKnown');
+  });
+
+  it('reads a 0 typed over a rate as no rate at all, and leaves it in the box', async () => {
+    const fixture = await renderResolved(SILENT);
+    const box = numberBox(rateInput(fixture));
+    box.type('7100');
+    box.leave();
+    await settle(fixture);
+    expect(fixture.componentInstance.rateInForce()).toBe(7100);
+
+    box.type('0');
+    box.leave();
+    await settle(fixture);
+
+    expect(fixture.componentInstance.rateInForce()).toBeNull();
+    expect(fixture.componentInstance.satisfied()).toBe(false);
+    expect(rateInput(fixture).value).toBe('₺0.00');
+  });
+
+  it('takes the rate typed, as typed', async () => {
+    const fixture = await renderResolved(SILENT);
+    const box = numberBox(rateInput(fixture));
+
+    box.type('7100.5');
+    box.leave();
+    await settle(fixture);
+
+    expect(fixture.componentInstance.enteredRate()).toBe(7100.5);
+    expect(fixture.componentInstance.rateInForce()).toBe(7100.5);
+    expect(fixture.componentInstance.satisfied()).toBe(true);
+    expect(rateInput(fixture).value).toBe('₺7,100.50');
+  });
+
+  it('still keeps a minus sign out of the box', async () => {
+    // The box's own `[min]="0"`: it refuses the key, and has no typed figure to move — none can be
+    // typed under it.
+    const fixture = await renderResolved(SILENT);
+
+    numberBox(rateInput(fixture)).type('-5');
+    await settle(fixture);
+
+    expect(rateInput(fixture).value).toBe('₺5.00');
+    expect(fixture.componentInstance.enteredRate()).toBe(5);
+  });
+});
 
 /**
  * The press a tap or a click begins with, as the browser sends it — and hands it back, so a spec

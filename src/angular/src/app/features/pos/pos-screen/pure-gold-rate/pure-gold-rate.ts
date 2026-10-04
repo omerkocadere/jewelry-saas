@@ -83,6 +83,25 @@ export function isRateRefusal(code: string | undefined): boolean {
 }
 
 /**
+ * What the figure in the rate box declares: itself — or nothing, when the box is empty or holds a
+ * zero.
+ *
+ * <p><b>A typed 0 is no rate at all.</b> Nothing is worth zero a gram, so a zero in the box is read
+ * exactly as an empty box is: no rate in force, nothing declared on the fiş, and "Tamamla" still
+ * waiting for the one figure it lacks.</p>
+ *
+ * <p><b>Read, not prevented.</b> The box used to be told a least of ₺0,01, and PrimeNG's number box
+ * enforces a bound by moving the figure: as focus left it, a typed 0 became ₺0,01 — a rate the fiş
+ * could be sealed at, stamped `Entered`, that nobody typed. The box now takes a zero as it takes
+ * any figure and goes on showing it; what a zero means is said here, once, and everything that
+ * reads the typed figure asks this — the rate in force, the warning beside the last known rate,
+ * and the entry the till's command declares.</p>
+ */
+export function declaredRate(typed: number | null): number | null {
+  return typed !== null && typed > 0 ? typed : null;
+}
+
+/**
  * What is left of a rate lock, as `m:ss` — "9:30", "0:07" — and never below zero.
  *
  * <p>Rounded up to the whole second: a second that has started is a second still left, so the
@@ -271,8 +290,14 @@ export class PureGoldRate {
    * age are drawn as a muted caption under the input, worded as history ("Son bilinen: …"), so that
    * confirming a stale number stays a deliberate act rather than a field the counter tabs past. See
    * the class docblock for what the old two-meaning model cost.</p>
+   *
+   * <p><b>The box's own value, a typed 0 included</b> — and a zero is no rate. Whoever reads this
+   * for a rate reads it through {@link declaredRate}, here and at the till.</p>
    */
   readonly enteredRate = model<number | null>(null);
+
+  /** The rate somebody typed, or null: the box is empty, or holds a zero — {@link declaredRate}. */
+  private readonly typedRate = computed(() => declaredRate(this.enteredRate()));
 
   /** Keeps "Son bilinen: … dakika önce" counting forward while this sits open through a sale. */
   private readonly tick = injectMinuteTick();
@@ -361,7 +386,7 @@ export class PureGoldRate {
    * <p>Read as "none" through the first fetch, which is what keeps the complete button disabled until
    * the screen knows what rate the fiş will carry rather than letting the tap discover it.</p>
    */
-  private readonly rateInForce = computed(() => this.boardRate() ?? this.enteredRate());
+  private readonly rateInForce = computed(() => this.boardRate() ?? this.typedRate());
 
   /** {@link rateInForce}, for the parent. See the class docblock for why it is an output. */
   readonly rateInForceChange = outputFromObservable(toObservable(this.rateInForce));
@@ -407,7 +432,7 @@ export class PureGoldRate {
    * threshold, so the template's `@if` doubles as the guard against ever showing a 0% "sapıyor".
    */
   protected readonly deviation = computed(() => {
-    const entered = this.enteredRate();
+    const entered = this.typedRate();
     if (entered === null) return null;
 
     const percent = deviationPercent(this.quoted()?.lastKnown ?? null, entered);

@@ -20,6 +20,10 @@
   <p-message severity="warn" class="w-full">{{ t('rate.feedDown') }}</p-message>
 
   <p-floatlabel variant="on">
+    <!-- `[min]="0"` keeps the minus sign out, and that is all the box is told about a bound. A
+         least of 0,01 here was a clamp: the box moved a typed 0 up to it as focus left, and ₺0,01
+         became the rate in force. A zero stays in the box as typed and is read as no rate at all
+         (`declaredRate`). -->
     <p-inputnumber
       [locale]="locale"
       [inputId]="idPrefix() + 'Rate'"
@@ -29,7 +33,7 @@
       currencyDisplay="narrowSymbol"
       [minFractionDigits]="2"
       [maxFractionDigits]="2"
-      [min]="0.01"
+      [min]="0"
       fluid
     />
     <label [for]="idPrefix() + 'Rate'">{{ t('rate.enterIt') }}</label>
