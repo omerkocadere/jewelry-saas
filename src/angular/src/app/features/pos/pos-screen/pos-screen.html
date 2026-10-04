@@ -382,10 +382,12 @@
              beside its own figure, and it is one window tall whatever it holds, so the total and the
              button are always where the eye left them. -->
   @if (isDesk() && gate() === 'loading') {
-    <p-skeleton
-      class="w-88 shrink-0 xl:w-104 2xl:w-112"
-      height="calc(100dvh - var(--topbar) - 2rem)"
-    />
+    <!-- The width sits on a wrapper: p-skeleton writes `width: 100%` onto its own host as an inline
+         style, which beats any width class put on it — the skeleton ran the whole row and squeezed
+         the counter's header to a few words wide while the drawers loaded. -->
+    <div class="w-88 shrink-0 xl:w-104 2xl:w-112">
+      <p-skeleton height="calc(100dvh - var(--topbar) - 2rem)" />
+    </div>
   }
   @if (isDesk() && gate() === 'ready') {
     <aside
