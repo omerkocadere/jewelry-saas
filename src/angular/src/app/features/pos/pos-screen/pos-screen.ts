@@ -109,6 +109,7 @@ import {
   kindOfItem,
   kindOfTender,
   type PieceArrival,
+  type ScannedPiece,
   tenderIcon,
   tenderTone,
   SaleDraft,
@@ -141,12 +142,30 @@ const UNSELLABLE_KEY: Record<Exclude<ProductState, 'Active'>, string> = {
 };
 
 /**
+ * A scanned piece nothing could price, held while the seller is asked for its price: the piece, and
+ * what its scan had already settled for the moment it goes in.
+ */
+interface UnpricedArrival extends PieceLanding {
+  readonly piece: ScannedPiece;
+}
+
+/** What a scanned piece settles besides its line, once it is in the basket. */
+interface PieceLanding {
+  /** The drawer the piece is sold through — see `SaleDraft.drawerFor`. */
+  readonly drawerId: number;
+  /** Typed rather than swept: its code is still in the box, to be cleared once it is answered. */
+  readonly typed: boolean;
+}
+
+/**
  * Which sell-side dialog is open, on what, and why.
  *
  * <p>Lines go in from the trays, so a dialog is for what a tap cannot say. It reopens a row to argue
  * its price (`index`), or opens a new line on a valuable the board could not price (`start`), and the
- * union keeps the two apart from a barcoded piece, which has its own one-field form. Which one is open
- * is part of the same value as the row it holds, because they are the same fact.</p>
+ * union keeps the two apart from a barcoded piece, which has its own one-field form — opened on a
+ * row of the basket, or on a scanned piece nothing could price (`unpriced`), which is not in the
+ * basket until that form is saved. Which one is open is part of the same value as the row it holds,
+ * because they are the same fact.</p>
  */
 type ItemEdit =
   | {
@@ -155,7 +174,8 @@ type ItemEdit =
       readonly index: number | null;
       readonly start: ValuableEntry | null;
     }
-  | { readonly dialog: 'product'; readonly index: number };
+  | { readonly dialog: 'product'; readonly index: number; readonly unpriced: null }
+  | { readonly dialog: 'product'; readonly index: null; readonly unpriced: UnpricedArrival };
 
 /**
  * The takings side has one dialog: a row being corrected (`index`), an unpriced tile (`start`), or a
@@ -736,6 +756,13 @@ export class PosScreen {
    * <p><b>The lock comes first.</b> The price that comes back is read on the basket's rate lock, so a
    * piece is priced on the same snapshot as everything already in the basket and as the fiş that
    * will seal it. On an empty basket that is a new lock; see {@link SaleDraft.lockForPricing}.</p>
+   *
+   * <p><b>A piece nothing can price is asked for, never added at zero.</b> With the feed silent the
+   * lock holds no rate and the server answers a price of 0, which is no price — `labelOfPiece`.
+   * Every refusal above still comes first; then the basket says what the piece needs
+   * ({@link SaleDraft.enterPiece}), and for one with no price the piece's own dialog opens on an
+   * empty box. Saved, it goes in at the figure typed ({@link onProductLineSaved}); closed, nothing
+   * was added and nothing is said.</p>
    */
   private async addProduct(code: string, source: PieceArrival, reread = false): Promise<void> {
     const rateLockId = await this.pricingLock();
@@ -769,36 +796,24 @@ export class PosScreen {
         return;
       }
 
-      const item: DraftItem = {
-        productId: product.id,
-        kind: null,
-        currency: null,
-        purity: null,
-        goldCoinId: null,
-        quantity: 1,
-        // A barcoded piece is one piece: its own price is the line, so there is no lot to price.
-        basis: 'PerUnit',
-        price: product.price,
-        labelPrice: product.price,
-        productKind: kindOfProduct(product.pricingMode, product.metalType),
-        description: null,
-        label: product.productName ? `${product.code} · ${product.productName}` : product.code,
-      };
+      const piece = pieceOf(product);
+      // Non-null: `rejectionKey` refuses a piece no drawer can take.
+      const landing: PieceLanding = { drawerId: drawer!.id, typed: source === 'typed' };
 
-      // A watch on a gold fiş, a silver bracelet on a gold one: refused at the tray, with the code
-      // left in the box, rather than by the server once the customer has been told the total.
-      if (!this.draft.addItem(item)) {
-        this.warnMixedKind(item.productKind);
-        return;
+      switch (this.draft.enterPiece(piece, labelOfPiece(product.price))) {
+        case 'entered':
+          this.pieceLanded(landing);
+          break;
+        // A watch on a gold fiş, a silver bracelet on a gold one: refused at the tray, with the code
+        // left in the box, rather than by the server once the customer has been told the total.
+        case 'wrongKind':
+          this.warnMixedKind(piece.productKind);
+          break;
+        // Nothing prices the piece on this lock. The seller is asked; the piece is not in yet.
+        case 'needsPrice':
+          this.openItemEdit({ dialog: 'product', index: null, unpriced: { piece, ...landing } });
+          break;
       }
-
-      // Non-null: `rejectionKey` refuses a piece no drawer can take. On an ordinary scan this writes
-      // back the drawer already chosen; it changes only when the piece named one. Not remembered —
-      // the memory is for a drawer picked by hand.
-      this.draft.vaultId.set(drawer!.id);
-
-      // Cleared here and nowhere else: the piece is in the basket, so the code has been answered.
-      if (source === 'typed') this.typedCode.set('');
     } catch (error) {
       // The server no longer knows the basket's lock — it restarted, or its ten minutes ran out
       // before ours did. Not a failed scan: the code stays in the box and the rate is what needs
@@ -814,6 +829,21 @@ export class PosScreen {
 
       this.toast.warn(this.t(missing ? 'sale.productNotFound' : 'sale.scanFailed', { code }));
     }
+  }
+
+  /**
+   * What a scanned piece settles once it is in the basket, whichever way it was priced.
+   *
+   * <p>On an ordinary scan the drawer written back is the one already chosen; it changes only when
+   * the piece named one. Not remembered — the memory is for a drawer picked by hand.</p>
+   *
+   * <p>The typed box is cleared here and nowhere else: the piece is in the basket, so the code has
+   * been answered.</p>
+   */
+  private pieceLanded({ drawerId, typed }: PieceLanding): void {
+    this.draft.vaultId.set(drawerId);
+
+    if (typed) this.typedCode.set('');
   }
 
   /**
@@ -1099,6 +1129,13 @@ export class PosScreen {
     return index === null ? null : (this.draft.tenders()[index] ?? null);
   });
 
+  /** The scanned piece the product dialog is asking a first price for, or null — see {@link ItemEdit}. */
+  protected readonly unpricedPiece = computed(() => {
+    const edit = this.itemEdit();
+
+    return edit?.dialog === 'product' ? (edit.unpriced?.piece ?? null) : null;
+  });
+
   /**
    * Every way out of a dialog lands here, save included — the dialogs close themselves and the
    * `visibleChange` that follows is the one event all of them share.
@@ -1276,7 +1313,7 @@ export class PosScreen {
 
     this.openItemEdit(
       line.productId !== null
-        ? { dialog: 'product', index }
+        ? { dialog: 'product', index, unpriced: null }
         : // Non-null for any row that is not a product: the two are exclusive, and the backend
           // refuses a line that is neither. `GoldCoin` is unreachable and keeps the type honest.
           { dialog: 'valuable', kind: line.kind ?? 'GoldCoin', index, start: null },
@@ -1296,6 +1333,29 @@ export class PosScreen {
 
     if (index !== null) this.draft.updateItem(index, item);
     else if (!this.draft.addItem(item)) this.warnMixedKind(kindOfItem(item));
+
+    this.itemEdit.set(null);
+  }
+
+  /**
+   * The product dialog saved: a row's price corrected, or a scanned piece nothing could price given
+   * the one the seller typed.
+   *
+   * <p>The second is the scan finishing, a dialog later: the piece goes in now, and settles what a
+   * priced scan settles the moment it lands ({@link pieceLanded}). The basket is asked about the fiş
+   * kind once more as it goes in — it was asked before the dialog opened, and it is the basket's
+   * rule to hold, not this screen's to remember.</p>
+   */
+  protected onProductLineSaved(item: DraftItem): void {
+    const edit = this.itemEdit();
+
+    if (edit?.dialog !== 'product' || edit.unpriced === null) {
+      this.onItemSaved(item);
+      return;
+    }
+
+    if (this.draft.addItem(item)) this.pieceLanded(edit.unpriced);
+    else this.warnMixedKind(kindOfItem(item));
 
     this.itemEdit.set(null);
   }
@@ -1634,6 +1694,26 @@ export class PosScreen {
 /** The document's own error code, when the failure carried one. */
 function codeOf(error: unknown): string | undefined {
   return (error as HttpErrorResponse | undefined)?.error?.code;
+}
+
+/**
+ * A scanned product as the basket line it becomes, before the fiş has a price for it — the price is
+ * the basket's to decide, see `SaleDraft.enterPiece`.
+ */
+function pieceOf(product: ProductDto): ScannedPiece {
+  return {
+    productId: product.id,
+    kind: null,
+    currency: null,
+    purity: null,
+    goldCoinId: null,
+    quantity: 1,
+    // A barcoded piece is one piece: its own price is the line, so there is no lot to price.
+    basis: 'PerUnit',
+    productKind: kindOfProduct(product.pricingMode, product.metalType),
+    description: null,
+    label: product.productName ? `${product.code} · ${product.productName}` : product.code,
+  };
 }
 
 /**

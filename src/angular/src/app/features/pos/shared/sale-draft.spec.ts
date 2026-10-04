@@ -16,6 +16,7 @@ import {
   fineGramsOf,
   isAtLabel,
   monthlyInstalmentOf,
+  pricedByHand,
   settlesAtABank,
   round,
   tenderIcon,
@@ -25,6 +26,7 @@ import {
   TENDER_ORDER,
   type DraftItem,
   type DraftTender,
+  type ScannedPiece,
 } from './sale-draft';
 
 /**
@@ -1240,6 +1242,69 @@ describe('SaleDraft kinds', () => {
     basket.reset();
 
     expect(basket.residualInMetal()).toBe(false);
+  });
+});
+
+/**
+ * A barcoded piece the scanner read. The server prices it on the basket's lock and answers 0 when
+ * that lock holds no rate for what the piece is made of — a feed outage — which `labelOfPiece` reads
+ * as no label at all. Such a piece used to go into the basket at ₺0,00: a line that could be
+ * completed, with no floor on the server to stop it.
+ */
+describe('SaleDraft scanned pieces', () => {
+  const draft = () => new SaleDraft(signal<DisplayCurrency>('TRY').asReadonly(), () => [], noLock);
+
+  const ring = (
+    productId = 7,
+    productKind: ScannedPiece['productKind'] = 'Gold',
+  ): ScannedPiece => ({
+    productId,
+    kind: null,
+    currency: null,
+    purity: null,
+    goldCoinId: null,
+    quantity: 1,
+    basis: 'PerUnit',
+    productKind,
+    description: null,
+    label: `YZK-0000${productId}`,
+  });
+
+  it('goes in at its label, which is its price until somebody argues it', () => {
+    const basket = draft();
+
+    expect(basket.enterPiece(ring(), 21_233.14)).toBe('entered');
+    expect(basket.items()).toEqual([{ ...ring(), price: 21_233.14, labelPrice: 21_233.14 }]);
+    expect(isAtLabel(basket.items()[0])).toBe(true);
+  });
+
+  it('asks for a price rather than adding a piece nothing priced at nothing', () => {
+    const basket = draft();
+
+    expect(basket.enterPiece(ring(), null)).toBe('needsPrice');
+    expect(basket.items()).toEqual([]);
+    expect(basket.isEmpty()).toBe(true);
+  });
+
+  it('refuses a piece of another fiş kind before asking for any price', () => {
+    // A silver bracelet on a gold fiş does not belong there at any price: the seller is told that,
+    // and is never asked to type one first.
+    const basket = draft();
+    basket.enterPiece(ring(7, 'Gold'), 21_233.14);
+
+    expect(basket.enterPiece(ring(8, 'Silver'), null)).toBe('wrongKind');
+    expect(basket.enterPiece(ring(8, 'Silver'), 950)).toBe('wrongKind');
+    expect(basket.items().map((line) => line.productId)).toEqual([7]);
+  });
+
+  it('carries the price the seller typed, and no label, once it is priced by hand', () => {
+    const basket = draft();
+    const line = pricedByHand(ring(), 21_000);
+
+    expect(line).toEqual({ ...ring(), price: 21_000, labelPrice: null });
+    expect(basket.addItem(line)).toBe(true);
+    // No label to stand at: a renewal reads the piece again, and never moves a price somebody typed.
+    expect(isAtLabel(basket.items()[0])).toBe(false);
   });
 });
 

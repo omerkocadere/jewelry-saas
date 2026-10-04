@@ -2171,6 +2171,7 @@
   "sale.documentNo": "Fiş No",
   "sale.editLine": "Satırı düzenle",
   "sale.editProductPrice": "Fiyatı düzenle",
+  "sale.enterProductPrice": "Fiyatı gir",
   "sale.findCustomer": "Müşteri ara",
   "sale.from": "Başlangıç",
   "sale.givenAndTaken": "{{assets}} aynı fişte hem veriliyor hem alınıyor. Aradaki farkı tek satır olarak yaz.",

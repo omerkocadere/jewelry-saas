@@ -205,6 +205,12 @@ kararlar:
   aynen yazan satıcı reddediliyordu. Artık ürünün etiketi sunucuda da kuruşa yuvarlanmış rakamdır
   (`PriceLines.ForProduct`, `ValuationMath.RoundMoney`); iki taraf aynı etiketi aynı yöne (aşağı) yuvarlar.
   Pay sıfırken taban, ekrandaki etiketin kendisidir.
-
-Bu plana girmeyen, önceden var olan ve sahibine bırakılan açık: besleme kesikken okutulan ürün sepete
-₺0,00 ile girer (değerlilerde bu `needsPrice` ile kapatılmıştı; ürün okutmada kapatılmadı).
+- **Fiyatlanamayan ürün sepete ₺0,00 ile girmez; fiyatı satıcıya sorulur.** Besleme kesikken kilitte kur
+  yoktur ve sunucu okutulan ürünün fiyatını 0 döner; ürün eskiden sepete ₺0,00 ile giriyordu ve o satır,
+  sunucuda tabanı olmadığı için, tamamlanabiliyordu. Değerlilerdeki kural (`needsPrice`) artık ürün için
+  de geçerli (`SaleDraft.enterPiece`): okutmanın öteki bütün kontrolleri (aynı ürün, durum, mağaza, fiş
+  türü, sepetin tuttuğu kilit) yine önce işler; ardından ürünün fiyat diyaloğu boş kutuyla, etiketsiz ve
+  önerisiz açılır ("Kur yok — fiyatı elle girin"). Kaydedilince satır yazılan fiyatla ve etiketsiz
+  (`labelPrice: null`) eklenir; vazgeçilince hiçbir şey eklenmez, hiçbir şey söylenmez. Etiketi olmayan
+  ürün satırına sıfır fiyat yazılamaz (en az ₺0,01); etiketli ürünü sahibin hediye etmesi (₺0,00) eskisi
+  gibi serbesttir.

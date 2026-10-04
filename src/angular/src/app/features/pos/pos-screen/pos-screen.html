@@ -865,11 +865,14 @@
 }
 
 <!-- A scanned piece has one negotiable number and no quantity worth showing, so it does not go back
-     through the dialog above. -->
+     through the dialog above. The same form asks the first price of a piece nothing could price —
+     `unpriced` — which goes into the basket only when it is saved; closed any other way, nothing
+     was added. -->
 <app-product-line-dialog
   [visible]="productLineDialogVisible()"
   (visibleChange)="closeItemEdit($event)"
   [editing]="editingItem()"
+  [unpriced]="unpricedPiece()"
   [currency]="draft.currency()"
-  (saved)="onItemSaved($event)"
+  (saved)="onProductLineSaved($event)"
 />

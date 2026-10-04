@@ -1,11 +1,13 @@
+<!-- Worded for what it is doing: a row being corrected is saved, a piece being priced for the first
+     time is added — the same two words the valuable dialog uses. -->
 <app-dialog
   [(visible)]="visible"
-  [title]="t('sale.editProductPrice')"
+  [title]="t(isEditing() ? 'sale.editProductPrice' : 'sale.enterProductPrice')"
   [subtitle]="label()"
   icon="pi-tag"
-  [editMode]="true"
+  [editMode]="isEditing()"
   submitFor="productLineForm"
-  [submitLabel]="t('sale.saveLine')"
+  [submitLabel]="t(isEditing() ? 'sale.saveLine' : 'sale.addLine')"
   width="max-w-sm"
 >
   <form id="productLineForm" [formRoot]="priceForm" class="mt-2 flex flex-col gap-4">
@@ -30,6 +32,13 @@
         <label for="productLinePrice">{{ t('sale.unitPrice') }}</label>
       </p-floatlabel>
       <app-field-error [field]="priceForm.price" [label]="t('sale.unitPrice')" />
+
+      <!-- Why the seller is being asked at all: nothing could price the piece they just scanned. The
+           sentence a valuable's dialog says in the same outage, in the same place under the box, so
+           the two read as one state. No figure beside it — there is none to offer. -->
+      @if (unpriced() !== null) {
+        <p class="text-muted-color text-sm">{{ t('sale.noQuote') }}</p>
+      }
 
       <!-- The way back to the price on the label, named with the word the fiş and the buying side
            already use for the shop's own figure. Gone the moment the box holds it again: a control

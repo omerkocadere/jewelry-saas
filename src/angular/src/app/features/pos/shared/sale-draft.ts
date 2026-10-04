@@ -106,6 +106,23 @@ export interface DraftTender extends SaleTenderInput {
 export type PieceArrival = ScanSource | 'handedOver';
 
 /**
+ * A barcoded piece as the scanner hands it over: everything its basket line holds but the money.
+ * The price is the basket's to decide — see {@link SaleDraft.enterPiece}.
+ */
+export type ScannedPiece = Omit<DraftItem, 'price' | 'labelPrice'>;
+
+/**
+ * A scanned piece nothing could price, as the line it becomes once the seller has typed its price.
+ *
+ * <p><b>No label.</b> The figure is the counter's own, not the shop's: there is nothing for a
+ * seller's floor to be measured from, and a rate renewal — which moves only a line still at its
+ * label — reads the piece again and leaves this price where it was put.</p>
+ */
+export function pricedByHand(piece: ScannedPiece, price: number): DraftItem {
+  return { ...piece, price, labelPrice: null };
+}
+
+/**
  * The basket, while the seller is still filling it.
  *
  * <p>Lives on the phone, not on the server — that is why there is no draft document. Nothing is
@@ -635,6 +652,27 @@ export class SaleDraft {
   }
 
   /**
+   * A barcoded piece the scanner read, entered at its label — the price the server answered for it
+   * on the basket's lock.
+   *
+   * <p><b>{@link enterItem}'s rule, for a piece.</b> With no label — nothing prices the piece on
+   * this lock, which is a feed outage; see `labelOfPiece` — nothing is added at zero. A piece used
+   * to go in at ₺0,00 there: a line that could be completed, with no floor on the server to stop
+   * it. The answer is `needsPrice`, and the screen asks the seller for one ({@link pricedByHand}).</p>
+   *
+   * <p>The fiş kind is asked first, as it is for a valuable: a silver bracelet on a gold fiş is
+   * refused before anyone is asked to price it.</p>
+   */
+  enterPiece(piece: ScannedPiece, label: number | null): EntryOutcome {
+    if (!this.admits(piece.productKind)) return 'wrongKind';
+    if (label === null) return 'needsPrice';
+
+    this.addItem({ ...piece, price: label, labelPrice: label });
+
+    return 'entered';
+  }
+
+  /**
    * The label a line entered from the palette carries: the board's price for one unit, which is the
    * shop's own — and none for money in the fiş's own currency, whose price is its face and never
    * moves with a rate.
@@ -771,8 +809,9 @@ function indicesOf<T>(lines: readonly T[], matches: (line: T) => boolean): numbe
 }
 
 /**
- * What a palette entry did to the basket: it went in, it needs a price the board could not give, or it
- * belongs on a fiş of another kind. The basket owns the rule; the screen owns the words.
+ * What an entry — a palette tile, or a scanned piece — did to the basket: it went in, it needs a price
+ * nothing could give, or it belongs on a fiş of another kind. The basket owns the rule; the screen owns
+ * the words.
  */
 export type EntryOutcome = 'entered' | 'needsPrice' | 'wrongKind';
 

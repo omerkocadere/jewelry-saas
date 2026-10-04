@@ -2171,6 +2171,7 @@
   "sale.documentNo": "Document No",
   "sale.editLine": "Edit line",
   "sale.editProductPrice": "Edit price",
+  "sale.enterProductPrice": "Enter the price",
   "sale.findCustomer": "Find a customer",
   "sale.from": "From",
   "sale.givenAndTaken": "{{assets}} is both given and taken on this document. Enter the difference as a single line.",

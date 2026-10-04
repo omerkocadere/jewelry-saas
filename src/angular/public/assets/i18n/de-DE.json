@@ -2171,6 +2171,7 @@
   "sale.documentNo": "Belegnummer",
   "sale.editLine": "Position bearbeiten",
   "sale.editProductPrice": "Preis bearbeiten",
+  "sale.enterProductPrice": "Preis eingeben",
   "sale.findCustomer": "Kunde suchen",
   "sale.from": "Von",
   "sale.givenAndTaken": "{{assets}} wird auf diesem Beleg zugleich gegeben und genommen. Erfassen Sie die Differenz als eine Zeile.",

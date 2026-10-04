@@ -275,6 +275,14 @@ tapped again grows the first per-unit line of that valuable and **keeps the pric
 (`SaleDraft.enterItem` / `enterTender`); a `Lot` line is passed over, and counter cash never lands on a
 card or wire line. Prices are argued on the row — its pencil reopens the dialog.
 
+**Nor does a scan.** A barcoded piece the basket's lock cannot price (the feed is silent, so the server
+answers a price of 0 — `labelOfPiece` reads that as no label) is not put in at ₺0,00, a line that could
+be completed with no floor on the server under it. Every refusal of the scan path still comes first
+(duplicate, state, store, fiş kind, the held lock); then `SaleDraft.enterPiece` answers `needsPrice` and
+`ProductLineDialog` opens on an empty box, with no label and no suggestion. Saved, the piece goes in at
+the typed price with `labelPrice: null`; closed, nothing was added. A product line with no label never
+takes a price of zero — a labelled piece an owner gives away still may.
+
 **A line carries one price and says which figure it is.** `PriceBasis` is `PerUnit` or `Lot`, and
 `LinePricing.Of` derives the other two figures; the client sends the basis and the one number the
 seller typed, never both. Sending a rate and a total together would hand the server a contradiction to
