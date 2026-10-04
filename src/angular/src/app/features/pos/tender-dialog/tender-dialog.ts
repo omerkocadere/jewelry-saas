@@ -52,6 +52,7 @@ import {
   monthlyInstalmentOf,
   settlesAtABank,
   seededQuantity,
+  tenderAsset,
   tenderValuableKind,
   type DraftTender,
 } from '../shared/sale-draft';
@@ -172,6 +173,9 @@ export class TenderDialog {
    * it — see `ValuableQuoteParams.rateLockId`.
    */
   readonly rateLockId = input.required<string | null>();
+
+  /** Whether that lock is on its way: the quote is a wait then, not an outage. */
+  readonly lockOpening = input.required<boolean>();
 
   /** The finished line — appended, or written back over the original, as the caller decides. */
   readonly saved = output<DraftTender>();
@@ -363,6 +367,7 @@ export class TenderDialog {
       side: 'Buy',
       quoteIn: this.currency,
       rateLockId: this.rateLockId,
+      lockOpening: this.lockOpening,
       lockRefused: (rateLockId) => this.lockRefused.emit(rateLockId),
     },
     {
@@ -607,6 +612,7 @@ export class TenderDialog {
     const card = this.needsCard();
 
     const asset: ValuableRef = valuableRefOf(kind, draft);
+    const editing = this.editing();
 
     this.saved.emit({
       tenderKind: this.tenderKind(),
@@ -630,7 +636,9 @@ export class TenderDialog {
       description: draft.description || null,
       label: this.namer.label(asset),
       // What the shop itself pays for one unit on the basket's lock — see the twin in `ItemDialog`.
-      labelPrice: this.quote.pricedAtPar() ? null : this.quote.standardUnitPrice(),
+      labelPrice: this.quote.labelOnSave(
+        editing && { valuable: tenderAsset(editing), labelPrice: editing.labelPrice },
+      ),
       // Resolved here because here is where the list already is. The basket prints it without
       // owning a copy of the shop's banking, and a row keeps the name it was booked under even if
       // the account is closed later.

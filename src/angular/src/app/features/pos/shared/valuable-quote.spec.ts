@@ -13,6 +13,7 @@ import { ValuationsService } from '@core/api/valuations/valuations.service';
 import type { ValuableRef } from '@shared/valuables/valuable';
 import { type Observable, of, Subject, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { isAtLabel } from './sale-draft';
 import { injectValuableQuote, QUOTE_REFRESH_MS, valuableQuery } from './valuable-quote';
 
 const ceyrek: ValuableRef = { kind: 'GoldCoin', currency: null, purity: null, goldCoinId: 3 };
@@ -64,26 +65,21 @@ describe('valuableQuery', () => {
   });
 });
 
-/**
- * The figure the quote writes into a price field nobody has typed in answers one question — this
- * valuable, on this lock — and goes when the question does. A line saved from the dialog carries
- * whatever is in that field, so a figure left behind by a lock the basket has since left would put a
- * price from one snapshot into a basket sealed on another.
- */
-describe('injectValuableQuote — an untouched price is the answer to the question on screen', () => {
-  /** What each ask is answered with — swapped by a test. */
-  let answer: (query: ValueValuableParams) => Observable<ValuationDto>;
+/** What each ask is answered with — swapped by a test. */
+let answer: (query: ValueValuableParams) => Observable<ValuationDto>;
 
-  /** Every question put to the server, in order. */
-  let asked: ValueValuableParams[];
+/** Every question put to the server, in order. */
+let asked: ValueValuableParams[];
 
-  const priced = (unitPrice: number): ValuationDto => ({
-    unitPrice,
-    amount: unitPrice,
-    pureGoldGrams: 1.605,
-    rateUsed: 7_000,
-  });
+const priced = (unitPrice: number): ValuationDto => ({
+  unitPrice,
+  amount: unitPrice,
+  pureGoldGrams: 1.605,
+  rateUsed: 7_000,
+});
 
+/** Fake timers and a stubbed valuation endpoint, for each describe below that opens a quote. */
+function withStubbedValuations(): void {
   beforeEach(() => {
     vi.useFakeTimers();
     asked = [];
@@ -105,41 +101,73 @@ describe('injectValuableQuote — an untouched price is the answer to the questi
   });
 
   afterEach(() => vi.useRealTimers());
+}
 
-  async function settle(): Promise<void> {
-    TestBed.tick();
-    await vi.advanceTimersByTimeAsync(0);
-    TestBed.tick();
-  }
+async function settle(): Promise<void> {
+  TestBed.tick();
+  await vi.advanceTimersByTimeAsync(0);
+  TestBed.tick();
+}
 
-  /** A new line's dialog, open on a çeyrek and wired the way `ItemDialog` wires it. */
-  async function open() {
-    const lockId = signal<string | null>('lock-1');
-    const goldCoinId = signal<number | null>(3);
-    const price = signal<number | null>(null);
-    const dirty = signal(false);
-    const refused: string[] = [];
+/**
+ * A new line's dialog, wired the way `ItemDialog` wires it: open on a çeyrek, on a live lock, unless
+ * `start` says otherwise.
+ */
+async function open(
+  start: Partial<{
+    lockId: string | null;
+    lockOpening: boolean;
+    goldCoinId: number | null;
+    visible: boolean;
+    kind: ValuableKind;
+  }> = {},
+) {
+  const on = {
+    lockId: 'lock-1' as string | null,
+    lockOpening: false,
+    goldCoinId: 3 as number | null,
+    visible: true,
+    kind: 'GoldCoin' as ValuableKind,
+    ...start,
+  };
 
-    const quote = TestBed.runInInjectionContext(() =>
-      injectValuableQuote(
-        {
-          visible: signal(true),
-          kind: signal<ValuableKind>('GoldCoin'),
-          currency: signal<SettlementUnit>('TRY'),
-          purity: signal<Karat>('22K'),
-          goldCoinId,
-          side: 'Sell',
-          quoteIn: signal<DisplayCurrency>('TRY'),
-          rateLockId: lockId,
-          lockRefused: (id) => refused.push(id),
-        },
-        { value: price, dirty, set: (next) => price.set(next) },
-      ),
-    );
-    await settle();
+  const lockId = signal(on.lockId);
+  const lockOpening = signal(on.lockOpening);
+  const goldCoinId = signal(on.goldCoinId);
+  const price = signal<number | null>(null);
+  const dirty = signal(false);
+  const refused: string[] = [];
 
-    return { lockId, goldCoinId, price, dirty, refused, quote };
-  }
+  const quote = TestBed.runInInjectionContext(() =>
+    injectValuableQuote(
+      {
+        visible: signal(on.visible),
+        kind: signal(on.kind),
+        currency: signal<SettlementUnit>('TRY'),
+        purity: signal<Karat>('22K'),
+        goldCoinId,
+        side: 'Sell',
+        quoteIn: signal<DisplayCurrency>('TRY'),
+        rateLockId: lockId,
+        lockOpening,
+        lockRefused: (id) => refused.push(id),
+      },
+      { value: price, dirty, set: (next) => price.set(next) },
+    ),
+  );
+  await settle();
+
+  return { lockId, lockOpening, goldCoinId, price, dirty, refused, quote };
+}
+
+/**
+ * The figure the quote writes into a price field nobody has typed in answers one question — this
+ * valuable, on this lock — and goes when the question does. A line saved from the dialog carries
+ * whatever is in that field, so a figure left behind by a lock the basket has since left would put a
+ * price from one snapshot into a basket sealed on another.
+ */
+describe('injectValuableQuote — an untouched price is the answer to the question on screen', () => {
+  withStubbedValuations();
 
   it('asks on the basket’s lock and fills the field with the answer', async () => {
     const line = await open();
@@ -232,5 +260,179 @@ describe('injectValuableQuote — an untouched price is the answer to the questi
     const line = await open();
 
     expect(line.refused).toEqual(['lock-1']);
+  });
+});
+
+/**
+ * A dialog opened before its lock has landed is waiting for a price, not out of one. On an empty
+ * basket that is every valuable dialog — opening it is what takes the lock — and "Kur yok — fiyatı
+ * elle girin" there was an instruction: a seller who obeyed it had typed in the field, and the
+ * lock's own price never filled it.
+ */
+describe('injectValuableQuote — a lock on its way is a wait, not an outage', () => {
+  withStubbedValuations();
+
+  it('reads as quoting, with nothing asked yet, while the basket’s lock is on its way', async () => {
+    const line = await open({ lockId: null, lockOpening: true });
+
+    expect(asked).toEqual([]);
+    expect(line.quote.isQuoting()).toBe(true);
+  });
+
+  it('goes on reading as quoting from the lock landing to its answer', async () => {
+    // One wait to the seller, with no "no rate" between its two halves.
+    const onLock = new Subject<ValuationDto>();
+    answer = () => onLock;
+    const line = await open({ lockId: null, lockOpening: true });
+
+    line.lockOpening.set(false);
+    line.lockId.set('lock-1');
+    await settle();
+
+    expect(asked).toHaveLength(1);
+    expect(line.quote.isQuoting()).toBe(true);
+
+    onLock.next(priced(11_250));
+    onLock.complete();
+    await settle();
+
+    expect(line.quote.isQuoting()).toBe(false);
+    expect(line.quote.rate()).toBe(7_000);
+    expect(line.price()).toBe(11_250);
+  });
+
+  it.each([
+    ['the dialog is closed', { visible: false }],
+    ['no coin has been picked', { goldCoinId: null }],
+    ['the money is the fiş’s own', { kind: 'Cash' as const }],
+  ])('is not quoting for a lock on its way while %s — nothing would be asked', async (_, start) => {
+    const line = await open({ lockId: null, lockOpening: true, ...start });
+
+    expect(line.quote.isQuoting()).toBe(false);
+  });
+
+  it('says what it always said when the basket has no lock and none is on its way', async () => {
+    // The lapsed basket. Nothing is coming, so this is not a wait; its wording is the renewal's.
+    const line = await open({ lockId: null, lockOpening: false });
+
+    expect(line.quote.isQuoting()).toBe(false);
+    expect(line.quote.rate()).toBeNull();
+  });
+});
+
+/**
+ * The label a line leaves its dialog with — the shop's own price for one unit of it, on the basket's
+ * lock. A rate renewal moves a line that still stands at its label and leaves an argued one alone,
+ * so a label lost to the timing of a request turns a price nobody argued into one a renewal will
+ * never touch.
+ */
+describe('injectValuableQuote — the label a line is saved with', () => {
+  withStubbedValuations();
+
+  /** The çeyrek row the dialog was opened to correct, carrying the label it was added at. */
+  const edited = { valuable: ceyrek, labelPrice: 11_250 };
+
+  const neverAnswers = () => new Subject<ValuationDto>();
+  const dropped = () => throwError(() => new Error('the connection dropped'));
+
+  it('is the answer on screen', async () => {
+    const line = await open();
+
+    expect(line.quote.labelOnSave(null)).toBe(11_250);
+  });
+
+  it('is still the answer that filled the field after a refresh that failed', async () => {
+    const line = await open();
+    answer = dropped;
+
+    await vi.advanceTimersByTimeAsync(QUOTE_REFRESH_MS);
+    await settle();
+
+    expect(asked).toHaveLength(2);
+    expect(line.price()).toBe(11_250);
+    expect(line.quote.labelOnSave(null)).toBe(11_250);
+    // And the form says so: the standard price and the rate behind it stay where they were.
+    expect(line.quote.standardUnitPrice()).toBe(11_250);
+    expect(line.quote.rate()).toBe(7_000);
+  });
+
+  it('shows the next retry beside that rate, not in its place', async () => {
+    const line = await open();
+    answer = dropped;
+    await vi.advanceTimersByTimeAsync(QUOTE_REFRESH_MS);
+    await settle();
+
+    answer = neverAnswers;
+    await vi.advanceTimersByTimeAsync(QUOTE_REFRESH_MS);
+    await settle();
+
+    expect(asked).toHaveLength(3);
+    expect(line.quote.isQuoting()).toBe(false);
+    expect(line.quote.isRefreshing()).toBe(true);
+    expect(line.quote.rate()).toBe(7_000);
+  });
+
+  it('keeps an edited row’s own label when it is saved before its quote lands', async () => {
+    // Opened to change a quantity and saved at once. The price was never argued.
+    answer = neverAnswers;
+    const line = await open();
+
+    expect(line.quote.labelOnSave(edited)).toBe(11_250);
+  });
+
+  it('keeps an edited row’s own label when the lock lapses with the dialog open', async () => {
+    const line = await open();
+
+    line.lockId.set(null);
+    await settle();
+
+    expect(line.quote.labelOnSave(edited)).toBe(11_250);
+  });
+
+  it('drops an edited row’s label once its valuable is changed and nothing has answered', async () => {
+    // A çeyrek's label is not a yarım's.
+    const line = await open();
+    answer = neverAnswers;
+
+    line.goldCoinId.set(4);
+    await settle();
+
+    expect(line.quote.labelOnSave(edited)).toBeNull();
+  });
+
+  it('gives a changed valuable the label of its own answer', async () => {
+    const line = await open();
+    answer = () => of(priced(22_500));
+
+    line.goldCoinId.set(4);
+    await settle();
+
+    expect(line.quote.labelOnSave(edited)).toBe(22_500);
+  });
+
+  it('saves a typed price as argued, with the label of the answer on screen', async () => {
+    const line = await open();
+    line.price.set(11_000);
+    line.dirty.set(true);
+    await settle();
+
+    const labelPrice = line.quote.labelOnSave(null);
+
+    expect(line.price()).toBe(11_000);
+    expect(labelPrice).toBe(11_250);
+    expect(isAtLabel({ basis: 'PerUnit', price: 11_000, labelPrice })).toBe(false);
+  });
+
+  it('has none for a new line nothing has answered', async () => {
+    answer = neverAnswers;
+    const line = await open();
+
+    expect(line.quote.labelOnSave(null)).toBeNull();
+  });
+
+  it('has none for money in the fiş’s own currency, whose price is its face', async () => {
+    const line = await open({ kind: 'Cash' });
+
+    expect(line.quote.labelOnSave(null)).toBeNull();
   });
 });

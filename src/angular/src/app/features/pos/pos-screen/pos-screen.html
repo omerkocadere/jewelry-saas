@@ -757,6 +757,7 @@
   [start]="itemStart()"
   [suggestedQuantity]="itemSuggestion()"
   [rateLockId]="draft.rateLock.liveId()"
+  [lockOpening]="draft.rateLock.opening()"
   (saved)="onItemSaved($event)"
   (lockRefused)="draft.rateLock.refuse($event)"
 />
@@ -770,6 +771,7 @@
   [start]="tenderStart()"
   [suggestedQuantity]="tenderSuggestion()"
   [rateLockId]="draft.rateLock.liveId()"
+  [lockOpening]="draft.rateLock.opening()"
   (saved)="onTenderSaved($event)"
   (lockRefused)="draft.rateLock.refuse($event)"
 />

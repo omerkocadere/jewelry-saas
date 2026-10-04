@@ -19,6 +19,7 @@ import {
   isSameValuable,
   needsCoin,
   needsCurrency,
+  valuableRefOf,
   type ValuableRef,
 } from '@shared/valuables/valuable';
 
@@ -61,8 +62,24 @@ export interface ValuableQuoteParams {
    */
   readonly rateLockId: Signal<string | null>;
 
+  /**
+   * Whether the basket's lock is on its way — `RateLockHolder.opening`.
+   *
+   * <p>What tells a wait from an outage while {@link rateLockId} is null. With an open in flight the
+   * price is coming, and the dialog says it is being fetched — see {@link ValuableQuote.isQuoting}.
+   * With none, the lock has lapsed and nothing is coming.</p>
+   */
+  readonly lockOpening: Signal<boolean>;
+
   /** Told when the server no longer knows the lock a quote was asked on. */
   readonly lockRefused: (rateLockId: string) => void;
+}
+
+/** A row already in the basket, as far as its label goes: what it is, and the label it carries. */
+export interface LabelledLine {
+  /** Null for a barcoded piece, which is never what a valuable's dialog opens on. */
+  readonly valuable: ValuableRef | null;
+  readonly labelPrice: number | null;
 }
 
 /**
@@ -93,7 +110,10 @@ export interface UnitPriceField {
 export interface ValuableQuote {
   /** The market figure behind the price, or null when nothing quotes this valuable. */
   readonly rate: Signal<number | null>;
-  /** No answer on screen yet — the first fetch of a selection, before anything can be shown. */
+  /**
+   * No answer on screen yet, and one is on its way — the first fetch of a selection, or the wait
+   * for the basket's lock before that fetch can go out. To the seller they are one wait.
+   */
   readonly isQuoting: Signal<boolean>;
   /** An answer is on screen and is being re-asked. It stays put; this only says so. */
   readonly isRefreshing: Signal<boolean>;
@@ -111,6 +131,26 @@ export interface ValuableQuote {
    * refetch on every digit of the weight.</p>
    */
   readonly standardUnitPrice: Signal<number | null>;
+
+  /**
+   * The label a line saved now leaves the dialog with: what the shop itself asks, or pays, for one
+   * unit of it on the basket's rate lock — whatever price is in the box beside it.
+   *
+   * <p><b>Decided here, once, for both dialogs</b>, because a rate renewal reads it off every line:
+   * one still standing at its label moves to the new one, and one somebody argued is left alone. A
+   * label that depended on when a request happened to land would turn a price nobody argued into
+   * one a renewal never touches.</p>
+   *
+   * <p>Money in the fiş's own currency has none: its price is its face. Anything else carries the
+   * answer to the question on screen — the answer the price field was filled from, so the figure
+   * and its label are never two different readings. With no answer on hand, a row being corrected
+   * keeps the label it came in with for as long as it is still the same valuable: opened to change
+   * a quantity and saved before the quote lands, it was never argued. And a line nothing has
+   * answered for — a new one, or a row changed to another valuable — has none.</p>
+   *
+   * @param edited The row the dialog was opened to correct, or null while a new one is built.
+   */
+  readonly labelOnSave: (edited: LabelledLine | null) => number | null;
 }
 
 /**
@@ -179,10 +219,10 @@ export function injectValuableQuote(
     { equal: isSameValuable },
   );
 
-  // The question on screen, or undefined while nothing is asked. A computed of its own rather than
-  // the resource's inline `params`, so the question has an identity `answered` below can compare:
-  // the same object until something it reads changes, and another one the moment anything does.
-  const question = computed((): ValueValuableParams | undefined => {
+  // What a price is wanted for, whatever lock there is to ask it on — or undefined while none is.
+  // Apart from the question below because the two can differ: a dialog open on a çeyrek whose lock
+  // is still on its way wants a price and cannot ask for one yet, and that is a wait (`isQuoting`).
+  const wanted = computed(() => {
     if (!params.visible()) return undefined;
 
     // A lira against a lira is 1, every time. Asking the server was a round trip per open on the
@@ -194,6 +234,16 @@ export function injectValuableQuote(
     // A coin nobody has picked yet has no price. Returning undefined is what keeps the request from
     // going out at all — a null parameter is a valid value and would be sent.
     if (needsCoin(valuable.kind) && valuable.goldCoinId === null) return undefined;
+
+    return valuable;
+  });
+
+  // The question on screen, or undefined while nothing is asked. A computed of its own rather than
+  // the resource's inline `params`, so the question has an identity `answered` below can compare:
+  // the same object until something it reads changes, and another one the moment anything does.
+  const question = computed((): ValueValuableParams | undefined => {
+    const valuable = wanted();
+    if (valuable === undefined) return undefined;
 
     // No live lock, no quote — see `ValuableQuoteParams.rateLockId`.
     const rateLockId = params.rateLockId();
@@ -214,13 +264,13 @@ export function injectValuableQuote(
    * The answer, or nothing — while it loads, and when the request failed.
    *
    * <p>Read through `valueOr` rather than `quote.value()?.…`: an errored resource <i>throws</i> from
-   * `value()`, so the optional chain never runs. That mattered most in the `rate` computed below,
-   * which the dialog binds: a valuation call failing — the rate feed down, a 500, a dropped
-   * connection at the counter — threw during change detection and took the whole POS screen down
-   * with a basket on it. Unquoted is a state this layer already handles everywhere else; an outage
-   * has to land in it too, not on an error boundary.</p>
+   * `value()`, so the optional chain never runs. That mattered most for the `rate` the dialog
+   * binds: a valuation call failing — the rate feed down, a 500, a dropped connection at the
+   * counter — threw during change detection and took the whole POS screen down with a basket on
+   * it. Unquoted is a state this layer already handles everywhere else; an outage has to land in
+   * it too, not on an error boundary.</p>
    *
-   * <p>Failed and loading both read as `null` here. What the price field makes of that is
+   * <p>Failed and loading both read as `null` here. What the dialog makes of that is
    * {@link answered}'s to say.</p>
    */
   const quoted = valueOr(quote, null);
@@ -228,8 +278,11 @@ export function injectValuableQuote(
   /**
    * The answer to the question on screen, or null while that question has none.
    *
-   * <p>What the price field is filled from, and so what a line saved without a typed price is
-   * priced at. The difference from {@link quoted} is in the two ways an answer can go missing.</p>
+   * <p><b>The one answer everything else reads.</b> The price field is filled from it, the rate and
+   * the standard price beside the field are drawn from it, and the label a line is saved with is
+   * taken from it — so the figure in the box and the label it leaves with can never be two
+   * different readings. The difference from {@link quoted} is in the two ways an answer can go
+   * missing.</p>
    *
    * <p><b>The question changed: the answer goes with it.</b> Another valuable, or another rate lock
    * — the basket's lapsed, or it took a new one. The figure on hand answered a question nobody is
@@ -295,20 +348,49 @@ export function injectValuableQuote(
     });
   });
 
+  // A price is wanted and the lock to ask it on is still on its way. Not the lapsed basket, which
+  // has no lock either: nothing is on its way there, and what the dialog says of it stays as it was.
+  const awaitingLock = computed(
+    () => wanted() !== undefined && params.rateLockId() === null && params.lockOpening(),
+  );
+
   return {
-    rate: computed(() => quoted()?.rateUsed ?? null),
-    // "Nothing to show yet" — deliberately not "the loader is running". `isLoading` covers
-    // `reloading` too, so binding it directly would put the fifteen-second refresh back on screen as
-    // "Kur alınıyor…" over a rate that is already there and about to be re-confirmed: the same
-    // blink, moved one line up.
-    isQuoting: computed(() => quote.isLoading() && !quote.hasValue()),
+    rate: computed(() => answered()?.rateUsed ?? null),
+    // "Nothing to show yet, and something coming" — deliberately not "the loader is running".
+    // `isLoading` covers `reloading` too, so binding it directly would put the fifteen-second
+    // refresh back on screen as "Kur alınıyor…" over a rate that is already there and about to be
+    // re-confirmed: the same blink, moved one line up.
+    //
+    // The wait for the lock counts, because without it the dialog read "Kur yok — fiyatı elle girin"
+    // for the length of the open — on an empty basket, every time, since opening the dialog is what
+    // takes the lock. That sentence is an instruction, and a seller who obeyed it had typed in the
+    // field, so the lock's own price never filled it.
+    isQuoting: computed(() => answered() === null && (quote.isLoading() || awaitingLock())),
     // A refresh in flight over an answer already on screen. The rate stays where it is and this
     // rides beside it, so a seller can see the figure being re-asked without it going anywhere —
-    // and can tell a live number from one nobody has managed to refresh.
-    isRefreshing: computed(() => quote.isLoading() && quote.hasValue()),
+    // and can tell a live number from one nobody has managed to refresh. Asked of `answered`, so
+    // the retry after a refresh that failed rides beside the rate too, rather than replacing it.
+    isRefreshing: computed(() => answered() !== null && quote.isLoading()),
     pricedAtPar,
-    // Par money is worth its face: the request is skipped entirely for it, so `quoted` is null and
-    // the standard is 1 per unit rather than "unknown".
-    standardUnitPrice: computed(() => (pricedAtPar() ? 1 : (quoted()?.unitPrice ?? null))),
+    // Par money is worth its face: the request is skipped entirely for it, so there is no answer
+    // and the standard is 1 per unit rather than "unknown".
+    standardUnitPrice: computed(() => (pricedAtPar() ? 1 : (answered()?.unitPrice ?? null))),
+    labelOnSave: (edited) => {
+      if (pricedAtPar()) return null;
+
+      const answer = answered();
+      if (answer !== null) return answer.unitPrice;
+
+      // Nothing has answered: the quote is still out, or there is no lock to ask it on.
+      if (!edited?.valuable) return null;
+
+      // The form keeps every discriminator the seller last touched; the row names only the one its
+      // kind needs. Narrowed the same way before the two are compared.
+      const valuable = asset();
+
+      return isSameValuable(edited.valuable, valuableRefOf(valuable.kind, valuable))
+        ? edited.labelPrice
+        : null;
+    },
   };
 }

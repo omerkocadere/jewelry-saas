@@ -244,6 +244,41 @@ describe('RateLockHolder', () => {
     expect(holder.liveId()).toBe('B');
     expect(open).toHaveBeenCalledTimes(2);
   });
+
+  it('says an open is on its way only until it answers or fails', async () => {
+    // What a dialog waiting on its price reads: with an open in flight the price is coming, and
+    // with none there is nothing to wait for.
+    let land!: (answer: RateLockDto) => void;
+    const open = scripted(
+      () => new Promise((resolve) => (land = resolve)),
+      () => Promise.reject(new Error('offline')),
+    );
+    const holder = new RateLockHolder(open);
+    expect(holder.opening()).toBe(false);
+
+    const first = holder.ensure();
+    expect(holder.opening()).toBe(true);
+
+    land(lock('lock-1'));
+    await first;
+    expect(holder.opening()).toBe(false);
+
+    const second = holder.renew();
+    expect(holder.opening()).toBe(true);
+
+    await expect(second).rejects.toThrow('offline');
+    expect(holder.opening()).toBe(false);
+  });
+
+  it('is no longer opening once the basket it was opening for is released', () => {
+    const holder = new RateLockHolder(scripted(() => new Promise<RateLockDto>(() => undefined)));
+
+    void holder.ensure();
+    expect(holder.opening()).toBe(true);
+
+    holder.release();
+    expect(holder.opening()).toBe(false);
+  });
 });
 
 describe('recordLapse', () => {

@@ -122,6 +122,9 @@ export class RateLockHolder {
    */
   readonly liveId = computed(() => (this.#opening() || this.#lapsed() ? null : this.id()));
 
+  /** An open is in flight: no lock to price on yet, and one is coming — a wait, not an outage. */
+  readonly opening = this.#opening.asReadonly();
+
   /**
    * The held lock while it is live, or a new one when none is held.
    *

@@ -17,7 +17,7 @@ import {
   type ValuableStock,
 } from '@shared/valuables/valuable';
 import { ValuablePicker } from '@shared/valuables/valuable-picker/valuable-picker';
-import { seededQuantity, type DraftItem } from '../shared/sale-draft';
+import { itemAsset, seededQuantity, type DraftItem } from '../shared/sale-draft';
 import { ValuableLineFields } from '../shared/valuable-line-fields/valuable-line-fields';
 import { injectValuableQuote } from '../shared/valuable-quote';
 
@@ -105,6 +105,9 @@ export class ItemDialog {
    * it — see `ValuableQuoteParams.rateLockId`.
    */
   readonly rateLockId = input.required<string | null>();
+
+  /** Whether that lock is on its way: the quote is a wait then, not an outage. */
+  readonly lockOpening = input.required<boolean>();
 
   /** The finished line — appended, or written back over the original, as the caller decides. */
   readonly saved = output<DraftItem>();
@@ -231,6 +234,7 @@ export class ItemDialog {
       side: 'Sell',
       quoteIn: this.currency,
       rateLockId: this.rateLockId,
+      lockOpening: this.lockOpening,
       lockRefused: (rateLockId) => this.lockRefused.emit(rateLockId),
     },
     {
@@ -293,6 +297,7 @@ export class ItemDialog {
     if (quantity === null || price === null) return undefined;
 
     const asset = this.asset();
+    const editing = this.editing();
 
     this.saved.emit({
       productId: null,
@@ -301,10 +306,11 @@ export class ItemDialog {
       basis,
       price,
       description: description || null,
-      // The shop's own price for one unit on the basket's lock, as the quote has it at the moment
-      // of saving — what a rate renewal later measures this line against. None for money at par,
-      // whose price is its face, and none when nothing answered.
-      labelPrice: this.quote.pricedAtPar() ? null : this.quote.standardUnitPrice(),
+      // The shop's own price for one unit on the basket's lock — what a rate renewal later measures
+      // this line against. Which figure that is belongs to the quote: `ValuableQuote.labelOnSave`.
+      labelPrice: this.quote.labelOnSave(
+        editing && { valuable: itemAsset(editing), labelPrice: editing.labelPrice },
+      ),
       // A valuable says what kind of fiş it belongs on through its own kind.
       productKind: null,
       label: this.namer.label(asset),
