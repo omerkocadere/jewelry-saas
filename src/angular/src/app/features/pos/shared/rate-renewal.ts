@@ -19,8 +19,11 @@ import {
  * `getProductById` and `valueValuable`, a spec from two functions.</p>
  */
 export interface ShopPriceReader {
-  /** A barcoded piece's label. */
-  product(productId: number, rateLockId: string): Promise<number>;
+  /**
+   * A barcoded piece's label — null when nothing can price the piece on that lock: the lock holds
+   * no rate for what it is made of. Never a label of zero, which a renewal would offer as a price.
+   */
+  product(productId: number, rateLockId: string): Promise<number | null>;
   /** One unit of a valuable on the side of the counter it moves — null when nothing quotes it. */
   valuable(ref: ValuableRef, side: ValuationSide, rateLockId: string): Promise<number | null>;
 }

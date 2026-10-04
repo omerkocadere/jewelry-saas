@@ -110,10 +110,11 @@ export class ItemDialog {
   readonly lockOpening = input.required<boolean>();
 
   /**
-   * Whether the basket's lock has lapsed under its lines — `SaleDraft.rateStale`. The price line
-   * then says so, in place of the outage sentence that asks for a price typed by hand.
+   * Whether the lock the basket holds has run out — `RateLockHolder.expired`, the lock's own state
+   * rather than the basket's, so it is true on an empty basket too. The price line then says so, in
+   * place of the outage sentence that asks for a price typed by hand.
    */
-  readonly rateStale = input.required<boolean>();
+  readonly lockExpired = input.required<boolean>();
 
   /** The finished line — appended, or written back over the original, as the caller decides. */
   readonly saved = output<DraftItem>();
@@ -241,7 +242,7 @@ export class ItemDialog {
       quoteIn: this.currency,
       rateLockId: this.rateLockId,
       lockOpening: this.lockOpening,
-      rateStale: this.rateStale,
+      lockExpired: this.lockExpired,
       lockRefused: (rateLockId) => this.lockRefused.emit(rateLockId),
     },
     {

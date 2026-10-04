@@ -137,8 +137,8 @@ export class ValuableLineFields {
   readonly isQuoting = input(false);
 
   /**
-   * The basket's rate has lapsed — `ValuableQuote.isLapsed`. Said in place of the outage sentence:
-   * that one asks for a price typed by hand, and the answer here is to renew the rate.
+   * The lock this line is priced on has run out — `ValuableQuote.isLapsed`. Said in place of the
+   * outage sentence: that one asks for a price typed by hand, and the answer here is a new lock.
    */
   readonly isLapsed = input(false);
 

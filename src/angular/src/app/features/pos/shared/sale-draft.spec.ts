@@ -1572,6 +1572,19 @@ describe('SaleDraft rate lock', () => {
     expect(await basket.lockForPricing()).toBe('lock-2');
   });
 
+  it('still holds a lock that has run out while it is empty, though it is not stale', async () => {
+    // Nothing in it to re-price, so the bar has nothing to say. A line dialog left open on it
+    // through the lapse does: it reads the lock, not the basket, and says "Kur eskidi".
+    const basket = draftOn(server());
+    await basket.lockForPricing();
+
+    vi.advanceTimersByTime(HELD_FOR_MS);
+
+    expect(basket.rateStale()).toBe(false);
+    expect(basket.rateLock.expired()).toBe(true);
+    expect(basket.rateLock.liveId()).toBeNull();
+  });
+
   it('is stale when the server refuses its lock, with every line where it was', async () => {
     // The server restarted and forgot the lock, or its ten minutes ran out while "Tamamla" was on
     // its way. The basket is the seller's work; none of it may be lost to that.

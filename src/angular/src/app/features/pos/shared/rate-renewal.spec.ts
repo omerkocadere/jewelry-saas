@@ -1,7 +1,7 @@
 import type { ValuableRef } from '@shared/valuables/valuable';
 import { describe, expect, it, vi } from 'vitest';
 import { LineNotRepriced, readShopPrices, renewalOf, type ShopPriceReader } from './rate-renewal';
-import type { DraftItem, DraftTender } from './sale-draft';
+import { isAtLabel, type DraftItem, type DraftTender } from './sale-draft';
 
 const ceyrek: ValuableRef = { kind: 'GoldCoin', currency: null, purity: null, goldCoinId: 3 };
 const scrap22: ValuableRef = { kind: 'ScrapGold', currency: null, purity: '22K', goldCoinId: null };
@@ -23,7 +23,11 @@ const piece = (productId: number, labelPrice: number, price = labelPrice): Draft
 });
 
 /** Çeyrek handed over the counter. */
-const coins = (quantity: number, labelPrice: number | null, price = labelPrice ?? 0): DraftItem => ({
+const coins = (
+  quantity: number,
+  labelPrice: number | null,
+  price = labelPrice ?? 0,
+): DraftItem => ({
   productId: null,
   ...ceyrek,
   quantity,
@@ -108,6 +112,24 @@ describe('readShopPrices', () => {
     expect(prices.items).toEqual([11_300]);
   });
 
+  it('reads a piece nothing can price on the new lock as having no price', async () => {
+    // The lock holds no rate for the piece's metal. That is "nothing quotes this line" — the answer
+    // a valuable gives in the same silence — and never a price of nothing.
+    const reader: ShopPriceReader = {
+      product: vi.fn(async () => null),
+      valuable: vi.fn(),
+    };
+
+    const prices = await readShopPrices(
+      { items: [piece(7, 21_233.14)], tenders: [] },
+      'TRY',
+      'lock-2',
+      reader,
+    );
+
+    expect(prices.items).toEqual([null]);
+  });
+
   it('gives the whole renewal up when one line cannot be read, and names that line', async () => {
     const lost = piece(8, 9_000);
     const reader: ShopPriceReader = {
@@ -134,10 +156,13 @@ describe('readShopPrices', () => {
 
 describe('renewalOf', () => {
   it('changes nothing the customer pays when the label did not move', () => {
-    const renewal = renewalOf({ items: [piece(7, 21_233.14)], tenders: [cash(21_233.14)] }, {
-      items: [21_233.14],
-      tenders: [null],
-    });
+    const renewal = renewalOf(
+      { items: [piece(7, 21_233.14)], tenders: [cash(21_233.14)] },
+      {
+        items: [21_233.14],
+        tenders: [null],
+      },
+    );
 
     expect(renewal.changed).toBe(false);
     expect(renewal.moved.items[0]).toMatchObject({ price: 21_233.14, labelPrice: 21_233.14 });
@@ -145,10 +170,13 @@ describe('renewalOf', () => {
   });
 
   it('moves a line at its label to the new one — "yeni fiyat"', () => {
-    const renewal = renewalOf({ items: [piece(7, 21_233.14)], tenders: [] }, {
-      items: [21_240.02],
-      tenders: [],
-    });
+    const renewal = renewalOf(
+      { items: [piece(7, 21_233.14)], tenders: [] },
+      {
+        items: [21_240.02],
+        tenders: [],
+      },
+    );
 
     expect(renewal.changed).toBe(true);
     expect(renewal.movedTotal).toBe(21_240.02);
@@ -156,10 +184,13 @@ describe('renewalOf', () => {
   });
 
   it('keeps the price and renews only the label — "eski fiyat kalsın"', () => {
-    const renewal = renewalOf({ items: [piece(7, 21_233.14)], tenders: [] }, {
-      items: [21_240.02],
-      tenders: [],
-    });
+    const renewal = renewalOf(
+      { items: [piece(7, 21_233.14)], tenders: [] },
+      {
+        items: [21_240.02],
+        tenders: [],
+      },
+    );
 
     // The figure the seller told the customer stands; the floor and the next renewal measure
     // against the new label.
@@ -211,25 +242,72 @@ describe('renewalOf', () => {
     const renewal = renewalOf({ items: [lot], tenders: [] }, { items: [11_300], tenders: [] });
 
     expect(renewal.changed).toBe(false);
-    expect(renewal.moved.items[0]).toMatchObject({ basis: 'Lot', price: 33_000, labelPrice: 11_300 });
+    expect(renewal.moved.items[0]).toMatchObject({
+      basis: 'Lot',
+      price: 33_000,
+      labelPrice: 11_300,
+    });
   });
 
   it('leaves a line where it was when nothing quotes it on the new lock', () => {
-    const renewal = renewalOf({ items: [coins(2, 11_250)], tenders: [] }, {
-      items: [null],
-      tenders: [],
-    });
+    const renewal = renewalOf(
+      { items: [coins(2, 11_250)], tenders: [] },
+      {
+        items: [null],
+        tenders: [],
+      },
+    );
 
     // No label to move to. It keeps its price, and is no longer at one.
     expect(renewal.changed).toBe(false);
     expect(renewal.moved.items[0]).toMatchObject({ price: 11_250, labelPrice: null });
   });
 
+  it('a piece nothing can price on the new lock keeps its price and is offered at no figure', () => {
+    // A label of zero would put "Yeni fiyat ₺0,00" on the filled button and move the piece to
+    // nothing. It leaves with no label instead, exactly as a valuable nothing quotes does.
+    const renewal = renewalOf(
+      { items: [piece(7, 21_233.14)], tenders: [] },
+      {
+        items: [null],
+        tenders: [],
+      },
+    );
+
+    for (const answer of [renewal.kept, renewal.moved]) {
+      expect(answer.items[0]).toMatchObject({ price: 21_233.14, labelPrice: null });
+      // Not judged against the label it came in with: the next renewal must not move it either.
+      expect(isAtLabel(answer.items[0])).toBe(false);
+    }
+    expect(renewal.keptTotal).toBe(0);
+    expect(renewal.movedTotal).toBe(0);
+    expect(renewal.changed).toBe(false);
+  });
+
+  it('moves and counts only the piece the new lock can price', () => {
+    const renewal = renewalOf(
+      { items: [piece(7, 21_233.14), piece(8, 9_000)], tenders: [] },
+      { items: [null, 9_010], tenders: [] },
+    );
+
+    expect(renewal.changed).toBe(true);
+    // The figures on the buttons are the priced piece's alone.
+    expect(renewal.keptTotal).toBe(9_000);
+    expect(renewal.movedTotal).toBe(9_010);
+    expect(renewal.moved.items[0]).toMatchObject({ price: 21_233.14, labelPrice: null });
+    expect(renewal.moved.items[1]).toMatchObject({ price: 9_010, labelPrice: 9_010 });
+    expect(renewal.kept.items[0]).toMatchObject({ price: 21_233.14, labelPrice: null });
+    expect(renewal.kept.items[1]).toMatchObject({ price: 9_000, labelPrice: 9_010 });
+  });
+
   it('gives a line that had no label the new one, and leaves its price alone', () => {
-    const renewal = renewalOf({ items: [coins(1, null, 11_000)], tenders: [] }, {
-      items: [11_300],
-      tenders: [],
-    });
+    const renewal = renewalOf(
+      { items: [coins(1, null, 11_000)], tenders: [] },
+      {
+        items: [11_300],
+        tenders: [],
+      },
+    );
 
     expect(renewal.changed).toBe(false);
     expect(renewal.moved.items[0]).toMatchObject({ price: 11_000, labelPrice: 11_300 });

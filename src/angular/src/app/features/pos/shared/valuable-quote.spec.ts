@@ -117,7 +117,7 @@ async function open(
   start: Partial<{
     lockId: string | null;
     lockOpening: boolean;
-    rateStale: boolean;
+    lockExpired: boolean;
     goldCoinId: number | null;
     visible: boolean;
     kind: ValuableKind;
@@ -126,7 +126,7 @@ async function open(
   const on = {
     lockId: 'lock-1' as string | null,
     lockOpening: false,
-    rateStale: false,
+    lockExpired: false,
     goldCoinId: 3 as number | null,
     visible: true,
     kind: 'GoldCoin' as ValuableKind,
@@ -135,7 +135,7 @@ async function open(
 
   const lockId = signal(on.lockId);
   const lockOpening = signal(on.lockOpening);
-  const rateStale = signal(on.rateStale);
+  const lockExpired = signal(on.lockExpired);
   const goldCoinId = signal(on.goldCoinId);
   const price = signal<number | null>(null);
   const dirty = signal(false);
@@ -153,7 +153,7 @@ async function open(
         quoteIn: signal<DisplayCurrency>('TRY'),
         rateLockId: lockId,
         lockOpening,
-        rateStale,
+        lockExpired,
         lockRefused: (id) => refused.push(id),
       },
       { value: price, dirty, set: (next) => price.set(next) },
@@ -161,7 +161,7 @@ async function open(
   );
   await settle();
 
-  return { lockId, lockOpening, rateStale, goldCoinId, price, dirty, refused, quote };
+  return { lockId, lockOpening, lockExpired, goldCoinId, price, dirty, refused, quote };
 }
 
 /**
@@ -317,7 +317,7 @@ describe('injectValuableQuote — a lock on its way is a wait, not an outage', (
 
   it('says what it always said when the basket has no lock and none is on its way', async () => {
     // The open failed, and the interceptor has said so. Nothing is coming, so this is not a wait,
-    // and nothing in the basket has lapsed either: the price is the seller's to type.
+    // and no lock has run out either: the price is the seller's to type.
     const line = await open({ lockId: null, lockOpening: false });
 
     expect(line.quote.isQuoting()).toBe(false);
@@ -327,19 +327,23 @@ describe('injectValuableQuote — a lock on its way is a wait, not an outage', (
 });
 
 /**
- * A dialog still open when the basket's lock runs out is not out of a rate: the one it had has
- * lapsed, and the way through is a renewal. "Kur yok — fiyatı elle girin" there told the seller to
- * type a price for a reason that was not true — that sentence is the feed's silence, and stays its.
+ * A dialog still open when the lock it is priced on runs out is not out of a rate: the one it had
+ * has lapsed. "Kur yok — fiyatı elle girin" there told the seller to type a price for a reason that
+ * was not true — that sentence is the feed's silence, and stays its.
+ *
+ * <p>Read off the lock itself, not off the basket: an empty basket is never "stale", and a dialog
+ * left open on one through the lapse was told there was no rate.</p>
  */
-describe('injectValuableQuote — a lapsed rate is said as lapsed, not as an outage', () => {
+describe('injectValuableQuote — a lapsed lock is said as lapsed, not as an outage', () => {
   withStubbedValuations();
 
-  it('reads as lapsed once the basket’s rate is stale: nothing asked, nothing on its way', async () => {
+  it('reads as lapsed once the lock has run out, whatever the basket holds', async () => {
     const line = await open();
 
-    // As the basket hands it down: its lock is no longer live, and there are lines priced on it.
+    // As the holder hands it down, on an empty basket as much as a full one: the lock is no longer
+    // live, and it has lapsed.
     line.lockId.set(null);
-    line.rateStale.set(true);
+    line.lockExpired.set(true);
     await settle();
 
     expect(line.quote.isLapsed()).toBe(true);
@@ -348,13 +352,14 @@ describe('injectValuableQuote — a lapsed rate is said as lapsed, not as an out
     expect(asked).toHaveLength(1);
   });
 
-  it('stays lapsed, never a wait, while the lock that renews it is on its way', async () => {
-    // Nothing in this dialog is being fetched: the renewal re-reads the basket, and until it has
-    // the basket is still the stale one.
-    const line = await open({ lockId: null, lockOpening: true, rateStale: true });
+  it('reads as quoting, not as lapsed, while a new lock is on its way over the one that ran out', async () => {
+    // The holder keeps a lapsed lock until its replacement is here. A dialog opened on an empty
+    // basket that still holds one takes a new lock as it opens: that is the same wait as any other
+    // open, and "Kur eskidi" for its length would be a warning about something already being fixed.
+    const line = await open({ lockId: null, lockOpening: true, lockExpired: true });
 
-    expect(line.quote.isLapsed()).toBe(true);
-    expect(line.quote.isQuoting()).toBe(false);
+    expect(line.quote.isQuoting()).toBe(true);
+    expect(line.quote.isLapsed()).toBe(false);
   });
 
   it('is an outage, not a lapse, when nothing quotes on a live lock', async () => {

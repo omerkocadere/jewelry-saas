@@ -1403,6 +1403,12 @@ export class PosScreen {
    * a question nobody is asking, so the offer is withdrawn the moment either basket is written —
    * compared by identity, which is what a write changes.</p>
    *
+   * <p><b>And on one lock.</b> Its figures were read on the lock the renewal opened, so it exists
+   * only while the basket holds that lock live. Left unanswered past the lock's time it is
+   * withdrawn too, and the bar is back at "Kur eskidi" with "Kuru yenile" — rather than two buttons
+   * of which "yeni fiyat" could no longer move anything, because the basket refuses prices read on
+   * a lock it has left.</p>
+   *
    * <p>Withdrawn is safe: the labels were renewed before the question was put, so an unanswered
    * offer is "eski fiyat kalsın", and the basket is consistent either way.</p>
    */
@@ -1411,7 +1417,8 @@ export class PosScreen {
 
     return pending !== null &&
       pending.items === this.draft.items() &&
-      pending.tenders === this.draft.tenders()
+      pending.tenders === this.draft.tenders() &&
+      this.draft.pricedOnHeldLock(pending.rateLockId)
       ? pending.renewal
       : null;
   });
@@ -1434,12 +1441,18 @@ export class PosScreen {
    * request.
    */
   private readonly shopPrices: ShopPriceReader = {
-    product: async (productId, rateLockId) =>
-      (
-        await lastValueFrom(
-          this.productsApi.getProductById(productId, { rateLockId }, suppressErrors()),
-        )
-      ).price,
+    product: async (productId, rateLockId) => {
+      const { price } = await lastValueFrom(
+        this.productsApi.getProductById(productId, { rateLockId }, suppressErrors()),
+      );
+
+      // The server prices a piece at 0 when the rate its pricing mode needs is not on the lock —
+      // `ProductEnrichment.CalculatePrice`. That is "nothing quotes this piece", not a price: read
+      // as one it would put "Yeni fiyat ₺0,00" on the filled button and move the piece to nothing,
+      // and an unpriced line has no floor on the server to stop it being sold there. Null is the
+      // answer a valuable gives in the same silence — the line keeps its price and loses its label.
+      return price > 0 ? price : null;
+    },
     valuable: async (ref, side, rateLockId) =>
       (
         await lastValueFrom(

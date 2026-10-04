@@ -72,13 +72,17 @@ export interface ValuableQuoteParams {
   readonly lockOpening: Signal<boolean>;
 
   /**
-   * Whether the basket's lock has lapsed under its lines — `SaleDraft.rateStale`.
+   * Whether the lock the basket holds has run out — `RateLockHolder.expired`.
    *
-   * <p>The other reason {@link rateLockId} is null, and not an outage either: the basket had a rate
-   * and it ran out. Nothing is asked until the seller renews it, and the dialog says that rather
-   * than asking for a price typed by hand — see {@link ValuableQuote.isLapsed}.</p>
+   * <p>The other reason {@link rateLockId} is null, and not an outage either: there was a rate and
+   * its time is up. The dialog says that rather than asking for a price typed by hand — see
+   * {@link ValuableQuote.isLapsed}.</p>
+   *
+   * <p><b>The lock's own state, not the basket's.</b> `SaleDraft.rateStale` is false on an empty
+   * basket whatever its lock says, so a dialog left open on one through the lapse would be told
+   * there was no rate. What the dialog is priced on is the lock.</p>
    */
-  readonly rateStale: Signal<boolean>;
+  readonly lockExpired: Signal<boolean>;
 
   /** Told when the server no longer knows the lock a quote was asked on. */
   readonly lockRefused: (rateLockId: string) => void;
@@ -125,15 +129,17 @@ export interface ValuableQuote {
    */
   readonly isQuoting: Signal<boolean>;
   /**
-   * The basket's rate has lapsed: no price is asked, and none is coming until the seller renews it.
+   * The lock this dialog is priced on has run out, and no other is on its way: no price is asked,
+   * and none is coming until one is taken.
    *
-   * <p><b>Its own reading, and it wins.</b> Not "no rate" — that sentence asks for a price typed by
-   * hand, which is right when the feed is silent and wrong when a lock has merely run out. And never
-   * {@link isQuoting}, even while the lock that renews it is on its way: the renewal re-reads the
-   * basket, and until it has, nothing is being fetched for this line.</p>
+   * <p><b>Its own reading.</b> Not "no rate" — that sentence asks for a price typed by hand, which
+   * is right when the feed is silent and wrong when a lock has merely run out. And never together
+   * with {@link isQuoting}: a new lock on its way is a wait, whatever the one before it did — the
+   * holder keeps a lapsed lock until its replacement lands, and a dialog opening on an empty basket
+   * that still holds one would otherwise say "Kur eskidi" for the length of every such open.</p>
    *
    * <p>A line already in the dialog may still be saved at the price it shows — it was quoted on the
-   * basket's own lock, and the renewal reads every line again.</p>
+   * basket's own lock, and a renewal reads every line again.</p>
    */
   readonly isLapsed: Signal<boolean>;
   /** An answer is on screen and is being re-asked. It stays put; this only says so. */
@@ -370,10 +376,12 @@ export function injectValuableQuote(
   });
 
   // The three reasons there is no answer on screen are decided here, once, and are never two at a
-  // time: the basket's rate has lapsed, a price is on its way, or — neither — nothing quotes this.
-  // A lapse comes first. A stale basket has no lock to ask on either, and the lock a renewal opens
-  // is not this line's price coming: the renewal reads the basket again first.
-  const lapsed = params.rateStale;
+  // time: a price is on its way, the lock has run out, or — neither — nothing quotes this.
+  //
+  // A lock on its way comes first. The holder keeps a lapsed lock until its replacement is here, so
+  // "lapsed" and "opening" are true together for the length of an open, and that is a wait: the
+  // price will be asked on the new lock the moment it lands.
+  const lapsed = computed(() => params.lockExpired() && !params.lockOpening());
 
   // A price is wanted and the lock to ask it on is still on its way.
   const awaitingLock = computed(
