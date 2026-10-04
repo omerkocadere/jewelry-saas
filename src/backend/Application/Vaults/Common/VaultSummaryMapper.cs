@@ -19,8 +19,9 @@ namespace KuyumSmart.Application.Vaults.Common;
 /// screen shows.</para>
 ///
 /// <para><b>Silver never becomes gold.</b> A silver bar is has gümüş and totalled on its own; the two
-/// metals share no rate on this screen. Cash is has altın at today's rate — the one row whose value
-/// moves between two refreshes, and it is marked as such.</para>
+/// metals share no rate on this screen. Cash is has altın at the holdings board's rate — the shop's own
+/// has fiyatı for today when it has set one, else the market's — the one row whose value moves between
+/// two refreshes, and it is marked as such.</para>
 ///
 /// <para>Not redacted for any role: a drawer holds coins, hurda, bars and money, never a piece off the
 /// shelf, so none of these figures can be subtracted from anything to reveal a workmanship.</para>
@@ -44,7 +45,7 @@ internal static class VaultSummaryMapper
             cancellationToken
         );
 
-        var board = await valuer.BoardAsync(cancellationToken);
+        var board = await valuer.HoldingsBoardAsync(cancellationToken);
         var byVault = balances.ToLookup(b => b.VaultId, b => (b.Asset, b.Quantity));
 
         return [.. vaults.Select(v => Map(v, byVault[v.Id], board))];

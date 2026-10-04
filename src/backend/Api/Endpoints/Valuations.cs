@@ -51,9 +51,9 @@ public sealed class Valuations : IEndpointGroup
 
     /// <summary>Get the has gram rate a fiş rung up now would be sealed at</summary>
     /// <remarks>
-    /// The shop's own has fiyatı for today when it has one, otherwise the feed's — the rate the completing handler
-    /// seals from. A null rate means neither can answer and the counter types one; the feed's last-known reading
-    /// comes with it as a suggestion.
+    /// The market's has rate, which is what the completing handler seals from. The shop's own has fiyatı counts its
+    /// stock and never a fiş, so it is not this rate. A null rate means the feed is silent and the counter types one;
+    /// the feed's last-known reading comes with it as a suggestion.
     /// </remarks>
     internal static async Task<IResult> GetCounterRate([AsParameters] GetCounterRateQuery query, ISender sender)
     {

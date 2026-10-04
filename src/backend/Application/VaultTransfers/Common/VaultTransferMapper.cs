@@ -45,8 +45,8 @@ internal sealed record VaultTransferRow(
 /// <remarks>
 /// One copy for both, so the two cannot disagree about a transfer's has total — a jeweler taps from the
 /// list straight into the detail and reads the same figure twice. The has comes off the
-/// <see cref="Valuer"/>'s board, the one the Kasa card is valued from, so the drawer and the transfer
-/// that emptied it cannot disagree either.
+/// <see cref="Valuer"/>'s holdings board, the one the Kasa card is valued from, so the drawer and the
+/// transfer that emptied it cannot disagree either.
 /// </remarks>
 internal static class VaultTransferMapper
 {
@@ -60,7 +60,7 @@ internal static class VaultTransferMapper
         if (rows.Count == 0)
             return [];
 
-        var board = await valuer.BoardAsync(cancellationToken);
+        var board = await valuer.HoldingsBoardAsync(cancellationToken);
 
         // Names are resolved separately, with the soft-delete filter lifted: a transfer started by
         // someone who has since left must still say who started it.

@@ -6,13 +6,16 @@ namespace KuyumSmart.Application.Valuables.GetCounterRate;
 
 /// <summary>The has gram rate a fiş rung up now would be sealed at, and where it comes from.</summary>
 /// <param name="GramRate">
-/// The rate in force — the shop's own has fiyatı for today, else the feed's. <c>null</c> when neither can
-/// answer, which is exactly the state where the counter types one.
+/// The market's rate — the feed's has alış. <c>null</c> when the feed is silent, which is exactly the
+/// state where the counter types one.
 /// </param>
-/// <param name="Source">Whose figure <paramref name="GramRate"/> is, or <c>null</c> alongside a null rate.</param>
-/// <param name="AsOf">When the shop set it or the feed read it.</param>
+/// <param name="Source">
+/// Whose figure <paramref name="GramRate"/> is — the feed's, whenever there is one — or <c>null</c>
+/// alongside a null rate.
+/// </param>
+/// <param name="AsOf">When the feed read it.</param>
 /// <param name="LastKnown">
-/// The feed's newest reading at any age, only when nothing is in force. A suggestion for the figure the
+/// The feed's newest reading at any age, only when it is silent. A suggestion for the figure the
 /// counter types; no price is ever computed from it.
 /// </param>
 /// <param name="LastKnownAsOf">When that reading was taken. The screen prints its age beside it.</param>
@@ -28,32 +31,32 @@ public sealed record CounterRateDto(
 /// The rate the counter previews and asks about: the one the fiş will actually be sealed at.
 /// </summary>
 /// <remarks>
-/// <para><b>Read through <see cref="Valuer.RateAsync"/>, the composition the completing handler's board
-/// is built from</b> — one pair of it, so the çarpan sheets the read-out never shows are not loaded.</para>
+/// <para><b>Read through <see cref="FineGramRates.ForAsync"/>, the reading the completing handler's
+/// document board is built from</b> — one pair of it, so nothing else is loaded.</para>
 ///
-/// <para><b>Why one composition.</b> The till used to ask the feed alone, while the fiş is sealed at the
-/// shop's own has fiyatı when it has one: with a figure set for the day, "kalan ≈ 4,580 has" was worked
-/// out at one rate and written at another, and a quiet feed asked the counter to type a rate the server
-/// would then ignore. One composition, shop over market, answers both.</para>
+/// <para><b>The market's, never the shop's own has fiyatı.</b> That figure counts what the shop holds
+/// — the Kasa card, Varlıklarım — and seals no fiş (<see cref="Valuer"/>). The read-out and the seal
+/// have to be one number: "kalan ≈ 4,580 has" worked out at one rate and written at another is a
+/// figure the seller said out loud and the fiş then contradicts.</para>
 ///
 /// <para>A typed figure is not part of the answer: it belongs to the fiş being rung up, and the screen
 /// holds it until the command declares it.</para>
 ///
-/// <para>Not cacheable: a live rate, and the shop's figure changes the moment the owner saves it.</para>
+/// <para>Not cacheable: a live rate.</para>
 /// </remarks>
 public sealed record GetCounterRateQuery(FineMetal Metal, DisplayCurrency Currency)
     : IQuery<CounterRateDto>,
         ITenantScoped;
 
-internal sealed class GetCounterRateQueryHandler(Valuer valuer, IExchangeRateService exchangeRates)
+internal sealed class GetCounterRateQueryHandler(FineGramRates rates, IExchangeRateService exchangeRates)
     : IQueryHandler<GetCounterRateQuery, CounterRateDto>
 {
     public async Task<Result<CounterRateDto>> Handle(GetCounterRateQuery request, CancellationToken cancellationToken)
     {
-        if (await valuer.RateAsync(request.Metal, request.Currency, cancellationToken) is { } rate)
+        if (await rates.ForAsync(request.Metal, request.Currency, cancellationToken) is { } rate)
             return Result.Success(new CounterRateDto(rate.Price, rate.Source, rate.AsOf, null, null));
 
-        // Only in the silence of both: the last-known read is the one the counter types against.
+        // Only in the feed's silence: the last-known read is the one the counter types against.
         var lastKnown = await exchangeRates.GetLastKnownMetalGramRateAsync(
             request.Metal.ToSettlementUnit(),
             request.Currency,

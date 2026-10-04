@@ -115,10 +115,11 @@ internal sealed class GetAssetsQueryHandler(IApplicationDbContext context, ICurr
 
         // Sequential, never Task.WhenAll: IApplicationDbContext is scoped and not thread-safe.
         //
-        // The same board the Kasa card, a transfer and a fiş are measured against — this shop's has çarpanı
-        // per coin and has milyemi per hallmark. Read once for the whole answer rather than per drawer row:
-        // two rows priced off two readings would not add up to the total printed over them.
-        var board = await valuer.BoardAsync(cancellationToken);
+        // The holdings board — the one the Kasa card and a transfer are measured against: this shop's has
+        // çarpanı per coin and has milyemi per hallmark, which a fiş counts at too, and for money the shop's
+        // own has fiyatı over the market's. Read once for the whole answer rather than per drawer row: two
+        // rows priced off two readings would not add up to the total printed over them.
+        var board = await valuer.HoldingsBoardAsync(cancellationToken);
 
         // Nothing to show and nothing to ask for. A predicate that can never hold would still cost the
         // round trip; `shelfVisible` is a branch, so it reads as the condition it is.

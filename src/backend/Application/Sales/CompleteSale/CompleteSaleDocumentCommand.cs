@@ -236,16 +236,19 @@ internal sealed class CompleteSaleDocumentCommandHandler(
 
         var kind = kindResult.Value;
 
-        // The board this fiş is measured by, resolved once: the day's has altın and has gümüş rates
+        // The board this fiş is measured by, resolved once: the market's has altın and has gümüş rates
         // and the shop's own multipliers, frozen so that no two legs of one document are priced off
-        // two readings. Whatever the counter typed was declared before the transaction opened — see
-        // Handle — because building a board closes FineGramRates.Declare for every currency.
+        // two readings. The document board, never the holdings one: the shop's own has fiyatı counts
+        // what is in its drawers and seals no fiş, so the label, the floor under it, the has of the
+        // money and the profit all work off the one rate. Whatever the counter typed was declared
+        // before the transaction opened — see Handle — because building a board closes
+        // FineGramRates.Declare for every currency.
         //
         // A missing rate is not fatal here, unlike in ResolveResidual. A residual has to be sized
         // in something and guessing would invent a debt; a profit figure can simply be absent — the
         // fiş says it was not computed — and refusing the sale would close the counter over a feed
         // outage.
-        var settlement = new FineSettlement(kind.ToFineMetal(), await valuer.BoardAsync(cancellationToken));
+        var settlement = new FineSettlement(kind.ToFineMetal(), await valuer.DocumentBoardAsync(cancellationToken));
 
         var goldRate = settlement.Board.RateFor(FineMetal.Gold, request.Currency);
         var pureGoldRate = goldRate?.Price;

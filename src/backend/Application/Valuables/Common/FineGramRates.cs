@@ -12,20 +12,17 @@ namespace KuyumSmart.Application.Valuables.Common;
 /// apart — "two answers to one question" is the mistake this module keeps making.</para>
 ///
 /// <para><b>Both metals, through one door.</b> <c>IExchangeRateService.GetMetalGramRateAsync</c> answers
-/// for has altın and has gümüş alike, so there is nothing for a second path to do. Silver used to be
-/// read straight off the feed beside this class, which meant the shop's own figure could never reach a
-/// silver fiş and a silver document during an outage could never report what it earned.</para>
+/// for has altın and has gümüş alike, so there is nothing for a second path to do.</para>
 ///
 /// <para><b>What the market says, or the counter in its silence — and nothing else.</b> A seller working
 /// around an outage must not be able to write over a live quote: the document's profit is computed from
 /// that number.</para>
 ///
-/// <para><b>The shop's own has fiyatı is not here, and that is deliberate.</b> It is not a reading of the
-/// market but shop policy, set by the owner exactly as a has çarpanı is, so it is read by
+/// <para><b>The shop's own has fiyatı is not here, and no fiş is valued at it.</b> It is not a reading
+/// of the market but shop policy — what the owner says their stock is worth today — so it is read by
 /// <see cref="TenantRateSheet"/> with the shop's other figures and laid over this by
-/// <see cref="Valuer"/> — the one place the shop's board is composed over the market's. Folding it in
-/// here would put a database read inside the class that answers what the feed said, and would give the
-/// shop's configuration two homes.</para>
+/// <see cref="Valuer.HoldingsBoardAsync"/>, for the Kasa card and Varlıklarım alone. A fiş reads this
+/// class and nothing over it (<see cref="Valuer.DocumentBoardAsync"/>).</para>
 ///
 /// <para><b>Declare everything before reading anything.</b> The first <see cref="ForAsync"/> for a pair
 /// settles that pair for the whole unit of work, so a declaration arriving afterwards could not change
@@ -51,8 +48,8 @@ internal sealed class FineGramRates(IExchangeRateService exchangeRates)
     /// dollar's own has rate, and that is a different number.</para>
     ///
     /// <para><b>Gold only, and there is no silver counterpart on purpose.</b> The counter has no field
-    /// for a has gümüş rate, and a shop that needs silver to keep computing through an outage sets its
-    /// own has fiyatı once instead of retyping a figure on every fiş.</para>
+    /// for a has gümüş rate, so in the feed's silence a silver fiş reports no profit and a debt carried
+    /// in has gümüş is refused — the shop's own has fiyatı counts its stock and rescues neither.</para>
     ///
     /// <para><b>A declaration after the first read of that pair is a bug, not a late edit.</b> The
     /// figure has already valued whatever was worked out with it, and accepting the declaration would

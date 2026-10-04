@@ -5,8 +5,8 @@ namespace KuyumSmart.Domain.Valuables;
 /// <summary>The price of one gram of fine metal, where the figure came from and when it was read.</summary>
 /// <param name="Price">Gram rate in the currency this entry is filed under. Always above zero.</param>
 /// <param name="Source">
-/// The shop's own board, the feed, or the counter — in that order of authority. See
-/// <see cref="PureGoldRateSource"/>.
+/// The feed, or in its silence the counter — and, on a board the shop's holdings are counted on, the
+/// shop's own has fiyatı over both. See <see cref="PureGoldRateSource"/>.
 /// </param>
 /// <param name="AsOf">
 /// When the figure was read or set, or <c>null</c> when nothing dates it. The Kasa screen prints it

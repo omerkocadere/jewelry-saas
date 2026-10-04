@@ -97,29 +97,65 @@ public class ValuerTests(SqlServerFixture fixture)
     }
 
     /// <summary>
-    /// <b>The shop's own has fiyatı beats both the feed and the counter.</b> It is the owner declaring
-    /// what their shop trades at, exactly as a has çarpanı is — where a figure typed on one fiş is a
-    /// seller working around an outage and may never overrule a live quote.
+    /// <b>On the board the shop's holdings are counted on, its own has fiyatı beats both the feed and
+    /// the counter.</b> It is the owner declaring what their stock is worth today — where a figure typed
+    /// on one fiş is a seller working around an outage.
     /// </summary>
     [RequiresDockerFact]
-    public async Task TheShopsOwnHasFiyati_BeatsTheFeedAndTheCounter()
+    public async Task TheShopsOwnHasFiyati_CountsWhatTheShopHolds()
     {
         var coin = await SeedAsync();
+        await ClearFineRatesAsync();
         await SeedFineRateAsync(FineMetal.Gold, 6_800m);
         await SeedFineRateAsync(FineMetal.Silver, 55m);
 
-        var board = await BoardAsync(coin);
+        var board = await HoldingsBoardAsync(coin);
 
         // Gold: the counter typed 7.000 into a silent feed, and the shop's own figure still wins.
         var gold = board.RateFor(FineMetal.Gold, DisplayCurrency.TRY);
         Assert.Equal(6_800m, gold!.Price);
         Assert.Equal(PureGoldRateSource.Shop, gold.Source);
 
-        // Silver: the feed is quoting 60 and the shop's 55 wins anyway — which is also the only way a
-        // silver fiş can be valued at all when the feed is down, since nothing types a silver rate.
+        // Silver: the feed is quoting 60 and the shop's 55 wins anyway.
         var silver = board.RateFor(FineMetal.Silver, DisplayCurrency.TRY);
         Assert.Equal(55m, silver!.Price);
         Assert.Equal(PureGoldRateSource.Shop, silver.Source);
+    }
+
+    /// <summary>
+    /// <b>And it seals no fiş.</b> The board a document is measured on carries the market's rates and
+    /// nothing over them, with the very rows above in the table — while the same request's Kasa still
+    /// reads the shop's figure, and both count metal at one set of çarpanları.
+    /// </summary>
+    [RequiresDockerFact]
+    public async Task TheShopsOwnHasFiyati_NeverReachesTheBoardAFisIsSealedOn()
+    {
+        var coin = await SeedAsync();
+        await ClearFineRatesAsync();
+        await SeedFineRateAsync(FineMetal.Gold, 6_800m);
+        await SeedFineRateAsync(FineMetal.Silver, 55m);
+
+        var user = FakeCurrentUser.OnTenant(Us);
+        await using var db = fixture.CreateContext(user);
+        var valuer = ValuerOn(db, user, StubGoldCoinCatalog.Holding(coin));
+
+        var document = await valuer.DocumentBoardAsync(CancellationToken.None);
+        var holdings = await valuer.HoldingsBoardAsync(CancellationToken.None);
+
+        // The fiş: gold is the figure typed into the feed's silence, silver the feed's own.
+        var gold = document.RateFor(FineMetal.Gold, DisplayCurrency.TRY);
+        Assert.Equal(TypedHasAltin, gold!.Price);
+        Assert.Equal(PureGoldRateSource.Entered, gold.Source);
+
+        var silver = document.RateFor(FineMetal.Silver, DisplayCurrency.TRY);
+        Assert.Equal(HasGumusTry, silver!.Price);
+        Assert.Equal(PureGoldRateSource.Feed, silver.Source);
+
+        // The Kasa, on the same request: the shop's own.
+        Assert.Equal(PureGoldRateSource.Shop, holdings.RateFor(FineMetal.Gold, DisplayCurrency.TRY)!.Source);
+
+        // One table of çarpanları for both, read once.
+        Assert.Same(document.FineConversions, holdings.FineConversions);
     }
 
     /// <summary>
@@ -130,9 +166,10 @@ public class ValuerTests(SqlServerFixture fixture)
     public async Task APairTheShopHasNotSet_StaysOnTheMarket()
     {
         var coin = await SeedAsync();
+        await ClearFineRatesAsync();
         await SeedFineRateAsync(FineMetal.Gold, 6_800m);
 
-        var silver = (await BoardAsync(coin)).RateFor(FineMetal.Silver, DisplayCurrency.TRY);
+        var silver = (await HoldingsBoardAsync(coin)).RateFor(FineMetal.Silver, DisplayCurrency.TRY);
 
         Assert.Equal(HasGumusTry, silver!.Price);
         Assert.Equal(PureGoldRateSource.Feed, silver.Source);
@@ -147,9 +184,10 @@ public class ValuerTests(SqlServerFixture fixture)
     public async Task TheShopsRateCarriesTheMomentItWasSet()
     {
         var coin = await SeedAsync();
+        await ClearFineRatesAsync();
         await SeedFineRateAsync(FineMetal.Gold, 6_800m);
 
-        var gold = (await BoardAsync(coin)).RateFor(FineMetal.Gold, DisplayCurrency.TRY);
+        var gold = (await HoldingsBoardAsync(coin)).RateFor(FineMetal.Gold, DisplayCurrency.TRY);
 
         await using var db = fixture.CreateContext();
         var row = await db
@@ -161,9 +199,9 @@ public class ValuerTests(SqlServerFixture fixture)
     }
 
     /// <summary>
-    /// Gold goes through <see cref="FineGramRates"/> so a figure the counter typed while the feed was
-    /// silent reaches the board; silver comes straight off the feed, because nothing types a silver
-    /// rate — the shop's own has fiyatı is the only way to give silver one.
+    /// On the board a fiş is sealed on, gold goes through <see cref="FineGramRates"/> so a figure the
+    /// counter typed while the feed was silent reaches it; silver comes straight off the feed, because
+    /// nothing types a silver rate.
     /// </summary>
     [RequiresDockerFact]
     public async Task ATypedHasAltinRateStands_WhileSilverComesOffTheFeed()
@@ -183,11 +221,11 @@ public class ValuerTests(SqlServerFixture fixture)
     }
 
     /// <summary>
-    /// The board is the request's snapshot, so the second ask is the same object — not a second query
-    /// and, more to the point, not a second reading of the rate.
+    /// A board is the request's snapshot, so the second ask is the same object — not a second query
+    /// and, more to the point, not a second reading of the rate. True of each of the two.
     /// </summary>
     [RequiresDockerFact]
-    public async Task TheBoardIsBuiltOnce_AndHandedBackAfterwards()
+    public async Task EachBoardIsBuiltOnce_AndHandedBackAfterwards()
     {
         var coin = await SeedAsync();
 
@@ -195,7 +233,14 @@ public class ValuerTests(SqlServerFixture fixture)
         await using var db = fixture.CreateContext(user);
         var valuer = ValuerOn(db, user, StubGoldCoinCatalog.Holding(coin));
 
-        Assert.Same(await valuer.BoardAsync(CancellationToken.None), await valuer.BoardAsync(CancellationToken.None));
+        Assert.Same(
+            await valuer.DocumentBoardAsync(CancellationToken.None),
+            await valuer.DocumentBoardAsync(CancellationToken.None)
+        );
+        Assert.Same(
+            await valuer.HoldingsBoardAsync(CancellationToken.None),
+            await valuer.HoldingsBoardAsync(CancellationToken.None)
+        );
     }
 
     /// <summary>
@@ -215,13 +260,22 @@ public class ValuerTests(SqlServerFixture fixture)
         var rates = new FineGramRates(feed);
         var valuer = new Valuer(RateSheets.Fresh(db, user), StubGoldCoinCatalog.Holding(coin), rates);
 
-        await valuer.BoardAsync(CancellationToken.None);
+        await valuer.DocumentBoardAsync(CancellationToken.None);
 
         Assert.Throws<InvalidOperationException>(() => rates.Declare(DisplayCurrency.TRY, TypedHasAltin));
     }
 
-    /// <summary>A board for this shop, with the typed gold rate declared first — as a handler must.</summary>
-    private async Task<ValuationBoard> BoardAsync(GoldCoin coin, GoldCoin? alsoInCatalog = null)
+    /// <summary>
+    /// The board a fiş is sealed on, for this shop, with the typed gold rate declared first — as a handler must.
+    /// </summary>
+    private Task<ValuationBoard> BoardAsync(GoldCoin coin, GoldCoin? alsoInCatalog = null) =>
+        BoardAsync(coin, alsoInCatalog, valuer => valuer.DocumentBoardAsync(CancellationToken.None));
+
+    private async Task<ValuationBoard> BoardAsync(
+        GoldCoin coin,
+        GoldCoin? alsoInCatalog,
+        Func<Valuer, Task<ValuationBoard>> read
+    )
     {
         var user = FakeCurrentUser.OnTenant(Us);
         await using var db = fixture.CreateContext(user);
@@ -232,8 +286,12 @@ public class ValuerTests(SqlServerFixture fixture)
                 new Dictionary<int, GoldCoin> { [coin.Id] = coin, [alsoInCatalog.Id] = alsoInCatalog }
             );
 
-        return await ValuerOn(db, user, catalog).BoardAsync(CancellationToken.None);
+        return await read(ValuerOn(db, user, catalog));
     }
+
+    /// <summary>The board this shop's holdings are counted on — the same request, asked the other question.</summary>
+    private Task<ValuationBoard> HoldingsBoardAsync(GoldCoin coin) =>
+        BoardAsync(coin, alsoInCatalog: null, valuer => valuer.HoldingsBoardAsync(CancellationToken.None));
 
     private static Valuer ValuerOn(IApplicationDbContext db, ICurrentUser user, StubGoldCoinCatalog catalog)
     {
@@ -269,6 +327,20 @@ public class ValuerTests(SqlServerFixture fixture)
         );
 
         await db.SaveChangesAsync(CancellationToken.None);
+    }
+
+    /// <summary>
+    /// Takes this shop's has fiyatları out. A test that reads the holdings board starts from none: a row
+    /// a neighbour in this class left behind would otherwise decide what "a pair the shop has not set" means.
+    /// </summary>
+    private async Task ClearFineRatesAsync()
+    {
+        await using var db = fixture.CreateContext();
+
+        await db
+            .TenantFineRates.IgnoreQueryFilters()
+            .Where(r => r.TenantId == Us)
+            .ExecuteDeleteAsync(CancellationToken.None);
     }
 
     /// <summary>This shop's çarpan for one hallmark of bullion. Replaced, not added to.</summary>
