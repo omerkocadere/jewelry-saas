@@ -8,6 +8,7 @@ import {
   effect,
   ElementRef,
   inject,
+  Injector,
   input,
   linkedSignal,
   signal,
@@ -73,6 +74,7 @@ import { VaultContentsDrawer } from '../shared/vault-contents-drawer/vault-conte
 import { kindsInStock, vaultStock } from '../shared/vault-stock';
 import { isRateRefusal, PureGoldRate } from './pure-gold-rate/pure-gold-rate';
 import { BASKET_TONE, type Basket } from './basket-tone';
+import { whenFalse } from './when-false';
 import { FormsModule } from '@angular/forms';
 import { SessionStore } from '@core/state/session.store';
 import { ButtonDirective } from 'primeng/button';
@@ -304,6 +306,8 @@ export class PosScreen {
   private readonly router = inject(Router);
   private readonly document = inject(DOCUMENT);
   private readonly locale = inject(LOCALE_ID);
+  // What a scan waiting for the dialogs to close is tied to, so the wait ends with the screen.
+  private readonly injector = inject(Injector);
   protected readonly t = injectT();
 
   // The catalog has to be in flight before the first coin line paints, or it renders as "unknown".
@@ -650,7 +654,9 @@ export class PosScreen {
    *
    * <p>Silenced while one of this screen's own dialogs is up. They carry text fields and their own
    * buttons, and a piece read into the basket behind an open dialog is a line the seller never saw
-   * arrive — the same failure `product-detail` records at length.</p>
+   * arrive — the same failure `product-detail` records at length. That gate is asked as a code is
+   * accepted and no later: a code already queued or in flight is held back by {@link addProduct}
+   * itself, which waits for the dialogs to close.</p>
    *
    * <p><b>And silenced until the drawer list has landed.</b> Every piece is judged against the drawers
    * this seller can sell through — {@link SaleDraft.drawerFor} — and before the list arrives there
@@ -763,6 +769,15 @@ export class PosScreen {
    * ({@link SaleDraft.enterPiece}), and for one with no price the piece's own dialog opens on an
    * empty box. Saved, it goes in at the figure typed ({@link onProductLineSaved}); closed, nothing
    * was added and nothing is said.</p>
+   *
+   * <p><b>One dialog at a time, and no line behind one.</b> The reader is silenced while a dialog is
+   * up, but only as a code is accepted: one already on its way — queued behind another, or in
+   * flight when the seller opened a dialog — arrives all the same. So a piece is judged only once
+   * no dialog is open, against the basket as it is by then, exactly as if it had just been scanned.
+   * And the scan that asks a price does not settle until its question has closed, saved or not:
+   * the scanner's queue holds whatever was swept after it. Settling as the dialog opened let the
+   * next piece in the queue take the question's place — the first piece gone with nothing said —
+   * or land in the basket behind it.</p>
    */
   private async addProduct(code: string, source: PieceArrival, reread = false): Promise<void> {
     const rateLockId = await this.pricingLock();
@@ -774,6 +789,11 @@ export class PosScreen {
       const product = await lastValueFrom(
         this.productsApi.scanProduct(code, { rateLockId }, suppressErrors()),
       );
+
+      // Read again after every wait, and nothing awaited from here to the line going in or the
+      // question going up: two pieces can be let through by the same closing dialog, and the
+      // second has to find the first one's question open.
+      while (this.anyDialogOpen()) await whenFalse(this.anyDialogOpen, this.injector);
 
       // The basket left this lock while the price was in flight — see `SaleDraft.pricedOnHeldLock`.
       // Read once more, on the lock it holds now; a second miss is a failed scan, and the seller
@@ -809,9 +829,11 @@ export class PosScreen {
         case 'wrongKind':
           this.warnMixedKind(piece.productKind);
           break;
-        // Nothing prices the piece on this lock. The seller is asked; the piece is not in yet.
+        // Nothing prices the piece on this lock. The seller is asked; the piece is not in yet —
+        // and this scan is not over until they have answered, so the queue behind it waits.
         case 'needsPrice':
           this.openItemEdit({ dialog: 'product', index: null, unpriced: { piece, ...landing } });
+          await whenFalse(this.anyDialogOpen, this.injector);
           break;
       }
     } catch (error) {
@@ -1109,9 +1131,17 @@ export class PosScreen {
   });
   protected readonly tenderStart = computed(() => this.tenderEdit()?.start ?? null);
 
-  /** True while any of the three is up — what takes the reader off this screen. */
+  /**
+   * True while any of this screen's dialogs is up: the three line dialogs, and the owner's loss
+   * question. What takes the reader off this screen — and what a scan already on its way waits on,
+   * see {@link addProduct}.
+   *
+   * <p>The loss question counts. It was asked about the basket as it stood, so a piece that went in
+   * behind it would be agreed to unseen; and a price question opening over it would be one dialog
+   * taking another's place.</p>
+   */
   protected readonly anyDialogOpen = computed(
-    () => this.itemEdit() !== null || this.tenderEdit() !== null,
+    () => this.itemEdit() !== null || this.tenderEdit() !== null || this.belowCost() !== null,
   );
 
   private readonly editingItemIndex = computed(() => this.itemEdit()?.index ?? null);

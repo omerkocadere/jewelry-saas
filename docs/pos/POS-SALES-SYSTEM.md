@@ -283,6 +283,14 @@ be completed with no floor on the server under it. Every refusal of the scan pat
 the typed price with `labelPrice: null`; closed, nothing was added. A product line with no label never
 takes a price of zero — a labelled piece an owner gives away still may.
 
+**That question takes its turn and keeps it.** The reader is silenced while a dialog is up, but only as a
+code is accepted; one already queued or in flight arrives all the same. So a scanned piece is judged only
+once no dialog of the till is open — a line dialog or the owner's loss question — against the basket as
+it is by then, as if it had just been scanned; and the scan that asks a price does not settle until its
+dialog has closed, saved or not, so the scanner's queue holds whatever was swept after it
+(`PosScreen.addProduct`, `whenFalse`). A second piece swept behind an unpriced one used to take the
+question's place — the first gone with nothing said — or land in the basket behind it.
+
 **A line carries one price and says which figure it is.** `PriceBasis` is `PerUnit` or `Lot`, and
 `LinePricing.Of` derives the other two figures; the client sends the basis and the one number the
 seller typed, never both. Sending a rate and a total together would hand the server a contradiction to

@@ -228,3 +228,10 @@ kararlar:
   cevabın yolda geçirdiği süre 5 saniyelik paydan yeniyordu; gönderim anı her zaman güvenli taraftır.
 - **Süre dolumu ekran okuyucuya bir kez söylenir.** "Tamamla"nın yerini "Kur eskidi" aldığında gizli bir
   durum satırı "Kur eskidi. Önce kuru yenile." der; geri sayım hiçbir canlı bölgede değildir.
+- **Fiyat sorusu sırasını bekler ve sırasını tutar.** Okuyucu bir diyalog açıkken susar, ama yalnız kod
+  kabul edilirken; kuyruktaki ya da yoldaki kod yine gelir. Bu yüzden okutulan ürün ancak kasada hiçbir
+  diyalog (satır diyaloğu ya da sahibin zarar sorusu) açık değilken, sepetin o andaki haline göre ve yeni
+  okutulmuş gibi değerlendirilir. Fiyatı sorulan okutma da diyaloğu kapanana kadar (kaydedilse de
+  vazgeçilse de) bitmiş sayılmaz; okuyucunun kuyruğu arkadan gelenleri o zamana kadar bekletir. Eskiden
+  fiyatsız bir ürünün arkasından okutulan ikinci ürün soru diyaloğunun yerini alıyor (ilk ürün hiçbir şey
+  söylenmeden kayboluyordu) ya da diyaloğun arkasından sepete giriyordu.
