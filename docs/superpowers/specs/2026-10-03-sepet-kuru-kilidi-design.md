@@ -194,7 +194,8 @@ kararlar:
 - **Diyalog "Kur yok" demeden önce kilidi bekler; süresi dolmuş kilitte "Kur eskidi" der.**
 - **Hızlı satış, biten bir açılışın cevabını atar.** Zarar onayı yalnız sorulduğu kilitte geçerlidir: onay
   verildiğinde o kilit artık canlı değilse (süresi dolmuş ya da yenilenmiş) soru kapanır, satış onaysız
-  yeniden gönderilir ve hâlâ zarar varsa sunucu yeni kurdaki rakamla tekrar sorar. Kasada da kural budur.
+  yeniden gönderilir ve hâlâ zarar varsa sunucu yeni kurdaki rakamla tekrar sorar. Kasada da onay sorulduğu
+  kura bağlıdır; orada soru kapanır ve fiş kendiliğinden gönderilmez, satıcı önce kuru yeniler.
 - **Yenileme akışı kendi sınıfında** (`RateRenewalFlow`), kasa bileşeninin dışında ve testli.
 
 Bu plana girmeyen, önceden var olan ve sahibine bırakılan açık: besleme kesikken okutulan ürün sepete
