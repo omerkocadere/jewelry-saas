@@ -1,5 +1,6 @@
 import {
   metadata,
+  minError,
   minLength,
   REQUIRED,
   requiredError,
@@ -49,6 +50,44 @@ export function requiredWhen<T>(path: SchemaPath<T>, when: () => boolean, kind: 
   validate(path, ({ state, value }) =>
     when() && state.touched() && isEmpty(value()) ? { kind } : undefined,
   );
+}
+
+/**
+ * A lower bound on a number box that **refuses** a figure under it — where Angular's `min()` lets
+ * the box rewrite the figure and then validates the rewritten one.
+ *
+ * `min()` does two things. It validates, and it publishes the bound as the field's `MIN`; the
+ * `[formField]` directive then writes that into any control with a `min` input ("the FormField
+ * directive passes these values to your control" — `cvaControlCreate` → `setInputOnDirectives`).
+ * PrimeNG's `InputNumber` has one and treats it as a clamp: as focus leaves the box, and on Enter
+ * or Tab, a figure under it is replaced by the bound (`validateValue`) and the form is told the
+ * bound. So the validator only ever saw a figure that already passed, and the bound's message
+ * could not be reached by typing. A seller who typed 0 for a piece with no label got a line at
+ * ₺0,01; one who typed under their floor got a line at the floor — a price nobody typed, saved by
+ * the same tap.
+ *
+ * This is the validator alone. The error is `min()`'s own (`minError`), so `validation.min` reads
+ * it exactly as before and names the same bound; the control is handed nothing, and a typed figure
+ * stays what was typed. What the box itself refuses is its template's to say: `[min]="0"` there
+ * keeps the minus sign out, and cannot move a figure, because none can be typed under it.
+ *
+ * `least` may be a function, read each time the field is validated, for a bound that depends on
+ * what the form is open on — a seller's floor under one piece's label.
+ *
+ * `max()` has the same shape from above and is left as it is.
+ */
+export function atLeast<T extends number | null>(
+  path: SchemaPath<T>,
+  least: number | (() => number),
+): void {
+  validate(path, ({ value }) => {
+    const typed = value();
+    if (typed === null || Number.isNaN(typed)) return undefined;
+
+    const bound = typeof least === 'function' ? least() : least;
+
+    return typed < bound ? minError(bound) : undefined;
+  });
 }
 
 /**

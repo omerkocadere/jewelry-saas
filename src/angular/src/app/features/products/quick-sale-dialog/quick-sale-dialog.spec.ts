@@ -10,13 +10,16 @@ import { SalesService } from '@core/api/sales/sales.service';
 import { ValuationsService } from '@core/api/valuations/valuations.service';
 import { VaultsService } from '@core/api/vaults/vaults.service';
 import { LookupData } from '@core/data/lookup-data';
+import { DEFAULT_LANG } from '@core/i18n/language-manager';
 import { provideTranslocoTesting } from '@core/i18n/transloco-testing';
 import { ToastHelper } from '@core/ui';
+import { TranslocoService } from '@jsverse/transloco';
+import { numberBox } from '@shared/forms/number-box-testing';
 import { BELOW_COST, type BelowCostLine } from '@shared/pricing';
 import { RATE_LOCK_EXPIRED } from '@shared/pricing/rate-lock';
 import { RememberedDrawer } from '@shared/valuables/remembered-drawer';
 import { providePrimeNG } from 'primeng/config';
-import { of, Subject, throwError, type Observable } from 'rxjs';
+import { firstValueFrom, of, Subject, throwError, type Observable } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { QuickSaleDialog } from './quick-sale-dialog';
 
@@ -150,7 +153,8 @@ describe('QuickSaleDialog', () => {
       imports: [HostComponent],
       providers: [
         providePrimeNG({}),
-        provideTranslocoTesting(),
+        // The one sentence read back here: which bound a refused price is told.
+        provideTranslocoTesting({ 'validation.min': '{{field}} >= {{min}}' }),
         { provide: SalesService, useValue: { completeSale } as unknown as SalesService },
         {
           provide: ValuationsService,
@@ -168,6 +172,9 @@ describe('QuickSaleDialog', () => {
         { provide: ToastHelper, useValue: { success: vi.fn() } },
       ],
     });
+
+    // A message is translated as it is drawn, so its sentence has to be loaded before the dialog is.
+    await firstValueFrom(TestBed.inject(TranslocoService).load(DEFAULT_LANG));
 
     const fixture = TestBed.createComponent(HostComponent);
     const flush = async (ms = 0) => {
@@ -509,6 +516,65 @@ describe('QuickSaleDialog', () => {
 
       // Refused, and the seller is back at the box.
       expect(boxLocked(dialog)).toBe(false);
+    });
+  });
+
+  /**
+   * The price typed through the box PrimeNG draws, not written to the field. A lower bound handed
+   * to that box is a clamp: as focus leaves it, and on Enter, a figure under the bound becomes the
+   * bound and the form is told the bound. Here that was a piece sold for ₺0,01 by a seller who
+   * typed 0 — a fiş, not a basket line.
+   */
+  describe('a price typed in the box itself', () => {
+    /** The price box as PrimeNG drew it. */
+    const priceInput = () => document.querySelector<HTMLInputElement>('#salePrice')!;
+
+    /** "Nakit Sat", as the dialog's footer drew it — outside the form, tied to it by `form=`. */
+    const sellButton = () =>
+      document.querySelector<HTMLButtonElement>('button[form="quickSaleForm"]')!;
+
+    const dialogText = () => document.querySelector('[role="dialog"]')?.textContent ?? '';
+
+    /** The two ways an entry ends: the tap on the button takes the focus from the box, or Enter. */
+    const ENDINGS = [
+      ['the tap on "Nakit Sat"', 'leave'],
+      ['Enter in the box', 'enter'],
+    ] as const;
+
+    it.each(ENDINGS)('sells nothing at a price of nothing, on %s', async (_, ending) => {
+      const { flush, box, sent } = await open(sold);
+      const typed = numberBox(priceInput());
+
+      typed.type('0');
+      typed[ending]();
+      sellButton().click();
+      await flush();
+
+      expect(sent()).toEqual([]);
+      // Still what the seller typed: the box has not turned it into the least it would take.
+      expect(box()).toBe(0);
+      expect(priceInput().value).toMatch(/\b0\.00$/);
+      expect(dialogText()).toContain('productDetail.quickSale.priceLabel >= 0.01');
+    });
+
+    it('sells at the figure typed', async () => {
+      const { flush, sent } = await open(sold);
+      const typed = numberBox(priceInput());
+
+      typed.type('14000');
+      typed.leave();
+      sellButton().click();
+      await flush();
+
+      expect(sent()).toEqual([fis(false, 'lock-1')]);
+    });
+
+    it('still keeps a minus sign out of the box', async () => {
+      const { box } = await open(sold);
+
+      numberBox(priceInput()).type('-5');
+
+      expect(box()).toBe(5);
     });
   });
 

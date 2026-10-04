@@ -3,9 +3,13 @@ import { TestBed } from '@angular/core/testing';
 import { submit, type FieldTree } from '@angular/forms/signals';
 import { By } from '@angular/platform-browser';
 import { LookupData } from '@core/data/lookup-data';
+import { DEFAULT_LANG } from '@core/i18n/language-manager';
 import { provideTranslocoTesting } from '@core/i18n/transloco-testing';
 import { SessionStore } from '@core/state';
+import { TranslocoService } from '@jsverse/transloco';
+import { numberBox } from '@shared/forms/number-box-testing';
 import { providePrimeNG } from 'primeng/config';
+import { firstValueFrom } from 'rxjs';
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { DraftItem, ScannedPiece } from '../shared/sale-draft';
 import { ProductLineDialog } from './product-line-dialog';
@@ -64,23 +68,33 @@ interface DialogSeams {
  */
 describe('ProductLineDialog', () => {
   const isAnyAdmin = signal(false);
+  /** How far under the label a seller may go, in percent. */
+  const latitude = signal(0);
 
   beforeEach(() => {
     isAnyAdmin.set(false);
+    latitude.set(0);
 
     TestBed.configureTestingModule({
       imports: [HostComponent],
       providers: [
         providePrimeNG({}),
-        provideTranslocoTesting(),
+        // The one sentence read back here: which bound a refused figure is told.
+        provideTranslocoTesting({ 'validation.min': '{{field}} >= {{min}}' }),
         { provide: SessionStore, useValue: { isAnyAdmin } },
-        { provide: LookupData, useValue: { tenantSettings: () => ({ sellerLatitudePercent: 0 }) } },
+        {
+          provide: LookupData,
+          useValue: { tenantSettings: () => ({ sellerLatitudePercent: latitude() }) },
+        },
       ],
     });
   });
 
   /** The dialog, open on whatever `arrange` put in front of it. */
   async function open(arrange: (host: HostComponent) => void) {
+    // A message is translated as it is drawn, so its sentence has to be loaded before the dialog is.
+    await firstValueFrom(TestBed.inject(TranslocoService).load(DEFAULT_LANG));
+
     const fixture = TestBed.createComponent(HostComponent);
     const host = fixture.componentInstance;
     arrange(host);
@@ -93,12 +107,18 @@ describe('ProductLineDialog', () => {
     return {
       host,
       dialog,
-      /** Types `price` in the box and presses the dialog's own button. */
+      /** Writes `price` to the field and submits the form — round the box; see `typed` for through it. */
       save: async (price: number) => {
         dialog.priceForm.price().value.set(price);
         await submit(dialog.priceForm);
         fixture.detectChanges();
         await fixture.whenStable();
+      },
+      /** Lets a press reach the form, and the form's answer reach the screen. */
+      settle: async () => {
+        fixture.detectChanges();
+        await fixture.whenStable();
+        fixture.detectChanges();
       },
     };
   }
@@ -156,6 +176,93 @@ describe('ProductLineDialog', () => {
 
       expect(host.saved).toEqual([]);
       expect(host.open()).toBe(true);
+    });
+  });
+
+  /**
+   * The same rules, through the box PrimeNG draws. A lower bound handed to that box is a clamp: as
+   * focus leaves it, and on Enter, a figure under the bound becomes the bound and the form is told
+   * the bound — so the figure was saved, at a price nobody typed, and the bound's message could not
+   * be reached by typing. Every case above writes the field directly and never met it.
+   */
+  describe('a figure typed in the box itself', () => {
+    /** The price box as PrimeNG drew it. */
+    const priceInput = () => document.querySelector<HTMLInputElement>('#productLinePrice')!;
+
+    /** The dialog's own button, as its footer drew it — outside the form, tied to it by `form=`. */
+    const saveButton = () =>
+      document.querySelector<HTMLButtonElement>('button[form="productLineForm"]')!;
+
+    const dialogText = () => document.querySelector('[role="dialog"]')?.textContent ?? '';
+
+    /** The two ways an entry ends: the tap on the button takes the focus from the box, or Enter. */
+    const ENDINGS = [
+      ['the tap on the button', 'leave'],
+      ['Enter in the box', 'enter'],
+    ] as const;
+
+    it.each(ENDINGS)(
+      'refuses a price of nothing for a piece with no label, on %s',
+      async (_, ending) => {
+        const { host, dialog, settle } = await open((h) => h.unpriced.set(RING));
+        const box = numberBox(priceInput());
+
+        box.type('0');
+        box[ending]();
+        saveButton().click();
+        await settle();
+
+        expect(host.saved).toEqual([]);
+        expect(host.open()).toBe(true);
+        // Still what the seller typed: the box has not turned it into the least it would take.
+        expect(dialog.priceForm.price().value()).toBe(0);
+        expect(priceInput().value).toBe('₺0.00');
+        expect(dialogText()).toContain('sale.unitPrice >= 0.01');
+      },
+    );
+
+    it.each(ENDINGS)('refuses a figure under the seller’s floor, on %s', async (_, ending) => {
+      // Ten percent under a label of 21.233,14: the floor is 19.109,82. Clamped, 15.000 became a
+      // line at the floor — a price the seller never typed, saved by the same tap.
+      latitude.set(10);
+      const { host, dialog, settle } = await open((h) => h.editing.set(row(21_233.14, 21_233.14)));
+      expect(dialog.floor()).toBe(19_109.82);
+      const box = numberBox(priceInput());
+
+      box.type('15000');
+      box[ending]();
+      saveButton().click();
+      await settle();
+
+      expect(host.saved).toEqual([]);
+      expect(host.open()).toBe(true);
+      expect(dialog.priceForm.price().value()).toBe(15_000);
+      expect(priceInput().value).toBe('₺15,000.00');
+      expect(dialogText()).toContain('sale.unitPrice >= 19109.82');
+    });
+
+    it('saves a figure typed at the floor, as typed', async () => {
+      latitude.set(10);
+      const { host, settle } = await open((h) => h.editing.set(row(21_233.14, 21_233.14)));
+      const box = numberBox(priceInput());
+
+      box.type('19109.82');
+      box.leave();
+      saveButton().click();
+      await settle();
+
+      expect(host.saved).toEqual([row(19_109.82, 21_233.14)]);
+      expect(host.open()).toBe(false);
+    });
+
+    it('still keeps a minus sign out of the box', async () => {
+      // The box's own `[min]="0"`: it refuses the key, and has no typed figure to move — none can
+      // be typed under it.
+      const { dialog } = await open((h) => h.unpriced.set(RING));
+
+      numberBox(priceInput()).type('-5');
+
+      expect(dialog.priceForm.price().value()).toBe(5);
     });
   });
 

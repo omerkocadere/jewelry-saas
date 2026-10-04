@@ -8,11 +8,11 @@ import {
   model,
   output,
 } from '@angular/core';
-import { form, max, min } from '@angular/forms/signals';
+import { form, max } from '@angular/forms/signals';
 import type { DisplayCurrency } from '@core/api/models';
 import { MAX_MONEY_AMOUNT } from '@core/constants';
 import { injectT } from '@core/i18n';
-import { requiredWhenTouched, SIGNAL_FORM } from '@shared/forms';
+import { atLeast, requiredWhenTouched, SIGNAL_FORM } from '@shared/forms';
 import { SettlementPipe } from '@shared/money';
 import { AppDialog } from '@shared/ui';
 import { FloatLabel } from 'primeng/floatlabel';
@@ -154,7 +154,12 @@ export class ProductLineDialog {
       // One validator for every lower bound — the seller's floor, zero, or a kuruş — because they
       // are the same rule, the least this line may be, and two would eventually disagree about
       // which wins. See `least`.
-      min(path.price, () => this.least());
+      //
+      // `atLeast`, not `min`: `min` also hands the bound to the box, which turns a figure typed
+      // under it into the bound as focus leaves — 0 became ₺0,01 and a figure under the floor
+      // became the floor, each saved by the same tap. A figure under the least is refused, and
+      // stays in the box as it was typed.
+      atLeast(path.price, () => this.least());
       max(path.price, MAX_MONEY_AMOUNT);
     },
     {

@@ -1,9 +1,9 @@
 import { Component, computed, inject, input, linkedSignal, model, output } from '@angular/core';
-import { form, max, maxLength, min, validate } from '@angular/forms/signals';
+import { form, max, maxLength, validate } from '@angular/forms/signals';
 import type { DisplayCurrency, PriceBasis, SettlementUnit, ValuableKind } from '@core/api/models';
 import { MAX_MONEY_AMOUNT } from '@core/constants';
 import { injectT } from '@core/i18n';
-import { requiredWhen, requiredWhenTouched, SIGNAL_FORM } from '@shared/forms';
+import { atLeast, requiredWhen, requiredWhenTouched, SIGNAL_FORM } from '@shared/forms';
 import { AppDialog } from '@shared/ui';
 import {
   defaultPurity,
@@ -179,8 +179,11 @@ export class ItemDialog {
       requiredWhenTouched(path.quantity);
       requiredWhenTouched(path.price);
 
-      min(path.quantity, 0.01);
-      min(path.price, 0);
+      // `atLeast`, not `min`: `min` also hands the bound to the box, which turns a figure typed
+      // under it into the bound as focus leaves — a quantity of 0 became 0,01 and the line was
+      // saved. A figure under the least is refused, and stays in the box as it was typed.
+      atLeast(path.quantity, 0.01);
+      atLeast(path.price, 0);
       // Mirrors the ceiling `CompleteSaleDocumentCommandValidator` now applies to every line — the
       // same figure a product's own sale price has been bounded by all along, and it bounds whichever
       // figure the basis says this is.

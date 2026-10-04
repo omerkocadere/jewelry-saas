@@ -12,7 +12,11 @@
 >
   <form id="quickSaleForm" [formRoot]="saleForm" class="flex flex-col gap-3 pt-2">
     <div class="flex flex-col gap-2">
-      <!-- The live price is an action on this field, so it sits on the field's own edge. -->
+      <!-- The live price is an action on this field, so it sits on the field's own edge.
+
+           `[min]="0"` is all the box is told about a lower bound, and all it does is keep the minus
+           sign out. The least a piece may be sold for is the form's rule (`atLeast`), which refuses
+           a figure and leaves it as typed; handed to the box, the bound would be a clamp. -->
       <p-inputgroup>
         <p-floatlabel variant="on">
           <p-inputnumber
@@ -20,6 +24,7 @@
             mode="currency"
             [currency]="currency()"
             [maxFractionDigits]="2"
+            [min]="0"
             fluid
             size="large"
             [locale]="locale"

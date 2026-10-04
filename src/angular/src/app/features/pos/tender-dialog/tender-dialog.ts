@@ -11,7 +11,7 @@ import {
   untracked,
 } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
-import { form, max, maxLength, min } from '@angular/forms/signals';
+import { form, max, maxLength } from '@angular/forms/signals';
 import { BankAccountsService } from '@core/api/bank-accounts/bank-accounts.service';
 import { CardCommissionsService } from '@core/api/card-commissions/card-commissions.service';
 import type {
@@ -26,7 +26,7 @@ import type {
 import { MAX_COMMISSION_RATE, MAX_MONEY_AMOUNT } from '@core/constants';
 import { injectT } from '@core/i18n';
 import { valueOr } from '@core/utils/resource-value';
-import { requiredWhen, requiredWhenTouched, SIGNAL_FORM } from '@shared/forms';
+import { atLeast, requiredWhen, requiredWhenTouched, SIGNAL_FORM } from '@shared/forms';
 import { SettlementPipe } from '@shared/money';
 import { AppDialog, Explain } from '@shared/ui';
 import {
@@ -305,7 +305,10 @@ export class TenderDialog {
       requiredWhenTouched(path.quantity);
       requiredWhenTouched(path.price);
 
-      min(path.quantity, 0.01);
+      // `atLeast`, not `min`, for every lower bound here: `min` also hands the bound to the box,
+      // which turns a figure typed under it into the bound as focus leaves — an amount of 0 became
+      // 0,01 and the line was saved. A figure under the least is refused, and stays as typed.
+      atLeast(path.quantity, 0.01);
       // On a money tender the quantity *is* the amount — its unit price is 1 — so this is the box a
       // mistyped 20000000 lands in, and the server bounds it. Without the mirror the fiş was refused
       // after it was finished, with the error on the document rather than on the field.
@@ -313,7 +316,7 @@ export class TenderDialog {
 
       // Zero is allowed. A commission-free card and a gift are both real; negative would be a refund
       // smuggled into a tender line, where nothing reverses it.
-      min(path.price, 0);
+      atLeast(path.price, 0);
       // Mirrors the ceiling `CompleteSaleDocumentCommandValidator` now applies to every line.
       max(path.price, MAX_MONEY_AMOUNT);
       maxLength(path.description, 500);
@@ -340,7 +343,7 @@ export class TenderDialog {
       // `SaleTenderCardTerms.CommissionRateCeiling`, the same ceiling the commission sheet enforces —
       // the input used to stop at 100 while the sheet stopped at 99,99, and 100% is a rate no
       // customer-borne line has an answer for.
-      min(path.commissionRate, 0);
+      atLeast(path.commissionRate, 0);
       max(path.commissionRate, MAX_COMMISSION_RATE);
       // Kept alongside {@link instalmentFallback}, which is what actually makes it always answered.
       // The validator is the guarantee: a run this terminal does not sell must not leave the dialog,

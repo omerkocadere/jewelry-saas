@@ -15,7 +15,11 @@
       <p-floatlabel variant="on">
         <!-- `mode="currency"` rather than a bare decimal: this is the money the fiş is written in,
              and the symbol belongs where each locale puts it — before the number in en-US, after it
-             in tr-TR. The same reasoning `ValuableLineFields` records for its own two boxes. -->
+             in tr-TR. The same reasoning `ValuableLineFields` records for its own two boxes.
+
+             `[min]="0"` is all the box is told about a lower bound, and all it does is keep the
+             minus sign out. The least this line may be is the form's rule (`atLeast`), which refuses
+             a figure and leaves it as typed; handed to the box, the bound would be a clamp. -->
         <p-inputnumber
           inputId="productLinePrice"
           mode="currency"

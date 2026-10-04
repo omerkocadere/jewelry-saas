@@ -18,7 +18,6 @@ import { FormsModule } from '@angular/forms';
 import {
   form,
   max,
-  min,
   readonly,
   type FieldTree,
   type TreeValidationResult,
@@ -38,7 +37,7 @@ import { injectT } from '@core/i18n';
 import { ToastHelper } from '@core/ui';
 import { valueOr } from '@core/utils/resource-value';
 import { CustomerPicker } from '@shared/customers/customer-picker/customer-picker';
-import { SIGNAL_FORM, requiredWhenTouched, submitToApi } from '@shared/forms';
+import { SIGNAL_FORM, atLeast, requiredWhenTouched, submitToApi } from '@shared/forms';
 import { formatMoney } from '@shared/money';
 import { BelowCostDialog, belowCostLosses, type BelowCostLine } from '@shared/pricing';
 import { labelOfPiece } from '@shared/pricing/label-of-piece';
@@ -223,8 +222,12 @@ export class QuickSaleDialog {
     (path) => {
       // The floor is 0.01 because the input carries `maxFractionDigits=2`; the ceiling mirrors the
       // sale validator's `MaxTypedAmount`.
+      //
+      // `atLeast`, not `min`: `min` also hands the bound to the box, which turns a figure typed
+      // under it into the bound as focus leaves — a typed 0 was sold at ₺0,01, by the same tap. A
+      // price under the floor is refused, and stays in the box as it was typed.
       requiredWhenTouched(path.salePrice);
-      min(path.salePrice, 0.01);
+      atLeast(path.salePrice, 0.01);
       max(path.salePrice, MAX_MONEY_AMOUNT);
 
       // Not while a fiş is on its way or "anlık fiyat" is being read — see `inFlight`. The fiş

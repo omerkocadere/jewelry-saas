@@ -7,7 +7,12 @@
            counts the customer's money and the price beside it counts the shop's, and the two boxes
            were previously indistinguishable. `[currency]` falls back to the document's own so the
            binding is never fed undefined while a cash line has no currency picked yet — the mode is
-           `decimal` in that moment, which ignores it. -->
+           `decimal` in that moment, which ignores it.
+
+           `[min]="0"`, here and on the price below, is all a box is told about a lower bound, and all
+           it does is keep the minus sign out. The least a quantity or a price may be is the dialog's
+           own rule (`atLeast`), which refuses a figure and leaves it as typed; handed to the box,
+           the bound would be a clamp — a typed 0 saved as 0,01. -->
       <p-inputnumber
         [locale]="locale"
         [inputId]="idPrefix() + 'Quantity'"
