@@ -1,6 +1,12 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import type { BoardPriceDto, GoldCoinDto, TenderKind } from '@core/api/models';
+import type {
+  BoardPriceDto,
+  GetPriceBoardParams,
+  GoldCoinDto,
+  TenderKind,
+} from '@core/api/models';
 import { ValuationsService } from '@core/api/valuations/valuations.service';
 import { provideTranslocoTesting } from '@core/i18n/transloco-testing';
 import type { KindButton } from '@shared/valuables/kind-buttons/kind-buttons';
@@ -38,6 +44,9 @@ let boardAnswer: () => Observable<BoardPriceDto[]> = () => of(BOARD);
 /** How many times the board has been asked. */
 let boardAsks = 0;
 
+/** What each ask carried, in order. */
+let boardAsked: GetPriceBoardParams[] = [];
+
 /** The open amount box's field, reached the way its template reaches it. */
 function amountField(fixture: ComponentFixture<unknown>) {
   const quickAdd = fixture.debugElement.query(By.directive(ValuableQuickAdd))
@@ -61,9 +70,12 @@ const button = (value: TenderKind): KindButton<TenderKind> => ({
     [added]="added"
     idPrefix="test"
     [admits]="admits"
+    [rateLockId]="lockId()"
     (entered)="entries.push($event)"
     (dialogPicked)="dialogs.push($event)"
     (holdingChange)="holding = $event"
+    (opened)="opens = opens + 1"
+    (lockRefused)="refused.push($event)"
   />`,
 })
 class HostComponent {
@@ -73,6 +85,11 @@ class HostComponent {
   readonly entries: PricedEntry[] = [];
   readonly dialogs: TenderKind[] = [];
   holding = false;
+
+  /** The basket's live rate lock: the board is asked on it, and not at all without one. */
+  readonly lockId = signal<string | null>('lock-1');
+  readonly refused: string[] = [];
+  opens = 0;
 }
 
 describe('CounterTray', () => {
@@ -100,6 +117,7 @@ describe('CounterTray', () => {
   beforeEach(async () => {
     boardAnswer = () => of(BOARD);
     boardAsks = 0;
+    boardAsked = [];
 
     await TestBed.configureTestingModule({
       imports: [HostComponent],
@@ -109,8 +127,9 @@ describe('CounterTray', () => {
         {
           provide: ValuationsService,
           useValue: {
-            getPriceBoard: () => {
+            getPriceBoard: (params: GetPriceBoardParams) => {
               boardAsks++;
+              boardAsked.push(params);
               return boardAnswer();
             },
           },
@@ -240,5 +259,84 @@ describe('CounterTray', () => {
     tile('GoldCoin:3')!.click();
     await settle();
     expect(host.entries.at(-1)?.price).toBe(10_900);
+  });
+
+  it('says when a tray opens — and not again as it moves to another kind', async () => {
+    host.buttons.set([button('GoldCoin'), button('Cash')]);
+    await settle();
+
+    await press('GoldCoin');
+    expect(host.opens).toBe(1);
+
+    // The board on screen prices every kind: moving between them shows no price that was not
+    // already there, so it is not a new pricing.
+    await press('Cash');
+    expect(host.opens).toBe(1);
+
+    await press('Cash');
+    await press('Cash');
+    expect(host.opens).toBe(2);
+  });
+
+  it('asks the board on the basket’s lock, and again when the basket takes a new one', async () => {
+    expect(boardAsked.at(-1)).toEqual({ Side: 'Buy', QuoteIn: 'TRY', RateLockId: 'lock-1' });
+
+    host.lockId.set('lock-2');
+    await settle();
+
+    expect(boardAsks).toBe(2);
+    expect(boardAsked.at(-1)).toEqual({ Side: 'Buy', QuoteIn: 'TRY', RateLockId: 'lock-2' });
+  });
+
+  it('asks nothing and prices no tap while the basket has no live lock', async () => {
+    // Lapsed, or a new one still on its way. A price read now could enter a basket that is sealed
+    // on another snapshot.
+    host.lockId.set(null);
+    await settle();
+    await press('GoldCoin');
+
+    tile('GoldCoin:3')!.click();
+    await settle();
+
+    // One ask: the one made on lock-1 as the counter opened.
+    expect(boardAsks).toBe(1);
+    expect(host.entries.at(-1)?.price).toBeNull();
+  });
+
+  it('reports a lock the server no longer knows', async () => {
+    boardAnswer = () =>
+      throwError(
+        () => new HttpErrorResponse({ status: 409, error: { code: 'RateLock.Expired' } }),
+      );
+
+    host.lockId.set('lock-2');
+    await settle();
+
+    expect(host.refused).toEqual(['lock-2']);
+  });
+
+  it('prices no tap on the lock the basket has left while the new one’s board is on its way', async () => {
+    // The tiles were priced on lock-1. The basket is on lock-2 now and its board has not answered:
+    // a tap must not carry lock-1's figure into a basket that will be sealed on lock-2.
+    await press('GoldCoin');
+    const onNewLock = new Subject<BoardPriceDto[]>();
+    boardAnswer = () => onNewLock;
+
+    host.lockId.set('lock-2');
+    // Not `settle`: the ask on lock-2 is pending, and `whenStable` would wait on it for good.
+    fixture.detectChanges();
+    fixture.detectChanges();
+
+    tile('GoldCoin:3')!.click();
+    fixture.detectChanges();
+    expect(host.entries.at(-1)?.price).toBeNull();
+
+    onNewLock.next([{ ...BOARD[0], unitPrice: 11_050 }]);
+    onNewLock.complete();
+    await settle();
+
+    tile('GoldCoin:3')!.click();
+    await settle();
+    expect(host.entries.at(-1)?.price).toBe(11_050);
   });
 });

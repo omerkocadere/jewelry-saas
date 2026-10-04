@@ -2260,6 +2260,7 @@
   "rate.lastKnown": "Zuletzt bekannt: {{rate}}",
   "rate.farFromLastKnown": "{{percent}} % vom zuletzt bekannten Kurs entfernt. Sicher?",
   "rate.noneAtAll": "Für diese Währung wurde nie ein Kurs erfasst. Bitte selbst eingeben.",
+  "rate.renewFirst": "Der Kurs ist abgelaufen. Bitte zuerst erneuern.",
   "reports.profit.rankUnit": "Rangfolge nach Einheit",
   "reports.profit.uncomputedTile": "Nicht ermittelte Belege",
   "reports.profit.unit.PureGoldGram": "Gold",

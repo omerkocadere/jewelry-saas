@@ -14,6 +14,7 @@ import {
   cardSettlement,
   tenderSettles,
   fineGramsOf,
+  isAtLabel,
   monthlyInstalmentOf,
   settlesAtABank,
   round,
@@ -305,6 +306,7 @@ describe('SaleDraft drawerFor', () => {
     card: null,
     settlementVaultId: null,
     bankAccountLabel: null,
+    labelPrice: null,
     description: null,
     label: 'Nakit',
   };
@@ -405,6 +407,7 @@ describe('SaleDraft editing', () => {
     card: null,
     settlementVaultId: null,
     bankAccountLabel: null,
+    labelPrice: null,
     description: null,
     label: 'Nakit',
   });
@@ -481,6 +484,7 @@ describe('SaleDraft coalescing', () => {
     card: null,
     settlementVaultId: null,
     bankAccountLabel: null,
+    labelPrice: null,
     description: null,
     label: 'Nakit',
     ...over,
@@ -804,6 +808,7 @@ describe('what a card tender settles', () => {
     card: { instalments: 1, commissionRate: 0, bearer: 'Store' },
     settlementVaultId: 7,
     bankAccountLabel: 'Garanti',
+    labelPrice: null,
     description: null,
     label: 'Kart',
     ...over,
@@ -887,6 +892,7 @@ describe('SaleDraft givenAndTaken', () => {
     card: null,
     settlementVaultId: null,
     bankAccountLabel: null,
+    labelPrice: null,
     description: null,
     label: tenderKind,
   });
@@ -1007,6 +1013,7 @@ describe('SaleDraft netGivenAndTaken', () => {
     card: null,
     settlementVaultId: null,
     bankAccountLabel: null,
+    labelPrice: null,
     description: null,
     label: 'Nakit',
   });
@@ -1146,6 +1153,7 @@ describe('SaleDraft kinds', () => {
     card: null,
     settlementVaultId: null,
     bankAccountLabel: null,
+    labelPrice: null,
     description: null,
     label: tenderKind,
   });
@@ -1333,6 +1341,7 @@ describe('SaleDraft palette entries', () => {
       card: null,
       settlementVaultId: 4,
       bankAccountLabel: 'Garanti',
+      labelPrice: null,
       description: null,
       label: 'TL',
     });
@@ -1412,6 +1421,7 @@ describe('SaleDraft palette entries', () => {
       card: null,
       settlementVaultId: 4,
       bankAccountLabel: 'Garanti',
+      labelPrice: null,
       description: null,
       label: 'TL',
     });
@@ -1427,6 +1437,25 @@ describe('SaleDraft palette entries', () => {
     basket.stepTender(0, 1);
 
     expect(basket.tenders()[0].quantity).toBe(2);
+  });
+
+  it('carries the board price as the label of a line it opens, on either side', () => {
+    // What a renewal reads: a line still at this figure was never argued, and may move with the rate.
+    const basket = draft();
+
+    basket.enterItem(tap(ceyrek), 11_250, 'Yeni Çeyrek');
+    basket.enterTender(typed(bar22, 10), 6_200, '22K Gram Altın');
+
+    expect(basket.items()[0].labelPrice).toBe(11_250);
+    expect(basket.tenders()[0].labelPrice).toBe(6_200);
+  });
+
+  it('gives money in the fiş’s own currency no label — its face is its price', () => {
+    const basket = draft();
+
+    basket.enterTender(typed(lira, 500), 1, 'TL');
+
+    expect(basket.tenders()[0].labelPrice).toBeNull();
   });
 });
 
@@ -1592,5 +1621,87 @@ describe('SaleDraft rate lock', () => {
 
     expect(basket.rateLock.id()).toBeNull();
     expect(basket.rateStale()).toBe(false);
+  });
+
+  it('takes a price read on the lock it holds', async () => {
+    const basket = draftOn(server());
+
+    const id = await basket.lockForPricing();
+
+    expect(basket.pricedOnHeldLock(id)).toBe(true);
+  });
+
+  it('does not take a price read on a lock it has left', async () => {
+    // The sale before it completed while the price was in flight: the basket was reset, and the
+    // lock that price was read on is nobody's.
+    const reset = draftOn(server());
+    const released = await reset.lockForPricing();
+    reset.reset();
+
+    expect(reset.pricedOnHeldLock(released)).toBe(false);
+
+    // Still empty, and another pricing action took a new lock: the first one's price is not this
+    // basket's any more.
+    const repriced = draftOn(server());
+    const first = await repriced.lockForPricing();
+    const second = await repriced.lockForPricing();
+
+    expect(repriced.pricedOnHeldLock(first)).toBe(false);
+    expect(repriced.pricedOnHeldLock(second)).toBe(true);
+  });
+
+  it('does not take a price while its lock is being replaced', async () => {
+    let landSecond!: (answer: RateLockDto) => void;
+    let opened = 0;
+    const open = vi.fn((): Promise<RateLockDto> => {
+      opened++;
+      if (opened === 2) return new Promise((resolve) => (landSecond = resolve));
+
+      return Promise.resolve({
+        id: 'first',
+        expiresAt: '2026-10-03T09:10:00Z',
+        lifetimeSeconds: 600,
+      });
+    });
+    const basket = draftOn(open);
+    const first = await basket.lockForPricing();
+
+    // Still good by its own clock — and already on its way out.
+    const replacing = basket.lockForPricing();
+
+    expect(basket.pricedOnHeldLock(first)).toBe(false);
+
+    landSecond({ id: 'second', expiresAt: '2026-10-03T09:10:00Z', lifetimeSeconds: 600 });
+    await replacing;
+  });
+});
+
+/**
+ * Whether a line still stands at the shop's own price — the one question a rate renewal asks of it.
+ * At its label it may move to the new one; argued, it is left exactly where the counter put it.
+ */
+describe('isAtLabel', () => {
+  const line = (over: Partial<Pick<DraftItem, 'basis' | 'price' | 'labelPrice'>>) => ({
+    basis: 'PerUnit' as const,
+    price: 11_250,
+    labelPrice: 11_250 as number | null,
+    ...over,
+  });
+
+  it('is at its label while the price is the shop’s own', () => {
+    expect(isAtLabel(line({}))).toBe(true);
+  });
+
+  it('is not once a kuruş has been argued off it', () => {
+    expect(isAtLabel(line({ price: 11_249.99 }))).toBe(false);
+  });
+
+  it('is not when there is no label to stand at', () => {
+    expect(isAtLabel(line({ labelPrice: null }))).toBe(false);
+  });
+
+  it('is never at its label as a lot — a lot price is a figure somebody agreed', () => {
+    // The box means the whole line under `Lot`, so it could only match a unit price by accident.
+    expect(isAtLabel(line({ basis: 'Lot' }))).toBe(false);
   });
 });

@@ -167,8 +167,17 @@ export class TenderDialog {
    */
   readonly suggestedQuantity = input<number | null>(null);
 
+  /**
+   * The basket's live rate lock, or null while it has none. The quote is asked on it and waits for
+   * it — see `ValuableQuoteParams.rateLockId`.
+   */
+  readonly rateLockId = input.required<string | null>();
+
   /** The finished line — appended, or written back over the original, as the caller decides. */
   readonly saved = output<DraftTender>();
+
+  /** The server no longer knows the lock the quote was asked on. */
+  readonly lockRefused = output<string>();
 
   protected readonly labelKey = kindLabelKey;
 
@@ -353,6 +362,8 @@ export class TenderDialog {
       goldCoinId: computed(() => this.draft().goldCoinId),
       side: 'Buy',
       quoteIn: this.currency,
+      rateLockId: this.rateLockId,
+      lockRefused: (rateLockId) => this.lockRefused.emit(rateLockId),
     },
     {
       value: computed(() => this.draft().price),
@@ -618,6 +629,8 @@ export class TenderDialog {
       settlementVaultId: this.needsBank() ? draft.settlementVaultId : null,
       description: draft.description || null,
       label: this.namer.label(asset),
+      // What the shop itself pays for one unit on the basket's lock — see the twin in `ItemDialog`.
+      labelPrice: this.quote.pricedAtPar() ? null : this.quote.standardUnitPrice(),
       // Resolved here because here is where the list already is. The basket prints it without
       // owning a copy of the shop's banking, and a row keeps the name it was booked under even if
       // the account is closed later.

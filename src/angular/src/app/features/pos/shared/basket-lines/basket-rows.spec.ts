@@ -48,6 +48,7 @@ const tender = (over: Partial<DraftTender>): DraftTender => ({
   card: null,
   settlementVaultId: null,
   bankAccountLabel: null,
+  labelPrice: null,
   description: null,
   label: 'Yeni Çeyrek',
   ...over,

@@ -2260,6 +2260,7 @@
   "rate.lastKnown": "Son bilinen: {{rate}}",
   "rate.farFromLastKnown": "Son bilinen kurdan %{{percent}} sapıyor. Emin misin?",
   "rate.noneAtAll": "Bu para birimi için hiç kur kaydı yok. Rakamı sen yazmalısın.",
+  "rate.renewFirst": "Kur eskidi. Önce kuru yenile.",
   "reports.profit.rankUnit": "Sıralama birimi",
   "reports.profit.uncomputedTile": "Hesaplanamayan fiş",
   "reports.profit.unit.PureGoldGram": "Altın",

@@ -1,10 +1,16 @@
 import { computed, inject, linkedSignal, type ResourceStatus, type Signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
-import type { BoardPriceDto, DisplayCurrency, ValuationSide } from '@core/api/models';
+import type {
+  BoardPriceDto,
+  DisplayCurrency,
+  GetPriceBoardParams,
+  ValuationSide,
+} from '@core/api/models';
 import { ValuationsService } from '@core/api/valuations/valuations.service';
 import { suppressErrors } from '@core/interceptors';
 import { reloadWhile } from '@core/utils/reload-while';
 import { valueOr } from '@core/utils/resource-value';
+import { reportingRefusal } from '@shared/pricing/rate-lock';
 import {
   isPricedAtPar,
   isSameValuable,
@@ -65,6 +71,13 @@ export interface PriceBoardParams {
   readonly quoteIn: Signal<DisplayCurrency>;
   /** True while a tray showing these prices is open — the only time the board is kept fresh. */
   readonly active: Signal<boolean>;
+  /**
+   * The basket's live rate lock, or null while it has none to price on. The board is asked on it,
+   * and not asked at all without one — see {@link injectPriceBoard}.
+   */
+  readonly rateLockId: Signal<string | null>;
+  /** Told when the server no longer knows the lock the board was asked on. */
+  readonly lockRefused: (rateLockId: string) => void;
 }
 
 export interface PriceBoard extends ValuablePrices {
@@ -86,15 +99,22 @@ interface BoardAnswer {
 }
 
 /**
- * One side of the counter's price board, loaded with the screen and kept fresh while a tray is open.
+ * One side of the counter's price board, asked on the basket's rate lock and kept while a tray is
+ * open.
  *
- * <p><b>Loaded at once, not on the first tap.</b> A tap adds its line immediately only if the price is
- * already here; fetching on open would put the first çeyrek of every fiş behind a round trip.</p>
+ * <p><b>Asked on the lock, and not at all without one.</b> A tile's price goes into the basket on a
+ * tap, with nobody looking at it again — so it has to come off the same snapshot the fiş will be
+ * sealed on. The board loads as the basket's lock opens, which is when a tray opens on an empty
+ * basket or the first piece is scanned, and loads again when the basket takes a new lock. While the
+ * basket has no live lock — one on its way, or one that has lapsed — there is no answer here, every
+ * tile reads no price, and a tap opens the line's dialog instead of adding at a figure from another
+ * snapshot.</p>
  *
  * <p><b>Re-asked as a tray opens on an answer older than a refresh</b>, and every fifteen seconds
  * while it stays open, by `reload` rather than a new request, so the figures on the tiles never blink
- * out while they are re-confirmed. A tray closed and opened again a moment later keeps the answer it
- * was just given; a closed tray re-asks nothing.</p>
+ * out while they are re-confirmed. On a lock the answer cannot change; what the refresh still does is
+ * notice a lock the server has given up. A closed tray re-asks nothing, and neither does a lapsed
+ * lock: `reload` over a board with nothing to ask is a no-op.</p>
  *
  * <p><b>A failure is the tray's to say, not a toast's.</b> The tray shows it in place with its retry
  * ({@link PriceBoard.failed}), so the request claims its own errors — and it has to: a feed that stays
@@ -106,11 +126,18 @@ export function injectPriceBoard(params: PriceBoardParams): PriceBoard {
   const valuations = inject(ValuationsService);
 
   const board = rxResource({
-    params: () => ({ Side: params.side(), QuoteIn: params.quoteIn() }),
+    params: (): GetPriceBoardParams | undefined => {
+      const rateLockId = params.rateLockId();
+
+      return rateLockId === null
+        ? undefined
+        : { Side: params.side(), QuoteIn: params.quoteIn(), RateLockId: rateLockId };
+    },
     stream: ({ params: query }) =>
-      valuations
-        .getPriceBoard(query, suppressErrors())
-        .pipe(map((rows): BoardAnswer => ({ rows, answeredAt: Date.now() }))),
+      valuations.getPriceBoard(query, suppressErrors()).pipe(
+        reportingRefusal<BoardPriceDto[]>(params.lockRefused, query.RateLockId),
+        map((rows): BoardAnswer => ({ rows, answeredAt: Date.now() })),
+      ),
   });
 
   // A failed board reads as no answer — every tap opening the dialog — rather than throwing from

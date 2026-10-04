@@ -2260,6 +2260,7 @@
   "rate.lastKnown": "Last known: {{rate}}",
   "rate.farFromLastKnown": "{{percent}}% away from the last known rate. Are you sure?",
   "rate.noneAtAll": "No rate has ever been recorded for this currency. You must enter it.",
+  "rate.renewFirst": "The rate has expired. Renew it first.",
   "reports.profit.rankUnit": "Rank by unit",
   "reports.profit.uncomputedTile": "Fişler not worked out",
   "reports.profit.unit.PureGoldGram": "Gold",

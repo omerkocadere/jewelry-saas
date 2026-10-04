@@ -49,12 +49,17 @@ export interface DraftItem extends SaleItemInput {
   readonly label: string;
 
   /**
-   * What the shop was asking for this piece, before anyone negotiated.
+   * What the shop itself asks for one unit of this, on the basket's rate lock: a piece's label, a
+   * çeyrek's price on the board, a gram's.
    *
    * <p>Kept beside `price` rather than read back off it: `price` becomes whatever the counter
-   * settled on the moment it is edited, and the figure a seller's floor is measured against is the
-   * one that was on the label. Null for a valuable — a çeyrek is priced off a live quote and has no
-   * label to be under; its own limit is a ceiling on the buying side.</p>
+   * settled on the moment it is edited. Two things are measured against this figure instead. A
+   * seller's floor is the label less the shop's latitude. And when the rate is renewed, a line still
+   * standing at its label ({@link isAtLabel}) may move to the new one, while a price somebody argued
+   * is never touched.</p>
+   *
+   * <p>Null where there is no such figure: money in the fiş's own currency, whose price is its face,
+   * and a line nothing quoted when it was added.</p>
    *
    * <p>Display and guardrail only. The fiş is written from `price`, and `toItemInput` in
    * `pos-screen` leaves this behind, the same way `label` is.</p>
@@ -74,6 +79,13 @@ export interface DraftItem extends SaleItemInput {
 
 export interface DraftTender extends SaleTenderInput {
   readonly label: string;
+
+  /**
+   * What the shop itself pays for one unit of this, on the basket's rate lock — its standard buying
+   * price. {@link DraftItem.labelPrice} from the other side of the counter, on the same terms: null
+   * for money in the fiş's own currency, and never on the wire (`toTenderInput`).
+   */
+  readonly labelPrice: number | null;
 
   /**
    * What to call the account this line settles into — "Garanti TL". Null on anything the drawer
@@ -579,7 +591,7 @@ export class SaleDraft {
       quantity: entry.quantity,
       basis: 'PerUnit',
       price,
-      labelPrice: null,
+      labelPrice: this.labelOf(entry.ref, price),
       productKind: null,
       description: null,
       label,
@@ -611,6 +623,7 @@ export class SaleDraft {
       quantity: entry.quantity,
       basis: 'PerUnit',
       price,
+      labelPrice: this.labelOf(entry.ref, price),
       card: null,
       settlementVaultId: null,
       bankAccountLabel: null,
@@ -619,6 +632,15 @@ export class SaleDraft {
     });
 
     return 'entered';
+  }
+
+  /**
+   * The label a line entered from the palette carries: the board's price for one unit, which is the
+   * shop's own — and none for money in the fiş's own currency, whose price is its face and never
+   * moves with a rate.
+   */
+  private labelOf(ref: ValuableRef, price: number): number | null {
+    return isPricedAtPar(ref.kind, ref.currency, this.currency()) ? null : price;
   }
 
   /** One piece more or less on a counted row — never below one; taking it away is removing it. */
@@ -653,6 +675,19 @@ export class SaleDraft {
    */
   lockForPricing(): Promise<string> {
     return this.isEmpty() ? this.rateLock.renew() : this.rateLock.ensure();
+  }
+
+  /**
+   * Whether a price read on `rateLockId` may enter the basket: only while that is the lock the
+   * basket holds, live.
+   *
+   * <p>A price belongs to the lock it was read on. The basket can leave a lock while a price is in
+   * flight — the sale before it completed and the basket was reset, or an empty basket took a new
+   * lock for another pricing action — and a line priced on a lock the basket does not hold would be
+   * sealed at a rate it was never quoted at.</p>
+   */
+  pricedOnHeldLock(rateLockId: string): boolean {
+    return this.rateLock.liveId() === rateLockId;
   }
 
   /** Clears everything but the drawer, which the seller keeps working out of. */
@@ -839,6 +874,26 @@ export function kindOfItem(line: DraftItem): SaleKind | null {
 /** The kind of fiş a tender forces — read off what it is made of, not the button that was pressed. */
 export function kindOfTender(line: Pick<DraftTender, 'tenderKind'>): SaleKind | null {
   return kindOfValuable(tenderValuableKind(line.tenderKind));
+}
+
+/**
+ * Whether a line still stands at the shop's own price, on either side of the counter.
+ *
+ * <p>What a rate renewal asks of every line: one at its label may move to the new label, and one
+ * somebody argued is left exactly where the counter put it.</p>
+ *
+ * <p><b>Never a lot.</b> Under `Lot` the price is the whole line's money, a figure somebody agreed,
+ * and it could only equal a unit price by accident. A barcoded piece is always `PerUnit`.</p>
+ *
+ * <p>Compared exactly, with no tolerance: both figures are the same number from the same answer, or
+ * the seller typed one of them.</p>
+ */
+export function isAtLabel(line: {
+  basis: PriceBasis;
+  price: number;
+  labelPrice: number | null;
+}): boolean {
+  return line.labelPrice !== null && line.basis === 'PerUnit' && line.price === line.labelPrice;
 }
 
 /**

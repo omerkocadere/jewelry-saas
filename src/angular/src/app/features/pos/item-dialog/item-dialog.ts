@@ -100,8 +100,17 @@ export class ItemDialog {
    */
   readonly stock = input.required<ValuableStock>();
 
+  /**
+   * The basket's live rate lock, or null while it has none. The quote is asked on it and waits for
+   * it — see `ValuableQuoteParams.rateLockId`.
+   */
+  readonly rateLockId = input.required<string | null>();
+
   /** The finished line — appended, or written back over the original, as the caller decides. */
   readonly saved = output<DraftItem>();
+
+  /** The server no longer knows the lock the quote was asked on. */
+  readonly lockRefused = output<string>();
 
   /** The header wears the icon and the wording of the button that opened it. */
   protected readonly icon = kindIcon;
@@ -221,6 +230,8 @@ export class ItemDialog {
       goldCoinId: computed(() => this.draft().goldCoinId),
       side: 'Sell',
       quoteIn: this.currency,
+      rateLockId: this.rateLockId,
+      lockRefused: (rateLockId) => this.lockRefused.emit(rateLockId),
     },
     {
       value: computed(() => this.draft().price),
@@ -290,7 +301,10 @@ export class ItemDialog {
       basis,
       price,
       description: description || null,
-      labelPrice: null,
+      // The shop's own price for one unit on the basket's lock, as the quote has it at the moment
+      // of saving — what a rate renewal later measures this line against. None for money at par,
+      // whose price is its face, and none when nothing answered.
+      labelPrice: this.quote.pricedAtPar() ? null : this.quote.standardUnitPrice(),
       // A valuable says what kind of fiş it belongs on through its own kind.
       productKind: null,
       label: this.namer.label(asset),

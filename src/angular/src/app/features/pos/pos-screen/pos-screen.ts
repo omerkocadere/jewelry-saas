@@ -29,6 +29,7 @@ import { injectScanner } from '@core/scanning';
 import { PRODUCT_CODE_MIN_LENGTH } from '@core/constants';
 import type {
   CompleteSaleDocumentCommand,
+  GetCounterRateParams,
   SettlementUnit,
   ProductDto,
   ProductState,
@@ -66,6 +67,7 @@ import {
   type BelowCostLine,
   type BelowCostLoss,
 } from '@shared/pricing';
+import { isRateLockExpired, recordLapse, reportingRefusal } from '@shared/pricing/rate-lock';
 import { VaultContentsDrawer } from '../shared/vault-contents-drawer/vault-contents-drawer';
 import { kindsInStock, vaultStock } from '../shared/vault-stock';
 import { isRateRefusal, PureGoldRate } from './pure-gold-rate/pure-gold-rate';
@@ -726,14 +728,31 @@ export class PosScreen {
    * <p><b>The piece can name the drawer.</b> A till with none chosen takes the piece's own store's,
    * and a handed-over piece may move an empty till there — written only once the piece is in, so a
    * refused one leaves the drawer as it was. The rule is {@link SaleDraft.drawerFor}'s.</p>
+   *
+   * <p><b>The lock comes first.</b> The price that comes back is read on the basket's rate lock, so a
+   * piece is priced on the same snapshot as everything already in the basket and as the fiş that
+   * will seal it. On an empty basket that is a new lock; see {@link SaleDraft.lockForPricing}.</p>
    */
-  private async addProduct(code: string, source: PieceArrival): Promise<void> {
+  private async addProduct(code: string, source: PieceArrival, reread = false): Promise<void> {
+    const rateLockId = await this.pricingLock();
+    if (rateLockId === null) return;
+
     try {
       // Suppressed: every failure below is reported here. Without it a 404 on an unknown code hits
       // the seller twice — the interceptor's toast, then this one.
       const product = await lastValueFrom(
-        this.productsApi.scanProduct(code, undefined, suppressErrors()),
+        this.productsApi.scanProduct(code, { rateLockId }, suppressErrors()),
       );
+
+      // The basket left this lock while the price was in flight — see `SaleDraft.pricedOnHeldLock`.
+      // Read once more, on the lock it holds now; a second miss is a failed scan, and the seller
+      // sweeps again.
+      if (!this.draft.pricedOnHeldLock(rateLockId)) {
+        if (!reread) return await this.addProduct(code, source, true);
+
+        this.toast.warn(this.t('sale.scanFailed', { code }));
+        return;
+      }
 
       const drawer = this.draft.drawerFor(product.storeId, source);
       const rejection = this.rejectionKey(product, drawer);
@@ -777,6 +796,14 @@ export class PosScreen {
       // Cleared here and nowhere else: the piece is in the basket, so the code has been answered.
       if (source === 'typed') this.typedCode.set('');
     } catch (error) {
+      // The server no longer knows the basket's lock — it restarted, or its ten minutes ran out
+      // before ours did. Not a failed scan: the code stays in the box and the rate is what needs
+      // doing.
+      if (recordLapse(this.draft.rateLock, rateLockId, error)) {
+        this.toast.warn(this.t('rate.renewFirst'));
+        return;
+      }
+
       // "Bulunamadı" is only true of a 404. Saying it about a dropped tunnel or a 500 sends the
       // seller to the tray to hunt for a barcode that is fine, when the answer is to sweep again.
       const missing = error instanceof HttpErrorResponse && error.status === 404;
@@ -878,20 +905,26 @@ export class PosScreen {
   /**
    * The has gümüş gram rate, fetched only while the seller is carrying the residual in silver.
    *
-   * <p><b>The rate the fiş will be sealed at</b> — the counter-rate endpoint answers off the same
-   * board the completing handler seals from: the shop's own has fiyatı for today, else the feed's. The
-   * gold rate needs no fetch of its own: `PureGoldRate` already holds it and reports it as
-   * {@link goldRateInForce}.</p>
+   * <p><b>The rate the fiş will be sealed at</b> — asked on the basket's rate lock, the snapshot the
+   * completing handler seals from. The gold rate needs no fetch of its own: `PureGoldRate` already
+   * holds it and reports it as {@link goldRateInForce}.</p>
    *
-   * <p>Still a preview — the handler reads the board again at the moment of completion, so a rate
-   * that moves in between moves the figure written; only the source is guaranteed to match.</p>
+   * <p>On the held lock, lapsed or not, for `PureGoldRate.rateLockId`'s reason: the figure the
+   * seller read out stays the one on screen until the rate is renewed.</p>
    */
   private readonly silverRate = rxResource({
-    params: () =>
+    params: (): GetCounterRateParams | undefined =>
       this.draft.currentAccountUnit() === 'PureSilverGram'
-        ? { Metal: 'Silver' as const, Currency: this.draft.currency() }
+        ? {
+            Metal: 'Silver',
+            Currency: this.draft.currency(),
+            RateLockId: this.draft.rateLock.id() ?? undefined,
+          }
         : undefined,
-    stream: ({ params }) => this.valuations.getCounterRate(params),
+    stream: ({ params }) =>
+      this.valuations
+        .getCounterRate(params)
+        .pipe(reportingRefusal((id) => this.draft.rateLock.refuse(id), params.RateLockId)),
   });
 
   /**
@@ -1075,6 +1108,62 @@ export class PosScreen {
   }
 
   /**
+   * The lock a pricing action runs on, or null when it may not run — said to the seller here.
+   *
+   * <p>A lapsed lock under a filled basket is this screen's to say: nothing more is priced until
+   * the rate is renewed. An open that failed has been reported by the interceptor already.</p>
+   */
+  private async pricingLock(): Promise<string | null> {
+    try {
+      return await this.draft.lockForPricing();
+    } catch (error) {
+      if (isRateLockExpired(error)) this.toast.warn(this.t('rate.renewFirst'));
+
+      return null;
+    }
+  }
+
+  /**
+   * Starts a pricing action whose price arrives later — a tray of tiles, a line dialog — and says
+   * whether it may go ahead.
+   *
+   * <p>Not awaited. The tray's board and the dialog's quote both wait for the lock themselves
+   * (`rateLockId` is null until it is here), so the tray and the dialog open at once and their
+   * prices follow. Refused only where the answer is already known: the basket's lock has lapsed.</p>
+   */
+  private startPricing(): boolean {
+    if (this.draft.rateStale()) {
+      this.toast.warn(this.t('rate.renewFirst'));
+      return false;
+    }
+
+    void this.pricingLock();
+    return true;
+  }
+
+  /** A tray opened — see `CounterTray.opened`. It opens either way; stale, its tiles carry no price. */
+  protected onTrayOpened(): void {
+    this.startPricing();
+  }
+
+  /**
+   * Opens a sell-side dialog. One that quotes a price is a pricing action; a barcoded piece's is
+   * not — it asks the server nothing, and its figures are already on the line.
+   */
+  private openItemEdit(edit: ItemEdit): void {
+    if (edit.dialog === 'valuable' && !this.startPricing()) return;
+
+    this.itemEdit.set(edit);
+  }
+
+  /** As {@link openItemEdit}: every takings dialog quotes, or books money the fiş will be sealed with. */
+  private openTenderEdit(edit: TenderEdit): void {
+    if (!this.startPricing()) return;
+
+    this.tenderEdit.set(edit);
+  }
+
+  /**
    * What money at par opens on — in a tray's amount box and in a dialog alike: whatever has not been
    * settled yet.
    *
@@ -1126,7 +1215,7 @@ export class PosScreen {
 
     if (outcome === 'wrongKind') this.warnMixedKind(kindOfValuable(entry.ref.kind));
     if (outcome === 'needsPrice') {
-      this.itemEdit.set({ dialog: 'valuable', kind: entry.ref.kind, index: null, start: entry });
+      this.openItemEdit({ dialog: 'valuable', kind: entry.ref.kind, index: null, start: entry });
     }
   }
 
@@ -1137,7 +1226,7 @@ export class PosScreen {
     if (outcome === 'wrongKind') this.warnMixedKind(kindOfValuable(entry.ref.kind));
     if (outcome === 'needsPrice') {
       // Taken under the tender spelled like its substance: every valuable kind is a tender kind.
-      this.tenderEdit.set({ kind: entry.ref.kind, index: null, start: entry });
+      this.openTenderEdit({ kind: entry.ref.kind, index: null, start: entry });
     }
   }
 
@@ -1146,7 +1235,7 @@ export class PosScreen {
    * Money fits any fiş, so there is no kind to refuse here.
    */
   protected openRail(kind: TenderKind): void {
-    this.tenderEdit.set({ kind, index: null, start: null });
+    this.openTenderEdit({ kind, index: null, start: null });
   }
 
   /** Whether a line of `incoming` kind may join the fiş, warning the seller when it may not. */
@@ -1181,7 +1270,7 @@ export class PosScreen {
     const line = this.draft.items()[index];
     if (!line) return;
 
-    this.itemEdit.set(
+    this.openItemEdit(
       line.productId !== null
         ? { dialog: 'product', index }
         : // Non-null for any row that is not a product: the two are exclusive, and the backend
@@ -1194,7 +1283,7 @@ export class PosScreen {
     const line = this.draft.tenders()[index];
     if (!line) return;
 
-    this.tenderEdit.set({ kind: line.tenderKind, index, start: null });
+    this.openTenderEdit({ kind: line.tenderKind, index, start: null });
   }
 
   /** Appended, or written back over the row that was opened — the index is the whole difference. */
@@ -1390,13 +1479,19 @@ export class PosScreen {
 
     this.isCompleting.set(true);
 
+    // Outside the `try`: the `catch` has to know which lock the server refused.
+    let rateLockId: string | null = null;
+
     // A plain await, not a resource: a resource aborts its in-flight load when its injection context
     // dies, so navigating away mid-save would cancel the write with the server state unknown.
     try {
-      // The rate snapshot this fiş is sealed on, opened as it is sent — the server refuses a fiş that
-      // names none. Inside the `try`, so an open that fails leaves the basket as it was and the
-      // button usable again; the interceptor has already said why.
-      const rateLock = await lastValueFrom(this.valuations.openRateLock());
+      // The basket's own lock — the snapshot every price in it was read from — so the fiş is sealed
+      // at the rate its prices were told at. One is opened here only when the basket holds none that
+      // is live. Inside the `try`, so an open that fails leaves the basket as it was and the button
+      // usable again; the interceptor has already said why.
+      rateLockId =
+        this.draft.rateLock.liveId() ??
+        (await lastValueFrom(this.valuations.openRateLock())).id;
 
       const command: CompleteSaleDocumentCommand = {
         vaultId: this.draft.vaultId()!,
@@ -1420,7 +1515,7 @@ export class PosScreen {
             ? null
             : [{ currency: this.draft.currency(), rate: this.enteredPureGoldRate()! }],
         // An id, never a rate: the figures are the server's own copy.
-        rateLockId: rateLock.id,
+        rateLockId,
       };
 
       const id = await lastValueFrom(this.salesApi.completeSale(command));
@@ -1434,6 +1529,10 @@ export class PosScreen {
       // already sold, another seller ahead of us. All three leave the basket exactly as it was, so
       // the seller can fix one line rather than start over.
       this.isCompleting.set(false);
+
+      // The basket's lock ran out — on the server, which restarted or whose ten minutes ended while
+      // this was on its way. No fiş was written. Marked lapsed here, so the lock is not sent again.
+      if (recordLapse(this.draft.rateLock, rateLockId, error)) return;
 
       // The two kinds of refusal this screen can do something about, and they are mutually exclusive.
       //

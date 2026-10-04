@@ -196,9 +196,12 @@
                   [added]="draft.itemTally()"
                   [replaces]="draft.itemEntryLines()"
                   [suggestedAmount]="itemSuggestion()"
+                  [rateLockId]="draft.rateLock.liveId()"
                   idPrefix="posItems"
                   [admits]="admitsSubstance"
                   (entered)="enterItem($event)"
+                  (opened)="onTrayOpened()"
+                  (lockRefused)="draft.rateLock.refuse($event)"
                   (holdingChange)="itemsHolding.set($event)"
                 />
                 <!-- Why a button is grey, said once for the grid rather than on each button, whose
@@ -337,10 +340,13 @@
                   [added]="draft.tenderTally()"
                   [replaces]="draft.tenderEntryLines()"
                   [suggestedAmount]="tenderSuggestion()"
+                  [rateLockId]="draft.rateLock.liveId()"
                   idPrefix="posTenders"
                   [admits]="admitsSubstance"
                   (entered)="enterTender($event)"
                   (dialogPicked)="openRail($event)"
+                  (opened)="onTrayOpened()"
+                  (lockRefused)="draft.rateLock.refuse($event)"
                   (holdingChange)="tendersHolding.set($event)"
                 />
 
@@ -648,7 +654,9 @@
   <app-pure-gold-rate
     [currency]="draft.currency()"
     [(enteredRate)]="enteredPureGoldRate"
+    [rateLockId]="draft.rateLock.id()"
     (rateInForceChange)="goldRateInForce.set($event)"
+    (lockRefused)="draft.rateLock.refuse($event)"
     idPrefix="posSaleRate"
   />
 </ng-template>
@@ -748,7 +756,9 @@
   [editing]="editingItem()"
   [start]="itemStart()"
   [suggestedQuantity]="itemSuggestion()"
+  [rateLockId]="draft.rateLock.liveId()"
   (saved)="onItemSaved($event)"
+  (lockRefused)="draft.rateLock.refuse($event)"
 />
 
 <app-tender-dialog
@@ -759,7 +769,9 @@
   [editing]="editingTender()"
   [start]="tenderStart()"
   [suggestedQuantity]="tenderSuggestion()"
+  [rateLockId]="draft.rateLock.liveId()"
   (saved)="onTenderSaved($event)"
+  (lockRefused)="draft.rateLock.refuse($event)"
 />
 
 <!-- Only ever opened for an owner: the server reaches this refusal under `isOwner` alone, and staff

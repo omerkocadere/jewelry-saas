@@ -1,12 +1,22 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, signal, viewChild } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import type { CounterRateDto, DisplayCurrency } from '@core/api/models';
+import type { CounterRateDto, DisplayCurrency, GetCounterRateParams } from '@core/api/models';
 import { ValuationsService } from '@core/api/valuations/valuations.service';
 import { LanguageManager } from '@core/i18n';
 import { provideTranslocoTesting } from '@core/i18n/transloco-testing';
 import { formatMoney } from '@shared/money';
 import { providePrimeNG } from 'primeng/config';
-import { BehaviorSubject, NEVER, of, switchMap, throwError, timer, type Observable } from 'rxjs';
+import {
+  BehaviorSubject,
+  NEVER,
+  of,
+  Subject,
+  switchMap,
+  throwError,
+  timer,
+  type Observable,
+} from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
 import { deviationPercent } from '@shared/money';
 import { needsEntry, PureGoldRate } from './pure-gold-rate';
@@ -48,7 +58,7 @@ describe('pure gold rate', () => {
     ).toBe(true);
   });
 
-  // valueOr's own fallback for "the request itself has no answer yet" — loading, or failed
+  // `quoted`'s own fallback for "the request itself has no answer yet" — loading, or failed
   // outright. The component gates this behind `!isLoading()` before it ever reaches the outage
   // banner (see the component spec below), but the pure function has to say "type it" for that
   // gate to have anything worth guarding.
@@ -83,7 +93,9 @@ const STUB_LANGUAGE = { currentDateFnsLocale: () => undefined } as unknown as La
   template: `<app-pure-gold-rate
     [currency]="currency()"
     [(enteredRate)]="enteredRate"
+    [rateLockId]="lockId()"
     (rateInForceChange)="rateInForce.set($event)"
+    (lockRefused)="refused.push($event)"
   />`,
 })
 class HostComponent {
@@ -103,12 +115,23 @@ class HostComponent {
     const rate = this.rateInForce();
     return rate === undefined ? null : rate !== null;
   });
+
+  /** The lock the basket holds, as the POS hands it down. Null while it holds none. */
+  readonly lockId = signal<string | null>(null);
+  readonly refused: string[] = [];
 }
 
-/** Configures `HostComponent` against a stubbed feed serving `stream`. Does not render yet — the
- *  loading-window spec needs to assert *before* the request settles, so rendering is the caller's
- *  own step. */
-async function configure(stream: Observable<CounterRateDto>): Promise<void> {
+/** Every question the control has put to the counter-rate endpoint, in order. */
+let asked: GetCounterRateParams[] = [];
+
+/** Configures `HostComponent` against a stubbed endpoint that answers each question with `answer`.
+ *  Does not render yet — the loading-window spec needs to assert *before* the request settles, so
+ *  rendering is the caller's own step. */
+async function configureWith(
+  answer: (params: GetCounterRateParams) => Observable<CounterRateDto>,
+): Promise<void> {
+  asked = [];
+
   await TestBed.configureTestingModule({
     imports: [HostComponent],
     providers: [
@@ -119,10 +142,20 @@ async function configure(stream: Observable<CounterRateDto>): Promise<void> {
       // what the component does with the answer.
       {
         provide: ValuationsService,
-        useValue: { getCounterRate: () => stream } as unknown as ValuationsService,
+        useValue: {
+          getCounterRate: (params: GetCounterRateParams) => {
+            asked.push(params);
+            return answer(params);
+          },
+        } as unknown as ValuationsService,
       },
     ],
   }).compileComponents();
+}
+
+/** {@link configureWith}, for a feed that answers every question the same way. */
+async function configure(stream: Observable<CounterRateDto>): Promise<void> {
+  await configureWith(() => stream);
 }
 
 /** Renders `HostComponent` and waits for the stubbed feed to resolve. */
@@ -397,5 +430,107 @@ describe('PureGoldRate — the loading window is quiet, never the alarm', () => 
     const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
     expect(text).not.toContain('rate.feedDown');
     expect(text).toContain('rate.loading');
+  });
+});
+
+/** The feed answering, as a lock opened over it would carry it. */
+const FEED: CounterRateDto = {
+  gramRate: 7000,
+  source: 'Feed',
+  asOf: null,
+  lastKnown: 7000,
+  lastKnownAsOf: null,
+};
+
+describe('PureGoldRate — the basket’s lock', () => {
+  it('asks the rate on the lock once the basket has one', async () => {
+    const fixture = await renderResolved(FEED);
+    expect(asked.at(-1)?.RateLockId).toBeUndefined();
+
+    fixture.componentInstance.lockId.set('lock-1');
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(asked.at(-1)).toEqual({ Metal: 'Gold', Currency: 'TRY', RateLockId: 'lock-1' });
+  });
+
+  // "Besleme sessizken açılan kilit de sessizdir": the counter typed a rate, then scanned a piece.
+  // The lock arriving re-asks the rate on it — a fresh request by Angular's count — and that must
+  // neither take the field out from under the seller nor drop the figure in it.
+  it('keeps the field and the typed figure when a lock opens over a silent feed', async () => {
+    const onLock = new Subject<CounterRateDto>();
+    await configureWith((params) => (params.RateLockId ? onLock : of(SILENT)));
+
+    const fixture = TestBed.createComponent(HostComponent);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    fixture.componentInstance.enteredRate.set(7100);
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    fixture.componentInstance.lockId.set('lock-1');
+    // Not `whenStable`: the ask on the lock is pending, and it would wait on it for good.
+    fixture.detectChanges();
+    fixture.detectChanges();
+
+    const input = () => (fixture.nativeElement as HTMLElement).querySelector('#pureGoldRateRate');
+    expect(textOf(fixture)).not.toContain('rate.loading');
+    expect(input()).not.toBeNull();
+    expect(fixture.componentInstance.enteredRate()).toBe(7100);
+    expect(fixture.componentInstance.satisfied()).toBe(true);
+
+    onLock.next(SILENT);
+    onLock.complete();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(input()).not.toBeNull();
+    expect(fixture.componentInstance.enteredRate()).toBe(7100);
+  });
+
+  it('drops what was typed when the lock’s snapshot has a rate of its own', async () => {
+    // Typed in an outage that ended before the basket was priced: the lock carries the feed's
+    // figure, and the server would ignore a declared one.
+    await configureWith((params) => of(params.RateLockId ? FEED : SILENT));
+
+    const fixture = TestBed.createComponent(HostComponent);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    fixture.componentInstance.enteredRate.set(7100);
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    fixture.componentInstance.lockId.set('lock-1');
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.enteredRate()).toBeNull();
+    expect(fixture.componentInstance.rateInForce()).toBe(7000);
+  });
+
+  it('reports a lock the server no longer knows', async () => {
+    await configureWith((params) =>
+      params.RateLockId
+        ? throwError(
+            () => new HttpErrorResponse({ status: 409, error: { code: 'RateLock.Expired' } }),
+          )
+        : of(FEED),
+    );
+
+    const fixture = TestBed.createComponent(HostComponent);
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    fixture.componentInstance.lockId.set('lock-1');
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(fixture.componentInstance.refused).toEqual(['lock-1']);
   });
 });

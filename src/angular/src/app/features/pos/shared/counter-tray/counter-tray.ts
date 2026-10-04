@@ -23,9 +23,10 @@ export interface PricedEntry {
  * basket, so every tap is seen landing in it. A button with no tray — a card, a wire, which
  * `trayKindOf` names — is handed back to the caller, which opens the dialog those always need.</p>
  *
- * <p><b>The prices come with the tray.</b> Its side of the board is loaded as the counter opens and
- * kept fresh while a tray is open, so a tap adds its line at once. Each entry leaves with the board's
- * price attached; what to do with one that has none is the basket's decision, not this one's.</p>
+ * <p><b>The prices come with the basket's rate lock.</b> Its side of the board is asked on that
+ * lock, so a tap adds its line at once and at a price the fiş will be sealed on. Each entry leaves
+ * with the board's price attached; what to do with one that has none — the lock still on its way, or
+ * lapsed, or nothing quoting it — is the basket's decision, not this one's.</p>
  *
  * <p>Generic over the button's kind for {@link KindButtons}' reason: the giving basket is a
  * `ValuableKind` and the taking one a `TenderKind`, and neither can be handed the other's.</p>
@@ -66,10 +67,29 @@ export class CounterTray<T extends ValuableKind | TenderKind> {
    */
   readonly admits = input.required<(kind: ValuableKind) => boolean>();
 
+  /**
+   * The basket's live rate lock, or null while it has none. The tiles are priced on it — see
+   * `injectPriceBoard`.
+   */
+  readonly rateLockId = input.required<string | null>();
+
   readonly entered = output<PricedEntry>();
 
   /** A button with no tray — the caller opens the dialog it needs. */
   readonly dialogPicked = output<T>();
+
+  /**
+   * A tray has just opened: tiles with prices on them are about to be on screen, and a tap on one
+   * puts that price in the basket. The tray is the line dialog's successor, so this is the moment
+   * the caller prices the basket — on an empty one, the moment it takes its lock.
+   *
+   * <p>Not said again as the tray moves to another kind. The board already on hand prices every
+   * kind, so the move shows no price that was not already here.</p>
+   */
+  readonly opened = output<void>();
+
+  /** The server no longer knows the lock the tiles were priced on. */
+  readonly lockRefused = output<string>();
 
   /**
    * The open button — closed when that button leaves the grid, as the metals do the moment a watch
@@ -105,6 +125,8 @@ export class CounterTray<T extends ValuableKind | TenderKind> {
     side: this.side,
     quoteIn: this.currency,
     active: computed(() => this.openKind() !== null),
+    rateLockId: this.rateLockId,
+    lockRefused: (rateLockId) => this.lockRefused.emit(rateLockId),
   });
 
   protected pick(kind: T): void {
@@ -120,7 +142,11 @@ export class CounterTray<T extends ValuableKind | TenderKind> {
       return;
     }
 
-    if (this.admits()(substance)) this.open.set(kind);
+    if (!this.admits()(substance)) return;
+
+    // Said before the tiles are drawn, and only as a tray opens — see `opened`.
+    if (this.open() === null) this.opened.emit();
+    this.open.set(kind);
   }
 
   protected enter(entry: ValuableEntry): void {

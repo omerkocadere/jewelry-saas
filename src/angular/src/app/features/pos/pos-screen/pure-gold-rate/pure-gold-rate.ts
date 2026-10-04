@@ -6,6 +6,7 @@ import {
   input,
   LOCALE_ID,
   model,
+  output,
   untracked,
 } from '@angular/core';
 import { outputFromObservable, rxResource, toObservable } from '@angular/core/rxjs-interop';
@@ -14,26 +15,34 @@ import type { CounterRateDto, DisplayCurrency, GetCounterRateParams } from '@cor
 import { ValuationsService } from '@core/api/valuations/valuations.service';
 import { injectT, LanguageManager } from '@core/i18n';
 import { formatRelativeTime, injectMinuteTick } from '@core/utils/relative-time';
-import { valueOr } from '@core/utils/resource-value';
+import { heldValue } from '@core/utils/resource-value';
 import {
   DEVIATION_WARNING_PERCENT,
   deviationPercent,
   formatMoney,
   SettlementPipe,
 } from '@shared/money';
+import { reportingRefusal } from '@shared/pricing/rate-lock';
 import { FloatLabel } from 'primeng/floatlabel';
 import { InputNumber } from 'primeng/inputnumber';
 import { Message } from 'primeng/message';
+import { map } from 'rxjs/operators';
+
+/** One answer, and the money it was asked in — see `PureGoldRate.quoted`. */
+interface CounterRateAnswer {
+  readonly dto: CounterRateDto;
+  readonly currency: DisplayCurrency;
+}
 
 /**
  * Whether the transaction rate has to come from the counter's own hand.
  *
  * <p>Every case nothing can answer collapses to the same true/false. `dto === null` covers the
- * request itself having no answer yet — loading, or failed outright; see `valueOr`, which reduces
- * both of those to `null` because `resource.value()` throws while errored. `dto.gramRate === null`
- * covers the server answering with nothing in force — no has fiyatı set by the shop for today, and
- * the feed silent for this currency. Only a non-null `gramRate` is a rate the fiş would be sealed at;
- * every other case is the human's turn to type it.</p>
+ * request itself having no answer yet — loading, or failed outright; see `PureGoldRate.quoted`,
+ * which reads both of those as `null`. `dto.gramRate === null` covers the server answering with
+ * nothing in force — no has fiyatı set by the shop for today, and the feed silent for this
+ * currency. Only a non-null `gramRate` is a rate the fiş would be sealed at; every other case is
+ * the human's turn to type it.</p>
  */
 export function needsEntry(dto: CounterRateDto | null): boolean {
   return dto === null || dto.gramRate === null;
@@ -123,6 +132,26 @@ export class PureGoldRate {
   readonly idPrefix = input('pureGoldRate');
 
   /**
+   * The rate lock the basket holds — live or lapsed — or null while it holds none.
+   *
+   * <p>With one, the rate is asked <i>on it</i>: the figure drawn is the snapshot's, the one every
+   * price in the basket was worked out from and the one the fiş will be sealed at, however far the
+   * market has moved since. Without one it is the rate of this moment, as it always was.</p>
+   *
+   * <p><b>The held id, lapsed or not.</b> A lock running out changes nothing here: the basket was
+   * still priced on it, and swapping to the live rate at that instant would be a request made by a
+   * clock. The basket's next rate arrives with its next lock.</p>
+   *
+   * <p><b>A lock opened in the feed's silence is silent too.</b> Its snapshot holds no rate, so this
+   * goes on asking the counter for one, and the figure they typed stands for as long as the lock
+   * does. See the effect at the foot of the class for what does clear it.</p>
+   */
+  readonly rateLockId = input<string | null>(null);
+
+  /** The server no longer knows the lock this rate was asked on — the parent marks it lapsed. */
+  readonly lockRefused = output<string>();
+
+  /**
    * The figure a person typed at this counter, and nothing else. `null` whenever nobody has —
    * including every moment a rate is in force, which is most of them.
    *
@@ -138,22 +167,47 @@ export class PureGoldRate {
   private readonly tick = injectMinuteTick();
 
   private readonly quote = rxResource({
-    params: (): GetCounterRateParams => ({ Metal: 'Gold', Currency: this.currency() }),
-    stream: ({ params }) => this.valuations.getCounterRate(params),
+    params: (): GetCounterRateParams => ({
+      Metal: 'Gold',
+      Currency: this.currency(),
+      RateLockId: this.rateLockId() ?? undefined,
+    }),
+    stream: ({ params }) =>
+      this.valuations.getCounterRate(params).pipe(
+        reportingRefusal<CounterRateDto>((id) => this.lockRefused.emit(id), params.RateLockId),
+        map((dto): CounterRateAnswer => ({ dto, currency: params.Currency })),
+      ),
   });
 
+  /** The last answer, still on hand while the next one is asked — see {@link quoted}. */
+  private readonly held = heldValue(this.quote);
+
   /**
-   * The server's answer, or `null` while it is loading or has failed.
-   * `resource.value()` throws in the error state, so this — not `quote.value()` — is the only safe
-   * read; see `valueOr`. A refresh keeps the previous answer (`reload()` leaves the value in place),
-   * so this does not blink to `null` once a minute.
+   * The server's answer for this currency, or `null` while there is none: the first ask still in
+   * flight, or a failure.
+   *
+   * <p><b>Held through the next ask.</b> The basket's lock arriving re-asks the rate on it, and by
+   * Angular's count that is a fresh request, which carries no value while it is out. Read straight
+   * off the resource, the rate in force went to nothing for that moment — "Tamamla" greyed, the gram
+   * preview blanked — and in the feed's silence the input the counter was typing in was torn out and
+   * put back. `heldValue` keeps the previous answer until the new one lands; a failure still reads as
+   * none.</p>
+   *
+   * <p><b>Only for the money it was asked in.</b> A lira rate must never stand in for the dollar's
+   * while the dollar's is fetched, so each answer is tagged and one for another currency is not an
+   * answer.</p>
    */
-  private readonly quoted = valueOr(this.quote, null);
+  private readonly quoted = computed(() => {
+    const held = this.held();
+
+    return held !== undefined && held.currency === this.currency() ? held.dto : null;
+  });
 
   /**
    * Whether the <b>first</b> answer for this currency is still in flight. Angular draws that line
    * itself: `status()` is `'loading'` only while `extRequest.reload === 0`, which is a fresh request
-   * — a first mount or a currency switch — and `'reloading'` for every `reload()` after it.
+   * — a first mount, a currency switch, or the basket's lock arriving — and `'reloading'` for every
+   * `reload()` after it.
    *
    * <p><b>Not `isLoading() && !hasValue()`.</b> That reads correctly for a refresh over a resolved
    * answer and wrongly for a refresh over a <i>failed</i> one: reloading from `'error'` is allowed,
@@ -162,8 +216,14 @@ export class PureGoldRate {
    * of every failed request. That tears the `<p-inputnumber>` out of the DOM once a minute, taking
    * focus and the phone's keyboard with it, mid-sale, on the one screen this exists for. The typed
    * figure survived in the model; the interruption is the defect.</p>
+   *
+   * <p><b>And not while an answer for this currency is still on hand.</b> A lock arriving is a fresh
+   * request, but there is a figure to keep showing through it ({@link quoted}) — the same
+   * interruption, by another door.</p>
    */
-  protected readonly isLoading = computed(() => this.quote.status() === 'loading');
+  protected readonly isLoading = computed(
+    () => this.quote.status() === 'loading' && this.quoted() === null,
+  );
 
   /**
    * The rate in force once the server has genuinely answered — the shop's own has fiyatı or the
@@ -178,7 +238,7 @@ export class PureGoldRate {
    * Whether the screen must show the required-input state right now.
    *
    * <p>`needsEntry` alone is true for the entire first fetch too, since `quoted()` reads `null`
-   * until the first response lands — see `valueOr`. Gated here on `isLoading()` so that window
+   * until the first response lands — see {@link quoted}. Gated here on `isLoading()` so that window
    * renders as quiet rather than as the outage banner: mounting on a slow connection, or switching
    * currency while the new rate is in flight, would otherwise flash the warning and a required field
    * on every open. That is how a counter learns to ignore the one banner that matters.</p>
