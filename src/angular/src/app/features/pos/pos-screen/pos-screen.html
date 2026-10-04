@@ -663,9 +663,12 @@
      field the instant it goes silent. Never folded: the field is the one thing the button can be
      waiting on that the seller has to type. Once the basket holds a lock it is that lock's rate,
      with the time left on it and the way to renew it. It is handed the lock the basket holds,
-     lapsed or not, and nothing re-keys it: a lapsed lock under lines is renewed from the button
-     below, which is what `rateStale` tells it, and one over an empty basket from the read-out's
-     own. -->
+     lapsed or not, and nothing re-keys it. Wherever the button below says "Kur eskidi · Kuru
+     yenile" the renewal is that button's, and the signal that draws it there is the one that
+     tells the read-out so (`renewal.mustRenew()`): a lapsed lock under lines, and a question gone
+     void over a lock still counting down. Everywhere else it is the read-out's own — a lapsed
+     lock over an empty basket included. Told by `rateStale` alone, the read-out drew its control
+     beside the button's in the second of those. -->
 <ng-template #rate>
   <app-pure-gold-rate
     [currency]="draft.currency()"
@@ -673,7 +676,7 @@
     [rateLockId]="draft.rateLock.id()"
     [lockDeadline]="draft.rateLock.deadline()"
     [lockExpired]="draft.rateLock.expired()"
-    [screenOffersRenewal]="draft.rateStale()"
+    [screenOffersRenewal]="renewal.mustRenew()"
     [renewing]="renewal.renewing()"
     [renewBlocked]="isCompleting()"
     (rateInForceChange)="goldRateInForce.set($event)"

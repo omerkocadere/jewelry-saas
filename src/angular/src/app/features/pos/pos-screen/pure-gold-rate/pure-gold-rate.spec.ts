@@ -132,7 +132,8 @@ class HostComponent {
   readonly expired = signal(false);
   /**
    * The screen is offering the renewal itself — "Kur eskidi · Kuru yenile" where "Tamamla" was. At
-   * the till that is a lapsed lock under a basket with lines in it, and nothing else.
+   * the till that is `RateRenewalFlow.mustRenew`: a lapsed lock under a basket with lines in it,
+   * or a renewal's question gone void over a lock that is still live.
    */
   readonly screenOffers = signal(false);
   /** A renewal is in flight. */
@@ -788,6 +789,20 @@ describe('PureGoldRate — "Sepet kuru"', () => {
     fixture.detectChanges();
 
     expect(fixture.componentInstance.renews).toBe(1);
+  });
+
+  it('leaves the renewal to the screen over a live lock too, and goes on counting it down', async () => {
+    // A renewal's question went void — the basket was written under it — over a lock that is
+    // still good. The screen says "Kur eskidi · Kuru yenile" where "Tamamla" was; drawn here as
+    // well, the same act had two controls a thumb apart, one of them beside a running countdown.
+    const fixture = await renderLocked(9 * 60_000);
+
+    fixture.componentInstance.screenOffers.set(true);
+    fixture.detectChanges();
+
+    expect(textOf(fixture)).toContain('rate.basket');
+    expect(textOf(fixture)).toMatch(/[89]:\d\d/);
+    expect(renewButton(fixture)).toBeNull();
   });
 
   it('greys and spins that action over a lapsed lock exactly as over a live one', async () => {

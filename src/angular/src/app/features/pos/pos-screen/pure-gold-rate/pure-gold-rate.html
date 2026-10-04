@@ -87,7 +87,8 @@
      The time is drawn while the lock counts down. The control is drawn for as long as a lock is
      held and the screen is not offering the renewal itself (`offersRenewal`): over a live lock,
      and over a lapsed one the screen's "Kur eskidi · Kuru yenile" does not cover — an empty
-     basket's. -->
+     basket's. Where the screen does offer it over a lock still counting down, the time stays and
+     the control goes. -->
 <ng-template #lockClock>
   @if (timeLeft(); as time) {
     <!-- The figure for the eye, the sentence for a screen reader: "8:42" read aloud is a time of

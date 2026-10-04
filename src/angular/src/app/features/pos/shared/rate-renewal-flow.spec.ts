@@ -137,6 +137,8 @@ describe('RateRenewalFlow', () => {
 
     expect(flow.mustRenew()).toBe(true);
     expect(flow.readyToSeal()).toBe(false);
+    // The empty basket's lock has lapsed as well: it is the basket that makes the difference.
+    expect(empty.draft.rateLock.expired()).toBe(true);
     expect(empty.flow.mustRenew()).toBe(false);
   });
 

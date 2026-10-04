@@ -218,9 +218,11 @@ export class PureGoldRate {
    * was. This row then leaves the renewal to it — two controls for one act, a thumb apart, would
    * be one too many.
    *
-   * <p>At the till that is a lapsed lock under a basket with lines in it (`SaleDraft.rateStale`)
-   * and nothing else. A lapsed lock over an <i>empty</i> basket is nobody's to offer there —
-   * nothing is stale — so it is renewed from here: see {@link offersRenewal}.</p>
+   * <p>At the till that is `RateRenewalFlow.mustRenew`, the signal that row is drawn from: a
+   * lapsed lock under a basket with lines in it, or a renewal's question gone void over a lock
+   * that is still counting down — there the time left stays in this row and the control beside it
+   * goes. A lapsed lock over an <i>empty</i> basket is nobody's to offer there — nothing is stale
+   * — so it is renewed from here: see {@link offersRenewal}.</p>
    */
   readonly screenOffersRenewal = input(false);
 
