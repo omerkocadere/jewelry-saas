@@ -81,6 +81,26 @@ public class ExchangeRateOptions
     public int SnapshotCacheTtlSeconds { get; set; } = 5;
 
     /// <summary>
+    /// <b>How long a rate lock holds its copy of the rates</b>, in minutes — how long a basket may be
+    /// priced, and its fiş sealed, on the rates it was first priced at.
+    /// Default: 10 minutes.
+    /// </summary>
+    /// <remarks>
+    /// <para>Read when a lock is opened. A lock already running keeps the lifetime it was given, so an
+    /// edit here reaches the next basket and never one a seller is in the middle of.</para>
+    ///
+    /// <para><b>It adds to <see cref="MaxRateAgeMinutes"/>, it does not sit inside it.</b> A lock opened
+    /// on a reading already nineteen minutes old holds that reading for this long again, so the oldest
+    /// rate a fiş can be sealed at is the two added together — thirty minutes at the defaults. Raising
+    /// either lengthens that.</para>
+    ///
+    /// <para>Capped at an hour: past that it is no longer "the rate the customer was quoted" but a rate
+    /// somebody kept.</para>
+    /// </remarks>
+    [Range(1, 60, ErrorMessage = "RateLockMinutes must be between 1 and 60.")]
+    public int RateLockMinutes { get; set; } = 10;
+
+    /// <summary>
     /// Write a captured price feed into <c>ExchangeRates</c> on a tick, standing in for the real
     /// provider until it exists. <b>Development only</b> — <see cref="DevExchangeRateFeedService"/>
     /// checks the environment as well, and both must agree before a single row is written.

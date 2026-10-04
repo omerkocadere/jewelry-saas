@@ -85,6 +85,7 @@ without a restart.
 | `MaxRateAgeMinutes` | `int` | 20 | 1–43200 | **How old a rate may be and still be charged.** A feed with nothing newer reads `Missing` and serves no price. |
 | `SnapshotRowsPerPair` | `int` | 10 | 2–100 | Rows loaded per (feed, instrument). Row 1 is the reading; rows 2–N are its baseline. **This, not the window, sizes the baseline.** |
 | `SnapshotCacheTtlSeconds` | `int` | 5 | 1–300 | `HybridCache` TTL — fallback when `RateFeedWatcher` is not running. The snapshot's key already carries the watcher's `RateFeed.Version`, so a new row reaches the next request within about a second regardless of this TTL. |
+| `RateLockMinutes` | `int` | 10 | 1–60 | **How long a rate lock holds the copy a basket was priced on.** Read when the lock is opened. Adds to `MaxRateAgeMinutes`: the oldest rate a fiş can be sealed at is the two together. |
 | `AllowSecondaryProvider` | `bool` | true | — | Whether a substitute may price a trade when the primary cannot. A no-op where no second feed exists. |
 | `UseDevFeed` | `bool` | false | — | Development only, and `DevExchangeRateFeedService` checks the environment too. |
 
@@ -269,7 +270,7 @@ before trusting a green run.
 Domain/ExchangeRates/          ExchangeRate, CurrencyCode, Provider, ProviderStatus,
                                RatePairs, RateBaseline, RateVerdict, PairSnapshot, ExchangeRateErrors
 Infrastructure/Services/ExchangeRates/
-                               RateStore, ExchangeRateService, ExchangeRateOptions,
+                               RateStore, ExchangeRateService, ExchangeRateOptions, RateLocks,
                                DevExchangeRateFeedService, HaremFeedMapper
 Application/Common/Interfaces/Services/
                                IExchangeRateService, RateResults

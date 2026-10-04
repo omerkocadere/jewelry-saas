@@ -61,6 +61,10 @@ public static class DependencyInjection
         services.AddSingleton<RateFeed>();
         services.AddSingleton<IRateFeed>(provider => provider.GetRequiredService<RateFeed>());
 
+        // One table of rate locks for the whole process: a basket's lock is opened on one request and
+        // read by the ones that price the basket and by its fiş.
+        services.AddSingleton<RateLocks>();
+
         // Registered here because QR scan has no feature extension of its own; a service whose feature does own
         // one belongs in it (AiStudioJobSweeper lives in AddAiStudioInfrastructure). Must always run — orphaned
         // QR sessions would otherwise permanently block their store. Note: BusinessMetricsService is registered

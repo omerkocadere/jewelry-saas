@@ -40,3 +40,11 @@ public sealed record LastKnownMetalRate(
     Provider? Provider = null,
     string? SourceSymbol = null
 );
+
+/// <summary>One rate copy held for a basket: the id the counter carries, and when the copy stops answering.</summary>
+/// <param name="Id">
+/// Random, and the whole credential. The lock carries no shop's data — the rates are the same for
+/// everyone — so whoever holds the id may price from the copy it names, and nobody can do more with it.
+/// </param>
+/// <param name="ExpiresAt">The first moment the lock no longer answers, on the server's clock.</param>
+public sealed record RateLock(Guid Id, DateTimeOffset ExpiresAt);
