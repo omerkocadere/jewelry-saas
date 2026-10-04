@@ -489,6 +489,15 @@ question returns on the next attempt.
 **One number because a seller memorises it.** Per-category would have to be looked up, looking up means
 printing it, and the screen it would print on is the one a customer can read.
 
+**The floor is worked from the label as printed.** A piece's label is its cost plus the margin, rounded to
+the kuruş (`ValuationMath.RoundMoney`) — the figure the product screen and the till print — and
+`PriceLines.ForProduct` hands `SalePolicy` that same figure. `SalePolicy.FloorUnder` then rounds
+`label × (1 − latitude)` down to the kuruş, exactly as `SellerLimits.floorUnder` does on the till, so the
+floor a seller reads is the floor the server holds. Worked from the unrounded label the two came a kuruş
+apart at any latitude above zero — 12.467,114 at 10% is ₺11.220,40 unrounded and ₺11.220,39 from the
+printed ₺12.467,11 — and a seller who typed the floor on the screen was refused. At zero latitude the
+floor is the printed label itself.
+
 **An owner is not bound by it.** Under the latitude sits a red line — a piece below its cost, metal
 above the fine content it carries — and there staff are refused while an owner is asked and may resend
 with `AcceptLoss`. The software does not overrule the shop's own commercial decisions, the same stance

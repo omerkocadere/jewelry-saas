@@ -55,9 +55,71 @@ public class PriceLinesTests
         Assert.True(ScreenPrice >= floor, $"screen {ScreenPrice} < floor {floor}");
         Assert.Equal(
             PriceVerdict.Allowed,
-            SalePolicy.ForSale(ScreenPrice, PriceLines.ForProduct(MoneyCost, Margin).Label, MoneyCost, 0m, isOwner: false)
+            SalePolicy
+                .ForSale(ScreenPrice, PriceLines.ForProduct(MoneyCost, Margin).Label, MoneyCost, 0m, isOwner: false)
                 .Verdict
         );
+    }
+
+    // ── The label is the figure on the screen ────────────────────────────────
+    //
+    // A piece that cost ₺9.973,6912 at a 25% margin is worth ₺12.467,114, and the screen prints ₺12.467,11.
+    // The till works a seller's floor out from the figure it printed. Worked from the unrounded one, the
+    // server's floor at 10% was 11.220,4026 → ₺11.220,40 against the till's 11.220,399 → ₺11.220,39: a
+    // seller who typed exactly the floor on the screen was refused.
+
+    private const decimal CostOfThePiece = 9_973.6912m;
+    private const decimal MarginOfThePiece = 25m;
+    private const decimal PrintedLabel = 12_467.11m;
+
+    [Fact]
+    public void AProductsLabelIsTheFigureTheScreenPrints_AndItsRedLineKeepsTheWholeCost()
+    {
+        var lines = PriceLines.ForProduct(CostOfThePiece, MarginOfThePiece);
+
+        Assert.Equal(PrintedLabel, lines.Label);
+        Assert.Equal(CostOfThePiece, lines.Red);
+    }
+
+    [Fact]
+    public void TheSellersFloorIsWorkedFromThePrintedLabel_SoTheFloorTheTillPrintsIsTheOneTheServerHolds()
+    {
+        var lines = PriceLines.ForProduct(CostOfThePiece, MarginOfThePiece);
+
+        Assert.Equal(11_220.39m, SalePolicy.FloorUnder(lines.Label!.Value, 10m));
+        Assert.Equal(
+            PriceVerdict.Allowed,
+            SalePolicy.ForSale(11_220.39m, lines.Label, lines.Red, 10m, isOwner: false).Verdict
+        );
+
+        var under = SalePolicy.ForSale(11_220.38m, lines.Label, lines.Red, 10m, isOwner: false);
+
+        Assert.Equal(PriceVerdict.Refused, under.Verdict);
+        Assert.Equal(11_220.39m, under.Limit);
+    }
+
+    /// <summary>
+    /// With no latitude the floor is the printed label itself, whichever way the kuruş went: 12.467,114
+    /// prints ₺12.467,11 and 12.467,116 prints ₺12.467,12, and a kuruş under either is refused with the
+    /// label quoted back.
+    /// </summary>
+    [Theory]
+    [InlineData(9_973.6912, 12_467.11)]
+    [InlineData(9_973.6928, 12_467.12)]
+    public void AtZeroLatitude_TheFloorIsThePrintedLabel(decimal cost, decimal printed)
+    {
+        var lines = PriceLines.ForProduct(cost, MarginOfThePiece);
+
+        Assert.Equal(printed, SalePolicy.FloorUnder(lines.Label!.Value, 0m));
+        Assert.Equal(
+            PriceVerdict.Allowed,
+            SalePolicy.ForSale(printed, lines.Label, lines.Red, 0m, isOwner: false).Verdict
+        );
+
+        var under = SalePolicy.ForSale(printed - 0.01m, lines.Label, lines.Red, 0m, isOwner: false);
+
+        Assert.Equal(PriceVerdict.Refused, under.Verdict);
+        Assert.Equal(printed, under.Limit);
     }
 
     [Fact]
@@ -70,7 +132,10 @@ public class PriceLinesTests
 
         Assert.Equal(10_800m, lines.Label);
 
-        Assert.Equal(PriceVerdict.Allowed, SalePolicy.ForSale(9_720m, lines.Label, lines.Red, 10m, isOwner: false).Verdict);
+        Assert.Equal(
+            PriceVerdict.Allowed,
+            SalePolicy.ForSale(9_720m, lines.Label, lines.Red, 10m, isOwner: false).Verdict
+        );
 
         var refused = SalePolicy.ForSale(10_799m, lines.Label, lines.Red, 0m, isOwner: false);
         Assert.Equal(PriceVerdict.Refused, refused.Verdict);
@@ -84,7 +149,10 @@ public class PriceLinesTests
         // raised a "below cost, confirm" dialog over a line that was still ahead of the metal.
         var lines = PriceLines.ForValuable(ValuableKind.GoldCoin, standard: 10_800m, metalValue: 9_500m);
 
-        Assert.Equal(PriceVerdict.Allowed, SalePolicy.ForSale(10_000m, lines.Label, lines.Red, 0m, isOwner: true).Verdict);
+        Assert.Equal(
+            PriceVerdict.Allowed,
+            SalePolicy.ForSale(10_000m, lines.Label, lines.Red, 0m, isOwner: true).Verdict
+        );
     }
 
     [Fact]

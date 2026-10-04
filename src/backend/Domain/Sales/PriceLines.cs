@@ -42,13 +42,19 @@ public readonly record struct PriceLines(decimal? Label, decimal? Red)
     /// the rate its pricing mode needs was unavailable.
     /// </param>
     /// <remarks>
-    /// The label is <c>cost × (1 + margin)</c> — the price formula the product screen prints, ending
-    /// at the same multiplication. Left unrounded on purpose: <see cref="SalePolicy.FloorUnder"/>
-    /// rounds the floor down to the kuruş, so the figure the screen rounded to the nearest one is
-    /// always at or above it.
+    /// <para><b>The label is the figure on the screen, to the kuruş.</b> <c>cost × (1 + margin)</c>,
+    /// rounded by <see cref="ValuationMath.RoundMoney"/> — the product screen's own formula, ending at the
+    /// same multiplication and the same rounding. The till works a seller's floor out from the label it
+    /// printed, so the server has to work it out from that figure too. Left unrounded, the two floors
+    /// came a kuruş apart wherever there was latitude to spend: 12.467,114 less 10% is 11.220,40 here
+    /// and, from the printed 12.467,11, 11.220,39 on the till — and a seller who typed exactly the floor
+    /// on their screen was refused.</para>
+    ///
+    /// <para>The red line keeps its full precision. <see cref="SalePolicy.ForSale"/> rounds it once, where
+    /// it is compared.</para>
     /// </remarks>
     public static PriceLines ForProduct(decimal? moneyCost, decimal profitMargin) =>
-        new(moneyCost is { } cost ? cost * (1 + profitMargin / 100m) : null, moneyCost);
+        new(moneyCost is { } cost ? ValuationMath.RoundMoney(cost * (1 + profitMargin / 100m)) : null, moneyCost);
 
     /// <summary>
     /// Something unbarcoded, on either side of the fiş: the shop's standard value is the label, and

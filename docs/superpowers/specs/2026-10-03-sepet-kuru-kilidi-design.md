@@ -199,6 +199,12 @@ kararlar:
   yeni rakamı görür ve yeniden basar. Kasada da onay sorulduğu
   kura bağlıdır; orada soru kapanır ve fiş kendiliğinden gönderilmez, satıcı önce kuru yeniler.
 - **Yenileme akışı kendi sınıfında** (`RateRenewalFlow`), kasa bileşeninin dışında ve testli.
+- **Personelin tabanı, ekranda yazan etiketten hesaplanır.** Sunucu tabanı yuvarlanmamış etiketten
+  hesaplıyordu, kasa ise ekrana bastığı etiketten; inme payı sıfırdan büyükken iki taban bir kuruş ayrı
+  düşebiliyordu (etiket 12.467,114, pay %10: sunucuda ₺11.220,40, kasada ₺11.220,39) ve ekrandaki tabanı
+  aynen yazan satıcı reddediliyordu. Artık ürünün etiketi sunucuda da kuruşa yuvarlanmış rakamdır
+  (`PriceLines.ForProduct`, `ValuationMath.RoundMoney`); iki taraf aynı etiketi aynı yöne (aşağı) yuvarlar.
+  Pay sıfırken taban, ekrandaki etiketin kendisidir.
 
 Bu plana girmeyen, önceden var olan ve sahibine bırakılan açık: besleme kesikken okutulan ürün sepete
 ₺0,00 ile girer (değerlilerde bu `needsPrice` ile kapatılmıştı; ürün okutmada kapatılmadı).

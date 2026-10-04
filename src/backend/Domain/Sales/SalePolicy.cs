@@ -116,7 +116,11 @@ public static class SalePolicy
         // is the binding one. An owner has none — they answer to the red line alone.
         var floor = !isOwner && label is { } asking ? FloorUnder(asking, latitudePercent) : (decimal?)null;
 
-        if (cost is { } fullCost && ValuationMath.RoundMoney(fullCost) is var red && agreed < red)
+        // The red line in money, rounded here and nowhere else: the comparison, the figure an owner is
+        // asked about and the test of which line binds all read this one value.
+        var costInMoney = cost is { } fullCost ? ValuationMath.RoundMoney(fullCost) : (decimal?)null;
+
+        if (costInMoney is { } red && agreed < red)
         {
             if (isOwner)
                 return PriceRuling.NeedsConfirmation(red);
@@ -158,7 +162,10 @@ public static class SalePolicy
     {
         var ceiling = !isOwner && standard is { } book ? CeilingOver(book, latitudePercent) : (decimal?)null;
 
-        if (metalValue is { } melt && ValuationMath.RoundMoney(melt) is var red && agreed > red)
+        // Mirrored: the metal's worth in money, rounded once for all three readers below.
+        var meltInMoney = metalValue is { } melt ? ValuationMath.RoundMoney(melt) : (decimal?)null;
+
+        if (meltInMoney is { } red && agreed > red)
         {
             if (isOwner)
                 return PriceRuling.NeedsConfirmation(red);
@@ -175,9 +182,14 @@ public static class SalePolicy
 
     /// <summary>The least a seller may take for something priced at <paramref name="label"/>.</summary>
     /// <remarks>
-    /// Rounded to the minor unit, and outward — down here, up in <see cref="CeilingOver"/> — so a
+    /// <para>Rounded to the minor unit, and outward — down here, up in <see cref="CeilingOver"/> — so a
     /// figure the POS prints as the limit is a figure the server accepts. Rounding the other way
-    /// leaves a kuruş that reads as allowed and is refused.
+    /// leaves a kuruş that reads as allowed and is refused.</para>
+    ///
+    /// <para>That holds only while both sides start from one label, and the POS starts from the one it
+    /// printed. So <paramref name="label"/> is the money figure, to the kuruş —
+    /// <see cref="PriceLines.ForProduct"/> rounds a piece's, and a valuable's standard is rounded where it
+    /// is valued.</para>
     /// </remarks>
     public static decimal FloorUnder(decimal label, decimal latitudePercent) =>
         Math.Floor(label * (1m - latitudePercent / 100m) * 100m) / 100m;

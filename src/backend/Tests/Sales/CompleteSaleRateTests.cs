@@ -17,10 +17,10 @@ using KuyumSmart.Domain.Vaults;
 using KuyumSmart.Infrastructure.Data;
 using KuyumSmart.Infrastructure.Services.ExchangeRates;
 using KuyumSmart.Tests.TestSupport;
-using AppRoles = KuyumSmart.Domain.Common.Roles;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Hybrid;
 using Microsoft.Extensions.Logging.Abstractions;
+using AppRoles = KuyumSmart.Domain.Common.Roles;
 
 namespace KuyumSmart.Tests.Sales;
 
@@ -254,6 +254,36 @@ public class CompleteSaleRateTests(SqlServerFixture fixture)
         }
     }
 
+    /// <summary>
+    /// Its opposite: the same seller and the same piece, a kuruş under the label. The label is the seller's
+    /// own floor at no latitude, so the refusal quotes it back — it is not the owner's question about a
+    /// loss, which staff are never asked, and not the silent refusal that would be naming the cost.
+    /// </summary>
+    [RequiresDockerFact]
+    public async Task TheSameSeller_AKurusUnderTheLabel_IsRefusedWithTheirOwnFloor_AndNothingIsWritten()
+    {
+        var shop = await SeedAsync(netWeight: 4.00m, workmanship: 0.035m);
+        var server = new Server();
+
+        try
+        {
+            var opened = await PriceTheBasketAsync(server, LabelRate);
+
+            var result = await CompleteUnderLockAsync(shop, server, opened.Id, LabelPrice - 0.01m, AppRoles.StoreStaff);
+
+            Assert.True(result.IsFailure);
+            Assert.Equal("Sale.Price.BelowSellerFloor", result.Error.Code);
+            Assert.Equal([LabelPrice, "TRY"], result.Error.MessageArgs);
+
+            await using var db = fixture.CreateContext();
+            Assert.False(await db.SaleDocuments.AnyAsync());
+        }
+        finally
+        {
+            await ClearAsync();
+        }
+    }
+
     /// <summary>The first request of a basket: the feed says <see cref="LockedRate"/>, and that copy is locked.</summary>
     private async Task<RateLock> PriceTheBasketAsync(Server server, decimal hasAltin = LockedRate)
     {
@@ -303,7 +333,9 @@ public class CompleteSaleRateTests(SqlServerFixture fixture)
         {
             UserId = shop.OwnerId,
             Role = role,
-            StoreId = role == AppRoles.StoreStaff ? shop.StoreId : null,
+            // Every seller who is not the owner stands in a store — a stock officer as much as counter
+            // staff — and reaches its kasa through it. Without one the fiş stops at Vault.NotAssigned.
+            StoreId = role == AppRoles.TenantAdmin ? null : shop.StoreId,
         };
         await using var db = fixture.CreateContext(user);
 
@@ -463,8 +495,8 @@ public class CompleteSaleRateTests(SqlServerFixture fixture)
         await db.SaveChangesAsync();
 
         // The store's own kasa: the drawer a seller who is not an owner works by standing in the store.
+        // It takes the store's tenant with it.
         var kasa = Vault.OpenStoreDefault(store, "Kasa");
-        kasa.TenantId = Tenant;
         db.Vaults.Add(kasa);
 
         var ring = new Product
