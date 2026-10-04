@@ -193,8 +193,10 @@ kararlar:
   korur, etiketini yitirir. Hızlı satış ₺0,00'ı "anlık fiyat" diye göstermez.
 - **Diyalog "Kur yok" demeden önce kilidi bekler; süresi dolmuş kilitte "Kur eskidi" der.**
 - **Hızlı satış, biten bir açılışın cevabını atar.** Zarar onayı yalnız sorulduğu kilitte geçerlidir: onay
-  verildiğinde o kilit artık canlı değilse (süresi dolmuş ya da yenilenmiş) soru kapanır, satış onaysız
-  yeniden gönderilir ve hâlâ zarar varsa sunucu yeni kurdaki rakamla tekrar sorar. Kasada da onay sorulduğu
+  verildiğinde o kilit artık canlı değilse (süresi dolmuş ya da yenilenmiş) soru kapanır. Fiyat elle
+  yazılmışsa ya da önerilen fiyat yeni kilitte aynı kaldıysa satış onaysız yeniden gönderilir ve hâlâ zarar
+  varsa sunucu yeni kurdaki rakamla tekrar sorar; önerilen fiyat değiştiyse hiçbir şey gönderilmez, satıcı
+  yeni rakamı görür ve yeniden basar. Kasada da onay sorulduğu
   kura bağlıdır; orada soru kapanır ve fiş kendiliğinden gönderilmez, satıcı önce kuru yeniler.
 - **Yenileme akışı kendi sınıfında** (`RateRenewalFlow`), kasa bileşeninin dışında ve testli.
 
