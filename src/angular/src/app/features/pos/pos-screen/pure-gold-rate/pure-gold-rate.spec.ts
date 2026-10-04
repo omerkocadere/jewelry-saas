@@ -578,6 +578,21 @@ describe('PureGoldRate — "Sepet kuru"', () => {
     expect(renewButton(fixture)).not.toBeNull();
   });
 
+  it('keeps the dot with the time it introduces, as one item of the row that wraps', async () => {
+    // The figures wrap under the caption at 375 px. As two items of that row, a wrap between them
+    // left the dot alone at the end of a line with the time below it.
+    const fixture = await renderLocked(9 * 60_000);
+
+    const dot = [...(fixture.nativeElement as HTMLElement).querySelectorAll('span')].find(
+      (span) => span.textContent?.trim() === '·',
+    )!;
+    const group = dot.parentElement!;
+
+    expect(group.classList.contains('flex-wrap')).toBe(false);
+    expect(group.textContent).toMatch(/·\s*[89]:\d\d/);
+    expect(group.parentElement!.classList.contains('flex-wrap')).toBe(true);
+  });
+
   it('asks for a renewal and does nothing else about it', async () => {
     // Re-pricing a basket is not this control's to do: it has no basket.
     const fixture = await renderLocked(9 * 60_000);
