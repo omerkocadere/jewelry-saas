@@ -25,7 +25,7 @@
       <ng-template #actions>
         <app-guide-drawer
           key="sale.posGuide"
-          [sections]="['baskets', 'price', 'difference', 'vault']"
+          [sections]="['baskets', 'rate', 'remaining', 'price']"
         />
         <!-- Gated on the same state as the counter itself. The header renders in all four gate states,
            so an ungated trigger would offer to open a drawer while the list is still loading, or on
