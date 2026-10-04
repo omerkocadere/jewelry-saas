@@ -13,9 +13,10 @@ import { LookupData } from '@core/data/lookup-data';
 import { provideTranslocoTesting } from '@core/i18n/transloco-testing';
 import { ToastHelper } from '@core/ui';
 import { BELOW_COST, type BelowCostLine } from '@shared/pricing';
+import { RATE_LOCK_EXPIRED } from '@shared/pricing/rate-lock';
 import { RememberedDrawer } from '@shared/valuables/remembered-drawer';
 import { providePrimeNG } from 'primeng/config';
-import { of, throwError, type Observable } from 'rxjs';
+import { of, Subject, throwError, type Observable } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { QuickSaleDialog } from './quick-sale-dialog';
 
@@ -76,19 +77,30 @@ const belowCost = (): Observable<number> =>
       }),
   );
 
-/** A cash fiş for the typed price, as far as this spec reads one. */
-const fis = (acceptLoss: boolean, rateLockId: string) => ({
+/** The server no longer knows the lock the fiş was sent on: it restarted, or its count ran out first. */
+const lockGone = (): Observable<number> =>
+  throwError(() => new HttpErrorResponse({ status: 409, error: { code: RATE_LOCK_EXPIRED } }));
+
+/** A cash fiş for `price`, as far as this spec reads one — the typed price unless another is named. */
+const fis = (acceptLoss: boolean, rateLockId: string, price = PRICE) => ({
   acceptLoss,
   rateLockId,
-  price: PRICE,
-  cash: PRICE,
+  price,
+  cash: price,
 });
+
+/** The piece's live price on the first lock the dialog opens, and on the one after it. */
+const LIVE_PRICE = 21_233.14;
+const LIVE_PRICE_MOVED = 21_240.02;
 
 /** The dialog's own seams, reached the way its template reaches them. */
 interface DialogSeams {
   saleForm: FieldTree<{ salePrice: number | null }>;
   belowCost(): readonly BelowCostLine[] | null;
   acceptLoss(): void;
+  fillLivePrice(): Promise<void>;
+  fetchingPrice(): boolean;
+  priceNoticeText(): string | null;
 }
 
 /**
@@ -106,6 +118,17 @@ describe('QuickSaleDialog', () => {
 
   afterEach(() => vi.useRealTimers());
 
+  /**
+   * What the piece costs on each lock, as "anlık fiyat" reads it — swapped by a test. The first lock
+   * prices it at {@link LIVE_PRICE} and every later one at {@link LIVE_PRICE_MOVED}.
+   */
+  let livePriceOn: (rateLockId: string) => Observable<{ price: number }>;
+
+  beforeEach(() => {
+    livePriceOn = (rateLockId) =>
+      of({ price: rateLockId === 'lock-1' ? LIVE_PRICE : LIVE_PRICE_MOVED });
+  });
+
   /** The dialog, open, on a server that hands out lock-1, lock-2, … and answers each fiş in turn. */
   async function open(...answers: (() => Observable<number>)[]) {
     let opened = 0;
@@ -119,6 +142,9 @@ describe('QuickSaleDialog', () => {
     const completeSale = vi.fn<(command: CompleteSaleDocumentCommand) => Observable<number>>(() =>
       answers.shift()!(),
     );
+    const getProductById = vi.fn((_id: number, { rateLockId }: { rateLockId: string }) =>
+      livePriceOn(rateLockId),
+    );
 
     TestBed.configureTestingModule({
       imports: [HostComponent],
@@ -130,8 +156,8 @@ describe('QuickSaleDialog', () => {
           provide: ValuationsService,
           useValue: { openRateLock } as unknown as ValuationsService,
         },
-        // A typed price is never read back from the server.
-        { provide: ProductsService, useValue: {} },
+        // Read by "anlık fiyat" alone: a typed price is never read back from the server.
+        { provide: ProductsService, useValue: { getProductById } as unknown as ProductsService },
         {
           provide: VaultsService,
           useValue: { getMyVaults: () => of([KASA]) } as unknown as VaultsService,
@@ -155,13 +181,26 @@ describe('QuickSaleDialog', () => {
       .componentInstance as unknown as DialogSeams;
 
     return {
+      host: fixture.componentInstance,
       dialog,
       flush,
       openRateLock,
+      /** The figure in the price box. */
+      box: () => dialog.saleForm.salePrice().value(),
       /** Types the price and presses "Nakit Sat". */
       sell: async () => {
         dialog.saleForm.salePrice().value.set(PRICE);
         await submit(dialog.saleForm);
+        await flush();
+      },
+      /** Presses "Nakit Sat" on whatever the box holds. */
+      press: async () => {
+        await submit(dialog.saleForm);
+        await flush();
+      },
+      /** Taps "anlık fiyat" and waits for its answer. */
+      tapLivePrice: async () => {
+        await dialog.fillLivePrice();
         await flush();
       },
       /** Every fiş that went out, in order: its word on the loss, its lock and its money. */
@@ -225,5 +264,208 @@ describe('QuickSaleDialog', () => {
 
     expect(sent()).toEqual([fis(false, 'lock-1'), fis(false, 'lock-2'), fis(true, 'lock-2')]);
     expect(openRateLock).toHaveBeenCalledTimes(2);
+  });
+
+  it('closes the question when the server refuses the lock the yes was sent on', async () => {
+    // The lock is live by this device's count, so the yes goes out on it — and the server, which
+    // restarted or counted faster, no longer knows it. Nothing was written.
+    const { dialog, flush, sell, press, sent, openRateLock } = await open(
+      belowCost,
+      lockGone,
+      sold,
+    );
+
+    await sell();
+    expect(dialog.belowCost()).toHaveLength(1);
+
+    dialog.acceptLoss();
+    await flush();
+
+    expect(sent()).toEqual([fis(false, 'lock-1'), fis(true, 'lock-1')]);
+    // The rate the owner said yes at is gone, and the question went with it.
+    expect(dialog.belowCost()).toBeNull();
+    // A new lock is taken at once, for the next press to be sealed on.
+    expect(openRateLock).toHaveBeenCalledTimes(2);
+
+    // The next press is a plain one, on the new lock: no loss agreed to, the typed price as it was.
+    await press();
+
+    expect(sent()).toEqual([fis(false, 'lock-1'), fis(true, 'lock-1'), fis(false, 'lock-2')]);
+    expect(openRateLock).toHaveBeenCalledTimes(2);
+  });
+
+  describe('a price the dialog suggested', () => {
+    it('is not sold once it has moved on a new lock: the box takes the new figure and says so', async () => {
+      const { dialog, flush, box, press, tapLivePrice, sent, openRateLock } = await open(sold);
+
+      await tapLivePrice();
+      expect(box()).toBe(LIVE_PRICE);
+
+      // Ten minutes with the figure in the box: the lock behind it has run out.
+      await flush(LIFETIME_MS);
+      await press();
+
+      // Read again on the new lock, and it moved. Nothing went out at either figure.
+      expect(openRateLock).toHaveBeenCalledTimes(2);
+      expect(sent()).toEqual([]);
+      expect(box()).toBe(LIVE_PRICE_MOVED);
+      expect(dialog.priceNoticeText()).toContain('productDetail.quickSale.priceRenewed');
+
+      // The seller has seen it and presses again: sold at the new figure, on the lock it was read on.
+      await press();
+
+      expect(sent()).toEqual([fis(false, 'lock-2', LIVE_PRICE_MOVED)]);
+      expect(openRateLock).toHaveBeenCalledTimes(2);
+    });
+
+    it('drops its notice the moment the seller writes another figure in the box', async () => {
+      // "Anlık fiyat artık ₺21.240,02" under a box that now holds ₺21.000 is about a figure that
+      // is no longer there.
+      const { dialog, flush, press, tapLivePrice } = await open(sold);
+      await tapLivePrice();
+      await flush(LIFETIME_MS);
+      await press();
+      expect(dialog.priceNoticeText()).not.toBeNull();
+
+      dialog.saleForm.salePrice().value.set(21_000);
+      await flush();
+
+      expect(dialog.priceNoticeText()).toBeNull();
+    });
+
+    it('drops the notice that nothing prices the piece once the seller types a price', async () => {
+      livePriceOn = () => of({ price: 0 });
+      const { dialog, flush, box, tapLivePrice } = await open(sold);
+
+      await tapLivePrice();
+      expect(box()).toBeNull();
+      expect(dialog.priceNoticeText()).toContain('productDetail.quickSale.priceUnavailable');
+
+      dialog.saleForm.salePrice().value.set(PRICE);
+      await flush();
+
+      expect(dialog.priceNoticeText()).toBeNull();
+    });
+  });
+
+  describe('the price box while something is in flight', () => {
+    /**
+     * Whether the seller is kept out of the box right now — asked of the field and of the input
+     * PrimeNG drew for it, which have to agree: a field disabled in the form over an input that
+     * still takes keys would be no lock at all.
+     */
+    const boxLocked = (dialog: DialogSeams) => {
+      const field = dialog.saleForm.salePrice().disabled();
+      const input = document.querySelector<HTMLInputElement>('#salePrice');
+
+      expect(input).not.toBeNull();
+      expect(input!.disabled).toBe(field);
+
+      return field;
+    };
+
+    it('cannot be typed in while the live price is being read, and can again once it has landed', async () => {
+      // The figure on its way would land over whatever was typed meanwhile.
+      const reading = new Subject<{ price: number }>();
+      livePriceOn = () => reading;
+      const { dialog, flush, box } = await open(sold);
+      expect(boxLocked(dialog)).toBe(false);
+
+      const tap = dialog.fillLivePrice();
+      await flush();
+      expect(boxLocked(dialog)).toBe(true);
+
+      reading.next({ price: LIVE_PRICE });
+      reading.complete();
+      await tap;
+      await flush();
+
+      expect(boxLocked(dialog)).toBe(false);
+      expect(box()).toBe(LIVE_PRICE);
+    });
+
+    it('cannot be typed in while a fiş is on its way, so the amount sent is the amount on screen', async () => {
+      const sending = new Subject<number>();
+      const { dialog, flush } = await open(() => sending);
+
+      dialog.saleForm.salePrice().value.set(PRICE);
+      const pressed = submit(dialog.saleForm);
+      await flush();
+      expect(boxLocked(dialog)).toBe(true);
+
+      sending.error(new HttpErrorResponse({ status: 500 }));
+      await pressed;
+      await flush();
+
+      // Refused, and the seller is back at the box.
+      expect(boxLocked(dialog)).toBe(false);
+    });
+  });
+
+  describe('a tap on "anlık fiyat" that outlives its opening', () => {
+    /** A read per lock, each held back until the test lets it land. */
+    function heldReads() {
+      const reads = new Map<string, Subject<{ price: number }>>();
+      livePriceOn = (rateLockId) => {
+        const read = new Subject<{ price: number }>();
+        reads.set(rateLockId, read);
+        return read;
+      };
+
+      return (rateLockId: string, price: number) => {
+        reads.get(rateLockId)!.next({ price });
+        reads.get(rateLockId)!.complete();
+      };
+    }
+
+    it('does not leave the next opening spinning', async () => {
+      heldReads();
+      const { host, dialog, flush } = await open(sold);
+
+      void dialog.fillLivePrice();
+      await flush();
+      expect(dialog.fetchingPrice()).toBe(true);
+
+      // Closed with the read still out, and opened again: a new opening, with nothing in flight.
+      host.open.set(false);
+      await flush();
+      host.open.set(true);
+      await flush();
+
+      expect(dialog.fetchingPrice()).toBe(false);
+    });
+
+    it('does not stop the spinner of a tap the next opening has in flight', async () => {
+      const land = heldReads();
+      const { host, dialog, flush, box } = await open(sold);
+
+      const stale = dialog.fillLivePrice();
+      await flush();
+
+      host.open.set(false);
+      await flush();
+      host.open.set(true);
+      await flush();
+
+      const current = dialog.fillLivePrice();
+      await flush();
+      expect(dialog.fetchingPrice()).toBe(true);
+
+      // The first opening's read lands at last. It is dropped — and the tap this opening is
+      // waiting on is still out, so its button must go on saying so.
+      land('lock-1', LIVE_PRICE);
+      await stale;
+      await flush();
+
+      expect(box()).toBeNull();
+      expect(dialog.fetchingPrice()).toBe(true);
+
+      land('lock-2', LIVE_PRICE_MOVED);
+      await current;
+      await flush();
+
+      expect(dialog.fetchingPrice()).toBe(false);
+      expect(box()).toBe(LIVE_PRICE_MOVED);
+    });
   });
 });

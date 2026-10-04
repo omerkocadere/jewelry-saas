@@ -15,7 +15,14 @@ import {
 import { rxResource } from '@angular/core/rxjs-interop';
 import { lastValueFrom } from 'rxjs';
 import { FormsModule } from '@angular/forms';
-import { form, max, min, type FieldTree, type TreeValidationResult } from '@angular/forms/signals';
+import {
+  disabled,
+  form,
+  max,
+  min,
+  type FieldTree,
+  type TreeValidationResult,
+} from '@angular/forms/signals';
 import type {
   CompleteSaleDocumentCommand,
   CustomerOptionDto,
@@ -219,6 +226,11 @@ export class QuickSaleDialog {
       requiredWhenTouched(path.salePrice);
       min(path.salePrice, 0.01);
       max(path.salePrice, MAX_MONEY_AMOUNT);
+
+      // Not while a fiş is on its way or "anlık fiyat" is being read. The fiş carries the figure
+      // the box held as the button was pressed, so one typed meanwhile would sit on screen beside a
+      // sale made at another; and the live price, when it lands, is written over whatever is there.
+      disabled(path.salePrice, { when: () => this.busy() || this.fetchingPrice() });
     },
     {
       submission: {
@@ -227,8 +239,18 @@ export class QuickSaleDialog {
     },
   );
 
-  /** True while the live price is being fetched — the button spins and cannot be pressed twice. */
-  protected readonly fetchingPrice = signal(false);
+  /**
+   * True while the live price is being fetched — the button spins and cannot be pressed twice, and
+   * the box cannot be typed in.
+   *
+   * <p><b>One opening's, like everything else here.</b> A tap still out when the dialog closes
+   * belongs to an opening that is over: the next one starts with nothing in flight, and the old
+   * tap, when it settles, leaves this alone — see {@link fillLivePrice}.</p>
+   */
+  protected readonly fetchingPrice = linkedSignal<boolean, boolean>({
+    source: this.visible,
+    computation: () => false,
+  });
 
   /**
    * The live price the box was last filled with, or null while the seller typed the figure
@@ -241,12 +263,29 @@ export class QuickSaleDialog {
   });
 
   /**
+   * What a price notice is said about: one opening of the dialog, and the figure in its box.
+   * Compared by value, so only an opening that ends or a box that holds another figure is a change.
+   */
+  private readonly noticedFigure = computed(
+    () => ({ open: this.visible(), box: this.sale().salePrice }),
+    { equal: (a, b) => a.open === b.open && a.box === b.box },
+  );
+
+  /**
    * What the seller must be told about the live price before pressing again, until they act on it:
    * the lock behind it ran out and the piece costs `amount` on the new one, or nothing quotes the
    * piece any more (`amount` null). Null while there is nothing to say.
+   *
+   * <p><b>Gone once the box holds another figure.</b> The notice is about what the dialog put, or
+   * could not put, in the box. Written after the box wherever both are, and dropped the moment the
+   * seller types over it: "anlık fiyat artık ₺21.240,02" under a box that reads ₺21.000 is about a
+   * figure that is no longer there.</p>
    */
-  private readonly priceNotice = linkedSignal<boolean, { amount: number | null } | null>({
-    source: this.visible,
+  private readonly priceNotice = linkedSignal<
+    { open: boolean; box: number | null },
+    { amount: number | null } | null
+  >({
+    source: this.noticedFigure,
     computation: () => null,
   });
 
@@ -306,7 +345,9 @@ export class QuickSaleDialog {
     } catch {
       // Reported by the interceptor; nothing to undo here.
     } finally {
-      this.fetchingPrice.set(false);
+      // This opening's tap alone. One that settles after its opening is over must not stop the
+      // spinner of a tap the opening after it has in flight.
+      if (this.opening() === stamp.opening) this.fetchingPrice.set(false);
     }
   }
 
