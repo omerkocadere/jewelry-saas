@@ -1,6 +1,8 @@
 import {
   Component,
   computed,
+  DestroyRef,
+  effect,
   inject,
   input,
   LOCALE_ID,
@@ -8,6 +10,7 @@ import {
   model,
   output,
   signal,
+  untracked,
 } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { lastValueFrom } from 'rxjs';
@@ -29,7 +32,10 @@ import { ToastHelper } from '@core/ui';
 import { valueOr } from '@core/utils/resource-value';
 import { CustomerPicker } from '@shared/customers/customer-picker/customer-picker';
 import { SIGNAL_FORM, requiredWhenTouched, submitToApi } from '@shared/forms';
+import { formatMoney } from '@shared/money';
 import { BelowCostDialog, belowCostLosses, type BelowCostLine } from '@shared/pricing';
+import { labelOfPiece } from '@shared/pricing/label-of-piece';
+import { RateLockHolder, recordLapse } from '@shared/pricing/rate-lock';
 import { AppDialog } from '@shared/ui';
 import { defaultDrawerId } from '@shared/valuables/default-drawer';
 import { RememberedDrawer } from '@shared/valuables/remembered-drawer';
@@ -104,6 +110,30 @@ export class QuickSaleDialog {
   private readonly rememberedDrawer = inject(RememberedDrawer);
   private readonly toast = inject(ToastHelper);
   protected readonly t = injectT();
+
+  /**
+   * The rate snapshot the price in the box was read on, and the one the fiş is sealed on.
+   *
+   * <p>The dialog's own, for the till's reason: "anlık fiyat" used to be worked out at the rate of
+   * the tap and the fiş sealed at the rate of the press, seconds of market apart. One lock for both,
+   * and the piece is sold at the rate its price was told at.</p>
+   *
+   * <p>One opening of the dialog, one lock — released as it closes; see the constructor.</p>
+   */
+  private readonly rateLock = new RateLockHolder(() =>
+    lastValueFrom(this.valuations.openRateLock()),
+  );
+
+  constructor() {
+    // A price read for the last customer must not be what the next one is sealed on. `untracked`
+    // because releasing writes the holder's own signals.
+    effect(() => {
+      if (!this.visible()) untracked(() => this.rateLock.release());
+    });
+
+    // The holder counts its lock down on a timer; a screen that is left takes it along.
+    inject(DestroyRef).onDestroy(() => this.rateLock.release());
+  }
 
   /** The document's money. Product prices already arrive in it, so there is nothing to convert. */
   protected readonly currency = inject(LookupData).preferredCurrency;
@@ -188,26 +218,132 @@ export class QuickSaleDialog {
   protected readonly fetchingPrice = signal(false);
 
   /**
+   * The live price the box was last filled with, or null while the seller typed the figure
+   * themselves. What tells a price the lock stands behind from one somebody agreed: only the first
+   * is read again when the lock runs out.
+   */
+  private readonly livePrice = linkedSignal<boolean, number | null>({
+    source: this.visible,
+    computation: () => null,
+  });
+
+  /**
+   * What the seller must be told about the live price before pressing again, until they act on it:
+   * the lock behind it ran out and the piece costs `amount` on the new one, or nothing quotes the
+   * piece any more (`amount` null). Null while there is nothing to say.
+   */
+  private readonly priceNotice = linkedSignal<boolean, { amount: number | null } | null>({
+    source: this.visible,
+    computation: () => null,
+  });
+
+  /** {@link priceNotice} in words — the one line under the field. */
+  protected readonly priceNoticeText = computed(() => {
+    const notice = this.priceNotice();
+    if (notice === null) return null;
+
+    return notice.amount === null
+      ? this.t('productDetail.quickSale.priceUnavailable')
+      : this.t('productDetail.quickSale.priceRenewed', {
+          amount: formatMoney(notice.amount, this.locale, this.currency()),
+        });
+  });
+
+  /**
    * Fills in the list price as the server prices it right now.
    *
    * <p><b>Fetched on the tap, not taken from the page.</b> The price the product screen loaded with
    * was worked out from the rate at that moment, and a screen left open at the counter goes on showing
-   * it while gold moves. A button called "anlık" has to mean now: the server prices the piece on every
-   * read from its current rates, so asking again is what makes the figure live.</p>
+   * it while gold moves. A button called "anlık" has to mean now: every tap opens a new rate lock and
+   * the price is read on it — and the fiş is then sealed on that same lock, so the piece sells at the
+   * rate this figure was worked out from.</p>
+   *
+   * <p><b>A price of nothing is no price.</b> When the lock holds no rate the piece needs, the server
+   * answers 0 — see `labelOfPiece`. The box is left as it was and the seller is told, rather than
+   * offered a live price of zero.</p>
    *
    * <p>Not suppressed: the dialog has no inline state for a failed read, so the interceptor's toast is
    * the report and the box keeps whatever it held.</p>
    */
   protected async fillLivePrice(): Promise<void> {
     this.fetchingPrice.set(true);
+    this.priceNotice.set(null);
+
     try {
-      const product = await lastValueFrom(this.products.getProductById(this.productId()));
-      this.sale.set({ salePrice: product.price });
+      const rateLockId = await this.rateLock.renew();
+      const price = await this.readLivePrice(rateLockId);
+
+      this.livePrice.set(price);
+
+      if (price === null) {
+        this.priceNotice.set({ amount: null });
+      } else {
+        this.sale.set({ salePrice: price });
+      }
     } catch {
       // Reported by the interceptor; nothing to undo here.
     } finally {
       this.fetchingPrice.set(false);
     }
+  }
+
+  /** The piece's live price on a lock, or null when nothing quotes it there. */
+  private async readLivePrice(rateLockId: string): Promise<number | null> {
+    const product = await lastValueFrom(
+      this.products.getProductById(this.productId(), { rateLockId }),
+    );
+
+    return labelOfPiece(product.price);
+  }
+
+  /**
+   * The lock this fiş is sealed on — or null when the live price moved under a lapsed lock, and the
+   * seller has to see the new figure before anything is sold.
+   *
+   * <p>The lock in hand while it is live. Otherwise a new one: there was none because the price was
+   * typed by hand, or the one behind "anlık fiyat" has run out. In the second case the price is read
+   * again on the new lock — see {@link movedOn}.</p>
+   *
+   * <p>All or nothing, as at the till: a price that could not be read again gives the new lock up,
+   * so the next press starts over rather than selling the old figure at the new rate unasked.</p>
+   */
+  private async lockToSealOn(): Promise<string | null> {
+    const live = this.rateLock.liveId();
+    if (live !== null) return live;
+
+    const rateLockId = await this.rateLock.renew();
+
+    try {
+      return (await this.movedOn(rateLockId)) ? null : rateLockId;
+    } catch (error) {
+      this.rateLock.refuse(rateLockId);
+      throw error;
+    }
+  }
+
+  /**
+   * Reads the live price again on a new lock and, if the box held the old one and it moved, says so.
+   * True when it did — nothing is sold until the seller has seen it.
+   *
+   * <p><b>A figure the seller typed is theirs.</b> There is no live price behind it to read again,
+   * so it is never touched — the same rule the till keeps for a price somebody argued.</p>
+   *
+   * <p><b>Moved to nothing</b> — the new lock holds no rate for the piece — leaves the box as it is
+   * and says that nothing quotes the piece. The figure is the seller's from here, to press on or to
+   * retype; a price of zero is never written to the box.</p>
+   */
+  private async movedOn(rateLockId: string): Promise<boolean> {
+    const was = this.livePrice();
+    if (was === null || this.sale().salePrice !== was) return false;
+
+    const now = await this.readLivePrice(rateLockId);
+    this.livePrice.set(now);
+
+    if (now === was) return false;
+
+    if (now !== null) this.sale.set({ salePrice: now });
+    this.priceNotice.set({ amount: now });
+    return true;
   }
 
   // ── Selling under cost ───────────────────────────────────────────────
@@ -234,6 +370,11 @@ export class QuickSaleDialog {
    *
    * <p>The cash tender is the price itself — on a money tender the quantity is the amount and the
    * unit price is 1 — so the fiş settles in full and leaves nothing on any account.</p>
+   *
+   * <p><b>Sealed on the dialog's lock</b>, the one "anlık fiyat" read its price on. When that lock
+   * has run out — here, or on the server while the fiş was on its way — the price is read again on a
+   * new one, and if it moved nothing is sold: the box holds the new figure, the notice says so, and
+   * the seller presses again.</p>
    */
   private async send(
     field: FieldTree<AgreedSale>,
@@ -247,17 +388,26 @@ export class QuickSaleDialog {
 
     if (acceptLoss) this.resending.set(true);
 
-    // The rate snapshot this fiş is sealed on, opened as it is sent — the server refuses a fiş that
-    // names none.
-    let rateLockId: string;
+    this.priceNotice.set(null);
+
+    let sealOn: string | null;
     try {
-      rateLockId = (await lastValueFrom(this.valuations.openRateLock())).id;
+      sealOn = await this.lockToSealOn();
     } catch {
       // Reported by the interceptor. Empty rather than an error on the form, for `submitToApi`'s own
       // reason: an error would leave the form invalid and the next press of "Nakit Sat" dead.
       this.resending.set(false);
       return [];
     }
+
+    // The live price moved under a lapsed lock. The seller has been told, and nothing is sold until
+    // they have seen it and pressed again.
+    if (sealOn === null) {
+      this.resending.set(false);
+      return [];
+    }
+
+    const rateLockId = sealOn;
 
     const command: CompleteSaleDocumentCommand = {
       vaultId,
@@ -299,16 +449,34 @@ export class QuickSaleDialog {
     };
 
     let losses: BelowCostLine[] | null = null;
+    let lapsed = false;
     const failure = await submitToApi(
       field,
       (o) => this.sales.completeSale(command, o),
       (error) => {
+        // The server gave the lock up first: it restarted, or its ten minutes ran out before ours.
+        // No fiş was written, and the interceptor has said why.
+        if (recordLapse(this.rateLock, rateLockId, error)) {
+          lapsed = true;
+          return;
+        }
+
         const reported = belowCostLosses(error);
         if (reported && !acceptLoss) {
           losses = reported.map((loss) => ({ ...loss, label: this.productLabel() }));
         }
       },
     );
+
+    if (lapsed) {
+      // Asked again at once rather than on the next press, so the seller sees what the piece costs
+      // on the new lock before deciding to press at all.
+      try {
+        await this.lockToSealOn();
+      } catch {
+        // Reported by the interceptor; the next press tries again.
+      }
+    }
 
     this.resending.set(false);
     this.belowCost.set(losses);

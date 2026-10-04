@@ -51,6 +51,13 @@
         [field]="saleForm.salePrice"
         [label]="t('productDetail.quickSale.priceLabel')"
       />
+
+      <!-- The price in the box is not the one the seller pressed on: the lock behind it ran out and
+           the piece costs something else on the new one (or nothing quotes it). Said under the figure,
+           and nothing is sold until they press again. -->
+      @if (priceNoticeText(); as notice) {
+        <p-message severity="warn" size="small">{{ notice }}</p-message>
+      }
     </div>
 
     <!-- A rejected sale that belongs to no single field -->

@@ -67,6 +67,7 @@ import {
   type BelowCostLine,
   type BelowCostLoss,
 } from '@shared/pricing';
+import { labelOfPiece } from '@shared/pricing/label-of-piece';
 import { isRateLockExpired, recordLapse, reportingRefusal } from '@shared/pricing/rate-lock';
 import { VaultContentsDrawer } from '../shared/vault-contents-drawer/vault-contents-drawer';
 import { kindsInStock, vaultStock } from '../shared/vault-stock';
@@ -114,7 +115,7 @@ import {
   settlesAtABank,
   TENDER_ORDER,
 } from '../shared/sale-draft';
-import { labelOfPiece, type ShopPriceReader } from '../shared/rate-renewal';
+import { type ShopPriceReader } from '../shared/rate-renewal';
 import { RateRenewalFlow } from '../shared/rate-renewal-flow';
 import { kindOfProduct, kindOfValuable } from '../shared/sale-kind';
 import { valuableQuery } from '../shared/valuable-quote';

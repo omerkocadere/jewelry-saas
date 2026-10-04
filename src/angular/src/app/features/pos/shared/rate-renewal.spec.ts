@@ -1,12 +1,6 @@
 import type { ValuableRef } from '@shared/valuables/valuable';
 import { describe, expect, it, vi } from 'vitest';
-import {
-  labelOfPiece,
-  LineNotRepriced,
-  readShopPrices,
-  renewalOf,
-  type ShopPriceReader,
-} from './rate-renewal';
+import { LineNotRepriced, readShopPrices, renewalOf, type ShopPriceReader } from './rate-renewal';
 import { isAtLabel, type DraftItem, type DraftTender } from './sale-draft';
 
 const ceyrek: ValuableRef = { kind: 'GoldCoin', currency: null, purity: null, goldCoinId: 3 };
@@ -77,18 +71,6 @@ const cash = (amount: number): DraftTender => ({
   bankAccountLabel: null,
   description: null,
   label: 'TL',
-});
-
-describe('labelOfPiece', () => {
-  it.each([
-    [21_240.02, 21_240.02],
-    [0.01, 0.01],
-    // What the server answers when the lock holds no rate for the piece's metal: not a price.
-    [0, null],
-    [-1, null],
-  ])('reads a server price of %d as a label of %s', (price, label) => {
-    expect(labelOfPiece(price)).toBe(label);
-  });
 });
 
 describe('readShopPrices', () => {

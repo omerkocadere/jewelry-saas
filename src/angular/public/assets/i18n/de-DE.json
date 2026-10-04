@@ -1595,6 +1595,8 @@
   "productDetail.quickSale.customerLabel": "Kunde (optional)",
   "productDetail.quickSale.noDrawer": "Du hast in dieser Filiale keine Kasse, über die du verkaufen kannst. Fahre an der Kasse fort.",
   "productDetail.quickSale.priceLabel": "Verkaufspreis",
+  "productDetail.quickSale.priceRenewed": "Der Kurs wurde erneuert. Der aktuelle Preis ist jetzt {{amount}}; wenn er passt, erneut verkaufen.",
+  "productDetail.quickSale.priceUnavailable": "Der Kurs wurde erneuert, aber für dieses Stück gibt es keinen aktuellen Preis. Der Betrag im Feld gehört dir; wenn er passt, erneut verkaufen oder einen Preis eingeben.",
   "productDetail.quickSale.sellAtTill": "An der Kasse fortfahren",
   "productDetail.quickSale.sellAtTillHint": "Hier wird der Beleg bar bezahlt und in die Kasse gebucht. Bei Karte, Überweisung, Inzahlungnahme oder Anschreiben fahre an der Kasse fort.",
   "productDetail.quickSale.title": "Schnellverkauf",

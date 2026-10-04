@@ -1595,6 +1595,8 @@
   "productDetail.quickSale.customerLabel": "Müşteri (isteğe bağlı)",
   "productDetail.quickSale.noDrawer": "Bu mağazada satış yapabileceğin bir kasa yok. Satış ekranından devam et.",
   "productDetail.quickSale.priceLabel": "Satış Fiyatı",
+  "productDetail.quickSale.priceRenewed": "Kur yenilendi. Anlık fiyat artık {{amount}}; uygunsa yeniden sat.",
+  "productDetail.quickSale.priceUnavailable": "Kur yenilendi ama bu parçanın anlık fiyatı hesaplanamıyor. Kutudaki rakam sana ait; uygunsa yeniden sat ya da fiyatı elle yaz.",
   "productDetail.quickSale.sellAtTill": "Satış Ekranında Devam Et",
   "productDetail.quickSale.sellAtTillHint": "Burada fiş nakit olarak kesilir ve kasaya girer. Kart, havale, takas ya da veresiye varsa satış ekranında devam et.",
   "productDetail.quickSale.title": "Hızlı Satış",
