@@ -1,5 +1,7 @@
+using KuyumSmart.Application.Common.Behaviours;
 using KuyumSmart.Application.Common.Extensions;
 using KuyumSmart.Application.Common.Interfaces.Services;
+using KuyumSmart.Application.Common.Models;
 using KuyumSmart.Application.Sales.Common;
 using KuyumSmart.Application.Sales.CompleteSale;
 using KuyumSmart.Application.Valuables.Common;
@@ -13,8 +15,10 @@ using KuyumSmart.Domain.Tenants;
 using KuyumSmart.Domain.Valuables;
 using KuyumSmart.Domain.Vaults;
 using KuyumSmart.Infrastructure.Data;
+using KuyumSmart.Infrastructure.Services.ExchangeRates;
 using KuyumSmart.Tests.TestSupport;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Caching.Hybrid;
 using Microsoft.Extensions.Logging.Abstractions;
 
 namespace KuyumSmart.Tests.Sales;
@@ -79,6 +83,171 @@ public class CompleteSaleRateTests(SqlServerFixture fixture)
         }
     }
 
+    // ── The lock ──────────────────────────────────────────────────────────────
+    //
+    // Prod fiş 2026-00001: 14 ayar, 4,26 gr, 165 milyem işçilik, no margin — (0,165 + 0,585) × 4,26 = 3,195
+    // has. Priced at 6.645,74 it read ₺21.233,14; by "tamamla" the feed said 6.647,03, the fiş was sealed
+    // at that, and the cash counted for 3,194 has: a profit of −0,001 on a sale that earned nothing.
+
+    private const decimal LockedRate = 6_645.74m;
+    private const decimal MovedRate = 6_647.03m;
+
+    /// <summary>The label at the locked rate: 3,195 × 6.645,74 = ₺21.233,1393, to the kuruş.</summary>
+    private const decimal PricedAtTheLock = 21_233.14m;
+
+    /// <summary>
+    /// What outlives a request in the running app: the snapshot cache, the feed's version, the lock
+    /// table and the clock that table expires by.
+    /// </summary>
+    private sealed class Server
+    {
+        public HybridCache Cache { get; } = LiveExchangeRates.NewCache();
+        public RateFeed Feed { get; } = new();
+        public ManualTimeProvider Clock { get; } = new(RungAt);
+        public RateLocks Locks { get; }
+
+        public Server() => Locks = new RateLocks(Clock);
+
+        /// <summary>One request's rate service, over that request's own context.</summary>
+        public IExchangeRateService RequestOn(ApplicationDbContext db) =>
+            LiveExchangeRates.Service(db, RungAt, Cache, Feed, Locks);
+    }
+
+    [RequiresDockerFact]
+    public async Task AFisIsSealedAtTheRateItsBasketWasPricedAt_HoweverTheFeedMovedSince()
+    {
+        var shop = await SeedAsync(netWeight: 4.26m, workmanship: 0.165m);
+        var server = new Server();
+
+        try
+        {
+            var opened = await PriceTheBasketAsync(server);
+            await FeedSaysAsync(server, MovedRate, RungAt.AddSeconds(-1));
+
+            var result = await CompleteUnderLockAsync(shop, server, opened.Id, PricedAtTheLock);
+
+            // No AcceptLoss on the command: at the locked rate the label is the cost, to the kuruş.
+            Assert.True(result.IsSuccess, result.IsFailure ? result.Error.Code : null);
+
+            var fis = await ReadAsync(result.Value);
+
+            Assert.Equal(LockedRate, fis.PureGoldRate);
+            Assert.Equal(PureGoldRateSource.Feed, fis.PureGoldRateSource);
+            Assert.Equal(3.195m, Assert.Single(fis.Tenders).FineValue);
+            Assert.Equal(0.000m, Assert.Single(fis.Profits).Amount);
+        }
+        finally
+        {
+            await ClearAsync();
+        }
+    }
+
+    /// <summary>
+    /// The same fiş with nothing pinned, which is what production did: sealed at the moved feed, the
+    /// label sits under the new cost and the owner is asked to confirm a loss nobody made.
+    /// </summary>
+    [RequiresDockerFact]
+    public async Task TheSameFis_SealedAtTheMovedFeed_IsTheLossTheLockExistsToPrevent()
+    {
+        var shop = await SeedAsync(netWeight: 4.26m, workmanship: 0.165m);
+        var server = new Server();
+
+        try
+        {
+            await PriceTheBasketAsync(server);
+            await FeedSaysAsync(server, MovedRate, RungAt.AddSeconds(-1));
+
+            var result = await CompleteAsync(shop, server.RequestOn, PricedAtTheLock);
+
+            Assert.True(result.IsFailure);
+            Assert.Equal("Sale.Price.BelowCostNeedsConfirmation", result.Error.Code);
+        }
+        finally
+        {
+            await ClearAsync();
+        }
+    }
+
+    [RequiresDockerFact]
+    public async Task AFisWhoseLockIsUnknownOrHasExpired_IsRefused_AndNothingIsWritten()
+    {
+        var shop = await SeedAsync(netWeight: 4.26m, workmanship: 0.165m);
+        var server = new Server();
+
+        try
+        {
+            var opened = await PriceTheBasketAsync(server);
+
+            var unknown = await CompleteUnderLockAsync(shop, server, Guid.NewGuid(), PricedAtTheLock);
+            Assert.Equal(RateLockErrors.Expired, unknown.Error);
+
+            server.Clock.Advance(TimeSpan.FromMinutes(new ExchangeRateOptions().RateLockMinutes));
+
+            var expired = await CompleteUnderLockAsync(shop, server, opened.Id, PricedAtTheLock);
+            Assert.Equal(RateLockErrors.Expired, expired.Error);
+
+            await using var db = fixture.CreateContext();
+            Assert.False(await db.SaleDocuments.AnyAsync());
+            Assert.False(await db.VaultMovements.AnyAsync());
+        }
+        finally
+        {
+            await ClearAsync();
+        }
+    }
+
+    /// <summary>The first request of a basket: the feed says <see cref="LockedRate"/>, and that copy is locked.</summary>
+    private async Task<RateLock> PriceTheBasketAsync(Server server)
+    {
+        await using (var clear = fixture.CreateContext())
+            await clear.ExchangeRates.ExecuteDeleteAsync();
+
+        await FeedSaysAsync(server, LockedRate, RungAt.AddSeconds(-10));
+
+        await using var db = fixture.CreateContext();
+
+        return await server.RequestOn(db).OpenLockAsync();
+    }
+
+    /// <summary>The outside job writes a has altın row, and the watcher notices it.</summary>
+    private async Task FeedSaysAsync(Server server, decimal hasAltin, DateTimeOffset at)
+    {
+        await using var db = fixture.CreateContext();
+
+        var row = new ExchangeRate
+        {
+            Provider = Provider.Harem,
+            CurrencyCode = CurrencyCode.HAS_ALTIN,
+            BuyingPrice = hasAltin,
+            SellingPrice = hasAltin + 20m,
+            QueryDate = at,
+            RateDate = at,
+        };
+        db.ExchangeRates.Add(row);
+        await db.SaveChangesAsync();
+
+        server.Feed.Advance(row.Id);
+    }
+
+    /// <summary>
+    /// Rings the ring up as the pipeline does: the lock the command names is pinned first, and only then
+    /// does the handler run.
+    /// </summary>
+    private async Task<Result<int>> CompleteUnderLockAsync(Shop shop, Server server, Guid rateLockId, decimal price)
+    {
+        var user = new FakeCurrentUser { UserId = shop.OwnerId };
+        await using var db = fixture.CreateContext(user);
+
+        var exchangeRates = server.RequestOn(db);
+        var (handler, command) = Fis(db, user, shop, exchangeRates, price, rateLockId);
+
+        return await new RateLockBehaviour<CompleteSaleDocumentCommand, Result<int>>(exchangeRates).Handle(
+            command,
+            cancellationToken => handler.Handle(command, cancellationToken),
+            CancellationToken.None
+        );
+    }
+
     /// <summary>Rings the ring up for cash at <paramref name="price"/>, as its owner, through the real handler.</summary>
     /// <param name="ratesOn">
     /// The request's rate service, built over the request's own context. A stub ignores the context; the
@@ -93,7 +262,9 @@ public class CompleteSaleRateTests(SqlServerFixture fixture)
         var user = new FakeCurrentUser { UserId = shop.OwnerId };
         await using var db = fixture.CreateContext(user);
 
-        var (handler, command) = Fis(db, user, shop, ratesOn(db), price);
+        // The handler alone, with nothing in front of it to pin a lock: the id names none, and the fiş
+        // is sealed on whatever copy the service reads live.
+        var (handler, command) = Fis(db, user, shop, ratesOn(db), price, rateLockId: Guid.NewGuid());
 
         return await handler.Handle(command, CancellationToken.None);
     }
@@ -109,7 +280,8 @@ public class CompleteSaleRateTests(SqlServerFixture fixture)
         FakeCurrentUser user,
         Shop shop,
         IExchangeRateService exchangeRates,
-        decimal price
+        decimal price,
+        Guid rateLockId
     )
     {
         var sheet = RateSheets.Fresh(db, user);
@@ -151,7 +323,8 @@ public class CompleteSaleRateTests(SqlServerFixture fixture)
                     SettlementVaultId: null,
                     Description: null
                 ),
-            ]
+            ],
+            RateLockId: rateLockId
         );
 
         return (handler, command);

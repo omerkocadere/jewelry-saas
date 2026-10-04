@@ -65,8 +65,9 @@ public sealed class Sales : IEndpointGroup
             .Produces<int>(StatusCodes.Status201Created)
             .ProducesProblem(StatusCodes.Status403Forbidden)
             .ProducesProblem(StatusCodes.Status404NotFound)
-            // Not enough in the drawer, a piece already sold, or another seller moved the drawer
-            // first. All three are retryable states, not bad requests.
+            // Not enough in the drawer, a piece already sold, another seller moved the drawer first, or
+            // the basket's rate lock ran out (RateLock.Expired). All of them are retryable states, not
+            // bad requests.
             .ProducesProblem(StatusCodes.Status409Conflict);
 
         supervisor
@@ -162,6 +163,11 @@ public sealed class Sales : IEndpointGroup
     }
 
     /// <summary>Close a fiş — items out, tenders in, the rest on account</summary>
+    /// <remarks>
+    /// Sealed on the rate copy rateLockId names, the one the basket was priced on, so the rate on the fiş is the rate
+    /// its prices came from. 409 RateLock.Expired when that lock is unknown or has run out: open a new one, price the
+    /// basket again and resend.
+    /// </remarks>
     internal static async Task<IResult> CompleteSale(CompleteSaleDocumentCommand command, ISender sender)
     {
         var result = await sender.Send(command);

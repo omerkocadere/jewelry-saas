@@ -229,6 +229,7 @@ public class CompleteSaleTransactionTests(SqlServerFixture fixture)
                         Description: null
                     ),
                 ],
+                RateLockId: Guid.NewGuid(),
                 AcceptLoss: true
             ),
             CancellationToken.None

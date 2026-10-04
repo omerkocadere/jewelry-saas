@@ -21,12 +21,14 @@ public sealed record ValuationDto(decimal? UnitPrice, decimal? Amount, decimal P
 /// overwrites it.
 /// </summary>
 /// <remarks>
-/// <para>Not cacheable, deliberately: it is a live quote off a rate that moves, and a cached one
-/// would pre-fill yesterday's gold price into today's fiş. <c>IExchangeRateService</c> already holds
-/// its own five-second cache, which is the right place for it.</para>
+/// <para>Not cacheable, deliberately: it is a quote off a rate that moves, and a cached one would
+/// pre-fill yesterday's gold price into today's fiş — or, under a rate lock, one basket's copy into
+/// another's. <c>IExchangeRateService</c> already holds its own five-second cache, which is the right
+/// place for it.</para>
 ///
 /// <para>The same service the completing handler calls, so the price the seller was shown and the
-/// rate the document records come from one door.</para>
+/// rate the document records come from one door — and, with the basket's rate lock on both, from one
+/// copy.</para>
 /// </remarks>
 public sealed record ValueValuableQuery(
     ValuableKind Kind,
@@ -37,8 +39,10 @@ public sealed record ValueValuableQuery(
     ValuationSide Side,
     /// <summary>The money to quote in. Distinct from <paramref name="Currency"/>, which is what the
     /// cash <i>is</i> — a dollar tender quoted in lira sets both, and they are different facts.</summary>
-    DisplayCurrency QuoteIn
-) : IQuery<ValuationDto>, ITenantScoped
+    DisplayCurrency QuoteIn,
+    /// <summary>The basket's rate lock: the quote comes off the rate copy it holds instead of the live one.</summary>
+    Guid? RateLockId = null
+) : IQuery<ValuationDto>, ITenantScoped, IRateLocked
 {
     internal ValuableRef Asset => ValuableRef.From(Kind, Currency, Purity, GoldCoinId);
 }

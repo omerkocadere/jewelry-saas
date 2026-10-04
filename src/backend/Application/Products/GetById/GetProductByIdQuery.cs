@@ -9,7 +9,12 @@ namespace KuyumSmart.Application.Products.GetById;
 /// Returns full product details for the authenticated owner by product ID.
 /// Applies the global tenant filter automatically — no cross-tenant access.
 /// </summary>
-public sealed record GetProductByIdQuery(int Id) : IQuery<ProductDto>;
+/// <remarks>
+/// <b>Priced live, or on a basket's rate lock.</b> The product screen sends none. The counter sends its
+/// basket's lock when the rate is renewed and each piece's label has to be read again on the new copy.
+/// Never cacheable.
+/// </remarks>
+public sealed record GetProductByIdQuery(int Id, Guid? RateLockId = null) : IQuery<ProductDto>, IRateLocked;
 
 internal sealed class GetProductByIdQueryHandler(
     IApplicationDbContext context,

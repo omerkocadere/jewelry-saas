@@ -64,6 +64,18 @@ public sealed record CompleteSaleDocumentCommand(
     IReadOnlyList<SaleItemInput> Items,
     IReadOnlyList<SaleTenderInput> Tenders,
     /// <summary>
+    /// The rate lock the basket was priced under. The fiş is sealed on that same rate copy.
+    /// </summary>
+    /// <remarks>
+    /// <para><b>Required: there is no fiş without one.</b> Priced at one reading and sealed at another,
+    /// a document's own rate does not reproduce its prices, and a piece sold at its label with no
+    /// margin reports the seconds in between as a loss — and asks its owner to confirm it.</para>
+    ///
+    /// <para>An id and nothing else. The rates are the server's own copy; a client that could send
+    /// them could choose what its sale earned.</para>
+    /// </remarks>
+    Guid RateLockId,
+    /// <summary>
     /// The owner has been shown that a line trades at a loss and means it.
     /// </summary>
     /// <remarks>
@@ -81,12 +93,16 @@ public sealed record CompleteSaleDocumentCommand(
     /// and never carrying anything the feed said — see <see cref="EnteredPureGoldRate"/>.
     /// </summary>
     IReadOnlyList<EnteredPureGoldRate>? EnteredPureGoldRates = null
-) : ICommand<int>, ITenantScoped, ICacheInvalidating
+) : ICommand<int>, ITenantScoped, ICacheInvalidating, IRateLocked
 {
     // The sale reports read off Products.Sold*, which step 4 below writes. Nothing caches the
     // documents themselves — a fiş list is a live thing a seller refreshes while working.
     IReadOnlyCollection<string> ICacheInvalidating.InvalidationTags =>
         [CacheTags.SalesReport, CacheTags.TenantReport, CacheTags.ProfitReport];
+
+    // The marker's id is optional because a price may be asked live; a fiş's is not, so the property
+    // above is not nullable and this is the only place the two meet.
+    Guid? IRateLocked.RateLockId => RateLockId;
 
     /// <summary>Whether these lines leave anything on the customer's account.</summary>
     /// <remarks>
@@ -123,6 +139,11 @@ internal sealed class CompleteSaleDocumentCommandHandler(
         // document and on each of its lines is computed against this number, so that the item side and
         // the tender side cannot be priced off two different instants and leave the document's own
         // arithmetic not adding up.
+        //
+        // And it is the rate the basket was priced at. RateLockBehaviour pinned this request's rate
+        // service to the copy the command's lock holds before this handler was called, so the board,
+        // the standard values and a piece's cost rates below all read that copy and never a newer one.
+        // Nothing here asks for the lock: reading the rates is what honours it.
         //
         // What the counter typed is declared first, and FineGramRates decides which figure actually
         // stands — it never reads these while the feed can speak. Declaring has to happen before the

@@ -210,6 +210,7 @@
   "PropertyName.Product": "Product",
   "PropertyName.Price": "Unit Price",
   "PropertyName.Rate": "Rate",
+  "PropertyName.RateLockId": "Rate lock",
   "PropertyName.Instalments": "Instalments",
   "PropertyName.CommissionRate": "Commission Rate",
   "PropertyName.CommissionBearer": "Commission Paid By",

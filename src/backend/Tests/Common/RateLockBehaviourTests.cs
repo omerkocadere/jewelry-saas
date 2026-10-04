@@ -1,5 +1,11 @@
 using KuyumSmart.Application.Common.Behaviours;
 using KuyumSmart.Application.Common.Interfaces.Messaging;
+using KuyumSmart.Application.Products.GetById;
+using KuyumSmart.Application.Products.ScanProduct;
+using KuyumSmart.Application.Sales.CompleteSale;
+using KuyumSmart.Application.Valuables.GetCounterRate;
+using KuyumSmart.Application.Valuables.GetPriceBoard;
+using KuyumSmart.Application.Valuables.ValueValuable;
 using KuyumSmart.Domain.Common;
 using KuyumSmart.Domain.ExchangeRates;
 using KuyumSmart.Tests.TestSupport;
@@ -105,6 +111,20 @@ public class RateLockBehaviourTests
         Assert.Equal(ErrorType.Conflict, result.Error.Type);
         Assert.False(handler.Ran);
     }
+
+    /// <summary>
+    /// The marker rides on the request — the behaviour inspects the request type — so each of the six is
+    /// pinned here by name. A basket priced through a request that forgot it would mix two rate copies.
+    /// </summary>
+    [Theory]
+    [InlineData(typeof(ScanProductQuery))]
+    [InlineData(typeof(GetProductByIdQuery))]
+    [InlineData(typeof(ValueValuableQuery))]
+    [InlineData(typeof(GetPriceBoardQuery))]
+    [InlineData(typeof(GetCounterRateQuery))]
+    [InlineData(typeof(CompleteSaleDocumentCommand))]
+    public void EveryRequestABasketIsPricedThrough_CarriesItsLock(Type request) =>
+        Assert.True(typeof(IRateLocked).IsAssignableFrom(request), $"{request.Name} does not carry the rate lock.");
 
     /// <summary>
     /// A cached answer is keyed by the query, not by the rate copy it was priced on: a cacheable request

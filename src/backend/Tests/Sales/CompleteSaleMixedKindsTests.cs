@@ -114,7 +114,8 @@ public class CompleteSaleMixedKindsTests(SqlServerFixture fixture)
                     null,
                     null
                 ),
-            ]
+            ],
+            RateLockId: Guid.NewGuid()
         );
 
         var result = await handler.Handle(command, CancellationToken.None);

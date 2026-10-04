@@ -13,6 +13,10 @@ public class CompleteSaleDocumentCommandValidator : AbstractValidator<CompleteSa
     {
         RuleFor(x => x.VaultId).GreaterThan(0).WithName(localizer["PropertyName.VaultId"]);
 
+        // A body that leaves the lock out binds it as the empty id. Whether a named lock still stands is
+        // RateLockBehaviour's question, asked after this one.
+        RuleFor(x => x.RateLockId).NotEmpty().WithName(localizer["PropertyName.RateLockId"]);
+
         RuleFor(x => x.Currency).IsInEnum().WithName(localizer["PropertyName.Currency"]);
 
         // Undefined past this, IsMetal() reads any out-of-range value as metal (it is

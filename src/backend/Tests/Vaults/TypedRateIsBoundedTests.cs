@@ -36,6 +36,7 @@ public class TypedRateIsBoundedTests
             Notes: null,
             Items: [],
             Tenders: [],
+            RateLockId: Guid.NewGuid(),
             AcceptLoss: false,
             EnteredPureGoldRates: [.. rates.Select(rate => new EnteredPureGoldRate(DisplayCurrency.TRY, rate))]
         );

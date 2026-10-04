@@ -165,7 +165,8 @@ public class SterlingCannotEnterADrawerTests
                     SettlementVaultId: kind.SettlesAtABank() ? 1 : null,
                     Description: null
                 ),
-            ]
+            ],
+            RateLockId: Guid.NewGuid()
         );
 
     [Fact]

@@ -639,7 +639,7 @@ public class SaleProfitTests
         SaleItemInput[] items,
         SaleTenderInput[] tenders,
         SettlementUnit? residualUnit = null
-    ) => new(2, 5, DisplayCurrency.TRY, residualUnit, null, null, items, tenders);
+    ) => new(2, 5, DisplayCurrency.TRY, residualUnit, null, null, items, tenders, Guid.NewGuid());
 
     private static Result<SaleKind> Classify(CompleteSaleDocumentCommand command) =>
         CompleteSaleDocumentCommandHandler.Classify(command, Shelf);

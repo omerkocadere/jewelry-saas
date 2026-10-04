@@ -42,11 +42,16 @@ public sealed record CounterRateDto(
 /// <para>A typed figure is not part of the answer: it belongs to the fiş being rung up, and the screen
 /// holds it until the command declares it.</para>
 ///
-/// <para>Not cacheable: a live rate.</para>
+/// <para><b>Under the basket's rate lock it is the basket's rate</b>, not the live one: the copy the
+/// lock holds is the copy the fiş will be sealed on. A lock opened in the feed's silence is silent too
+/// — the counter types a rate, and that holds until the next lock.</para>
+///
+/// <para>Not cacheable: a rate that moves, or one basket's copy of it.</para>
 /// </remarks>
-public sealed record GetCounterRateQuery(FineMetal Metal, DisplayCurrency Currency)
+public sealed record GetCounterRateQuery(FineMetal Metal, DisplayCurrency Currency, Guid? RateLockId = null)
     : IQuery<CounterRateDto>,
-        ITenantScoped;
+        ITenantScoped,
+        IRateLocked;
 
 internal sealed class GetCounterRateQueryHandler(FineGramRates rates, IExchangeRateService exchangeRates)
     : IQueryHandler<GetCounterRateQuery, CounterRateDto>

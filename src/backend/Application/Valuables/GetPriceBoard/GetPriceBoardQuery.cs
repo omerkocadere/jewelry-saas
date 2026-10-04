@@ -26,11 +26,17 @@ public sealed record BoardPriceDto(ValuableRefDto Valuable, decimal? UnitPrice);
 /// until the shop next saves its margins, and the feed answers from its own cache, so the loop costs no
 /// more than one quote.</para>
 ///
-/// <para>Not cacheable, for <c>ValueValuableQuery</c>'s reason: it is a live quote.</para>
+/// <para>Not cacheable, for <c>ValueValuableQuery</c>'s reason: it is a quote off a rate that moves,
+/// or off the copy one basket's rate lock holds.</para>
 /// </remarks>
-public sealed record GetPriceBoardQuery(ValuationSide Side, DisplayCurrency QuoteIn)
+/// <param name="RateLockId">
+/// The basket's rate lock: every tile is priced off the rate copy it holds, so a tap adds a line at the
+/// rate the rest of the basket was priced at.
+/// </param>
+public sealed record GetPriceBoardQuery(ValuationSide Side, DisplayCurrency QuoteIn, Guid? RateLockId = null)
     : IQuery<IReadOnlyList<BoardPriceDto>>,
-        ITenantScoped;
+        ITenantScoped,
+        IRateLocked;
 
 internal sealed class GetPriceBoardQueryHandler(IValuationService valuation, PriceBoardCatalog catalog)
     : IQueryHandler<GetPriceBoardQuery, IReadOnlyList<BoardPriceDto>>

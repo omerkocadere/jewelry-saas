@@ -37,6 +37,8 @@ public class Products : IEndpointGroup
             .MapGet(ScanProduct, "scan/{code:maxlength(50)}")
             .Produces<ProductDto>(StatusCodes.Status200OK)
             .ProducesProblem(StatusCodes.Status404NotFound)
+            // The rate lock the request named is unknown or has run out.
+            .ProducesProblem(StatusCodes.Status409Conflict)
             .ProducesProblem(StatusCodes.Status429TooManyRequests)
             .AllowAnonymous()
             .RequireRateLimiting(RateLimitPolicies.PublicScan);
@@ -67,7 +69,9 @@ public class Products : IEndpointGroup
         authenticated
             .MapGet(GetProductById, "{id:int}")
             .Produces<ProductDto>(StatusCodes.Status200OK)
-            .ProducesProblem(StatusCodes.Status404NotFound);
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            // The rate lock the request named is unknown or has run out.
+            .ProducesProblem(StatusCodes.Status409Conflict);
 
         authenticated
             .MapGet(GetDeletedProducts, "trash")
@@ -165,15 +169,18 @@ public class Products : IEndpointGroup
     /// Resolves a ShortCode, a CustomBarcode or a product Code alike. codeType sets how far the lookup reaches, not how
     /// the value is read: OwnTenant (default) stays inside the caller's own stock, and AnyTenant additionally resolves
     /// another tenant's publicly visible product by ShortCode — which is what the public product page needs and no
-    /// authenticated stock screen should ask for.
+    /// authenticated stock screen should ask for. rateLockId prices the product on the rate copy that lock holds
+    /// instead of the live one, which is how every line of one basket comes off one reading; 409 RateLock.Expired when
+    /// the lock is unknown or has run out.
     /// </remarks>
     internal static async Task<IResult> ScanProduct(
         ISender sender,
         string code,
-        ScanCodeType codeType = ScanCodeType.OwnTenant
+        ScanCodeType codeType = ScanCodeType.OwnTenant,
+        Guid? rateLockId = null
     )
     {
-        var result = await sender.Send(new ScanProductQuery(code, codeType));
+        var result = await sender.Send(new ScanProductQuery(code, codeType, rateLockId));
         return result.Match(Results.Ok, CustomResults.Problem);
     }
 
@@ -214,9 +221,13 @@ public class Products : IEndpointGroup
     }
 
     /// <summary>Get product details by ID</summary>
-    internal static async Task<IResult> GetProductById(ISender sender, int id)
+    /// <remarks>
+    /// rateLockId prices the product on the rate copy that lock holds instead of the live one — what the counter asks
+    /// when a basket's rate is renewed. 409 RateLock.Expired when the lock is unknown or has run out.
+    /// </remarks>
+    internal static async Task<IResult> GetProductById(ISender sender, int id, Guid? rateLockId = null)
     {
-        var result = await sender.Send(new GetProductByIdQuery(id));
+        var result = await sender.Send(new GetProductByIdQuery(id, rateLockId));
         return result.Match(Results.Ok, CustomResults.Problem);
     }
 
