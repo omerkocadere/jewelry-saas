@@ -20,6 +20,7 @@ import type {
 } from '@core/api/models';
 import { ProductsService } from '@core/api/products/products.service';
 import { SalesService } from '@core/api/sales/sales.service';
+import { ValuationsService } from '@core/api/valuations/valuations.service';
 import { VaultsService } from '@core/api/vaults/vaults.service';
 import { MAX_MONEY_AMOUNT } from '@core/constants';
 import { LookupData } from '@core/data/lookup-data';
@@ -98,6 +99,7 @@ export class QuickSaleDialog {
 
   private readonly sales = inject(SalesService);
   private readonly products = inject(ProductsService);
+  private readonly valuations = inject(ValuationsService);
   private readonly vaultsApi = inject(VaultsService);
   private readonly rememberedDrawer = inject(RememberedDrawer);
   private readonly toast = inject(ToastHelper);
@@ -243,6 +245,20 @@ export class QuickSaleDialog {
     const price = this.sale().salePrice!;
     const currency = this.currency();
 
+    if (acceptLoss) this.resending.set(true);
+
+    // The rate snapshot this fiş is sealed on, opened as it is sent — the server refuses a fiş that
+    // names none.
+    let rateLockId: string;
+    try {
+      rateLockId = (await lastValueFrom(this.valuations.openRateLock())).id;
+    } catch {
+      // Reported by the interceptor. Empty rather than an error on the form, for `submitToApi`'s own
+      // reason: an error would leave the form invalid and the next press of "Nakit Sat" dead.
+      this.resending.set(false);
+      return [];
+    }
+
     const command: CompleteSaleDocumentCommand = {
       vaultId,
       customerId: this.customer()?.id ?? null,
@@ -278,9 +294,9 @@ export class QuickSaleDialog {
         },
       ],
       acceptLoss,
+      // An id, never a rate: the figures are the server's own copy.
+      rateLockId,
     };
-
-    if (acceptLoss) this.resending.set(true);
 
     let losses: BelowCostLine[] | null = null;
     const failure = await submitToApi(

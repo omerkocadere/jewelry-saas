@@ -11,4 +11,5 @@ import type { ValuationSide } from './valuationSide';
 export type GetPriceBoardParams = {
   Side: ValuationSide;
   QuoteIn: DisplayCurrency;
+  RateLockId?: string;
 };

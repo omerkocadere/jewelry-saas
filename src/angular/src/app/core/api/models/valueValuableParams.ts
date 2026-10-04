@@ -19,4 +19,5 @@ export type ValueValuableParams = {
   Quantity: number;
   Side: ValuationSide;
   QuoteIn: DisplayCurrency;
+  RateLockId?: string;
 };

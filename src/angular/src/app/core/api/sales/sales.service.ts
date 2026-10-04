@@ -184,6 +184,9 @@ export class SalesService {
     });
   }
   /**
+   * Sealed on the rate copy rateLockId names, the one the basket was priced on, so the rate on the fiş is the rate
+   * its prices came from. 409 RateLock.Expired when that lock is unknown or has run out: open a new one, price the
+   * basket again and resend.
    * @summary Close a fiş — items out, tenders in, the rest on account
    */
   completeSale<TData = number>(

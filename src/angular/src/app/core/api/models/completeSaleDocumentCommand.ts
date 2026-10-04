@@ -23,6 +23,7 @@ export interface CompleteSaleDocumentCommand {
   notes: string | null;
   items: SaleItemInput[];
   tenders: SaleTenderInput[];
+  rateLockId: string;
   acceptLoss: boolean;
   /** @nullable */
   enteredPureGoldRates?: EnteredPureGoldRate[] | null;

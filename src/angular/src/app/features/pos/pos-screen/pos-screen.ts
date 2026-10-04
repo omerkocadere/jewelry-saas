@@ -1384,6 +1384,11 @@ export class PosScreen {
     // A plain await, not a resource: a resource aborts its in-flight load when its injection context
     // dies, so navigating away mid-save would cancel the write with the server state unknown.
     try {
+      // The rate snapshot this fiş is sealed on, opened as it is sent — the server refuses a fiş that
+      // names none. Inside the `try`, so an open that fails leaves the basket as it was and the
+      // button usable again; the interceptor has already said why.
+      const rateLock = await lastValueFrom(this.valuations.openRateLock());
+
       const command: CompleteSaleDocumentCommand = {
         vaultId: this.draft.vaultId()!,
         customerId: this.draft.customer()?.id ?? null,
@@ -1405,6 +1410,8 @@ export class PosScreen {
           this.enteredPureGoldRate() === null
             ? null
             : [{ currency: this.draft.currency(), rate: this.enteredPureGoldRate()! }],
+        // An id, never a rate: the figures are the server's own copy.
+        rateLockId: rateLock.id,
       };
 
       const id = await lastValueFrom(this.salesApi.completeSale(command));

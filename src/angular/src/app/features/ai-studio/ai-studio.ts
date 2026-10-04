@@ -282,7 +282,7 @@ export class AiStudio {
    *  failed request hits the user twice. */
   private readonly productResource = rxResource({
     params: () => this.productContextId() ?? undefined,
-    stream: ({ params }) => this.productsClient.getProductById(params, suppressErrors()),
+    stream: ({ params }) => this.productsClient.getProductById(params, undefined, suppressErrors()),
   });
 
   protected readonly product = computed(() =>
