@@ -28,3 +28,41 @@ export function reaskOutcome(suggested: number, now: number | null): Reask {
 
   return now === suggested ? { kind: 'same' } : { kind: 'moved', box: now };
 }
+
+/** What a press may say about a loss when the fiş goes out. */
+export type LossAnswer =
+  /** Nobody agreed to a loss: the fiş goes out plainly, and the server asks if there is one. */
+  | { readonly kind: 'plain' }
+  /** The owner agreed, and the lock the loss was worked out on still stands: sealed on it, agreed. */
+  | { readonly kind: 'accepted'; readonly sealOn: string }
+  /**
+   * The owner agreed to a loss at a rate that is gone: the question closes and the fiş goes out
+   * plainly on a live lock, so the server asks again with the loss as it is now — if there still is
+   * one.
+   */
+  | { readonly kind: 'askAgain' };
+
+/**
+ * Whether the owner's "yes" to a loss may be sent, or the question has to be asked again.
+ *
+ * <p><b>A loss is a loss at one rate.</b> The figures the owner agreed to were worked out on the lock
+ * the refused fiş carried, so the acceptance is good on that lock and no other. Sent on a later one it
+ * would agree to a loss nobody was shown — the cost moved with the rate.</p>
+ *
+ * <p>The till keeps the same rule its own way (`PosScreen.complete`): a question whose rate has
+ * lapsed is closed, and the basket is renewed before anything is sold. This dialog has no renewal to
+ * send the seller to, so it sends the fiş again plainly and lets the server do the asking.</p>
+ *
+ * @param accepting The press is the owner's "yes" on the loss card, not "Nakit Sat".
+ * @param askedOn The lock the open loss question was asked on, or null while none is open.
+ * @param live The dialog's live lock (`RateLockHolder.liveId`), or null when it has none.
+ */
+export function lossAnswer(
+  accepting: boolean,
+  askedOn: string | null,
+  live: string | null,
+): LossAnswer {
+  if (!accepting || askedOn === null) return { kind: 'plain' };
+
+  return askedOn === live ? { kind: 'accepted', sealOn: askedOn } : { kind: 'askAgain' };
+}

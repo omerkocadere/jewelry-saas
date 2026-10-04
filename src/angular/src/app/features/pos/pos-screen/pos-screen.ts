@@ -933,7 +933,7 @@ export class PosScreen {
 
   /**
    * The rate the residual will actually be converted at, resolved in the server's own order: the rate
-   * in force — the shop's has fiyatı, else the feed's — and, for gold only, in its absence the figure
+   * in force — the market's, on the basket's rate lock — and, for gold only, in its absence the figure
    * the counter typed.
    *
    * <p><b>Silver has nothing to fall back to</b> — the counter has nowhere to type a silver rate, so a

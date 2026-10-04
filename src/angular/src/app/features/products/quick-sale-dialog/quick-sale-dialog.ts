@@ -35,7 +35,7 @@ import { SIGNAL_FORM, requiredWhenTouched, submitToApi } from '@shared/forms';
 import { formatMoney } from '@shared/money';
 import { BelowCostDialog, belowCostLosses, type BelowCostLine } from '@shared/pricing';
 import { labelOfPiece } from '@shared/pricing/label-of-piece';
-import { holdsSuggestion, reaskOutcome } from './live-price';
+import { holdsSuggestion, lossAnswer, reaskOutcome } from './live-price';
 import { RateLockHolder, recordLapse } from '@shared/pricing/rate-lock';
 import { AppDialog } from '@shared/ui';
 import { defaultDrawerId } from '@shared/valuables/default-drawer';
@@ -59,6 +59,12 @@ interface AgreedSale {
 interface Opening {
   readonly opening: object;
   readonly productId: number;
+}
+
+/** A loss the server reported, and the lock the refused fiş carried — the one it was worked out on. */
+interface LossQuestion {
+  readonly lines: BelowCostLine[];
+  readonly askedOn: string;
 }
 
 /**
@@ -344,8 +350,9 @@ export class QuickSaleDialog {
   }
 
   /**
-   * The lock this fiş is sealed on — or null when the live price moved under a lapsed lock, and the
-   * seller has to see the new figure before anything is sold.
+   * The lock a fiş that carries no agreed loss is sealed on — or null when the live price moved under
+   * a lapsed lock, and the seller has to see the new figure before anything is sold. (One that
+   * carries an agreed loss is sealed on the lock the loss was asked on: see {@link send}.)
    *
    * <p>The lock in hand while it is live. Otherwise a new one: there was none because the price was
    * typed by hand, or the one behind "anlık fiyat" has run out. In the second case the price is read
@@ -409,25 +416,31 @@ export class QuickSaleDialog {
 
   // ── Selling under cost ───────────────────────────────────────────────
   /**
-   * The loss the server reported, or null while there is nothing to ask. Only an owner reaches it:
-   * the seller floor refuses staff first, with no way past.
+   * The loss the server reported and the lock it was asked on, or null while there is nothing to
+   * ask. Only an owner reaches it: the seller floor refuses staff first, with no way past.
+   *
+   * <p>The lock is kept with the figures because the owner's "yes" is good on that lock and no other
+   * — `lossAnswer` holds the rule.</p>
    */
-  protected readonly belowCost = signal<BelowCostLine[] | null>(null);
+  private readonly lossQuestion = signal<LossQuestion | null>(null);
+
+  /** The losing lines of the open question — what the loss card draws. */
+  protected readonly belowCost = computed(() => this.lossQuestion()?.lines ?? null);
 
   /** True while the resend is in flight — the dialog locks all four of its exits on it. */
   private readonly resending = signal(false);
 
   protected onBelowCostVisible(visible: boolean): void {
-    if (!visible) this.belowCost.set(null);
+    if (!visible) this.lossQuestion.set(null);
   }
 
-  /** The owner means it: the same fiş again, with the loss agreed to. */
+  /** The owner means it: the same fiş again, with the loss agreed to — at the rate it was asked on. */
   protected acceptLoss(): void {
     void this.send(this.saleForm, true);
   }
 
   /**
-   * One cash fiş for one piece, sent at most twice: plainly, then with the loss agreed to.
+   * One cash fiş for one piece: sent plainly, and again when the owner says yes to a loss.
    *
    * <p>The cash tender is the price itself — on a money tender the quantity is the amount and the
    * unit price is 1 — so the fiş settles in full and leaves nothing on any account.</p>
@@ -436,10 +449,18 @@ export class QuickSaleDialog {
    * has run out — here, or on the server while the fiş was on its way — the price is read again on a
    * new one, and if it moved nothing is sold: the box holds the new figure, the notice says so, and
    * the seller presses again.</p>
+   *
+   * <p><b>A loss is agreed to on the lock it was asked on, or it is asked again.</b> `lossAnswer`
+   * decides which, as the button is pressed. When that lock is no longer the live one the question
+   * closes and the fiş goes out plainly on a live lock, so the server asks with the loss as it is now
+   * — the till's rule, "the question goes with the rate". The price is not touched either way: what
+   * is sent is the figure in the box.</p>
+   *
+   * @param accepting The press is the owner's "yes" on the loss card, not "Nakit Sat".
    */
   private async send(
     field: FieldTree<AgreedSale>,
-    acceptLoss = false,
+    accepting = false,
   ): Promise<TreeValidationResult> {
     // Non-null: the sell button is disabled without a drawer, and `submit()` touches the tree
     // before it reads the price's validity.
@@ -449,27 +470,34 @@ export class QuickSaleDialog {
 
     const stamp = this.stamp();
 
-    if (acceptLoss) this.resending.set(true);
+    if (accepting) this.resending.set(true);
 
     this.priceNotice.set(null);
 
+    // Before anything is awaited: the lock that counts is the one live as the button is pressed.
+    const answer = lossAnswer(
+      accepting,
+      this.lossQuestion()?.askedOn ?? null,
+      this.rateLock.liveId(),
+    );
+    if (answer.kind === 'askAgain') this.lossQuestion.set(null);
+
+    const acceptLoss = answer.kind === 'accepted';
+
     let sealOn: string | null;
     try {
-      sealOn = await this.lockToSealOn(stamp);
+      sealOn = answer.kind === 'accepted' ? answer.sealOn : await this.lockToSealOn(stamp);
     } catch {
       // Reported by the interceptor. Empty rather than an error on the form, for `submitToApi`'s own
       // reason: an error would leave the form invalid and the next press of "Nakit Sat" dead.
       this.resending.set(false);
-      if (acceptLoss) this.belowCost.set(null);
       return [];
     }
 
     // The live price moved under a lapsed lock (or the opening ended). The seller has been told, and
-    // nothing is sold until they have seen it and pressed again. The loss question goes with it: it
-    // was asked about the old figure, and the next press asks it afresh.
+    // nothing is sold until they have seen it and pressed again.
     if (sealOn === null) {
       this.resending.set(false);
-      if (acceptLoss) this.belowCost.set(null);
       return [];
     }
 
@@ -514,7 +542,7 @@ export class QuickSaleDialog {
       rateLockId,
     };
 
-    let losses: BelowCostLine[] | null = null;
+    let asked: LossQuestion | null = null;
     let lapsed = false;
     const failure = await submitToApi(
       field,
@@ -529,7 +557,10 @@ export class QuickSaleDialog {
 
         const reported = belowCostLosses(error);
         if (reported && !acceptLoss) {
-          losses = reported.map((loss) => ({ ...loss, label: this.productLabel() }));
+          asked = {
+            lines: reported.map((loss) => ({ ...loss, label: this.productLabel() })),
+            askedOn: rateLockId,
+          };
         }
       },
     );
@@ -546,7 +577,7 @@ export class QuickSaleDialog {
 
     this.resending.set(false);
     // Nothing is written into the next opening's dialog for a fiş sent from one that is over.
-    this.belowCost.set(this.isOver(stamp) ? null : losses);
+    this.lossQuestion.set(this.isOver(stamp) ? null : asked);
 
     if (failure) return failure;
 
