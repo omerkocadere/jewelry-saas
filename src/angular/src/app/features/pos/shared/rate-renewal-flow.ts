@@ -17,7 +17,8 @@ export interface RenewalReports {
   lineNotRepriced(line: DraftItem | DraftTender): void;
   /**
    * The basket was no longer the one the renewal was read for — a line added, dropped or corrected,
-   * or the lock gone — so nothing was written and the rate has to be renewed again.
+   * or the lock gone — so nothing was written and the rate has to be renewed again. Not raised when
+   * what is left is an empty basket: there is nothing to renew.
    */
   interrupted(): void;
 }
@@ -232,9 +233,18 @@ export class RateRenewalFlow {
     );
   }
 
-  /** Gives a lock up and says the renewal on it did not go through. */
+  /**
+   * Gives a lock up and says the renewal on it did not go through.
+   *
+   * <p><b>Said only over a basket that still holds something.</b> The report is an instruction —
+   * renew the rate again — and the commonest way a renewal is interrupted with nothing left is the
+   * seller taking the only line off while its price was being read. There is nothing there to renew:
+   * an empty basket is never stale, and its next pricing action takes a new lock by itself. The lock
+   * is given up either way, since nothing was priced on it.</p>
+   */
   private interrupt(rateLockId: string): void {
     this.draft.rateLock.refuse(rateLockId);
-    this.reports.interrupted();
+
+    if (!this.draft.isEmpty()) this.reports.interrupted();
   }
 }

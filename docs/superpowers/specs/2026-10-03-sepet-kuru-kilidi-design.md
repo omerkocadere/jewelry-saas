@@ -188,7 +188,9 @@ kararlar:
   yeniliyordu; soru geri çekilince (süre dolar, sepet değişir) eski fiyatlar kimse cevap vermeden yeni kurdan
   mühürlenirdi. Artık sepet cevaba kadar olduğu gibi kalır; cevapsız soru "eski fiyat kalsın" sayılmaz.
 - **Yenileme sonucu yalnız okunduğu sepete yazılır.** Araya satır eklenir, silinir ya da kilit değişirse
-  sepet sonucu reddeder ve satıcıya "Sepet değişti. Kuru yeniden yenile." denir.
+  sepet sonucu reddeder ve satıcıya "Sepet değişti. Kuru yeniden yenile." denir. Sepet o arada boşaldıysa
+  uyarı verilmez: yenilenecek bir şey kalmamıştır, boş sepet zaten ilk fiyatlamada yeni kilit alır. Yeni
+  kilit yine bırakılır.
 - **Fiyatlanamayan ürün sıfırdan önerilmez.** Sunucunun 0'ı "kur yok" demektir; yenilemede o satır fiyatını
   korur, etiketini yitirir. Hızlı satış ₺0,00'ı "anlık fiyat" diye göstermez.
 - **Diyalog "Kur yok" demeden önce kilidi bekler; süresi dolmuş kilitte "Kur eskidi" der.**

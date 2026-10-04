@@ -371,6 +371,38 @@ describe('RateRenewalFlow', () => {
   );
 
   it.each([
+    ['a total that would have changed', 21_240.02],
+    ['a total that would not', 21_233.14],
+  ])(
+    'gives the new lock up and says nothing when the basket was emptied while its prices were on their way — %s',
+    async (_, label) => {
+      // The only line taken off while the renewal was reading it. "Sepet değişti. Kuru yeniden
+      // yenile." would be an instruction over an empty basket: there is nothing left to renew.
+      const { draft, flow, reader, reports } = await counter([piece(7, 21_233.14)], {});
+      const read = holdRead(reader);
+      vi.advanceTimersByTime(HELD_FOR_MS);
+
+      const renewing = flow.renew();
+      await read.reached;
+
+      draft.removeItem(0);
+      read.answer(label);
+      await renewing;
+
+      expect(reports.interrupted).not.toHaveBeenCalled();
+      expect(reports.lineNotRepriced).not.toHaveBeenCalled();
+      expect(draft.isEmpty()).toBe(true);
+      // The lock is given up all the same: nothing was priced on it, and nothing will be.
+      expect(draft.rateLock.id()).toBe('lock-2');
+      expect(draft.rateLock.expired()).toBe(true);
+      // An empty basket is never stale — its next pricing action takes a new lock.
+      expect(flow.offer()).toBeNull();
+      expect(flow.mustRenew()).toBe(false);
+      expect(await draft.lockForPricing()).toBe('lock-3');
+    },
+  );
+
+  it.each([
     ['"Yeni fiyat"', (flow: RateRenewalFlow) => flow.acceptNewPrices()],
     ['"Eski fiyat kalsın"', (flow: RateRenewalFlow) => flow.keepOldPrices()],
   ])(
