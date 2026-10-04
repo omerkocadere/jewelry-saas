@@ -178,6 +178,13 @@ export class PureGoldRate {
   readonly renewing = input(false);
 
   /**
+   * A renewal may not be asked right now — a fiş is being sealed on this lock. The action is
+   * greyed without spinning: nothing of its own is in flight, and enabled it was a tap that did
+   * nothing.
+   */
+  readonly renewBlocked = input(false);
+
+  /**
    * The seller asked for a new rate. The parent renews: re-pricing a basket is not this control's
    * to do, and it has no basket.
    */

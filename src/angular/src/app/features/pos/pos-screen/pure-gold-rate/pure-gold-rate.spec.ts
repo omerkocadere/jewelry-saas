@@ -96,6 +96,7 @@ const STUB_LANGUAGE = { currentDateFnsLocale: () => undefined } as unknown as La
     [rateLockId]="lockId()"
     [lockDeadline]="deadline()"
     [lockExpired]="expired()"
+    [renewBlocked]="blocked()"
     (rateInForceChange)="rateInForce.set($event)"
     (lockRefused)="refused.push($event)"
     (renewRequested)="renews = renews + 1"
@@ -126,6 +127,8 @@ class HostComponent {
   /** When that lock stops being sent, on this device's clock. */
   readonly deadline = signal<number | null>(null);
   readonly expired = signal(false);
+  /** A fiş is on its way: the rate may not be renewed under it. */
+  readonly blocked = signal(false);
   renews = 0;
 }
 
@@ -583,6 +586,22 @@ describe('PureGoldRate — "Sepet kuru"', () => {
     fixture.detectChanges();
 
     expect(fixture.componentInstance.renews).toBe(1);
+  });
+
+  it('greys its action, without spinning it, while a renewal may not be asked', async () => {
+    // A fiş is being sealed on this lock. Enabled, the button was a tap that did nothing.
+    const fixture = await renderLocked(9 * 60_000);
+
+    fixture.componentInstance.blocked.set(true);
+    fixture.detectChanges();
+
+    expect(renewButton(fixture)!.disabled).toBe(true);
+    expect(renewButton(fixture)!.querySelector('.pi-spinner')).toBeNull();
+
+    renewButton(fixture)!.click();
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.renews).toBe(0);
   });
 
   it('drops the countdown and its action once the lock has lapsed, and keeps the figure', async () => {

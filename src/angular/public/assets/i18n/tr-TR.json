@@ -2268,6 +2268,7 @@
   "rate.keepOldPrice": "Eski fiyat {{amount}} kalsın",
   "rate.priceMoved": "Yeni kurda etiket fiyatındaki satırların toplamı değişti.",
   "rate.renewFailed": "{{line}} yeni kurdan fiyatlanamadı. Tekrar dene ya da satırı çıkar.",
+  "rate.renewInterrupted": "Sepet değişti. Kuru yeniden yenile.",
   "reports.profit.rankUnit": "Sıralama birimi",
   "reports.profit.uncomputedTile": "Hesaplanamayan fiş",
   "reports.profit.unit.PureGoldGram": "Altın",

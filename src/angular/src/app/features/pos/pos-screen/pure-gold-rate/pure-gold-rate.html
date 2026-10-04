@@ -61,7 +61,7 @@
           [text]="true"
           size="small"
           iconOnly
-          [disabled]="renewing()"
+          [disabled]="renewing() || renewBlocked()"
           [attr.aria-label]="t('rate.renew')"
           (click)="renewRequested.emit()"
         >

@@ -658,7 +658,8 @@
     [rateLockId]="draft.rateLock.id()"
     [lockDeadline]="draft.rateLock.deadline()"
     [lockExpired]="draft.rateLock.expired()"
-    [renewing]="isRenewing()"
+    [renewing]="renewal.renewing()"
+    [renewBlocked]="isCompleting()"
     (rateInForceChange)="goldRateInForce.set($event)"
     (lockRefused)="draft.rateLock.refuse($event)"
     (renewRequested)="renewRate()"
@@ -737,19 +738,24 @@
   }
 </ng-template>
 
-<!-- Where "Tamamla" is, the rate comes first: an offer still unanswered, then a lapsed lock, and
-     only then the fiş. One slot, so the bar never shows a way to seal beside a reason it cannot. -->
+<!-- Where "Tamamla" is, the rate comes first: the question a renewal put, then a renewal in
+     flight or a rate that has to be renewed, and only then the fiş. One slot, so the bar never shows
+     a way to seal beside a reason it cannot. Which of them it is belongs to `RateRenewalFlow`, and
+     no two are true together. -->
 <ng-template #completeButton>
-  @if (rateOfferAmounts(); as amounts) {
+  @if (renewal.offer(); as offer) {
     <!-- Two full-width buttons, one above the other: each carries its own figure, and
          "Eski fiyat ₺21.233,14 kalsın" does not fit half of 375 px. The new price is the filled
          one — it is the shop's own on the lock the fiş will be sealed on — and keeping the old one
-         is a choice the seller makes on purpose. -->
+         is a choice the seller makes on purpose. Nothing in the basket has moved yet: either tap
+         is what writes. -->
     <div class="flex flex-col gap-2">
       <p class="text-muted-color text-sm">{{ t('rate.priceMoved') }}</p>
-      <button pButton type="button" class="w-full" (click)="acceptNewPrices()">
+      <button pButton type="button" class="w-full" (click)="renewal.acceptNewPrices()">
         <i class="pi pi-refresh" aria-hidden="true"></i>
-        <span class="tabular-nums">{{ t('rate.newPrice', { amount: amounts.moved }) }}</span>
+        <span class="tabular-nums">{{
+          t('rate.newPrice', { amount: offer.moved | settlement: draft.currency() })
+        }}</span>
       </button>
       <button
         pButton
@@ -757,27 +763,40 @@
         severity="secondary"
         [outlined]="true"
         class="w-full"
-        (click)="keepOldPrices()"
+        (click)="renewal.keepOldPrices()"
       >
-        <span class="tabular-nums">{{ t('rate.keepOldPrice', { amount: amounts.kept }) }}</span>
+        <span class="tabular-nums">{{
+          t('rate.keepOldPrice', { amount: offer.kept | settlement: draft.currency() })
+        }}</span>
       </button>
     </div>
-  } @else if (draft.rateStale()) {
-    <!-- The reason and the way out on one row. An icon with the words: colour alone never says it. -->
+  } @else if (renewal.renewing() || renewal.mustRenew()) {
+    <!-- The reason and the way out on one row. An icon with the words: colour alone never says it.
+
+         One button from "Kur eskidi" to the answer: tapped, it is busy the way every button here is
+         — disabled, its own icon turned into the spinner — for the whole of the renewal, the lock
+         opening and then every line being read on it. The reason steps aside for that time: it is
+         being dealt with. A disabled "Tamamla" with a tick here read as a fiş that could not go,
+         with no word about what the screen was doing.
+
+         Greyed, too, while a fiş is on its way — the lock can lapse under one — rather than a
+         button that takes the tap and does nothing. -->
     <div class="flex items-center gap-3">
-      <span class="text-accent-warn flex shrink-0 items-center gap-1.5 text-sm font-medium">
-        <i class="pi pi-clock" aria-hidden="true"></i>
-        {{ t('rate.lockExpired') }}
-      </span>
+      @if (!renewal.renewing()) {
+        <span class="text-accent-warn flex shrink-0 items-center gap-1.5 text-sm font-medium">
+          <i class="pi pi-clock" aria-hidden="true"></i>
+          {{ t('rate.lockExpired') }}
+        </span>
+      }
       <button
         pButton
         type="button"
         class="min-w-0 flex-1"
-        [disabled]="isRenewing()"
+        [disabled]="renewal.renewing() || isCompleting()"
         (click)="renewRate()"
       >
         <i
-          [class]="isRenewing() ? 'pi pi-spin pi-spinner' : 'pi pi-refresh'"
+          [class]="renewal.renewing() ? 'pi pi-spin pi-spinner' : 'pi pi-refresh'"
           aria-hidden="true"
         ></i>
         <span>{{ t('rate.renew') }}</span>

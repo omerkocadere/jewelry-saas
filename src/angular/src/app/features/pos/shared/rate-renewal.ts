@@ -21,11 +21,26 @@ import {
 export interface ShopPriceReader {
   /**
    * A barcoded piece's label — null when nothing can price the piece on that lock: the lock holds
-   * no rate for what it is made of. Never a label of zero, which a renewal would offer as a price.
+   * no rate for what it is made of. Never a label of zero, which a renewal would offer as a price;
+   * see {@link labelOfPiece}.
    */
   product(productId: number, rateLockId: string): Promise<number | null>;
   /** One unit of a valuable on the side of the counter it moves — null when nothing quotes it. */
   valuable(ref: ValuableRef, side: ValuationSide, rateLockId: string): Promise<number | null>;
+}
+
+/**
+ * A barcoded piece's label, from the price the server answered for it on a lock — or null when that
+ * answer is not a price.
+ *
+ * <p>The server prices a piece at 0 when the rate its pricing mode needs is not on the lock
+ * (`ProductEnrichment.CalculatePrice`). That is "nothing quotes this piece", not a figure: read as
+ * one it would put "Yeni fiyat ₺0,00" on the filled button and move the piece to nothing, and a
+ * line with no label has no floor on the server to stop it being sold there. Null is the answer a
+ * valuable gives in the same silence — the line keeps its price and leaves without a label.</p>
+ */
+export function labelOfPiece(price: number): number | null {
+  return price > 0 ? price : null;
 }
 
 /** The shop's price for each line on a new lock, index for index — null where the line has none. */

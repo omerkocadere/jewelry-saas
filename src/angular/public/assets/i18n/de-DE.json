@@ -2268,6 +2268,7 @@
   "rate.keepOldPrice": "Alten Preis {{amount}} behalten",
   "rate.priceMoved": "Zum neuen Kurs ergeben die Zeilen zum Etikettpreis eine andere Summe.",
   "rate.renewFailed": "{{line}} konnte zum neuen Kurs nicht bepreist werden. Erneut versuchen oder die Zeile entfernen.",
+  "rate.renewInterrupted": "Der Warenkorb hat sich geändert. Kurs bitte erneut aktualisieren.",
   "reports.profit.rankUnit": "Rangfolge nach Einheit",
   "reports.profit.uncomputedTile": "Nicht ermittelte Belege",
   "reports.profit.unit.PureGoldGram": "Gold",

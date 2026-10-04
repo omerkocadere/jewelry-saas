@@ -2268,6 +2268,7 @@
   "rate.keepOldPrice": "Keep old price {{amount}}",
   "rate.priceMoved": "At the new rate, the lines at their label price come to a different total.",
   "rate.renewFailed": "{{line}} could not be priced at the new rate. Try again or remove the line.",
+  "rate.renewInterrupted": "The basket changed. Renew the rate again.",
   "reports.profit.rankUnit": "Rank by unit",
   "reports.profit.uncomputedTile": "Fişler not worked out",
   "reports.profit.unit.PureGoldGram": "Gold",
