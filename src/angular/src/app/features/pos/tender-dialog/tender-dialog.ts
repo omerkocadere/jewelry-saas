@@ -177,6 +177,12 @@ export class TenderDialog {
   /** Whether that lock is on its way: the quote is a wait then, not an outage. */
   readonly lockOpening = input.required<boolean>();
 
+  /**
+   * Whether the basket's lock has lapsed under its lines — `SaleDraft.rateStale`. The price line
+   * then says so, in place of the outage sentence that asks for a price typed by hand.
+   */
+  readonly rateStale = input.required<boolean>();
+
   /** The finished line — appended, or written back over the original, as the caller decides. */
   readonly saved = output<DraftTender>();
 
@@ -368,6 +374,7 @@ export class TenderDialog {
       quoteIn: this.currency,
       rateLockId: this.rateLockId,
       lockOpening: this.lockOpening,
+      rateStale: this.rateStale,
       lockRefused: (rateLockId) => this.lockRefused.emit(rateLockId),
     },
     {

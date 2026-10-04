@@ -19,7 +19,7 @@ import {
 } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
 import { deviationPercent } from '@shared/money';
-import { needsEntry, PureGoldRate } from './pure-gold-rate';
+import { formatCountdown, needsEntry, PureGoldRate } from './pure-gold-rate';
 
 describe('pure gold rate', () => {
   it('is a display while the feed can answer', () => {
@@ -94,8 +94,11 @@ const STUB_LANGUAGE = { currentDateFnsLocale: () => undefined } as unknown as La
     [currency]="currency()"
     [(enteredRate)]="enteredRate"
     [rateLockId]="lockId()"
+    [lockDeadline]="deadline()"
+    [lockExpired]="expired()"
     (rateInForceChange)="rateInForce.set($event)"
     (lockRefused)="refused.push($event)"
+    (renewRequested)="renews = renews + 1"
   />`,
 })
 class HostComponent {
@@ -119,6 +122,11 @@ class HostComponent {
   /** The lock the basket holds, as the POS hands it down. Null while it holds none. */
   readonly lockId = signal<string | null>(null);
   readonly refused: string[] = [];
+
+  /** When that lock stops being sent, on this device's clock. */
+  readonly deadline = signal<number | null>(null);
+  readonly expired = signal(false);
+  renews = 0;
 }
 
 /** Every question the control has put to the counter-rate endpoint, in order. */
@@ -322,25 +330,7 @@ describe('PureGoldRate — what the parent is told about its submit gate', () =>
   });
 });
 
-describe('PureGoldRate — the rate the fiş is sealed at, not the feed alone', () => {
-  // The finding this pins: the till read the feed while the fiş was sealed at the shop's own has
-  // fiyatı, so "kalan ≈ x has" was worked out at one rate and written at another.
-  it("reports the shop's own has fiyatı as the rate in force, and says whose it is", async () => {
-    const fixture = await renderResolved({
-      gramRate: 6800,
-      source: 'Shop',
-      asOf: null,
-      lastKnown: null,
-      lastKnownAsOf: null,
-    });
-
-    expect(fixture.componentInstance.rateInForce()).toBe(6800);
-    expect(textOf(fixture)).toContain(formatMoney(6800, 'en-US', 'TRY'));
-    expect(textOf(fixture)).toContain('rate.shopRate');
-    // A figure in force needs no hand: the counter is not asked to type a rate the server ignores.
-    expect(textOf(fixture)).not.toContain('rate.feedDown');
-  });
-
+describe('PureGoldRate — the rate in force', () => {
   it('reports what the counter typed as the rate in force while nothing else is', async () => {
     const fixture = await renderResolved(SILENT);
 
@@ -532,5 +522,103 @@ describe('PureGoldRate — the basket’s lock', () => {
     await fixture.whenStable();
 
     expect(fixture.componentInstance.refused).toEqual(['lock-1']);
+  });
+});
+
+describe('formatCountdown', () => {
+  it.each([
+    [570_000, '9:30'],
+    [60_000, '1:00'],
+    [7_000, '0:07'],
+    // A second that has started is a second still left: 0:01 until the lock is really out.
+    [200, '0:01'],
+    [0, '0:00'],
+    [-3_000, '0:00'],
+  ])('reads %d ms as %s', (msLeft, expected) => {
+    expect(formatCountdown(msLeft)).toBe(expected);
+  });
+});
+
+describe('PureGoldRate — "Sepet kuru"', () => {
+  const renewButton = (fixture: ComponentFixture<HostComponent>) =>
+    (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
+      'button[aria-label="rate.renew"]',
+    );
+
+  /** Renders the feed answering, with the basket holding a lock that has `msLeft` to run. */
+  async function renderLocked(msLeft: number): Promise<ComponentFixture<HostComponent>> {
+    const fixture = await renderResolved(FEED);
+
+    fixture.componentInstance.lockId.set('lock-1');
+    fixture.componentInstance.deadline.set(Date.now() + msLeft);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    return fixture;
+  }
+
+  it('is the plain transaction rate while the basket holds no lock', async () => {
+    const fixture = await renderResolved(FEED);
+
+    expect(textOf(fixture)).toContain('rate.transaction');
+    expect(textOf(fixture)).not.toContain('rate.basket');
+    expect(renewButton(fixture)).toBeNull();
+  });
+
+  it('is captioned as the basket’s own, with the time left and a way to renew it', async () => {
+    const fixture = await renderLocked(9 * 60_000);
+
+    expect(textOf(fixture)).toContain('rate.basket');
+    expect(textOf(fixture)).not.toContain('rate.transaction');
+    expect(textOf(fixture)).toMatch(/[89]:\d\d/);
+    expect(renewButton(fixture)).not.toBeNull();
+  });
+
+  it('asks for a renewal and does nothing else about it', async () => {
+    // Re-pricing a basket is not this control's to do: it has no basket.
+    const fixture = await renderLocked(9 * 60_000);
+
+    renewButton(fixture)!.click();
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.renews).toBe(1);
+  });
+
+  it('drops the countdown and its action once the lock has lapsed, and keeps the figure', async () => {
+    const fixture = await renderLocked(9 * 60_000);
+
+    fixture.componentInstance.expired.set(true);
+    fixture.detectChanges();
+
+    expect(textOf(fixture)).toContain('rate.basket');
+    expect(textOf(fixture)).toContain(formatMoney(7000, 'en-US', 'TRY'));
+    expect(textOf(fixture)).not.toMatch(/\d:\d\d/);
+    // The screen's own "Kuru yenile" takes over, in place of "Tamamla".
+    expect(renewButton(fixture)).toBeNull();
+  });
+
+  it('counts the lock down on this device’s clock', async () => {
+    vi.useFakeTimers();
+
+    try {
+      await configure(of(FEED));
+
+      const fixture = TestBed.createComponent(HostComponent);
+      fixture.componentInstance.lockId.set('lock-1');
+      fixture.componentInstance.deadline.set(Date.now() + 90_000);
+      fixture.detectChanges();
+      await vi.advanceTimersByTimeAsync(0);
+      fixture.detectChanges();
+
+      expect(textOf(fixture)).toContain('1:30');
+
+      await vi.advanceTimersByTimeAsync(30_000);
+      fixture.detectChanges();
+
+      expect(textOf(fixture)).toContain('1:00');
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

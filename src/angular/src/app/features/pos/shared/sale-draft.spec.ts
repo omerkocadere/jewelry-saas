@@ -31,7 +31,8 @@ import {
  * For the baskets below that price nothing: lines, drawers and kinds. A basket that did ask would
  * fail loudly here rather than run on a lock nobody meant it to have.
  */
-const noLock = (): Promise<RateLockDto> => Promise.reject(new Error('this spec opens no rate lock'));
+const noLock = (): Promise<RateLockDto> =>
+  Promise.reject(new Error('this spec opens no rate lock'));
 
 /**
  * The tender vocabulary, which is where a POS bug hides best: nothing here fails loudly. A tender
@@ -1482,13 +1483,11 @@ describe('SaleDraft rate lock', () => {
   const server = () => {
     let opened = 0;
 
-    return vi.fn(
-      async (): Promise<RateLockDto> => ({
-        id: `lock-${++opened}`,
-        expiresAt: '2026-10-03T09:10:00Z',
-        lifetimeSeconds: 600,
-      }),
-    );
+    return vi.fn(async (): Promise<RateLockDto> => ({
+      id: `lock-${++opened}`,
+      expiresAt: '2026-10-03T09:10:00Z',
+      lifetimeSeconds: 600,
+    }));
   };
 
   const draftOn = (open: () => Promise<RateLockDto>) =>
@@ -1674,6 +1673,37 @@ describe('SaleDraft rate lock', () => {
     landSecond({ id: 'second', expiresAt: '2026-10-03T09:10:00Z', lifetimeSeconds: 600 });
     await replacing;
   });
+
+  it('seals on the lock its prices were read on', async () => {
+    const open = server();
+    const basket = draftOn(open);
+    await basket.lockForPricing();
+    basket.addItem(ring);
+
+    expect(await basket.lockForSealing()).toBe('lock-1');
+    expect(open).toHaveBeenCalledTimes(1);
+  });
+
+  it('is given a lock as it is sealed when nothing in it was ever priced', async () => {
+    // A basket whose only pricing action failed to open one: its lines were priced by hand.
+    const basket = draftOn(server());
+    basket.addItem(ring);
+
+    expect(await basket.lockForSealing()).toBe('lock-1');
+  });
+
+  it('is not sealed on a fresh lock once its own has lapsed', async () => {
+    // The fiş would carry the old prices at the new rate without the seller ever being asked.
+    const open = server();
+    const basket = draftOn(open);
+    await basket.lockForPricing();
+    basket.addItem(ring);
+    vi.advanceTimersByTime(HELD_FOR_MS);
+
+    await expect(basket.lockForSealing()).rejects.toBeInstanceOf(RateLockLapsed);
+    expect(open).toHaveBeenCalledTimes(1);
+    expect(basket.items()).toEqual([ring]);
+  });
 });
 
 /**
@@ -1712,13 +1742,11 @@ describe('SaleDraft reprice', () => {
   const server = () => {
     let opened = 0;
 
-    return vi.fn(
-      async (): Promise<RateLockDto> => ({
-        id: `lock-${++opened}`,
-        expiresAt: '2026-10-03T09:10:00Z',
-        lifetimeSeconds: 600,
-      }),
-    );
+    return vi.fn(async (): Promise<RateLockDto> => ({
+      id: `lock-${++opened}`,
+      expiresAt: '2026-10-03T09:10:00Z',
+      lifetimeSeconds: 600,
+    }));
   };
 
   const draft = (open: () => Promise<RateLockDto> = server()) =>
@@ -1734,8 +1762,6 @@ describe('SaleDraft reprice', () => {
 
     return { basket, lockId, readFor };
   };
-
-
 
   const ring = (price: number, labelPrice: number): DraftItem => ({
     productId: 7,

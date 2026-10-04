@@ -9,7 +9,12 @@ import {
   output,
   untracked,
 } from '@angular/core';
-import { outputFromObservable, rxResource, toObservable } from '@angular/core/rxjs-interop';
+import {
+  outputFromObservable,
+  rxResource,
+  toObservable,
+  toSignal,
+} from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import type { CounterRateDto, DisplayCurrency, GetCounterRateParams } from '@core/api/models';
 import { ValuationsService } from '@core/api/valuations/valuations.service';
@@ -23,9 +28,11 @@ import {
   SettlementPipe,
 } from '@shared/money';
 import { reportingRefusal } from '@shared/pricing/rate-lock';
+import { ButtonDirective } from 'primeng/button';
 import { FloatLabel } from 'primeng/floatlabel';
 import { InputNumber } from 'primeng/inputnumber';
 import { Message } from 'primeng/message';
+import { interval } from 'rxjs';
 import { map } from 'rxjs/operators';
 
 /** One answer, and the money it was asked in — see `PureGoldRate.quoted`. */
@@ -40,9 +47,8 @@ interface CounterRateAnswer {
  * <p>Every case nothing can answer collapses to the same true/false. `dto === null` covers the
  * request itself having no answer yet — loading, or failed outright; see `PureGoldRate.quoted`,
  * which reads both of those as `null`. `dto.gramRate === null` covers the server answering with
- * nothing in force — no has fiyatı set by the shop for today, and the feed silent for this
- * currency. Only a non-null `gramRate` is a rate the fiş would be sealed at; every other case is
- * the human's turn to type it.</p>
+ * nothing in force — the feed silent for this currency. Only a non-null `gramRate` is a rate the
+ * fiş would be sealed at; every other case is the human's turn to type it.</p>
  */
 export function needsEntry(dto: CounterRateDto | null): boolean {
   return dto === null || dto.gramRate === null;
@@ -75,15 +81,26 @@ export function isRateRefusal(code: string | undefined): boolean {
 }
 
 /**
+ * What is left of a rate lock, as `m:ss` — "9:30", "0:07" — and never below zero.
+ *
+ * <p>Rounded up to the whole second: a second that has started is a second still left, so the
+ * read-out says 0:01 until the lock is really out rather than 0:00 for the length of one.</p>
+ */
+export function formatCountdown(msLeft: number): string {
+  const seconds = Math.max(0, Math.ceil(msLeft / 1_000));
+
+  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+}
+
+/**
  * The fiş's has altın rate: a quiet read-out while a rate is in force, a required input the instant
  * none is — and quiet again, never the alarm, for the moment in between where the server simply has
  * not answered yet (first mount, or a currency switch still in flight). See `needsInput`.
  *
- * <p><b>The rate the fiş will be sealed at, not the feed's.</b> It asks the counter-rate endpoint,
- * which answers off the same board the completing handler seals from: the shop's own has fiyatı for
- * today when there is one, the feed otherwise. Asking the feed alone read out one rate while the fiş
- * was sealed at another, and asked the counter to type a rate in an outage the shop's own figure
- * already covered — one the server would then ignore.</p>
+ * <p><b>The rate the fiş will be sealed at.</b> It asks the counter-rate endpoint, which answers off
+ * the same reading the completing handler seals from: the market's, and under the basket's rate lock
+ * the lock's own copy of it. Never the shop's own has fiyatı — that figure counts what the shop
+ * holds and seals no fiş, so the read-out a residual in grams is said from has no branch for it.</p>
  *
  * <p><b>The one place a person types a rate.</b> A fiş's profit is the has that came in less the has
  * that went out, and every money line on it is turned into has at this rate; with the feed down the
@@ -110,7 +127,7 @@ export function isRateRefusal(code: string | undefined): boolean {
  */
 @Component({
   selector: 'app-pure-gold-rate',
-  imports: [FormsModule, FloatLabel, InputNumber, Message, SettlementPipe],
+  imports: [ButtonDirective, FormsModule, FloatLabel, InputNumber, Message, SettlementPipe],
   templateUrl: './pure-gold-rate.html',
   // `flex flex-col gap-1`, not `contents`: unlike VaultContents this component draws its own rows —
   // the warning banner, the input, the caption — and owns the vertical rhythm between them.
@@ -150,6 +167,41 @@ export class PureGoldRate {
 
   /** The server no longer knows the lock this rate was asked on — the parent marks it lapsed. */
   readonly lockRefused = output<string>();
+
+  /** When the held lock stops being sent, on this device's clock; null while none is held. */
+  readonly lockDeadline = input<number | null>(null);
+
+  /** The held lock is past that moment, or the server said so first. */
+  readonly lockExpired = input(false);
+
+  /** A renewal is in flight: the action spins and cannot be pressed twice. */
+  readonly renewing = input(false);
+
+  /**
+   * The seller asked for a new rate. The parent renews: re-pricing a basket is not this control's
+   * to do, and it has no basket.
+   */
+  readonly renewRequested = output<void>();
+
+  /**
+   * This device's clock, once a second. It turns what the screen says and asks the server nothing —
+   * and it is read only while a lock is counting down, so it re-renders nothing otherwise.
+   */
+  private readonly now = toSignal(interval(1_000).pipe(map(() => Date.now())), {
+    initialValue: Date.now(),
+  });
+
+  /** What is left of the held lock, or null: none held, or it has lapsed. */
+  protected readonly timeLeft = computed(() => {
+    const deadline = this.lockDeadline();
+
+    return deadline === null || this.lockExpired() ? null : formatCountdown(deadline - this.now());
+  });
+
+  /** "Sepet kuru" while the figure is a lock's, "İşlem kuru" while it is the moment's. */
+  protected readonly captionKey = computed(() =>
+    this.rateLockId() === null ? 'rate.transaction' : 'rate.basket',
+  );
 
   /**
    * The figure a person typed at this counter, and nothing else. `null` whenever nobody has —
@@ -226,13 +278,11 @@ export class PureGoldRate {
   );
 
   /**
-   * The rate in force once the server has genuinely answered — the shop's own has fiyatı or the
-   * feed's — and `null` otherwise. The read-out renders this; it never reaches `enteredRate`.
+   * The rate in force once the server has genuinely answered — the market's, or the copy of it the
+   * basket's lock holds — and `null` otherwise. The read-out renders this; it never reaches
+   * `enteredRate`.
    */
   protected readonly boardRate = computed(() => this.quoted()?.gramRate ?? null);
-
-  /** Whether the figure in force is the shop's own, which the read-out names. */
-  protected readonly isShopRate = computed(() => this.quoted()?.source === 'Shop');
 
   /**
    * Whether the screen must show the required-input state right now.

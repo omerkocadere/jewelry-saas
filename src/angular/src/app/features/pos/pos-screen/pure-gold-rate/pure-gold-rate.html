@@ -1,6 +1,6 @@
 @if (isLoading()) {
-  <div class="flex items-center justify-between gap-3">
-    <span class="text-muted-color text-sm">{{ t('rate.transaction') }}</span>
+  <div class="flex min-h-7 items-center justify-between gap-3">
+    <span class="text-muted-color text-sm">{{ t(captionKey()) }}</span>
     <span class="text-muted-color text-sm">{{ t('rate.loading') }}</span>
   </div>
 } @else if (needsInput()) {
@@ -35,13 +35,41 @@
     <p class="text-accent-error text-sm">{{ t('rate.farFromLastKnown', { percent }) }}</p>
   }
 } @else {
-  <div class="flex items-center justify-between gap-3">
-    <span class="text-muted-color text-sm">{{ t('rate.transaction') }}</span>
-    <span class="text-sm tabular-nums">
-      {{ boardRate() | settlement: currency() }}
+  <!-- One row at 375 px: the caption, the figure, what is left of the lock and the way to renew it.
+       `min-h-7` is the small icon button's own height, so the row — and the phone's bar under it —
+       does not grow by a few pixels the moment a lock opens. The figures wrap under the caption
+       rather than push the page sideways. -->
+  <div class="flex min-h-7 items-center justify-between gap-3">
+    <span class="text-muted-color shrink-0 text-sm">{{ t(captionKey()) }}</span>
+    <span class="flex min-w-0 flex-wrap items-center justify-end gap-x-1.5 text-sm tabular-nums">
+      <!-- Muted once the lock has lapsed: still the rate the basket was priced at, no longer one a
+           fiş can be sealed at. The screen says "Kur eskidi" where "Tamamla" was. -->
+      <span [class.text-muted-color]="lockExpired()">{{
+        boardRate() | settlement: currency()
+      }}</span>
       <span class="text-muted-color">{{ t('rate.perGram') }}</span>
-      @if (isShopRate()) {
-        <span class="text-muted-color">· {{ t('rate.shopRate') }}</span>
+      @if (timeLeft(); as time) {
+        <!-- The figure for the eye, the sentence for a screen reader: "8:42" read aloud is a time
+             of day. -->
+        <span class="text-muted-color" aria-hidden="true">· {{ time }}</span>
+        <span class="sr-only">{{ t('rate.lockTimeLeft', { time }) }}</span>
+        <!-- Icon-only: the row has no room for the words at 375 px, so they are the button's name. -->
+        <button
+          pButton
+          type="button"
+          severity="secondary"
+          [text]="true"
+          size="small"
+          iconOnly
+          [disabled]="renewing()"
+          [attr.aria-label]="t('rate.renew')"
+          (click)="renewRequested.emit()"
+        >
+          <i
+            [class]="renewing() ? 'pi pi-spin pi-spinner' : 'pi pi-refresh'"
+            aria-hidden="true"
+          ></i>
+        </button>
       }
     </span>
   </div>

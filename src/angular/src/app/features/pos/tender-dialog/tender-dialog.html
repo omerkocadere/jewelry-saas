@@ -159,6 +159,7 @@
       [pricedAtPar]="quote.pricedAtPar()"
       [rate]="quote.rate()"
       [isQuoting]="quote.isQuoting()"
+      [isLapsed]="quote.isLapsed()"
       [isRefreshing]="quote.isRefreshing()"
       [standardUnitPrice]="quote.standardUnitPrice()"
       [buying]="true"
@@ -200,7 +201,6 @@
         </div>
       </div>
     }
-
 
     <!-- What the customer actually asks at the counter. Outside the block above because it does not
          need a commission to exist: a 0% six-month run still has a monthly figure. -->

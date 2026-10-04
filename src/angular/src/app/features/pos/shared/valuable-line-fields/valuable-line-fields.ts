@@ -137,6 +137,12 @@ export class ValuableLineFields {
   readonly isQuoting = input(false);
 
   /**
+   * The basket's rate has lapsed — `ValuableQuote.isLapsed`. Said in place of the outage sentence:
+   * that one asks for a price typed by hand, and the answer here is to renew the rate.
+   */
+  readonly isLapsed = input(false);
+
+  /**
    * A refresh running over a figure that is already on screen.
    *
    * <p>Separate from {@link isQuoting} because the two ask for opposite treatment: one replaces the

@@ -67,9 +67,18 @@ export interface ValuableQuoteParams {
    *
    * <p>What tells a wait from an outage while {@link rateLockId} is null. With an open in flight the
    * price is coming, and the dialog says it is being fetched — see {@link ValuableQuote.isQuoting}.
-   * With none, the lock has lapsed and nothing is coming.</p>
+   * With none, nothing is coming.</p>
    */
   readonly lockOpening: Signal<boolean>;
+
+  /**
+   * Whether the basket's lock has lapsed under its lines — `SaleDraft.rateStale`.
+   *
+   * <p>The other reason {@link rateLockId} is null, and not an outage either: the basket had a rate
+   * and it ran out. Nothing is asked until the seller renews it, and the dialog says that rather
+   * than asking for a price typed by hand — see {@link ValuableQuote.isLapsed}.</p>
+   */
+  readonly rateStale: Signal<boolean>;
 
   /** Told when the server no longer knows the lock a quote was asked on. */
   readonly lockRefused: (rateLockId: string) => void;
@@ -115,6 +124,18 @@ export interface ValuableQuote {
    * for the basket's lock before that fetch can go out. To the seller they are one wait.
    */
   readonly isQuoting: Signal<boolean>;
+  /**
+   * The basket's rate has lapsed: no price is asked, and none is coming until the seller renews it.
+   *
+   * <p><b>Its own reading, and it wins.</b> Not "no rate" — that sentence asks for a price typed by
+   * hand, which is right when the feed is silent and wrong when a lock has merely run out. And never
+   * {@link isQuoting}, even while the lock that renews it is on its way: the renewal re-reads the
+   * basket, and until it has, nothing is being fetched for this line.</p>
+   *
+   * <p>A line already in the dialog may still be saved at the price it shows — it was quoted on the
+   * basket's own lock, and the renewal reads every line again.</p>
+   */
+  readonly isLapsed: Signal<boolean>;
   /** An answer is on screen and is being re-asked. It stays put; this only says so. */
   readonly isRefreshing: Signal<boolean>;
   /** Money already in the document's own currency — no rate, so no price to show. */
@@ -348,8 +369,13 @@ export function injectValuableQuote(
     });
   });
 
-  // A price is wanted and the lock to ask it on is still on its way. Not the lapsed basket, which
-  // has no lock either: nothing is on its way there, and what the dialog says of it stays as it was.
+  // The three reasons there is no answer on screen are decided here, once, and are never two at a
+  // time: the basket's rate has lapsed, a price is on its way, or — neither — nothing quotes this.
+  // A lapse comes first. A stale basket has no lock to ask on either, and the lock a renewal opens
+  // is not this line's price coming: the renewal reads the basket again first.
+  const lapsed = params.rateStale;
+
+  // A price is wanted and the lock to ask it on is still on its way.
   const awaitingLock = computed(
     () => wanted() !== undefined && params.rateLockId() === null && params.lockOpening(),
   );
@@ -365,7 +391,10 @@ export function injectValuableQuote(
     // for the length of the open — on an empty basket, every time, since opening the dialog is what
     // takes the lock. That sentence is an instruction, and a seller who obeyed it had typed in the
     // field, so the lock's own price never filled it.
-    isQuoting: computed(() => answered() === null && (quote.isLoading() || awaitingLock())),
+    isQuoting: computed(
+      () => !lapsed() && answered() === null && (quote.isLoading() || awaitingLock()),
+    ),
+    isLapsed: lapsed,
     // A refresh in flight over an answer already on screen. The rate stays where it is and this
     // rides beside it, so a seller can see the figure being re-asked without it going anywhere —
     // and can tell a live number from one nobody has managed to refresh. Asked of `answered`, so

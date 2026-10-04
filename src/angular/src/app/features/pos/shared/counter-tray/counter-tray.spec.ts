@@ -1,12 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import type {
-  BoardPriceDto,
-  GetPriceBoardParams,
-  GoldCoinDto,
-  TenderKind,
-} from '@core/api/models';
+import type { BoardPriceDto, GetPriceBoardParams, GoldCoinDto, TenderKind } from '@core/api/models';
 import { ValuationsService } from '@core/api/valuations/valuations.service';
 import { provideTranslocoTesting } from '@core/i18n/transloco-testing';
 import type { KindButton } from '@shared/valuables/kind-buttons/kind-buttons';
@@ -305,9 +300,7 @@ describe('CounterTray', () => {
 
   it('reports a lock the server no longer knows', async () => {
     boardAnswer = () =>
-      throwError(
-        () => new HttpErrorResponse({ status: 409, error: { code: 'RateLock.Expired' } }),
-      );
+      throwError(() => new HttpErrorResponse({ status: 409, error: { code: 'RateLock.Expired' } }));
 
     host.lockId.set('lock-2');
     await settle();

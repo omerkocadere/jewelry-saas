@@ -1,5 +1,16 @@
+import { Component, signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { form } from '@angular/forms/signals';
+import type { DisplayCurrency, PriceBasis, ValuableKind } from '@core/api/models';
+import { provideTranslocoTesting } from '@core/i18n/transloco-testing';
+import { providePrimeNG } from 'primeng/config';
 import { describe, expect, it } from 'vitest';
-import { standardAgainst, type StandardAgainstInput } from './valuable-line-fields';
+import { SellerLimits } from '../seller-limits';
+import {
+  standardAgainst,
+  ValuableLineFields,
+  type StandardAgainstInput,
+} from './valuable-line-fields';
 
 /** A 2,60 gr hurda line the shop values at 3.990 ₺ the gram — 10.374 ₺ for the lot. */
 const HURDA: StandardAgainstInput = {
@@ -69,5 +80,83 @@ describe('standardAgainst — the offer is the box own figure, so a tap makes th
     // settled on, and reading the standard off the agreed lot price would make it the counter own
     // number said back at them.
     expect(against({ quantity: 3, agreed: 9000, isLot: true })?.standard).toBe(11970);
+  });
+});
+
+/** A new çeyrek line as a dialog hands it down, with the quote's readings set by the test. */
+@Component({
+  imports: [ValuableLineFields],
+  template: `<app-valuable-line-fields
+    [quantity]="line.quantity"
+    [basis]="line.basis"
+    [price]="line.price"
+    [kind]="kind"
+    [currency]="currency"
+    [isQuoting]="isQuoting()"
+    [isLapsed]="isLapsed()"
+  />`,
+})
+class HostComponent {
+  readonly kind: ValuableKind = 'GoldCoin';
+  readonly currency: DisplayCurrency = 'TRY';
+
+  readonly line = form(
+    signal({
+      quantity: 1 as number | null,
+      basis: 'PerUnit' as PriceBasis,
+      price: null as number | null,
+    }),
+  );
+
+  readonly isQuoting = signal(false);
+  readonly isLapsed = signal(false);
+}
+
+/**
+ * The sentence under the price box. "Kur yok — fiyatı elle girin" is an instruction, so it may only
+ * be said when it is true: a basket whose lock has merely run out is renewed, not priced by hand.
+ */
+describe('ValuableLineFields — what stands under the price box', () => {
+  async function render(readings: { isQuoting?: boolean; isLapsed?: boolean }) {
+    await TestBed.configureTestingModule({
+      imports: [HostComponent],
+      providers: [
+        providePrimeNG({}),
+        provideTranslocoTesting(),
+        // An owner: no ceiling to draw, and nothing here is about one.
+        { provide: SellerLimits, useValue: { ceilingOver: () => null } },
+      ],
+    }).compileComponents();
+
+    const fixture = TestBed.createComponent(HostComponent);
+    fixture.componentInstance.isQuoting.set(readings.isQuoting ?? false);
+    fixture.componentInstance.isLapsed.set(readings.isLapsed ?? false);
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    return (fixture.nativeElement as HTMLElement).textContent ?? '';
+  }
+
+  it('says the rate has lapsed, and does not ask for a price typed by hand', async () => {
+    const text = await render({ isLapsed: true });
+
+    expect(text).toContain('rate.lockExpired');
+    expect(text).not.toContain('sale.noQuote');
+    expect(text).not.toContain('sale.quoting');
+  });
+
+  it('asks for a price typed by hand when nothing quotes and nothing has lapsed', async () => {
+    const text = await render({});
+
+    expect(text).toContain('sale.noQuote');
+    expect(text).not.toContain('rate.lockExpired');
+  });
+
+  it('says the price is on its way while it is', async () => {
+    const text = await render({ isQuoting: true });
+
+    expect(text).toContain('sale.quoting');
+    expect(text).not.toContain('sale.noQuote');
+    expect(text).not.toContain('rate.lockExpired');
   });
 });

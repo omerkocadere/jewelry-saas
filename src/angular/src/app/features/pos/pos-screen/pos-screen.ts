@@ -102,6 +102,7 @@ import {
   type Entered,
 } from '@features/pos/shared/basket-lines/basket-rows';
 import {
+  type Baskets,
   type DraftItem,
   type DraftTender,
   fineGramsOf,
@@ -114,7 +115,15 @@ import {
   settlesAtABank,
   TENDER_ORDER,
 } from '../shared/sale-draft';
+import {
+  LineNotRepriced,
+  readShopPrices,
+  renewalOf,
+  type Renewal,
+  type ShopPriceReader,
+} from '../shared/rate-renewal';
 import { kindOfProduct, kindOfValuable } from '../shared/sale-kind';
+import { valuableQuery } from '../shared/valuable-quote';
 
 /**
  * One sentence per state a piece can be refused in, keyed by the state itself.
@@ -161,6 +170,15 @@ interface TenderEdit {
   readonly kind: TenderKind;
   readonly index: number | null;
   readonly start: ValuableEntry | null;
+}
+
+/**
+ * The question a rate renewal left open, the basket it was asked about — both arrays exactly as
+ * they stood when it was asked — and the lock its prices were read on.
+ */
+interface PendingOffer extends Baskets {
+  readonly renewal: Renewal;
+  readonly rateLockId: string;
 }
 
 /**
@@ -1370,6 +1388,161 @@ export class PosScreen {
    */
   protected readonly balanceTone = balanceToneClass;
 
+  // ── Renewing the rate ────────────────────────────────────────────────
+
+  /** True while a renewal is in flight — its button spins, and the fiş waits for it. */
+  protected readonly isRenewing = signal(false);
+
+  private readonly pendingOffer = signal<PendingOffer | null>(null);
+
+  /**
+   * The question a renewal left open — "yeni fiyat" or "eski fiyat kalsın" — or null.
+   *
+   * <p><b>About one basket, exactly.</b> The offer's figures and the lines it would move were worked
+   * out for the basket as it stood. A line added, dropped or corrected since makes them an answer to
+   * a question nobody is asking, so the offer is withdrawn the moment either basket is written —
+   * compared by identity, which is what a write changes.</p>
+   *
+   * <p>Withdrawn is safe: the labels were renewed before the question was put, so an unanswered
+   * offer is "eski fiyat kalsın", and the basket is consistent either way.</p>
+   */
+  private readonly rateOffer = computed(() => {
+    const pending = this.pendingOffer();
+
+    return pending !== null &&
+      pending.items === this.draft.items() &&
+      pending.tenders === this.draft.tenders()
+      ? pending.renewal
+      : null;
+  });
+
+  /** The two figures the offer's buttons carry, in the fiş's own money. */
+  protected readonly rateOfferAmounts = computed(() => {
+    const offer = this.rateOffer();
+
+    return offer === null
+      ? null
+      : {
+          moved: formatSettlement(offer.movedTotal, this.locale, this.draft.currency()),
+          kept: formatSettlement(offer.keptTotal, this.locale, this.draft.currency()),
+        };
+  });
+
+  /**
+   * Reads the shop's own price for a line on a named lock — what a renewal re-prices the basket
+   * from. Suppressed: a renewal that fails says so once, for the line that failed, not once per
+   * request.
+   */
+  private readonly shopPrices: ShopPriceReader = {
+    product: async (productId, rateLockId) =>
+      (
+        await lastValueFrom(
+          this.productsApi.getProductById(productId, { rateLockId }, suppressErrors()),
+        )
+      ).price,
+    valuable: async (ref, side, rateLockId) =>
+      (
+        await lastValueFrom(
+          this.valuations.valueValuable(
+            valuableQuery(ref, side, this.draft.currency(), rateLockId),
+            suppressErrors(),
+          ),
+        )
+      ).unitPrice,
+  };
+
+  /**
+   * Renews the basket's rate: a new lock, every line's shop price read again on it, and the lines
+   * still at their label either moved or asked about.
+   *
+   * <p><b>On a tap, never on a clock.</b> The lock lapsing turns the screen and asks the server
+   * nothing; this is the only thing that does, and somebody pressed it.</p>
+   *
+   * <p><b>Nothing to ask where nothing moved.</b> If the lines at their label come to the same money
+   * on the new lock, they are written back and "Tamamla" returns. Only a different total is a
+   * question — the seller told the customer a figure, and whether it stands is theirs to say.</p>
+   *
+   * <p><b>The labels are renewed before the question is put.</b> So the basket is consistent while
+   * the offer waits, and an offer that is withdrawn — see {@link rateOffer} — has already been
+   * answered "eski fiyat kalsın".</p>
+   *
+   * <p><b>All or nothing.</b> A line that could not be read, or a basket that changed while its
+   * prices were on their way, gives the new lock up again: the screen is back at "Kur eskidi" and the
+   * same button is the way through. A renewal half done would seal old prices at a new rate without
+   * anybody having been asked. Whether the renewal is still about this basket is the basket's own to
+   * say — `SaleDraft.reprice` — so no step here can forget to ask.</p>
+   */
+  protected async renewRate(): Promise<void> {
+    if (this.isRenewing() || this.isCompleting()) return;
+
+    this.isRenewing.set(true);
+    this.pendingOffer.set(null);
+
+    // Known once the new lock is in hand: a failure after that gives the lock up again.
+    let rateLockId: string | null = null;
+
+    try {
+      rateLockId = await this.draft.rateLock.renew();
+
+      const basket: Baskets = { items: this.draft.items(), tenders: this.draft.tenders() };
+      const prices = await readShopPrices(
+        basket,
+        this.draft.currency(),
+        rateLockId,
+        this.shopPrices,
+      );
+
+      const renewal = renewalOf(basket, prices);
+
+      // The basket decides whether this renewal is still about it — see SaleDraft.reprice. A refusal
+      // means a line was added, dropped or corrected while the prices were on their way, or the lock
+      // moved: the new lock is given up, the screen is back at "Kur eskidi", and the same button is
+      // the way through.
+      if (!this.draft.reprice(renewal.changed ? renewal.kept : renewal.moved, basket, rateLockId)) {
+        this.draft.rateLock.refuse(rateLockId);
+        return;
+      }
+
+      if (renewal.changed) {
+        this.pendingOffer.set({
+          renewal,
+          rateLockId,
+          items: this.draft.items(),
+          tenders: this.draft.tenders(),
+        });
+      }
+    } catch (error) {
+      if (rateLockId !== null) this.draft.rateLock.refuse(rateLockId);
+
+      // The requests were suppressed, so this is the one report. A lock that would not open was
+      // reported by the interceptor, and the basket is still "kur eskidi" — nothing was dropped.
+      if (error instanceof LineNotRepriced) {
+        this.toast.warn(this.t('rate.renewFailed', { line: error.line.label }));
+      }
+    } finally {
+      this.isRenewing.set(false);
+    }
+  }
+
+  /** "Yeni fiyat": the lines that stood at their label move to the new one. */
+  protected acceptNewPrices(): void {
+    const pending = this.pendingOffer();
+    if (pending === null || this.rateOffer() === null) return;
+
+    // Read for the basket as it stood when the question was put, on the lock it was put on; the
+    // basket refuses it if either has moved since, and then there is nothing left to answer.
+    this.draft.reprice(pending.renewal.moved, pending, pending.rateLockId);
+    this.pendingOffer.set(null);
+  }
+
+  /**
+   * "Eski fiyat kalsın": nothing to write — the labels were renewed with the question. From here the
+   * server's own price rules decide: a loss is asked of the owner, the floor refuses staff.
+   */
+  protected keepOldPrices(): void {
+    this.pendingOffer.set(null);
+  }
+
   // ── Completing ───────────────────────────────────────────────────────
   protected readonly isCompleting = signal(false);
 
@@ -1413,6 +1586,11 @@ export class PosScreen {
       this.rateSatisfied() &&
       !this.residualUnpriceable() &&
       !this.entryPending() &&
+      // The rate first: a lapsed lock, a renewal in flight or an offer still unanswered each put
+      // their own control where the button is, and none of them is a fiş that may be sealed.
+      !this.draft.rateStale() &&
+      !this.isRenewing() &&
+      this.rateOffer() === null &&
       this.draft.canComplete(),
   );
 
@@ -1473,8 +1651,16 @@ export class PosScreen {
    * code that means "the shop can still choose this" turns into a question rather than a dead end.
    * Staff never see it: the latitude refuses them first, with a different code and no way past.</p>
    *
+   * <p><b>Sealed on the basket's own rate lock, or not at all.</b> One that has lapsed is never
+   * replaced here — `SaleDraft.lockForSealing` — because a fresh one would seal prices nobody read
+   * on it. The basket stays as it is, the screen says "Kur eskidi", and a renewal is the way
+   * through.</p>
    */
   protected async complete(acceptLoss = false): Promise<void> {
+    // A loss the owner is still being asked about was worked out at a rate that has since lapsed.
+    // The question goes with the rate: left open, its confirm would be a button that does nothing.
+    if (this.draft.rateStale()) this.belowCost.set(null);
+
     if (!this.canComplete() || this.isCompleting()) return;
 
     this.isCompleting.set(true);
@@ -1486,12 +1672,10 @@ export class PosScreen {
     // dies, so navigating away mid-save would cancel the write with the server state unknown.
     try {
       // The basket's own lock — the snapshot every price in it was read from — so the fiş is sealed
-      // at the rate its prices were told at. One is opened here only when the basket holds none that
-      // is live. Inside the `try`, so an open that fails leaves the basket as it was and the button
-      // usable again; the interceptor has already said why.
-      rateLockId =
-        this.draft.rateLock.liveId() ??
-        (await lastValueFrom(this.valuations.openRateLock())).id;
+      // at the rate its prices were told at. A lapsed one is not replaced here: that rejects, the
+      // `catch` below sees a lapse, and the screen is already saying "Kur eskidi". Inside the `try`,
+      // so an open that fails leaves the basket as it was and the button usable again.
+      rateLockId = await this.draft.lockForSealing();
 
       const command: CompleteSaleDocumentCommand = {
         vaultId: this.draft.vaultId()!,
@@ -1530,9 +1714,15 @@ export class PosScreen {
       // the seller can fix one line rather than start over.
       this.isCompleting.set(false);
 
-      // The basket's lock ran out — on the server, which restarted or whose ten minutes ended while
-      // this was on its way. No fiş was written. Marked lapsed here, so the lock is not sent again.
-      if (recordLapse(this.draft.rateLock, rateLockId, error)) return;
+      // The basket's lock ran out — on this device's clock, found as the fiş was about to go, or on
+      // the server, which restarted or whose ten minutes ended while this was on its way. No fiş was
+      // written. A lock the server refused is marked lapsed here, so it is not sent again; one this
+      // side found lapsed has marked itself. Either way the screen now says "Kur eskidi", and a loss
+      // the owner was being asked about goes with the rate it was worked out at.
+      if (recordLapse(this.draft.rateLock, rateLockId, error)) {
+        this.belowCost.set(null);
+        return;
+      }
 
       // The two kinds of refusal this screen can do something about, and they are mutually exclusive.
       //

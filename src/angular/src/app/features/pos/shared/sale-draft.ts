@@ -678,6 +678,19 @@ export class SaleDraft {
   }
 
   /**
+   * The lock a fiş of this basket is sealed on: the one its prices were read on.
+   *
+   * <p>Opened here only for a basket that holds none at all — nothing in it was ever priced on a
+   * lock, so there is no snapshot to disagree with. One still on its way is waited for, never
+   * doubled. Rejects with `RateLockLapsed` when the basket's own has run out: a fresh one would seal
+   * the old prices at a new rate without the seller ever being asked, which is the question a
+   * renewal exists to put.</p>
+   */
+  lockForSealing(): Promise<string> {
+    return this.rateLock.ensure();
+  }
+
+  /**
    * Whether a price read on `rateLockId` may enter the basket: only while that is the lock the
    * basket holds, live.
    *

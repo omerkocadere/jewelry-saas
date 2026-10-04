@@ -649,14 +649,19 @@
 
 <!-- The has-gram rate this fiş will seal at — a quiet read-out while the feed answers, a required
      field the instant it goes silent. Never folded: the field is the one thing the button can be
-     waiting on that the seller has to type. -->
+     waiting on that the seller has to type. Once the basket holds a lock it is that lock's rate,
+     with the time left on it and the way to renew it. -->
 <ng-template #rate>
   <app-pure-gold-rate
     [currency]="draft.currency()"
     [(enteredRate)]="enteredPureGoldRate"
     [rateLockId]="draft.rateLock.id()"
+    [lockDeadline]="draft.rateLock.deadline()"
+    [lockExpired]="draft.rateLock.expired()"
+    [renewing]="isRenewing()"
     (rateInForceChange)="goldRateInForce.set($event)"
     (lockRefused)="draft.rateLock.refuse($event)"
+    (renewRequested)="renewRate()"
     idPrefix="posSaleRate"
   />
 </ng-template>
@@ -732,17 +737,64 @@
   }
 </ng-template>
 
+<!-- Where "Tamamla" is, the rate comes first: an offer still unanswered, then a lapsed lock, and
+     only then the fiş. One slot, so the bar never shows a way to seal beside a reason it cannot. -->
 <ng-template #completeButton>
-  <button
-    pButton
-    type="button"
-    class="w-full"
-    [disabled]="!canComplete() || isCompleting()"
-    (click)="complete()"
-  >
-    <i [class]="isCompleting() ? 'pi pi-spin pi-spinner' : 'pi pi-check'" aria-hidden="true"></i>
-    <span>{{ t('sale.complete') }}</span>
-  </button>
+  @if (rateOfferAmounts(); as amounts) {
+    <!-- Two full-width buttons, one above the other: each carries its own figure, and
+         "Eski fiyat ₺21.233,14 kalsın" does not fit half of 375 px. The new price is the filled
+         one — it is the shop's own on the lock the fiş will be sealed on — and keeping the old one
+         is a choice the seller makes on purpose. -->
+    <div class="flex flex-col gap-2">
+      <p class="text-muted-color text-sm">{{ t('rate.priceMoved') }}</p>
+      <button pButton type="button" class="w-full" (click)="acceptNewPrices()">
+        <i class="pi pi-refresh" aria-hidden="true"></i>
+        <span class="tabular-nums">{{ t('rate.newPrice', { amount: amounts.moved }) }}</span>
+      </button>
+      <button
+        pButton
+        type="button"
+        severity="secondary"
+        [outlined]="true"
+        class="w-full"
+        (click)="keepOldPrices()"
+      >
+        <span class="tabular-nums">{{ t('rate.keepOldPrice', { amount: amounts.kept }) }}</span>
+      </button>
+    </div>
+  } @else if (draft.rateStale()) {
+    <!-- The reason and the way out on one row. An icon with the words: colour alone never says it. -->
+    <div class="flex items-center gap-3">
+      <span class="text-accent-warn flex shrink-0 items-center gap-1.5 text-sm font-medium">
+        <i class="pi pi-clock" aria-hidden="true"></i>
+        {{ t('rate.lockExpired') }}
+      </span>
+      <button
+        pButton
+        type="button"
+        class="min-w-0 flex-1"
+        [disabled]="isRenewing()"
+        (click)="renewRate()"
+      >
+        <i
+          [class]="isRenewing() ? 'pi pi-spin pi-spinner' : 'pi pi-refresh'"
+          aria-hidden="true"
+        ></i>
+        <span>{{ t('rate.renew') }}</span>
+      </button>
+    </div>
+  } @else {
+    <button
+      pButton
+      type="button"
+      class="w-full"
+      [disabled]="!canComplete() || isCompleting()"
+      (click)="complete()"
+    >
+      <i [class]="isCompleting() ? 'pi pi-spin pi-spinner' : 'pi pi-check'" aria-hidden="true"></i>
+      <span>{{ t('sale.complete') }}</span>
+    </button>
+  }
 </ng-template>
 
 <!-- `stock` only on the sell side. What the drawer *receives* is never capped by what it already
@@ -758,6 +810,7 @@
   [suggestedQuantity]="itemSuggestion()"
   [rateLockId]="draft.rateLock.liveId()"
   [lockOpening]="draft.rateLock.opening()"
+  [rateStale]="draft.rateStale()"
   (saved)="onItemSaved($event)"
   (lockRefused)="draft.rateLock.refuse($event)"
 />
@@ -772,6 +825,7 @@
   [suggestedQuantity]="tenderSuggestion()"
   [rateLockId]="draft.rateLock.liveId()"
   [lockOpening]="draft.rateLock.opening()"
+  [rateStale]="draft.rateStale()"
   (saved)="onTenderSaved($event)"
   (lockRefused)="draft.rateLock.refuse($event)"
 />
