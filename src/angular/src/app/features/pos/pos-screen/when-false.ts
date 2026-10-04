@@ -17,7 +17,11 @@ import { effect, type Injector, type Signal } from '@angular/core';
  *
  * <p><b>Never settles once `injector` is destroyed.</b> The watcher goes with the screen it was
  * asked on, and the path that was waiting is simply never resumed: there is no basket left on
- * screen for it to act on, and nobody to read whatever it would have said.</p>
+ * screen for it to act on, and nobody to read whatever it would have said. Asked <i>after</i> that
+ * — a scan's answer landing once the till has been left — it is the same: the watcher belongs to
+ * a view that is never looked at again, so it never looks, and nothing is thrown or rejected. That
+ * is why there is no "does not hold now" shortcut ahead of the watcher: it would settle on a
+ * screen that is gone.</p>
  */
 export function whenFalse(condition: Signal<boolean>, injector: Injector): Promise<void> {
   return new Promise<void>((resolve) => {

@@ -148,5 +148,38 @@ describe('whenFalse', () => {
 
       expect(wait.settled).toBe(false);
     });
+
+    it.each([
+      ['a dialog was open', true],
+      ['none was', false],
+    ])(
+      'never settles, and never fails, when asked after that screen has gone and %s',
+      async (_, open) => {
+        // A scan's answer arriving after the till was left. The path that asks is inside a `try`
+        // whose `catch` says "okutulamadı": a wait that threw, or rejected, would toast that over
+        // whatever screen the seller is on by then. A wait that settled would go on to judge the
+        // piece against a basket nobody is looking at.
+        const { fixture, injector, refresh } = onScreen();
+        await refresh();
+        fixture.destroy();
+
+        const dialogOpen = signal(open);
+        const wait = { settled: false, failed: false };
+        let asked!: Promise<void>;
+
+        expect(() => (asked = whenFalse(dialogOpen, injector))).not.toThrow();
+        void asked.then(
+          () => (wait.settled = true),
+          () => (wait.failed = true),
+        );
+
+        await look();
+        dialogOpen.set(false);
+        await look();
+        await look();
+
+        expect(wait).toEqual({ settled: false, failed: false });
+      },
+    );
   });
 });
