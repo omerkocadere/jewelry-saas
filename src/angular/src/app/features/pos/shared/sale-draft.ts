@@ -1210,9 +1210,13 @@ export function fineGramsOf(money: number, gramRate: number): number {
  *
  * <p>The grossing-up is {@link grossUp}, which is where the reason it divides is written down.</p>
  *
- * <p>Null when there is nothing to say: no rate, a zero rate, or no bearer named. Also null for a
- * customer-borne 100%, which has no answer — no charge large enough exists — rather than an
- * `Infinity` printed at a counter.</p>
+ * <p>Null when there is nothing to say: no rate, a zero rate, or no bearer named.</p>
+ *
+ * <p><b>Null at 100% and over as well, whoever bears it</b> — {@link shareLeftAfter}. Customer-borne
+ * it has no answer: no charge is large enough, and the alternative is an `Infinity` printed at a
+ * counter. Store-borne it is no card anybody can save — the form refuses the rate — and yet the
+ * figure stays in the box as typed, and the block drawn from that box read "Mağazaya kalan
+ * −₺500,00", with a commission of ₺1.500, under a refused 150.</p>
  */
 export function cardSettlement(
   lineAmount: number,
@@ -1221,21 +1225,38 @@ export function cardSettlement(
 ): CardSettlement | null {
   if (commissionRate === null || commissionRate <= 0 || bearer === null) return null;
 
+  const shareLeft = shareLeftAfter(commissionRate);
+  if (shareLeft === null) return null;
+
   if (bearer === 'Store') {
-    const netToStore = round(lineAmount * (1 - commissionRate / 100));
+    const netToStore = round(lineAmount * shareLeft);
 
     return { charged: lineAmount, netToStore, commission: round(lineAmount - netToStore) };
   }
 
-  const charged = grossUp(lineAmount, commissionRate);
+  const charged = grossUp(lineAmount, shareLeft);
 
-  return charged === null
-    ? null
-    : { charged, netToStore: lineAmount, commission: round(charged - lineAmount) };
+  return { charged, netToStore: lineAmount, commission: round(charged - lineAmount) };
 }
 
 /**
- * What has to be charged so that `amount` survives a `commissionRate` cut.
+ * The share of a charge the bank leaves the shop at `commissionRate` — 0,975 at 2,5% — or null at
+ * 100% and over, where it leaves nothing, or less than nothing.
+ *
+ * <p>The ceiling is exclusive, as `SaleTenderCardTerms.CommissionRateCeiling` is on the server, and
+ * it is asked here once for both bearers: a rate that reaches it has no settlement at all. The
+ * server's own arithmetic is kept total over a store-borne one, behind two validators that refuse
+ * the rate before it gets there; this side has a box that can hold it, so it draws nothing.</p>
+ */
+function shareLeftAfter(commissionRate: number): number | null {
+  const shareLeft = 1 - commissionRate / 100;
+
+  return shareLeft > 0 ? shareLeft : null;
+}
+
+/**
+ * What has to be charged so that `amount` is what is left of it, the bank leaving `shareLeft` of
+ * every charge — see {@link shareLeftAfter}.
  *
  * <p><b>Grossing up divides; it does not multiply.</b> The bank takes its percentage of what was
  * actually charged, so `amount × (1 + rate)` leaves the shop short by the commission on the commission
@@ -1243,16 +1264,14 @@ export function cardSettlement(
  * the server's `CardSettlement`, which is the arithmetic the fiş will be written with, and only it
  * makes "müşteri öder" true.</p>
  *
- * <p>One function because both callers below need the same sentence to be true — stated twice it is a
- * pair of divisions that can drift, and this is not arithmetic anyone re-derives correctly under a
- * customer's gaze.</p>
+ * <p>A function of its own so that the sentence is written down once, beside the division it is
+ * about: this is not arithmetic anyone re-derives correctly under a customer's gaze.</p>
  *
- * <p>Null at 100% and above, where no charge is large enough; the callers decide what to say instead.</p>
+ * <p>Never asked at 100% and above, where no charge is large enough: there is no share left to
+ * divide by, and {@link cardSettlement} has already said nothing.</p>
  */
-function grossUp(amount: number, commissionRate: number): number | null {
-  const remaining = 1 - commissionRate / 100;
-
-  return remaining > 0 ? round(amount / remaining) : null;
+function grossUp(amount: number, shareLeft: number): number {
+  return round(amount / shareLeft);
 }
 
 export interface CardSettlement {

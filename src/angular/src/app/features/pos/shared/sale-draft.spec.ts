@@ -731,11 +731,20 @@ describe('cardSettlement', () => {
     expect(cardSettlement(1000, 100, 'Customer')).toBeNull();
   });
 
-  it('still answers for a shop-borne 100%, which merely means nothing is left', () => {
-    expect(cardSettlement(1000, 100, 'Store')).toEqual({
+  it.each([100, 150])('says nothing for a shop-borne rate of %s either', (rate) => {
+    // A rate the form refuses stays in the box as it was typed, and the block under the box is
+    // worked out from the box: a refused 150 drew "Mağazaya kalan −₺500,00" and a commission of
+    // ₺1.500, for a card nobody can save. At the ceiling and over it there is no settlement to
+    // show, whoever bears the cut.
+    expect(cardSettlement(1000, rate, 'Store')).toBeNull();
+  });
+
+  it('still answers for a shop-borne rate one hundredth under the ceiling', () => {
+    // 99,99 — the largest rate either card screen takes.
+    expect(cardSettlement(1000, 99.99, 'Store')).toEqual({
       charged: 1000,
-      netToStore: 0,
-      commission: 1000,
+      netToStore: 0.1,
+      commission: 999.9,
     });
   });
 
