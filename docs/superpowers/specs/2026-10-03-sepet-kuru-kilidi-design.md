@@ -1,0 +1,173 @@
+# Sepet kuru kilidi: fiş, fiyatın söylendiği kurdan ve piyasadan kapanır
+
+**Tarih:** 2026-10-03 · **Durum:** onaylandı (2026-10-03) ·
+**Dal:** `feat/sale-invoicing` · **Kaynak:** 2026-10-03 sohbeti, prod fişi `2026-00001` (Topaloğlu)
+
+## Sorun
+
+- **Fiyat bir andan, mühür başka bir andan.** Ürün okutulunca fiyat o anki has alıştan donuyor
+  (`ScanProductQuery`), fiş ise "Tamamla" anındaki kurdan mühürleniyor (`CompleteSaleDocumentCommandHandler`).
+  Arada kur oynarsa fişin "işlem kuru" kendi fiyatını üretmiyor ve kâr, birkaç saniyelik kur gürültüsünü
+  kâr/zarar diye yazıyor. %0 kâr marjlı üründe kur bir tık yukarı gitmişse sahibe "zararına satış" onayı da
+  soruluyor.
+- **Mağaza kuru fişe karışıyor.** Mağaza günün has fiyatını girdiyse etiket yine canlı feed'den
+  hesaplanıyor, ama fişin has sayımı ve zarar kontrolü mağaza kurundan yapılıyor. Fişin kârı o gün "kâr marjı +
+  iki kur arasındaki fark" oluyor; ekranın gösterdiği etiket fiyatı sunucunun tabanının altında kalabiliyor.
+  "Kalan gram olsun" denen borç da mağaza kurundan grama dönüyor.
+
+## Prod'dan doğrulanan gerçekler
+
+Yalnız okuma sorgularıyla, 2026-10-03:
+
+- Fiş `2026-00001` (Topaloğlu, 24.09 13:08): ürün 14 ayar, 4,26 gr, işçilik 0,165, kâr marjı %0 → has
+  **3,195**. Fiyat ₺21.233,14 = 3,195 × **6.645,74**; mühür kuru **6.647,03**. Nakit 21.233,14 ÷ 6.647,03 =
+  3,194 → kâr **−0,001** (yuvarlanmamış −0,00062 has, ₺4,12).
+- Fiyatı üreten tek iki haneli kur 6.645,74 (6.645,73 → ₺21.233,11; 6.645,75 → ₺21.233,17). O dakikanın kur
+  geçmişi silinmiş (tablo ~1 hafta tutuluyor), bu yüzden bu kur fiyattan geriye hesaplandı.
+- Has alış hafta içi 3–5 sn'de bir, 0,5–1,5 ₺ oynuyor (30.09 13:08–13:10 örneği).
+- Mühür kuru feed'in **has alışı**: fiş `2026-00116` 6.574,47'den mühürlü; o an `HAS_ALTIN` alış 6.574,47,
+  satış 6.595,69.
+- 127 fişin tamamı feed'den mühürlü (`PureGoldRateSource = Feed`). `TenantFineRates` boş: hiçbir mağaza
+  günün has fiyatını girmemiş. Bu değişiklik geçmiş hiçbir fişi etkilemiyor.
+
+## Karar
+
+**Fiş piyasadan kapanır.** Bir fişteki her şey tek kurdan çalışır: etiket fiyatı, zarar kontrolü, paranın has
+karşılığı, kâr ve gram borç çevrimi. O kur feed'in has alışıdır (besleme sessizse kasanın yazdığı kur).
+Mağaza kuru hiçbir fişe girmez.
+
+**Mağaza kuru stok kurudur.** Kasadaki paranın ve varlıkların has değeri tek kurdan, mağaza kurundan sayılır
+(Kasa, Varlıklarım, transferlerin has gösterimi). Bugün de böyle; değişmiyor. Gerekçe sahibin: fişte kâr/zarar
+söz konusudur; sonrasında kasadaki 100.000 ₺'nin her dilimi ayrı bir fişin kuruyla has'a çevrilmez.
+
+**Sepetin tek kuru vardır.** Sepet ilk kez fiyatlanırken sunucu o anki kur kopyasını kilitler. Sepetteki her
+fiyat o kopyadan hesaplanır, fiş de o kopyadan mühürlenir.
+
+**Kilit 10 dakika geçerlidir ve süresini sunucu tutar.** Süresi dolmuş kilitle hiçbir şey fiyatlanmaz ve fiş
+tamamlanmaz. Fiyat sepette kendiliğinden değişmez.
+
+**Fiyat korunabilir, kur korunamaz.** Süre dolunca satıcı kuru yeniler. Müşteriye söylediği tutarı tutabilir;
+fiş yeni kurdan mühürlenir ve kâr gerçek kaymayı gösterir.
+
+**Kur istemciden gelmez.** İstemci yalnız kilidin kimliğini taşır; rakamlar sunucunun kendi kopyasıdır.
+
+**Tek sunucu varsayımı sürüyor.** Kilitler süreç belleğinde tutulur, eşleştirme kodları gibi
+(`PriceScreenPairings`). Sunucu yeniden başlarsa açık kilitler kaybolur; kasa bunu "kur eskidi" olarak görür
+ve satıcı kuru bir dokunuşla yeniler.
+
+## Parçalar
+
+### 1. Kur kilidi: `RateLocks` (Infrastructure) ve `IExchangeRateService`
+
+- `RateLocks` (singleton): `ConcurrentDictionary<Guid, (RateSnapshot Kopya, DateTimeOffset Bitiş)>`,
+  `TimeProvider` ile. `PriceScreenPairings` deseni; süresi dolanlar her açılışta süpürülür.
+- `IExchangeRateService.OpenLockAsync()`: o isteğin okuduğu kur kopyasını (`RateSnapshot`) kilide bağlar,
+  `RateLock(Id, ExpiresAt)` döner. Kopya değişmez olduğu için kilit yalnız bir kimlik ve bir referanstır.
+- `IExchangeRateService.TryPin(Guid id)`: kapsamlı servisin o istekteki kopyasını kilitli kopyaya sabitler.
+  Bilinmeyen ya da süresi dolmuş kimlikte `false`. Kopya bir kez okunduktan sonra çağrılırsa
+  `InvalidOperationException` (`FineGramRates.Declare` kuralı: önce bildir, sonra oku).
+- Süre: `ExchangeRateOptions.RateLockMinutes`, varsayılan 10 (1–60); başlangıçta doğrulanır.
+- Kilit kiracı verisi taşımaz: kur herkese aynıdır, kimlik tahmin edilemez.
+- Kilitli bir istek yeni kilit açamaz: açabilseydi aynı kopya yeni kimlikle süresiz tutulabilirdi.
+- **Mühür kurunun yaşı toplanır.** Kilit, alındığı anda 20 dakikaya kadar eski olabilen bir okumayı
+  (`MaxRateAgeMinutes`) 10 dakika daha tutar: besleme sustuğunda fiş en çok ~30 dakikalık kurdan
+  mühürlenebilir. Mağaza saatlerinde ölçülen yazma boşluğu 2 dakikayı geçmiyor.
+- **Aboneliği askıda olan mağaza kilit açamaz.** `POST rate-locks` yazma sayılır ve salt-okur erişimde 403
+  döner; o mağaza zaten fiş tamamlayamıyordu, artık kasada fiyat da göremez. Kasa bu 403'ü "kur eskidi"
+  saymaz.
+
+### 2. Kilidi taşıyan istekler: `IRateLocked` ve `RateLockBehaviour`
+
+- `IRateLocked { Guid? RateLockId }` isteğin üzerinde durur (`ITenantScoped` kuralı: handler'da değil).
+- `RateLockBehaviour` doğrulamadan sonra, handler'dan önce çalışır. Kimlik doluysa `TryPin`; `false` ise
+  `RateLockErrors.Expired` (`RateLock.Expired`, 409).
+- Taşıyanlar: `ScanProductQuery`, `GetProductByIdQuery`, `ValueValuableQuery`, `GetPriceBoardQuery`,
+  `GetCounterRateQuery` (hepsinde isteğe bağlı) ve `CompleteSaleDocumentCommand` (**zorunlu**
+  `Guid RateLockId`).
+- Handler'lar değişmez: kuru hepsi `IExchangeRateService` üzerinden okuyor, sabitlenen kopya dördüne birden
+  ulaşır (has kurları, değerli standartları, ürün maliyet kurları, sabit maliyet çevrimleri).
+- Kilit taşıyan hiçbir sorgu `ICacheableQuery` değildir; öyle kalmalı.
+- `POST /api/Valuations/rate-locks` → `RateLockDto(Id, ExpiresAt, LifetimeSeconds)`, `AnyTenantRolePolicy`.
+
+### 3. Fiş piyasadan mühürlenir: `Valuer`
+
+- `Valuer` iki tablo verir. **Belge tablosu:** kur yalnız piyasadan (`FineGramRates`). **Stok tablosu:**
+  mağazanın günün has fiyatı piyasanın üstünde (bugünkü bileşim). Çarpanlar ikisinde aynıdır.
+- Belge tablosunu okuyanlar: `CompleteSaleDocumentCommandHandler`, `GetCounterRateQuery`.
+- Stok tablosunu okuyanlar (değişmez): `GetAssetsQuery`, `VaultSummaryMapper`, `GetMyVaultsQuery`,
+  `VaultTransferMapper`.
+- `PureGoldRateSource.Shop` artık fişe yazılmaz; Kasa kartında kalır.
+- `ProductPriceGuard` aynen kalır; etiket ile taban artık aynı kopyadan hesaplandığı için çelişki biter.
+  Bunu varsayan yorumlar düzeltilir.
+- **Sonucu:** besleme sessizken mağaza kuru fişi kurtarmaz. Altında kasa kur yazar (bugünkü yol). Gümüşte
+  yazacak yer yok: gümüş fiş kârsız kalır, gümüş gram borcu reddedilir. Ölçülen kesinti mağaza saatlerinde
+  2 dakikayı geçmiyor.
+
+### 4. Kasa: sepetin kilidi (`SaleDraft`, `pos-screen`)
+
+- Kilit sepetindir: `SaleDraft` kimliği ve yerel bitiş anını tutar, `reset()` siler.
+- **Sepet boşken her fiyatlama eylemi yeni kilit açar; doluyken mevcut kilit kullanılır.** Eylem: bir ürün
+  okutmak, bir tezgâh tepsisini açmak ya da bir satır diyaloğunu açmak. Tepsi ya da diyalog açıkken yinelenen
+  fiyat istekleri o kilidi kullanır, yenisini açmaz. Tepsinin fiyat tahtası kilit yokken hiç sorulmaz: değerli
+  satırları tepsideki karoya dokunuşla, tahtanın fiyatından girer.
+- Kimlik şu çağrılara eklenir: `scanProduct`, `valueValuable`, `getPriceBoard`, `getCounterRate`,
+  `completeSale`.
+- Her satır eklendiği andaki mağaza fiyatını `labelPrice`'ta taşır. Ürün satırında bugün de dolu; değerli
+  satırında (bugün `null`) ve ödeme satırında (`DraftTender`'a eklenir) mağazanın standart birim fiyatıyla
+  doldurulur. Fiyatı `labelPrice`'a eşit olan satır "etiket fiyatında"dır. Fişin kendi parasındaki nakit etiket
+  taşımaz (birim fiyatı sabit 1'dir). Alan komuta girmez.
+- Kur okuması kilitliyken "Sepet kuru"nu ve kalan süreyi gösterir; yanında "Kuru yenile" durur.
+- **Süre dolunca** (yerel sayaç ya da `RateLock.Expired`) Tamamla'nın yerinde "Kur eskidi · Kuru yenile"
+  çıkar. Dokunuşla yeni kilit açılır ve satırların mağaza fiyatları yeniden okunur (ürün:
+  `getProductById`; değerli: `valueValuable`).
+  - Etiket fiyatındaki satırların toplamı değişmediyse doğrudan Tamamla'ya dönülür.
+  - Değiştiyse iki seçenek, rakamlarıyla: **"Yeni fiyat ₺Y"** (o satırlar yeni fiyata çekilir) ve **"Eski
+    fiyat ₺X kalsın"** (fiyatlar kalır, yalnız etiketler yenilenir).
+  - Elle değiştirilmiş fiyata iki durumda da dokunulmaz.
+  - İki taraflı sepette (takas) düğmelerdeki rakam, etiket fiyatındaki verilenler eksi alınanlardır; tek
+    taraflı sepette bu, satırların toplamıdır.
+  - Bir satırın fiyatı yeniden okunamazsa yenileme bütünüyle durur: sepet ve "Kur eskidi" durumu aynen
+    kalır, uyarı satırın adını söyler. Yarım yenileme, o satırda sorulmadan "eski fiyat kalsın" olurdu.
+- Süre dolunca kur okuması tutulan kurda kalır ve soluk gösterilir; canlı kura kendiliğinden dönmez.
+- "Eski fiyat kalsın"da bugünkü fiyat kuralları aynen işler: maliyetin altındaysa sahibe zarar onayı
+  sorulur, personel inme payının altında reddedilir.
+- Yenileme saatle değil dokunuşla olur; açık kalmış sekme arka planda istek atmaz.
+- İstemci bitişi `LifetimeSeconds`'tan kendi saatiyle kurar (5 sn pay); sunucu saatiyle kıyaslamaz.
+- Besleme sessizken açılan kilit de sessizdir: kasa kuru yazar ve yeni kilide kadar o kur geçerli kalır.
+- 375 px: süre dolumu ve iki seçenek alttaki sabit çubukta.
+
+### 5. Hızlı satış (`quick-sale-dialog`)
+
+- "Anlık fiyat" dokunuşu kilit açar ve fiyatı o kilitle ister; `completeSale` aynı kimliği taşır.
+- Süre dolmuşsa dialog fiyatı yeniden ister; tutar değiştiyse satıcı görür.
+
+### 6. Dokümanlar ve çeviriler
+
+- `docs/pos/VALUABLES-AND-VALUATION.md`: mağaza kurunun iki kuralı (hiçbir şeyi fiyatlamaz; stoku sayar,
+  fişi saymaz), counter-rate ve kilit.
+- `docs/pos/POS-SALES-SYSTEM.md`, `docs/pos/VAULT-CASH-SYSTEM.md`,
+  `docs/exchange-rates/EXCHANGE-RATE-CONTRACT.md`: fişin kuru ve "mağaza kuru beslemeyi geçer" cümleleri.
+- Değerleme Ayarları'ndaki has fiyatı açıklaması: "kasadaki has değerini sayar, fişi değil".
+- `RateLock.Expired` (backend, 3 dil) ve kasadaki yeni metinler (frontend, 3 dil).
+- API istemcisi yeniden üretilir.
+
+## Kapsam dışı
+
+- **Gün Sonu.** Ekran parayı has'a çevirmiyor (para ₺, malın has'ı kursuz, kâr fişlerin toplamı); mağaza
+  kuruyla işi yok.
+- **Mağaza kurunun gün gün saklanması.** Kur fişten çıktığı için geçmiş günün kuruna ihtiyaç kalmıyor.
+- **Kilidin kalıcı saklanması ve çok sunucu.**
+- **Geriye uyumluluk.** `RateLockId` zorunlu; kilitsiz fiş yok.
+- **Ürün listesi ve ürün detayındaki fiyatlar.** Kilitsiz, canlı kalır.
+- **Has alış yerine has satışın referans alınması.**
+
+## Sınama
+
+- **Backend:** `RateLocks` (açılış, süre dolumu, bilinmeyen kimlik); `ExchangeRateService` (sabitlenen
+  kopyadan okuma, okumadan sonra sabitleme hatası); `RateLockBehaviour`; fiş: kilit sonrası feed oynasa da
+  %0 marjlı satış **0,000** yazar ve zarar onayı sormaz; süresi dolmuş kilit `RateLock.Expired`; mağaza kuru
+  girili günde fiş piyasadan mühürlenir, Kasa mağaza kurundan sayar; sabit maliyetli üründe kâr marja eşit.
+- **Frontend:** sepet boşken yeni kilit, doluyken aynı kilit; yenilemede etiket fiyatındaki satır yeni
+  fiyata gider, elle yazılan kalır; "eski fiyat kalsın" fiyatı tutar.
+- **Tarayıcı, 375×667:** okut → tamamla → fişte kâr 0,000; kilit süresi kısaltılıp süre dolumu ve iki
+  seçenek; hızlı satış.
