@@ -192,8 +192,9 @@ kararlar:
 - **Fiyatlanamayan ürün sıfırdan önerilmez.** Sunucunun 0'ı "kur yok" demektir; yenilemede o satır fiyatını
   korur, etiketini yitirir. Hızlı satış ₺0,00'ı "anlık fiyat" diye göstermez.
 - **Diyalog "Kur yok" demeden önce kilidi bekler; süresi dolmuş kilitte "Kur eskidi" der.**
-- **Hızlı satış, biten bir açılışın cevabını atar** ve zarar sorusu açıkken rakam değiştiyse soruyu kapatıp
-  yeniden sorar.
+- **Hızlı satış, biten bir açılışın cevabını atar.** Zarar onayı yalnız sorulduğu kilitte geçerlidir: onay
+  verildiğinde o kilit artık canlı değilse (süresi dolmuş ya da yenilenmiş) soru kapanır, satış onaysız
+  yeniden gönderilir ve hâlâ zarar varsa sunucu yeni kurdaki rakamla tekrar sorar. Kasada da kural budur.
 - **Yenileme akışı kendi sınıfında** (`RateRenewalFlow`), kasa bileşeninin dışında ve testli.
 
 Bu plana girmeyen, önceden var olan ve sahibine bırakılan açık: besleme kesikken okutulan ürün sepete
