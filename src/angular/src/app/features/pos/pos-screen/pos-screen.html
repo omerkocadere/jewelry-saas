@@ -543,6 +543,18 @@
   }
 </p>
 
+<!-- The rate running out, for a screen reader. Where "Tamamla" was there is now "Kur eskidi" and
+     its button, and to a seller who cannot see that slot change nothing else says so. A region of its
+     own, so a lapse and a line entered are never one announcement — and always in the page, empty,
+     because a region that arrives together with its words is not read out. Polite, and said once per
+     lapse: the sentence stays as it is until the rate is renewed, through a renewal in flight and
+     one that failed. The countdown is outside any live region on purpose — it changes every second. -->
+<p class="sr-only" role="status">
+  @if (renewal.mustRenew()) {
+    {{ t('rate.renewFirst') }}
+  }
+</p>
+
 <!-- ══ The fiş's parts ══
      Declared once and placed by the layout: in the column beside the trays on a desk, in the cards
      and the bar on a phone. Only one placement is ever rendered, so each control exists once. -->

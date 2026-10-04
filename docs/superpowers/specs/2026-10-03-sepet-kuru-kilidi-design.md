@@ -222,3 +222,5 @@ kararlar:
   gibi, yerini alt çubuktaki "Kur eskidi · Kuru yenile"ye bırakır.
 - **Geri sayım yalnız kilit sayarken çalışır.** Kilit tutulmuyorken ya da süresi dolmuşken ekranda saniyelik
   zamanlayıcı yoktur; sayım, kilit alındığı andaki saatten başlar.
+- **Süre dolumu ekran okuyucuya bir kez söylenir.** "Tamamla"nın yerini "Kur eskidi" aldığında gizli bir
+  durum satırı "Kur eskidi. Önce kuru yenile." der; geri sayım hiçbir canlı bölgede değildir.
