@@ -1,0 +1,245 @@
+import { computed, signal } from '@angular/core';
+import type { RateLockDto } from '@core/api/models';
+import { apiProblem } from '@core/interceptors/error/http-utils';
+import type { MonoTypeOperatorFunction } from 'rxjs';
+import { tap } from 'rxjs/operators';
+
+/**
+ * The code a priced call is refused with — 409 — when the lock it names is unknown to the server or
+ * past its time there. `RateLockErrors.Expired`.
+ *
+ * <p>Unknown and lapsed are one answer on purpose: the locks live in the server's memory, so a
+ * restart forgets every open one, and to a basket that is the same thing as running out of time —
+ * renew, and carry on.</p>
+ */
+export const RATE_LOCK_EXPIRED = 'RateLock.Expired';
+
+/**
+ * How much sooner than the server this side calls a lock lapsed.
+ *
+ * <p>The deadline is counted from the moment the answer <i>arrived</i>, which is later than the
+ * moment the server started its own count by however long the answer took to travel. Five seconds
+ * is that journey with room to spare: a fiş sent in the lock's last second would otherwise be
+ * refused by a server whose count ran out first.</p>
+ */
+export const RATE_LOCK_MARGIN_MS = 5_000;
+
+/** A lock as this device holds it: the id it sends, and the moment it stops sending it. */
+export interface HeldRateLock {
+  readonly id: string;
+  /** Milliseconds on this device's own clock — `Date.now()` — never the server's. */
+  readonly deadline: number;
+}
+
+/**
+ * Turns the server's answer into a lock held here.
+ *
+ * <p><b>`lifetimeSeconds`, never `expiresAt`.</b> A phone's clock is wrong by minutes more often
+ * than anyone checks, and comparing the server's timestamp against it would end a lock early on one
+ * counter and never on the next. A duration measured on one clock needs no agreement between
+ * two.</p>
+ */
+export function heldLockOf(lock: RateLockDto, receivedAt: number): HeldRateLock {
+  return {
+    id: lock.id,
+    deadline: receivedAt + lock.lifetimeSeconds * 1_000 - RATE_LOCK_MARGIN_MS,
+  };
+}
+
+/**
+ * Raised here, without asking the server, when a held lock is past its deadline.
+ *
+ * <p>An error rather than a null, so that both ways a lock ends — this side's clock and the server's
+ * refusal — land in one `catch` and are recognised by one predicate, {@link isRateLockExpired}.</p>
+ */
+export class RateLockLapsed extends Error {
+  constructor() {
+    super('The rate lock has lapsed');
+    this.name = 'RateLockLapsed';
+  }
+}
+
+/** Whether this failure is a rate lock running out — on this device's clock or on the server's. */
+export function isRateLockExpired(error: unknown): boolean {
+  return error instanceof RateLockLapsed || apiProblem(error)?.code === RATE_LOCK_EXPIRED;
+}
+
+/**
+ * One rate lock, held for as long as what was priced on it is still on screen.
+ *
+ * <p><b>Why a lock at all.</b> A price is worked out from the gold rate of one moment and a fiş is
+ * sealed at the rate of another; a few seconds of market between the two is a profit or a loss
+ * nobody made. The server keeps the snapshot a price was read from under an id for ten minutes, and
+ * everything priced or sealed with that id reads the same snapshot. This side never holds a rate —
+ * only the id, and how long it is good for.</p>
+ *
+ * <p><b>A plain class, not a service.</b> A lock belongs to one basket: the till's `SaleDraft` owns
+ * one, the product screen's quick sale another. Whoever owns it calls {@link release} when the
+ * basket goes.</p>
+ *
+ * <p><b>Nothing here asks the server on a clock.</b> The timer flips {@link expired} and that is
+ * all. A lapsed lock is renewed when somebody taps — a tab left open overnight asks for nothing.</p>
+ */
+export class RateLockHolder {
+  readonly #held = signal<HeldRateLock | null>(null);
+  readonly #lapsed = signal(false);
+  readonly #opening = signal(false);
+
+  /** The open in flight, shared by everyone who asks while it is. */
+  #pending: Promise<string> | null = null;
+  #timer: ReturnType<typeof setTimeout> | undefined;
+  /** Moved by {@link release}: an answer that lands after it belongs to a basket that is gone. */
+  #epoch = 0;
+
+  /** @param open Asks the server for a new lock — `ValuationsService.openRateLock`, awaited. */
+  constructor(private readonly open: () => Promise<RateLockDto>) {}
+
+  /**
+   * The lock held, live or lapsed, or null while there is none.
+   *
+   * <p>What a read-out of the basket's own rate is asked on. It does not change when the lock
+   * lapses: the basket was still priced on it, and swapping the figure at that instant would be a
+   * request made by a clock.</p>
+   */
+  readonly id = computed(() => this.#held()?.id ?? null);
+
+  /** When the held lock stops being sent, on this device's clock — what a countdown counts to. */
+  readonly deadline = computed(() => this.#held()?.deadline ?? null);
+
+  /** A lock is held and its time is up — by this device's count, or because the server said so. */
+  readonly expired = computed(() => this.#held() !== null && this.#lapsed());
+
+  /**
+   * The id a pricing request may carry right now, or null: none held, the held one lapsed, or a new
+   * one on its way.
+   *
+   * <p><b>Null while a new one is opening, even over a lock that is still good.</b> A price read on
+   * the old one in that moment could enter a basket that is about to be on the new one, which is the
+   * mismatch the lock exists to end.</p>
+   */
+  readonly liveId = computed(() => (this.#opening() || this.#lapsed() ? null : this.id()));
+
+  /**
+   * The held lock while it is live, or a new one when none is held.
+   *
+   * <p>Rejects with {@link RateLockLapsed} when the held one is past its time. It does not open
+   * another by itself: whatever was priced on the old one has to be read again first, and that is
+   * the owner's to do — see {@link renew}.</p>
+   */
+  ensure(): Promise<string> {
+    if (this.#pending !== null) return this.#pending;
+
+    const held = this.#held();
+    if (held === null) return this.renew();
+
+    // The clock as well as the timer: a tab the browser put to sleep may not have run it yet.
+    if (this.#lapsed() || Date.now() >= held.deadline) {
+      this.#lapse();
+      return Promise.reject(new RateLockLapsed());
+    }
+
+    return Promise.resolve(held.id);
+  }
+
+  /**
+   * Opens a new lock in place of whatever is held.
+   *
+   * <p><b>One open at a time.</b> Whoever asks while one is in flight is handed that one — two
+   * pricing actions a moment apart end up on one lock instead of each opening its own.</p>
+   *
+   * <p><b>What is held stays held until the new one is here.</b> If the open fails, a lapsed lock is
+   * still a lapsed lock: dropped instead, the basket would look as if it had never been priced, and a
+   * fiş could be sealed on a fresh lock without its prices ever being read again.</p>
+   */
+  renew(): Promise<string> {
+    if (this.#pending !== null) return this.#pending;
+
+    const epoch = this.#epoch;
+    this.#opening.set(true);
+
+    const pending = this.open()
+      .then((lock) => {
+        if (epoch === this.#epoch) this.#hold(heldLockOf(lock, Date.now()));
+
+        return lock.id;
+      })
+      .finally(() => {
+        if (this.#pending === pending) {
+          this.#pending = null;
+          this.#opening.set(false);
+        }
+      });
+
+    this.#pending = pending;
+    return pending;
+  }
+
+  /**
+   * The server no longer knows this lock.
+   *
+   * <p>By id, because an answer can arrive late: a refusal of a lock the basket has already left
+   * behind must not end the one it has taken since.</p>
+   */
+  refuse(id: string): void {
+    if (this.#held()?.id === id) this.#lapse();
+  }
+
+  /** Forgets the lock — the basket it belonged to is gone. */
+  release(): void {
+    this.#epoch++;
+    this.#pending = null;
+    this.#opening.set(false);
+    this.#drop();
+  }
+
+  #hold(lock: HeldRateLock): void {
+    clearTimeout(this.#timer);
+    this.#held.set(lock);
+    this.#lapsed.set(false);
+    // Flips what the screen shows and nothing else — see the class note.
+    this.#timer = setTimeout(() => this.#lapsed.set(true), Math.max(0, lock.deadline - Date.now()));
+  }
+
+  #lapse(): void {
+    clearTimeout(this.#timer);
+    this.#lapsed.set(true);
+  }
+
+  #drop(): void {
+    clearTimeout(this.#timer);
+    this.#held.set(null);
+    this.#lapsed.set(false);
+  }
+}
+
+/**
+ * Tells `refuse` when a priced request fails because the server no longer knows the lock it was
+ * asked on, and lets the failure through untouched.
+ *
+ * <p>For the requests a resource makes — a quote, the board, the rate read-out — whose failure
+ * nobody is awaiting. `id` is the one the request carried, so a late answer names the right lock.</p>
+ */
+export function reportingRefusal<T>(
+  refuse: (id: string) => void,
+  id: string | null | undefined,
+): MonoTypeOperatorFunction<T> {
+  return tap({
+    error: (error: unknown) => {
+      if (id != null && isRateLockExpired(error)) refuse(id);
+    },
+  });
+}
+
+/**
+ * Whether an awaited call failed because its rate lock ran out — and, when it was the server that
+ * said so, marks `lock` lapsed.
+ *
+ * <p>`id` is the lock the call carried, or null when it never got as far as carrying one: the lapse
+ * was found on this side, and the holder has already marked itself.</p>
+ */
+export function recordLapse(lock: RateLockHolder, id: string | null, error: unknown): boolean {
+  if (!isRateLockExpired(error)) return false;
+
+  if (id !== null) lock.refuse(id);
+  return true;
+}

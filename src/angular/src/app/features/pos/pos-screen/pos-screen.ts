@@ -3,6 +3,7 @@ import {
   afterRenderEffect,
   Component,
   computed,
+  DestroyRef,
   DOCUMENT,
   effect,
   ElementRef,
@@ -302,10 +303,15 @@ export class PosScreen {
    * further down this class, so reading the field directly here — before its own initializer has
    * run — would capture `undefined`. The closure defers that read until {@link SaleDraft.vaultId}'s
    * `linkedSignal` actually evaluates it, by which point every field is set.</p>
+   *
+   * <p>The third argument is how the basket opens its rate lock. It awaits the request rather than
+   * handing back an observable: the basket shares one open between everyone who asks while it is in
+   * flight, and a promise is one request however many are waiting on it.</p>
    */
   protected readonly draft = new SaleDraft(
     inject(LookupData).preferredCurrency,
     () => this.vaults(),
+    () => lastValueFrom(this.valuations.openRateLock()),
     this.rememberedDrawer.id,
   );
 
@@ -550,6 +556,9 @@ export class PosScreen {
   protected readonly barHint = computed(() => this.blockers().at(0) ?? null);
 
   constructor() {
+    // The basket goes with the screen, and so does its lock — the timer counting it down included.
+    inject(DestroyRef).onDestroy(() => this.draft.rateLock.release());
+
     // ResizeObserver, not a signal read per row: the bar's height depends on which of several
     // independent conditions are showing (customer picked vs. search box, settled vs. not, a
     // credit warning, "needs customer"), and tracking each one here would silently drift the moment

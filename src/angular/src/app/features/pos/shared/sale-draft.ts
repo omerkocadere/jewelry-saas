@@ -11,6 +11,7 @@ import type {
   CustomerOptionDto,
   DisplayCurrency,
   PriceBasis,
+  RateLockDto,
   SaleItemInput,
   SaleKind,
   SaleTenderInput,
@@ -22,6 +23,7 @@ import type {
 import type { ScanSource } from '@core/scanning';
 import { fineUnitOf } from '@shared/legs/leg-rows';
 import { roundAwayFromZero, UNIT_PRICE_DECIMALS } from '@shared/money';
+import { RateLockHolder } from '@shared/pricing/rate-lock';
 import { defaultDrawerId } from '@shared/valuables/default-drawer';
 import {
   enteredQuantity,
@@ -157,15 +159,32 @@ export class SaleDraft {
   readonly currency: Signal<DisplayCurrency>;
 
   /**
+   * The rate snapshot this basket is priced on, and the one its fiş will be sealed on.
+   *
+   * <p><b>The basket's, not the screen's.</b> Every price in a basket has to come off one snapshot,
+   * or the fiş's own rate stops reproducing its prices: a ring priced when it was scanned and sealed
+   * when "Tamamla" was tapped differed by a few seconds of market, and a 0%-margin sale reported
+   * that as a loss. So the lock lives where the lines live, and is forgotten when they are
+   * ({@link reset}).</p>
+   *
+   * <p>Only its id is ever sent. The figures are the server's own copy.</p>
+   */
+  readonly rateLock: RateLockHolder;
+
+  /**
+   * @param openRateLock Asks the server for a new rate lock. Handed in rather than injected: the
+   *   basket is a plain object the screen builds, and a spec hands it a server of its own.
    * @param remembered The drawer this person last sold from on this device — the start for an admin
    *   whose list has no single kasa. See {@link defaultDrawerId}.
    */
   constructor(
     currency: Signal<DisplayCurrency>,
     private readonly vaults: () => readonly VaultSummaryDto[],
+    openRateLock: () => Promise<RateLockDto>,
     private readonly remembered: () => number | null = () => null,
   ) {
     this.currency = currency;
+    this.rateLock = new RateLockHolder(openRateLock);
 
     this.vaultId = linkedSignal<readonly VaultSummaryDto[], number | null>({
       source: vaults,
@@ -252,6 +271,15 @@ export class SaleDraft {
   readonly isSettled = computed(() => this.currentAccountAmount() === 0);
 
   readonly isEmpty = computed(() => this.items().length === 0 && this.tenders().length === 0);
+
+  /**
+   * The basket's lock has lapsed under lines priced on it: nothing more is priced and no fiş is
+   * sealed until the seller renews the rate.
+   *
+   * <p>False on an empty basket whatever its lock says — there is nothing there to be stale, and its
+   * next pricing action takes a new lock anyway ({@link lockForPricing}).</p>
+   */
+  readonly rateStale = computed(() => !this.isEmpty() && this.rateLock.expired());
 
   /**
    * The kind of fiş the basket already is — gold, silver or fixed cost — or null while nothing on it
@@ -609,6 +637,24 @@ export class SaleDraft {
     return this.items().some((line) => line.productId === productId);
   }
 
+  /**
+   * The lock a pricing action runs on — a code scanned, a tray of priced tiles or a line dialog
+   * opening.
+   *
+   * <p><b>An empty basket takes a new one, every time.</b> Nothing was priced on the one it may
+   * still be holding — a dialog opened and closed again, a piece that was refused — so there is no
+   * reason to price the next customer at a rate from minutes ago. Two actions that overlap share one
+   * open: see `RateLockHolder.renew`.</p>
+   *
+   * <p><b>A basket with a line in it keeps its own.</b> That is the point of the lock. When that one
+   * has lapsed this rejects with `RateLockLapsed` rather than quietly opening another: the lines
+   * already here were priced on the old one, and only a renewal — which reads them again — may move
+   * the basket to a new rate.</p>
+   */
+  lockForPricing(): Promise<string> {
+    return this.isEmpty() ? this.rateLock.renew() : this.rateLock.ensure();
+  }
+
   /** Clears everything but the drawer, which the seller keeps working out of. */
   reset(): void {
     this.customer.set(null);
@@ -616,6 +662,7 @@ export class SaleDraft {
     this.notes.set('');
     this.items.set([]);
     this.tenders.set([]);
+    this.rateLock.release();
   }
 }
 

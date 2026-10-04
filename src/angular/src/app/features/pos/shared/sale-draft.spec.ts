@@ -1,12 +1,15 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import {
   TenderKind,
   ValuableKind,
   type DisplayCurrency,
+  type RateLockDto,
   type VaultSummaryDto,
 } from '@core/api/models';
 import { signal } from '@angular/core';
+import { RateLockLapsed, recordLapse } from '@shared/pricing/rate-lock';
 import { kindIcon, type ValuableRef } from '@shared/valuables/valuable';
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   cardSettlement,
   tenderSettles,
@@ -22,6 +25,12 @@ import {
   type DraftItem,
   type DraftTender,
 } from './sale-draft';
+
+/**
+ * For the baskets below that price nothing: lines, drawers and kinds. A basket that did ask would
+ * fail loudly here rather than run on a lock nobody meant it to have.
+ */
+const noLock = (): Promise<RateLockDto> => Promise.reject(new Error('this spec opens no rate lock'));
 
 /**
  * The tender vocabulary, which is where a POS bug hides best: nothing here fails loudly. A tender
@@ -204,7 +213,7 @@ describe('SaleDraft vault selection', () => {
   });
 
   const draftOver = (vaults: () => VaultSummaryDto[]) =>
-    new SaleDraft(signal<DisplayCurrency>('TRY').asReadonly(), vaults);
+    new SaleDraft(signal<DisplayCurrency>('TRY').asReadonly(), vaults, noLock);
 
   it('starts null while no vault has loaded', () => {
     const vaults = signal<VaultSummaryDto[]>([]);
@@ -283,7 +292,7 @@ describe('SaleDraft drawerFor', () => {
   const acrossTwoStores = () => [AVCILAR_KASA, AVCILAR_SIDE, KUYUMCUKENT_KASA];
 
   const draftOver = (vaults: () => VaultSummaryDto[], remembered: number | null = null) =>
-    new SaleDraft(signal<DisplayCurrency>('TRY').asReadonly(), vaults, () => remembered);
+    new SaleDraft(signal<DisplayCurrency>('TRY').asReadonly(), vaults, noLock, () => remembered);
 
   const cash: DraftTender = {
     tenderKind: 'Cash',
@@ -368,7 +377,7 @@ describe('SaleDraft drawerFor', () => {
  * itself simply refuses a save with nothing on screen to explain it.
  */
 describe('SaleDraft editing', () => {
-  const draft = () => new SaleDraft(signal<DisplayCurrency>('TRY').asReadonly(), () => []);
+  const draft = () => new SaleDraft(signal<DisplayCurrency>('TRY').asReadonly(), () => [], noLock);
 
   const product = (productId: number, price: number): DraftItem => ({
     productId,
@@ -459,7 +468,7 @@ describe('SaleDraft editing', () => {
  * side is the dangerous one, so most of what is pinned here is what must *not* fold.</p>
  */
 describe('SaleDraft coalescing', () => {
-  const draft = () => new SaleDraft(signal<DisplayCurrency>('TRY').asReadonly(), () => []);
+  const draft = () => new SaleDraft(signal<DisplayCurrency>('TRY').asReadonly(), () => [], noLock);
 
   const tender = (over: Partial<DraftTender> = {}): DraftTender => ({
     tenderKind: 'Cash',
@@ -850,7 +859,7 @@ describe('what a card tender settles', () => {
  * basket is built.</p>
  */
 describe('SaleDraft givenAndTaken', () => {
-  const draft = () => new SaleDraft(signal<DisplayCurrency>('TRY').asReadonly(), () => []);
+  const draft = () => new SaleDraft(signal<DisplayCurrency>('TRY').asReadonly(), () => [], noLock);
 
   const gives = (kind: ValuableKind, currency: DisplayCurrency | null = null): DraftItem => ({
     productId: null,
@@ -969,7 +978,7 @@ describe('SaleDraft givenAndTaken', () => {
  * of the same money on one side leave no answer to which of them the netting comes off.</p>
  */
 describe('SaleDraft netGivenAndTaken', () => {
-  const draft = () => new SaleDraft(signal<DisplayCurrency>('TRY').asReadonly(), () => []);
+  const draft = () => new SaleDraft(signal<DisplayCurrency>('TRY').asReadonly(), () => [], noLock);
 
   /** Money in the fiş's own currency: the quantity *is* the money and the rate is 1. */
   const paysOut = (amount: number, basis: 'PerUnit' | 'Lot' = 'PerUnit'): DraftItem => ({
@@ -1105,7 +1114,7 @@ describe('SaleDraft netGivenAndTaken', () => {
  * fixed-cost one — and is sent only while there is a residual at all.
  */
 describe('SaleDraft kinds', () => {
-  const draft = () => new SaleDraft(signal<DisplayCurrency>('TRY').asReadonly(), () => []);
+  const draft = () => new SaleDraft(signal<DisplayCurrency>('TRY').asReadonly(), () => [], noLock);
 
   const piece = (
     productId: number,
@@ -1230,7 +1239,7 @@ describe('SaleDraft kinds', () => {
  * row — and the line keeps the price it was agreed at, because the board may have moved since.
  */
 describe('SaleDraft palette entries', () => {
-  const draft = () => new SaleDraft(signal<DisplayCurrency>('TRY').asReadonly(), () => []);
+  const draft = () => new SaleDraft(signal<DisplayCurrency>('TRY').asReadonly(), () => [], noLock);
 
   const ceyrek = { kind: 'GoldCoin', currency: null, purity: null, goldCoinId: 3 } as const;
   const bar22 = { kind: 'GoldBar', currency: null, purity: '22K', goldCoinId: null } as const;
@@ -1418,5 +1427,145 @@ describe('SaleDraft palette entries', () => {
     basket.stepTender(0, 1);
 
     expect(basket.tenders()[0].quantity).toBe(2);
+  });
+});
+
+/**
+ * The basket's rate lock: one snapshot of the rates for everything priced into one fiş.
+ *
+ * <p>Prod fiş 2026-00001 was priced when the ring was scanned and sealed when "Tamamla" was tapped;
+ * the rate had moved by 1,29 ₺ in between and a 0%-margin sale reported a loss. What is pinned here
+ * is which lock a pricing action runs on, because that is the whole of the fix on this side.</p>
+ */
+describe('SaleDraft rate lock', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  /** The holder's own count: ten minutes, less its five-second margin. */
+  const HELD_FOR_MS = 595_000;
+
+  /** A server handing out lock-1, lock-2, … for ten minutes each. */
+  const server = () => {
+    let opened = 0;
+
+    return vi.fn(
+      async (): Promise<RateLockDto> => ({
+        id: `lock-${++opened}`,
+        expiresAt: '2026-10-03T09:10:00Z',
+        lifetimeSeconds: 600,
+      }),
+    );
+  };
+
+  const draftOn = (open: () => Promise<RateLockDto>) =>
+    new SaleDraft(signal<DisplayCurrency>('TRY').asReadonly(), () => [], open);
+
+  const ring: DraftItem = {
+    productId: 7,
+    kind: null,
+    currency: null,
+    purity: null,
+    goldCoinId: null,
+    quantity: 1,
+    basis: 'PerUnit',
+    price: 21_233.14,
+    labelPrice: 21_233.14,
+    productKind: 'Gold',
+    description: null,
+    label: 'YZK-00007',
+  };
+
+  it('opens a lock for the first pricing action of an empty basket', async () => {
+    const basket = draftOn(server());
+
+    expect(await basket.lockForPricing()).toBe('lock-1');
+    expect(basket.rateLock.liveId()).toBe('lock-1');
+  });
+
+  it('opens a new one for every pricing action while the basket stays empty', async () => {
+    // A dialog opened and closed again; minutes later a piece is scanned. Nothing was priced on the
+    // first lock, so the next customer is not priced at a rate from minutes ago.
+    const open = server();
+    const basket = draftOn(open);
+    await basket.lockForPricing();
+
+    expect(await basket.lockForPricing()).toBe('lock-2');
+    expect(open).toHaveBeenCalledTimes(2);
+  });
+
+  it('puts two pricing actions that overlap on one lock', async () => {
+    const open = server();
+    const basket = draftOn(open);
+
+    const [first, second] = await Promise.all([basket.lockForPricing(), basket.lockForPricing()]);
+
+    expect(first).toBe('lock-1');
+    expect(second).toBe('lock-1');
+    expect(open).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps its lock once a line is in the basket', async () => {
+    const open = server();
+    const basket = draftOn(open);
+    await basket.lockForPricing();
+    basket.addItem(ring);
+
+    // The second piece, twenty seconds later: the same snapshot, whatever the market did since.
+    expect(await basket.lockForPricing()).toBe('lock-1');
+    expect(open).toHaveBeenCalledTimes(1);
+  });
+
+  it('is stale once the lock lapses under a line, and prices nothing more on it', async () => {
+    const open = server();
+    const basket = draftOn(open);
+    await basket.lockForPricing();
+    basket.addItem(ring);
+
+    vi.advanceTimersByTime(HELD_FOR_MS);
+
+    expect(basket.rateStale()).toBe(true);
+    // Not a new lock: the ring was priced on the old one, and only a renewal may re-read it.
+    await expect(basket.lockForPricing()).rejects.toBeInstanceOf(RateLockLapsed);
+    expect(open).toHaveBeenCalledTimes(1);
+  });
+
+  it('is never stale while it is empty, and simply takes the next lock', async () => {
+    const basket = draftOn(server());
+    await basket.lockForPricing();
+
+    vi.advanceTimersByTime(HELD_FOR_MS);
+
+    expect(basket.rateStale()).toBe(false);
+    expect(await basket.lockForPricing()).toBe('lock-2');
+  });
+
+  it('is stale when the server refuses its lock, with every line where it was', async () => {
+    // The server restarted and forgot the lock, or its ten minutes ran out while "Tamamla" was on
+    // its way. The basket is the seller's work; none of it may be lost to that.
+    const basket = draftOn(server());
+    const id = await basket.lockForPricing();
+    basket.addItem(ring);
+
+    const refused = new HttpErrorResponse({ status: 409, error: { code: 'RateLock.Expired' } });
+
+    expect(recordLapse(basket.rateLock, id, refused)).toBe(true);
+    expect(basket.rateStale()).toBe(true);
+    expect(basket.items()).toEqual([ring]);
+  });
+
+  it('forgets the lock with the rest of the basket', async () => {
+    const basket = draftOn(server());
+    await basket.lockForPricing();
+    basket.addItem(ring);
+
+    basket.reset();
+
+    expect(basket.rateLock.id()).toBeNull();
+    expect(basket.rateStale()).toBe(false);
   });
 });
