@@ -46,6 +46,16 @@ internal class StubExchangeRateService(
 
     public Task<long> GetSnapshotStampAsync(CancellationToken cancellationToken = default) => Task.FromResult(Stamp);
 
+    /// <remarks>
+    /// Unused by default like every member a test does not lean on, and virtual like the gram rate: the
+    /// tests that are about a lock override the one they need.
+    /// </remarks>
+    public virtual Task<RateLock> OpenLockAsync(CancellationToken cancellationToken = default) =>
+        throw new NotSupportedException();
+
+    /// <inheritdoc cref="OpenLockAsync" path="/remarks" />
+    public virtual bool TryPin(Guid lockId) => throw new NotSupportedException();
+
     public virtual Task<MetalRate?> GetMetalGramRateAsync(
         SettlementUnit metalUnit,
         DisplayCurrency currency,

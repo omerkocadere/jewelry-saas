@@ -162,6 +162,15 @@ Two layers, both in `ExchangeRateService`:
 The cache holds rows and baselines, never verdicts. Judging happens per read, so a change to
 `MaxDeviationPercentage` applies on the next request instead of waiting for the snapshot to turn over.
 
+**Rate locks.** A basket is priced over several requests and its fiş sealed on one more, and all of them
+have to read one copy. `OpenLockAsync` files the copy the request read in `RateLocks` (singleton, in
+memory, swept on every open) under a new id for `RateLockMinutes`. A later request that carries the id is
+pinned to that copy by `RateLockBehaviour` (`TryPin`) before its handler runs, and every method here then
+answers from it — the cache and the feed's version are not asked. Pinning comes before the first read or
+it throws; an unknown or expired id is refused as `RateLock.Expired` (409). The copy is immutable, so a
+lock is an id and a reference. A restart forgets every lock, which the counter sees as an expired one.
+`GetLastKnownMetalGramRateAsync` is not part of the copy and stays live.
+
 ---
 
 ## Judging a reading
