@@ -1012,8 +1012,9 @@ export class PosScreen {
    * for what the screen does about that.</p>
    *
    * <p>`null` when the residual is not carried in metal at all, which needs no rate — and `null`
-   * rather than a typed zero, which `fineGramsOf` would divide by. `[min]="0.01"` on the input is a
-   * courtesy, not a guarantee.</p>
+   * rather than a zero, which `fineGramsOf` would divide by. A zero typed in the rate box does not
+   * get this far: `PureGoldRate` reports it as no rate at all (`declaredRate`). The guard here is
+   * for a zero from anywhere else, and is not that rule's keeper.</p>
    */
   private readonly residualRate = computed(() => {
     const unit = this.draft.currentAccountUnit();
