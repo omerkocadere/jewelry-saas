@@ -359,6 +359,17 @@ function textOf(fixture: ComponentFixture<HostComponent>): string {
   return (fixture.nativeElement as HTMLElement).textContent ?? '';
 }
 
+/**
+ * The press a tap or a click begins with, as the browser sends it — and hands it back, so a spec
+ * can ask whether its default was prevented. That default is what moves the focus to the button.
+ */
+function pressed(target: HTMLElement): MouseEvent {
+  const press = new MouseEvent('mousedown', { bubbles: true, cancelable: true });
+  target.dispatchEvent(press);
+
+  return press;
+}
+
 describe('PureGoldRate — a refresh over a failed request keeps the field on screen', () => {
   // The one state `isLoading() && !hasValue()` got wrong. Reloading from 'error' is allowed,
   // `isLoading()` covers 'reloading', and `hasValue()` stays false while the error stands — so both
@@ -610,6 +621,12 @@ describe('PureGoldRate — "Sepet kuru"', () => {
     fixture.detectChanges();
 
     expect(fixture.componentInstance.renews).toBe(1);
+  });
+
+  it('does not let a press on its action take the focus from wherever it is', async () => {
+    const fixture = await renderLocked(9 * 60_000);
+
+    expect(pressed(renewButton(fixture)!).defaultPrevented).toBe(true);
   });
 
   it('greys its action, without spinning it, while a renewal may not be asked', async () => {
@@ -937,6 +954,20 @@ describe('PureGoldRate — a lock opened in the feed’s silence can be renewed 
     expect(input(fixture)).not.toBeNull();
     expect(textOf(fixture)).toContain('rate.basket');
     expect(textOf(fixture)).toMatch(/[89]:\d\d/);
+
+    renewButton(fixture)!.click();
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.renews).toBe(1);
+  });
+
+  it('leaves the focus in the rate box when the renewal beside it is pressed', async () => {
+    // The seller is typing the rate. A press that blurred the box took the caret, and on a phone
+    // the keyboard, out from under them. The press's own default is what moves the focus; the
+    // click that follows it still asks for the renewal.
+    const fixture = await renderHolding(() => SILENT);
+
+    expect(pressed(renewButton(fixture)!).defaultPrevented).toBe(true);
 
     renewButton(fixture)!.click();
     fixture.detectChanges();

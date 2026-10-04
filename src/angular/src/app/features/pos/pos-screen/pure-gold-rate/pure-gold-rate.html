@@ -92,8 +92,15 @@
     <span class="sr-only">{{ t('rate.lockTimeLeft', { time }) }}</span>
   }
   @if (offersRenewal()) {
-    <!-- Icon-only: the row has no room for the words at 375 px, so they are the button's name. -->
+    <!-- Icon-only: the row has no room for the words at 375 px, so they are the button's name.
+
+         `mousedown`'s default is prevented so the press does not move the focus. In an outage the
+         seller is typing the rate in the box under this row, and a tap here took the caret — and
+         on a phone the keyboard — out from under them; a tap raises the same compatibility
+         `mousedown`. The click still fires, and the button is still reached by Tab. The quick
+         sale's "Anlık" does the same beside its price box. -->
     <button
+      (mousedown)="$event.preventDefault()"
       pButton
       type="button"
       severity="secondary"
