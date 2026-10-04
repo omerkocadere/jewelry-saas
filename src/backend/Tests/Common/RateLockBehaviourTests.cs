@@ -5,6 +5,7 @@ using KuyumSmart.Application.Products.ScanProduct;
 using KuyumSmart.Application.Sales.CompleteSale;
 using KuyumSmart.Application.Valuables.GetCounterRate;
 using KuyumSmart.Application.Valuables.GetPriceBoard;
+using KuyumSmart.Application.Valuables.OpenRateLock;
 using KuyumSmart.Application.Valuables.ValueValuable;
 using KuyumSmart.Domain.Common;
 using KuyumSmart.Domain.ExchangeRates;
@@ -53,7 +54,11 @@ public class RateLockBehaviourTests
 
     private static Task<Result<int>> SendAsync<TRequest>(TRequest request, Pinning rates, Handler handler)
         where TRequest : notnull =>
-        new RateLockBehaviour<TRequest, Result<int>>(rates).Handle(request, _ => handler.Handle(), CancellationToken.None);
+        new RateLockBehaviour<TRequest, Result<int>>(rates).Handle(
+            request,
+            _ => handler.Handle(),
+            CancellationToken.None
+        );
 
     [Fact]
     public async Task ARequestThatCannotCarryALock_GoesStraightThrough()
@@ -125,6 +130,18 @@ public class RateLockBehaviourTests
     [InlineData(typeof(CompleteSaleDocumentCommand))]
     public void EveryRequestABasketIsPricedThrough_CarriesItsLock(Type request) =>
         Assert.True(typeof(IRateLocked).IsAssignableFrom(request), $"{request.Name} does not carry the rate lock.");
+
+    /// <summary>
+    /// The request that opens a basket's lock is the one that carries none: a lock is opened on the live
+    /// copy. Pinned to the lock a basket already holds, it would ask for that copy again under a new id —
+    /// a rate kept past its lifetime — and the service refuses that with a throw.
+    /// </summary>
+    [Fact]
+    public void TheRequestThatOpensALock_CarriesNone() =>
+        Assert.False(
+            typeof(IRateLocked).IsAssignableFrom(typeof(OpenRateLockCommand)),
+            $"{nameof(OpenRateLockCommand)} must not carry a rate lock: a pinned request may not open one."
+        );
 
     /// <summary>
     /// A cached answer is keyed by the query, not by the rate copy it was priced on: a cacheable request

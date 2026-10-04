@@ -57,6 +57,20 @@ public class RateLocksTests
     [Fact]
     public void AnIdNobodyOpened_FindsNothing() => Assert.Null(_locks.Find(Guid.NewGuid()));
 
+    /// <summary>
+    /// A lock with no time to run is born expired: no read would ever answer it, and the counter would be
+    /// handed an id that prices nothing. Refused where it is asked for, and nothing is held.
+    /// </summary>
+    [Theory]
+    [InlineData(0)]
+    [InlineData(-1)]
+    public void Open_RefusesALifetimeThatIsNotAboveZero(int seconds)
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(() => _locks.Open(Copy(), TimeSpan.FromSeconds(seconds)));
+
+        Assert.Equal(0, _locks.Count);
+    }
+
     /// <summary>The table forgets on the next open, not on a read and not on the clock alone.</summary>
     [Fact]
     public void Opening_ForgetsEveryLockWhoseTimeIsUp()

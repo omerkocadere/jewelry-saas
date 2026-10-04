@@ -88,7 +88,10 @@ public class ExchangeRateServiceTests(SqlServerFixture fixture)
         var cache = CreateHybridCache();
         var feed = new RateFeed();
         var first = await BuildAsync([Row(CurrencyCode.HAS_ALTIN, 6_700m, Now.AddSeconds(-2))], cache, feed);
-        Assert.Equal(6_700m, (await first.GetMetalGramRateAsync(SettlementUnit.PureGoldGram, DisplayCurrency.TRY))!.Price);
+        Assert.Equal(
+            6_700m,
+            (await first.GetMetalGramRateAsync(SettlementUnit.PureGoldGram, DisplayCurrency.TRY))!.Price
+        );
 
         var db = fixture.CreateContext();
         var newer = Row(CurrencyCode.HAS_ALTIN, 6_710m, Now.AddSeconds(-1));
@@ -96,12 +99,18 @@ public class ExchangeRateServiceTests(SqlServerFixture fixture)
         await db.SaveChangesAsync();
 
         var stillCopied = Service(fixture.CreateContext(), cache, feed);
-        Assert.Equal(6_700m, (await stillCopied.GetMetalGramRateAsync(SettlementUnit.PureGoldGram, DisplayCurrency.TRY))!.Price);
+        Assert.Equal(
+            6_700m,
+            (await stillCopied.GetMetalGramRateAsync(SettlementUnit.PureGoldGram, DisplayCurrency.TRY))!.Price
+        );
 
         feed.Advance(newer.Id);
 
         var next = Service(fixture.CreateContext(), cache, feed);
-        Assert.Equal(6_710m, (await next.GetMetalGramRateAsync(SettlementUnit.PureGoldGram, DisplayCurrency.TRY))!.Price);
+        Assert.Equal(
+            6_710m,
+            (await next.GetMetalGramRateAsync(SettlementUnit.PureGoldGram, DisplayCurrency.TRY))!.Price
+        );
     }
 
     /// <summary>One request prices from one copy; a new copy carries a new stamp.</summary>
@@ -127,7 +136,10 @@ public class ExchangeRateServiceTests(SqlServerFixture fixture)
     {
         var service = await BuildAsync([Row(CurrencyCode.HAS_ALTIN, 6_700m, Now.AddSeconds(-2))]);
 
-        Assert.Equal(6_700m, (await service.GetMetalGramRateAsync(SettlementUnit.PureGoldGram, DisplayCurrency.TRY))!.Price);
+        Assert.Equal(
+            6_700m,
+            (await service.GetMetalGramRateAsync(SettlementUnit.PureGoldGram, DisplayCurrency.TRY))!.Price
+        );
     }
 
     /// <summary>
@@ -153,13 +165,19 @@ public class ExchangeRateServiceTests(SqlServerFixture fixture)
 
         // A request that carries no lock reads the newer row…
         var live = Service(fixture.CreateContext(), cache, feed, locks);
-        Assert.Equal(6_647.03m, (await live.GetMetalGramRateAsync(SettlementUnit.PureGoldGram, DisplayCurrency.TRY))!.Price);
+        Assert.Equal(
+            6_647.03m,
+            (await live.GetMetalGramRateAsync(SettlementUnit.PureGoldGram, DisplayCurrency.TRY))!.Price
+        );
 
         // …and one pinned to the lock reads the copy the basket was priced on, through every door.
         var pinned = Service(fixture.CreateContext(), cache, feed, locks);
         Assert.True(pinned.TryPin(opened.Id));
 
-        Assert.Equal(6_645.74m, (await pinned.GetMetalGramRateAsync(SettlementUnit.PureGoldGram, DisplayCurrency.TRY))!.Price);
+        Assert.Equal(
+            6_645.74m,
+            (await pinned.GetMetalGramRateAsync(SettlementUnit.PureGoldGram, DisplayCurrency.TRY))!.Price
+        );
         Assert.Equal(6_645.74m, (await pinned.GetMetalRatesAsync(DisplayCurrency.TRY)).Gold!.Price);
         Assert.Equal(6_645.74m, (await pinned.GetPairSnapshotAsync(CurrencyCode.HAS_ALTIN)).ChosenRate!.BuyingPrice);
 
@@ -181,6 +199,39 @@ public class ExchangeRateServiceTests(SqlServerFixture fixture)
         var opened = await service.OpenLockAsync();
 
         Assert.Throws<InvalidOperationException>(() => service.TryPin(opened.Id));
+    }
+
+    /// <summary>
+    /// <b>A pin settles the copy as a read does.</b> A request already pinned is refused a second pin — to
+    /// the lock it holds or to another — and goes on answering from the copy it was pinned to first.
+    /// </summary>
+    [RequiresDockerFact]
+    public async Task APinOnARequestAlreadyPinned_IsRefused()
+    {
+        var cache = CreateHybridCache();
+        var feed = new RateFeed();
+        var locks = new RateLocks(new FixedTimeProvider(Now));
+        var first = await BuildAsync([Row(CurrencyCode.HAS_ALTIN, 6_645.74m, Now.AddSeconds(-5))], cache, feed, locks);
+        var opened = await first.OpenLockAsync();
+
+        // A second basket, priced after the feed moved, holds a lock on another copy.
+        var db = fixture.CreateContext();
+        var newer = Row(CurrencyCode.HAS_ALTIN, 6_647.03m, Now.AddSeconds(-1));
+        db.ExchangeRates.Add(newer);
+        await db.SaveChangesAsync();
+        feed.Advance(newer.Id);
+        var other = await Service(fixture.CreateContext(), cache, feed, locks).OpenLockAsync();
+
+        var pinned = Service(fixture.CreateContext(), cache, feed, locks);
+        Assert.True(pinned.TryPin(opened.Id));
+
+        Assert.Throws<InvalidOperationException>(() => pinned.TryPin(opened.Id));
+        Assert.Throws<InvalidOperationException>(() => pinned.TryPin(other.Id));
+
+        Assert.Equal(
+            6_645.74m,
+            (await pinned.GetMetalGramRateAsync(SettlementUnit.PureGoldGram, DisplayCurrency.TRY))!.Price
+        );
     }
 
     /// <summary>A lock whose time is up, or an id nobody opened, pins nothing — and the request stays on the live copy.</summary>
@@ -205,7 +256,10 @@ public class ExchangeRateServiceTests(SqlServerFixture fixture)
         Assert.False(late.TryPin(opened.Id));
         Assert.False(late.TryPin(Guid.NewGuid()));
 
-        Assert.Equal(6_700m, (await late.GetMetalGramRateAsync(SettlementUnit.PureGoldGram, DisplayCurrency.TRY))!.Price);
+        Assert.Equal(
+            6_700m,
+            (await late.GetMetalGramRateAsync(SettlementUnit.PureGoldGram, DisplayCurrency.TRY))!.Price
+        );
     }
 
     /// <summary>

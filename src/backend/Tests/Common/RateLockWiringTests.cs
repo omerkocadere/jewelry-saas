@@ -126,12 +126,18 @@ public class RateLockWiringTests
     ///
     /// <para><c>AddApplication</c> also scans the Mapster registers into the global config, as the app
     /// does at startup. Nothing in this project maps through that config, so no other test can tell.</para>
+    ///
+    /// <para><b>A behaviour written for one request is in the list too.</b> The ones the application
+    /// registers are open generics, compared here by their definition; one closed over a single request
+    /// has no definition to ask for, and is named by its own type — so registering one fails this test
+    /// with the order in its message when the order is wrong, and not at all when it is right.</para>
     /// </remarks>
     [Fact]
     public void ThePinRunsAfterTheTwoRefusals_AndBeforeTheTimerAndTheCache()
     {
         using var provider = new ServiceCollection()
             .AddApplication()
+            .AddTransient<IPipelineBehavior<ScanProductQuery, Result<ProductDto>>, ForScansOnly>()
             .AddLogging()
             .AddSingleton<ICurrentUser>(new FakeCurrentUser())
             .AddSingleton<ILocalizer>(new FakeLocalizer())
@@ -143,7 +149,8 @@ public class RateLockWiringTests
 
         var order = scope
             .ServiceProvider.GetServices<IPipelineBehavior<ScanProductQuery, Result<ProductDto>>>()
-            .Select(behaviour => behaviour.GetType().GetGenericTypeDefinition())
+            .Select(behaviour => behaviour.GetType())
+            .Select(type => type.IsGenericType ? type.GetGenericTypeDefinition() : type)
             .ToList();
 
         int PlaceOf(Type behaviour)
@@ -167,4 +174,14 @@ public class RateLockWiringTests
 
     private static string Named(IEnumerable<Type> behaviours) =>
         string.Join(" → ", behaviours.Select(type => type.Name));
+
+    /// <summary>A behaviour closed over one request, the way one written for scans alone would be registered.</summary>
+    private sealed class ForScansOnly : IPipelineBehavior<ScanProductQuery, Result<ProductDto>>
+    {
+        public Task<Result<ProductDto>> Handle(
+            ScanProductQuery request,
+            RequestHandlerDelegate<Result<ProductDto>> next,
+            CancellationToken cancellationToken
+        ) => next(cancellationToken);
+    }
 }

@@ -34,8 +34,15 @@ public sealed class RateLocks(TimeProvider timeProvider)
     /// Handed in rather than read here: the options it comes from are reloaded per request, and this
     /// table outlives every request. A lock keeps the lifetime it was opened with.
     /// </param>
+    /// <exception cref="ArgumentOutOfRangeException">
+    /// <paramref name="lifetime"/> is zero or negative. Such a lock is born expired — <see cref="Find"/>
+    /// never answers it — so the counter would be handed an id that prices nothing. The option the
+    /// lifetime comes from is validated at startup; this is the table saying so for any other caller.
+    /// </exception>
     public RateLock Open(RateSnapshot snapshot, TimeSpan lifetime)
     {
+        ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(lifetime, TimeSpan.Zero);
+
         var now = timeProvider.GetUtcNow();
         Sweep(now);
 
