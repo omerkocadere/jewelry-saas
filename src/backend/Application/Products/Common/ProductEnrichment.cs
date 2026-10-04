@@ -21,6 +21,10 @@ public static class ProductEnrichment
     /// modes is only which rate applies, so that is all <see cref="RateFor"/> decides;
     /// <see cref="ProductCost.MoneyOf"/> owns the arithmetic and <see cref="CostOf"/> is the same
     /// number the has-cost figures below are built from.
+    ///
+    /// <para>The label is rounded by <see cref="ValuationMath.RoundMoney"/>, the module's one rule. Rounded
+    /// half to even it printed a kuruş the counter never charged — and the label is the figure the till
+    /// asks a zero-margin piece to be sold at, which the sale policy then compares with the cost.</para>
     /// </remarks>
     public static (decimal Price, DisplayCurrency Currency) CalculatePrice(
         ProductBaseDto product,
@@ -28,7 +32,7 @@ public static class ProductEnrichment
         PriceCalculationContext ctx
     ) =>
         CostOf(product, ctx) is { } cost
-            ? (Math.Round(cost * (1 + profitMargin / 100m), 2), ctx.DisplayCurrency)
+            ? (ValuationMath.RoundMoney(cost * (1 + profitMargin / 100m)), ctx.DisplayCurrency)
             : (0m, ctx.DisplayCurrency);
 
     /// <summary>

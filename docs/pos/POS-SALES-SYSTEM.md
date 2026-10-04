@@ -494,6 +494,14 @@ with `AcceptLoss`. The software does not overrule the shop's own commercial deci
 `SaveValuationSettingsCommandValidator` and the transfer mode take; it only declines to make them
 silently.
 
+**Both red lines are compared in money.** The cost of a piece and the fine metal of a purchase are rounded to the
+kuruş by `ValuationMath.RoundMoney` before a price is measured against them, so a price is under cost (or
+over the metal) only by a kuruş or more. A zero-margin piece is labelled with its cost rounded to the
+kuruş; compared with the cost at full precision, a label that rounded down read as a loss of ₺0,0024 —
+an owner was asked to confirm it and staff were refused. Sold at its printed label, a piece is never "under
+cost" by the fraction the label's own rounding dropped. `Crossed`, which the owner's dialog prints as
+"Maliyet", is that same money figure.
+
 **Selling a piece means sending a fiş.** The price guard lives inside `CompleteSaleDocumentCommand`, so
 any new way of selling a piece sends that command rather than stamping the product. A control one path
 enforces is not a control. The product form edits the card, never the sale: it can neither sell a piece

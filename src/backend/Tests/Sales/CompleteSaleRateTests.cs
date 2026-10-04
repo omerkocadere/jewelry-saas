@@ -17,6 +17,7 @@ using KuyumSmart.Domain.Vaults;
 using KuyumSmart.Infrastructure.Data;
 using KuyumSmart.Infrastructure.Services.ExchangeRates;
 using KuyumSmart.Tests.TestSupport;
+using AppRoles = KuyumSmart.Domain.Common.Roles;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Hybrid;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -46,7 +47,8 @@ public class CompleteSaleRateTests(SqlServerFixture fixture)
     private static readonly DateTimeOffset RungAt = new(2026, 10, 3, 10, 8, 0, TimeSpan.Zero);
 
     /// <param name="OwnerId">A real account: the sold piece records who sold it, through a foreign key.</param>
-    private sealed record Shop(int KasaId, int RingId, int OwnerId);
+    /// <param name="StoreId">The branch a seller who is not an owner has to belong to, to work its drawer.</param>
+    private sealed record Shop(int KasaId, int RingId, int OwnerId, int StoreId);
 
     [RequiresDockerFact]
     public async Task OnADayTheShopSetItsOwnHasFiyati_AFisIsStillSealedAtTheMarket()
@@ -196,13 +198,69 @@ public class CompleteSaleRateTests(SqlServerFixture fixture)
         }
     }
 
+    // ── A price at the label ──────────────────────────────────────────────────
+    //
+    // A 14 ayar piece of 4,00 gr with 0,035 işçilik and no margin: (0,035 + 0,585) × 4,00 = 2,480 has. At a
+    // has rate of 6.573,13 its cost is ₺16.301,3624 and its label ₺16.301,36 — a kuruş figure that sits
+    // under the cost by the 0,0024 the rounding dropped.
+
+    private const decimal LabelRate = 6_573.13m;
+    private const decimal LabelPrice = 16_301.36m;
+
+    [RequiresDockerFact]
+    public async Task APieceSoldAtItsLabel_WhoseLabelRoundedDown_IsNoLossToConfirm_AndEarnsNothing()
+    {
+        var shop = await SeedAsync(netWeight: 4.00m, workmanship: 0.035m);
+        var server = new Server();
+
+        try
+        {
+            var opened = await PriceTheBasketAsync(server, LabelRate);
+
+            var result = await CompleteUnderLockAsync(shop, server, opened.Id, LabelPrice);
+
+            // No AcceptLoss on the command.
+            Assert.True(result.IsSuccess, result.IsFailure ? result.Error.Code : null);
+
+            var fis = await ReadAsync(result.Value);
+
+            Assert.Equal(LabelRate, fis.PureGoldRate);
+            Assert.Equal(2.480m, Assert.Single(fis.Tenders).FineValue);
+            Assert.Equal(0.000m, Assert.Single(fis.Profits).Amount);
+        }
+        finally
+        {
+            await ClearAsync();
+        }
+    }
+
+    [RequiresDockerFact]
+    public async Task APieceSoldAtItsLabel_IsNotRefusedForStaffEither()
+    {
+        var shop = await SeedAsync(netWeight: 4.00m, workmanship: 0.035m);
+        var server = new Server();
+
+        try
+        {
+            var opened = await PriceTheBasketAsync(server, LabelRate);
+
+            var result = await CompleteUnderLockAsync(shop, server, opened.Id, LabelPrice, AppRoles.StoreStaff);
+
+            Assert.True(result.IsSuccess, result.IsFailure ? result.Error.Code : null);
+        }
+        finally
+        {
+            await ClearAsync();
+        }
+    }
+
     /// <summary>The first request of a basket: the feed says <see cref="LockedRate"/>, and that copy is locked.</summary>
-    private async Task<RateLock> PriceTheBasketAsync(Server server)
+    private async Task<RateLock> PriceTheBasketAsync(Server server, decimal hasAltin = LockedRate)
     {
         await using (var clear = fixture.CreateContext())
             await clear.ExchangeRates.ExecuteDeleteAsync();
 
-        await FeedSaysAsync(server, LockedRate, RungAt.AddSeconds(-10));
+        await FeedSaysAsync(server, hasAltin, RungAt.AddSeconds(-10));
 
         await using var db = fixture.CreateContext();
 
@@ -233,9 +291,20 @@ public class CompleteSaleRateTests(SqlServerFixture fixture)
     /// Rings the ring up as the pipeline does: the lock the command names is pinned first, and only then
     /// does the handler run.
     /// </summary>
-    private async Task<Result<int>> CompleteUnderLockAsync(Shop shop, Server server, Guid rateLockId, decimal price)
+    private async Task<Result<int>> CompleteUnderLockAsync(
+        Shop shop,
+        Server server,
+        Guid rateLockId,
+        decimal price,
+        string role = AppRoles.TenantAdmin
+    )
     {
-        var user = new FakeCurrentUser { UserId = shop.OwnerId };
+        var user = new FakeCurrentUser
+        {
+            UserId = shop.OwnerId,
+            Role = role,
+            StoreId = role == AppRoles.StoreStaff ? shop.StoreId : null,
+        };
         await using var db = fixture.CreateContext(user);
 
         var exchangeRates = server.RequestOn(db);
@@ -393,7 +462,8 @@ public class CompleteSaleRateTests(SqlServerFixture fixture)
         db.Categories.Add(category);
         await db.SaveChangesAsync();
 
-        var kasa = Vault.OpenDrawer("Kasa", store.Id);
+        // The store's own kasa: the drawer a seller who is not an owner works by standing in the store.
+        var kasa = Vault.OpenStoreDefault(store, "Kasa");
         kasa.TenantId = Tenant;
         db.Vaults.Add(kasa);
 
@@ -414,7 +484,7 @@ public class CompleteSaleRateTests(SqlServerFixture fixture)
         db.Products.Add(ring);
         await db.SaveChangesAsync();
 
-        return new Shop(kasa.Id, ring.Id, owner.UserId!.Value);
+        return new Shop(kasa.Id, ring.Id, owner.UserId!.Value, store.Id);
     }
 
     /// <summary>
