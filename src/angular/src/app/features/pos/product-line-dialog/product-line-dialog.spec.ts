@@ -346,6 +346,32 @@ describe('ProductLineDialog', () => {
       expect(priceInput().value).toBe('');
     });
 
+    it('starts untouched when the box still had the focus as the dialog was closed', async () => {
+      // Escape, or Enter on a row being corrected: the caret never left the box. The focus is
+      // dropped as the form is cleared — left there, its blur would arrive after the clearing and
+      // touch the next opening's empty box.
+      const { host, dialog, pass, settle } = await open((h) =>
+        h.editing.set(row(21_000, 21_233.14)),
+      );
+      numberBox(priceInput()).type('20500');
+      expect(document.activeElement).toBe(priceInput());
+
+      panelsTakeTimeToLeave();
+      host.open.set(false);
+      pass();
+      expect(document.activeElement).not.toBe(priceInput());
+
+      host.editing.set(null);
+      host.unpriced.set(RING);
+      host.open.set(true);
+      await settle();
+
+      expect(dialogText()).not.toContain('is required');
+      expect(dialog.priceForm.price().touched()).toBe(false);
+      expect(dialog.priceForm.price().dirty()).toBe(false);
+      expect(priceInput().value).toBe('');
+    });
+
     it('is drawn closed without complaint, and then opens untouched', async () => {
       // As the till mounts it: closed, long before any piece. What clears the form looks at a
       // dialog that is not open — and this one never has been.
