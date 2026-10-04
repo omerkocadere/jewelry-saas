@@ -577,5 +577,92 @@ describe('QuickSaleDialog', () => {
       expect(dialog.fetchingPrice()).toBe(false);
       expect(box()).toBe(LIVE_PRICE_MOVED);
     });
+
+    it('leaves the next opening its lock: the fiş is sealed on the one its price was read on', async () => {
+      const land = heldReads();
+      const { host, dialog, flush, box, sent, openRateLock } = await open(sold);
+
+      const stale = dialog.fillLivePrice();
+      await flush();
+
+      host.open.set(false);
+      await flush();
+      host.open.set(true);
+      await flush();
+
+      // This opening's own tap: a lock of its own, and its price read on it.
+      const current = dialog.fillLivePrice();
+      await flush();
+      land('lock-2', LIVE_PRICE_MOVED);
+      await current;
+      await flush();
+      expect(box()).toBe(LIVE_PRICE_MOVED);
+
+      // The first opening's read lands at last. The lock in hand is this opening's, and the stale
+      // answer gave it up: the next press took a third lock and read the price all over again.
+      land('lock-1', LIVE_PRICE);
+      await stale;
+      await flush();
+
+      // Not awaited before the count is read: with the lock gone the press waits on a read of its own.
+      const pressed = submit(dialog.saleForm);
+      await flush();
+
+      expect(openRateLock).toHaveBeenCalledTimes(2);
+
+      await pressed;
+      await flush();
+
+      expect(sent()).toEqual([fis(false, 'lock-2', LIVE_PRICE_MOVED)]);
+    });
+
+    it('still gives up a lock that lands after the dialog has closed for good', async () => {
+      // The one thing a stale answer does go on doing. An open that lands after the close is handed
+      // on by the holder as a live lock nobody asked for, and the next opening's typed price would
+      // be sealed at a rate from before it opened.
+      const opens: Subject<RateLockDto>[] = [];
+      const { host, dialog, flush, sell, sent, openRateLock } = await open(sold);
+      openRateLock.mockImplementation(() => {
+        const opening = new Subject<RateLockDto>();
+        opens.push(opening);
+        return opening;
+      });
+      const landLock = (index: number) => {
+        opens[index].next({
+          id: `late-${index + 1}`,
+          expiresAt: '2026-10-04T09:10:00Z',
+          lifetimeSeconds: LIFETIME_MS / 1_000,
+        });
+        opens[index].complete();
+      };
+
+      const stale = dialog.fillLivePrice();
+      await flush();
+
+      host.open.set(false);
+      await flush();
+
+      // The tap's lock lands with the dialog closed. The holder does not hold it — it was released
+      // at the close — and opens another for whoever is still waiting.
+      landLock(0);
+      await flush();
+      landLock(1);
+      await stale;
+      await flush();
+
+      host.open.set(true);
+      await flush();
+
+      // The next opening starts with no lock in hand: its typed price takes one of its own.
+      const pressed = sell();
+      await flush();
+
+      expect(openRateLock).toHaveBeenCalledTimes(3);
+
+      landLock(2);
+      await pressed;
+
+      expect(sent()).toEqual([fis(false, 'late-3')]);
+    });
   });
 });

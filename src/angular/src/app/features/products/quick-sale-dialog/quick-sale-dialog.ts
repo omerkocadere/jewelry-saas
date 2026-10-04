@@ -388,12 +388,25 @@ export class QuickSaleDialog {
    * <p>Releases the lock as it says so. {@link RateLockHolder} hands a late open to whoever is
    * waiting, so one that lands after the dialog closed leaves a live lock behind, and the next
    * opening's hand-typed price would be sealed on it.</p>
+   *
+   * <p><b>Unless a later opening is on screen</b> — {@link overtaken}. The lock in hand is then that
+   * opening's own, and a stale answer touches nothing of it: released, the next "Nakit Sat" took a
+   * new lock and read the price all over again.</p>
    */
   private isOver(stamp: Opening): boolean {
     const over = this.opening() !== stamp.opening || this.productId() !== stamp.productId;
-    if (over) this.rateLock.release();
+    if (over && !this.overtaken(stamp)) this.rateLock.release();
 
     return over;
+  }
+
+  /**
+   * Whether the dialog has been opened again since a path started: its own opening is over and
+   * another is on screen. The token alone cannot say so — it is new at the close as well, when
+   * there is no opening for the lock to belong to.
+   */
+  private overtaken(stamp: Opening): boolean {
+    return this.visible() && this.opening() !== stamp.opening;
   }
 
   /**
