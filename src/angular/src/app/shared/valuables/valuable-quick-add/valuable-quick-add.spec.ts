@@ -104,8 +104,11 @@ describe('ValuableQuickAdd', () => {
       imports: [HostComponent],
       providers: [
         providePrimeNG({}),
-        // The one sentence read back here: which bound a refused amount is told.
-        provideTranslocoTesting({ 'validation.min': '{{field}} >= {{min}}' }),
+        // The two sentences read back here: which bound a refused amount is told.
+        provideTranslocoTesting({
+          'validation.min': '{{field}} >= {{min}}',
+          'validation.max': '{{field}} <= {{max}}',
+        }),
         {
           provide: GoldCoinCatalog,
           useValue: {
@@ -332,10 +335,11 @@ describe('ValuableQuickAdd', () => {
   });
 
   /**
-   * The amount typed through the box PrimeNG draws, not written to the field. A lower bound handed
-   * to that box is a clamp: as focus leaves it, and on Enter, a figure under the bound becomes the
+   * The amount typed through the box PrimeNG draws, not written to the field. A bound handed to
+   * that box is a clamp: as focus leaves it, and on Enter, a figure outside the bound becomes the
    * bound and the form is told the bound. On the tray that was a typed 0 added as a line of 0,01 —
-   * a hundredth of a gram, or a kuruş, that nobody typed.
+   * a hundredth of a gram, or a kuruş, that nobody typed — and an amount with a digit too many
+   * added as the most a line may be.
    */
   describe('an amount typed in the box itself', () => {
     /** The amount box as PrimeNG drew it. */
@@ -424,5 +428,27 @@ describe('ValuableQuickAdd', () => {
 
       expect(seams().amountForm.amount().value()).toBe(5);
     });
+
+    it.each(ENDINGS)(
+      'adds nothing for an amount over the most a line may be, on %s',
+      async (_, end) => {
+        // Lira into the drawer, with nothing capping it but the server's own ceiling. Clamped,
+        // 99.999.999 went onto the fiş as ₺9.999.999,99.
+        host.kind.set('Cash');
+        await settle();
+        tile('Cash:TRY').click();
+        await settle();
+        const box = numberBox(amountInput());
+
+        box.type('99999999');
+        await end(box);
+
+        expect(host.entries).toEqual([]);
+        expect(amountBox()).not.toBeNull();
+        expect(seams().amountForm.amount().value()).toBe(99_999_999);
+        expect(amountInput().value).toBe('₺99,999,999.00');
+        expect(message()).toContain('<= 9999999.99');
+      },
+    );
   });
 });

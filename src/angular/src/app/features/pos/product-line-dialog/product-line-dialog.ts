@@ -8,11 +8,11 @@ import {
   model,
   output,
 } from '@angular/core';
-import { form, max } from '@angular/forms/signals';
+import { form } from '@angular/forms/signals';
 import type { DisplayCurrency } from '@core/api/models';
 import { MAX_MONEY_AMOUNT } from '@core/constants';
 import { injectT } from '@core/i18n';
-import { atLeast, requiredWhenTouched, SIGNAL_FORM } from '@shared/forms';
+import { atLeast, atMost, requiredWhenTouched, SIGNAL_FORM } from '@shared/forms';
 import { SettlementPipe } from '@shared/money';
 import { AppDialog } from '@shared/ui';
 import { FloatLabel } from 'primeng/floatlabel';
@@ -160,7 +160,9 @@ export class ProductLineDialog {
       // became the floor, each saved by the same tap. A figure under the least is refused, and
       // stays in the box as it was typed.
       atLeast(path.price, () => this.least());
-      max(path.price, MAX_MONEY_AMOUNT);
+      // `atMost`, not `max`, for the same reason from the other end: a price with a digit too
+      // many became the ceiling and was saved.
+      atMost(path.price, MAX_MONEY_AMOUNT);
     },
     {
       // No API call — this writes to the in-memory basket — but the action still belongs here:

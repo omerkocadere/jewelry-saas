@@ -1,4 +1,5 @@
 import {
+  maxError,
   metadata,
   minError,
   minLength,
@@ -74,7 +75,7 @@ export function requiredWhen<T>(path: SchemaPath<T>, when: () => boolean, kind: 
  * `least` may be a function, read each time the field is validated, for a bound that depends on
  * what the form is open on — a seller's floor under one piece's label.
  *
- * `max()` has the same shape from above and is left as it is.
+ * `max()` has the same shape from above: see {@link atMost}.
  */
 export function atLeast<T extends number | null>(
   path: SchemaPath<T>,
@@ -87,6 +88,37 @@ export function atLeast<T extends number | null>(
     const bound = typeof least === 'function' ? least() : least;
 
     return typed < bound ? minError(bound) : undefined;
+  });
+}
+
+/**
+ * An upper bound on a number box that **refuses** a figure over it — {@link atLeast} from the other
+ * end, for the same reason.
+ *
+ * `max()` publishes its bound as the field's `MAX`, `[formField]` writes that into the control's
+ * `max` input, and PrimeNG's `InputNumber` clamps to it exactly as it does to `min`: as focus
+ * leaves the box, and on Enter or Tab, a figure over the bound is replaced by the bound and the
+ * form is told the bound. A commission typed as 150 was saved as 99,99, and a price with a digit
+ * too many as the most the server takes — figures nobody typed, with nothing said.
+ *
+ * This is the validator alone, returning `max()`'s own error (`maxError`), so `validation.max`
+ * reads it as before and names the same bound. The control is handed nothing: the box shows the
+ * figure as it was typed, however long, and the form refuses it. A template `[max]` would be the
+ * same clamp by another door, so a box bound with `[formField]` carries none.
+ *
+ * `most` may be a function, read each time the field is validated, as `least` may.
+ */
+export function atMost<T extends number | null>(
+  path: SchemaPath<T>,
+  most: number | (() => number),
+): void {
+  validate(path, ({ value }) => {
+    const typed = value();
+    if (typed === null || Number.isNaN(typed)) return undefined;
+
+    const bound = typeof most === 'function' ? most() : most;
+
+    return typed > bound ? maxError(bound) : undefined;
   });
 }
 

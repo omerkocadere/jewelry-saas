@@ -153,8 +153,11 @@ describe('QuickSaleDialog', () => {
       imports: [HostComponent],
       providers: [
         providePrimeNG({}),
-        // The one sentence read back here: which bound a refused price is told.
-        provideTranslocoTesting({ 'validation.min': '{{field}} >= {{min}}' }),
+        // The two sentences read back here: which bound a refused price is told.
+        provideTranslocoTesting({
+          'validation.min': '{{field}} >= {{min}}',
+          'validation.max': '{{field}} <= {{max}}',
+        }),
         { provide: SalesService, useValue: { completeSale } as unknown as SalesService },
         {
           provide: ValuationsService,
@@ -520,10 +523,10 @@ describe('QuickSaleDialog', () => {
   });
 
   /**
-   * The price typed through the box PrimeNG draws, not written to the field. A lower bound handed
-   * to that box is a clamp: as focus leaves it, and on Enter, a figure under the bound becomes the
+   * The price typed through the box PrimeNG draws, not written to the field. A bound handed to
+   * that box is a clamp: as focus leaves it, and on Enter, a figure outside the bound becomes the
    * bound and the form is told the bound. Here that was a piece sold for ₺0,01 by a seller who
-   * typed 0 — a fiş, not a basket line.
+   * typed 0, and for ₺9.999.999,99 by one whose finger slipped a digit — a fiş, not a basket line.
    */
   describe('a price typed in the box itself', () => {
     /** The price box as PrimeNG drew it. */
@@ -576,6 +579,25 @@ describe('QuickSaleDialog', () => {
 
       expect(box()).toBe(5);
     });
+
+    it.each(ENDINGS)(
+      'sells nothing at a price over the most a fiş takes, on %s',
+      async (_, ending) => {
+        const { flush, box, sent } = await open(sold);
+        const typed = numberBox(priceInput());
+
+        typed.type('99999999');
+        typed[ending]();
+        sellButton().click();
+        await flush();
+
+        expect(sent()).toEqual([]);
+        // Still what the seller typed: the box has not turned it into the most it would take.
+        expect(box()).toBe(99_999_999);
+        expect(priceInput().value).toMatch(/\b99,999,999\.00$/);
+        expect(dialogText()).toContain('productDetail.quickSale.priceLabel <= 9999999.99');
+      },
+    );
   });
 
   describe('a tap on "anlık fiyat" that outlives its opening', () => {

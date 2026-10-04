@@ -85,6 +85,10 @@
             <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div class="flex flex-col gap-2">
                 <p-floatlabel variant="on">
+                  <!-- `[min]="0"` keeps the minus sign out and is all the box is told about a
+                       bound. No `[max]`: the box would move a rate typed over it down to it as
+                       focus leaves — 150 saved as 99,99 with nothing said. The ceiling is the
+                       form's rule (`atMost`), which refuses the figure and leaves it as typed. -->
                   <p-inputnumber
                     [locale]="locale"
                     inputId="tenderCommissionRate"
@@ -93,7 +97,6 @@
                     [minFractionDigits]="2"
                     [maxFractionDigits]="2"
                     [min]="0"
-                    [max]="maxRate"
                     suffix="%"
                     fluid
                   />

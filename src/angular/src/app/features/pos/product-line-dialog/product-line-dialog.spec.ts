@@ -79,10 +79,11 @@ describe('ProductLineDialog', () => {
       imports: [HostComponent],
       providers: [
         providePrimeNG({}),
-        // The two sentences read back here: which bound a refused figure is told, and that an
-        // empty box is asked for.
+        // The sentences read back here: which bound a refused figure is told, and that an empty
+        // box is asked for.
         provideTranslocoTesting({
           'validation.min': '{{field}} >= {{min}}',
+          'validation.max': '{{field}} <= {{max}}',
           'validation.required': '{{field}} is required',
         }),
         { provide: SessionStore, useValue: { isAnyAdmin } },
@@ -189,10 +190,10 @@ describe('ProductLineDialog', () => {
   });
 
   /**
-   * The same rules, through the box PrimeNG draws. A lower bound handed to that box is a clamp: as
-   * focus leaves it, and on Enter, a figure under the bound becomes the bound and the form is told
-   * the bound — so the figure was saved, at a price nobody typed, and the bound's message could not
-   * be reached by typing. Every case above writes the field directly and never met it.
+   * The same rules, through the box PrimeNG draws. A bound handed to that box is a clamp: as focus
+   * leaves it, and on Enter, a figure outside the bound becomes the bound and the form is told the
+   * bound — so the figure was saved, at a price nobody typed, and the bound's message could not be
+   * reached by typing. Every case above writes the field directly and never met it.
    */
   describe('a figure typed in the box itself', () => {
     /** The price box as PrimeNG drew it. */
@@ -272,6 +273,40 @@ describe('ProductLineDialog', () => {
       numberBox(priceInput()).type('-5');
 
       expect(dialog.priceForm.price().value()).toBe(5);
+    });
+
+    it.each(ENDINGS)('refuses a price over the most a line may be, on %s', async (_, ending) => {
+      // One digit too many on a piece priced by hand. Clamped, 99.999.999 became a line at
+      // 9.999.999,99 — the most the server takes, and a price nobody typed.
+      const { host, dialog, settle } = await open((h) => h.unpriced.set(RING));
+      const box = numberBox(priceInput());
+
+      box.type('99999999');
+      box[ending]();
+      saveButton().click();
+      await settle();
+
+      expect(host.saved).toEqual([]);
+      expect(host.open()).toBe(true);
+      expect(dialog.priceForm.price().value()).toBe(99_999_999);
+      expect(priceInput().value).toBe('₺99,999,999.00');
+      expect(dialogText()).toContain('sale.unitPrice <= 9999999.99');
+    });
+
+    it('shows a figure far longer than any price as it was typed, and refuses it', async () => {
+      // Nothing stops the keys: the box is told no ceiling, so a finger left on a digit fills it.
+      // It reads what was typed, and the form says why it will not do.
+      const { host, settle } = await open((h) => h.unpriced.set(RING));
+      const box = numberBox(priceInput());
+
+      box.type('123456789012345');
+      box.leave();
+      saveButton().click();
+      await settle();
+
+      expect(host.saved).toEqual([]);
+      expect(priceInput().value).toBe('₺123,456,789,012,345.00');
+      expect(dialogText()).toContain('sale.unitPrice <= 9999999.99');
     });
   });
 

@@ -14,7 +14,14 @@ export { FieldError } from './field-error';
 export { ResetOnDialogClose } from './reset-on-dialog-close';
 export { submitToApi } from './submit-to-api';
 
-export { atLeast, matches, newPassword, requiredWhen, requiredWhenTouched } from './validators';
+export {
+  atLeast,
+  atMost,
+  matches,
+  newPassword,
+  requiredWhen,
+  requiredWhenTouched,
+} from './validators';
 
 /**
  * Everything a signal-form template binds. Import this, never the four pieces: {@link

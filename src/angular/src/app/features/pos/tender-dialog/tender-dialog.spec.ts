@@ -1,9 +1,11 @@
 import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import type { FieldTree } from '@angular/forms/signals';
+import { By } from '@angular/platform-browser';
 import { BankAccountsService } from '@core/api/bank-accounts/bank-accounts.service';
 import { CardCommissionsService } from '@core/api/card-commissions/card-commissions.service';
 import { GoldCoinsService } from '@core/api/gold-coins/gold-coins.service';
-import type { TenderKind } from '@core/api/models';
+import type { BankAccountDto, CommissionBearer, TenderKind } from '@core/api/models';
 import { ValuationsService } from '@core/api/valuations/valuations.service';
 import { DEFAULT_LANG } from '@core/i18n/language-manager';
 import { provideTranslocoTesting } from '@core/i18n/transloco-testing';
@@ -21,7 +23,7 @@ import { TenderDialog } from './tender-dialog';
   template: `
     <app-tender-dialog
       [(visible)]="open"
-      [tenderKind]="tenderKind"
+      [tenderKind]="tenderKind()"
       currency="TRY"
       rateLockId="lock-1"
       [lockOpening]="false"
@@ -33,22 +35,43 @@ import { TenderDialog } from './tender-dialog';
 class HostComponent {
   readonly open = signal(true);
   /** Notes over the counter, in the fiş's own currency: the amount is the whole line. */
-  readonly tenderKind: TenderKind = 'Cash';
+  readonly tenderKind = signal<TenderKind>('Cash');
   readonly saved: DraftTender[] = [];
+}
+
+/** The shop's one terminal: named for the seller, so a card line has only its terms left to ask. */
+const POS: BankAccountDto = {
+  id: 12,
+  name: 'Garanti POS',
+  iban: null,
+  currency: 'TRY',
+  isActive: true,
+};
+
+/** The dialog's own seams, reached the way its template reaches them. */
+interface DialogSeams {
+  tenderForm: FieldTree<{ commissionBearer: CommissionBearer | null }>;
 }
 
 /**
  * The dialog's first spec, and about one thing: a figure typed in its number boxes is saved as it
  * was typed, or refused — never turned into another one.
  *
- * <p>The boxes are PrimeNG's, drawn by `ValuableLineFields`, and a lower bound handed to one is a
- * clamp: as focus leaves, and on Enter, a figure under the bound becomes the bound and the form is
- * told the bound. An amount of 0 became 0,01 and the line was saved — a kuruş taken that nobody
- * typed, on the fiş and in the drawer.</p>
+ * <p>The boxes are PrimeNG's — the amount's drawn by `ValuableLineFields`, the commission rate's by
+ * the dialog itself — and a bound handed to one is a clamp: as focus leaves, and on Enter, a figure
+ * outside the bound becomes the bound and the form is told the bound. An amount of 0 became 0,01
+ * and the line was saved — a kuruş taken that nobody typed, on the fiş and in the drawer; a
+ * commission typed as 150 was saved as 99,99.</p>
  */
 describe('TenderDialog', () => {
+  /** The shop's bank accounts, as the dialog fetches them. None, unless a test names one. */
+  let accounts: BankAccountDto[];
+
   /** The amount box as PrimeNG drew it. */
   const quantityInput = () => document.querySelector<HTMLInputElement>('#tenderQuantity')!;
+
+  /** The commission rate box, drawn once a card line knows its terminal. */
+  const rateInput = () => document.querySelector<HTMLInputElement>('#tenderCommissionRate')!;
 
   /** The dialog's own button, as its footer drew it — outside the form, tied to it by `form=`. */
   const saveButton = () => document.querySelector<HTMLButtonElement>('button[form="tenderForm"]')!;
@@ -56,17 +79,23 @@ describe('TenderDialog', () => {
   const dialogText = () => document.querySelector('[role="dialog"]')?.textContent ?? '';
 
   beforeEach(() => {
+    accounts = [];
+
     TestBed.configureTestingModule({
       imports: [HostComponent],
       providers: [
         providePrimeNG({}),
-        // The one sentence read back here: which bound a refused figure is told.
-        provideTranslocoTesting({ 'validation.min': '{{field}} >= {{min}}' }),
+        // The two sentences read back here: which bound a refused figure is told.
+        provideTranslocoTesting({
+          'validation.min': '{{field}} >= {{min}}',
+          'validation.max': '{{field}} <= {{max}}',
+        }),
         // Never asked: a lira on a lira fiş has no rate.
         { provide: ValuationsService, useValue: { valueValuable: () => NEVER } },
         { provide: GoldCoinsService, useValue: { getGoldCoins: () => of([]) } },
-        // Fetched with the counter whatever the tender is; a cash line reads neither.
-        { provide: BankAccountsService, useValue: { getBankAccounts: () => of([]) } },
+        // Fetched with the counter whatever the tender is; a cash line reads neither. No terminal
+        // has a commission sheet here, so a card's rate is the seller's to type.
+        { provide: BankAccountsService, useValue: { getBankAccounts: () => of(accounts) } },
         { provide: CardCommissionsService, useValue: { getCardCommissions: () => of([]) } },
         // An owner: no limit to draw, and nothing here is about one.
         { provide: SellerLimits, useValue: { ceilingOver: () => null, floorUnder: () => null } },
@@ -74,12 +103,13 @@ describe('TenderDialog', () => {
     });
   });
 
-  /** The dialog, open on a new cash line. */
-  async function open() {
+  /** The dialog, open on a new cash line — or on whatever `arrange` put in front of it. */
+  async function open(arrange: (host: HostComponent) => void = () => undefined) {
     // A message is translated as it is drawn, so its sentence has to be loaded before the dialog is.
     await firstValueFrom(TestBed.inject(TranslocoService).load(DEFAULT_LANG));
 
     const fixture = TestBed.createComponent(HostComponent);
+    arrange(fixture.componentInstance);
     const settle = async () => {
       fixture.detectChanges();
       await fixture.whenStable();
@@ -87,7 +117,10 @@ describe('TenderDialog', () => {
     };
     await settle();
 
-    return { host: fixture.componentInstance, settle };
+    const dialog = fixture.debugElement.query(By.directive(TenderDialog))
+      .componentInstance as unknown as DialogSeams;
+
+    return { host: fixture.componentInstance, dialog, settle };
   }
 
   /** The two ways an entry ends: the tap on the button takes the focus from the box, or Enter. */
@@ -137,5 +170,82 @@ describe('TenderDialog', () => {
     numberBox(quantityInput()).type('-5');
 
     expect(quantityInput().value).toBe('₺5.00');
+  });
+
+  it.each(ENDINGS)('refuses an amount over the most a line may be, on %s', async (_, ending) => {
+    // On a money tender the amount is the line. Clamped, 99.999.999 was taken as 9.999.999,99.
+    const { host, settle } = await open();
+    const box = numberBox(quantityInput());
+
+    box.type('99999999');
+    box[ending]();
+    saveButton().click();
+    await settle();
+
+    expect(host.saved).toEqual([]);
+    expect(host.open()).toBe(true);
+    // Still what the seller typed: the box has not turned it into the most it would take.
+    expect(quantityInput().value).toBe('₺99,999,999.00');
+    expect(dialogText()).toContain('vault.quantity <= 9999999.99');
+  });
+
+  describe('a card’s commission rate', () => {
+    /** A card line with its amount and its bearer answered: only the rate is left to type. */
+    async function openOnCard() {
+      accounts = [POS];
+      const opened = await open((h) => h.tenderKind.set('CreditCard'));
+
+      const amount = numberBox(quantityInput());
+      amount.type('1000');
+      amount.leave();
+      // Whose commission it is: a select, and not what this is about.
+      opened.dialog.tenderForm.commissionBearer().value.set('Store');
+      await opened.settle();
+
+      return opened;
+    }
+
+    it.each(ENDINGS)('refuses 150 with its message, on %s', async (_, ending) => {
+      // Clamped, the line was saved at 99,99 % — a rate nobody typed, taken off what the shop is
+      // left with — and nothing was said.
+      const { host, settle } = await openOnCard();
+      const box = numberBox(rateInput());
+
+      box.type('150');
+      box[ending]();
+      saveButton().click();
+      await settle();
+
+      expect(host.saved).toEqual([]);
+      expect(host.open()).toBe(true);
+      expect(rateInput().value).toBe('150.00%');
+      expect(dialogText()).toContain('sale.commissionRate <= 99.99');
+    });
+
+    it('saves the rate typed, as typed', async () => {
+      const { host, settle } = await openOnCard();
+      const box = numberBox(rateInput());
+
+      box.type('2.5');
+      box.leave();
+      saveButton().click();
+      await settle();
+
+      expect(host.saved).toHaveLength(1);
+      expect(host.saved[0]).toMatchObject({
+        tenderKind: 'CreditCard',
+        quantity: 1000,
+        settlementVaultId: POS.id,
+        card: { instalments: 1, commissionRate: 2.5, bearer: 'Store' },
+      });
+    });
+
+    it('still keeps a minus sign out of the box', async () => {
+      await openOnCard();
+
+      numberBox(rateInput()).type('-5');
+
+      expect(rateInput().value).toBe('5.00%');
+    });
   });
 });

@@ -244,6 +244,10 @@ const failure = await submitToApi(field, (o) => this.stores.createStore(command,
   validator and form have drifted.
 - **Gate `required` on `touched` — `requiredWhenTouched` (`@shared/forms`), never a bare `required()`**,
   which paints every empty box red on a form the user has only just opened. The why is in its docblock.
+- **A bound on a `p-inputnumber` bound with `[formField]` is `atLeast` / `atMost` (`@shared/forms`),
+  never `min()` / `max()`.** Signal Forms hands those bounds to the control, and PrimeNG's InputNumber
+  then moves a typed figure to the bound on blur or Enter and the form validates the moved figure —
+  the seller's 0 is saved as 0,01.
 - Whatever runs **after** a successful submit — a navigation, a session refresh — needs its own
   try/catch: `FormRoot.onSubmit` calls `submit()` without awaiting or catching, so a rejection there is
   swallowed and the user is left on a re-enabled form with no message.

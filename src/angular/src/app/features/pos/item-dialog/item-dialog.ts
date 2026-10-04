@@ -1,9 +1,9 @@
 import { Component, computed, inject, input, linkedSignal, model, output } from '@angular/core';
-import { form, max, maxLength, validate } from '@angular/forms/signals';
+import { form, maxLength, validate } from '@angular/forms/signals';
 import type { DisplayCurrency, PriceBasis, SettlementUnit, ValuableKind } from '@core/api/models';
 import { MAX_MONEY_AMOUNT } from '@core/constants';
 import { injectT } from '@core/i18n';
-import { atLeast, requiredWhen, requiredWhenTouched, SIGNAL_FORM } from '@shared/forms';
+import { atLeast, atMost, requiredWhen, requiredWhenTouched, SIGNAL_FORM } from '@shared/forms';
 import { AppDialog } from '@shared/ui';
 import {
   defaultPurity,
@@ -179,15 +179,16 @@ export class ItemDialog {
       requiredWhenTouched(path.quantity);
       requiredWhenTouched(path.price);
 
-      // `atLeast`, not `min`: `min` also hands the bound to the box, which turns a figure typed
-      // under it into the bound as focus leaves — a quantity of 0 became 0,01 and the line was
-      // saved. A figure under the least is refused, and stays in the box as it was typed.
+      // `atLeast` and `atMost`, not `min` and `max`: those also hand the bound to the box, which
+      // turns a figure typed outside it into the bound as focus leaves — a quantity of 0 became
+      // 0,01, a price with a digit too many became the ceiling, and the line was saved. A figure
+      // outside its bounds is refused, and stays in the box as it was typed.
       atLeast(path.quantity, 0.01);
       atLeast(path.price, 0);
       // Mirrors the ceiling `CompleteSaleDocumentCommandValidator` now applies to every line — the
       // same figure a product's own sale price has been bounded by all along, and it bounds whichever
       // figure the basis says this is.
-      max(path.price, MAX_MONEY_AMOUNT);
+      atMost(path.price, MAX_MONEY_AMOUNT);
       maxLength(path.description, 500);
 
       // Gated on touched by `requiredWhen` — see its docblock; PrimeNG paints p-invalid from
@@ -198,7 +199,7 @@ export class ItemDialog {
       // buttons and the picker between them make an empty valuable unreachable, but neither knows
       // that the seller typed 5 against a drawer holding 3.
       //
-      // `validate` and not `max(path.quantity, …)`: the built-in reports `kind: 'max'`, whose message
+      // `validate` and not `atMost(path.quantity, …)`: that reports `kind: 'max'`, whose message
       // can only say "en fazla 3" — and 3 what is the whole question, since adet, gram and lira all
       // reach this one field. The error carries the drawer figure already formatted in its own unit,
       // and `ValidationMessage` interpolates it (the error object is the parameter bag).

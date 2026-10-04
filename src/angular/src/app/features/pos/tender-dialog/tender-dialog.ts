@@ -11,7 +11,7 @@ import {
   untracked,
 } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
-import { form, max, maxLength } from '@angular/forms/signals';
+import { form, maxLength } from '@angular/forms/signals';
 import { BankAccountsService } from '@core/api/bank-accounts/bank-accounts.service';
 import { CardCommissionsService } from '@core/api/card-commissions/card-commissions.service';
 import type {
@@ -26,7 +26,7 @@ import type {
 import { MAX_COMMISSION_RATE, MAX_MONEY_AMOUNT } from '@core/constants';
 import { injectT } from '@core/i18n';
 import { valueOr } from '@core/utils/resource-value';
-import { atLeast, requiredWhen, requiredWhenTouched, SIGNAL_FORM } from '@shared/forms';
+import { atLeast, atMost, requiredWhen, requiredWhenTouched, SIGNAL_FORM } from '@shared/forms';
 import { SettlementPipe } from '@shared/money';
 import { AppDialog, Explain } from '@shared/ui';
 import {
@@ -136,9 +136,6 @@ export class TenderDialog {
   private readonly cardCommissions = inject(CardCommissionsService);
   private readonly namer = inject(ValuableNamer);
   protected readonly t = injectT();
-
-  /** The same ceiling the commission sheet caps at — see {@link MAX_COMMISSION_RATE}. */
-  protected readonly maxRate = MAX_COMMISSION_RATE;
 
   readonly visible = model.required<boolean>();
   readonly tenderKind = input.required<TenderKind>();
@@ -305,20 +302,21 @@ export class TenderDialog {
       requiredWhenTouched(path.quantity);
       requiredWhenTouched(path.price);
 
-      // `atLeast`, not `min`, for every lower bound here: `min` also hands the bound to the box,
-      // which turns a figure typed under it into the bound as focus leaves — an amount of 0 became
-      // 0,01 and the line was saved. A figure under the least is refused, and stays as typed.
+      // `atLeast` and `atMost`, not `min` and `max`, for every bound here: those also hand the
+      // bound to the box, which turns a figure typed outside it into the bound as focus leaves —
+      // an amount of 0 became 0,01, a mistyped 20000000 became 9.999.999,99, and the line was
+      // saved. A figure outside its bounds is refused, and stays as typed.
       atLeast(path.quantity, 0.01);
       // On a money tender the quantity *is* the amount — its unit price is 1 — so this is the box a
       // mistyped 20000000 lands in, and the server bounds it. Without the mirror the fiş was refused
       // after it was finished, with the error on the document rather than on the field.
-      max(path.quantity, MAX_MONEY_AMOUNT);
+      atMost(path.quantity, MAX_MONEY_AMOUNT);
 
       // Zero is allowed. A commission-free card and a gift are both real; negative would be a refund
       // smuggled into a tender line, where nothing reverses it.
       atLeast(path.price, 0);
       // Mirrors the ceiling `CompleteSaleDocumentCommandValidator` now applies to every line.
-      max(path.price, MAX_MONEY_AMOUNT);
+      atMost(path.price, MAX_MONEY_AMOUNT);
       maxLength(path.description, 500);
 
       // Gated on touched by `requiredWhen`: PrimeNG paints p-invalid straight from invalid(), so a
@@ -338,13 +336,17 @@ export class TenderDialog {
       // the one genuine question at the counter.
       requiredWhen(path.commissionRate, () => this.needsCard(), 'commissionRateRequired');
       requiredWhen(path.commissionBearer, () => this.needsCard(), 'commissionBearerRequired');
-      // The bounds themselves, and not only as `[min]`/`[max]` on the input: an attribute clamps
-      // silently, so a pasted 150 became 100 with nothing said. These mirror
-      // `SaleTenderCardTerms.CommissionRateCeiling`, the same ceiling the commission sheet enforces —
-      // the input used to stop at 100 while the sheet stopped at 99,99, and 100% is a rate no
-      // customer-borne line has an answer for.
+      // The bounds are the form's, and the box is handed no ceiling at all. A bound on the input
+      // clamps silently — as a `[max]` attribute, and just the same as `max()` here, which hands
+      // its bound to the box — so a typed or pasted 150 became 99,99 and was saved with nothing
+      // said. `atMost` refuses it: the 150 stays in the box and the message names the ceiling. The
+      // box keeps `[min]="0"`, which only keeps the minus sign out.
+      //
+      // The ceiling mirrors `SaleTenderCardTerms.CommissionRateCeiling`, the same one the
+      // commission sheet enforces — the input used to stop at 100 while the sheet stopped at
+      // 99,99, and 100% is a rate no customer-borne line has an answer for.
       atLeast(path.commissionRate, 0);
-      max(path.commissionRate, MAX_COMMISSION_RATE);
+      atMost(path.commissionRate, MAX_COMMISSION_RATE);
       // Kept alongside {@link instalmentFallback}, which is what actually makes it always answered.
       // The validator is the guarantee: a run this terminal does not sell must not leave the dialog,
       // whatever a future edit to the fallback does.

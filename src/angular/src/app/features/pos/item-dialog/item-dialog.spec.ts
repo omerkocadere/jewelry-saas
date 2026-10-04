@@ -20,10 +20,10 @@ import { ItemDialog } from './item-dialog';
   template: `
     <app-item-dialog
       [(visible)]="open"
-      [kind]="kind"
+      [kind]="kind()"
       currency="TRY"
       [stock]="stock"
-      rateLockId="lock-1"
+      [rateLockId]="rateLockId()"
       [lockOpening]="false"
       [lockExpired]="false"
       (saved)="saved.push($event)"
@@ -33,7 +33,9 @@ import { ItemDialog } from './item-dialog';
 class HostComponent {
   readonly open = signal(true);
   /** Notes handed out as change: money in the fiş's own currency, so the amount is the whole line. */
-  readonly kind: ValuableKind = 'Cash';
+  readonly kind = signal<ValuableKind>('Cash');
+  /** The basket's lock. Null is the outage: nothing is asked, and the seller types the price. */
+  readonly rateLockId = signal<string | null>('lock-1');
   /** A drawer with plenty in it: nothing here is about the cap. */
   readonly stock: ValuableStock = { quantityOf: () => 1_000_000 };
   readonly saved: DraftItem[] = [];
@@ -43,14 +45,18 @@ class HostComponent {
  * The dialog's first spec, and about one thing: a figure typed in its number boxes is saved as it
  * was typed, or refused — never turned into another one.
  *
- * <p>The boxes are PrimeNG's, drawn by `ValuableLineFields`, and a lower bound handed to one is a
- * clamp: as focus leaves, and on Enter, a figure under the bound becomes the bound and the form is
- * told the bound. A quantity of 0 became 0,01 and the line was saved — 0,01 of a çeyrek, or a
- * kuruş of change, that nobody typed.</p>
+ * <p>The boxes are PrimeNG's, drawn by `ValuableLineFields`, and a bound handed to one is a clamp:
+ * as focus leaves, and on Enter, a figure outside the bound becomes the bound and the form is told
+ * the bound. A quantity of 0 became 0,01 and the line was saved — 0,01 of a çeyrek, or a kuruş of
+ * change, that nobody typed; a unit price typed past the most a line may be was saved at the
+ * most.</p>
  */
 describe('ItemDialog', () => {
   /** The amount box as PrimeNG drew it. */
   const quantityInput = () => document.querySelector<HTMLInputElement>('#saleItemQuantity')!;
+
+  /** The unit price box — drawn for anything that is not money in the fiş's own currency. */
+  const priceInput = () => document.querySelector<HTMLInputElement>('#saleItemPrice')!;
 
   /** The dialog's own button, as its footer drew it — outside the form, tied to it by `form=`. */
   const saveButton = () =>
@@ -63,8 +69,11 @@ describe('ItemDialog', () => {
       imports: [HostComponent],
       providers: [
         providePrimeNG({}),
-        // The one sentence read back here: which bound a refused figure is told.
-        provideTranslocoTesting({ 'validation.min': '{{field}} >= {{min}}' }),
+        // The two sentences read back here: which bound a refused figure is told.
+        provideTranslocoTesting({
+          'validation.min': '{{field}} >= {{min}}',
+          'validation.max': '{{field}} <= {{max}}',
+        }),
         // Never asked: a lira on a lira fiş has no rate.
         { provide: ValuationsService, useValue: { valueValuable: () => NEVER } },
         { provide: GoldCoinsService, useValue: { getGoldCoins: () => of([]) } },
@@ -74,12 +83,13 @@ describe('ItemDialog', () => {
     });
   });
 
-  /** The dialog, open on a new line of change. */
-  async function open() {
+  /** The dialog, open on a new line of change — or on whatever `arrange` put in front of it. */
+  async function open(arrange: (host: HostComponent) => void = () => undefined) {
     // A message is translated as it is drawn, so its sentence has to be loaded before the dialog is.
     await firstValueFrom(TestBed.inject(TranslocoService).load(DEFAULT_LANG));
 
     const fixture = TestBed.createComponent(HostComponent);
+    arrange(fixture.componentInstance);
     const settle = async () => {
       fixture.detectChanges();
       await fixture.whenStable();
@@ -132,5 +142,29 @@ describe('ItemDialog', () => {
     numberBox(quantityInput()).type('-5');
 
     expect(quantityInput().value).toBe('₺5.00');
+  });
+
+  it.each(ENDINGS)('refuses a unit price over the most a line may be, on %s', async (_, ending) => {
+    // A gram of bullion in the feed's silence: no lock to quote on, so the price is typed by hand.
+    // Clamped, 99.999.999 became a line at 9.999.999,99 — a price nobody typed.
+    const { host, settle } = await open((h) => {
+      h.kind.set('GoldBar');
+      h.rateLockId.set(null);
+    });
+    const quantity = numberBox(quantityInput());
+    quantity.type('1');
+    quantity.leave();
+    const box = numberBox(priceInput());
+
+    box.type('99999999');
+    box[ending]();
+    saveButton().click();
+    await settle();
+
+    expect(host.saved).toEqual([]);
+    expect(host.open()).toBe(true);
+    // Still what the seller typed: the box has not turned it into the most it would take.
+    expect(priceInput().value).toBe('₺99,999,999.00');
+    expect(dialogText()).toContain('sale.unitPrice <= 9999999.99');
   });
 });
