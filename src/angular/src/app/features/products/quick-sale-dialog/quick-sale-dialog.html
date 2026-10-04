@@ -8,7 +8,7 @@
   [submitLabel]="t('productDetail.quickSale.confirm')"
   submitIcon="pi-money-bill"
   submitSeverity="success"
-  [submitDisabled]="vaultId() === null"
+  [submitDisabled]="vaultId() === null || inFlight()"
 >
   <form id="quickSaleForm" [formRoot]="saleForm" class="flex flex-col gap-3 pt-2">
     <div class="flex flex-col gap-2">
@@ -28,9 +28,13 @@
           <label for="salePrice">{{ t('productDetail.quickSale.priceLabel') }}</label>
         </p-floatlabel>
         @if (priced()) {
-          <!-- `mousedown` default prevented so focus stays in the price box. Otherwise the press
-               blurs it while still empty, `requiredWhenTouched` fires, and "zorunludur" shows until
-               the release fills the field. A tap raises the same compatibility `mousedown`. -->
+          <!-- Focus stays in the price box from the press to the answer, and on a phone the keyboard
+               stays up with it. Two things keep it there. `mousedown`'s default is prevented, so the
+               press itself does not blur the box — it would while still empty, `requiredWhenTouched`
+               would fire, and "zorunludur" would show until the answer filled the field; a tap
+               raises the same compatibility `mousedown`. And for the length of the read the box is
+               read-only rather than disabled (`QuickSaleDialog.inFlight`): a disabled input gives
+               its focus up. -->
           <button
             (mousedown)="$event.preventDefault()"
             pButton
@@ -39,7 +43,7 @@
             size="large"
             class="shrink-0"
             (click)="fillLivePrice()"
-            [disabled]="busy() || fetchingPrice()"
+            [disabled]="inFlight()"
             [attr.aria-label]="t('productDetail.quickSale.useDefaultPrice')"
           >
             <i [class]="fetchingPrice() ? 'pi pi-spinner pi-spin' : 'pi pi-bolt'"></i>

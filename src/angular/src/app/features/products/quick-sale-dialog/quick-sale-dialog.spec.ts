@@ -349,20 +349,130 @@ describe('QuickSaleDialog', () => {
   });
 
   describe('the price box while something is in flight', () => {
+    /** The price box as PrimeNG drew it. */
+    const priceInput = () => document.querySelector<HTMLInputElement>('#salePrice')!;
+
+    /** "Nakit Sat", as the dialog's footer drew it — outside the form, tied to it by `form=`. */
+    const sellButton = () =>
+      document.querySelector<HTMLButtonElement>('button[form="quickSaleForm"]')!;
+
     /**
      * Whether the seller is kept out of the box right now — asked of the field and of the input
-     * PrimeNG drew for it, which have to agree: a field disabled in the form over an input that
+     * PrimeNG drew for it, which have to agree: a field read-only in the form over an input that
      * still takes keys would be no lock at all.
+     *
+     * <p>Read-only, and never disabled: a disabled input drops the focus, and on a phone the
+     * keyboard goes with it.</p>
      */
     const boxLocked = (dialog: DialogSeams) => {
-      const field = dialog.saleForm.salePrice().disabled();
-      const input = document.querySelector<HTMLInputElement>('#salePrice');
+      const field = dialog.saleForm.salePrice();
+      const input = priceInput();
 
       expect(input).not.toBeNull();
-      expect(input!.disabled).toBe(field);
+      expect(input.readOnly).toBe(field.readonly());
+      expect(field.disabled()).toBe(false);
+      expect(input.disabled).toBe(false);
 
-      return field;
+      return field.readonly();
     };
+
+    /** An "anlık" read held back until the test lets it land. */
+    function heldRead() {
+      const reading = new Subject<{ price: number }>();
+      livePriceOn = () => reading;
+
+      return (price: number) => {
+        reading.next({ price });
+        reading.complete();
+      };
+    }
+
+    it('sends nothing when "Nakit Sat" is pressed on an empty box while the live price is being read', async () => {
+      // A read-only box is not validated, so nothing would say "zorunludur": the press has to be
+      // refused outright, or a fiş with no price goes out and the server answers 400.
+      const land = heldRead();
+      const { dialog, flush, box, sent } = await open(sold);
+
+      const tap = dialog.fillLivePrice();
+      await flush();
+
+      // Neither door is open: the button is greyed, and the form's own submit — Enter in the box —
+      // sends nothing either.
+      sellButton().click();
+      await flush();
+      await submit(dialog.saleForm);
+      await flush();
+
+      expect(sent()).toEqual([]);
+      expect(sellButton().disabled).toBe(true);
+
+      land(LIVE_PRICE);
+      await tap;
+      await flush();
+
+      expect(box()).toBe(LIVE_PRICE);
+      expect(sellButton().disabled).toBe(false);
+    });
+
+    it('sends nothing on a typed figure pressed while the live price is being read, and then sells at the figure on screen', async () => {
+      // The typed figure would have gone out while the live price landed over it: a sale completed
+      // at one amount under a box showing another.
+      const land = heldRead();
+      const { dialog, flush, box, sent, openRateLock } = await open(sold);
+
+      dialog.saleForm.salePrice().value.set(PRICE);
+      await flush();
+
+      const tap = dialog.fillLivePrice();
+      await flush();
+
+      sellButton().click();
+      await flush();
+      await submit(dialog.saleForm);
+      await flush();
+
+      expect(sent()).toEqual([]);
+      expect(sellButton().disabled).toBe(true);
+      expect(box()).toBe(PRICE);
+
+      land(LIVE_PRICE);
+      await tap;
+      await flush();
+
+      // The read has landed: the box shows the live price, and that is what the press sells at.
+      expect(box()).toBe(LIVE_PRICE);
+      expect(priceInput().value).toContain('21,233.14');
+
+      sellButton().click();
+      await flush();
+
+      expect(sent()).toEqual([fis(false, 'lock-1', LIVE_PRICE)]);
+      expect(openRateLock).toHaveBeenCalledOnce();
+    });
+
+    it('stays the focused element, read-only and never disabled, while the live price is being read', async () => {
+      // Disabled, the box lost its focus on every "anlık" tap — and on a phone, its keyboard.
+      const land = heldRead();
+      const { dialog, flush } = await open(sold);
+
+      priceInput().focus();
+      expect(document.activeElement).toBe(priceInput());
+
+      const tap = dialog.fillLivePrice();
+      await flush();
+
+      expect(priceInput().readOnly).toBe(true);
+      expect(priceInput().disabled).toBe(false);
+      expect(dialog.saleForm.salePrice().disabled()).toBe(false);
+      expect(document.activeElement).toBe(priceInput());
+
+      land(LIVE_PRICE);
+      await tap;
+      await flush();
+
+      expect(priceInput().readOnly).toBe(false);
+      expect(document.activeElement).toBe(priceInput());
+    });
 
     it('cannot be typed in while the live price is being read, and can again once it has landed', async () => {
       // The figure on its way would land over whatever was typed meanwhile.

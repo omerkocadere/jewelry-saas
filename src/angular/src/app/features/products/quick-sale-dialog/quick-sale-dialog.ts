@@ -16,10 +16,10 @@ import { rxResource } from '@angular/core/rxjs-interop';
 import { lastValueFrom } from 'rxjs';
 import { FormsModule } from '@angular/forms';
 import {
-  disabled,
   form,
   max,
   min,
+  readonly,
   type FieldTree,
   type TreeValidationResult,
 } from '@angular/forms/signals';
@@ -227,10 +227,16 @@ export class QuickSaleDialog {
       min(path.salePrice, 0.01);
       max(path.salePrice, MAX_MONEY_AMOUNT);
 
-      // Not while a fiş is on its way or "anlık fiyat" is being read. The fiş carries the figure
-      // the box held as the button was pressed, so one typed meanwhile would sit on screen beside a
-      // sale made at another; and the live price, when it lands, is written over whatever is there.
-      disabled(path.salePrice, { when: () => this.busy() || this.fetchingPrice() });
+      // Not while a fiş is on its way or "anlık fiyat" is being read — see `inFlight`. The fiş
+      // carries the figure the box held as the button was pressed, so one typed meanwhile would sit
+      // on screen beside a sale made at another; and the live price, when it lands, is written over
+      // whatever is there.
+      //
+      // Read-only, never disabled: disabling a focused input blurs it, and on a phone the keyboard
+      // goes with the focus — on every "anlık" tap. The till's scan box made the same choice for the
+      // same reason (`PosScreen.submitTypedCode`). PrimeNG's InputNumber takes the field's state
+      // through its own `readonly` input and keeps the caret where it was.
+      readonly(path.salePrice, { when: () => this.inFlight() });
     },
     {
       submission: {
@@ -240,8 +246,8 @@ export class QuickSaleDialog {
   );
 
   /**
-   * True while the live price is being fetched — the button spins and cannot be pressed twice, and
-   * the box cannot be typed in.
+   * True while the live price is being fetched — the button spins and cannot be pressed twice. What
+   * else waits for it is {@link inFlight}'s to say.
    *
    * <p><b>One opening's, like everything else here.</b> A tap still out when the dialog closes
    * belongs to an opening that is over: the next one starts with nothing in flight, and the old
@@ -497,14 +503,24 @@ export class QuickSaleDialog {
    * — the till's rule, "the question goes with the rate". The price is not touched either way: what
    * is sent is the figure in the box.</p>
    *
+   * <p><b>Never while "anlık" is reading.</b> The figure in the box is about to be replaced and,
+   * read-only, has not been validated — see {@link inFlight}.</p>
+   *
    * @param accepting The press is the owner's "yes" on the loss card, not "Nakit Sat".
    */
   private async send(
     field: FieldTree<AgreedSale>,
     accepting = false,
   ): Promise<TreeValidationResult> {
-    // Non-null: the sell button is disabled without a drawer, and `submit()` touches the tree
-    // before it reads the price's validity.
+    // Nothing is sent while "anlık" is reading — `inFlight`. The button is greyed for that time;
+    // this is the same rule for anything that reaches here anyway, Enter in the box included. Empty
+    // rather than an error, for `submitToApi`'s own reason: an error would leave the form invalid
+    // and the next press dead.
+    if (this.fetchingPrice()) return [];
+
+    // Non-null: the sell button is disabled without a drawer. And the price has been validated:
+    // `submit()` touches the tree and reads its validity before it calls this, and the one time the
+    // box is not validated — read-only, while a read is out — has just been turned away.
     const vaultId = this.vaultId()!;
     const price = this.sale().salePrice!;
     const currency = this.currency();
@@ -630,4 +646,19 @@ export class QuickSaleDialog {
 
   /** Locked while either send is in flight, so the owner cannot agree to the same loss twice. */
   protected readonly busy = computed(() => this.saleForm().submitting() || this.resending());
+
+  /**
+   * A read or a send is in flight. For that time the figure in the box cannot be changed and the
+   * sale cannot be sent — and the box keeps its focus, and the phone its keyboard.
+   *
+   * <p><b>One rule, read three times</b>: by the box, which is read-only for that time
+   * ({@link saleForm}); by "Nakit Sat" and "anlık", which are greyed; and by {@link send}, which
+   * sends nothing while a read is out whoever asks.</p>
+   *
+   * <p><b>The two halves need each other.</b> A read-only field is not validated — neither is a
+   * disabled one — so while the read is out an empty box is "valid" and nothing says "zorunludur".
+   * Left pressable, "Nakit Sat" sent a fiş with no price on an empty box, and on a typed one sold
+   * at the typed figure while the live price landed over it.</p>
+   */
+  protected readonly inFlight = computed(() => this.busy() || this.fetchingPrice());
 }
