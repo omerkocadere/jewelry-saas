@@ -75,6 +75,7 @@ import { kindsInStock, vaultStock } from '../shared/vault-stock';
 import { declaredRate, isRateRefusal, PureGoldRate } from './pure-gold-rate/pure-gold-rate';
 import { BASKET_TONE, type Basket } from './basket-tone';
 import { whenFalse } from './when-false';
+import { whileOnScreen } from './while-on-screen';
 import { FormsModule } from '@angular/forms';
 import { SessionStore } from '@core/state/session.store';
 import { ButtonDirective } from 'primeng/button';
@@ -308,6 +309,8 @@ export class PosScreen {
   private readonly locale = inject(LOCALE_ID);
   // What a scan waiting for the dialogs to close is tied to, so the wait ends with the screen.
   private readonly injector = inject(Injector);
+  // What says the till has been left: a scan's own requests are awaited against it — `addProduct`.
+  private readonly destroyRef = inject(DestroyRef);
   protected readonly t = injectT();
 
   // The catalog has to be in flight before the first coin line paints, or it renders as "unknown".
@@ -587,7 +590,7 @@ export class PosScreen {
 
   constructor() {
     // The basket goes with the screen, and so does its lock — the timer counting it down included.
-    inject(DestroyRef).onDestroy(() => this.draft.rateLock.release());
+    this.destroyRef.onDestroy(() => this.draft.rateLock.release());
 
     // ResizeObserver, not a signal read per row: the bar's height depends on which of several
     // independent conditions are showing (customer picked vs. search box, settled vs. not, a
@@ -785,16 +788,25 @@ export class PosScreen {
    * there is once {@link complete} has let go of it. Every piece comes through here — the reader's,
    * the typed box's, and the one handed over by another screen, which never sees the scanner's
    * gate — so the wait is here rather than at any one of their doors.</p>
+   *
+   * <p><b>And nothing at all once the till has been left.</b> The basket and its lock go with the
+   * screen. A scan whose answer landed afterwards found the lock released, took that for a basket
+   * that had moved on, opened a lock from a screen that was gone and read the piece again on it —
+   * and could toast a refusal over whatever screen was open by then. So each of its own requests,
+   * the lock and the lookup, is awaited through {@link whileOnScreen}: an answer that lands after
+   * the till was left never resumes this — the re-read, which comes back through here, included —
+   * exactly as its waits on {@link whenFalse} never do.</p>
    */
   private async addProduct(code: string, source: PieceArrival, reread = false): Promise<void> {
-    const rateLockId = await this.pricingLock();
+    const rateLockId = await whileOnScreen(this.pricingLock(), this.destroyRef);
     if (rateLockId === null) return;
 
     try {
       // Suppressed: every failure below is reported here. Without it a 404 on an unknown code hits
       // the seller twice — the interceptor's toast, then this one.
-      const product = await lastValueFrom(
-        this.productsApi.scanProduct(code, { rateLockId }, suppressErrors()),
+      const product = await whileOnScreen(
+        lastValueFrom(this.productsApi.scanProduct(code, { rateLockId }, suppressErrors())),
+        this.destroyRef,
       );
 
       // Read again after every wait, and nothing awaited from here to the line going in or the
