@@ -368,9 +368,18 @@ export function injectValuableQuote(
     // `answered`.
     const suggested = answered()?.unitPrice ?? null;
 
+    // A price the seller typed is theirs, whatever the quote says or stops saying.
+    //
+    // Read here, tracked, and not inside `untracked` below: a field can stop counting as argued
+    // without anybody having typed in it. Both dialogs call the box argued while it means the whole
+    // line, so "Toplam" pressed over an empty quantity — nothing to convert, nothing typed — holds
+    // the field through whatever the question does meanwhile, and "Birim fiyat" pressed again lets
+    // it go. Untracked, that release never ran this, and the box kept the figure of an answer the
+    // dialog had since left: a yarım saved at the çeyrek's price, under the yarım's own label.
+    const argued = unitPrice.dirty();
+
     untracked(() => {
-      // A price the seller typed is theirs, whatever the quote says or stops saying.
-      if (unitPrice.dirty() || unitPrice.value() === suggested) return;
+      if (argued || unitPrice.value() === suggested) return;
       unitPrice.set(suggested);
     });
   });

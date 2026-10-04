@@ -244,6 +244,26 @@ describe('injectValuableQuote — an untouched price is the answer to the questi
     expect(line.price()).toBe(11_000);
   });
 
+  it('fills a field that was only held back, once nothing holds it', async () => {
+    // "Toplam" pressed over an empty quantity: there is nothing to convert, nobody typed, and the
+    // dialog counts the box as argued for as long as it means the whole line — a unit price must not
+    // be written into it. The çeyrek's figure stays through a change to a yarım.
+    const line = await open();
+    line.dirty.set(true);
+    answer = () => of(priced(22_500));
+
+    line.goldCoinId.set(4);
+    await settle();
+    expect(line.price()).toBe(11_250);
+
+    // Back to "Birim fiyat". The box is nobody's again, and what it holds is the price of a coin
+    // this line is no longer for.
+    line.dirty.set(false);
+    await settle();
+
+    expect(line.price()).toBe(22_500);
+  });
+
   it('keeps the figure when the same question is asked again and the ask fails', async () => {
     // The fifteen-second refresh over a dropped connection. The lock has not changed, so the figure
     // already in the field is still that lock's — emptying it would take a good price off the form.
