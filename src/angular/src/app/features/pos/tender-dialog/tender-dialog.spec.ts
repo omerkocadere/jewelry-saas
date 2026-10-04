@@ -186,7 +186,7 @@ describe('TenderDialog', () => {
     expect(host.open()).toBe(true);
     // Still what the seller typed: the box has not turned it into the most it would take.
     expect(quantityInput().value).toBe('₺99,999,999.00');
-    expect(dialogText()).toContain('vault.quantity <= 9999999.99');
+    expect(dialogText()).toContain('vault.quantity <= 9,999,999.99');
   });
 
   describe('a card’s commission rate', () => {

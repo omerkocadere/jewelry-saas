@@ -447,7 +447,7 @@ describe('ValuableQuickAdd', () => {
         expect(amountBox()).not.toBeNull();
         expect(seams().amountForm.amount().value()).toBe(99_999_999);
         expect(amountInput().value).toBe('₺99,999,999.00');
-        expect(message()).toContain('<= 9999999.99');
+        expect(message()).toContain('<= 9,999,999.99');
       },
     );
   });

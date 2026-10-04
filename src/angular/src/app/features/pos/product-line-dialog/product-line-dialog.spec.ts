@@ -248,7 +248,8 @@ describe('ProductLineDialog', () => {
       expect(host.open()).toBe(true);
       expect(dialog.priceForm.price().value()).toBe(15_000);
       expect(priceInput().value).toBe('₺15,000.00');
-      expect(dialogText()).toContain('sale.unitPrice >= 19109.82');
+      // The bound as this locale writes a number — the figure the line under the box reads.
+      expect(dialogText()).toContain('sale.unitPrice >= 19,109.82');
     });
 
     it('saves a figure typed at the floor, as typed', async () => {
@@ -290,7 +291,7 @@ describe('ProductLineDialog', () => {
       expect(host.open()).toBe(true);
       expect(dialog.priceForm.price().value()).toBe(99_999_999);
       expect(priceInput().value).toBe('₺99,999,999.00');
-      expect(dialogText()).toContain('sale.unitPrice <= 9999999.99');
+      expect(dialogText()).toContain('sale.unitPrice <= 9,999,999.99');
     });
 
     it('shows a figure far longer than any price as it was typed, and refuses it', async () => {
@@ -306,7 +307,7 @@ describe('ProductLineDialog', () => {
 
       expect(host.saved).toEqual([]);
       expect(priceInput().value).toBe('₺123,456,789,012,345.00');
-      expect(dialogText()).toContain('sale.unitPrice <= 9999999.99');
+      expect(dialogText()).toContain('sale.unitPrice <= 9,999,999.99');
     });
   });
 

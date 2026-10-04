@@ -165,6 +165,6 @@ describe('ItemDialog', () => {
     expect(host.open()).toBe(true);
     // Still what the seller typed: the box has not turned it into the most it would take.
     expect(priceInput().value).toBe('₺99,999,999.00');
-    expect(dialogText()).toContain('sale.unitPrice <= 9999999.99');
+    expect(dialogText()).toContain('sale.unitPrice <= 9,999,999.99');
   });
 });

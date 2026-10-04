@@ -597,7 +597,7 @@ describe('QuickSaleDialog', () => {
         // Still what the seller typed: the box has not turned it into the most it would take.
         expect(box()).toBe(99_999_999);
         expect(priceInput().value).toMatch(/\b99,999,999\.00$/);
-        expect(dialogText()).toContain('productDetail.quickSale.priceLabel <= 9999999.99');
+        expect(dialogText()).toContain('productDetail.quickSale.priceLabel <= 9,999,999.99');
       },
     );
   });
