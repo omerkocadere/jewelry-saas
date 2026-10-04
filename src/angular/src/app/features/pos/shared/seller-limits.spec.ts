@@ -23,7 +23,10 @@ describe('SellerLimits', () => {
     TestBed.configureTestingModule({
       providers: [
         { provide: SessionStore, useValue: { isAnyAdmin } },
-        { provide: LookupData, useValue: { tenantSettings: () => ({ sellerLatitudePercent: latitude() }) } },
+        {
+          provide: LookupData,
+          useValue: { tenantSettings: () => ({ sellerLatitudePercent: latitude() }) },
+        },
       ],
     });
   });
