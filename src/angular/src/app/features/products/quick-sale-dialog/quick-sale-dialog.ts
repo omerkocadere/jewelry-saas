@@ -35,6 +35,7 @@ import { SIGNAL_FORM, requiredWhenTouched, submitToApi } from '@shared/forms';
 import { formatMoney } from '@shared/money';
 import { BelowCostDialog, belowCostLosses, type BelowCostLine } from '@shared/pricing';
 import { labelOfPiece } from '@shared/pricing/label-of-piece';
+import { holdsSuggestion, reaskOutcome } from './live-price';
 import { RateLockHolder, recordLapse } from '@shared/pricing/rate-lock';
 import { AppDialog } from '@shared/ui';
 import { defaultDrawerId } from '@shared/valuables/default-drawer';
@@ -52,6 +53,12 @@ import { Select } from 'primeng/select';
  */
 interface AgreedSale {
   salePrice: number | null;
+}
+
+/** What an async path started under: see `QuickSaleDialog.isOver`. */
+interface Opening {
+  readonly opening: object;
+  readonly productId: number;
 }
 
 /**
@@ -259,26 +266,36 @@ export class QuickSaleDialog {
    * rate this figure was worked out from.</p>
    *
    * <p><b>A price of nothing is no price.</b> When the lock holds no rate the piece needs, the server
-   * answers 0 — see `labelOfPiece`. The box is left as it was and the seller is told, rather than
-   * offered a live price of zero.</p>
+   * answers 0 — see `labelOfPiece`. The seller is told, rather than offered a live price of zero; a
+   * box that still held the previous suggestion is emptied, one the seller typed is left alone.</p>
+   *
+   * <p>An answer for an opening that is over is dropped — see {@link isOver}.</p>
    *
    * <p>Not suppressed: the dialog has no inline state for a failed read, so the interceptor's toast is
    * the report and the box keeps whatever it held.</p>
    */
   protected async fillLivePrice(): Promise<void> {
+    const stamp = this.stamp();
     this.fetchingPrice.set(true);
     this.priceNotice.set(null);
 
     try {
       const rateLockId = await this.rateLock.renew();
-      const price = await this.readLivePrice(rateLockId);
+      if (this.isOver(stamp)) return;
 
+      const price = await this.readLivePrice(stamp, rateLockId);
+      if (this.isOver(stamp)) return;
+
+      const suggested = this.livePrice();
       this.livePrice.set(price);
 
-      if (price === null) {
-        this.priceNotice.set({ amount: null });
-      } else {
+      if (price !== null) {
         this.sale.set({ salePrice: price });
+      } else {
+        // Nothing quotes the piece. The old suggestion is stale and must not be sellable by a tap;
+        // a figure the seller typed is left alone.
+        if (holdsSuggestion(this.sale().salePrice, suggested)) this.sale.set({ salePrice: null });
+        this.priceNotice.set({ amount: null });
       }
     } catch {
       // Reported by the interceptor; nothing to undo here.
@@ -288,12 +305,42 @@ export class QuickSaleDialog {
   }
 
   /** The piece's live price on a lock, or null when nothing quotes it there. */
-  private async readLivePrice(rateLockId: string): Promise<number | null> {
+  private async readLivePrice(stamp: Opening, rateLockId: string): Promise<number | null> {
     const product = await lastValueFrom(
-      this.products.getProductById(this.productId(), { rateLockId }),
+      this.products.getProductById(stamp.productId, { rateLockId }),
     );
 
     return labelOfPiece(product.price);
+  }
+
+  /**
+   * One token per opening of the dialog: new every time it opens or closes, so an answer that was
+   * asked for in one opening can tell it is being delivered to another.
+   */
+  private readonly opening = linkedSignal<boolean, object>({
+    source: this.visible,
+    computation: () => ({}),
+  });
+
+  /** The opening and the piece an async path starts under — taken before its first `await`. */
+  private stamp(): Opening {
+    return { opening: this.opening(), productId: this.productId() };
+  }
+
+  /**
+   * Whether the opening and the piece a path started under are gone — the dialog closed, or went to
+   * another product, while it was awaiting. Such an answer is dead: nothing is written for it and no
+   * fiş is sent on it.
+   *
+   * <p>Releases the lock as it says so. {@link RateLockHolder} hands a late open to whoever is
+   * waiting, so one that lands after the dialog closed leaves a live lock behind, and the next
+   * opening's hand-typed price would be sealed on it.</p>
+   */
+  private isOver(stamp: Opening): boolean {
+    const over = this.opening() !== stamp.opening || this.productId() !== stamp.productId;
+    if (over) this.rateLock.release();
+
+    return over;
   }
 
   /**
@@ -306,15 +353,18 @@ export class QuickSaleDialog {
    *
    * <p>All or nothing, as at the till: a price that could not be read again gives the new lock up,
    * so the next press starts over rather than selling the old figure at the new rate unasked.</p>
+   *
+   * <p>Null as well when the opening ended while this was awaiting — see {@link isOver}.</p>
    */
-  private async lockToSealOn(): Promise<string | null> {
+  private async lockToSealOn(stamp: Opening): Promise<string | null> {
     const live = this.rateLock.liveId();
     if (live !== null) return live;
 
     const rateLockId = await this.rateLock.renew();
+    if (this.isOver(stamp)) return null;
 
     try {
-      return (await this.movedOn(rateLockId)) ? null : rateLockId;
+      return (await this.movedOn(stamp, rateLockId)) ? null : rateLockId;
     } catch (error) {
       this.rateLock.refuse(rateLockId);
       throw error;
@@ -328,22 +378,33 @@ export class QuickSaleDialog {
    * <p><b>A figure the seller typed is theirs.</b> There is no live price behind it to read again,
    * so it is never touched — the same rule the till keeps for a price somebody argued.</p>
    *
-   * <p><b>Moved to nothing</b> — the new lock holds no rate for the piece — leaves the box as it is
-   * and says that nothing quotes the piece. The figure is the seller's from here, to press on or to
-   * retype; a price of zero is never written to the box.</p>
+   * <p><b>Moved to nothing</b> — the new lock holds no rate for the piece — empties the box and says
+   * so: the old suggestion must not be sold by a second tap. A price of zero is never written.</p>
+   *
+   * <p>An opening that ended while the price was being read: true, and nothing is written.</p>
    */
-  private async movedOn(rateLockId: string): Promise<boolean> {
+  private async movedOn(stamp: Opening, rateLockId: string): Promise<boolean> {
     const was = this.livePrice();
-    if (was === null || this.sale().salePrice !== was) return false;
+    if (!holdsSuggestion(this.sale().salePrice, was)) return false;
 
-    const now = await this.readLivePrice(rateLockId);
+    const now = await this.readLivePrice(stamp, rateLockId);
+    if (this.isOver(stamp)) return true;
+
+    const outcome = reaskOutcome(was!, now);
     this.livePrice.set(now);
 
-    if (now === was) return false;
-
-    if (now !== null) this.sale.set({ salePrice: now });
-    this.priceNotice.set({ amount: now });
-    return true;
+    switch (outcome.kind) {
+      case 'same':
+        return false;
+      case 'moved':
+        this.sale.set({ salePrice: outcome.box });
+        this.priceNotice.set({ amount: outcome.box });
+        return true;
+      case 'unpriced':
+        this.sale.set({ salePrice: null });
+        this.priceNotice.set({ amount: null });
+        return true;
+    }
   }
 
   // ── Selling under cost ───────────────────────────────────────────────
@@ -386,24 +447,29 @@ export class QuickSaleDialog {
     const price = this.sale().salePrice!;
     const currency = this.currency();
 
+    const stamp = this.stamp();
+
     if (acceptLoss) this.resending.set(true);
 
     this.priceNotice.set(null);
 
     let sealOn: string | null;
     try {
-      sealOn = await this.lockToSealOn();
+      sealOn = await this.lockToSealOn(stamp);
     } catch {
       // Reported by the interceptor. Empty rather than an error on the form, for `submitToApi`'s own
       // reason: an error would leave the form invalid and the next press of "Nakit Sat" dead.
       this.resending.set(false);
+      if (acceptLoss) this.belowCost.set(null);
       return [];
     }
 
-    // The live price moved under a lapsed lock. The seller has been told, and nothing is sold until
-    // they have seen it and pressed again.
+    // The live price moved under a lapsed lock (or the opening ended). The seller has been told, and
+    // nothing is sold until they have seen it and pressed again. The loss question goes with it: it
+    // was asked about the old figure, and the next press asks it afresh.
     if (sealOn === null) {
       this.resending.set(false);
+      if (acceptLoss) this.belowCost.set(null);
       return [];
     }
 
@@ -472,14 +538,15 @@ export class QuickSaleDialog {
       // Asked again at once rather than on the next press, so the seller sees what the piece costs
       // on the new lock before deciding to press at all.
       try {
-        await this.lockToSealOn();
+        await this.lockToSealOn(stamp);
       } catch {
         // Reported by the interceptor; the next press tries again.
       }
     }
 
     this.resending.set(false);
-    this.belowCost.set(losses);
+    // Nothing is written into the next opening's dialog for a fiş sent from one that is over.
+    this.belowCost.set(this.isOver(stamp) ? null : losses);
 
     if (failure) return failure;
 

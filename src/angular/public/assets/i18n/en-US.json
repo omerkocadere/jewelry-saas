@@ -1596,7 +1596,7 @@
   "productDetail.quickSale.noDrawer": "You have no drawer in this store to sell through. Continue at the till.",
   "productDetail.quickSale.priceLabel": "Sale Price",
   "productDetail.quickSale.priceRenewed": "The rate was renewed. The live price is now {{amount}}; sell again if that is right.",
-  "productDetail.quickSale.priceUnavailable": "The rate was renewed, but this piece has no live price now. The figure in the box is yours; sell again if it is right, or type a price.",
+  "productDetail.quickSale.priceUnavailable": "This piece can't be priced right now. Type the price.",
   "productDetail.quickSale.sellAtTill": "Continue at Till",
   "productDetail.quickSale.sellAtTillHint": "Here the receipt is paid in cash and booked to the drawer. For card, bank transfer, trade-in or credit, continue at the till.",
   "productDetail.quickSale.title": "Quick Sale",
