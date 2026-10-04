@@ -12,11 +12,11 @@ import {
   untracked,
 } from '@angular/core';
 import { outputFromObservable, toObservable } from '@angular/core/rxjs-interop';
-import { form, max, min, submit, validate } from '@angular/forms/signals';
+import { form, max, submit, validate } from '@angular/forms/signals';
 import type { DisplayCurrency, ValuableKind } from '@core/api/models';
 import { MAX_MONEY_AMOUNT } from '@core/constants';
 import { injectT } from '@core/i18n';
-import { SIGNAL_FORM } from '@shared/forms';
+import { atLeast, SIGNAL_FORM } from '@shared/forms';
 import { roundAwayFromZero } from '@shared/money';
 import { ButtonDirective } from 'primeng/button';
 import { FloatLabel } from 'primeng/floatlabel';
@@ -127,7 +127,10 @@ export class ValuableQuickAdd {
   // Required, it said "22K Gram Altın alanı zorunludur" the instant the seller left an empty 22K box
   // for 24K, since leaving is a blur and a blur is a touch.
   protected readonly amountForm = form(this.entry, (path) => {
-    min(path.amount, 0.01);
+    // `atLeast`, not `min`: `min` also hands the bound to the box, which turns a figure typed under
+    // it into the bound as focus leaves and on Enter — a typed 0 went onto the fiş as a line of
+    // 0,01. An amount under the least is refused, and stays in the box as it was typed.
+    atLeast(path.amount, 0.01);
     // A money line's quantity is its amount, and the server bounds every one.
     max(path.amount, MAX_MONEY_AMOUNT);
 

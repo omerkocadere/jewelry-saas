@@ -3,8 +3,12 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import type { FieldTree } from '@angular/forms/signals';
 import { By } from '@angular/platform-browser';
 import type { GoldCoinDto, ValuableKind } from '@core/api/models';
+import { DEFAULT_LANG } from '@core/i18n/language-manager';
 import { provideTranslocoTesting } from '@core/i18n/transloco-testing';
+import { TranslocoService } from '@jsverse/transloco';
+import { numberBox } from '@shared/forms/number-box-testing';
 import { providePrimeNG } from 'primeng/config';
+import { firstValueFrom } from 'rxjs';
 import { beforeEach, describe, expect, it } from 'vitest';
 import {
   GoldCoinCatalog,
@@ -100,7 +104,8 @@ describe('ValuableQuickAdd', () => {
       imports: [HostComponent],
       providers: [
         providePrimeNG({}),
-        provideTranslocoTesting(),
+        // The one sentence read back here: which bound a refused amount is told.
+        provideTranslocoTesting({ 'validation.min': '{{field}} >= {{min}}' }),
         {
           provide: GoldCoinCatalog,
           useValue: {
@@ -111,6 +116,9 @@ describe('ValuableQuickAdd', () => {
         },
       ],
     }).compileComponents();
+
+    // A message is translated as it is drawn, so its sentence has to be loaded before the tray is.
+    await firstValueFrom(TestBed.inject(TranslocoService).load(DEFAULT_LANG));
 
     fixture = TestBed.createComponent(HostComponent);
     host = fixture.componentInstance;
@@ -321,5 +329,100 @@ describe('ValuableQuickAdd', () => {
 
     await confirm();
     expect(host.holding).toBe(false);
+  });
+
+  /**
+   * The amount typed through the box PrimeNG draws, not written to the field. A lower bound handed
+   * to that box is a clamp: as focus leaves it, and on Enter, a figure under the bound becomes the
+   * bound and the form is told the bound. On the tray that was a typed 0 added as a line of 0,01 —
+   * a hundredth of a gram, or a kuruş, that nobody typed.
+   */
+  describe('an amount typed in the box itself', () => {
+    /** The amount box as PrimeNG drew it. */
+    const amountInput = () => document.getElementById('quickAddAmount') as HTMLInputElement;
+
+    /** What the tray says under its box. */
+    const message = () => amountBox()?.querySelector('app-field-error')?.textContent?.trim() ?? '';
+
+    /** The 22K tile's box, open and empty, ready to be typed in. */
+    async function open22K() {
+      host.kind.set('GoldBar');
+      await settle();
+      tile('GoldBar:22K').click();
+      await settle();
+
+      return numberBox(amountInput());
+    }
+
+    /**
+     * The two ways an entry ends on the tray: the tap on "Ekle" takes the focus from the box, or
+     * Enter — which the tray's own template turns into the same confirm.
+     */
+    const ENDINGS = [
+      [
+        'the tap on "Ekle"',
+        async (box: ReturnType<typeof numberBox>) => {
+          box.leave();
+          await confirm();
+        },
+      ],
+      [
+        'Enter in the box',
+        async (box: ReturnType<typeof numberBox>) => {
+          box.enter();
+          await settle();
+        },
+      ],
+    ] as const;
+
+    it.each(ENDINGS)('adds nothing for a weight of nothing, on %s', async (_, end) => {
+      const box = await open22K();
+
+      box.type('0');
+      await end(box);
+
+      expect(host.entries).toEqual([]);
+      // Still open, on what the seller typed: the box has not turned it into the least it takes.
+      expect(amountBox()).not.toBeNull();
+      expect(seams().amountForm.amount().value()).toBe(0);
+      expect(amountInput().value).toMatch(/^0\.00\b/);
+      expect(message()).toContain('>= 0.01');
+    });
+
+    it('adds no line for a weight of nothing when another tile is tapped over it', async () => {
+      const box = await open22K();
+
+      box.type('0');
+      box.leave();
+      await settle();
+      tile('GoldBar:24K').click();
+      await settle();
+
+      // The box is the 24K tile's now, and empty: the 0 went nowhere.
+      expect(host.entries).toEqual([]);
+      expect(seams().amountForm.amount().value()).toBeNull();
+      expect(amountInput().value).toBe('');
+    });
+
+    it('adds the weight typed, as typed', async () => {
+      const box = await open22K();
+
+      box.type('5.25');
+      box.leave();
+      await confirm();
+
+      expect(host.entries).toEqual([{ ref: bar22, quantity: 5.25, replace: true }]);
+      expect(amountBox()).toBeNull();
+    });
+
+    it('still keeps a minus sign out of the box', async () => {
+      // The box's own `[min]="0"`: it refuses the key, and has no typed figure to move — none can
+      // be typed under it.
+      const box = await open22K();
+
+      box.type('-5');
+
+      expect(seams().amountForm.amount().value()).toBe(5);
+    });
   });
 });

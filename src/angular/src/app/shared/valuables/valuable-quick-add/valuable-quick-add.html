@@ -13,7 +13,11 @@
   <!-- Under the tray it belongs to, not in a dialog: the basket stays on screen while a weight is
        typed. The tinted panel says "this is the one being entered" without a second border colour.
        Enter is taken here and never allowed through — inside a drawer dialog it would submit the
-       whole movement. -->
+       whole movement.
+
+       `[min]="0"` is all the box is told about a bound, and all it does is keep the minus sign out.
+       The least an amount may be is the form's rule (`atLeast`), which refuses a figure and leaves
+       it as typed; handed to the box, the bound would be a clamp — a typed 0 added as 0,01. -->
   <div
     data-amount
     class="bg-accent-primary-surface border-accent-primary-surface-edge rounded-border flex items-start gap-2 border p-3"
