@@ -351,6 +351,14 @@ describe('ProductLineDialog', () => {
       });
     }
 
+    /**
+     * What every case that closes a dialog here stands on: the panel told to close is still in the
+     * page, leaving. {@link panelsTakeTimeToLeave} leans on where PrimeNG reads a leave's length;
+     * if that moves, the panel is gone at once and the case passes without ever meeting an opening
+     * that follows a closing — as the first version of these did. Asserted after each close.
+     */
+    const panelStillLeaving = () => document.querySelector('[role="dialog"]') !== null;
+
     afterEach(() => vi.restoreAllMocks());
 
     it('starts untouched: no message, and an empty box', async () => {
@@ -367,6 +375,7 @@ describe('ProductLineDialog', () => {
       cancelButton().click();
       pass();
       expect(host.open()).toBe(false);
+      expect(panelStillLeaving()).toBe(true);
 
       // The next pass: the piece that was waiting behind it, which nothing could price.
       host.editing.set(null);
@@ -395,6 +404,7 @@ describe('ProductLineDialog', () => {
       host.open.set(false);
       pass();
       expect(document.activeElement).not.toBe(priceInput());
+      expect(panelStillLeaving()).toBe(true);
 
       host.editing.set(null);
       host.unpriced.set(RING);
@@ -431,6 +441,8 @@ describe('ProductLineDialog', () => {
       panelsTakeTimeToLeave();
       cancelButton().click();
       pass();
+      expect(panelStillLeaving()).toBe(true);
+
       host.editing.set(null);
       host.unpriced.set(RING);
       host.open.set(true);
