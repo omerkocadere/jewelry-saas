@@ -690,6 +690,18 @@ export class SaleDraft {
     return this.rateLock.liveId() === rateLockId;
   }
 
+  /**
+   * Installs both baskets as a rate renewal re-priced them — see `rate-renewal.ts`.
+   *
+   * <p>Lines only. The customer, the drawer and how the residual is carried are not the rate's to
+   * touch. Folded like every other write to the baskets, so the rule that no two rows differ only in
+   * quantity holds here too.</p>
+   */
+  reprice(basket: Baskets): void {
+    this.items.set(coalesce(basket.items));
+    this.tenders.set(coalesce(basket.tenders, foldableTender));
+  }
+
   /** Clears everything but the drawer, which the seller keeps working out of. */
   reset(): void {
     this.customer.set(null);
@@ -699,6 +711,12 @@ export class SaleDraft {
     this.tenders.set([]);
     this.rateLock.release();
   }
+}
+
+/** Both baskets, as one value — what a rate renewal reads and what it hands back. */
+export interface Baskets {
+  readonly items: readonly DraftItem[];
+  readonly tenders: readonly DraftTender[];
 }
 
 /** One collision, as the single row on each side that carries it. */

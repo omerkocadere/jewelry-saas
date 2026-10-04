@@ -1705,3 +1705,53 @@ describe('isAtLabel', () => {
     expect(isAtLabel(line({ basis: 'Lot' }))).toBe(false);
   });
 });
+
+/** What a rate renewal writes back: both baskets at once, with nothing else of the fiş disturbed. */
+describe('SaleDraft reprice', () => {
+  const draft = () => new SaleDraft(signal<DisplayCurrency>('TRY').asReadonly(), () => [], noLock);
+
+  const ring = (price: number, labelPrice: number): DraftItem => ({
+    productId: 7,
+    kind: null,
+    currency: null,
+    purity: null,
+    goldCoinId: null,
+    quantity: 1,
+    basis: 'PerUnit',
+    price,
+    labelPrice,
+    productKind: 'Gold',
+    description: null,
+    label: 'YZK-00007',
+  });
+
+  const cash = (amount: number): DraftTender => ({
+    tenderKind: 'Cash',
+    currency: 'TRY',
+    purity: null,
+    goldCoinId: null,
+    quantity: amount,
+    basis: 'PerUnit',
+    price: 1,
+    card: null,
+    settlementVaultId: null,
+    bankAccountLabel: null,
+    labelPrice: null,
+    description: null,
+    label: 'TL',
+  });
+
+  it('installs both baskets, and what is left to pay follows', () => {
+    const basket = draft();
+    basket.addItem(ring(21_233.14, 21_233.14));
+    basket.addTender(cash(21_233.14));
+    basket.notes.set('hediye paketi');
+
+    basket.reprice({ items: [ring(21_240.02, 21_240.02)], tenders: [cash(21_233.14)] });
+
+    expect(basket.items()[0]).toMatchObject({ price: 21_240.02, labelPrice: 21_240.02 });
+    expect(basket.currentAccountAmount()).toBe(6.88);
+    // The rest of the fiş is not the rate's to touch.
+    expect(basket.notes()).toBe('hediye paketi');
+  });
+});
