@@ -214,3 +214,11 @@ kararlar:
   (`labelPrice: null`) eklenir; vazgeçilince hiçbir şey eklenmez, hiçbir şey söylenmez. Etiketi olmayan
   ürün satırına sıfır fiyat yazılamaz (en az ₺0,01); etiketli ürünü sahibin hediye etmesi (₺0,00) eskisi
   gibi serbesttir.
+- **Sessiz kilit, kur okumasından yenilenebilir.** Besleme sessizken açılan kilit sessizdir ve besleme
+  geri geldikten sonra da sessiz kalır (kopya değişmez); kasa on dakikaya kadar "Kur beslemesi yok" demeye
+  devam ediyordu. Kilit tutulurken kur girme alanının üstünde de "Sepet kuru", kalan süre ve "Kuru yenile"
+  görünür: tek dokunuş yeni kilit açar. Yenileme beslemeyi hâlâ sessiz bulursa yazılan kur yerinde kalır;
+  kur bulursa yazılan kur silinir ve okuma o kuru gösterir. Süre dolunca sayaç ve düğme, kur varken olduğu
+  gibi, yerini alt çubuktaki "Kur eskidi · Kuru yenile"ye bırakır.
+- **Geri sayım yalnız kilit sayarken çalışır.** Kilit tutulmuyorken ya da süresi dolmuşken ekranda saniyelik
+  zamanlayıcı yoktur; sayım, kilit alındığı andaki saatten başlar.

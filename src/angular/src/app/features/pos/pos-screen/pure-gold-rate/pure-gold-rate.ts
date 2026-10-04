@@ -1,9 +1,11 @@
+import { NgTemplateOutlet } from '@angular/common';
 import {
   Component,
   computed,
   effect,
   inject,
   input,
+  linkedSignal,
   LOCALE_ID,
   model,
   output,
@@ -12,8 +14,8 @@ import {
 import {
   outputFromObservable,
   rxResource,
+  takeUntilDestroyed,
   toObservable,
-  toSignal,
 } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import type { CounterRateDto, DisplayCurrency, GetCounterRateParams } from '@core/api/models';
@@ -32,8 +34,8 @@ import { ButtonDirective } from 'primeng/button';
 import { FloatLabel } from 'primeng/floatlabel';
 import { InputNumber } from 'primeng/inputnumber';
 import { Message } from 'primeng/message';
-import { interval } from 'rxjs';
-import { map } from 'rxjs/operators';
+import { EMPTY, interval } from 'rxjs';
+import { map, switchMap } from 'rxjs/operators';
 
 /** One answer, and the money it was asked in — see `PureGoldRate.quoted`. */
 interface CounterRateAnswer {
@@ -127,7 +129,15 @@ export function formatCountdown(msLeft: number): string {
  */
 @Component({
   selector: 'app-pure-gold-rate',
-  imports: [ButtonDirective, FormsModule, FloatLabel, InputNumber, Message, SettlementPipe],
+  imports: [
+    ButtonDirective,
+    FormsModule,
+    FloatLabel,
+    InputNumber,
+    Message,
+    NgTemplateOutlet,
+    SettlementPipe,
+  ],
   templateUrl: './pure-gold-rate.html',
   // `flex flex-col gap-1`, not `contents`: unlike VaultContents this component draws its own rows —
   // the warning banner, the input, the caption — and owns the vertical rhythm between them.
@@ -162,6 +172,11 @@ export class PureGoldRate {
    * <p><b>A lock opened in the feed's silence is silent too.</b> Its snapshot holds no rate, so this
    * goes on asking the counter for one, and the figure they typed stands for as long as the lock
    * does. See the effect at the foot of the class for what does clear it.</p>
+   *
+   * <p><b>And it stays silent after the feed is back</b> — the snapshot does not change. So the
+   * input carries the same caption, time left and "Kuru yenile" the read-out does: one tap takes a
+   * new lock, and that one has the rate. A renewal that finds the feed still silent changes nothing
+   * here, and the typed figure stands.</p>
    */
   readonly rateLockId = input<string | null>(null);
 
@@ -190,13 +205,20 @@ export class PureGoldRate {
    */
   readonly renewRequested = output<void>();
 
+  /** A lock is counting down: one is held, and its time is not up. */
+  private readonly counting = computed(() => this.lockDeadline() !== null && !this.lockExpired());
+
   /**
-   * This device's clock, once a second. It turns what the screen says and asks the server nothing —
-   * and it is read only while a lock is counting down, so it re-renders nothing otherwise.
+   * This device's clock as the countdown reads it: taken as a count starts, and again once a second
+   * for as long as it runs — see the constructor. It turns what the screen says and asks the server
+   * nothing.
+   *
+   * <p><b>A linked signal, so a count's first figure is worked out from the moment it starts.</b>
+   * Nothing ticks while no lock is counting down, so the last reading may be hours old by the time
+   * an afternoon's basket takes its lock; re-read off {@link counting}, the first frame of a count
+   * is already right, without waiting for a tick.</p>
    */
-  private readonly now = toSignal(interval(1_000).pipe(map(() => Date.now())), {
-    initialValue: Date.now(),
-  });
+  private readonly now = linkedSignal({ source: this.counting, computation: () => Date.now() });
 
   /** What is left of the held lock, or null: none held, or it has lapsed. */
   protected readonly timeLeft = computed(() => {
@@ -363,6 +385,18 @@ export class PureGoldRate {
   });
 
   constructor() {
+    // The countdown's clock: once a second while a lock is counting down, and no timer at all
+    // otherwise. A till sits open all day with an empty basket, and one whose lock has lapsed has
+    // nothing left to count. A subscription rather than an effect, on `reloadWhile`'s reasoning — a
+    // timer is an event, not state — and `switchMap` tears the interval down the moment the count
+    // stops.
+    toObservable(this.counting)
+      .pipe(
+        switchMap((counting) => (counting ? interval(1_000) : EMPTY)),
+        takeUntilDestroyed(),
+      )
+      .subscribe(() => this.now.set(Date.now()));
+
     // A typed figure belongs to one currency and to one silence, and this is the whole of what
     // clears it.
     //

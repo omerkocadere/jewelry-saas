@@ -4,6 +4,19 @@
     <span class="text-muted-color text-sm">{{ t('rate.loading') }}</span>
   </div>
 } @else if (needsInput()) {
+  <!-- A lock opened while the feed was silent holds no rate, and goes on holding none after the feed
+       is back. So the row the read-out has is here too while a lock is held — whose rate this is,
+       what is left of it, and the one tap that asks again on a new lock. The same row at the same
+       height, so nothing under it moves when a renewal finds a rate and the input gives way. -->
+  @if (rateLockId() !== null) {
+    <div class="flex min-h-7 items-center justify-between gap-3">
+      <span class="text-muted-color shrink-0 text-sm">{{ t(captionKey()) }}</span>
+      <span class="flex min-w-0 items-center justify-end gap-x-1.5 text-sm tabular-nums">
+        <ng-container [ngTemplateOutlet]="lockClock" />
+      </span>
+    </div>
+  }
+
   <p-message severity="warn" class="w-full">{{ t('rate.feedDown') }}</p-message>
 
   <p-floatlabel variant="on">
@@ -48,29 +61,36 @@
         boardRate() | settlement: currency()
       }}</span>
       <span class="text-muted-color">{{ t('rate.perGram') }}</span>
-      @if (timeLeft(); as time) {
-        <!-- The figure for the eye, the sentence for a screen reader: "8:42" read aloud is a time
-             of day. -->
-        <span class="text-muted-color" aria-hidden="true">· {{ time }}</span>
-        <span class="sr-only">{{ t('rate.lockTimeLeft', { time }) }}</span>
-        <!-- Icon-only: the row has no room for the words at 375 px, so they are the button's name. -->
-        <button
-          pButton
-          type="button"
-          severity="secondary"
-          [text]="true"
-          size="small"
-          iconOnly
-          [disabled]="renewing() || renewBlocked()"
-          [attr.aria-label]="t('rate.renew')"
-          (click)="renewRequested.emit()"
-        >
-          <i
-            [class]="renewing() ? 'pi pi-spin pi-spinner' : 'pi pi-refresh'"
-            aria-hidden="true"
-          ></i>
-        </button>
+      @if (timeLeft() !== null) {
+        <span class="text-muted-color" aria-hidden="true">·</span>
       }
+      <ng-container [ngTemplateOutlet]="lockClock" />
     </span>
   </div>
 }
+
+<!-- What is left of the basket's lock, and the way to renew it — beside the rate in force, and beside
+     the input when the lock holds none. One control and one output for both, drawn only while the
+     lock is counting down: once it has lapsed the screen's own "Kuru yenile" takes over. -->
+<ng-template #lockClock>
+  @if (timeLeft(); as time) {
+    <!-- The figure for the eye, the sentence for a screen reader: "8:42" read aloud is a time of
+         day. -->
+    <span class="text-muted-color" aria-hidden="true">{{ time }}</span>
+    <span class="sr-only">{{ t('rate.lockTimeLeft', { time }) }}</span>
+    <!-- Icon-only: the row has no room for the words at 375 px, so they are the button's name. -->
+    <button
+      pButton
+      type="button"
+      severity="secondary"
+      [text]="true"
+      size="small"
+      iconOnly
+      [disabled]="renewing() || renewBlocked()"
+      [attr.aria-label]="t('rate.renew')"
+      (click)="renewRequested.emit()"
+    >
+      <i [class]="renewing() ? 'pi pi-spin pi-spinner' : 'pi pi-refresh'" aria-hidden="true"></i>
+    </button>
+  }
+</ng-template>

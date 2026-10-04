@@ -641,3 +641,224 @@ describe('PureGoldRate — "Sepet kuru"', () => {
     }
   });
 });
+
+describe('PureGoldRate — the countdown’s clock runs only while a lock counts down', () => {
+  /** Renders the till idle under fake timers, and watches every timer the page starts and stops. */
+  async function renderWatched() {
+    const started = vi.spyOn(globalThis, 'setInterval');
+    const stopped = vi.spyOn(globalThis, 'clearInterval');
+
+    await configure(of(FEED));
+
+    const fixture = TestBed.createComponent(HostComponent);
+    const flush = async (ms = 0) => {
+      fixture.detectChanges();
+      await vi.advanceTimersByTimeAsync(ms);
+      fixture.detectChanges();
+    };
+    await flush();
+
+    return {
+      fixture,
+      flush,
+      /** The once-a-second timers started so far — the countdown's; nothing else here ticks at that rate. */
+      clocks: () => started.mock.results.filter((_, call) => started.mock.calls[call][1] === 1_000),
+      stopped,
+    };
+  }
+
+  // Fake timers before the spies and real ones after them: the spies wrap the fakes.
+  const underFakeTimers = async (run: () => Promise<void>) => {
+    vi.useFakeTimers();
+
+    try {
+      await run();
+    } finally {
+      vi.restoreAllMocks();
+      vi.useRealTimers();
+    }
+  };
+
+  it('runs no timer on a till that holds no lock', async () => {
+    await underFakeTimers(async () => {
+      // A till left open all day with an empty basket has nothing to count.
+      const { flush, clocks } = await renderWatched();
+
+      await flush(5 * 60_000);
+
+      expect(clocks()).toHaveLength(0);
+    });
+  });
+
+  it('starts one as a lock is held, and from the present however long the till sat idle', async () => {
+    await underFakeTimers(async () => {
+      const { fixture, flush, clocks } = await renderWatched();
+      await flush(5 * 60_000);
+
+      fixture.componentInstance.lockId.set('lock-1');
+      fixture.componentInstance.deadline.set(Date.now() + 90_000);
+      await flush();
+
+      expect(clocks()).toHaveLength(1);
+      // Counted from now, not from the moment the screen was drawn five minutes ago.
+      expect(textOf(fixture)).toContain('1:30');
+
+      await flush(30_000);
+
+      expect(textOf(fixture)).toContain('1:00');
+      expect(clocks()).toHaveLength(1);
+    });
+  });
+
+  it('stops it once the lock has lapsed, and starts another for the lock that replaces it', async () => {
+    await underFakeTimers(async () => {
+      const { fixture, flush, clocks, stopped } = await renderWatched();
+
+      fixture.componentInstance.lockId.set('lock-1');
+      fixture.componentInstance.deadline.set(Date.now() + 90_000);
+      await flush();
+
+      fixture.componentInstance.expired.set(true);
+      await flush();
+
+      expect(stopped).toHaveBeenCalledWith(clocks()[0].value);
+
+      // Renewed: a new lock, a new deadline, and a count again.
+      fixture.componentInstance.lockId.set('lock-2');
+      fixture.componentInstance.deadline.set(Date.now() + 600_000);
+      fixture.componentInstance.expired.set(false);
+      await flush();
+
+      expect(clocks()).toHaveLength(2);
+      expect(textOf(fixture)).toContain('10:00');
+    });
+  });
+
+  it('stops it when the basket lets its lock go', async () => {
+    await underFakeTimers(async () => {
+      // A fiş completed: the basket is reset and holds no lock.
+      const { fixture, flush, clocks, stopped } = await renderWatched();
+
+      fixture.componentInstance.lockId.set('lock-1');
+      fixture.componentInstance.deadline.set(Date.now() + 90_000);
+      await flush();
+
+      fixture.componentInstance.lockId.set(null);
+      fixture.componentInstance.deadline.set(null);
+      await flush();
+
+      expect(stopped).toHaveBeenCalledWith(clocks()[0].value);
+    });
+  });
+});
+
+describe('PureGoldRate — a lock opened in the feed’s silence can be renewed from the read-out', () => {
+  const renewButton = (fixture: ComponentFixture<HostComponent>) =>
+    (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
+      'button[aria-label="rate.renew"]',
+    );
+
+  const input = (fixture: ComponentFixture<HostComponent>) =>
+    (fixture.nativeElement as HTMLElement).querySelector('#pureGoldRateRate');
+
+  /**
+   * Renders a feed that says what `onLock` says for each lock — and nothing for a request that
+   * carries none — with the basket holding `lock-1`, nine minutes left on it.
+   */
+  async function renderHolding(
+    onLock: (rateLockId: string) => CounterRateDto,
+  ): Promise<ComponentFixture<HostComponent>> {
+    await configureWith((params) => of(params.RateLockId ? onLock(params.RateLockId) : SILENT));
+
+    const fixture = TestBed.createComponent(HostComponent);
+    fixture.componentInstance.lockId.set('lock-1');
+    fixture.componentInstance.deadline.set(Date.now() + 9 * 60_000);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    return fixture;
+  }
+
+  /** The basket takes `lock-2`, as a renewal installs it. */
+  async function renewOnto(fixture: ComponentFixture<HostComponent>): Promise<void> {
+    fixture.componentInstance.lockId.set('lock-2');
+    fixture.componentInstance.deadline.set(Date.now() + 10 * 60_000);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+  }
+
+  it('says whose rate the counter is typing, how long it stands, and offers to ask again', async () => {
+    // Opened while the feed was down, the lock holds no rate — and goes on holding none after the
+    // feed is back. Without a way to renew it here, the till said "Kur beslemesi yok" for the rest
+    // of the lock's ten minutes.
+    const fixture = await renderHolding(() => SILENT);
+
+    expect(textOf(fixture)).toContain('rate.feedDown');
+    expect(input(fixture)).not.toBeNull();
+    expect(textOf(fixture)).toContain('rate.basket');
+    expect(textOf(fixture)).toMatch(/[89]:\d\d/);
+
+    renewButton(fixture)!.click();
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.renews).toBe(1);
+  });
+
+  it('shows none of that while the basket holds no lock', async () => {
+    // Nothing is held, so there is nothing to renew: the next pricing action opens a lock itself.
+    const fixture = await renderResolved(SILENT);
+
+    expect(input(fixture)).not.toBeNull();
+    expect(textOf(fixture)).not.toContain('rate.basket');
+    expect(textOf(fixture)).not.toContain('rate.transaction');
+    expect(renewButton(fixture)).toBeNull();
+  });
+
+  it('leaves the renewal to the screen once the lock has lapsed', async () => {
+    // As over a rate in force: "Kur eskidi · Kuru yenile" takes the place of "Tamamla".
+    const fixture = await renderHolding(() => SILENT);
+
+    fixture.componentInstance.expired.set(true);
+    fixture.detectChanges();
+
+    expect(textOf(fixture)).toContain('rate.basket');
+    expect(textOf(fixture)).not.toMatch(/\d:\d\d/);
+    expect(renewButton(fixture)).toBeNull();
+    expect(input(fixture)).not.toBeNull();
+  });
+
+  it('keeps the typed figure through a renewal that finds the feed still silent', async () => {
+    const fixture = await renderHolding(() => SILENT);
+
+    fixture.componentInstance.enteredRate.set(7100);
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    await renewOnto(fixture);
+
+    // The counter asked, the feed still had nothing, and what they typed is still what the fiş
+    // will be sealed at.
+    expect(asked.at(-1)?.RateLockId).toBe('lock-2');
+    expect(input(fixture)).not.toBeNull();
+    expect(fixture.componentInstance.enteredRate()).toBe(7100);
+    expect(fixture.componentInstance.rateInForce()).toBe(7100);
+  });
+
+  it('drops the typed figure when the renewal finds a rate', async () => {
+    const fixture = await renderHolding((rateLockId) => (rateLockId === 'lock-1' ? SILENT : FEED));
+
+    fixture.componentInstance.enteredRate.set(7100);
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    await renewOnto(fixture);
+
+    // The new lock carries the feed's figure, and the server would ignore a declared one.
+    expect(fixture.componentInstance.enteredRate()).toBeNull();
+    expect(fixture.componentInstance.rateInForce()).toBe(7000);
+    expect(input(fixture)).toBeNull();
+    expect(textOf(fixture)).toContain(formatMoney(7000, 'en-US', 'TRY'));
+  });
+});
