@@ -10,7 +10,7 @@ import { TranslocoService } from '@jsverse/transloco';
 import { numberBox } from '@shared/forms/number-box-testing';
 import { providePrimeNG } from 'primeng/config';
 import { firstValueFrom } from 'rxjs';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { DraftItem, ScannedPiece } from '../shared/sale-draft';
 import { ProductLineDialog } from './product-line-dialog';
 
@@ -79,8 +79,12 @@ describe('ProductLineDialog', () => {
       imports: [HostComponent],
       providers: [
         providePrimeNG({}),
-        // The one sentence read back here: which bound a refused figure is told.
-        provideTranslocoTesting({ 'validation.min': '{{field}} >= {{min}}' }),
+        // The two sentences read back here: which bound a refused figure is told, and that an
+        // empty box is asked for.
+        provideTranslocoTesting({
+          'validation.min': '{{field}} >= {{min}}',
+          'validation.required': '{{field}} is required',
+        }),
         { provide: SessionStore, useValue: { isAnyAdmin } },
         {
           provide: LookupData,
@@ -107,7 +111,10 @@ describe('ProductLineDialog', () => {
     return {
       host,
       dialog,
-      /** Writes `price` to the field and submits the form — round the box; see `typed` for through it. */
+      /**
+       * Writes `price` to the field and submits the form, round the box. What is typed through the
+       * box is under "a figure typed in the box itself".
+       */
       save: async (price: number) => {
         dialog.priceForm.price().value.set(price);
         await submit(dialog.priceForm);
@@ -120,6 +127,8 @@ describe('ProductLineDialog', () => {
         await fixture.whenStable();
         fixture.detectChanges();
       },
+      /** One pass of the screen and nothing awaited: what the next line does, it does at once. */
+      pass: () => fixture.detectChanges(),
     };
   }
 
@@ -263,6 +272,114 @@ describe('ProductLineDialog', () => {
       numberBox(priceInput()).type('-5');
 
       expect(dialog.priceForm.price().value()).toBe(5);
+    });
+  });
+
+  /**
+   * One dialog serves every piece, and the till can close it on one and open it on the next in two
+   * passes running: a scan waiting behind the dialog asks its own price the moment this one closes.
+   * The panel has not finished leaving by then, and never does — so what clears the form may not
+   * wait for it to.
+   */
+  describe('an opening that follows a closing at once', () => {
+    const priceInput = () => document.querySelector<HTMLInputElement>('#productLinePrice')!;
+
+    const cancelButton = () =>
+      [...document.querySelectorAll<HTMLButtonElement>('[role="dialog"] button')].find(
+        (button) => button.textContent?.trim() === 'common.cancel',
+      )!;
+
+    const dialogText = () => document.querySelector('[role="dialog"]')?.textContent ?? '';
+
+    /**
+     * Gives every panel the leave a browser gives it. jsdom draws no animation, so here a panel
+     * told to close has left before the line that told it returns — and the case this is about, a
+     * panel reopened while it is still leaving, could not happen. PrimeNG reads how long a leave
+     * takes off the element's computed style, so that is where it is told.
+     */
+    function panelsTakeTimeToLeave(): void {
+      const computed = window.getComputedStyle.bind(window);
+      const animated: Record<string, string> = { animationDuration: '0.15s', animationDelay: '0s' };
+
+      vi.spyOn(window, 'getComputedStyle').mockImplementation((element, pseudo) => {
+        const style = computed(element, pseudo);
+
+        return new Proxy(style, {
+          get: (target, property) => {
+            if (typeof property === 'string' && property in animated) return animated[property];
+
+            const value: unknown = Reflect.get(target, property, target);
+
+            return typeof value === 'function' ? value.bind(target) : value;
+          },
+        });
+      });
+    }
+
+    afterEach(() => vi.restoreAllMocks());
+
+    it('starts untouched: no message, and an empty box', async () => {
+      // A row opened to be corrected, the box left, and the dialog cancelled.
+      const { host, dialog, pass, settle } = await open((h) =>
+        h.editing.set(row(21_000, 21_233.14)),
+      );
+      const box = numberBox(priceInput());
+      box.type('20500');
+      box.leave();
+      expect(dialog.priceForm.price().touched()).toBe(true);
+
+      panelsTakeTimeToLeave();
+      cancelButton().click();
+      pass();
+      expect(host.open()).toBe(false);
+
+      // The next pass: the piece that was waiting behind it, which nothing could price.
+      host.editing.set(null);
+      host.unpriced.set(RING);
+      host.open.set(true);
+      await settle();
+
+      expect(dialogText()).not.toContain('is required');
+      expect(dialog.priceForm.price().touched()).toBe(false);
+      expect(dialog.priceForm.price().dirty()).toBe(false);
+      expect(dialog.priceForm.price().value()).toBeNull();
+      expect(priceInput().value).toBe('');
+    });
+
+    it('is drawn closed without complaint, and then opens untouched', async () => {
+      // As the till mounts it: closed, long before any piece. What clears the form looks at a
+      // dialog that is not open — and this one never has been.
+      const { host, dialog, settle } = await open((h) => {
+        h.open.set(false);
+        h.unpriced.set(RING);
+      });
+      expect(document.querySelector('[role="dialog"]')).toBeNull();
+
+      host.open.set(true);
+      await settle();
+
+      expect(priceInput().value).toBe('');
+      expect(dialogText()).not.toContain('is required');
+      expect(dialog.priceForm.price().touched()).toBe(false);
+    });
+
+    it('still asks for the price once that opening has been pressed on an empty box', async () => {
+      // The message the first case must not show is one this dialog does show: when it is true.
+      const { host, pass, settle } = await open((h) => h.editing.set(row(21_000, 21_233.14)));
+
+      panelsTakeTimeToLeave();
+      cancelButton().click();
+      pass();
+      host.editing.set(null);
+      host.unpriced.set(RING);
+      host.open.set(true);
+      await settle();
+
+      document.querySelector<HTMLButtonElement>('button[form="productLineForm"]')!.click();
+      await settle();
+
+      expect(host.saved).toEqual([]);
+      expect(dialogText()).toContain('sale.unitPrice is required');
     });
   });
 
