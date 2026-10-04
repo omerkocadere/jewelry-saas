@@ -1935,4 +1935,95 @@ describe('SaleDraft reprice', () => {
     expect(basket.reprice(renewed(), readFor, lockId)).toBe(false);
     expect(basket.items()).toBe(readFor.items);
   });
+
+  /** Çeyrek handed over the counter, `quantity` of them at `price` against `labelPrice`. */
+  const coins = (quantity: number, price: number, labelPrice: number): DraftItem => ({
+    productId: null,
+    kind: 'GoldCoin',
+    currency: null,
+    purity: null,
+    goldCoinId: 3,
+    quantity,
+    basis: 'PerUnit',
+    price,
+    labelPrice,
+    productKind: null,
+    description: null,
+    label: 'Yeni Çeyrek',
+  });
+
+  /** Hurda taken in, `quantity` grams at `price` against `labelPrice`. */
+  const scrap = (quantity: number, price: number, labelPrice: number): DraftTender => ({
+    ...cash(quantity),
+    tenderKind: 'ScrapGold',
+    currency: null,
+    purity: '22K',
+    price,
+    labelPrice,
+    label: '22K Hurda Altın',
+  });
+
+  /** A card slip for `amount`: money at a bank, which is never folded into another. */
+  const slip = (amount: number): DraftTender => ({
+    ...cash(amount),
+    tenderKind: 'CreditCard',
+    settlementVaultId: 9,
+    bankAccountLabel: 'Garanti TL',
+    label: 'Kart',
+  });
+
+  /** A basket of `items` and `tenders` on a live lock, and what a renewal would read of it. */
+  const holding = async (items: DraftItem[], tenders: DraftTender[]) => {
+    const basket = draft();
+    const lockId = await basket.lockForPricing();
+    items.forEach((line) => basket.addItem(line));
+    tenders.forEach((line) => basket.addTender(line));
+
+    return { basket, lockId, readFor: { items: basket.items(), tenders: basket.tenders() } };
+  };
+
+  it('folds two rows that a renewal made identical', async () => {
+    // One çeyrek at the board's 11.250 and two the seller put at 11.300: two rows, because a price
+    // is never blended. On the new lock the board itself says 11.300 — the first row moves there,
+    // and now nothing but the quantity tells them apart.
+    const { basket, lockId, readFor } = await holding(
+      [coins(1, 11_250, 11_250), coins(2, 11_300, 11_250)],
+      [],
+    );
+    expect(basket.items()).toHaveLength(2);
+
+    const moved = { items: [coins(1, 11_300, 11_300), coins(2, 11_300, 11_300)], tenders: [] };
+
+    expect(basket.reprice(moved, readFor, lockId)).toBe(true);
+    expect(basket.items()).toEqual([coins(3, 11_300, 11_300)]);
+  });
+
+  it('installs the taken side too, folding what the drawer takes and never a card slip', async () => {
+    const { basket, lockId, readFor } = await holding(
+      [],
+      [scrap(10, 5_900, 5_900), scrap(4, 5_905, 5_900), slip(1_000), slip(1_000)],
+    );
+    expect(basket.tenders()).toHaveLength(4);
+
+    const moved = {
+      items: [],
+      tenders: [scrap(10, 5_905, 5_905), scrap(4, 5_905, 5_905), slip(1_000), slip(1_000)],
+    };
+
+    expect(basket.reprice(moved, readFor, lockId)).toBe(true);
+    // The hurda is one row of fourteen grams at the new label; the two slips are still two lines
+    // on the bank's statement.
+    expect(basket.tenders()).toEqual([scrap(14, 5_905, 5_905), slip(1_000), slip(1_000)]);
+    expect(basket.tendersTotal()).toBe(84_670);
+  });
+
+  it('takes a renewal read for an empty basket, and stays empty', async () => {
+    // A lock opened by a tray or a dialog and then renewed with nothing in the basket: there is
+    // nothing to move and nothing to refuse.
+    const { basket, lockId, readFor } = await holding([], []);
+
+    expect(basket.reprice({ items: [], tenders: [] }, readFor, lockId)).toBe(true);
+    expect(basket.isEmpty()).toBe(true);
+    expect(basket.rateStale()).toBe(false);
+  });
 });

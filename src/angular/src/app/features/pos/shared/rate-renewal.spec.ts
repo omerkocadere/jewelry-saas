@@ -224,6 +224,37 @@ describe('renewalOf', () => {
     expect(renewal.moved.tenders[0]).toMatchObject({ price: 5_901.9, labelPrice: 5_901.9 });
   });
 
+  it('states the difference as a magnitude when the till takes more than it gives', () => {
+    // A çeyrek out against ten grams of hurda in: the net runs the other way, and the shop is the
+    // one paying it. The two buttons show what that comes to — "Yeni fiyat ₺47.800,00" — and never
+    // a figure under zero.
+    const renewal = renewalOf(
+      { items: [coins(1, 11_250)], tenders: [scrap(10, 5_900)] },
+      { items: [11_300], tenders: [5_910] },
+    );
+
+    expect(renewal.changed).toBe(true);
+    expect(renewal.keptTotal).toBe(47_750);
+    expect(renewal.movedTotal).toBe(47_800);
+    expect(renewal.moved.items[0]).toMatchObject({ price: 11_300, labelPrice: 11_300 });
+    expect(renewal.moved.tenders[0]).toMatchObject({ price: 5_910, labelPrice: 5_910 });
+  });
+
+  it('shows what is paid for the metal on a purchase, with nothing given at all', () => {
+    // Hurda bought over the counter and nothing sold: the fiş has one side, and the figure asked
+    // about is what the shop pays for it.
+    const renewal = renewalOf(
+      { items: [], tenders: [scrap(10, 5_900)] },
+      { items: [], tenders: [5_905] },
+    );
+
+    expect(renewal.changed).toBe(true);
+    expect(renewal.keptTotal).toBe(59_000);
+    expect(renewal.movedTotal).toBe(59_050);
+    expect(renewal.kept.tenders[0]).toMatchObject({ price: 5_900, labelPrice: 5_905 });
+    expect(renewal.moved.tenders[0]).toMatchObject({ price: 5_905, labelPrice: 5_905 });
+  });
+
   it('moves both sides without asking when what the customer pays did not change', () => {
     // +10 on the ring, +10 on the hurda: the two cancel, and there is nothing to ask.
     const renewal = renewalOf(
