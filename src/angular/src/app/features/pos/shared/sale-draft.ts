@@ -307,35 +307,14 @@ export class SaleDraft {
    *
    * <p>False on an empty basket whatever its lock says — there is nothing there to be stale, and its
    * next pricing action takes a new lock anyway ({@link lockForPricing}).</p>
+   *
+   * <p><b>Also who offers the renewal.</b> While this holds the screen says "Kur eskidi · Kuru
+   * yenile" where "Tamamla" was, and the rate read-out is told so and leaves the tap to it. While
+   * it does not — a live lock, or a lapsed one over an empty basket — the read-out offers the tap
+   * itself. Either way the read-out is handed the lock the basket holds, lapsed or not: nothing
+   * re-keys it when a lock runs out or the last line leaves, so neither sends a request.</p>
    */
   readonly rateStale = computed(() => !this.isEmpty() && this.rateLock.expired());
-
-  /**
-   * The lock a read-out of this basket's rate is handed: the one the basket holds, live or lapsed —
-   * and none once an empty basket's lock has lapsed.
-   *
-   * <p><b>Lapsed under lines, it is still the basket's rate.</b> They were priced on it, so the
-   * read-out goes on showing it, muted, while the bar says "Kur eskidi" ({@link rateStale}).</p>
-   *
-   * <p><b>Lapsed over an empty basket, it is nobody's.</b> Nothing was priced on it; {@link rateStale}
-   * is false, so nothing offers to renew it; and the next pricing action takes a new one anyway
-   * ({@link lockForPricing}). Shown, it was a stale "Sepet kuru" on a till that holds no basket —
-   * or, opened in the feed's silence, "Kur beslemesi yok" under a caption with nothing to tap. So
-   * the read-out is handed no lock, no deadline and no lapse, and goes back to the market's live
-   * rate, exactly as on a till that never took a lock.</p>
-   *
-   * <p><b>Only what is shown changes.</b> The holder is left as it is: a line dialog still open on
-   * that lock reads the holder, and goes on saying "Kur eskidi".</p>
-   */
-  readonly readOutLock = computed<ReadOutLock>(() =>
-    this.isEmpty() && this.rateLock.expired()
-      ? NO_READ_OUT_LOCK
-      : {
-          id: this.rateLock.id(),
-          deadline: this.rateLock.deadline(),
-          expired: this.rateLock.expired(),
-        },
-  );
 
   /**
    * The kind of fiş the basket already is — gold, silver or fixed cost — or null while nothing on it
@@ -817,19 +796,6 @@ export class SaleDraft {
     this.rateLock.release();
   }
 }
-
-/** What a read-out of the basket's rate is told about its lock — see {@link SaleDraft.readOutLock}. */
-export interface ReadOutLock {
-  /** The lock to ask the rate on, or null: there is none to show, and the rate is the market's. */
-  readonly id: string | null;
-  /** When that lock stops being sent, on this device's clock — what the countdown counts to. */
-  readonly deadline: number | null;
-  /** That lock is past its time, or the server said so first. */
-  readonly expired: boolean;
-}
-
-/** No lock to show: a till that never took one, or an empty basket whose lock has lapsed. */
-const NO_READ_OUT_LOCK: ReadOutLock = { id: null, deadline: null, expired: false };
 
 /** Both baskets, as one value — what a rate renewal reads and what it hands back. */
 export interface Baskets {

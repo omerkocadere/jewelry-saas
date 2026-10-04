@@ -96,6 +96,8 @@ const STUB_LANGUAGE = { currentDateFnsLocale: () => undefined } as unknown as La
     [rateLockId]="lockId()"
     [lockDeadline]="deadline()"
     [lockExpired]="expired()"
+    [screenOffersRenewal]="screenOffers()"
+    [renewing]="renewing()"
     [renewBlocked]="blocked()"
     (rateInForceChange)="rateInForce.set($event)"
     (lockRefused)="refused.push($event)"
@@ -127,6 +129,13 @@ class HostComponent {
   /** When that lock stops being sent, on this device's clock. */
   readonly deadline = signal<number | null>(null);
   readonly expired = signal(false);
+  /**
+   * The screen is offering the renewal itself — "Kur eskidi · Kuru yenile" where "Tamamla" was. At
+   * the till that is a lapsed lock under a basket with lines in it, and nothing else.
+   */
+  readonly screenOffers = signal(false);
+  /** A renewal is in flight. */
+  readonly renewing = signal(false);
   /** A fiş is on its way: the rate may not be renewed under it. */
   readonly blocked = signal(false);
   renews = 0;
@@ -619,17 +628,113 @@ describe('PureGoldRate — "Sepet kuru"', () => {
     expect(fixture.componentInstance.renews).toBe(0);
   });
 
-  it('drops the countdown and its action once the lock has lapsed, and keeps the figure', async () => {
+  /** The span the rate in force is drawn in. */
+  const figure = (fixture: ComponentFixture<HostComponent>) =>
+    [...(fixture.nativeElement as HTMLElement).querySelectorAll('span')].find(
+      (span) => span.textContent?.trim() === formatMoney(7000, 'en-US', 'TRY'),
+    )!;
+
+  it('drops the countdown and its action once the lock has lapsed under lines, and keeps the figure', async () => {
+    const fixture = await renderLocked(9 * 60_000);
+
+    fixture.componentInstance.expired.set(true);
+    // Lines priced on it are still in the basket: the screen's own "Kur eskidi · Kuru yenile" has
+    // taken the place of "Tamamla", and two ways to do one thing would be one too many.
+    fixture.componentInstance.screenOffers.set(true);
+    fixture.detectChanges();
+
+    expect(textOf(fixture)).toContain('rate.basket');
+    expect(figure(fixture).classList.contains('text-muted-color')).toBe(true);
+    expect(textOf(fixture)).not.toMatch(/\d:\d\d/);
+    expect(renewButton(fixture)).toBeNull();
+  });
+
+  it('keeps the way to renew a lapsed lock the screen is not offering to renew', async () => {
+    // Over an empty basket nothing is stale, so the screen says nothing — and the lock is still
+    // the one this row shows. Without the action here it was a muted "Sepet kuru" with nothing to
+    // tap until the next pricing action took a new lock.
     const fixture = await renderLocked(9 * 60_000);
 
     fixture.componentInstance.expired.set(true);
     fixture.detectChanges();
 
     expect(textOf(fixture)).toContain('rate.basket');
-    expect(textOf(fixture)).toContain(formatMoney(7000, 'en-US', 'TRY'));
+    expect(figure(fixture).classList.contains('text-muted-color')).toBe(true);
+    // No time left to state, and no dot left introducing one.
     expect(textOf(fixture)).not.toMatch(/\d:\d\d/);
-    // The screen's own "Kuru yenile" takes over, in place of "Tamamla".
-    expect(renewButton(fixture)).toBeNull();
+    expect(textOf(fixture)).not.toContain('·');
+    expect(renewButton(fixture)).not.toBeNull();
+
+    renewButton(fixture)!.click();
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.renews).toBe(1);
+  });
+
+  it('greys and spins that action over a lapsed lock exactly as over a live one', async () => {
+    const fixture = await renderLocked(9 * 60_000);
+    fixture.componentInstance.expired.set(true);
+
+    // A fiş on its way: greyed, not spinning.
+    fixture.componentInstance.blocked.set(true);
+    fixture.detectChanges();
+
+    expect(renewButton(fixture)!.disabled).toBe(true);
+    expect(renewButton(fixture)!.querySelector('.pi-spinner')).toBeNull();
+
+    // The renewal itself in flight: greyed, and spinning.
+    fixture.componentInstance.blocked.set(false);
+    fixture.componentInstance.renewing.set(true);
+    fixture.detectChanges();
+
+    expect(renewButton(fixture)!.disabled).toBe(true);
+    expect(renewButton(fixture)!.querySelector('.pi-spinner')).not.toBeNull();
+  });
+
+  it('shows a live lock as it always has: the figure, the dot, the time left and the action', async () => {
+    const fixture = await renderLocked(9 * 60_000);
+
+    expect(figure(fixture).classList.contains('text-muted-color')).toBe(false);
+    expect(textOf(fixture)).toMatch(/·\s*[89]:\d\d/);
+    expect(renewButton(fixture)).not.toBeNull();
+    expect(renewButton(fixture)!.disabled).toBe(false);
+  });
+
+  it.each([
+    ['is offering the renewal', true],
+    ['is not', false],
+  ])('asks the server nothing as the lock lapses, while the screen %s', async (_, offered) => {
+    // "Saat yalnız ekran durumunu çevirir, istek atmaz": the lock runs out on this device's clock,
+    // the row turns, and the rate goes on being the one asked on the lock the basket holds. A tab
+    // left open overnight, or a phone woken from sleep, sends nothing by itself.
+    vi.useFakeTimers();
+
+    try {
+      await configure(of(FEED));
+
+      const fixture = TestBed.createComponent(HostComponent);
+      const flush = async (ms = 0) => {
+        fixture.detectChanges();
+        await vi.advanceTimersByTimeAsync(ms);
+        fixture.detectChanges();
+      };
+      fixture.componentInstance.lockId.set('lock-1');
+      fixture.componentInstance.deadline.set(Date.now() + 3_000);
+      await flush();
+
+      const sent = [...asked];
+      expect(sent.at(-1)?.RateLockId).toBe('lock-1');
+
+      // The count runs out, and then the holder says so.
+      await flush(5_000);
+      fixture.componentInstance.expired.set(true);
+      fixture.componentInstance.screenOffers.set(offered);
+      await flush(60_000);
+
+      expect(asked).toEqual(sent);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('counts the lock down on this device’s clock', async () => {
@@ -849,17 +954,37 @@ describe('PureGoldRate — a lock opened in the feed’s silence can be renewed 
     expect(renewButton(fixture)).toBeNull();
   });
 
-  it('leaves the renewal to the screen once the lock has lapsed', async () => {
+  it('leaves the renewal to the screen once the lock has lapsed under lines', async () => {
     // As over a rate in force: "Kur eskidi · Kuru yenile" takes the place of "Tamamla".
     const fixture = await renderHolding(() => SILENT);
 
     fixture.componentInstance.expired.set(true);
+    fixture.componentInstance.screenOffers.set(true);
     fixture.detectChanges();
 
     expect(textOf(fixture)).toContain('rate.basket');
     expect(textOf(fixture)).not.toMatch(/\d:\d\d/);
     expect(renewButton(fixture)).toBeNull();
     expect(input(fixture)).not.toBeNull();
+  });
+
+  it('keeps the way to renew a lapsed silent lock the screen is not offering to renew', async () => {
+    // The empty basket's lock, opened in an outage and now past its time: "Kur beslemesi yok"
+    // under a caption, and — until this — nothing to tap, with the feed long since back.
+    const fixture = await renderHolding(() => SILENT);
+
+    fixture.componentInstance.expired.set(true);
+    fixture.detectChanges();
+
+    expect(textOf(fixture)).toContain('rate.feedDown');
+    expect(input(fixture)).not.toBeNull();
+    expect(textOf(fixture)).toContain('rate.basket');
+    expect(textOf(fixture)).not.toMatch(/\d:\d\d/);
+
+    renewButton(fixture)!.click();
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.renews).toBe(1);
   });
 
   it('keeps the typed figure through a renewal that finds the feed still silent', async () => {

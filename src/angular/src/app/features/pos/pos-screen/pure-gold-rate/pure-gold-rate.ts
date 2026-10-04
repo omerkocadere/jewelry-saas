@@ -159,22 +159,20 @@ export class PureGoldRate {
   readonly idPrefix = input('pureGoldRate');
 
   /**
-   * The rate lock the basket's rate is shown on — live or lapsed — or null while there is none to
-   * show. Which that is belongs to the basket: `SaleDraft.readOutLock`.
+   * The rate lock the basket holds — live or lapsed — or null while it holds none.
    *
    * <p>With one, the rate is asked <i>on it</i>: the figure drawn is the snapshot's, the one every
    * price in the basket was worked out from and the one the fiş will be sealed at, however far the
    * market has moved since. Without one it is the rate of this moment, as it always was.</p>
    *
-   * <p><b>The held id, lapsed or not, while a line is priced on it.</b> A lock running out under a
-   * basket changes nothing here: the basket was still priced on it, and swapping to the live rate
-   * at that instant would be a request made by a clock. The basket's next rate arrives with its
-   * next lock.</p>
+   * <p><b>The held id, lapsed or not.</b> A lock running out changes nothing here: swapping to the
+   * live rate at that instant would be a request made by a clock, and a clock only turns what the
+   * screen says. That holds over an empty basket too — the request is keyed on this id and the
+   * currency and on nothing else, so neither the lapse nor the last line leaving asks anything.
+   * The basket's next rate arrives with its next lock.</p>
    *
-   * <p><b>An empty basket hands down none once its lock has lapsed</b>: nothing was priced on it,
-   * and nothing on screen would renew it. This then asks the rate of the moment again, as it does
-   * on a till that never took a lock — the one request here a lapse can cause, and it opens no lock
-   * and prices nothing.</p>
+   * <p><b>A lapsed lock is renewed by a tap, and this row offers it whenever the screen does
+   * not</b> — see {@link offersRenewal}.</p>
    *
    * <p><b>A lock opened in the feed's silence is silent too.</b> Its snapshot holds no rate, so this
    * goes on asking the counter for one, and the figure they typed stands for as long as the lock
@@ -195,6 +193,17 @@ export class PureGoldRate {
 
   /** The held lock is past that moment, or the server said so first. */
   readonly lockExpired = input(false);
+
+  /**
+   * The screen is offering the renewal itself: "Kur eskidi · Kuru yenile" stands where "Tamamla"
+   * was. This row then leaves the renewal to it — two controls for one act, a thumb apart, would
+   * be one too many.
+   *
+   * <p>At the till that is a lapsed lock under a basket with lines in it (`SaleDraft.rateStale`)
+   * and nothing else. A lapsed lock over an <i>empty</i> basket is nobody's to offer there —
+   * nothing is stale — so it is renewed from here: see {@link offersRenewal}.</p>
+   */
+  readonly screenOffersRenewal = input(false);
 
   /** A renewal is in flight: the action spins and cannot be pressed twice. */
   readonly renewing = input(false);
@@ -233,6 +242,20 @@ export class PureGoldRate {
 
     return deadline === null || this.lockExpired() ? null : formatCountdown(deadline - this.now());
   });
+
+  /**
+   * Whether "Kuru yenile" is drawn in this row: a lock is held, and the screen is not offering to
+   * renew it itself.
+   *
+   * <p><b>Not tied to the count.</b> It used to go with the time left, on the grounds that once a
+   * lock lapses the screen's own "Kuru yenile" takes over — which it does only over lines. An empty
+   * basket's lapsed lock was left as a muted "Sepet kuru", or as "Kur beslemesi yok" in an outage,
+   * with nothing to tap. The row keeps the lock it was handed and offers the tap itself; the tap
+   * is the renewal either way, and on an empty basket it opens a new lock and installs nothing.</p>
+   */
+  protected readonly offersRenewal = computed(
+    () => this.rateLockId() !== null && !this.screenOffersRenewal(),
+  );
 
   /** "Sepet kuru" while the figure is a lock's, "İşlem kuru" while it is the moment's. */
   protected readonly captionKey = computed(() =>

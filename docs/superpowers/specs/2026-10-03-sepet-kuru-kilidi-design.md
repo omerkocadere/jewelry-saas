@@ -220,8 +220,9 @@ kararlar:
   geri geldikten sonra da sessiz kalır (kopya değişmez); kasa on dakikaya kadar "Kur beslemesi yok" demeye
   devam ediyordu. Kilit tutulurken kur girme alanının üstünde de "Sepet kuru", kalan süre ve "Kuru yenile"
   görünür: tek dokunuş yeni kilit açar. Yenileme beslemeyi hâlâ sessiz bulursa yazılan kur yerinde kalır;
-  kur bulursa yazılan kur silinir ve okuma o kuru gösterir. Süre dolunca sayaç ve düğme, kur varken olduğu
-  gibi, yerini alt çubuktaki "Kur eskidi · Kuru yenile"ye bırakır.
+  kur bulursa yazılan kur silinir ve okuma o kuru gösterir. Süre dolunca sayaç gider; sepette satır varsa
+  düğme de, kur varken olduğu gibi, yerini alt çubuktaki "Kur eskidi · Kuru yenile"ye bırakır (boş sepette
+  düğme okumada kalır; aşağıdaki "Boş sepetin süresi dolmuş kilidi" maddesi).
 - **Geri sayım yalnız kilit sayarken çalışır.** Kilit tutulmuyorken ya da süresi dolmuşken ekranda saniyelik
   zamanlayıcı yoktur; sayım, kilit alındığı andaki saatten başlar.
 - **Kilidin yerel süresi, kilit isteğinin gönderildiği andan sayılır.** Cevabın geldiği andan sayılınca
@@ -233,14 +234,15 @@ kararlar:
   değiştirebilir (müşteri ₺10 ödeyecekken yeni kurda mağaza ₺15 öder); o zaman yeni rakam eksi yazılır
   ("Yeni fiyat −₺15,00"), çünkü iki çıplak rakam aynı ödemenin beş lira artmış hali gibi okunuyordu. Eski
   net sıfırsa yeni rakam büyüklüğüyle yazılır.
-- **Boş sepetin süresi dolmuş kilidi kur okumasında gösterilmez.** "Süre dolunca kur okuması tutulan kurda
-  kalır" kuralı sepette satır varken geçerlidir: satırlar o kurdan fiyatlanmıştır. Boş sepette o kilitten
-  fiyatlanmış bir şey yoktur ve ekranda onu yenileyen bir düğme de çıkmaz ("Kur eskidi" yalnız dolu sepette
-  görünür); kasa bayat bir "Sepet kuru" ya da düğmesiz bir "Kur beslemesi yok" ile kalıyordu. Artık kur
-  okumasına kilit verilmez (`SaleDraft.readOutLock`) ve okuma, hiç kilit almamış kasadaki gibi canlı piyasa
-  kurunu gösterir. Kilidin kendisine dokunulmaz: açık kalmış bir satır diyaloğu "Kur eskidi" demeye devam
-  eder, sıradaki fiyatlama eylemi yeni kilit açar. Kilit boş sepette saatle dolarsa okuma canlı kuru bir
-  kez sorar; kilit açmaz, hiçbir şeyi fiyatlamaz.
+- **Boş sepetin süresi dolmuş kilidi kur okumasından yenilenir; saat hiçbir şey sormaz.** Kur okumasına her
+  zaman sepetin tuttuğu kilit verilir, süresi dolmuş olsa da; okuma, alt çubuk yenilemeyi sunmadığı her
+  durumda "Kuru yenile"yi kendisi sunar. Sepette satır varken süresi dolan kilitte alt çubuk "Kur eskidi ·
+  Kuru yenile" der (`SaleDraft.rateStale`; okumaya da bu söylenir) ve okumadaki düğme gider. Boş sepette
+  "Kur eskidi" çıkmaz, çünkü bayatlayacak satır yoktur; kasa eskiden bayat bir "Sepet kuru" ya da düğmesiz
+  bir "Kur beslemesi yok" ile kalıyordu. Artık okuma tutulan kuru soluk göstermeye (kesintide uyarıyı ve kur
+  girme alanını göstermeye) devam eder, kalan süre yazmaz ve yenileme düğmesini tutar. O dokunuş aynı
+  yenilemedir: boş sepette yeni kilit açar, sepete hiçbir şey yazmaz. Kilit dolunca da sepet boşalınca da
+  okumanın isteği yeniden anahtarlanmaz; saat yalnız ekran durumunu çevirir, istek atmaz.
 - **Fiyat sorusu sırasını bekler ve sırasını tutar.** Okuyucu bir diyalog açıkken susar, ama yalnız kod
   kabul edilirken; kuyruktaki ya da yoldaki kod yine gelir. Bu yüzden okutulan ürün ancak kasada hiçbir
   diyalog (satır diyaloğu ya da sahibin zarar sorusu) açık değilken, sepetin o andaki haline göre ve yeni

@@ -140,6 +140,29 @@ describe('RateRenewalFlow', () => {
     expect(empty.flow.mustRenew()).toBe(false);
   });
 
+  it('renews an empty basket whose lock has lapsed: a new lock, nothing read, nothing said', async () => {
+    // The tap the rate read-out offers when the bar does not: a tray was opened, nothing was taken
+    // from it, and ten minutes went by. Nothing was priced on that lock, so there is nothing to
+    // read again and nothing to ask.
+    const { draft, flow, open, reader, reports } = await counter([], {});
+    vi.advanceTimersByTime(HELD_FOR_MS);
+    expect(draft.rateLock.expired()).toBe(true);
+
+    await flow.renew();
+
+    expect(open).toHaveBeenCalledTimes(2);
+    expect(draft.rateLock.liveId()).toBe('lock-2');
+    expect(draft.rateLock.expired()).toBe(false);
+    expect(draft.isEmpty()).toBe(true);
+    expect(reader.product).not.toHaveBeenCalled();
+    expect(reader.valuable).not.toHaveBeenCalled();
+    expect(flow.offer()).toBeNull();
+    expect(flow.mustRenew()).toBe(false);
+    expect(flow.readyToSeal()).toBe(true);
+    expect(reports.lineNotRepriced).not.toHaveBeenCalled();
+    expect(reports.interrupted).not.toHaveBeenCalled();
+  });
+
   it('installs an unchanged total without a question, and the basket can be sealed again', async () => {
     // +10 on the ring, +10 on the hurda: what the customer pays is the same, so there is nothing to
     // ask — and both lines move to their new labels.
