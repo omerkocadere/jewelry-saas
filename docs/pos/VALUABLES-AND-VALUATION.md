@@ -211,7 +211,21 @@ the basket the prices were read for, on the lock it holds (`SaleDraft.reprice`).
 its lock ran out, the basket was edited — is not "eski fiyat kalsın": the bar goes back to "Kur eskidi" and
 the next renewal asks again. A line that cannot be read stops the whole renewal and is named; a piece nothing
 can price on the new lock keeps its price and loses its label (the server's 0 is "no rate", never a price).
-Nothing in a basket re-prices by itself, and a hand-typed price is never touched.
+Nothing in a basket re-prices by itself, and a hand-typed price is never touched. A renewal interrupted
+because the basket was emptied meanwhile says nothing: there is nothing left to renew, and an empty basket
+takes a new lock with its next pricing action.
+
+**A lock opened in the feed's silence is silent, and stays silent after the feed is back** — its snapshot
+does not change. The counter types the rate (`PureGoldRate`), and the same "Sepet kuru" row the read-out
+has sits over the input while the lock is held: the time left, and "Kuru yenile". One tap takes a new lock;
+if that one has a rate the typed figure is dropped, and if the feed is still silent it stands. A piece
+scanned in that silence has no price on the lock and is asked for, never added at zero — see
+`POS-SALES-SYSTEM.md`.
+
+**The till counts a lock on its own clock, from the moment it asked for it** (`heldLockOf`): the server's
+`LifetimeSeconds`, less five seconds, from when the open was sent — never the server's timestamp, and never
+from when the answer arrived, which would let the answer's journey eat the margin. The countdown on screen
+runs a timer only while a lock is counting down.
 
 ### 4. Quantity is always positive
 
