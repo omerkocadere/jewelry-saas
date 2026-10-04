@@ -121,7 +121,7 @@ keyed by `Error.Code`.
 
 ### Pipeline (ordered)
 
-Logging → Validation → TenantValidation → Performance → Caching → CacheInvalidation.
+Logging → Validation → TenantValidation → RateLock → Performance → Caching → CacheInvalidation.
 Module gating is not a behaviour: every endpoint group declares `IEndpointGroup.RequiredModule`
 (default `Core`) and `ModuleGateEndpointFilter` enforces it before any handler runs.
 Unhandled exceptions are caught by `GlobalExceptionHandler` (`IExceptionHandler`), not a behaviour.
@@ -131,6 +131,7 @@ Unhandled exceptions are caught by `GlobalExceptionHandler` (`IExceptionHandler`
 | `ICacheableQuery`    | Caches the query (`CacheKey`, `Tags`, `Expiration`) |
 | `ICacheInvalidating` | Drops tags after the command succeeds               |
 | `ITenantScoped`      | Tenant validation + automatic cache-key prefixing   |
+| `IRateLocked`        | Pins the request to its rate lock's rate copy before the handler runs; never with `ICacheableQuery` |
 
 > **`ITenantScoped` goes on the command/query, never the handler.** Behaviours inspect the request type,
 > so a marked handler compiles, runs, and silently skips tenant scoping.
@@ -178,7 +179,7 @@ Rules both hold to:
   the two bars in a pair have to be the same substance, pinned by `StockFlowPairingTests` (a shop that
   takes in what it sells reads flat). `AssetsDto` reads it for its shelves and the request's own
   `ValuationBoard` for its drawers — one hasa dönüşüm çarpanı per valuable, plus the day's has rate, which
-  is what the Kasa card, a transfer and a fiş read.
+  is what the Kasa card and a transfer read (`Valuer.HoldingsBoardAsync`); a fiş never reads the shop's rate.
 - **Both reports state what they could not value, and never sum it as nought.**
   `TotalIncompleteProducts` counts the gram-priced actives with no metal, ayar, weight or işçilik on file;
   `UnvaluedSaleCount` counts the metal sales *neither* seal could value — a sale predating both, or a card
