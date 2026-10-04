@@ -5,6 +5,7 @@ using KuyumSmart.Domain.Products;
 using KuyumSmart.Domain.Valuables;
 using Microsoft.Extensions.Caching.Hybrid;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 
 namespace KuyumSmart.Infrastructure.Services.ExchangeRates;
 
@@ -38,6 +39,10 @@ namespace KuyumSmart.Infrastructure.Services.ExchangeRates;
 /// a seal at another. <see cref="OpenLockAsync"/> files the copy this request read under an id, and
 /// <see cref="TryPin"/> makes a later request's memo that same copy: every method here then answers
 /// from it, and neither the cache nor the feed's version is asked. <see cref="RateLocks"/> holds them.</para>
+///
+/// <para><b>An outage can be rehearsed.</b> With <see cref="ExchangeRateOptions.SimulateOutage"/> on, in
+/// Development and nowhere else, <see cref="LoadAsync"/> hands out a copy with no reading in it — the one
+/// place a copy comes from, so every reader meets the same silence.</para>
 /// </remarks>
 public sealed class ExchangeRateService(
     IServiceScopeFactory scopeFactory,
@@ -45,7 +50,8 @@ public sealed class ExchangeRateService(
     IOptionsSnapshot<ExchangeRateOptions> options,
     HybridCache hybridCache,
     IRateFeed feed,
-    RateLocks locks
+    RateLocks locks,
+    IHostEnvironment environment
 ) : IExchangeRateService
 {
     private const string SnapshotCacheKey = "exchange-rate-snapshot";
@@ -55,6 +61,11 @@ public sealed class ExchangeRateService(
     // one wrote — or, with a distributed cache, a copy another process loaded would carry a stamp this one
     // hands out to a different copy.
     private static long s_loads = Random.Shared.NextInt64();
+
+    // The copy handed out while an outage is being rehearsed: no reading in it for any pair. One for the
+    // process, so it carries one stamp and a board keyed on it is worked out once rather than once per
+    // request. Declared under s_loads: it takes its stamp from the same count.
+    private static readonly RateSnapshot s_silence = new(Interlocked.Increment(ref s_loads), []);
 
     // Memoised for the lifetime of the request: the copy the cache handed out, or the one a rate lock
     // pinned before anything was read. The whole copy rather than its two halves, because a lock needs
@@ -317,7 +328,9 @@ public sealed class ExchangeRateService(
 
     /// <summary>
     /// The snapshot, from the request memo — which a rate lock may have pinned — the process-wide
-    /// cache, or the database, in that order.
+    /// cache, or the database, in that order. While an outage is being rehearsed
+    /// (<see cref="ExchangeRateOptions.SimulateOutage"/>) a request with no memo is handed the silent copy
+    /// instead.
     /// </summary>
     /// <remarks>
     /// <para><c>HybridCache</c> also collapses a stampede: on a cold cache one request loads and the
@@ -339,6 +352,14 @@ public sealed class ExchangeRateService(
         // Read the options once. The factory can run after this method's caller has moved on, and a
         // hot-reloaded appsettings.json must not build one snapshot to two different sets of numbers.
         var settings = Options;
+
+        // An outage being rehearsed — ExchangeRateOptions.SimulateOutage, guarded twice as the dev feed is.
+        // Here, where every copy comes from, so a live read, a lock opened now, the boards and the status
+        // all meet one silence. Below the memo on purpose: a request pinned to a lock opened before it
+        // still answers from that lock's copy, as it does when the outside job really stops. The cache is
+        // neither asked nor written, so nothing of the rehearsal outlives the switch.
+        if (settings.SimulateOutage && environment.IsDevelopment())
+            return _snapshot = s_silence;
 
         // The key carries the feed's version: a new row makes a new key, so no load that began before the
         // row can be taken for the copy that includes it — the one a deletion could not rule out.

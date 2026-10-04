@@ -2,6 +2,8 @@ using KuyumSmart.Infrastructure.Data;
 using KuyumSmart.Infrastructure.Services.ExchangeRates;
 using Microsoft.Extensions.Caching.Hybrid;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.FileProviders;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
 
 namespace KuyumSmart.Tests.TestSupport;
@@ -19,18 +21,33 @@ internal static class LiveExchangeRates
     /// <param name="now">
     /// The moment the rate table is read at: rows older than the freshness window before it are not seen.
     /// </param>
+    /// <param name="options">The <c>ExchangeRate</c> section as this request reads it; the defaults unless given.</param>
+    /// <param name="environment">
+    /// The environment the process runs in. Production unless a test names another: what a shop gets is
+    /// what a test reads, and a Development-only switch has to be asked for.
+    /// </param>
     public static ExchangeRateService Service(
         ApplicationDbContext db,
         DateTimeOffset now,
         HybridCache cache,
         RateFeed feed,
-        RateLocks locks
+        RateLocks locks,
+        ExchangeRateOptions? options = null,
+        string? environment = null
     )
     {
         var store = new RateStore(db, new FixedTimeProvider(now));
-        var options = new FixedOptionsSnapshot<ExchangeRateOptions>(new ExchangeRateOptions());
+        var snapshot = new FixedOptionsSnapshot<ExchangeRateOptions>(options ?? new ExchangeRateOptions());
 
-        return new ExchangeRateService(new OneStoreScopeFactory(store), db, options, cache, feed, locks);
+        return new ExchangeRateService(
+            new OneStoreScopeFactory(store),
+            db,
+            snapshot,
+            cache,
+            feed,
+            locks,
+            new NamedEnvironment(environment ?? Environments.Production)
+        );
     }
 
     /// <summary>A throwaway in-process HybridCache, unconnected to any other test's.</summary>
@@ -71,5 +88,14 @@ internal static class LiveExchangeRates
         public T Value { get; } = value;
 
         public T Get(string? name) => Value;
+    }
+
+    /// <summary>A host that is nothing but its environment's name — all the rate service asks of one.</summary>
+    private sealed class NamedEnvironment(string name) : IHostEnvironment
+    {
+        public string EnvironmentName { get; set; } = name;
+        public string ApplicationName { get; set; } = "KuyumSmart";
+        public string ContentRootPath { get; set; } = string.Empty;
+        public IFileProvider ContentRootFileProvider { get; set; } = new NullFileProvider();
     }
 }

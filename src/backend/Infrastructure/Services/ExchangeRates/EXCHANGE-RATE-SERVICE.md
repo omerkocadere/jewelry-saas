@@ -88,6 +88,7 @@ without a restart.
 | `RateLockMinutes` | `int` | 10 | 1–60 | **How long a rate lock holds the copy a basket was priced on.** Read when the lock is opened. Adds to `MaxRateAgeMinutes`: the oldest rate a fiş can be sealed at is the two together. |
 | `AllowSecondaryProvider` | `bool` | true | — | Whether a substitute may price a trade when the primary cannot. A no-op where no second feed exists. |
 | `UseDevFeed` | `bool` | false | — | Development only, and `DevExchangeRateFeedService` checks the environment too. |
+| `SimulateOutage` | `bool` | false | — | Development only, and `ExchangeRateService` checks the environment too. Answers as though no reading were inside the freshness window — see **Rehearsing an outage**. |
 
 **Per-environment.** `appsettings.json` sets `MaxRateAgeMinutes` to 20. Development overrides it to
 **14400** so hand-seeded rows (`tools/demo-data/`) survive ten days. Production and Staging declare no
@@ -105,6 +106,25 @@ counter to a typed price over a gap the feed recovers from on its own.
 > the scan, and caps the baseline age, and the old name advertised only the last and least of those.
 > It invited the change that had already happened: widening it to "relax anomaly detection", which
 > silently widened how stale a chargeable price could be.
+
+### Rehearsing an outage
+
+The counter's outage flow — the rate typed by hand, a scanned piece asked its price, a lock opened in the
+silence — cannot be staged by shortening `MaxRateAgeMinutes`: the outside job writes the table at least
+once a minute, in the test database too, so some reading is always inside the window. `SimulateOutage` is
+the lever. Start the process with the environment variable `ExchangeRate__SimulateOutage=true`:
+
+- **Development only.** The environment and the option must both agree, as for `UseDevFeed`. Anywhere
+  else the option does nothing, whatever it says.
+- **Every reader meets the same silence.** `ExchangeRateService.LoadAsync` — the one place a copy of the
+  table comes from — hands out a copy with no reading in it, so a live read, the price boards and the
+  status all report every instrument unavailable, and a rate lock opened meanwhile holds that silence
+  for as long as it lives. A lock opened before it keeps its rates. `GetLastKnownMetalGramRateAsync`
+  still answers. All of it as when the outside job has really stopped.
+- **Nothing is written**, the cache is neither asked nor filled, and while the option is off the table is
+  read exactly as before.
+- **In no appsettings file, on purpose.** It is switched on per process; a line left behind in a settings
+  file is how a silent feed would reach a machine nobody meant it for.
 
 ---
 
@@ -267,6 +287,7 @@ seeks on.
 | `RateVerdictTests` | pure | Zeroed legs; tolerance boundaries; no baseline skips the check |
 | `RatePairsTests` | pure | Every metal and cross-pair; gold resolves to has, never a bar |
 | `RateBaselineTests` | pure | One corrupt tick moves nothing but is still caught |
+| `ExchangeRateServiceTests` | Testcontainers (real SQL Server) | A new row reaches the next request; a pinned request answers from its lock's copy; `SimulateOutage` silences every reader in Development and does nothing anywhere else |
 
 `RateStoreTests` needs Docker. Without it they report **skipped**, not failed — so check the skip count
 before trusting a green run.

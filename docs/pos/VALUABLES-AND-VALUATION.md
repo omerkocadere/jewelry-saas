@@ -743,6 +743,11 @@ what pins HAS to a round 7.000 and sets a 14K hurda and çeyrek sheet together, 
 profit figure by hand. `run-reset-trading-history.ps1` clears a tenant's fişler, vault transactions and
 movements, and cari ledger, back to nothing — see `tools/demo-data/README.md`.
 
+The opposite lever is `ExchangeRate:SimulateOutage` (Development only, switched on per process with the
+environment variable `ExchangeRate__SimulateOutage=true`): the rate service then answers as though the
+feed had gone silent while the table goes on being written, which is how the counter's outage flow is
+rehearsed — see `Infrastructure/Services/ExchangeRates/EXCHANGE-RATE-SERVICE.md` § Rehearsing an outage.
+
 Two traps that make an empty-looking table:
 
 - **The read path filters on `QueryDate >= now - MaxRateAgeMinutes`.** A one-shot insert goes

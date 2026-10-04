@@ -119,6 +119,29 @@ public class ExchangeRateOptions
     public string? DevFeedPath { get; set; }
 
     /// <summary>
+    /// Answer as though the feed had gone silent: no reading counts as inside the freshness window, so
+    /// every instrument is unavailable and the counter falls back to a typed rate — while the table goes
+    /// on being written. <b>Development only</b> — <see cref="ExchangeRateService"/> checks the
+    /// environment as well, and both must agree before a single rate is withheld.
+    /// Default: false.
+    /// </summary>
+    /// <remarks>
+    /// <para>The lever for rehearsing an outage on a developer's machine. Shortening
+    /// <see cref="MaxRateAgeMinutes"/> cannot stage one: the outside job writes the table at least once
+    /// a minute, in the test database too, so some reading is always inside the window.</para>
+    ///
+    /// <para>Nothing is written, and while this is off the table is read exactly as it always was. A rate
+    /// lock opened while it is on holds that silence for as long as it lives, and one opened before it
+    /// keeps its rates — both as in a real outage. The last-known figure is still read, as it is then.</para>
+    ///
+    /// <para>Switched on per process, with <c>ExchangeRate__SimulateOutage=true</c> in the environment, and
+    /// kept out of every appsettings file on purpose: the failure mode is a shop that can price nothing,
+    /// and a line forgotten in a settings file is how that would reach one. Outside Development it does
+    /// nothing, whatever it says.</para>
+    /// </remarks>
+    public bool SimulateOutage { get; set; }
+
+    /// <summary>
     /// Whether a substitute feed may price a trade when the primary has nothing usable.
     /// Default: true.
     /// </summary>
