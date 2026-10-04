@@ -25,7 +25,7 @@ public class PriceLinesTests
         ProductCost.MoneyOf(PricingMode.GramBased, Karat.Karat22, NetWeight, Workmanship, null, HasRate)!.Value;
 
     /// <summary>What the product screen prints for the same piece — cost plus margin, to the kuruş.</summary>
-    private static decimal ScreenPrice => Math.Round(MoneyCost * (1 + Margin / 100m), 2);
+    private static decimal ScreenPrice => ValuationMath.RoundMoney(MoneyCost * (1 + Margin / 100m));
 
     [Fact]
     public void AProductIsLabelledAtItsCostPlusTheMargin_AndLosesBelowTheCost()

@@ -298,7 +298,8 @@ public class ValuerTests(SqlServerFixture fixture)
         var feed = new StubExchangeRateService(gramRate: null, silverGramRate: HasGumusTry);
         var rates = new FineGramRates(feed);
 
-        // What the counter typed, declared before anything reads — the obligation BoardAsync names.
+        // What the counter typed, declared before anything reads — the obligation DocumentBoardAsync and
+        // HoldingsBoardAsync both name.
         rates.Declare(DisplayCurrency.TRY, TypedHasAltin);
 
         return new Valuer(RateSheets.Fresh(db, user), catalog, rates);

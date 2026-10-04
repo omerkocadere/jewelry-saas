@@ -17,8 +17,9 @@ namespace KuyumSmart.Infrastructure.Services.ExchangeRates;
 /// shop — which is why the id is the whole credential and is drawn at random.</para>
 ///
 /// <para><b>Swept on every open, and bounded by who can open.</b> Opening is behind a tenant role and
-/// the global per-user budget, and an entry is an id and a date beside a copy the cache held anyway, so
-/// the table needs no cap of its own — unlike the pairing codes, which a stranger can ask for.</para>
+/// the global per-user budget, so the table needs no cap of its own — unlike the pairing codes, which a
+/// stranger can ask for. An entry is an id and a date beside a copy, and the copy is what it costs: the
+/// cache drops a copy within seconds, a lock keeps the one it holds alive for the lock's lifetime.</para>
 /// </remarks>
 public sealed class RateLocks(TimeProvider timeProvider)
 {
