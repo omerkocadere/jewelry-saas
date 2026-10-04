@@ -117,6 +117,24 @@ public static class ProductCost
         };
 
     /// <summary>
+    /// The piece's label — what it is meant to sell for, in money: <paramref name="moneyCost"/> plus the
+    /// target margin, to the kuruş.
+    /// </summary>
+    /// <param name="moneyCost">What the piece cost, at full precision — <see cref="MoneyOf"/>'s answer.</param>
+    /// <param name="profitMargin">Percentage, as stored on the product — <c>30.00</c> is 30%.</param>
+    /// <remarks>
+    /// <para><b>The one statement of it.</b> The product screen prints this figure and the fiş measures a
+    /// seller's floor from it, and the two used to spell the expression out separately. At the default
+    /// latitude the floor <i>is</i> the label, so the day they drifted by a kuruş, staff would be refused
+    /// the price printed on the screen.</para>
+    ///
+    /// <para>Rounded once, on the product, by <see cref="ValuationMath.RoundMoney"/>: half a kuruş goes
+    /// away from zero, as every money figure here does. <see cref="TargetFineOf"/> is the same rule in has.</para>
+    /// </remarks>
+    public static decimal LabelOf(decimal moneyCost, decimal profitMargin) =>
+        ValuationMath.RoundMoney(moneyCost * (1 + profitMargin / 100m));
+
+    /// <summary>
     /// The fine metal the piece is meant to fetch: <paramref name="fineCost"/> plus the target margin, in
     /// the same metal — has altın for a gold piece, has gümüş for a silver one.
     /// </summary>

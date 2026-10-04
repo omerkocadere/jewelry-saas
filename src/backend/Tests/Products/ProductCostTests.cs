@@ -127,4 +127,20 @@ public class ProductCostTests
             ProductCost.MoneyOf(PricingMode.GramBased, Karat.Karat14, 2.00m, 0.100m, null, rate: 7_000m)
         );
     }
+
+    /// <summary>
+    /// The label is the money cost plus the margin, rounded once, to the kuruş, away from zero — the one
+    /// statement of it. The figures are written out: a pin must not call the thing it pins.
+    /// </summary>
+    [Theory]
+    // 9.590 × 1,30 — the ring above, as the price screen prints it.
+    [InlineData(9_590, 30, 12_467.00)]
+    // 9.973,6912 × 1,25 = 12.467,114 and 9.973,6928 × 1,25 = 12.467,116: a kuruş apart on the label.
+    [InlineData(9_973.6912, 25, 12_467.11)]
+    [InlineData(9_973.6928, 25, 12_467.12)]
+    // A half kuruş goes up, not to even.
+    [InlineData(100.005, 0, 100.01)]
+    [InlineData(100.015, 0, 100.02)]
+    public void TheLabel_IsTheMoneyCostPlusTheMargin_ToTheKurus(decimal moneyCost, decimal margin, decimal label) =>
+        Assert.Equal(label, ProductCost.LabelOf(moneyCost, margin));
 }

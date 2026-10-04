@@ -22,9 +22,11 @@ public static class ProductEnrichment
     /// <see cref="ProductCost.MoneyOf"/> owns the arithmetic and <see cref="CostOf"/> is the same
     /// number the has-cost figures below are built from.
     ///
-    /// <para>The label is rounded by <see cref="ValuationMath.RoundMoney"/>, the module's one rule. Rounded
-    /// half to even it printed a kuruş the counter never charged — and the label is the figure the till
-    /// asks a zero-margin piece to be sold at, which the sale policy then compares with the cost.</para>
+    /// <para>The label itself is <see cref="ProductCost.LabelOf"/> — the figure the fiş measures a seller's
+    /// floor from (<c>PriceLines.ForProduct</c>), stated once for both. It rounds by the module's one rule:
+    /// rounded half to even, the label printed a kuruş the counter never charged — and the label is the
+    /// figure the till asks a zero-margin piece to be sold at, which the sale policy then compares with the
+    /// cost.</para>
     /// </remarks>
     public static (decimal Price, DisplayCurrency Currency) CalculatePrice(
         ProductBaseDto product,
@@ -32,7 +34,7 @@ public static class ProductEnrichment
         PriceCalculationContext ctx
     ) =>
         CostOf(product, ctx) is { } cost
-            ? (ValuationMath.RoundMoney(cost * (1 + profitMargin / 100m)), ctx.DisplayCurrency)
+            ? (ProductCost.LabelOf(cost, profitMargin), ctx.DisplayCurrency)
             : (0m, ctx.DisplayCurrency);
 
     /// <summary>

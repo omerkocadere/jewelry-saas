@@ -1,3 +1,7 @@
+using KuyumSmart.Application.Common.Models;
+using KuyumSmart.Application.Products.Common;
+using KuyumSmart.Domain.Common;
+using KuyumSmart.Domain.ExchangeRates;
 using KuyumSmart.Domain.Products;
 using KuyumSmart.Domain.Sales;
 using KuyumSmart.Domain.Valuables;
@@ -24,8 +28,30 @@ public class PriceLinesTests
     private static decimal MoneyCost =>
         ProductCost.MoneyOf(PricingMode.GramBased, Karat.Karat22, NetWeight, Workmanship, null, HasRate)!.Value;
 
-    /// <summary>What the product screen prints for the same piece — cost plus margin, to the kuruş.</summary>
-    private static decimal ScreenPrice => ValuationMath.RoundMoney(MoneyCost * (1 + Margin / 100m));
+    /// <summary>
+    /// What the product screen prints for the same piece — asked of the screen's own path,
+    /// <see cref="ProductEnrichment.CalculatePrice"/>, rather than spelled out again here: a third copy of
+    /// the formula would go on agreeing with the fiş after the screen had stopped.
+    /// </summary>
+    private static decimal ScreenPrice =>
+        ProductEnrichment
+            .CalculatePrice(
+                new ProductSummaryDto
+                {
+                    PricingMode = PricingMode.GramBased,
+                    MetalType = MetalType.Gold,
+                    Purity = Karat.Karat22,
+                    NetWeight = NetWeight,
+                    Workmanship = Workmanship,
+                },
+                Margin,
+                new PriceCalculationContext(
+                    new MetalRatesResult(new MetalRate(HasRate, Provider.Harem, DateTimeOffset.UnixEpoch), null),
+                    DisplayCurrency.TRY,
+                    new Dictionary<DisplayCurrency, decimal?>()
+                )
+            )
+            .Price;
 
     [Fact]
     public void AProductIsLabelledAtItsCostPlusTheMargin_AndLosesBelowTheCost()
