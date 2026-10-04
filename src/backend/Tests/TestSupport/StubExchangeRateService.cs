@@ -68,10 +68,7 @@ internal class StubExchangeRateService(
         CancellationToken cancellationToken = default
     ) => Task.FromResult(asOf is { } when && lastKnown is { } price ? new LastKnownMetalRate(price, when) : null);
 
-    public Task<PairSnapshot> GetPairSnapshotAsync(
-        CurrencyCode symbol,
-        CancellationToken cancellationToken = default
-    )
+    public Task<PairSnapshot> GetPairSnapshotAsync(CurrencyCode symbol, CancellationToken cancellationToken = default)
     {
         if (pairs is null)
             throw new NotSupportedException();
@@ -79,7 +76,11 @@ internal class StubExchangeRateService(
         if (Pair(symbol) is not { } rate)
             return Task.FromResult(PairSnapshot.Unavailable(symbol));
 
-        var reading = new ProviderReading(Provider.Harem, rate, RateVerdict.For(rate, baseline: null, maxDeviationPercent: 5));
+        var reading = new ProviderReading(
+            Provider.Harem,
+            rate,
+            RateVerdict.For(rate, baseline: null, maxDeviationPercent: 5)
+        );
         return Task.FromResult(new PairSnapshot(symbol, [reading], Provider.Harem));
     }
 

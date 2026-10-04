@@ -661,22 +661,20 @@ internal sealed class CompleteSaleDocumentCommandHandler(
         CompleteSaleDocumentCommand request,
         IReadOnlyDictionary<int, Product> products
     ) =>
-        SaleKinds.Of(
-            [
-                .. request.Items.Select(item =>
-                    item switch
-                    {
-                        { ProductId: { } id } => SaleKinds.OfProduct(products[id].PricingMode, products[id].MetalType),
-                        { Kind: { } valuable } => SaleKinds.OfValuable(valuable),
-                        _ => null,
-                    }
-                ),
-                .. request.Tenders.Select(tender => SaleKinds.OfTender(tender.TenderKind)),
-                request.LeavesResidual
-                    ? SaleKinds.OfResidualUnit(request.CurrentAccountUnit ?? request.Currency.ToSettlementUnit())
-                    : null,
-            ]
-        );
+        SaleKinds.Of([
+            .. request.Items.Select(item =>
+                item switch
+                {
+                    { ProductId: { } id } => SaleKinds.OfProduct(products[id].PricingMode, products[id].MetalType),
+                    { Kind: { } valuable } => SaleKinds.OfValuable(valuable),
+                    _ => null,
+                }
+            ),
+            .. request.Tenders.Select(tender => SaleKinds.OfTender(tender.TenderKind)),
+            request.LeavesResidual
+                ? SaleKinds.OfResidualUnit(request.CurrentAccountUnit ?? request.Currency.ToSettlementUnit())
+                : null,
+        ]);
 
     /// <summary>
     /// Every account a tender names exists, is one of this tenant's, and is open for business.
@@ -764,7 +762,10 @@ internal sealed class CompleteSaleDocumentCommandHandler(
                                 product,
                                 input.Price,
                                 request.Currency,
-                                conversions.GetValueOrDefault(product.FixedCostCurrency ?? request.Currency, NoConversions)
+                                conversions.GetValueOrDefault(
+                                    product.FixedCostCurrency ?? request.Currency,
+                                    NoConversions
+                                )
                             )
                             // Physics, from the product's own metal, karat and net weight — never from
                             // the client, and never from the karat alone: a silver mark converts just as
@@ -837,12 +838,13 @@ internal sealed class CompleteSaleDocumentCommandHandler(
     /// <para>Asked once per distinct currency and only where it differs from the document's: a ₺ watch
     /// sold in ₺ costs no read at all, and a basket of five € watches costs one.</para>
     /// </remarks>
-    private async Task<IReadOnlyDictionary<DisplayCurrency, IReadOnlyDictionary<DisplayCurrency, decimal?>>>
-        FixedCostConversionsAsync(
-            CompleteSaleDocumentCommand request,
-            Dictionary<int, Product> products,
-            CancellationToken cancellationToken
-        )
+    private async Task<
+        IReadOnlyDictionary<DisplayCurrency, IReadOnlyDictionary<DisplayCurrency, decimal?>>
+    > FixedCostConversionsAsync(
+        CompleteSaleDocumentCommand request,
+        Dictionary<int, Product> products,
+        CancellationToken cancellationToken
+    )
     {
         var currencies = request
             .Items.Where(i => i.ProductId is not null)
@@ -955,7 +957,6 @@ internal sealed class CompleteSaleDocumentCommandHandler(
             { Verdict: PriceVerdict.Refused } => SaleErrors.PriceOutsideSellerLatitude,
             _ => null,
         };
-
 
     /// <summary>
     /// The rate board the money-costed pieces need, or <c>null</c> when this basket holds none.

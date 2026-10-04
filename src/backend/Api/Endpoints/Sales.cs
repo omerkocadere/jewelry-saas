@@ -38,7 +38,9 @@ public sealed class Sales : IEndpointGroup
             .MapGroup(string.Empty)
             .RequireAuthorization(SecurityExtensions.CanManageStorePolicy);
 
-        counter.MapGet(GetSales, string.Empty).Produces<PaginatedList<SaleDocumentListItemDto>>(StatusCodes.Status200OK);
+        counter
+            .MapGet(GetSales, string.Empty)
+            .Produces<PaginatedList<SaleDocumentListItemDto>>(StatusCodes.Status200OK);
 
         counter.MapGet(GetSummary, "summary").Produces<SalesSummaryDto>(StatusCodes.Status200OK);
 

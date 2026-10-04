@@ -1,8 +1,8 @@
-using KuyumSmart.Application.Valuables.Common;
 using FluentValidation.TestHelper;
 using KuyumSmart.Application.CurrentAccounts.PostEntry;
 using KuyumSmart.Application.Sales.Common;
 using KuyumSmart.Application.Sales.CompleteSale;
+using KuyumSmart.Application.Valuables.Common;
 using KuyumSmart.Application.Vaults.RecordMovement;
 using KuyumSmart.Domain.Common;
 using KuyumSmart.Domain.CurrentAccounts;
@@ -57,7 +57,9 @@ public class SterlingCannotEnterADrawerTests
             Movement(SettlementUnit.GBP)
         );
 
-        result.ShouldHaveValidationErrorFor("Lines[0].Currency").WithErrorMessage(VaultErrors.CurrencyNotPriceable.Code);
+        result
+            .ShouldHaveValidationErrorFor("Lines[0].Currency")
+            .WithErrorMessage(VaultErrors.CurrencyNotPriceable.Code);
     }
 
     [Fact]

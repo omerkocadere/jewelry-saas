@@ -1,3 +1,5 @@
+using KuyumSmart.Application.Common.Interfaces.Services;
+using KuyumSmart.Application.PriceScreens.Common;
 using KuyumSmart.Infrastructure.Authentication;
 using KuyumSmart.Infrastructure.Configuration;
 using KuyumSmart.Infrastructure.Data;
@@ -11,8 +13,6 @@ using KuyumSmart.Infrastructure.Services.ExchangeRates;
 using KuyumSmart.Infrastructure.Services.Invoicing;
 using KuyumSmart.Infrastructure.Services.Marketplace;
 using KuyumSmart.Infrastructure.Services.PriceScreens;
-using KuyumSmart.Application.Common.Interfaces.Services;
-using KuyumSmart.Application.PriceScreens.Common;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;

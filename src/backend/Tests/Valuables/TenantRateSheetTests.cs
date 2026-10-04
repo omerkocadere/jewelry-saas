@@ -280,8 +280,9 @@ public class TenantRateSheetTests(SqlServerFixture fixture)
         var feed = new StubExchangeRateService(HasAltinTry);
         var valuer = new Valuer(RateSheets.Fresh(db, user), StubGoldCoinCatalog.Empty, new FineGramRates(feed));
 
-        return (await valuer.DocumentBoardAsync(CancellationToken.None)).FineGramsPerUnitOf(ValuableRef.ScrapGold(Purity))
-            ?? throw new InvalidOperationException($"The board carries no çarpan for {Purity}.");
+        return (await valuer.DocumentBoardAsync(CancellationToken.None)).FineGramsPerUnitOf(
+                ValuableRef.ScrapGold(Purity)
+            ) ?? throw new InvalidOperationException($"The board carries no çarpan for {Purity}.");
     }
 
     private async Task<decimal?> QuotedGramPriceAsync(ICurrentUser user)

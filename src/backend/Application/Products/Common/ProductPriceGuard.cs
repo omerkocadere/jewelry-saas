@@ -61,9 +61,10 @@ internal static class ProductPriceGuard
     ) =>
         currentUser.IsAnyAdmin
             ? 0m
-            : await context.TenantSettings.Select(s => (decimal?)s.SellerLatitudePercent).FirstOrDefaultAsync(
-                cancellationToken
-            ) ?? 0m;
+            : await context
+                .TenantSettings.Select(s => (decimal?)s.SellerLatitudePercent)
+                .FirstOrDefaultAsync(cancellationToken)
+                ?? 0m;
 
     /// <summary>What the piece cost the shop, in <paramref name="costCtx"/>'s money.</summary>
     private static decimal? MoneyCostOf(Product product, decimal? pureGoldRate, PriceCalculationContext? costCtx)

@@ -95,7 +95,11 @@ public class SaleProfitTests
             settlement.Of(asset, quantity)
         );
 
-    private static SaleDocumentTender Cash(decimal amount, FineSettlement settlement, SaleTenderCardTerms? card = null) =>
+    private static SaleDocumentTender Cash(
+        decimal amount,
+        FineSettlement settlement,
+        SaleTenderCardTerms? card = null
+    ) =>
         SaleDocumentTender.Take(
             card is null ? TenderKind.Cash : TenderKind.CreditCard,
             ValuableRef.Cash(SettlementUnit.TRY),
@@ -738,7 +742,17 @@ public class SaleProfitTests
     [Fact]
     public void ADrawerCeyrekBesideAWatch_IsRefused()
     {
-        var ceyrek = new SaleItemInput(null, ValuableKind.GoldCoin, null, null, CeyrekId, 1m, PriceBasis.PerUnit, 11_375m, null);
+        var ceyrek = new SaleItemInput(
+            null,
+            ValuableKind.GoldCoin,
+            null,
+            null,
+            CeyrekId,
+            1m,
+            PriceBasis.PerUnit,
+            11_375m,
+            null
+        );
 
         var kind = Classify(Fis([ShelfItem(3), ceyrek], [CashIn(12_375m)]));
 
@@ -756,7 +770,17 @@ public class SaleProfitTests
     [Fact]
     public void AFisOfNothingButMoney_IsAGoldFis()
     {
-        var change = new SaleItemInput(null, ValuableKind.Cash, SettlementUnit.TRY, null, null, 400m, PriceBasis.PerUnit, 1m, null);
+        var change = new SaleItemInput(
+            null,
+            ValuableKind.Cash,
+            SettlementUnit.TRY,
+            null,
+            null,
+            400m,
+            PriceBasis.PerUnit,
+            1m,
+            null
+        );
 
         Assert.Equal(SaleKind.Gold, Classify(Fis([change], [CashIn(400m)])).Value);
     }

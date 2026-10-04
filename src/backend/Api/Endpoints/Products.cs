@@ -1,4 +1,6 @@
-﻿using KuyumSmart.Application.Products.BulkDelete;
+﻿using KuyumSmart.Api.Filters;
+using KuyumSmart.Application.Common.Helpers;
+using KuyumSmart.Application.Products.BulkDelete;
 using KuyumSmart.Application.Products.BulkMoveToStore;
 using KuyumSmart.Application.Products.BulkPermanentDelete;
 using KuyumSmart.Application.Products.Common;
@@ -11,7 +13,6 @@ using KuyumSmart.Application.Products.GenerateProductLabelsZpl;
 using KuyumSmart.Application.Products.GetById;
 using KuyumSmart.Application.Products.GetCategories;
 using KuyumSmart.Application.Products.GetDeletedProducts;
-using KuyumSmart.Api.Filters;
 using KuyumSmart.Application.Products.GetProductImage;
 using KuyumSmart.Application.Products.GetProducts;
 using KuyumSmart.Application.Products.MarkAsAvailable;
@@ -21,7 +22,6 @@ using KuyumSmart.Application.Products.Search;
 using KuyumSmart.Application.Products.UpdateProduct;
 using KuyumSmart.Domain.Products;
 using Microsoft.AspNetCore.Mvc;
-using KuyumSmart.Application.Common.Helpers;
 
 namespace KuyumSmart.Api.Endpoints;
 
@@ -121,7 +121,9 @@ public class Products : IEndpointGroup
             .DisableAntiforgery();
 
         // Stream (not byte[]) → binary OpenAPI schema → the generated client returns the PDF bytes.
-        canManageStore.MapPost(GenerateLabels, "labels").Produces<Stream>(StatusCodes.Status200OK, ExportContentTypes.Pdf);
+        canManageStore
+            .MapPost(GenerateLabels, "labels")
+            .Produces<Stream>(StatusCodes.Status200OK, ExportContentTypes.Pdf);
 
         canManageStore
             .MapPost(GenerateZplLabels, "labels/zpl")
