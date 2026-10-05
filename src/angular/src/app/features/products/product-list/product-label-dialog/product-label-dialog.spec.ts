@@ -1,0 +1,167 @@
+import { HttpClient } from '@angular/common/http';
+import { Component, signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import type { GenerateProductLabelsZplCommand, LabelType } from '@core/api/models';
+import { ProductsService } from '@core/api/products/products.service';
+import { SettingsService } from '@core/api/settings/settings.service';
+import { LookupData } from '@core/data/lookup-data';
+import { ZebraPrint } from '@core/hardware';
+import { DEFAULT_LANG } from '@core/i18n/language-manager';
+import { provideTranslocoTesting } from '@core/i18n/transloco-testing';
+import { SessionStore } from '@core/state';
+import { FileDownloadHelper, ToastHelper } from '@core/ui';
+import { TranslocoService } from '@jsverse/transloco';
+import { numberBox } from '@shared/forms/number-box-testing';
+import { providePrimeNG } from 'primeng/config';
+import { firstValueFrom, of } from 'rxjs';
+import { describe, expect, it, vi } from 'vitest';
+import { ProductLabelDialog } from './product-label-dialog';
+
+@Component({
+  imports: [ProductLabelDialog],
+  template: `<app-product-label-dialog [(visible)]="open" [productIds]="[1, 2]" />`,
+})
+class HostComponent {
+  readonly open = signal(false);
+}
+
+/** The dialog, opened for two pieces on the label type the shop keeps as its default. */
+async function open(defaultLabelType: LabelType = 'Rfid') {
+  // The server's answer is the ZPL itself; the count it was asked for is written into it here.
+  const post = vi.fn((_url: string, command: GenerateProductLabelsZplCommand) =>
+    of(`^XA${command.printCount}^XZ`),
+  );
+  const sendZpl = vi.fn(async (_zpl: string) => undefined);
+
+  await TestBed.configureTestingModule({
+    imports: [HostComponent],
+    providers: [
+      providePrimeNG({}),
+      // The two sentences read back here: which bound a refused count is told.
+      provideTranslocoTesting({
+        'validation.min': '{{field}} >= {{min}}',
+        'validation.max': '{{field}} <= {{max}}',
+      }),
+      { provide: HttpClient, useValue: { post } },
+      { provide: ProductsService, useValue: {} },
+      { provide: SettingsService, useValue: {} },
+      {
+        provide: LookupData,
+        useValue: {
+          tenantSettings: signal({ defaultLabelType, defaultLabelSheetSize: null }),
+          tenantSettingsLoading: signal(false),
+        },
+      },
+      {
+        // A Zebra on the desk, found and ready.
+        provide: ZebraPrint,
+        useValue: {
+          status: signal('ready'),
+          availablePrinters: signal([]),
+          selectedPrinter: signal({ name: 'Zebra', uid: 'z', connection: 'usb' }),
+          detect: vi.fn(async () => undefined),
+          reset: vi.fn(),
+          sendZpl,
+        },
+      },
+      { provide: SessionStore, useValue: { isTenantAdmin: signal(false) } },
+      { provide: ToastHelper, useValue: { success: vi.fn(), error: vi.fn() } },
+      { provide: FileDownloadHelper, useValue: { saveAs: vi.fn() } },
+    ],
+  }).compileComponents();
+
+  // A message is translated as it is drawn, so its sentence has to be loaded before the dialog is.
+  await firstValueFrom(TestBed.inject(TranslocoService).load(DEFAULT_LANG));
+
+  const fixture = TestBed.createComponent(HostComponent);
+  const settle = async (): Promise<void> => {
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+  };
+  await settle();
+  fixture.componentInstance.open.set(true);
+  await settle();
+
+  return { post, sendZpl, settle };
+}
+
+/**
+ * The copies typed through the box PrimeNG draws — an `ngModel` box, on no form. Told `[min]="1"` and
+ * `[max]="5"`, the box moved a typed 50 to 5 and a typed 0 to 1 as focus left it, and on Enter, and
+ * that many of each label went to the Zebra. The box is told `[min]="0"` only; a count outside 1–5 is
+ * refused where it is read, and nothing is sent.
+ */
+describe('ProductLabelDialog — the copies of each label', () => {
+  /** The copies box as PrimeNG drew it. */
+  const box = () => document.querySelector<HTMLInputElement>('#printCount')!;
+
+  const dialogText = () => document.querySelector('[role="dialog"]')?.textContent ?? '';
+
+  /** "Yazıcıya gönder", in the dialog's footer. */
+  const sendButton = () =>
+    [...document.querySelectorAll<HTMLButtonElement>('[role="dialog"] button')].find((button) =>
+      button.textContent?.includes('labels.sendToPrinter'),
+    )!;
+
+  /** The two ways an entry ends: the tap on the button takes the focus from the box, or Enter. */
+  const ENDINGS = [
+    ['the tap on "Yazıcıya gönder"', 'leave'],
+    ['Enter in the box', 'enter'],
+  ] as const;
+
+  /** A count the printer may not be sent, as it stays in the box, and the bound that is said. */
+  const REFUSED = [
+    ['50', 'labels.printCount <= 5'],
+    ['0', 'labels.printCount >= 1'],
+  ] as const;
+
+  describe.each(REFUSED)('%s copies', (keys, message) => {
+    it.each(ENDINGS)('prints nothing and says which bound, on %s', async (_, ending) => {
+      const { post, sendZpl, settle } = await open();
+      const typed = numberBox(box());
+
+      typed.type(keys);
+      typed[ending]();
+      await settle();
+
+      // Still what was typed: the box has not turned it into the bound.
+      expect(box().value).toBe(keys);
+      expect(dialogText()).toContain(message);
+
+      sendButton().click();
+      await settle();
+
+      expect(post).not.toHaveBeenCalled();
+      expect(sendZpl).not.toHaveBeenCalled();
+    });
+  });
+
+  it('prints the count typed', async () => {
+    const { post, sendZpl, settle } = await open();
+    const typed = numberBox(box());
+
+    typed.type('3');
+    typed.leave();
+    await settle();
+    expect(dialogText()).not.toContain('labels.printCount <=');
+    expect(dialogText()).not.toContain('labels.printCount >=');
+
+    sendButton().click();
+    await settle();
+
+    expect(post).toHaveBeenCalledOnce();
+    expect(post.mock.calls[0][1]).toEqual({ productIds: [1, 2], printCount: 3 });
+    expect(sendZpl).toHaveBeenCalledExactlyOnceWith('^XA3^XZ');
+  });
+
+  it('still keeps a minus sign out of the box', async () => {
+    // The box's own `[min]="0"`: it refuses the key, and has no typed figure to move — none can be
+    // typed under it.
+    await open();
+
+    numberBox(box()).type('-3');
+
+    expect(box().value).toBe('3');
+  });
+});
