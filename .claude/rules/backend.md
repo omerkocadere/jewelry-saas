@@ -164,7 +164,7 @@ guards nothing, and one tight enough to matter would trip on a shop pairing ten 
 | `Login`              | 10 / min   | client IP                 | brute force / credential stuffing |
 | `Register`           | 5 / hour   | client IP                 | tenant farming for welcome credit |
 | `PublicScan`         | 30 / min   | client IP                 | catalog enumeration / scraping    |
-| ↳ `StaffScan` budget | 120 / min  | **user** — same policy, a signed-in caller reading its own shop's pieces (`codeType` absent or `OwnTenant`) | a whole shop behind one address sharing the public thirty; a cross-tenant read stays on `PublicScan`, signed in or not |
+| ↳ `StaffScan` budget | 120 / min  | **user**, own-shop reads  | a shop's tills sharing the thirty |
 | `PublicImage`        | 240 / min  | client IP                 | same, sized for an RFID sweep     |
 | `AiGeneration`       | 15 / min   | **tenant**, admitted roles only | bursting the GPU render queue     |
 | `SensitiveEmail`     | 5 / 15 min | client IP, **path-aware** | inbox-bombing via password reset  |
@@ -172,6 +172,10 @@ guards nothing, and one tight enough to matter would trip on a shop pairing ten 
 | `PriceScreenClaim`   | 10 / min   | **user** (IP fallback)    | guessing another shop's TV code   |
 | `IntegrationCredentials` | 5 / 10 min | **tenant**, admitted roles only | guessing a third party's credentials through us — each save is a live call to it |
 
+- **`PublicScan` carries two budgets** (`ScanBucket`). A signed-in caller reading its own shop's pieces —
+  `codeType` absent or `OwnTenant` — is counted per user on `StaffScan`: a whole shop sits behind one address,
+  and the till reads every barcode through this endpoint. Everything else stays on the per-network thirty:
+  an anonymous caller, and any request that asks for another tenant's catalogue, signed in or not.
 - **A budget the whole shop shares is spent only by a role the endpoint admits** (`ShopBucket`, reading the
   role lists `SecurityExtensions` builds its policies from). The limiter runs before authorization —
   Microsoft's order, so a flood is shed before any work — and a bucket keyed by the tenant alone could be
