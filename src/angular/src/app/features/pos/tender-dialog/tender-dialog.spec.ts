@@ -28,6 +28,7 @@ import {
   tenderValuableKind,
   type DraftItem,
   type DraftTender,
+  type LineLock,
 } from '../shared/sale-draft';
 import { SellerLimits } from '../shared/seller-limits';
 import { TenderDialog } from './tender-dialog';
@@ -39,9 +40,7 @@ import { TenderDialog } from './tender-dialog';
       [(visible)]="open"
       [tenderKind]="tenderKind()"
       currency="TRY"
-      [rateLockId]="rateLockId()"
-      [lockOpening]="false"
-      [lockExpired]="false"
+      [lock]="lock"
       (saved)="saved.push($event)"
       (lockNeeded)="lockAsks = lockAsks + 1"
     />
@@ -53,6 +52,8 @@ class HostComponent {
   readonly tenderKind = signal<TenderKind>('Cash');
   /** The basket's live lock, or null while it has none. */
   readonly rateLockId = signal<string | null>('lock-1');
+  /** The lock as the till hands it down: that id, with none on its way and none run out. */
+  readonly lock: LineLock = { id: this.rateLockId, opening: signal(false), expired: signal(false) };
   readonly saved: DraftTender[] = [];
   /** How many times the dialog has asked the till for a lock. */
   lockAsks = 0;
@@ -76,9 +77,7 @@ let lockOpens = 0;
       [(visible)]="open"
       tenderKind="BankTransfer"
       currency="TRY"
-      [rateLockId]="draft.lineLock.id()"
-      [lockOpening]="draft.lineLock.opening()"
-      [lockExpired]="draft.lineLock.expired()"
+      [lock]="draft.lineLock"
       (saved)="draft.addTender($event)"
       (lockNeeded)="onQuoteNeedsLock()"
       (lockRefused)="draft.rateLock.refuse($event)"
@@ -451,12 +450,89 @@ describe('TenderDialog', () => {
       expect(lockOpens).toBe(2);
     });
 
+    /** The retry the failed price line offers, or null while it offers none. */
+    const retry = () =>
+      document.querySelector<HTMLButtonElement>('[role="dialog"] app-load-error button');
+
+    it('says a lock that would not open as a price that could not be read, and asks for the lock again on its retry', async () => {
+      // The connection is down as "Havale" is turned to dollars. No quote is sent without a lock,
+      // so it is the lock that fails — and "Kur yok — fiyatı elle girin" there told the seller to
+      // type what one more ask would have read for them.
+      valuation = () => of(DOLLAR);
+      const online = openLock;
+      openLock = () => Promise.reject(new Error('offline'));
+      const { host, dialog, settle } = await till();
+      host.pressTransfer();
+      await settle();
+
+      dialog.tenderForm.currency().value.set('USD');
+      await settle();
+
+      expect(host.lockAsks).toBe(1);
+      expect(dialogText()).toContain('sale.quoteFailed');
+      expect(dialogText()).not.toContain('sale.noQuote');
+      expect(retry()).not.toBeNull();
+      expect(quoted).toEqual([]);
+      // The box is still the seller's to type in.
+      expect(priceInput().disabled).toBe(false);
+
+      openLock = online;
+      retry()!.click();
+      await settle();
+
+      // One more ask of the till, one lock, and the price read on it.
+      expect(host.lockAsks).toBe(2);
+      expect(lockOpens).toBe(1);
+      expect(quoted.map((query) => query.RateLockId)).toEqual(['lock-1']);
+      expect(retry()).toBeNull();
+      expect(dialogText()).toContain('sale.marketRate');
+      expect(priceInput().value).toBe('₺40.00');
+      expect(priceInput().disabled).toBe(false);
+    });
+
+    /**
+     * Watches the page from here on: whether an element matching `selector` is ever added to it,
+     * however briefly — one drawn in a pass and withdrawn in the next of the same tick included.
+     */
+    function everDrawn(selector: string): () => boolean {
+      const observer = new MutationObserver(() => undefined);
+      observer.observe(document.body, { childList: true, subtree: true });
+
+      return () => {
+        const added = observer.takeRecords().flatMap((record) => [...record.addedNodes]);
+        observer.disconnect();
+
+        return added.some(
+          (node) =>
+            node instanceof Element &&
+            (node.matches(selector) || node.querySelector(selector) !== null),
+        );
+      };
+    }
+
+    it('never draws that failure for the moment between its quote asking for the lock and the lock being on its way', async () => {
+      // The quote asks from an effect, and for that pass there is a price wanted and no lock. The
+      // failure is a notice that fades as it leaves: drawn then and withdrawn a pass later, it was
+      // on screen, fading, every time a wire was turned to dollars.
+      openLock = () => new Promise<RateLockDto>(() => undefined);
+      const { host, dialog, settle } = await till();
+      host.pressTransfer();
+      await settle();
+      const failureDrawn = everDrawn('app-load-error');
+
+      dialog.tenderForm.currency().value.set('USD');
+      fixture.detectChanges();
+
+      expect(host.lockAsks).toBe(1);
+      expect(failureDrawn()).toBe(false);
+      expect(dialogText()).toContain('sale.quoting');
+    });
+
     it('says the rate is being fetched in the very pass its quote asks for the lock: no error, and never "Kur yok"', async () => {
-      // The ask is made from an effect while the dialog is being checked, and the till answers by
-      // writing the signal `lockOpening` was read from earlier in that same pass. In a
-      // development build a binding that had changed after it was checked would throw from this
-      // tick; and a tick that ended on "Kur yok — fiyatı elle girin" would be a frame of it on
-      // screen.
+      // The ask is made from an effect while the dialog is being checked, and the basket answers
+      // by writing the very signal the dialog reads its wait from. In a development build a
+      // binding that had changed after it was checked would throw from this tick; and a tick that
+      // ended on "Kur yok — fiyatı elle girin" would be a frame of it on screen.
       expect(isDevMode()).toBe(true);
       // The lock never lands here: what is looked at is the wait for it.
       openLock = () => new Promise<RateLockDto>(() => undefined);

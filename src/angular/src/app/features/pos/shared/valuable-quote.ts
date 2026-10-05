@@ -78,7 +78,8 @@ export interface ValuableQuoteParams {
    * needs a price (`opensOnAQuote`); one opened on the fiş's own money takes none. Turned to
    * dollars afterwards, its quote would wait on a lock nobody had asked for. Only this file knows
    * the moment a price starts being wanted, so it is said from here — once per thing wanted, see
-   * {@link injectValuableQuote}.</p>
+   * {@link injectValuableQuote} — and once more for each tap on the retry a lock that would not
+   * open is said with ({@link ValuableQuote.retry}).</p>
    *
    * <p><b>Which lock, and whether one may be taken at all, is the basket's to say</b>
    * (`SaleDraft.lockForOpenLine`): an empty basket takes a new one, whatever it was left holding,
@@ -146,7 +147,8 @@ export interface ValuableQuote {
    */
   readonly isLapsed: Signal<boolean>;
   /**
-   * The question on screen was asked and its request failed: a dropped connection, a 500.
+   * The price on screen could not be read: its request failed — a dropped connection, a 500 — or
+   * the lock it would be asked on would not open, so that no request was ever sent.
    *
    * <p><b>Its own reading, like {@link isLapsed}.</b> Not "no rate": that sentence asks for a price
    * typed by hand, and a seller who obeys it saves a line with no label — one a rate renewal never
@@ -154,11 +156,21 @@ export interface ValuableQuote {
    * says the price could not be read and offers {@link retry} beside it. The price box stays the
    * seller's to type in all the same.</p>
    *
-   * <p>It stays said while a retry is on its way and clears when one lands, and it belongs to the
-   * question it was about: another valuable, or another lock, has not failed.</p>
+   * <p><b>The lock is the commoner of the two.</b> A quote is never sent without a lock, so a
+   * connection that is down when a first line is priced fails the lock, and the quote has nothing
+   * to fail. "No rate" is left for the one case it is true of: the server answered, and nothing
+   * quotes this valuable.</p>
+   *
+   * <p>A failed request stays said while its retry is on its way and clears when one lands, and it
+   * belongs to the question it was about: another valuable, or another lock, has not failed. A
+   * lock that would not open stops being said the moment another is on its way — that is a wait,
+   * like any lock on its way.</p>
    */
   readonly failed: Signal<boolean>;
-  /** Asks the failed question again, on the same lock — the seller's tap, never a timer's. */
+  /**
+   * Asks again for whatever failed — the question, on the same lock, or the lock itself
+   * ({@link ValuableQuoteParams.lockNeeded}). The seller's tap, never a timer's.
+   */
   retry(): void;
   /** Money already in the document's own currency — no rate, so no price to show. */
   readonly pricedAtPar: Signal<boolean>;
@@ -261,6 +273,10 @@ function questionKey(query: ValueValuableParams): string {
  * <p><b>A question whose ask failed has no answer to keep</b>, and says so ({@link
  * ValuableQuote.failed}). It is asked again by a tap: the retry beside that sentence, the dialog
  * next opening, or the selection coming back to it.</p>
+ *
+ * <p><b>A lock that would not open is said the same way</b>, and is the commoner failure: with no
+ * lock no question is sent at all. The retry beside it asks the till for the lock again
+ * ({@link ValuableQuoteParams.lockNeeded}), and the lock landing asks the question.</p>
  *
  * <p><b>A failure is the dialog's to say, not a toast's</b>, so the request claims its own errors:
  * said by the interceptor as well, one failure would reach the seller twice. A lock the server no
@@ -408,11 +424,26 @@ export function injectValuableQuote(
   // A verdict is about one question. A retry asks that very one again, so it goes on reading as
   // failed until the retry lands; another valuable, another lock, or the dialog opened again is
   // another question, and has not failed.
-  const failed = computed(() => {
+  const askFailed = computed(() => {
     const asked = question();
 
     return asked !== undefined && failedQuestion() === asked;
   });
+
+  // A price is wanted and there is no lock to ask it on: none shown, none on its way, and none
+  // that ran out. A lock was asked for — by the till as the dialog opened, or from here as the
+  // selection turned — and it would not open. Read off the lock's state as it stands, with
+  // nothing remembered: the next lock on its way ends it.
+  const lockFailed = computed(
+    () =>
+      wanted() !== undefined &&
+      params.rateLockId() === null &&
+      !params.lockOpening() &&
+      !params.lockExpired(),
+  );
+
+  // Either way the price could not be read, and the seller is offered the same retry.
+  const failed = computed(() => lockFailed() || askFailed());
 
   effect(() => {
     // Par money is pinned rather than merely hidden, and over a touched field at that: a rate typed
@@ -451,8 +482,8 @@ export function injectValuableQuote(
   });
 
   // The four reasons there is no answer on screen are decided here, once, and are never two at a
-  // time: a price is on its way, the lock has run out, the ask failed, or — none of those — nothing
-  // quotes this.
+  // time: a price is on its way, the lock has run out, the price could not be read — its ask
+  // failed, or its lock would not open — or, none of those, nothing quotes this.
   //
   // A lock on its way comes first. The holder keeps a lapsed lock until its replacement is here, so
   // "lapsed" and "opening" are true together for the length of an open, and that is a wait: the
@@ -477,7 +508,13 @@ export function injectValuableQuote(
     isQuoting: computed(() => !lapsed() && !failed() && (quote.isLoading() || awaitingLock())),
     isLapsed: lapsed,
     failed,
-    retry: () => quote.reload(),
+    // What failed is what is asked again. With no lock there is no question to reload: the lock
+    // is asked for, as it is when the selection first wants a price, and its landing asks the
+    // question.
+    retry: () => {
+      if (lockFailed()) params.lockNeeded();
+      else quote.reload();
+    },
     pricedAtPar,
     // Par money is worth its face: the request is skipped entirely for it, so there is no answer
     // and the standard is 1 per unit rather than "unknown".

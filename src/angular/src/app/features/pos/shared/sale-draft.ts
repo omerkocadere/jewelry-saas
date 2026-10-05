@@ -808,9 +808,10 @@ export class SaleDraft {
    * <p><b>And if that new one will not open, it holds none</b> (`RateLockHolder.fresh`). The one
    * left behind used to stay, live, and the tray or the dialog that had just asked for a new lock
    * priced its first line on it. The interceptor has reported the open; with no lock a tray's
-   * tiles carry no price and a dialog's quote has nothing to be asked on; the rate read-out goes
-   * back to the rate of the moment, as on a till that has priced nothing; and the next pricing
-   * action — a tray opened, a piece scanned, a dialog that quotes — asks again.</p>
+   * tiles carry no price and a dialog's price line says the price could not be read, with its
+   * retry (`ValuableQuote.failed`); the rate read-out goes back to the rate of the moment, as on a
+   * till that has priced nothing; and the next pricing action — that retry, a tray opened, a piece
+   * scanned, a dialog that quotes — asks again.</p>
    *
    * <p><b>A basket with a line in it keeps its own.</b> That is the point of the lock. When that one
    * has lapsed this rejects with `RateLockLapsed` rather than quietly opening another: the lines
@@ -860,6 +861,11 @@ export class SaleDraft {
    * under lines — the basket holds none because its own would not open ({@link rateStale}). The
    * bar says "Kur eskidi · Kuru yenile" for both, and so does a dialog still up at that moment:
    * no lock it could ask for would be given ({@link lockForPricing}).</p>
+   *
+   * <p><b>Handed to the dialog as it is — signals, not three values read off it.</b> A dialog's
+   * quote asks for its lock from an effect, and what it is shown has to be true for the pass that
+   * draws next. Values bound in a template are a pass behind; read through this object, the
+   * answer to the ask is seen the moment it is given. See `ItemDialog.lock`.</p>
    */
   readonly lineLock: LineLock = {
     id: computed(() => (this.lineSeesLock() ? this.rateLock.liveId() : null)),
@@ -893,9 +899,10 @@ export class SaleDraft {
 
   /**
    * The open line dialog's quote wants a price and was shown no lock to ask it on — a line opened
-   * on the fiş's own money and turned to something that has a rate. A pricing action like any
-   * other, a moment after the opening: {@link lockForPricing}, so a new lock over an empty basket,
-   * whatever is held, and the basket's own under lines.
+   * on the fiş's own money and turned to something that has a rate, or one whose lock would not
+   * open, asked for again from the retry beside its price. A pricing action like any other, a
+   * moment after the opening: {@link lockForPricing}, so a new lock over an empty basket, whatever
+   * is held, and the basket's own under lines.
    *
    * <p>From here the dialog is shown the lock it asked for ({@link lineLock}), and every later
    * price in that opening finds it live and asks for nothing.</p>

@@ -1304,8 +1304,9 @@ export class PosScreen {
 
   /**
    * A dialog's quote wants a price and has been shown no lock to ask it on: a line opened on the
-   * fiş's own money, and the seller has turned it to something that has a rate. A pricing action
-   * like any other, a moment after the opening — see `ValuableQuoteParams.lockNeeded`.
+   * fiş's own money, and the seller has turned it to something that has a rate — or its lock would
+   * not open, and the seller has pressed the retry beside its price. A pricing action like any
+   * other, a moment after the opening — see `ValuableQuoteParams.lockNeeded`.
    *
    * <p><b>Nothing is said from here.</b> Which lock, and whether one may be taken at all, is the
    * basket's rule (`SaleDraft.lockForOpenLine`). A lock that would not open has been reported by

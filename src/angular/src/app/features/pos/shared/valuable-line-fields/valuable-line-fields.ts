@@ -144,9 +144,10 @@ export class ValuableLineFields {
   readonly isLapsed = input(false);
 
   /**
-   * The price was asked for and the request failed — `ValuableQuote.failed`. Said as that, with the
-   * way to ask again ({@link retryQuote}), in place of the outage sentence: nothing has said that
-   * no rate exists, and typing a price by hand is the seller's choice, not the screen's advice.
+   * The price could not be read — `ValuableQuote.failed`: its request failed, or the lock it would
+   * be asked on would not open. Said as that, with the way to ask again ({@link retryQuote}), in
+   * place of the outage sentence: nothing has said that no rate exists, and typing a price by hand
+   * is the seller's choice, not the screen's advice.
    */
   readonly quoteFailed = input(false);
 

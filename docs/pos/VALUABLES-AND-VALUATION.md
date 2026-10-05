@@ -260,9 +260,16 @@ or the question changing — another valuable, another lock.
 **A request that failed is said as that, never as "no rate".** A board says it in its tray and a quote under
 its price box (`PriceBoard.failed`, `ValuableQuote.failed`), each with the shared `<app-load-error>` and its
 retry, and each request claims its own errors (`suppressErrors()`) so the failure is not toasted as well.
+A lock that would not open is said the same way under a dialog's price box: with no lock no quote is sent at
+all, so that — not a failed quote — is how a dropped connection usually meets a first line, and it used to
+read "Kur yok". Its retry asks the till for the lock again (`ValuableQuoteParams.lockNeeded`), and the lock
+landing asks the price; the open itself is reported by the interceptor, as every failed open is.
 "Kur yok — fiyatı elle girin" is kept for the case it is true of: the server answered, and nothing quotes
 this valuable. It is an instruction, and a seller who obeys it saves a line with no label, which a renewal
 never moves — so it must not be said about a dropped connection. The price box stays usable either way.
+The dialogs read the lock they are shown as signals (`[lock]="draft.lineLock"`), not as three values bound
+in the till's template: a value is a pass behind the basket's answer to the quote's own ask, and for that
+pass — a price wanted, no lock, none coming — the failure's notice was drawn, and it fades as it leaves.
 
 **The rate never comes from the client.** The till carries an id; the figures are the server's own copy.
 An unknown or expired id is `RateLock.Expired` (409) — which is also what a restart looks like, since the

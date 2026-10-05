@@ -111,8 +111,10 @@
           {{ t('rate.lockExpired') }}
         </p>
       } @else if (quoteFailed()) {
-        <!-- The ask failed, which is not "no rate": said as a failed load is said everywhere, with
-             the retry in it. The box above is still there to type in. -->
+        <!-- The price could not be read — its ask failed, or the lock it would be asked on would
+             not open — which is not "no rate": said as a failed load is said everywhere, with the
+             retry in it. The box above is still there to type in. "Kur yok" below is left for a
+             server that answered that nothing quotes this. -->
         <app-load-error [message]="t('sale.quoteFailed')" (retry)="retryQuote.emit()" />
       } @else {
         <p class="text-muted-color text-sm">

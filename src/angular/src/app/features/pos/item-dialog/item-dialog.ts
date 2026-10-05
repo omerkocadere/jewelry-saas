@@ -17,7 +17,7 @@ import {
   type ValuableStock,
 } from '@shared/valuables/valuable';
 import { ValuablePicker } from '@shared/valuables/valuable-picker/valuable-picker';
-import { itemAsset, seededQuantity, type DraftItem } from '../shared/sale-draft';
+import { itemAsset, seededQuantity, type DraftItem, type LineLock } from '../shared/sale-draft';
 import { ValuableLineFields } from '../shared/valuable-line-fields/valuable-line-fields';
 import { injectValuableQuote } from '../shared/valuable-quote';
 
@@ -101,28 +101,27 @@ export class ItemDialog {
   readonly stock = input.required<ValuableStock>();
 
   /**
-   * The basket's live rate lock, or null while it has none. The quote is asked on it and waits for
-   * it — see `ValuableQuoteParams.rateLockId`.
+   * The basket's rate lock as this dialog is shown it — `SaleDraft.lineLock`: the lock its quote is
+   * asked on and waits for, whether one is on its way, and whether the rate has to be renewed
+   * first, which the price line then says in place of asking for a price typed by hand.
+   *
+   * <p><b>One object of signals, not three values.</b> The quote asks for a lock from an effect
+   * ({@link lockNeeded}), and the basket's answer has to be true for the pass that draws next.
+   * Three values handed down were a pass behind: for that pass there was a price wanted and no
+   * lock coming, which is exactly how a lock that would not open reads, so the failure's notice
+   * was drawn and withdrawn — and it fades as it leaves — each time a line was turned to dollars.
+   * Read through this, the answer is seen the moment the basket gives it.</p>
    */
-  readonly rateLockId = input.required<string | null>();
-
-  /** Whether that lock is on its way: the quote is a wait then, not an outage. */
-  readonly lockOpening = input.required<boolean>();
-
-  /**
-   * Whether the lock the basket holds has run out — `RateLockHolder.expired`, the lock's own state
-   * rather than the basket's, so it is true on an empty basket too. The price line then says so, in
-   * place of the outage sentence that asks for a price typed by hand.
-   */
-  readonly lockExpired = input.required<boolean>();
+  readonly lock = input.required<LineLock>();
 
   /** The finished line — appended, or written back over the original, as the caller decides. */
   readonly saved = output<DraftItem>();
 
   /**
-   * The quote wants a price and the basket has no live lock to ask it on: the line opened on the
-   * fiş's own money, which takes none, and the seller has turned it to something that has a rate.
-   * The till takes the lock — see `ValuableQuoteParams.lockNeeded`.
+   * The quote wants a price and has been shown no lock to ask it on: the line opened on the fiş's
+   * own money, which takes none, and the seller has turned it to something that has a rate — or
+   * the lock it asked for would not open, and the seller has pressed the retry. The till takes the
+   * lock — see `ValuableQuoteParams.lockNeeded`.
    */
   readonly lockNeeded = output<void>();
 
@@ -251,9 +250,9 @@ export class ItemDialog {
       goldCoinId: computed(() => this.draft().goldCoinId),
       side: 'Sell',
       quoteIn: this.currency,
-      rateLockId: this.rateLockId,
-      lockOpening: this.lockOpening,
-      lockExpired: this.lockExpired,
+      rateLockId: computed(() => this.lock().id()),
+      lockOpening: computed(() => this.lock().opening()),
+      lockExpired: computed(() => this.lock().expired()),
       lockNeeded: () => this.lockNeeded.emit(),
       lockRefused: (rateLockId) => this.lockRefused.emit(rateLockId),
     },

@@ -13,7 +13,7 @@ import type { ValuableStock } from '@shared/valuables/valuable';
 import { providePrimeNG } from 'primeng/config';
 import { firstValueFrom, NEVER, type Observable, of, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it } from 'vitest';
-import type { DraftItem } from '../shared/sale-draft';
+import type { DraftItem, LineLock } from '../shared/sale-draft';
 import { SellerLimits } from '../shared/seller-limits';
 import { ItemDialog } from './item-dialog';
 
@@ -25,9 +25,7 @@ import { ItemDialog } from './item-dialog';
       [kind]="kind()"
       currency="TRY"
       [stock]="stock"
-      [rateLockId]="rateLockId()"
-      [lockOpening]="false"
-      [lockExpired]="false"
+      [lock]="lock"
       (saved)="saved.push($event)"
       (lockNeeded)="lockAsks = lockAsks + 1"
     />
@@ -37,8 +35,13 @@ class HostComponent {
   readonly open = signal(true);
   /** Notes handed out as change: money in the fiş's own currency, so the amount is the whole line. */
   readonly kind = signal<ValuableKind>('Cash');
-  /** The basket's lock. Null is the outage: nothing is asked, and the seller types the price. */
+  /**
+   * The basket's lock. Null is one that would not open: nothing is asked, the price line says it
+   * could not be read, and the seller may still type the price.
+   */
   readonly rateLockId = signal<string | null>('lock-1');
+  /** The lock as the till hands it down: that id, with none on its way and none run out. */
+  readonly lock: LineLock = { id: this.rateLockId, opening: signal(false), expired: signal(false) };
   /** A drawer with plenty in it: nothing here is about the cap. */
   readonly stock: ValuableStock = { quantityOf: () => 1_000_000 };
   readonly saved: DraftItem[] = [];
@@ -199,9 +202,41 @@ describe('ItemDialog', () => {
     expect(priceInput().value).toBe('₺6,400.00');
   });
 
+  it('says a lock that would not open as a price that could not be read, and asks the till for it again on the retry', async () => {
+    // A gram of bullion with no lock to ask its price on and none coming: the open failed. Not
+    // "Kur yok — fiyatı elle girin" — no server has said that nothing quotes it.
+    const { host, settle } = await open((h) => {
+      h.kind.set('GoldBar');
+      h.rateLockId.set(null);
+    });
+
+    const retry = () =>
+      document.querySelector<HTMLButtonElement>('[role="dialog"] app-load-error button');
+
+    expect(host.lockAsks).toBe(1);
+    expect(dialogText()).toContain('sale.quoteFailed');
+    expect(dialogText()).not.toContain('sale.noQuote');
+    // The box is still the seller's to type in.
+    expect(priceInput().disabled).toBe(false);
+
+    retry()!.click();
+    await settle();
+
+    expect(host.lockAsks).toBe(2);
+
+    // The till's lock lands: the price is asked on it, and the line is priced.
+    valuation = () => of({ unitPrice: 6_400, amount: 6_400, pureGoldGrams: 1, rateUsed: 6_400 });
+    host.rateLockId.set('lock-2');
+    await settle();
+
+    expect(retry()).toBeNull();
+    expect(dialogText()).toContain('sale.marketRate');
+    expect(priceInput().value).toBe('₺6,400.00');
+  });
+
   it.each(ENDINGS)('refuses a unit price over the most a line may be, on %s', async (_, ending) => {
-    // A gram of bullion in the feed's silence: no lock to quote on, so the price is typed by hand.
-    // Clamped, 99.999.999 became a line at 9.999.999,99 — a price nobody typed.
+    // A gram of bullion whose lock would not open: nothing to quote on, so the price is typed by
+    // hand. Clamped, 99.999.999 became a line at 9.999.999,99 — a price nobody typed.
     const { host, settle } = await open((h) => {
       h.kind.set('GoldBar');
       h.rateLockId.set(null);

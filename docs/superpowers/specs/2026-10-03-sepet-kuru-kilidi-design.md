@@ -321,3 +321,11 @@ kararlar:
     fiyatlamıyor. O cümle bir talimattır; uyan satıcı etiketsiz bir satır kaydeder ve yenileme o satıra hiç
     dokunmaz. Yenileme kalkmadan önce bu durum 15 saniyede kendiliğinden düzeliyordu. Fiyat kutusu iki
     durumda da yazılabilir.
+    Açılamayan kilit de aynı biçimde söylenir: kilit yokken fiyat sorusu hiç gönderilmez, bu yüzden kopan
+    bağlantı ilk satırla çoğu zaman fiyat isteğinde değil kilitte karşılaşır; o durum eskiden "Kur yok"
+    okunuyordu. Yanındaki yeniden dene kilidi yeniden ister (`ValuableQuoteParams.lockNeeded`), kilit
+    gelince fiyat sorulur; kilit açılışının hatasını, her açılış hatası gibi, genel bildirim söyler.
+    Diyaloglar kendilerine gösterilen kilidi kasanın şablonunda bağlanmış üç değer olarak değil, sinyal
+    olarak okur (`[lock]="draft.lineLock"`): değer, fiyat sorusunun kendi isteğine sepetin verdiği cevabın
+    bir geçiş gerisinde kalıyordu ve o geçişte (fiyat isteniyor, kilit yok, yolda kilit yok) hata bildirimi
+    çiziliyordu; bildirim çıkarken solarak kaybolur.

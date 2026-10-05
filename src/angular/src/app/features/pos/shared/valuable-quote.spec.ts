@@ -481,13 +481,127 @@ describe('injectValuableQuote — a lock on its way is a wait, not an outage', (
     expect(line.quote.isQuoting()).toBe(false);
   });
 
-  it('says what it always said when the basket has no lock and none is on its way', async () => {
-    // The open failed, and the interceptor has said so. Nothing is coming, so this is not a wait,
-    // and no lock has run out either: the price is the seller's to type.
+  it('is not a wait, and not a lapse, when the lock would not open', async () => {
+    // The open failed, and the interceptor has said so. Nothing is coming and no lock has run
+    // out: what this is said as is the next block's.
     const line = await open({ lockId: null, lockOpening: false });
 
     expect(line.quote.isQuoting()).toBe(false);
     expect(line.quote.isLapsed()).toBe(false);
+    expect(line.quote.rate()).toBeNull();
+  });
+});
+
+/**
+ * The commoner way a dropped connection meets a first line. A quote is never sent without a lock,
+ * so what fails is the lock — and that used to read "Kur yok — fiyatı elle girin", the sentence
+ * kept for a server that answered that nothing quotes the valuable. Obeying it saves a line with no
+ * label. It is said as what it is, a price that could not be read, and its retry asks for the lock.
+ */
+describe('injectValuableQuote — a lock that would not open is a price that could not be read', () => {
+  withStubbedValuations();
+
+  /** A dialog on a çeyrek whose lock was asked for and would not open. */
+  const withoutALock = () => open({ lockId: null });
+
+  it('says the price could not be read, with no question ever sent', async () => {
+    const line = await withoutALock();
+
+    expect(line.quote.failed()).toBe(true);
+    expect(line.quote.isQuoting()).toBe(false);
+    expect(line.quote.isLapsed()).toBe(false);
+    expect(asked).toEqual([]);
+  });
+
+  it('asks for the lock again when the seller retries — once, and asks no price', async () => {
+    const line = await withoutALock();
+    expect(line.lockAsks()).toBe(1);
+
+    line.quote.retry();
+    await settle();
+
+    expect(line.lockAsks()).toBe(2);
+    expect(asked).toEqual([]);
+  });
+
+  it('reads as fetching while the retried lock is on its way, and asks its price as that lands', async () => {
+    const line = await withoutALock();
+    line.quote.retry();
+
+    // The till opens one.
+    line.lockOpening.set(true);
+    await settle();
+
+    expect(line.quote.failed()).toBe(false);
+    expect(line.quote.isQuoting()).toBe(true);
+
+    line.lockOpening.set(false);
+    line.lockId.set('lock-1');
+    await settle();
+
+    expect(asked).toEqual([valuableQuery(ceyrek, 'Sell', 'TRY', 'lock-1')]);
+    expect(line.lockAsks()).toBe(2);
+    expect(line.quote.failed()).toBe(false);
+    expect(line.price()).toBe(11_250);
+    expect(line.quote.labelOnSave(null)).toBe(11_250);
+  });
+
+  it('says so again when the retried lock will not open either, and asks nothing by itself', async () => {
+    const line = await withoutALock();
+    line.quote.retry();
+
+    line.lockOpening.set(true);
+    await settle();
+    line.lockOpening.set(false);
+    await settle();
+
+    expect(line.quote.failed()).toBe(true);
+    expect(line.lockAsks()).toBe(2);
+  });
+
+  it('leaves a price the seller typed where it is, through the failure, the retry and the answer', async () => {
+    const line = await withoutALock();
+    line.price.set(11_000);
+    line.dirty.set(true);
+    await settle();
+
+    line.quote.retry();
+    line.lockOpening.set(true);
+    await settle();
+    line.lockOpening.set(false);
+    line.lockId.set('lock-1');
+    await settle();
+
+    expect(line.price()).toBe(11_000);
+    // Saved as argued, against the label the lock brought.
+    expect(line.quote.labelOnSave(null)).toBe(11_250);
+  });
+
+  it.each([
+    ['the dialog is closed', { visible: false }],
+    ['no coin has been picked', { goldCoinId: null }],
+    ['the money is the fiş’s own', { kind: 'Cash' as const }],
+  ])('is not said while %s — no price is wanted', async (_, start) => {
+    const line = await open({ lockId: null, ...start });
+
+    expect(line.quote.failed()).toBe(false);
+  });
+
+  it('is a wait while a lock is on its way and a lapse once one has run out, and never a failure then', async () => {
+    const waiting = await open({ lockId: null, lockOpening: true });
+    expect(waiting.quote.failed()).toBe(false);
+
+    const lapsed = await open({ lockId: null, lockExpired: true });
+    expect(lapsed.quote.failed()).toBe(false);
+    expect(lapsed.quote.isLapsed()).toBe(true);
+  });
+
+  it('is told apart from nothing quoting the valuable, which only a server that answered can say', async () => {
+    answer = () => of({ unitPrice: null, amount: null, pureGoldGrams: 0, rateUsed: null });
+    const line = await open();
+
+    expect(asked).toHaveLength(1);
+    expect(line.quote.failed()).toBe(false);
     expect(line.quote.rate()).toBeNull();
   });
 });
@@ -541,6 +655,8 @@ describe('injectValuableQuote — a request that failed is its own state, with a
       valuableQuery(ceyrek, 'Sell', 'TRY', 'lock-1'),
       valuableQuery(ceyrek, 'Sell', 'TRY', 'lock-1'),
     ]);
+    // The lock is there: it is the price that is asked again, and no lock.
+    expect(line.lockAsks()).toBe(0);
     // A sentence that went away for the length of the retry would read as the price having come.
     expect(line.quote.failed()).toBe(true);
     expect(line.quote.isQuoting()).toBe(false);
