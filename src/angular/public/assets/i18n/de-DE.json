@@ -2235,6 +2235,7 @@
   "sale.print": "Drucken",
   "sale.productNotFound": "Kein Produkt mit Code {{code}}",
   "sale.profitColumn": "Gewinn",
+  "sale.quoteFailed": "Der Preis konnte nicht gelesen werden.",
   "sale.quoting": "Kurs wird geladen…",
   "sale.rateUsed": "Kurs",
   "sale.receiptTitle": "VERKAUFSBELEG",

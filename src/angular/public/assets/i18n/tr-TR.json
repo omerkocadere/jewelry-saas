@@ -2235,6 +2235,7 @@
   "sale.print": "Yazdır",
   "sale.productNotFound": "{{code}} kodlu ürün bulunamadı",
   "sale.profitColumn": "Kâr",
+  "sale.quoteFailed": "Fiyat alınamadı.",
   "sale.quoting": "Kur alınıyor…",
   "sale.rateUsed": "Kur",
   "sale.receiptTitle": "SATIŞ FİŞİ",

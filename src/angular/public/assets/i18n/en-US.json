@@ -2235,6 +2235,7 @@
   "sale.print": "Print",
   "sale.productNotFound": "No product with code {{code}}",
   "sale.profitColumn": "Profit",
+  "sale.quoteFailed": "The price could not be read.",
   "sale.quoting": "Fetching rate…",
   "sale.rateUsed": "Rate",
   "sale.receiptTitle": "SALES RECEIPT",
