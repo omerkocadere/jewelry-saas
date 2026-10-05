@@ -91,7 +91,8 @@ public sealed class RateLimitingOptions
     /// connects once and retries a typo or two.
     /// </summary>
     [ValidateObjectMembers]
-    public RateLimit IntegrationCredentials { get; init; } = new() { PermitLimit = 5, Window = TimeSpan.FromMinutes(10) };
+    public RateLimit IntegrationCredentials { get; init; } =
+        new() { PermitLimit = 5, Window = TimeSpan.FromMinutes(10) };
 }
 
 /// <summary>A request budget: <see cref="PermitLimit"/> requests per <see cref="Window"/>.</summary>

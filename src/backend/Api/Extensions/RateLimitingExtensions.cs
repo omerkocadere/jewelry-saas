@@ -168,7 +168,11 @@ public static class RateLimitingExtensions
     /// caller — another role, a platform admin, a stranger — is refused by authorization one step later and is counted by
     /// the global budget meanwhile, so it takes no permit here.
     /// </remarks>
-    internal static RateLimitPartition<string> ShopBucket(HttpContext context, RateLimit limit, IReadOnlyList<string> admittedRoles) =>
+    internal static RateLimitPartition<string> ShopBucket(
+        HttpContext context,
+        RateLimit limit,
+        IReadOnlyList<string> admittedRoles
+    ) =>
         context.User.GetTenantId() is int tenantId && admittedRoles.Any(context.User.IsInRole)
             ? TokenBucket($"tenant:{tenantId}", limit)
             : RateLimitPartition.GetNoLimiter("shop-budget-not-admitted");
