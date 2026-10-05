@@ -238,8 +238,9 @@ vocabulary, their buttons and their pricing:
   No dialog, and the basket stays on screen. The giving side offers `GIVEN_VALUABLE_KINDS`, the taking
   side every `ValuableKind` plus the two payment rails (Kart, Havale) **after** them; a rail opens its
   dialog instead of a tray — and takes no rate lock doing it: money in the fiş's own currency has no
-  price to ask (`VALUABLES-AND-VALUATION.md` § 3c). The drawer dialogs (movement, transfer, count line)
-  use the same `KindButtons` and palette, so a valuable is picked one way everywhere.
+  price to ask. Saved as the basket's first line, it is what the basket takes its own lock for, as
+  the line lands (`VALUABLES-AND-VALUATION.md` § 3c). The drawer dialogs (movement, transfer, count
+  line) use the same `KindButtons` and palette, so a valuable is picked one way everywhere.
 - **The fiş follows the width, the tiles never move.** The trays only add; both baskets' lines are
   always read together in the fiş. A phone shows one tray at a time behind a switch with the fiş under
   it, and folds the settlement into a bar at the bottom; from `lg` both trays are on screen and the
@@ -269,8 +270,10 @@ vocabulary, their buttons and their pricing:
   basket's rate lock as a tray of that side opens — once per lock, and never for a lock no tray is
   opened on (`VALUABLES-AND-VALUATION.md` § 3c). Nothing asks it again on a timer: on a lock the answer
   cannot change. A failed board is said in the tray with its retry, never toasted, and asked again
-  when the tray is next opened. The line dialogs keep the single quote (`injectValuableQuote`), asked
-  once per question on the same terms.
+  when the tray is next opened. The line dialogs keep the single quote (`injectValuableQuote`) on the
+  same terms: one request per question per lock, and a request that failed is said under the price
+  box — "Fiyat alınamadı." with its retry — never as "Kur yok — fiyatı elle girin", which is kept
+  for a server that answered that nothing quotes the valuable.
 
 **A tap never adds a line at zero.** A tile the board has no price for (feed down, unquoted coin) opens
 the line dialog already naming that valuable and count (`start`), for the seller to price. A tile
