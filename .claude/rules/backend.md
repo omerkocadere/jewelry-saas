@@ -164,6 +164,7 @@ guards nothing, and one tight enough to matter would trip on a shop pairing ten 
 | `Login`              | 10 / min   | client IP                 | brute force / credential stuffing |
 | `Register`           | 5 / hour   | client IP                 | tenant farming for welcome credit |
 | `PublicScan`         | 30 / min   | client IP                 | catalog enumeration / scraping    |
+| ↳ `StaffScan` budget | 120 / min  | **user** — same policy, a signed-in caller reading its own shop's pieces (`codeType` absent or `OwnTenant`) | a whole shop behind one address sharing the public thirty; a cross-tenant read stays on `PublicScan`, signed in or not |
 | `PublicImage`        | 240 / min  | client IP                 | same, sized for an RFID sweep     |
 | `AiGeneration`       | 15 / min   | **tenant**, admitted roles only | bursting the GPU render queue     |
 | `SensitiveEmail`     | 5 / 15 min | client IP, **path-aware** | inbox-bombing via password reset  |
