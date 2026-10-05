@@ -248,7 +248,10 @@ const failure = await submitToApi(field, (o) => this.stores.createStore(command,
   never `min()` / `max()`.** Signal Forms hands those bounds to the control, and PrimeNG's InputNumber
   then moves a typed figure to the bound on blur or Enter and the form validates the moved figure —
   the seller's 0 is saved as 0,01. A template `[min]` / `[max]` on that box is the same clamp by
-  another door: only `[min]="0"` stays, which keeps the minus sign out and moves nothing.
+  another door: only `[min]="0"` stays, which keeps the minus sign out and moves nothing. An `ngModel`
+  box is under the same rule — no `[min]` / `[max]` but `[min]="0"` — and says its refusal on the read
+  side, as the till's outage rate box does (`pure-gold-rate`). The cost: a box with − / + buttons
+  steps past its bound to a figure the form then refuses, because PrimeNG has one bound for both.
 - Whatever runs **after** a successful submit — a navigation, a session refresh — needs its own
   try/catch: `FormRoot.onSubmit` calls `submit()` without awaiting or catching, so a rejection there is
   swallowed and the user is left on a re-enabled form with no message.
