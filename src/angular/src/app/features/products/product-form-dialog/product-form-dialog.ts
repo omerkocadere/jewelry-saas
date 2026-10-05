@@ -424,7 +424,10 @@ export class ProductFormDialog {
       hidden(path.fixedCostCurrency, { when: notFixedCost });
 
       requiredWhenTouched(path.fixedCost);
-      atLeast(path.fixedCost, 0.001);
+      // The server's own floor, as this box can hold it: `ProductCommandValidatorBase` says
+      // `GreaterThan(0.01m)` and the box keeps two decimals, so the least figure it takes is 0,02.
+      // The 0,001 that stood here was one the box cannot hold — and the one its message named.
+      atLeast(path.fixedCost, 0.02);
       atMost(path.fixedCost, MAX_MONEY_AMOUNT);
       requiredWhenTouched(path.fixedCostCurrency);
 
