@@ -13,6 +13,7 @@ import { ResetOnDialogClose } from './reset-on-dialog-close';
 export { FieldError } from './field-error';
 export { ResetOnDialogClose } from './reset-on-dialog-close';
 export { submitToApi } from './submit-to-api';
+export { injectBoundRefusal, type NumberBounds } from './bound-refusal';
 
 export {
   atLeast,

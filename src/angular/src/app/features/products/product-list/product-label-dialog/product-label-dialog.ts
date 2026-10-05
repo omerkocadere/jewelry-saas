@@ -11,7 +11,6 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
-import { maxError, minError } from '@angular/forms/signals';
 import type {
   GenerateProductLabelsPdfCommand,
   GenerateProductLabelsZplCommand,
@@ -25,7 +24,7 @@ import { ZebraPrint } from '@core/hardware';
 import { injectT } from '@core/i18n';
 import { SessionStore } from '@core/state';
 import { FileDownloadHelper, ToastHelper } from '@core/ui';
-import { ValidationMessage } from '@shared/forms/validation-message';
+import { injectBoundRefusal, type NumberBounds } from '@shared/forms';
 import { AppDialog } from '@shared/ui';
 import { ButtonDirective } from 'primeng/button';
 import { InputNumberModule } from 'primeng/inputnumber';
@@ -34,8 +33,7 @@ import { SelectModule } from 'primeng/select';
 import { filter } from 'rxjs';
 
 /** How many copies of each label one send may print — `GenerateProductLabelsZplCommandValidator`'s own. */
-const MIN_PRINT_COUNT = 1;
-const MAX_PRINT_COUNT = 5;
+const PRINT_COUNT_BOUNDS: NumberBounds = { least: 1, most: 5 };
 
 @Component({
   selector: 'app-product-label-dialog',
@@ -63,7 +61,7 @@ export class ProductLabelDialog {
   private readonly toastHelper = inject(ToastHelper);
   private readonly fileDownload = inject(FileDownloadHelper);
   private readonly destroyRef = inject(DestroyRef);
-  private readonly validation = inject(ValidationMessage);
+  private readonly boundRefusal = injectBoundRefusal();
   readonly zebraPrint = inject(ZebraPrint);
   readonly sessionStore = inject(SessionStore);
   protected readonly t = injectT();
@@ -84,16 +82,9 @@ export class ProductLabelDialog {
    * now told only `[min]="0"`; a figure outside 1–5 stays in it as typed, this says so under it, and
    * {@link sendToPrinter} sends nothing.</p>
    */
-  protected readonly printCountRefusal = computed(() => {
-    const count: number | null = this.printCount();
-    if (count === null) return null;
-
-    const label = this.t('labels.printCount');
-    if (count < MIN_PRINT_COUNT) return this.validation.resolve(minError(MIN_PRINT_COUNT), label);
-    if (count > MAX_PRINT_COUNT) return this.validation.resolve(maxError(MAX_PRINT_COUNT), label);
-
-    return null;
-  });
+  protected readonly printCountRefusal = computed(() =>
+    this.boundRefusal(this.printCount(), PRINT_COUNT_BOUNDS, () => this.t('labels.printCount')),
+  );
 
   readonly isRfidMode = computed(() => this.selectedLabelType() === 'Rfid');
 

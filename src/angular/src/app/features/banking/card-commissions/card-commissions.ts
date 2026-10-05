@@ -1,7 +1,6 @@
 import { Component, computed, inject, linkedSignal, LOCALE_ID, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
-import { maxError } from '@angular/forms/signals';
 import { RouterLink } from '@angular/router';
 import { CardCommissionsService } from '@core/api/card-commissions/card-commissions.service';
 import type { BankCardCommissionsDto, CardCommissionRowDto } from '@core/api/models';
@@ -10,7 +9,7 @@ import { injectT } from '@core/i18n';
 import { suppressErrors } from '@core/interceptors';
 import { runBusy, ToastHelper } from '@core/ui';
 import { valueOr } from '@core/utils/resource-value';
-import { ValidationMessage } from '@shared/forms/validation-message';
+import { injectBoundRefusal } from '@shared/forms';
 import { EmptyState, LoadError, PageHeader } from '@shared/ui';
 import { ButtonDirective } from 'primeng/button';
 import { Card } from 'primeng/card';
@@ -70,7 +69,7 @@ interface SheetDraft {
 export class CardCommissions {
   private readonly api = inject(CardCommissionsService);
   private readonly toast = inject(ToastHelper);
-  private readonly validation = inject(ValidationMessage);
+  private readonly boundRefusal = injectBoundRefusal();
   protected readonly locale = inject(LOCALE_ID);
   protected readonly t = injectT();
 
@@ -155,20 +154,15 @@ export class CardCommissions {
   }
 
   /**
-   * Whether a row's rate is over the domain ceiling — see {@link MAX_COMMISSION_RATE}, which the
-   * tender dialog refuses over too. An emptied box is over nothing, and is the server's as before.
+   * Why a row's rate is not saved — over the domain ceiling ({@link MAX_COMMISSION_RATE}, which the
+   * tender dialog refuses over too) — in the sentence a form's own bound uses, named for its run; or
+   * null. An emptied box is over nothing, and is the server's as before.
+   *
+   * <p>Asked from the template once per row and pass. A row in order costs a comparison: its run is
+   * only named where there is something to say.</p>
    */
-  protected overCeiling(row: CardCommissionRowDto): boolean {
-    return row.rate > MAX_COMMISSION_RATE;
-  }
-
-  /**
-   * What a row over the ceiling is told, in the sentence a form's own bound uses, named for its run.
-   * Called from the template for such a row alone, so no sheet in order pays for it.
-   */
-  protected ceilingRefusal(row: CardCommissionRowDto): string {
-    return this.validation.resolve(
-      maxError(MAX_COMMISSION_RATE),
+  protected rateRefusal(row: CardCommissionRowDto): string | null {
+    return this.boundRefusal(row.rate, { most: MAX_COMMISSION_RATE }, () =>
       this.instalmentLabel(row.instalments),
     );
   }
@@ -224,11 +218,13 @@ export class CardCommissions {
     // refuses and the counter could not use. Its row already says so; the toast says it for a row
     // scrolled out of sight, with the terminal it belongs to.
     for (const sheet of this.buffer()) {
-      const over = sheet.rows.find((row) => this.overCeiling(row));
+      for (const row of sheet.rows) {
+        const refusal = this.rateRefusal(row);
 
-      if (over) {
-        this.toast.error(`${sheet.bankAccountName} · ${this.ceilingRefusal(over)}`);
-        return;
+        if (refusal !== null) {
+          this.toast.error(`${sheet.bankAccountName} · ${refusal}`);
+          return;
+        }
       }
     }
 

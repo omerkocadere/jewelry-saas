@@ -1,13 +1,12 @@
 import { Component, computed, inject, LOCALE_ID, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
-import { minError } from '@angular/forms/signals';
 import { CacheManagementService } from '@core/api/cache-management/cache-management.service';
 import type { CacheTagInfo } from '@core/api/models';
 import { injectT } from '@core/i18n';
 import { suppressErrors } from '@core/interceptors';
 import { ConfirmDialogHelper, ToastHelper } from '@core/ui';
-import { ValidationMessage } from '@shared/forms/validation-message';
+import { injectBoundRefusal } from '@shared/forms';
 import { AppDialog, EmptyState, LoadError, PageHeader } from '@shared/ui';
 import { ButtonDirective } from 'primeng/button';
 import { CardModule } from 'primeng/card';
@@ -48,7 +47,7 @@ export class CacheManagement {
   private readonly api = inject(CacheManagementService);
   private readonly confirmation = inject(ConfirmDialogHelper);
   private readonly toastHelper = inject(ToastHelper);
-  private readonly validation = inject(ValidationMessage);
+  private readonly boundRefusal = injectBoundRefusal();
   protected readonly t = injectT();
 
   /**
@@ -76,6 +75,13 @@ export class CacheManagement {
   readonly tenantIdInput = signal<number | null>(null);
   readonly tenantTagClearing = signal(false);
 
+  /** Why the id in the box is not taken, in the sentence a form's own bound would use; else null. */
+  protected readonly tenantIdRefusal = computed(() =>
+    this.boundRefusal(this.tenantIdInput(), { least: MIN_TENANT_ID }, () =>
+      this.t('cache.dialogTenantIdLabel'),
+    ),
+  );
+
   /**
    * Full formatted tag: t:{tenantId}:{tag} — or nothing while the box holds no tenant's id.
    *
@@ -87,15 +93,7 @@ export class CacheManagement {
   readonly resolvedTag = computed(() => {
     const tag = this.selectedTenantTag();
     const id = this.tenantIdInput();
-    return tag && id != null && id >= MIN_TENANT_ID ? `t:${id}:${tag.tag}` : null;
-  });
-
-  /** Why the id in the box is not taken, in the sentence a form's own bound would use; else null. */
-  protected readonly tenantIdRefusal = computed(() => {
-    const id = this.tenantIdInput();
-    return id != null && id < MIN_TENANT_ID
-      ? this.validation.resolve(minError(MIN_TENANT_ID), this.t('cache.dialogTenantIdLabel'))
-      : null;
+    return tag && id != null && this.tenantIdRefusal() === null ? `t:${id}:${tag.tag}` : null;
   });
 
   /** Opens the tenant ID selection dialog for a tenant-scoped tag. */

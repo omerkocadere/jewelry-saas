@@ -8,7 +8,6 @@ import {
   type WritableSignal,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { maxError } from '@angular/forms/signals';
 import type {
   DisplayCurrency,
   TenantSettingsDto,
@@ -18,7 +17,7 @@ import { SettingsService } from '@core/api/settings/settings.service';
 import { LookupData } from '@core/data/lookup-data';
 import { injectT } from '@core/i18n';
 import { ToastHelper } from '@core/ui';
-import { ValidationMessage } from '@shared/forms/validation-message';
+import { injectBoundRefusal } from '@shared/forms';
 import { CURRENCY_OPTIONS } from '@shared/money';
 import { Explain, FlagSelect, PageHeader } from '@shared/ui';
 import { Card } from 'primeng/card';
@@ -50,7 +49,7 @@ export class TenantSettings {
   private readonly settingsClient = inject(SettingsService);
   private readonly lookupData = inject(LookupData);
   private readonly toast = inject(ToastHelper);
-  private readonly validation = inject(ValidationMessage);
+  private readonly boundRefusal = injectBoundRefusal();
   protected readonly t = injectT();
   protected readonly locale = inject(LOCALE_ID);
 
@@ -132,12 +131,9 @@ export class TenantSettings {
    * says so under it, and {@link onLatitudeCommit} sends nothing.</p>
    */
   protected readonly latitudeRefusal = computed(() =>
-    (this.latitudeDraft() ?? 0) > MAX_SELLER_LATITUDE
-      ? this.validation.resolve(
-          maxError(MAX_SELLER_LATITUDE),
-          this.t('tenantSettings.help.latitude.title'),
-        )
-      : null,
+    this.boundRefusal(this.latitudeDraft(), { most: MAX_SELLER_LATITUDE }, () =>
+      this.t('tenantSettings.help.latitude.title'),
+    ),
   );
 
   /** Commits the typed figure, if it is a different figure and one the shop may have. */

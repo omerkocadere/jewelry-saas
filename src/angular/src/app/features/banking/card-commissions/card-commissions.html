@@ -65,6 +65,8 @@
           @for (row of sheet.rows; track row.instalments) {
             <!-- One run per line at every width. A (bank × run) matrix would need horizontal scroll at
                  375 px, and the shop reads down a bank's card rather than across banks. -->
+            @let refusal = rateRefusal(row);
+
             <div class="border-surface flex flex-col gap-1 border-t pt-3 first-of-type:border-t-0">
               <div class="flex items-center gap-3">
                 <label
@@ -85,7 +87,7 @@
                   [minFractionDigits]="2"
                   [maxFractionDigits]="2"
                   [min]="0"
-                  [invalid]="overCeiling(row)"
+                  [invalid]="refusal !== null"
                   suffix="%"
                   class="w-28 shrink-0"
                   fluid
@@ -107,10 +109,8 @@
                 </button>
               </div>
 
-              @if (overCeiling(row)) {
-                <p-message severity="error" size="small" variant="simple">{{
-                  ceilingRefusal(row)
-                }}</p-message>
+              @if (refusal !== null) {
+                <p-message severity="error" size="small" variant="simple">{{ refusal }}</p-message>
               }
             </div>
           } @empty {
