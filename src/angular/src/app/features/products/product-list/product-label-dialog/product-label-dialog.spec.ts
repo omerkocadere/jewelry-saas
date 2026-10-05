@@ -37,10 +37,11 @@ async function open(defaultLabelType: LabelType = 'Rfid') {
     imports: [HostComponent],
     providers: [
       providePrimeNG({}),
-      // The two sentences read back here: which bound a refused count is told.
+      // The sentences read back here: which bound a refused count is told, and that one is needed.
       provideTranslocoTesting({
         'validation.min': '{{field}} >= {{min}}',
         'validation.max': '{{field}} <= {{max}}',
+        'validation.required': '{{field}} is required',
       }),
       { provide: HttpClient, useValue: { post } },
       { provide: ProductsService, useValue: {} },
@@ -135,6 +136,26 @@ describe('ProductLabelDialog — the copies of each label', () => {
       expect(post).not.toHaveBeenCalled();
       expect(sendZpl).not.toHaveBeenCalled();
     });
+  });
+
+  it('prints nothing for an emptied box, and says a count is needed', async () => {
+    // The box hands over no figure at all once emptied. Sent on as it came, that was a request
+    // with no count in it for the server to refuse.
+    const { post, sendZpl, settle } = await open();
+    const typed = numberBox(box());
+
+    typed.clear();
+    typed.leave();
+    await settle();
+
+    expect(box().value).toBe('');
+    expect(dialogText()).toContain('labels.printCount is required');
+
+    sendButton().click();
+    await settle();
+
+    expect(post).not.toHaveBeenCalled();
+    expect(sendZpl).not.toHaveBeenCalled();
   });
 
   it('prints the count typed', async () => {

@@ -121,8 +121,8 @@
         <p-message severity="error" size="small" variant="simple">{{ refusal }}</p-message>
       } @else {
         <p class="text-muted-color text-sm">
-          @if (latitudeDraft() > 0) {
-            {{ t('tenantSettings.latitudeMeaning', { percent: latitudeDraft() }) }}
+          @if (typedLatitude() > 0) {
+            {{ t('tenantSettings.latitudeMeaning', { percent: typedLatitude() }) }}
           } @else {
             {{ t('tenantSettings.latitudeMeaningZero') }}
           }

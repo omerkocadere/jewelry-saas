@@ -9,7 +9,7 @@ import { injectT } from '@core/i18n';
 import { suppressErrors } from '@core/interceptors';
 import { runBusy, ToastHelper } from '@core/ui';
 import { valueOr } from '@core/utils/resource-value';
-import { injectBoundRefusal } from '@shared/forms';
+import { injectBoundRefusal, type NumberBounds } from '@shared/forms';
 import { EmptyState, LoadError, PageHeader } from '@shared/ui';
 import { ButtonDirective } from 'primeng/button';
 import { Card } from 'primeng/card';
@@ -19,11 +19,38 @@ import { Select } from 'primeng/select';
 import { Skeleton } from 'primeng/skeleton';
 import { lastValueFrom } from 'rxjs';
 
+/**
+ * One run's rate while it is being edited. Null while its box is empty: `p-inputnumber` hands over
+ * no figure for an emptied box, whatever the row it writes into is typed as.
+ */
+interface RateDraft {
+  readonly instalments: number;
+  rate: number | null;
+}
+
 /** One terminal's sheet while it is being edited. */
 interface SheetDraft {
   readonly vaultId: number;
   readonly bankAccountName: string;
-  rows: CardCommissionRowDto[];
+  rows: RateDraft[];
+}
+
+/**
+ * What a run's rate may be: at most the domain ceiling ({@link MAX_COMMISSION_RATE}, which the tender
+ * dialog refuses over too), and there at all — a run with no rate is not one the counter can fill in.
+ * No least: the box's own `[min]="0"` keeps anything under nought from being typed.
+ */
+const RATE_BOUNDS: NumberBounds = { most: MAX_COMMISSION_RATE, required: true };
+
+/**
+ * A row as the command takes it. Asked only of a sheet {@link CardCommissions.rateRefusal} found
+ * nothing on, where every box holds a rate — so an empty one here is a fault to stop on, never a
+ * figure to make up.
+ */
+function ratedRow({ instalments, rate }: RateDraft): CardCommissionRowDto {
+  if (rate === null) throw new Error('A commission run with no rate reached the save.');
+
+  return { instalments, rate };
 }
 
 /**
@@ -47,7 +74,8 @@ interface SheetDraft {
  * rows, not a form, and each used to be told the ceiling as its `[max]` — which PrimeNG's number box
  * enforces by moving the figure: a typed 150 became 99,99 as focus left it and was saved as that
  * run's rate. A box is now told only `[min]="0"`. A rate over the ceiling stays in it as typed, the
- * row says which bound it crossed, and {@link save} sends nothing while one is on the sheet.</p>
+ * row says which bound it crossed, and {@link save} sends nothing while one is on the sheet. An
+ * emptied box is refused the same way.</p>
  */
 @Component({
   selector: 'app-card-commissions',
@@ -154,17 +182,14 @@ export class CardCommissions {
   }
 
   /**
-   * Why a row's rate is not saved — over the domain ceiling ({@link MAX_COMMISSION_RATE}, which the
-   * tender dialog refuses over too) — in the sentence a form's own bound uses, named for its run; or
-   * null. An emptied box is over nothing, and is the server's as before.
+   * Why a row's rate is not saved — over the ceiling, or not there ({@link RATE_BOUNDS}) — in the
+   * sentence a form's own rule uses, named for its run; or null.
    *
    * <p>Asked from the template once per row and pass. A row in order costs a comparison: its run is
    * only named where there is something to say.</p>
    */
-  protected rateRefusal(row: CardCommissionRowDto): string | null {
-    return this.boundRefusal(row.rate, { most: MAX_COMMISSION_RATE }, () =>
-      this.instalmentLabel(row.instalments),
-    );
+  protected rateRefusal(row: RateDraft): string | null {
+    return this.boundRefusal(row.rate, RATE_BOUNDS, () => this.instalmentLabel(row.instalments));
   }
 
   protected pendingFor(accountId: number): number | null {
@@ -214,9 +239,9 @@ export class CardCommissions {
   protected async save(): Promise<void> {
     if (this.saving()) return;
 
-    // Refused here, whole: the sheet saves at once, and a rate over the ceiling is one the server
-    // refuses and the counter could not use. Its row already says so; the toast says it for a row
-    // scrolled out of sight, with the terminal it belongs to.
+    // Refused here, whole: the sheet saves at once, and a rate over the ceiling — or a run with none
+    // — is one the server refuses and the counter could not use. Its row already says so; the toast
+    // says it for a row scrolled out of sight, with the terminal it belongs to.
     for (const sheet of this.buffer()) {
       for (const row of sheet.rows) {
         const refusal = this.rateRefusal(row);
@@ -231,7 +256,10 @@ export class CardCommissions {
     // Mapped rather than sent whole: `SheetDraft` carries the bank's name for the heading, and the
     // command's own shape has no room for it. Spelled out because TypeScript would not have said so —
     // excess-property checking skips a variable, so the extra field would have ridden the wire.
-    const sheets = this.buffer().map(({ vaultId, rows }) => ({ vaultId, rows }));
+    const sheets = this.buffer().map(({ vaultId, rows }) => ({
+      vaultId,
+      rows: rows.map(ratedRow),
+    }));
 
     await runBusy(
       this.saving,

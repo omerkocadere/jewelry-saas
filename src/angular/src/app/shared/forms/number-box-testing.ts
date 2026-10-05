@@ -25,6 +25,14 @@ export function numberBox(input: HTMLInputElement) {
       for (const key of text) press(input, key, key.charCodeAt(0));
     },
 
+    /** Empties the box: whatever it holds selected, then Backspace. */
+    clear(): void {
+      input.focus();
+      input.setSelectionRange(0, input.value.length);
+
+      press(input, 'Backspace', 8);
+    },
+
     /**
      * Enter in the box. The control's own answer to the key and nothing more: a browser goes on to
      * submit the form, which a spec does by pressing the form's own button.

@@ -113,10 +113,19 @@ export class TenantSettings {
    * on the way to "10" would be a rule the shop briefly had and a request the server briefly took.
    * Re-seeded whenever the saved value changes, so a rejected save shows what the shop actually has
    * rather than what was typed at it.</p>
+   *
+   * <p>Null while the box is empty: `p-inputnumber` hands over no figure for an emptied box. Read it
+   * through {@link typedLatitude}.</p>
    */
-  protected readonly latitudeDraft = linkedSignal(
+  protected readonly latitudeDraft = linkedSignal<number | null>(
     () => this.settings()?.sellerLatitudePercent ?? 0,
   );
+
+  /**
+   * The latitude the box holds. An emptied box is no latitude at all — 0, the shop's price as the
+   * limit — which is what the sentence under the box says of it and what leaving the box saves.
+   */
+  protected readonly typedLatitude = computed(() => this.latitudeDraft() ?? 0);
 
   protected readonly savingLatitude = signal(false);
 
@@ -139,7 +148,7 @@ export class TenantSettings {
   /** Commits the typed figure, if it is a different figure and one the shop may have. */
   async onLatitudeCommit(): Promise<void> {
     const previous = this.settings()?.sellerLatitudePercent ?? 0;
-    const percent = this.latitudeDraft() ?? 0;
+    const percent = this.typedLatitude();
 
     // Blur fires on every tab-through, including the ones that changed nothing.
     if (percent === previous) return;

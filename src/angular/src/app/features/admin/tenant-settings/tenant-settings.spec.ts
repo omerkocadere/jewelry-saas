@@ -115,6 +115,22 @@ describe('TenantSettings — the seller’s latitude', () => {
     expect(host.textContent).not.toContain('<= 100');
   });
 
+  it('reads an emptied box as no latitude at all, and saves that', async () => {
+    // Not a figure moved: an empty box is the shop saying its sellers get none, and the page says
+    // so under it before the box is left.
+    const { host, updateSellerLatitude, settle } = await render();
+    const typed = numberBox(box(host));
+
+    typed.clear();
+    await settle();
+    expect(host.textContent).toContain('tenantSettings.latitudeMeaningZero');
+
+    typed.leave();
+    await settle();
+
+    expect(updateSellerLatitude).toHaveBeenCalledExactlyOnceWith({ percent: 0 });
+  });
+
   it('takes the most itself', async () => {
     const { host, updateSellerLatitude, settle } = await render();
     const typed = numberBox(box(host));

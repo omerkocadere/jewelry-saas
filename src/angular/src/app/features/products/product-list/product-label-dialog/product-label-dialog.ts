@@ -32,8 +32,11 @@ import { MessageModule } from 'primeng/message';
 import { SelectModule } from 'primeng/select';
 import { filter } from 'rxjs';
 
-/** How many copies of each label one send may print — `GenerateProductLabelsZplCommandValidator`'s own. */
-const PRINT_COUNT_BOUNDS: NumberBounds = { least: 1, most: 5 };
+/**
+ * How many copies of each label one send may print — `GenerateProductLabelsZplCommandValidator`'s
+ * own — and that there is a count at all: an emptied box has none to send.
+ */
+const PRINT_COUNT_BOUNDS: NumberBounds = { least: 1, most: 5, required: true };
 
 @Component({
   selector: 'app-product-label-dialog',
@@ -70,11 +73,12 @@ export class ProductLabelDialog {
   readonly selectedSheetSize = signal<LabelSheetSize | null>(null);
   readonly actionInProgress = signal(false);
   readonly savingDefaults = signal(false);
-  readonly printCount = signal(1);
+  /** Null while the box is empty: `p-inputnumber` hands over no figure for an emptied box. */
+  readonly printCount = signal<number | null>(1);
 
   /**
-   * Why the copies in the box are not printed — the bound crossed, in the sentence a form's own bound
-   * uses — or null. An emptied box crosses neither.
+   * Why the copies in the box are not printed — the bound crossed, or no count at all, in the
+   * sentence a form's own rule uses — or null.
    *
    * <p><b>Refused here, never moved by the box.</b> The box used to be told `[min]="1"` and
    * `[max]="5"`, and PrimeNG's number box enforces a bound by moving the figure: as focus left it a
@@ -153,14 +157,13 @@ export class ProductLabelDialog {
     const ids = this.productIds();
     if (!ids.length) return;
 
-    // Said under the box: a count the printer may not be sent is not turned into one it may.
-    if (this.printCountRefusal() !== null) return;
+    // Said under the box: a count the printer may not be sent is not turned into one it may. An
+    // emptied box is one of the refusals; it is named again here for the compiler.
+    const printCount = this.printCount();
+    if (printCount === null || this.printCountRefusal() !== null) return;
 
     this.actionInProgress.set(true);
-    const command: GenerateProductLabelsZplCommand = {
-      productIds: ids,
-      printCount: this.printCount(),
-    };
+    const command: GenerateProductLabelsZplCommand = { productIds: ids, printCount };
 
     // Raw HttpClient, not the generated `generateZplLabels`: Orval only special-cases
     // `responseType: 'blob'` for binary schemas, so its version of this call would try to

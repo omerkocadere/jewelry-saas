@@ -33,8 +33,11 @@ async function render() {
     providers: [
       providePrimeNG({}),
       provideRouter([]),
-      // The one sentence read back here: which bound a refused rate is told.
-      provideTranslocoTesting({ 'validation.max': '{{field}} <= {{max}}' }),
+      // The sentences read back here: which bound a refused rate is told, and that one is needed.
+      provideTranslocoTesting({
+        'validation.max': '{{field}} <= {{max}}',
+        'validation.required': '{{field}} is required',
+      }),
       {
         provide: CardCommissionsService,
         useValue: {
@@ -104,6 +107,28 @@ describe('CardCommissions — a rate typed in its box', () => {
     // And said again with the terminal, for a row scrolled out of sight of the button.
     expect(toast.error).toHaveBeenCalledExactlyOnceWith(
       'Garanti · cardCommission.instalments <= 99.99',
+    );
+  });
+
+  it('saves nothing for an emptied rate, and says the run needs one', async () => {
+    // The box hands over no figure at all once emptied. Sent on as it came, the run went to the
+    // server with no rate for it to refuse.
+    const { host, saveCardCommissions, toast, settle } = await render();
+    const typed = numberBox(rateInput(host));
+
+    typed.clear();
+    typed.leave();
+    await settle();
+
+    expect(rateInput(host).value).toBe('');
+    expect(host.textContent).toContain('cardCommission.instalments is required');
+
+    saveButton(host).click();
+    await settle();
+
+    expect(saveCardCommissions).not.toHaveBeenCalled();
+    expect(toast.error).toHaveBeenCalledExactlyOnceWith(
+      'Garanti · cardCommission.instalments is required',
     );
   });
 
