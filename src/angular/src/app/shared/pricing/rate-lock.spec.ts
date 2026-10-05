@@ -309,6 +309,29 @@ describe('RateLockHolder', () => {
       expect(await beginning).toBe('lock-1');
       expect(open).toHaveBeenCalledTimes(1);
     });
+
+    it('leaves the next basket’s lock alone when the open it began on fails after a release', async () => {
+      // Released while its lock was still on the way, and the till's next basket has taken a lock
+      // of its own by the time that first open comes back as a failure. The failure is about a
+      // basket that is gone: dropping on it dropped the lock the new basket was priced on.
+      let fail!: (error: Error) => void;
+      const open = scripted(
+        () => new Promise((_, reject) => (fail = reject)),
+        async () => lock('lock-2'),
+      );
+      const holder = new RateLockHolder(open);
+
+      const beginning = holder.begin();
+      holder.release();
+      expect(await holder.ensure()).toBe('lock-2');
+
+      fail(new Error('offline'));
+
+      await expect(beginning).rejects.toThrow('offline');
+      expect(holder.id()).toBe('lock-2');
+      expect(holder.liveId()).toBe('lock-2');
+      expect(vi.getTimerCount()).toBe(1);
+    });
   });
 
   it('opens again after a first open that failed', async () => {

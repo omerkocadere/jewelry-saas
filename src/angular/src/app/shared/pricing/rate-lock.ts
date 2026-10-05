@@ -248,13 +248,20 @@ export class RateLockHolder {
    * <p><b>If the open fails, nothing is held.</b> Kept, a live lock nobody chose would become the
    * basket's by default. An open already in flight is the new lock: it is shared, never doubled.
    * And once the holder has ended this answers nobody, as {@link renew} does not.</p>
+   *
+   * <p><b>Only for the basket it began.</b> Released mid-open, the failure can land after the next
+   * basket has taken a lock of its own, and what is held then is that basket's: its lines were
+   * priced on it. The failure is still the caller's to hear; it drops nothing.</p>
    */
   begin(): Promise<string> {
     if (this.#lapsed()) this.#drop();
     else clearTimeout(this.#timer);
 
+    const epoch = this.#epoch;
+
     return this.renew().catch((error: unknown) => {
-      this.#drop();
+      if (epoch === this.#epoch) this.#drop();
+
       throw error;
     });
   }
