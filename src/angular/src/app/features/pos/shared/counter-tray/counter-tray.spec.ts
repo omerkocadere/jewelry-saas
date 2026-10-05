@@ -8,7 +8,7 @@ import type { KindButton } from '@shared/valuables/kind-buttons/kind-buttons';
 import { GoldCoinCatalog, type ValuableStock } from '@shared/valuables/valuable';
 import { providePrimeNG } from 'primeng/config';
 import { type Observable, of, Subject, throwError } from 'rxjs';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import type { FieldTree } from '@angular/forms/signals';
 import { By } from '@angular/platform-browser';
 import { ValuableQuickAdd } from '@shared/valuables/valuable-quick-add/valuable-quick-add';
@@ -66,6 +66,7 @@ const button = (value: TenderKind): KindButton<TenderKind> => ({
     idPrefix="test"
     [admits]="admits"
     [rateLockId]="lockId()"
+    [onScreen]="onScreen()"
     (entered)="entries.push($event)"
     (dialogPicked)="dialogs.push($event)"
     (holdingChange)="holding = $event"
@@ -83,6 +84,9 @@ class HostComponent {
 
   /** The basket's live rate lock: the board is asked on it, and not at all without one. */
   readonly lockId = signal<string | null>('lock-1');
+
+  /** False while the phone is showing the other basket's tray in this one's place. */
+  readonly onScreen = signal(true);
   readonly refused: string[] = [];
   opens = 0;
 }
@@ -211,30 +215,114 @@ describe('CounterTray', () => {
     expect(host.holding).toBe(false);
   });
 
-  it('asks the board again on opening only once its answer is older than a refresh', async () => {
-    // Loaded with the counter. A tray opened a moment later prices from that answer.
-    expect(boardAsks).toBe(1);
-    await press('GoldCoin');
-    expect(boardAsks).toBe(1);
-
-    // Closed and opened again once that answer has aged past a refresh: asked again as it opens.
-    await press('GoldCoin');
-    const now = Date.now();
-    const clock = vi.spyOn(Date, 'now').mockReturnValue(now + 60_000);
+  it('asks the board nothing until a tray is open, and once as one opens', async () => {
+    // The basket holds a lock and the tray is shut: no tile is on screen, so no price is needed.
+    // Both sides' boards used to be read on every lock the basket took, trays open or not.
+    expect(boardAsks).toBe(0);
 
     await press('GoldCoin');
+
+    expect(boardAsked).toEqual([{ Side: 'Buy', QuoteIn: 'TRY', RateLockId: 'lock-1' }]);
+  });
+
+  it('asks nothing as a tray is closed and opened again on the same lock', async () => {
+    // The answer on hand is that lock's, and on a lock it cannot change.
+    await press('GoldCoin');
+    await press('GoldCoin');
+    await press('GoldCoin');
+
+    expect(boardAsks).toBe(1);
+
+    tile('GoldCoin:3')!.click();
+    await settle();
+    expect(host.entries.at(-1)?.price).toBe(10_900);
+  });
+
+  it('asks nothing for another kind picked, a tile tapped or an amount typed in the open tray', async () => {
+    host.buttons.set([button('GoldCoin'), button('Cash'), button('CreditCard')]);
+    await settle();
+    await press('GoldCoin');
+    tile('GoldCoin:3')!.click();
+    await settle();
+
+    // The one answer prices every kind.
+    await press('Cash');
+    tile('Cash:TRY')!.click();
+    await settle();
+    amountOf().value.set(500);
+    await settle();
+
+    expect(boardAsks).toBe(1);
+  });
+
+  it('asks nothing for a lock the basket takes while the tray is shut, and once when a tray opens on it', async () => {
+    // A piece scanned, then another basket: each took a lock, and neither showed a tile.
+    host.lockId.set('lock-2');
+    await settle();
+    host.lockId.set('lock-3');
+    await settle();
+    expect(boardAsks).toBe(0);
+
+    await press('GoldCoin');
+
+    expect(boardAsked).toEqual([{ Side: 'Buy', QuoteIn: 'TRY', RateLockId: 'lock-3' }]);
+  });
+
+  it('prices no tap on a lock the basket left while the tray was shut', async () => {
+    // Answered on lock-1 and kept while the tray is shut — but only for as long as lock-1 is the
+    // basket's. Reopened on lock-2, the tiles carry nothing until lock-2's own answer lands.
+    await press('GoldCoin');
+    await press('GoldCoin');
+    host.lockId.set('lock-2');
+    await settle();
+    expect(boardAsks).toBe(1);
+
+    const onNewLock = new Subject<BoardPriceDto[]>();
+    boardAnswer = () => onNewLock;
+    (
+      fixture.nativeElement.querySelector(
+        'app-kind-buttons button[aria-label="GoldCoin"]',
+      ) as HTMLButtonElement
+    ).click();
+    // Not `settle`: the ask on lock-2 is pending, and `whenStable` would wait on it for good.
+    fixture.detectChanges();
+    fixture.detectChanges();
+
+    expect(boardAsked.at(-1)?.RateLockId).toBe('lock-2');
+    tile('GoldCoin:3')!.click();
+    fixture.detectChanges();
+    expect(host.entries.at(-1)?.price).toBeNull();
+
+    onNewLock.next([{ ...BOARD[0], unitPrice: 11_050 }]);
+    onNewLock.complete();
+    await settle();
+
+    tile('GoldCoin:3')!.click();
+    await settle();
+    expect(host.entries.at(-1)?.price).toBe(11_050);
+  });
+
+  it('asks nothing while the phone is showing the other basket in its place', async () => {
+    // A tray left open and then switched away from is not on screen. On a lock taken meanwhile it
+    // is asked when the seller switches back to it — once — and not before.
+    await press('GoldCoin');
+    host.onScreen.set(false);
+    await settle();
+    host.lockId.set('lock-2');
+    await settle();
+    expect(boardAsks).toBe(1);
+
+    host.onScreen.set(true);
+    await settle();
+
     expect(boardAsks).toBe(2);
-
-    clock.mockRestore();
+    expect(boardAsked.at(-1)).toEqual({ Side: 'Buy', QuoteIn: 'TRY', RateLockId: 'lock-2' });
   });
 
   it('says when the prices could not be fetched, and fetches them again on request', async () => {
-    // Every tap would otherwise open the price dialog with no word of why. The tray opens a minute
-    // after the counter did, so it re-asks the board as it opens — and the feed has gone down since.
+    // Every tap would otherwise open the price dialog with no word of why.
     boardAnswer = () => throwError(() => new Error('board down'));
-    const clock = vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 60_000);
     await press('GoldCoin');
-    clock.mockRestore();
     expect(fixture.nativeElement.querySelector('app-load-error')).not.toBeNull();
 
     // Still said while the retry is on its way: a sentence that blinks out for every refresh, every
@@ -273,7 +361,8 @@ describe('CounterTray', () => {
     expect(host.opens).toBe(2);
   });
 
-  it('asks the board on the basket’s lock, and again when the basket takes a new one', async () => {
+  it('asks the board on the basket’s lock, and again when the basket takes a new one under an open tray', async () => {
+    await press('GoldCoin');
     expect(boardAsked.at(-1)).toEqual({ Side: 'Buy', QuoteIn: 'TRY', RateLockId: 'lock-1' });
 
     host.lockId.set('lock-2');
@@ -293,12 +382,12 @@ describe('CounterTray', () => {
     tile('GoldCoin:3')!.click();
     await settle();
 
-    // One ask: the one made on lock-1 as the counter opened.
-    expect(boardAsks).toBe(1);
+    expect(boardAsks).toBe(0);
     expect(host.entries.at(-1)?.price).toBeNull();
   });
 
   it('reports a lock the server no longer knows', async () => {
+    await press('GoldCoin');
     boardAnswer = () =>
       throwError(() => new HttpErrorResponse({ status: 409, error: { code: 'RateLock.Expired' } }));
 

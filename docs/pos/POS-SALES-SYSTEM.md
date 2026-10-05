@@ -265,8 +265,10 @@ vocabulary, their buttons and their pricing:
   Gümüş" the same picture. Both are `text-*` classes, so a screen that wants its own colour — the
   movements list paints icons muted — takes the shape and leaves the tone.
 - **One price board per side** (`GET /api/Valuations/board`, `injectPriceBoard`) — one unit of every
-  valuable a tile can show, through the same `IValuationService` door as the single quote, loaded with
-  the screen and refreshed every fifteen seconds while a tray is open. A failed board is said in the
+  valuable a tile can show, through the same `IValuationService` door as the single quote, read on the
+  basket's rate lock as a tray of that side opens — once per lock, and never for a lock no tray is
+  opened on (`VALUABLES-AND-VALUATION.md` § 3c) — and refreshed every fifteen seconds while a tray is
+  open. A failed board is said in the
   tray with its retry and never toasted — a feed that stays down would toast every refresh. The line
   dialogs keep the single quote (`injectValuableQuote`) with the same refresh.
 

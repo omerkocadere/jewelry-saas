@@ -203,6 +203,14 @@ action opens one, and a basket of nothing but lira is given its lock as the fiş
 (`SaleDraft.lockForSealing`). The refusal over a lapsed rate is not narrowed: "Kur eskidi. Önce kuru
 yenile." stops every line dialog, priced or not.
 
+**A board is read only while its tray is open.** A side's price board (`injectPriceBoard`) is asked when a
+tray of that side is open — and on screen: a phone shows one basket's tray at a time — and the basket holds
+a live lock, once per lock (`boardQuestion`). Shut and opened again on the same lock, a tray asks nothing:
+the answer on hand is that lock's, and on a lock it cannot change. A lock taken while no tray is open — a
+piece scanned, a dialog — reads no board at all; both sides used to be read on every lock the basket took.
+The answer goes with its lock, tray open or shut, so a tray opened on another lock shows no price until
+that lock's own answer lands.
+
 **The rate never comes from the client.** The till carries an id; the figures are the server's own copy.
 An unknown or expired id is `RateLock.Expired` (409) — which is also what a restart looks like, since the
 locks live in process memory (`RateLocks`, shaped after `PriceScreenPairings`).

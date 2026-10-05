@@ -250,13 +250,22 @@ kararlar:
   vazgeçilse de) bitmiş sayılmaz; okuyucunun kuyruğu arkadan gelenleri o zamana kadar bekletir. Eskiden
   fiyatsız bir ürünün arkasından okutulan ikinci ürün soru diyaloğunun yerini alıyor (ilk ürün hiçbir şey
   söylenmeden kayboluyordu) ya da diyaloğun arkasından sepete giriyordu.
-- **Kilidi fiyat isteyen alır; ekranın açılması almaz (2026-10-05).** § 4'teki "fiyatlama eylemi" daraldı:
-  bir satır diyaloğu yalnız açıldığı şey fiyat istiyorsa kilit alır (`opensOnAQuote`). Fişin kendi
-  parasındaki para (havale, kart, tezgâhtan alınan ya da üstü verilen lira) fiyat göstermez, kilit de almaz;
-  boş sepette "Havale"ye her basış yeni bir kilit açıyor, iki fiyat tahtası ve kur okuması o kilitle
-  yeniden okunuyordu (dört istek). Açık diyalogda seçim fiyat isteyen bir şeye çevrilirse (lira → dolar)
-  kilidi diyaloğun fiyat sorusu ister (`ValuableQuoteParams.lockNeeded`, her soru için bir kez): sepet canlı
-  kilit tutuyorsa o kullanılır, tutmuyorsa yenisi açılır. Sepette satır olup hiç kilit olmayabilir; ilk
-  fiyatlama eylemi kilidi açar, yalnız liradan oluşan sepet kilidini fiş gönderilirken alır
-  (`lockForSealing`). "Boş sepette her fiyatlama eylemi yeni kilit açar" kuralı ve süresi dolmuş kurda
-  her diyaloğun reddi ("Kur eskidi. Önce kuru yenile.") aynen duruyor.
+- **Kasa sunucuya yalnız ekranda fiyat isteyen bir şey olduğunda sorar (2026-10-05).** Sahibi boş sepette
+  "Havale"ye her basışta dört istek gördü; kilidin anlamı değişmedi, onu neyin istediği daraldı.
+  - **Kilidi fiyat isteyen alır; ekranın açılması almaz.** § 4'teki "fiyatlama eylemi" daraldı: bir satır
+    diyaloğu yalnız açıldığı şey fiyat istiyorsa kilit alır (`opensOnAQuote`). Fişin kendi parasındaki para
+    (havale, kart, tezgâhtan alınan ya da üstü verilen lira) fiyat göstermez, kilit de almaz; boş sepette
+    "Havale"ye her basış yeni bir kilit açıyor, iki fiyat tahtası ve kur okuması o kilitle yeniden
+    okunuyordu. Açık diyalogda seçim fiyat isteyen bir şeye çevrilirse (lira → dolar) kilidi diyaloğun
+    fiyat sorusu ister (`ValuableQuoteParams.lockNeeded`, her soru için bir kez): sepet canlı kilit
+    tutuyorsa o kullanılır, tutmuyorsa yenisi açılır. Sepette satır olup hiç kilit olmayabilir; ilk
+    fiyatlama eylemi kilidi açar, yalnız liradan oluşan sepet kilidini fiş gönderilirken alır
+    (`lockForSealing`). "Boş sepette her fiyatlama eylemi yeni kilit açar" kuralı ve süresi dolmuş kurda
+    her diyaloğun reddi ("Kur eskidi. Önce kuru yenile.") aynen duruyor.
+  - **Fiyat tahtası yalnız tepsisi açıkken okunur.** § 4 "tahta kilit yokken hiç sorulmaz" diyordu; tepsi
+    kapalıyken de sorulmaz. Bir tarafın tahtası, o tarafın tepsisi açık ve ekrandayken (telefonda iki
+    sepetin tepsisi sırayla görünür) ve sepetin canlı kilidi varken, kilit başına bir kez okunur
+    (`boardQuestion`). Aynı kilitte kapatılıp yeniden açılan tepsi hiçbir şey sormaz: eldeki cevap o
+    kilidindir ve kilitte değişmez. Tepsi kapalıyken alınan kilit (okutma, diyalog) hiçbir tahtayı
+    okutmaz; eskiden her yeni kilit iki tahtayı da okutuyordu. Sepet başka kilide geçince eski cevap,
+    tepsi kapalı olsa da, atılır: o kilidin fiyatı sepete girmez.

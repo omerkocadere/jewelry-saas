@@ -187,7 +187,11 @@
                      baskets ask the same question about the same substances, so they ask it the same
                      way. A kind the drawer holds none of arrives greyed, and inside a tray what the
                      drawer can still give is on every tile, so the refusal lands before the tap rather
-                     than after the fiş. -->
+                     than after the fiş.
+
+                     `onScreen` is this card's own visibility said again, here and on the taking
+                     tray: below `lg` the two cards take turns (`[class.hidden]` above), and a tray
+                     nobody can see asks for no price. -->
                 <app-counter-tray
                   side="Sell"
                   [buttons]="itemButtons()"
@@ -197,6 +201,7 @@
                   [replaces]="draft.itemEntryLines()"
                   [suggestedAmount]="itemSuggestion()"
                   [rateLockId]="draft.rateLock.liveId()"
+                  [onScreen]="isDesk() || basket() === 'items'"
                   idPrefix="posItems"
                   [admits]="admitsSubstance"
                   (entered)="enterItem($event)"
@@ -341,6 +346,7 @@
                   [replaces]="draft.tenderEntryLines()"
                   [suggestedAmount]="tenderSuggestion()"
                   [rateLockId]="draft.rateLock.liveId()"
+                  [onScreen]="isDesk() || basket() === 'tenders'"
                   idPrefix="posTenders"
                   [admits]="admitsSubstance"
                   (entered)="enterTender($event)"

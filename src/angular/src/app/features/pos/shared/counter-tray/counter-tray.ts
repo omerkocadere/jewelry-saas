@@ -24,9 +24,10 @@ export interface PricedEntry {
  * `trayKindOf` names — is handed back to the caller, which opens the dialog those always need.</p>
  *
  * <p><b>The prices come with the basket's rate lock.</b> Its side of the board is asked on that
- * lock, so a tap adds its line at once and at a price the fiş will be sealed on. Each entry leaves
- * with the board's price attached; what to do with one that has none — the lock still on its way, or
- * lapsed, or nothing quoting it — is the basket's decision, not this one's.</p>
+ * lock while a tray is open — and only then, see `injectPriceBoard` — so a tap adds its line at once
+ * and at a price the fiş will be sealed on. Each entry leaves with the board's price attached; what
+ * to do with one that has none — the lock still on its way, or lapsed, or nothing quoting it — is
+ * the basket's decision, not this one's.</p>
  *
  * <p>Generic over the button's kind for {@link KindButtons}' reason: the giving basket is a
  * `ValuableKind` and the taking one a `TenderKind`, and neither can be handed the other's.</p>
@@ -72,6 +73,17 @@ export class CounterTray<T extends ValuableKind | TenderKind> {
    * `injectPriceBoard`.
    */
   readonly rateLockId = input.required<string | null>();
+
+  /**
+   * Whether this basket's tray is on screen at all. False while a phone shows the other basket in
+   * its place: the two take turns behind a switch there, and the one switched away from stays
+   * mounted with its tray as it was left.
+   *
+   * <p>A tray nobody can see needs no price. Left open and switched away from, it used to have its
+   * board read on every lock the other basket's trays took; it is asked when the seller switches
+   * back to it, if the lock has changed since.</p>
+   */
+  readonly onScreen = input(true);
 
   readonly entered = output<PricedEntry>();
 
@@ -124,7 +136,7 @@ export class CounterTray<T extends ValuableKind | TenderKind> {
   protected readonly board = injectPriceBoard({
     side: this.side,
     quoteIn: this.currency,
-    active: computed(() => this.openKind() !== null),
+    active: computed(() => this.onScreen() && this.openKind() !== null),
     rateLockId: this.rateLockId,
     lockRefused: (rateLockId) => this.lockRefused.emit(rateLockId),
   });

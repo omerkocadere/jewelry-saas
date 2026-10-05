@@ -65,15 +65,58 @@ export function boardUsable(answeredAt: number | null, refreshing: boolean, now:
   return !refreshing || now - answeredAt <= STALE_AFTER_MS;
 }
 
+/** What a tray would have its side of the board answer, as things stand. */
+interface BoardWanted {
+  readonly side: ValuationSide;
+  readonly quoteIn: DisplayCurrency;
+  /** The basket's live rate lock, or null while it has none. */
+  readonly rateLockId: string | null;
+  /** Whether a tray is open to show the answer. */
+  readonly trayOpen: boolean;
+}
+
+/**
+ * The question a board is asked, or undefined while it is asked nothing.
+ *
+ * <p><b>Asked when a tray is open and the basket has a live lock — never because the basket took
+ * one.</b> A board used to be keyed on the lock alone, so both sides were read on every lock: a
+ * piece scanned, a dialog opened, with no tile on screen to show a price. A request leaves when
+ * something on screen needs a price it does not have.</p>
+ *
+ * <p><b>Once asked, it is that very question for as long as the lock is the basket's</b>, tray shut
+ * or open again: `asked` is handed back as it is, the same object, and a question that has not
+ * changed sends nothing. On a lock the answer cannot change, so the one on hand is still true.</p>
+ *
+ * <p><b>Another lock is another question, and the old one goes whether or not a tray is open.</b>
+ * So does the answer it was holding: kept through a shut tray, it would price the next tap at a
+ * figure from a snapshot the fiş will not be sealed on.</p>
+ *
+ * @param asked The question the board last had — what this returned the time before.
+ */
+export function boardQuestion(
+  wanted: BoardWanted,
+  asked: GetPriceBoardParams | undefined,
+): GetPriceBoardParams | undefined {
+  const { side, quoteIn, rateLockId, trayOpen } = wanted;
+
+  if (rateLockId === null) return undefined;
+
+  if (asked?.RateLockId === rateLockId && asked.Side === side && asked.QuoteIn === quoteIn) {
+    return asked;
+  }
+
+  return trayOpen ? { Side: side, QuoteIn: quoteIn, RateLockId: rateLockId } : undefined;
+}
+
 export interface PriceBoardParams {
   /** Which way the metal moves: the shop sells what it gives and buys what it takes. */
   readonly side: Signal<ValuationSide>;
   readonly quoteIn: Signal<DisplayCurrency>;
-  /** True while a tray showing these prices is open — the only time the board is kept fresh. */
+  /** True while a tray showing these prices is open, and on screen — the only time the board is asked. */
   readonly active: Signal<boolean>;
   /**
    * The basket's live rate lock, or null while it has none to price on. The board is asked on it,
-   * and not asked at all without one — see {@link injectPriceBoard}.
+   * and not asked at all without one — see {@link boardQuestion}.
    */
   readonly rateLockId: Signal<string | null>;
   /** Told when the server no longer knows the lock the board was asked on. */
@@ -99,16 +142,19 @@ interface BoardAnswer {
 }
 
 /**
- * One side of the counter's price board, asked on the basket's rate lock and kept while a tray is
- * open.
+ * One side of the counter's price board, asked on the basket's rate lock while a tray is open to
+ * show it.
  *
  * <p><b>Asked on the lock, and not at all without one.</b> A tile's price goes into the basket on a
  * tap, with nobody looking at it again — so it has to come off the same snapshot the fiş will be
- * sealed on. The board loads as the basket's lock opens, which is when a tray opens on an empty
- * basket or the first piece is scanned, and loads again when the basket takes a new lock. While the
- * basket has no live lock — one on its way, or one that has lapsed — there is no answer here, every
- * tile reads no price, and a tap opens the line's dialog instead of adding at a figure from another
- * snapshot.</p>
+ * sealed on. While the basket has no live lock — one on its way, or one that has lapsed — there is
+ * no answer here, every tile reads no price, and a tap opens the line's dialog instead of adding at
+ * a figure from another snapshot.</p>
+ *
+ * <p><b>Asked while its tray is open, once per lock.</b> A tray opening for the first time on a
+ * lock asks; shut and opened again on that lock it asks nothing, and neither does a lock the basket
+ * takes while the tray is shut — a piece scanned, a dialog — until a tray opens on it. The rule is
+ * {@link boardQuestion}'s.</p>
  *
  * <p><b>Re-asked as a tray opens on an answer older than a refresh</b>, and every fifteen seconds
  * while it stays open, by `reload` rather than a new request, so the figures on the tiles never blink
@@ -125,14 +171,22 @@ interface BoardAnswer {
 export function injectPriceBoard(params: PriceBoardParams): PriceBoard {
   const valuations = inject(ValuationsService);
 
-  const board = rxResource({
-    params: (): GetPriceBoardParams | undefined => {
-      const rateLockId = params.rateLockId();
+  // A signal of its own rather than the resource's inline `params`, and a linked one: what is
+  // asked now depends on what was asked before. Read inline, `active` would make every tray
+  // closing a resource with nothing to ask — which drops its value — and every reopening a new
+  // request for the answer just thrown away.
+  const question = linkedSignal<BoardWanted, GetPriceBoardParams | undefined>({
+    source: () => ({
+      side: params.side(),
+      quoteIn: params.quoteIn(),
+      rateLockId: params.rateLockId(),
+      trayOpen: params.active(),
+    }),
+    computation: (wanted, previous) => boardQuestion(wanted, previous?.value),
+  });
 
-      return rateLockId === null
-        ? undefined
-        : { Side: params.side(), QuoteIn: params.quoteIn(), RateLockId: rateLockId };
-    },
+  const board = rxResource({
+    params: question,
     stream: ({ params: query }) =>
       valuations.getPriceBoard(query, suppressErrors()).pipe(
         reportingRefusal<BoardPriceDto[]>(params.lockRefused, query.RateLockId),
