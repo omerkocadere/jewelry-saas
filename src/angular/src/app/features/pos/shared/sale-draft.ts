@@ -704,8 +704,14 @@ export class SaleDraft {
   }
 
   /**
-   * The lock a pricing action runs on — a code scanned, a tray of priced tiles or a line dialog
-   * opening.
+   * The lock a pricing action runs on — a code scanned, a tray of priced tiles opening, or a line
+   * dialog that quotes: as it opens ({@link opensOnAQuote}), or as its selection turns to something
+   * that needs a price while the basket has no live lock to ask it on.
+   *
+   * <p><b>Only what needs a price is a pricing action.</b> A dialog on money in the fiş's own
+   * currency shows none and takes no lock, so a basket can hold lines — a lira transfer, a card —
+   * and no lock at all. Its first pricing action then opens one, and a basket that never has one
+   * is given its lock as it is sealed ({@link lockForSealing}).</p>
    *
    * <p><b>An empty basket takes a new one, every time.</b> Nothing was priced on the one it may
    * still be holding — a dialog opened and closed again, a piece that was refused — so there is no
@@ -725,7 +731,8 @@ export class SaleDraft {
    * The lock a fiş of this basket is sealed on: the one its prices were read on.
    *
    * <p>Opened here only for a basket that holds none at all — nothing in it was ever priced on a
-   * lock, so there is no snapshot to disagree with. One still on its way is waited for, never
+   * lock, so there is no snapshot to disagree with: a basket of nothing but lira, whose dialogs
+   * asked no price, is the ordinary one. One still on its way is waited for, never
    * doubled. Rejects with `RateLockLapsed` when the basket's own has run out: a fresh one would seal
    * the old prices at a new rate without the seller ever being asked, which is the question a
    * renewal exists to put.</p>
@@ -1140,6 +1147,31 @@ export function seededQuantity(
   const outstanding = untracked(suggested);
 
   return outstanding !== null && outstanding > 0 ? outstanding : null;
+}
+
+/**
+ * Whether what a line dialog opens on needs a price asked for it — the one thing that makes its
+ * opening a pricing action, and so the one reason it takes the basket's lock.
+ *
+ * <p><b>Everything does but money in the fiş's own currency.</b> A lira against a lira has no rate:
+ * a wire, a card slip, lira counted in or handed back as change. The dialog shows no price for any
+ * of them and its quote asks nothing (`ValuableQuote.pricedAtPar`). A lock taken for one priced
+ * nothing — and on an empty basket it was a new lock every time, with the price boards and the
+ * rate read-out read again on it: four requests for each press on "Havale".</p>
+ *
+ * <p>`named` is what the dialog opens on, in the order the dialogs seed their own forms: the row
+ * being corrected, else the tile it was opened from, else null — a new line nothing names, which
+ * opens in the fiş's own money. Metal names no currency and is never money.</p>
+ *
+ * <p><b>The opening only.</b> A dialog opened on lira can be turned to dollars; its quote then asks
+ * for the lock itself — `ValuableQuoteParams.lockNeeded`.</p>
+ */
+export function opensOnAQuote(
+  kind: ValuableKind,
+  named: Pick<ValuableRef, 'currency'> | null,
+  quoteIn: DisplayCurrency,
+): boolean {
+  return !isPricedAtPar(kind, named === null ? quoteIn : named.currency, quoteIn);
 }
 
 function sum(values: number[]): number {

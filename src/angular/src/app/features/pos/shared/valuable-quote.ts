@@ -84,6 +84,23 @@ export interface ValuableQuoteParams {
    */
   readonly lockExpired: Signal<boolean>;
 
+  /**
+   * Told that a price is wanted and the basket has no live lock to ask it on, with none on its
+   * way — the till's way of asking for one.
+   *
+   * <p><b>Why the quote asks.</b> A dialog takes the lock as it opens only when what it opens on
+   * needs a price (`opensOnAQuote`); one opened on the fiş's own money takes none. Turned to
+   * dollars afterwards, its quote would wait on a lock nobody had asked for. Only this file knows
+   * the moment a price starts being wanted, so it is said from here — once per thing wanted, see
+   * {@link injectValuableQuote}.</p>
+   *
+   * <p><b>Which lock, and whether one may be taken at all, is the basket's to say</b>
+   * (`SaleDraft.lockForPricing`): an empty basket takes a new one, and a basket whose own has
+   * lapsed under its lines takes none until the rate is renewed. That is why this is told over a
+   * lapsed lock too — the quote cannot tell those two baskets apart.</p>
+   */
+  readonly lockNeeded: () => void;
+
   /** Told when the server no longer knows the lock a quote was asked on. */
   readonly lockRefused: (rateLockId: string) => void;
 }
@@ -263,6 +280,25 @@ export function injectValuableQuote(
     if (needsCoin(valuable.kind) && valuable.goldCoinId === null) return undefined;
 
     return valuable;
+  });
+
+  // A price wanted with no lock to ask it on asks the till for the lock — see
+  // `ValuableQuoteParams.lockNeeded`.
+  //
+  // Told once per thing wanted: as the dialog opens on it, and as the selection turns to it. Only
+  // `wanted` is tracked, and that is the point. Nothing is said again because the lock's own state
+  // moved — an open that failed has been reported, and asking again as `lockOpening` fell back
+  // would be a request loop against a server already refusing — and nothing is said by a clock: a
+  // lock running out changes nothing that is wanted.
+  //
+  // A dialog that quotes as it opens has had its lock asked for by the till — a new one, on an
+  // empty basket. That one is on its way by the time this runs, and nothing is said.
+  effect(() => {
+    if (wanted() === undefined) return;
+
+    untracked(() => {
+      if (params.rateLockId() === null && !params.lockOpening()) params.lockNeeded();
+    });
   });
 
   // The question on screen, or undefined while nothing is asked. A computed of its own rather than

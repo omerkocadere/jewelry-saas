@@ -5,7 +5,12 @@ import { By } from '@angular/platform-browser';
 import { BankAccountsService } from '@core/api/bank-accounts/bank-accounts.service';
 import { CardCommissionsService } from '@core/api/card-commissions/card-commissions.service';
 import { GoldCoinsService } from '@core/api/gold-coins/gold-coins.service';
-import type { BankAccountDto, CommissionBearer, TenderKind } from '@core/api/models';
+import type {
+  BankAccountDto,
+  CommissionBearer,
+  SettlementUnit,
+  TenderKind,
+} from '@core/api/models';
 import { ValuationsService } from '@core/api/valuations/valuations.service';
 import { DEFAULT_LANG } from '@core/i18n/language-manager';
 import { provideTranslocoTesting } from '@core/i18n/transloco-testing';
@@ -25,10 +30,11 @@ import { TenderDialog } from './tender-dialog';
       [(visible)]="open"
       [tenderKind]="tenderKind()"
       currency="TRY"
-      rateLockId="lock-1"
+      [rateLockId]="rateLockId()"
       [lockOpening]="false"
       [lockExpired]="false"
       (saved)="saved.push($event)"
+      (lockNeeded)="lockAsks = lockAsks + 1"
     />
   `,
 })
@@ -36,7 +42,11 @@ class HostComponent {
   readonly open = signal(true);
   /** Notes over the counter, in the fiş's own currency: the amount is the whole line. */
   readonly tenderKind = signal<TenderKind>('Cash');
+  /** The basket's live lock, or null while it has none. */
+  readonly rateLockId = signal<string | null>('lock-1');
   readonly saved: DraftTender[] = [];
+  /** How many times the dialog has asked the till for a lock. */
+  lockAsks = 0;
 }
 
 /** The shop's one terminal: named for the seller, so a card line has only its terms left to ask. */
@@ -50,7 +60,7 @@ const POS: BankAccountDto = {
 
 /** The dialog's own seams, reached the way its template reaches them. */
 interface DialogSeams {
-  tenderForm: FieldTree<{ commissionBearer: CommissionBearer | null }>;
+  tenderForm: FieldTree<{ commissionBearer: CommissionBearer | null; currency: SettlementUnit }>;
 }
 
 /**
@@ -187,6 +197,22 @@ describe('TenderDialog', () => {
     // Still what the seller typed: the box has not turned it into the most it would take.
     expect(quantityInput().value).toBe('₺99,999,999.00');
     expect(dialogText()).toContain('vault.quantity <= 9,999,999.99');
+  });
+
+  it('takes no lock for a wire in the fiş’s own money, and asks for one as it is turned to dollars', async () => {
+    // "Havale" on a basket with no lock. A lira against a lira has no rate, so the dialog asks the
+    // till for nothing — until the seller picks a currency that has one.
+    const { host, dialog, settle } = await open((h) => {
+      h.tenderKind.set('BankTransfer');
+      h.rateLockId.set(null);
+    });
+
+    expect(host.lockAsks).toBe(0);
+
+    dialog.tenderForm.currency().value.set('USD');
+    await settle();
+
+    expect(host.lockAsks).toBe(1);
   });
 
   describe('a card’s commission rate', () => {

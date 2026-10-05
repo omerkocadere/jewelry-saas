@@ -250,3 +250,13 @@ kararlar:
   vazgeçilse de) bitmiş sayılmaz; okuyucunun kuyruğu arkadan gelenleri o zamana kadar bekletir. Eskiden
   fiyatsız bir ürünün arkasından okutulan ikinci ürün soru diyaloğunun yerini alıyor (ilk ürün hiçbir şey
   söylenmeden kayboluyordu) ya da diyaloğun arkasından sepete giriyordu.
+- **Kilidi fiyat isteyen alır; ekranın açılması almaz (2026-10-05).** § 4'teki "fiyatlama eylemi" daraldı:
+  bir satır diyaloğu yalnız açıldığı şey fiyat istiyorsa kilit alır (`opensOnAQuote`). Fişin kendi
+  parasındaki para (havale, kart, tezgâhtan alınan ya da üstü verilen lira) fiyat göstermez, kilit de almaz;
+  boş sepette "Havale"ye her basış yeni bir kilit açıyor, iki fiyat tahtası ve kur okuması o kilitle
+  yeniden okunuyordu (dört istek). Açık diyalogda seçim fiyat isteyen bir şeye çevrilirse (lira → dolar)
+  kilidi diyaloğun fiyat sorusu ister (`ValuableQuoteParams.lockNeeded`, her soru için bir kez): sepet canlı
+  kilit tutuyorsa o kullanılır, tutmuyorsa yenisi açılır. Sepette satır olup hiç kilit olmayabilir; ilk
+  fiyatlama eylemi kilidi açar, yalnız liradan oluşan sepet kilidini fiş gönderilirken alır
+  (`lockForSealing`). "Boş sepette her fiyatlama eylemi yeni kilit açar" kuralı ve süresi dolmuş kurda
+  her diyaloğun reddi ("Kur eskidi. Önce kuru yenile.") aynen duruyor.

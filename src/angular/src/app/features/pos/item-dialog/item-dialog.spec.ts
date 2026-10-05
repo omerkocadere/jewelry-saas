@@ -1,7 +1,9 @@
 import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import type { FieldTree } from '@angular/forms/signals';
+import { By } from '@angular/platform-browser';
 import { GoldCoinsService } from '@core/api/gold-coins/gold-coins.service';
-import type { ValuableKind } from '@core/api/models';
+import type { SettlementUnit, ValuableKind } from '@core/api/models';
 import { ValuationsService } from '@core/api/valuations/valuations.service';
 import { DEFAULT_LANG } from '@core/i18n/language-manager';
 import { provideTranslocoTesting } from '@core/i18n/transloco-testing';
@@ -27,6 +29,7 @@ import { ItemDialog } from './item-dialog';
       [lockOpening]="false"
       [lockExpired]="false"
       (saved)="saved.push($event)"
+      (lockNeeded)="lockAsks = lockAsks + 1"
     />
   `,
 })
@@ -39,6 +42,13 @@ class HostComponent {
   /** A drawer with plenty in it: nothing here is about the cap. */
   readonly stock: ValuableStock = { quantityOf: () => 1_000_000 };
   readonly saved: DraftItem[] = [];
+  /** How many times the dialog has asked the till for a lock. */
+  lockAsks = 0;
+}
+
+/** The dialog's own seams, reached the way its template reaches them. */
+interface DialogSeams {
+  itemForm: FieldTree<{ currency: SettlementUnit }>;
 }
 
 /**
@@ -97,7 +107,10 @@ describe('ItemDialog', () => {
     };
     await settle();
 
-    return { host: fixture.componentInstance, settle };
+    const dialog = fixture.debugElement.query(By.directive(ItemDialog))
+      .componentInstance as unknown as DialogSeams;
+
+    return { host: fixture.componentInstance, dialog, settle };
   }
 
   /** The two ways an entry ends: the tap on the button takes the focus from the box, or Enter. */
@@ -142,6 +155,19 @@ describe('ItemDialog', () => {
     numberBox(quantityInput()).type('-5');
 
     expect(quantityInput().value).toBe('₺5.00');
+  });
+
+  it('takes no lock for change in the fiş’s own money, and asks for one as it is turned to dollars', async () => {
+    // Change counted out in lira has no rate, so its dialog asks the till for nothing — until the
+    // seller picks a currency that has one.
+    const { host, dialog, settle } = await open((h) => h.rateLockId.set(null));
+
+    expect(host.lockAsks).toBe(0);
+
+    dialog.itemForm.currency().value.set('USD');
+    await settle();
+
+    expect(host.lockAsks).toBe(1);
   });
 
   it.each(ENDINGS)('refuses a unit price over the most a line may be, on %s', async (_, ending) => {

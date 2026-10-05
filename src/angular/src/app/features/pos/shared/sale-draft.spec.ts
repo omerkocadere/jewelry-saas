@@ -16,6 +16,7 @@ import {
   fineGramsOf,
   isAtLabel,
   monthlyInstalmentOf,
+  opensOnAQuote,
   pricedByHand,
   settlesAtABank,
   round,
@@ -1582,6 +1583,23 @@ describe('SaleDraft rate lock', () => {
     label: 'YZK-00007',
   };
 
+  /** ₺5.000 by wire: money in the fiş's own currency, which no rate prices. */
+  const liraTransfer: DraftTender = {
+    tenderKind: 'BankTransfer',
+    currency: 'TRY',
+    purity: null,
+    goldCoinId: null,
+    quantity: 5_000,
+    basis: 'PerUnit',
+    price: 1,
+    labelPrice: null,
+    card: null,
+    settlementVaultId: 12,
+    bankAccountLabel: 'Garanti TL',
+    description: null,
+    label: 'TL',
+  };
+
   it('opens a lock for the first pricing action of an empty basket', async () => {
     const basket = draftOn(server());
 
@@ -1791,6 +1809,71 @@ describe('SaleDraft rate lock', () => {
     expect(open).toHaveBeenCalledTimes(1);
     expect(basket.items()).toEqual([ring]);
   });
+
+  it('opens its first lock for the first price it needs, lines priced by nothing already in it', async () => {
+    // A lira transfer went in from its dialog, which asked no price and so took no lock. The tray
+    // opened after it is the basket's first pricing action: one lock, and the transfer stays as it
+    // is — there was no rate in it to disagree with.
+    const open = server();
+    const basket = draftOn(open);
+    basket.addTender(liraTransfer);
+
+    expect(basket.rateLock.id()).toBeNull();
+    expect(await basket.lockForPricing()).toBe('lock-1');
+    expect(open).toHaveBeenCalledTimes(1);
+    expect(basket.tenders()).toEqual([liraTransfer]);
+  });
+
+  it('seals a basket of nothing but lira on a lock opened as the fiş is sent', async () => {
+    // Nothing on it ever needed a price, so nothing asked for a lock until "Tamamla" did.
+    const open = server();
+    const basket = draftOn(open);
+    basket.addTender(liraTransfer);
+
+    expect(open).not.toHaveBeenCalled();
+    expect(await basket.lockForSealing()).toBe('lock-1');
+    expect(open).toHaveBeenCalledTimes(1);
+  });
+});
+
+/**
+ * Whether what a line dialog opens on needs a price asked for it. Only that makes the opening a
+ * pricing action: "Havale" on an empty basket used to open a new rate lock on every press, and the
+ * lock re-read both price boards and the rate read-out, for a dialog that shows no price at all.
+ */
+describe('opensOnAQuote', () => {
+  const lira = { currency: 'TRY' } as const;
+  const dollar = { currency: 'USD' } as const;
+
+  it('asks no price for a wire or a card, which open on the fiş’s own money', () => {
+    // A new line nothing names: both rails are money, and the dialog seeds the fiş's currency.
+    expect(opensOnAQuote(tenderValuableKind('BankTransfer'), null, 'TRY')).toBe(false);
+    expect(opensOnAQuote(tenderValuableKind('CreditCard'), null, 'TRY')).toBe(false);
+  });
+
+  it('asks no price for a row of the fiş’s own money being corrected', () => {
+    expect(opensOnAQuote('Cash', lira, 'TRY')).toBe(false);
+  });
+
+  it('asks one for money in another currency — a row corrected, or a tile nothing quoted', () => {
+    expect(opensOnAQuote('Cash', dollar, 'TRY')).toBe(true);
+  });
+
+  it('reads “the fiş’s own” off the fiş, not off the lira', () => {
+    // A dollar shop: its dollars have no rate, and a lira note has one.
+    expect(opensOnAQuote('Cash', dollar, 'USD')).toBe(false);
+    expect(opensOnAQuote('Cash', lira, 'USD')).toBe(true);
+    expect(opensOnAQuote('Cash', null, 'USD')).toBe(false);
+  });
+
+  it.each(['GoldCoin', 'GoldBar', 'ScrapGold', 'SilverBar'] as const)(
+    'always asks one for %s, which is never money',
+    (kind) => {
+      // Metal carries no currency of its own; a null there is not "the fiş's own".
+      expect(opensOnAQuote(kind, { currency: null }, 'TRY')).toBe(true);
+      expect(opensOnAQuote(kind, null, 'TRY')).toBe(true);
+    },
+  );
 });
 
 /**

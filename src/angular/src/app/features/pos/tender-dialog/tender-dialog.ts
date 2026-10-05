@@ -184,6 +184,13 @@ export class TenderDialog {
   /** The finished line — appended, or written back over the original, as the caller decides. */
   readonly saved = output<DraftTender>();
 
+  /**
+   * The quote wants a price and the basket has no live lock to ask it on: the line opened on the
+   * fiş's own money, which takes none, and the seller has turned it to something that has a rate.
+   * The till takes the lock — see `ValuableQuoteParams.lockNeeded`.
+   */
+  readonly lockNeeded = output<void>();
+
   /** The server no longer knows the lock the quote was asked on. */
   readonly lockRefused = output<string>();
 
@@ -381,6 +388,7 @@ export class TenderDialog {
       rateLockId: this.rateLockId,
       lockOpening: this.lockOpening,
       lockExpired: this.lockExpired,
+      lockNeeded: () => this.lockNeeded.emit(),
       lockRefused: (rateLockId) => this.lockRefused.emit(rateLockId),
     },
     {

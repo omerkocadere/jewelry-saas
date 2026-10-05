@@ -178,18 +178,30 @@ lock's id, and the figure is the server's own copy.
 
 ### 3c. A basket is priced and sealed on one rate lock
 
-**One snapshot per basket.** The first pricing action on an empty basket — a scan, a counter tray or a
-line dialog opening — asks `POST /api/Valuations/rate-locks`, and the server keeps the exchange-rate snapshot that
-request read under an id for `ExchangeRate:RateLockMinutes` (10). Every price the till then asks for
-carries the id (`scanProduct`, `getProductById`, `valueValuable`, `getPriceBoard`, `getCounterRate`), and
-so does `CompleteSaleDocumentCommand`, which is refused without one. `RateLockBehaviour` pins the request's
-`IExchangeRateService` to the locked snapshot before the handler runs, so no handler knows a lock exists:
-the label, the standard values, the cost, the has rates and the fixed-cost conversions all read one copy.
+**One snapshot per basket.** The first pricing action on an empty basket — a scan, a counter tray opening, or
+a line dialog that shows a price — asks `POST /api/Valuations/rate-locks`, and the server keeps the
+exchange-rate snapshot that request read under an id for `ExchangeRate:RateLockMinutes` (10). Every price
+the till then asks for carries the id (`scanProduct`, `getProductById`, `valueValuable`, `getPriceBoard`,
+`getCounterRate`), and so does `CompleteSaleDocumentCommand`, which is refused without one.
+`RateLockBehaviour` pins the request's `IExchangeRateService` to the locked snapshot before the handler
+runs, so no handler knows a lock exists: the label, the standard values, the cost, the has rates and the
+fixed-cost conversions all read one copy.
 
 **Why.** A label used to be priced when the piece was scanned and the fiş sealed when "Tamamla" was
 tapped. Has altın moves every few seconds: prod fiş `2026-00001` was priced at 6.645,74 and sealed at
 6.647,03, so a 0%-margin sale reported −0,001 has and asked the owner to confirm a ₺4,12 loss. On one
 snapshot the fiş's rate reproduces its own prices.
+
+**A lock is taken by what needs a price, never by a surface opening.** A dialog on money in the fiş's own
+currency — a wire, a card, lira over the counter or handed back as change — shows no price, its quote asks
+nothing, and its opening takes no lock (`opensOnAQuote`). "Havale" on an empty basket used to open a new
+lock on every press, and both price boards and the rate read-out were read again on it: four requests for
+a dialog that prices nothing. Turned to dollars while it is open, the dialog's quote asks the till for the
+lock itself (`ValuableQuoteParams.lockNeeded`, once per thing wanted) — the basket's own where it holds a
+live one, a new one where it holds none. So a basket can hold lines and no lock at all: its first pricing
+action opens one, and a basket of nothing but lira is given its lock as the fiş is sealed
+(`SaleDraft.lockForSealing`). The refusal over a lapsed rate is not narrowed: "Kur eskidi. Önce kuru
+yenile." stops every line dialog, priced or not.
 
 **The rate never comes from the client.** The till carries an id; the figures are the server's own copy.
 An unknown or expired id is `RateLock.Expired` (409) — which is also what a restart looks like, since the

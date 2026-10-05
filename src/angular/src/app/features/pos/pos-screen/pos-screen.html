@@ -852,6 +852,7 @@
   [lockOpening]="draft.rateLock.opening()"
   [lockExpired]="draft.rateLock.expired()"
   (saved)="onItemSaved($event)"
+  (lockNeeded)="onQuoteNeedsLock()"
   (lockRefused)="draft.rateLock.refuse($event)"
 />
 
@@ -867,6 +868,7 @@
   [lockOpening]="draft.rateLock.opening()"
   [lockExpired]="draft.rateLock.expired()"
   (saved)="onTenderSaved($event)"
+  (lockNeeded)="onQuoteNeedsLock()"
   (lockRefused)="draft.rateLock.refuse($event)"
 />
 

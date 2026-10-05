@@ -60,6 +60,7 @@ import {
   kindLabelKey,
   ValuableNamer,
   type ValuableEntry,
+  type ValuableRef,
 } from '@shared/valuables/valuable';
 import { RememberedDrawer } from '@shared/valuables/remembered-drawer';
 import {
@@ -111,10 +112,12 @@ import {
   fineGramsOf,
   kindOfItem,
   kindOfTender,
+  opensOnAQuote,
   type PieceArrival,
   type ScannedPiece,
   tenderIcon,
   tenderTone,
+  tenderValuableKind,
   SaleDraft,
   settlesAtABank,
   TENDER_ORDER,
@@ -1250,18 +1253,27 @@ export class PosScreen {
   }
 
   /**
-   * Starts a pricing action whose price arrives later — a tray of tiles, a line dialog — and says
-   * whether it may go ahead.
+   * Whether the basket's rate stops a tray's prices or a line dialog, said to the seller as it
+   * does: a lock lapsed under lines stops every one of them, whether or not it shows a price.
+   * Nothing more goes on that basket until the rate is renewed.
+   */
+  private refusedAsStale(): boolean {
+    if (!this.draft.rateStale()) return false;
+
+    this.toast.warn(this.t('rate.renewFirst'));
+    return true;
+  }
+
+  /**
+   * Starts a pricing action whose price arrives later — a tray of tiles, a line dialog that
+   * quotes — and says whether it may go ahead.
    *
    * <p>Not awaited. The tray's board and the dialog's quote both wait for the lock themselves
    * (`rateLockId` is null until it is here), so the tray and the dialog open at once and their
    * prices follow. Refused only where the answer is already known: the basket's lock has lapsed.</p>
    */
   private startPricing(): boolean {
-    if (this.draft.rateStale()) {
-      this.toast.warn(this.t('rate.renewFirst'));
-      return false;
-    }
+    if (this.refusedAsStale()) return false;
 
     void this.pricingLock();
     return true;
@@ -1273,18 +1285,53 @@ export class PosScreen {
   }
 
   /**
-   * Opens a sell-side dialog. One that quotes a price is a pricing action; a barcoded piece's is
-   * not — it asks the server nothing, and its figures are already on the line.
+   * Whether a line dialog may open on `named` — the row it corrects, else the tile it was opened
+   * from, else nothing — and the moment its lock is asked for, when it needs one.
+   *
+   * <p><b>Only a dialog that shows a price is a pricing action.</b> One on money in the fiş's own
+   * currency — a wire, a card, lira over the counter — shows none and takes no lock: on an empty
+   * basket that was a new lock for every press on "Havale". Which openings need a price is
+   * `opensOnAQuote`'s to say; the refusal over a lapsed rate is the same for both.</p>
+   */
+  private mayOpenLine(kind: ValuableKind, named: Pick<ValuableRef, 'currency'> | null): boolean {
+    return opensOnAQuote(kind, named, this.draft.currency())
+      ? this.startPricing()
+      : !this.refusedAsStale();
+  }
+
+  /**
+   * A dialog's quote wants a price and the basket has no live lock to ask it on: a line opened on
+   * the fiş's own money, and the seller has turned it to something that has a rate. A pricing
+   * action like any other, a moment after the opening — see `ValuableQuoteParams.lockNeeded`.
+   *
+   * <p><b>Nothing is said from here.</b> Which lock, and whether one may be taken at all, is the
+   * basket's rule. A lock that would not open has been reported by the interceptor; one that has
+   * lapsed under lines is said by the dialog itself, where its price would be — "Kur eskidi" — and
+   * a toast over an open dialog would say it twice.</p>
+   */
+  protected onQuoteNeedsLock(): void {
+    void this.draft.lockForPricing().catch(() => undefined);
+  }
+
+  /**
+   * Opens a sell-side dialog. A valuable's goes through {@link mayOpenLine}; a barcoded piece's
+   * asks the server nothing, and its figures are already on the line.
    */
   private openItemEdit(edit: ItemEdit): void {
-    if (edit.dialog === 'valuable' && !this.startPricing()) return;
+    if (edit.dialog === 'valuable') {
+      const row = edit.index === null ? null : this.draft.items()[edit.index];
+
+      if (!this.mayOpenLine(edit.kind, row ?? edit.start?.ref ?? null)) return;
+    }
 
     this.itemEdit.set(edit);
   }
 
-  /** As {@link openItemEdit}: every takings dialog quotes, or books money the fiş will be sealed with. */
+  /** As {@link openItemEdit}, for the takings side, where every dialog is a line's. */
   private openTenderEdit(edit: TenderEdit): void {
-    if (!this.startPricing()) return;
+    const row = edit.index === null ? null : this.draft.tenders()[edit.index];
+
+    if (!this.mayOpenLine(tenderValuableKind(edit.kind), row ?? edit.start?.ref ?? null)) return;
 
     this.tenderEdit.set(edit);
   }

@@ -133,6 +133,8 @@ async function open(
     ...start,
   };
 
+  const visible = signal(on.visible);
+  const currency = signal<SettlementUnit>('TRY');
   const lockId = signal(on.lockId);
   const lockOpening = signal(on.lockOpening);
   const lockExpired = signal(on.lockExpired);
@@ -140,13 +142,14 @@ async function open(
   const price = signal<number | null>(null);
   const dirty = signal(false);
   const refused: string[] = [];
+  let lockAsks = 0;
 
   const quote = TestBed.runInInjectionContext(() =>
     injectValuableQuote(
       {
-        visible: signal(on.visible),
+        visible,
         kind: signal(on.kind),
-        currency: signal<SettlementUnit>('TRY'),
+        currency,
         purity: signal<Karat>('22K'),
         goldCoinId,
         side: 'Sell',
@@ -154,6 +157,7 @@ async function open(
         rateLockId: lockId,
         lockOpening,
         lockExpired,
+        lockNeeded: () => lockAsks++,
         lockRefused: (id) => refused.push(id),
       },
       { value: price, dirty, set: (next) => price.set(next) },
@@ -161,7 +165,20 @@ async function open(
   );
   await settle();
 
-  return { lockId, lockOpening, lockExpired, goldCoinId, price, dirty, refused, quote };
+  return {
+    visible,
+    currency,
+    lockId,
+    lockOpening,
+    lockExpired,
+    goldCoinId,
+    price,
+    dirty,
+    refused,
+    /** How many times the quote has asked the till for a lock. */
+    lockAsks: () => lockAsks,
+    quote,
+  };
 }
 
 /**
@@ -343,6 +360,102 @@ describe('injectValuableQuote — a lock on its way is a wait, not an outage', (
     expect(line.quote.isQuoting()).toBe(false);
     expect(line.quote.isLapsed()).toBe(false);
     expect(line.quote.rate()).toBeNull();
+  });
+});
+
+/**
+ * A dialog takes the basket's lock only when what it shows needs a price. One that opens on the
+ * fiş's own money takes none — so when the seller turns it to dollars, the quote itself has to ask
+ * for the lock. Left waiting on one nobody asked for, its price would never come.
+ */
+describe('injectValuableQuote — a price wanted with no lock to ask it on asks for the lock', () => {
+  withStubbedValuations();
+
+  it('asks for nothing while the money is the fiş’s own', async () => {
+    const line = await open({ kind: 'Cash', lockId: null });
+
+    expect(line.lockAsks()).toBe(0);
+    expect(asked).toEqual([]);
+  });
+
+  it('asks for the lock as the selection turns to money that has a rate, then asks its one price', async () => {
+    const line = await open({ kind: 'Cash', lockId: null });
+
+    line.currency.set('USD');
+    await settle();
+
+    expect(line.lockAsks()).toBe(1);
+    expect(asked).toEqual([]);
+
+    // The till opens one: on its way — a wait, said as one — and then here.
+    line.lockOpening.set(true);
+    await settle();
+    expect(line.quote.isQuoting()).toBe(true);
+
+    line.lockOpening.set(false);
+    line.lockId.set('lock-1');
+    await settle();
+
+    expect(line.lockAsks()).toBe(1);
+    expect(asked).toEqual([valuableQuery(dollar, 'Sell', 'TRY', 'lock-1')]);
+    expect(line.price()).toBe(11_250);
+  });
+
+  it('asks for none while the basket holds a live one, whatever the selection turns to', async () => {
+    const line = await open({ kind: 'Cash' });
+
+    line.currency.set('USD');
+    await settle();
+
+    expect(line.lockAsks()).toBe(0);
+    expect(asked).toEqual([valuableQuery(dollar, 'Sell', 'TRY', 'lock-1')]);
+  });
+
+  it('asks for none while one is already on its way', async () => {
+    // How a dialog that quotes opens on an empty basket: the till asked for the lock as it opened.
+    const line = await open({ lockId: null, lockOpening: true });
+
+    expect(line.lockAsks()).toBe(0);
+  });
+
+  it('asks over a lock that has run out too — whether another may be taken is the basket’s to say', async () => {
+    // An empty basket takes a new one; a basket with lines says "Kur eskidi" and takes none. The
+    // quote knows neither, and a dialog turned to dollars over an empty basket's lapsed lock would
+    // otherwise read "Kur eskidi" with nothing in it to press.
+    const line = await open({ lockId: null, lockExpired: true });
+
+    expect(line.lockAsks()).toBe(1);
+  });
+
+  it('does not ask again by itself when the lock would not open', async () => {
+    // The open failed and the interceptor has said so. Asking again because the lock's own state
+    // moved would be a request loop against a server that is already refusing.
+    const line = await open({ lockId: null });
+    expect(line.lockAsks()).toBe(1);
+
+    line.lockOpening.set(true);
+    await settle();
+    line.lockOpening.set(false);
+    await settle();
+
+    expect(line.lockAsks()).toBe(1);
+    expect(line.quote.isQuoting()).toBe(false);
+  });
+
+  it('asks again when the question next changes, and when the dialog is next opened', async () => {
+    const line = await open({ lockId: null });
+
+    line.goldCoinId.set(4);
+    await settle();
+    expect(line.lockAsks()).toBe(2);
+
+    line.visible.set(false);
+    await settle();
+    expect(line.lockAsks()).toBe(2);
+
+    line.visible.set(true);
+    await settle();
+    expect(line.lockAsks()).toBe(3);
   });
 });
 
