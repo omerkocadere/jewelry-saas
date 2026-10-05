@@ -14,7 +14,7 @@ import type { ValuableRef } from '@shared/valuables/valuable';
 import { type Observable, of, Subject, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { isAtLabel } from './sale-draft';
-import { injectValuableQuote, QUOTE_REFRESH_MS, valuableQuery } from './valuable-quote';
+import { injectValuableQuote, valuableQuery } from './valuable-quote';
 
 const ceyrek: ValuableRef = { kind: 'GoldCoin', currency: null, purity: null, goldCoinId: 3 };
 const scrap22: ValuableRef = { kind: 'ScrapGold', currency: null, purity: '22K', goldCoinId: null };
@@ -281,17 +281,48 @@ describe('injectValuableQuote — an untouched price is the answer to the questi
     expect(line.price()).toBe(22_500);
   });
 
-  it('keeps the figure when the same question is asked again and the ask fails', async () => {
-    // The fifteen-second refresh over a dropped connection. The lock has not changed, so the figure
-    // already in the field is still that lock's — emptying it would take a good price off the form.
+  it('asks its price once, however long the dialog stays open', async () => {
+    // A quote used to be asked again every fifteen seconds. On a lock every answer to one question
+    // is the same figure, and a clock asks the server nothing.
     const line = await open();
-    answer = () => throwError(() => new Error('the connection dropped'));
 
-    await vi.advanceTimersByTimeAsync(QUOTE_REFRESH_MS);
+    await vi.advanceTimersByTimeAsync(60_000);
+    await settle();
+
+    expect(asked).toHaveLength(1);
+    expect(line.price()).toBe(11_250);
+  });
+
+  it('asks again for a price whose ask failed when the dialog is next opened', async () => {
+    // No answer is no figure, and nothing retries it on a clock: the seller types a price, or
+    // comes back for one.
+    answer = () => throwError(() => new Error('the connection dropped'));
+    const line = await open();
+    expect(asked).toHaveLength(1);
+    expect(line.price()).toBeNull();
+
+    answer = () => of(priced(11_250));
+    line.visible.set(false);
+    await settle();
+    expect(asked).toHaveLength(1);
+
+    line.visible.set(true);
     await settle();
 
     expect(asked).toHaveLength(2);
     expect(line.price()).toBe(11_250);
+  });
+
+  it('asks again for a price whose ask failed when the question next changes', async () => {
+    answer = () => throwError(() => new Error('the connection dropped'));
+    const line = await open();
+    answer = () => of(priced(22_500));
+
+    line.goldCoinId.set(4);
+    await settle();
+
+    expect(asked).toHaveLength(2);
+    expect(line.price()).toBe(22_500);
   });
 
   it('reports a lock the server no longer knows', async () => {
@@ -521,43 +552,11 @@ describe('injectValuableQuote — the label a line is saved with', () => {
   const edited = { valuable: ceyrek, labelPrice: 11_250 };
 
   const neverAnswers = () => new Subject<ValuationDto>();
-  const dropped = () => throwError(() => new Error('the connection dropped'));
 
   it('is the answer on screen', async () => {
     const line = await open();
 
     expect(line.quote.labelOnSave(null)).toBe(11_250);
-  });
-
-  it('is still the answer that filled the field after a refresh that failed', async () => {
-    const line = await open();
-    answer = dropped;
-
-    await vi.advanceTimersByTimeAsync(QUOTE_REFRESH_MS);
-    await settle();
-
-    expect(asked).toHaveLength(2);
-    expect(line.price()).toBe(11_250);
-    expect(line.quote.labelOnSave(null)).toBe(11_250);
-    // And the form says so: the standard price and the rate behind it stay where they were.
-    expect(line.quote.standardUnitPrice()).toBe(11_250);
-    expect(line.quote.rate()).toBe(7_000);
-  });
-
-  it('shows the next retry beside that rate, not in its place', async () => {
-    const line = await open();
-    answer = dropped;
-    await vi.advanceTimersByTimeAsync(QUOTE_REFRESH_MS);
-    await settle();
-
-    answer = neverAnswers;
-    await vi.advanceTimersByTimeAsync(QUOTE_REFRESH_MS);
-    await settle();
-
-    expect(asked).toHaveLength(3);
-    expect(line.quote.isQuoting()).toBe(false);
-    expect(line.quote.isRefreshing()).toBe(true);
-    expect(line.quote.rate()).toBe(7_000);
   });
 
   it('keeps an edited row’s own label when it is saved before its quote lands', async () => {

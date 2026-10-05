@@ -7,9 +7,9 @@
     <app-load-error [message]="t('sale.pricesFailed')" (retry)="board.retry()" />
   }
 
-  <!-- Prices only while the board may price a tap — answered, and not an old answer being refreshed
-       (see `boardUsable`). Otherwise every tile would read "fiyat yok" for a moment and then change
-       its mind; a tap in that moment asks for a price instead. -->
+  <!-- Prices only once the board has answered on the basket's lock (`PriceBoard.usable`). Until
+       then every tile would read "fiyat yok" for a moment and then change its mind; a tap in that
+       moment asks for a price instead. -->
   <app-valuable-quick-add
     [kind]="kind"
     [stock]="stock()"

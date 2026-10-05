@@ -143,15 +143,6 @@ export class ValuableLineFields {
   readonly isLapsed = input(false);
 
   /**
-   * A refresh running over a figure that is already on screen.
-   *
-   * <p>Separate from {@link isQuoting} because the two ask for opposite treatment: one replaces the
-   * rate with a sentence, the other must leave it exactly where it is. Folded together, the
-   * fifteen-second refresh blanked a rate the seller was reading.</p>
-   */
-  readonly isRefreshing = input(false);
-
-  /**
    * What one unit is worth at the shop's own rates, or null when nothing quotes it.
    *
    * <p>Lives here rather than in a note component of its own because both dialogs already share this
@@ -235,8 +226,8 @@ export class ValuableLineFields {
    * typed and nothing on screen disagreed with.</p>
    *
    * <p>Marked dirty because a converted figure came from one the counter negotiated:
-   * {@link injectValuableQuote} refills a pristine price from the feed every fifteen seconds, and it
-   * would land on top of this within the same breath.</p>
+   * {@link injectValuableQuote} fills a pristine price from the quote whenever its answer lands — a
+   * lock arriving, a rate renewed — and that would write a unit price over this.</p>
    */
   protected convertPrice(basis: PriceBasis): void {
     const quantity = this.quantity()().value();
@@ -312,11 +303,11 @@ export class ValuableLineFields {
    * Puts the shop's own figure back in the price box.
    *
    * <p>Marked dirty for the reason {@link convertPrice} gives, and for one more: an untouched price
-   * is refilled from the feed every fifteen seconds, and under `Lot` what it would write is a unit
+   * is the quote's to fill whenever its answer lands, and under `Lot` what it would write is a unit
    * price into a box that means the whole line. Dirty also keeps this a one-shot — the counter
    * pressed a button to set a number, and a number that moved by itself afterwards would not be the
-   * one they pressed for. The offer comes back the moment the market leaves it, which is this same
-   * block saying so again.</p>
+   * one they pressed for. The offer comes back the moment the shop's own figure leaves it — a rate
+   * renewed — which is this same block saying so again.</p>
    */
   protected useStandard(price: number): void {
     this.price()().value.set(price);

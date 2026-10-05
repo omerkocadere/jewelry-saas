@@ -8,7 +8,7 @@ import type { KindButton } from '@shared/valuables/kind-buttons/kind-buttons';
 import { GoldCoinCatalog, type ValuableStock } from '@shared/valuables/valuable';
 import { providePrimeNG } from 'primeng/config';
 import { type Observable, of, Subject, throwError } from 'rxjs';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { FieldTree } from '@angular/forms/signals';
 import { By } from '@angular/platform-browser';
 import { ValuableQuickAdd } from '@shared/valuables/valuable-quick-add/valuable-quick-add';
@@ -225,17 +225,54 @@ describe('CounterTray', () => {
     expect(boardAsked).toEqual([{ Side: 'Buy', QuoteIn: 'TRY', RateLockId: 'lock-1' }]);
   });
 
-  it('asks nothing as a tray is closed and opened again on the same lock', async () => {
-    // The answer on hand is that lock's, and on a lock it cannot change.
+  it('asks nothing as a tray is closed and opened again on the same lock, however long after', async () => {
+    // The answer on hand is that lock's, and on a lock it cannot change — a second old or a minute.
     await press('GoldCoin');
     await press('GoldCoin');
     await press('GoldCoin');
+    expect(boardAsks).toBe(1);
 
+    await press('GoldCoin');
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 60_000);
+    await press('GoldCoin');
+    clock.mockRestore();
     expect(boardAsks).toBe(1);
 
     tile('GoldCoin:3')!.click();
     await settle();
     expect(host.entries.at(-1)?.price).toBe(10_900);
+  });
+
+  it('asks nothing however long a tray stays open', async () => {
+    // A board used to be asked again every fifteen seconds for as long as its tray was open. On a
+    // lock the answer cannot change, and a clock asks the server nothing.
+    vi.useFakeTimers();
+
+    // Not `settle`: `whenStable` waits on timers, and these only move when the test moves them.
+    const pass = async (ms: number): Promise<void> => {
+      fixture.detectChanges();
+      await vi.advanceTimersByTimeAsync(ms);
+      fixture.detectChanges();
+    };
+
+    try {
+      (
+        fixture.nativeElement.querySelector(
+          'app-kind-buttons button[aria-label="GoldCoin"]',
+        ) as HTMLButtonElement
+      ).click();
+      await pass(0);
+      expect(boardAsks).toBe(1);
+
+      await pass(60_000);
+
+      expect(boardAsks).toBe(1);
+      tile('GoldCoin:3')!.click();
+      await pass(0);
+      expect(host.entries.at(-1)?.price).toBe(10_900);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('asks nothing for another kind picked, a tile tapped or an amount typed in the open tray', async () => {
@@ -325,8 +362,8 @@ describe('CounterTray', () => {
     await press('GoldCoin');
     expect(fixture.nativeElement.querySelector('app-load-error')).not.toBeNull();
 
-    // Still said while the retry is on its way: a sentence that blinks out for every refresh, every
-    // fifteen seconds, reads as the feed flapping.
+    // Still said while the retry is on its way: a sentence that blinked out for the length of it
+    // would read as the feed having come back.
     const answer = new Subject<BoardPriceDto[]>();
     boardAnswer = () => answer;
     (fixture.nativeElement.querySelector('app-load-error button') as HTMLButtonElement).click();
@@ -339,6 +376,31 @@ describe('CounterTray', () => {
     await settle();
     expect(fixture.nativeElement.querySelector('app-load-error')).toBeNull();
 
+    tile('GoldCoin:3')!.click();
+    await settle();
+    expect(host.entries.at(-1)?.price).toBe(10_900);
+
+    // Answered now, and no longer a failure to come back to: shut and opened again, it asks nothing.
+    await press('GoldCoin');
+    await press('GoldCoin');
+    expect(boardAsks).toBe(2);
+  });
+
+  it('asks again for a board whose ask failed when its tray is next opened', async () => {
+    // No clock retries it. The seller coming back to the tray is the next reason to ask.
+    boardAnswer = () => throwError(() => new Error('board down'));
+    await press('GoldCoin');
+    expect(boardAsks).toBe(1);
+    expect(fixture.nativeElement.querySelector('app-load-error')).not.toBeNull();
+
+    boardAnswer = () => of(BOARD);
+    await press('GoldCoin');
+    expect(boardAsks).toBe(1);
+
+    await press('GoldCoin');
+
+    expect(boardAsks).toBe(2);
+    expect(fixture.nativeElement.querySelector('app-load-error')).toBeNull();
     tile('GoldCoin:3')!.click();
     await settle();
     expect(host.entries.at(-1)?.price).toBe(10_900);

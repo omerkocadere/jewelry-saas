@@ -1,7 +1,7 @@
 import type { BoardPriceDto, GetPriceBoardParams } from '@core/api/models';
 import type { ValuableRef } from '@shared/valuables/valuable';
 import { describe, expect, it } from 'vitest';
-import { boardPrices, boardQuestion, boardUsable } from './price-board';
+import { boardPrices, boardQuestion } from './price-board';
 
 const ceyrek: ValuableRef = { kind: 'GoldCoin', currency: null, purity: null, goldCoinId: 3 };
 const bar22: ValuableRef = { kind: 'GoldBar', currency: null, purity: '22K', goldCoinId: null };
@@ -56,6 +56,14 @@ describe('boardQuestion', () => {
 
   const asked: GetPriceBoardParams = { Side: 'Sell', QuoteIn: 'TRY', RateLockId: 'lock-1' };
 
+  /** The board as it was left: `asked` answered under an open tray, unless a test says otherwise. */
+  const last = (over: { trayOpen?: boolean; failed?: boolean } = {}) => ({
+    question: asked,
+    trayOpen: true,
+    failed: false,
+    ...over,
+  });
+
   it('asks this side on the basket’s lock as a tray opens', () => {
     expect(boardQuestion(wanted(), undefined)).toEqual(asked);
   });
@@ -66,17 +74,17 @@ describe('boardQuestion', () => {
 
   it('asks nothing while the basket has no live lock, and keeps no answer from the one before', () => {
     expect(boardQuestion(wanted({ rateLockId: null }), undefined)).toBeUndefined();
-    expect(boardQuestion(wanted({ rateLockId: null }), asked)).toBeUndefined();
+    expect(boardQuestion(wanted({ rateLockId: null }), last())).toBeUndefined();
   });
 
   it('is the very question it asked for as long as the lock is the basket’s, tray shut or open again', () => {
     // The same object, which is what keeps the request from going out a second time.
-    expect(boardQuestion(wanted({ trayOpen: false }), asked)).toBe(asked);
-    expect(boardQuestion(wanted(), asked)).toBe(asked);
+    expect(boardQuestion(wanted({ trayOpen: false }), last())).toBe(asked);
+    expect(boardQuestion(wanted(), last({ trayOpen: false }))).toBe(asked);
   });
 
   it('asks anew under an open tray once the basket is on another lock', () => {
-    expect(boardQuestion(wanted({ rateLockId: 'lock-2' }), asked)).toEqual({
+    expect(boardQuestion(wanted({ rateLockId: 'lock-2' }), last())).toEqual({
       Side: 'Sell',
       QuoteIn: 'TRY',
       RateLockId: 'lock-2',
@@ -85,32 +93,31 @@ describe('boardQuestion', () => {
 
   it('drops the question of a lock the basket left while the tray was shut', () => {
     // Kept, it would price the next tap at a figure from a snapshot the fiş is not sealed on.
-    expect(boardQuestion(wanted({ rateLockId: 'lock-2', trayOpen: false }), asked)).toBeUndefined();
+    expect(
+      boardQuestion(wanted({ rateLockId: 'lock-2', trayOpen: false }), last({ trayOpen: false })),
+    ).toBeUndefined();
+  });
+
+  it('asks the same question a second time as a tray opens again over an ask that failed', () => {
+    // Another object with the same words in it: that is what sends the request again.
+    const again = boardQuestion(wanted(), last({ trayOpen: false, failed: true }));
+
+    expect(again).toEqual(asked);
+    expect(again).not.toBe(asked);
+  });
+
+  it('does not ask a failed question again while the tray it failed under stays open, or while it is shut', () => {
+    // Under the open tray the failure is the tray's to show, with its retry. Nothing here retries
+    // it by itself, and nothing is asked for a tray nobody is looking at.
+    expect(boardQuestion(wanted(), last({ failed: true }))).toBe(asked);
+    expect(boardQuestion(wanted({ trayOpen: false }), last({ failed: true }))).toBe(asked);
+    expect(
+      boardQuestion(wanted({ trayOpen: false }), last({ trayOpen: false, failed: true })),
+    ).toBe(asked);
   });
 
   it('asks anew when the side or the fiş’s currency is another', () => {
-    expect(boardQuestion({ ...wanted(), side: 'Buy' }, asked)).not.toBe(asked);
-    expect(boardQuestion({ ...wanted(), quoteIn: 'USD' }, asked)).not.toBe(asked);
-  });
-});
-
-describe('boardUsable', () => {
-  const now = 1_000_000;
-
-  it('prices nothing before the first answer', () => {
-    expect(boardUsable(null, true, now)).toBe(false);
-    expect(boardUsable(null, false, now)).toBe(false);
-  });
-
-  it('keeps pricing through the steady refresh of an open tray', () => {
-    // The figures must not blink out every fifteen seconds while they are re-confirmed.
-    expect(boardUsable(now - 15_000, true, now)).toBe(true);
-    expect(boardUsable(now - 90_000, false, now)).toBe(true);
-  });
-
-  it('stops pricing an old answer while a fresh one is on its way', () => {
-    // A tray reopened hours after the counter loaded must not add three çeyrek at the morning price
-    // in the second before the refresh lands.
-    expect(boardUsable(now - 5 * 60_000, true, now)).toBe(false);
+    expect(boardQuestion({ ...wanted(), side: 'Buy' }, last())).not.toBe(asked);
+    expect(boardQuestion({ ...wanted(), quoteIn: 'USD' }, last())).not.toBe(asked);
   });
 });

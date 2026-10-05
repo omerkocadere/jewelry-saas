@@ -267,10 +267,10 @@ vocabulary, their buttons and their pricing:
 - **One price board per side** (`GET /api/Valuations/board`, `injectPriceBoard`) — one unit of every
   valuable a tile can show, through the same `IValuationService` door as the single quote, read on the
   basket's rate lock as a tray of that side opens — once per lock, and never for a lock no tray is
-  opened on (`VALUABLES-AND-VALUATION.md` § 3c) — and refreshed every fifteen seconds while a tray is
-  open. A failed board is said in the
-  tray with its retry and never toasted — a feed that stays down would toast every refresh. The line
-  dialogs keep the single quote (`injectValuableQuote`) with the same refresh.
+  opened on (`VALUABLES-AND-VALUATION.md` § 3c). Nothing asks it again on a timer: on a lock the answer
+  cannot change. A failed board is said in the tray with its retry, never toasted, and asked again
+  when the tray is next opened. The line dialogs keep the single quote (`injectValuableQuote`), asked
+  once per question on the same terms.
 
 **A tap never adds a line at zero.** A tile the board has no price for (feed down, unquoted coin) opens
 the line dialog already naming that valuable and count (`start`), for the seller to price. A tile
@@ -701,7 +701,7 @@ standing in for the KDV 23 base, and the same share for silver; `11111111111` fo
 | POS screen, fiş list and detail | `src/angular/src/app/features/pos/` |
 | The invoice chip and dialog, shared with the customer's ledger and the ikas drawer | `shared/invoicing/` |
 | Basket state and its arithmetic | `features/pos/shared/sale-draft.ts` |
-| Live price, refresh and the par rule, shared by both dialogs | `features/pos/shared/valuable-quote.ts` |
+| Live price and the par rule, shared by both dialogs | `features/pos/shared/valuable-quote.ts` |
 | Quantity + price fields, shared by both dialogs | `features/pos/shared/valuable-line-fields/` |
 | A basket's buttons, tray and price board | `features/pos/shared/counter-tray/`, `price-board.ts` |
 | Kind buttons, tiles and the amount box — shared with the drawer dialogs | `shared/valuables/kind-buttons/`, `valuable-palette/`, `valuable-quick-add/` |

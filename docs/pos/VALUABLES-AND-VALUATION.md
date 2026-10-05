@@ -211,6 +211,16 @@ piece scanned, a dialog — reads no board at all; both sides used to be read on
 The answer goes with its lock, tray open or shut, so a tray opened on another lock shows no price until
 that lock's own answer lands.
 
+**No clock asks the server while a lock is held.** An open tray's board and an open dialog's quote used to
+be asked again every fifteen seconds. On a lock every answer to one question is the same figure, so all a
+re-ask could find was a lock the server had dropped early — a restart — and the next request that carries
+the lock finds that anyway, records the lapse and says "Kur eskidi": a scan and the fiş (`recordLapse`), a
+quote, a board and the read-out's rate (`reportingRefusal` → `RateLockHolder.refuse`). A renewal never
+sends the old lock at all. A lock running out is counted on this device and turns the screen without a
+request; the countdown is the only timer the till runs. A board or a quote whose ask *failed* has no
+answer, and is asked again by a tap, never by a timer: the tray's own retry, the tray or the dialog next
+opening, or the question changing — another valuable, another lock.
+
 **The rate never comes from the client.** The till carries an id; the figures are the server's own copy.
 An unknown or expired id is `RateLock.Expired` (409) — which is also what a restart looks like, since the
 locks live in process memory (`RateLocks`, shaped after `PriceScreenPairings`).

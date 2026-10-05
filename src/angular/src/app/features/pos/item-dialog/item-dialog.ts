@@ -38,8 +38,8 @@ import { injectValuableQuote } from '../shared/valuable-quote';
  * <p>The kind arrives from the button the seller pressed, so {@link ValuablePicker} is left with the
  * one detail that kind still needs — a coin to name, a karat, or which note.</p>
  *
- * <p>Pricing, refreshing and the par-money rule are not here: they are the same on both sides of the
- * counter and live in {@link injectValuableQuote}. What is here is what a <i>sale</i> line is.</p>
+ * <p>Pricing and the par-money rule are not here: they are the same on both sides of the counter
+ * and live in {@link injectValuableQuote}. What is here is what a <i>sale</i> line is.</p>
  */
 @Component({
   selector: 'app-item-dialog',

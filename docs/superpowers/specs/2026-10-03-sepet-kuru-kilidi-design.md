@@ -269,3 +269,12 @@ kararlar:
     kilidindir ve kilitte değişmez. Tepsi kapalıyken alınan kilit (okutma, diyalog) hiçbir tahtayı
     okutmaz; eskiden her yeni kilit iki tahtayı da okutuyordu. Sepet başka kilide geçince eski cevap,
     tepsi kapalı olsa da, atılır: o kilidin fiyatı sepete girmez.
+  - **Saat sunucuya hiçbir şey sormaz.** Açık tepsinin tahtası ve açık diyaloğun fiyatı 15 saniyede bir
+    yeniden soruluyordu; kaldırıldı. Kilitte bir sorunun cevabı değişmez; yenilemenin yakalayabildiği tek
+    şey sunucunun erken düşürdüğü kilitti (yeniden başlatma) ve onu, o kilidi taşıyan bir sonraki istek
+    zaten bulur, kilidi süresi dolmuş sayar ve "Kur eskidi" der: okutma, fiyat sorusu, tahta, kur okuması,
+    fiş. Yenileme eski kilidi hiç göndermez. Sürenin dolması istemcinin kendi sayacından bilinir. Cevabı
+    *hata* yüzünden olmayan tahta ya da fiyat dokunuşla yeniden sorulur, zamanlayıcıyla değil: tepsideki
+    yeniden dene, tepsinin ya da diyaloğun bir sonraki açılışı, sorunun değişmesi (başka değerli, başka
+    kilit). Global Constraints'teki "saat yalnız ekran durumunu çevirir, istek atmaz" artık istisnasız
+    doğru: kasada çalışan tek zamanlayıcı geri sayımdır.

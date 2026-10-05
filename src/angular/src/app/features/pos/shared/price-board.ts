@@ -8,7 +8,6 @@ import type {
 } from '@core/api/models';
 import { ValuationsService } from '@core/api/valuations/valuations.service';
 import { suppressErrors } from '@core/interceptors';
-import { reloadWhile } from '@core/utils/reload-while';
 import { valueOr } from '@core/utils/resource-value';
 import { reportingRefusal } from '@shared/pricing/rate-lock';
 import {
@@ -17,16 +16,7 @@ import {
   type ValuablePrices,
   type ValuableRef,
 } from '@shared/valuables/valuable';
-import { map } from 'rxjs/operators';
-import { QUOTE_REFRESH_MS } from './valuable-quote';
-
-/**
- * How old an answer may be and still price a tap while its refresh is in flight. Two refresh periods
- * — the board keeps the single quote's cadence ({@link QUOTE_REFRESH_MS}), for its reason: a tile left
- * on screen must not sell at the price it opened on. The steady refresh of an open tray never trips
- * it, and a tray reopened after a long while always does.
- */
-const STALE_AFTER_MS = 2 * QUOTE_REFRESH_MS;
+import { tap } from 'rxjs/operators';
 
 /**
  * Reads a board answer as prices.
@@ -51,20 +41,6 @@ export function boardPrices(
   };
 }
 
-/**
- * Whether the answer on hand may price a tap.
- *
- * <p>Not while there is none. And not while a refresh is in flight over one older than
- * {@link STALE_AFTER_MS}: a refresh keeps the previous answer on screen, and a tray opened hours after
- * the counter loaded would otherwise add its first taps at the morning's price in the second before
- * the new one lands. In that second a tap asks for a price instead, and the dialog fetches its own.</p>
- */
-export function boardUsable(answeredAt: number | null, refreshing: boolean, now: number): boolean {
-  if (answeredAt === null) return false;
-
-  return !refreshing || now - answeredAt <= STALE_AFTER_MS;
-}
-
 /** What a tray would have its side of the board answer, as things stand. */
 interface BoardWanted {
   readonly side: ValuationSide;
@@ -73,6 +49,16 @@ interface BoardWanted {
   readonly rateLockId: string | null;
   /** Whether a tray is open to show the answer. */
   readonly trayOpen: boolean;
+}
+
+/** What the board was asked the time before, and what came of it. */
+interface BoardAsked {
+  /** The question it had — what {@link boardQuestion} answered then. */
+  readonly question: GetPriceBoardParams | undefined;
+  /** Whether a tray was open then. */
+  readonly trayOpen: boolean;
+  /** Whether that question's ask failed, so that the board has no answer to it. */
+  readonly failed: boolean;
 }
 
 /**
@@ -84,26 +70,35 @@ interface BoardWanted {
  * something on screen needs a price it does not have.</p>
  *
  * <p><b>Once asked, it is that very question for as long as the lock is the basket's</b>, tray shut
- * or open again: `asked` is handed back as it is, the same object, and a question that has not
- * changed sends nothing. On a lock the answer cannot change, so the one on hand is still true.</p>
+ * or open again: the question it had is handed back as it is, the same object, and a question that
+ * has not changed sends nothing. On a lock the answer cannot change, so the one on hand is still
+ * true.</p>
  *
  * <p><b>Another lock is another question, and the old one goes whether or not a tray is open.</b>
  * So does the answer it was holding: kept through a shut tray, it would price the next tap at a
  * figure from a snapshot the fiş will not be sealed on.</p>
  *
- * @param asked The question the board last had — what this returned the time before.
+ * <p><b>One question is asked twice in one case only: its ask failed, and a tray is opening over
+ * it again.</b> A failed ask left no answer, and the seller coming back to the tray is the next
+ * reason to want one. Not while the tray it failed under stays open — that is the tray's to show,
+ * with its retry — and never on a clock.</p>
+ *
+ * @param last What the board was asked the time before, or undefined the first time.
  */
 export function boardQuestion(
   wanted: BoardWanted,
-  asked: GetPriceBoardParams | undefined,
+  last: BoardAsked | undefined,
 ): GetPriceBoardParams | undefined {
   const { side, quoteIn, rateLockId, trayOpen } = wanted;
 
   if (rateLockId === null) return undefined;
 
-  if (asked?.RateLockId === rateLockId && asked.Side === side && asked.QuoteIn === quoteIn) {
-    return asked;
-  }
+  const asked = last?.question;
+  const unchanged =
+    asked?.RateLockId === rateLockId && asked.Side === side && asked.QuoteIn === quoteIn;
+  const reopenedOverAFailure = last?.failed === true && trayOpen && !last.trayOpen;
+
+  if (unchanged && !reopenedOverAFailure) return asked;
 
   return trayOpen ? { Side: side, QuoteIn: quoteIn, RateLockId: rateLockId } : undefined;
 }
@@ -112,7 +107,10 @@ export interface PriceBoardParams {
   /** Which way the metal moves: the shop sells what it gives and buys what it takes. */
   readonly side: Signal<ValuationSide>;
   readonly quoteIn: Signal<DisplayCurrency>;
-  /** True while a tray showing these prices is open, and on screen — the only time the board is asked. */
+  /**
+   * True while a tray showing these prices is open, and on screen — the only time the board is
+   * asked.
+   */
   readonly active: Signal<boolean>;
   /**
    * The basket's live rate lock, or null while it has none to price on. The board is asked on it,
@@ -124,21 +122,18 @@ export interface PriceBoardParams {
 }
 
 export interface PriceBoard extends ValuablePrices {
-  /** Whether the prices may be used for a tap — see {@link boardUsable}. */
+  /**
+   * Whether the prices may be used for a tap: the board has answered, on the lock the basket
+   * holds. However long ago — on a lock the answer does not age.
+   */
   readonly usable: Signal<boolean>;
   /**
    * The last answer was a failure — the tray says so, and offers {@link retry}. It stays said while a
-   * retry or a refresh is on its way, and clears only when one lands.
+   * retry is on its way, and clears only when one lands.
    */
   readonly failed: Signal<boolean>;
-  /** Asks the board again now, rather than at the next refresh. */
+  /** Asks the board again now — the seller's own tap on the failure the tray is showing. */
   retry(): void;
-}
-
-/** One board answer, and when it arrived. */
-interface BoardAnswer {
-  readonly rows: readonly BoardPriceDto[];
-  readonly answeredAt: number;
 }
 
 /**
@@ -156,20 +151,29 @@ interface BoardAnswer {
  * takes while the tray is shut — a piece scanned, a dialog — until a tray opens on it. The rule is
  * {@link boardQuestion}'s.</p>
  *
- * <p><b>Re-asked as a tray opens on an answer older than a refresh</b>, and every fifteen seconds
- * while it stays open, by `reload` rather than a new request, so the figures on the tiles never blink
- * out while they are re-confirmed. On a lock the answer cannot change; what the refresh still does is
- * notice a lock the server has given up. A closed tray re-asks nothing, and neither does a lapsed
- * lock: `reload` over a board with nothing to ask is a no-op.</p>
+ * <p><b>No clock asks it again.</b> It used to be re-asked every fifteen seconds while a tray stayed
+ * open, and as a tray opened on an answer older than that. On a lock the answer cannot change, so
+ * all a re-ask could find was a lock the server had given up early — and the next request that
+ * carries the lock finds that anyway: a scan, a quote, the fiş. An answer on hand is never asked
+ * for twice.</p>
  *
  * <p><b>A failure is the tray's to say, not a toast's.</b> The tray shows it in place with its retry
- * ({@link PriceBoard.failed}), so the request claims its own errors — and it has to: a feed that stays
- * down would otherwise raise a fresh toast every fifteen seconds for as long as the tray is open.</p>
+ * ({@link PriceBoard.failed}), so the request claims its own errors: said by the interceptor as
+ * well, one failure would reach the seller twice.</p>
+ *
+ * <p><b>A board whose ask failed has no answer, and is asked again three ways</b>, each of them a
+ * tap: the retry the tray offers, its tray next opening ({@link boardQuestion}), and the basket
+ * taking another lock — which is another question.</p>
  *
  * <p>Call from an injection context.</p>
  */
 export function injectPriceBoard(params: PriceBoardParams): PriceBoard {
   const valuations = inject(ValuationsService);
+
+  // The question whose ask failed, while the board has no answer for that reason. Kept here, off
+  // the request itself, rather than read from the resource's status: the resource is built from
+  // the question, so the question cannot ask the resource anything without going in a circle.
+  let failedAsk: GetPriceBoardParams | undefined;
 
   // A signal of its own rather than the resource's inline `params`, and a linked one: what is
   // asked now depends on what was asked before. Read inline, `active` would make every tray
@@ -182,27 +186,37 @@ export function injectPriceBoard(params: PriceBoardParams): PriceBoard {
       rateLockId: params.rateLockId(),
       trayOpen: params.active(),
     }),
-    computation: (wanted, previous) => boardQuestion(wanted, previous?.value),
+    computation: (wanted, previous) =>
+      boardQuestion(
+        wanted,
+        previous && {
+          question: previous.value,
+          trayOpen: previous.source.trayOpen,
+          failed: failedAsk !== undefined && previous.value === failedAsk,
+        },
+      ),
   });
 
   const board = rxResource({
     params: question,
     stream: ({ params: query }) =>
-      valuations.getPriceBoard(query, suppressErrors()).pipe(
-        reportingRefusal<BoardPriceDto[]>(params.lockRefused, query.RateLockId),
-        map((rows): BoardAnswer => ({ rows, answeredAt: Date.now() })),
-      ),
+      valuations
+        .getPriceBoard(query, suppressErrors())
+        .pipe(
+          reportingRefusal<BoardPriceDto[]>(params.lockRefused, query.RateLockId),
+          tap({ next: () => (failedAsk = undefined), error: () => (failedAsk = query) }),
+        ),
   });
 
   // A failed board reads as no answer — every tap opening the dialog — rather than throwing from
   // `value()` inside change detection and taking the counter down with a basket on it.
-  const answer = valueOr<BoardAnswer, null>(board, null);
+  const rows = valueOr<BoardPriceDto[], null>(board, null);
 
-  const prices = computed(() => boardPrices(answer()?.rows ?? [], params.quoteIn()));
+  const prices = computed(() => boardPrices(rows() ?? [], params.quoteIn()));
 
   // A linked signal for the one thing the status alone cannot say: what the last *finished* ask
-  // came to. A refresh in flight is neither failed nor fine, so it keeps the verdict it found —
-  // read off the status, the notice blinked out for every fifteen-second retry of a feed still down.
+  // came to. A retry in flight is neither failed nor fine, so it keeps the verdict it found — read
+  // off the status, the notice would blink out for the length of every retry of a feed still down.
   const failed = linkedSignal<ResourceStatus, boolean>({
     source: board.status,
     computation: (status, previous) =>
@@ -211,25 +225,9 @@ export function injectPriceBoard(params: PriceBoardParams): PriceBoard {
         : status === 'error',
   });
 
-  // The tray opening is itself a reason to re-ask — the board on screen may have been loaded minutes
-  // ago, when the counter first opened — but only when that is so: a tray closed and reopened on an
-  // answer seconds old keeps it. No answer at all is re-asked, which retries a failed board; over the
-  // first load, still in flight, `reload` does nothing.
-  reloadWhile(params.active, board, QUOTE_REFRESH_MS, {
-    immediate: () => {
-      const answeredAt = answer()?.answeredAt;
-
-      return answeredAt === undefined || Date.now() - answeredAt > QUOTE_REFRESH_MS;
-    },
-  });
-
   return {
     priceOf: (ref: ValuableRef) => prices().priceOf(ref),
-    // Re-read exactly when it can change: an answer landing, or a refresh starting. The clock is read
-    // at those moments, which is the only time the age of the answer matters.
-    usable: computed(() =>
-      boardUsable(answer()?.answeredAt ?? null, board.isLoading(), Date.now()),
-    ),
+    usable: computed(() => rows() !== null),
     failed: failed.asReadonly(),
     retry: () => board.reload(),
   };

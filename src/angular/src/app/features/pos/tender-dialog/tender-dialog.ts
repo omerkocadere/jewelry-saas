@@ -105,11 +105,9 @@ type CardStage = 'loading' | 'noTerminal' | 'chooseTerminal' | 'terms';
  * <p>The kind is the icon the seller pressed, so it is never asked again; the picker is left with
  * the one detail that kind still needs.</p>
  *
- * <p>Pricing, refreshing and the par-money rule live in {@link injectValuableQuote}, shared with the
- * sell side — they were duplicated here, and the copy had drifted: the sell dialog refreshed its
- * quote every fifteen seconds and this one never did, so a tender left open was booked at whatever
- * the rate was when it opened. What stays here is what a <i>tender</i> is: instalments, whose
- * commission it is, and which account a wire landed in.</p>
+ * <p>Pricing and the par-money rule live in {@link injectValuableQuote}, shared with the sell side —
+ * they were duplicated here, and the copy had drifted. What stays here is what a <i>tender</i> is:
+ * instalments, whose commission it is, and which account a wire landed in.</p>
  */
 @Component({
   selector: 'app-tender-dialog',

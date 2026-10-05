@@ -9,9 +9,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { reloadWhile } from './reload-while';
 
 /**
- * The refresh a price on screen gets while it stays open — the POS line dialogs' quote and the
- * counter trays' board. What matters is when it asks: on the interval while open, never while closed,
- * and on opening only when the caller says the answer on hand is old.
+ * The refresh a status on screen gets while there is one to keep fresh — the price-screen list's
+ * "online" badges. What matters is when it asks: on the interval while active, and never otherwise.
  */
 describe('reloadWhile', () => {
   const EVERY = 1000;
@@ -19,12 +18,12 @@ describe('reloadWhile', () => {
   beforeEach(() => vi.useFakeTimers());
   afterEach(() => vi.useRealTimers());
 
-  function start(options: { immediate?: () => boolean } = {}) {
+  function start() {
     const active = signal(false);
     const resource = { reload: vi.fn() };
 
     runInInjectionContext(TestBed.inject(EnvironmentInjector), () =>
-      reloadWhile(active, resource, EVERY, options),
+      reloadWhile(active, resource, EVERY),
     );
     TestBed.tick();
 
@@ -51,18 +50,5 @@ describe('reloadWhile', () => {
     open(active, false);
     vi.advanceTimersByTime(EVERY * 3);
     expect(reload).toHaveBeenCalledTimes(2);
-  });
-
-  it('asks at once on opening only when the caller says the answer is old', () => {
-    let stale = false;
-    const { active, reload } = start({ immediate: () => stale });
-
-    open(active, true);
-    expect(reload).not.toHaveBeenCalled();
-
-    open(active, false);
-    stale = true;
-    open(active, true);
-    expect(reload).toHaveBeenCalledTimes(1);
   });
 });
