@@ -31,7 +31,7 @@ async function open(defaultLabelType: LabelType = 'Rfid') {
   const post = vi.fn((_url: string, command: GenerateProductLabelsZplCommand) =>
     of(`^XA${command.printCount}^XZ`),
   );
-  const sendZpl = vi.fn(async (_zpl: string) => undefined);
+  const sendZpl = vi.fn<(zpl: string) => Promise<void>>(async () => undefined);
 
   await TestBed.configureTestingModule({
     imports: [HostComponent],
