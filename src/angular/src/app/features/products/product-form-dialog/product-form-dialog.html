@@ -44,7 +44,9 @@
           <div class="min-w-0 flex-1">
             <p class="truncate text-sm font-semibold text-accent-info">{{ uploadPhaseText() }}</p>
             @if (upload.processing()) {
-              <p class="truncate text-sm text-muted-color">{{ t('productForm.uploadOptimizing') }}</p>
+              <p class="truncate text-sm text-muted-color">
+                {{ t('productForm.uploadOptimizing') }}
+              </p>
             } @else if (upload.speed()) {
               <p class="truncate font-mono text-sm text-muted-color">{{ upload.speed() }}</p>
             }
@@ -86,11 +88,16 @@
       @if (!productForm.measurementValue().hidden()) {
         <div class="flex flex-col gap-2">
           <p-floatlabel variant="on">
+            <!-- `[min]="0"`, here and on every bounded number box of this form, keeps the minus sign
+                 out and is all a box is told about a bound. The bounds themselves are the form's
+                 (`atLeast` / `atMost`): handed to the box, a bound moves the typed figure to itself
+                 instead of refusing it. -->
             <p-inputnumber
               inputId="measurementValue"
               mode="decimal"
               [minFractionDigits]="0"
               [maxFractionDigits]="2"
+              [min]="0"
               [useGrouping]="false"
               class="w-full"
               [locale]="locale"
@@ -191,6 +198,7 @@
               inputId="grossWeight"
               [minFractionDigits]="0"
               [maxFractionDigits]="3"
+              [min]="0"
               [step]="0.001"
               class="w-full"
               [locale]="locale"
@@ -211,6 +219,7 @@
               inputId="netWeight"
               [minFractionDigits]="0"
               [maxFractionDigits]="3"
+              [min]="0"
               [step]="0.001"
               class="w-full"
               [locale]="locale"
@@ -274,6 +283,7 @@
                   inputId="workmanship"
                   [minFractionDigits]="0"
                   [maxFractionDigits]="0"
+                  [min]="0"
                   [step]="1"
                   class="w-full"
                   inputStyleClass="w-full"
@@ -415,6 +425,7 @@
                   inputId="fixedCost"
                   [minFractionDigits]="2"
                   [maxFractionDigits]="2"
+                  [min]="0"
                   [step]="1"
                   class="w-full"
                   [locale]="locale"
@@ -509,6 +520,7 @@
               inputId="profitMargin"
               [minFractionDigits]="0"
               [maxFractionDigits]="2"
+              [min]="0"
               [step]="1"
               prefix="%"
               class="w-full"

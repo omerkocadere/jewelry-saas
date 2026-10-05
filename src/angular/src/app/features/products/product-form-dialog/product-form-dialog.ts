@@ -17,7 +17,6 @@ import {
   disabled,
   form,
   hidden,
-  max,
   maxLength,
   min,
   minLength,
@@ -47,7 +46,7 @@ import { SessionStore } from '@core/state/session.store';
 import { ToastHelper } from '@core/ui';
 import { UsageIndicator } from '@features/admin/subscription/usage-indicator/usage-indicator';
 import { CURRENCY_OPTIONS, GramPipe } from '@shared/money';
-import { SIGNAL_FORM, requiredWhenTouched, submitToApi } from '@shared/forms';
+import { SIGNAL_FORM, atLeast, atMost, requiredWhenTouched, submitToApi } from '@shared/forms';
 import { AppDialog, Explain } from '@shared/ui';
 import {
   deriveCostFromWorkmanship,
@@ -359,6 +358,11 @@ export class ProductFormDialog {
       // clears it on every change, so it can never still be set while hidden.
       hidden(path.regenerateCode, { when: () => !this.categoryCodeChanged() });
 
+      // `min` on the two selects, and on nothing else in this form: a select has no bound to be
+      // handed. Every number box below is bounded with `atLeast` / `atMost` instead — `min` and `max`
+      // also hand the bound to the box, which moves a typed figure to it as focus leaves and lets the
+      // form validate the moved figure: a weight of 0 saved as 0,001 g, a workmanship of 1500 as 999.
+      // Each box keeps `[min]="0"`, which only keeps the minus sign out.
       requiredWhenTouched(path.categoryId);
       min(path.categoryId, 1);
 
@@ -371,8 +375,8 @@ export class ProductFormDialog {
       });
 
       requiredWhenTouched(path.profitMargin);
-      min(path.profitMargin, 0);
-      max(path.profitMargin, 10000);
+      atLeast(path.profitMargin, 0);
+      atMost(path.profitMargin, 10000);
 
       // Gram-based pricing. `hidden` rather than a second condition on every rule: a hidden field is
       // skipped by validation outright (`shouldSkipValidation` is
@@ -393,12 +397,12 @@ export class ProductFormDialog {
       requiredWhenTouched(path.purity);
 
       requiredWhenTouched(path.grossWeight);
-      min(path.grossWeight, 0.001);
-      max(path.grossWeight, 99999);
+      atLeast(path.grossWeight, 0.001);
+      atMost(path.grossWeight, 99999);
 
       requiredWhenTouched(path.netWeight);
-      min(path.netWeight, 0.001);
-      max(path.netWeight, 99999);
+      atLeast(path.netWeight, 0.001);
+      atMost(path.netWeight, 99999);
       // On the net weight because that is the box to correct — the server's own
       // `LessThanOrEqualTo(GrossWeight)` rule reports it under the same name.
       validate(path.netWeight, ({ value, valueOf }) => {
@@ -410,8 +414,8 @@ export class ProductFormDialog {
       });
 
       requiredWhenTouched(path.workmanship);
-      min(path.workmanship, 0);
-      max(path.workmanship, 999);
+      atLeast(path.workmanship, 0);
+      atMost(path.workmanship, 999);
 
       // Fixed-cost pricing — the other half of the same switch.
       const notFixedCost = (ctx: { valueOf: (p: typeof path.pricingMode) => PricingMode }) =>
@@ -420,8 +424,8 @@ export class ProductFormDialog {
       hidden(path.fixedCostCurrency, { when: notFixedCost });
 
       requiredWhenTouched(path.fixedCost);
-      min(path.fixedCost, 0.001);
-      max(path.fixedCost, MAX_MONEY_AMOUNT);
+      atLeast(path.fixedCost, 0.001);
+      atMost(path.fixedCost, MAX_MONEY_AMOUNT);
       requiredWhenTouched(path.fixedCostCurrency);
 
       maxLength(path.productName, 200);
@@ -434,8 +438,8 @@ export class ProductFormDialog {
       // The bounds belong to the category, so they are read per evaluation rather than baked in.
       hidden(path.measurementValue, { when: () => !this.showMeasurement() });
       requiredWhenTouched(path.measurementValue);
-      min(path.measurementValue, () => this.categoryMeasurementMin());
-      max(path.measurementValue, () => this.categoryMeasurementMax());
+      atLeast(path.measurementValue, () => this.categoryMeasurementMin());
+      atMost(path.measurementValue, () => this.categoryMeasurementMax());
 
       // No rule on `pricingMode`, `metalType`, `state` or `isPublic`: each is seeded and bound to a
       // control with no clear button, so it cannot be emptied and a `required` could never fire.
