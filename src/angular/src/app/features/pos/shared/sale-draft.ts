@@ -934,9 +934,14 @@ export class SaleDraft {
   }
 
   /**
-   * Whether a rate read on `readOn` — a lock's id, or null for one read on no lock — is the rate
-   * a fiş of this basket would be sealed at: the basket's lock is here, and it is the one that
-   * reading came from.
+   * Whether a rate read on `readOn` — a lock's id, null for one read on no lock, or `undefined`
+   * while the read-out has read nothing yet — is the rate a fiş of this basket would be sealed at:
+   * the basket's lock is here, and it is the one that reading came from.
+   *
+   * <p><b>Nothing read yet is never that rate</b>, whatever the basket holds: `undefined` is no
+   * lock's id, and it is not "read on no lock" either — a basket holding none does not match it.
+   * A rate may be in force all the same, typed after an earlier read failed, and the lock being
+   * asked may hold another (`PureGoldRate.rateReadOn`).</p>
    *
    * <p><b>What "Tamamla" waits on, beside the rest.</b> A basket takes its lock a moment after its
    * first line ({@link beginWith}), and a renewal moves it to another; the rate read-out then
@@ -947,10 +952,11 @@ export class SaleDraft {
    * the read-out's figure is the held lock's own (`PureGoldRate.rateReadOnChange`).</p>
    *
    * <p><b>It cannot stick.</b> A lock that would not open leaves the basket holding none, which
-   * is {@link rateStale} and the bar's renewal; and a read-out whose ask failed reports the lock
-   * it was handed, with its box to type the rate in.</p>
+   * is {@link rateStale} and the bar's renewal; a read-out's ask in flight ends as an answer or
+   * as a failure; and one whose ask failed reports the lock it was handed, with its box to type
+   * the rate in.</p>
    */
-  sealsAtRateReadOn(readOn: string | null): boolean {
+  sealsAtRateReadOn(readOn: string | null | undefined): boolean {
     return !this.rateLock.opening() && this.rateLock.id() === readOn;
   }
 

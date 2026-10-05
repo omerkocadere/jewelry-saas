@@ -89,6 +89,9 @@ describe('pure gold rate', () => {
  *  localStorage or navigator.language. */
 const STUB_LANGUAGE = { currentDateFnsLocale: () => undefined } as unknown as LanguageManager;
 
+/** What `HostComponent.readOn` holds until the control has said anything about its reading. */
+const NEVER_SAID = Symbol('never said');
+
 @Component({
   imports: [PureGoldRate],
   template: `<app-pure-gold-rate
@@ -129,10 +132,11 @@ class HostComponent {
   readonly refused: string[] = [];
 
   /**
-   * The lock the control last said its figure was read on — null for none. `undefined` until it
-   * says at all, on {@link rateInForce}'s reasoning.
+   * What the control last said its figure was read on: a lock's id, null for no lock, and
+   * `undefined` for nothing read yet. {@link NEVER_SAID} until it says at all, on
+   * {@link rateInForce}'s reasoning — here `undefined` is one of the answers.
    */
-  readonly readOn = signal<string | null | undefined>(undefined);
+  readonly readOn = signal<string | null | undefined | typeof NEVER_SAID>(NEVER_SAID);
 
   /** When that lock stops being sent, on this device's clock. */
   readonly deadline = signal<number | null>(null);
@@ -777,6 +781,78 @@ describe('PureGoldRate — which lock its figure was read on', () => {
     await settled(fixture);
 
     expect(fixture.componentInstance.readOn()).toBeNull();
+  });
+
+  it('has read nothing yet while its very first ask is still out — which is not "read on no lock"', async () => {
+    await configure(NEVER);
+    const fixture = TestBed.createComponent(HostComponent);
+    fixture.detectChanges();
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.readOn()).toBeUndefined();
+  });
+
+  /**
+   * An earlier read failed and the counter typed a rate: that figure is in force with no answer on
+   * hand. When the basket then takes a lock, the row asks its rate on it — and until that ask has
+   * ended the typed figure is not the lock's. The lock may hold a rate of its own, and that is
+   * what a fiş sent in that moment would be sealed at, under a gram figure worked out from the
+   * typed one. Said to be the lock's at once, "Tamamla" was live over "Kur alınıyor…".
+   */
+  describe('with a rate typed after a read that failed, as the basket takes a lock', () => {
+    /** The row with 7.100 typed over a failed read, and the basket's lock just handed to it. */
+    async function typedOverAFailedRead(
+      onLock: Observable<CounterRateDto>,
+    ): Promise<ComponentFixture<HostComponent>> {
+      await configureWith((params) =>
+        params.RateLockId ? onLock : throwError(() => new Error('the feed is unreachable')),
+      );
+      const fixture = await drawn();
+      fixture.componentInstance.enteredRate.set(7100);
+      await settled(fixture);
+
+      // Asked on no lock, and failed: the typed figure is what is in force, and it is no lock's.
+      expect(fixture.componentInstance.rateInForce()).toBe(7100);
+      expect(fixture.componentInstance.readOn()).toBeNull();
+
+      fixture.componentInstance.lockId.set('lock-1');
+      // Not `whenStable`: the ask on the lock is pending, and it would wait on it for good.
+      fixture.detectChanges();
+      fixture.detectChanges();
+
+      return fixture;
+    }
+
+    it('has read nothing on that lock while the ask on it is still out, though the typed rate is still in force', async () => {
+      const fixture = await typedOverAFailedRead(NEVER);
+
+      expect(fixture.componentInstance.rateInForce()).toBe(7100);
+      expect(fixture.componentInstance.readOn()).toBeUndefined();
+    });
+
+    it('is the lock’s once that ask answers, at the lock’s own rate', async () => {
+      const onLock = new Subject<CounterRateDto>();
+      const fixture = await typedOverAFailedRead(onLock);
+
+      onLock.next(FEED);
+      onLock.complete();
+      await settled(fixture);
+
+      expect(fixture.componentInstance.readOn()).toBe('lock-1');
+      expect(fixture.componentInstance.rateInForce()).toBe(7000);
+      expect(fixture.componentInstance.enteredRate()).toBeNull();
+    });
+
+    it('is the lock’s once that ask fails as well, on the typed rate: an ask ends one way or the other', async () => {
+      const onLock = new Subject<CounterRateDto>();
+      const fixture = await typedOverAFailedRead(onLock);
+
+      onLock.error(new Error('the feed is unreachable'));
+      await settled(fixture);
+
+      expect(fixture.componentInstance.readOn()).toBe('lock-1');
+      expect(fixture.componentInstance.rateInForce()).toBe(7100);
+    });
   });
 });
 

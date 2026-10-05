@@ -222,8 +222,11 @@ way, and for one round trip more: until the rate read-out has read its figure on
 (`SaleDraft.sealsAtRateReadOn`, told by `PureGoldRate.rateReadOnChange`). The read-out keeps the figure it
 had on screen while a new lock's own is asked for — the row does not blank — and a tap in that moment sealed
 a has figure other than the one shown. The same after a renewal, while the read-out moves to the new lock.
-No sentence is said for it: it is a wait, not something to fix. And it cannot stick: a lock that will not open
-leaves the bar's renewal, and a read-out whose ask failed is showing its box, not the earlier figure.
+No sentence is said for it: it is a wait, not something to fix. A read-out with no figure on hand and its ask
+still out has read nothing yet, and says that rather than the lock it was handed: a rate typed after an
+earlier read failed is still in force then, and the lock being asked may hold one of its own. And it cannot
+stick: a lock that will not open leaves the bar's renewal, an ask in flight ends as an answer or as a failure,
+and a read-out whose ask failed is showing its box, not the earlier figure.
 
 **A lock left behind prices nothing.** An empty basket may still hold the lock of a pricing action nothing
 came of — a tray opened and shut, a piece that was refused. Its next pricing action takes a new one

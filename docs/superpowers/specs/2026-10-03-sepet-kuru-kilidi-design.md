@@ -283,8 +283,11 @@ kararlar:
     söyler). Okuma, yeni kilidin kuru sorulurken elindeki rakamı ekranda tutar (satır boşalmasın diye); o
     arada basılan "Tamamla" fişi ekrandakinden başka bir has kuruyla mühürlüyordu. Yenilemeden sonra,
     okuma yeni kilide geçene kadar da aynı. Bunun için cümle yazılmaz: bekleyiştir, satıcının düzelteceği
-    bir şey değildir. Takılı da kalmaz: açılamayan kilit alt çubuktaki yenilemeye, isteği hata veren okuma
-    ise kur girme kutusuna bırakır; ekranda eski rakam kalmaz.
+    bir şey değildir. Elinde rakam olmayan ve isteği hâlâ yolda olan okuma henüz hiçbir şey okumamıştır;
+    kendisine verilen kilidi değil bunu söyler: önceki okuma hata verdikten sonra elle yazılmış kur o sırada
+    hâlâ yürürlüktedir, sorulan kilidin ise kendi kuru olabilir. Takılı da kalmaz: açılamayan kilit alt
+    çubuktaki yenilemeye bırakır, yoldaki istek ya cevapla ya hatayla biter, isteği hata veren okuma ise
+    kur girme kutusunu gösterir; ekranda eski rakam kalmaz.
   - **Bırakılmış kilit hiçbir şeyi fiyatlamaz.** Boş sepet, sonucu olmamış bir fiyatlama eyleminin kilidini
     hâlâ tutuyor olabilir (açılıp kapatılmış tepsi, reddedilen ürün). Sonraki fiyatlama eylemi yeni kilit
     alır (`SaleDraft.lockForPricing` → `RateLockHolder.fresh`); yeni kilit açılamazsa sepet hiç kilit tutmaz.

@@ -2141,6 +2141,19 @@ describe('SaleDraft rate lock', () => {
       expect(basket.sealsAtRateReadOn('lock-2')).toBe(true);
     });
 
+    it('is not that rate while the read-out has read nothing yet, whether or not the basket holds a lock', async () => {
+      // "Nothing read yet" is not "read on no lock": a basket that holds none must not match it.
+      const basket = draftOn(server());
+      expect(basket.rateLock.id()).toBeNull();
+
+      expect(basket.sealsAtRateReadOn(undefined)).toBe(false);
+
+      await basket.lockForPricing();
+      basket.addItem(ring);
+
+      expect(basket.sealsAtRateReadOn(undefined)).toBe(false);
+    });
+
     it('waits on nothing when the basket’s lock would not open: there is none coming, and the renewal is what stops the fiş', async () => {
       // It must not be able to stick. The basket holds no lock and the read-out is on none: what
       // keeps "Tamamla" away is the rate that has to be renewed, which the bar offers.

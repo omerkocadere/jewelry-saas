@@ -1647,10 +1647,11 @@ export class PosScreen {
 
   /**
    * The rate lock {@link goldRateInForce} was read on, as `PureGoldRate` reports it — null for one
-   * read on no lock. The read-out keeps its figure on screen while the basket's new lock is asked
-   * for its own, so for that moment this is not the lock the basket holds.
+   * read on no lock, and `undefined` while it has read nothing yet, which is how the till opens.
+   * The read-out keeps its figure on screen while the basket's new lock is asked for its own, so
+   * for that moment this is not the lock the basket holds.
    */
-  protected readonly goldRateReadOn = signal<string | null>(null);
+  protected readonly goldRateReadOn = signal<string | null | undefined>(undefined);
 
   /**
    * The rate control itself, so a refusal can send it back to the feed.

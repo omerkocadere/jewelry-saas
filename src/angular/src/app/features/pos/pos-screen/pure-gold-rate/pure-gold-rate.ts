@@ -412,7 +412,8 @@ export class PureGoldRate {
   readonly rateInForceChange = outputFromObservable(toObservable(this.rateInForce));
 
   /**
-   * The rate lock the rate in force was read on — null for one read on no lock.
+   * The rate lock the rate in force was read on — null for one read on no lock, and `undefined`
+   * while nothing has been read at all.
    *
    * <p><b>Not always the lock this row is handed.</b> The figure on hand is held through the next
    * ask ({@link quoted}), so for the length of a request after the basket takes a lock — its
@@ -420,15 +421,24 @@ export class PureGoldRate {
    * lock's before it. The fiş would be sealed on the new lock, and the has figure on it would not
    * be the one on screen.</p>
    *
-   * <p><b>With no figure held, it is the lock this row is handed</b>: a first ask still out, or an
-   * ask that failed. Whatever is in force then — a rate typed in the box, or nothing — was read on
-   * no other lock, and the parent must not be left waiting for an answer that is not coming. A
-   * failed ask has its own way through, the box.</p>
+   * <p><b>With no figure on hand and an ask still out, nothing has been read yet</b> — and that is
+   * `undefined`, which is no lock's id and is not "no lock" either. A rate can be in force all
+   * the same: one typed after an earlier read failed stays in the model while the basket's new
+   * lock is asked for its own. Said to be that lock's, the typed figure let "Tamamla" through
+   * under "Kur alınıyor…", and the fiş was sealed at the lock's rate with a gram figure worked out
+   * from another. It cannot stick: an ask in flight ends as an answer or as a failure.</p>
+   *
+   * <p><b>Once the ask has failed, it is the lock this row is handed.</b> Whatever is in force then
+   * — a rate typed in the box, or nothing — was read on no other lock, and the parent must not be
+   * left waiting for an answer that is not coming. A failed ask has its own way through, the
+   * box.</p>
    */
   private readonly rateReadOn = computed(() => {
     const answer = this.answer();
 
-    return answer === null ? this.rateLockId() : answer.rateLockId;
+    if (answer !== null) return answer.rateLockId;
+
+    return this.quote.isLoading() ? undefined : this.rateLockId();
   });
 
   /**
