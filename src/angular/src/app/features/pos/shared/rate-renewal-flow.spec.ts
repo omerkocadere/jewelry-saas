@@ -504,4 +504,41 @@ describe('RateRenewalFlow', () => {
     expect(draft.rateLock.liveId()).toBe('lock-1');
     expect(reports.interrupted).not.toHaveBeenCalled();
   });
+
+  it('is the way through for a basket whose own lock would not open as it began', async () => {
+    // "Havale" saved as the first line, and the lock the basket takes for itself fails to open. It
+    // holds a line and no lock: not sealed on one "Tamamla" would open unseen, and not stuck — the
+    // same button that renews a lapsed rate takes its lock, with nothing to read and nothing to ask.
+    const { draft, flow, open, failing, reader, reports } = await counter([], {});
+    const transfer: DraftTender = {
+      ...scrap(5_000, 1),
+      tenderKind: 'BankTransfer',
+      currency: 'TRY',
+      purity: null,
+      labelPrice: null,
+      settlementVaultId: 12,
+      bankAccountLabel: 'Garanti TL',
+      label: 'TL',
+    };
+    failing.open = true;
+    draft.addTender(transfer);
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(draft.rateLock.id()).toBeNull();
+    expect(flow.mustRenew()).toBe(true);
+    expect(flow.readyToSeal()).toBe(false);
+
+    failing.open = false;
+    await flow.renew();
+
+    expect(flow.mustRenew()).toBe(false);
+    expect(flow.readyToSeal()).toBe(true);
+    expect(draft.tenders()).toEqual([transfer]);
+    expect(await draft.lockForSealing()).toBe(draft.rateLock.liveId());
+    // The empty basket's first lock, the one that would not open, and the renewal's.
+    expect(open).toHaveBeenCalledTimes(3);
+    expect(reader.valuable).not.toHaveBeenCalled();
+    expect(reports.lineNotRepriced).not.toHaveBeenCalled();
+    expect(reports.interrupted).not.toHaveBeenCalled();
+  });
 });
