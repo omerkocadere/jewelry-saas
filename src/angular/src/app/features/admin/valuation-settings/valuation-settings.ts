@@ -8,15 +8,7 @@ import {
   type WritableSignal,
 } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
-import {
-  applyEach,
-  form,
-  max,
-  min,
-  validate,
-  type FieldTree,
-  type SchemaPath,
-} from '@angular/forms/signals';
+import { applyEach, form, validate, type FieldTree, type SchemaPath } from '@angular/forms/signals';
 import { ExchangeRatesService } from '@core/api/exchange-rates/exchange-rates.service';
 import type {
   CashRateDto,
@@ -35,7 +27,7 @@ import { injectT } from '@core/i18n';
 import { suppressErrors } from '@core/interceptors';
 import { STICKY_CARD_FOOTER, ToastHelper } from '@core/ui';
 import { valueOr } from '@core/utils/resource-value';
-import { requiredWhenTouched, SIGNAL_FORM, submitToApi } from '@shared/forms';
+import { atLeast, atMost, requiredWhenTouched, SIGNAL_FORM, submitToApi } from '@shared/forms';
 import {
   DEVIATION_WARNING_PERCENT,
   deviationPercent,
@@ -90,7 +82,7 @@ const MAX_BAR_CONVERSION = 2;
 const MIN_COIN_FIGURE = 0.001;
 const MAX_COIN_FIGURE = 999.999;
 
-/** What one figure's box accepts, and how many decimals it shows and keeps. */
+/** What the sheet takes for one figure, and how many decimals its box shows and keeps. */
 interface FigureBounds {
   readonly min: number;
   readonly max: number;
@@ -101,10 +93,16 @@ interface FigureBounds {
 /**
  * Every box on the sheet, by the card it sits on.
  *
- * <p>One table for the schema and the spinners alike: the rules below validate against these bounds
- * and the template hands the same row to its box, so a box cannot reach a value the sheet would then
- * refuse to save. The decimals follow the server: four on a milyem, three on a coin's has grams, and a
- * has fiyatı shown as money.</p>
+ * <p>One table for the schema and the boxes alike: the rules below validate against these bounds, and
+ * the template hands the same row to its box for its decimals. The decimals follow the server: four on
+ * a milyem, three on a coin's has grams, and a has fiyatı shown as money.</p>
+ *
+ * <p><b>The bounds are the schema's alone.</b> A box used to be handed them too, "so a box cannot reach
+ * a value the sheet would then refuse to save" — and PrimeNG's number box keeps to a bound by moving
+ * the figure: as focus left it, a satış milyemi typed as 93 for 0,93 became 1,000 and a has fiyatı of 0
+ * became 0,0001, and the sheet saved the moved figure without a word. The rules are `atLeast` /
+ * `atMost`, which refuse the figure and leave it in the box; all a box is told is `[min]="0"`, which
+ * keeps the minus sign out.</p>
  */
 const BOUNDS = {
   scrap: { min: MIN_FINENESS, max: MAX_FINENESS, minFractionDigits: 3, maxFractionDigits: 4 },
@@ -392,11 +390,11 @@ function forbidLoss(
   });
 }
 
-/** One figure: required once touched, and within the {@link BOUNDS} its box answers to. */
+/** One figure: required once touched, and within the {@link BOUNDS} of its card. */
 function boundedRules(path: SchemaPath<number | null>, bounds: FigureBounds): void {
   requiredWhenTouched(path);
-  min(path, bounds.min);
-  max(path, bounds.max);
+  atLeast(path, bounds.min);
+  atMost(path, bounds.max);
 }
 
 /**
@@ -418,13 +416,13 @@ function spreadRules(
 /**
  * The bounds a has fiyatı carries — and deliberately no `required`.
  *
- * <p>`min` and `max` pass a `null` through untouched (Angular's own validators return early on it), so
+ * <p>`atLeast` and `atMost` pass a `null` through untouched, as Angular's own `min` and `max` do, so
  * an empty box is valid and means "follow the feed". That is the whole of clearing one: there is no
  * second command and no flag.</p>
  */
 function gramPriceRules(path: SchemaPath<number | null>): void {
-  min(path, BOUNDS.gramPrice.min);
-  max(path, BOUNDS.gramPrice.max);
+  atLeast(path, BOUNDS.gramPrice.min);
+  atMost(path, BOUNDS.gramPrice.max);
 }
 
 /**
@@ -493,8 +491,8 @@ export class ValuationSettings {
   protected readonly t = injectT();
   protected readonly stickyFooter = STICKY_CARD_FOOTER;
 
-  // The spinners answer to the same bounds the schema validates against, so a box cannot reach a
-  // value the sheet would then refuse to save.
+  // For each box's decimals. The bounds beside them are the schema's to refuse by and are never
+  // handed to a box, which would move a typed figure to them — see `BOUNDS`.
   protected readonly bounds = BOUNDS;
   protected readonly deviationWarningPercent = DEVIATION_WARNING_PERCENT;
 

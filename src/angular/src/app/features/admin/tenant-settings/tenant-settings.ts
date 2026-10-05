@@ -8,6 +8,7 @@ import {
   type WritableSignal,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { maxError } from '@angular/forms/signals';
 import type {
   DisplayCurrency,
   TenantSettingsDto,
@@ -17,6 +18,7 @@ import { SettingsService } from '@core/api/settings/settings.service';
 import { LookupData } from '@core/data/lookup-data';
 import { injectT } from '@core/i18n';
 import { ToastHelper } from '@core/ui';
+import { ValidationMessage } from '@shared/forms/validation-message';
 import { CURRENCY_OPTIONS } from '@shared/money';
 import { Explain, FlagSelect, PageHeader } from '@shared/ui';
 import { Card } from 'primeng/card';
@@ -25,6 +27,9 @@ import { Message } from 'primeng/message';
 import { Select } from 'primeng/select';
 import { ToggleSwitch } from 'primeng/toggleswitch';
 import { lastValueFrom, type Observable } from 'rxjs';
+
+/** The most a seller's latitude may be, in percent — `UpdateSellerLatitudeCommandValidator`'s own. */
+const MAX_SELLER_LATITUDE = 100;
 
 @Component({
   selector: 'app-tenant-settings',
@@ -45,6 +50,7 @@ export class TenantSettings {
   private readonly settingsClient = inject(SettingsService);
   private readonly lookupData = inject(LookupData);
   private readonly toast = inject(ToastHelper);
+  private readonly validation = inject(ValidationMessage);
   protected readonly t = injectT();
   protected readonly locale = inject(LOCALE_ID);
 
@@ -109,17 +115,42 @@ export class TenantSettings {
    * Re-seeded whenever the saved value changes, so a rejected save shows what the shop actually has
    * rather than what was typed at it.</p>
    */
-  protected readonly latitudeDraft = linkedSignal(() => this.settings()?.sellerLatitudePercent ?? 0);
+  protected readonly latitudeDraft = linkedSignal(
+    () => this.settings()?.sellerLatitudePercent ?? 0,
+  );
 
   protected readonly savingLatitude = signal(false);
 
-  /** Commits the typed figure, if it is a different figure. */
+  /**
+   * Why the figure in the box is not saved — the bound it crossed, in the sentence a form's own bound
+   * uses — or null.
+   *
+   * <p><b>Refused here, never moved by the box.</b> The box used to be told `[max]="100"`, and
+   * PrimeNG's number box enforces a bound by moving the figure: as focus left it a typed 150 became
+   * 100, and the same blur saved it — every seller free to sell at any price, on a figure nobody
+   * typed. The box is now told only `[min]="0"`; a figure over the most stays in it as typed, this
+   * says so under it, and {@link onLatitudeCommit} sends nothing.</p>
+   */
+  protected readonly latitudeRefusal = computed(() =>
+    (this.latitudeDraft() ?? 0) > MAX_SELLER_LATITUDE
+      ? this.validation.resolve(
+          maxError(MAX_SELLER_LATITUDE),
+          this.t('tenantSettings.help.latitude.title'),
+        )
+      : null,
+  );
+
+  /** Commits the typed figure, if it is a different figure and one the shop may have. */
   async onLatitudeCommit(): Promise<void> {
     const previous = this.settings()?.sellerLatitudePercent ?? 0;
     const percent = this.latitudeDraft() ?? 0;
 
     // Blur fires on every tab-through, including the ones that changed nothing.
     if (percent === previous) return;
+
+    // Said under the box. The shop keeps the latitude it had, and the counter never sees this one:
+    // `saveSetting` would have applied it to the session before the server answered.
+    if (this.latitudeRefusal() !== null) return;
 
     await this.saveSetting(this.savingLatitude, 'latitude', {
       applied: { sellerLatitudePercent: percent },

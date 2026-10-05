@@ -11,10 +11,13 @@ import type {
   ShopFineRateDto,
 } from '@core/api/models';
 import { ValuationSettingsService } from '@core/api/valuation-settings/valuation-settings.service';
+import { DEFAULT_LANG } from '@core/i18n/language-manager';
 import { provideTranslocoTesting } from '@core/i18n/transloco-testing';
 import { ToastHelper } from '@core/ui';
+import { TranslocoService } from '@jsverse/transloco';
+import { numberBox } from '@shared/forms/number-box-testing';
 import { providePrimeNG } from 'primeng/config';
-import { of, throwError, type Observable } from 'rxjs';
+import { firstValueFrom, of, throwError, type Observable } from 'rxjs';
 import { describe, expect, it, vi, type Mock } from 'vitest';
 import { ValuationSettings } from './valuation-settings';
 
@@ -155,7 +158,10 @@ const defaultCashRate: CashRateFake = ({ Currency }) =>
 
 async function render(
   saveResult: () => Observable<void> = () => of(undefined),
-  options: { getCashRate?: CashRateFake; currencyRates?: readonly (typeof CURRENCIES)[number][] } = {},
+  options: {
+    getCashRate?: CashRateFake;
+    currencyRates?: readonly (typeof CURRENCIES)[number][];
+  } = {},
 ): Promise<Rendered> {
   const save = vi.fn<SaveCall>(() => saveResult());
   const getCashRate = options.getCashRate ?? defaultCashRate;
@@ -165,7 +171,11 @@ async function render(
     providers: [
       providePrimeNG({}),
       provideRouter([]),
-      provideTranslocoTesting(),
+      // The two sentences read back here: which bound a refused figure is told.
+      provideTranslocoTesting({
+        'validation.min': '{{field}} >= {{min}}',
+        'validation.max': '{{field}} <= {{max}}',
+      }),
       {
         provide: ValuationSettingsService,
         useValue: {
@@ -191,6 +201,9 @@ async function render(
       { provide: ToastHelper, useValue: { success: vi.fn() } },
     ],
   }).compileComponents();
+
+  // A message is translated as it is drawn, so its sentence has to be loaded before the sheet is.
+  await firstValueFrom(TestBed.inject(TranslocoService).load(DEFAULT_LANG));
 
   const fixture = TestBed.createComponent(ValuationSettings);
   const settle = async (): Promise<void> => {
@@ -693,5 +706,93 @@ describe('ValuationSettings', () => {
 
     expect(text()).toMatch(/49[.,]341\b/);
     expect(text()).toContain('valuationSettings.noCashRate');
+  });
+
+  /**
+   * A figure typed through the box PrimeNG draws, not written to the field — which is how every
+   * other case here types. A bound handed to that box is a clamp: as focus leaves it, and on Enter,
+   * a figure outside the bound becomes the bound and the form is told the bound. Here that was a
+   * 22 ayar satış milyemi saved as 1,000 — scrap sold at the price of has — by an owner who typed
+   * 93 for 0,93; and an alış milyemi or a has fiyatı of 0,0001 by one who typed 0.
+   */
+  describe('a figure typed in the box itself', () => {
+    /** A box as PrimeNG drew it, by the id its label points at. */
+    const box = (host: HTMLElement, id: string) =>
+      host.querySelector<HTMLInputElement>(`[id="${id}"]`)!;
+
+    /** The two ways an entry ends: the tap on the button takes the focus from the box, or Enter. */
+    const ENDINGS = [
+      ['the tap on "Kaydet"', 'leave'],
+      ['Enter in the box', 'enter'],
+    ] as const;
+
+    /** A figure the sheet cannot hold: its card and box, the keys, how it stays, and what is said. */
+    const REFUSED = [
+      [
+        'a satış milyemi typed as 93 for 0,93',
+        'scrap',
+        'sell-22K',
+        '93',
+        '93.000',
+        'valuationSettings.sellFineness <= 1',
+      ],
+      [
+        'an alış milyemi of nothing',
+        'scrap',
+        'buy-22K',
+        '0',
+        '0.000',
+        'valuationSettings.buyFineness >= 0.0001',
+      ],
+      [
+        'a has fiyatı of nothing',
+        'fine',
+        'rate-Gold-TRY',
+        '0',
+        '0.00',
+        'valuationSettings.hasPrice >= 0.0001',
+      ],
+    ] as const;
+
+    describe.each(REFUSED)('%s', (_, section, id, keys, shown, message) => {
+      it.each(ENDINGS)('saves nothing and says which bound, on %s', async (__, ending) => {
+        const { host, save, submit, text } = await render();
+        const typed = numberBox(box(host, id));
+
+        typed.type(keys);
+        typed[ending]();
+        await submit(section);
+
+        expect(save).not.toHaveBeenCalled();
+        // Still what the owner typed: the box has not turned it into the bound.
+        expect(box(host, id).value).toBe(shown);
+        expect(text()).toContain(message);
+      });
+    });
+
+    it('saves the figure typed', async () => {
+      const { host, save, submit } = await render();
+      const typed = numberBox(box(host, 'sell-22K'));
+
+      typed.type('0.95');
+      typed.leave();
+      await submit('scrap');
+
+      expect(save).toHaveBeenCalledOnce();
+      expect(save.mock.calls[0][0].scrapRates?.[1]).toMatchObject({
+        purity: '22K',
+        sellFineness: 0.95,
+      });
+    });
+
+    it('still keeps a minus sign out of a box', async () => {
+      // Each box's own `[min]="0"`: it refuses the key, and has no typed figure to move — none can
+      // be typed under it. A spread under the bid is a loss on every note taken in.
+      const { host, sheet } = await render();
+
+      numberBox(box(host, 'currency-buy-USD')).type('-5');
+
+      expect(sheet.currencyRates[0].buyMargin().value()).toBe(5);
+    });
   });
 });
