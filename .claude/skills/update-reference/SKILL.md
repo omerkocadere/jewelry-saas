@@ -76,7 +76,7 @@ are not references — propose deleting them.
 | `platform/API-CLIENT.md` | Orval config, generated client structure, tag → service mapping |
 | `platform/DESIGN-SYSTEM.md` | PrimeNG-first rule, design tokens, layout patterns |
 | `rfid/RFID-DEVICE-PRODUCT-IMAGE.md` | RFID device pairing and its product-image flow |
-| `DASHBOARD-THRESHOLDS.md` | The numbers on `/home` that decide what the reader is told |
+| `DASHBOARD-THRESHOLDS.md` | The numbers on the owner's reports (`/home`, `/reports/*`) that decide what the reader is told |
 | `rfid/ZPL.md` | Zebra ZD621R RFID label printing |
 | `platform/PWA-SETUP.md` | Manifest, icons, service worker policy, the static files' cache headers |
 | `platform/SSE-SCALING.md` | The two SSE buses and how far they scale |

@@ -1,9 +1,9 @@
 # Dashboard Thresholds
 
-Every number on `/home` that decides what the reader is **told**. Change one here and change it in the
-file beside it — nothing syncs them.
+Every number on the owner's reports — `/home`, `/reports/sales`, `/reports/stock` — that decides what the
+reader is **told**. Change one here and change it in the file beside it — nothing syncs them.
 
-**Grounded** = follows from something checkable. **Judgment** = someone picked it. 10 of the 14 live
+**Grounded** = follows from something checkable. **Judgment** = someone picked it. 11 of the 15 live
 thresholds are judgment.
 
 | #   | Threshold                   | Value                                | Where                     |          |
@@ -22,7 +22,8 @@ thresholds are judgment.
 | 12  | ~~Priority-list length~~    | removed — the list is uncapped       | `todo-items.ts`           | —        |
 | 13  | Rate window                 | `30` days vs the 30 before           | `pulse-metrics.ts`        | Judgment |
 | 14  | Twelve-month section gate   | `10` sales **and** `2` active months | `stock-action.ts` · `sales-panel.ts` | Judgment |
-| 15  | Change earns a colour       | shown `> 5%`, either way            | `summary-card.ts`         | Judgment |
+| 15  | Change earns a colour       | shown `> 5%`, either way            | `delta-badge/delta.ts`    | Judgment |
+| 16  | Metal has a column          | sold in the 12 months                | `metals-traded.ts`        | Judgment |
 
 ## Rules behind the values
 
@@ -33,6 +34,8 @@ thresholds are judgment.
 - **#5** — the shop's own mean, not a day count. The mean is unit-weighted, so half the rows sit just
   above it and the 1.25 margin is what stops "two days over" reading as a problem. Applied both ways
   (`d > 1.25B` slow, `1.25d < B` fast). It averages sold pieces only, so it is optimistic.
+- **#4 / #5 / #6** — measured on shelf sales: barcoded pieces. A çeyrek sold out of the drawer is in
+  every sales figure and in none of the three, because nothing in the case stands behind it.
 - **#6 / #14** — one constant (`MIN_SALES`), two uses. Raising one raises both.
 - **#7** — `expected = (category's share of the case) × (everything sold in the window)`. Self-calibrates
   on shop size, volume and window; fixed-proportion guards do not, and declare every category dead on a
@@ -46,13 +49,20 @@ thresholds are judgment.
   the same 30-day measurement by 30, 30/7 and 1, so the comparison badge is identical at every grain.
   Every rate prints its window in the card subtitle. Suppressed when the shop is younger than two windows.
 - **#14** — the second condition is not redundant: 10 sales in one bucket is at most 31 days of history.
-  The pulse section sits **outside** this gate so a first-week tenant sees something true.
+  The rate strip sits **outside** this gate so a first-month tenant sees something true.
 - **#15** — measured on the *rounded* percentage the badge prints, so "5%" is never blue in one tile and
   red in another. Inside the band the arrow and sign stay and only the verdict goes: a slow minute is not
-  a bad day. Applies to `kind: 'delta'` badges only; a tally ("12 new") is always blue. **A period still
-  running (`deltaBadge(…, { running: true })`, the pulse strip's period cards) earns green but never
-  red**: it is judged against a whole normal period, and sales only accumulate. The rate tiles, measured
-  over completed days, keep both.
+  a bad day. Applies to `kind: 'delta'` badges only; a tally ("12 new") is always blue. **A stretch
+  still short of the one it is set beside (`comparedWhileRunning`, `period-report.ts`) earns green but
+  never red**: sales only accumulate, so it can prove it beat that stretch and never that it missed.
+  Read live, that is every line of the period table. Read as of a day that has ended (`/home?day=`),
+  it is only a part beside a whole — four days against all seven of last week — and every like-for-like
+  line is judged both ways. The tiles' badges, all over completed days, keep both. **A percentage is
+  printed under the figure it was measured against, or not at all** — never beside a headline, against a baseline the
+  screen does not show.
+- **#16** — a sales report speaks of the metals the shop *sells*: stock alone earns no column, tile or
+  button (the stock report has its own rule and still shows it). Before the first sale of anything, what
+  the shop holds stands in. One function, asked by the panel and the analysis alike.
 
 ## Presentation constants
 
@@ -64,6 +74,9 @@ thresholds are judgment.
 | `CALENDAR_DAYS`           | 364 — a whole number of weeks              | `sales-panel.ts`          |
 | `OldestProductCount`      | 20                                         | `GetTenantReportQuery.cs` |
 | `ReportWindows.DailyDays` | 400 — sales and intake series share it     | `ReportWindows.cs`        |
+| `SUMMARY_WEEKS`           | 8 — the period chart's week view           | `period-chart.ts`         |
+| `SUMMARY_MONTHS`          | 6 drawn, the same 6 a year earlier behind  | `period-chart.ts`         |
+| `TOP_ROWS`                | 5 per breakdown list, rest behind a toggle | `period-breakdown.ts`     |
 
 ## Open
 

@@ -126,6 +126,7 @@ so it never wanted `p-button-icon-only`, and a decorative glyph has no accessibl
 | `<app-flag-select>`  | Any picker whose options carry a flag                      |
 | `<app-user-name>`    | A person's name where it is *reported*, not acted on       |
 | `<app-summary-card>` | A dashboard metric tile — one figure                       |
+| `<app-delta-badge>`  | A change drawn as arrow, figure and verdict — never by hand |
 | `<app-chart-card>`   | Every chart in the app                                     |
 | `[appCardGrid]`      | Any row of metric tiles — pass `tiles.length`              |
 | `alert-dot`          | The "something is waiting" dot (`styles.css`)              |
@@ -140,8 +141,7 @@ so it never wanted `p-button-icon-only`, and a decorative glyph has no accessibl
   move against — and never red on a period still running (same #15). Never grey, and never a hue to tell
   two tiles apart: the title does that. `accent` is for
   a tile that *is* a state (a suspended subscription) and overrides the verdict. The shell is
-  `app-metric-tile`, which the leader tiles (a name where a number would be) share; `app-stat-card` alone
-  colours the words too.
+  `app-metric-tile`; `app-stat-card` alone colours the words too.
 - **`app-chart-card`** — a chart fits its card and does not scroll; `minPointWidth` is the one exception
   (a cell-by-cell grid swipes inside the card). **Never wrap a chart in your own `overflow-x-auto`** —
   ApexCharts measures its host once.

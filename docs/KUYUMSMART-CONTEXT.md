@@ -146,7 +146,7 @@ Satış raporları: hangi mağaza kaç ürün sattı, kim, kaç gram, hangi tari
 
 **Analiz paneli.** Raporlar liste çıktısıyla sınırlı değil; panel karar üreten görünümler taşır:
 
-- **Nabız** — günlük/haftalık/aylık has altın ve adet hızı, son 30 günün ortalamasına göre yüzde sapma, günün en çok satan kişisi ve kategorisi.
+- **Bugün** — bugün, bu hafta ya da bu ay dükkânda ne oldu: ciro, satılan has ve adet — barkodlu ürünler ile çekmeceden satılan çeyrek, gram altın ve külçe birlikte; dün, geçen haftanın aynı günü ve normal tempoyla yan yana. Ardından dönemin kategori, ayar, satıcı ve mağaza dökümü, satılanların tek tek listesi, kasadan geçen para ve mal, kesilen faturalar ve dönemin kazancı. Takvimden geçmiş bir gün seçilince aynı sayfa o günün sonu itibarıyla okunur.
 - **Satış trendi** — son 12 ay, bir önceki yılın aynı aylarıyla üst üste; gram ya da adet, haftalık ya da aylık.
 - **Aylık kırılım** — aynı grafik kategori, satıcı ve mağaza kırılımına çevrilir.
 - **Satış takvimi** — bir yılın her günü yoğunluk haritası olarak; en iyi gün, hafta ve ay rekorlarıyla.

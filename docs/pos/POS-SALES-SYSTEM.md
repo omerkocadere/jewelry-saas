@@ -124,7 +124,7 @@ typed figure grows the balance by money that never arrived *and* books those lir
 smaller sum, quietly improving the average every payout is measured against.
 
 **Two queries produce them, and both fold through `TenderBreakdown`.** `GetSalesSummaryQuery` answers
-for a period and one drawer; `GetVaultRailTakingsQuery` answers today for every drawer at once, so the
+for a period and one drawer or one store; `GetVaultRailTakingsQuery` answers today for every drawer at once, so the
 drawer list asks once rather than once per card. The fold is shared because a day that read two ways on
 two screens is a day nobody can reconcile.
 
@@ -351,10 +351,10 @@ the taking tray and the tender dialog are given no stock at all.
 4. A non-zero residual → `CurrentAccountEntry` (`Sale` when positive, `Purchase` when negative) and its
    balance row, **in the register the seller chose** — see below.
 
-**`Product.Sold*` is deliberately duplicated.** Every sales report, the pulse panel and the sales
-calendar read `Products WHERE SoldAt IS NOT NULL` off a covering index. Writing both is what lets all
-of them keep working unchanged; moving reporting onto `SaleDocument` is its own job, and doing it
-halfway would leave two half-right answers.
+**`Product.Sold*` is a copy, and no figure of sales reads it.** The sales report and its sold-items
+list read the goods lines of completed fişler (`SoldLines`), the same documents every other report
+here counts. The stamp is what the product screens print — sold, for how much, by whom — and what the
+stock report's selling rate counts.
 
 **The sale is reported after the commit, never beside step 2.** `ProductSoldRecorder` carries the
 `ProductsSold` counter and the `PROD-SOLD` log line. It runs from `Handle`, outside the transaction, because `ExecuteInTransactionAsync` retries its action: incremented
@@ -468,18 +468,14 @@ not folded in as an expense.
 never rewritten, but the fiş detail, the fiş list and Kasa Hareketleri all check the cancellation first
 and print nothing — matching the reports, which count completed fişler only.
 
-**The sales report counts a sold piece at the has its sale sealed, read off the piece's own row.**
-`Product.SoldFineValue` is written by `Product.MarkSold` when the fiş is completed, and
-`SaleDocumentItem.FineValue` holds the same figure on the document — both come from one call
-(`FineValuation.OfProduct` is `ProductCost.FineOf`). The report reads the row alone, with no join: the
-`CoverWorkmanshipAndSealSoldHasOnTheRow` migration copied the leg's figure onto every sold row that
-predated the column. The two cannot disagree — `MarkAsAvailableCommand` refuses a piece a completed
-document holds, so the only road back to the shelf is cancelling the fiş, which clears the row's seal.
+**The sales report counts a sold line at the has its fiş sealed** — `SaleDocumentItem.FineValue`, in
+the fiş's own register: a ring's `(milyem + işçilik) × net gram`, a çeyrek's has çarpanı.
+`Product.SoldFineValue` holds the same figure for a barcoded piece — both come from one call
+(`FineValuation.OfProduct` is `ProductCost.FineOf`) — and the report does not read it.
 
-Neither is recomputed from the card, so an edit to that card cannot restate a closed sale. A sale with no
-seal is counted, never valued at nought: `SalesReportDto.UnvaluedSaleCount` covers a sale predating both
-seals, and a card nobody finished — a missing ayar, gram or işçilik leaves both unvalued, since they are
-one call.
+Never recomputed from the card, so an edit to that card cannot restate a closed sale. A line with no
+seal is counted, never valued at nought: `SalesReportDto.UnvaluedSaleCount` covers a card nobody
+finished — a missing ayar, gram or işçilik — and a coin the catalog no longer carries.
 
 **Neither seal carries a register, so the register is frozen instead.** Both are bare figures and the
 report reads `Product.MetalType` live to decide whether a sale counts as has altın or has gümüş, so

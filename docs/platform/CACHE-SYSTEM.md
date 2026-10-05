@@ -53,8 +53,8 @@ it must invalidate the tag, or edits stay stale.
 | Query                          | Tag                      | TTL        | Key varies by        |
 | ------------------------------ | ------------------------ | ---------- | -------------------- |
 | `GetTenantReportQuery`         | `TenantReport`           | 30 min     | `StoreId`            |
-| `GetSalesReportQuery`          | `SalesReport`            | **15 min** | `StoreId`            |
-| `GetProfitReportQuery`         | `ProfitReport`           | **15 min** | `From:To:VaultId`    |
+| `GetSalesReportQuery`          | `SalesReport`            | **15 min** | `StoreId:AsOf`       |
+| `GetProfitReportQuery`         | `ProfitReport`           | **15 min** | `From:To:VaultId:StoreId` |
 | `GetStoresQuery`               | `Stores`                 | 30 min     | —                    |
 | `GetTenantSettingsQuery`       | `TenantSettings`         | 30 min     | —                    |
 | `GetTenantCategorySettings`    | `TenantCategorySettings` | 30 min     | —                    |
@@ -80,6 +80,7 @@ it must invalidate the tag, or edits stay stale.
 | Store rename / delete                                     | `Stores`, `TenantReport`, `SalesReport` (delete also `PriceScreens`) |
 | Tenant metadata                                           | `Tenants`                               |
 | Tenant settings                                           | `TenantSettings`                        |
+| Tenant currency                                           | `TenantSettings`, `SalesReport`         |
 | Tenant category settings                                  | `TenantCategorySettings`                |
 | Subscription plan                                         | `SubscriptionPlans`                     |
 | AI Studio direction (set-active, thumbnail)               | `AiStudioDirections`                    |
@@ -91,13 +92,17 @@ it must invalidate the tag, or edits stay stale.
 | Price-screen currency consent                             | `TenantSettings`, `PriceScreens`        |
 
 **Why `SalesReport` is separate.** Traffic, not correctness. The dashboard is the TenantAdmin's landing
-page and `CreateProduct` drops `TenantReport`, so stock entry would re-run the sales report's eight
+page and `CreateProduct` drops `TenantReport`, so stock entry would re-run the sales report's seven
 `GROUP BY` queries on every load. The split keeps the sales half warm.
 
-**Which commands carry it** follows from `GetSalesReportQuery` filtering on `SoldAt`, not `State`:
+**Which commands carry it** follows from `GetSalesReportQuery` reading the lines of completed fişler:
 
-- Moves `State` only (trash, restore, bulk delete) → **no** tag.
-- Removes the row (purge) or rewrites `StoreId`, `CategoryId`, weight, purity → **tag**.
+- Completes or cancels a fiş → **tag**: the only two ways a sale comes to be or stops being one.
+- Changes the shop's currency → **tag**: the report's revenue is summed in it.
+- Edits a product card → **tag**: a sold piece's category is read off its card.
+- Renames or deletes a store → **tag**: its name labels a row.
+- Trash, restore, purge, a move between stores → the report no longer reads anything they change. The
+  tag some of them still carry costs one early rebuild and is not what keeps the report right.
 - `CreateProduct` → never; a new product is never already sold.
 
 The same rule puts the daily intake series (`DailyAdded`, grouped on `Created`) on the inventory half.
