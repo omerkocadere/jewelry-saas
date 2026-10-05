@@ -91,9 +91,9 @@ function unanswered(): Promise<never> {
  * only the id, and how long it is good for.</p>
  *
  * <p><b>A plain class, not a service.</b> A lock belongs to one basket: the till's `SaleDraft` owns
- * one, the product screen's quick sale another. Whoever owns it calls {@link begin} for a basket
- * whose first line no lock priced, {@link release} when the basket goes, and {@link end} when the
- * screen itself does.</p>
+ * one, the product screen's quick sale another. Whoever owns it calls {@link fresh} for a pricing
+ * action on a basket with nothing in it, {@link begin} for a basket whose first line no lock
+ * priced, {@link release} when the basket goes, and {@link end} when the screen itself does.</p>
  *
  * <p><b>Nothing here asks the server on a clock.</b> The timer flips {@link expired} and that is
  * all. A lapsed lock is renewed when somebody taps — a tab left open overnight asks for nothing.</p>
@@ -233,30 +233,30 @@ export class RateLockHolder {
   }
 
   /**
-   * Opens the lock of a basket that is only now beginning: a new one, whatever is held.
+   * Opens a new lock in place of one nothing was priced on — the next pricing action of a basket
+   * with nothing in it.
    *
-   * <p>{@link renew} keeps what is held until the new lock is here, because a basket was priced on
-   * it. This is for a basket nothing was priced on yet: what is held was left by a pricing action
-   * nothing came of, and is nobody's.</p>
+   * <p>{@link renew} keeps what is held through an open that fails, because a basket was priced
+   * on it. Nothing was priced on this one: it was left by a pricing action nothing came of — a
+   * tray opened and shut, a piece that was refused — and is nobody's.</p>
    *
-   * <p><b>A lapsed one goes at once</b>, so a basket that has only just begun never reads as one
-   * whose rate has run out. <b>A live one stays in sight until the new one lands</b> — a read-out
-   * goes on showing it rather than asking for the rate of the moment in between — and prices
-   * nothing meanwhile: {@link liveId} is null while a lock is opening. Its count stops here: with
-   * seconds left it would otherwise run out during the open, over a basket one line old.</p>
+   * <p><b>Until the new one is here it stays in sight</b>, live or lapsed, as under {@link renew}:
+   * a read-out goes on showing it rather than asking for the rate of the moment in between, and it
+   * prices nothing meanwhile ({@link liveId}). An open already in flight is the new lock: it is
+   * shared, never doubled.</p>
    *
-   * <p><b>If the open fails, nothing is held.</b> Kept, a live lock nobody chose would become the
-   * basket's by default. An open already in flight is the new lock: it is shared, never doubled.
-   * And once the holder has ended this answers nobody, as {@link renew} does not.</p>
+   * <p><b>If the open fails, nothing is held.</b> Kept, a lock left behind was live again the
+   * moment the open failed, and the tray or the dialog that had asked for a new one priced its
+   * first line on that one instead — minutes old, and chosen by nobody. With nothing held there is
+   * no price, and the next pricing action asks again.</p>
    *
-   * <p><b>Only for the basket it began.</b> Released mid-open, the failure can land after the next
-   * basket has taken a lock of its own, and what is held then is that basket's: its lines were
-   * priced on it. The failure is still the caller's to hear; it drops nothing.</p>
+   * <p><b>Only for the basket it was asked for.</b> Released mid-open, the failure can land after
+   * the next basket has taken a lock of its own, and what is held then is that basket's: its lines
+   * were priced on it. The failure is still the caller's to hear; it drops nothing.</p>
+   *
+   * <p>Once the holder has ended this answers nobody, as {@link renew} does not.</p>
    */
-  begin(): Promise<string> {
-    if (this.#lapsed()) this.#drop();
-    else clearTimeout(this.#timer);
-
+  fresh(): Promise<string> {
     const epoch = this.#epoch;
 
     return this.renew().catch((error: unknown) => {
@@ -264,6 +264,25 @@ export class RateLockHolder {
 
       throw error;
     });
+  }
+
+  /**
+   * Opens the lock of a basket that is only now beginning: a new one, whatever is held.
+   *
+   * <p>{@link fresh}, as a first line lands: what is held was left by a pricing action nothing
+   * came of, it is nobody's, and it does not outlive an open that fails — a live lock nobody chose
+   * would otherwise become the basket's by default. Two things more, because there is now a line
+   * for a lock to be read against.</p>
+   *
+   * <p><b>A lapsed one goes at once</b>, so a basket that has only just begun never reads as one
+   * whose rate has run out. <b>A live one's count stops here</b>: with seconds left it would
+   * otherwise run out during the open, over a basket one line old.</p>
+   */
+  begin(): Promise<string> {
+    if (this.#lapsed()) this.#drop();
+    else clearTimeout(this.#timer);
+
+    return this.fresh();
   }
 
   /**

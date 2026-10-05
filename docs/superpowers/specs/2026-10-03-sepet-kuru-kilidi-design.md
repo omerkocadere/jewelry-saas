@@ -275,6 +275,14 @@ kararlar:
     açmaz. Kilit açılamazsa sepet kilitsiz kalır ve kuru yenilenmesi gereken sepet gibi okunur
     (`rateStale`): alt çubuk "Kuru yenile" der, o dokunuş kilidi alana kadar hiçbir şey fiyatlanmaz ve
     fiş gönderilmez.
+  - **Bırakılmış kilit hiçbir şeyi fiyatlamaz.** Boş sepet, sonucu olmamış bir fiyatlama eyleminin kilidini
+    hâlâ tutuyor olabilir (açılıp kapatılmış tepsi, reddedilen ürün). Sonraki fiyatlama eylemi yeni kilit
+    alır (`SaleDraft.lockForPricing` → `RateLockHolder.fresh`); yeni kilit açılamazsa sepet hiç kilit tutmaz.
+    Eskiden, yenilemenin sepetin kendi kilidini tutması gibi, bırakılmış kilit de kalıyordu: açılış hata
+    verir vermez yeniden canlı sayılıyor, yeni kilit istemiş tepsi ilk satırını onunla fiyatlıyordu. Hata
+    genel bildirimle söylenir; tepsinin karoları fiyatsız kalır, kur okuması o anın kuruna döner, sonraki
+    fiyatlama eylemi yeniden dener. Sepet bırakıldıktan sonra gelen bir açılış hatası hiçbir şeyi düşürmez:
+    o sırada tutulan kilit sonraki sepetindir (`fresh` ve `begin`).
   - **Fiyat tahtası yalnız tepsisi açıkken okunur.** § 4 "tahta kilit yokken hiç sorulmaz" diyordu; tepsi
     kapalıyken de sorulmaz. Bir tarafın tahtası, o tarafın tepsisi açık ve ekrandayken (telefonda iki
     sepetin tepsisi sırayla görünür) ve sepetin canlı kilidi varken, kilit başına bir kez okunur

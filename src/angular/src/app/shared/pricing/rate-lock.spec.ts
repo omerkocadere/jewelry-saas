@@ -206,6 +206,113 @@ describe('RateLockHolder', () => {
   });
 
   /**
+   * A pricing action on a basket nothing is priced on — a tray opening, a piece scanned, a dialog
+   * that quotes. Whatever the holder holds was left by an earlier one nothing came of: it is
+   * nobody's, and must not become the lock prices are read on because a new one would not open.
+   */
+  describe('a fresh lock for a basket nothing is priced on', () => {
+    it('keeps the one left behind in sight until the new one lands, and prices nothing on it meanwhile', async () => {
+      let land!: (answer: RateLockDto) => void;
+      const open = scripted(
+        async () => lock('lock-1'),
+        () => new Promise((resolve) => (land = resolve)),
+      );
+      const holder = new RateLockHolder(open);
+      await holder.ensure();
+
+      const taking = holder.fresh();
+
+      expect(holder.id()).toBe('lock-1');
+      expect(holder.liveId()).toBeNull();
+
+      land(lock('lock-2'));
+
+      expect(await taking).toBe('lock-2');
+      expect(holder.liveId()).toBe('lock-2');
+    });
+
+    it('holds nothing when the new one will not open — the one left behind is not priced on by default', async () => {
+      // Kept, as a renewal keeps a basket's own, it was live again the moment the open failed:
+      // the next tile or quote was read on a lock minutes old that nobody had asked for.
+      const open = scripted(
+        async () => lock('lock-1'),
+        () => Promise.reject(new Error('offline')),
+        async () => lock('lock-2'),
+      );
+      const holder = new RateLockHolder(open);
+      await holder.ensure();
+
+      await expect(holder.fresh()).rejects.toThrow('offline');
+
+      expect(holder.id()).toBeNull();
+      expect(holder.liveId()).toBeNull();
+      expect(holder.expired()).toBe(false);
+      expect(holder.opening()).toBe(false);
+      expect(vi.getTimerCount()).toBe(0);
+
+      // The next pricing action tries again.
+      expect(await holder.fresh()).toBe('lock-2');
+    });
+
+    it('keeps a lapsed one in sight through the open too, and lets it go with an open that fails', async () => {
+      // Not dropped at once, as a basket beginning drops it: nothing here can read as stale, and a
+      // read-out emptied for the length of the open would ask for the rate of the moment between.
+      let fail!: (error: Error) => void;
+      const open = scripted(
+        async () => lock('lock-1'),
+        () => new Promise((_, reject) => (fail = reject)),
+      );
+      const holder = new RateLockHolder(open);
+      await holder.ensure();
+      vi.advanceTimersByTime(HELD_FOR_MS);
+
+      const taking = holder.fresh();
+
+      expect(holder.id()).toBe('lock-1');
+      expect(holder.liveId()).toBeNull();
+
+      fail(new Error('offline'));
+
+      await expect(taking).rejects.toThrow('offline');
+      expect(holder.id()).toBeNull();
+      expect(holder.expired()).toBe(false);
+    });
+
+    it('shares an open already in flight', async () => {
+      let land!: (answer: RateLockDto) => void;
+      const open = scripted(() => new Promise((resolve) => (land = resolve)));
+      const holder = new RateLockHolder(open);
+
+      // A tray opening while a piece is being scanned.
+      const first = holder.fresh();
+      const second = holder.fresh();
+      land(lock('lock-1'));
+
+      expect(await first).toBe('lock-1');
+      expect(await second).toBe('lock-1');
+      expect(open).toHaveBeenCalledTimes(1);
+    });
+
+    it('leaves the next basket’s lock alone when its open fails after a release', async () => {
+      let fail!: (error: Error) => void;
+      const open = scripted(
+        () => new Promise((_, reject) => (fail = reject)),
+        async () => lock('lock-2'),
+      );
+      const holder = new RateLockHolder(open);
+
+      const taking = holder.fresh();
+      holder.release();
+      expect(await holder.ensure()).toBe('lock-2');
+
+      fail(new Error('offline'));
+
+      await expect(taking).rejects.toThrow('offline');
+      expect(holder.liveId()).toBe('lock-2');
+    });
+  });
+
+  /**
    * A basket that is only now beginning: its first line came from a dialog that asked no price and
    * took no lock. Whatever the holder holds was left by a pricing action nothing came of.
    */
@@ -517,6 +624,7 @@ describe('RateLockHolder', () => {
     it.each([
       ['ensure', (holder: RateLockHolder) => holder.ensure()],
       ['renew', (holder: RateLockHolder) => holder.renew()],
+      ['fresh', (holder: RateLockHolder) => holder.fresh()],
     ])('opens nothing when %s is asked afterwards, and never answers', async (_, ask) => {
       // A pricing action whose turn comes just as the screen goes: it still asks, and is asked of
       // a holder that has nothing to give it.

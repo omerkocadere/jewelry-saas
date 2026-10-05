@@ -1565,6 +1565,17 @@ describe('SaleDraft rate lock', () => {
     }));
   };
 
+  /** A server whose asks are answered in turn: a lock, or a refusal. */
+  const answering = (...answers: ('lock' | 'offline')[]) => {
+    let opened = 0;
+
+    return vi.fn(async (): Promise<RateLockDto> => {
+      if (answers.shift() === 'offline') throw new Error('offline');
+
+      return { id: `lock-${++opened}`, expiresAt: '2026-10-03T09:10:00Z', lifetimeSeconds: 600 };
+    });
+  };
+
   const draftOn = (open: () => Promise<RateLockDto>) =>
     new SaleDraft(signal<DisplayCurrency>('TRY').asReadonly(), () => [], open);
 
@@ -1662,6 +1673,28 @@ describe('SaleDraft rate lock', () => {
 
     expect(basket.rateStale()).toBe(false);
     expect(await basket.lockForPricing()).toBe('lock-2');
+  });
+
+  it('prices nothing on the lock an earlier action left behind when its next one will not open', async () => {
+    // A tray opened and shut; minutes later the connection is down and a tray is opened again.
+    // The interceptor has reported the open. Left holding the earlier lock, live, that tray's
+    // tiles were priced on it — and so was the first line tapped from them.
+    const open = answering('lock', 'offline', 'lock');
+    const basket = draftOn(open);
+    const abandoned = await basket.lockForPricing();
+
+    await expect(basket.lockForPricing()).rejects.toThrow('offline');
+
+    expect(basket.pricedOnHeldLock(abandoned)).toBe(false);
+    expect(basket.rateLock.liveId()).toBeNull();
+    expect(basket.rateLock.id()).toBeNull();
+    // Nothing has run out and nothing is stale: the basket is empty, and holds no lock.
+    expect(basket.rateLock.expired()).toBe(false);
+    expect(basket.rateStale()).toBe(false);
+
+    // The next pricing action tries again, and takes a lock of its own.
+    expect(await basket.lockForPricing()).toBe('lock-2');
+    expect(open).toHaveBeenCalledTimes(3);
   });
 
   it('still holds a lock that has run out while it is empty, though it is not stale', async () => {
@@ -1837,17 +1870,6 @@ describe('SaleDraft rate lock', () => {
       productKind: 'Gold',
       description: null,
       label: 'YZK-00007',
-    };
-
-    /** A server whose asks are answered in turn: a lock, or a refusal. */
-    const answering = (...answers: ('lock' | 'offline')[]) => {
-      let opened = 0;
-
-      return vi.fn(async (): Promise<RateLockDto> => {
-        if (answers.shift() === 'offline') throw new Error('offline');
-
-        return { id: `lock-${++opened}`, expiresAt: '2026-10-03T09:10:00Z', lifetimeSeconds: 600 };
-      });
     };
 
     it('takes a new lock as a line from a dialog on money at par lands in it', async () => {

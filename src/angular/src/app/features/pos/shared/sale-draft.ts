@@ -804,6 +804,13 @@ export class SaleDraft {
    * reason to price the next customer at a rate from minutes ago. Two actions that overlap share one
    * open: see `RateLockHolder.renew`.</p>
    *
+   * <p><b>And if that new one will not open, it holds none</b> (`RateLockHolder.fresh`). The one
+   * left behind used to stay, live, and the tray or the dialog that had just asked for a new lock
+   * priced its first line on it. The interceptor has reported the open; with no lock a tray's
+   * tiles carry no price and a dialog's quote has nothing to be asked on; the rate read-out goes
+   * back to the rate of the moment, as on a till that has priced nothing; and the next pricing
+   * action — a tray opened, a piece scanned, a dialog that quotes — asks again.</p>
+   *
    * <p><b>A basket with a line in it keeps its own.</b> That is the point of the lock. When that one
    * has lapsed this rejects with `RateLockLapsed` rather than quietly opening another: the lines
    * already here were priced on the old one, and only a renewal — which reads them again — may move
@@ -812,7 +819,7 @@ export class SaleDraft {
    * way is waited for.</p>
    */
   lockForPricing(): Promise<string> {
-    if (this.isEmpty()) return this.rateLock.renew();
+    if (this.isEmpty()) return this.rateLock.fresh();
 
     return this.ownLock();
   }

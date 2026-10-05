@@ -216,6 +216,15 @@ from when the screen was drawn. If the basket's lock will not open, the basket h
 whose rate has to be renewed (`SaleDraft.rateStale`): the interceptor reports the open, the bar offers "Kuru
 yenile", and nothing is priced or sealed until that tap takes a lock.
 
+**A lock left behind prices nothing.** An empty basket may still hold the lock of a pricing action nothing
+came of — a tray opened and shut, a piece that was refused. Its next pricing action takes a new one
+(`SaleDraft.lockForPricing` → `RateLockHolder.fresh`), and if that one will not open the basket holds none.
+Kept, as a renewal keeps a basket's own, the old lock was live again the moment the open failed, and the
+tray that had just asked for a new one priced its first line on it. The interceptor reports the open; the
+tray's tiles carry no price, the read-out goes back to the rate of the moment, and the next pricing action
+asks again. A failure that lands after the basket was released drops nothing: what is held by then is the
+next basket's (`fresh` and `begin` both).
+
 **A board is read only while its tray is open.** A side's price board (`injectPriceBoard`) is asked when a
 tray of that side is open — and on screen: a phone shows one basket's tray at a time — and the basket holds
 a live lock, once per lock (`boardQuestion`). Shut and opened again on the same lock, a tray asks nothing:
