@@ -299,6 +299,98 @@ describe('injectValuableQuote — an untouched price is the answer to the questi
     expect(line.price()).toBe(11_250);
   });
 
+  it('asks nothing when the dialog is opened again on the same valuable on the same lock', async () => {
+    // The answer it has is that lock's, and on a lock it cannot have changed.
+    const line = await open();
+
+    line.visible.set(false);
+    await settle();
+    line.visible.set(true);
+    await settle();
+
+    expect(asked).toHaveLength(1);
+    expect(line.price()).toBe(11_250);
+    expect(line.quote.rate()).toBe(7_000);
+    expect(line.quote.isQuoting()).toBe(false);
+    expect(line.quote.labelOnSave(null)).toBe(11_250);
+  });
+
+  it('asks nothing for a valuable this lock has already priced, picked a second time', async () => {
+    const line = await open();
+    answer = () => of(priced(22_500));
+    line.goldCoinId.set(4);
+    await settle();
+    expect(asked).toHaveLength(2);
+
+    line.goldCoinId.set(3);
+    await settle();
+
+    expect(asked).toHaveLength(2);
+    expect(line.price()).toBe(11_250);
+
+    line.goldCoinId.set(4);
+    await settle();
+
+    expect(asked).toHaveLength(2);
+    expect(line.price()).toBe(22_500);
+  });
+
+  it('keeps "nothing quotes this" as that lock’s answer too', async () => {
+    answer = () => of({ unitPrice: null, amount: null, pureGoldGrams: 0, rateUsed: null });
+    const line = await open();
+
+    line.visible.set(false);
+    await settle();
+    line.visible.set(true);
+    await settle();
+
+    expect(asked).toHaveLength(1);
+    expect(line.quote.isQuoting()).toBe(false);
+    expect(line.quote.failed()).toBe(false);
+    expect(line.quote.rate()).toBeNull();
+  });
+
+  it('asks again once the basket is on another lock, and shows none of the old lock’s figure meanwhile', async () => {
+    const line = await open();
+    const onNewLock = new Subject<ValuationDto>();
+    answer = () => onNewLock;
+
+    line.lockId.set('lock-2');
+    await settle();
+
+    expect(asked.map((query) => query.RateLockId)).toEqual(['lock-1', 'lock-2']);
+    expect(line.price()).toBeNull();
+    expect(line.quote.isQuoting()).toBe(true);
+  });
+
+  it('shows nothing another lock answered for a valuable this lock has not priced itself', async () => {
+    // Lock-1 priced a çeyrek and a yarım. On lock-2 only the çeyrek has been asked: the yarım's
+    // figure is lock-1's, and must not be the one that fills the field.
+    const line = await open();
+    answer = () => of(priced(22_500));
+    line.goldCoinId.set(4);
+    await settle();
+    line.goldCoinId.set(3);
+    await settle();
+
+    answer = () => of(priced(11_300));
+    line.lockId.set('lock-2');
+    await settle();
+    expect(line.price()).toBe(11_300);
+
+    const onNewLock = new Subject<ValuationDto>();
+    answer = () => onNewLock;
+    line.goldCoinId.set(4);
+    await settle();
+
+    expect(asked.at(-1)).toEqual({
+      ...valuableQuery(ceyrek, 'Sell', 'TRY', 'lock-2'),
+      GoldCoinId: 4,
+    });
+    expect(line.price()).toBeNull();
+    expect(line.quote.isQuoting()).toBe(true);
+  });
+
   it('asks again for a price whose ask failed when the dialog is next opened', async () => {
     // No answer is no figure, and nothing retries it on a clock: the seller types a price, or
     // comes back for one.

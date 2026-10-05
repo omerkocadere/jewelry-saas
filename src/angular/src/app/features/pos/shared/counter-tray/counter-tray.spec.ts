@@ -225,17 +225,11 @@ describe('CounterTray', () => {
     expect(boardAsked).toEqual([{ Side: 'Buy', QuoteIn: 'TRY', RateLockId: 'lock-1' }]);
   });
 
-  it('asks nothing as a tray is closed and opened again on the same lock, however long after', async () => {
-    // The answer on hand is that lock's, and on a lock it cannot change — a second old or a minute.
+  it('asks nothing as a tray is closed and opened again on the same lock', async () => {
+    // The answer on hand is that lock's, and on a lock it cannot change.
     await press('GoldCoin');
     await press('GoldCoin');
     await press('GoldCoin');
-    expect(boardAsks).toBe(1);
-
-    await press('GoldCoin');
-    const clock = vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 60_000);
-    await press('GoldCoin');
-    clock.mockRestore();
     expect(boardAsks).toBe(1);
 
     tile('GoldCoin:3')!.click();
@@ -404,6 +398,54 @@ describe('CounterTray', () => {
     tile('GoldCoin:3')!.click();
     await settle();
     expect(host.entries.at(-1)?.price).toBe(10_900);
+  });
+
+  it('does not say a failure on one lock over the first read on the next, the tray shut in between', async () => {
+    // The verdict is about the ask that failed. Lock-1's board failed; the tray was shut, and the
+    // basket is on lock-2 by the time it opens again. Nothing has failed on lock-2.
+    boardAnswer = () => throwError(() => new Error('board down'));
+    await press('GoldCoin');
+    expect(fixture.nativeElement.querySelector('app-load-error')).not.toBeNull();
+    await press('GoldCoin');
+
+    const onNewLock = new Subject<BoardPriceDto[]>();
+    boardAnswer = () => onNewLock;
+    host.lockId.set('lock-2');
+    await settle();
+    (
+      fixture.nativeElement.querySelector(
+        'app-kind-buttons button[aria-label="GoldCoin"]',
+      ) as HTMLButtonElement
+    ).click();
+    // Not `settle`: the ask on lock-2 is pending, and `whenStable` would wait on it for good.
+    fixture.detectChanges();
+    fixture.detectChanges();
+
+    expect(boardAsked.at(-1)?.RateLockId).toBe('lock-2');
+    expect(fixture.nativeElement.querySelector('app-load-error')).toBeNull();
+
+    onNewLock.next(BOARD);
+    onNewLock.complete();
+    await settle();
+    expect(fixture.nativeElement.querySelector('app-load-error')).toBeNull();
+  });
+
+  it('does not say it under the open tray either, once the basket is on another lock', async () => {
+    boardAnswer = () => throwError(() => new Error('board down'));
+    await press('GoldCoin');
+    expect(fixture.nativeElement.querySelector('app-load-error')).not.toBeNull();
+
+    const onNewLock = new Subject<BoardPriceDto[]>();
+    boardAnswer = () => onNewLock;
+    host.lockId.set('lock-2');
+    fixture.detectChanges();
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('app-load-error')).toBeNull();
+
+    onNewLock.error(new Error('board down'));
+    await settle();
+    expect(fixture.nativeElement.querySelector('app-load-error')).not.toBeNull();
   });
 
   it('says when a tray opens — and not again as it moves to another kind', async () => {

@@ -11,7 +11,6 @@ import type {
 } from '@core/api/models';
 import { ValuationsService } from '@core/api/valuations/valuations.service';
 import { suppressErrors } from '@core/interceptors';
-import { valueOr } from '@core/utils/resource-value';
 import { reportingRefusal } from '@shared/pricing/rate-lock';
 import { toKaratQueryValue } from '@shared/utils/product-helpers';
 import { tap } from 'rxjs/operators';
@@ -227,6 +226,20 @@ export function valuableQuery(
   };
 }
 
+/** What one rate lock has answered so far, by question — see {@link injectValuableQuote}. */
+interface LockAnswers {
+  readonly rateLockId: string | undefined;
+  readonly byQuestion: ReadonlyMap<string, ValuationDto>;
+}
+
+/**
+ * A question as a key, whatever lock it is asked on: {@link valuableQuery} spells one question one
+ * way. The lock is not part of it — {@link LockAnswers} is one lock's answers, and says whose.
+ */
+function questionKey(query: ValueValuableParams): string {
+  return JSON.stringify({ ...query, RateLockId: undefined });
+}
+
 /**
  * Prices a valuable while a dialog is open, on the basket's rate lock.
  *
@@ -235,14 +248,17 @@ export function valuableQuery(
  * one. What actually differs between the two — which side of the trade, what the line becomes —
  * stays in the dialogs.</p>
  *
- * <p><b>Asked once per question, and never by a clock.</b> A quote used to be asked again every
- * fifteen seconds while its dialog stayed open. On a rate lock every answer to one question is the
- * same figure, so all a re-ask could find was a lock the server had given up early — and the next
- * request that carries the lock finds that anyway: another question's quote, a scan, a tray's
- * board, the fiş. A question whose ask failed has no answer, and says so ({@link
+ * <p><b>Asked once per question per lock, and never by a clock.</b> A quote used to be asked again
+ * every fifteen seconds while its dialog stayed open, and again each time the dialog opened. On a
+ * rate lock every answer to one question is the same figure, so the answer a lock has given is
+ * kept for as long as that lock is the basket's: the dialog opened again on the same çeyrek, or a
+ * coin picked a second time, asks nothing and shows its figure at once. All a re-ask could find was
+ * a lock the server had given up early — and the next request that carries the lock finds that
+ * anyway: another question's quote, a scan, a tray's board, the fiş.</p>
+ *
+ * <p><b>A question whose ask failed has no answer to keep</b>, and says so ({@link
  * ValuableQuote.failed}). It is asked again by a tap: the retry beside that sentence, the dialog
- * next opening — a closed dialog asks nothing, so opening is a new question — or the selection or
- * the lock changing.</p>
+ * next opening, or the selection coming back to it.</p>
  *
  * <p><b>A failure is the dialog's to say, not a toast's</b>, so the request claims its own errors:
  * said by the interceptor as well, one failure would reach the seller twice. A lock the server no
@@ -312,9 +328,9 @@ export function injectValuableQuote(
     });
   });
 
-  // The question on screen, or undefined while nothing is asked: what is wanted, on the lock the
-  // basket holds live. The same object until something it reads changes — which is what keeps one
-  // question from being asked twice — and another one the moment anything does.
+  // The question on screen, or undefined while there is none: what is wanted, on the lock the
+  // basket holds live. The same object until something it reads changes, and another one the
+  // moment anything does — the dialog opening again included.
   const question = computed((): ValueValuableParams | undefined => {
     const valuable = wanted();
     if (valuable === undefined) return undefined;
@@ -332,13 +348,56 @@ export function injectValuableQuote(
   // it out when somebody looks.
   const failedQuestion = signal<ValueValuableParams | undefined>(undefined);
 
+  // Every answer the basket's lock has given this dialog. One lock's at a time: an answer belongs
+  // to the lock it was read on, and the first one read on another lock starts over.
+  const answers = signal<LockAnswers>({ rateLockId: undefined, byQuestion: new Map() });
+
+  const remember = (asked: ValueValuableParams, answer: ValuationDto): void =>
+    answers.update((held) => ({
+      rateLockId: asked.RateLockId,
+      byQuestion: new Map([
+        ...(held.rateLockId === asked.RateLockId ? held.byQuestion : []),
+        [questionKey(asked), answer],
+      ]),
+    }));
+
+  /**
+   * The answer to the question on screen, or null while that question has none — it is still
+   * out, or its request failed.
+   *
+   * <p><b>The one answer everything else reads.</b> The price field is filled from it, the rate and
+   * the standard price beside the field are drawn from it, and the label a line is saved with is
+   * taken from it — so the figure in the box and the label it leaves with can never be two
+   * different readings.</p>
+   *
+   * <p><b>Looked up for the question on screen, on the lock the basket holds.</b> Another valuable
+   * has its own answer or none; the figure that answered the one before it is never read as its
+   * own — left in the field it would be saved, a yarım at the çeyrek's price. And an answer read
+   * on a lock the basket has left is no answer at all: with no live lock there is no question, and
+   * another lock's question finds nothing kept under it.</p>
+   */
+  const quoted = computed((): ValuationDto | null => {
+    const asked = question();
+    const onLock = answers();
+
+    return asked === undefined || onLock.rateLockId !== asked.RateLockId
+      ? null
+      : (onLock.byQuestion.get(questionKey(asked)) ?? null);
+  });
+
+  // The request, and nothing else: its answer goes into `answers` as it arrives, and is read from
+  // there. Asked only for a question this lock has not answered — which leaves the resource with
+  // nothing to ask the moment it has.
   const quote = rxResource({
-    params: question,
+    params: () => (quoted() === null ? question() : undefined),
     stream: ({ params: query }) =>
       valuations.valueValuable(query, suppressErrors()).pipe(
         reportingRefusal<ValuationDto>(params.lockRefused, query.RateLockId),
         tap({
-          next: () => failedQuestion.set(undefined),
+          next: (answer) => {
+            failedQuestion.set(undefined);
+            remember(query, answer);
+          },
           error: () => failedQuestion.set(query),
         }),
       ),
@@ -352,31 +411,6 @@ export function injectValuableQuote(
 
     return asked !== undefined && failedQuestion() === asked;
   });
-
-  /**
-   * The answer to the question on screen, or null while that question has none — it is still
-   * loading, or its request failed.
-   *
-   * <p><b>The one answer everything else reads.</b> The price field is filled from it, the rate and
-   * the standard price beside the field are drawn from it, and the label a line is saved with is
-   * taken from it — so the figure in the box and the label it leaves with can never be two
-   * different readings.</p>
-   *
-   * <p><b>The question changed: the answer goes with it.</b> Another valuable, or another rate lock
-   * — the basket's lapsed, or it took a new one. A resource drops its value the moment its question
-   * is another, so the figure that answered the old one is never read as the new one's: left in the
-   * field it would be saved — a yarım at the çeyrek's price, or a price read on one lock in a
-   * basket sealed on another. And nothing asks one question twice, so an answer once on screen
-   * stays exactly as it is until the question moves.</p>
-   *
-   * <p>Read through `valueOr` rather than `quote.value()?.…`: an errored resource <i>throws</i> from
-   * `value()`, so the optional chain never runs. That mattered most for the `rate` the dialog
-   * binds: a valuation call failing — the rate feed down, a 500, a dropped connection at the
-   * counter — threw during change detection and took the whole POS screen down with a basket on
-   * it. Unquoted is a state this layer already handles everywhere else; an outage has to land in
-   * it too, not on an error boundary.</p>
-   */
-  const quoted = valueOr(quote, null);
 
   effect(() => {
     // Par money is pinned rather than merely hidden, and over a touched field at that: a rate typed

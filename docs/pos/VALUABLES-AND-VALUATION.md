@@ -222,7 +222,9 @@ a live lock, once per lock (`boardQuestion`). Shut and opened again on the same 
 the answer on hand is that lock's, and on a lock it cannot change. A lock taken while no tray is open — a
 piece scanned, a dialog — reads no board at all; both sides used to be read on every lock the basket took.
 The answer goes with its lock, tray open or shut, so a tray opened on another lock shows no price until
-that lock's own answer lands.
+that lock's own answer lands. A dialog's quote is kept on the same terms (`injectValuableQuote`): one
+request per question per lock, so the dialog opened again on the same valuable, or a coin picked a second
+time, asks nothing and shows its figure at once.
 
 **No clock asks the server while a lock is held.** An open tray's board and an open dialog's quote used to
 be asked again every fifteen seconds. On a lock every answer to one question is the same figure, so all a

@@ -281,7 +281,9 @@ kararlar:
     (`boardQuestion`). Aynı kilitte kapatılıp yeniden açılan tepsi hiçbir şey sormaz: eldeki cevap o
     kilidindir ve kilitte değişmez. Tepsi kapalıyken alınan kilit (okutma, diyalog) hiçbir tahtayı
     okutmaz; eskiden her yeni kilit iki tahtayı da okutuyordu. Sepet başka kilide geçince eski cevap,
-    tepsi kapalı olsa da, atılır: o kilidin fiyatı sepete girmez.
+    tepsi kapalı olsa da, atılır: o kilidin fiyatı sepete girmez. Diyaloğun fiyat sorusu da aynı kurala
+    bağlıdır: kilit başına soru başına bir istek. Aynı değerli üzerinde yeniden açılan diyalog ya da ikinci
+    kez seçilen sikke hiçbir şey sormaz, rakamını hemen gösterir.
   - **Saat sunucuya hiçbir şey sormaz.** Açık tepsinin tahtası ve açık diyaloğun fiyatı 15 saniyede bir
     yeniden soruluyordu; kaldırıldı. Kilitte bir sorunun cevabı değişmez; yenilemenin yakalayabildiği tek
     şey sunucunun erken düşürdüğü kilitti (yeniden başlatma) ve onu, o kilidi taşıyan bir sonraki istek

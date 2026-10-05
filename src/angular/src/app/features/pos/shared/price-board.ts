@@ -1,4 +1,4 @@
-import { computed, inject, linkedSignal, type ResourceStatus, type Signal } from '@angular/core';
+import { computed, inject, linkedSignal, signal, untracked, type Signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import type {
   BoardPriceDto,
@@ -128,8 +128,9 @@ export interface PriceBoard extends ValuablePrices {
    */
   readonly usable: Signal<boolean>;
   /**
-   * The last answer was a failure — the tray says so, and offers {@link retry}. It stays said while a
-   * retry is on its way, and clears only when one lands.
+   * The ask on the basket's lock failed — the tray says so, and offers {@link retry}. It stays said
+   * while that retry is on its way, and clears only when one lands. It is about the ask that
+   * failed: the first read on another lock has not.
    */
   readonly failed: Signal<boolean>;
   /** Asks the board again now — the seller's own tap on the failure the tray is showing. */
@@ -170,10 +171,12 @@ export interface PriceBoard extends ValuablePrices {
 export function injectPriceBoard(params: PriceBoardParams): PriceBoard {
   const valuations = inject(ValuationsService);
 
-  // The question whose ask failed, while the board has no answer for that reason. Kept here, off
-  // the request itself, rather than read from the resource's status: the resource is built from
-  // the question, so the question cannot ask the resource anything without going in a circle.
-  let failedAsk: GetPriceBoardParams | undefined;
+  // The question whose last finished ask failed, or undefined. Written as an ask finishes, off
+  // the request itself, rather than read from the resource's status. The question cannot ask the
+  // resource anything without going in a circle — the resource is built from it. And a verdict
+  // worked out from the status when somebody looks is only as old as the last look: read for the
+  // first time over another lock's first load, it carried the failure of the lock before.
+  const failedAsk = signal<GetPriceBoardParams | undefined>(undefined);
 
   // A signal of its own rather than the resource's inline `params`, and a linked one: what is
   // asked now depends on what was asked before. Read inline, `active` would make every tray
@@ -192,7 +195,8 @@ export function injectPriceBoard(params: PriceBoardParams): PriceBoard {
         previous && {
           question: previous.value,
           trayOpen: previous.source.trayOpen,
-          failed: failedAsk !== undefined && previous.value === failedAsk,
+          // Untracked: a failure landing is no reason to ask anything.
+          failed: previous.value !== undefined && untracked(failedAsk) === previous.value,
         },
       ),
   });
@@ -204,7 +208,7 @@ export function injectPriceBoard(params: PriceBoardParams): PriceBoard {
         .getPriceBoard(query, suppressErrors())
         .pipe(
           reportingRefusal<BoardPriceDto[]>(params.lockRefused, query.RateLockId),
-          tap({ next: () => (failedAsk = undefined), error: () => (failedAsk = query) }),
+          tap({ next: () => failedAsk.set(undefined), error: () => failedAsk.set(query) }),
         ),
   });
 
@@ -214,21 +218,19 @@ export function injectPriceBoard(params: PriceBoardParams): PriceBoard {
 
   const prices = computed(() => boardPrices(rows() ?? [], params.quoteIn()));
 
-  // A linked signal for the one thing the status alone cannot say: what the last *finished* ask
-  // came to. A retry in flight is neither failed nor fine, so it keeps the verdict it found — read
-  // off the status, the notice would blink out for the length of every retry of a feed still down.
-  const failed = linkedSignal<ResourceStatus, boolean>({
-    source: board.status,
-    computation: (status, previous) =>
-      status === 'loading' || status === 'reloading'
-        ? (previous?.value ?? false)
-        : status === 'error',
+  // A verdict is about one ask. The tray's own retry asks that very question again, so it goes on
+  // reading as failed until the retry lands — the notice does not blink out for the length of it.
+  // Another lock's question, or the same one asked anew as a tray opens again, has not failed.
+  const failed = computed(() => {
+    const asked = question();
+
+    return asked !== undefined && failedAsk() === asked;
   });
 
   return {
     priceOf: (ref: ValuableRef) => prices().priceOf(ref),
     usable: computed(() => rows() !== null),
-    failed: failed.asReadonly(),
+    failed,
     retry: () => board.reload(),
   };
 }
