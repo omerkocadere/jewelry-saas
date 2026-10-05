@@ -37,13 +37,14 @@ public sealed class RateLimitingOptions
     public RateLimit Register { get; init; } = new() { PermitLimit = 5, Window = TimeSpan.FromHours(1) };
 
     /// <summary>Anonymous product scan, per client IP — enumerating codes to scrape another tenant's catalog. A
-    /// signed-in caller of the same endpoint spends <see cref="StaffScan"/> instead.</summary>
+    /// signed-in seller reading the shop's own pieces spends <see cref="StaffScan"/> instead; a request that asks for
+    /// another tenant's catalogue stays here, signed in or not.</summary>
     [ValidateObjectMembers]
     public RateLimit PublicScan { get; init; } = new() { PermitLimit = 30, Window = TimeSpan.FromMinutes(1) };
 
     /// <summary>
-    /// The same scan, read by a signed-in caller — a till sweeping barcodes, a seller counting a shelf with a reader —
-    /// per user. A seller sweeping a tray reads one to two pieces a second in bursts, so the public budget would
+    /// The same scan, read by a signed-in caller for the shop's own pieces (not <c>codeType=AnyTenant</c>) — a till
+    /// sweeping barcodes, a seller counting a shelf with a reader — per user. A seller sweeping a tray reads one to two pieces a second in bursts, so the public budget would
     /// refuse the counter it was never meant for; and a whole shop sits behind one address, so counting by network
     /// would pool its tills and its customers into one bucket. Sized below <see cref="Global"/> (300 a minute across
     /// every endpoint), which still stands above it.

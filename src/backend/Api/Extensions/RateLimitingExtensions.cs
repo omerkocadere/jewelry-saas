@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Threading.RateLimiting;
+using KuyumSmart.Domain.Products;
 using KuyumSmart.Infrastructure.Authentication;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.Extensions.Options;
@@ -173,18 +174,39 @@ public static class RateLimitingExtensions
             : RateLimitPartition.GetNoLimiter("shop-budget-not-admitted");
 
     /// <summary>
-    /// The product scan's budget: the public one for a caller nobody knows, a counter's own for a signed-in user.
+    /// The product scan's budget: a counter's own for a signed-in seller reading the shop's pieces, the public one for
+    /// everyone else.
     /// </summary>
     /// <remarks>
     /// The endpoint is anonymous for the public QR page, and the till reads every swept barcode through it too. A whole
     /// shop sits behind one address, so counting its tills by network would pool them with every customer on its Wi-Fi
-    /// into the thirty a minute meant for scraping. A signed-in caller is counted per user (the global limiter's key), so
-    /// two sellers do not share a bucket, and a seller and a stranger on one network do not either.
+    /// into the thirty a minute meant for scraping. A signed-in own-tenant read is counted per user (the global limiter's
+    /// key), so two sellers do not share a bucket, and a seller and a stranger on one network do not either.
+    /// <para>
+    /// A request that could resolve another tenant's code stays on the public per-network budget, signed in or not: the
+    /// higher rate is for the shop's own catalogue, never for enumerating a stranger's. The limiter runs before model
+    /// binding, so the query value is read raw, and only an absent <c>codeType</c> (the endpoint's default,
+    /// <see cref="ScanCodeType.OwnTenant"/>) or one value that parses to <see cref="ScanCodeType.OwnTenant"/> counts as
+    /// own-tenant. Anything else — <c>AnyTenant</c>, a repeated or empty value, one that does not parse — takes the public
+    /// budget; the endpoint refuses an unparsable value with a 400 anyway.
+    /// </para>
     /// </remarks>
     internal static RateLimitPartition<string> ScanBucket(HttpContext context, RateLimitingOptions limits) =>
-        context.User.GetUserId() is int userId
+        context.User.GetUserId() is int userId && ReadsOwnTenantOnly(context.Request)
             ? TokenBucket($"user:{userId}", limits.StaffScan)
             : TokenBucket(context.GetClientNetwork(), limits.PublicScan);
+
+    /// <summary>True when the request leaves <c>codeType</c> at its own-tenant default, or names exactly that.</summary>
+    private static bool ReadsOwnTenantOnly(HttpRequest request) =>
+        request.Query["codeType"] is var values
+        && (
+            values.Count == 0
+            || (
+                values.Count == 1
+                && Enum.TryParse(values[0], ignoreCase: true, out ScanCodeType codeType)
+                && codeType == ScanCodeType.OwnTenant
+            )
+        );
 
     /// <summary>True for the two email-sending Identity endpoints that the sensitive-email limiter throttles.</summary>
     private static bool IsEmailSendingIdentityPath(string? path) =>

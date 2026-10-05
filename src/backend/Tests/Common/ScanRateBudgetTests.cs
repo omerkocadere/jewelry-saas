@@ -21,17 +21,21 @@ public class ScanRateBudgetTests
 
     private static readonly RateLimitingOptions Limits = new();
 
-    private static HttpContext Caller(int? userId, string address = Shop)
+    private static HttpContext Caller(int? userId, string? codeType = null, string address = Shop)
     {
         var identity = userId is { } id
             ? new ClaimsIdentity([new Claim(ClaimTypes.NameIdentifier, id.ToString())], "test")
             : new ClaimsIdentity();
 
-        return new DefaultHttpContext
+        var context = new DefaultHttpContext
         {
             User = new ClaimsPrincipal(identity),
             Connection = { RemoteIpAddress = IPAddress.Parse(address) },
         };
+        if (codeType is not null)
+            context.Request.QueryString = new QueryString($"?codeType={codeType}");
+
+        return context;
     }
 
     /// <summary>The permits a fresh bucket of this partition holds: its budget's burst, whatever the partition's key.</summary>
@@ -72,6 +76,50 @@ public class ScanRateBudgetTests
             RateLimitingExtensions.ScanBucket(Caller(42), Limits).PartitionKey,
             RateLimitingExtensions.ScanBucket(Caller(null), Limits).PartitionKey
         );
+
+    /// <summary>
+    /// The staff budget is for a seller reading the shop's own pieces. A request that could resolve another tenant's
+    /// code is the public page's reach and spends the public budget, signed in or not.
+    /// </summary>
+    [Theory]
+    [InlineData("AnyTenant")]
+    [InlineData("anytenant")]
+    [InlineData("1")]
+    [InlineData("")]
+    [InlineData("Bogus")]
+    [InlineData("OwnTenant,AnyTenant")]
+    public void ASignedInCaller_WhoMayReachAnotherTenant_SpendsThePublicBudget(string codeType)
+    {
+        var partition = RateLimitingExtensions.ScanBucket(Caller(42, codeType), Limits);
+
+        Assert.Equal(Shop, partition.PartitionKey);
+        Assert.Equal(30, Burst(partition));
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("OwnTenant")]
+    [InlineData("owntenant")]
+    [InlineData("0")]
+    public void ASignedInCaller_ReadingTheShopsOwnPieces_SpendsTheStaffBudget(string? codeType)
+    {
+        var partition = RateLimitingExtensions.ScanBucket(Caller(42, codeType), Limits);
+
+        Assert.Equal("user:42", partition.PartitionKey);
+        Assert.Equal(120, Burst(partition));
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("OwnTenant")]
+    [InlineData("AnyTenant")]
+    public void AnAnonymousCaller_SpendsThePublicBudget_WhateverItAsksFor(string? codeType)
+    {
+        var partition = RateLimitingExtensions.ScanBucket(Caller(null, codeType), Limits);
+
+        Assert.Equal(Shop, partition.PartitionKey);
+        Assert.Equal(30, Burst(partition));
+    }
 
     [Fact]
     public void TheStaffBudget_FollowsItsOwnOption_NotThePublicOne()
