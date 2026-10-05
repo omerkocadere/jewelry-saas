@@ -21,7 +21,8 @@
   }
 
   <!-- ── The invoice it would get: who it goes to, the two things that may be changed, and what they
-       come to. A refusal is the server's reason, shown where the figures would be. -->
+       come to. A refusal — the server's reason, or the bound a typed share crossed — is shown where
+       the figures would be. -->
   @if (issuable()) {
     @if (basis(); as basis) {
       <dl class="flex flex-col gap-1 text-sm">
@@ -39,12 +40,14 @@
       <form [formRoot]="termsForm" class="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:items-end">
         @if (splitByShare()) {
           <p-floatlabel variant="on">
+            <!-- `[min]="0"` keeps the minus sign out and is all the box is told about a bound. The
+                 share's bounds are the form's: told them, the box moved a typed 150 to 99,99 and
+                 the invoice was figured, and issued, at that. -->
             <p-inputnumber
               inputId="saleInvoiceLaborShare"
               [formField]="termsForm.laborSharePercent"
               suffix=" %"
-              [min]="0.01"
-              [max]="99.99"
+              [min]="0"
               [maxFractionDigits]="2"
               [locale]="locale"
               fluid

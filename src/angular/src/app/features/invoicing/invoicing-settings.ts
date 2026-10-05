@@ -16,6 +16,7 @@ import { SessionStore } from '@core/state';
 import { ConfirmDialogHelper, runBusy, STICKY_CARD_FOOTER, ToastHelper } from '@core/ui';
 import { valueOr } from '@core/utils/resource-value';
 import { SIGNAL_FORM, requiredWhen, requiredWhenTouched, submitToApi } from '@shared/forms';
+import { laborShareBounds } from '@shared/invoicing/labor-share';
 import { LoadError, PageHeader } from '@shared/ui';
 import { ButtonDirective } from 'primeng/button';
 import { Card } from 'primeng/card';
@@ -252,8 +253,11 @@ export class InvoicingSettings {
     (path) => {
       // What every invoice prints is required of every shop, as `UpdateInvoicingSettingsCommandValidator`
       // requires it. What only an online order's invoice needs, the server leaves open — a counter-only
-      // shop has none of it — and is required here of a shop that takes online orders. The share's bounds,
-      // the tax numbers' digits and the web address's shape are the server's to police.
+      // shop has none of it — and is required here of a shop that takes online orders. The tax numbers'
+      // digits and the web address's shape are the server's to police. The share's bounds are said here
+      // as well: they were the box's own, and a box moves a figure to its bound instead of refusing it.
+      laborShareBounds(path.laborSharePercent);
+
       requiredWhenTouched(path.seller.title);
       requiredWhenTouched(path.seller.taxNumber);
       requiredWhenTouched(path.seller.taxOffice);

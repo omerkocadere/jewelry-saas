@@ -10,10 +10,13 @@ import type {
   SaleInvoicePreviewDto,
 } from '@core/api/models';
 import { SalesService } from '@core/api/sales/sales.service';
+import { DEFAULT_LANG } from '@core/i18n/language-manager';
 import { provideTranslocoTesting } from '@core/i18n/transloco-testing';
 import { FileDownloadHelper, ToastHelper } from '@core/ui';
+import { TranslocoService } from '@jsverse/transloco';
+import { numberBox } from '@shared/forms/number-box-testing';
 import { providePrimeNG } from 'primeng/config';
-import { of, throwError, type Observable } from 'rxjs';
+import { firstValueFrom, of, throwError, type Observable } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SaleInvoiceDialog } from './sale-invoice-dialog';
 import { SaleInvoicePanel } from './sale-invoice-panel';
@@ -89,7 +92,10 @@ const refusal = (status: number, code: string) =>
 
 /** The panel's own seams, reached the way its template and the dialog's footer reach them. */
 interface PanelSeams {
-  terms: { set(terms: { laborSharePercent: number | null; vatPercent: number | null }): void };
+  terms: {
+    (): { laborSharePercent: number | null; vatPercent: number | null };
+    set(terms: { laborSharePercent: number | null; vatPercent: number | null }): void;
+  };
   figures(): { laborSharePercent: number | null; vatPercent: number } | null;
   invoice(): InvoiceStateDto | null;
   issuable(): boolean;
@@ -121,7 +127,11 @@ describe('SaleInvoiceDialog', () => {
       imports: [HostComponent],
       providers: [
         providePrimeNG({}),
-        provideTranslocoTesting(),
+        // The two sentences read back here: which bound a refused share is told.
+        provideTranslocoTesting({
+          'validation.min': '{{field}} >= {{min}}',
+          'validation.max': '{{field}} <= {{max}}',
+        }),
         { provide: ToastHelper, useValue: toast },
         { provide: FileDownloadHelper, useValue: { saveAs: vi.fn() } },
         {
@@ -148,6 +158,9 @@ describe('SaleInvoiceDialog', () => {
   afterEach(() => vi.useRealTimers());
 
   async function open(badge: SaleInvoiceBadgeDto = NOT_INVOICED) {
+    // A message is translated as it is drawn, so its sentence has to be loaded before the dialog is.
+    await firstValueFrom(TestBed.inject(TranslocoService).load(DEFAULT_LANG));
+
     const fixture = TestBed.createComponent(HostComponent);
     const flush = async (ms = 0) => {
       await vi.advanceTimersByTimeAsync(ms);
@@ -395,5 +408,122 @@ describe('SaleInvoiceDialog', () => {
     expect(panel()).not.toBe(first);
     expect(previews.at(-1)).toEqual({});
     expect(panel().figures()?.laborSharePercent).toBe(20);
+  });
+
+  /**
+   * The share typed through the box PrimeNG draws, not written to the model. A bound handed to that
+   * box is a clamp: as focus leaves it, and on Enter, a figure outside the bound becomes the bound,
+   * the invoice is figured at the bound and the button issues it — an invoice at a 99,99 % share for
+   * an issuer who typed 150, and at 0,01 % for one who typed 0.
+   */
+  describe('a share typed in the box itself', () => {
+    /** The share's box as PrimeNG drew it. */
+    const shareInput = () => document.querySelector<HTMLInputElement>('#saleInvoiceLaborShare')!;
+
+    const dialogText = () => document.querySelector('[role="dialog"]')?.textContent ?? '';
+
+    /** The dialog's own button, named for what it would cut. */
+    const issueButton = () =>
+      [...document.querySelectorAll<HTMLButtonElement>('[role="dialog"] button')].find((button) =>
+        button.textContent?.includes('invoicing.issue.action.Simulation'),
+      )!;
+
+    /** The two ways an entry ends: focus leaves the box, or Enter. */
+    const ENDINGS = [
+      ['the box being left', 'leave'],
+      ['Enter in the box', 'enter'],
+    ] as const;
+
+    /** A share no invoice can carry, as it stays in the box, and the bound the issuer is told. */
+    const REFUSED = [
+      ['150', 150, '150 %', 'invoicing.rule.laborShare <= 99.99'],
+      ['0', 0, '0 %', 'invoicing.rule.laborShare >= 0.01'],
+    ] as const;
+
+    describe.each(REFUSED)('%s', (keys, figure, shown, message) => {
+      it.each(ENDINGS)('issues nothing and says which bound, on %s', async (_, ending) => {
+        const { panel, flush } = await open();
+        const typed = numberBox(shareInput());
+
+        typed.type(keys);
+        typed[ending]();
+        await flush(1_000);
+
+        // Still what the issuer typed: the box has not turned it into the bound.
+        expect(panel().terms().laborSharePercent).toBe(figure);
+        expect(shareInput().value).toBe(shown);
+        // Said where the figures would be, and there are none to issue: the button is greyed.
+        expect(dialogText()).toContain(message);
+        expect(panel().canIssue()).toBe(false);
+        expect(issueButton().disabled).toBe(true);
+
+        await panel().issue();
+        await flush();
+
+        expect(issued).toEqual([]);
+        // The server is not asked to figure an invoice the form has already refused.
+        expect(previews.filter((moved) => moved.laborSharePercent === figure)).toEqual([]);
+      });
+    });
+
+    it('shows no figures of another share under a share it refuses', async () => {
+      const { panel, flush } = await open();
+      const typed = numberBox(shareInput());
+
+      typed.type('35');
+      typed.leave();
+      await flush(1_000);
+      expect(panel().figures()?.laborSharePercent).toBe(35);
+      expect(document.querySelector('app-invoice-figures')).not.toBeNull();
+
+      typed.type('150');
+      typed.leave();
+      await flush(1_000);
+
+      expect(document.querySelector('app-invoice-figures')).toBeNull();
+    });
+
+    it('issues at the share typed', async () => {
+      const { flush } = await open();
+      const typed = numberBox(shareInput());
+
+      typed.type('35');
+      typed.leave();
+      await flush(1_000);
+      issueButton().click();
+      await flush();
+
+      expect(issued).toEqual([
+        { id: 7, mode: 'Simulation', laborSharePercent: 35, vatPercent: 20 },
+      ]);
+    });
+
+    it('takes a share back once it is typed within the bounds again', async () => {
+      const { panel, flush } = await open();
+      const typed = numberBox(shareInput());
+
+      typed.type('150');
+      typed.leave();
+      await flush(1_000);
+      expect(panel().canIssue()).toBe(false);
+
+      typed.type('35');
+      typed.leave();
+      await flush(1_000);
+
+      expect(panel().figures()?.laborSharePercent).toBe(35);
+      expect(panel().canIssue()).toBe(true);
+      expect(dialogText()).not.toContain('invoicing.rule.laborShare <=');
+    });
+
+    it('still keeps a minus sign out of the box', async () => {
+      // The box's own `[min]="0"`: it refuses the key, and has no typed figure to move — none can
+      // be typed under it.
+      const { panel } = await open();
+
+      numberBox(shareInput()).type('-5');
+
+      expect(panel().terms().laborSharePercent).toBe(5);
+    });
   });
 });

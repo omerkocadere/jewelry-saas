@@ -19,6 +19,7 @@ import { apiProblem, problemMessage } from '@core/interceptors/error/http-utils'
 import { FileDownloadHelper, runBusy, ToastHelper } from '@core/ui';
 import { heldValue, valueOr } from '@core/utils/resource-value';
 import { SIGNAL_FORM } from '@shared/forms';
+import { ValidationMessage } from '@shared/forms/validation-message';
 import { LoadError } from '@shared/ui';
 import { FloatLabel } from 'primeng/floatlabel';
 import { InputNumber } from 'primeng/inputnumber';
@@ -28,6 +29,7 @@ import { catchError, lastValueFrom, of, tap, throwError } from 'rxjs';
 import { InvoiceFigures } from '../invoice-figures/invoice-figures';
 import { isUnresolved, saleBadgeOf } from '../invoice-labels';
 import { InvoiceState } from '../invoice-state/invoice-state';
+import { isLaborShare, laborShareBounds } from '../labor-share';
 import type { SaleInvoiceChange, SaleInvoiceTarget } from './sale-invoice-target';
 
 /** A fiş is invoiced in lira and in nothing else — the server refuses any other. */
@@ -69,6 +71,11 @@ const movedOff = (typed: number | null, own: number | null): number | undefined 
  * of either is sent back and the invoice figured again there — the same rule that issues it. Nothing is
  * issued until the figures on screen are the ones those two boxes give.</p>
  *
+ * <p><b>A share no invoice can carry is refused here, as typed.</b> It stays in the box, the bound it
+ * crossed is said where the figures would be, the server is not asked and the button has nothing to
+ * issue. The box itself is told no bound: it would move the figure to the bound, and the invoice would
+ * go out at a share nobody typed.</p>
+ *
  * <p><b>The dialog is the confirmation.</b> It names the buyer, shows the invoice to the kuruş and says
  * which mode it goes out in; a second "are you sure" over that would only be tapped through.</p>
  *
@@ -95,6 +102,7 @@ export class SaleInvoicePanel {
   private readonly api = inject(SalesService);
   private readonly toast = inject(ToastHelper);
   private readonly fileDownload = inject(FileDownloadHelper);
+  private readonly validation = inject(ValidationMessage);
   protected readonly t = injectT();
   protected readonly locale = inject(LOCALE_ID);
   protected readonly currency = INVOICE_CURRENCY;
@@ -218,8 +226,23 @@ export class SaleInvoicePanel {
     vatPercent: this.own()?.vatPercent ?? null,
   }));
 
-  /** No validators: the bounds are the input's own, the rate is one of the server's, and the server polices both. */
-  protected readonly termsForm = form(this.terms);
+  /**
+   * The share's bounds and nothing else: the rate is one of the server's own, tapped and never typed.
+   * The bounds are the form's and not the box's — see {@link laborShareBounds}.
+   */
+  protected readonly termsForm = form(this.terms, (path) =>
+    laborShareBounds(path.laborSharePercent),
+  );
+
+  /**
+   * Why the share in the box cannot be an invoice's — the bound it crossed, in the sentence every form
+   * says it in — or null. Read from the box as it is typed in, not once the typing has stopped: the
+   * figures under it are another share's from the first key on.
+   */
+  private readonly shareRefusal = computed(() => {
+    const crossed = this.termsForm.laborSharePercent().errors().at(0);
+    return crossed ? this.validation.resolve(crossed, this.t('invoicing.rule.laborShare')) : null;
+  });
 
   /** The two boxes once the typing has stopped. */
   private readonly typed = debounced(this.terms, RETYPE_DEBOUNCE_MS, { equal: sameTerms });
@@ -232,6 +255,10 @@ export class SaleInvoicePanel {
   /**
    * What was moved off the shop's own share and rate — nothing while both boxes still hold them, or are
    * empty. By value, so typing a figure and typing it back asks nothing twice.
+   *
+   * <p>Nothing, too, for a share the form refuses: there is no invoice at it to figure. Asked of the
+   * figure the typing stopped on, which is the one that would travel — the form has by then moved on to
+   * whatever is being typed over it.</p>
    */
   private readonly moved = computed<(PreviewSaleInvoiceParams & { id: number }) | undefined>(
     () => {
@@ -239,6 +266,8 @@ export class SaleInvoicePanel {
       if (!own || !this.issuable() || !this.typed.hasValue()) return undefined;
 
       const typed = this.typed.value();
+      if (!isLaborShare(typed.laborSharePercent)) return undefined;
+
       const laborSharePercent = movedOff(typed.laborSharePercent, own.laborSharePercent);
       const vatPercent = movedOff(typed.vatPercent, own.vatPercent);
       return laborSharePercent === undefined && vatPercent === undefined
@@ -271,10 +300,18 @@ export class SaleInvoicePanel {
     () => this.basisResource.isLoading() || this.retypedResource.isLoading(),
   );
 
-  /** Why the fiş gets no invoice — no customer, an exchange, settings unfinished — in the server's words. */
+  /**
+   * Why the fiş gets no invoice — no customer, an exchange, settings unfinished — in the server's words;
+   * or, where the server has nothing against the fiş, why it gets none at the share typed.
+   */
   protected readonly previewRefusal = computed(() => {
-    const error =
-      this.basisResource.error() ?? (this.moved() ? this.retypedResource.error() : undefined);
+    const unfigurable = this.basisResource.error();
+    if (unfigurable) return problemMessage(unfigurable, this.t('invoicing.previewFailed'));
+
+    const shareRefusal = this.shareRefusal();
+    if (shareRefusal) return shareRefusal;
+
+    const error = this.moved() ? this.retypedResource.error() : undefined;
     return error ? problemMessage(error, this.t('invoicing.previewFailed')) : null;
   });
 

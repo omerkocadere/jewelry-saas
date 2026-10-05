@@ -9,11 +9,14 @@ import type {
   UserProfileDto,
 } from '@core/api/models';
 import { AppRoles, type TenantModule } from '@core/constants';
+import { DEFAULT_LANG } from '@core/i18n/language-manager';
 import { provideTranslocoTesting } from '@core/i18n/transloco-testing';
 import { SessionStore } from '@core/state';
 import { ConfirmDialogHelper, ToastHelper } from '@core/ui';
+import { TranslocoService } from '@jsverse/transloco';
+import { numberBox } from '@shared/forms/number-box-testing';
 import { providePrimeNG } from 'primeng/config';
-import { of } from 'rxjs';
+import { firstValueFrom, of } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
 import { InvoicingSettings } from './invoicing-settings';
 
@@ -58,7 +61,7 @@ const COUNTER_ONLY: InvoicingSettingsDto = {
   canIssueOnline: false,
 };
 
-type RuleForm = FieldTree<{ seller: { taxOffice: string } }>;
+type RuleForm = FieldTree<{ laborSharePercent: number | null; seller: { taxOffice: string } }>;
 
 async function render(modules: TenantModule[], saved: InvoicingSettingsDto = SAVED) {
   const update = vi.fn((command: UpdateInvoicingSettingsCommand) =>
@@ -74,7 +77,11 @@ async function render(modules: TenantModule[], saved: InvoicingSettingsDto = SAV
     providers: [
       providePrimeNG({}),
       provideRouter([]),
-      provideTranslocoTesting(),
+      // The two sentences read back here: which bound a refused share is told.
+      provideTranslocoTesting({
+        'validation.min': '{{field}} >= {{min}}',
+        'validation.max': '{{field}} <= {{max}}',
+      }),
       {
         provide: InvoicingService,
         useValue: {
@@ -103,6 +110,9 @@ async function render(modules: TenantModule[], saved: InvoicingSettingsDto = SAV
     roles: [AppRoles.TenantAdmin],
     enabledModules: modules,
   } as unknown as UserProfileDto);
+
+  // A message is translated as it is drawn, so its sentence has to be loaded before the page is.
+  await firstValueFrom(TestBed.inject(TranslocoService).load(DEFAULT_LANG));
 
   const fixture = TestBed.createComponent(InvoicingSettings);
   const settle = async (): Promise<void> => {
@@ -182,6 +192,73 @@ describe('InvoicingSettings', () => {
     await submit();
 
     expect(update).not.toHaveBeenCalled();
+  });
+
+  /**
+   * The share typed through the box PrimeNG draws, not written to the field. A bound handed to that
+   * box is a clamp: as focus leaves it, and on Enter, a figure outside the bound becomes the bound and
+   * the form is told the bound. Here that was the shop's rule saved at 99,99 % by an owner who typed
+   * 150, and at 0,01 % by one who typed 0 — the share every online order's invoice is then split by.
+   */
+  describe('a share typed in the box itself', () => {
+    /** The share's box as PrimeNG drew it, and the rule card's own "Kaydet". */
+    const shareInput = (el: HTMLElement) =>
+      el.querySelector<HTMLInputElement>('#laborSharePercent')!;
+    const saveButton = (el: HTMLElement) =>
+      el.querySelector<HTMLButtonElement>('form button[type="submit"]')!;
+
+    /** The two ways an entry ends: the tap on the button takes the focus from the box, or Enter. */
+    const ENDINGS = [
+      ['the tap on "Kaydet"', 'leave'],
+      ['Enter in the box', 'enter'],
+    ] as const;
+
+    /** A figure the rule cannot be, as it stays in the box, and the bound the owner is told. */
+    const REFUSED = [
+      ['150', 150, '150 %', 'invoicing.rule.laborShare <= 99.99'],
+      ['0', 0, '0 %', 'invoicing.rule.laborShare >= 0.01'],
+    ] as const;
+
+    describe.each(REFUSED)('%s', (keys, figure, shown, message) => {
+      it.each(ENDINGS)('saves nothing and says which bound, on %s', async (_, ending) => {
+        const { page, update, settle, el } = await render(['Core', 'Marketplace']);
+        const typed = numberBox(shareInput(el));
+
+        typed.type(keys);
+        typed[ending]();
+        saveButton(el).click();
+        await settle();
+
+        expect(update).not.toHaveBeenCalled();
+        // Still what the owner typed: the box has not turned it into the bound.
+        expect(page.ruleForm.laborSharePercent().value()).toBe(figure);
+        expect(shareInput(el).value).toBe(shown);
+        expect(el.textContent).toContain(message);
+      });
+    });
+
+    it('saves the share typed', async () => {
+      const { update, settle, el } = await render(['Core', 'Marketplace']);
+      const typed = numberBox(shareInput(el));
+
+      typed.type('35');
+      typed.leave();
+      saveButton(el).click();
+      await settle();
+
+      expect(update).toHaveBeenCalledOnce();
+      expect(update.mock.calls[0][0].laborSharePercent).toBe(35);
+    });
+
+    it('still keeps a minus sign out of the box', async () => {
+      // The box's own `[min]="0"`: it refuses the key, and has no typed figure to move — none can
+      // be typed under it.
+      const { page, el } = await render(['Core', 'Marketplace']);
+
+      numberBox(shareInput(el)).type('-5');
+
+      expect(page.ruleForm.laborSharePercent().value()).toBe(5);
+    });
   });
 
   /**
