@@ -31,8 +31,8 @@ import {
 } from './sale-draft';
 
 /**
- * For the baskets below that price nothing: lines, drawers and kinds. A basket that did ask would
- * fail loudly here rather than run on a lock nobody meant it to have.
+ * For the baskets below, which are about lines, drawers and kinds and never about the rate. One
+ * that asks for a lock is refused: it runs on none, rather than on a lock nobody meant it to have.
  */
 const noLock = (): Promise<RateLockDto> =>
   Promise.reject(new Error('this spec opens no rate lock'));
@@ -1789,14 +1789,6 @@ describe('SaleDraft rate lock', () => {
     expect(open).toHaveBeenCalledTimes(1);
   });
 
-  it('is given a lock as it is sealed when nothing in it was ever priced', async () => {
-    // A basket whose only pricing action failed to open one: its lines were priced by hand.
-    const basket = draftOn(server());
-    basket.addItem(ring);
-
-    expect(await basket.lockForSealing()).toBe('lock-1');
-  });
-
   it('is not sealed on a fresh lock once its own has lapsed', async () => {
     // The fiş would carry the old prices at the new rate without the seller ever being asked.
     const open = server();
@@ -1810,29 +1802,274 @@ describe('SaleDraft rate lock', () => {
     expect(basket.items()).toEqual([ring]);
   });
 
-  it('opens its first lock for the first price it needs, lines priced by nothing already in it', async () => {
-    // A lira transfer went in from its dialog, which asked no price and so took no lock. The tray
-    // opened after it is the basket's first pricing action: one lock, and the transfer stays as it
-    // is — there was no rate in it to disagree with.
-    const open = server();
-    const basket = draftOn(open);
-    basket.addTender(liraTransfer);
+  /**
+   * A basket with a line in it holds a lock that was taken for this basket. A first line that came
+   * from a dialog on money at par took none — that dialog shows no price — so the basket takes a
+   * new one as the line lands, whatever the holder was left holding. Left to "Tamamla" to open, the
+   * gram figure read out came from a rate fetched when the screen was drawn and the fiş was sealed
+   * at another.
+   */
+  describe('as it begins', () => {
+    /** Lets an open that is going to land, land. */
+    const settle = () => vi.advanceTimersByTimeAsync(0);
 
-    expect(basket.rateLock.id()).toBeNull();
-    expect(await basket.lockForPricing()).toBe('lock-1');
-    expect(open).toHaveBeenCalledTimes(1);
-    expect(basket.tenders()).toEqual([liraTransfer]);
-  });
+    /** ₺1.000 in notes: money at par, as a dialog or a tray's tile hands it over. */
+    const liraCash: DraftTender = {
+      ...liraTransfer,
+      tenderKind: 'Cash',
+      quantity: 1_000,
+      settlementVaultId: null,
+      bankAccountLabel: null,
+    };
 
-  it('seals a basket of nothing but lira on a lock opened as the fiş is sent', async () => {
-    // Nothing on it ever needed a price, so nothing asked for a lock until "Tamamla" did.
-    const open = server();
-    const basket = draftOn(open);
-    basket.addTender(liraTransfer);
+    const liraNote = { kind: 'Cash', currency: 'TRY', purity: null, goldCoinId: null } as const;
+    const ceyrek = { kind: 'GoldCoin', currency: null, purity: null, goldCoinId: 3 } as const;
 
-    expect(open).not.toHaveBeenCalled();
-    expect(await basket.lockForSealing()).toBe('lock-1');
-    expect(open).toHaveBeenCalledTimes(1);
+    /** A scanned ring before it has a price. */
+    const scanned: ScannedPiece = {
+      productId: 7,
+      kind: null,
+      currency: null,
+      purity: null,
+      goldCoinId: null,
+      quantity: 1,
+      basis: 'PerUnit',
+      productKind: 'Gold',
+      description: null,
+      label: 'YZK-00007',
+    };
+
+    /** A server whose asks are answered in turn: a lock, or a refusal. */
+    const answering = (...answers: ('lock' | 'offline')[]) => {
+      let opened = 0;
+
+      return vi.fn(async (): Promise<RateLockDto> => {
+        if (answers.shift() === 'offline') throw new Error('offline');
+
+        return { id: `lock-${++opened}`, expiresAt: '2026-10-03T09:10:00Z', lifetimeSeconds: 600 };
+      });
+    };
+
+    it('takes a new lock as a line from a dialog on money at par lands in it', async () => {
+      // A fresh till, "Havale" saved as the first line.
+      const open = server();
+      const basket = draftOn(open);
+
+      basket.addTender(liraTransfer);
+
+      expect(open).toHaveBeenCalledTimes(1);
+      expect(basket.rateLock.opening()).toBe(true);
+      expect(basket.rateStale()).toBe(false);
+      expect(basket.tenders()).toEqual([liraTransfer]);
+
+      await settle();
+
+      expect(basket.rateLock.liveId()).toBe('lock-1');
+      expect(basket.rateStale()).toBe(false);
+    });
+
+    it('is not stale over a lapsed lock a pricing action left behind: that one goes as it begins', async () => {
+      // A tray opened and shut ten minutes ago. Nothing in the basket was priced on its lock, and
+      // "Kur eskidi" over a transfer in lira is a warning about a rate that is not in it.
+      const open = server();
+      const basket = draftOn(open);
+      await basket.lockForPricing();
+      vi.advanceTimersByTime(HELD_FOR_MS);
+      expect(basket.rateLock.expired()).toBe(true);
+
+      basket.addTender(liraTransfer);
+
+      expect(basket.rateStale()).toBe(false);
+      expect(basket.rateLock.expired()).toBe(false);
+      expect(open).toHaveBeenCalledTimes(2);
+
+      await settle();
+
+      expect(basket.rateLock.liveId()).toBe('lock-2');
+      expect(basket.rateStale()).toBe(false);
+    });
+
+    it('does not adopt a live lock a pricing action left behind', async () => {
+      // Still good by its clock and minutes old: the first priced line would be read on it, and it
+      // would run out mid-sale.
+      const open = server();
+      const basket = draftOn(open);
+      const abandoned = await basket.lockForPricing();
+
+      basket.addTender(liraTransfer);
+
+      expect(basket.pricedOnHeldLock(abandoned)).toBe(false);
+      expect(basket.rateStale()).toBe(false);
+      expect(open).toHaveBeenCalledTimes(2);
+
+      await settle();
+
+      expect(basket.rateLock.liveId()).toBe('lock-2');
+    });
+
+    it('takes none for a first line that was read on the lock it holds', async () => {
+      // A scanned piece, a tray's tile, a quoted line whose price was then argued by hand: each
+      // carries the lock's own figure as its label. That lock was taken to price it.
+      const open = server();
+
+      const piece = draftOn(open);
+      await piece.lockForPricing();
+      piece.enterPiece(scanned, 21_233.14);
+
+      const tile = draftOn(open);
+      await tile.lockForPricing();
+      tile.enterItem({ ref: ceyrek, quantity: 1, replace: false }, 11_250, 'Yeni Çeyrek');
+
+      const argued = draftOn(open);
+      await argued.lockForPricing();
+      argued.addItem({ ...ring, price: 21_000 });
+
+      expect(open).toHaveBeenCalledTimes(3);
+      expect(piece.rateLock.liveId()).toBe('lock-1');
+      expect(tile.rateLock.liveId()).toBe('lock-2');
+      expect(argued.rateLock.liveId()).toBe('lock-3');
+    });
+
+    it('takes none for a tile at par tapped in a tray: the tray took the basket’s lock as it opened', async () => {
+      // "Nakit" opened on an empty basket and ₺1.000 typed on its lira tile. One lock in all.
+      const open = server();
+      const basket = draftOn(open);
+      await basket.lockForPricing();
+
+      basket.enterTender({ ref: liraNote, quantity: 1_000, replace: true }, 1, 'TL');
+
+      expect(open).toHaveBeenCalledTimes(1);
+      expect(basket.rateLock.liveId()).toBe('lock-1');
+    });
+
+    it('shares the open a tray already has in flight when its tile at par is tapped first', async () => {
+      const open = server();
+      const basket = draftOn(open);
+
+      const pricing = basket.lockForPricing();
+      basket.enterTender({ ref: liraNote, quantity: 1_000, replace: true }, 1, 'TL');
+
+      expect(await pricing).toBe('lock-1');
+      expect(open).toHaveBeenCalledTimes(1);
+      expect(basket.rateLock.liveId()).toBe('lock-1');
+    });
+
+    it('takes none for a price typed by hand in a dialog that had taken a lock', async () => {
+      // A piece scanned in the feed's silence: the scan took the lock, the lock priced nothing, and
+      // the seller typed the price. No label — and the lock it was asked on is still the basket's.
+      const open = server();
+      const basket = draftOn(open);
+      await basket.lockForPricing();
+
+      basket.addItem(pricedByHand(scanned, 500));
+
+      expect(open).toHaveBeenCalledTimes(1);
+      expect(basket.rateLock.liveId()).toBe('lock-1');
+    });
+
+    it('takes a new one for a price typed by hand when the lock it was asked on is no longer live', async () => {
+      const open = server();
+      const basket = draftOn(open);
+      await basket.lockForPricing();
+      vi.advanceTimersByTime(HELD_FOR_MS);
+
+      basket.addItem(pricedByHand(scanned, 500));
+
+      expect(basket.rateStale()).toBe(false);
+      expect(open).toHaveBeenCalledTimes(2);
+    });
+
+    it('leaves a labelled first line on the lock it was read on, lapsed or not', async () => {
+      // Read a moment before the lock ran out. A new lock taken quietly would seal that figure on a
+      // snapshot it was not read from; stale is the truth, and a renewal reads the line again.
+      const open = server();
+      const basket = draftOn(open);
+      await basket.lockForPricing();
+      vi.advanceTimersByTime(HELD_FOR_MS);
+
+      basket.addItem(ring);
+
+      expect(basket.rateStale()).toBe(true);
+      expect(open).toHaveBeenCalledTimes(1);
+    });
+
+    it('takes none for a line that comes after the first, landed or still on its way', async () => {
+      const open = server();
+      const basket = draftOn(open);
+
+      basket.addTender(liraTransfer);
+      basket.addTender(liraCash);
+      await settle();
+      basket.addTender({ ...liraCash, quantity: 250 });
+
+      expect(open).toHaveBeenCalledTimes(1);
+      expect(basket.rateLock.liveId()).toBe('lock-1');
+    });
+
+    it('is sealed on that same lock when "Tamamla" is pressed before it has landed — one open in all', async () => {
+      const open = server();
+      const basket = draftOn(open);
+
+      basket.addTender(liraTransfer);
+      const sealing = basket.lockForSealing();
+
+      expect(await sealing).toBe('lock-1');
+      expect(await basket.lockForSealing()).toBe('lock-1');
+      expect(await basket.lockForPricing()).toBe('lock-1');
+      expect(open).toHaveBeenCalledTimes(1);
+    });
+
+    it('needs its rate renewed when that lock will not open, and is priced and sealed on none until it is', async () => {
+      // The interceptor has reported the open. The basket has its line and no lock: not one that
+      // "Tamamla" may open and seal on unseen, and not one that can never be sealed — the renewal
+      // the bar offers is the way through.
+      const open = answering('offline', 'lock');
+      const basket = draftOn(open);
+
+      basket.addTender(liraTransfer);
+      await settle();
+
+      expect(basket.tenders()).toEqual([liraTransfer]);
+      expect(basket.rateLock.id()).toBeNull();
+      expect(basket.rateStale()).toBe(true);
+      await expect(basket.lockForSealing()).rejects.toBeInstanceOf(RateLockLapsed);
+      await expect(basket.lockForPricing()).rejects.toBeInstanceOf(RateLockLapsed);
+      expect(open).toHaveBeenCalledTimes(1);
+
+      // "Kuru yenile".
+      const renewed = await basket.rateLock.renew();
+
+      expect(basket.rateStale()).toBe(false);
+      expect(await basket.lockForSealing()).toBe(renewed);
+      expect(open).toHaveBeenCalledTimes(2);
+    });
+
+    it('does not fall back on the lock left behind when its own will not open', async () => {
+      const open = answering('lock', 'offline');
+      const basket = draftOn(open);
+      const abandoned = await basket.lockForPricing();
+
+      basket.addTender(liraTransfer);
+      await settle();
+
+      expect(basket.pricedOnHeldLock(abandoned)).toBe(false);
+      expect(basket.rateStale()).toBe(true);
+      await expect(basket.lockForSealing()).rejects.toBeInstanceOf(RateLockLapsed);
+    });
+
+    it('takes a new lock again when the line that began it is taken off and another begins it', async () => {
+      const open = server();
+      const basket = draftOn(open);
+      basket.addTender(liraTransfer);
+      await settle();
+
+      basket.removeTender(0);
+      basket.addTender(liraCash);
+      await settle();
+
+      expect(open).toHaveBeenCalledTimes(2);
+      expect(basket.rateLock.liveId()).toBe('lock-2');
+    });
   });
 });
 

@@ -1289,9 +1289,11 @@ export class PosScreen {
    * from, else nothing — and the moment its lock is asked for, when it needs one.
    *
    * <p><b>Only a dialog that shows a price is a pricing action.</b> One on money in the fiş's own
-   * currency — a wire, a card, lira over the counter — shows none and takes no lock: on an empty
-   * basket that was a new lock for every press on "Havale". Which openings need a price is
-   * `opensOnAQuote`'s to say; the refusal over a lapsed rate is the same for both.</p>
+   * currency — a wire, a card, lira over the counter — shows none and takes no lock as it opens: on
+   * an empty basket that was a new lock for every press on "Havale". Which openings need a price is
+   * `opensOnAQuote`'s to say; the refusal over a lapsed rate is the same for both. Pressed and
+   * cancelled, such a dialog has asked the server nothing; saved as the basket's first line, the
+   * basket takes its own lock as the line lands — `SaleDraft.addTender`.</p>
    */
   private mayOpenLine(kind: ValuableKind, named: Pick<ValuableRef, 'currency'> | null): boolean {
     return opensOnAQuote(kind, named, this.draft.currency())

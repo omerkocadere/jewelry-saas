@@ -198,10 +198,23 @@ nothing, and its opening takes no lock (`opensOnAQuote`). "Havale" on an empty b
 lock on every press, and both price boards and the rate read-out were read again on it: four requests for
 a dialog that prices nothing. Turned to dollars while it is open, the dialog's quote asks the till for the
 lock itself (`ValuableQuoteParams.lockNeeded`, once per thing wanted) — the basket's own where it holds a
-live one, a new one where it holds none. So a basket can hold lines and no lock at all: its first pricing
-action opens one, and a basket of nothing but lira is given its lock as the fiş is sealed
-(`SaleDraft.lockForSealing`). The refusal over a lapsed rate is not narrowed: "Kur eskidi. Önce kuru
-yenile." stops every line dialog, priced or not.
+live one, a new one where it holds none. The refusal over a lapsed rate is not narrowed: "Kur eskidi. Önce
+kuru yenile." stops every line dialog, priced or not.
+
+**A basket with a line in it holds a lock that was taken for this basket.** "Havale" pressed and cancelled
+asks the server nothing; saved as the basket's first line, the basket takes a new lock as the line lands
+(`SaleDraft.addTender` → `RateLockHolder.begin`) — whatever the holder was left holding: nothing, a lapsed
+lock, or a live one from a tray opened and shut. The line itself says whether it brought a lock. One that
+carries a label was read on the basket's lock — a tile, a quote, a scanned piece — and changes nothing. One
+with no label from a dialog on money at par always takes a new lock, since that dialog took none. Any other
+line with no label — a tile at par, a price typed by hand where nothing quoted — came from a tray, a quoting
+dialog or a scan, which did ask for the basket's lock: a live one stays, and a new one is taken only when
+none is live. The line lands at once and the lock follows; until it is here nothing is priced, the basket is
+not stale, and "Tamamla" waits for that same open. `lockForSealing` never opens a lock: opened as the fiş
+was sent, it sealed a residual in has at a rate nobody had read out — the read-out's lock-less figure dated
+from when the screen was drawn. If the basket's lock will not open, the basket holds none and reads as one
+whose rate has to be renewed (`SaleDraft.rateStale`): the interceptor reports the open, the bar offers "Kuru
+yenile", and nothing is priced or sealed until that tap takes a lock.
 
 **A board is read only while its tray is open.** A side's price board (`injectPriceBoard`) is asked when a
 tray of that side is open — and on screen: a phone shows one basket's tray at a time — and the basket holds

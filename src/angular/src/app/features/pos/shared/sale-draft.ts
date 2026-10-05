@@ -23,7 +23,7 @@ import type {
 import type { ScanSource } from '@core/scanning';
 import { fineUnitOf } from '@shared/legs/leg-rows';
 import { roundAwayFromZero, UNIT_PRICE_DECIMALS } from '@shared/money';
-import { RateLockHolder } from '@shared/pricing/rate-lock';
+import { RateLockHolder, RateLockLapsed } from '@shared/pricing/rate-lock';
 import { defaultDrawerId } from '@shared/valuables/default-drawer';
 import {
   enteredQuantity,
@@ -302,8 +302,25 @@ export class SaleDraft {
   readonly isEmpty = computed(() => this.items().length === 0 && this.tenders().length === 0);
 
   /**
-   * The basket's lock has lapsed under lines priced on it: nothing more is priced and no fiş is
-   * sealed until the seller renews the rate.
+   * The basket has lines and no lock at all, with none on its way: the one it began on would not
+   * open. See {@link rateStale}.
+   */
+  private readonly holdsNoLock = computed(
+    () => this.rateLock.id() === null && !this.rateLock.opening(),
+  );
+
+  /**
+   * The basket's rate has to be renewed: nothing more is priced and no fiş is sealed until the
+   * seller does.
+   *
+   * <p><b>Its lock has lapsed under lines priced on it</b> — the ordinary reason. <b>Or it has lines
+   * and holds no lock at all</b>: the lock a basket takes as it begins ({@link addTender}) would not
+   * open. That is one state, not two: a basket with a line in it holds a lock of its own, and one
+   * that does not is neither priced nor sealed on whatever "Tamamla" would open — a lock the seller
+   * was never shown the rate of. The renewal is the way through for both.</p>
+   *
+   * <p>False while that lock is still on its way: the basket has only just begun, and nothing about
+   * it is stale.</p>
    *
    * <p>False on an empty basket whatever its lock says — there is nothing there to be stale, and its
    * next pricing action takes a new lock anyway ({@link lockForPricing}).</p>
@@ -314,7 +331,9 @@ export class SaleDraft {
    * itself. Either way the read-out is handed the lock the basket holds, lapsed or not: nothing
    * re-keys it when a lock runs out or the last line leaves, so neither sends a request.</p>
    */
-  readonly rateStale = computed(() => !this.isEmpty() && this.rateLock.expired());
+  readonly rateStale = computed(
+    () => !this.isEmpty() && (this.rateLock.expired() || this.holdsNoLock()),
+  );
 
   /**
    * The kind of fiş the basket already is — gold, silver or fixed cost — or null while nothing on it
@@ -535,22 +554,82 @@ export class SaleDraft {
   }
 
   /**
-   * Puts a line in the basket, or refuses one of another kind and says so by returning false — the
-   * screen owns the words, the basket owns the rule.
+   * Puts a line a dialog built in the basket, or refuses one of another kind and says so by
+   * returning false — the screen owns the words, the basket owns the rule.
+   *
+   * <p>A line that begins the basket may leave it needing a lock of its own: {@link beginWith}.</p>
    */
   addItem(item: DraftItem): boolean {
-    if (!this.admits(kindOfItem(item))) return false;
-
-    this.items.update((lines) => coalesce([...lines, item]));
-    return true;
+    return this.landItem(item, this.tookNoLock(itemAsset(item)));
   }
 
   /** As {@link addItem}, for what the customer hands over. */
   addTender(tender: DraftTender): boolean {
+    return this.landTender(tender, this.tookNoLock(tenderAsset(tender)));
+  }
+
+  private landItem(item: DraftItem, fromASurfaceWithNoLock: boolean): boolean {
+    if (!this.admits(kindOfItem(item))) return false;
+
+    this.beginWith(item, fromASurfaceWithNoLock);
+    this.items.update((lines) => coalesce([...lines, item]));
+    return true;
+  }
+
+  private landTender(tender: DraftTender, fromASurfaceWithNoLock: boolean): boolean {
     if (!this.admits(kindOfTender(tender))) return false;
 
+    this.beginWith(tender, fromASurfaceWithNoLock);
     this.tenders.update((lines) => coalesce([...lines, tender], foldableTender));
     return true;
+  }
+
+  /**
+   * Whether a line a dialog built came from one that took no lock: money in the fiş's own currency.
+   * The dialog shows no price for it and its opening is not a pricing action — {@link opensOnAQuote},
+   * read off the line that came out rather than off what the dialog opened on.
+   */
+  private tookNoLock(asset: ValuableRef | null): boolean {
+    return asset !== null && isPricedAtPar(asset.kind, asset.currency, this.currency());
+  }
+
+  /**
+   * Takes the basket's own lock as its first line lands, when that line did not bring one.
+   *
+   * <p><b>A basket with a line in it holds a lock that was taken for this basket.</b> Everything
+   * else leans on that: the rate read out beside the residual is the lock's, "Kur eskidi" means a
+   * rate in the basket has run out, and the fiş is sealed on the lock the seller was shown. A wire
+   * in lira saved as the first line used to leave the basket on whatever the holder happened to
+   * hold — nothing, so "Tamamla" opened a lock and sealed at a rate nobody had read out; a lapsed
+   * lock from a tray opened and shut, so the basket was stale the moment it began; or that lock
+   * still live, minutes old, to run out mid-sale.</p>
+   *
+   * <p><b>The line itself says whether it brought a lock.</b></p>
+   * <ul>
+   *   <li><b>It carries a label</b>: that figure was read on the basket's lock — a tray's tile, a
+   *       quote, a scanned piece — and nothing is done. This holds for a price argued by hand in a
+   *       dialog whose quote had answered: the label is the lock's answer, whatever is in the box.
+   *       And if that lock has lapsed since, stale is the truth; a new one taken quietly would seal
+   *       the figure on a snapshot it was not read from.</li>
+   *   <li><b>No label, from a dialog on money at par</b> (`fromASurfaceWithNoLock`): the dialog
+   *       took no lock, so whatever is held is not this basket's. A new one, always.</li>
+   *   <li><b>No label otherwise</b> — a tile at par, a price typed by hand where nothing quoted —
+   *       came from a surface that did ask for the basket's lock: a tray as it opened, a quoting
+   *       dialog, a scan. A live lock is that one, and stays. Only with none live — it would not
+   *       open, or it ran out with the dialog still up — does the basket take a new one; nothing in
+   *       the line was read on the old.</li>
+   * </ul>
+   *
+   * <p><b>The line lands at once and the lock follows.</b> Nobody waits on it here. Until it is
+   * here the basket prices nothing (`liveId` is null), is not stale, and "Tamamla" waits for this
+   * same open ({@link lockForSealing}). If it will not open, the interceptor says so and the basket
+   * is left needing its rate renewed — {@link rateStale}.</p>
+   */
+  private beginWith(line: { labelPrice: number | null }, fromASurfaceWithNoLock: boolean): void {
+    if (!this.isEmpty() || line.labelPrice !== null) return;
+    if (!fromASurfaceWithNoLock && this.rateLock.liveId() !== null) return;
+
+    void this.rateLock.begin().catch(() => undefined);
   }
 
   removeItem(index: number): void {
@@ -608,17 +687,21 @@ export class SaleDraft {
     if (!this.admits(kindOfValuable(entry.ref.kind))) return 'wrongKind';
     if (price === null) return 'needsPrice';
 
-    this.addItem({
-      productId: null,
-      ...entry.ref,
-      quantity: entry.quantity,
-      basis: 'PerUnit',
-      price,
-      labelPrice: this.labelOf(entry.ref, price),
-      productKind: null,
-      description: null,
-      label,
-    });
+    // A tile: its tray asked for the basket's lock as it opened — see `beginWith`.
+    this.landItem(
+      {
+        productId: null,
+        ...entry.ref,
+        quantity: entry.quantity,
+        basis: 'PerUnit',
+        price,
+        labelPrice: this.labelOf(entry.ref, price),
+        productKind: null,
+        description: null,
+        label,
+      },
+      false,
+    );
 
     return 'entered';
   }
@@ -640,19 +723,22 @@ export class SaleDraft {
     if (price === null) return 'needsPrice';
 
     // A substance is taken under the tender spelled like it: every valuable kind is a tender kind.
-    this.addTender({
-      tenderKind: entry.ref.kind,
-      ...entry.ref,
-      quantity: entry.quantity,
-      basis: 'PerUnit',
-      price,
-      labelPrice: this.labelOf(entry.ref, price),
-      card: null,
-      settlementVaultId: null,
-      bankAccountLabel: null,
-      description: null,
-      label,
-    });
+    this.landTender(
+      {
+        tenderKind: entry.ref.kind,
+        ...entry.ref,
+        quantity: entry.quantity,
+        basis: 'PerUnit',
+        price,
+        labelPrice: this.labelOf(entry.ref, price),
+        card: null,
+        settlementVaultId: null,
+        bankAccountLabel: null,
+        description: null,
+        label,
+      },
+      false,
+    );
 
     return 'entered';
   }
@@ -673,7 +759,7 @@ export class SaleDraft {
     if (!this.admits(piece.productKind)) return 'wrongKind';
     if (label === null) return 'needsPrice';
 
-    this.addItem({ ...piece, price: label, labelPrice: label });
+    this.landItem({ ...piece, price: label, labelPrice: label }, false);
 
     return 'entered';
   }
@@ -709,9 +795,9 @@ export class SaleDraft {
    * that needs a price while the basket has no live lock to ask it on.
    *
    * <p><b>Only what needs a price is a pricing action.</b> A dialog on money in the fiş's own
-   * currency shows none and takes no lock, so a basket can hold lines — a lira transfer, a card —
-   * and no lock at all. Its first pricing action then opens one, and a basket that never has one
-   * is given its lock as it is sealed ({@link lockForSealing}).</p>
+   * currency shows none and takes no lock as it opens. The basket takes its own as that dialog's
+   * line lands in it — `beginWith` — so a basket with a line in it always has a lock of its own, or
+   * one on its way.</p>
    *
    * <p><b>An empty basket takes a new one, every time.</b> Nothing was priced on the one it may
    * still be holding — a dialog opened and closed again, a piece that was refused — so there is no
@@ -721,24 +807,40 @@ export class SaleDraft {
    * <p><b>A basket with a line in it keeps its own.</b> That is the point of the lock. When that one
    * has lapsed this rejects with `RateLockLapsed` rather than quietly opening another: the lines
    * already here were priced on the old one, and only a renewal — which reads them again — may move
-   * the basket to a new rate.</p>
+   * the basket to a new rate. The same answer for a basket whose own lock would not open
+   * ({@link rateStale}): one way through, the renewal, whichever of the two it is. One still on its
+   * way is waited for.</p>
    */
   lockForPricing(): Promise<string> {
-    return this.isEmpty() ? this.rateLock.renew() : this.rateLock.ensure();
+    if (this.isEmpty()) return this.rateLock.renew();
+
+    return this.ownLock();
   }
 
   /**
-   * The lock a fiş of this basket is sealed on: the one its prices were read on.
+   * The lock a fiş of this basket is sealed on: the basket's own — the one its prices were read on,
+   * and the one whose rate the seller was shown.
    *
-   * <p>Opened here only for a basket that holds none at all — nothing in it was ever priced on a
-   * lock, so there is no snapshot to disagree with: a basket of nothing but lira, whose dialogs
-   * asked no price, is the ordinary one. One still on its way is waited for, never
-   * doubled. Rejects with `RateLockLapsed` when the basket's own has run out: a fresh one would seal
-   * the old prices at a new rate without the seller ever being asked, which is the question a
-   * renewal exists to put.</p>
+   * <p><b>Never opened here.</b> A basket takes its lock as it begins, so by "Tamamla" it holds one
+   * or has one on its way; that one is waited for, never doubled. A lock opened as the fiş was sent
+   * would seal it at a rate nobody had read out — the gram figure beside the residual came from
+   * another reading.</p>
+   *
+   * <p>Rejects with `RateLockLapsed` when the basket's own has run out — a fresh one would seal the
+   * old prices at a new rate without the seller ever being asked, which is the question a renewal
+   * exists to put — and when the basket holds none because its own would not open
+   * ({@link rateStale}).</p>
    */
   lockForSealing(): Promise<string> {
-    return this.rateLock.ensure();
+    return this.ownLock();
+  }
+
+  /**
+   * The lock of a basket with lines in it: the one it holds live, or the one on its way. Rejects
+   * as a lapsed lock does while the rate has to be renewed first — {@link rateStale}.
+   */
+  private ownLock(): Promise<string> {
+    return this.rateStale() ? Promise.reject(new RateLockLapsed()) : this.rateLock.ensure();
   }
 
   /**
@@ -1164,7 +1266,8 @@ export function seededQuantity(
  * opens in the fiş's own money. Metal names no currency and is never money.</p>
  *
  * <p><b>The opening only.</b> A dialog opened on lira can be turned to dollars; its quote then asks
- * for the lock itself — `ValuableQuoteParams.lockNeeded`.</p>
+ * for the lock itself — `ValuableQuoteParams.lockNeeded`. And a line saved from a dialog that took
+ * none begins its basket on a lock of its own: {@link SaleDraft.addTender}.</p>
  */
 export function opensOnAQuote(
   kind: ValuableKind,

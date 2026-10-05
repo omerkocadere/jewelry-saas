@@ -205,6 +205,112 @@ describe('RateLockHolder', () => {
     expect(holder.expired()).toBe(true);
   });
 
+  /**
+   * A basket that is only now beginning: its first line came from a dialog that asked no price and
+   * took no lock. Whatever the holder holds was left by a pricing action nothing came of.
+   */
+  describe('a basket beginning', () => {
+    it('drops a lapsed lock at once, so the basket that has just begun never reads as lapsed', async () => {
+      let land!: (answer: RateLockDto) => void;
+      const open = scripted(
+        async () => lock('lock-1'),
+        () => new Promise((resolve) => (land = resolve)),
+      );
+      const holder = new RateLockHolder(open);
+      await holder.ensure();
+      vi.advanceTimersByTime(HELD_FOR_MS);
+      expect(holder.expired()).toBe(true);
+
+      const beginning = holder.begin();
+
+      expect(holder.expired()).toBe(false);
+      expect(holder.id()).toBeNull();
+      expect(holder.opening()).toBe(true);
+
+      land(lock('lock-2'));
+
+      expect(await beginning).toBe('lock-2');
+      expect(holder.liveId()).toBe('lock-2');
+    });
+
+    it('keeps a live one in sight until the new one lands, and prices nothing on it meanwhile', async () => {
+      // The read-out goes on showing it rather than asking for the rate of the moment in between.
+      let land!: (answer: RateLockDto) => void;
+      const open = scripted(
+        async () => lock('lock-1'),
+        () => new Promise((resolve) => (land = resolve)),
+      );
+      const holder = new RateLockHolder(open);
+      await holder.ensure();
+
+      const beginning = holder.begin();
+
+      expect(holder.id()).toBe('lock-1');
+      expect(holder.liveId()).toBeNull();
+
+      land(lock('lock-2'));
+
+      expect(await beginning).toBe('lock-2');
+      expect(holder.id()).toBe('lock-2');
+    });
+
+    it('does not let the one in sight run out under the basket while the new one is on its way', async () => {
+      // Seconds left on it as the basket begins. Its time is nobody's concern any more, and a
+      // basket one line old must not read as lapsed for the length of an open.
+      let land!: (answer: RateLockDto) => void;
+      const open = scripted(
+        async () => lock('lock-1'),
+        () => new Promise((resolve) => (land = resolve)),
+      );
+      const holder = new RateLockHolder(open);
+      await holder.ensure();
+      vi.advanceTimersByTime(HELD_FOR_MS - 1_000);
+
+      const beginning = holder.begin();
+      vi.advanceTimersByTime(5_000);
+
+      expect(holder.expired()).toBe(false);
+
+      land(lock('lock-2'));
+
+      expect(await beginning).toBe('lock-2');
+      expect(holder.expired()).toBe(false);
+      expect(holder.liveId()).toBe('lock-2');
+    });
+
+    it('holds nothing when the lock it began on will not open — a live lock nobody chose is not adopted', async () => {
+      const open = scripted(
+        async () => lock('lock-1'),
+        () => Promise.reject(new Error('offline')),
+      );
+      const holder = new RateLockHolder(open);
+      await holder.ensure();
+
+      await expect(holder.begin()).rejects.toThrow('offline');
+
+      expect(holder.id()).toBeNull();
+      expect(holder.liveId()).toBeNull();
+      expect(holder.expired()).toBe(false);
+      expect(holder.opening()).toBe(false);
+      expect(vi.getTimerCount()).toBe(0);
+    });
+
+    it('shares an open already in flight', async () => {
+      let land!: (answer: RateLockDto) => void;
+      const open = scripted(() => new Promise((resolve) => (land = resolve)));
+      const holder = new RateLockHolder(open);
+
+      // A tray opening on the empty basket, and its lira tile tapped before the lock is here.
+      const pricing = holder.renew();
+      const beginning = holder.begin();
+      land(lock('lock-1'));
+
+      expect(await pricing).toBe('lock-1');
+      expect(await beginning).toBe('lock-1');
+      expect(open).toHaveBeenCalledTimes(1);
+    });
+  });
+
   it('opens again after a first open that failed', async () => {
     const open = scripted(
       () => Promise.reject(new Error('offline')),
@@ -403,6 +509,18 @@ describe('RateLockHolder', () => {
       expect(holder.id()).toBeNull();
       expect(holder.opening()).toBe(false);
       expect(vi.getTimerCount()).toBe(0);
+      expect(asker).not.toHaveBeenCalled();
+    });
+
+    it('begins nothing', async () => {
+      const open = server();
+      const holder = new RateLockHolder(open);
+      holder.end();
+
+      const asker = heardBy(holder.begin());
+      await settle();
+
+      expect(open).not.toHaveBeenCalled();
       expect(asker).not.toHaveBeenCalled();
     });
 

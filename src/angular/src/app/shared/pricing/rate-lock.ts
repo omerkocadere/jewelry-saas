@@ -91,8 +91,9 @@ function unanswered(): Promise<never> {
  * only the id, and how long it is good for.</p>
  *
  * <p><b>A plain class, not a service.</b> A lock belongs to one basket: the till's `SaleDraft` owns
- * one, the product screen's quick sale another. Whoever owns it calls {@link release} when the
- * basket goes, and {@link end} when the screen itself does.</p>
+ * one, the product screen's quick sale another. Whoever owns it calls {@link begin} for a basket
+ * whose first line no lock priced, {@link release} when the basket goes, and {@link end} when the
+ * screen itself does.</p>
  *
  * <p><b>Nothing here asks the server on a clock.</b> The timer flips {@link expired} and that is
  * all. A lapsed lock is renewed when somebody taps — a tab left open overnight asks for nothing.</p>
@@ -229,6 +230,33 @@ export class RateLockHolder {
 
     this.#pending = pending;
     return pending;
+  }
+
+  /**
+   * Opens the lock of a basket that is only now beginning: a new one, whatever is held.
+   *
+   * <p>{@link renew} keeps what is held until the new lock is here, because a basket was priced on
+   * it. This is for a basket nothing was priced on yet: what is held was left by a pricing action
+   * nothing came of, and is nobody's.</p>
+   *
+   * <p><b>A lapsed one goes at once</b>, so a basket that has only just begun never reads as one
+   * whose rate has run out. <b>A live one stays in sight until the new one lands</b> — a read-out
+   * goes on showing it rather than asking for the rate of the moment in between — and prices
+   * nothing meanwhile: {@link liveId} is null while a lock is opening. Its count stops here: with
+   * seconds left it would otherwise run out during the open, over a basket one line old.</p>
+   *
+   * <p><b>If the open fails, nothing is held.</b> Kept, a live lock nobody chose would become the
+   * basket's by default. An open already in flight is the new lock: it is shared, never doubled.
+   * And once the holder has ended this answers nobody, as {@link renew} does not.</p>
+   */
+  begin(): Promise<string> {
+    if (this.#lapsed()) this.#drop();
+    else clearTimeout(this.#timer);
+
+    return this.renew().catch((error: unknown) => {
+      this.#drop();
+      throw error;
+    });
   }
 
   /**

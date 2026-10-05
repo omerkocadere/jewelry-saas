@@ -258,10 +258,23 @@ kararlar:
     "Havale"ye her basış yeni bir kilit açıyor, iki fiyat tahtası ve kur okuması o kilitle yeniden
     okunuyordu. Açık diyalogda seçim fiyat isteyen bir şeye çevrilirse (lira → dolar) kilidi diyaloğun
     fiyat sorusu ister (`ValuableQuoteParams.lockNeeded`, her soru için bir kez): sepet canlı kilit
-    tutuyorsa o kullanılır, tutmuyorsa yenisi açılır. Sepette satır olup hiç kilit olmayabilir; ilk
-    fiyatlama eylemi kilidi açar, yalnız liradan oluşan sepet kilidini fiş gönderilirken alır
-    (`lockForSealing`). "Boş sepette her fiyatlama eylemi yeni kilit açar" kuralı ve süresi dolmuş kurda
-    her diyaloğun reddi ("Kur eskidi. Önce kuru yenile.") aynen duruyor.
+    tutuyorsa o kullanılır, tutmuyorsa yenisi açılır. "Boş sepette her fiyatlama eylemi yeni kilit açar"
+    kuralı ve süresi dolmuş kurda her diyaloğun reddi ("Kur eskidi. Önce kuru yenile.") aynen duruyor.
+  - **İçinde satır olan sepet, o sepet için alınmış bir kilit tutar.** İlk yazımda "yalnız liradan oluşan
+    sepet kilidini fiş gönderilirken alır" denmişti; yanlıştı ve geri alındı. O halde gram borcun ekranda
+    okunan karşılığı, ekran çizilirken okunmuş kilitsiz kurdan, fişe yazılanı ise "Tamamla"da açılan
+    kilitten hesaplanıyordu; boş sepette bırakılmış süresi dolmuş bir kilit, lira havalesi sepete girer
+    girmez "Kur eskidi" dedirtiyordu; bırakılmış canlı bir kilit de sepetin kilidi oluyordu. Kural:
+    "Havale"ye basıp vazgeçmek hiçbir istek atmaz; kaydedilip sepetin ilk satırı olursa sepet, satır
+    girerken yeni kilit alır (`SaleDraft.addTender` → `RateLockHolder.begin`), tutulan ne olursa olsun.
+    Etiketi olan ilk satır sepetin kilidinden okunmuştur (karo, fiyat sorusu, okutulan ürün): bir şey
+    değişmez. Fişin kendi parasındaki diyalog satırı her zaman yeni kilit alır. Etiketsiz öteki satır
+    (parite karosu, kur yokken elle yazılan fiyat) kilidi zaten istemiş bir yerden gelir: canlı kilit
+    kalır, canlı kilit yoksa yenisi alınır. Satır hemen girer, kilit arkadan gelir; o arada hiçbir şey
+    fiyatlanmaz, sepet bayat sayılmaz ve "Tamamla" aynı açılışı bekler. `lockForSealing` artık kilit
+    açmaz. Kilit açılamazsa sepet kilitsiz kalır ve kuru yenilenmesi gereken sepet gibi okunur
+    (`rateStale`): alt çubuk "Kuru yenile" der, o dokunuş kilidi alana kadar hiçbir şey fiyatlanmaz ve
+    fiş gönderilmez.
   - **Fiyat tahtası yalnız tepsisi açıkken okunur.** § 4 "tahta kilit yokken hiç sorulmaz" diyordu; tepsi
     kapalıyken de sorulmaz. Bir tarafın tahtası, o tarafın tepsisi açık ve ekrandayken (telefonda iki
     sepetin tepsisi sırayla görünür) ve sepetin canlı kilidi varken, kilit başına bir kez okunur
