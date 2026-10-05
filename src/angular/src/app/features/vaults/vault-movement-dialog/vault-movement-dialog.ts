@@ -10,7 +10,7 @@ import {
   signal,
   untracked,
 } from '@angular/core';
-import { form, maxLength, min, validate } from '@angular/forms/signals';
+import { form, maxLength, validate } from '@angular/forms/signals';
 import type {
   RecordVaultMovementCommand,
   VaultMovementType,
@@ -19,7 +19,7 @@ import type {
 import { VaultsService } from '@core/api/vaults/vaults.service';
 import { injectT } from '@core/i18n';
 import { ToastHelper } from '@core/ui';
-import { SIGNAL_FORM, submitToApi } from '@shared/forms';
+import { atLeast, SIGNAL_FORM, submitToApi } from '@shared/forms';
 import { AppDialog } from '@shared/ui';
 import {
   holdingsOf,
@@ -207,14 +207,20 @@ export class VaultMovementDialog {
   /** A figure typed in the entry's box and not yet added — see `ValuableEntryPanel.holdingChange`. */
   protected readonly holding = signal(false);
 
-  /** What is sent: the palette's lines, or a bank account's amount as its one line. */
+  /**
+   * What is sent: the palette's lines, or a bank account's amount as its one line.
+   *
+   * <p>Whatever figure the amount box holds is that line, a typed 0 included: the form refuses a
+   * zero, and it can only say so once "kaydet" may be pressed over it. Read as no line at all, a 0
+   * would leave the button greyed with nothing on screen to say why.</p>
+   */
   private readonly sent = computed<readonly ValuableLine[]>(() => {
     const account = this.account();
     if (account === null) return this.lines();
 
     const amount = this.draft().amount;
 
-    return amount ? [lineOf(account, amount, this.namer)] : [];
+    return amount === null ? [] : [lineOf(account, amount, this.namer)];
   });
 
   /** Nothing to record until a line exists, and nothing while a typed figure waits to be added. */
@@ -250,7 +256,11 @@ export class VaultMovementDialog {
       });
 
       // A bank account's amount. Null — a drawer's entry, or a box not yet filled — passes both.
-      min(path.amount, 0.01);
+      //
+      // `atLeast`, not `min`: `min` also hands the bound to the box, which turns a typed 0 into
+      // 0,01 as focus leaves it and records that — a movement of a kuruş nobody typed. The box keeps
+      // `[min]="0"`, which only keeps the minus sign out.
+      atLeast(path.amount, 0.01);
       validate(path.amount, ({ value }) => {
         const account = this.account();
         const amount = value();
