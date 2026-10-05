@@ -263,6 +263,7 @@ counts rejections per policy.
 | `Login`              | 10 / min · IP         |
 | `Register`           | 5 / hour · IP         |
 | `PublicScan`         | 30 / min · IP         |
+| ↳ `StaffScan` budget | 120 / min · **user** — a signed-in own-shop read on the same policy |
 | `PublicImage`        | 240 / min · IP        |
 | `AiGeneration`       | 15 / min · **tenant** |
 | `SensitiveEmail`     | 5 / 15 min · IP       |
