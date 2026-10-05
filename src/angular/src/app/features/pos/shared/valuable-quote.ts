@@ -37,8 +37,9 @@ export interface ValuableQuoteParams {
   readonly quoteIn: Signal<DisplayCurrency>;
 
   /**
-   * The basket's live rate lock, or null while it has none to price on — none opened yet, one on
-   * its way, or one that has lapsed.
+   * The rate lock this dialog is shown (`SaleDraft.lineLock`) — the basket's live one under lines,
+   * and over an empty basket only one this dialog asked for — or null while it has none to price
+   * on: none asked for yet, one on its way, or one that has lapsed.
    *
    * <p><b>No lock, no quote.</b> A price read off the market of this moment would go into a basket
    * that is sealed on another snapshot, which is the mismatch the lock exists to end. The dialog
@@ -47,7 +48,7 @@ export interface ValuableQuoteParams {
   readonly rateLockId: Signal<string | null>;
 
   /**
-   * Whether the basket's lock is on its way — `RateLockHolder.opening`.
+   * Whether that lock is on its way.
    *
    * <p>What tells a wait from an outage while {@link rateLockId} is null. With an open in flight the
    * price is coming, and the dialog says it is being fetched — see {@link ValuableQuote.isQuoting}.
@@ -56,21 +57,22 @@ export interface ValuableQuoteParams {
   readonly lockOpening: Signal<boolean>;
 
   /**
-   * Whether the lock the basket holds has run out — `RateLockHolder.expired`.
+   * Whether the rate has to be renewed before this dialog is priced: the lock it is shown has run
+   * out, or — under lines — the basket's own would not open.
    *
    * <p>The other reason {@link rateLockId} is null, and not an outage either: there was a rate and
    * its time is up. The dialog says that rather than asking for a price typed by hand — see
    * {@link ValuableQuote.isLapsed}.</p>
    *
-   * <p><b>The lock's own state, not the basket's.</b> `SaleDraft.rateStale` is false on an empty
-   * basket whatever its lock says, so a dialog left open on one through the lapse would be told
-   * there was no rate. What the dialog is priced on is the lock.</p>
+   * <p><b>Not `SaleDraft.rateStale` alone.</b> That is false on an empty basket whatever its lock
+   * says, so a dialog left open on one through the lapse would be told there was no rate. What the
+   * dialog is priced on is the lock it is shown.</p>
    */
   readonly lockExpired: Signal<boolean>;
 
   /**
-   * Told that a price is wanted and the basket has no live lock to ask it on, with none on its
-   * way — the till's way of asking for one.
+   * Told that a price is wanted and this dialog has been shown no lock to ask it on, with none on
+   * its way — the till's way of asking for one.
    *
    * <p><b>Why the quote asks.</b> A dialog takes the lock as it opens only when what it opens on
    * needs a price (`opensOnAQuote`); one opened on the fiş's own money takes none. Turned to
@@ -79,9 +81,9 @@ export interface ValuableQuoteParams {
    * {@link injectValuableQuote}.</p>
    *
    * <p><b>Which lock, and whether one may be taken at all, is the basket's to say</b>
-   * (`SaleDraft.lockForPricing`): an empty basket takes a new one, and a basket whose own has
-   * lapsed under its lines takes none until the rate is renewed. That is why this is told over a
-   * lapsed lock too — the quote cannot tell those two baskets apart.</p>
+   * (`SaleDraft.lockForOpenLine`): an empty basket takes a new one, whatever it was left holding,
+   * and a basket whose own has lapsed under its lines takes none until the rate is renewed. That
+   * is why this is told over a lapsed lock too — the quote cannot tell those two baskets apart.</p>
    */
   readonly lockNeeded: () => void;
 

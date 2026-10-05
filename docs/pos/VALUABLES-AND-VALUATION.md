@@ -197,9 +197,10 @@ currency — a wire, a card, lira over the counter or handed back as change — 
 nothing, and its opening takes no lock (`opensOnAQuote`). "Havale" on an empty basket used to open a new
 lock on every press, and both price boards and the rate read-out were read again on it: four requests for
 a dialog that prices nothing. Turned to dollars while it is open, the dialog's quote asks the till for the
-lock itself (`ValuableQuoteParams.lockNeeded`, once per thing wanted) — the basket's own where it holds a
-live one, a new one where it holds none. The refusal over a lapsed rate is not narrowed: "Kur eskidi. Önce
-kuru yenile." stops every line dialog, priced or not.
+lock itself (`ValuableQuoteParams.lockNeeded`, once per thing wanted). Under lines there is nothing to ask:
+the dialog is shown the basket's own lock. Over an empty basket it is a new one, whatever the holder was
+left holding (`SaleDraft.lockForOpenLine`). The refusal over a lapsed rate is not narrowed: "Kur eskidi.
+Önce kuru yenile." stops every line dialog, priced or not.
 
 **A basket with a line in it holds a lock that was taken for this basket.** "Havale" pressed and cancelled
 asks the server nothing; saved as the basket's first line, the basket takes a new lock as the line lands
@@ -224,6 +225,17 @@ tray that had just asked for a new one priced its first line on it. The intercep
 tray's tiles carry no price, the read-out goes back to the rate of the moment, and the next pricing action
 asks again. A failure that lands after the basket was released drops nothing: what is held by then is the
 next basket's (`fresh` and `begin` both).
+
+Nor is a line dialog shown it. Over an empty basket a dialog is shown only a lock it asked for itself
+(`SaleDraft.lineLock`): as it opened on something that needs a price (`lockForLine`), or when its quote
+asked (`lockForOpenLine`). Handed whatever the holder held, "Havale" opened on lira over a tray's lock from
+minutes ago and turned to dollars found that lock live and asked for none, and its line — labelled, so
+nothing looked again as it landed — began the basket on it: the first price told at a rate up to ten
+minutes old. A dialog that has not asked is shown nothing of the holder at all, neither an open another
+action has in flight nor a lapse, so it never waits on, or calls lapsed, a lock it will not be shown. Once
+it has asked, every later price in that opening finds its lock live and asks for nothing. Under lines a
+dialog is shown the basket's own lock, and "the rate has to be renewed" for both ways a basket gets there:
+its lock lapsed, or its own would not open.
 
 **A board is read only while its tray is open.** A side's price board (`injectPriceBoard`) is asked when a
 tray of that side is open — and on screen: a phone shows one basket's tray at a time — and the basket holds
@@ -260,8 +272,8 @@ locks live in process memory (`RateLocks`, shaped after `PriceScreenPairings`).
 then adds the line; the basket can leave that lock in between (the sale before it completed and the basket
 was reset; an empty basket took a new lock for another pricing action). `SaleDraft.pricedOnHeldLock` is asked
 before the line goes in, and a price that came back on a lock the basket has left is read once more on the
-one it holds. Trays and dialogs are keyed on the live lock id, so they show no price while a new lock is on
-its way.
+one it holds. A tray is keyed on the live lock id and a dialog on the lock it is shown, so neither shows a
+price while a new lock is on its way.
 
 **A price may be kept; a rate may not.** Past the ten minutes the bar says "Kur eskidi" where "Tamamla" was,
 and the till renews on a tap (`RateRenewalFlow`): a new lock, every line's shop price read again on it

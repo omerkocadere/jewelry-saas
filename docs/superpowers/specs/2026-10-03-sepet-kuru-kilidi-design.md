@@ -257,9 +257,11 @@ kararlar:
     (havale, kart, tezgâhtan alınan ya da üstü verilen lira) fiyat göstermez, kilit de almaz; boş sepette
     "Havale"ye her basış yeni bir kilit açıyor, iki fiyat tahtası ve kur okuması o kilitle yeniden
     okunuyordu. Açık diyalogda seçim fiyat isteyen bir şeye çevrilirse (lira → dolar) kilidi diyaloğun
-    fiyat sorusu ister (`ValuableQuoteParams.lockNeeded`, her soru için bir kez): sepet canlı kilit
-    tutuyorsa o kullanılır, tutmuyorsa yenisi açılır. "Boş sepette her fiyatlama eylemi yeni kilit açar"
-    kuralı ve süresi dolmuş kurda her diyaloğun reddi ("Kur eskidi. Önce kuru yenile.") aynen duruyor.
+    fiyat sorusu ister (`ValuableQuoteParams.lockNeeded`, her soru için bir kez): sepette satır varsa
+    diyaloğa zaten sepetin kendi kilidi gösterilir ve bir şey istenmez; boş sepette, tutulan ne olursa
+    olsun, yeni kilit açılır (`SaleDraft.lockForOpenLine`). "Boş sepette her fiyatlama eylemi yeni kilit
+    açar" kuralı ve süresi dolmuş kurda her diyaloğun reddi ("Kur eskidi. Önce kuru yenile.") aynen
+    duruyor.
   - **İçinde satır olan sepet, o sepet için alınmış bir kilit tutar.** İlk yazımda "yalnız liradan oluşan
     sepet kilidini fiş gönderilirken alır" denmişti; yanlıştı ve geri alındı. O halde gram borcun ekranda
     okunan karşılığı, ekran çizilirken okunmuş kilitsiz kurdan, fişe yazılanı ise "Tamamla"da açılan
@@ -283,6 +285,17 @@ kararlar:
     genel bildirimle söylenir; tepsinin karoları fiyatsız kalır, kur okuması o anın kuruna döner, sonraki
     fiyatlama eylemi yeniden dener. Sepet bırakıldıktan sonra gelen bir açılış hatası hiçbir şeyi düşürmez:
     o sırada tutulan kilit sonraki sepetindir (`fresh` ve `begin`).
+    Bırakılmış kilit satır diyaloğuna da gösterilmez. Boş sepette diyaloğa yalnız kendi istediği kilit
+    gösterilir (`SaleDraft.lineLock`): fiyat isteyen bir şeyle açılırken (`lockForLine`) ya da fiyat sorusu
+    istediğinde (`lockForOpenLine`). Eskiden tutulan ne ise o veriliyordu: dakikalar önce açılıp kapatılmış
+    bir tepsinin kilidi üzerinde lirayla açılan "Havale" dolara çevrilince o kilidi canlı buluyor, kilit
+    istemiyor ve satırı (etiketli olduğu için girerken kimse yeniden bakmadan) sepeti o kilitle
+    başlatıyordu; sepetin ilk fiyatı on dakikaya kadar eski bir kurdan söyleniyordu. Kilit istememiş
+    diyaloğa tutulandan hiçbir şey gösterilmez: ne başka bir eylemin yoldaki açılışı ne de süre dolumu;
+    böylece kendisine gösterilmeyecek bir kilidi beklemez, ona "Kur eskidi" de demez. İstedikten sonra o
+    açılıştaki her sonraki fiyat kilidini canlı bulur ve bir şey istemez. Sepette satır varken diyaloğa
+    sepetin kendi kilidi gösterilir; "kur yenilenmeli" de iki yoldan aynı söylenir: kilidin süresi dolmuştur
+    ya da sepetin kendi kilidi açılamamıştır.
   - **Fiyat tahtası yalnız tepsisi açıkken okunur.** § 4 "tahta kilit yokken hiç sorulmaz" diyordu; tepsi
     kapalıyken de sorulmaz. Bir tarafın tahtası, o tarafın tepsisi açık ve ekrandayken (telefonda iki
     sepetin tepsisi sırayla görünür) ve sepetin canlı kilidi varken, kilit başına bir kez okunur

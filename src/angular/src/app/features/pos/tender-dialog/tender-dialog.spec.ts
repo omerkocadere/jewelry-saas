@@ -1,5 +1,5 @@
 import { Component, isDevMode, signal } from '@angular/core';
-import { TestBed } from '@angular/core/testing';
+import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import type { FieldTree } from '@angular/forms/signals';
 import { By } from '@angular/platform-browser';
 import { BankAccountsService } from '@core/api/bank-accounts/bank-accounts.service';
@@ -8,20 +8,27 @@ import { GoldCoinsService } from '@core/api/gold-coins/gold-coins.service';
 import type {
   BankAccountDto,
   CommissionBearer,
+  DisplayCurrency,
   RateLockDto,
   SettlementUnit,
   TenderKind,
+  ValuationDto,
+  ValueValuableParams,
 } from '@core/api/models';
 import { ValuationsService } from '@core/api/valuations/valuations.service';
 import { DEFAULT_LANG } from '@core/i18n/language-manager';
 import { provideTranslocoTesting } from '@core/i18n/transloco-testing';
 import { TranslocoService } from '@jsverse/transloco';
 import { numberBox } from '@shared/forms/number-box-testing';
-import { RateLockHolder } from '@shared/pricing/rate-lock';
 import { providePrimeNG } from 'primeng/config';
-import { firstValueFrom, NEVER, of } from 'rxjs';
-import { beforeEach, describe, expect, it } from 'vitest';
-import type { DraftTender } from '../shared/sale-draft';
+import { firstValueFrom, NEVER, type Observable, of } from 'rxjs';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import {
+  SaleDraft,
+  tenderValuableKind,
+  type DraftItem,
+  type DraftTender,
+} from '../shared/sale-draft';
 import { SellerLimits } from '../shared/seller-limits';
 import { TenderDialog } from './tender-dialog';
 
@@ -51,9 +58,16 @@ class HostComponent {
   lockAsks = 0;
 }
 
+/** What the server answers when it is asked for a rate lock — swapped by a test. */
+let openLock: () => Promise<RateLockDto>;
+
+/** How many locks the server has handed out: lock-1, lock-2, … */
+let lockOpens = 0;
+
 /**
- * The dialog as the till hosts it: `lockOpening` is bound from the very signal the `lockNeeded`
- * handler writes — the basket's holder, taking a lock.
+ * "Havale" as the till hosts it: on a basket of its own, shown the lock the basket says a line
+ * dialog is shown, its quote's ask answered by the basket, and its saved line landing there. Each
+ * binding and each handler is `PosScreen`'s own, less the words it says.
  */
 @Component({
   imports: [TenderDialog],
@@ -62,23 +76,61 @@ class HostComponent {
       [(visible)]="open"
       tenderKind="BankTransfer"
       currency="TRY"
-      [rateLockId]="lock.liveId()"
-      [lockOpening]="lock.opening()"
-      [lockExpired]="lock.expired()"
-      (lockNeeded)="takeLock()"
+      [rateLockId]="draft.lineLock.id()"
+      [lockOpening]="draft.lineLock.opening()"
+      [lockExpired]="draft.lineLock.expired()"
+      (saved)="draft.addTender($event)"
+      (lockNeeded)="onQuoteNeedsLock()"
+      (lockRefused)="draft.rateLock.refuse($event)"
     />
   `,
 })
 class TillHostComponent {
-  readonly open = signal(true);
+  readonly open = signal(false);
 
-  /** The basket's holder. Its open never lands here: what is looked at is the wait for it. */
-  readonly lock = new RateLockHolder(() => new Promise<RateLockDto>(() => undefined));
+  readonly draft = new SaleDraft(
+    signal<DisplayCurrency>('TRY').asReadonly(),
+    () => [],
+    () => openLock(),
+  );
 
-  takeLock(): void {
-    void this.lock.renew();
+  /** How many times the dialog's quote has asked the till for a lock. */
+  lockAsks = 0;
+
+  /** "Havale" pressed — `PosScreen.openTenderEdit`, for a new line nothing names. */
+  pressTransfer(): void {
+    void this.draft.lockForLine(tenderValuableKind('BankTransfer'), null).catch(() => undefined);
+    this.open.set(true);
+  }
+
+  /** `PosScreen.onQuoteNeedsLock`. */
+  onQuoteNeedsLock(): void {
+    this.lockAsks++;
+    void this.draft.lockForOpenLine().catch(() => undefined);
   }
 }
+
+/** A ring already in the basket, priced on the basket's lock when it was scanned. */
+const RING: DraftItem = {
+  productId: 7,
+  kind: null,
+  currency: null,
+  purity: null,
+  goldCoinId: null,
+  quantity: 1,
+  basis: 'PerUnit',
+  price: 21_233.14,
+  labelPrice: 21_233.14,
+  productKind: 'Gold',
+  description: null,
+  label: 'YZK-00007',
+};
+
+/** A dollar, as a lock that quotes it answers. */
+const DOLLAR: ValuationDto = { unitPrice: 40, amount: 40, pureGoldGrams: 0, rateUsed: 40 };
+
+/** The server's answer when nothing quotes the valuable: no price, and no failure. */
+const UNQUOTED: ValuationDto = { unitPrice: null, amount: null, pureGoldGrams: 0, rateUsed: null };
 
 /** The shop's one terminal: named for the seller, so a card line has only its terms left to ask. */
 const POS: BankAccountDto = {
@@ -108,8 +160,17 @@ describe('TenderDialog', () => {
   /** The shop's bank accounts, as the dialog fetches them. None, unless a test names one. */
   let accounts: BankAccountDto[];
 
+  /** What each quote is answered with. Never, unless a test says. */
+  let valuation: (query: ValueValuableParams) => Observable<ValuationDto>;
+
+  /** Every question put to the valuation endpoint, in order. */
+  let quoted: ValueValuableParams[];
+
   /** The amount box as PrimeNG drew it. */
   const quantityInput = () => document.querySelector<HTMLInputElement>('#tenderQuantity')!;
+
+  /** The unit price box — drawn for anything that is not money in the fiş's own currency. */
+  const priceInput = () => document.querySelector<HTMLInputElement>('#tenderPrice')!;
 
   /** The commission rate box, drawn once a card line knows its terminal. */
   const rateInput = () => document.querySelector<HTMLInputElement>('#tenderCommissionRate')!;
@@ -121,6 +182,14 @@ describe('TenderDialog', () => {
 
   beforeEach(() => {
     accounts = [];
+    valuation = () => NEVER;
+    quoted = [];
+    lockOpens = 0;
+    openLock = async () => ({
+      id: `lock-${++lockOpens}`,
+      expiresAt: '2026-10-05T09:10:00Z',
+      lifetimeSeconds: 600,
+    });
 
     TestBed.configureTestingModule({
       imports: [HostComponent],
@@ -131,8 +200,16 @@ describe('TenderDialog', () => {
           'validation.min': '{{field}} >= {{min}}',
           'validation.max': '{{field}} <= {{max}}',
         }),
-        // Never asked: a lira on a lira fiş has no rate.
-        { provide: ValuationsService, useValue: { valueValuable: () => NEVER } },
+        // Asked nothing for a lira on a lira fiş, which has no rate.
+        {
+          provide: ValuationsService,
+          useValue: {
+            valueValuable: (query: ValueValuableParams) => {
+              quoted.push(query);
+              return valuation(query);
+            },
+          },
+        },
         { provide: GoldCoinsService, useValue: { getGoldCoins: () => of([]) } },
         // Fetched with the counter whatever the tender is; a cash line reads neither. No terminal
         // has a commission sheet here, so a card's rate is the seller's to type.
@@ -246,33 +323,161 @@ describe('TenderDialog', () => {
     expect(host.lockAsks).toBe(1);
   });
 
-  it('says the rate is being fetched in the very pass its quote asks for the lock: no error, and never "Kur yok"', async () => {
-    // The ask is made from an effect while the dialog is being checked, and the till answers by
-    // writing the signal `lockOpening` was read from earlier in that same pass. In a development
-    // build a binding that had changed after it was checked would throw from this tick; and a
-    // tick that ended on "Kur yok — fiyatı elle girin" would be a frame of it on screen.
-    expect(isDevMode()).toBe(true);
-    await firstValueFrom(TestBed.inject(TranslocoService).load(DEFAULT_LANG));
-    const fixture = TestBed.createComponent(TillHostComponent);
-    fixture.detectChanges();
-    await fixture.whenStable();
-    fixture.detectChanges();
-    const dialog = fixture.debugElement.query(By.directive(TenderDialog))
-      .componentInstance as unknown as DialogSeams;
+  /**
+   * The dialog on the basket itself. What is pinned is which lock a line's price is read on: the
+   * basket's own under lines, and over an empty basket only one this dialog asked for.
+   */
+  describe('at the till, on the basket’s lock', () => {
+    let fixture: ComponentFixture<TillHostComponent>;
 
-    dialog.tenderForm.currency().value.set('USD');
+    // The basket goes with its screen, and the count of its lock with it.
+    afterEach(() => fixture.componentInstance.draft.rateLock.end());
 
-    // One tick, as the app runs one.
-    expect(() => fixture.detectChanges()).not.toThrow();
-    expect(fixture.componentInstance.lock.opening()).toBe(true);
-    expect(dialogText()).toContain('sale.quoting');
-    expect(dialogText()).not.toContain('sale.noQuote');
+    /** The till, with no dialog open yet. */
+    async function till() {
+      await firstValueFrom(TestBed.inject(TranslocoService).load(DEFAULT_LANG));
 
-    await fixture.whenStable();
-    fixture.detectChanges();
+      fixture = TestBed.createComponent(TillHostComponent);
+      const settle = async () => {
+        fixture.detectChanges();
+        await fixture.whenStable();
+        // The basket's lock is a promise of its own, not a task the fixture waits on.
+        await new Promise((resolve) => setTimeout(resolve));
+        fixture.detectChanges();
+        await fixture.whenStable();
+        fixture.detectChanges();
+      };
+      await settle();
 
-    expect(dialogText()).toContain('sale.quoting');
-    expect(dialogText()).not.toContain('sale.noQuote');
+      const dialog = fixture.debugElement.query(By.directive(TenderDialog))
+        .componentInstance as unknown as DialogSeams;
+
+      return { host: fixture.componentInstance, dialog, settle };
+    }
+
+    /**
+     * "Havale" pressed over an empty basket that still holds the lock of a tray opened and shut —
+     * live, minutes old, and never priced on — and then turned to dollars.
+     */
+    async function transferTurnedToDollars() {
+      const opened = await till();
+      const abandoned = await opened.host.draft.lockForPricing();
+
+      opened.host.pressTransfer();
+      await opened.settle();
+
+      // A wire in lira shows no price: nothing is asked, of the server or of the till.
+      expect(lockOpens).toBe(1);
+      expect(opened.host.lockAsks).toBe(0);
+      expect(quoted).toEqual([]);
+
+      opened.dialog.tenderForm.currency().value.set('USD');
+      await opened.settle();
+
+      return { ...opened, abandoned };
+    }
+
+    it('takes a new lock as a wire opened on lira is turned to dollars, and prices it on that one alone', async () => {
+      // Shown the lock left behind, its quote found one live, asked for none, and the saved line
+      // began the basket on a rate up to ten minutes old.
+      valuation = () => of(DOLLAR);
+
+      const { host } = await transferTurnedToDollars();
+
+      expect(host.lockAsks).toBe(1);
+      expect(lockOpens).toBe(2);
+      expect(quoted.map((query) => query.RateLockId)).toEqual(['lock-2']);
+      expect(priceInput().value).toBe('₺40.00');
+    });
+
+    it('takes no further lock for another currency picked in the same opening', async () => {
+      valuation = () => of(DOLLAR);
+      const { host, dialog, settle } = await transferTurnedToDollars();
+
+      dialog.tenderForm.currency().value.set('EUR');
+      await settle();
+
+      expect(host.lockAsks).toBe(1);
+      expect(lockOpens).toBe(2);
+      expect(quoted.map((query) => [query.Currency, query.RateLockId])).toEqual([
+        ['USD', 'lock-2'],
+        ['EUR', 'lock-2'],
+      ]);
+    });
+
+    it('asks for no lock under lines, and is priced on the basket’s own', async () => {
+      valuation = () => of(DOLLAR);
+      const { host, dialog, settle } = await till();
+      await host.draft.lockForPricing();
+      host.draft.addItem(RING);
+
+      host.pressTransfer();
+      await settle();
+      dialog.tenderForm.currency().value.set('USD');
+      await settle();
+
+      expect(host.lockAsks).toBe(0);
+      expect(lockOpens).toBe(1);
+      expect(quoted.map((query) => query.RateLockId)).toEqual(['lock-1']);
+    });
+
+    it('lands a dollar wire nothing quotes, its price typed by hand, on the lock this dialog took', async () => {
+      // The twin of the first: the line carries no label, so the basket keeps a live lock as the
+      // one its dialog asked for. It has to be that one.
+      valuation = () => of(UNQUOTED);
+      accounts = [POS];
+      const { host, settle, abandoned } = await transferTurnedToDollars();
+      expect(dialogText()).toContain('sale.noQuote');
+
+      const amount = numberBox(quantityInput());
+      amount.type('100');
+      amount.leave();
+      const price = numberBox(priceInput());
+      price.type('40');
+      price.leave();
+      saveButton().click();
+      await settle();
+
+      expect(host.draft.tenders()).toHaveLength(1);
+      expect(host.draft.tenders()[0]).toMatchObject({
+        tenderKind: 'BankTransfer',
+        currency: 'USD',
+        quantity: 100,
+        price: 40,
+        labelPrice: null,
+      });
+      expect(host.draft.pricedOnHeldLock(abandoned)).toBe(false);
+      expect(host.draft.rateLock.liveId()).toBe('lock-2');
+      expect(lockOpens).toBe(2);
+    });
+
+    it('says the rate is being fetched in the very pass its quote asks for the lock: no error, and never "Kur yok"', async () => {
+      // The ask is made from an effect while the dialog is being checked, and the till answers by
+      // writing the signal `lockOpening` was read from earlier in that same pass. In a
+      // development build a binding that had changed after it was checked would throw from this
+      // tick; and a tick that ended on "Kur yok — fiyatı elle girin" would be a frame of it on
+      // screen.
+      expect(isDevMode()).toBe(true);
+      // The lock never lands here: what is looked at is the wait for it.
+      openLock = () => new Promise<RateLockDto>(() => undefined);
+      const { host, dialog, settle } = await till();
+      host.pressTransfer();
+      await settle();
+
+      dialog.tenderForm.currency().value.set('USD');
+
+      // One tick, as the app runs one.
+      expect(() => fixture.detectChanges()).not.toThrow();
+      expect(host.draft.rateLock.opening()).toBe(true);
+      expect(dialogText()).toContain('sale.quoting');
+      expect(dialogText()).not.toContain('sale.noQuote');
+
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      expect(dialogText()).toContain('sale.quoting');
+      expect(dialogText()).not.toContain('sale.noQuote');
+    });
   });
 
   describe('a card’s commission rate', () => {

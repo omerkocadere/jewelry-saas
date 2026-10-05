@@ -615,9 +615,10 @@ export class SaleDraft {
    *       took no lock, so whatever is held is not this basket's. A new one, always.</li>
    *   <li><b>No label otherwise</b> — a tile at par, a price typed by hand where nothing quoted —
    *       came from a surface that did ask for the basket's lock: a tray as it opened, a quoting
-   *       dialog, a scan. A live lock is that one, and stays. Only with none live — it would not
-   *       open, or it ran out with the dialog still up — does the basket take a new one; nothing in
-   *       the line was read on the old.</li>
+   *       dialog, a scan. A live lock is that one, and stays — a dialog is shown no lock of an
+   *       empty basket's that it did not ask for itself ({@link lineLock}). Only with none live —
+   *       it would not open, or it ran out with the dialog still up — does the basket take a new
+   *       one; nothing in the line was read on the old.</li>
    * </ul>
    *
    * <p><b>The line lands at once and the lock follows.</b> Nobody waits on it here. Until it is
@@ -791,8 +792,8 @@ export class SaleDraft {
 
   /**
    * The lock a pricing action runs on — a code scanned, a tray of priced tiles opening, or a line
-   * dialog that quotes: as it opens ({@link opensOnAQuote}), or as its selection turns to something
-   * that needs a price while the basket has no live lock to ask it on.
+   * dialog that quotes: as it opens ({@link lockForLine}), or as its selection turns to something
+   * that needs a price and it has been shown no lock to ask it on ({@link lockForOpenLine}).
    *
    * <p><b>Only what needs a price is a pricing action.</b> A dialog on money in the fiş's own
    * currency shows none and takes no lock as it opens. The basket takes its own as that dialog's
@@ -822,6 +823,87 @@ export class SaleDraft {
     if (this.isEmpty()) return this.rateLock.fresh();
 
     return this.ownLock();
+  }
+
+  /**
+   * Whether the line dialog that is open has asked for the basket's lock: as it opened on
+   * something that needs a price ({@link lockForLine}), or since, when its selection turned to
+   * something that does ({@link lockForOpenLine}).
+   */
+  private readonly lineAsked = signal(false);
+
+  /**
+   * Whether an open line dialog is shown what the holder holds: always under lines, where that is
+   * the basket's own lock, and over an empty basket only once the dialog has asked for a lock
+   * itself — see {@link lineLock}.
+   */
+  private readonly lineSeesLock = computed(() => !this.isEmpty() || this.lineAsked());
+
+  /**
+   * The basket's rate lock as an open line dialog is shown it — what its quote is asked on, waits
+   * for, and reads as run out.
+   *
+   * <p><b>Over an empty basket a dialog is shown only a lock it asked for.</b> What the holder
+   * holds there was left by a pricing action nothing came of. Handed it, "Havale" opened on lira
+   * and turned to dollars found a tray's lock from minutes ago live, asked for none, and its line
+   * began the basket on that one — the first price told at a rate up to ten minutes old, by the
+   * one door {@link beginWith} cannot see: the line arrives labelled. So a dialog that has not
+   * asked is shown nothing at all: no id, and nothing of an open another action has in flight or
+   * of a lock that has run out, either of which would have it wait on, or call lapsed, a lock it
+   * is never going to be shown. The moment its quote wants a price it finds none, asks
+   * ({@link lockForOpenLine}), and from then on is shown what it asked for.</p>
+   *
+   * <p><b>Under lines it is the basket's own lock, asked for or not</b> — every price that enters
+   * a basket is read on the lock that basket holds.</p>
+   *
+   * <p><b>`expired` is "the rate has to be renewed first"</b>: the lock shown has run out, or —
+   * under lines — the basket holds none because its own would not open ({@link rateStale}). The
+   * bar says "Kur eskidi · Kuru yenile" for both, and so does a dialog still up at that moment:
+   * no lock it could ask for would be given ({@link lockForPricing}).</p>
+   */
+  readonly lineLock: LineLock = {
+    id: computed(() => (this.lineSeesLock() ? this.rateLock.liveId() : null)),
+    opening: computed(() => this.lineSeesLock() && this.rateLock.opening()),
+    expired: computed(() => this.lineSeesLock() && (this.rateLock.expired() || this.rateStale())),
+  };
+
+  /**
+   * A line dialog opens on `named` — the row it corrects, else the tile it was opened from, else
+   * nothing — and takes the lock its opening needs: {@link lockForPricing} when what it opens on
+   * needs a price ({@link opensOnAQuote}), and none when it does not. Resolves with the lock, or
+   * with null where none was taken.
+   *
+   * <p><b>Also where an opening starts over.</b> Whether the dialog before this one asked for a
+   * lock says nothing about this one: opened on the fiş's own money it has asked for none, and is
+   * shown none of an empty basket's ({@link lineLock}).</p>
+   *
+   * <p>Rejects as {@link lockForPricing} does. A basket whose rate has to be renewed is the
+   * screen's to refuse before it gets here.</p>
+   */
+  lockForLine(
+    kind: ValuableKind,
+    named: Pick<ValuableRef, 'currency'> | null,
+  ): Promise<string | null> {
+    const needsPrice = opensOnAQuote(kind, named, this.currency());
+
+    this.lineAsked.set(needsPrice);
+
+    return needsPrice ? this.lockForPricing() : Promise.resolve(null);
+  }
+
+  /**
+   * The open line dialog's quote wants a price and was shown no lock to ask it on — a line opened
+   * on the fiş's own money and turned to something that has a rate. A pricing action like any
+   * other, a moment after the opening: {@link lockForPricing}, so a new lock over an empty basket,
+   * whatever is held, and the basket's own under lines.
+   *
+   * <p>From here the dialog is shown the lock it asked for ({@link lineLock}), and every later
+   * price in that opening finds it live and asks for nothing.</p>
+   */
+  lockForOpenLine(): Promise<string> {
+    this.lineAsked.set(true);
+
+    return this.lockForPricing();
   }
 
   /**
@@ -911,6 +993,16 @@ export class SaleDraft {
     this.tenders.set([]);
     this.rateLock.release();
   }
+}
+
+/** The basket's rate lock as an open line dialog is shown it — see {@link SaleDraft.lineLock}. */
+export interface LineLock {
+  /** The lock the dialog's quote may be asked on right now, or null. */
+  readonly id: Signal<string | null>;
+  /** That lock is on its way: a wait, not an outage. */
+  readonly opening: Signal<boolean>;
+  /** The rate has to be renewed before anything more is priced. */
+  readonly expired: Signal<boolean>;
 }
 
 /** Both baskets, as one value — what a rate renewal reads and what it hands back. */

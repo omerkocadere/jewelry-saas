@@ -112,7 +112,6 @@ import {
   fineGramsOf,
   kindOfItem,
   kindOfTender,
-  opensOnAQuote,
   type PieceArrival,
   type ScannedPiece,
   tenderIcon,
@@ -1242,9 +1241,14 @@ export class PosScreen {
    * <p>A lapsed lock under a filled basket is this screen's to say: nothing more is priced until
    * the rate is renewed. An open that failed has been reported by the interceptor already.</p>
    */
-  private async pricingLock(): Promise<string | null> {
+  private pricingLock(): Promise<string | null> {
+    return this.lockOrSaid(this.draft.lockForPricing());
+  }
+
+  /** The lock `asked` of the basket, or null when it will not be had — said as above. */
+  private async lockOrSaid(asked: Promise<string | null>): Promise<string | null> {
     try {
-      return await this.draft.lockForPricing();
+      return await asked;
     } catch (error) {
       if (isRateLockExpired(error)) this.toast.warn(this.t('rate.renewFirst'));
 
@@ -1265,23 +1269,15 @@ export class PosScreen {
   }
 
   /**
-   * Starts a pricing action whose price arrives later — a tray of tiles, a line dialog that
-   * quotes — and says whether it may go ahead.
+   * A tray opened — see `CounterTray.opened`: a pricing action whose prices arrive later.
    *
-   * <p>Not awaited. The tray's board and the dialog's quote both wait for the lock themselves
-   * (`rateLockId` is null until it is here), so the tray and the dialog open at once and their
-   * prices follow. Refused only where the answer is already known: the basket's lock has lapsed.</p>
+   * <p>Not awaited. The tray's board waits for the lock itself (`rateLockId` is null until it is
+   * here), so the tray opens at once and its prices follow. It opens either way: over a basket
+   * whose rate has to be renewed no lock is asked for, its tiles carry no price, and the seller
+   * is told why.</p>
    */
-  private startPricing(): boolean {
-    if (this.refusedAsStale()) return false;
-
-    void this.pricingLock();
-    return true;
-  }
-
-  /** A tray opened — see `CounterTray.opened`. It opens either way; stale, its tiles carry no price. */
   protected onTrayOpened(): void {
-    this.startPricing();
+    if (!this.refusedAsStale()) void this.pricingLock();
   }
 
   /**
@@ -1290,29 +1286,34 @@ export class PosScreen {
    *
    * <p><b>Only a dialog that shows a price is a pricing action.</b> One on money in the fiş's own
    * currency — a wire, a card, lira over the counter — shows none and takes no lock as it opens: on
-   * an empty basket that was a new lock for every press on "Havale". Which openings need a price is
-   * `opensOnAQuote`'s to say; the refusal over a lapsed rate is the same for both. Pressed and
-   * cancelled, such a dialog has asked the server nothing; saved as the basket's first line, the
-   * basket takes its own lock as the line lands — `SaleDraft.addTender`.</p>
+   * an empty basket that was a new lock for every press on "Havale". Which openings need a price,
+   * and which lock the open dialog is then shown, is the basket's to say (`SaleDraft.lockForLine`,
+   * `SaleDraft.lineLock`); the refusal over a lapsed rate is this screen's, and the same for both.
+   * Pressed and cancelled, such a dialog has asked the server nothing; saved as the basket's first
+   * line, the basket takes its own lock as the line lands — `SaleDraft.addTender`.</p>
+   *
+   * <p>The lock is not awaited: the dialog opens at once, and its quote waits for the lock
+   * itself.</p>
    */
   private mayOpenLine(kind: ValuableKind, named: Pick<ValuableRef, 'currency'> | null): boolean {
-    return opensOnAQuote(kind, named, this.draft.currency())
-      ? this.startPricing()
-      : !this.refusedAsStale();
+    if (this.refusedAsStale()) return false;
+
+    void this.lockOrSaid(this.draft.lockForLine(kind, named));
+    return true;
   }
 
   /**
-   * A dialog's quote wants a price and the basket has no live lock to ask it on: a line opened on
-   * the fiş's own money, and the seller has turned it to something that has a rate. A pricing
-   * action like any other, a moment after the opening — see `ValuableQuoteParams.lockNeeded`.
+   * A dialog's quote wants a price and has been shown no lock to ask it on: a line opened on the
+   * fiş's own money, and the seller has turned it to something that has a rate. A pricing action
+   * like any other, a moment after the opening — see `ValuableQuoteParams.lockNeeded`.
    *
    * <p><b>Nothing is said from here.</b> Which lock, and whether one may be taken at all, is the
-   * basket's rule. A lock that would not open has been reported by the interceptor; one that has
-   * lapsed under lines is said by the dialog itself, where its price would be — "Kur eskidi" — and
-   * a toast over an open dialog would say it twice.</p>
+   * basket's rule (`SaleDraft.lockForOpenLine`). A lock that would not open has been reported by
+   * the interceptor; one that has lapsed under lines is said by the dialog itself, where its price
+   * would be — "Kur eskidi" — and a toast over an open dialog would say it twice.</p>
    */
   protected onQuoteNeedsLock(): void {
-    void this.draft.lockForPricing().catch(() => undefined);
+    void this.draft.lockForOpenLine().catch(() => undefined);
   }
 
   /**

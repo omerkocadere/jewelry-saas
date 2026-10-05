@@ -2093,6 +2093,184 @@ describe('SaleDraft rate lock', () => {
       expect(basket.rateLock.liveId()).toBe('lock-2');
     });
   });
+
+  /**
+   * Which lock, if any, an open line dialog is shown. Under lines it is the basket's own. Over an
+   * empty basket it is only a lock that dialog asked for: handed whatever the holder happened to
+   * hold, "Havale" turned to dollars found a tray's lock from minutes ago live, asked for none,
+   * and its line began the basket on it.
+   */
+  describe('the lock a line dialog is shown', () => {
+    /** Lets an open that is going to land, land. */
+    const settle = () => vi.advanceTimersByTimeAsync(0);
+
+    const dollars = { currency: 'USD' } as const;
+
+    /** What the dialog is handed, as one value. */
+    const shown = (basket: SaleDraft) => ({
+      id: basket.lineLock.id(),
+      opening: basket.lineLock.opening(),
+      expired: basket.lineLock.expired(),
+    });
+
+    const NOTHING = { id: null, opening: false, expired: false };
+
+    it('shows a dialog opened on the fiş’s own money nothing of a live lock left behind', async () => {
+      // "Havale" over an empty basket that still holds the lock of a tray opened and shut.
+      const open = server();
+      const basket = draftOn(open);
+      await basket.lockForPricing();
+
+      expect(await basket.lockForLine('Cash', null)).toBeNull();
+
+      expect(open).toHaveBeenCalledTimes(1);
+      expect(basket.rateLock.liveId()).toBe('lock-1');
+      expect(shown(basket)).toEqual(NOTHING);
+    });
+
+    it('nor of a lapsed one: it has no price on a lock for "Kur eskidi" to be about', async () => {
+      const basket = draftOn(server());
+      await basket.lockForPricing();
+      vi.advanceTimersByTime(HELD_FOR_MS);
+      expect(basket.rateLock.expired()).toBe(true);
+
+      await basket.lockForLine('Cash', null);
+
+      expect(shown(basket)).toEqual(NOTHING);
+    });
+
+    it('takes a new lock when that dialog’s quote asks for one, and shows it that one', async () => {
+      // Turned to dollars. Whatever is held was not taken for this line.
+      const open = server();
+      const basket = draftOn(open);
+      await basket.lockForPricing();
+      await basket.lockForLine('Cash', null);
+
+      const asking = basket.lockForOpenLine();
+
+      // On its way: a wait, with nothing of the old one in it.
+      expect(shown(basket)).toEqual({ id: null, opening: true, expired: false });
+
+      expect(await asking).toBe('lock-2');
+      expect(shown(basket)).toEqual({ id: 'lock-2', opening: false, expired: false });
+      expect(open).toHaveBeenCalledTimes(2);
+    });
+
+    it('takes a new lock as a dialog opens on something that needs a price, and shows it that one', async () => {
+      const open = server();
+      const basket = draftOn(open);
+      await basket.lockForPricing();
+
+      const opening = basket.lockForLine('Cash', dollars);
+
+      expect(shown(basket)).toEqual({ id: null, opening: true, expired: false });
+
+      expect(await opening).toBe('lock-2');
+      expect(shown(basket)).toEqual({ id: 'lock-2', opening: false, expired: false });
+      expect(open).toHaveBeenCalledTimes(2);
+    });
+
+    it('shows a dialog that has not asked nothing of an open another action has in flight, and shares it once it asks', async () => {
+      // A tray opening as "Havale" is pressed. Told that a lock was on its way, the dialog turned
+      // to dollars would wait for one it is never shown.
+      const open = server();
+      const basket = draftOn(open);
+      const tray = basket.lockForPricing();
+      await basket.lockForLine('Cash', null);
+
+      expect(shown(basket)).toEqual(NOTHING);
+
+      const asking = basket.lockForOpenLine();
+
+      expect(shown(basket)).toEqual({ id: null, opening: true, expired: false });
+
+      expect(await asking).toBe('lock-1');
+      expect(await tray).toBe('lock-1');
+      expect(shown(basket)).toEqual({ id: 'lock-1', opening: false, expired: false });
+      expect(open).toHaveBeenCalledTimes(1);
+    });
+
+    it('says a lock the dialog asked for has run out, over an empty basket as under lines', async () => {
+      // Left open on a çeyrek for ten minutes with nothing in the basket: nothing is stale, and
+      // the price on screen is still one whose lock has run out.
+      const basket = draftOn(server());
+      await basket.lockForLine('GoldCoin', null);
+
+      vi.advanceTimersByTime(HELD_FOR_MS);
+
+      expect(basket.rateStale()).toBe(false);
+      expect(shown(basket)).toEqual({ id: null, opening: false, expired: true });
+    });
+
+    it('shows each dialog only what that dialog asked for: the one before it does not count', async () => {
+      const open = server();
+      const basket = draftOn(open);
+      await basket.lockForLine('Cash', dollars);
+      expect(shown(basket).id).toBe('lock-1');
+
+      // Closed without a line, and "Havale" pressed.
+      await basket.lockForLine('Cash', null);
+
+      expect(shown(basket)).toEqual(NOTHING);
+      expect(open).toHaveBeenCalledTimes(1);
+    });
+
+    it('shows the basket’s own lock under lines, asked for or not, and takes no other', async () => {
+      const open = server();
+      const basket = draftOn(open);
+      await basket.lockForPricing();
+      basket.addItem(ring);
+
+      await basket.lockForLine('Cash', null);
+
+      expect(shown(basket)).toEqual({ id: 'lock-1', opening: false, expired: false });
+      expect(await basket.lockForOpenLine()).toBe('lock-1');
+      expect(await basket.lockForLine('Cash', dollars)).toBe('lock-1');
+      expect(open).toHaveBeenCalledTimes(1);
+    });
+
+    it('says the rate has run out under lines whose lock lapsed', async () => {
+      const basket = draftOn(server());
+      await basket.lockForPricing();
+      basket.addItem(ring);
+      await basket.lockForLine('Cash', null);
+
+      vi.advanceTimersByTime(HELD_FOR_MS);
+
+      expect(shown(basket)).toEqual({ id: null, opening: false, expired: true });
+    });
+
+    it('says so too under lines whose own lock would not open: the bar’s "Kur eskidi", and its renewal the way out', async () => {
+      // The basket began on a wire in lira and its lock would not open. A dialog up at that moment
+      // has no lock, none coming and none lapsed — and nothing it could ask would be given: the
+      // rate has to be renewed first.
+      const basket = draftOn(answering('offline'));
+      basket.addTender(liraTransfer);
+      await settle();
+      expect(basket.rateStale()).toBe(true);
+
+      expect(shown(basket)).toEqual({ id: null, opening: false, expired: true });
+      await expect(basket.lockForOpenLine()).rejects.toBeInstanceOf(RateLockLapsed);
+    });
+
+    it('lands a price typed by hand on the lock its dialog took, never on the one left behind', async () => {
+      // "Havale" over a tray's lock, turned to dollars, and nothing quotes dollars: the price is
+      // typed and the line carries no label. The live lock it lands on is the dialog's own.
+      const open = server();
+      const basket = draftOn(open);
+      const abandoned = await basket.lockForPricing();
+      await basket.lockForLine('Cash', null);
+      await basket.lockForOpenLine();
+
+      basket.addTender({ ...liraTransfer, currency: 'USD', price: 40, labelPrice: null });
+      await settle();
+
+      expect(basket.pricedOnHeldLock(abandoned)).toBe(false);
+      expect(basket.rateLock.liveId()).toBe('lock-2');
+      expect(basket.rateStale()).toBe(false);
+      expect(open).toHaveBeenCalledTimes(2);
+    });
+  });
 });
 
 /**
