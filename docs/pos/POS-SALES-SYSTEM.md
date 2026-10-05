@@ -239,10 +239,11 @@ vocabulary, their buttons and their pricing:
   side every `ValuableKind` plus the two payment rails (Kart, Havale) **after** them; a rail opens its
   dialog instead of a tray — and takes no rate lock doing it: money in the fiş's own currency has no
   price to ask. Saved as the basket's first line, it is what the basket takes its own lock for, as
-  the line lands. Turned to another currency while it is open, it asks for a lock of its own: over an
-  empty basket a dialog is never shown one that was left behind (`SaleDraft.lineLock`;
-  `VALUABLES-AND-VALUATION.md` § 3c). The drawer dialogs (movement, transfer, count line) use the
-  same `KindButtons` and palette, so a valuable is picked one way everywhere.
+  the line lands. Turned to another currency while it is open over an empty basket, it asks for a
+  lock of its own — a dialog there is never shown one that was left behind; under lines it asks for
+  nothing and is shown the basket's own (`SaleDraft.lineLock`; `VALUABLES-AND-VALUATION.md` § 3c).
+  The drawer dialogs (movement, transfer, count line) use the same `KindButtons` and palette, so a
+  valuable is picked one way everywhere.
 - **The fiş follows the width, the tiles never move.** The trays only add; both baskets' lines are
   always read together in the fiş. A phone shows one tray at a time behind a switch with the fiş under
   it, and folds the settlement into a bar at the bottom; from `lg` both trays are on screen and the
