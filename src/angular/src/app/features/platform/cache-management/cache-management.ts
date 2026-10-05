@@ -93,7 +93,11 @@ export class CacheManagement {
   readonly resolvedTag = computed(() => {
     const tag = this.selectedTenantTag();
     const id = this.tenantIdInput();
-    return tag && id != null && this.tenantIdRefusal() === null ? `t:${id}:${tag.tag}` : null;
+    // A whole number, not merely "not empty": the bound check says nothing about a box that holds
+    // no figure, and a tag is built from this one — `t:NaN:products` must not be a tag to clear.
+    return tag && id !== null && Number.isInteger(id) && this.tenantIdRefusal() === null
+      ? `t:${id}:${tag.tag}`
+      : null;
   });
 
   /** Opens the tenant ID selection dialog for a tenant-scoped tag. */

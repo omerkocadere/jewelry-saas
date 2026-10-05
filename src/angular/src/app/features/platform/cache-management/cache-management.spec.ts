@@ -123,6 +123,21 @@ describe('CacheManagement — the tenant whose cache is cleared', () => {
     expect(clearButton().disabled).toBe(true);
   });
 
+  it('offers no tag for an id that is not a whole number', async () => {
+    // The box hands over null, never NaN — but the tag is a string built from the id, and the
+    // bound check treats "no figure" as nothing to refuse.
+    const { page } = await openTenantDialog();
+
+    page.tenantIdInput.set(Number.NaN);
+    expect(page.resolvedTag()).toBeNull();
+
+    page.tenantIdInput.set(1.5);
+    expect(page.resolvedTag()).toBeNull();
+
+    page.tenantIdInput.set(7);
+    expect(page.resolvedTag()).toBe('t:7:products');
+  });
+
   it('still keeps a minus sign out of the box', async () => {
     // The box's own `[min]="0"`: it refuses the key, and has no typed figure to move — none can be
     // typed under it.
