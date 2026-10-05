@@ -287,7 +287,14 @@ kararlar:
     şey sunucunun erken düşürdüğü kilitti (yeniden başlatma) ve onu, o kilidi taşıyan bir sonraki istek
     zaten bulur, kilidi süresi dolmuş sayar ve "Kur eskidi" der: okutma, fiyat sorusu, tahta, kur okuması,
     fiş. Yenileme eski kilidi hiç göndermez. Sürenin dolması istemcinin kendi sayacından bilinir. Cevabı
-    *hata* yüzünden olmayan tahta ya da fiyat dokunuşla yeniden sorulur, zamanlayıcıyla değil: tepsideki
-    yeniden dene, tepsinin ya da diyaloğun bir sonraki açılışı, sorunun değişmesi (başka değerli, başka
-    kilit). Global Constraints'teki "saat yalnız ekran durumunu çevirir, istek atmaz" artık istisnasız
-    doğru: kasada çalışan tek zamanlayıcı geri sayımdır.
+    *hata* yüzünden olmayan tahta ya da fiyat dokunuşla yeniden sorulur, zamanlayıcıyla değil: kendi
+    yeniden dene düğmesi, tepsinin ya da diyaloğun bir sonraki açılışı, sorunun değişmesi (başka değerli,
+    başka kilit). Global Constraints'teki "saat yalnız ekran durumunu çevirir, istek atmaz" artık
+    istisnasız doğru: kasada çalışan tek zamanlayıcı geri sayımdır.
+  - **Başarısız fiyat isteği "Kur yok" diye söylenmez.** İsteği hata veren fiyat sorusu kendi durumudur
+    (`ValuableQuote.failed`): fiyat kutusunun altında "Fiyat alınamadı." ve yanında yeniden dene durur
+    (`<app-load-error>`, tahtanınkiyle aynı); istek hatasını kendi üstlenir, ayrıca bildirim çıkmaz. "Kur
+    yok — fiyatı elle girin" yalnız doğru olduğu yerde kalır: sunucu cevap verdi ve bu değerliyi kimse
+    fiyatlamıyor. O cümle bir talimattır; uyan satıcı etiketsiz bir satır kaydeder ve yenileme o satıra hiç
+    dokunmaz. Yenileme kalkmadan önce bu durum 15 saniyede kendiliğinden düzeliyordu. Fiyat kutusu iki
+    durumda da yazılabilir.

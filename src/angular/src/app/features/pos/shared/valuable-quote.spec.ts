@@ -1,4 +1,4 @@
-import { HttpErrorResponse } from '@angular/common/http';
+import { type HttpContext, HttpErrorResponse } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import type {
@@ -10,6 +10,7 @@ import type {
   ValueValuableParams,
 } from '@core/api/models';
 import { ValuationsService } from '@core/api/valuations/valuations.service';
+import { SUPPRESS_ERRORS } from '@core/interceptors';
 import type { ValuableRef } from '@shared/valuables/valuable';
 import { type Observable, of, Subject, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -71,6 +72,9 @@ let answer: (query: ValueValuableParams) => Observable<ValuationDto>;
 /** Every question put to the server, in order. */
 let asked: ValueValuableParams[];
 
+/** The request options each ask went out with, in order. */
+let askedWith: ({ context?: HttpContext } | undefined)[];
+
 const priced = (unitPrice: number): ValuationDto => ({
   unitPrice,
   amount: unitPrice,
@@ -83,6 +87,7 @@ function withStubbedValuations(): void {
   beforeEach(() => {
     vi.useFakeTimers();
     asked = [];
+    askedWith = [];
     answer = () => of(priced(11_250));
 
     TestBed.configureTestingModule({
@@ -90,8 +95,9 @@ function withStubbedValuations(): void {
         {
           provide: ValuationsService,
           useValue: {
-            valueValuable: (query: ValueValuableParams) => {
+            valueValuable: (query: ValueValuableParams, options?: { context?: HttpContext }) => {
               asked.push(query);
+              askedWith.push(options);
               return answer(query);
             },
           },
@@ -391,6 +397,127 @@ describe('injectValuableQuote — a lock on its way is a wait, not an outage', (
     expect(line.quote.isQuoting()).toBe(false);
     expect(line.quote.isLapsed()).toBe(false);
     expect(line.quote.rate()).toBeNull();
+  });
+});
+
+/**
+ * A request that failed is not "nobody quotes this". "Kur yok — fiyatı elle girin" is an instruction,
+ * and a seller who obeys it saves a line with no label, which a renewal never moves. The refresh that
+ * used to heal a dropped connection in fifteen seconds is gone, so the failure is a state of its own,
+ * with a retry that is a tap.
+ */
+describe('injectValuableQuote — a request that failed is its own state, with a way out', () => {
+  withStubbedValuations();
+
+  const dropped = () => throwError(() => new Error('the connection dropped'));
+
+  it('says the ask failed, and not that nothing quotes this', async () => {
+    answer = dropped;
+    const line = await open();
+
+    expect(line.quote.failed()).toBe(true);
+    expect(line.quote.isQuoting()).toBe(false);
+    expect(line.quote.isLapsed()).toBe(false);
+    expect(line.quote.rate()).toBeNull();
+  });
+
+  it('is not a failure when the server answers that nothing quotes this', async () => {
+    // The feed's silence: the request went through, and its answer is "no price". That one is the
+    // seller's to type.
+    answer = () => of({ unitPrice: null, amount: null, pureGoldGrams: 0, rateUsed: null });
+    const line = await open();
+
+    expect(line.quote.failed()).toBe(false);
+  });
+
+  it('claims its own failure, so the interceptor does not toast what the dialog shows', async () => {
+    await open();
+
+    expect(askedWith[0]?.context?.get(SUPPRESS_ERRORS)).toBe('all');
+  });
+
+  it('asks once more on the same lock when the seller retries, and goes on saying so meanwhile', async () => {
+    answer = dropped;
+    const line = await open();
+    const retried = new Subject<ValuationDto>();
+    answer = () => retried;
+
+    line.quote.retry();
+    await settle();
+
+    expect(asked).toEqual([
+      valuableQuery(ceyrek, 'Sell', 'TRY', 'lock-1'),
+      valuableQuery(ceyrek, 'Sell', 'TRY', 'lock-1'),
+    ]);
+    // A sentence that went away for the length of the retry would read as the price having come.
+    expect(line.quote.failed()).toBe(true);
+    expect(line.quote.isQuoting()).toBe(false);
+
+    retried.next(priced(11_250));
+    retried.complete();
+    await settle();
+
+    expect(line.quote.failed()).toBe(false);
+    expect(line.quote.rate()).toBe(7_000);
+    expect(line.price()).toBe(11_250);
+    expect(line.quote.labelOnSave(null)).toBe(11_250);
+  });
+
+  it('stays a failure when the retry fails too', async () => {
+    answer = dropped;
+    const line = await open();
+
+    line.quote.retry();
+    await settle();
+
+    expect(asked).toHaveLength(2);
+    expect(line.quote.failed()).toBe(true);
+  });
+
+  it('leaves a price the seller typed where it is, through the failure, the retry and the answer', async () => {
+    answer = dropped;
+    const line = await open();
+    line.price.set(11_000);
+    line.dirty.set(true);
+    await settle();
+
+    answer = () => of(priced(11_250));
+    line.quote.retry();
+    await settle();
+
+    expect(line.quote.failed()).toBe(false);
+    expect(line.price()).toBe(11_000);
+    // And it is saved as argued, against the label the retry brought.
+    expect(line.quote.labelOnSave(null)).toBe(11_250);
+  });
+
+  it('does not carry the failure over to another question', async () => {
+    // The çeyrek's ask failed. A yarım picked next has not failed: its own ask is out.
+    answer = dropped;
+    const line = await open();
+    const onYarim = new Subject<ValuationDto>();
+    answer = () => onYarim;
+
+    line.goldCoinId.set(4);
+    await settle();
+
+    expect(line.quote.failed()).toBe(false);
+    expect(line.quote.isQuoting()).toBe(true);
+  });
+
+  it('is a lapse, not a failure, when the server no longer knows the lock', async () => {
+    answer = () =>
+      throwError(() => new HttpErrorResponse({ status: 409, error: { code: 'RateLock.Expired' } }));
+    const line = await open();
+
+    // What the till does with the refusal: the holder lapses, and hands that down.
+    expect(line.refused).toEqual(['lock-1']);
+    line.lockId.set(null);
+    line.lockExpired.set(true);
+    await settle();
+
+    expect(line.quote.failed()).toBe(false);
+    expect(line.quote.isLapsed()).toBe(true);
   });
 });
 

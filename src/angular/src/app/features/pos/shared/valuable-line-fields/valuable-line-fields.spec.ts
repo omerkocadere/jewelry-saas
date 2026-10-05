@@ -94,6 +94,8 @@ describe('standardAgainst — the offer is the box own figure, so a tap makes th
     [currency]="currency"
     [isQuoting]="isQuoting()"
     [isLapsed]="isLapsed()"
+    [quoteFailed]="quoteFailed()"
+    (retryQuote)="retries = retries + 1"
   />`,
 })
 class HostComponent {
@@ -110,6 +112,8 @@ class HostComponent {
 
   readonly isQuoting = signal(false);
   readonly isLapsed = signal(false);
+  readonly quoteFailed = signal(false);
+  retries = 0;
 }
 
 /**
@@ -117,7 +121,9 @@ class HostComponent {
  * be said when it is true: a basket whose lock has merely run out is renewed, not priced by hand.
  */
 describe('ValuableLineFields — what stands under the price box', () => {
-  async function render(readings: { isQuoting?: boolean; isLapsed?: boolean }) {
+  async function draw(
+    readings: { isQuoting?: boolean; isLapsed?: boolean; quoteFailed?: boolean } = {},
+  ) {
     await TestBed.configureTestingModule({
       imports: [HostComponent],
       providers: [
@@ -131,11 +137,37 @@ describe('ValuableLineFields — what stands under the price box', () => {
     const fixture = TestBed.createComponent(HostComponent);
     fixture.componentInstance.isQuoting.set(readings.isQuoting ?? false);
     fixture.componentInstance.isLapsed.set(readings.isLapsed ?? false);
+    fixture.componentInstance.quoteFailed.set(readings.quoteFailed ?? false);
     fixture.detectChanges();
     await fixture.whenStable();
 
-    return (fixture.nativeElement as HTMLElement).textContent ?? '';
+    return fixture;
   }
+
+  const render = async (readings: Parameters<typeof draw>[0]) =>
+    ((await draw(readings)).nativeElement as HTMLElement).textContent ?? '';
+
+  it('says the price could not be read, with the way to ask again, and does not ask for one typed by hand', async () => {
+    const fixture = await draw({ quoteFailed: true });
+    const element = fixture.nativeElement as HTMLElement;
+
+    expect(element.textContent).toContain('sale.quoteFailed');
+    expect(element.textContent).not.toContain('sale.noQuote');
+    expect(element.textContent).not.toContain('sale.quoting');
+
+    element.querySelector<HTMLButtonElement>('app-load-error button')!.click();
+
+    expect(fixture.componentInstance.retries).toBe(1);
+    // The price box is still there to type in.
+    expect(element.querySelector('#linePrice')).not.toBeNull();
+  });
+
+  it('says a lapsed rate before a failed ask: the way out of that one is a renewal', async () => {
+    const text = await render({ isLapsed: true, quoteFailed: true });
+
+    expect(text).toContain('rate.lockExpired');
+    expect(text).not.toContain('sale.quoteFailed');
+  });
 
   it('says the rate has lapsed, and does not ask for a price typed by hand', async () => {
     const text = await render({ isLapsed: true });

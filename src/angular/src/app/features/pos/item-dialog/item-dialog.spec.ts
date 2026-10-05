@@ -3,7 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import type { FieldTree } from '@angular/forms/signals';
 import { By } from '@angular/platform-browser';
 import { GoldCoinsService } from '@core/api/gold-coins/gold-coins.service';
-import type { SettlementUnit, ValuableKind } from '@core/api/models';
+import type { SettlementUnit, ValuableKind, ValuationDto } from '@core/api/models';
 import { ValuationsService } from '@core/api/valuations/valuations.service';
 import { DEFAULT_LANG } from '@core/i18n/language-manager';
 import { provideTranslocoTesting } from '@core/i18n/transloco-testing';
@@ -11,7 +11,7 @@ import { TranslocoService } from '@jsverse/transloco';
 import { numberBox } from '@shared/forms/number-box-testing';
 import type { ValuableStock } from '@shared/valuables/valuable';
 import { providePrimeNG } from 'primeng/config';
-import { firstValueFrom, NEVER, of } from 'rxjs';
+import { firstValueFrom, NEVER, type Observable, of, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { DraftItem } from '../shared/sale-draft';
 import { SellerLimits } from '../shared/seller-limits';
@@ -62,6 +62,9 @@ interface DialogSeams {
  * most.</p>
  */
 describe('ItemDialog', () => {
+  /** What a quote is answered with. Never, unless a test says: a lira on a lira fiş asks nothing. */
+  let valuation: () => Observable<ValuationDto>;
+
   /** The amount box as PrimeNG drew it. */
   const quantityInput = () => document.querySelector<HTMLInputElement>('#saleItemQuantity')!;
 
@@ -75,6 +78,8 @@ describe('ItemDialog', () => {
   const dialogText = () => document.querySelector('[role="dialog"]')?.textContent ?? '';
 
   beforeEach(() => {
+    valuation = () => NEVER;
+
     TestBed.configureTestingModule({
       imports: [HostComponent],
       providers: [
@@ -84,8 +89,7 @@ describe('ItemDialog', () => {
           'validation.min': '{{field}} >= {{min}}',
           'validation.max': '{{field}} <= {{max}}',
         }),
-        // Never asked: a lira on a lira fiş has no rate.
-        { provide: ValuationsService, useValue: { valueValuable: () => NEVER } },
+        { provide: ValuationsService, useValue: { valueValuable: () => valuation() } },
         { provide: GoldCoinsService, useValue: { getGoldCoins: () => of([]) } },
         // An owner: no limit to draw, and nothing here is about one.
         { provide: SellerLimits, useValue: { ceilingOver: () => null, floorUnder: () => null } },
@@ -168,6 +172,31 @@ describe('ItemDialog', () => {
     await settle();
 
     expect(host.lockAsks).toBe(1);
+  });
+
+  it('says a price that could not be read with its retry, never "Kur yok", and prices the line when the retry lands', async () => {
+    // A gram of bullion on a live lock, and the connection drops under its one ask. "Kur yok —
+    // fiyatı elle girin" there told the seller to do what a second ask would have done for them.
+    valuation = () => throwError(() => new Error('the connection dropped'));
+    const { settle } = await open((h) => h.kind.set('GoldBar'));
+
+    const retry = () =>
+      document.querySelector<HTMLButtonElement>('[role="dialog"] app-load-error button');
+
+    expect(dialogText()).toContain('sale.quoteFailed');
+    expect(dialogText()).not.toContain('sale.noQuote');
+    expect(retry()).not.toBeNull();
+    // The box is still the seller's to type in.
+    expect(priceInput()).not.toBeNull();
+
+    valuation = () => of({ unitPrice: 6_400, amount: 6_400, pureGoldGrams: 1, rateUsed: 6_400 });
+    retry()!.click();
+    await settle();
+
+    expect(retry()).toBeNull();
+    expect(dialogText()).not.toContain('sale.quoteFailed');
+    expect(dialogText()).toContain('sale.marketRate');
+    expect(priceInput().value).toBe('₺6,400.00');
   });
 
   it.each(ENDINGS)('refuses a unit price over the most a line may be, on %s', async (_, ending) => {

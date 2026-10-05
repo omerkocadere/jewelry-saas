@@ -97,8 +97,8 @@
            argue the price down needs to see what they are arguing against — and in which money, so
            it carries the unit rather than being a bare decimal under a box that now has one.
 
-           Four states. A figure once on screen stays exactly as it is: nothing asks for it a
-           second time, so there is no fifth for a re-ask.
+           Five states. A figure once on screen stays exactly as it is: nothing asks for it a
+           second time, so there is no sixth for a re-ask.
 
            A lapsed lock is the first of them and is not an outage: "Kur yok — fiyatı elle girin"
            would ask for a price typed by hand for a reason that is not true. The words the bar uses,
@@ -110,6 +110,10 @@
           <i class="pi pi-clock" aria-hidden="true"></i>
           {{ t('rate.lockExpired') }}
         </p>
+      } @else if (quoteFailed()) {
+        <!-- The ask failed, which is not "no rate": said as a failed load is said everywhere, with
+             the retry in it. The box above is still there to type in. -->
+        <app-load-error [message]="t('sale.quoteFailed')" (retry)="retryQuote.emit()" />
       } @else {
         <p class="text-muted-color text-sm">
           @if (isQuoting()) {

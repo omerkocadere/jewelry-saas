@@ -36,6 +36,8 @@
       [rate]="quote.rate()"
       [isQuoting]="quote.isQuoting()"
       [isLapsed]="quote.isLapsed()"
+      [quoteFailed]="quote.failed()"
+      (retryQuote)="quote.retry()"
       [standardUnitPrice]="quote.standardUnitPrice()"
       [buying]="false"
     />

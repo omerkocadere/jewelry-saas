@@ -231,8 +231,15 @@ the lock finds that anyway, records the lapse and says "Kur eskidi": a scan and 
 quote, a board and the read-out's rate (`reportingRefusal` → `RateLockHolder.refuse`). A renewal never
 sends the old lock at all. A lock running out is counted on this device and turns the screen without a
 request; the countdown is the only timer the till runs. A board or a quote whose ask *failed* has no
-answer, and is asked again by a tap, never by a timer: the tray's own retry, the tray or the dialog next
-opening, or the question changing — another valuable, another lock.
+answer, and is asked again by a tap, never by a timer: its own retry, the tray or the dialog next opening,
+or the question changing — another valuable, another lock.
+
+**A request that failed is said as that, never as "no rate".** A board says it in its tray and a quote under
+its price box (`PriceBoard.failed`, `ValuableQuote.failed`), each with the shared `<app-load-error>` and its
+retry, and each request claims its own errors (`suppressErrors()`) so the failure is not toasted as well.
+"Kur yok — fiyatı elle girin" is kept for the case it is true of: the server answered, and nothing quotes
+this valuable. It is an instruction, and a seller who obeys it saves a line with no label, which a renewal
+never moves — so it must not be said about a dropped connection. The price box stays usable either way.
 
 **The rate never comes from the client.** The till carries an id; the figures are the server's own copy.
 An unknown or expired id is `RateLock.Expired` (409) — which is also what a restart looks like, since the

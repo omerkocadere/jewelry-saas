@@ -1,4 +1,4 @@
-import { computed, effect, inject, untracked, type Signal } from '@angular/core';
+import { computed, effect, inject, signal, untracked, type Signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import type {
   DisplayCurrency,
@@ -10,9 +10,11 @@ import type {
   ValueValuableParams,
 } from '@core/api/models';
 import { ValuationsService } from '@core/api/valuations/valuations.service';
+import { suppressErrors } from '@core/interceptors';
 import { valueOr } from '@core/utils/resource-value';
 import { reportingRefusal } from '@shared/pricing/rate-lock';
 import { toKaratQueryValue } from '@shared/utils/product-helpers';
+import { tap } from 'rxjs/operators';
 import {
   isPricedAtPar,
   isSameValuable,
@@ -142,6 +144,21 @@ export interface ValuableQuote {
    * basket's own lock, and a renewal reads every line again.</p>
    */
   readonly isLapsed: Signal<boolean>;
+  /**
+   * The question on screen was asked and its request failed: a dropped connection, a 500.
+   *
+   * <p><b>Its own reading, like {@link isLapsed}.</b> Not "no rate": that sentence asks for a price
+   * typed by hand, and a seller who obeys it saves a line with no label — one a rate renewal never
+   * moves — when a second ask would have priced it. Nothing asks again on a clock, so the dialog
+   * says the price could not be read and offers {@link retry} beside it. The price box stays the
+   * seller's to type in all the same.</p>
+   *
+   * <p>It stays said while a retry is on its way and clears when one lands, and it belongs to the
+   * question it was about: another valuable, or another lock, has not failed.</p>
+   */
+  readonly failed: Signal<boolean>;
+  /** Asks the failed question again, on the same lock — the seller's tap, never a timer's. */
+  retry(): void;
   /** Money already in the document's own currency — no rate, so no price to show. */
   readonly pricedAtPar: Signal<boolean>;
   /**
@@ -222,9 +239,14 @@ export function valuableQuery(
  * fifteen seconds while its dialog stayed open. On a rate lock every answer to one question is the
  * same figure, so all a re-ask could find was a lock the server had given up early — and the next
  * request that carries the lock finds that anyway: another question's quote, a scan, a tray's
- * board, the fiş. A question whose ask failed has no answer. It is asked again when the dialog is
- * next opened — a closed dialog asks nothing, so opening is a new question — or when the selection
- * or the lock changes.</p>
+ * board, the fiş. A question whose ask failed has no answer, and says so ({@link
+ * ValuableQuote.failed}). It is asked again by a tap: the retry beside that sentence, the dialog
+ * next opening — a closed dialog asks nothing, so opening is a new question — or the selection or
+ * the lock changing.</p>
+ *
+ * <p><b>A failure is the dialog's to say, not a toast's</b>, so the request claims its own errors:
+ * said by the interceptor as well, one failure would reach the seller twice. A lock the server no
+ * longer knows is told to the till ({@link ValuableQuoteParams.lockRefused}) and reads as lapsed.</p>
  *
  * <p>Call from an injection context (a field initializer).</p>
  */
@@ -304,12 +326,31 @@ export function injectValuableQuote(
     return valuableQuery(valuable, params.side, params.quoteIn(), rateLockId);
   });
 
+  // The question whose last finished ask failed, or undefined. Written as an ask finishes rather
+  // than read off the resource's status: a retry in flight is neither failed nor fine, and a
+  // status read then cannot say what the ask before it came to — nor can a signal that only works
+  // it out when somebody looks.
+  const failedQuestion = signal<ValueValuableParams | undefined>(undefined);
+
   const quote = rxResource({
     params: question,
     stream: ({ params: query }) =>
-      valuations
-        .valueValuable(query)
-        .pipe(reportingRefusal<ValuationDto>(params.lockRefused, query.RateLockId)),
+      valuations.valueValuable(query, suppressErrors()).pipe(
+        reportingRefusal<ValuationDto>(params.lockRefused, query.RateLockId),
+        tap({
+          next: () => failedQuestion.set(undefined),
+          error: () => failedQuestion.set(query),
+        }),
+      ),
+  });
+
+  // A verdict is about one question. A retry asks that very one again, so it goes on reading as
+  // failed until the retry lands; another valuable, another lock, or the dialog opened again is
+  // another question, and has not failed.
+  const failed = computed(() => {
+    const asked = question();
+
+    return asked !== undefined && failedQuestion() === asked;
   });
 
   /**
@@ -373,8 +414,9 @@ export function injectValuableQuote(
     });
   });
 
-  // The three reasons there is no answer on screen are decided here, once, and are never two at a
-  // time: a price is on its way, the lock has run out, or — neither — nothing quotes this.
+  // The four reasons there is no answer on screen are decided here, once, and are never two at a
+  // time: a price is on its way, the lock has run out, the ask failed, or — none of those — nothing
+  // quotes this.
   //
   // A lock on its way comes first. The holder keeps a lapsed lock until its replacement is here, so
   // "lapsed" and "opening" are true together for the length of an open, and that is a wait: the
@@ -389,14 +431,17 @@ export function injectValuableQuote(
   return {
     rate: computed(() => quoted()?.rateUsed ?? null),
     // "Nothing to show yet, and something coming": the question's one ask is out, or the lock it
-    // will be asked on is.
+    // will be asked on is. Not a retry of an ask that failed: that one goes on saying it failed
+    // until it lands.
     //
     // The wait for the lock counts, because without it the dialog read "Kur yok — fiyatı elle girin"
     // for the length of the open — on an empty basket, every time, since opening the dialog is what
     // takes the lock. That sentence is an instruction, and a seller who obeyed it had typed in the
     // field, so the lock's own price never filled it.
-    isQuoting: computed(() => !lapsed() && (quote.isLoading() || awaitingLock())),
+    isQuoting: computed(() => !lapsed() && !failed() && (quote.isLoading() || awaitingLock())),
     isLapsed: lapsed,
+    failed,
+    retry: () => quote.reload(),
     pricedAtPar,
     // Par money is worth its face: the request is skipped entirely for it, so there is no answer
     // and the standard is 1 per unit rather than "unknown".

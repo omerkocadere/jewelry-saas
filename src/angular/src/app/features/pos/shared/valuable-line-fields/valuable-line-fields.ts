@@ -1,10 +1,11 @@
-import { Component, computed, inject, input, LOCALE_ID } from '@angular/core';
+import { Component, computed, inject, input, LOCALE_ID, output } from '@angular/core';
 import type { Field } from '@angular/forms/signals';
 import type { DisplayCurrency, PriceBasis, SettlementUnit, ValuableKind } from '@core/api/models';
 import { injectT } from '@core/i18n';
 import { SellerLimits } from '../seller-limits';
 import { SIGNAL_FORM } from '@shared/forms';
 import { roundAwayFromZero, SettlementPipe, UNIT_PRICE_DECIMALS } from '@shared/money';
+import { LoadError } from '@shared/ui';
 import { formatUnitPrice, injectQuantityInput } from '@shared/valuables/valuable';
 import { priceLine, round } from '../sale-draft';
 import { FloatLabel } from 'primeng/floatlabel';
@@ -99,7 +100,7 @@ export function standardAgainst({
  */
 @Component({
   selector: 'app-valuable-line-fields',
-  imports: [FloatLabel, InputNumber, SelectButton, SettlementPipe, SIGNAL_FORM],
+  imports: [FloatLabel, InputNumber, LoadError, SelectButton, SettlementPipe, SIGNAL_FORM],
   templateUrl: './valuable-line-fields.html',
 })
 export class ValuableLineFields {
@@ -141,6 +142,16 @@ export class ValuableLineFields {
    * outage sentence: that one asks for a price typed by hand, and the answer here is a new lock.
    */
   readonly isLapsed = input(false);
+
+  /**
+   * The price was asked for and the request failed — `ValuableQuote.failed`. Said as that, with the
+   * way to ask again ({@link retryQuote}), in place of the outage sentence: nothing has said that
+   * no rate exists, and typing a price by hand is the seller's choice, not the screen's advice.
+   */
+  readonly quoteFailed = input(false);
+
+  /** The seller asked for the price again — `ValuableQuote.retry`. */
+  readonly retryQuote = output<void>();
 
   /**
    * What one unit is worth at the shop's own rates, or null when nothing quotes it.
