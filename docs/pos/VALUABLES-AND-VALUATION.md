@@ -244,9 +244,12 @@ minutes ago and turned to dollars found that lock live and asked for none, and i
 nothing looked again as it landed — began the basket on it: the first price told at a rate up to ten
 minutes old. A dialog that has not asked is shown nothing of the holder at all, neither an open another
 action has in flight nor a lapse, so it never waits on, or calls lapsed, a lock it will not be shown. Once
-it has asked, every later price in that opening finds its lock live and asks for nothing. Under lines a
-dialog is shown the basket's own lock, and "the rate has to be renewed" for both ways a basket gets there:
-its lock lapsed, or its own would not open.
+it has asked, every later price in that opening finds its lock live and asks for nothing. What it asked for
+is its own only while it is open: the basket forgets it as the dialog closes, whichever way it is left, and
+as the basket is reset (`SaleDraft.lineClosed`, `reset`). So the rule does not rest on the next opening
+telling the basket anything — a dialog put on screen without a word is shown no lock of an empty basket's
+until its own quote asks. Under lines a dialog is shown the basket's own lock, and "the rate has to be
+renewed" for both ways a basket gets there: its lock lapsed, or its own would not open.
 
 **A board is read only while its tray is open.** A side's price board (`injectPriceBoard`) is asked when a
 tray of that side is open — and on screen: a phone shows one basket's tray at a time — and the basket holds

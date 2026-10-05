@@ -831,6 +831,12 @@ export class SaleDraft {
    * Whether the line dialog that is open has asked for the basket's lock: as it opened on
    * something that needs a price ({@link lockForLine}), or since, when its selection turned to
    * something that does ({@link lockForOpenLine}).
+   *
+   * <p><b>True only while that dialog is open, and the basket sees to it itself</b>: it is
+   * forgotten as the dialog closes ({@link lineClosed}) and as the basket is {@link reset}. It
+   * used to be forgotten only by the next opening starting over, so the rule rested on every
+   * opener calling {@link lockForLine} first — and one that did not was shown whatever the
+   * holder was left holding, with nothing to say so.</p>
    */
   private readonly lineAsked = signal(false);
 
@@ -880,9 +886,10 @@ export class SaleDraft {
    * needs a price ({@link opensOnAQuote}), and none when it does not. Resolves with the lock, or
    * with null where none was taken.
    *
-   * <p><b>Also where an opening starts over.</b> Whether the dialog before this one asked for a
-   * lock says nothing about this one: opened on the fiş's own money it has asked for none, and is
-   * shown none of an empty basket's ({@link lineLock}).</p>
+   * <p><b>An opening starts over.</b> Whether the dialog before this one asked for a lock says
+   * nothing about this one: opened on the fiş's own money it has asked for none, and is shown none
+   * of an empty basket's ({@link lineLock}). That does not rest on this being called — the dialog
+   * before took what it asked for with it as it closed ({@link lineClosed}).</p>
    *
    * <p>Rejects as {@link lockForPricing} does. A basket whose rate has to be renewed is the
    * screen's to refuse before it gets here.</p>
@@ -912,6 +919,21 @@ export class SaleDraft {
     this.lineAsked.set(true);
 
     return this.lockForPricing();
+  }
+
+  /**
+   * The line dialog has closed — saved, cancelled, or dismissed any other way.
+   *
+   * <p>What it asked for was its own for as long as it was open. Over an empty basket the lock it
+   * took is nobody's from here: the next dialog is shown none of it until it asks for one itself
+   * ({@link lineLock}), whether or not anything told the basket that it opened. Under lines there
+   * is nothing to forget — a dialog there is shown the basket's own lock, asked for or not.</p>
+   *
+   * <p>The lock itself is left as it is. Nothing was priced on it, and the next pricing action
+   * of an empty basket takes a new one anyway ({@link lockForPricing}).</p>
+   */
+  lineClosed(): void {
+    this.lineAsked.set(false);
   }
 
   /**
@@ -1020,7 +1042,12 @@ export class SaleDraft {
     return true;
   }
 
-  /** Clears everything but the drawer, which the seller keeps working out of. */
+  /**
+   * Clears everything but the drawer, which the seller keeps working out of.
+   *
+   * <p>What a line dialog asked of the basket that is gone goes with it ({@link lineClosed}): the
+   * next basket's lock is shown to no dialog that has not asked for it.</p>
+   */
   reset(): void {
     this.customer.set(null);
     this.residualInMetal.set(false);
@@ -1028,6 +1055,7 @@ export class SaleDraft {
     this.items.set([]);
     this.tenders.set([]);
     this.rateLock.release();
+    this.lineClosed();
   }
 }
 

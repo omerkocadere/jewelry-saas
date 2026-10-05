@@ -1226,13 +1226,22 @@ export class PosScreen {
   /**
    * Every way out of a dialog lands here, save included — the dialogs close themselves and the
    * `visibleChange` that follows is the one event all of them share.
+   *
+   * <p>So it is also where the basket is told: what a line dialog asked of its lock was that
+   * dialog's own, and goes as it closes (`SaleDraft.lineClosed`).</p>
    */
   protected closeItemEdit(open: boolean): void {
-    if (!open) this.itemEdit.set(null);
+    if (open) return;
+
+    this.itemEdit.set(null);
+    this.draft.lineClosed();
   }
 
   protected closeTenderEdit(open: boolean): void {
-    if (!open) this.tenderEdit.set(null);
+    if (open) return;
+
+    this.tenderEdit.set(null);
+    this.draft.lineClosed();
   }
 
   /**

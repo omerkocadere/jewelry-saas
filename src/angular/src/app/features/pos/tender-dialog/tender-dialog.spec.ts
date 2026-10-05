@@ -74,7 +74,8 @@ let lockOpens = 0;
   imports: [TenderDialog],
   template: `
     <app-tender-dialog
-      [(visible)]="open"
+      [visible]="open()"
+      (visibleChange)="closeTenderEdit($event)"
       tenderKind="BankTransfer"
       currency="TRY"
       [lock]="draft.lineLock"
@@ -86,6 +87,14 @@ let lockOpens = 0;
 })
 class TillHostComponent {
   readonly open = signal(false);
+
+  /** `PosScreen.closeTenderEdit`: every way out of the dialog, and where the basket is told. */
+  closeTenderEdit(open: boolean): void {
+    if (open) return;
+
+    this.open.set(false);
+    this.draft.lineClosed();
+  }
 
   readonly draft = new SaleDraft(
     signal<DisplayCurrency>('TRY').asReadonly(),
@@ -143,6 +152,8 @@ const POS: BankAccountDto = {
 /** The dialog's own seams, reached the way its template reaches them. */
 interface DialogSeams {
   tenderForm: FieldTree<{ commissionBearer: CommissionBearer | null; currency: SettlementUnit }>;
+  /** Whether it is on screen. Written by the dialog itself as it closes, whichever way it is left. */
+  visible: { set(open: boolean): void };
 }
 
 /**
@@ -457,6 +468,31 @@ describe('TenderDialog', () => {
         ['USD', 'lock-2'],
         ['EUR', 'lock-2'],
       ]);
+    });
+
+    it('shows the lock a cancelled wire asked for to nothing that opens after it, however it is opened', async () => {
+      // The basket's own rule, with no opener's help. The first wire took a lock and was
+      // cancelled; that lock is live and nobody's. The second is put on screen without the basket
+      // being told a thing: shown that lock, it would ask for none and price its line on it.
+      valuation = () => of(DOLLAR);
+      const { host, dialog, settle } = await transferTurnedToDollars();
+      expect(quoted.map((query) => query.RateLockId)).toEqual(['lock-2']);
+
+      // Cancelled — the dialog closing itself, as it does whichever way it is left.
+      dialog.visible.set(false);
+      await settle();
+      expect(host.open()).toBe(false);
+      expect(host.draft.rateLock.liveId()).toBe('lock-2');
+
+      // Opened again by something that asks the basket for no line's lock.
+      host.open.set(true);
+      await settle();
+      dialog.tenderForm.currency().value.set('USD');
+      await settle();
+
+      expect(host.lockAsks).toBe(2);
+      expect(lockOpens).toBe(3);
+      expect(quoted.map((query) => query.RateLockId)).toEqual(['lock-2', 'lock-3']);
     });
 
     it('asks for no lock under lines, and is priced on the basket’s own', async () => {

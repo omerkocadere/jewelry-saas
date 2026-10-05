@@ -2287,6 +2287,78 @@ describe('SaleDraft rate lock', () => {
       expect(open).toHaveBeenCalledTimes(1);
     });
 
+    /**
+     * What a dialog asked for is its own for as long as it is open, and the basket forgets it by
+     * itself: as the dialog closes, and as the basket is reset. Forgotten only by the next opening
+     * starting over, the rule rested on every opener remembering to — and one that did not was
+     * shown whatever the holder held, which is the door this block is about.
+     */
+    describe('once the dialog that asked is gone', () => {
+      it.each([
+        ['as it opened', (basket: SaleDraft) => basket.lockForLine('Cash', dollars)],
+        [
+          'when its quote wanted a price',
+          async (basket: SaleDraft) => {
+            await basket.lockForLine('Cash', null);
+
+            return basket.lockForOpenLine();
+          },
+        ],
+      ])(
+        'shows nothing of the lock it asked for %s, to whatever opens next without asking',
+        async (_, ask) => {
+          const open = server();
+          const basket = draftOn(open);
+          await ask(basket);
+          expect(shown(basket).id).toBe('lock-1');
+
+          // Cancelled: no line came of it.
+          basket.lineClosed();
+
+          // Still the holder's, still live — and nobody's. Nothing has opened since to say so.
+          expect(basket.rateLock.liveId()).toBe('lock-1');
+          expect(shown(basket)).toEqual(NOTHING);
+          expect(open).toHaveBeenCalledTimes(1);
+        },
+      );
+
+      it('shows the next basket nothing of a lock taken since, once the one it asked over is reset', async () => {
+        const basket = draftOn(server());
+        await basket.lockForLine('Cash', dollars);
+
+        basket.reset();
+        // A tray opened on the new basket: a live lock, and no dialog has asked for it.
+        await basket.lockForPricing();
+
+        expect(basket.rateLock.liveId()).toBe('lock-2');
+        expect(shown(basket)).toEqual(NOTHING);
+      });
+
+      it('goes on showing the basket’s own lock under lines, closed or not', async () => {
+        // The rule is about an empty basket. Under lines there is nothing to forget.
+        const basket = draftOn(server());
+        await basket.lockForPricing();
+        basket.addItem(ring);
+        await basket.lockForLine('Cash', dollars);
+
+        basket.lineClosed();
+
+        expect(shown(basket)).toEqual({ id: 'lock-1', opening: false, expired: false });
+      });
+
+      it('asks afresh for a dialog that wants a price after one that asked was closed', async () => {
+        const open = server();
+        const basket = draftOn(open);
+        await basket.lockForLine('Cash', dollars);
+        basket.lineClosed();
+
+        // An opener that told the basket nothing; its quote finds no lock and asks.
+        expect(await basket.lockForOpenLine()).toBe('lock-2');
+        expect(shown(basket)).toEqual({ id: 'lock-2', opening: false, expired: false });
+        expect(open).toHaveBeenCalledTimes(2);
+      });
+    });
+
     it('shows the basket’s own lock under lines, asked for or not, and takes no other', async () => {
       const open = server();
       const basket = draftOn(open);

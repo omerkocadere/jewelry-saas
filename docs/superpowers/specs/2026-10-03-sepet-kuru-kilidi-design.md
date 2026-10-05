@@ -304,9 +304,13 @@ kararlar:
     başlatıyordu; sepetin ilk fiyatı on dakikaya kadar eski bir kurdan söyleniyordu. Kilit istememiş
     diyaloğa tutulandan hiçbir şey gösterilmez: ne başka bir eylemin yoldaki açılışı ne de süre dolumu;
     böylece kendisine gösterilmeyecek bir kilidi beklemez, ona "Kur eskidi" de demez. İstedikten sonra o
-    açılıştaki her sonraki fiyat kilidini canlı bulur ve bir şey istemez. Sepette satır varken diyaloğa
-    sepetin kendi kilidi gösterilir; "kur yenilenmeli" de iki yoldan aynı söylenir: kilidin süresi dolmuştur
-    ya da sepetin kendi kilidi açılamamıştır.
+    açılıştaki her sonraki fiyat kilidini canlı bulur ve bir şey istemez. İstediği kilit yalnız açık olduğu
+    sürece onundur: diyalog hangi yoldan kapanırsa kapansın ve sepet sıfırlanınca sepet bunu kendisi unutur
+    (`SaleDraft.lineClosed`, `reset`). Kural böylece bir sonraki açılışın sepete haber vermesine bağlı
+    kalmaz: sepete hiçbir şey söylenmeden ekrana getirilen diyaloğa da, kendi fiyat sorusu isteyene kadar,
+    boş sepetin kilidi gösterilmez. Sepette satır varken diyaloğa sepetin kendi kilidi gösterilir; "kur
+    yenilenmeli" de iki yoldan aynı söylenir: kilidin süresi dolmuştur ya da sepetin kendi kilidi
+    açılamamıştır.
   - **Fiyat tahtası yalnız tepsisi açıkken okunur.** § 4 "tahta kilit yokken hiç sorulmaz" diyordu; tepsi
     kapalıyken de sorulmaz. Bir tarafın tahtası, o tarafın tepsisi açık ve ekrandayken (telefonda iki
     sepetin tepsisi sırayla görünür) ve sepetin canlı kilidi varken, kilit başına bir kez okunur
