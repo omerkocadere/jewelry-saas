@@ -32,7 +32,8 @@ public class Products : IEndpointGroup
         // ── Anonymous ────────────────────────────────────────────────────────────
         // Both endpoints below are cross-tenant: the ShortCode decodes to (tenantId, productId) and the
         // tenant query filter is bypassed, so an unguessable code is the only credential. Each carries
-        // its own per-IP limiter to blunt enumeration and bulk scraping of another tenant's catalog.
+        // its own per-IP limiter to blunt enumeration and bulk scraping of another tenant's catalog; the scan's
+        // policy counts a signed-in caller (the till) per user on a budget of its own.
         groupBuilder
             .MapGet(ScanProduct, "scan/{code:maxlength(50)}")
             .Produces<ProductDto>(StatusCodes.Status200OK)

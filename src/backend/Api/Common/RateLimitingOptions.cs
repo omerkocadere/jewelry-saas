@@ -36,9 +36,20 @@ public sealed class RateLimitingOptions
     [ValidateObjectMembers]
     public RateLimit Register { get; init; } = new() { PermitLimit = 5, Window = TimeSpan.FromHours(1) };
 
-    /// <summary>Anonymous product scan, per client IP — enumerating codes to scrape another tenant's catalog.</summary>
+    /// <summary>Anonymous product scan, per client IP — enumerating codes to scrape another tenant's catalog. A
+    /// signed-in caller of the same endpoint spends <see cref="StaffScan"/> instead.</summary>
     [ValidateObjectMembers]
     public RateLimit PublicScan { get; init; } = new() { PermitLimit = 30, Window = TimeSpan.FromMinutes(1) };
+
+    /// <summary>
+    /// The same scan, read by a signed-in caller — a till sweeping barcodes, a seller counting a shelf with a reader —
+    /// per user. A seller sweeping a tray reads one to two pieces a second in bursts, so the public budget would
+    /// refuse the counter it was never meant for; and a whole shop sits behind one address, so counting by network
+    /// would pool its tills and its customers into one bucket. Sized below <see cref="Global"/> (300 a minute across
+    /// every endpoint), which still stands above it.
+    /// </summary>
+    [ValidateObjectMembers]
+    public RateLimit StaffScan { get; init; } = new() { PermitLimit = 120, Window = TimeSpan.FromMinutes(1) };
 
     /// <summary>The RFID handheld's product image, per client IP. Same threat as the scan, separate budget: the
     /// terminal pulls one photo per scanned tag, so the scan budget would break a routine shelf sweep. Sized for

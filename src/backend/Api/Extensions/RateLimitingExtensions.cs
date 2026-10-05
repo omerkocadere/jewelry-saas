@@ -57,10 +57,7 @@ public static class RateLimitingExtensions
             RateLimitPolicies.Register,
             context => TokenBucket(context.GetClientNetwork(), limits.Register)
         );
-        options.AddPolicy(
-            RateLimitPolicies.PublicScan,
-            context => TokenBucket(context.GetClientNetwork(), limits.PublicScan)
-        );
+        options.AddPolicy(RateLimitPolicies.PublicScan, context => ScanBucket(context, limits));
         options.AddPolicy(
             RateLimitPolicies.PublicImage,
             context => TokenBucket(context.GetClientNetwork(), limits.PublicImage)
@@ -174,6 +171,20 @@ public static class RateLimitingExtensions
         context.User.GetTenantId() is int tenantId && admittedRoles.Any(context.User.IsInRole)
             ? TokenBucket($"tenant:{tenantId}", limit)
             : RateLimitPartition.GetNoLimiter("shop-budget-not-admitted");
+
+    /// <summary>
+    /// The product scan's budget: the public one for a caller nobody knows, a counter's own for a signed-in user.
+    /// </summary>
+    /// <remarks>
+    /// The endpoint is anonymous for the public QR page, and the till reads every swept barcode through it too. A whole
+    /// shop sits behind one address, so counting its tills by network would pool them with every customer on its Wi-Fi
+    /// into the thirty a minute meant for scraping. A signed-in caller is counted per user (the global limiter's key), so
+    /// two sellers do not share a bucket, and a seller and a stranger on one network do not either.
+    /// </remarks>
+    internal static RateLimitPartition<string> ScanBucket(HttpContext context, RateLimitingOptions limits) =>
+        context.User.GetUserId() is int userId
+            ? TokenBucket($"user:{userId}", limits.StaffScan)
+            : TokenBucket(context.GetClientNetwork(), limits.PublicScan);
 
     /// <summary>True for the two email-sending Identity endpoints that the sensitive-email limiter throttles.</summary>
     private static bool IsEmailSendingIdentityPath(string? path) =>
