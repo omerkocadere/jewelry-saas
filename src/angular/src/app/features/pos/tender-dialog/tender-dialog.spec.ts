@@ -22,7 +22,7 @@ import { TranslocoService } from '@jsverse/transloco';
 import { numberBox } from '@shared/forms/number-box-testing';
 import { providePrimeNG } from 'primeng/config';
 import { firstValueFrom, NEVER, type Observable, of } from 'rxjs';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   SaleDraft,
   tenderValuableKind,
@@ -329,8 +329,12 @@ describe('TenderDialog', () => {
   describe('at the till, on the basket’s lock', () => {
     let fixture: ComponentFixture<TillHostComponent>;
 
-    // The basket goes with its screen, and the count of its lock with it.
-    afterEach(() => fixture.componentInstance.draft.rateLock.end());
+    // The basket goes with its screen, and the count of its lock with it — and a clock a test set
+    // goes back to the real one.
+    afterEach(() => {
+      fixture.componentInstance.draft.rateLock.end();
+      vi.useRealTimers();
+    });
 
     /** The till, with no dialog open yet. */
     async function till() {
@@ -356,11 +360,13 @@ describe('TenderDialog', () => {
 
     /**
      * "Havale" pressed over an empty basket that still holds the lock of a tray opened and shut —
-     * live, minutes old, and never priced on — and then turned to dollars.
+     * live, minutes old, and never priced on — and then turned to dollars. `sinceTheTray` is what
+     * happens between the tray and the press: a test that counts those minutes moves its clock.
      */
-    async function transferTurnedToDollars() {
+    async function transferTurnedToDollars(sinceTheTray: () => void = () => undefined) {
       const opened = await till();
       const abandoned = await opened.host.draft.lockForPricing();
+      sinceTheTray();
 
       opened.host.pressTransfer();
       await opened.settle();
@@ -387,6 +393,55 @@ describe('TenderDialog', () => {
       expect(lockOpens).toBe(2);
       expect(quoted.map((query) => query.RateLockId)).toEqual(['lock-2']);
       expect(priceInput().value).toBe('₺40.00');
+    });
+
+    it('saves that line labelled on the new lock, and begins the basket with the whole of that lock’s time', async () => {
+      // The same flow, followed through the save. The tray's lock is nine minutes old as the wire
+      // is turned to dollars, and the dollar has moved since. Priced on that lock, the line would
+      // leave labelled at the old figure, and the basket would begin on a lock with under a
+      // minute left on its clock.
+      const TRAY_OPENED_AT = Date.parse('2026-10-05T09:00:00Z');
+      const NINE_MINUTES_MS = 9 * 60_000;
+      /** The holder's own count: ten minutes, less its five-second margin. */
+      const HELD_FOR_MS = 595_000;
+      /** What the tray's lock would answer for a dollar: the rate of nine minutes ago. */
+      const DOLLAR_THEN: ValuationDto = {
+        ...DOLLAR,
+        unitPrice: 39.5,
+        amount: 39.5,
+        rateUsed: 39.5,
+      };
+
+      // Only the clock is faked: the fixture's own waits go on running on real timers.
+      vi.useFakeTimers({ toFake: ['Date'] });
+      vi.setSystemTime(TRAY_OPENED_AT);
+      valuation = (query) => of(query.RateLockId === 'lock-2' ? DOLLAR : DOLLAR_THEN);
+      accounts = [POS];
+
+      const { host, settle, abandoned } = await transferTurnedToDollars(() =>
+        vi.setSystemTime(TRAY_OPENED_AT + NINE_MINUTES_MS),
+      );
+      const amount = numberBox(quantityInput());
+      amount.type('100');
+      amount.leave();
+      saveButton().click();
+      await settle();
+
+      expect(host.draft.tenders()).toHaveLength(1);
+      expect(host.draft.tenders()[0]).toMatchObject({
+        tenderKind: 'BankTransfer',
+        currency: 'USD',
+        quantity: 100,
+        price: 40,
+        // The new lock's figure: what a renewal will measure this line against.
+        labelPrice: 40,
+      });
+      // A labelled first line takes no lock of its own: the one it was read on is the basket's.
+      expect(lockOpens).toBe(2);
+      expect(host.draft.pricedOnHeldLock(abandoned)).toBe(false);
+      expect(host.draft.rateLock.liveId()).toBe('lock-2');
+      // And its time is counted from the moment this dialog asked for it, not from the tray's.
+      expect(host.draft.rateLock.deadline()).toBe(TRAY_OPENED_AT + NINE_MINUTES_MS + HELD_FOR_MS);
     });
 
     it('takes no further lock for another currency picked in the same opening', async () => {
