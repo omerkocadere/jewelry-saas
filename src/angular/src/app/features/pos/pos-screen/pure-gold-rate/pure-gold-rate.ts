@@ -37,10 +37,12 @@ import { Message } from 'primeng/message';
 import { EMPTY, interval } from 'rxjs';
 import { map, switchMap } from 'rxjs/operators';
 
-/** One answer, and the money it was asked in — see `PureGoldRate.quoted`. */
+/** One answer, with the money it was asked in and the lock it was asked on — see `PureGoldRate.quoted`. */
 interface CounterRateAnswer {
   readonly dto: CounterRateDto;
   readonly currency: DisplayCurrency;
+  /** The rate lock the answer was read on, or null for one read on none — the rate of the moment. */
+  readonly rateLockId: string | null;
 }
 
 /**
@@ -313,12 +315,27 @@ export class PureGoldRate {
     stream: ({ params }) =>
       this.valuations.getCounterRate(params).pipe(
         reportingRefusal<CounterRateDto>((id) => this.lockRefused.emit(id), params.RateLockId),
-        map((dto): CounterRateAnswer => ({ dto, currency: params.Currency })),
+        map((dto): CounterRateAnswer => ({
+          dto,
+          currency: params.Currency,
+          rateLockId: params.RateLockId ?? null,
+        })),
       ),
   });
 
   /** The last answer, still on hand while the next one is asked — see {@link quoted}. */
   private readonly held = heldValue(this.quote);
+
+  /**
+   * The answer on hand for this currency, with the lock it was read on — or `null` while there is
+   * none. What {@link quoted} and {@link rateReadOn} both read, so the figure and the lock it is
+   * said to belong to are never two different answers.
+   */
+  private readonly answer = computed(() => {
+    const held = this.held();
+
+    return held !== undefined && held.currency === this.currency() ? held : null;
+  });
 
   /**
    * The server's answer for this currency, or `null` while there is none: the first ask still in
@@ -334,12 +351,13 @@ export class PureGoldRate {
    * <p><b>Only for the money it was asked in.</b> A lira rate must never stand in for the dollar's
    * while the dollar's is fetched, so each answer is tagged and one for another currency is not an
    * answer.</p>
+   *
+   * <p><b>Shown through the next ask, and sealed on by nobody.</b> For the length of that request
+   * the figure here is the reading before the lock's own, and a fiş sent then would go out on the
+   * new lock at a rate this row has not shown yet. The answer is tagged with its lock as well, and
+   * the parent is told which one the figure belongs to — {@link rateReadOn}.</p>
    */
-  private readonly quoted = computed(() => {
-    const held = this.held();
-
-    return held !== undefined && held.currency === this.currency() ? held.dto : null;
-  });
+  private readonly quoted = computed(() => this.answer()?.dto ?? null);
 
   /**
    * Whether the <b>first</b> answer for this currency is still in flight. Angular draws that line
@@ -392,6 +410,33 @@ export class PureGoldRate {
 
   /** {@link rateInForce}, for the parent. See the class docblock for why it is an output. */
   readonly rateInForceChange = outputFromObservable(toObservable(this.rateInForce));
+
+  /**
+   * The rate lock the rate in force was read on — null for one read on no lock.
+   *
+   * <p><b>Not always the lock this row is handed.</b> The figure on hand is held through the next
+   * ask ({@link quoted}), so for the length of a request after the basket takes a lock — its
+   * first, or a renewed one — the rate in force is still the reading before: the moment's, or the
+   * lock's before it. The fiş would be sealed on the new lock, and the has figure on it would not
+   * be the one on screen.</p>
+   *
+   * <p><b>With no figure held, it is the lock this row is handed</b>: a first ask still out, or an
+   * ask that failed. Whatever is in force then — a rate typed in the box, or nothing — was read on
+   * no other lock, and the parent must not be left waiting for an answer that is not coming. A
+   * failed ask has its own way through, the box.</p>
+   */
+  private readonly rateReadOn = computed(() => {
+    const answer = this.answer();
+
+    return answer === null ? this.rateLockId() : answer.rateLockId;
+  });
+
+  /**
+   * {@link rateReadOn}, for the parent: what it holds "Tamamla" on until the figure on screen is
+   * the one the fiş would be sealed at — `SaleDraft.sealsAtRateReadOn`. An output for
+   * {@link rateInForceChange}'s reason: only this component knows which reading it is showing.
+   */
+  readonly rateReadOnChange = outputFromObservable(toObservable(this.rateReadOn));
 
   /**
    * Asks again, for a parent whose write was just refused because nothing could price it.

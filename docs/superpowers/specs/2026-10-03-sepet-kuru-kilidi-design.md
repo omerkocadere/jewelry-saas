@@ -273,10 +273,18 @@ kararlar:
     değişmez. Fişin kendi parasındaki diyalog satırı her zaman yeni kilit alır. Etiketsiz öteki satır
     (parite karosu, kur yokken elle yazılan fiyat) kilidi zaten istemiş bir yerden gelir: canlı kilit
     kalır, canlı kilit yoksa yenisi alınır. Satır hemen girer, kilit arkadan gelir; o arada hiçbir şey
-    fiyatlanmaz, sepet bayat sayılmaz ve "Tamamla" aynı açılışı bekler. `lockForSealing` artık kilit
+    fiyatlanmaz, sepet bayat sayılmaz ve "Tamamla" soluk bekler. `lockForSealing` artık kilit
     açmaz. Kilit açılamazsa sepet kilitsiz kalır ve kuru yenilenmesi gereken sepet gibi okunur
     (`rateStale`): alt çubuk "Kuru yenile" der, o dokunuş kilidi alana kadar hiçbir şey fiyatlanmaz ve
     fiş gönderilmez.
+  - **Fiş ekrandaki kurla mühürlenir; değilse bekler.** "Tamamla", sepetin kilidi yoldayken ve bir istek
+    daha, kur okuması rakamını sepetin tuttuğu kilitle okuyana kadar soluk kalır
+    (`SaleDraft.sealsAtRateReadOn`; okuma hangi kilitle okuduğunu `PureGoldRate.rateReadOnChange` ile
+    söyler). Okuma, yeni kilidin kuru sorulurken elindeki rakamı ekranda tutar (satır boşalmasın diye); o
+    arada basılan "Tamamla" fişi ekrandakinden başka bir has kuruyla mühürlüyordu. Yenilemeden sonra,
+    okuma yeni kilide geçene kadar da aynı. Bunun için cümle yazılmaz: bekleyiştir, satıcının düzelteceği
+    bir şey değildir. Takılı da kalmaz: açılamayan kilit alt çubuktaki yenilemeye, isteği hata veren okuma
+    ise kur girme kutusuna bırakır; ekranda eski rakam kalmaz.
   - **Bırakılmış kilit hiçbir şeyi fiyatlamaz.** Boş sepet, sonucu olmamış bir fiyatlama eyleminin kilidini
     hâlâ tutuyor olabilir (açılıp kapatılmış tepsi, reddedilen ürün). Sonraki fiyatlama eylemi yeni kilit
     alır (`SaleDraft.lockForPricing` → `RateLockHolder.fresh`); yeni kilit açılamazsa sepet hiç kilit tutmaz.

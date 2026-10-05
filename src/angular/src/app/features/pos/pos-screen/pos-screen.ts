@@ -1646,6 +1646,13 @@ export class PosScreen {
   protected readonly rateSatisfied = computed(() => this.goldRateInForce() !== null);
 
   /**
+   * The rate lock {@link goldRateInForce} was read on, as `PureGoldRate` reports it — null for one
+   * read on no lock. The read-out keeps its figure on screen while the basket's new lock is asked
+   * for its own, so for that moment this is not the lock the basket holds.
+   */
+  protected readonly goldRateReadOn = signal<string | null>(null);
+
+  /**
    * The rate control itself, so a refusal can send it back to the feed.
    *
    * <p>Unconditional in the template, so this is never empty in practice — read through `?.` anyway
@@ -1659,10 +1666,16 @@ export class PosScreen {
    * A fiş cannot be sealed without a rate, and a residual cannot be carried in metal nothing can
    * price — disabling the button here is not closing the sale, it is asking for the one figure still
    * missing before the drawer can be trusted.
+   *
+   * <p><b>And not at a rate other than the one on screen.</b> While the basket's lock is on its
+   * way, and until the read-out has read its figure on the lock the basket holds, the button
+   * waits — greyed, with no sentence: it is a round trip or two, and nothing for the seller to
+   * fix. The rule is the basket's (`SaleDraft.sealsAtRateReadOn`).</p>
    */
   protected readonly canComplete = computed(
     () =>
       this.rateSatisfied() &&
+      this.draft.sealsAtRateReadOn(this.goldRateReadOn()) &&
       !this.residualUnpriceable() &&
       !this.entryPending() &&
       // The rate first: a lapsed lock, a renewal in flight and a question — answerable or void —

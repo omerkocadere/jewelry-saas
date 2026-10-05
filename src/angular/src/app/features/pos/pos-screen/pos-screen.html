@@ -688,6 +688,7 @@
     [renewing]="renewal.renewing()"
     [renewBlocked]="isCompleting()"
     (rateInForceChange)="goldRateInForce.set($event)"
+    (rateReadOnChange)="goldRateReadOn.set($event)"
     (lockRefused)="draft.rateLock.refuse($event)"
     (renewRequested)="renewRate()"
     idPrefix="posSaleRate"

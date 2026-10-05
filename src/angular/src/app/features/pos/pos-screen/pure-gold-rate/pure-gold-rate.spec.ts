@@ -101,6 +101,7 @@ const STUB_LANGUAGE = { currentDateFnsLocale: () => undefined } as unknown as La
     [renewing]="renewing()"
     [renewBlocked]="blocked()"
     (rateInForceChange)="rateInForce.set($event)"
+    (rateReadOnChange)="readOn.set($event)"
     (lockRefused)="refused.push($event)"
     (renewRequested)="renews = renews + 1"
   />`,
@@ -126,6 +127,12 @@ class HostComponent {
   /** The lock the basket holds, as the POS hands it down. Null while it holds none. */
   readonly lockId = signal<string | null>(null);
   readonly refused: string[] = [];
+
+  /**
+   * The lock the control last said its figure was read on — null for none. `undefined` until it
+   * says at all, on {@link rateInForce}'s reasoning.
+   */
+  readonly readOn = signal<string | null | undefined>(undefined);
 
   /** When that lock stops being sent, on this device's clock. */
   readonly deadline = signal<number | null>(null);
@@ -648,6 +655,128 @@ describe('PureGoldRate — the basket’s lock', () => {
     await fixture.whenStable();
 
     expect(fixture.componentInstance.refused).toEqual(['lock-1']);
+  });
+});
+
+/**
+ * The figure on hand is held through the next ask, so the row does not blank as the basket takes a
+ * lock. What that figure may not do meanwhile is seal a fiş: the fiş goes out on the new lock, at a
+ * rate this row has not shown yet. So the parent is told which lock the figure in force was read
+ * on, and holds "Tamamla" until it is the basket's own.
+ */
+describe('PureGoldRate — which lock its figure was read on', () => {
+  /** A fixture drawn and settled against whatever `configureWith` was told to answer. */
+  async function drawn(): Promise<ComponentFixture<HostComponent>> {
+    const fixture = TestBed.createComponent(HostComponent);
+    await settled(fixture);
+
+    return fixture;
+  }
+
+  async function settled(fixture: ComponentFixture<HostComponent>): Promise<void> {
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+  }
+
+  it('is no lock while the basket holds none', async () => {
+    const fixture = await renderResolved(FEED);
+
+    expect(fixture.componentInstance.readOn()).toBeNull();
+  });
+
+  it('is still the reading before while the lock’s own rate is on its way, and the lock’s once that lands', async () => {
+    const onLock = new Subject<CounterRateDto>();
+    await configureWith((params) => (params.RateLockId ? onLock : of(FEED)));
+    const fixture = await drawn();
+
+    fixture.componentInstance.lockId.set('lock-1');
+    // Not `whenStable`: the ask on the lock is pending, and it would wait on it for good.
+    fixture.detectChanges();
+    fixture.detectChanges();
+
+    // The moment's 7.000 is still what is shown, and it is said to be the moment's.
+    expect(fixture.componentInstance.rateInForce()).toBe(7000);
+    expect(fixture.componentInstance.readOn()).toBeNull();
+
+    onLock.next({ ...FEED, gramRate: 7010 });
+    onLock.complete();
+    await settled(fixture);
+
+    expect(fixture.componentInstance.rateInForce()).toBe(7010);
+    expect(fixture.componentInstance.readOn()).toBe('lock-1');
+  });
+
+  it('is still the lock before while a renewed lock’s rate is on its way', async () => {
+    const onRenewed = new Subject<CounterRateDto>();
+    await configureWith((params) => (params.RateLockId === 'lock-2' ? onRenewed : of(FEED)));
+    const fixture = await drawn();
+    fixture.componentInstance.lockId.set('lock-1');
+    await settled(fixture);
+    expect(fixture.componentInstance.readOn()).toBe('lock-1');
+
+    fixture.componentInstance.lockId.set('lock-2');
+    fixture.detectChanges();
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.readOn()).toBe('lock-1');
+
+    onRenewed.next({ ...FEED, gramRate: 7010 });
+    onRenewed.complete();
+    await settled(fixture);
+
+    expect(fixture.componentInstance.readOn()).toBe('lock-2');
+  });
+
+  it('is the lock it was handed once the ask on it has failed: nothing of the reading before is in force, and the box is the way through', async () => {
+    // It must not be able to stick. A failed ask leaves no figure held, so there is nothing from
+    // another lock on screen to wait out: the input is, and what the counter types stands.
+    await configureWith((params) =>
+      params.RateLockId ? throwError(() => new Error('the feed is unreachable')) : of(FEED),
+    );
+    const fixture = await drawn();
+
+    fixture.componentInstance.lockId.set('lock-1');
+    await settled(fixture);
+
+    expect(fixture.componentInstance.readOn()).toBe('lock-1');
+    expect(fixture.componentInstance.rateInForce()).toBeNull();
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('#pureGoldRateRate'),
+    ).not.toBeNull();
+
+    fixture.componentInstance.enteredRate.set(7100);
+    await settled(fixture);
+
+    expect(fixture.componentInstance.rateInForce()).toBe(7100);
+    expect(fixture.componentInstance.readOn()).toBe('lock-1');
+  });
+
+  it('goes back to no lock, by way of the lock it had, when the basket lets its lock go', async () => {
+    const onNone = new Subject<CounterRateDto>();
+    let asksOnNone = 0;
+    await configureWith((params) => {
+      if (params.RateLockId) return of(FEED);
+
+      // The first ask on no lock is the till opening; the next is the basket letting its lock go.
+      return asksOnNone++ === 0 ? of(FEED) : onNone;
+    });
+    const fixture = await drawn();
+    fixture.componentInstance.lockId.set('lock-1');
+    await settled(fixture);
+
+    // The fiş was completed and the basket reset.
+    fixture.componentInstance.lockId.set(null);
+    fixture.detectChanges();
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.readOn()).toBe('lock-1');
+
+    onNone.next(FEED);
+    onNone.complete();
+    await settled(fixture);
+
+    expect(fixture.componentInstance.readOn()).toBeNull();
   });
 });
 

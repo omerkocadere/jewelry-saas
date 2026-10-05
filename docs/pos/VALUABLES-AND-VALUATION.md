@@ -211,11 +211,19 @@ with no label from a dialog on money at par always takes a new lock, since that 
 line with no label — a tile at par, a price typed by hand where nothing quoted — came from a tray, a quoting
 dialog or a scan, which did ask for the basket's lock: a live one stays, and a new one is taken only when
 none is live. The line lands at once and the lock follows; until it is here nothing is priced, the basket is
-not stale, and "Tamamla" waits for that same open. `lockForSealing` never opens a lock: opened as the fiş
-was sent, it sealed a residual in has at a rate nobody had read out — the read-out's lock-less figure dated
-from when the screen was drawn. If the basket's lock will not open, the basket holds none and reads as one
-whose rate has to be renewed (`SaleDraft.rateStale`): the interceptor reports the open, the bar offers "Kuru
-yenile", and nothing is priced or sealed until that tap takes a lock.
+not stale, and "Tamamla" is greyed. `lockForSealing` never opens a lock: opened as the fiş was sent, it sealed
+a residual in has at a rate nobody had read out — the read-out's lock-less figure dated from when the screen
+was drawn. If the basket's lock will not open, the basket holds none and reads as one whose rate has to be
+renewed (`SaleDraft.rateStale`): the interceptor reports the open, the bar offers "Kuru yenile", and nothing
+is priced or sealed until that tap takes a lock.
+
+**A fiş is sealed at the rate on screen, or it waits.** "Tamamla" is greyed while the basket's lock is on its
+way, and for one round trip more: until the rate read-out has read its figure on the lock the basket holds
+(`SaleDraft.sealsAtRateReadOn`, told by `PureGoldRate.rateReadOnChange`). The read-out keeps the figure it
+had on screen while a new lock's own is asked for — the row does not blank — and a tap in that moment sealed
+a has figure other than the one shown. The same after a renewal, while the read-out moves to the new lock.
+No sentence is said for it: it is a wait, not something to fix. And it cannot stick: a lock that will not open
+leaves the bar's renewal, and a read-out whose ask failed is showing its box, not the earlier figure.
 
 **A lock left behind prices nothing.** An empty basket may still hold the lock of a pricing action nothing
 came of — a tray opened and shut, a piece that was refused. Its next pricing action takes a new one

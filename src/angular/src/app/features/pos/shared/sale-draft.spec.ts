@@ -2095,6 +2095,65 @@ describe('SaleDraft rate lock', () => {
   });
 
   /**
+   * Whether the rate on screen is the rate a fiş of this basket would be sealed at. A basket takes
+   * its lock a moment after its first line, a renewal moves it to another, and the read-out reads
+   * its figure on the new lock one round trip later still. "Tamamla" tapped inside those two trips
+   * sealed a has figure other than the one on screen, so it waits on this.
+   */
+  describe('the rate a fiş would be sealed at, against the one on screen', () => {
+    /** Lets an open that is going to land, land. */
+    const settle = () => vi.advanceTimersByTimeAsync(0);
+
+    it('is not that rate while the basket’s lock is still on its way, whichever lock the read-out read', async () => {
+      // A wire in lira as the first line, over a tray's lock: that one stays in sight until the
+      // basket's own lands, and the figure on screen is still its.
+      const basket = draftOn(server());
+      const abandoned = await basket.lockForPricing();
+
+      basket.addTender(liraTransfer);
+
+      expect(basket.rateLock.id()).toBe(abandoned);
+      expect(basket.sealsAtRateReadOn(abandoned)).toBe(false);
+      expect(basket.sealsAtRateReadOn(null)).toBe(false);
+    });
+
+    it('is not that rate once the lock has landed either, until the read-out has read its figure on it', async () => {
+      const basket = draftOn(server());
+      basket.addTender(liraTransfer);
+      await settle();
+      expect(basket.rateLock.liveId()).toBe('lock-1');
+
+      // Still the rate of the moment, read when the screen was drawn.
+      expect(basket.sealsAtRateReadOn(null)).toBe(false);
+
+      expect(basket.sealsAtRateReadOn('lock-1')).toBe(true);
+    });
+
+    it('is not that rate over a renewed lock until the read-out has moved to it', async () => {
+      const basket = draftOn(server());
+      await basket.lockForPricing();
+      basket.addItem(ring);
+      expect(basket.sealsAtRateReadOn('lock-1')).toBe(true);
+
+      await basket.rateLock.renew();
+
+      expect(basket.sealsAtRateReadOn('lock-1')).toBe(false);
+      expect(basket.sealsAtRateReadOn('lock-2')).toBe(true);
+    });
+
+    it('waits on nothing when the basket’s lock would not open: there is none coming, and the renewal is what stops the fiş', async () => {
+      // It must not be able to stick. The basket holds no lock and the read-out is on none: what
+      // keeps "Tamamla" away is the rate that has to be renewed, which the bar offers.
+      const basket = draftOn(answering('offline'));
+      basket.addTender(liraTransfer);
+      await settle();
+
+      expect(basket.sealsAtRateReadOn(null)).toBe(true);
+      expect(basket.rateStale()).toBe(true);
+    });
+  });
+
+  /**
    * Which lock, if any, an open line dialog is shown. Under lines it is the basket's own. Over an
    * empty basket it is only a lock that dialog asked for: handed whatever the holder happened to
    * hold, "Havale" turned to dollars found a tray's lock from minutes ago live, asked for none,

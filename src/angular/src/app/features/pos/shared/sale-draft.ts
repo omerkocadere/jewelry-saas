@@ -622,9 +622,10 @@ export class SaleDraft {
    * </ul>
    *
    * <p><b>The line lands at once and the lock follows.</b> Nobody waits on it here. Until it is
-   * here the basket prices nothing (`liveId` is null), is not stale, and "Tamamla" waits for this
-   * same open ({@link lockForSealing}). If it will not open, the interceptor says so and the basket
-   * is left needing its rate renewed — {@link rateStale}.</p>
+   * here the basket prices nothing (`liveId` is null), is not stale, and "Tamamla" is greyed — and
+   * stays so until the rate on screen has been read on it ({@link sealsAtRateReadOn}). If it will
+   * not open, the interceptor says so and the basket is left needing its rate renewed —
+   * {@link rateStale}.</p>
    */
   private beginWith(line: { labelPrice: number | null }, fromASurfaceWithNoLock: boolean): void {
     if (!this.isEmpty() || line.labelPrice !== null) return;
@@ -920,7 +921,8 @@ export class SaleDraft {
    * <p><b>Never opened here.</b> A basket takes its lock as it begins, so by "Tamamla" it holds one
    * or has one on its way; that one is waited for, never doubled. A lock opened as the fiş was sent
    * would seal it at a rate nobody had read out — the gram figure beside the residual came from
-   * another reading.</p>
+   * another reading. For the same reason the till does not offer "Tamamla" at all while that lock
+   * is on its way, nor before the rate on screen is its own: {@link sealsAtRateReadOn}.</p>
    *
    * <p>Rejects with `RateLockLapsed` when the basket's own has run out — a fresh one would seal the
    * old prices at a new rate without the seller ever being asked, which is the question a renewal
@@ -929,6 +931,27 @@ export class SaleDraft {
    */
   lockForSealing(): Promise<string> {
     return this.ownLock();
+  }
+
+  /**
+   * Whether a rate read on `readOn` — a lock's id, or null for one read on no lock — is the rate
+   * a fiş of this basket would be sealed at: the basket's lock is here, and it is the one that
+   * reading came from.
+   *
+   * <p><b>What "Tamamla" waits on, beside the rest.</b> A basket takes its lock a moment after its
+   * first line ({@link beginWith}), and a renewal moves it to another; the rate read-out then
+   * reads its figure on the new lock, one round trip more. Until it has, the rate on screen — and
+   * the gram figure worked out from it — is the reading before, and a tap inside those two trips
+   * sealed a has figure other than the one shown. So not while a lock is on its way: what is held
+   * then is in sight only to be replaced, and the read-out's figure may well be its. And not until
+   * the read-out's figure is the held lock's own (`PureGoldRate.rateReadOnChange`).</p>
+   *
+   * <p><b>It cannot stick.</b> A lock that would not open leaves the basket holding none, which
+   * is {@link rateStale} and the bar's renewal; and a read-out whose ask failed reports the lock
+   * it was handed, with its box to type the rate in.</p>
+   */
+  sealsAtRateReadOn(readOn: string | null): boolean {
+    return !this.rateLock.opening() && this.rateLock.id() === readOn;
   }
 
   /**
