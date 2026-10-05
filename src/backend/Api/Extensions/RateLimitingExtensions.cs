@@ -191,7 +191,7 @@ public static class RateLimitingExtensions
     /// higher rate is for the shop's own catalogue, never for enumerating a stranger's. The limiter runs before model
     /// binding, so the query value is read raw, and only an absent <c>codeType</c> (the endpoint's default,
     /// <see cref="ScanCodeType.OwnTenant"/>) or one value that parses to <see cref="ScanCodeType.OwnTenant"/> counts as
-    /// own-tenant. Anything else — <c>AnyTenant</c>, a repeated or empty value, one that does not parse — takes the public
+    /// own-tenant, parsed as the binder parses (case-sensitive, surrounding whitespace trimmed). Anything else — <c>AnyTenant</c>, a repeated or empty value, one that does not parse — takes the public
     /// budget; the endpoint refuses an unparsable value with a 400 anyway.
     /// </para>
     /// </remarks>
@@ -207,7 +207,7 @@ public static class RateLimitingExtensions
             values.Count == 0
             || (
                 values.Count == 1
-                && Enum.TryParse(values[0], ignoreCase: true, out ScanCodeType codeType)
+                && Enum.TryParse(values[0], ignoreCase: false, out ScanCodeType codeType)
                 && codeType == ScanCodeType.OwnTenant
             )
         );
