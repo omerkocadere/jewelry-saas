@@ -1,6 +1,6 @@
 import { Component, computed, inject, linkedSignal, LOCALE_ID, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
-import { form, maxLength, min } from '@angular/forms/signals';
+import { form, maxLength } from '@angular/forms/signals';
 import type {
   CreateSubscriptionPlanCommand,
   SubscriptionPlanDto,
@@ -11,7 +11,7 @@ import { TENANT_MODULES, type TenantModule } from '@core/constants';
 import { injectT } from '@core/i18n';
 import { ConfirmDialogHelper, ToastHelper } from '@core/ui';
 import { valueOr } from '@core/utils/resource-value';
-import { SIGNAL_FORM, requiredWhenTouched, submitToApi } from '@shared/forms';
+import { SIGNAL_FORM, atLeast, requiredWhenTouched, submitToApi } from '@shared/forms';
 import { SettlementPipe } from '@shared/money';
 import { AppDialog, EmptyState, PageHeader } from '@shared/ui';
 import { ButtonDirective } from 'primeng/button';
@@ -113,11 +113,16 @@ export class SubscriptionPlans {
       requiredWhenTouched(path.pricePerSeat);
       // The server says `GreaterThan(0m)`; a cent is the smallest amount a two-decimal currency
       // input can produce. The old form's floor of 1 was its own invention and rejected valid prices.
-      min(path.pricePerSeat, 0.01);
+      //
+      // `atLeast`, not `min`, here and on the limit below: `min` also hands the bound to the box,
+      // which turns a typed 0 into the bound as focus leaves it — a plan priced at a cent a seat, or
+      // limited to one product, that nobody typed. Each box keeps `[min]="0"`, which only keeps the
+      // minus sign out.
+      atLeast(path.pricePerSeat, 0.01);
 
       // Empty means unlimited, which is why there is no `required` here — the server's own rule is
       // `GreaterThan(0).When(DefaultProductLimit.HasValue)`.
-      min(path.defaultProductLimit, 1);
+      atLeast(path.defaultProductLimit, 1);
 
       // No client rule on the module boxes: the one illegal combination — neither ticked — goes out as
       // an empty list, is refused by the server, and its message lands on the field's own error, under

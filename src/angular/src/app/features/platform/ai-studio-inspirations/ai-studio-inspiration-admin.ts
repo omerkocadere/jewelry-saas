@@ -1,5 +1,5 @@
 import { computed, inject, linkedSignal, signal, Component, LOCALE_ID } from '@angular/core';
-import { form, maxLength, min } from '@angular/forms/signals';
+import { form, maxLength } from '@angular/forms/signals';
 import { AiStudioInspirationsService } from '@core/api/ai-studio-inspirations/ai-studio-inspirations.service';
 import type {
   AiStudioInspirationAdminDto,
@@ -8,7 +8,7 @@ import type {
 import { injectT } from '@core/i18n';
 import { suppressErrors } from '@core/interceptors';
 import { ConfirmDialogHelper, TableState, TableStateDirective, ToastHelper } from '@core/ui';
-import { SIGNAL_FORM, submitToApi } from '@shared/forms';
+import { SIGNAL_FORM, atLeast, submitToApi } from '@shared/forms';
 import {
   AppDialog,
   EmptyState,
@@ -157,7 +157,11 @@ export class AiStudioInspirationAdmin {
       maxLength(path.note, 512);
       // Lower bound only, matching the backend validator. A number past the end of the gallery is not an
       // error — the server clamps it and the row parks last, which is how "put this last" gets typed.
-      min(path.sortOrder, 1);
+      //
+      // `atLeast`, not `min`: `min` also hands the bound to the box, which turns a typed 0 into 1 as
+      // focus leaves it and saves the row as the first. The box keeps `[min]="0"`, which only keeps the
+      // minus sign out.
+      atLeast(path.sortOrder, 1);
       // Same cap as AiStudioJob.UserDirection — this text is folded into every prompt rendered from the row.
       maxLength(path.userDirection, 500);
     },

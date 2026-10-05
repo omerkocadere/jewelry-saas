@@ -1,11 +1,13 @@
 import { Component, computed, inject, LOCALE_ID, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
+import { minError } from '@angular/forms/signals';
 import { CacheManagementService } from '@core/api/cache-management/cache-management.service';
 import type { CacheTagInfo } from '@core/api/models';
 import { injectT } from '@core/i18n';
 import { suppressErrors } from '@core/interceptors';
 import { ConfirmDialogHelper, ToastHelper } from '@core/ui';
+import { ValidationMessage } from '@shared/forms/validation-message';
 import { AppDialog, EmptyState, LoadError, PageHeader } from '@shared/ui';
 import { ButtonDirective } from 'primeng/button';
 import { CardModule } from 'primeng/card';
@@ -16,6 +18,9 @@ import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { Tooltip } from 'primeng/tooltip';
 import { lastValueFrom } from 'rxjs';
+
+/** The smallest id a tenant has. */
+const MIN_TENANT_ID = 1;
 
 @Component({
   selector: 'app-cache-management',
@@ -43,6 +48,7 @@ export class CacheManagement {
   private readonly api = inject(CacheManagementService);
   private readonly confirmation = inject(ConfirmDialogHelper);
   private readonly toastHelper = inject(ToastHelper);
+  private readonly validation = inject(ValidationMessage);
   protected readonly t = injectT();
 
   /**
@@ -70,11 +76,26 @@ export class CacheManagement {
   readonly tenantIdInput = signal<number | null>(null);
   readonly tenantTagClearing = signal(false);
 
-  /** Full formatted tag: t:{tenantId}:{tag}. */
+  /**
+   * Full formatted tag: t:{tenantId}:{tag} — or nothing while the box holds no tenant's id.
+   *
+   * <p><b>A typed 0 is no id, read here rather than prevented in the box.</b> The box used to be told
+   * a least of 1, and PrimeNG's number box enforces a bound by moving the figure: as focus left it a
+   * typed 0 became 1, and the button then cleared the cache of tenant 1. The box now keeps what was
+   * typed, and {@link tenantIdRefusal} says why nothing is offered for it.</p>
+   */
   readonly resolvedTag = computed(() => {
     const tag = this.selectedTenantTag();
     const id = this.tenantIdInput();
-    return tag && id != null ? `t:${id}:${tag.tag}` : null;
+    return tag && id != null && id >= MIN_TENANT_ID ? `t:${id}:${tag.tag}` : null;
+  });
+
+  /** Why the id in the box is not taken, in the sentence a form's own bound would use; else null. */
+  protected readonly tenantIdRefusal = computed(() => {
+    const id = this.tenantIdInput();
+    return id != null && id < MIN_TENANT_ID
+      ? this.validation.resolve(minError(MIN_TENANT_ID), this.t('cache.dialogTenantIdLabel'))
+      : null;
   });
 
   /** Opens the tenant ID selection dialog for a tenant-scoped tag. */
