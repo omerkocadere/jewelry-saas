@@ -85,22 +85,30 @@
       }
     }
 
-    <div class="flex items-center gap-2">
-      <label for="printCount" class="text-sm text-muted-color shrink-0">
-        {{ t('labels.printCount') }}
-      </label>
-      <p-inputnumber
-        inputId="printCount"
-        [(ngModel)]="printCount"
-        [min]="1"
-        [max]="5"
-        [showButtons]="true"
-        buttonLayout="horizontal"
-        decrementButtonIcon="pi pi-minus"
-        incrementButtonIcon="pi pi-plus"
-        inputStyleClass="w-14 text-center"
-        [locale]="locale"
-      />
+    <div class="flex flex-col gap-1">
+      <div class="flex items-center gap-2">
+        <label for="printCount" class="text-sm text-muted-color shrink-0">
+          {{ t('labels.printCount') }}
+        </label>
+        <!-- `[min]="0"` keeps the minus sign out and is all the box is told about a bound. Told 1 and
+             5 it moved a typed 50 to 5 as focus left it, and five of each label were printed. A
+             count outside 1–5 is refused under the box instead. -->
+        <p-inputnumber
+          inputId="printCount"
+          [(ngModel)]="printCount"
+          [min]="0"
+          [invalid]="printCountRefusal() !== null"
+          [showButtons]="true"
+          buttonLayout="horizontal"
+          decrementButtonIcon="pi pi-minus"
+          incrementButtonIcon="pi pi-plus"
+          inputStyleClass="w-14 text-center"
+          [locale]="locale"
+        />
+      </div>
+      @if (printCountRefusal(); as refusal) {
+        <p-message severity="error" size="small" variant="simple">{{ refusal }}</p-message>
+      }
     </div>
 
     <p class="text-xs text-muted-color">

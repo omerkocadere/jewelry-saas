@@ -11,6 +11,7 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
+import { maxError, minError } from '@angular/forms/signals';
 import type {
   GenerateProductLabelsPdfCommand,
   GenerateProductLabelsZplCommand,
@@ -24,6 +25,7 @@ import { ZebraPrint } from '@core/hardware';
 import { injectT } from '@core/i18n';
 import { SessionStore } from '@core/state';
 import { FileDownloadHelper, ToastHelper } from '@core/ui';
+import { ValidationMessage } from '@shared/forms/validation-message';
 import { AppDialog } from '@shared/ui';
 import { ButtonDirective } from 'primeng/button';
 import { InputNumberModule } from 'primeng/inputnumber';
@@ -31,10 +33,21 @@ import { MessageModule } from 'primeng/message';
 import { SelectModule } from 'primeng/select';
 import { filter } from 'rxjs';
 
+/** How many copies of each label one send may print — `GenerateProductLabelsZplCommandValidator`'s own. */
+const MIN_PRINT_COUNT = 1;
+const MAX_PRINT_COUNT = 5;
+
 @Component({
   selector: 'app-product-label-dialog',
   templateUrl: './product-label-dialog.html',
-  imports: [AppDialog, FormsModule, ButtonDirective, SelectModule, InputNumberModule, MessageModule],
+  imports: [
+    AppDialog,
+    FormsModule,
+    ButtonDirective,
+    SelectModule,
+    InputNumberModule,
+    MessageModule,
+  ],
 })
 export class ProductLabelDialog {
   /** Feeds p-inputnumber so number parsing follows the app locale, not the browser's. */
@@ -50,6 +63,7 @@ export class ProductLabelDialog {
   private readonly toastHelper = inject(ToastHelper);
   private readonly fileDownload = inject(FileDownloadHelper);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly validation = inject(ValidationMessage);
   readonly zebraPrint = inject(ZebraPrint);
   readonly sessionStore = inject(SessionStore);
   protected readonly t = injectT();
@@ -59,6 +73,27 @@ export class ProductLabelDialog {
   readonly actionInProgress = signal(false);
   readonly savingDefaults = signal(false);
   readonly printCount = signal(1);
+
+  /**
+   * Why the copies in the box are not printed — the bound crossed, in the sentence a form's own bound
+   * uses — or null. An emptied box crosses neither.
+   *
+   * <p><b>Refused here, never moved by the box.</b> The box used to be told `[min]="1"` and
+   * `[max]="5"`, and PrimeNG's number box enforces a bound by moving the figure: as focus left it a
+   * typed 50 became 5 and a typed 0 became 1, and that many labels went to the printer. The box is
+   * now told only `[min]="0"`; a figure outside 1–5 stays in it as typed, this says so under it, and
+   * {@link sendToPrinter} sends nothing.</p>
+   */
+  protected readonly printCountRefusal = computed(() => {
+    const count: number | null = this.printCount();
+    if (count === null) return null;
+
+    const label = this.t('labels.printCount');
+    if (count < MIN_PRINT_COUNT) return this.validation.resolve(minError(MIN_PRINT_COUNT), label);
+    if (count > MAX_PRINT_COUNT) return this.validation.resolve(maxError(MAX_PRINT_COUNT), label);
+
+    return null;
+  });
 
   readonly isRfidMode = computed(() => this.selectedLabelType() === 'Rfid');
 
@@ -126,6 +161,9 @@ export class ProductLabelDialog {
   sendToPrinter(): void {
     const ids = this.productIds();
     if (!ids.length) return;
+
+    // Said under the box: a count the printer may not be sent is not turned into one it may.
+    if (this.printCountRefusal() !== null) return;
 
     this.actionInProgress.set(true);
     const command: GenerateProductLabelsZplCommand = {
