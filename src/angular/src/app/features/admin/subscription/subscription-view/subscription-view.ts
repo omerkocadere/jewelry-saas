@@ -31,6 +31,13 @@ import { ConfirmDialogHelper, ToastHelper } from '@core/ui';
 import { CreditBalanceCard } from '@features/admin/subscription/subscription-view/credit-balance-card/credit-balance-card';
 import { CreditWallet } from '@features/admin/subscription/subscription-view/credit-wallet/credit-wallet';
 import { CreditWalletStore } from '@features/admin/subscription/subscription-view/credit-wallet/credit-wallet.store';
+import {
+  maxPeriodCountOf,
+  MIN_PAYMENT_AMOUNT,
+  MIN_PERIOD_COUNT,
+  periodAmount,
+  periodProjection,
+} from '@features/admin/subscription/subscription-view/payment-terms';
 import { UsageIndicator } from '@features/admin/subscription/usage-indicator/usage-indicator';
 import { atLeast, atMost, requiredWhenTouched, SIGNAL_FORM, submitToApi } from '@shared/forms';
 import { SettlementPipe } from '@shared/money';
@@ -443,10 +450,10 @@ export class SubscriptionView {
     this.payment,
     (path) => {
       requiredWhenTouched(path.amount);
-      atLeast(path.amount, 1);
+      atLeast(path.amount, MIN_PAYMENT_AMOUNT);
 
       requiredWhenTouched(path.periodCount);
-      atLeast(path.periodCount, 1);
+      atLeast(path.periodCount, MIN_PERIOD_COUNT);
       atMost(path.periodCount, () => this.maxPeriodCount());
       // A supplementary payment settles an upgrade difference, so it opens no period at all.
       // `disabled` also suppresses the rules above, which is why none of them repeat the condition.
@@ -597,20 +604,23 @@ export class SubscriptionView {
     { label: getPaymentMethodLabel(this.t, 'Manual'), value: 'Manual' },
   ]);
 
-  maxPeriodCount = computed(() => (this.subscription()?.billingCycle === 'Yearly' ? 3 : 36));
+  maxPeriodCount = computed(() => maxPeriodCountOf(this.subscription()?.billingCycle));
 
+  /**
+   * What recording the payment in the form would do — or null where there is nothing to preview: no
+   * subscription, or a standard payment the form refuses (see {@link periodProjection}). Drawing a
+   * period for a count the form will not take showed the admin, beside the refusal, a payment that
+   * cannot be recorded.
+   */
   paymentPreview = computed(() => {
     const sub = this.subscription();
     if (!sub) return null;
 
     const payment = this.payment();
     const isSupplementary = payment.isSupplementary;
-    const periodCount = payment.periodCount ?? 1;
-    const total = payment.amount ?? 0;
 
     const billingCycle = sub.billingCycle;
     const isMonthly = billingCycle === 'Monthly';
-    const cycleMonths = isMonthly ? 1 : 12;
 
     const monthlyDiscount = sub.monthlyDiscount ?? 0;
     const monthlySubtotal = sub.seatCount * sub.effectivePricePerSeat;
@@ -636,24 +646,12 @@ export class SubscriptionView {
     // Fair Billing start date + fresh-start flag are server-computed (single source of truth with
     // RecordPaymentCommand), so the preview can never drift from what a payment actually does. The
     // client only projects the end date forward by the chosen period count.
-    // Parse the DateOnly string ("yyyy-MM-dd") as LOCAL midnight, matching how DatePipe renders bare
-    // date strings. `new Date("2026-07-21")` would parse as UTC and display a day early in UTC− zones.
-    const [sy, sm, sd] = sub.nextPeriodStartDate.split('-').map(Number);
-    const startDate = new Date(sy, sm - 1, sd);
-
-    const newEndDate = new Date(startDate);
-    newEndDate.setMonth(newEndDate.getMonth() + periodCount * cycleMonths);
-    // Subtract 1 day to get period end (period is inclusive)
-    newEndDate.setDate(newEndDate.getDate() - 1);
-
-    const monthlyEquivalent = isMonthly ? total / periodCount : total / (periodCount * 12);
+    const projection = periodProjection(payment, sub);
+    if (projection === null) return null;
 
     return {
       billingCycleLabel: getBillingCycleLabel(this.t, billingCycle),
-      periodCount,
-      startDate,
-      newEndDate,
-      perMonth: Number(monthlyEquivalent.toFixed(2)), // Round to 2 decimals
+      ...projection,
       isYearly: !isMonthly,
       isFreshStart: sub.isNextPeriodFreshStart,
       isSupplementary: false,
@@ -670,19 +668,25 @@ export class SubscriptionView {
     this.creditWalletStore.connectTenant(this.tenantId);
   }
 
-  /**
-   * What the server charges for `periodCount` periods: its own per-period price (flat and yearly
-   * discounts already applied) times the count. The discount math lives only on the server, so this
-   * can't drift from `RecordPaymentCommand`.
-   */
-  private autoAmount(periodCount: number): number | null {
+  /** What the server charges for `periodCount` periods — see {@link periodAmount}. */
+  private autoAmount(periodCount: number | null): number | null {
     const sub = this.subscription();
-    if (!sub) return null;
 
-    return sub.standardPeriodAmount * periodCount;
+    return sub ? periodAmount(periodCount, sub) : null;
   }
 
-  private setPaymentAmount(periodCount: number): void {
+  /**
+   * Puts the total on what `periodCount` periods cost — and leaves it alone for a count no payment
+   * can have.
+   *
+   * <p><b>Nothing is written from a refused count.</b> The total is what the periods in the other box
+   * will be charged; a count of 0 or 99, or an empty box, is a payment that cannot be recorded, so
+   * there is nothing it would be charged. Written anyway, a 0 put a total of 0 in a box the admin had
+   * not touched — one mistake, refused twice — and a 99 put ninety-nine periods' money beside "en
+   * fazla 36". The total stays on the last count a payment could have, and the next key in the count
+   * box writes it again.</p>
+   */
+  private setPaymentAmount(periodCount: number | null): void {
     const amount = this.autoAmount(periodCount);
     if (amount != null) this.payment.update((p) => ({ ...p, amount }));
   }
@@ -690,13 +694,13 @@ export class SubscriptionView {
   /** The total follows the period count, the way the old `valueChanges` subscription made it. */
   protected onPeriodCountInput(periodCount: number | null): void {
     if (this.payment().isSupplementary) return;
-    this.setPaymentAmount(periodCount ?? 1);
+    this.setPaymentAmount(periodCount);
   }
 
   /** Leaving supplementary mode puts the total back on the plan; entering it keeps what was typed,
    *  since an upgrade difference is not a period price. */
   protected onSupplementaryChange(isSupplementary: boolean): void {
-    if (!isSupplementary) this.setPaymentAmount(this.payment().periodCount ?? 1);
+    if (!isSupplementary) this.setPaymentAmount(this.payment().periodCount);
   }
 
   /** Modal mode is opened for one tenant; without it there is nothing to act on. */
