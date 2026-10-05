@@ -1,7 +1,12 @@
 import { HttpClient } from '@angular/common/http';
 import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import type { GenerateProductLabelsZplCommand, LabelType } from '@core/api/models';
+import { By } from '@angular/platform-browser';
+import type {
+  GenerateProductLabelsPdfCommand,
+  GenerateProductLabelsZplCommand,
+  LabelType,
+} from '@core/api/models';
 import { ProductsService } from '@core/api/products/products.service';
 import { SettingsService } from '@core/api/settings/settings.service';
 import { LookupData } from '@core/data/lookup-data';
@@ -13,7 +18,7 @@ import { FileDownloadHelper, ToastHelper } from '@core/ui';
 import { TranslocoService } from '@jsverse/transloco';
 import { numberBox } from '@shared/forms/number-box-testing';
 import { providePrimeNG } from 'primeng/config';
-import { firstValueFrom, of } from 'rxjs';
+import { firstValueFrom, of, type Observable } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
 import { ProductLabelDialog } from './product-label-dialog';
 
@@ -32,6 +37,9 @@ async function open(defaultLabelType: LabelType = 'Rfid') {
     of(`^XA${command.printCount}^XZ`),
   );
   const sendZpl = vi.fn<(zpl: string) => Promise<void>>(async () => undefined);
+  const generateLabels = vi.fn<(command: GenerateProductLabelsPdfCommand) => Observable<Blob>>(() =>
+    of(new Blob()),
+  );
 
   await TestBed.configureTestingModule({
     imports: [HostComponent],
@@ -44,7 +52,7 @@ async function open(defaultLabelType: LabelType = 'Rfid') {
         'validation.required': '{{field}} is required',
       }),
       { provide: HttpClient, useValue: { post } },
-      { provide: ProductsService, useValue: {} },
+      { provide: ProductsService, useValue: { generateLabels } },
       { provide: SettingsService, useValue: {} },
       {
         provide: LookupData,
@@ -84,7 +92,10 @@ async function open(defaultLabelType: LabelType = 'Rfid') {
   fixture.componentInstance.open.set(true);
   await settle();
 
-  return { post, sendZpl, settle };
+  const dialog = fixture.debugElement.query(By.directive(ProductLabelDialog))
+    .componentInstance as ProductLabelDialog;
+
+  return { dialog, post, sendZpl, generateLabels, settle };
 }
 
 /**
@@ -184,5 +195,51 @@ describe('ProductLabelDialog — the copies of each label', () => {
     numberBox(box()).type('-3');
 
     expect(box().value).toBe('3');
+  });
+
+  /**
+   * A PDF takes no count: `downloadPdf` sends the pieces, the label type and the sheet, and prints
+   * each label once. The copies box used to be drawn there all the same, and with its refusal it
+   * told the owner "en fazla 5 olabilir" about a figure nothing would read.
+   */
+  describe('where the labels go to a PDF', () => {
+    /** "PDF indir", in the dialog's footer. */
+    const downloadButton = () =>
+      [...document.querySelectorAll<HTMLButtonElement>('[role="dialog"] button')].find((button) =>
+        button.textContent?.includes('labels.downloadPdf'),
+      )!;
+
+    it('draws no copies box', async () => {
+      await open('Flag');
+
+      expect(box()).toBeNull();
+      expect(dialogText()).not.toContain('labels.printCount');
+    });
+
+    it('does not carry over the refusal of a count typed for the printer, and downloads', async () => {
+      const { dialog, generateLabels, post, settle } = await open();
+      const typed = numberBox(box());
+      typed.type('50');
+      typed.leave();
+      await settle();
+      expect(dialogText()).toContain('labels.printCount <= 5');
+
+      // The owner turns to a PDF instead, with the 50 still in the box they can no longer see.
+      dialog.selectedLabelType.set('Flag');
+      await settle();
+
+      expect(box()).toBeNull();
+      expect(dialogText()).not.toContain('labels.printCount <= 5');
+
+      downloadButton().click();
+      await settle();
+
+      expect(generateLabels).toHaveBeenCalledExactlyOnceWith({
+        productIds: [1, 2],
+        labelType: 'Flag',
+        sheetSize: null,
+      });
+      expect(post).not.toHaveBeenCalled();
+    });
   });
 });
