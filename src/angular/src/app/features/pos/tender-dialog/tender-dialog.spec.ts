@@ -1,4 +1,4 @@
-import { Component, signal } from '@angular/core';
+import { Component, isDevMode, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import type { FieldTree } from '@angular/forms/signals';
 import { By } from '@angular/platform-browser';
@@ -8,6 +8,7 @@ import { GoldCoinsService } from '@core/api/gold-coins/gold-coins.service';
 import type {
   BankAccountDto,
   CommissionBearer,
+  RateLockDto,
   SettlementUnit,
   TenderKind,
 } from '@core/api/models';
@@ -16,6 +17,7 @@ import { DEFAULT_LANG } from '@core/i18n/language-manager';
 import { provideTranslocoTesting } from '@core/i18n/transloco-testing';
 import { TranslocoService } from '@jsverse/transloco';
 import { numberBox } from '@shared/forms/number-box-testing';
+import { RateLockHolder } from '@shared/pricing/rate-lock';
 import { providePrimeNG } from 'primeng/config';
 import { firstValueFrom, NEVER, of } from 'rxjs';
 import { beforeEach, describe, expect, it } from 'vitest';
@@ -47,6 +49,35 @@ class HostComponent {
   readonly saved: DraftTender[] = [];
   /** How many times the dialog has asked the till for a lock. */
   lockAsks = 0;
+}
+
+/**
+ * The dialog as the till hosts it: `lockOpening` is bound from the very signal the `lockNeeded`
+ * handler writes — the basket's holder, taking a lock.
+ */
+@Component({
+  imports: [TenderDialog],
+  template: `
+    <app-tender-dialog
+      [(visible)]="open"
+      tenderKind="BankTransfer"
+      currency="TRY"
+      [rateLockId]="lock.liveId()"
+      [lockOpening]="lock.opening()"
+      [lockExpired]="lock.expired()"
+      (lockNeeded)="takeLock()"
+    />
+  `,
+})
+class TillHostComponent {
+  readonly open = signal(true);
+
+  /** The basket's holder. Its open never lands here: what is looked at is the wait for it. */
+  readonly lock = new RateLockHolder(() => new Promise<RateLockDto>(() => undefined));
+
+  takeLock(): void {
+    void this.lock.renew();
+  }
 }
 
 /** The shop's one terminal: named for the seller, so a card line has only its terms left to ask. */
@@ -213,6 +244,35 @@ describe('TenderDialog', () => {
     await settle();
 
     expect(host.lockAsks).toBe(1);
+  });
+
+  it('says the rate is being fetched in the very pass its quote asks for the lock: no error, and never "Kur yok"', async () => {
+    // The ask is made from an effect while the dialog is being checked, and the till answers by
+    // writing the signal `lockOpening` was read from earlier in that same pass. In a development
+    // build a binding that had changed after it was checked would throw from this tick; and a
+    // tick that ended on "Kur yok — fiyatı elle girin" would be a frame of it on screen.
+    expect(isDevMode()).toBe(true);
+    await firstValueFrom(TestBed.inject(TranslocoService).load(DEFAULT_LANG));
+    const fixture = TestBed.createComponent(TillHostComponent);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const dialog = fixture.debugElement.query(By.directive(TenderDialog))
+      .componentInstance as unknown as DialogSeams;
+
+    dialog.tenderForm.currency().value.set('USD');
+
+    // One tick, as the app runs one.
+    expect(() => fixture.detectChanges()).not.toThrow();
+    expect(fixture.componentInstance.lock.opening()).toBe(true);
+    expect(dialogText()).toContain('sale.quoting');
+    expect(dialogText()).not.toContain('sale.noQuote');
+
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(dialogText()).toContain('sale.quoting');
+    expect(dialogText()).not.toContain('sale.noQuote');
   });
 
   describe('a card’s commission rate', () => {
