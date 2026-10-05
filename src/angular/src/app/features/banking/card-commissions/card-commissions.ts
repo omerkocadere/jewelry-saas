@@ -1,6 +1,7 @@
 import { Component, computed, inject, linkedSignal, LOCALE_ID, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
+import { maxError } from '@angular/forms/signals';
 import { RouterLink } from '@angular/router';
 import { CardCommissionsService } from '@core/api/card-commissions/card-commissions.service';
 import type { BankCardCommissionsDto, CardCommissionRowDto } from '@core/api/models';
@@ -9,6 +10,7 @@ import { injectT } from '@core/i18n';
 import { suppressErrors } from '@core/interceptors';
 import { runBusy, ToastHelper } from '@core/ui';
 import { valueOr } from '@core/utils/resource-value';
+import { ValidationMessage } from '@shared/forms/validation-message';
 import { EmptyState, LoadError, PageHeader } from '@shared/ui';
 import { ButtonDirective } from 'primeng/button';
 import { Card } from 'primeng/card';
@@ -41,6 +43,12 @@ interface SheetDraft {
  * <p>The whole sheet saves at once, on `ValuationSettings`' reasoning: a shop comparing 3 taksit
  * against 6 before deciding what to offer is editing one thing, and landing half of it leaves the
  * counter quoting a spread nobody chose.</p>
+ *
+ * <p><b>A rate over the ceiling is refused, never moved.</b> The boxes are `ngModel` boxes on plain
+ * rows, not a form, and each used to be told the ceiling as its `[max]` — which PrimeNG's number box
+ * enforces by moving the figure: a typed 150 became 99,99 as focus left it and was saved as that
+ * run's rate. A box is now told only `[min]="0"`. A rate over the ceiling stays in it as typed, the
+ * row says which bound it crossed, and {@link save} sends nothing while one is on the sheet.</p>
  */
 @Component({
   selector: 'app-card-commissions',
@@ -62,11 +70,9 @@ interface SheetDraft {
 export class CardCommissions {
   private readonly api = inject(CardCommissionsService);
   private readonly toast = inject(ToastHelper);
+  private readonly validation = inject(ValidationMessage);
   protected readonly locale = inject(LOCALE_ID);
   protected readonly t = injectT();
-
-  /** Mirrors the domain ceiling — see {@link MAX_COMMISSION_RATE}, which the tender dialog caps at too. */
-  protected readonly maxRate = MAX_COMMISSION_RATE;
 
   // Toast suppressed: the template shows the failure inline with its own retry, and without this the
   // same failure would reach the user twice.
@@ -148,6 +154,25 @@ export class CardCommissions {
     return this.t('cardCommission.instalments', { count });
   }
 
+  /**
+   * Whether a row's rate is over the domain ceiling — see {@link MAX_COMMISSION_RATE}, which the
+   * tender dialog refuses over too. An emptied box is over nothing, and is the server's as before.
+   */
+  protected overCeiling(row: CardCommissionRowDto): boolean {
+    return row.rate > MAX_COMMISSION_RATE;
+  }
+
+  /**
+   * What a row over the ceiling is told, in the sentence a form's own bound uses, named for its run.
+   * Called from the template for such a row alone, so no sheet in order pays for it.
+   */
+  protected ceilingRefusal(row: CardCommissionRowDto): string {
+    return this.validation.resolve(
+      maxError(MAX_COMMISSION_RATE),
+      this.instalmentLabel(row.instalments),
+    );
+  }
+
   protected pendingFor(accountId: number): number | null {
     return this.pending()[accountId] ?? null;
   }
@@ -194,6 +219,18 @@ export class CardCommissions {
 
   protected async save(): Promise<void> {
     if (this.saving()) return;
+
+    // Refused here, whole: the sheet saves at once, and a rate over the ceiling is one the server
+    // refuses and the counter could not use. Its row already says so; the toast says it for a row
+    // scrolled out of sight, with the terminal it belongs to.
+    for (const sheet of this.buffer()) {
+      const over = sheet.rows.find((row) => this.overCeiling(row));
+
+      if (over) {
+        this.toast.error(`${sheet.bankAccountName} · ${this.ceilingRefusal(over)}`);
+        return;
+      }
+    }
 
     // Mapped rather than sent whole: `SheetDraft` carries the bank's name for the heading, and the
     // command's own shape has no room for it. Spelled out because TypeScript would not have said so —

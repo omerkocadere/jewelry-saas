@@ -65,44 +65,53 @@
           @for (row of sheet.rows; track row.instalments) {
             <!-- One run per line at every width. A (bank × run) matrix would need horizontal scroll at
                  375 px, and the shop reads down a bank's card rather than across banks. -->
-            <div
-              class="border-surface flex items-center gap-3 border-t pt-3 first-of-type:border-t-0"
-            >
-              <label
-                [for]="'rate-' + sheet.vaultId + '-' + row.instalments"
-                class="min-w-0 flex-1 truncate text-sm font-medium"
-              >
-                {{ instalmentLabel(row.instalments) }}
-              </label>
+            <div class="border-surface flex flex-col gap-1 border-t pt-3 first-of-type:border-t-0">
+              <div class="flex items-center gap-3">
+                <label
+                  [for]="'rate-' + sheet.vaultId + '-' + row.instalments"
+                  class="min-w-0 flex-1 truncate text-sm font-medium"
+                >
+                  {{ instalmentLabel(row.instalments) }}
+                </label>
 
-              <p-inputnumber
-                [inputId]="'rate-' + sheet.vaultId + '-' + row.instalments"
-                [(ngModel)]="row.rate"
-                [locale]="locale"
-                mode="decimal"
-                [minFractionDigits]="2"
-                [maxFractionDigits]="2"
-                [min]="0"
-                [max]="maxRate"
-                suffix="%"
-                class="w-28 shrink-0"
-                fluid
-                inputStyleClass="text-right tabular-nums"
-              />
+                <!-- `[min]="0"` keeps the minus sign out and is all the box is told about a bound.
+                     Told the ceiling as `[max]` it moved a typed 150 to 99,99 as focus left it, and
+                     that was the rate saved. The ceiling is refused under the row instead. -->
+                <p-inputnumber
+                  [inputId]="'rate-' + sheet.vaultId + '-' + row.instalments"
+                  [(ngModel)]="row.rate"
+                  [locale]="locale"
+                  mode="decimal"
+                  [minFractionDigits]="2"
+                  [maxFractionDigits]="2"
+                  [min]="0"
+                  [invalid]="overCeiling(row)"
+                  suffix="%"
+                  class="w-28 shrink-0"
+                  fluid
+                  inputStyleClass="text-right tabular-nums"
+                />
 
-              <!-- Icon-only, so aria-label is the whole accessible name. -->
-              <button
-                pButton
-                type="button"
-                iconOnly
-                severity="danger"
-                [text]="true"
-                class="shrink-0"
-                [attr.aria-label]="t('cardCommission.removeRow')"
-                (click)="removeRow(sheet.vaultId, row.instalments)"
-              >
-                <i class="pi pi-times"></i>
-              </button>
+                <!-- Icon-only, so aria-label is the whole accessible name. -->
+                <button
+                  pButton
+                  type="button"
+                  iconOnly
+                  severity="danger"
+                  [text]="true"
+                  class="shrink-0"
+                  [attr.aria-label]="t('cardCommission.removeRow')"
+                  (click)="removeRow(sheet.vaultId, row.instalments)"
+                >
+                  <i class="pi pi-times"></i>
+                </button>
+              </div>
+
+              @if (overCeiling(row)) {
+                <p-message severity="error" size="small" variant="simple">{{
+                  ceilingRefusal(row)
+                }}</p-message>
+              }
             </div>
           } @empty {
             <p class="text-muted-color py-2 text-sm">{{ t('cardCommission.noRows') }}</p>
