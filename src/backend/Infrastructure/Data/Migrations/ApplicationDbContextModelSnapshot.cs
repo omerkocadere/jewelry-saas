@@ -1691,6 +1691,11 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
 
                     b.HasIndex("TenantId");
 
+                    b.HasIndex("TenantId", "IssuedAt")
+                        .HasFilter("[IssuedAt] IS NOT NULL");
+
+                    SqlServerIndexBuilderExtensions.IncludeProperties(b.HasIndex("TenantId", "IssuedAt"), new[] { "Status", "Mode", "Total", "SaleDocumentId", "Channel", "ExternalOrderId" });
+
                     b.HasIndex("TenantId", "Status")
                         .HasFilter("[Status] IN (1, 2)");
 
@@ -2333,7 +2338,7 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                     b.HasIndex("TenantId", "SoldAt")
                         .HasFilter("[SoldAt] IS NOT NULL");
 
-                    SqlServerIndexBuilderExtensions.IncludeProperties(b.HasIndex("TenantId", "SoldAt"), new[] { "IsDeleted", "PricingMode", "MetalType", "Purity", "NetWeight", "CategoryId", "StoreId", "SoldByUserId", "SoldByUserFullName", "SoldFineValue", "Created" });
+                    SqlServerIndexBuilderExtensions.IncludeProperties(b.HasIndex("TenantId", "SoldAt"), new[] { "IsDeleted", "CategoryId", "StoreId" });
 
                     b.HasIndex("TenantId", "SoldByUserId");
 
@@ -2550,6 +2555,8 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
 
                     b.HasIndex("TenantId", "OccurredAt");
 
+                    SqlServerIndexBuilderExtensions.IncludeProperties(b.HasIndex("TenantId", "OccurredAt"), new[] { "Status", "StoreId", "Kind", "Currency", "SellerId", "SellerFullName" });
+
                     b.HasIndex("VaultId", "OccurredAt");
 
                     b.ToTable("SaleDocuments");
@@ -2656,6 +2663,8 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                         .HasFilter("[ProductId] IS NOT NULL");
 
                     b.HasIndex("SaleDocumentId");
+
+                    SqlServerIndexBuilderExtensions.IncludeProperties(b.HasIndex("SaleDocumentId"), new[] { "ProductId", "Kind", "GoldCoinId", "Purity", "Quantity", "LineTotal", "FineValue" });
 
                     b.ToTable("SaleDocumentItems");
                 });

@@ -1,247 +1,81 @@
-<!-- `pb-36`: clears SalesPanel's floating metric/dimension pill, which is `fixed` to the viewport
-     bottom rather than sited in this flow — without this, scrolling all the way down would leave
-     it sitting over the last row of whichever section renders last (Detailed Statistics today).
-     `sm:pb-24` because the pill only wraps to two stacked rows below that breakpoint. -->
-<div class="max-w-9xl mx-auto flex flex-col gap-4 pb-36 sm:pb-24">
-  <app-page-header [title]="t('reports.title')" [subtitle]="t('reports.subtitle')" tagline>
+<div class="max-w-9xl mx-auto flex flex-col gap-4">
+  <app-page-header [title]="title()" [subtitle]="subtitle()" tagline>
     <ng-template #actions>
-      <!-- No `showClear`. The list's own first entry is "Tüm Mağazalar", so the X was a second way
-           to say the same thing — and the two disagreed: the option carries `undefined`, the X wrote
-           `null`, and every reader downstream tests for `undefined`. Clearing the filter therefore
-           widened the reports back to every store while leaving the sales section convinced it was
-           still narrowed to one, with "Mağaza" missing from its dimension selector and no way back.
-           See `storeId` for the guard that now catches a null however it arrives. -->
-      <p-select
-        [options]="storeOptions()"
-        [(ngModel)]="selectedStoreId"
-        optionLabel="label"
-        optionValue="value"
-        [placeholder]="t('reports.storeFilter')"
-        [style]="{ minWidth: '200px' }"
-      />
+      <!-- Which day, which store, and read it again — the three things that scope the whole page, on
+           one row. Wraps on a phone too narrow for all three rather than squeezing any of them. -->
+      <div class="flex flex-wrap items-center gap-2 min-w-0">
+        <app-day-navigator [day]="asOf()" (dayChange)="goTo($event)" />
 
-      <!-- Reloads both halves at once — they are two requests, but one button, because "is this
-           screen current?" is a single question to the reader. Disabled while either is in flight so
-           a second click cannot stack another pair of requests on top. -->
-      <button
-        pButton
-        iconOnly
-        severity="secondary"
-        [text]="true"
-        [attr.aria-label]="t('common.refresh')"
-        [pTooltip]="t('common.refresh')"
-        tooltipPosition="bottom"
-        [disabled]="isRefreshing()"
-        (click)="refresh()"
-      >
-        <i class="pi pi-refresh" [class.pi-spin]="isRefreshing()"></i>
-      </button>
+        <!-- One button for every request on the page — "is this screen current?" is a single
+             question to the reader. -->
+        <app-report-toolbar
+          class="flex-1 sm:flex-none"
+          [refreshing]="isRefreshing()"
+          (refresh)="refresh()"
+        />
+      </div>
     </ng-template>
   </app-page-header>
 
   <!-- ============================================================
-       What needs doing — the one question this page is opened with, answered before anything else
-       on it. Outside both loading gates below: it reads whichever of the two reports has landed and
-       renders nothing until one has.
+       What needs doing — answered before anything else on the page, and only while the page is
+       reading today: it is a list for now, and under a day last month it would be advice about a
+       shop that no longer looks like that. Outside the loading gate below: it reads whichever of the
+       two reports has landed and renders nothing until one has.
        ============================================================ -->
-  <app-todo-strip [inventory]="report()" [sales]="sales()" />
-
-  <!-- ============================================================
-       Sales — its own loading and error state, because it is its own request. The inventory half
-       below stays on screen when this one is down, and vice versa.
-       ============================================================ -->
-  <div id="sales-section" class="scroll-mt-4">
-    @if (salesResource.isLoading()) {
-      <div class="space-y-4">
-        <p-skeleton height="28px" width="180px" />
-        <!-- The same directive the real row uses, so the skeleton reserves the columns the cards
-             will actually land in — a hand-written `lg:grid-cols-4` previewed four where
-             `splitColumns(4)` gives two, and the row jumped when the data arrived. -->
-        <div [appCardGrid]="4">
-          <p-skeleton height="120px" />
-          <p-skeleton height="120px" />
-          <p-skeleton height="120px" />
-          <p-skeleton height="120px" />
-        </div>
-        <p-skeleton height="320px" />
-      </div>
-    } @else if (salesHasError()) {
-      <app-load-error
-        [message]="t('reports.salesErrorTitle') + ' ' + t('reports.errorDetail')"
-        (retry)="refresh()"
-      />
-    } @else if (sales(); as salesReport) {
-      <app-sales-panel
-        [sales]="salesReport"
-        [inventory]="report()"
-        [storeFiltered]="isStoreFiltered()"
-      />
-    }
-  </div>
-
-  <!-- ============================================================
-       Inventory
-       ============================================================ -->
-
-  <!-- Loading State -->
-  @if (reportResource.isLoading()) {
-    <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
-      <p-skeleton height="120px" />
-      <p-skeleton height="120px" />
-      <p-skeleton height="120px" />
-      <p-skeleton height="120px" />
-    </div>
-    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
-      <p-skeleton height="400px" />
-      <p-skeleton height="400px" />
-    </div>
+  @if (live()) {
+    <app-todo-strip [inventory]="report()" [sales]="sales()" />
   }
 
-  <!-- Error State -->
-  @else if (hasError()) {
+  <!-- ============================================================
+       What happened in the shop on the day, in its week or in its month. Gated on the sales report
+       alone: the inventory half only adds the intake line and tells the table which metal columns a
+       new shop gets, and arrives when it does.
+       ============================================================ -->
+  @if (salesResource.isLoading()) {
+    <div class="space-y-4">
+      <p-skeleton height="28px" width="180px" />
+      <p-skeleton height="220px" />
+      <p-skeleton height="320px" />
+    </div>
+  } @else if (salesHasError()) {
     <app-load-error
-      [message]="t('reports.errorTitle') + ' ' + t('reports.errorDetail')"
+      [message]="t('reports.salesErrorTitle') + ' ' + t('reports.errorDetail')"
       (retry)="refresh()"
     />
-  }
-
-  <!-- Empty State -->
-  @else if (report() && report()!.totalProducts === 0) {
-    <app-empty-state
-      icon="pi pi-chart-bar"
-      [title]="t('reports.noData')"
-      [message]="t('reports.noDataSubtitle')"
+  } @else if (sales(); as salesReport) {
+    <app-period-panel
+      [sales]="salesReport"
+      [inventory]="report()"
+      [storeId]="storeId()"
+      [live]="live()"
     />
   }
 
-  <!-- Report Content -->
-  @else if (report()) {
-    <!-- Summary Cards Row -->
-    <div class="flex flex-col gap-2 mb-6">
-      <!-- Names the second half of the page, so the sales section above it reads as a section
-           rather than as the page. Also keeps the heading levels contiguous under the page `h1`. -->
-      <h2 class="text-lg font-semibold text-color mb-2">{{ t('reports.inventorySection') }}</h2>
+  <!-- ============================================================
+       The long views. This page is the short form of three reports, and says where they are rather
+       than leaving them to be found in the menu.
+       ============================================================ -->
+  <nav [attr.aria-label]="t('reports.otherReports')" class="flex flex-col gap-2 mt-2">
+    <h2 class="text-lg font-semibold text-color m-0">{{ t('reports.otherReports') }}</h2>
 
-      <!-- Two to four tiles: silver and fixed-cost drop out entirely when a tenant has none, so the
-           column count follows the count — see `CardGrid`. -->
-      <div [appCardGrid]="summaryCards().length">
-        @for (card of summaryCards(); track card.title) {
-          <app-summary-card [data]="card" />
-        }
-      </div>
-
-      <!-- A record somebody has to finish, and only that: a FixedCost piece has no metal by its
-           nature and is counted as stock on its own card, not apologised for here. -->
-      @if (incompleteProducts() > 0) {
-        <p class="text-sm text-muted-color flex items-center gap-1.5">
-          <i class="pi pi-info-circle text-xs"></i>
-          {{ t('reports.incompleteProductsNote', { count: incompleteProductsLabel() }) }}
-        </p>
+    <ul class="m-0 p-0 list-none grid grid-cols-1 sm:grid-cols-3 gap-3">
+      @for (link of otherReports; track link.route) {
+        <li>
+          <a
+            pRipple
+            [routerLink]="link.route"
+            class="flex items-center gap-3 rounded-border border border-surface bg-content px-4 py-3 text-color hover:bg-emphasis transition-colors"
+          >
+            <i class="pi {{ link.icon }} text-accent-primary" aria-hidden="true"></i>
+            <span class="min-w-0 flex-1">
+              <span class="block font-medium">{{ t(link.label) }}</span>
+              <span class="block text-sm text-muted-color">{{ t(link.description) }}</span>
+            </span>
+            <i class="pi pi-chevron-right text-xs text-muted-color" aria-hidden="true"></i>
+          </a>
+        </li>
       }
-    </div>
-
-    <!-- ============================================================
-         Stock health — the actionable half of the inventory section, so it sits above the
-         distributions rather than after them. `Product.Created` is read nowhere else in the app.
-         ============================================================ -->
-    <!-- `scroll-mt-4` so a row followed from the priority card lands with the heading visible rather
-         than flush against the viewport edge. -->
-    <div id="stock-health" class="space-y-4 mb-6 scroll-mt-4">
-      <h2 class="text-lg font-semibold text-color">{{ t('reports.stockHealthSection') }}</h2>
-
-      <div class="grid grid-cols-1 xl:grid-cols-2 gap-6">
-        <app-stock-age-panel
-          [buckets]="report()!.stockAgeBuckets"
-          [oldest]="report()!.oldestProducts"
-          [totalProducts]="report()!.totalProducts"
-        />
-
-        <app-supply-table [rows]="coverageRows()" />
-      </div>
-    </div>
-
-    <!-- Charts (2 Column Grid on Large Screens)
-         The section heading is not decoration: the cards' own titles are headings, and without one
-         above them they followed the page `h1` directly — a two-level jump that axe reports as
-         `heading-order`. Same shape as the Detailed Statistics block below. -->
-    @if (hasCharts()) {
-      <div class="space-y-4 mb-6">
-        <h2 class="text-lg font-semibold text-color">{{ t('reports.distributions') }}</h2>
-
-        <!-- Gold purity, silver purity, category, store — whichever of those the tenant has data
-             for. The component decides which survive; see `chartConfigs`. -->
-        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          @for (config of chartConfigs(); track config.title) {
-            <app-chart-card [config]="config" />
-          }
-        </div>
-      </div>
-    }
-
-    <!-- Detail Tables -->
-    <div class="space-y-6">
-      <!-- Header -->
-      <div>
-        <h2 class="text-lg font-semibold text-color mb-1">{{ t('reports.detailedStats') }}</h2>
-        <p class="text-muted-color text-sm">
-          {{ t('reports.columnTableSort') }}
-        </p>
-      </div>
-
-      <!-- All Tables (Side by Side on Large Screens) -->
-      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <!-- Gold Purity Table -->
-        <app-purity-table
-          [title]="t('reports.tableByGoldPurity')"
-          [rows]="goldPurityTableData()"
-          [fineCostColumnLabel]="t('reports.columnPureGold')"
-          [totalProducts]="goldPurityTotalProducts()"
-          [totalGrossGrams]="report()!.totalGrossGoldGrams"
-          [totalFineCostGrams]="report()!.totalFineCostGoldGrams"
-        />
-
-        <!-- Silver Purity Table (only shown when silver products exist) -->
-        @if (silverPurityTableData().length > 0) {
-          <app-purity-table
-            [title]="t('reports.tableBySilverPurity')"
-            [rows]="silverPurityTableData()"
-            [fineCostColumnLabel]="t('reports.columnPureSilver')"
-            [totalProducts]="silverPurityTotalProducts()"
-            [totalGrossGrams]="report()!.totalGrossSilverGrams"
-            [totalFineCostGrams]="report()!.totalFineCostSilverGrams"
-          />
-        }
-
-        <!-- Category Table -->
-        <app-distribution-table
-          [title]="t('reports.tableByCategory')"
-          [rows]="categoryTableData()"
-          [firstColumnLabel]="t('reports.columnCategory')"
-          firstColumnField="categoryName"
-          [hasSilver]="hasSilver()"
-          [totalProducts]="report()!.totalProducts"
-          [totalGrossGold]="report()!.totalGrossGoldGrams"
-          [totalGrossSilver]="report()!.totalGrossSilverGrams"
-          [totalFineCostGold]="report()!.totalFineCostGoldGrams"
-          [totalFineCostSilver]="report()!.totalFineCostSilverGrams"
-        />
-
-        <!-- Store Table (Only visible when viewing all stores) -->
-        @if (!isStoreFiltered()) {
-          <app-distribution-table
-            [title]="t('reports.tableByStore')"
-            [rows]="storeTableData()"
-            [firstColumnLabel]="t('reports.columnStore')"
-            firstColumnField="storeName"
-            [hasSilver]="hasSilver()"
-            [totalProducts]="report()!.totalProducts"
-            [totalGrossGold]="report()!.totalGrossGoldGrams"
-            [totalGrossSilver]="report()!.totalGrossSilverGrams"
-            [totalFineCostGold]="report()!.totalFineCostGoldGrams"
-            [totalFineCostSilver]="report()!.totalFineCostSilverGrams"
-          />
-        }
-      </div>
-    </div>
-  }
+    </ul>
+  </nav>
 </div>

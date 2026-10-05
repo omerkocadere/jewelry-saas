@@ -1,351 +1,211 @@
-import { formatNumber } from '@angular/common';
-import { Component, computed, inject, LOCALE_ID, model } from '@angular/core';
+import { formatDate } from '@angular/common';
+import { Component, computed, inject, input, LOCALE_ID, viewChild } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
-import { FormsModule } from '@angular/forms';
-import type { SalesReportDto, StoreDto, TenantReportDto } from '@core/api/models';
+import { Router, RouterLink } from '@angular/router';
+import type { GetSalesReportParams, SalesReportDto, TenantReportDto } from '@core/api/models';
 import { ReportsService } from '@core/api/reports/reports.service';
-import { LookupData } from '@core/data/lookup-data';
 import { injectT } from '@core/i18n';
 import { suppressErrors } from '@core/interceptors';
-import { formatGrams } from '@shared/money';
-import {
-  CardGrid,
-  ChartCard,
-  ChartCardConfig,
-  ChartDataPoint,
-  EmptyState,
-  LoadError,
-  PageHeader,
-  SingleSeriesConfig,
-  SummaryCard,
-  SummaryCardData,
-} from '@shared/ui';
-import { ButtonDirective } from 'primeng/button';
-import { MessageModule } from 'primeng/message';
-import { SelectModule } from 'primeng/select';
+import { LoadError, PageHeader } from '@shared/ui';
+import { Ripple } from 'primeng/ripple';
 import { SkeletonModule } from 'primeng/skeleton';
-import { Tooltip } from 'primeng/tooltip';
-import { DistributionTable } from './distribution-table/distribution-table';
-import { purityLabel } from './purity-label';
-import { PurityTable } from './purity-table/purity-table';
-import { SalesPanel } from './sales-panel/sales-panel';
-import { computeCoverage } from './stock-coverage';
-import { StockAgePanel } from './stock-age-panel/stock-age-panel';
-import { SupplyTable } from './supply-table/supply-table';
+import { DayNavigator } from './day-navigator/day-navigator';
+import { PeriodPanel } from './period-panel/period-panel';
+import { reportDay, toUtcDate, utcToday } from './report-day';
+import { ReportScope } from './report-scope';
+import { ReportToolbar } from './report-toolbar/report-toolbar';
 import { TodoStrip } from './todo-strip/todo-strip';
 
 /**
- * The TenantAdmin landing page.
+ * The reports this page is the short form of — one line each, at the foot of the page. A link's
+ * label and its one-line description are the menu's own keys, so the row and the sidebar cannot name
+ * a screen two ways.
+ */
+const OTHER_REPORTS = [
+  {
+    route: '/sales/summary',
+    icon: 'pi-chart-bar',
+    label: 'nav.daySummary',
+    description: 'nav.desc.daySummary',
+  },
+  {
+    route: '/reports/sales',
+    icon: 'pi-chart-line',
+    label: 'nav.salesAnalysis',
+    description: 'nav.desc.salesAnalysis',
+  },
+  {
+    route: '/reports/stock',
+    icon: 'pi-box',
+    label: 'nav.stockReport',
+    description: 'nav.desc.stockReport',
+  },
+] as const;
+
+/**
+ * The TenantAdmin landing page — "Bugün": what needs doing, and the whole report of one day.
  *
  * Reached through `/home`, not a route of its own: `Home` branches on role and defers this
- * component, so a StoreStaff or StockOfficer never downloads it. Everything a TenantAdmin used to
- * find under "Yönetim → Raporlar" lives here now — that menu entry and the `/admin/reports` route
- * are gone, and the app has one landing page instead of a stub plus a report.
+ * component, so a StoreStaff or StockOfficer never downloads it.
  *
- * Today it shows the inventory half: product statistics and distributions by purity, category and
- * store, filterable to a single store.
+ * **One question, answered whole.** It used to be every report the owner has, top to bottom on one
+ * page — a day's pulse, twelve months of trends, the whole stock — and the shop owner's verdict was
+ * that everything was there and none of it could be read. The long views are screens of their own
+ * under Raporlar now (`SalesAnalysis`, `StockReport`); this page keeps the question it is opened
+ * with, and links to the rest.
+ *
+ * **Any day, not only today.** The day on screen rides the address bar (`?day=2026-10-03`), so a
+ * day's report is a link: it can be opened again, sent to someone, and left with the back button.
+ * Without it — and for today's own date — the report is read live. For a day that has ended the
+ * server reads everything as of it (`AsOf`): its periods open where that day's did and nothing sold
+ * since is counted.
+ *
+ * **Two reports are still fetched**, though only the sales one is drawn: the to-do strip names stock
+ * that is running out, and the period table needs the intake series and to know which metal a shop
+ * that has sold nothing yet holds. Both are cached server-side and shared with the screens that draw
+ * them in full.
  */
 @Component({
   selector: 'app-tenant-dashboard',
   imports: [
-    ButtonDirective,
-    CardGrid,
-    ChartCard,
-    DistributionTable,
-    EmptyState,
-    FormsModule,
+    DayNavigator,
     LoadError,
-    MessageModule,
     PageHeader,
-    PurityTable,
-    SalesPanel,
-    SelectModule,
+    PeriodPanel,
+    ReportToolbar,
+    Ripple,
+    RouterLink,
     SkeletonModule,
-    StockAgePanel,
-    SummaryCard,
-    SupplyTable,
     TodoStrip,
-    Tooltip,
   ],
   templateUrl: './tenant-dashboard.html',
 })
 export class TenantDashboard {
   private readonly api = inject(ReportsService);
-  private readonly lookupData = inject(LookupData);
+  private readonly scope = inject(ReportScope);
+  private readonly router = inject(Router);
   private readonly locale = inject(LOCALE_ID);
   protected readonly t = injectT();
 
-  /** Card subtitles are plain strings, so they miss the gram pipe — format them here instead. */
-  private readonly grams = (value: number) => formatGrams(value, this.locale);
+  /** `?day=` as `Home` was handed it off the address bar — unchecked, as typed. */
+  readonly day = input<string>();
 
-  /**
-   * Shared with the sales panel — see `purity-label.ts`. The metal is known here rather than
-   * derived: the report splits gold and silver into two arrays, so each row's list says which it is.
-   */
-  private readonly purityLabel = (purity: number, metal: 'gold' | 'silver') =>
-    purityLabel(this.t, purity, metal);
+  /** The period block, which holds the requests that follow its selector — see {@link refresh}. */
+  private readonly periodPanel = viewChild(PeriodPanel);
+
+  protected readonly storeId = this.scope.storeId;
+
+  protected readonly otherReports = OTHER_REPORTS;
 
   // ============================================================
-  // State
+  // The day on screen
   // ============================================================
 
-  selectedStoreId = model<number | undefined>(undefined);
-  stores = this.lookupData.stores;
-
   /**
-   * The store filter as the rest of the page reads it — "no store" is always `undefined`, never null.
+   * The day the report is read as of — or `null` for today, read live.
    *
-   * `p-select` writes whatever its option carries, and "Tüm Mağazalar" carries `undefined`; but the
-   * `showClear` X this used to have wrote `null` instead, which is a *third* state the model's own
-   * type does not admit. Everything downstream tested `!== undefined`, so clearing the filter left
-   * the page believing it was still narrowed to one store: the sales section's dimension selector
-   * kept "Mağaza" hidden with no way to bring it back. The X is gone — an explicit "all stores"
-   * option is the honest control, and two ways to say the same thing is how they disagreed — and
-   * this normalises what any writer can still put in the model.
+   * @see reportDay — which also turns anything that is not a real day that has ended into `null`,
+   * since the value comes from the address bar.
    */
-  private readonly storeId = computed(() => this.selectedStoreId() ?? undefined);
+  protected readonly asOf = computed(() => reportDay(this.day(), utcToday()));
 
-  // Store options for dropdown (all stores + individual stores)
-  storeOptions = computed<{ label: string; value: number | undefined }[]>(() => [
-    { label: this.t('reports.allStores'), value: undefined },
-    ...this.stores().map((s: StoreDto) => ({ label: s.name, value: s.id })),
-  ]);
+  /** Read as it stands now: the to-do strip is about now, and so is "not a bad day yet". */
+  protected readonly live = computed(() => this.asOf() === null);
+
+  /**
+   * "Bugün", or the day itself in full. The heading is where a reader checks which day they are
+   * looking at, so a day that is not today is never called by anything but its date.
+   */
+  protected readonly title = computed(() => {
+    const day = this.asOf();
+
+    // Through `toUtcDate`, never the bare string — which the formatter would read in the reader's
+    // own zone and print as the day before.
+    return day === null
+      ? this.t('reports.today.title')
+      : formatDate(toUtcDate(day), 'd MMMM yyyy, EEEE', this.locale, 'UTC');
+  });
+
+  /** The line under the heading says the same thing in the tense the heading is in. */
+  protected readonly subtitle = computed(() =>
+    this.t(this.live() ? 'reports.subtitle' : 'reports.today.pastSubtitle'),
+  );
+
+  /**
+   * Puts a day on the address bar, or takes it off for today. `merge`, so anything else riding the
+   * query string stays; `null` removes the parameter rather than writing "null" into it.
+   */
+  protected goTo(day: string | null): void {
+    void this.router.navigate([], { queryParams: { day }, queryParamsHandling: 'merge' });
+  }
 
   // ============================================================
   // Data Loading
   // ============================================================
 
-  reportResource = rxResource<TenantReportDto, { storeId: number | undefined }>({
+  // A second resource rather than a wider first one: the two are cached under different tags on the
+  // server — entering stock all afternoon must not keep the sales figures cold. Toasts suppressed:
+  // the sales half shows its failure inline, and the inventory half has none to show — without it
+  // the page loses the to-do strip's stock rows and the intake line, which is not an error worth
+  // announcing.
+  //
+  // The inventory report is always the shop as it stands: what is on the shelf has no "as of". Its
+  // intake series is by the day each piece was taken in, which is what lets a past day read its own.
+  private readonly reportResource = rxResource<TenantReportDto, { storeId: number | undefined }>({
     params: () => ({ storeId: this.storeId() }),
     stream: ({ params }) => this.api.getTenantReport({ StoreId: params.storeId }, suppressErrors()),
   });
 
-  // The sales half. A second resource rather than a wider first one: the two are cached under
-  // different tags on the server — entering stock all afternoon must not keep the sales figures
-  // cold — and each section renders its own loading and error state, so one being down leaves the
-  // other on screen.
-  salesResource = rxResource<SalesReportDto, { storeId: number | undefined }>({
-    params: () => ({ storeId: this.storeId() }),
-    stream: ({ params }) => this.api.getSalesReport({ StoreId: params.storeId }, suppressErrors()),
+  protected readonly salesResource = rxResource<
+    SalesReportDto,
+    { storeId: number | undefined; asOf: string | null }
+  >({
+    params: () => ({ storeId: this.storeId(), asOf: this.asOf() }),
+    stream: ({ params }) =>
+      this.api.getSalesReport(
+        {
+          StoreId: params.storeId,
+          AsOf: params.asOf ?? undefined,
+        } satisfies GetSalesReportParams,
+        suppressErrors(),
+      ),
   });
 
   // `hasValue()` guard: reading `value()` of an errored resource THROWS (ResourceValueError). The
-  // errors here are suppressed on purpose so the page can show `hasError()` inline — an unguarded
-  // read would throw out of the cards instead, and the inline state would never be reached.
-  // Loading is not wrapped: it is already a signal on the resource, which the template reads
-  // directly. Only the two transforms below earn a computed of their own.
-  report = computed(() => (this.reportResource.hasValue() ? this.reportResource.value() : null));
-  hasError = computed(() => this.reportResource.error() !== undefined);
+  // errors here are suppressed on purpose so the page can show `salesHasError()` inline — an
+  // unguarded read would throw out of the blocks instead, and the inline state would never be
+  // reached.
+  protected readonly report = computed(() =>
+    this.reportResource.hasValue() ? this.reportResource.value() : null,
+  );
 
-  sales = computed(() => (this.salesResource.hasValue() ? this.salesResource.value() : null));
-  salesHasError = computed(() => this.salesResource.error() !== undefined);
+  protected readonly sales = computed(() =>
+    this.salesResource.hasValue() ? this.salesResource.value() : null,
+  );
+  protected readonly salesHasError = computed(() => this.salesResource.error() !== undefined);
 
   /**
-   * Whether either half is in flight — the header's refresh button spins and disables on this.
-   * Deliberately one flag for two resources: the button reloads both, so it stays busy until the
-   * slower of them lands rather than re-enabling while half the page is still skeletons.
+   * Whether anything on the page is in flight — the header's refresh button spins and disables on
+   * this. One flag for every request: the button reloads all of them, so it stays busy until the
+   * slowest lands rather than re-enabling while part of the page is still skeletons.
    */
   protected readonly isRefreshing = computed(
-    () => this.reportResource.isLoading() || this.salesResource.isLoading(),
+    () =>
+      this.reportResource.isLoading() ||
+      this.salesResource.isLoading() ||
+      (this.periodPanel()?.isLoading() ?? false),
   );
 
   /**
    * Both reports are cached server-side under separate tags, dropped by the mutations that
    * invalidate them — so this picks up a sale another user recorded, and otherwise re-serves the
    * warm copy. That is the point: no cache-busting parameter, or every click would recompute the
-   * whole aggregation from the database.
+   * whole aggregation from the database. The period block's own reads — the sold pieces, the
+   * counter, the invoices — are not cached, and are asked again with them.
    */
   protected refresh(): void {
     this.reportResource.reload();
     this.salesResource.reload();
+    this.periodPanel()?.reload();
   }
-
-  // ============================================================
-  // Stock Health
-  // ============================================================
-
-  /** Both halves of the coverage question come off the inventory report — see `computeCoverage`. */
-  coverageRows = computed(() => {
-    const r = this.report();
-    return r ? computeCoverage(r.categoryDistribution, r.recentSalesDays) : [];
-  });
-
-  /**
-   * The same list narrowed to categories that actually hold stock. `categoryDistribution` also
-   * carries sold-out categories at `productCount: 0` — the supply table above needs them, since an
-   * empty shelf is the most urgent coverage row there is, but a *stock* breakdown does not: a zero
-   * bar and a row of dashes say nothing the reader can act on.
-   */
-  private readonly stockedCategories = computed(() =>
-    (this.report()?.categoryDistribution ?? []).filter((c) => c.productCount > 0),
-  );
-
-  // ============================================================
-  // Summary Cards
-  // ============================================================
-
-  summaryCards = computed<SummaryCardData[]>(() => {
-    const r = this.report();
-    if (!r) return [];
-
-    return [
-      {
-        title: this.t('reports.totalProducts'),
-        value: r.totalProducts,
-        subtitle: this.t('reports.activeProducts'),
-        icon: 'pi-box',
-      },
-      {
-        title: this.t('reports.totalPureGold'),
-        value: r.totalFineCostGoldGrams,
-        valueKind: 'weight',
-        subtitle: this.t('reports.grossWeightSubtitle', {
-          value: this.grams(r.totalGrossGoldGrams),
-        }),
-        icon: 'pi-chart-bar',
-      },
-      // A store that carries no silver gets no silver card: an all-zero row reads as a broken
-      // figure rather than as "none", and it costs a quarter of the strip to say nothing.
-      ...(r.totalFineCostSilverGrams
-        ? [
-            {
-              title: this.t('reports.totalPureSilver'),
-              value: r.totalFineCostSilverGrams,
-              valueKind: 'weight' as const,
-              subtitle: this.t('reports.grossWeightSubtitle', {
-                value: this.grams(r.totalGrossSilverGrams),
-              }),
-              icon: 'pi-chart-bar',
-            },
-          ]
-        : []),
-      // Same rule as the silver card above: a tenant that prices everything by weight has zero
-      // fixed-cost products, and that zero is a broken-looking card, not a fact worth a tile.
-      ...(r.totalFixedCostProducts
-        ? [
-            {
-              title: this.t('reports.totalFixedCost'),
-              value: r.totalFixedCostProducts,
-              subtitle: this.t('reports.activeProducts'),
-              icon: 'pi-tag',
-            },
-          ]
-        : []),
-    ];
-  });
-
-  // ============================================================
-  // Chart Configurations
-  // ============================================================
-
-  /** A distribution with nothing in it gets no card at all, rather than an empty chart. */
-  private chartConfig(
-    titleKey: string,
-    points: ChartDataPoint[],
-    // The single-series shape specifically, not the whole union: this helper builds `data`, and
-    // `heatmap` — which is in `ChartCardConfig['type']` — takes rows of points instead.
-    type: SingleSeriesConfig['type'],
-  ): ChartCardConfig | null {
-    return points.length === 0 ? null : { title: this.t(titleKey), data: points, type };
-  }
-
-  /**
-   * The distribution charts, in render order. One array rather than four members: the template
-   * iterates it, so a fifth distribution is one entry here instead of a computed, an `@if` block and
-   * a fifth term in {@link hasCharts}.
-   */
-  chartConfigs = computed<ChartCardConfig[]>(() => {
-    const r = this.report();
-    if (!r) return [];
-
-    return [
-      this.chartConfig(
-        'reports.goldPurityDistribution',
-        r.goldPurityDistribution.map((p) => ({
-          label: this.purityLabel(p.purity, 'gold'),
-          value: p.productCount,
-        })),
-        'donut',
-      ),
-      this.chartConfig(
-        'reports.silverPurityDistribution',
-        r.silverPurityDistribution.map((p) => ({
-          label: this.purityLabel(p.purity, 'silver'),
-          value: p.productCount,
-        })),
-        'donut',
-      ),
-      this.chartConfig(
-        'reports.categoryDistribution',
-        this.stockedCategories().map((c) => ({ label: c.categoryName, value: c.productCount })),
-        'bar',
-      ),
-      // Nothing to compare when the page is already narrowed to one store.
-      this.storeId() !== undefined
-        ? null
-        : this.chartConfig(
-            'reports.storeDistribution',
-            r.storeDistribution.map((s) => ({ label: s.storeName, value: s.productCount })),
-            'bar',
-          ),
-    ].filter((config) => config !== null);
-  });
-
-  /**
-   * Whether the charts section has anything to show. Every chart is independently droppable (a store
-   * with no silver, a single-store view that hides the store breakdown), so the section heading has
-   * to be gated on the same condition as the grid — otherwise a tenant with no chartable data gets a
-   * heading over empty space.
-   */
-  hasCharts = computed(() => this.chartConfigs().length > 0);
-
-  // ============================================================
-  // Table Data (purity tables sort by karat, category/store tables alphabetically)
-  // ============================================================
-
-  // The child p-tables own the initial sort (sortField + sortOrder), so these only shape the rows.
-  // `.map()` returns a fresh array, so p-table's in-place sort never mutates the resource's data.
-  goldPurityTableData = computed(() =>
-    (this.report()?.goldPurityDistribution ?? []).map((p) => ({
-      ...p,
-      label: this.purityLabel(p.purity, 'gold'),
-    })),
-  );
-
-  silverPurityTableData = computed(() =>
-    (this.report()?.silverPurityDistribution ?? []).map((p) => ({
-      ...p,
-      label: this.purityLabel(p.purity, 'silver'),
-    })),
-  );
-
-  goldPurityTotalProducts = computed(
-    () => this.report()?.goldPurityDistribution.reduce((sum, p) => sum + p.productCount, 0) ?? 0,
-  );
-
-  silverPurityTotalProducts = computed(
-    () => this.report()?.silverPurityDistribution.reduce((sum, p) => sum + p.productCount, 0) ?? 0,
-  );
-
-  categoryTableData = computed(() => [...this.stockedCategories()]);
-
-  storeTableData = computed(() => [...(this.report()?.storeDistribution ?? [])]);
-
-  // Silver columns render only when the tenant actually holds silver stock — an
-  // all-gold jeweler keeps 4-column tables instead of staring at two empty columns.
-  hasSilver = computed(() => (this.report()?.silverPurityDistribution.length ?? 0) > 0);
-
-  incompleteProducts = computed(() => this.report()?.totalIncompleteProducts ?? 0);
-
-  // Transloco interpolates raw values, so the count is formatted here rather than in the template.
-  incompleteProductsLabel = computed(() =>
-    formatNumber(this.incompleteProducts(), this.locale, '1.0-0'),
-  );
-
-  /**
-   * Whether the page is narrowed to one store — which empties the sales report's `byStore` series
-   * and leaves the store table with a single row to draw. See {@link storeId} for why this reads the
-   * normalized signal rather than the filter model.
-   */
-  isStoreFiltered = computed(() => this.storeId() !== undefined);
 }

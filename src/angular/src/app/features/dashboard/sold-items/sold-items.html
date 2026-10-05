@@ -1,0 +1,153 @@
+<p-card>
+  <ng-template #header>
+    <app-card-header [title]="title()" [subtitle]="countLabel()" />
+  </ng-template>
+
+  <!-- A failure with nothing on screen takes the table's place. With rows already held, the table
+       stays: the rows are still true, and the retry is the header's refresh. -->
+  @if (table.status() === 'error' && !table.hasValue()) {
+    <app-load-error [message]="t('reports.period.soldItems.loadError')" (retry)="table.retry()" />
+  } @else {
+    <!-- The paginator is drawn once there is more than the smallest page holds — judged against that
+         and not against the page size in use, or choosing fifty rows would take away the control
+         that chose them. -->
+    <p-table
+      [appTableState]="table"
+      [value]="rows()"
+      [lazy]="true"
+      [paginator]="table.totalCount() > 10"
+      [(first)]="table.first"
+      [(rows)]="table.pageSize"
+      [rowsPerPageOptions]="[10, 25, 50]"
+      [showCurrentPageReport]="true"
+      [currentPageReportTemplate]="t('common.pageReport')"
+      [totalRecords]="table.totalCount()"
+      [loading]="table.status() === 'loading'"
+      [rowHover]="true"
+      size="small"
+      (onSort)="table.onSort($event)"
+    >
+      <ng-template #header>
+        <tr>
+          <th pSortableColumn="productName" scope="col">
+            <div class="flex items-center gap-2">
+              {{ t('reports.period.soldItems.columnSold') }}
+              <p-sort-icon field="productName" />
+            </div>
+          </th>
+          <!-- From `lg`, each of these is a column. Below it they are a line under the name — see
+               the first cell — so a phone draws two columns and scrolls nothing sideways. -->
+          <th scope="col" class="hidden lg:table-cell">{{ t('reports.columnCategory') }}</th>
+          <th pSortableColumn="purity" scope="col" class="hidden lg:table-cell">
+            <div class="flex items-center gap-2">
+              {{ t('reports.columnPurity') }}
+              <p-sort-icon field="purity" />
+            </div>
+          </th>
+          <th pSortableColumn="weight" scope="col" class="hidden lg:table-cell text-right">
+            <div class="flex items-center justify-end gap-2">
+              {{ t('reports.period.soldItems.columnWeight') }}
+              <p-sort-icon field="weight" />
+            </div>
+          </th>
+          <th pSortableColumn="sellerName" scope="col" class="hidden lg:table-cell">
+            <div class="flex items-center gap-2">
+              {{ t('reports.dimension.seller') }}
+              <p-sort-icon field="sellerName" />
+            </div>
+          </th>
+          @if (showStore()) {
+            <th scope="col" class="hidden lg:table-cell">{{ t('reports.columnStore') }}</th>
+          }
+          <th pSortableColumn="soldAt" scope="col" class="hidden lg:table-cell">
+            <div class="flex items-center gap-2">
+              {{ t('productList.columnSoldAt') }}
+              <p-sort-icon field="soldAt" />
+            </div>
+          </th>
+          <th pSortableColumn="lineTotal" scope="col" class="text-right">
+            <div class="flex items-center justify-end gap-2">
+              {{ t('reports.period.soldItems.columnTotal') }}
+              <p-sort-icon field="lineTotal" />
+            </div>
+          </th>
+        </tr>
+      </ng-template>
+
+      <ng-template #body let-row>
+        <tr>
+          <td>
+            <div class="flex items-center gap-3 min-w-0">
+              <!-- Decorative: the name beside it says what was sold. -->
+              <span
+                class="size-10 shrink-0 rounded-border bg-emphasis flex items-center justify-center"
+                aria-hidden="true"
+              >
+                <i class="pi {{ row.icon }} {{ row.tone }}"></i>
+              </span>
+
+              <!-- Wraps on a phone and is cut to a line from `lg`. A table sizes its columns to what
+                   cannot break: one unbreakable line here is wider than the phone, and pushes the
+                   amount — the one figure the row is read for — out past the edge. -->
+              <div class="min-w-0">
+                <div class="font-medium lg:truncate">
+                  @if (row.link) {
+                    <a [routerLink]="row.link" class="text-color hover:underline">{{ row.name }}</a>
+                  } @else {
+                    {{ row.name }}
+                  }
+                  @if (row.pieces) {
+                    <span class="text-muted-color tabular-nums">{{ row.pieces }}</span>
+                  }
+                </div>
+                <div class="truncate text-sm text-muted-color">{{ row.reference }}</div>
+
+                <!-- What the hidden columns say, on a phone: how the sale is described, who made it
+                     and when. Gone from `lg`, where each has its own column. -->
+                <div class="text-sm text-muted-color tabular-nums lg:hidden">
+                  @if (row.purity) {
+                    {{ row.purity }} ·
+                  }
+                  @if (row.weight) {
+                    {{ row.weight }} ·
+                  }
+                  <app-user-name
+                    [name]="row.seller"
+                    [deleted]="row.sellerDeleted"
+                    [fallback]="t('reports.unknownSeller')"
+                  />
+                  · {{ row.soldAt }}
+                </div>
+              </div>
+            </div>
+          </td>
+          <td class="hidden lg:table-cell">{{ row.category }}</td>
+          <td class="hidden lg:table-cell">{{ row.purity }}</td>
+          <td class="hidden lg:table-cell text-right tabular-nums whitespace-nowrap">
+            {{ row.weight }}
+          </td>
+          <td class="hidden lg:table-cell">
+            <app-user-name
+              [name]="row.seller"
+              [deleted]="row.sellerDeleted"
+              [fallback]="t('reports.unknownSeller')"
+            />
+          </td>
+          @if (showStore()) {
+            <td class="hidden lg:table-cell">{{ row.store }}</td>
+          }
+          <td class="hidden lg:table-cell tabular-nums whitespace-nowrap">{{ row.soldAt }}</td>
+          <td class="text-right font-semibold tabular-nums whitespace-nowrap">{{ row.price }}</td>
+        </tr>
+      </ng-template>
+
+      <ng-template #emptymessage>
+        <tr>
+          <td [attr.colspan]="columnCount()">
+            <app-empty-state icon="pi pi-tag" [message]="t('reports.period.soldItems.empty')" />
+          </td>
+        </tr>
+      </ng-template>
+    </p-table>
+  }
+</p-card>

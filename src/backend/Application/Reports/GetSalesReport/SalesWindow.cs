@@ -1,4 +1,5 @@
 using KuyumSmart.Application.Reports.Common;
+using KuyumSmart.Domain.Valuables;
 
 namespace KuyumSmart.Application.Reports.GetSalesReport;
 
@@ -7,12 +8,23 @@ namespace KuyumSmart.Application.Reports.GetSalesReport;
 /// </summary>
 /// <param name="Id">Purity value, CategoryId, StoreId or UserId; null when the dimension has none.</param>
 /// <param name="Label">Server-supplied display text — see <see cref="SalesSeriesDto.Label"/>.</param>
+/// <param name="Count">Pieces sold: every goods line of the cell, shelf piece or valuable.</param>
 /// <param name="Gold">
 /// Summed has altın, straight out of SQL — <c>null</c> when nothing in the cell could be valued, which
 /// is nought grams valued and folded in as such below.
 /// </param>
 /// <param name="Silver"><inheritdoc cref="Gold"/></param>
-/// <param name="Days">Summed shelf life, never averaged — see <see cref="SalesWindow"/>.</param>
+/// <param name="ShelfCount">
+/// The part of <paramref name="Count"/> that came off the shelf — barcoded pieces — which is the only
+/// part stock can be set beside.
+/// </param>
+/// <param name="ShelfGold">The part of <paramref name="Gold"/> the shelf pieces carried.</param>
+/// <param name="ShelfSilver">The part of <paramref name="Silver"/> the shelf pieces carried.</param>
+/// <param name="Days">Summed shelf life of those shelf pieces, never averaged — see <see cref="SalesWindow"/>.</param>
+/// <param name="Valuable">
+/// The valuable a goods row stands for, or <c>null</c> — for a shelf category, and on every other
+/// dimension.
+/// </param>
 internal sealed record SalesCrossTabCell(
     int Year,
     int Month,
@@ -21,7 +33,11 @@ internal sealed record SalesCrossTabCell(
     int Count,
     decimal? Gold,
     decimal? Silver,
-    long Days
+    int ShelfCount,
+    decimal? ShelfGold,
+    decimal? ShelfSilver,
+    long Days,
+    ValuableKind? Valuable = null
 );
 
 /// <summary>
@@ -52,9 +68,9 @@ internal sealed class SalesWindow
     public SalesWindow(DateTimeOffset now)
     {
         // Buckets are UTC calendar months, so a 01:00 Istanbul sale lands in the previous month.
-        // Accepted rather than corrected: the app has no timezone concept and the SoldAfter/
-        // SoldBefore product filters already cut on UTC — a magic +3h here would only make the
-        // report disagree with the product list.
+        // Accepted rather than corrected: the app has no timezone concept and every day filter on a
+        // fiş list already cuts on UTC — a magic +3h here would only make the report disagree with
+        // the list of fişler it counts.
         Start = new DateTimeOffset(now.Year, now.Month, 1, 0, 0, 0, TimeSpan.Zero).AddMonths(-(MonthCount - 1));
 
         Months = [.. Enumerable.Range(0, MonthCount).Select(i => Start.AddMonths(i)).Select(d => (d.Year, d.Month))];
@@ -62,7 +78,7 @@ internal sealed class SalesWindow
         index = Months.Select((m, i) => (m, i)).ToDictionary(x => x.m, x => x.i);
     }
 
-    /// <summary>Midnight UTC on the first day of the oldest bucket — the query's <c>SoldAt</c> cutoff.</summary>
+    /// <summary>Midnight UTC on the first day of the oldest bucket — the query's <c>OccurredAt</c> cutoff.</summary>
     public DateTimeOffset Start { get; }
 
     /// <summary>The 24 buckets, oldest first.</summary>
@@ -101,17 +117,17 @@ internal sealed class SalesWindow
             if (!TryIndexOf(cell.Year, cell.Month, out var bucket))
                 continue;
 
-            // Keyed on identity, not on the display name. SoldByUserFullName is a snapshot taken at
-            // sale time (Product.MarkSold), so a seller renamed between two sales arrives as two
-            // grouped rows and has to be folded back into one here. Deleting a seller does not break
-            // that: users are soft-deleted, so SoldByUserId survives and the fold still works. The
-            // name fallback is for rows that never had an id — the no-purity bucket, and sales
-            // recorded before sale metadata existed.
-            var key = cell.Id.HasValue ? $"#{cell.Id.Value}" : $"~{cell.Label}";
+            // Keyed on identity, not on the display name. A fiş's SellerFullName is a snapshot taken
+            // as it was rung up, so a seller renamed between two sales arrives as two grouped rows and
+            // has to be folded back into one here. Deleting a seller does not break that: users are
+            // soft-deleted, so the fiş keeps its SellerId and the fold still works. The
+            // name fallback is for rows that never had an id — the no-purity bucket, a seller whose
+            // account is gone, and a valuable, which is told from the next one by its kind and its coin.
+            var key = cell.Id.HasValue ? $"#{cell.Id.Value}" : $"~{(int?)cell.Valuable}~{cell.Label}";
 
             if (!accumulators.TryGetValue(key, out var accumulator))
             {
-                accumulator = new SeriesAccumulator { Id = cell.Id };
+                accumulator = new SeriesAccumulator { Id = cell.Id, Valuable = cell.Valuable };
                 accumulators[key] = accumulator;
             }
 
@@ -134,6 +150,8 @@ internal sealed class SalesWindow
 
         public int? Id { get; init; }
 
+        public ValuableKind? Valuable { get; init; }
+
         public string Label { get; private set; } = string.Empty;
 
         public int RecentCount { get; private set; }
@@ -143,6 +161,9 @@ internal sealed class SalesWindow
         private decimal[] Silver { get; } = new decimal[MonthCount];
         private decimal RecentGold { get; set; }
         private decimal RecentSilver { get; set; }
+        private int RecentShelfCount { get; set; }
+        private decimal RecentShelfGold { get; set; }
+        private decimal RecentShelfSilver { get; set; }
         private long RecentDays { get; set; }
 
         public void Add(int bucket, SalesCrossTabCell cell)
@@ -165,6 +186,9 @@ internal sealed class SalesWindow
                 RecentCount += cell.Count;
                 RecentGold += cell.Gold ?? 0m;
                 RecentSilver += cell.Silver ?? 0m;
+                RecentShelfCount += cell.ShelfCount;
+                RecentShelfGold += cell.ShelfGold ?? 0m;
+                RecentShelfSilver += cell.ShelfSilver ?? 0m;
                 RecentDays += cell.Days;
             }
         }
@@ -174,11 +198,17 @@ internal sealed class SalesWindow
             {
                 Id = Id,
                 IsDeleted = Id.HasValue && deletedIds?.Contains(Id.Value) == true,
+                Valuable = Valuable,
                 Label = Label,
                 TotalSaleCount = RecentCount,
                 TotalFineValueGoldGrams = FineTotal.Of(RecentGold),
                 TotalFineValueSilverGrams = FineTotal.Of(RecentSilver),
-                AverageDaysToSell = RecentCount > 0 ? (double)RecentDays / RecentCount : null,
+                ShelfSaleCount = RecentShelfCount,
+                ShelfFineValueGoldGrams = FineTotal.Of(RecentShelfGold),
+                ShelfFineValueSilverGrams = FineTotal.Of(RecentShelfSilver),
+                // Over the shelf pieces alone: a coin out of the drawer stood on no shelf, and counted in
+                // the divisor it would shorten every row it was sold beside.
+                AverageDaysToSell = RecentShelfCount > 0 ? (double)RecentDays / RecentShelfCount : null,
                 MonthlySaleCounts = [.. Counts],
                 MonthlyFineValueGoldGrams = [.. Gold.Select(v => FineTotal.Of(v))],
                 MonthlyFineValueSilverGrams = [.. Silver.Select(v => FineTotal.Of(v))],

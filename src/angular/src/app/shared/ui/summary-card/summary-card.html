@@ -11,23 +11,13 @@
     }
   </p>
   @if (badge(); as badge) {
-    <!-- Wraps between the figure and its caption, never inside either. Left to wrap anywhere,
-         "↓ -100% ortalamaya göre" broke after "ortalamaya" and `items-center` then centred the
-         two-line caption against the percentage, so the arrow and the number floated at the
-         midpoint of a block of text instead of sitting on its first line.
-
-         Only the arrow and the figure take the tile's colour; the words after them stay in the
-         page's, so the one thing that says "better" or "worse" is the one thing that is coloured. -->
-    <p class="text-sm mt-1 flex flex-wrap items-center gap-x-1">
-      <span
-        class="inline-flex items-center gap-1 font-semibold tabular-nums whitespace-nowrap"
-        [class]="badgeTextClass()"
-      >
-        <i class="pi text-xs" [class]="badge.icon"></i>
-        {{ badge.text }}
-      </span>
-      <span class="whitespace-nowrap text-muted-color">{{ badge.label }}</span>
-    </p>
+    <!-- In the tile's own colour, which is the reading's verdict unless the tile stands for a state. -->
+    <app-delta-badge
+      class="text-sm mt-1"
+      [reading]="badge"
+      [label]="badge.label"
+      [accent]="accent()"
+    />
   }
   <!-- Its own `@if`, not an `@else` on the badge: a card may carry both, and the pair reads as one
        thought — the movement, then the window it was measured over. Chained, a card that set both

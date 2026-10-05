@@ -11,10 +11,13 @@ namespace KuyumSmart.Application.Reports.GetSalesReport;
 /// the part worth testing on their own, while the handler around them is EF query plumbing.</para>
 ///
 /// <para><b>UTC, like every other bucket in this report.</b> A shop open 09:00-20:00 Istanbul trades
-/// between 06:00 and 17:00 UTC, so its UTC and local calendar days are the same day; measured over
-/// the test data, every one of 1478 sales fell between 05:00 and 16:00 UTC and none within three
-/// hours of a UTC midnight. The monthly window documents the same decision and the same refusal to
-/// patch it with a fixed offset.</para>
+/// between 06:00 and 17:00 UTC, so its UTC and local calendar days are the same day. The monthly window
+/// documents the same decision and the same refusal to patch it with a fixed offset.</para>
+///
+/// <para><b>UTC by the instant, never by the stamp.</b> These boundaries are compared against
+/// <c>SoldAt</c> as instants, so the buckets beside them have to be counted as instants too — see
+/// <c>MeasuredSale.MonthIndex</c>, and <c>SalesDayBoundaryTests</c>, which pins a sale stamped past a
+/// local midnight to the UTC day it falls on.</para>
 /// </remarks>
 internal sealed class SalesCalendar
 {
@@ -25,7 +28,10 @@ internal sealed class SalesCalendar
     /// <remarks>Not in <see cref="ReportWindows"/>: nothing else measures against it.</remarks>
     public const int HourlyDays = 90;
 
-    /// <param name="now">The current instant, UTC.</param>
+    /// <param name="now">
+    /// The instant the report is read at, UTC — now, or any instant of the day it is read as of. Only its
+    /// date is used.
+    /// </param>
     public SalesCalendar(DateTimeOffset now)
     {
         Today = DateOnly.FromDateTime(now.UtcDateTime);
@@ -50,7 +56,7 @@ internal sealed class SalesCalendar
     /// <summary>The <c>SoldAt</c> cutoff for the hour-of-day aggregation.</summary>
     public DateTimeOffset HourlyStart { get; }
 
-    /// <summary>Midnight UTC opening each pulse period — the <c>SoldAt</c> cutoffs the leader query compares against.</summary>
+    /// <summary>Midnight UTC opening each pulse period — the <c>SoldAt</c> cutoffs the period query compares against.</summary>
     public DateTimeOffset DayStartUtc => Today.AtMidnightUtc();
 
     /// <inheritdoc cref="DayStartUtc"/>
@@ -60,17 +66,17 @@ internal sealed class SalesCalendar
     public DateTimeOffset MonthStartUtc => MonthStart.AtMidnightUtc();
 
     /// <summary>
-    /// Where the leader query's source has to open: the earliest of the three pulse periods.
+    /// Where the period query's source has to open: the earliest of the three pulse periods.
     /// </summary>
     /// <remarks>
     /// The three periods are measured as conditional sums over one set of rows, so that set has to
     /// reach back to whichever of them opens first. That is the week in every month not beginning on
     /// a Monday — six months in seven — and cutting the source at the month instead silently drops
     /// the days this week covers in the last one. The conditional sums cannot count rows the source
-    /// already excluded, so the week's leader would be picked from a truncated total from the 1st
+    /// already excluded, so the week's breakdown would be a truncated total from the 1st
     /// until the first Monday, every month.
     /// </remarks>
-    public DateTimeOffset LeaderStartUtc => (WeekStart < MonthStart ? WeekStart : MonthStart).AtMidnightUtc();
+    public DateTimeOffset PulseStartUtc => (WeekStart < MonthStart ? WeekStart : MonthStart).AtMidnightUtc();
 
     /// <summary>The same three boundaries, for the client to cut the daily series on — see <see cref="SalesPeriodStartsDto"/>.</summary>
     public SalesPeriodStartsDto PeriodStarts =>

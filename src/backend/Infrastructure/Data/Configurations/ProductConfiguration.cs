@@ -162,16 +162,9 @@ public sealed class ProductConfiguration : IEntityTypeConfiguration<Product>
             .HasForeignKey(p => p.SoldByUserId)
             .OnDelete(DeleteBehavior.SetNull);
 
-        // Covering, and filtered to sold rows. Every sales-report aggregation seeks this index and
-        // then needs the same handful of columns; without the INCLUDE list the optimizer decides the
-        // key lookups cost more than reading the table and scans the clustered index instead.
-        // Measured against the test database (4301 products / 1621 sold): the report's projection
-        // cost 286 logical reads — exactly the 284 pages of Products — and the sales report pays
-        // that once per aggregation. The covering leaf is ~93 bytes/row over the sold rows only,
-        // about 19 pages.
-        //
-        // SoldFineValue is on the list because the report's measure is read from it — a sold row that
-        // had to be fetched from the clustered index for its has would give the index back nothing.
+        // Filtered to sold rows, and covering for the one aggregation that reads it: the stock report's
+        // selling rate — pieces sold per category over its recent window (GetTenantReportQuery). The
+        // sales report does not read this index: a sale is a fiş line, and it reads the fişler.
         //
         // The filter is safe because every consumer's predicate is `SoldAt >= x`, and SQL's
         // `NULL >= x` is UNKNOWN — a query that can see a row through this index has already
@@ -183,16 +176,8 @@ public sealed class ProductConfiguration : IEntityTypeConfiguration<Product>
             .IncludeProperties(p => new
             {
                 p.IsDeleted,
-                p.PricingMode,
-                p.MetalType,
-                p.Purity,
-                p.NetWeight,
                 p.CategoryId,
                 p.StoreId,
-                p.SoldByUserId,
-                p.SoldByUserFullName,
-                p.SoldFineValue,
-                p.Created,
             })
             .HasFilter("[SoldAt] IS NOT NULL");
 

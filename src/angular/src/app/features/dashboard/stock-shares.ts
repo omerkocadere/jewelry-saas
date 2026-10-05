@@ -1,5 +1,5 @@
-import type { TenantReportDto } from '@core/api/models';
-import type { RankingMetric } from './sales-calendar';
+import type { SalesSeriesDto, TenantReportDto } from '@core/api/models';
+import type { RankingMetric, Totals } from './sales-calendar';
 import { valueOf } from './sales-calendar';
 
 /** The dimensions a ranking row can be cut by. Sellers hold no stock, so they have no share here. */
@@ -80,4 +80,51 @@ function shareRows(
     id: p.purity,
     value: metric === 'count' ? p.productCount : p.fineCostGrams,
   }));
+}
+
+/**
+ * A ranking row's sales, as the ranking reads them: shelf pieces wherever stock stands behind the
+ * dimension, and every sale for a seller.
+ *
+ * **The sales half of the comparison {@link stockShares} is the other half of.** A row's share of
+ * sales is set beside its share of the case to say whether the shop holds too much or too little of
+ * it — and the case holds barcoded pieces. A hundred çeyrek sold out of the drawer are sales, and are
+ * in every chart and total; counted into this comparison they would give a store, or 22 ayar, a
+ * share of sales its stock could never match, and every row would read as wanting more stock.
+ *
+ * A seller holds no stock, so nothing is being compared and everything they sold counts.
+ */
+export function rankedSales(
+  row: Pick<
+    SalesSeriesDto,
+    | 'totalSaleCount'
+    | 'totalFineValueGoldGrams'
+    | 'totalFineValueSilverGrams'
+    | 'shelfSaleCount'
+    | 'shelfFineValueGoldGrams'
+    | 'shelfFineValueSilverGrams'
+  >,
+  dimension: ShareDimension,
+): Pick<Totals, RankingMetric> {
+  return dimension === 'seller'
+    ? {
+        count: row.totalSaleCount,
+        gold: row.totalFineValueGoldGrams,
+        silver: row.totalFineValueSilverGrams,
+      }
+    : {
+        count: row.shelfSaleCount,
+        gold: row.shelfFineValueGoldGrams,
+        silver: row.shelfFineValueSilverGrams,
+      };
+}
+
+/**
+ * How many pieces a dimension sold out of the drawer — what a stock-backed ranking leaves out, and
+ * so has to say it left out.
+ */
+export function offShelfCount(
+  rows: readonly Pick<SalesSeriesDto, 'totalSaleCount' | 'shelfSaleCount'>[],
+): number {
+  return rows.reduce((sum, row) => sum + row.totalSaleCount - row.shelfSaleCount, 0);
 }

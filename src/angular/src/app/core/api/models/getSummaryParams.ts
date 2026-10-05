@@ -8,6 +8,7 @@
 
 export type GetSummaryParams = {
   VaultId?: number;
+  StoreId?: number;
   From?: string;
   To?: string;
 };

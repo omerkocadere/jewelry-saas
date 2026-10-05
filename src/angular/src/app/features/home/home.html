@@ -16,7 +16,7 @@
        static import into a dynamic one while the component's sole usage is deferred, and a stray
        reference folds it back into the eager bundle with no error. -->
   @defer (when isTenantAdmin()) {
-    <app-tenant-dashboard />
+    <app-tenant-dashboard [day]="day()" />
   }
 } @else {
   <div class="p-6 max-w-5xl mx-auto">

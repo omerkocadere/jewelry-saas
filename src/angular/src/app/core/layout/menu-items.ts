@@ -105,9 +105,11 @@ export function getMenuItems(
   // Yönetim (stores, users, subscription), which every plan keeps, the online orders, and the platform.
   // A plan without the counter still draws its rows, locked: the shop sees what the other plan adds.
 
+  // One address, two screens: `/home` is the owner's report of the day and everyone else's row of
+  // shortcuts (`Home` branches on role), so the row is named for the screen its reader lands on.
   const home: NavRow = {
     id: 'home',
-    label: t('nav.home'),
+    label: session.isTenantAdmin() ? t('nav.today') : t('nav.home'),
     icon: 'pi pi-home',
     routerLink: '/home',
   };
@@ -172,6 +174,37 @@ export function getMenuItems(
     },
   ];
 
+  // What the day took AND what it earned, on one row, because they are one question asked twice
+  // over the same documents. They used to be two: the takings any role could reach, and a profit
+  // report that shipped with no menu entry at all and so was never opened once.
+  const daySummary: NavRow = {
+    id: 'day-summary',
+    label: t('nav.daySummary'),
+    icon: 'pi pi-chart-bar',
+    description: t('nav.desc.daySummary'),
+    routerLink: '/sales/summary',
+  };
+
+  // The owner's long views. Admin only, matching their endpoints: drawn for a seller they would be
+  // rows that bounce them, and a menu that lists what an account cannot open is a menu it stops
+  // reading.
+  const ownerReports: NavRow[] = [
+    {
+      id: 'sales-analysis',
+      label: t('nav.salesAnalysis'),
+      icon: 'pi pi-chart-line',
+      description: t('nav.desc.salesAnalysis'),
+      routerLink: '/reports/sales',
+    },
+    {
+      id: 'stock-report',
+      label: t('nav.stockReport'),
+      icon: 'pi pi-box',
+      description: t('nav.desc.stockReport'),
+      routerLink: '/reports/stock',
+    },
+  ];
+
   const items: NavRow[] = [
     // Store-management block — TenantAdmin and StockOfficer only. It opens the section under the
     // counter because that is the order of the day: stock arrives and is transferred, counted and dressed
@@ -233,16 +266,21 @@ export function getMenuItems(
       description: t('nav.desc.sales'),
       routerLink: '/sales',
     },
-    // What the day took AND what it earned, on one row, because they are one question asked twice
-    // over the same documents. They used to be two: the takings any role could reach, and a profit
-    // report that shipped with no menu entry at all and so was never opened once.
-    {
-      id: 'day-summary',
-      label: t('nav.daySummary'),
-      icon: 'pi pi-chart-bar',
-      description: t('nav.desc.daySummary'),
-      routerLink: '/sales/summary',
-    },
+    // The reports, under one heading for the account that has more than one of them. The owner's
+    // panel at /home is the short form of all three; these are where each is read in full.
+    //
+    // A seller has only the first, and gets it as a row rather than as a group of one: a heading to
+    // open, to find a single screen under it, is a tap that buys nothing at closing time.
+    ...(session.isTenantAdmin()
+      ? [
+          {
+            id: 'reports-group',
+            label: t('nav.reportsGroup'),
+            icon: 'pi pi-chart-bar',
+            children: [daySummary, ...ownerReports],
+          },
+        ]
+      : [daySummary]),
     // Three customer rows under one heading. Grouping is not cosmetic here: this list ran to
     // fourteen top-level rows, which on a phone is a sidebar nobody reaches the bottom of.
     {
@@ -353,8 +391,6 @@ export function getMenuItems(
           description: t('nav.desc.vaultManagement'),
           routerLink: '/my-vault/manage',
         },
-        // No "Raporlar" entry: the report is the TenantAdmin's landing page now, reached through
-        // the first menu item, so a second link to it would point at where they already are.
         {
           id: 'admin-category-margins',
           label: t('nav.categoryMargins'),

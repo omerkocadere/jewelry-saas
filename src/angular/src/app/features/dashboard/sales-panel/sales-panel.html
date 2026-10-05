@@ -1,11 +1,9 @@
 <div class="space-y-4">
-  <h2 class="text-lg font-semibold text-color mb-0">{{ t('reports.salesSection') }}</h2>
-
-  <!-- Above the gate below, and deliberately outside it: a day's takings against yesterday's are
-       true from a shop's first week, which is exactly when the twelve-month section has nothing
-       honest to say. The section heading above is the only one now — the strip used to print its
-       own directly beneath it. -->
-  <app-pulse-strip
+  <!-- Above the gate below, and deliberately outside it: a pace is true from a shop's first month,
+       which is exactly when the twelve-month section has nothing honest to say. The strip prints its
+       own heading, on the line its selector sits on — see `RateStrip.heading`. -->
+  <app-rate-strip
+    [heading]="t('reports.analysis.rateSection')"
     [sales]="sales()"
     [soldPoints]="soldPoints()"
     [addedPoints]="addedPoints()"
@@ -22,9 +20,7 @@
     </p-message>
   } @else {
     <!-- Its own heading, because it is its own window. Everything from here down covers twelve
-         months; the strip above covers today, this week or this month, and without a line between
-         them a reader who saw "Satılan has altın" twice on one screen had no way to tell which was
-         which. -->
+         months; the strip above measures the last thirty days. -->
     <h2 class="text-lg font-semibold text-color">{{ t('reports.yearSection') }}</h2>
 
     <!-- `flex-wrap` + `flex-1`, not a fixed `grid-cols-4`: a silver-free tenant or one with no
@@ -123,14 +119,23 @@
       [metric]="metric()"
       [averageDaysToSell]="sales().averageDaysToSell ?? null"
     />
+
+    <!-- The charts above count every sale; the ranking counts what left the shelf. Said where the
+         two would otherwise not add up. -->
+    @if (offShelfNote(); as note) {
+      <p class="m-0 text-sm text-muted-color flex items-start gap-1.5">
+        <i class="pi pi-info-circle text-xs mt-1" aria-hidden="true"></i>
+        {{ note }}
+      </p>
+    }
   }
 
-  <!-- Both selectors drive the pulse strip above, the trend chart, the calendar, the flow and rhythm
+  <!-- Both selectors drive the rate strip above, the trend chart, the calendar, the flow and rhythm
        charts, the mix chart and the ranking table — one control pair for the whole section, so it
        belongs to none of them individually. Neither issues a request: the response already carries
        all three metrics and all four dimensions.
 
-       Outside the `isCollecting` branch, unlike everything else: the pulse strip renders either way
+       Outside the `isCollecting` branch, unlike everything else: the rate strip renders either way
        and reads the metric, so a shop in its first fortnight would otherwise be left with a figure
        in a unit it could not change. The dimension half is still hidden then, having nothing to
        drive.

@@ -98,6 +98,38 @@ describe('getMenuItems', () => {
     expect(row('products')?.unavailable).toBeUndefined();
   });
 
+  it('gathers the owner’s reports under one heading: the closing screen, the sales analysis and the stock report', () => {
+    signIn(AppRoles.TenantAdmin, ['Core']);
+
+    expect(row('reports-group')?.children?.map((child) => child.id)).toEqual([
+      'day-summary',
+      'sales-analysis',
+      'stock-report',
+    ]);
+    expect(row('sales-analysis')?.routerLink).toBe('/reports/sales');
+    expect(row('stock-report')?.routerLink).toBe('/reports/stock');
+  });
+
+  it('gives a seller the closing screen as a row of its own, and neither of the owner’s reports', () => {
+    signIn(AppRoles.StoreStaff, ['Core']);
+
+    // A heading to open with one screen under it is a tap that buys nothing at closing time — and the
+    // two long views would bounce a seller, whose role their endpoints refuse.
+    expect(row('reports-group')).toBeUndefined();
+    expect(row('day-summary')?.routerLink).toBe('/sales/summary');
+    expect(row('sales-analysis')).toBeUndefined();
+    expect(row('stock-report')).toBeUndefined();
+  });
+
+  it('names the first row for the screen its reader lands on', () => {
+    // One address, two screens: the owner's is the report of the day, a seller's is their shortcuts.
+    signIn(AppRoles.TenantAdmin, ['Core']);
+    expect(row('home')?.label).toBe('nav.today');
+
+    signIn(AppRoles.StoreStaff, ['Core']);
+    expect(row('home')?.label).toBe('nav.home');
+  });
+
   it('draws nothing while the plan is payment-only', () => {
     signIn(AppRoles.TenantAdmin, ['Marketplace']);
     subscription.updateSubscriptionState('Suspended', 'PaymentOnly', null);

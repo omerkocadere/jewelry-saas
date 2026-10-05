@@ -54,6 +54,16 @@ public sealed record GetSalesSummaryQuery : IQuery<SalesSummaryDto>, ITenantScop
 {
     public int? VaultId { get; init; }
 
+    /// <summary>
+    /// Narrows to one store's fişler — the dashboard's filter, wider than a drawer and narrower than the shop.
+    /// </summary>
+    /// <remarks>
+    /// The summary's own, not <see cref="ISaleFilter"/>'s: the list and the export are asked about a drawer,
+    /// never a store. It narrows what is reachable and widens nothing — a store the caller has no drawer in
+    /// reads as empty.
+    /// </remarks>
+    public int? StoreId { get; init; }
+
     /// <inheritdoc cref="ISaleFilter.From" />
     /// <remarks>Falls back to today, as does <see cref="To"/> — a bare call answers for the day.</remarks>
     public DateOnly? From { get; init; }
@@ -99,7 +109,10 @@ internal sealed class GetSalesSummaryQueryHandler(
 
         var currency = await context.GetPreferredCurrencyAsync(currentUser, cancellationToken);
 
-        var documents = context.SaleDocuments.AsNoTracking().ApplySaleFilters(filter, reachable, context.Customers);
+        var documents = context
+            .SaleDocuments.AsNoTracking()
+            .ApplySaleFilters(filter, reachable, context.Customers)
+            .WhereIf(request.StoreId, d => d.StoreId == request.StoreId!.Value);
 
         // One narrowing, applied to every line query below it. A document keeps the currency its
         // prices were agreed in forever, and adding lira and dollar magnitudes yields a number in no
@@ -129,13 +142,14 @@ internal sealed class GetSalesSummaryQueryHandler(
         var itemGroups = await counted
             .SelectMany(
                 d => d.Items,
-                (d, i) => new
-                {
-                    FisKind = d.Kind,
-                    LineKind = i.Kind,
-                    i.LineTotal,
-                    i.FineValue,
-                }
+                (d, i) =>
+                    new
+                    {
+                        FisKind = d.Kind,
+                        LineKind = i.Kind,
+                        i.LineTotal,
+                        i.FineValue,
+                    }
             )
             .GroupBy(x => new { x.FisKind, x.LineKind })
             .Select(g => new
@@ -164,16 +178,17 @@ internal sealed class GetSalesSummaryQueryHandler(
         var tenderGroups = await counted
             .SelectMany(
                 d => d.Tenders,
-                (d, t) => new
-                {
-                    FisKind = d.Kind,
-                    t.TenderKind,
-                    t.SettlementVaultId,
-                    t.LineAmount,
-                    t.ChargedAmount,
-                    t.NetAmount,
-                    t.FineValue,
-                }
+                (d, t) =>
+                    new
+                    {
+                        FisKind = d.Kind,
+                        t.TenderKind,
+                        t.SettlementVaultId,
+                        t.LineAmount,
+                        t.ChargedAmount,
+                        t.NetAmount,
+                        t.FineValue,
+                    }
             )
             .GroupBy(x => new
             {
@@ -195,10 +210,7 @@ internal sealed class GetSalesSummaryQueryHandler(
             })
             .ToListAsync(cancellationToken);
 
-        var bankNames = await context.VaultNamesAsync(
-            tenderGroups.Select(r => r.SettlementVaultId),
-            cancellationToken
-        );
+        var bankNames = await context.VaultNamesAsync(tenderGroups.Select(r => r.SettlementVaultId), cancellationToken);
 
         // The one place a group's has is decided: known only when every line in it was valued. Who may
         // read it is not decided here — see the return.

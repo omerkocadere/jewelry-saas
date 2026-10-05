@@ -59,45 +59,45 @@ public class SalesCalendarTests
     }
 
     [Fact]
-    public void LeaderStart_OpensAtTheWeekWhenItReachesIntoTheMonthBefore()
+    public void PulseStart_OpensAtTheWeekWhenItReachesIntoTheMonthBefore()
     {
-        // 2026-09-02 is a Wednesday; its week opened Monday 2026-08-31, in August. Cutting the leader
+        // 2026-09-02 is a Wednesday; its week opened Monday 2026-08-31, in August. Cutting the period
         // source at September 1st would hide the 31st from a week that covers it, and the conditional
         // week sums cannot count rows the source dropped.
         var calendar = new SalesCalendar(new DateTimeOffset(2026, 9, 2, 9, 0, 0, TimeSpan.Zero));
 
-        Assert.Equal(new DateOnly(2026, 8, 31), DateOnly.FromDateTime(calendar.LeaderStartUtc.UtcDateTime));
-        Assert.True(calendar.LeaderStartUtc < calendar.MonthStartUtc);
+        Assert.Equal(new DateOnly(2026, 8, 31), DateOnly.FromDateTime(calendar.PulseStartUtc.UtcDateTime));
+        Assert.True(calendar.PulseStartUtc < calendar.MonthStartUtc);
     }
 
     [Fact]
-    public void LeaderStart_OpensAtTheMonthOnceTheWeekNoLongerPrecedesIt()
+    public void PulseStart_OpensAtTheMonthOnceTheWeekNoLongerPrecedesIt()
     {
         // Same month, past the first Monday: the week now opens inside September, so the month is the
         // earlier of the two and the source needs nothing extra.
         var calendar = new SalesCalendar(Thursday);
 
-        Assert.Equal(calendar.MonthStartUtc, calendar.LeaderStartUtc);
+        Assert.Equal(calendar.MonthStartUtc, calendar.PulseStartUtc);
     }
 
     [Fact]
-    public void LeaderStart_NeverOpensAfterEitherPeriodItFeeds()
+    public void PulseStart_NeverOpensAfterEitherPeriodItFeeds()
     {
-        // The invariant the leader query relies on, walked across a year: whichever period opens
+        // The invariant the period query relies on, walked across a year: whichever period opens
         // first, the shared source opens no later than it.
         for (var day = new DateOnly(2026, 1, 1); day.Year == 2026; day = day.AddDays(1))
         {
             var calendar = new SalesCalendar(new DateTimeOffset(day.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero));
 
-            Assert.True(calendar.LeaderStartUtc <= calendar.WeekStartUtc, $"week regressed on {day}");
-            Assert.True(calendar.LeaderStartUtc <= calendar.MonthStartUtc, $"month regressed on {day}");
+            Assert.True(calendar.PulseStartUtc <= calendar.WeekStartUtc, $"week regressed on {day}");
+            Assert.True(calendar.PulseStartUtc <= calendar.MonthStartUtc, $"month regressed on {day}");
         }
     }
 
     [Fact]
     public void PeriodStartsUtc_AreMidnight_NotTheCurrentTimeOfDay()
     {
-        // The leader query compares SoldAt against these. Carrying 13:45 would drop every sale made
+        // The period query compares SoldAt against these. Carrying 13:45 would drop every sale made
         // this morning out of "today" — and out of it only, so the card would disagree with the
         // daily series the client cuts on the DateOnly beside it.
         var calendar = new SalesCalendar(Thursday);

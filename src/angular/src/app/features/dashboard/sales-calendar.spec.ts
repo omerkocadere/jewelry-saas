@@ -6,6 +6,7 @@ import {
   percentChange,
   pulseWindow,
   salesPoints,
+  shelfPoints,
   startOfWeek,
   sumRange,
   toDayNumber,
@@ -13,8 +14,18 @@ import {
   weeklyBuckets,
 } from './sales-calendar';
 
+/** A day of shelf pieces: everything it sold came off the shelf, unless a test says otherwise. */
 function day(date: string, count = 1, gold = 0, silver = 0): SalesDayDto {
-  return { date, saleCount: count, fineValueGoldGrams: gold, fineValueSilverGrams: silver };
+  return {
+    date,
+    saleCount: count,
+    fineValueGoldGrams: gold,
+    fineValueSilverGrams: silver,
+    revenue: count * 1000,
+    shelfSaleCount: count,
+    shelfFineValueGoldGrams: gold,
+    shelfFineValueSilverGrams: silver,
+  };
 }
 
 /** 2026-08-13 is a Thursday, so week arithmetic has to move backwards to reach Monday. */
@@ -83,6 +94,8 @@ describe('sumRange', () => {
       count: 7,
       gold: 50,
       silver: 0,
+      // Revenue rides the same fold: three thousand on Monday, four on Thursday.
+      revenue: 7000,
     });
   });
 
@@ -93,7 +106,31 @@ describe('sumRange', () => {
       count: 0,
       gold: 0,
       silver: 0,
+      revenue: 0,
     });
+  });
+});
+
+describe('shelfPoints', () => {
+  it('reads what left the shelf, never what sold out of the drawer', () => {
+    // A ring off the shelf and five pieces out of the drawer — two çeyrek among them. Six sales; one
+    // of them was ever stock, and that is the one a day's intake can be set beside.
+    const sold: SalesDayDto = {
+      date: '2026-08-13',
+      saleCount: 6,
+      fineValueGoldGrams: 11.504,
+      fineValueSilverGrams: 99.9,
+      revenue: 75_000,
+      shelfSaleCount: 1,
+      shelfFineValueGoldGrams: 1.714,
+      shelfFineValueSilverGrams: 0,
+    };
+
+    expect(shelfPoints([sold])).toEqual([
+      { day: THURSDAY, count: 1, gold: 1.714, silver: 0, revenue: 0 },
+    ]);
+    // The same day read as sales is all six.
+    expect(salesPoints([sold])[0].count).toBe(6);
   });
 });
 

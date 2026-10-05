@@ -61,12 +61,12 @@
           <ul class="flex flex-col m-0 p-0 list-none">
             @for (row of group.rows; track row.text) {
               <li>
-                <!-- The whole row is the trigger. A summary that names a category and leaves the
-                     reader to find it two screens down is the banner this card replaces. -->
-                <button
-                  type="button"
+                <!-- The whole row is the link. A summary that names a category and leaves the reader
+                     to find where it is explained is the banner this card replaces. A link, where it
+                     was a button that scrolled: the explanation is a screen of its own now. -->
+                <a
+                  [routerLink]="row.route"
                   class="w-full flex items-center gap-2.5 rounded-md px-2 py-1.5 -mx-2 text-start text-sm text-color hover:bg-surface-100 dark:hover:bg-surface-800"
-                  (click)="scrollTo(row.anchor)"
                 >
                   <i
                     class="pi {{ row.icon }} {{ row.tone }} text-xs shrink-0"
@@ -77,7 +77,7 @@
                     class="pi pi-chevron-right text-xs text-muted-color shrink-0"
                     aria-hidden="true"
                   ></i>
-                </button>
+                </a>
               </li>
             }
           </ul>

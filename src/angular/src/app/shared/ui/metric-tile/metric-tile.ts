@@ -12,8 +12,9 @@ import { StatIcon } from '../stat-card/stat-icon';
  * figure is still the brightest thing on the tile. The default is `info`: a reading with nothing to
  * conclude from it. Colour is never a way to tell two tiles apart; the title does that.
  *
- * Title, figure and icon share one layout because the leader tiles project a name where
- * {@link SummaryCard} projects a number; the shell is the same either way. A dashboard tile that is a
+ * The shell knows nothing of what it holds: {@link SummaryCard} projects a number into it, and that
+ * is its one caller today — kept apart because the layout (a title on its own line, the icon beside
+ * whatever is projected) is not a fact about numbers. A dashboard tile that is a
  * state rather than a reading — the platform's overdue and suspended subscription counts — still takes
  * this shell and colours only its ground, through `SummaryCardData.accent`. `StatCard` alone is for the
  * cards that colour their words as well, outside the dashboards: what a customer owes, the day

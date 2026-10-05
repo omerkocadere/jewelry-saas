@@ -26,6 +26,11 @@ export type {
   MultiSeriesConfig,
   SingleSeriesConfig,
 } from './chart-card/chart-card';
+// A change drawn as arrow, figure and verdict — plain Angular, shared by the metric tile and the
+// owner's panel so one screen never rounds or colours a change two ways.
+export { DeltaBadge } from './delta-badge/delta-badge';
+export { deltaReading } from './delta-badge/delta';
+export type { DeltaReading } from './delta-badge/delta';
 export { AppDialog } from './dialog/dialog';
 // The two states every screen ends up drawing. `primeng/card` was already in the closure via
 // FilterPanel; `primeng/message` is what LoadError adds to it. Measured on the production build

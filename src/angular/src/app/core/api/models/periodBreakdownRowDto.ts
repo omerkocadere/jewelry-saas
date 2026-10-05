@@ -6,12 +6,14 @@
  * OpenAPI spec version: v1
  */
 import type { PulseTotalsDto } from './pulseTotalsDto';
+import type { ValuableKind } from './valuableKind';
 
-export interface PulseLeaderRowDto {
+export interface PeriodBreakdownRowDto {
   /** @nullable */
-  sellerId?: number | null;
-  sellerName: string;
-  categoryId: number;
+  id?: number | null;
+  isDeleted: boolean;
+  valuable?: null | ValuableKind;
+  label: string;
   day: PulseTotalsDto;
   week: PulseTotalsDto;
   month: PulseTotalsDto;

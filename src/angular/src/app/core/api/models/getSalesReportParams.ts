@@ -8,4 +8,5 @@
 
 export type GetSalesReportParams = {
   StoreId?: number;
+  AsOf?: string;
 };

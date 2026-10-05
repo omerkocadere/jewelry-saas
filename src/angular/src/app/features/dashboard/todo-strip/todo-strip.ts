@@ -1,8 +1,8 @@
-import { DOCUMENT, formatNumber } from '@angular/common';
+import { formatNumber } from '@angular/common';
 import { Component, computed, inject, input, LOCALE_ID, signal } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import type { SalesReportDto, TenantReportDto } from '@core/api/models';
 import { injectT } from '@core/i18n';
-import { mediaQuerySignal } from '@core/utils/media-query.signal';
 import { Panel } from 'primeng/panel';
 import { buildTodoList, TodoItem, TodoKind, TodoTarget, urgencyOf } from '../todo-items';
 
@@ -28,10 +28,13 @@ const KIND_TONE: Record<TodoKind, string> = {
   overstocked: 'text-muted-color',
 };
 
-/** The `id` on the section each target scrolls to. Set in `tenant-dashboard.html`. */
-const TARGET_ANCHOR: Record<TodoTarget, string> = {
-  stock: 'stock-health',
-  sales: 'sales-section',
+/**
+ * The report that explains each kind of row: stock that is running out or sitting is the stock
+ * report's, a category that has slowed is the sales analysis's.
+ */
+const TARGET_ROUTE: Record<TodoTarget, string> = {
+  stock: '/reports/stock',
+  sales: '/reports/sales',
 };
 
 /**
@@ -41,8 +44,8 @@ const TARGET_ANCHOR: Record<TodoTarget, string> = {
  * azalıyor") where this one names, and it stood ungrouped in two different sections. The rule this
  * card is held to — and the reason it earns the top of the page where the strip did not — is four
  * things at once: every line is **specific** (a category, not a count), **ranked** (soonest first),
- * **grouped** (what has a deadline, then what merely ties up money), and **linked** (it lands on the
- * card that explains it). Drop any one and it is a banner again.
+ * **grouped** (what has a deadline, then what merely ties up money), and **linked** (it opens the
+ * report that explains it). Drop any one and it is a banner again.
  *
  * Grouping is where a three-row cap used to be. That cap was protecting a card that was always
  * open; once it collapses to a single line carrying its count, length costs nothing until someone
@@ -56,7 +59,7 @@ const TARGET_ANCHOR: Record<TodoTarget, string> = {
   // A component host is inline by default, so a vertical margin on it is silently dropped — see
   // `PulseStrip` for the full note. Set here because this is a page section wherever it is placed.
   host: { class: 'block' },
-  imports: [Panel],
+  imports: [Panel, RouterLink],
   templateUrl: './todo-strip.html',
 })
 export class TodoStrip {
@@ -74,10 +77,6 @@ export class TodoStrip {
 
   protected readonly t = injectT();
   private readonly locale = inject(LOCALE_ID);
-  private readonly document = inject(DOCUMENT);
-
-  /** Through the shared helper, which carries the SSR and old-webview fallbacks this needs too. */
-  private readonly stillMotion = mediaQuerySignal('(prefers-reduced-motion: reduce)');
 
   private readonly list = computed(() => buildTodoList(this.inventory(), this.sales()));
 
@@ -107,7 +106,7 @@ export class TodoStrip {
       icon: KIND_ICON[item.kind],
       tone: KIND_TONE[item.kind],
       text: this.sentence(item),
-      anchor: TARGET_ANCHOR[item.target],
+      route: TARGET_ROUTE[item.target],
     }));
 
     return (['urgent', 'later'] as const)
@@ -127,23 +126,6 @@ export class TodoStrip {
   protected readonly urgent = computed(() =>
     this.list().some((item) => urgencyOf(item.kind) === 'urgent'),
   );
-
-  /**
-   * Scrolls to the section that explains a row.
-   *
-   * **A button and an explicit scroll, not `href="#id"`.** The plain anchor was tried and does not
-   * work here: the router takes the fragment and re-renders on the way through, and the target —
-   * which lives inside the inventory half's `@if` — is torn down and rebuilt while the browser is
-   * still looking for it. The page ended up at `/home#stock-health` without moving. Configuring
-   * `anchorScrolling` globally would not fix the race and would change navigation for every route
-   * to serve one card. This is an in-page action rather than navigation, so it takes the element it
-   * wants directly, at a moment it is guaranteed to exist.
-   */
-  protected scrollTo(anchor: string): void {
-    const target = this.document.getElementById(anchor);
-
-    target?.scrollIntoView({ behavior: this.stillMotion() ? 'auto' : 'smooth', block: 'start' });
-  }
 
   /**
    * One line per item, with its figures formatted for the reader's locale.

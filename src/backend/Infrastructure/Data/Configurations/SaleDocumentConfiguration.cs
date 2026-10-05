@@ -1,7 +1,7 @@
 using KuyumSmart.Domain.Customers;
 using KuyumSmart.Domain.Sales;
-using KuyumSmart.Domain.Valuables;
 using KuyumSmart.Domain.Stores;
+using KuyumSmart.Domain.Valuables;
 using KuyumSmart.Domain.Vaults;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -77,7 +77,22 @@ public sealed class SaleDocumentConfiguration : IEntityTypeConfiguration<SaleDoc
         builder.HasIndex(d => new { d.TenantId, d.DocumentNo }).IsUnique();
 
         // The list screen and every daily total: this tenant, newest first.
-        builder.HasIndex(d => new { d.TenantId, d.OccurredAt });
+        //
+        // Covering for the sales report, whose every aggregation reads each completed fiş of a window
+        // beside its lines and needs these six columns of it. Measured on 20.000 fişler: the report's
+        // unbounded daily grouping read 958 pages of this table without the INCLUDE list — the whole
+        // clustered index, notes and all — and 143 with it.
+        builder
+            .HasIndex(d => new { d.TenantId, d.OccurredAt })
+            .IncludeProperties(d => new
+            {
+                d.Status,
+                d.StoreId,
+                d.Kind,
+                d.Currency,
+                d.SellerId,
+                d.SellerFullName,
+            });
 
         // "What has this customer bought" — the 360 screen's sales tab.
         builder.HasIndex(d => new { d.TenantId, d.CustomerId }).HasFilter("[CustomerId] IS NOT NULL");

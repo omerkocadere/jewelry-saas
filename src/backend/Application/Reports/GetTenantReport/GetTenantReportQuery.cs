@@ -174,22 +174,23 @@ internal sealed class GetTenantReportQueryHandler(IApplicationDbContext dbContex
             .ToListAsync(cancellationToken);
 
         List<PurityDistributionDto> DistributionOf(MetalType metal) =>
-        [
-            .. purityData
-                .Where(g => g.MetalType == metal)
-                .Select(g => new PurityDistributionDto
-                {
-                    Purity = (int)g.Purity!.Value,
-                    ProductCount = g.ProductCount,
-                    FineCostGrams = FineTotal.Of(g.Fine),
-                    GrossWeightGrams = g.Gross ?? 0m,
-                })
-                .OrderBy(p => p.Purity),
-        ];
+            [
+                .. purityData
+                    .Where(g => g.MetalType == metal)
+                    .Select(g => new PurityDistributionDto
+                    {
+                        Purity = (int)g.Purity!.Value,
+                        ProductCount = g.ProductCount,
+                        FineCostGrams = FineTotal.Of(g.Fine),
+                        GrossWeightGrams = g.Gross ?? 0m,
+                    })
+                    .OrderBy(p => p.Purity),
+            ];
 
         // Rounded from the raw per-piece sums rather than from the rows above, so the headline carries
         // one rounding rather than one per purity level.
-        decimal FineTotalOf(MetalType metal) => FineTotal.Of(purityData.Where(g => g.MetalType == metal).Sum(g => g.Fine));
+        decimal FineTotalOf(MetalType metal) =>
+            FineTotal.Of(purityData.Where(g => g.MetalType == metal).Sum(g => g.Fine));
 
         decimal GrossTotalOf(MetalType metal) => purityData.Where(g => g.MetalType == metal).Sum(g => g.Gross ?? 0m);
 
@@ -403,6 +404,10 @@ internal sealed class GetTenantReportQueryHandler(IApplicationDbContext dbContex
         //
         // Grouped by day alone: the valuation is per row in SQL now, so nothing is left to multiply in
         // memory and the purity no longer has to ride in the key.
+        //
+        // The day is a count from the epoch, never `Created.Year/.Month/.Day`: those read the clock the
+        // row was stamped with, and `intakeFrom` above and every window this series is summed over are
+        // UTC. See `ReportWindows.EpochDay`.
         var intakeData = await StockValuation
             .Measure(
                 dbContext
@@ -410,17 +415,10 @@ internal sealed class GetTenantReportQueryHandler(IApplicationDbContext dbContex
                     .Where(p => p.Created >= intakeFrom)
                     .WhereIf(request.StoreId.HasValue, p => p.StoreId == request.StoreId!.Value)
             )
-            .GroupBy(x => new
-            {
-                x.Created.Year,
-                x.Created.Month,
-                x.Created.Day,
-            })
+            .GroupBy(x => EF.Functions.DateDiffDay(DateTimeOffset.UnixEpoch, x.Created))
             .Select(g => new
             {
-                g.Key.Year,
-                g.Key.Month,
-                g.Key.Day,
+                DayIndex = g.Key,
                 ProductCount = g.Count(),
                 FineGold = g.Sum(x => x.FineGold),
                 FineSilver = g.Sum(x => x.FineSilver),
@@ -430,7 +428,7 @@ internal sealed class GetTenantReportQueryHandler(IApplicationDbContext dbContex
         var dailyAdded = intakeData
             .Select(x => new InventoryDayDto
             {
-                Date = new DateOnly(x.Year, x.Month, x.Day),
+                Date = ReportWindows.EpochDay.AddDays(x.DayIndex),
                 ProductCount = x.ProductCount,
                 FineCostGoldGrams = FineTotal.Of(x.FineGold),
                 FineCostSilverGrams = FineTotal.Of(x.FineSilver),

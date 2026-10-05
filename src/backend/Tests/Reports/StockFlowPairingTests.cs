@@ -129,7 +129,7 @@ public class StockFlowPairingTests(SqlServerFixture fixture)
             new GetTenantReportQuery(),
             CancellationToken.None
         );
-        var sales = await new GetSalesReportQueryHandler(context, clock).Handle(
+        var sales = await new GetSalesReportQueryHandler(context, new FakeCurrentUser(), clock).Handle(
             new GetSalesReportQuery(),
             CancellationToken.None
         );
@@ -146,16 +146,18 @@ public class StockFlowPairingTests(SqlServerFixture fixture)
         var added = Assert.Single(stock.DailyAdded, d => d.Date == day);
         var sold = Assert.Single(sales.Daily, d => d.Date == day);
 
+        // The shelf figures: intake is barcoded pieces coming on to the shelf, so it is set beside what
+        // left the shelf — never beside a coin sold out of the drawer.
         Assert.Equal(RingHas, added.FineCostGoldGrams);
-        Assert.Equal(RingHas, sold.FineValueGoldGrams);
+        Assert.Equal(RingHas, sold.ShelfFineValueGoldGrams);
 
         // The reading the chart takes: a shop that took in what it sold is flat, to the milligram.
-        Assert.Equal(0m, added.FineCostGoldGrams - sold.FineValueGoldGrams);
+        Assert.Equal(0m, added.FineCostGoldGrams - sold.ShelfFineValueGoldGrams);
 
         // And neither side is the metal alone. Nominal on the intake side only — the shape this replaced —
         // would have drawn this shop as 0,544 g down on the week, every week.
         Assert.NotEqual(RingMetal, added.FineCostGoldGrams);
-        Assert.NotEqual(RingMetal, sold.FineValueGoldGrams);
+        Assert.NotEqual(RingMetal, sold.ShelfFineValueGoldGrams);
     }
 
     [RequiresDockerFact]

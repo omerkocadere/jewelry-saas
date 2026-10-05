@@ -1,0 +1,136 @@
+<div class="flex flex-col gap-4">
+  <!-- The section's heading and the selector that scopes everything under it, on one line. Stacked,
+       the pair spent forty pixels of a phone's first screen to say "Satışlar" and then "Gün" — and
+       those forty pixels are the difference between the table's last line showing and not. Wraps
+       rather than squeezes where the two will not share a line. -->
+  <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+    <h2 class="text-lg font-semibold text-color m-0">{{ t('reports.salesSection') }}</h2>
+
+    <app-selector-field
+      labelId="dashboard-period"
+      [label]="t('reports.pulse.periodLabel')"
+      [options]="periodOptions()"
+      [(value)]="period"
+    />
+  </div>
+
+  <!-- How it is going: the figures, then the picture. Stacked on a phone, where the table alone is
+       the first screen; side by side once the row is wide enough for both. `items-start`: the two
+       are different heights by nature, and stretched to match, the shorter ends in a card-shaped
+       hole. -->
+  <div class="grid grid-cols-1 xl:grid-cols-12 gap-4 items-start">
+    <app-period-table
+      class="xl:col-span-7"
+      [sales]="sales()"
+      [soldPoints]="soldPoints()"
+      [period]="period()"
+      [hasGold]="hasGold()"
+      [hasSilver]="hasSilver()"
+      [live]="live()"
+      [periodLabel]="periodLabel()"
+      [intake]="intake()"
+    />
+
+    <app-period-chart
+      class="xl:col-span-5"
+      [sales]="sales()"
+      [soldPoints]="soldPoints()"
+      [period]="period()"
+      [hasGold]="hasGold()"
+      [hasSilver]="hasSilver()"
+      [live]="live()"
+    />
+  </div>
+
+  <!-- What sold, and who sold it. -->
+  <app-period-breakdown
+    [breakdown]="sales().periodBreakdown"
+    [period]="period()"
+    [periodLabel]="periodLabel()"
+    [currency]="sales().currency"
+  />
+
+  <!-- Which sales. -->
+  <app-sold-items
+    [from]="from()"
+    [to]="to()"
+    [storeId]="storeId()"
+    [period]="period()"
+    [periodLabel]="periodLabel()"
+    [soldCount]="soldCount()"
+  />
+
+  <!-- ============================================================
+       What crossed the counter, and what was invoiced. Its own heading, because it is its own
+       question of the same fişler everything above counts: how the money arrived, by instrument,
+       and what the shop took in as goods — the hurda bought beside the pieces sold. The period
+       rides in the heading: the selector that set it is a screen above by now.
+       ============================================================ -->
+  <div class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 mt-2">
+    <h2 class="text-lg font-semibold text-color m-0">
+      {{
+        t('reports.pulse.scopedTitle', {
+          title: t('reports.period.till.title'),
+          period: periodLabel(),
+        })
+      }}
+    </h2>
+
+    <!-- A single drawer's day is the closing screen's: it has the drawer filter this page, narrowed
+         by store, does not. -->
+    <a routerLink="/sales/summary" class="text-primary text-sm hover:underline">
+      {{ t('reports.period.till.more') }}
+    </a>
+  </div>
+
+  <!-- One column on a phone, the money beside the goods from `lg`, and the invoices beside both once
+       there is room for three: stretched across a wide screen, a card holding two figures is mostly
+       empty card. `items-start`, because the three are different heights by nature. -->
+  <div class="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-4 items-start">
+    @if (tillFailed()) {
+      <app-load-error
+        class="lg:col-span-2"
+        [message]="t('salesSummary.loadError')"
+        (retry)="reloadTill()"
+      />
+    } @else if (till(); as flow) {
+      <app-money-flow [money]="flow.money" [currency]="flow.currency" />
+      <app-goods-flow [goods]="flow.goods" [currency]="flow.currency" />
+    } @else {
+      <p-skeleton height="12rem" />
+      <p-skeleton height="12rem" />
+    }
+
+    <app-period-invoices
+      class="lg:col-span-2 xl:col-span-1"
+      [pulse]="invoices()"
+      [failed]="invoicesFailed()"
+      [period]="period()"
+      [periodLabel]="periodLabel()"
+      (retry)="reloadInvoices()"
+    />
+  </div>
+
+  <!-- The honest remainder: the two counter cards cover one currency, and a period that also rang up
+       in another must say so rather than silently thinning. -->
+  @if (till(); as flow) {
+    @if (flow.otherCurrencyDocumentCount > 0) {
+      <p class="m-0 text-muted-color text-sm">
+        <i class="pi pi-info-circle mr-1" aria-hidden="true"></i>
+        {{ t('salesSummary.otherCurrencyNote', { count: flow.otherCurrencyDocumentCount }) }}
+      </p>
+    }
+  }
+
+  <!-- What the period earned — the closing screen's own panel, whole: the totals a unit at a time,
+       then who earned them and where. It prints its own heading. Gone on a period with no fiş, where
+       the cards above have already said nothing crossed the counter. -->
+  @if (!isEmptyPeriod()) {
+    <app-earnings-panel
+      [report]="profit()"
+      [stores]="stores()"
+      [failed]="profitFailed()"
+      (retry)="reloadProfit()"
+    />
+  }
+</div>

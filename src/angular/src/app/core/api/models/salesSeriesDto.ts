@@ -5,15 +5,20 @@
  * KuyumSmart Jewelry Management System API - Comprehensive endpoints for product management, inventory tracking, and business operations
  * OpenAPI spec version: v1
  */
+import type { ValuableKind } from './valuableKind';
 
 export interface SalesSeriesDto {
   /** @nullable */
   id?: number | null;
+  valuable?: null | ValuableKind;
   isDeleted: boolean;
   label: string;
   totalSaleCount: number;
   totalFineValueGoldGrams: number;
   totalFineValueSilverGrams: number;
+  shelfSaleCount: number;
+  shelfFineValueGoldGrams: number;
+  shelfFineValueSilverGrams: number;
   /** @nullable */
   averageDaysToSell?: number | null;
   monthlySaleCounts: number[];

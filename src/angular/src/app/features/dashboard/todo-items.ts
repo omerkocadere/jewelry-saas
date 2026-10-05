@@ -32,7 +32,7 @@ import { computeCoverage } from './stock-coverage';
 /** What kind of thing needs doing. The strip turns each into one sentence and one icon. */
 export type TodoKind = 'runningOut' | 'slowdown' | 'stalled' | 'deadStock' | 'overstocked';
 
-/** Which section of the page explains the item — the row's link scrolls there. */
+/** Which report explains the item — the row links to it. */
 export type TodoTarget = 'stock' | 'sales';
 
 export interface TodoItem {

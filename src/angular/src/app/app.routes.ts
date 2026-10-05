@@ -1,3 +1,4 @@
+import { inject } from '@angular/core';
 import { Routes } from '@angular/router';
 import {
   adminGuard,
@@ -10,6 +11,7 @@ import {
   superAdminGuard,
   tenantRoleGuard,
 } from '@core/auth';
+import { SessionStore } from '@core/state';
 // All guards are CanMatchFn — evaluated before route matching and before lazy bundle download.
 //
 // The counter's screens sit in one group behind `moduleGuard('Core')`, mirroring the backend, where every
@@ -130,7 +132,9 @@ export const routes: Routes = [
           {
             path: 'home',
             loadComponent: () => import('./features/home/home').then((m) => m.Home),
-            title: 'home',
+            // One address, two screens — the owner's report of the day, everyone else's shortcuts —
+            // so the tab is named as the menu row is: for the screen its reader lands on.
+            title: () => (inject(SessionStore).isTenantAdmin() ? 'today' : 'home'),
           },
           {
             path: 'products',
@@ -172,6 +176,16 @@ export const routes: Routes = [
             canMatch: [adminGuard],
             loadComponent: () => import('./features/assets/assets').then((m) => m.Assets),
             title: 'myAssets',
+          },
+          {
+            // The owner's long views — the sales analysis and the stock report. They were the lower
+            // two-thirds of the panel at /home, which now keeps the one question it is opened with.
+            // `adminGuard`, as the report endpoints' own policy is: this only keeps a seller from being
+            // bounced by it.
+            path: 'reports',
+            canMatch: [adminGuard],
+            loadChildren: () =>
+              import('./features/dashboard/report.routes').then((m) => m.reportRoutes),
           },
           {
             // No guard: every tenant role reaches it. Which drawers a seller sees is decided server-side

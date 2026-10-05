@@ -10,4 +10,5 @@ export type GetProfitReportParams = {
   From?: string;
   To?: string;
   VaultId?: number;
+  StoreId?: number;
 };

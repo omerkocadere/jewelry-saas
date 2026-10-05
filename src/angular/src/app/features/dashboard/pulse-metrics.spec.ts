@@ -1,8 +1,5 @@
-import type { PulseLeaderRowDto } from '@core/api/models';
 import {
   expectedForPeriod,
-  LeaderEntry,
-  pickLeader,
   RATE_DAYS,
   rankTotals,
   rateAtGrain,
@@ -20,6 +17,7 @@ function run(length: number, endingDaysAgo: number, count = 1) {
     count,
     gold: 0,
     silver: 0,
+    revenue: 0,
   }));
 }
 
@@ -107,7 +105,7 @@ describe('sellingRate', () => {
 
 describe('rateAtGrain', () => {
   // A month of trading: 3,700 g of pure gold across 60 pieces.
-  const current = { count: 60, gold: 3700, silver: 0 };
+  const current = { count: 60, gold: 3700, silver: 0, revenue: 0 };
 
   it('leaves the monthly reading as the window total', () => {
     expect(rateAtGrain(current, 'month', 'gold')).toBe(3700);
@@ -120,11 +118,14 @@ describe('rateAtGrain', () => {
 
   it('keeps a piece count fractional rather than rounding a rate into existence', () => {
     expect(rateAtGrain(current, 'day', 'count')).toBe(2);
-    expect(rateAtGrain({ count: 20, gold: 0, silver: 0 }, 'day', 'count')).toBeCloseTo(0.667, 3);
+    expect(rateAtGrain({ count: 20, gold: 0, silver: 0, revenue: 0 }, 'day', 'count')).toBeCloseTo(
+      0.667,
+      3,
+    );
   });
 
   it('scales every grain the same way, so a percentage between two windows is unchanged', () => {
-    const previous = { count: 50, gold: 4000, silver: 0 };
+    const previous = { count: 50, gold: 4000, silver: 0, revenue: 0 };
 
     for (const period of ['day', 'week', 'month'] as const) {
       const ratio = rateAtGrain(current, period, 'gold') / rateAtGrain(previous, period, 'gold');
@@ -138,85 +139,19 @@ describe('rankTotals', () => {
   it('ranks on the selected metric and breaks ties on the other reading', () => {
     // Two categories on four pieces each is an ordinary Tuesday; left to the count alone the winner
     // was whichever row the server listed first.
-    const [value, tie] = rankTotals({ count: 4, gold: 30, silver: 2 }, 'count');
+    const [value, tie] = rankTotals({ count: 4, gold: 30, silver: 2, revenue: 0 }, 'count');
 
     expect(value).toBe(4);
     expect(tie).toBe(30);
   });
 
   it('breaks a weight tie on the piece count', () => {
-    expect(rankTotals({ count: 6, gold: 30, silver: 0 }, 'gold')).toEqual([30, 6]);
-  });
-});
-
-describe('pickLeader', () => {
-  function entry(
-    sellerId: number | null,
-    categoryId: number,
-    count: number,
-    gold = 0,
-    sellerName = `s${sellerId}`,
-  ): LeaderEntry {
-    const row: PulseLeaderRowDto = {
-      sellerId,
-      sellerName,
-      categoryId,
-      day: { saleCount: 0, fineValueGoldGrams: 0, fineValueSilverGrams: 0 },
-      week: { saleCount: 0, fineValueGoldGrams: 0, fineValueSilverGrams: 0 },
-      month: { saleCount: 0, fineValueGoldGrams: 0, fineValueSilverGrams: 0 },
-    };
-
-    return { row, totals: { count, gold, silver: 0 } };
-  }
-
-  it('is null when nothing sold in the period', () => {
-    expect(pickLeader([entry(1, 5, 0)], (e) => e.row.categoryId, 'count')).toBeNull();
+    expect(rankTotals({ count: 6, gold: 30, silver: 0, revenue: 0 }, 'gold')).toEqual([30, 6]);
   });
 
-  it('folds the grid along the chosen axis before ranking', () => {
-    // Seller 1 sold 3 across two categories; seller 2 sold 4 in one. Ranked per-row, seller 2 leads;
-    // folded by seller, seller 1 does — with a third row it would be 5 against 4.
-    const rows = [entry(1, 5, 3), entry(1, 6, 2), entry(2, 5, 4)];
-
-    const bySeller = pickLeader(rows, (e) => e.row.sellerId ?? -1, 'count');
-    const byCategory = pickLeader(rows, (e) => e.row.categoryId, 'count');
-
-    expect(bySeller?.key.sellerId).toBe(1);
-    expect(bySeller?.total.count).toBe(5);
-    // Category 5 carries both sellers' three and four.
-    expect(byCategory?.key.categoryId).toBe(5);
-    expect(byCategory?.total.count).toBe(7);
-  });
-
-  it('breaks a tie on the alternate reading rather than on server order', () => {
-    const rows = [entry(1, 5, 4, 10), entry(2, 6, 4, 90)];
-
-    expect(pickLeader(rows, (e) => e.row.categoryId, 'count')?.key.categoryId).toBe(6);
-  });
-
-  it('keeps two departed sellers apart when both have lost their id', () => {
-    // Deleting a user is a hard delete against a SetNull FK, so every sale a departed employee made
-    // keeps its snapshot name and loses its id. Folded on `sellerId ?? -1`, the two below summed to
-    // one 7-piece total under one name — a month no employee worked, which then outranks the shop's
-    // real leader on 5.
-    const rows = [
-      entry(null, 5, 4, 0, 'Ayşe'),
-      entry(null, 6, 3, 0, 'Burak'),
-      entry(9, 5, 5, 0, 'Cem'),
-    ];
-
-    const best = pickLeader(rows, (e) => e.row.sellerId ?? `name:${e.row.sellerName}`, 'count');
-
-    expect(best?.key.sellerName).toBe('Cem');
-    expect(best?.total.count).toBe(5);
-  });
-
-  it('still folds one seller across categories when the id is present', () => {
-    const rows = [entry(1, 5, 3), entry(1, 6, 2), entry(2, 5, 4)];
-
-    const best = pickLeader(rows, (e) => e.row.sellerId ?? `name:${e.row.sellerName}`, 'count');
-
-    expect(best?.key.sellerId).toBe(1);
-    expect(best?.total.count).toBe(5);
+  it('ranks on what the row sold for, and breaks that tie on the piece count too', () => {
+    expect(rankTotals({ count: 3, gold: 0, silver: 0, revenue: 90_000 }, 'revenue')).toEqual([
+      90_000, 3,
+    ]);
   });
 });

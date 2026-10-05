@@ -76,11 +76,22 @@ public sealed class InvoiceConfiguration : IEntityTypeConfiguration<Invoice>
         // so unfiltered, every fiş in a mode would be "the same order". Both lead with TenantId, so they also serve the
         // tenant filter.
         builder
-            .HasIndex(i => new { i.TenantId, i.Channel, i.ExternalOrderId, i.Mode })
+            .HasIndex(i => new
+            {
+                i.TenantId,
+                i.Channel,
+                i.ExternalOrderId,
+                i.Mode,
+            })
             .IsUnique()
             .HasFilter("[ExternalOrderId] IS NOT NULL");
         builder
-            .HasIndex(i => new { i.TenantId, i.SaleDocumentId, i.Mode })
+            .HasIndex(i => new
+            {
+                i.TenantId,
+                i.SaleDocumentId,
+                i.Mode,
+            })
             .IsUnique()
             .HasFilter("[SaleDocumentId] IS NOT NULL");
 
@@ -96,7 +107,29 @@ public sealed class InvoiceConfiguration : IEntityTypeConfiguration<Invoice>
         // A shop's orders left without an invoice — refused or unissuable — newest first, for the owner's list. A fiş
         // left without one is seen on the fiş itself, and is not in it.
         builder
-            .HasIndex(i => new { i.TenantId, i.Mode, i.Created })
+            .HasIndex(i => new
+            {
+                i.TenantId,
+                i.Mode,
+                i.Created,
+            })
             .HasFilter("[Status] IN (4, 5) AND [ExternalOrderId] IS NOT NULL");
+
+        // What the shop invoiced over a period — the dashboard's count and total (GetInvoicePulseQuery). Covering,
+        // so the read never visits the row: an invoice's row carries its items and both parties as JSON, and a range
+        // of them fetched for six numbers is the whole table read to answer a line of text. Filtered to rows that
+        // have an issue date, which is every row the read can see: SQL's `NULL >= x` is UNKNOWN.
+        builder
+            .HasIndex(i => new { i.TenantId, i.IssuedAt })
+            .IncludeProperties(i => new
+            {
+                i.Status,
+                i.Mode,
+                i.Total,
+                i.SaleDocumentId,
+                i.Channel,
+                i.ExternalOrderId,
+            })
+            .HasFilter("[IssuedAt] IS NOT NULL");
     }
 }

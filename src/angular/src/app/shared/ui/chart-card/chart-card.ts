@@ -119,7 +119,9 @@ export interface ChartSeries {
    * card is the one the reader is being asked to look at. Two translucent areas over each other
    * read as a third colour wherever they overlap, and neither outline survives it.
    *
-   * Ignored on `line` and `bar`, where every series is already drawn the same way.
+   * On a `bar` chart it is drawn in a muted neutral instead of a palette hue — see
+   * {@link BENCHMARK_LIGHT} — so last week stands behind this week rather than beside it as an
+   * equal. Ignored on `line`, where every series is already drawn the same way.
    */
   comparison?: boolean;
 }
@@ -162,6 +164,13 @@ export interface MultiSeriesConfig {
    * For a chart with enough series that the default height crowds the legend against the lines.
    */
   tall?: boolean;
+  /**
+   * Shrinks the plot below the default wherever the page is a single column — see
+   * {@link ChartCard.plotHeightClass}. For a chart that sits under a headline figure and only has to
+   * show the shape of a handful of buckets: the figure is the reading, and the chart must not push
+   * it off a phone's first screen.
+   */
+  compact?: boolean;
   /**
    * Adds the zoom toolbar and drag-to-zoom to this chart. Off everywhere else, deliberately: a
    * toolbar on every card is chrome earning nothing on a donut or a two-line trend, and on a twelve-
@@ -267,6 +276,18 @@ const CATEGORICAL_DARK = [
   '#00a63e',
   '#8e51ff',
 ];
+
+/**
+ * What a {@link ChartSeries.comparison} bar is filled with: a neutral a step off the card's own
+ * ground, per surface.
+ *
+ * A benchmark given a palette hue is read as a second subject — "geçen hafta" in orange beside "bu
+ * hafta" in blue is two things competing. In the tone of the page's own dividers it reads as the
+ * outline the coloured bar is measured against. Slate-300 on the light card and zinc-500 on the dark
+ * one: each clear of its ground, and each well short of the first palette hue.
+ */
+const BENCHMARK_LIGHT = '#cbd5e1';
+const BENCHMARK_DARK = '#71717a';
 
 /**
  * The heatmap ramp: an empty cell, then four steps of the trend chart's blue.
@@ -456,10 +477,19 @@ export class ChartCard {
    * month × dimension chart, where the bottom two series sat under the legend row. `tall` swaps in
    * `h-80 sm:h-96` instead, giving the plot the extra room rather than shrinking the legend text or
    * reaching for a scroll/zoom interaction the chart's data does not otherwise call for.
+   *
+   * `compact` goes the other way, to `h-40 sm:h-48`, for the chart that rides under a headline
+   * figure — see {@link MultiSeriesConfig.compact}. It opens back up at `xl`, where the card sits
+   * beside a column of lists rather than above them: held at 192px there, it ended 160px short of
+   * its neighbours and left a card-shaped hole under itself.
    */
   protected readonly plotHeightClass = computed(() => {
     const cfg = this.config();
-    return 'series' in cfg && cfg.tall ? 'h-80 sm:h-96' : 'h-64 sm:h-80';
+
+    if (!('series' in cfg)) return 'h-64 sm:h-80';
+    if (!isHeatmap(cfg) && cfg.compact) return 'h-40 sm:h-48 xl:h-72';
+
+    return cfg.tall ? 'h-80 sm:h-96' : 'h-64 sm:h-80';
   });
 
   /**
@@ -817,11 +847,23 @@ export class ChartCard {
     if ('series' in cfg) {
       const labelled = cfg.labelSeries ?? (cfg.series.length === 1 ? [0] : []);
       const area = type === 'area';
+      const palette = this.theme.isDark() ? CATEGORICAL_DARK : CATEGORICAL_LIGHT;
+      const benchmark = this.theme.isDark() ? BENCHMARK_DARK : BENCHMARK_LIGHT;
+
+      // On a bar chart a benchmark takes the neutral and the subjects take the palette in their own
+      // order — so the series the reader is asked to look at is hue one whether or not a benchmark
+      // was listed ahead of it.
+      let subject = 0;
 
       return {
         ...base,
         chart: { ...base.chart, ...(cfg.zoomable ? ZOOM : {}) },
-        colors: this.theme.isDark() ? CATEGORICAL_DARK : CATEGORICAL_LIGHT,
+        colors:
+          type === 'bar'
+            ? cfg.series.map((s) =>
+                s.comparison ? benchmark : palette[subject++ % palette.length],
+              )
+            : palette,
         // 3px: thin enough that seven crossing lines don't read as a solid ribbon, thick enough
         // to stay visible next to the 2px grid lines. 2px measured too close to the grid weight —
         // a crossing was hard to tell from the gridline under it.

@@ -21,16 +21,10 @@ import {
 } from '@shared/ui';
 import { MessageModule } from 'primeng/message';
 import { ChartSeriesRow, foldForChart } from '../chart-series-fold';
-import { metalOfPurity, purityLabel } from '../purity-label';
-import { PulseStrip } from '../pulse-strip/pulse-strip';
-import {
-  categoryLabel,
-  MetricReading,
-  metricReading,
-  sellerLabel,
-  valueKindOf,
-} from '../dashboard-format';
+import { dimensionLabel, MetricReading, metricReading, valueKindOf } from '../dashboard-format';
+import { metalsTraded } from '../metals-traded';
 import { RankingRow, RankingTable } from '../ranking-table/ranking-table';
+import { RateStrip } from '../rate-strip/rate-strip';
 import {
   calendarGrid,
   dominantOffsetMinutes,
@@ -40,6 +34,7 @@ import {
   percentChange,
   RankingMetric,
   salesPoints,
+  shelfPoints,
   toDate,
   toDayNumber,
   Totals,
@@ -50,7 +45,7 @@ import {
 import { SelectorField } from '../selector-field';
 import { labelledOptions } from '../selectors';
 import { MIN_SALES } from '../stock-action';
-import { ShareDimension, stockShares } from '../stock-shares';
+import { offShelfCount, rankedSales, ShareDimension, stockShares } from '../stock-shares';
 
 /**
  * What the month × dimension chart splits each column by — the same four the stock-share join is
@@ -92,13 +87,6 @@ const MONTH_VALUE: Record<SalesMetric, (m: SalesMonthDto) => number> = {
   silver: (m) => m.fineValueSilverGrams,
 };
 
-/** A dimension row's window total in the selected metric — what the ranking table's shares divide by. */
-const SERIES_TOTAL: Record<SalesMetric, (s: SalesSeriesDto) => number> = {
-  count: (s) => s.totalSaleCount,
-  gold: (s) => s.totalFineValueGoldGrams,
-  silver: (s) => s.totalFineValueSilverGrams,
-};
-
 const DIMENSION_SERIES: Record<SalesDimension, (r: SalesReportDto) => SalesSeriesDto[]> = {
   purity: (r) => r.byPurity,
   category: (r) => r.byCategory,
@@ -137,7 +125,11 @@ function firstMetricHeld(gold: boolean, silver: boolean): SalesMetric {
 }
 
 /**
- * The sales half of the tenant dashboard: how today is going, how the year went, and what sold.
+ * The sales analysis: how fast the shop is selling, how the year went, and what it was made of.
+ *
+ * The long view, on a screen of its own (`SalesAnalysis`). How today, this week and this month are
+ * going is the owner's panel — a different question, read at a different moment, and the two shared
+ * a page until a reader could no longer tell which "Satılan has altın" was which.
  *
  * **Everything here is arithmetic on data already in hand.** The report carries all three metrics,
  * all four dimensions, the daily grain and the hourly rhythm in one response, so every selector on
@@ -157,7 +149,7 @@ function firstMetricHeld(gold: boolean, silver: boolean): SalesMetric {
     SelectorField,
     SummaryCard,
     ChartCard,
-    PulseStrip,
+    RateStrip,
     RankingTable,
     CardGrid,
   ],
@@ -166,7 +158,7 @@ function firstMetricHeld(gold: boolean, silver: boolean): SalesMetric {
 export class SalesPanel {
   readonly sales = input.required<SalesReportDto>();
 
-  /** The inventory half — stock shares, the intake series, and whether silver exists at all. */
+  /** The inventory half — stock shares, the intake series, and what a shop yet to sell anything holds. */
   readonly inventory = input.required<TenantReportDto | null>();
 
   /** True when the parent narrowed to one store, which empties `byStore`. */
@@ -214,18 +206,14 @@ export class SalesPanel {
 
   readonly rhythmAxis = signal<RhythmAxis>('hour');
 
-  /** Metal rows are dropped app-wide for a jeweler who holds none, rather than shown as zeros. */
-  protected readonly hasSilver = computed(
-    () =>
-      this.sales().totalFineValueSilverGrams > 0 ||
-      (this.inventory()?.totalFineCostSilverGrams ?? 0) > 0,
-  );
+  /**
+   * A metal the shop does not sell gets no tile, no column and no button, rather than a row of
+   * noughts — see {@link metalsTraded}, which the owner's panel asks too.
+   */
+  private readonly metals = computed(() => metalsTraded(this.sales(), this.inventory()));
 
-  protected readonly hasGold = computed(
-    () =>
-      this.sales().totalFineValueGoldGrams > 0 ||
-      (this.inventory()?.totalFineCostGoldGrams ?? 0) > 0,
-  );
+  protected readonly hasSilver = computed(() => this.metals().silver);
+  protected readonly hasGold = computed(() => this.metals().gold);
 
   /**
    * How many sales in the displayed year nothing sealed a has for, so they are in none of the figures
@@ -293,10 +281,10 @@ export class SalesPanel {
 
   private readonly today = computed(() => toDayNumber(this.sales().periodStarts.day));
 
-  /** Derived once here and handed to {@link PulseStrip}, which reads the same two series. */
+  /** Derived once here and handed to {@link RateStrip}, which reads the same two series. */
   protected readonly soldPoints = computed(() => salesPoints(this.sales().daily));
 
-  /** Null — not empty — while the inventory half is still in flight. See `PulseStrip.addedPoints`. */
+  /** Null — not empty — while the inventory half is still in flight. See `RateStrip.addedPoints`. */
   protected readonly addedPoints = computed(() => {
     const dailyAdded = this.inventory()?.dailyAdded;
 
@@ -320,8 +308,8 @@ export class SalesPanel {
   /**
    * Below this the twelve-month section is replaced by an explanation — see {@link MIN_SALES}.
    *
-   * The pulse strip above deliberately renders anyway: a day's takings and yesterday's are true
-   * from a shop's first week, and they are the only figures a brand-new tenant could read at all.
+   * The rate strip above deliberately renders anyway: a pace is true from a shop's first month, and
+   * it is the only figure on this screen a brand-new tenant could read at all.
    *
    * Measured over {@link current} and not the whole 24-month response, because that is the window
    * every figure below it covers: the server's scalar totals, the ranking table's shares and the
@@ -380,10 +368,9 @@ export class SalesPanel {
     return [
       // Has gold leads, matching the metric the page now opens on.
       //
-      // No tile here carries a colour of its own: "Satılan has altın" appears in both rows, over two
-      // different windows, and it is the title — "(Bugün)" against this row's "Son 12 ay" heading —
-      // that tells them apart. A hue per tile said "these are different kinds of thing" about ten
-      // readings of one kind, and left nothing for the change badge to say with colour.
+      // No tile here carries a colour of its own: every tile on this screen is one kind of reading,
+      // and a hue per tile said "these are different kinds of thing" about ten of them — and left
+      // nothing for the change badge to say with colour.
       ...(this.hasGold()
         ? [
             card(
@@ -407,7 +394,7 @@ export class SalesPanel {
           ]
         : []),
       card(this.t('reports.soldCount'), report.totalSaleCount, 'count', 'pi-shopping-cart'),
-      // The per-period averages that used to sit here now live on the pulse strip, where the
+      // The per-period averages that used to sit here now live on the rate strip, where the
       // day/week/month selector can drive them — a baseline is only useful in the same grain as the
       // figure it is a baseline for.
       ...(report.averageDaysToSell === null || report.averageDaysToSell === undefined
@@ -630,7 +617,9 @@ export class SalesPanel {
    */
   protected readonly flowConfig = computed<MultiSeriesConfig>(() => {
     const metric = this.metric();
-    const sold = weeklyBuckets(this.soldPoints(), this.today(), TREND_WEEKS);
+    // What left the shelf, not everything sold: intake is barcoded pieces, and a çeyrek sold out of
+    // the drawer never came in as one.
+    const sold = weeklyBuckets(shelfPoints(this.sales().daily), this.today(), TREND_WEEKS);
     // Drawn as a flat zero series while the inventory half loads, rather than dropping a bar pair
     // out of a chart whose whole point is the comparison.
     const added = weeklyBuckets(this.addedPoints() ?? [], this.today(), TREND_WEEKS);
@@ -757,29 +746,55 @@ export class SalesPanel {
     stockShares(this.inventory(), this.dimension(), this.metric()),
   );
 
+  /**
+   * The ranking: each row's sales beside its stock.
+   *
+   * **Shelf pieces, wherever stock stands behind the dimension** — see `rankedSales`. A row that
+   * sold nothing off the shelf has nothing to set beside the case and is not ranked: a çeyrek, or a
+   * karat only coins were sold at. {@link offShelfNote} says what that leaves out.
+   */
   protected readonly rankingRows = computed<RankingRow[]>(() => {
-    const rows = this.dimensionRows();
-    const salesValue = SERIES_TOTAL[this.metric()];
-    const soldTotal = rows.reduce((sum, r) => sum + salesValue(r), 0);
+    const dimension = this.dimension();
+    const metric = this.metric();
+    const rows = this.dimensionRows()
+      .map((row) => ({ row, sold: rankedSales(row, dimension) }))
+      .filter(({ sold }) => sold.count > 0);
+    const soldTotal = rows.reduce((sum, { sold }) => sum + valueOf(sold, metric), 0);
     const stock = this.stockShares();
 
     const share = (part: number, whole: number) => (whole === 0 ? 0 : (part / whole) * 100);
 
-    return rows.map((row) => ({
+    return rows.map(({ row, sold }) => ({
       label: this.seriesLabel(row),
       // Gated on the dimension: the server only ever sets this on the seller series, but the flag
       // rides the same DTO the other three dimensions use, and a category cannot resign.
-      isDeleted: this.dimension() === 'seller' && row.isDeleted,
-      saleCount: row.totalSaleCount,
-      fineValueGoldGrams: row.totalFineValueGoldGrams,
-      fineValueSilverGrams: row.totalFineValueSilverGrams,
-      salesSharePercent: share(salesValue(row), soldTotal),
+      isDeleted: dimension === 'seller' && row.isDeleted,
+      saleCount: sold.count,
+      fineValueGoldGrams: sold.gold,
+      fineValueSilverGrams: sold.silver,
+      salesSharePercent: share(valueOf(sold, metric), soldTotal),
       // Zero, not null, for a row the inventory side knows nothing about: a category that sold out
       // holds none of the case, which is a fact worth printing. Null is reserved for "this dimension
       // has no stock behind it at all".
       stockSharePercent: stock === null || row.id == null ? null : (stock.get(row.id) ?? 0),
       averageDaysToSell: row.averageDaysToSell ?? null,
     }));
+  });
+
+  /**
+   * What the ranking leaves out, said under it — or null where it leaves nothing out.
+   *
+   * The charts above count every sale and this table counts shelf pieces; without the line, a reader
+   * adding its rows up finds fewer pieces than the trend sold and cannot know why.
+   */
+  protected readonly offShelfNote = computed(() => {
+    if (this.dimension() === 'seller') return null;
+
+    const count = offShelfCount(this.dimensionRows());
+
+    return count > 0
+      ? this.t('reports.rankingOffShelf', { count: formatNumber(count, this.locale, '1.0-0') })
+      : null;
   });
 
   // ============================================================
@@ -806,26 +821,8 @@ export class SalesPanel {
     return '';
   }
 
-  /**
-   * The server sends only what it can without knowing the language: a store name, a seller's
-   * snapshot name, a category *code*, a purity number. Everything readable is resolved here.
-   */
+  /** @see dimensionLabel — the one place a row of any dimension is named. */
   private seriesLabel(row: SalesSeriesDto): string {
-    switch (this.dimension()) {
-      case 'purity': {
-        if (row.id === null || row.id === undefined) return this.t('reports.noPurity');
-
-        // Only the number is on hand here, so the metal is derived from it — the inventory half of
-        // the dashboard knows which list a row came from and passes it instead.
-        return purityLabel(this.t, row.id, metalOfPurity(row.id));
-      }
-      case 'category':
-        // Falls back to the code the server sent when the category list has not loaded yet.
-        return categoryLabel(this.lookup, row.id, row.label);
-      case 'seller':
-        return sellerLabel(this.t, row.label);
-      default:
-        return row.label;
-    }
+    return dimensionLabel(this.t, this.lookup, this.dimension(), row);
   }
 }
