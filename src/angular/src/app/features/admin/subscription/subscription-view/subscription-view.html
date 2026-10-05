@@ -336,6 +336,10 @@
               <form [formRoot]="paymentForm" class="space-y-4 mt-4">
                 <div>
                   <p-floatlabel variant="on">
+                    <!-- `[min]="0"`, here and on every number box of this screen, keeps the minus
+                         sign out and is all a box is told about a bound. The bounds themselves are
+                         the forms' (`atLeast` / `atMost`): handed to the box, a bound moves the
+                         typed figure to itself instead of refusing it. -->
                     <p-inputnumber
                       inputId="amount"
                       [formField]="paymentForm.amount"
@@ -343,6 +347,7 @@
                       currency="USD"
                       [locale]="locale"
                       [minFractionDigits]="2"
+                      [min]="0"
                     />
                     <label for="amount">{{ t('subscriptionView.amountLabel') }}</label>
                   </p-floatlabel>
@@ -363,6 +368,7 @@
                         inputId="periodCount"
                         [formField]="paymentForm.periodCount"
                         [locale]="locale"
+                        [min]="0"
                         (onInput)="onPeriodCountInput($event.value)"
                       />
                       <label for="periodCount">
@@ -666,6 +672,7 @@
                         [formField]="editForm.newSeatCount"
                         [showButtons]="true"
                         [locale]="locale"
+                        [min]="0"
                       />
                       <label for="newSeatCount">{{
                         t('subscriptionView.newSeatCountLabel')
@@ -688,6 +695,7 @@
                         currency="USD"
                         [locale]="locale"
                         [minFractionDigits]="2"
+                        [min]="0"
                       />
                       <label for="monthlyDiscount">{{
                         t('subscriptionView.monthlyDiscountLabel')
@@ -705,6 +713,7 @@
                         [formField]="editForm.productLimitOverride"
                         [showClear]="true"
                         [locale]="locale"
+                        [min]="0"
                       />
                       <label for="productLimitOverride">{{
                         t('subscriptionView.productLimitOverrideLabel')
@@ -898,6 +907,7 @@
               [showButtons]="true"
               class="w-full"
               [locale]="locale"
+              [min]="0"
             />
             <label for="seatCount">{{ t('subscriptionView.seatCountLabel') }}</label>
           </p-floatlabel>

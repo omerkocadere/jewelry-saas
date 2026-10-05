@@ -11,14 +11,7 @@ import {
   signal,
 } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
-import {
-  disabled,
-  form,
-  max,
-  maxLength,
-  min,
-  type TreeValidationResult,
-} from '@angular/forms/signals';
+import { disabled, form, maxLength, type TreeValidationResult } from '@angular/forms/signals';
 import type {
   BillingCycle,
   CancelSubscriptionCommand,
@@ -39,7 +32,7 @@ import { CreditBalanceCard } from '@features/admin/subscription/subscription-vie
 import { CreditWallet } from '@features/admin/subscription/subscription-view/credit-wallet/credit-wallet';
 import { CreditWalletStore } from '@features/admin/subscription/subscription-view/credit-wallet/credit-wallet.store';
 import { UsageIndicator } from '@features/admin/subscription/usage-indicator/usage-indicator';
-import { requiredWhenTouched, SIGNAL_FORM, submitToApi } from '@shared/forms';
+import { atLeast, atMost, requiredWhenTouched, SIGNAL_FORM, submitToApi } from '@shared/forms';
 import { SettlementPipe } from '@shared/money';
 import { AppDialog, EmptyState, LoadError, PageHeader } from '@shared/ui';
 import { ButtonDirective } from 'primeng/button';
@@ -381,9 +374,15 @@ export class SubscriptionView {
     (path) => {
       requiredWhenTouched(path.planId);
       requiredWhenTouched(path.seatCount);
-      min(path.seatCount, 1);
-      min(path.monthlyDiscount, 0);
-      min(path.productLimitOverride, 1);
+      // `atLeast`, not `min`, on every bound of the three forms here, and `atMost`, not `max`: those
+      // also hand the bound to the box, which moves a typed figure to it as focus leaves — a
+      // subscription of 0 seats saved as 1, a payment for 99 periods recorded as 36 — and the form
+      // then validates the moved figure. Each box keeps `[min]="0"`, which only keeps the minus sign
+      // out. The discount and the product limit have no box on this form; they are bounded the way
+      // the change-plan form's are, so a box added for them inherits no clamp.
+      atLeast(path.seatCount, 1);
+      atLeast(path.monthlyDiscount, 0);
+      atLeast(path.productLimitOverride, 1);
 
       // No rule on billingCycle: it is a two-option radio group seeded to Monthly, so it cannot be
       // emptied and a `required` here could never fire.
@@ -444,11 +443,11 @@ export class SubscriptionView {
     this.payment,
     (path) => {
       requiredWhenTouched(path.amount);
-      min(path.amount, 1);
+      atLeast(path.amount, 1);
 
       requiredWhenTouched(path.periodCount);
-      min(path.periodCount, 1);
-      max(path.periodCount, () => this.maxPeriodCount());
+      atLeast(path.periodCount, 1);
+      atMost(path.periodCount, () => this.maxPeriodCount());
       // A supplementary payment settles an upgrade difference, so it opens no period at all.
       // `disabled` also suppresses the rules above, which is why none of them repeat the condition.
       disabled(path.periodCount, { when: ({ valueOf }) => valueOf(path.isSupplementary) });
@@ -515,9 +514,9 @@ export class SubscriptionView {
     this.edit,
     (path) => {
       requiredWhenTouched(path.newSeatCount);
-      min(path.newSeatCount, 1);
-      min(path.monthlyDiscount, 0);
-      min(path.productLimitOverride, 1);
+      atLeast(path.newSeatCount, 1);
+      atLeast(path.monthlyDiscount, 0);
+      atLeast(path.productLimitOverride, 1);
     },
     {
       submission: {
