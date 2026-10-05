@@ -250,7 +250,7 @@ produces a row here — the numbering must not throw over a kind nobody expected
 point:
 
 - **Fine gold totals across rows.** Çeyrek, hurda and külçe are only comparable once each is has, and
-  that total is the headline a jeweler reads first.
+  that total is the figure a jeweler reads off the foot of the list.
 - **Cash never joins the metal total, and never sums across currencies.** Lira and grams share no
   scale, and neither do lira and dollars; a total over either pair is a number in no unit at all — and
   one that looks entirely plausible on a phone.

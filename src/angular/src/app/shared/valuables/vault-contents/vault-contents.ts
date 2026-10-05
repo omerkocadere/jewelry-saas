@@ -8,12 +8,12 @@ import { Message } from 'primeng/message';
 import { vaultContentsView } from './vault-contents-view';
 
 /**
- * What a drawer holds, measured in has — the has altın headline, the has gümüş beside it, then one
- * row per holding with its quantity and what it counts for.
+ * What a drawer holds, measured in has — one row per holding with its quantity and what it counts
+ * for, then the has altın total under the list and the has gümüş beside it.
  *
  * <p>Shared by the Kasa screen and the counter's "kasada ne var" panel: a seller about to hand out a
  * çeyrek wants the same numbers the Kasa card shows, and a second copy of this markup is a second
- * place for a row to drift from the total above it.</p>
+ * place for a row to drift from the total under it.</p>
  *
  * <p><b>Contents only — no name, no store, no buttons.</b> The two callers frame it differently: the
  * Kasa card puts a header and its two actions around it, the counter puts it in a side panel. What

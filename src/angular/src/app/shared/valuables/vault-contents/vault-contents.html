@@ -1,41 +1,4 @@
 @if (view(); as contents) {
-  <!-- ── The headline: what the drawer is worth in has ──
-       The number the jeweler came for, so it is the largest thing on the card and sits above the
-       rows that explain it. Silver beside it and never added to it — the two metals share no rate.
-       `flex-wrap`, so on a phone the silver figure drops under the gold one rather than squeezing it. -->
-  <dl class="flex flex-wrap items-end gap-x-8 gap-y-3">
-    <div>
-      <dt class="text-muted-color text-sm">{{ t('vault.totalPureGold') }}</dt>
-      <dd class="mt-1 flex items-baseline gap-1.5">
-        <span class="text-3xl leading-none font-semibold tabular-nums">
-          {{ contents.totalPureGold | fineGram }}
-        </span>
-        <span class="text-muted-color text-sm">{{ t(unitKey('PureGoldGram')) }}</span>
-      </dd>
-    </div>
-
-    @if (contents.totalPureSilver !== null) {
-      <div>
-        <dt class="text-muted-color text-sm">{{ t('vault.totalPureSilver') }}</dt>
-        <dd class="mt-1 flex items-baseline gap-1.5">
-          <span class="text-xl leading-none font-semibold tabular-nums">
-            {{ contents.totalPureSilver | fineGram }}
-          </span>
-          <span class="text-muted-color text-sm">{{ t(unitKey('PureSilverGram')) }}</span>
-        </dd>
-      </div>
-    }
-  </dl>
-
-  <!-- A row the server could not value is left out of its own register's total. Named here, so a
-       short total is never read as the whole drawer — and so the figure that is whole carries no
-       warning: sterling nobody can value says nothing about the silver bars beside it. -->
-  @for (total of contents.shortTotals; track total) {
-    <p-message severity="warn" size="small" variant="simple" icon="pi pi-exclamation-triangle">
-      {{ t('vault.totalIncomplete', { total: t(total) }) }}
-    </p-message>
-  }
-
   @if (contents.rows.length === 0) {
     <p class="text-muted-color py-2 text-center text-sm">{{ t('vault.empty') }}</p>
   } @else {
@@ -89,6 +52,38 @@
         }
       </ul>
     </div>
+
+    <!-- ── The totals: a footer to the list, not its headline ──
+         What the drawer holds is the rows above; these two lines only add them up, so they are
+         written at the rows' own size. Silver beside gold and never added to it — the two metals
+         share no rate. -->
+    <dl class="border-surface mt-3 space-y-1 border-t pt-3 text-sm">
+      <div class="flex items-baseline justify-between gap-2">
+        <dt class="text-muted-color">{{ t('vault.totalPureGold') }}</dt>
+        <dd class="font-medium whitespace-nowrap tabular-nums">
+          {{ contents.totalPureGold | fineGram }}
+          <span class="text-muted-color font-normal">{{ t(unitKey('PureGoldGram')) }}</span>
+        </dd>
+      </div>
+      @if (contents.totalPureSilver !== null) {
+        <div class="flex items-baseline justify-between gap-2">
+          <dt class="text-muted-color">{{ t('vault.totalPureSilver') }}</dt>
+          <dd class="font-medium whitespace-nowrap tabular-nums">
+            {{ contents.totalPureSilver | fineGram }}
+            <span class="text-muted-color font-normal">{{ t(unitKey('PureSilverGram')) }}</span>
+          </dd>
+        </div>
+      }
+    </dl>
+
+    <!-- A row the server could not value is left out of its own register's total. Named here, so a
+       short total is never read as the whole drawer — and so the figure that is whole carries no
+       warning: sterling nobody can value says nothing about the silver bars beside it. -->
+    @for (total of contents.shortTotals; track total) {
+      <p-message severity="warn" size="small" variant="simple" icon="pi pi-exclamation-triangle">
+        {{ t('vault.totalIncomplete', { total: t(total) }) }}
+      </p-message>
+    }
   }
 
   <!-- ── What the cash was divided by, and when it was read ──
