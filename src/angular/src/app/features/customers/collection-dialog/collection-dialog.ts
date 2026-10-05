@@ -9,7 +9,7 @@ import {
   output,
 } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
-import { form, maxLength, min, validate } from '@angular/forms/signals';
+import { form, maxLength, validate } from '@angular/forms/signals';
 import { BankAccountsService } from '@core/api/bank-accounts/bank-accounts.service';
 import { CurrentAccountsService } from '@core/api/current-accounts/current-accounts.service';
 import type {
@@ -23,7 +23,13 @@ import { injectT } from '@core/i18n';
 import { SessionStore } from '@core/state';
 import { ToastHelper } from '@core/ui';
 import { valueOr } from '@core/utils/resource-value';
-import { requiredWhen, requiredWhenTouched, SIGNAL_FORM, submitToApi } from '@shared/forms';
+import {
+  atLeast,
+  requiredWhen,
+  requiredWhenTouched,
+  SIGNAL_FORM,
+  submitToApi,
+} from '@shared/forms';
 import { isMetalUnit, settlementUnitOptions } from '@shared/money';
 import { AppDialog } from '@shared/ui';
 import { defaultDrawerId } from '@shared/valuables/default-drawer';
@@ -249,7 +255,11 @@ export class CollectionDialog {
       requiredWhenTouched(path.amount);
       // A positive magnitude only. A zero entry moves no balance and adds a line to every statement
       // from here on; a negative one is direction smuggled into the sign.
-      min(path.amount, 0.01);
+      //
+      // `atLeast`, not `min`: `min` also hands the bound to the box, which turns a typed 0 into
+      // 0,01 as focus leaves it and posts that — a kuruş collected that nobody typed. The box keeps
+      // `[min]="0"`, which only keeps the minus sign out.
+      atLeast(path.amount, 0.01);
       maxLength(path.description, 500);
 
       // The server's rule, mirrored so the seller reads it under the box rather than after a round

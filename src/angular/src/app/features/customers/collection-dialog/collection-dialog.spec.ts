@@ -11,13 +11,16 @@ import type {
   VaultOptionDto,
 } from '@core/api/models';
 import { VaultsService } from '@core/api/vaults/vaults.service';
+import { DEFAULT_LANG } from '@core/i18n/language-manager';
 import { provideTranslocoTesting } from '@core/i18n/transloco-testing';
 import { SessionStore } from '@core/state';
 import { ToastHelper } from '@core/ui';
+import { TranslocoService } from '@jsverse/transloco';
+import { numberBox } from '@shared/forms/number-box-testing';
 import { isMetalUnit } from '@shared/money';
 import { RememberedDrawer } from '@shared/valuables/remembered-drawer';
 import { providePrimeNG } from 'primeng/config';
-import { of, type Observable } from 'rxjs';
+import { firstValueFrom, of, type Observable } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
 import { CollectionDialog } from './collection-dialog';
 
@@ -74,7 +77,8 @@ async function render({ canManageStore = false } = {}) {
     imports: [HostComponent],
     providers: [
       providePrimeNG({}),
-      provideTranslocoTesting(),
+      // The one sentence read back here: which bound a refused amount is told.
+      provideTranslocoTesting({ 'validation.min': '{{field}} >= {{min}}' }),
       {
         provide: VaultsService,
         useValue: { getVaultOptions: () => of(VAULTS) } as unknown as VaultsService,
@@ -93,6 +97,9 @@ async function render({ canManageStore = false } = {}) {
       { provide: ToastHelper, useValue: { success: vi.fn() } },
     ],
   }).compileComponents();
+
+  // A message is translated as it is drawn, so its sentence has to be loaded before the dialog is.
+  await firstValueFrom(TestBed.inject(TranslocoService).load(DEFAULT_LANG));
 
   const fixture = TestBed.createComponent(HostComponent);
   const settle = async (): Promise<void> => {
@@ -131,7 +138,12 @@ describe('CollectionDialog', () => {
     dialog.entryForm.unit().value.set('USD');
     await settle();
 
-    expect(dialog.vaultGroups().at(-1)?.items.map((item) => item.label)).toEqual(['Garanti USD']);
+    expect(
+      dialog
+        .vaultGroups()
+        .at(-1)
+        ?.items.map((item) => item.label),
+    ).toEqual(['Garanti USD']);
   });
 
   it('posts the money into the kasa it opened on', async () => {
@@ -193,5 +205,66 @@ describe('CollectionDialog', () => {
       'PureGoldGram',
       'PureSilverGram',
     ]);
+  });
+
+  /**
+   * The amount typed through the box PrimeNG draws, not written to the field. A bound handed to that
+   * box is a clamp: as focus leaves it, and on Enter, a figure under the bound becomes the bound and
+   * the form is told the bound. Here that was ₺0,01 collected on a customer's account by a seller
+   * who typed 0 — a line on every statement from then on.
+   */
+  describe('an amount typed in the box itself', () => {
+    /** The amount box as PrimeNG drew it. */
+    const amountInput = () => document.querySelector<HTMLInputElement>('#entryAmount')!;
+
+    /** "Kaydet", as the dialog's footer drew it — outside the form, tied to it by `form=`. */
+    const postButton = () => document.querySelector<HTMLButtonElement>('button[form="entryForm"]')!;
+
+    const dialogText = () => document.querySelector('[role="dialog"]')?.textContent ?? '';
+
+    /** The two ways an entry ends: the tap on the button takes the focus from the box, or Enter. */
+    const ENDINGS = [
+      ['the tap on "Kaydet"', 'leave'],
+      ['Enter in the box', 'enter'],
+    ] as const;
+
+    it.each(ENDINGS)('posts nothing for an amount of nothing, on %s', async (_, ending) => {
+      const { dialog, postEntry, settle } = await render();
+      const typed = numberBox(amountInput());
+
+      typed.type('0');
+      typed[ending]();
+      postButton().click();
+      await settle();
+
+      expect(postEntry).not.toHaveBeenCalled();
+      // Still what the seller typed: the box has not turned it into the least it would take.
+      expect(dialog.entryForm.amount().value()).toBe(0);
+      expect(amountInput().value).toBe('0.00');
+      expect(dialogText()).toContain('currentAccount.amount >= 0.01');
+    });
+
+    it('posts the figure typed', async () => {
+      const { postEntry, settle } = await render();
+      const typed = numberBox(amountInput());
+
+      typed.type('1250');
+      typed.leave();
+      postButton().click();
+      await settle();
+
+      expect(postEntry).toHaveBeenCalledOnce();
+      expect(postEntry.mock.calls[0][1].amount).toBe(1_250);
+    });
+
+    it('still keeps a minus sign out of the box', async () => {
+      // The box's own `[min]="0"`: it refuses the key, and has no typed figure to move — none can
+      // be typed under it. Direction is the entry's type, never a sign.
+      const { dialog } = await render();
+
+      numberBox(amountInput()).type('-5');
+
+      expect(dialog.entryForm.amount().value()).toBe(5);
+    });
   });
 });
