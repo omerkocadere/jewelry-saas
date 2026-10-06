@@ -1,7 +1,7 @@
 import type { ProfitRankRowDto } from '@core/api/models';
 import type { TranslateFn } from '@core/i18n';
 import { describe, expect, it } from 'vitest';
-import { earningTiles, rankByUnit, unitName } from './earning-units';
+import { earningTotals, rankByUnit, unitName } from './earning-units';
 
 /**
  * The day's earnings, one unit at a time — the figures of the profit report's own fixture: a week
@@ -15,33 +15,23 @@ const row = (
   profits: ProfitRankRowDto['profits'],
 ): ProfitRankRowDto => ({ id, label, profits });
 
-describe('earningTiles', () => {
-  it('draws one tile per unit, the two metals first', () => {
-    const tiles = earningTiles([
+describe('earningTotals', () => {
+  it('draws one line per unit, the two metals first', () => {
+    const totals = earningTotals([
       { unit: 'TRY', amount: 300, documentCount: 1 },
       { unit: 'EUR', amount: 100, documentCount: 1 },
       { unit: 'PureSilverGram', amount: 5, documentCount: 1 },
       { unit: 'PureGoldGram', amount: 0.073, documentCount: 2 },
     ]);
 
-    expect(tiles.map((tile) => tile.unit)).toEqual([
+    expect(totals.map((total) => total.unit)).toEqual([
       'PureGoldGram',
       'PureSilverGram',
       'EUR',
       'TRY',
     ]);
-    // Each tile counts the fişler that earned in its own unit.
-    expect(tiles.map((tile) => tile.documentCount)).toEqual([2, 1, 1, 1]);
-  });
-
-  it('colours a loss and a gain, and leaves a nought plain', () => {
-    const tiles = earningTiles([
-      { unit: 'PureGoldGram', amount: -0.132, documentCount: 1 },
-      { unit: 'EUR', amount: 100, documentCount: 1 },
-      { unit: 'TRY', amount: 0, documentCount: 1 },
-    ]);
-
-    expect(tiles.map((tile) => tile.color)).toEqual(['error', 'success', 'neutral']);
+    // Each line counts the fişler that earned in its own unit.
+    expect(totals.map((total) => total.documentCount)).toEqual([2, 1, 1, 1]);
   });
 });
 

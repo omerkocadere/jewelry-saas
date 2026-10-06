@@ -1,44 +1,33 @@
-<h2 class="text-color mt-2 text-lg font-semibold">
-  {{ t('daySummary.earnings') }}<app-explain key="daySummary.help.earnings" />
-</h2>
+<section class="flex flex-col gap-4 xl:col-span-7">
+  <h2 class="text-color mt-2 text-lg font-semibold">
+    {{ t('daySummary.earnings') }}<app-explain key="daySummary.help.earnings" />
+  </h2>
 
-@if (failed()) {
-  <app-load-error [message]="t('reports.profit.loadError')" (retry)="retry.emit()" />
-}
+  @if (failed()) {
+    <app-load-error [message]="t('reports.profit.loadError')" (retry)="retry.emit()" />
+  }
 
-@if (totals(); as totals) {
-  <!-- One tile per unit the period earned in, then the fişler it could not score. The count is a
-       tile of its own rather than a banner: it is part of the answer — "this much, and these many
-       I could not work out" — and it is the tile to act on when it is not nought. -->
-  <div [appCardGrid]="tiles().length + 1">
-    @for (tile of tiles(); track tile.unit) {
-      <app-stat-card [color]="tile.color">
-        <span class="text-sm">{{ tile.title }}</span>
-        <!-- The figure keeps the page's own colour in every tone, so the tiles read as one row of
-             numbers; the card carries the verdict in its wash, border and label. -->
-        <span class="text-color mt-1 text-lg font-semibold tabular-nums">
-          {{ tile.amount | earning: tile.unit }}
-        </span>
-        <span class="mt-1 text-sm">
-          {{ t('reports.profit.documentCount', { count: tile.documentCount }) }}
-        </span>
-      </app-stat-card>
-    }
+  @if (totals(); as totals) {
+    <p-card>
+      <app-profit-lines [title]="t('reports.profit.total')" [lines]="totalLines()" />
 
-    <app-stat-card [color]="totals.uncomputedDocumentCount > 0 ? 'warn' : 'neutral'">
-      <span class="text-sm">
-        {{ t('reports.profit.uncomputedTile') }}<app-explain key="daySummary.help.uncomputed" />
-      </span>
-      <span class="text-color mt-1 text-lg font-semibold tabular-nums">
-        {{ totals.uncomputedDocumentCount }}
-      </span>
-      <span class="mt-1 text-sm">
-        {{ t('reports.profit.ofDocuments', { count: totals.documentCount }) }}
-      </span>
-    </app-stat-card>
-  </div>
+      <!-- A fiş whose profit could not be worked out is an exception, not a figure: said, with what
+           it means, only on a period that has one — beside a nought it was a box of noise. -->
+      @if (totals.uncomputedDocumentCount > 0) {
+        <p class="m-0 mt-3 flex items-start gap-1.5 text-sm">
+          <i class="pi pi-exclamation-triangle text-accent-warn mt-1 text-xs" aria-hidden="true"></i>
+          <span>
+            {{ t('reports.profit.uncomputedNote', { count: totals.uncomputedDocumentCount })
+            }}<app-explain key="daySummary.help.uncomputed" />
+          </span>
+        </p>
+      }
+    </p-card>
+  }
+</section>
 
-  @if (rankingUnit(); as unit) {
+@if (rankingUnit()) {
+  <section class="flex flex-col gap-4 xl:col-span-7">
     <!-- ═══ Where it came from ═══════════════════════════════════════════════ -->
     <div class="mt-2 flex flex-wrap items-center justify-between gap-3">
       <h2 class="text-color text-lg font-semibold">{{ t('daySummary.breakdown') }}</h2>
@@ -58,19 +47,11 @@
       }
     </div>
 
-    <!-- One column on a phone, two from lg. -->
-    <div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
-      <app-profit-rank-list
-        [title]="t('reports.profit.bySeller')"
-        [rows]="bySeller()"
-        [unit]="unit"
-      />
-      <app-profit-rank-list
-        [title]="t('reports.profit.byStore')"
-        [rows]="byStore()"
-        [unit]="unit"
-        [labels]="stores()"
-      />
-    </div>
-  }
+    <p-card>
+      <div class="flex flex-col gap-4">
+        <app-profit-lines [title]="t('reports.profit.bySeller')" [lines]="sellerLines()" />
+        <app-profit-lines [title]="t('reports.profit.byStore')" [lines]="storeLines()" />
+      </div>
+    </p-card>
+  </section>
 }

@@ -1,47 +1,33 @@
 import type { ProfitRankRowDto, ProfitUnitTotalDto, SettlementUnit } from '@core/api/models';
 import type { TranslateFn } from '@core/i18n';
 import { compareEarningUnits, currencySymbol, isMetalUnit } from '@shared/money';
-import type { StatAccent } from '@shared/ui';
 
 /**
  * A period's earnings, one unit at a time.
  *
  * <p><b>Units are never added.</b> Gold fişler earn has altın, silver ones has gümüş, and a watch earns
- * the currency it was bought in. So the day's answer is one tile per unit, and a ranking is a ranking
+ * the currency it was bought in. So the day's answer is one line per unit, and a ranking is a ranking
  * <i>in</i> a unit: "who earned the most gold" and "who earned the most euros" are two questions, and
  * a list that ordered sellers by a sum of the two would be ordering by a number with no unit.</p>
  */
 
-/** One figure on the panel's tile row. */
-export interface EarningTile {
+/** One line of the panel's totals. */
+export interface EarningTotal {
   readonly unit: SettlementUnit;
   readonly amount: number;
   /** The fişler that earned in this unit — not every fiş of the period. */
   readonly documentCount: number;
-  /** A loss is the one thing on the row that needs acting on; a nought is no verdict at all. */
-  readonly color: StatAccent;
 }
 
-/** The period's totals as tiles, metals first. */
-export function earningTiles(profits: readonly ProfitUnitTotalDto[]): EarningTile[] {
+/** The period's totals, metals first. */
+export function earningTotals(profits: readonly ProfitUnitTotalDto[]): EarningTotal[] {
   return [...profits]
     .sort((a, b) => compareEarningUnits(a.unit, b.unit))
-    .map(({ unit, amount, documentCount }) => ({
-      unit,
-      amount,
-      documentCount,
-      color: accentOf(amount),
-    }));
-}
-
-function accentOf(amount: number): StatAccent {
-  if (amount < 0) return 'error';
-
-  return amount > 0 ? 'success' : 'neutral';
+    .map(({ unit, amount, documentCount }) => ({ unit, amount, documentCount }));
 }
 
 /**
- * What a unit is called on a tile and on the ranking toggle — "Altın", "Gümüş", "€".
+ * What a unit is called on a totals line and on the ranking toggle — "Altın", "Gümüş", "€".
  *
  * <p>A currency by its symbol, which every locale prints the same way and which is what a jeweler
  * says out loud: "euro kârı" is written "€ kârı" on the till's own receipts.</p>
