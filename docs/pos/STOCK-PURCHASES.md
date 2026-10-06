@@ -79,6 +79,20 @@ Two consequences that are easy to undo by accident:
   and a movement is a quantity. What they are not given is the purchase behind it — the row has no
   link for them — nor the supplier's name on a payment that left their drawer.
 
+## What a supplier is called
+
+A wholesaler or a workshop shares the customers' card table and is **not a customer**. On every
+screen and in every message: *Müşteri* is whom the shop sells to, *Tedarikçi* (a *Toptancı* or an
+*Atölye*) whom it buys from, and *Cari* the word for either — a card, an account, a balance.
+
+- **A screen that serves one kind is named for it; only one that serves both says "cari".** The card
+  list has two doors, `/customers` and `/suppliers`, onto one component: a supplier is never a row of
+  the first, and is added only through the second (`features/customers/card-kind.ts`).
+- **A message that can be about either kind names neither**, which is also what keeps a seller from
+  learning that a card they were refused is a supplier's.
+- The code still says `Customer` for the card. Renaming it is a tree-wide change that has not been
+  made; a new name anywhere a user reads must not wait for it.
+
 ---
 
 ## Things that will bite
@@ -135,5 +149,6 @@ count does it); silver; a hallmark at any milyem but its own; counting a purchas
 | The document, its lines, the debt fold | `Domain/StockPurchases/` |
 | Record, cancel, list, read | `Application/StockPurchases/` |
 | Card role and who may see a card | `Domain/Customers/CounterpartyRole.cs` · `Application/Customers/Common/CustomerAccess.cs` |
+| Which kind a card's screens speak for | `src/angular/src/app/features/customers/card-kind.ts` |
 | Labelling a piece out of a drawer | `Application/Products/Common/UnbarcodedGoods.cs` |
 | Screens | `src/angular/src/app/features/stock-purchases/` |
