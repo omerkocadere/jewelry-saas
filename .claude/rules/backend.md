@@ -233,7 +233,8 @@ both). Use `ISubscriptionLimitService` for numeric limits; modules are gated per
   scale reads 2 decimals, **never 3**. A sale line's `UnitPrice` and every rate are `(18, 4)`: a unit
   price can be a kur, and a lira on a dollar fiş is $0,0243. Computed fine-metal grams are the one carve-out: a product of
   weight and fineness, not something anyone weighed, stored `(12, 3)` (`SaleDocument.PureGoldOut` is
-  the reference). **Strings:** init `= string.Empty;` or configure in EF.
+  the reference). That is how a has figure is *held*; every screen *prints* it at two decimals, like
+  any gram (`formatGrams`, `gram` pipe), so a printed column can sit 0,01 off its printed total. **Strings:** init `= string.Empty;` or configure in EF.
 - **Indexes:** never add a standalone `HasIndex(e => e.TenantId)` — `ApplicationDbContext` creates it
   already. Do add explicit unique/composite indexes, e.g. `HasIndex(...).HasFilter("[Status] = 1").IsUnique()`.
 - **Enum default:** with `HasDefaultValue(MyEnum.NonZero)`, also call `.HasSentinel(MyEnum.NonZero)`

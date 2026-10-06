@@ -44,10 +44,10 @@ describe('ProductHasFigures', () => {
       workmanship: 0.2,
     });
 
-    expect(text).toMatch(/1[.,]370 has\b/);
-    expect(text).toMatch(/1[.,]170 altın \+ 0[.,]200 işçilik/);
-    expect(text).toMatch(/0[.,]411 has\b/);
-    expect(text).toMatch(/1[.,]781 has\b/);
+    expect(text).toMatch(/1[.,]37 has\b/);
+    expect(text).toMatch(/1[.,]17 altın \+ 0[.,]20 işçilik/);
+    expect(text).toMatch(/0[.,]41 has\b/);
+    expect(text).toMatch(/1[.,]78 has\b/);
     expect(text).not.toContain('gümüş');
   });
 
@@ -60,9 +60,9 @@ describe('ProductHasFigures', () => {
       workmanship: 3.375,
     });
 
-    expect(text).toMatch(/45[.,]000 has gümüş/);
-    expect(text).toMatch(/41[.,]625 gümüş \+ 3[.,]375 işçilik/);
-    expect(text).toMatch(/49[.,]500 has gümüş/);
+    expect(text).toMatch(/45[.,]00 has gümüş/);
+    expect(text).toMatch(/41[.,]63 gümüş \+ 3[.,]38 işçilik/);
+    expect(text).toMatch(/49[.,]50 has gümüş/);
     expect(text).not.toContain('altın');
   });
 

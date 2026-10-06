@@ -26,7 +26,7 @@ import {
 import { QuickSaleDialog } from '@features/products/quick-sale-dialog/quick-sale-dialog';
 import { ProductFormDialog } from '@features/products/product-form-dialog/product-form-dialog';
 import { WhatsappButton } from '@shared/ui';
-import { FineGramPipe, GramPipe, SettlementPipe } from '@shared/money';
+import { GramPipe, SettlementPipe } from '@shared/money';
 import { getKaratFineness, getKaratLabel } from '@shared/utils/product-helpers';
 import { ProductHasFigures } from '../shared/product-has-figures/product-has-figures';
 import { ProductSaleOutcome } from '../shared/product-sale-outcome/product-sale-outcome';
@@ -57,10 +57,7 @@ type ProductViewState = 'loading' | 'error' | 'draft-editable' | 'draft-readonly
  * `'pure-metal'` was a fourth variant that never had its own branch — it rendered through the same
  * default arm as `'weight'` from the day it was added, so it is one of these.
  *
- * `'weight'` and `'fineWeight'` carry the same type and are still two variants: a weighed gram is
- * what the scale reads and prints at two decimals, a fine gram is a weight times a milyem and its
- * third decimal is real. Printed as a weight, 4,626 has came out 4,63 — the same figure the fiş
- * beside it shows in full.
+ * A fine gram is a `'weight'` too: every gram, weighed or fine, prints at two decimals.
  */
 type DetailItem =
   | { type: 'text'; label: string; value: string | null }
@@ -71,8 +68,7 @@ type DetailItem =
       currencyCode?: DisplayCurrency;
       provider?: string | null;
     }
-  | { type: 'weight'; label: string; value: number | null }
-  | { type: 'fineWeight'; label: string; value: number | null };
+  | { type: 'weight'; label: string; value: number | null };
 
 @Component({
   selector: 'app-product-detail',
@@ -88,7 +84,6 @@ type DetailItem =
     NgOptimizedImage,
     SettlementPipe,
     GramPipe,
-    FineGramPipe,
     SkeletonModule,
     ProductFormDialog,
     QuickSaleDialog,
@@ -301,7 +296,7 @@ export class ProductDetail {
       // Show pure gold content only to the product owner admin; do not expose raw material data to customers
       if (this.showAdminFeatures() && p.purity != null && p.netWeight != null) {
         details.push({
-          type: 'fineWeight',
+          type: 'weight',
           label:
             p.metalType === 'Gold'
               ? this.t('productDetail.fineGoldWeight')

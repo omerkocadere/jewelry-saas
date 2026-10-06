@@ -15,7 +15,7 @@ import { NavigationStore } from '@core/state';
 import { InfiniteScroll, TableState, TableStateDirective } from '@core/ui';
 import { CustomerPicker } from '@shared/customers/customer-picker/customer-picker';
 import { SIGNAL_FORM } from '@shared/forms';
-import { FineGramPipe, FinePipe, GramPipe, SettlementPipe } from '@shared/money';
+import { FinePipe, GramPipe, SettlementPipe } from '@shared/money';
 import {
   EmptyState,
   FilterPanel,
@@ -72,7 +72,6 @@ const noFilters = (): PurchaseFilters => ({ customerId: null, status: null, from
     DatePipe,
     EmptyState,
     FilterPanel,
-    FineGramPipe,
     FinePipe,
     GramPipe,
     InfiniteScroll,

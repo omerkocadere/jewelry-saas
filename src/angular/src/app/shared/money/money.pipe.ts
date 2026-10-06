@@ -4,7 +4,6 @@ import { injectT } from '@core/i18n';
 import {
   formatEarning,
   formatFine,
-  formatFineGrams,
   formatGrams,
   formatSettlement,
   isFiniteAmount,
@@ -12,9 +11,9 @@ import {
 } from './money';
 
 /**
- * The template bindings over `money.ts`. Five, because they answer five different questions:
- * what a figure is worth, what a scale read, how much fine metal a calculation produced, what that
- * has is in words, and what a fiş earned.
+ * The template bindings over `money.ts`. Four, because they answer four different questions:
+ * what a figure is worth, how many grams of metal there are (weighed or fine — both read at two
+ * decimals), what a has is in words, and what a fiş earned.
  *
  * <p>There were three: an `appCurrency` that took a {@link DisplayCurrency} and produced, byte for
  * byte, what {@link SettlementPipe} produces for the same figure. Two names for one output is a
@@ -62,8 +61,9 @@ export class SettlementPipe implements PipeTransform {
 }
 
 /**
- * A metal weight at the app-wide two decimals, with no unit after it:
- * `{{ product.gross | gram }}`.
+ * Metal grams at the app-wide two decimals, with no unit after it:
+ * `{{ product.gross | gram }}`, `{{ row.fineCostGrams | gram }}`. A has figure goes through here too
+ * — it is stored at three decimals and printed at two.
  *
  * Distinct from `settlement: 'PureGoldGram'`, which appends "gr" — these callers sit under a column
  * heading that already says the unit, and repeating it in every cell is noise. That difference in
@@ -79,29 +79,8 @@ export class GramPipe implements PipeTransform {
 }
 
 /**
- * Fine metal at three decimals, with no unit after it: `{{ row.fineCostGrams | fineGram }}` → `0,344`.
- *
- * <p><b>Three, not the two `gram` prints.</b> A weighed gram is what the scale reads and a jeweler's
- * scale reads two; a *fine* gram is the product of a weight and a milyem — or, for a profit figure, a
- * money amount divided by a rate — and nobody weighed it. The backend stores every one of them at
- * three decimals, so printing two here would round away a third of a hurda's margin on screen while
- * the report added up the untruncated figure.</p>
- *
- * <p>Empty string for null, like every pipe here: a profit that could not be computed is a blank
- * cell, never a `0,000` that reads as a sale which made nothing.</p>
- */
-@Pipe({ name: 'fineGram' })
-export class FineGramPipe implements PipeTransform {
-  private readonly locale = inject(LOCALE_ID);
-
-  transform(value: number | null | undefined): string {
-    return isFiniteAmount(value) ? formatFineGrams(value, this.locale) : '';
-  }
-}
-
-/**
  * What something earned, in its own unit and signed: `{{ p.amount | earning: p.unit }}` →
- * `+0,054 has`, `+5,000 has gümüş`, `+100,00 €`.
+ * `+0,05 has`, `+5,00 has gümüş`, `+100,00 €`.
  *
  * <p>The template face of {@link formatEarning}, which the list rows and tiles call directly — one
  * spelling of a profit whichever side of a binding it is built on. Pure: the language is fixed for
@@ -118,8 +97,8 @@ export class EarningPipe implements PipeTransform {
 }
 
 /**
- * A has figure with its metal: `{{ row.fine | fine: row.fineUnit }}` → `1,714 has`,
- * `45,000 has gümüş`.
+ * A has figure with its metal: `{{ row.fine | fine: row.fineUnit }}` → `1,71 has`,
+ * `45,00 has gümüş`.
  *
  * <p>The template face of {@link formatFine}. Empty for a missing figure and for a unit that is not a
  * metal, like every pipe here — the caller says what an unknown has reads as. Unsigned: a has figure

@@ -467,11 +467,11 @@ export class ProductFormDialog {
       requiredWhenTouched(path.purity);
 
       requiredWhenTouched(path.grossWeight);
-      atLeast(path.grossWeight, 0.001);
+      atLeast(path.grossWeight, 0.01);
       atMost(path.grossWeight, 99999);
 
       requiredWhenTouched(path.netWeight);
-      atLeast(path.netWeight, 0.001);
+      atLeast(path.netWeight, 0.01);
       atMost(path.netWeight, 99999);
       // On the net weight because that is the box to correct — the server's own
       // `LessThanOrEqualTo(GrossWeight)` rule reports it under the same name.

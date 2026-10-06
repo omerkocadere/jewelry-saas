@@ -20,13 +20,13 @@ const t = ((key: string) => key) as TranslateFn;
 
 describe('formatEarning', () => {
   it('signs a gain and names its metal', () => {
-    expect(formatEarning(0.054, 'PureGoldGram', 'en-US', t)).toBe('+0.054 fineUnit.PureGoldGram');
-    expect(formatEarning(5, 'PureSilverGram', 'en-US', t)).toBe('+5.000 fineUnit.PureSilverGram');
+    expect(formatEarning(0.054, 'PureGoldGram', 'en-US', t)).toBe('+0.05 fineUnit.PureGoldGram');
+    expect(formatEarning(5, 'PureSilverGram', 'en-US', t)).toBe('+5.00 fineUnit.PureSilverGram');
   });
 
   it('keeps a loss negative and a nought unsigned', () => {
-    expect(formatEarning(-0.132, 'PureGoldGram', 'en-US', t)).toBe('-0.132 fineUnit.PureGoldGram');
-    expect(formatEarning(0, 'PureGoldGram', 'en-US', t)).toBe('0.000 fineUnit.PureGoldGram');
+    expect(formatEarning(-0.132, 'PureGoldGram', 'en-US', t)).toBe('-0.13 fineUnit.PureGoldGram');
+    expect(formatEarning(0, 'PureGoldGram', 'en-US', t)).toBe('0.00 fineUnit.PureGoldGram');
   });
 
   it('prints money in its own currency', () => {
@@ -36,8 +36,10 @@ describe('formatEarning', () => {
 });
 
 describe('formatFine', () => {
-  it('writes the third decimal the ledger holds', () => {
-    expect(formatFine(1.7, 'PureGoldGram', 'en-US', t)).toBe('1.700 fineUnit.PureGoldGram');
+  it('writes two decimals, whatever third one the ledger holds', () => {
+    expect(formatFine(1.7, 'PureGoldGram', 'en-US', t)).toBe('1.70 fineUnit.PureGoldGram');
+    expect(formatFine(1.714, 'PureGoldGram', 'en-US', t)).toBe('1.71 fineUnit.PureGoldGram');
+    expect(formatFine(1.719, 'PureGoldGram', 'en-US', t)).toBe('1.72 fineUnit.PureGoldGram');
   });
 });
 

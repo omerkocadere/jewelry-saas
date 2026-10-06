@@ -20,8 +20,8 @@ export type SaleDirection =
   | 'cash';
 
 /**
- * Which way the has went, read off <c>in − out</c> with float residue under a milligram read as
- * nothing (`NEGLIGIBLE_FINE_GRAMS`).
+ * Which way the has went, read off <c>in − out</c> with anything that prints as "0,00" — float residue
+ * and the milligrams under the printed precision — read as nothing (`NEGLIGIBLE_FINE_GRAMS`).
  *
  * <p><b>Direction is not a verdict.</b> Metal leaving is what a selling day looks like, and the shop
  * that ran `out` every day is the one that made money. The caller draws an icon from this and never

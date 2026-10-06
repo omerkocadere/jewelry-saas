@@ -30,16 +30,24 @@ describe('directionOf', () => {
 
   it('does not turn float residue into a direction', () => {
     // 0,1 + 0,2 is 0,30000000000000004 in a double, so a swap of those halves subtracts to 5,5e-17.
-    // Unfloored, the card leads with "+0,000 Has" — a gain of none where the answer is a swap.
+    // Unfloored, the card leads with "+0,00 Has" — a gain of none where the answer is a swap.
     const swap = 0.1 + 0.2;
 
     expect(directionOf(swap, 0.3)).toBe('even');
   });
 
-  it('keeps a real milligram, which is a figure the ledger stores', () => {
-    // Three decimals is the backend's precision for computed fine grams, not a rounding artefact.
-    expect(directionOf(0.001, 0)).toBe('in');
-    expect(directionOf(0, 0.001)).toBe('out');
+  it('keeps what prints as a figure and drops what prints as zero', () => {
+    // Has prints at two decimals: 0,005 g reads "0,01", 0,004 g reads "0,00". The ledger still holds
+    // the 0,004; the card just has nothing to say about it.
+    expect(directionOf(0.005, 0)).toBe('in');
+    expect(directionOf(0, 0.005)).toBe('out');
+    expect(directionOf(0.004, 0)).toBe('cash');
+  });
+
+  it('keeps a five-milligram difference whichever side of 0,005 the double lands on', () => {
+    // 1,505 − 1,5 is 0,004999999999999893 in a double. A floor of exactly 0,005 read it as a swap.
+    expect(directionOf(1.505, 1.5)).toBe('in');
+    expect(directionOf(1.5, 1.505)).toBe('out');
   });
 });
 

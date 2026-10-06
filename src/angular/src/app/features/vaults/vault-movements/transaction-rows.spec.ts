@@ -206,13 +206,13 @@ describe('toTransactionRows', () => {
     const [row] = toTransactionRows([fis()], context);
 
     expect(row.totals).toEqual({
-      outgoing: '1.714 fineUnit.PureGoldGram',
-      incoming: '1.768 fineUnit.PureGoldGram',
+      outgoing: '1.71 fineUnit.PureGoldGram',
+      incoming: '1.77 fineUnit.PureGoldGram',
     });
     expect(row.legs.map((l) => l.fine)).toEqual([
-      '1.714 fineUnit.PureGoldGram',
-      '1.482 fineUnit.PureGoldGram',
-      '0.286 fineUnit.PureGoldGram',
+      '1.71 fineUnit.PureGoldGram',
+      '1.48 fineUnit.PureGoldGram',
+      '0.29 fineUnit.PureGoldGram',
     ]);
   });
 
@@ -257,9 +257,9 @@ describe('toTransactionRows', () => {
 
     expect(row).toMatchObject({ isCancelled: true, profit: null, totals: null });
     expect(row.legs.map((l) => l.fine)).toEqual([
-      '1.714 fineUnit.PureGoldGram',
-      '1.482 fineUnit.PureGoldGram',
-      '0.286 fineUnit.PureGoldGram',
+      '1.71 fineUnit.PureGoldGram',
+      '1.48 fineUnit.PureGoldGram',
+      '0.29 fineUnit.PureGoldGram',
     ]);
   });
 
@@ -278,7 +278,7 @@ describe('toTransactionRows', () => {
     );
 
     expect(silver.kindLabel).toBe('sale.kind.Silver');
-    expect(silver.totals?.outgoing).toBe('1.714 fineUnit.PureSilverGram');
+    expect(silver.totals?.outgoing).toBe('1.71 fineUnit.PureSilverGram');
     expect(watch.kindLabel).toBe('sale.kind.FixedCost');
     expect(watch.totals).toBeNull();
     expect(watch.legs[0].fixedCost).toEqual({ currency: 'EUR', cost: 100, sale: 200, profit: 100 });

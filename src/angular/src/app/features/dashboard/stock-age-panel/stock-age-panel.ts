@@ -4,7 +4,7 @@ import type { StaleProductDto, StockAgeBucketDto } from '@core/api/models';
 import { LookupData } from '@core/data/lookup-data';
 import { injectT } from '@core/i18n';
 import { ProductDetail } from '@features/products/product-detail/product-detail';
-import { FineGramPipe } from '@shared/money';
+import { GramPipe } from '@shared/money';
 import { CardHeader } from '@shared/ui';
 import { CardModule } from 'primeng/card';
 import { MeterGroupModule } from 'primeng/metergroup';
@@ -40,7 +40,7 @@ const BAND_COLORS = [
     MeterGroupModule,
     TableModule,
     DecimalPipe,
-    FineGramPipe,
+    GramPipe,
     ProductDetail,
   ],
   templateUrl: './stock-age-panel.html',

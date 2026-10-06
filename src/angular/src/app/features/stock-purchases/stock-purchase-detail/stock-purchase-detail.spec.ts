@@ -145,9 +145,9 @@ describe('StockPurchaseDetail', () => {
     expect(milyem).toContain('14K (585)');
     expect(milyem).toContain('1,200.00 g');
     expect(milyem).toContain('40 milyem');
-    expect(milyem).toContain('702.000 has');
+    expect(milyem).toContain('702.00 has');
     // Labour quoted in milyem came to has.
-    expect(milyem).toContain('48.000 has');
+    expect(milyem).toContain('48.00 has');
     expect(milyem).toContain('bilezik');
 
     expect(dollars).toContain('$2.4975 / g');
@@ -170,7 +170,7 @@ describe('StockPurchaseDetail', () => {
     const totals = el.querySelector('app-purchase-totals')?.textContent ?? '';
 
     expect(totals).toContain('2,400.00 g');
-    expect(totals).toContain('1,404.000 has');
+    expect(totals).toContain('1,404.00 has');
     expect(totals).toContain('settlementUnit.PureGoldGram');
     expect(totals).toContain('1,452.00 gr');
     expect(totals).toContain('settlementUnit.USD');

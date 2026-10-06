@@ -97,7 +97,7 @@ unfinished-card count, the watch count â€” none of which recovers a per-piece iÅ
 addend, check what is left of the sum.
 
 **A withheld figure is `null`, never nought.** Nought is a number a shop with stock is never at, stated as
-if it were true, and a template that prints `0,000` for a redaction is the dishonest half of an honest
+if it were true, and a template that prints `0,00` for a redaction is the dishonest half of an honest
 gate. `EarningsConfidentiality` empties a list for the same reason rather than filling it with zeros.
 
 **A gate tighter than the write path destroys data.** Any form that loads what it will save must

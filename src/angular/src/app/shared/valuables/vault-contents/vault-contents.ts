@@ -1,7 +1,7 @@
 import { Component, computed, inject, input } from '@angular/core';
 import type { VaultSummaryDto } from '@core/api/models';
 import { injectT } from '@core/i18n';
-import { FineGramPipe, FinePipe, fineUnitKey } from '@shared/money';
+import { FinePipe, fineUnitKey, GramPipe } from '@shared/money';
 import { RateLines } from '@shared/valuables/rate-lines/rate-lines';
 import { kindIcon, kindTone, ValuableNamer } from '@shared/valuables/valuable';
 import { Message } from 'primeng/message';
@@ -26,7 +26,7 @@ import { vaultContentsView } from './vault-contents-view';
  */
 @Component({
   selector: 'app-vault-contents',
-  imports: [FineGramPipe, FinePipe, Message, RateLines],
+  imports: [FinePipe, GramPipe, Message, RateLines],
   templateUrl: './vault-contents.html',
   // `display: contents`, so the blocks below are laid out by whatever flex column wraps this tag
   // rather than by the tag itself — the caller's `gap-*` spaces them.

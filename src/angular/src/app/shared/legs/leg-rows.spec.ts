@@ -123,7 +123,7 @@ describe('toLegRows', () => {
       quantity: null,
       unitPrice: null,
       place: 'legs.place.shelf',
-      fine: '1.714 fineUnit.PureGoldGram',
+      fine: '1.71 fineUnit.PureGoldGram',
     });
   });
 
@@ -347,7 +347,7 @@ describe('toLegRows', () => {
       context,
     );
 
-    expect(row.amount).toBe('0.714 fineUnit.PureGoldGram');
+    expect(row.amount).toBe('0.71 fineUnit.PureGoldGram');
   });
 
   it('reads what leaves the drawer by what it is made of — change is a cash exit, not a sale', () => {
@@ -376,7 +376,7 @@ describe('toLegRows', () => {
   it('prints a silver fiş in has gümüş, never in has', () => {
     const [row] = toLegRows([leg({ fineValue: 45 })], { ...context, metal: fineUnitOf('Silver') });
 
-    expect(row.fine).toBe('45.000 fineUnit.PureSilverGram');
+    expect(row.fine).toBe('45.00 fineUnit.PureSilverGram');
   });
 
   it('draws no has line where the server withheld it', () => {
