@@ -1,6 +1,6 @@
 /*
-    Bir tenant'in ALIM-SATIM GECMISINI siler: fisler ve karlari, kasa islemleri ve
-    hareketleri, cari hareketler ve bakiyeler. Tenant hic islem yapmamis gibi kalir.
+    Bir tenant'in ALIM-SATIM GECMISINI siler: fisler, karlari ve faturalari, mal alislari,
+    kasa islemleri ve hareketleri, cari hareketler ve bakiyeler. Tenant hic islem yapmamis gibi kalir.
 
     DOKUNULMAZ: urunler, urun gorselleri, musteriler ve cari hesaplari, AI Studio, magazalar, kasalar,
     kasa yetkileri, hasa donusum carpanlari (hurda, kulce, sarrafiye) ve gunun has
@@ -79,10 +79,21 @@ DELETE i FROM SaleDocumentItems i
     INNER JOIN SaleDocuments d ON d.Id = i.SaleDocumentId
     WHERE d.TenantId = @TenantId;
 
+-- Fatura fise bagli (FK); fisten once gider. Ayarlari (InvoicingSettings) kalir.
+DELETE FROM Invoices WHERE TenantId = @TenantId;
+
 DELETE FROM SaleDocuments WHERE TenantId = @TenantId;
 
 -- Fis numarasi sayaci da sifirlanir; yoksa yeni tenant 2026-00024'ten baslar.
 DELETE FROM SaleDocumentCounters WHERE TenantId = @TenantId;
+
+-- ── Mal alislari ────────────────────────────────────────────────────────────
+-- Tedarikciden agirlikla alinan mal: cekmeceye giren miktar ve cariye yazilan borc asagida
+-- silinen kasa ve cari kayitlaridir; belgenin kendisi kalsaydi hicbir hareketi aciklamazdi.
+DELETE l FROM StockPurchaseLines l
+    INNER JOIN StockPurchases p ON p.Id = l.StockPurchaseId
+    WHERE p.TenantId = @TenantId;
+DELETE FROM StockPurchases WHERE TenantId = @TenantId;
 
 -- ── Kasa ────────────────────────────────────────────────────────────────────
 DELETE FROM VaultTransferItems WHERE TenantId = @TenantId;
@@ -122,6 +133,8 @@ COMMIT TRANSACTION;
 
 -- ── Sonuc ───────────────────────────────────────────────────────────────────
 SELECT 'SaleDocuments          ' + CAST(COUNT(*) AS varchar(10)) FROM SaleDocuments WHERE TenantId = @TenantId;
+SELECT 'Invoices               ' + CAST(COUNT(*) AS varchar(10)) FROM Invoices WHERE TenantId = @TenantId;
+SELECT 'StockPurchases         ' + CAST(COUNT(*) AS varchar(10)) FROM StockPurchases WHERE TenantId = @TenantId;
 SELECT 'SaleDocumentCounters   ' + CAST(COUNT(*) AS varchar(10)) FROM SaleDocumentCounters WHERE TenantId = @TenantId;
 SELECT 'VaultTransactions      ' + CAST(COUNT(*) AS varchar(10)) FROM VaultTransactions WHERE TenantId = @TenantId;
 SELECT 'VaultMovements         ' + CAST(COUNT(*) AS varchar(10)) FROM VaultMovements WHERE TenantId = @TenantId;

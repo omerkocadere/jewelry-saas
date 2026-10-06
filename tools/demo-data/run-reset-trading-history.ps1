@@ -3,7 +3,7 @@
     Test DB'de tenant 1'in (Goldman) alim-satim gecmisini siler.
 
 .DESCRIPTION
-    Fisler ve karlari, kasa islemleri, hareketleri ve bakiyeleri, kasa transfer
+    Fisler, karlari ve faturalari, mal alislari, kasa islemleri, hareketleri ve bakiyeleri, kasa transfer
     ve sayimlari, cari hareketler ve bakiyeler, bildirimler. Fisle satilmis
     urunler rafa doner; fissiz satilanlar (her satisin fisi olmadan once
     satilmis isaretlenenler) satilmis kalir. Tenant hic islem yapmamis gibi kalir.
@@ -80,6 +80,8 @@ SET NOCOUNT ON;
 DECLARE @T int = $tenantId;
 SELECT 'Tenant                 : ' + ISNULL((SELECT Name FROM Tenants WHERE Id = @T), '(YOK)');
 SELECT 'Fisler                 : ' + CAST(COUNT(*) AS varchar(10)) FROM SaleDocuments WHERE TenantId = @T;
+SELECT 'Faturalar              : ' + CAST(COUNT(*) AS varchar(10)) FROM Invoices WHERE TenantId = @T;
+SELECT 'Mal alislari           : ' + CAST(COUNT(*) AS varchar(10)) FROM StockPurchases WHERE TenantId = @T;
 SELECT 'Kasa islemleri         : ' + CAST(COUNT(*) AS varchar(10)) FROM VaultTransactions WHERE TenantId = @T;
 SELECT 'Kasa hareketleri       : ' + CAST(COUNT(*) AS varchar(10)) FROM VaultMovements WHERE TenantId = @T;
 SELECT 'Kasa bakiyeleri        : ' + CAST(COUNT(*) AS varchar(10)) FROM VaultBalances WHERE TenantId = @T;
