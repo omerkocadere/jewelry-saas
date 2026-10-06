@@ -61,6 +61,7 @@ are not references — propose deleting them.
 | `pos/VALUABLES-AND-VALUATION.md` | Unbarcoded valuables, coin catalog, fineness and buying-rate arithmetic |
 | `pos/VAULT-CASH-SYSTEM.md` | Vaults (kasa/depo/çekmece): drawer balances, movement ledger, user↔vault authorization |
 | `pos/POS-SALES-SYSTEM.md` | Sale/purchase documents (fiş): multi-tender, balance invariant, cancellation, bank accounts, what invoicing a fiş adds |
+| `pos/STOCK-PURCHASES.md` | Goods bought by weight from a supplier: unbarcoded jewellery in a drawer, the supplier card and who may see it, labelling a piece out, and the stock labour cost that is deliberately not built |
 | `SUBSCRIPTION-BILLING-SYSTEM.md` | Plans, limits, billing, `TenantModules`, endpoint-group module gating |
 | `marketplace/IKAS-INTEGRATION.md` | ikas orders (live read), stored credentials, and the invoice engine an order and a fiş share (Phase 2): modes, the live lock, duplicates, the orders' automatic run |
 | `marketplace/PAYFLEX-EINVOICE-NOTES.md` | Innova PayFlex e-Fatura/e-Arşiv API: the vendor PDF summarised, and what its test service settled |

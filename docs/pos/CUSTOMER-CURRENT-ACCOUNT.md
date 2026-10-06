@@ -7,6 +7,8 @@ records what the customer owes the shop or the shop owes them, in lira and in gr
 the same time.
 
 > For `SettlementUnit` and the metal arithmetic, see [VALUABLES-AND-VALUATION.md](VALUABLES-AND-VALUATION.md).
+> For a card that is a supplier's — its role, who may see it, and the purchases that debit it — see
+> [STOCK-PURCHASES.md](STOCK-PURCHASES.md).
 
 ---
 
@@ -232,8 +234,11 @@ is not a legal boundary.
 ## Authorization Model
 
 Reads and the ordinary writes — the card, notes, dates, measurements, tags, consent — are open to
-**any tenant role including `StoreStaff`**. The seller at the counter is usually StoreStaff, and a
-flow the person doing the job cannot complete is a broken flow.
+**any tenant role including `StoreStaff`**, for a card whose role is `Customer`. The seller at the
+counter is usually StoreStaff, and a flow the person doing the job cannot complete is a broken flow.
+A wholesaler's or a workshop's card, and everything on its account, is read and written only by those
+who may see product cost (`ICurrentUser.CanSeeProductCost`); to a seller it is *not found*
+(`CustomerAccess`).
 
 A collection and a payment in money are ordinary counter writes too — the seller is who the customer
 hands the money to. **An opening balance, a correction and any entry in has grams are supervised**
@@ -243,10 +248,12 @@ the handler refuses these to the counter (`CurrentAccount.CorrectionIsSupervised
 `CurrentAccount.MetalEntryIsSupervised`), because only the handler sees what was sent; the dialog offers
 the counter money units only.
 
-Three more exceptions: deleting a customer is `TenantAdmin` (it takes their history with it, and the
+Four more exceptions: deleting a customer is `TenantAdmin` (it takes their history with it, and the
 open-balance guard is all that stands between a mistake and an erased debt); setting a credit limit is
 `TenantAdmin`, a risk decision rather than a counter one; editing the **tag vocabulary** is
-`CanManageStore`: a tag renamed mid-shift changes what every existing chip means.
+`CanManageStore`: a tag renamed mid-shift changes what every existing chip means; setting or changing
+a card's **role** belongs to those who may see product cost (`Customer.Role.Supervised`), and a card
+goods were bought from cannot be turned back into a customer (`Customer.Role.LockedByPurchases`).
 
 Store scoping does not apply — a customer belongs to the tenant, not to a branch.
 

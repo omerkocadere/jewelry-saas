@@ -9,6 +9,8 @@ was left between the two.
 > For the ledger it posts to, see [CUSTOMER-CURRENT-ACCOUNT.md](CUSTOMER-CURRENT-ACCOUNT.md).
 > For `ValuableRef` and the fineness arithmetic, see
 > [VALUABLES-AND-VALUATION.md](VALUABLES-AND-VALUATION.md).
+> For goods bought by weight from a supplier, which is not a fiş, see
+> [STOCK-PURCHASES.md](STOCK-PURCHASES.md).
 > For the invoice engine a fiş's invoice goes through — modes, the live lock, what is stored — see
 > [IKAS-INTEGRATION.md § Phase 2](../marketplace/IKAS-INTEGRATION.md#phase-2--payflex-e-invoicing).
 
@@ -236,7 +238,8 @@ vocabulary, their buttons and their pricing:
 - **One grid, one tray** (`CounterTray`) — a kind button opens a tray of that kind's tiles under the
   grid, and a tap adds the line: a coin per tap, a weight or an amount typed in the box a tile opens.
   No dialog, and the basket stays on screen. The giving side offers `GIVEN_VALUABLE_KINDS`, the taking
-  side every `ValuableKind` plus the two payment rails (Kart, Havale) **after** them; a rail opens its
+  side every `ValuableKind` the counter trades (all but `GoldJewelry`, which no `TenderKind` is made
+  of) plus the two payment rails (Kart, Havale) **after** them; a rail opens its
   dialog instead of a tray — and takes no rate lock doing it: money in the fiş's own currency has no
   price to ask. Saved as the basket's first line, it is what the basket takes its own lock for, as
   the line lands. Turned to another currency while it is open over an empty basket, it asks for a
@@ -255,7 +258,8 @@ vocabulary, their buttons and their pricing:
 - **One mark per basket** (`BASKET_TONE`) — an arrow for which way the goods move and a decorative
   `category` hue, the same on the tray, its section of the fiş and the phone's switch. Never red or
   green: on this screen those are "Kalan"'s, where they say who owes whom.
-- **Hurda is taken, never given.** `GIVEN_VALUABLE_KINDS` is `VALUABLE_KINDS` less ScrapGold: a shop
+- **Hurda is taken, never given.** `GIVEN_VALUABLE_KINDS` is `VALUABLE_KINDS` less ScrapGold (and
+  less GoldJewelry, which goes on no fiş on either side): a shop
   takes scrap in to melt it and does not hand it back over the counter, so that button could only ever
   open a tray nobody wanted. It still leaves a drawer — to a refinery or
   another branch — as a `Withdrawal` or a `TransferOut`, so nothing is trapped by the shorter list.

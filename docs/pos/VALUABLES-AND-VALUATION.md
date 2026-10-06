@@ -351,7 +351,8 @@ not add up. `MidpointRounding.AwayFromZero` — the kuruş goes to the customer.
 `PureMetal` does not round. Rounding every intermediate conversion and then summing is how a day's
 ledger ends up short by a tenth of a gram. Callers round at the display or storage edge.
 `ValuationMath.RoundFineGrams`/`FineGramsOf` are the one place fine-gram figures round, to three
-decimals, away from zero.
+decimals, away from zero. A stock purchase's has debt is rounded once more, to the cari ledger's two,
+where it is added up (`StockPurchaseDebt.Of`).
 
 ### 7. Precision
 
@@ -380,8 +381,14 @@ public enum ValuableKind
     GoldBar = 4,     // gram altın / külçe, held by karat — quantity is grams
     // 5 is a gap: ScrapSilver, retired — see below
     SilverBar = 6,   // gümüş külçe, 999 only — quantity is grams
+    GoldJewelry = 7, // etiketsiz mamul, held by gold karat — quantity is grams; never on a fiş
 }
 ```
+
+**Unbarcoded jewellery is a valuable the counter does not trade.** It is held, moved by hand,
+transferred and counted like the rest, and it is on no fiş, no quote and no price board
+(`IsOnTheCounter`); it counts at its hallmark in full, with no çarpan of the shop's. See
+[STOCK-PURCHASES.md](STOCK-PURCHASES.md).
 
 **There is no gümüş hurda.** A drawer's only silver valuable is a stamped bar. Finished silver jewelry
 is barcoded stock, not a valuable, and the shops this serves do not buy silver by weight to melt — so
@@ -425,22 +432,23 @@ public sealed record ValuableRef
 {
     public required ValuableKind Kind { get; init; }
     public SettlementUnit? Currency { get; init; }  // Cash only
-    public Karat? Purity { get; init; }             // scrap and bullion only
+    public Karat? Purity { get; init; }             // scrap, bullion and unbarcoded jewellery only
     public int? GoldCoinId { get; init; }           // GoldCoin only
 
     public static ValuableRef Cash(SettlementUnit currency);
     public static ValuableRef ScrapGold(Karat purity);
     public static ValuableRef GoldBar(Karat purity);
     public static ValuableRef SilverBar(Karat purity);
+    public static ValuableRef GoldJewelry(Karat purity);
     public static ValuableRef Coin(int goldCoinId);
 
-    public string AssetKey { get; }   // "CASH:TRY", "SCRAP:22", "BAR:24", "SBAR:999", "COIN:7"
+    public string AssetKey { get; }   // "CASH:TRY", "SCRAP:22", "BAR:24", "SBAR:999", "JEWEL:18", "COIN:7"
     public bool IsValid();
 }
 ```
 
 **Exactly one discriminator is set**, and it must be of the right family — a gold karat for
-`ScrapGold`, a hallmark from `GoldBarKarats` for `GoldBar`, `999` and nothing else for `SilverBar`
+`ScrapGold` and `GoldJewelry`, a hallmark from `GoldBarKarats` for `GoldBar`, `999` and nothing else for `SilverBar`
 (`KaratFineness.SilverBarKarats`), a currency (not a metal unit) for `Cash`. Without the
 invariant a row can claim to be 22K US dollars, and nothing downstream has an answer for it.
 
@@ -492,8 +500,9 @@ it — 999 is the only mark a silver bar exists at, so it has no milyem spread t
 | `Valuable.InvalidReference` | 400 | the ref fails `IsValid()` |
 | `Valuable.Coin.NotFound` | 404 | a tender names a coin not in the catalog |
 | `Valuable.NegativeQuantity` | 400 | direction was expressed by a sign (invariant 4) |
+| `Valuable.NotOnTheCounter` | 400 | unbarcoded jewellery was put on a fiş line, or a quote was asked for it |
 
-All three are translated in `AppTranslations.{tr,en,de}.json`; `ErrorTranslationTests` fails the
+All four are translated in `AppTranslations.{tr,en,de}.json`; `ErrorTranslationTests` fails the
 build if one is missing.
 
 ---

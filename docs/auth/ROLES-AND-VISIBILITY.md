@@ -22,7 +22,7 @@ the screens drew, and nothing failed until somebody looked.
 
 | Question | Ask | Where it applies |
 | --- | --- | --- |
-| May they **see what a piece cost**? | `CanSeeProductCost` | workmanship, margin, fixed cost, and the has figures derived from them |
+| May they **see what a piece cost**? | `CanSeeProductCost` | workmanship, margin, fixed cost, and the has figures derived from them; a wholesaler's or a workshop's card and everything on its account |
 | May they **see what the shop made**? | `CanSeeEarnings` | a fiş's profit and every leg's has value (fiş, fiş list, Kasa Hareketleri), the day summary's has figures, a customer's has bought, the profit report |
 | Do they **reach the whole tenant**, or overrule someone? | `IsAnyAdmin` | store scope, drawer access, cancelling another person's transfer |
 
@@ -65,7 +65,8 @@ everything `CanSeeEarnings` hides — a fiş's profit rows and every leg's
 has value, wherever that fiş is shown whole: its own detail, the fiş list, and a drawer's Kasa
 Hareketleri, which reads a fiş from its document rather than from the drawer's own movements. A
 drawer movement itself carries nothing to redact — it is a bare quantity, never a price or a cost.
-Handlers build in full and hand the DTO over; none decides inline. A test enumerates each shape
+For both, handlers build in full and hand the DTO over; none decides inline. Which *cards* a reader
+sees is a third rule, narrowed in the query — `CustomerAccess` (`Application/Customers/Common/`). A test enumerates each shape
 against a seller allow-list, so a new money field fails rather than ships. A has figure is caught by
 the same rule as the money it came from: a fiş's profit is nothing but the difference of its legs'
 has values, so leaving those standing would leave the profit one subtraction away.
@@ -77,12 +78,14 @@ that, money converts at a rate every screen in the shop prints, and the Kasa scr
 drawer's has totals. The trade reads those margins off its own price board anyway — the owner chose to
 accept that rather than hide more of the screen. Every çarpan the shop *has* set narrows this by
 accident rather than by design, so none of it is a boundary to lean on: a seller who cannot guess a
-hallmark's çarpan cannot rebuild that leg, but they were never meant to be stopped by arithmetic. **The one figure that is a real boundary is a barcoded piece's `Workmanship`**:
+hallmark's çarpan cannot rebuild that leg, but they were never meant to be stopped by arithmetic. **On a fiş, the one figure that is a real boundary is a barcoded piece's `Workmanship`**:
 `ProductConfidentiality` withholds it from `StoreStaff` — along with `SoldFineValue`, the has a sale
 sealed, which divided by the weight and the hallmark the same card shows would hand the işçilik
 straight back — so a seller cannot rebuild the has of a piece off the shelf from the fiş, the day
 summary, the sold card or the customer card the way they can for everything else on it. A `StockOfficer` sees the product card, so from that role even this is an honest UI rather than
-a real one.
+a real one. The other real boundary is not a figure but a card: a wholesaler's or a workshop's card,
+its account and the purchases behind it are not served to `StoreStaff` at all — see
+[STOCK-PURCHASES.md](../pos/STOCK-PURCHASES.md).
 
 **A withheld total gives back the half you hid.** Varlıklarım prints "Has Altın" as the drawers plus the
 shelves, and only the shelf half is a cost — a shelf piece's has spends its işçilik, a drawer's hurda and

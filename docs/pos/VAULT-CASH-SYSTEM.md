@@ -7,7 +7,8 @@ and the immutable history that explains what is in them.
 
 > For `ValuableRef`, the coin catalog and the fineness arithmetic, see
 > [VALUABLES-AND-VALUATION.md](VALUABLES-AND-VALUATION.md). For what a fiş earned and how it is
-> computed, see [POS-SALES-SYSTEM.md](POS-SALES-SYSTEM.md) § What a fiş earned.
+> computed, see [POS-SALES-SYSTEM.md](POS-SALES-SYSTEM.md) § What a fiş earned. For goods taken in by
+> weight and the pieces labelled out of them, see [STOCK-PURCHASES.md](STOCK-PURCHASES.md).
 
 ---
 
@@ -31,8 +32,9 @@ and the immutable history that explains what is in them.
 ## How the parts fit
 
 A shop runs several drawers inside one store — the sales call describes seven, each with a till two or
-three sellers share. A drawer holds cash, minted coins, scrap and bullion: things that are counted,
-weighed or tallied, and that have no barcode.
+three sellers share. A drawer holds cash, minted coins, scrap, bullion and finished jewellery that has
+not been barcoded yet (etiketsiz mamul): things that are counted, weighed or tallied, and that have no
+barcode.
 
 **Barcoded stock is not in a drawer.** A `Product` belongs to its `Store` and moves by
 `TransferRequest`. That split is what lets vaults exist at all without disturbing the transfer and
@@ -88,8 +90,10 @@ and a balance surviving without the movement that explains it is what the ledger
 happen.
 
 Every writer into this ledger is now built — manual movements, the sale document
-([POS-SALES-SYSTEM.md](POS-SALES-SYSTEM.md)), transfers and counts. Each added handlers against the
-types `VaultMovementType` and `VaultSourceKind` already named; none reshaped the ledger.
+([POS-SALES-SYSTEM.md](POS-SALES-SYSTEM.md)), transfers, counts, the stock purchase and the labelling
+of a piece out of a drawer's unbarcoded goods. The last two each added a movement type and a source
+kind (`StockPurchase`; `Labelled` / `Product`); the others wrote against types already named, and none
+reshaped the ledger.
 
 ---
 
@@ -167,9 +171,10 @@ would be value with nothing behind it and nothing to reverse when the document i
 counter's dialog does not offer those types and the handler rejects them anyway.
 
 A document supplies **two** movement types, not one: whatever the customer handed over is a
-`SaleTender` and whatever left the drawer is a `SaleItemOut`. That covers a purchase too — the shop
-buying scrap is scrap in and cash out — which is why there is no separate purchase type to keep in
-step.
+`SaleTender` and whatever left the drawer is a `SaleItemOut`. That covers a purchase over the counter
+too — the shop buying scrap is scrap in and cash out — which is why a fiş has no separate purchase type
+to keep in step. Goods taken in from a supplier are not a fiş and do have one, `StockPurchase`; a piece
+barcoded out of them leaves as `Labelled`.
 
 **A movement carries a quantity and nothing else — no price, no rate, no cost.** What a leg was worth
 lives on the fiş that produced it (`SaleDocument.Profits`); every other write into this ledger — a
@@ -183,7 +188,9 @@ Movements are never edited or deleted; a mistake is corrected by recording the o
 **A hand-typed entry is taken back whole** — "İptal et", or "Düzelt", which records the right entry
 and takes the wrong one back in the same save (`RecordVaultMovementCommand.Replaces`); both go through
 `HandTypedEntries`. Only a hand-typed entry: anything with a document behind it is undone where it was
-made, or the document would outlive its movements. **Its reversal lines carry the entry's own date**,
+made, or the document would outlive its movements. A piece labelled out of a drawer is the one line
+with no undo of its own: editing or deleting the product moves nothing, and the weight is put back by a
+hand-typed entry. **Its reversal lines carry the entry's own date**,
 unlike a cancelled fiş's or a returned transfer's, which are dated at the undo: a sale that was
 cancelled happened, a typo did not. **Unless a count has closed at or after the entry's date** — then
 it is dated at the undo, after the count: a closed count is a closed period, and an undo slipped in
@@ -232,12 +239,16 @@ Everything else (a transfer, a cari entry, a hand-typed row) reads its own movem
 never inline in the handler: the fiş's profit rows, whether they could be computed, the sealed gold
 and silver rates, and every leg's `FineValue` — because a fiş's profit is nothing but the difference of
 its legs' has values, so leaving those standing would leave the profit one subtraction away. A
-transaction that is not a fiş earns nothing and carries no profit to withhold. See
+transaction that is not a fiş earns nothing and carries no profit to withhold. Two links are withheld
+in the query itself, being rows rather than figures: the customer on a cari line whose card is a
+supplier's (`CustomerAccess`), and the purchase behind a stock-purchase line for anyone its screen is
+closed to. See
 [ROLES-AND-VISIBILITY.md](../auth/ROLES-AND-VISIBILITY.md).
 
 **"Hareket No"** (`TransactionNumber.For`): a fiş's own `DocumentNo` — the number on the paper in the
 customer's hand; everything else a fixed letter plus an id it already has — `T` transfer, `S` count,
-`C` cari entry, each by its source's id, so a transfer reads the same at both ends; `M` a hand-typed
+`C` cari entry, `A` stock purchase (alış), `E` a piece labelled out of the drawer (etiket, the
+product's id), each by its source's id, so a transfer reads the same at both ends; `M` a hand-typed
 movement, by its own transaction's id. The switch is exhaustive over every `VaultSourceKind` on
 purpose, count included, even though a count no longer writes a movement and so never actually
 produces a row here — the numbering must not throw over a kind nobody expected to see.
@@ -277,7 +288,8 @@ a workmanship, and no figure on this screen can rebuild a fiş's profit on its o
 into a shelf total, and it may be because both sides answer that same question: the drawers go through
 the request's `ValuationBoard` exactly as this screen's own rows do (`VaultHoldings.Of` →
 `FineValuation.Of`), and a shelf piece counts at its net gram × (milyem + işçilik) (`StockValuation`, see
-PRICING-MODES.md). It used to stand on the catalog's çarpan and the plain ayar milyem instead, so a shop
+PRICING-MODES.md). Unbarcoded jewellery is the exception: no fiş carries it, it counts at its hallmark
+in full, and it takes on its işçilik only when it is labelled onto the shelf. It used to stand on the catalog's çarpan and the plain ayar milyem instead, so a shop
 that had set either read two different figures for one drawer on two screens.
 
 Its drawer rows are **one per valuable, not one per drawer** (`AssetFold.MetalRows` groups by
@@ -363,7 +375,7 @@ One drawer, a sale that crosses it, and a count that finds a difference.
 **A sale.** The counter drawer holds 38,25 g of 22K scrap and 62.400,00 ₺. A customer buys a ring for
 12.000 ₺, paying 10.000 ₺ cash and 2,60 g of 14K hurda for the rest. Completing the fiş writes one
 `VaultTransaction` on this drawer with two `SaleTender` lines — cash and hurda — and no `SaleItemOut`,
-because the ring is a product and never touches a drawer. The 22K scrap balance is untouched at
+because the ring is a product, and selling one moves nothing in a drawer. The 22K scrap balance is untouched at
 38,25 g; a new 14K row opens at 2,60 g; cash moves to 72.400,00 ₺. Kasa Hareketleri lists the
 transaction once, under the fiş's `DocumentNo`, with both legs and — for an admin — the fiş's profit;
 a seller sees the same block with no profit and no leg has values.
@@ -420,9 +432,10 @@ with their own note of why.
 - **Nothing in this module is cached, and none of its commands invalidate a tag.** Every drawer read is
   live — a balance, a summary, a transaction page — because one thirty seconds stale is one a seller
   will act on. `CacheTags.GoldCoins` is the coin catalog's own global exception and has nothing to do
-  with a drawer's figures. Completing or cancelling a **fiş** is the one write here that does carry
-  cache tags (`SalesReport`, `TenantReport`, `ProfitReport`), because it also moves `Product.Sold*` and
-  the profit report; see [CACHE-SYSTEM.md](../platform/CACHE-SYSTEM.md).
+  with a drawer's figures. Two writes here carry cache tags, each for what it does outside the drawer:
+  completing or cancelling a **fiş** (`SalesReport`, `TenantReport`, `ProfitReport`), because it also
+  moves `Product.Sold*` and the profit report, and creating a piece out of a drawer's unbarcoded goods
+  (`TenantReport`), because it adds a product; see [CACHE-SYSTEM.md](../platform/CACHE-SYSTEM.md).
 
 ---
 

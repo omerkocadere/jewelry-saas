@@ -52,7 +52,7 @@ catalog — a coin taken out of trade — so the admin list hands the dialog onl
 (the board skips the rest anyway), and a save never sends one back to be refused. The dialog keeps a key
 it does not offer as a box — the notes, on a shop that prices in dollars — exactly as it was, so ticking
 something else never drops it. A row's `Kind` is a `PriceScreenLineKind` — the
-valuable kinds plus `PureGold` — not a `ValuableKind`: has is no valuable, and no drawer, tender or
+valuable kinds a board can quote (every one but `GoldJewelry`) plus `PureGold` — not a `ValuableKind`: has is no valuable, and no drawer, tender or
 valuation switch should have to refuse it.
 
 **The has line is the shop's has milyem × the live has rate** (`PURE:GOLD`). "Has Altın" heads every
