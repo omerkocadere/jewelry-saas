@@ -360,7 +360,7 @@ public class CompleteSaleTransactionTests(SqlServerFixture fixture)
         db.CurrentAccounts.Add(account);
         await db.SaveChangesAsync();
 
-        return new Shop(kasa.Id, depo.Id, bank.Id, ring.Id, owner.UserId!.Value, workshop.Id);
+        return new Shop(kasa.Id, depo.Id, bank.Id, ring.Id, owner.UserId.Value, workshop.Id);
     }
 
     /// <summary>

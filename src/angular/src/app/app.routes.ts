@@ -12,6 +12,8 @@ import {
   tenantRoleGuard,
 } from '@core/auth';
 import { SessionStore } from '@core/state';
+// A type alone: it is erased, so the customers' chunk stays out of this file's.
+import type { CardKind } from './features/customers/card-kind';
 // All guards are CanMatchFn — evaluated before route matching and before lazy bundle download.
 //
 // The counter's screens sit in one group behind `moduleGuard('Core')`, mirroring the backend, where every
@@ -166,6 +168,20 @@ export const routes: Routes = [
               import('./features/stock-purchases/stock-purchases.routes').then(
                 (m) => m.stockPurchasesRoutes,
               ),
+          },
+          {
+            // The suppliers' door onto the card list: wholesalers and workshops, which no screen
+            // calls customers. Guarded like the purchases above, and for their reason — a supplier's
+            // card is served only to those who may see what the shop paid, so for a seller this would
+            // be a list that is always empty. A card itself, of either kind, opens under `customers`.
+            path: 'suppliers',
+            canMatch: [canManageStoreGuard],
+            loadComponent: () =>
+              import('./features/customers/customer-list/customer-list').then(
+                (m) => m.CustomerList,
+              ),
+            data: { kind: 'supplier' satisfies CardKind },
+            title: 'suppliers',
           },
           {
             path: 'customers',

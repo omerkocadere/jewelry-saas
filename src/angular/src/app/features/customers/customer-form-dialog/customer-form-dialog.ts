@@ -22,6 +22,7 @@ import { InputText } from 'primeng/inputtext';
 import { Select } from 'primeng/select';
 import { Textarea } from 'primeng/textarea';
 import { ToggleSwitch } from 'primeng/toggleswitch';
+import { CARD_ROLES, CARD_WORDING, SUPPLIER_ROLES, type CardKind } from '../card-kind';
 
 /** TC Kimlik No is exactly eleven digits — the same rule the backend validator applies. */
 const NATIONAL_ID = /^[0-9]{11}$/;
@@ -47,11 +48,14 @@ interface CustomerFormModel {
 }
 
 /**
- * Add or edit a customer card.
+ * Add or edit a card — a customer's, or a supplier's (a wholesaler's or a workshop's).
  *
  * Opened from the list and, once the POS phase lands, from the counter mid-sale — which is why it
  * asks for a name and nothing else as a hard requirement. A seller with a customer waiting types a
  * name and a phone number; the tax office can be filled in later from a desk.
+ *
+ * The same boxes for either kind, under the kind's own words ({@link kind}): a supplier is added as
+ * a supplier, never as a customer whose role is then changed.
  */
 @Component({
   selector: 'app-customer-form-dialog',
@@ -68,12 +72,19 @@ export class CustomerFormDialog {
   readonly visible = model.required<boolean>();
   /** The card to edit, or `null` to create one. */
   readonly customerId = input<number | null>(null);
+  /**
+   * Whose card this is: the list's own kind when adding, the card's when editing. It words the
+   * dialog, and decides what a new card starts as.
+   */
+  readonly kind = input<CardKind>('customer');
   readonly saved = output<void>();
 
   protected readonly isEditMode = computed(() => this.customerId() !== null);
 
+  protected readonly wording = computed(() => CARD_WORDING[this.kind()]);
+
   protected readonly dialogTitle = computed(() =>
-    this.isEditMode() ? this.t('customerForm.editTitle') : this.t('customerForm.createTitle'),
+    this.t(this.isEditMode() ? this.wording().editTitle : this.wording().createTitle),
   );
 
   private readonly tagsResource = rxResource({
@@ -120,19 +131,31 @@ export class CustomerFormDialog {
     })),
   );
 
+  /**
+   * A new supplier is a wholesaler or a workshop — "customer" is not one of its answers. An existing
+   * card is offered all three: that is where one filed under the wrong kind is put right.
+   */
   protected readonly roleOptions = computed(() =>
-    (['Customer', 'Wholesaler', 'Workshop'] as const).map((value) => ({
+    (this.isEditMode() ? CARD_ROLES : SUPPLIER_ROLES).map((value) => ({
       value,
       label: this.t(`customer.role.${value}`),
     })),
   );
 
   /**
-   * Whether this user may say what a card is to the shop. A supplier's card is read only by those
-   * who may see cost, so the role is theirs to set — the server refuses anyone else
-   * (`CustomerErrors.RoleIsSupervised`), and a seller's form simply sends back the role it loaded.
+   * Whether the role is asked. A supplier's card is read only by those who may see cost, so the role
+   * is theirs to set — the server refuses anyone else (`CustomerErrors.RoleIsSupervised`), and a
+   * seller's form simply sends back the role it loaded. A new customer is not asked either: the door
+   * it was opened from has already answered.
    */
-  protected readonly canSetRole = this.session.canSeeProductCost;
+  protected readonly asksRole = computed(
+    () => this.session.canSeeProductCost() && (this.isEditMode() || this.kind() === 'supplier'),
+  );
+
+  /** "Which kind of supplier" on a new one; "what is this card" on one being corrected. */
+  protected readonly roleLabel = computed(() =>
+    this.t(this.isEditMode() ? 'customer.roleLabel' : 'supplier.roleLabel'),
+  );
 
   /**
    * Seeded from the card every time the dialog opens, and again when the fetch lands under it.
@@ -141,19 +164,24 @@ export class CustomerFormDialog {
    * `visible()` is in the **source**, not merely read inside the computation: in create mode the
    * card stays `null` for the whole life of the dialog, so a source of the card alone would never
    * change and the next "New customer" would still hold the values of the one just saved.
+   *
+   * A new supplier starts as a wholesaler and a company, a new customer as a person: the common
+   * case of each, and one tap to change.
    */
   private readonly draft = linkedSignal<
-    { customer: CustomerDto | null; open: boolean },
+    { customer: CustomerDto | null; open: boolean; kind: CardKind },
     CustomerFormModel
   >({
-    source: () => ({ customer: this.editing(), open: this.visible() }),
-    computation: ({ customer, open }, previous) => {
+    source: () => ({ customer: this.editing(), open: this.visible(), kind: this.kind() }),
+    computation: ({ customer, open, kind }, previous) => {
       if (!open && previous) return previous.value;
+
+      const supplier = kind === 'supplier';
 
       return {
         fullName: customer?.fullName ?? '',
-        type: customer?.type ?? 'Individual',
-        role: customer?.role ?? 'Customer',
+        type: customer?.type ?? (supplier ? 'Corporate' : 'Individual'),
+        role: customer?.role ?? (supplier ? 'Wholesaler' : 'Customer'),
         phoneNumber: formatPhone(customer?.phoneNumber),
         email: customer?.email ?? '',
         nationalId: customer?.nationalId ?? '',
@@ -236,7 +264,7 @@ export class CustomerFormDialog {
           if (failure) return failure;
 
           this.toast.success(
-            this.t(id !== null ? 'customerForm.updateSuccess' : 'customerForm.createSuccess'),
+            this.t(id !== null ? this.wording().updated : this.wording().created),
           );
           this.visible.set(false);
           this.saved.emit();

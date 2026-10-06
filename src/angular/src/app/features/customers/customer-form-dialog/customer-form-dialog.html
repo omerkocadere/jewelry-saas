@@ -13,9 +13,9 @@
     <div class="flex flex-col gap-2">
       <p-floatlabel variant="on">
         <input pInputText id="customerFullName" fluid [formField]="customerForm.fullName" />
-        <label for="customerFullName">{{ t('customer.fullName') }}</label>
+        <label for="customerFullName">{{ t(wording().nameLabel) }}</label>
       </p-floatlabel>
-      <app-field-error [field]="customerForm.fullName" [label]="t('customer.fullName')" />
+      <app-field-error [field]="customerForm.fullName" [label]="t(wording().nameLabel)" />
     </div>
 
     <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -62,14 +62,14 @@
             optionValue="value"
             fluid
           />
-          <label for="customerType">{{ t('customer.customerType') }}</label>
+          <label for="customerType">{{ t(wording().typeLabel) }}</label>
         </p-floatlabel>
-        <app-field-error [field]="customerForm.type" [label]="t('customer.customerType')" />
+        <app-field-error [field]="customerForm.type" [label]="t(wording().typeLabel)" />
       </div>
 
-      <!-- Whether the shop sells to this card or buys its goods from it. Drawn only for those who
-           may set it; the server is what refuses anyone else. -->
-      @if (canSetRole()) {
+      <!-- A wholesaler or a workshop, on a new supplier; what the card is at all, on one being
+           corrected. Drawn only for those who may set it; the server is what refuses anyone else. -->
+      @if (asksRole()) {
         <div class="flex flex-col gap-2">
           <p-floatlabel variant="on">
             <p-select
@@ -80,9 +80,9 @@
               optionValue="value"
               fluid
             />
-            <label for="customerRole">{{ t('customer.roleLabel') }}</label>
+            <label for="customerRole">{{ roleLabel() }}</label>
           </p-floatlabel>
-          <app-field-error [field]="customerForm.role" [label]="t('customer.roleLabel')" />
+          <app-field-error [field]="customerForm.role" [label]="roleLabel()" />
           <small class="text-muted-color">{{ t('customerForm.roleHint') }}</small>
         </div>
       }
@@ -185,8 +185,8 @@
     </div>
 
     <!-- Only on create. Afterwards consent is its own control on the card, so the timestamp always
-         records when it was actually given. -->
-    @if (!isEditMode()) {
+         records when it was actually given. A customer's alone: nobody markets to their supplier. -->
+    @if (!isEditMode() && kind() === 'customer') {
       <div class="flex items-start gap-3">
         <p-toggleswitch inputId="customerConsent" [formField]="customerForm.marketingConsent" />
         <label for="customerConsent" class="text-sm">

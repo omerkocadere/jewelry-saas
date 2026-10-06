@@ -291,11 +291,15 @@ export function getMenuItems(
           },
         ]
       : [daySummary]),
-    // Three customer rows under one heading. Grouping is not cosmetic here: this list ran to
-    // fourteen top-level rows, which on a phone is a sidebar nobody reaches the bottom of.
+    // The cards and their accounts under one heading. Grouping is not cosmetic here: this list ran
+    // to fourteen top-level rows, which on a phone is a sidebar nobody reaches the bottom of.
+    //
+    // A wholesaler or a workshop is not a customer, so the suppliers have a row of their own and the
+    // heading over both is the word that holds both. A seller is served no supplier's card anywhere:
+    // their group holds customers alone, and keeps the customers' name.
     {
       id: 'customers-group',
-      label: t('nav.customersGroup'),
+      label: t(session.canManageStore() ? 'nav.cardsGroup' : 'nav.customersGroup'),
       icon: 'pi pi-users',
       children: [
         {
@@ -305,6 +309,17 @@ export function getMenuItems(
           description: t('nav.desc.customers'),
           routerLink: '/customers',
         },
+        ...(session.canManageStore()
+          ? [
+              {
+                id: 'suppliers',
+                label: t('nav.suppliers'),
+                icon: 'pi pi-building',
+                description: t('nav.desc.suppliers'),
+                routerLink: '/suppliers',
+              },
+            ]
+          : []),
         {
           id: 'customer-balances',
           label: t('nav.currentAccounts'),

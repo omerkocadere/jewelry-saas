@@ -1,11 +1,14 @@
 <div class="max-w-9xl mx-auto flex flex-col gap-4">
-  <app-page-header [title]="t('customer.title')" [subtitle]="t('customer.subtitle')" tagline>
+  <app-page-header [title]="t(wording().title)" [subtitle]="t(wording().subtitle)" tagline>
     <ng-template #actions>
-      <app-guide-drawer key="customer.guide" [sections]="['balance', 'limit', 'tag']" />
+      <!-- The guide is the counter's: credit limits and tags, which a supplier's card has no use for. -->
+      @if (kind() === 'customer') {
+        <app-guide-drawer key="customer.guide" [sections]="['balance', 'limit', 'tag']" />
+      }
 
       <button pButton type="button" severity="success" (click)="openCreate()">
         <i class="pi pi-user-plus"></i>
-        {{ t('customer.add') }}
+        {{ t(wording().add) }}
       </button>
     </ng-template>
   </app-page-header>
@@ -61,14 +64,16 @@
           fluid
         />
 
-        @if (session.canSeeProductCost()) {
+        <!-- Wholesaler or workshop. Only the suppliers' list asks: every row of the customers' is a
+             customer, and a filter with one answer is noise. -->
+        @if (kind() === 'supplier') {
           <p-select
             [formField]="filterForm.role"
             [options]="roleOptions()"
             optionLabel="label"
             optionValue="value"
-            [ariaLabel]="t('customer.roleFilter')"
-            [placeholder]="t('customer.roleFilter')"
+            [ariaLabel]="t('supplier.roleFilter')"
+            [placeholder]="t('supplier.roleFilter')"
             [showClear]="true"
             fluid
           />
@@ -86,11 +91,11 @@
   </app-filter-panel>
 
   @if (table.status() === 'error') {
-    <app-load-error [message]="t('customer.loadError')" (retry)="table.reload()" />
+    <app-load-error [message]="t(wording().loadError)" (retry)="table.reload()" />
   }
 
   @if (nav.isMobile()) {
-    <!-- ── Phone: a card per customer ───────────────────────────────────────
+    <!-- ── Phone: a card per row ────────────────────────────────────────────
          Not a narrowed table. The counter reads four things off this list — who, their number,
          what they owe and when they were last in — and a horizontally scrolling table hides three
          of them behind a swipe. -->
@@ -105,7 +110,7 @@
             <div class="min-w-0">
               <div class="flex items-center gap-2">
                 <span class="truncate font-semibold">{{ row.fullName }}</span>
-                <!-- Said only when the card is not a customer's: on this list that is the exception. -->
+                <!-- Which kind of supplier. A customer's row says nothing: on its list that is every row. -->
                 @if (row.role !== 'Customer') {
                   <p-tag
                     class="shrink-0"
@@ -154,7 +159,7 @@
     </div>
 
     @if (isEmpty()) {
-      <app-empty-state icon="pi pi-users" [message]="t('customer.empty')" />
+      <app-empty-state icon="pi pi-users" [message]="t(wording().empty)" />
     }
 
     @if (table.hasMore()) {
@@ -165,7 +170,7 @@
         aria-hidden="true"
       ></div>
     }
-    <app-infinite-scroll-footer [state]="table" [endOfResultsLabel]="t('customer.allShown')" />
+    <app-infinite-scroll-footer [state]="table" [endOfResultsLabel]="t(wording().allShown)" />
   } @else {
     <!-- ── Desk: the same rows, scannable in columns ─────────────────────── -->
     <p-card>
@@ -190,7 +195,7 @@
         <ng-template #header>
           <tr>
             <th scope="col" pSortableColumn="fullName">
-              {{ t('customer.fullName') }} <p-sorticon field="fullName" />
+              {{ t(wording().nameLabel) }} <p-sorticon field="fullName" />
             </th>
             <th scope="col">{{ t('customer.phoneNumber') }}</th>
             <th scope="col">{{ t('customer.tags') }}</th>
@@ -285,7 +290,7 @@
         <ng-template #emptymessage>
           <tr>
             <td colspan="7">
-              <app-empty-state icon="pi pi-users" [message]="t('customer.empty')" />
+              <app-empty-state icon="pi pi-users" [message]="t(wording().empty)" />
             </td>
           </tr>
         </ng-template>
@@ -296,6 +301,7 @@
 
 <app-customer-form-dialog
   [(visible)]="formVisible"
+  [kind]="kind()"
   [customerId]="editingId()"
   (saved)="onSaved()"
 />

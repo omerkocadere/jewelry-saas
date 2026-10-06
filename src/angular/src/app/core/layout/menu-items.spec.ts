@@ -110,6 +110,31 @@ describe('getMenuItems', () => {
     expect(row('stock-purchases')).toBeUndefined();
   });
 
+  it('gives the suppliers a row of their own, under a heading that names both kinds of card', () => {
+    // A wholesaler is not a customer: it is listed and added under its own name, by those the
+    // server shows a supplier's card to at all.
+    for (const role of [AppRoles.TenantAdmin, AppRoles.StockOfficer]) {
+      signIn(role, ['Core']);
+
+      expect(row('suppliers')?.routerLink).toBe('/suppliers');
+      expect(row('customers-group')?.label).toBe('nav.cardsGroup');
+      expect(row('customers-group')?.children?.map((child) => child.id)).toEqual([
+        'customers',
+        'suppliers',
+        'customer-balances',
+        'customer-tags',
+      ]);
+    }
+  });
+
+  it('leaves a seller the customers alone, under the customers’ own heading', () => {
+    signIn(AppRoles.StoreStaff, ['Core']);
+
+    expect(row('suppliers')).toBeUndefined();
+    expect(row('customers-group')?.label).toBe('nav.customersGroup');
+    expect(row('customers')?.routerLink).toBe('/customers');
+  });
+
   it('gathers the owner’s reports under one heading: the closing screen, the sales analysis and the stock report', () => {
     signIn(AppRoles.TenantAdmin, ['Core']);
 

@@ -12,6 +12,7 @@ import type { CustomerType } from './customerType';
 export type GetCustomersParams = {
   Type?: CustomerType;
   Role?: CounterpartyRole;
+  SuppliersOnly?: boolean;
   City?: string;
   TagIds?: number[];
   BalanceState?: CustomerBalanceFilter;

@@ -18,6 +18,9 @@ public sealed record GetCustomersQuery : QueryParamsBase, IQuery<PaginatedList<C
     /// <summary>Customers, wholesalers or workshops. Unset, every card the caller may see.</summary>
     public CounterpartyRole? Role { get; init; }
 
+    /// <summary>Wholesalers and workshops only: the suppliers' list, which holds no customer.</summary>
+    public bool? SuppliersOnly { get; init; }
+
     public string? City { get; init; }
 
     /// <summary>Customers carrying any of these tags.</summary>
@@ -43,6 +46,7 @@ internal sealed class GetCustomersQueryHandler(IApplicationDbContext context, IC
             .WhereMatchesSearch(request.SearchTerm)
             .WhereIf(request.Type, c => c.Type == request.Type!.Value)
             .WhereIf(request.Role, c => c.Role == request.Role!.Value)
+            .WhereIf(request.SuppliersOnly is true, c => c.Role != CounterpartyRole.Customer)
             .WhereIf(request.City, c => c.City == request.City)
             .WhereIf(request.TagIds, c => c.TagLinks.Any(l => request.TagIds!.Contains(l.CustomerTagId)))
             .WhereIf(request.MarketingConsent, c => c.MarketingConsent == request.MarketingConsent!.Value)

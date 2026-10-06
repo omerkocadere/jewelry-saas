@@ -1,5 +1,5 @@
 import { DatePipe } from '@angular/common';
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, inject, input, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { form } from '@angular/forms/signals';
 import { Router } from '@angular/router';
@@ -34,6 +34,7 @@ import { InputText } from 'primeng/inputtext';
 import { Select } from 'primeng/select';
 import { TableModule } from 'primeng/table';
 import { Tag } from 'primeng/tag';
+import { CARD_WORDING, SUPPLIER_ROLES, type CardKind } from '../card-kind';
 import { CustomerFormDialog } from '../customer-form-dialog/customer-form-dialog';
 import { tagSeverity } from '../tag-severity';
 
@@ -58,7 +59,11 @@ const noFilters = (): CustomerFilters => ({
 });
 
 /**
- * The customer list.
+ * The card list, opened on the customers (`/customers`) or on the suppliers (`/suppliers`).
+ *
+ * One list and two doors: a wholesaler or a workshop is a card like a customer's, with the same
+ * account behind it, but it is not a customer — so it is never a row of the customers' list, and is
+ * added here only through the suppliers' door. Which door this is comes from the route ({@link kind}).
  *
  * Cards on a phone, a table on a desk — not a preference toggle but the viewport, because there is
  * no version of this list that works as a nine-column table at 375px and the jeweler reading it is
@@ -104,6 +109,18 @@ export class CustomerList {
   protected readonly table = inject(TableState<CustomerListItemDto>);
   protected readonly t = injectT();
 
+  /**
+   * Whose cards this list holds, bound from the route's `data` by `withComponentInputBinding()`.
+   * The transform is the default: the binder hands a route with no such key `undefined`, which
+   * replaces an initial value rather than leaving it.
+   */
+  readonly kind = input<CardKind, CardKind | undefined>('customer', {
+    transform: (kind) => kind ?? 'customer',
+  });
+
+  /** What this door's screen calls itself and its rows. */
+  protected readonly wording = computed(() => CARD_WORDING[this.kind()]);
+
   /** The chip colour the shop chose for each tag. */
   protected readonly tagSeverity = tagSeverity;
 
@@ -138,15 +155,9 @@ export class CustomerList {
     })),
   );
 
-  /**
-   * Customers, wholesalers or workshops. Offered only to those the server shows a supplier's card
-   * to at all — for a seller every row is a customer, and a filter with one answer is noise.
-   */
+  /** Wholesalers or workshops — the one question the suppliers' list has that the customers' has not. */
   protected readonly roleOptions = computed(() =>
-    (['Customer', 'Wholesaler', 'Workshop'] as const).map((value) => ({
-      value,
-      label: this.t(`customer.role.${value}`),
-    })),
+    SUPPLIER_ROLES.map((value) => ({ value, label: this.t(`customer.role.${value}`) })),
   );
 
   // ── Dialog state ─────────────────────────────────────────────────
@@ -167,7 +178,10 @@ export class CustomerList {
           ...page,
           SearchTerm: f.searchTerm || undefined,
           Type: f.type,
-          Role: f.role,
+          // The door decides whose cards are asked for; the suppliers' own filter narrows theirs.
+          ...(this.kind() === 'supplier'
+            ? { SuppliersOnly: true, Role: f.role }
+            : { Role: 'Customer' as const }),
           City: f.city || undefined,
           TagIds: f.tagIds,
           BalanceState: f.balanceState,
@@ -210,7 +224,7 @@ export class CustomerList {
   protected deleteCustomer(row: CustomerListItemDto): void {
     this.confirm.confirmDelete(() => this.api.deleteCustomer(row.id), {
       message: this.t('customer.deleteConfirm', { name: row.fullName }),
-      successMessage: this.t('customer.deleteSuccess'),
+      successMessage: this.t(this.wording().deleted),
       onSuccess: () => this.table.reload(),
     });
   }

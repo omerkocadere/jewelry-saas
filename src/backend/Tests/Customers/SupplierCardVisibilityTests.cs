@@ -197,6 +197,12 @@ public class SupplierCardVisibilityTests(SqlServerFixture fixture) : IAsyncLifet
         // Asking for the workshops by name gets a seller nothing, not a refusal that confirms there are some.
         Assert.Empty(await ListedAsync(shop.Seller, CounterpartyRole.Workshop));
 
+        // The two lists the screens draw: the customers' holds no supplier, the suppliers' no customer.
+        Assert.Equal(["Mehmet Demir"], await ListedAsync(Owner, CounterpartyRole.Customer));
+        Assert.Equal(["Ahmet Atölye"], await ListedAsync(Owner, role: null, suppliersOnly: true));
+        Assert.Equal(["Ahmet Atölye"], await ListedAsync(shop.Officer, role: null, suppliersOnly: true));
+        Assert.Empty(await ListedAsync(shop.Seller, role: null, suppliersOnly: true));
+
         Assert.Equal(["Ahmet Atölye"], await FoundAsync(Owner, "Ahmet", suppliersOnly: true));
         Assert.Equal(["Ahmet Atölye"], await FoundAsync(Owner, "Ahmet", suppliersOnly: false));
         Assert.Empty(await FoundAsync(Owner, "Mehmet", suppliersOnly: true));
@@ -393,12 +399,21 @@ public class SupplierCardVisibilityTests(SqlServerFixture fixture) : IAsyncLifet
     private static UpdateCustomerCommand Edit(int id, string name, CounterpartyRole role) =>
         new(id, name, CustomerType.Individual, role, null, null, null, null, null, null, null, null, null);
 
-    private async Task<List<string>> ListedAsync(FakeCurrentUser asUser, CounterpartyRole? role)
+    private async Task<List<string>> ListedAsync(
+        FakeCurrentUser asUser,
+        CounterpartyRole? role,
+        bool suppliersOnly = false
+    )
     {
         await using var db = fixture.CreateContext(asUser);
 
         var page = await new GetCustomersQueryHandler(db, asUser).Handle(
-            new GetCustomersQuery { Role = role, PageSize = 50 },
+            new GetCustomersQuery
+            {
+                Role = role,
+                SuppliersOnly = suppliersOnly,
+                PageSize = 50,
+            },
             CancellationToken.None
         );
 

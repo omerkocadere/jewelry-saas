@@ -16,6 +16,7 @@ import { Card } from 'primeng/card';
 import { Skeleton } from 'primeng/skeleton';
 import { Tab, TabList, Tabs } from 'primeng/tabs';
 import { Tag } from 'primeng/tag';
+import { CARD_WORDING, cardKindOf, listRouteOf } from '../card-kind';
 import { CollectionDialog } from '../collection-dialog/collection-dialog';
 import { CustomerFormDialog } from '../customer-form-dialog/customer-form-dialog';
 import { CustomerCrmPanel } from './customer-crm-panel/customer-crm-panel';
@@ -116,6 +117,15 @@ export class CustomerDetail {
     return phone ? whatsappUrl(phone) : null;
   });
 
+  /**
+   * Whose card this is. Until the card lands it reads as a customer's — the kind every role may
+   * open — and by then nothing that depends on it is drawn but the way back.
+   */
+  protected readonly kind = computed(() => cardKindOf(this.card()?.role ?? 'Customer'));
+
+  /** The list this card belongs to: where the arrow leads, and where a delete lands. */
+  protected readonly listRoute = computed(() => listRouteOf(this.kind()));
+
   protected readonly activeTab = signal<DetailTab>('notes');
 
   protected readonly editVisible = signal(false);
@@ -140,8 +150,8 @@ export class CustomerDetail {
     // in it, so there is nothing useful to add here.
     this.confirm.confirmDelete(() => this.customers.deleteCustomer(card.id), {
       message: this.t('customer.deleteConfirm', { name: card.fullName }),
-      successMessage: this.t('customer.deleteSuccess'),
-      onSuccess: () => void this.router.navigate(['/customers']),
+      successMessage: this.t(CARD_WORDING[this.kind()].deleted),
+      onSuccess: () => void this.router.navigate([this.listRoute()]),
     });
   }
 }
