@@ -2054,8 +2054,6 @@
   "reports.period.soldItems.columnSold": "Satılan",
   "reports.period.soldItems.columnWeight": "Ağırlık",
   "reports.period.soldItems.columnTotal": "Tutar",
-  "reports.period.till.title": "Kasa",
-  "reports.period.till.more": "Kasa bazında ayrıntı: Gün Sonu",
   "reports.period.invoices.title": "Kesilen faturalar",
   "reports.period.invoices.basis": "Kesilmiş faturaların sayısı ve KDV dahil toplamı.",
   "reports.period.invoices.loadError": "Faturalar yüklenemedi.",

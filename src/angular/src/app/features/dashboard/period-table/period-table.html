@@ -2,7 +2,9 @@
   <!-- Scrolls inside the card if a shop's figures ever outgrow a phone, never the page. Measured at
        375px with four figure columns and a seven-digit month, it does not come to that. -->
   <div class="overflow-x-auto">
-    <table class="w-full text-sm">
+    <!-- Fixed from `sm`, where the leading name column exists and takes what the figure columns
+         leave. On a phone the table lays itself out: four figures in 300px want what they need. -->
+    <table class="w-full text-sm sm:table-fixed">
       <caption class="sr-only">
         {{
           t('reports.period.tableLabel')
@@ -17,7 +19,11 @@
             {{ t('reports.pulse.periodLabel') }}
           </th>
           @for (column of columns(); track column.metric) {
-            <th scope="col" class="pb-2 pl-3 first:pl-0 text-right font-normal">
+            <th
+              scope="col"
+              class="pb-2 pl-3 first:pl-0 text-right font-normal"
+              [class]="column.width"
+            >
               {{ column.label }}
               <!-- What the column is, for the two a reader takes for one figure. -->
               @if (column.help; as help) {

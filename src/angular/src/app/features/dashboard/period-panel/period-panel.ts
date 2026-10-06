@@ -1,25 +1,18 @@
 import { formatDate } from '@angular/common';
 import { Component, computed, inject, input, LOCALE_ID, signal, viewChild } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
-import { RouterLink } from '@angular/router';
 import type {
   GetInvoicePulseParams,
   GetProfitReportParams,
-  GetSummaryParams,
   SalesReportDto,
   TenantReportDto,
 } from '@core/api/models';
 import { ReportsService } from '@core/api/reports/reports.service';
-import { SalesService } from '@core/api/sales/sales.service';
 import { LookupData } from '@core/data/lookup-data';
 import { injectT } from '@core/i18n';
 import { suppressErrors } from '@core/interceptors';
-import { heldValue, valueOr } from '@core/utils/resource-value';
+import { valueOr } from '@core/utils/resource-value';
 import { EarningsPanel } from '@features/pos/day-summary/earnings-panel/earnings-panel';
-import { GoodsFlow } from '@features/pos/day-summary/goods-flow/goods-flow';
-import { MoneyFlow } from '@features/pos/day-summary/money-flow/money-flow';
-import { LoadError } from '@shared/ui';
-import { Skeleton } from 'primeng/skeleton';
 import { metalsTraded } from '../metals-traded';
 import { PeriodBreakdown } from '../period-breakdown/period-breakdown';
 import { PeriodChart } from '../period-chart/period-chart';
@@ -38,8 +31,13 @@ import { SoldItems } from '../sold-items/sold-items';
  * in. **How is it going** (the table: revenue, has and pieces beside the day before, the same day a
  * week earlier and the shop's own pace; then the chart). **What sold, and who sold it** (category and
  * purity; seller against seller, store against store). **Which sales** (the table of them). **What
- * crossed the counter** (money by instrument; goods out and goods in — the hurda bought beside the
- * pieces sold), **what was invoiced**, and **what it earned.**
+ * was invoiced**, and **what it earned.**
+ *
+ * **The counter is not on this page.** How the money arrived by instrument, and what crossed the
+ * drawer as goods, are the closing screen's questions — asked of one day and one drawer, where a card
+ * total can be checked against a bank statement. Pooled over a week or a month they reconcile against
+ * nothing, and the page said "Kasa (Bu ay)" over cards of that kind with the invoices and the
+ * earnings beneath, which are not the till. Gün Sonu is one link away under "Diğer raporlar".
  *
  * **The day is the report's, not this component's.** The sales report arrives already read as of a
  * day — today, live, or any day that has ended — and everything here follows the boundaries it
@@ -47,31 +45,24 @@ import { SoldItems } from '../sold-items/sold-items';
  * it, and no date is ever computed on this side.
  *
  * **One source: the completed fişler.** A sale is a goods line on a completed fiş — a ring off the
- * shelf or two çeyrek out of the drawer — and the sales blocks, the counter blocks, the invoices and
- * the earnings all read those same documents. The counter keeps its own heading because it answers
- * a different question of them, not because it counts different sales: how the money came in, and
- * what the shop took in as goods.
+ * shelf or two çeyrek out of the drawer — and the sales blocks, the invoices and the earnings all
+ * read those same documents.
  *
- * **The header's refresh reaches every period-scoped request through {@link reload}** — the counter's,
- * the earnings' and the invoices' are made here, the sold lines' by the table that pages them. The
- * comparison table, the chart and the lists issue none: they are arithmetic on the report the page
- * already holds.
+ * **The header's refresh reaches every period-scoped request through {@link reload}** — the earnings'
+ * and the invoices' are made here, the sold lines' by the table that pages them. The comparison
+ * table, the chart and the lists issue none: they are arithmetic on the report the page already
+ * holds.
  */
 @Component({
   selector: 'app-period-panel',
   host: { class: 'block' },
   imports: [
     EarningsPanel,
-    GoodsFlow,
-    LoadError,
-    MoneyFlow,
     PeriodBreakdown,
     PeriodChart,
     PeriodInvoices,
     PeriodTable,
-    RouterLink,
     SelectorField,
-    Skeleton,
     SoldItems,
   ],
   templateUrl: './period-panel.html',
@@ -96,7 +87,6 @@ export class PeriodPanel {
   readonly live = input.required<boolean>();
 
   private readonly reports = inject(ReportsService);
-  private readonly salesApi = inject(SalesService);
   private readonly lookup = inject(LookupData);
   private readonly locale = inject(LOCALE_ID);
   protected readonly t = injectT();
@@ -188,38 +178,11 @@ export class PeriodPanel {
   private readonly soldItems = viewChild(SoldItems);
 
   // ============================================================
-  // What crossed the counter
+  // What it earned
   // ============================================================
 
   // Toast suppressed on every request below: each failure is shown where its figures would have
   // been, and without this the same failure would reach the reader twice.
-  private readonly tillResource = rxResource({
-    params: () => ({ ...this.window(), storeId: this.storeId() }),
-    stream: ({ params }) =>
-      this.salesApi.getSummary(
-        { From: params.from, To: params.to, StoreId: params.storeId } satisfies GetSummaryParams,
-        suppressErrors(),
-      ),
-  });
-
-  protected readonly till = heldValue(this.tillResource);
-  protected readonly tillFailed = computed(() => this.tillResource.status() === 'error');
-
-  /**
-   * Whether the period holds no fiş at all — which takes the earnings block away with it. Four tiles
-   * of 0,000 has under three empty rankings, beside two cards that have already said nothing crossed
-   * the counter, read as a request that failed.
-   */
-  protected readonly isEmptyPeriod = computed(() => {
-    const flow = this.till();
-
-    return flow !== undefined && flow.documentCount === 0 && flow.otherCurrencyDocumentCount === 0;
-  });
-
-  // ============================================================
-  // What it earned
-  // ============================================================
-
   private readonly profitResource = rxResource({
     params: () => ({ ...this.window(), storeId: this.storeId() }),
     stream: ({ params }) =>
@@ -235,6 +198,13 @@ export class PeriodPanel {
 
   protected readonly profit = valueOr(this.profitResource, null);
   protected readonly profitFailed = computed(() => this.profitResource.status() === 'error');
+
+  /**
+   * Whether the period holds no fiş at all — which takes the earnings block away with it. Four tiles
+   * of 0,000 has under three empty rankings read as a request that failed. The report's own count,
+   * so the block that would have said "nothing earned" is the one that decides it is not drawn.
+   */
+  protected readonly isEmptyPeriod = computed(() => this.profit()?.totals.documentCount === 0);
 
   /** Store names for the earnings ranking, which travels as ids so a renamed branch still reads right. */
   protected readonly stores = computed(
@@ -270,21 +240,15 @@ export class PeriodPanel {
   readonly isLoading = computed(
     () =>
       (this.soldItems()?.loading() ?? false) ||
-      this.tillResource.isLoading() ||
       this.profitResource.isLoading() ||
       this.invoiceResource.isLoading(),
   );
 
-  /** Asks all four again. The page's refresh calls this beside its own two reports. */
+  /** Asks all three again. The page's refresh calls this beside its own two reports. */
   reload(): void {
     this.soldItems()?.reload();
-    this.tillResource.reload();
     this.profitResource.reload();
     this.invoiceResource.reload();
-  }
-
-  protected reloadTill(): void {
-    this.tillResource.reload();
   }
 
   protected reloadProfit(): void {

@@ -2054,8 +2054,6 @@
   "reports.period.soldItems.columnSold": "Sold",
   "reports.period.soldItems.columnWeight": "Weight",
   "reports.period.soldItems.columnTotal": "Amount",
-  "reports.period.till.title": "Counter",
-  "reports.period.till.more": "By drawer: Day Summary",
   "reports.period.invoices.title": "Invoices issued",
   "reports.period.invoices.basis": "Invoices issued, and their total including VAT.",
   "reports.period.invoices.loadError": "The invoices could not be loaded.",

@@ -31,6 +31,22 @@ const COLUMN_HELP: Record<PeriodMetric, string> = {
   count: 'reports.period.help.count',
 };
 
+/**
+ * How wide each figure column is from `sm`, where the table is laid out fixed.
+ *
+ * **Set, not left to the headings.** In an auto layout a column is as wide as the widest thing in it,
+ * and the widest thing in the has column was its heading — "Has altın (gr) ?" — so it came out half
+ * as wide again as revenue beside it and the figures stood at uneven distances from one another. The
+ * three measures that are numbers of the same size get one width; the piece count, which never needs
+ * more than a few digits, a narrower one. Whole class names, for Tailwind's scanner.
+ */
+const COLUMN_WIDTH: Record<PeriodMetric, string> = {
+  revenue: 'sm:w-32',
+  gold: 'sm:w-32',
+  silver: 'sm:w-32',
+  count: 'sm:w-24',
+};
+
 /** One figure of the table, and how the period so far stands against it. */
 interface TableCell {
   /** Already formatted; a dash where there is nothing to measure against yet. */
@@ -140,6 +156,7 @@ export class PeriodTable {
         currency: currencySymbol(this.sales().currency),
       }),
       help: COLUMN_HELP[metric],
+      width: COLUMN_WIDTH[metric],
     })),
   );
 

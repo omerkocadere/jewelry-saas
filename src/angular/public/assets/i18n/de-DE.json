@@ -2054,8 +2054,6 @@
   "reports.period.soldItems.columnSold": "Verkauft",
   "reports.period.soldItems.columnWeight": "Gewicht",
   "reports.period.soldItems.columnTotal": "Betrag",
-  "reports.period.till.title": "Kasse",
-  "reports.period.till.more": "Nach Kasse: Tagesabschluss",
   "reports.period.invoices.title": "Ausgestellte Rechnungen",
   "reports.period.invoices.basis": "Ausgestellte Rechnungen und ihre Summe inklusive MwSt.",
   "reports.period.invoices.loadError": "Die Rechnungen konnten nicht geladen werden.",
