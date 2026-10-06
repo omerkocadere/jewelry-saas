@@ -14,13 +14,14 @@
     />
   </div>
 
-  <!-- How it is going: the figures, then the picture. Stacked on a phone, where the table alone is
-       the first screen; side by side once the row is wide enough for both. `items-start`: the two
-       are different heights by nature, and stretched to match, the shorter ends in a card-shaped
-       hole. -->
+  <!-- How it is going: the figures, what they were made of, then the picture. Stacked on a phone in
+       that order, so the table is followed by what sold and who sold it rather than by a chart; from
+       `xl` the table and the lists share the left column and the picture takes the right, spanning
+       both. `items-start`: the blocks are different heights by nature, and stretched to match, the
+       shorter ends in a card-shaped hole. -->
   <div class="grid grid-cols-1 xl:grid-cols-12 gap-4 items-start">
     <app-period-table
-      class="xl:col-span-7"
+      class="xl:col-span-7 xl:col-start-1"
       [sales]="sales()"
       [soldPoints]="soldPoints()"
       [period]="period()"
@@ -31,8 +32,17 @@
       [intake]="intake()"
     />
 
+    <!-- What sold, and who sold it. -->
+    <app-period-breakdown
+      class="xl:col-span-7 xl:col-start-1"
+      [breakdown]="sales().periodBreakdown"
+      [period]="period()"
+      [periodLabel]="periodLabel()"
+      [currency]="sales().currency"
+    />
+
     <app-period-chart
-      class="xl:col-span-5"
+      class="xl:col-span-5 xl:col-start-8 xl:row-start-1 xl:row-span-2"
       [sales]="sales()"
       [soldPoints]="soldPoints()"
       [period]="period()"
@@ -41,14 +51,6 @@
       [live]="live()"
     />
   </div>
-
-  <!-- What sold, and who sold it. -->
-  <app-period-breakdown
-    [breakdown]="sales().periodBreakdown"
-    [period]="period()"
-    [periodLabel]="periodLabel()"
-    [currency]="sales().currency"
-  />
 
   <!-- Which sales. -->
   <app-sold-items

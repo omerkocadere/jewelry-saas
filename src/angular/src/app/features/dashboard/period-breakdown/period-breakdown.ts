@@ -1,4 +1,4 @@
-import { formatPercent } from '@angular/common';
+import { formatNumber, formatPercent } from '@angular/common';
 import { Component, computed, inject, input, LOCALE_ID, signal } from '@angular/core';
 import type {
   DisplayCurrency,
@@ -7,11 +7,12 @@ import type {
 } from '@core/api/models';
 import { LookupData } from '@core/data/lookup-data';
 import { injectT } from '@core/i18n';
-import { formatMoney } from '@shared/money';
-import { CardHeader, EmptyState, UserName } from '@shared/ui';
+import { currencySymbol, formatGrams, formatMoney } from '@shared/money';
+import { EmptyState, UserName } from '@shared/ui';
 import { ButtonDirective } from 'primeng/button';
 import { Card } from 'primeng/card';
 import { ProgressBar } from 'primeng/progressbar';
+import { TableModule } from 'primeng/table';
 import { dimensionLabel, metricText } from '../dashboard-format';
 import { rankBreakdown } from '../period-report';
 import { PulsePeriod, Totals } from '../sales-calendar';
@@ -39,6 +40,11 @@ const DIMENSION_ROWS: Record<
   store: (b) => b.byStore,
 };
 
+/** The metal a row is weighed in: whichever of the two weighs more, gold on a tie. */
+function heavierMetal(totals: Totals): 'gold' | 'silver' {
+  return totals.silver > totals.gold ? 'silver' : 'gold';
+}
+
 /** One row as it is printed. */
 interface BreakdownItem {
   /** Stable across re-ranks, so a period switch moves a row instead of rebuilding it. */
@@ -48,7 +54,14 @@ interface BreakdownItem {
   isDeleted: boolean;
   /** What the row sold for, with its symbol — the figure the list is ranked by. */
   revenue: string;
-  /** The same row in pieces and in has — "13 adet · 412,30 gr", the weight dropped where there is none. */
+  /** Pieces sold, as a bare number — the column heading says what it counts. */
+  pieces: string;
+  /** Has in grams of the metal that weighs more in the row, bare; a dash where there is no weight. */
+  fine: string;
+  /**
+   * The same two in words — "13 adet · 412,30 gr", the weight dropped where there is none. Printed
+   * under the name where the list is too narrow for a column apiece.
+   */
   detail: string;
   /** 0–100, for the bar. */
   share: number;
@@ -76,6 +89,14 @@ interface BreakdownList {
  * piece count, weighed in grams and paid for in lira, and a list that printed one of the three left
  * the reader to go and find the other two.
  *
+ * **A table, one line a row.** A row used to be three lines — name and money, pieces and percentage,
+ * then a bar — and a month of two sales took a screen. Each list is now a `p-table` of its own at the
+ * card's full width, every list on the same column widths, so pieces, has, money and share line up
+ * down the whole card as they do in a spreadsheet; the bar sits in the share column, beside its
+ * percentage. A list too narrow for a column apiece (a phone, a sidebar-squeezed column) keeps the
+ * name, the money and the percentage, and the pieces and has drop under the name — squeezed onto one
+ * line there, "Omer Kocadere" was clipped to "Omer K".
+ *
  * **Ranked by revenue, always.** The rows are in two metals and none — a gold bracelet, a silver
  * chain, a watch — and what they sold for is the one measure all of them share; ranked by has gold,
  * the watch that took the most money sat last with no share at all. No selector decides it, so the
@@ -92,7 +113,7 @@ interface BreakdownList {
 @Component({
   selector: 'app-period-breakdown',
   host: { class: 'block' },
-  imports: [ButtonDirective, Card, CardHeader, EmptyState, ProgressBar, UserName],
+  imports: [ButtonDirective, Card, EmptyState, ProgressBar, TableModule, UserName],
   templateUrl: './period-breakdown.html',
 })
 export class PeriodBreakdown {
@@ -144,6 +165,8 @@ export class PeriodBreakdown {
         label: dimensionLabel(this.t, this.lookup, dimension, row),
         isDeleted: dimension === 'seller' && row.isDeleted,
         revenue: formatMoney(totals.revenue, this.locale, this.currency()),
+        pieces: formatNumber(totals.count, this.locale, '1.0-0'),
+        fine: this.fine(totals),
         detail: this.detail(totals),
         share,
         shareText: formatPercent(share / 100, this.locale, '1.0-0'),
@@ -189,10 +212,22 @@ export class PeriodBreakdown {
    */
   private detail(totals: Totals): string {
     const text = (of: 'count' | 'gold' | 'silver') => metricText(this.t, this.locale, totals, of);
-    const heavier = totals.silver > totals.gold ? 'silver' : 'gold';
+    const heavier = heavierMetal(totals);
 
     return totals[heavier] > 0 ? `${text('count')} · ${text(heavier)}` : text('count');
   }
+
+  /** The has column's figure: the heavier metal's grams, bare — a dash for a piece with no weight. */
+  private fine(totals: Totals): string {
+    const grams = totals[heavierMetal(totals)];
+
+    return grams > 0 ? formatGrams(grams, this.locale) : '—';
+  }
+
+  /** "Ciro (₺)" — the unit rides the heading, so the cells stay bare numbers that line up. */
+  protected readonly revenueHeading = computed(() =>
+    this.t('reports.period.column.revenue', { currency: currencySymbol(this.currency()) }),
+  );
 
   protected toggle(dimension: ShareDimension): void {
     this.expanded.update((open) => {

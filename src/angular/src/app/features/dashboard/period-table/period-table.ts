@@ -147,9 +147,11 @@ export class PeriodTable {
    * The measure the pace's own trend is quoted in: the metal the shop sells, as a jeweler counts —
    * and what the pieces sold for where it sells neither.
    */
-  private readonly trendMetric = computed<PeriodMetric>(() =>
-    this.hasGold() ? 'gold' : this.hasSilver() ? 'silver' : 'revenue',
-  );
+  private readonly trendMetric = computed<PeriodMetric>(() => {
+    if (this.hasGold()) return 'gold';
+
+    return this.hasSilver() ? 'silver' : 'revenue';
+  });
 
   protected readonly rows = computed<TableRow[]>(() => {
     const period = this.period();
@@ -171,10 +173,36 @@ export class PeriodTable {
     }));
   });
 
-  /** Names the line the percentages are measured from — "Bugün" — for the note under the table. */
-  protected readonly deltaNote = computed(() =>
-    this.t('reports.period.deltaNote', { period: this.periodLabel() }),
-  );
+  /**
+   * What the percentages are, in one sentence — then the first of them worked through on the
+   * shop's own figures.
+   *
+   * **The rule alone did not land.** "Percentages: how far today is ahead of or behind the figure
+   * above" was read by the shop owner and meant nothing to him; the same sentence with "Bu ay 22.310 ₺,
+   * Geçen ay 700.005 ₺ → -97%" under it is the thing he can check against the table above. The
+   * example is the first line whose revenue differs from the period's — an equal pair is no example.
+   */
+  protected readonly deltaNote = computed(() => {
+    const period = this.periodLabel();
+    const rule = this.t('reports.period.deltaNote', { period });
+    const [current, ...others] = this.rows();
+    // The revenue column is always the first: `metrics` opens with it.
+    const line = others.find((row) => row.cells[0].delta && row.cells[0].text !== current.cells[0].text);
+    const delta = line?.cells[0].delta;
+
+    if (line === undefined || delta === null || delta === undefined) return rule;
+
+    const symbol = currencySymbol(this.sales().currency);
+    const example = this.t('reports.period.deltaExample', {
+      period,
+      now: `${current.cells[0].text} ${symbol}`,
+      line: line.label,
+      other: `${line.cells[0].text} ${symbol}`,
+      change: delta.text,
+    });
+
+    return `${rule} ${example}`;
+  });
 
   /**
    * "3 adet · 12,40 gr has altın" — what the shop took in over the period, in the units its columns

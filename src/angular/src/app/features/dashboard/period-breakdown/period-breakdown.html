@@ -1,66 +1,93 @@
 @if (groups().length > 0) {
-  <!-- One column on a phone, two lists a row once a list has ~280px to itself, and both questions
-       side by side — four lists a row — once the block is wide enough for that: stretched to half a
-       wide screen each, a list of three short rows was mostly empty card. Sized off the container, not
-       the viewport: the open sidebar takes 224px off the content box, and an `lg:` here fired while
-       each list was still 190px wide. -->
-  <div class="@container">
-    <div class="grid grid-cols-1 @6xl:grid-cols-2 gap-4 items-start">
-      @for (group of groups(); track group.key) {
-        <section class="flex flex-col gap-2">
-          <!-- The question, then the lists that answer it: "Ne satıldı" over category and purity, "Kim
-             sattı" over seller and store. Four cards in a row with nothing above them read as four
-             unrelated tables. -->
-          <h3 class="m-0 text-base font-semibold text-color">{{ group.heading }}</h3>
+  <div class="flex flex-col gap-4">
+    @for (group of groups(); track group.key) {
+      <section class="flex flex-col gap-2">
+        <!-- The question, then the lists that answer it: "Ne satıldı" over category and purity, "Kim
+             sattı" over seller and store. Lists with nothing above them read as unrelated tables. -->
+        <h3 class="m-0 text-base font-semibold text-color">{{ group.heading }}</h3>
 
-          <div class="grid grid-cols-1 @xl:grid-cols-2 gap-4 items-start">
+        <p-card>
+          <div class="flex flex-col gap-4">
             @for (list of group.lists; track list.dimension) {
-              <p-card>
-                <ng-template #header>
-                  <app-card-header [title]="list.title" />
-                </ng-template>
+              <!-- A container of its own: which columns a list can afford follows the room *it* has,
+                   which is the card's width on a phone and about a column of the page on a wide
+                   screen — the viewport says neither. The four figure columns take 448px, and a
+                   name wants ~130px beside them: 36rem (576px). Below it, a 1280px screen's
+                   squeezed column among them, the list is the phone's three columns. -->
+              <div class="@container min-w-0">
+                <!-- Fixed layout, so every list's columns land on the same x and the figures line up
+                     down the whole card — the one thing a spreadsheet does that a stack of cards
+                     does not. The name takes whatever the figures leave. -->
+                <p-table
+                  [value]="list.shown"
+                  dataKey="key"
+                  size="small"
+                  [tableStyle]="{ 'table-layout': 'fixed' }"
+                >
+                  <ng-template #header>
+                    <tr>
+                      <th scope="col" class="font-semibold text-color">{{ list.title }}</th>
+                      <th scope="col" class="hidden @min-[36rem]:table-cell w-16 text-right">
+                        {{ t('reports.period.column.count') }}
+                      </th>
+                      <th scope="col" class="hidden @min-[36rem]:table-cell w-24 text-right">
+                        {{ t('reports.period.column.fine') }}
+                      </th>
+                      <th scope="col" class="w-28 @min-[36rem]:w-32 text-right">
+                        {{ revenueHeading() }}
+                      </th>
+                      <!-- A percentage alone on a phone; the bar is drawn from the width that has it. -->
+                      <th scope="col" class="w-14 @min-[36rem]:w-40 text-right">
+                        {{ t('reports.period.column.share') }}
+                      </th>
+                    </tr>
+                  </ng-template>
 
-                <!-- A row is three lines at every width: who and what it sold for; the same in pieces
-                   and has, with its share; then the share as a bar. Rows divide inside the card's
-                   own box. -->
-                <ul class="m-0 p-0 list-none divide-y divide-surface">
-                  @for (item of list.shown; track item.key) {
-                    <li class="py-2 first:pt-0 last:pb-0">
-                      <div class="flex items-baseline justify-between gap-3">
-                        <!-- `truncate` on a `min-w-0` flex child: a long store name would otherwise
-                           push the figure out of the card rather than clipping itself. -->
-                        <span class="min-w-0 truncate font-medium text-color">
+                  <ng-template #body let-item>
+                    <tr>
+                      <td class="min-w-0">
+                        <!-- `truncate` on a block in a fixed-layout cell: a name longer than its
+                             column clips instead of pushing the figures out of the card. -->
+                        <div class="truncate font-medium text-color">
                           <app-user-name
                             [name]="item.label"
                             [deleted]="item.isDeleted"
                             fallback=""
                           />
-                        </span>
-                        <span class="shrink-0 font-semibold tabular-nums text-color">
-                          {{ item.revenue }}
-                        </span>
-                      </div>
-
-                      <div
-                        class="mt-0.5 flex items-baseline justify-between gap-3 text-sm text-muted-color tabular-nums"
-                      >
-                        <span class="min-w-0 truncate">{{ item.detail }}</span>
-                        <span class="shrink-0">{{ item.shareText }}</span>
-                      </div>
-
-                      <!-- Hidden from assistive tech: the percentage above says the same thing in
-                         text, and a second announcement of it per row is noise. Full width on every
-                         row, so the fills of one list are drawn on one track and can be compared by
-                         eye — the one thing a bar is for. -->
-                      <p-progressbar
-                        class="mt-1.5 h-1.5"
-                        [value]="item.share"
-                        [showValue]="false"
-                        aria-hidden="true"
-                      />
-                    </li>
-                  }
-                </ul>
+                        </div>
+                        <!-- What the two hidden columns say, where they are hidden. -->
+                        <div class="truncate text-sm text-muted-color tabular-nums @min-[36rem]:hidden">
+                          {{ item.detail }}
+                        </div>
+                      </td>
+                      <td class="hidden @min-[36rem]:table-cell text-right tabular-nums">
+                        {{ item.pieces }}
+                      </td>
+                      <td class="hidden @min-[36rem]:table-cell text-right tabular-nums">
+                        {{ item.fine }}
+                      </td>
+                      <td class="text-right font-semibold tabular-nums whitespace-nowrap">
+                        {{ item.revenue }}
+                      </td>
+                      <td>
+                        <div class="flex items-center justify-end gap-3">
+                          <!-- Hidden from assistive tech: the percentage beside it says the same thing
+                               in text. Every bar is drawn on the same width, so the bars of one list
+                               can be compared by eye — the one thing a bar is for. -->
+                          <p-progressbar
+                            class="hidden @min-[36rem]:block h-1.5 flex-1"
+                            [value]="item.share"
+                            [showValue]="false"
+                            aria-hidden="true"
+                          />
+                          <span class="w-10 shrink-0 text-right tabular-nums text-muted-color">
+                            {{ item.shareText }}
+                          </span>
+                        </div>
+                      </td>
+                    </tr>
+                  </ng-template>
+                </p-table>
 
                 @if (list.items.length > topRows) {
                   <button
@@ -69,7 +96,7 @@
                     variant="text"
                     size="small"
                     severity="secondary"
-                    class="mt-2 -ml-2"
+                    class="mt-1"
                     [attr.aria-expanded]="list.expanded"
                     (click)="toggle(list.dimension)"
                   >
@@ -85,12 +112,12 @@
                     }}
                   </button>
                 }
-              </p-card>
+              </div>
             }
           </div>
-        </section>
-      }
-    </div>
+        </p-card>
+      </section>
+    }
   </div>
 } @else {
   <!-- Nothing sold in this period yet. Said once, in the place the lists will appear, so the block
