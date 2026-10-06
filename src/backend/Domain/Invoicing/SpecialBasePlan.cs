@@ -7,9 +7,11 @@ namespace KuyumSmart.Domain.Invoicing;
 /// special base and the VAT on it — and the rest is the metal, which carries no VAT. One line each.
 /// </summary>
 /// <remarks>
+/// <para>Under <see cref="TaxScheme.GoldExempt"/> the figures are the same and only what is printed differs, so it is
+/// this plan too: <see cref="InvoicePlan.Items"/> then holds the one product name both lines are called after.</para>
 /// Figured on the sale's total, never per product: 20% of a 10.000 TL sale is 2.000 TL of workmanship whether it is
 /// one bracelet or three rings. Every sum closes — the lines' amounts plus <see cref="InvoicePlan.Vat"/> are
-/// <see cref="InvoicePlan.Total"/>, what the customer paid.
+/// <see cref="InvoicePlan.Total"/>, what the customer paid.</para>
 /// </remarks>
 /// <param name="LaborSharePercent">The share of the total that is workmanship.</param>
 /// <param name="SpecialBase">The workmanship without its VAT — what the VAT is charged on.</param>
@@ -34,23 +36,23 @@ public sealed record SpecialBasePlan(
     {
         get
         {
-            var (metalKind, metalName) = Scheme.MetalLine();
+            var (metalName, laborName) = Scheme.LineNames(Items.FirstOrDefault()?.Name);
             return
             [
                 .. new[]
                 {
-                    new InvoiceLine(metalKind, metalName, Total - SpecialBase - Vat, 0m, 0m),
-                    new InvoiceLine(InvoiceLineKind.Labor, TaxSchemes.LaborLineName, SpecialBase, VatPercent, Vat),
+                    new InvoiceLine(Scheme.MetalKind(), metalName, Total - SpecialBase - Vat, 0m, 0m),
+                    new InvoiceLine(InvoiceLineKind.Labor, laborName, SpecialBase, VatPercent, Vat),
                 }.Where(line => line.Amount > 0m),
             ];
         }
     }
 
-    /// <param name="scheme">Gold or silver — <see cref="TaxScheme.Standard"/> has no special base.</param>
+    /// <param name="scheme">Gold or silver — <see cref="TaxScheme.Standard"/> has no metal to split out.</param>
     /// <param name="total">What the customer paid, VAT included.</param>
     /// <param name="laborSharePercent">The share of it that is workmanship — above 0 and below 100.</param>
     /// <param name="vatPercent">The rate the workmanship carries — one of <see cref="TaxSchemes.AllowedVatPercents"/>.</param>
-    /// <param name="items">What was sold, for the invoice's note.</param>
+    /// <param name="items">What was sold, for the invoice's note — or, under <see cref="TaxScheme.GoldExempt"/>, the one name both lines carry.</param>
     public static Result<SpecialBasePlan> Create(
         TaxScheme scheme,
         decimal total,
@@ -60,8 +62,11 @@ public sealed record SpecialBasePlan(
         IReadOnlyList<InvoicedItem> items
     )
     {
-        if (!scheme.IsSpecialBase())
-            throw new ArgumentException($"{scheme} has no special base to split a total by.", nameof(scheme));
+        if (!scheme.SplitsMetal())
+            throw new ArgumentException($"{scheme} has no metal to split a total by.", nameof(scheme));
+
+        if (scheme == TaxScheme.GoldExempt && items is not [{ Name: { Length: > 0 } }])
+            throw new ArgumentException($"{scheme} names one product, on both its lines.", nameof(items));
 
         // The share is a figure its validator keeps inside (0, 100): outside it is a bug, not a sale to refuse.
         if (laborSharePercent is <= 0m or >= 100m)

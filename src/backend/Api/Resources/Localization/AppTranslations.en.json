@@ -301,6 +301,7 @@
   "PropertyName.CarrierTitle": "Carrier",
   "PropertyName.CarrierTaxNumber": "Carrier tax number",
   "PropertyName.LaborSharePercent": "Workmanship share",
+  "PropertyName.OnlineItemName": "Product name on the invoice",
   "PropertyName.VatPercent": "VAT rate",
   "PropertyName.SellerTitle": "Trade name",
   "PropertyName.District": "District",

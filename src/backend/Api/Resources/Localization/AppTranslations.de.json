@@ -301,6 +301,7 @@
   "PropertyName.CarrierTitle": "Transportunternehmen",
   "PropertyName.CarrierTaxNumber": "Steuernummer des Transportunternehmens",
   "PropertyName.LaborSharePercent": "Arbeitsanteil",
+  "PropertyName.OnlineItemName": "Produktname auf der Rechnung",
   "PropertyName.VatPercent": "MwSt.-Satz",
   "PropertyName.SellerTitle": "Firmenname",
   "PropertyName.District": "Bezirk",

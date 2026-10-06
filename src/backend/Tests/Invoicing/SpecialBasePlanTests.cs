@@ -136,9 +136,34 @@ public class SpecialBasePlanTests
 
         Assert.Equal(TaxScheme.SilverSpecialBase, plan.Scheme);
         Assert.Equal([(InvoiceLineKind.Silver, "Gümüş", 799.20m), (InvoiceLineKind.Labor, "İşçilik", 166.50m)], plan.Lines.Select(l => (l.Kind, l.Name, l.Amount)));
-        Assert.Equal("808", TaxScheme.SilverSpecialBase.SpecialBaseCode());
-        Assert.Equal("805", TaxScheme.GoldSpecialBase.SpecialBaseCode());
-        Assert.Null(TaxScheme.Standard.SpecialBaseCode());
+        Assert.Equal("808", TaxScheme.SilverSpecialBase.ReasonCode());
+        Assert.Equal("805", TaxScheme.GoldSpecialBase.ReasonCode());
+        Assert.Null(TaxScheme.Standard.ReasonCode());
+    }
+
+    [Fact]
+    public void ExemptGold_IsTheSameFigures_UnderTheProductsNameAnd230()
+    {
+        var exempt = SpecialBasePlan.Create(TaxScheme.GoldExempt, 10_000m, "TRY", 20m, 20m, [new InvoicedItem { Name = "Kişiselleştirilebilir takı", Quantity = 1m }]).Value;
+        var special = SpecialBasePlan.Create(TaxScheme.GoldSpecialBase, 10_000m, "TRY", 20m, 20m, []).Value;
+
+        Assert.Equal(
+            [(InvoiceLineKind.Gold, "Kişiselleştirilebilir takı", 8_000m), (InvoiceLineKind.Labor, "Kişiselleştirilebilir takı işçiliği", 1_666.67m)],
+            exempt.Lines.Select(l => (l.Kind, l.Name, l.Amount))
+        );
+        Assert.Equal(special.Lines.Select(l => l.Amount), exempt.Lines.Select(l => l.Amount));
+        Assert.Equal((special.Vat, special.Total), (exempt.Vat, exempt.Total));
+        Assert.Equal("230", TaxScheme.GoldExempt.ReasonCode());
+        Assert.False(TaxScheme.GoldExempt.IsSpecialBase());
+    }
+
+    [Fact]
+    public void ExemptGold_NamesOneProduct_NotNoneAndNotMany()
+    {
+        Assert.Throws<ArgumentException>(() => SpecialBasePlan.Create(TaxScheme.GoldExempt, 100m, "TRY", 20m, 20m, []));
+        Assert.Throws<ArgumentException>(
+            () => SpecialBasePlan.Create(TaxScheme.GoldExempt, 100m, "TRY", 20m, 20m, [new InvoicedItem { Name = "A", Quantity = 1m }, new InvoicedItem { Name = "B", Quantity = 1m }])
+        );
     }
 
     [Fact]

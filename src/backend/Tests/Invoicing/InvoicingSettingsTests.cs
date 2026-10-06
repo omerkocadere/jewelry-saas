@@ -18,14 +18,28 @@ public class InvoicingSettingsTests
         Assert.Equal(InvoicingMode.Simulation, settings.Mode);
         Assert.Equal(InvoicingErrors.SettingsIncomplete, settings.CanIssue(InvoiceSourceKind.ChannelOrder).Error);
 
-        settings.UpdateRule(20m, Seller with { WebAddress = "" }, Carrier);
+        settings.UpdateRule(20m, TaxSchemes.DefaultOnlineItemName, Seller with { WebAddress = "" }, Carrier);
         Assert.Equal(InvoicingErrors.SettingsIncomplete, settings.CanIssue(InvoiceSourceKind.ChannelOrder).Error);
 
-        settings.UpdateRule(20m, Seller, new ShippingCarrier());
+        settings.UpdateRule(20m, TaxSchemes.DefaultOnlineItemName, Seller, new ShippingCarrier());
         Assert.Equal(InvoicingErrors.SettingsIncomplete, settings.CanIssue(InvoiceSourceKind.ChannelOrder).Error);
 
-        settings.UpdateRule(20m, Seller, Carrier);
+        settings.UpdateRule(20m, TaxSchemes.DefaultOnlineItemName, Seller, Carrier);
         Assert.True(settings.CanIssue(InvoiceSourceKind.ChannelOrder).IsSuccess);
+    }
+
+    [Fact]
+    public void ANewShop_NamesItsOnlineOrdersAfterTheDefault_AndAnOrderCannotBeInvoicedWithoutAName()
+    {
+        var settings = Settings();
+        Assert.Equal("Kişiselleştirilebilir takı", new InvoicingSettings().OnlineItemName);
+        Assert.True(settings.CanIssue(InvoiceSourceKind.ChannelOrder).IsSuccess);
+
+        settings.UpdateRule(20m, "  ", Seller, Carrier);
+
+        Assert.Equal(InvoicingErrors.SettingsIncomplete, settings.CanIssue(InvoiceSourceKind.ChannelOrder).Error);
+        // A fiş names its own pieces: the order's word is none of its business.
+        Assert.True(settings.CanIssue(InvoiceSourceKind.SaleDocument).IsSuccess);
     }
 
     [Fact]
@@ -166,7 +180,7 @@ public class InvoicingSettingsTests
         settings.SetAutoIssue(true, Now);
 
         settings.HaltAutoIssue(AutoIssueHalt.Settings, Now);
-        settings.UpdateRule(25m, Seller, Carrier);
+        settings.UpdateRule(25m, TaxSchemes.DefaultOnlineItemName, Seller, Carrier);
         Assert.Null(settings.AutoIssueHalt);
 
         settings.HaltAutoIssue(AutoIssueHalt.PayFlexAccount, Now);
@@ -213,7 +227,7 @@ public class InvoicingSettingsTests
     {
         // A counter-only shop in the demo: its seller is all it has set, and all a fiş's invoice needs.
         var counterOnly = new InvoicingSettings();
-        counterOnly.UpdateRule(null, Seller with { WebAddress = "" }, new ShippingCarrier());
+        counterOnly.UpdateRule(null, TaxSchemes.DefaultOnlineItemName, Seller with { WebAddress = "" }, new ShippingCarrier());
 
         var told = InvoicingSettingsDto.From(counterOnly, liveAllowed: false, passwordOpens: true);
 
@@ -266,7 +280,7 @@ public class InvoicingSettingsTests
         Assert.Equal(InvoicingErrors.SettingsIncomplete, settings.CanIssue(InvoiceSourceKind.SaleDocument).Error);
 
         // A shop that only sells over the counter ships nothing and has no site.
-        settings.UpdateRule(null, Seller with { WebAddress = "" }, new ShippingCarrier());
+        settings.UpdateRule(null, TaxSchemes.DefaultOnlineItemName, Seller with { WebAddress = "" }, new ShippingCarrier());
 
         Assert.True(settings.CanIssue(InvoiceSourceKind.SaleDocument).IsSuccess);
         Assert.Equal(InvoicingErrors.SettingsIncomplete, settings.CanIssue(InvoiceSourceKind.ChannelOrder).Error);
@@ -276,7 +290,7 @@ public class InvoicingSettingsTests
     public void TheAutomaticRun_NeedsWhatAnOnlineInvoiceNeeds()
     {
         var settings = new InvoicingSettings();
-        settings.UpdateRule(null, Seller with { WebAddress = "" }, new ShippingCarrier());
+        settings.UpdateRule(null, TaxSchemes.DefaultOnlineItemName, Seller with { WebAddress = "" }, new ShippingCarrier());
 
         Assert.Equal(InvoicingErrors.SettingsIncomplete, settings.SetAutoIssue(true, Now).Error);
         Assert.False(settings.AutoIssueEnabled);

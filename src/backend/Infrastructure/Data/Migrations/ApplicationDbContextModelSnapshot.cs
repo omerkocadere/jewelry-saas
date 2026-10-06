@@ -1764,6 +1764,11 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                     b.Property<int>("Mode")
                         .HasColumnType("int");
 
+                    b.Property<string>("OnlineItemName")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
                     b.Property<string>("PayFlexProtectedPassword")
                         .HasMaxLength(500)
                         .HasColumnType("nvarchar(500)");

@@ -10,6 +10,8 @@ public sealed class InvoicingSettingsConfiguration : IEntityTypeConfiguration<In
         // A percentage to the hundredth, as the shop's other percentages are.
         builder.Property(s => s.LaborSharePercent).HasPrecision(5, 2);
 
+        builder.Property(s => s.OnlineItemName).HasMaxLength(100);
+
         // The seller block as columns on the row: it is always there (empty until saved), and the screens edit it.
         builder.ComplexProperty(
             s => s.Seller,

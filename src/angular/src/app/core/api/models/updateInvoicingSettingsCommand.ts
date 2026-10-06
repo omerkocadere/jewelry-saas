@@ -11,6 +11,7 @@ import type { InvoiceSellerDto } from './invoiceSellerDto';
 export interface UpdateInvoicingSettingsCommand {
   /** @nullable */
   laborSharePercent: number | null;
+  onlineItemName: string;
   seller: InvoiceSellerDto;
   carrier: InvoiceCarrierDto;
 }

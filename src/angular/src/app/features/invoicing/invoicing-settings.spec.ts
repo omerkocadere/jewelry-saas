@@ -24,6 +24,7 @@ import { InvoicingSettings } from './invoicing-settings';
 const SAVED: InvoicingSettingsDto = {
   mode: 'Simulation',
   laborSharePercent: 20,
+  onlineItemName: 'Kişiselleştirilebilir takı',
   seller: {
     title: 'Altın Kuyumculuk',
     taxNumber: '1234567890',
@@ -46,6 +47,7 @@ const SAVED: InvoicingSettingsDto = {
   canIssueOnline: true,
   canIssueCounter: true,
   specialBaseCode: '805',
+  exemptionCode: '230',
   vatPercent: 20,
 };
 
@@ -61,7 +63,11 @@ const COUNTER_ONLY: InvoicingSettingsDto = {
   canIssueOnline: false,
 };
 
-type RuleForm = FieldTree<{ laborSharePercent: number | null; seller: { taxOffice: string } }>;
+type RuleForm = FieldTree<{
+  laborSharePercent: number | null;
+  onlineItemName: string;
+  seller: { taxOffice: string };
+}>;
 
 async function render(modules: TenantModule[], saved: InvoicingSettingsDto = SAVED) {
   const update = vi.fn((command: UpdateInvoicingSettingsCommand) =>
@@ -171,6 +177,35 @@ describe('InvoicingSettings', () => {
     expect(el.querySelector('#sellerWeb')).toBeNull();
     expect(el.querySelector('#carrierTitle')).toBeNull();
     expect(el.querySelector('#invoicing-auto')).toBeNull();
+    expect(el.querySelector('#onlineItemName')).toBeNull();
+    expect(el.textContent).not.toContain('invoicing.rule.lawOnline');
+  });
+
+  it('names what an online order’s invoice sells from a box of its own, and saves it', async () => {
+    const { page, update, submit, el } = await render(['Core', 'Marketplace']);
+
+    expect(el.querySelector('#onlineItemName')).not.toBeNull();
+    page.ruleForm.onlineItemName().value.set('Özel tasarım takı');
+    await submit();
+
+    expect(update).toHaveBeenCalledOnce();
+    expect(update.mock.calls[0][0].onlineItemName).toBe('Özel tasarım takı');
+  });
+
+  it('does not save a shop with online orders whose product name was emptied', async () => {
+    const { page, update, submit } = await render(['Core', 'Marketplace']);
+
+    page.ruleForm.onlineItemName().value.set('');
+    await submit();
+
+    expect(update).not.toHaveBeenCalled();
+  });
+
+  it('states both rules: the exemption an order’s invoice carries and the special base a fiş’s does', async () => {
+    const { el } = await render(['Core', 'Marketplace']);
+
+    expect(el.textContent).toContain('invoicing.rule.lawOnline');
+    expect(el.textContent).toContain('invoicing.rule.law');
   });
 
   it('saves a counter-only shop’s seller with no share, no site and no carrier', async () => {

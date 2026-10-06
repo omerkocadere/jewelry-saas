@@ -115,10 +115,26 @@ public class OrderInvoiceDraftTests
         var draft = prepared.Invoice;
 
         Assert.Same(prepared.Plan, draft.Plan);
-        Assert.Equal(TaxScheme.GoldSpecialBase, draft.Plan.Scheme);
+        Assert.Equal(TaxScheme.GoldExempt, draft.Plan.Scheme);
         Assert.Equal(prepared.Buyer, draft.Buyer);
         Assert.Equal(Now.AddHours(-3), draft.SoldAt);
         Assert.Equal(new OnlinePayment("KREDIKARTI/BANKAKARTI", Now.AddHours(-3), "iyzico", null), draft.Payment);
+    }
+
+    [Fact]
+    public void WhateverWasBought_TheInvoiceNamesTheShopsOwnWordForIt_OnceOnEachLine()
+    {
+        var order = Order() with
+        {
+            Lines = [new IkasInvoiceSourceLine("Yüzük", 2m), new IkasInvoiceSourceLine("Kolye", 1m)],
+        };
+        var settings = Settings();
+        settings.UpdateRule(20m, "  Özel tasarım takı ", Seller, Carrier);
+
+        var plan = OrderInvoiceDraft.Prepare(settings, order).Value.Plan;
+
+        Assert.Equal(["Özel tasarım takı", "Özel tasarım takı işçiliği"], plan.Lines.Select(l => l.Name));
+        Assert.Equal("Özel tasarım takı", Assert.Single(plan.Items).Name);
     }
 
     [Fact]

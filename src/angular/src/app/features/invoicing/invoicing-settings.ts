@@ -2,7 +2,7 @@ import { DatePipe } from '@angular/common';
 import { Component, computed, inject, linkedSignal, LOCALE_ID, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
-import { form, type FieldTree } from '@angular/forms/signals';
+import { form, maxLength, type FieldTree } from '@angular/forms/signals';
 import { InvoicingService } from '@core/api/invoicing/invoicing.service';
 import { MarketplaceInvoicingService } from '@core/api/marketplace-invoicing/marketplace-invoicing.service';
 import type {
@@ -18,6 +18,7 @@ import { valueOr } from '@core/utils/resource-value';
 import { SIGNAL_FORM, requiredWhen, requiredWhenTouched, submitToApi } from '@shared/forms';
 import { laborShareBounds } from '@shared/invoicing/labor-share';
 import { LoadError, PageHeader } from '@shared/ui';
+import { AccordionModule } from 'primeng/accordion';
 import { ButtonDirective } from 'primeng/button';
 import { Card } from 'primeng/card';
 import { FloatLabel } from 'primeng/floatlabel';
@@ -48,6 +49,8 @@ interface SellerDraft {
 /** The rule, the seller and the carrier as the form edits them — the percent empty until the owner sets it. */
 interface RuleDraft {
   laborSharePercent: number | null;
+  /** What an online order's invoice calls what was sold. */
+  onlineItemName: string;
   seller: SellerDraft;
   carrier: { title: string; taxNumber: string };
 }
@@ -76,6 +79,7 @@ interface Party {
 function draftOf(settings: InvoicingSettingsDto | null): RuleDraft {
   return {
     laborSharePercent: settings?.laborSharePercent ?? null,
+    onlineItemName: settings?.onlineItemName ?? '',
     seller: {
       title: settings?.seller.title ?? '',
       taxNumber: settings?.seller.taxNumber ?? '',
@@ -117,6 +121,7 @@ const orNull = (text: string): string | null => text.trim() || null;
 @Component({
   selector: 'app-invoicing-settings',
   imports: [
+    AccordionModule,
     ButtonDirective,
     Card,
     DatePipe,
@@ -146,6 +151,15 @@ export class InvoicingSettings {
 
   /** The shop takes online orders: their invoices name a site and a carrier, and may be issued by a run. */
   protected readonly online = computed(() => this.session.canUseModule('Marketplace'));
+
+  /**
+   * The ikas section is folded: most shops never touch it. It opens by itself while the product name
+   * is still empty, because a required box hidden inside a folded panel would refuse the save with
+   * no error in sight. Re-derived only when the saved name changes, never while it is typed.
+   */
+  protected readonly onlineOpen = linkedSignal<string | null>(() =>
+    this.online() && !this.settings()?.onlineItemName ? 'online' : null,
+  );
 
   /** The shop sells at the counter: its fişler are invoiced from here too. */
   protected readonly counter = computed(() => this.session.canUseModule('Core'));
@@ -267,6 +281,9 @@ export class InvoicingSettings {
 
       const online = () => this.online();
       requiredWhen(path.laborSharePercent, online, 'required');
+      requiredWhen(path.onlineItemName, online, 'required');
+      // An invoice line's room, as the server's validator holds it.
+      maxLength(path.onlineItemName, 100);
       requiredWhen(path.seller.webAddress, online, 'required');
       requiredWhen(path.carrier.title, online, 'required');
       requiredWhen(path.carrier.taxNumber, online, 'required');
@@ -274,9 +291,10 @@ export class InvoicingSettings {
     {
       submission: {
         action: async (field) => {
-          const { laborSharePercent, seller, carrier } = this.ruleDraft();
+          const { laborSharePercent, onlineItemName, seller, carrier } = this.ruleDraft();
           const command: UpdateInvoicingSettingsCommand = {
             laborSharePercent,
+            onlineItemName,
             seller: {
               ...seller,
               phone: orNull(seller.phone),

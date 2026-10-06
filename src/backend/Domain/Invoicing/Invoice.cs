@@ -171,7 +171,7 @@ public partial class Invoice : BaseAuditableEntity<int>, ITenantEntity
     /// <summary>Who carried an online order's goods. Empty for a fiş: nothing was shipped.</summary>
     public ShippingCarrier Carrier { get; private set; } = new();
 
-    /// <summary>What was sold: named in a special-base invoice's note, the lines of a standard one.</summary>
+    /// <summary>What was sold: named in a special-base invoice's note, the lines of a standard one, the one name an exempt invoice's lines carry.</summary>
     public List<InvoicedItem> Items { get; private set; } = [];
 
     /// <summary>The figures as they were issued, the invoice's lines with them.</summary>

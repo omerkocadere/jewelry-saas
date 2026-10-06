@@ -5,7 +5,7 @@ namespace KuyumSmart.Application.Invoicing.UpdateSettings;
 /// <para>The share, when given, is strictly between 0 and 100: at 0 there is no workmanship to charge VAT on, at 100 no
 /// gold — neither is a jeweler's invoice. Every seller field but the phone, the e-mail and the web address is printed on
 /// every invoice and required by PayFlex.</para>
-/// <para><b>What only an online order's invoice needs may be left empty</b> — the share, the web address, the carrier:
+/// <para><b>What only an online order's invoice needs may be left empty</b> — the share, the item name, the web address, the carrier:
 /// a shop that only sells over the counter has no site and ships nothing. Whether the shop's online orders can be
 /// invoiced is <c>InvoicingSettings.CanIssue</c>'s to say, which every issue asks; what is given here has only to be
 /// well-formed.</para>
@@ -19,6 +19,9 @@ public sealed class UpdateInvoicingSettingsCommandValidator : AbstractValidator<
             .PrecisionScale(5, 2, ignoreTrailingZeros: true)
             .When(x => x.LaborSharePercent is not null)
             .WithName(localizer["PropertyName.LaborSharePercent"]);
+
+        // May be empty — a shop with no online orders names nothing — but never longer than an invoice line holds.
+        RuleFor(x => x.OnlineItemName).NotNull().MaximumLength(100).WithName(localizer["PropertyName.OnlineItemName"]);
 
         RuleFor(x => x.Seller).NotNull().SetValidator(new SellerValidator(localizer));
 

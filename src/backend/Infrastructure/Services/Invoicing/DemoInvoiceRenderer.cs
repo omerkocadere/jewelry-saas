@@ -74,7 +74,7 @@ internal sealed class DemoInvoiceRenderer : IDemoInvoiceRenderer
                         .Bold();
                     info.Item().PaddingTop(4).Element(c => Fact(c, "Fatura No", invoice.InvoiceNumber));
                     info.Item().Element(c => Fact(c, "Fatura Tarihi", invoice.IssuedAt.AtShop().ToString("dd.MM.yyyy HH:mm", Turkish)));
-                    info.Item().Element(c => Fact(c, "Fatura Tipi", invoice.Plan.Scheme.IsSpecialBase() ? "ÖZEL MATRAH" : "SATIŞ"));
+                    info.Item().Element(c => Fact(c, "Fatura Tipi", TypeName(invoice.Plan.Scheme)));
                     // What it was cut for, in the shop's own words: an online order, or a fiş rung up at the counter.
                     var (number, date) = invoice.Source == InvoiceSourceKind.ChannelOrder
                         ? ("Sipariş No", "Sipariş Tarihi")
@@ -84,6 +84,15 @@ internal sealed class DemoInvoiceRenderer : IDemoInvoiceRenderer
                 });
             });
         });
+
+    /// <summary>The invoice type the demo prints, as PayFlex names it.</summary>
+    private static string TypeName(TaxScheme scheme) =>
+        scheme switch
+        {
+            TaxScheme.GoldSpecialBase or TaxScheme.SilverSpecialBase => "ÖZEL MATRAH",
+            TaxScheme.GoldExempt => "İSTİSNA",
+            _ => "SATIŞ",
+        };
 
     private static void Seller(IContainer container, SellerIdentity seller) =>
         container.Column(column =>
@@ -108,8 +117,8 @@ internal sealed class DemoInvoiceRenderer : IDemoInvoiceRenderer
             column.Item().Element(c => Buyer(c, invoice.Buyer));
             column.Item().Element(c => Lines(c, invoice));
             column.Item().AlignRight().Width(280).Element(c => Totals(c, invoice));
-            // A standard counter sale has nothing to note: no special base, nothing shipped. No empty box is drawn for it.
-            if (invoice.Plan.Scheme.IsSpecialBase() || invoice.Carrier.IsComplete)
+            // A standard counter sale has nothing to note: no code to give, nothing shipped. No empty box is drawn for it.
+            if (invoice.Plan.Scheme.ReasonCode() is not null || invoice.Carrier.IsComplete)
                 column.Item().Element(c => Notes(c, invoice));
         });
 
@@ -211,8 +220,11 @@ internal sealed class DemoInvoiceRenderer : IDemoInvoiceRenderer
     private static void Notes(IContainer container, DemoInvoice invoice) =>
         container.Background(Colors.Grey.Lighten4).Padding(8).Column(column =>
         {
-            if (invoice.Plan.Scheme.SpecialBaseCode() is { } code)
-                column.Item().Text($"Özel matrah nedeni: {code} — {invoice.Plan.Scheme.SpecialBaseReason()}");
+            if (invoice.Plan.Scheme.ReasonCode() is { } code)
+            {
+                var label = invoice.Plan.Scheme.IsSpecialBase() ? "Özel matrah nedeni" : "Vergi istisna muafiyet sebebi";
+                column.Item().Text($"{label}: {code} — {invoice.Plan.Scheme.ReasonText()}");
+            }
             // The pieces of a standard invoice are its lines; only a special-base one has them to name here.
             if (invoice.Plan.Scheme.IsSpecialBase() && InvoicedItem.Describe(invoice.Plan.Items) is { } products)
                 column.Item().Text($"Ürünler: {products}");

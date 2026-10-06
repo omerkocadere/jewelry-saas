@@ -147,6 +147,12 @@ public class InvoicingSettings : BaseAuditableEntity<int>, ITenantEntity
     /// </summary>
     public decimal? LaborSharePercent { get; private set; }
 
+    /// <summary>
+    /// What an online order's invoice calls what was sold — one name for every order, on both of its lines, in place of the
+    /// products the buyer chose. Empty for a shop with no online orders.
+    /// </summary>
+    public string OnlineItemName { get; private set; } = TaxSchemes.DefaultOnlineItemName;
+
     public SellerIdentity Seller { get; private set; } = new();
 
     public ShippingCarrier Carrier { get; private set; } = new();
@@ -185,7 +191,8 @@ public class InvoicingSettings : BaseAuditableEntity<int>, ITenantEntity
     /// </summary>
     /// <remarks>
     /// Every invoice needs the seller. An online order needs the rest as well: its share is the shop's and nobody
-    /// else's to give, and an internet sale names the site and who carried the goods. A fiş needs none of the three —
+    /// else's to give, it is named by the shop's own word for what it sold, and an internet sale names the site and who
+    /// carried the goods. A fiş needs none of the three —
     /// nothing was shipped, there is no site, and its share is asked for when it is invoiced.
     /// </remarks>
     public Result CanIssue(InvoiceSourceKind source)
@@ -193,7 +200,10 @@ public class InvoicingSettings : BaseAuditableEntity<int>, ITenantEntity
         if (!Seller.IsComplete)
             return Result.Failure(InvoicingErrors.SettingsIncomplete);
 
-        if (source == InvoiceSourceKind.ChannelOrder && (LaborSharePercent is null || !Seller.HasWebAddress || !Carrier.IsComplete))
+        if (
+            source == InvoiceSourceKind.ChannelOrder
+            && (LaborSharePercent is null || string.IsNullOrWhiteSpace(OnlineItemName) || !Seller.HasWebAddress || !Carrier.IsComplete)
+        )
             return Result.Failure(InvoicingErrors.SettingsIncomplete);
 
         return EnvironmentOf(Mode) is { } environment && PayFlexAccount?.Environment != environment
@@ -202,11 +212,13 @@ public class InvoicingSettings : BaseAuditableEntity<int>, ITenantEntity
     }
 
     /// <param name="laborSharePercent">Null for a shop that has not set one — it sells nothing by the share, or types it per invoice.</param>
+    /// <param name="onlineItemName">Empty for a shop that sells nothing online.</param>
     /// <param name="carrier">Empty for a shop that ships nothing.</param>
-    public void UpdateRule(decimal? laborSharePercent, SellerIdentity seller, ShippingCarrier carrier)
+    public void UpdateRule(decimal? laborSharePercent, string onlineItemName, SellerIdentity seller, ShippingCarrier carrier)
     {
         LiftAutoIssueHalt();
         LaborSharePercent = laborSharePercent;
+        OnlineItemName = onlineItemName;
         Seller = seller;
         Carrier = carrier;
     }

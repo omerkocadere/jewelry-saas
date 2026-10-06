@@ -30,7 +30,7 @@ internal static class InvoicingTestData
     public static InvoicingSettings Settings(decimal laborSharePercent = 20m)
     {
         var settings = new InvoicingSettings();
-        settings.UpdateRule(laborSharePercent, Seller, Carrier);
+        settings.UpdateRule(laborSharePercent, TaxSchemes.DefaultOnlineItemName, Seller, Carrier);
         return settings;
     }
 

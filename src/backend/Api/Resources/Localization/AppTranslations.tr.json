@@ -301,6 +301,7 @@
   "PropertyName.CarrierTitle": "Taşıyıcı firma",
   "PropertyName.CarrierTaxNumber": "Taşıyıcı VKN/TCKN",
   "PropertyName.LaborSharePercent": "İşçilik payı",
+  "PropertyName.OnlineItemName": "Faturadaki ürün adı",
   "PropertyName.VatPercent": "KDV oranı",
   "PropertyName.SellerTitle": "Unvan",
   "PropertyName.District": "İlçe",

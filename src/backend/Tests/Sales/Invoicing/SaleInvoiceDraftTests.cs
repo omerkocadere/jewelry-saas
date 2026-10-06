@@ -246,7 +246,7 @@ public class SaleInvoiceDraftTests
     {
         var fis = Fis(SaleKind.FixedCost, [SoldAtFixedCost("Saat", 12_000m)]);
         var noShare = new InvoicingSettings();
-        noShare.UpdateRule(null, Seller, new ShippingCarrier());
+        noShare.UpdateRule(null, TaxSchemes.DefaultOnlineItemName, Seller, new ShippingCarrier());
 
         Assert.IsType<StandardPlan>(Prepare(fis, settings: noShare).Value.Plan);
         Assert.Equal(2_000m, Prepare(fis, share: 50m).Value.Plan.Vat);
@@ -268,7 +268,7 @@ public class SaleInvoiceDraftTests
     public void WithoutAShare_AGoldFisCannotBeFigured_UntilOneIsGiven()
     {
         var noShare = new InvoicingSettings();
-        noShare.UpdateRule(null, Seller, new ShippingCarrier());
+        noShare.UpdateRule(null, TaxSchemes.DefaultOnlineItemName, Seller, new ShippingCarrier());
 
         Assert.Equal(InvoicingErrors.SaleLaborShareRequired, Prepare(AGoldFis(), settings: noShare).Error);
         Assert.Equal(
@@ -287,7 +287,7 @@ public class SaleInvoiceDraftTests
     public void ACounterSale_NeedsNeitherCarrierNorWebAddress()
     {
         var counterOnly = new InvoicingSettings();
-        counterOnly.UpdateRule(20m, Seller with { WebAddress = "" }, new ShippingCarrier());
+        counterOnly.UpdateRule(20m, TaxSchemes.DefaultOnlineItemName, Seller with { WebAddress = "" }, new ShippingCarrier());
 
         Assert.True(Prepare(AGoldFis(), settings: counterOnly).IsSuccess);
     }
@@ -391,7 +391,7 @@ public class SaleInvoiceDraftTests
     public void ThePreview_IsGivenEverythingButTheFigures_WhileTheShareIsUnknown()
     {
         var noShare = new InvoicingSettings();
-        noShare.UpdateRule(null, Seller, new ShippingCarrier());
+        noShare.UpdateRule(null, TaxSchemes.DefaultOnlineItemName, Seller, new ShippingCarrier());
 
         var basis = SaleInvoiceDraft.BasisOf(noShare, AGoldFis(), Person(), NoCoins).Value;
 

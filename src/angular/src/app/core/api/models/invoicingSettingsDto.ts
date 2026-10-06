@@ -15,6 +15,7 @@ export interface InvoicingSettingsDto {
   mode: InvoicingMode;
   /** @nullable */
   laborSharePercent: number | null;
+  onlineItemName: string;
   seller: InvoiceSellerDto;
   carrier: InvoiceCarrierDto;
   payFlexAccount: null | PayFlexAccountDto;
@@ -30,5 +31,6 @@ export interface InvoicingSettingsDto {
   canIssueOnline: boolean;
   canIssueCounter: boolean;
   specialBaseCode: string;
+  exemptionCode: string;
   vatPercent: number;
 }

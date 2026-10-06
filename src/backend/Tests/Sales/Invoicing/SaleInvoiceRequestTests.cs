@@ -371,7 +371,7 @@ public class SaleInvoiceRequestTests(SqlServerFixture fixture) : IAsyncLifetime
     [RequiresDockerFact]
     public async Task WhileTheShopHasNoShare_ThePreviewHasNoFiguresYet_AndTheIssueAsksForOne()
     {
-        var shop = await ShopAsync(also: s => s.UpdateRule(null, Seller, new ShippingCarrier()));
+        var shop = await ShopAsync(also: s => s.UpdateRule(null, TaxSchemes.DefaultOnlineItemName, Seller, new ShippingCarrier()));
         var fisId = await SoldAsync(shop);
 
         var preview = (await PreviewAsync(shop, fisId)).Value;

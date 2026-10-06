@@ -139,12 +139,12 @@ public class PayFlexTestEnvironmentTests(ITestOutputHelper output)
     }
 
     [RequiresPayFlexTestFact]
-    public async Task ASpecialBaseEArchiveInvoice_IsTaken_Asked_AndDownloaded()
+    public async Task AnExemptEArchiveOrderInvoice_IsTaken_Asked_AndDownloaded()
     {
         var client = Client();
         var order = Order(id: $"test-{Guid.NewGuid():N}");
         var settings = Settings();
-        settings.UpdateRule(20m, Seller with { TaxNumber = SellerTaxNumber }, Carrier);
+        settings.UpdateRule(20m, TaxSchemes.DefaultOnlineItemName, Seller with { TaxNumber = SellerTaxNumber }, Carrier);
         var draft = OrderInvoiceDraft.Prepare(settings, order).Value;
         var claimed = Invoice.Claim(
             InvoiceSource.Order(1, MarketplaceChannel.Ikas, order.Id, order.OrderNumber),

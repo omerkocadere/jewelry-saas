@@ -12,4 +12,5 @@ export const TaxScheme = {
   GoldSpecialBase: 'GoldSpecialBase',
   SilverSpecialBase: 'SilverSpecialBase',
   Standard: 'Standard',
+  GoldExempt: 'GoldExempt',
 } as const;

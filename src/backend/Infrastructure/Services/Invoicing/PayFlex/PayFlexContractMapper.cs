@@ -16,6 +16,9 @@ namespace KuyumSmart.Infrastructure.Services.Invoicing.PayFlex;
 /// special base to give a reason for. The invoice's tax total has a subtotal per rate, each coded — a 0% one without a
 /// reason is refused ("vergi muafiyeti girilmelidir", 1050). Taken by the test service in this shape, for 805 on an
 /// internet sale at 20% (2026-10-02); 808, another rate and a counter sale are the same shape, not yet sent.</para>
+/// <para><b>An online order's gold is the same two lines as an exemption</b> — type 4, <c>ISTISNA</c>: the metal at 0%
+/// under 230, which is the 0% subtotal's reason, and the workmanship at its rate with none; both lines named for the
+/// product (<see cref="TaxSchemes.LineNames"/>). Not yet sent to the test service.</para>
 /// <para><b>A standard invoice is a sale</b> — type 1, <c>SATIS</c>: a line per piece, each taxed on all of it, with
 /// nothing exempt and so no reason to give. Not yet sent to the test service.</para>
 /// <para><b>Where it was sold decides what it refers to.</b> An online order's e-Arşiv invoice is an internet sale: it
@@ -36,6 +39,9 @@ internal static class PayFlexContractMapper
 
     /// <summary>The invoice type: special base (<c>OZELMATRAH</c>).</summary>
     private const int SpecialBaseInvoiceType = 6;
+
+    /// <summary>The invoice type: an exemption (<c>ISTISNA</c>).</summary>
+    private const int ExemptionInvoiceType = 4;
 
     /// <summary>The invoice type: a sale taxed on all of it (<c>SATIS</c>).</summary>
     private const int SalesInvoiceType = 1;
@@ -150,7 +156,7 @@ internal static class PayFlexContractMapper
                                     rate.Sum(line => line.Vat),
                                     rate.Key,
                                     invoice.Plan.Scheme,
-                                    coded: true
+                                    coded: invoice.Plan.Scheme.CodesSubtotal(rate.Key)
                                 )
                             ),
                     ],
@@ -166,8 +172,14 @@ internal static class PayFlexContractMapper
             },
         };
 
-    /// <summary>The invoice type its plan makes it: a special-base one for gold and silver, a sale for anything else.</summary>
-    private static int TypeOf(InvoicePlan plan) => plan.Scheme.IsSpecialBase() ? SpecialBaseInvoiceType : SalesInvoiceType;
+    /// <summary>The invoice type its plan makes it: a special-base one for gold and silver, an exemption for an online order's gold, a sale for anything else.</summary>
+    private static int TypeOf(InvoicePlan plan) =>
+        plan.Scheme switch
+        {
+            TaxScheme.GoldSpecialBase or TaxScheme.SilverSpecialBase => SpecialBaseInvoiceType,
+            TaxScheme.GoldExempt => ExemptionInvoiceType,
+            _ => SalesInvoiceType,
+        };
 
     /// <summary>
     /// The order's number or the fiş's — and, where the lines say only metal and workmanship, what was sold. A standard
@@ -195,13 +207,13 @@ internal static class PayFlexContractMapper
             TaxTotal = new TaxTotal
             {
                 TaxAmount = Money(line.Vat),
-                TaxSubtotal = [Subtotal(line.TaxableAmount, line.Vat, line.VatPercent, scheme, coded: line.Kind == InvoiceLineKind.Labor)],
+                TaxSubtotal = [Subtotal(line.TaxableAmount, line.Vat, line.VatPercent, scheme, coded: scheme.CarriesReason(line.Kind))],
             },
         };
 
     /// <summary>
-    /// VAT at one rate: what it is charged on, the rate and the VAT — under the scheme's special-base code when
-    /// <paramref name="coded"/>. A standard sale has no code, and is never coded whatever is asked.
+    /// VAT at one rate: what it is charged on, the rate and the VAT — under the scheme's code (a special base's or an
+    /// exemption's) when <paramref name="coded"/>. A standard sale has no code, and is never coded whatever is asked.
     /// </summary>
     private static TaxSubtotal Subtotal(decimal taxable, decimal vat, decimal percent, TaxScheme scheme, bool coded) =>
         new()
@@ -211,8 +223,8 @@ internal static class PayFlexContractMapper
             Percent = percent,
             TaxCategorySchemeCode = VatSchemeCode,
             TaxCategorySchemeName = VatSchemeName,
-            TaxCategoryExemptionReasonCode = coded ? scheme.SpecialBaseCode() : null,
-            TaxCategoryExemptionReason = coded ? scheme.SpecialBaseReason() : null,
+            TaxCategoryExemptionReasonCode = coded ? scheme.ReasonCode() : null,
+            TaxCategoryExemptionReason = coded ? scheme.ReasonText() : null,
         };
 
     private static Party Seller(SellerIdentity seller) =>

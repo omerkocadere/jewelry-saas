@@ -9,7 +9,7 @@ namespace KuyumSmart.Application.Marketplace.Invoicing.Common;
 /// The invoice an ikas order would get under the shop's settings — or why it gets none. Figured, not issued: the preview
 /// shows it, and the issuer claims it.
 /// </summary>
-/// <param name="Plan">Gold's special base at the shop's own share: an order carries nothing a share could be read from.</param>
+/// <param name="Plan">Gold exempt under 230 at the shop's own share, both lines named for the shop's word for what it sold: an order carries nothing a share could be read from.</param>
 /// <param name="Buyer">The buyer as the order names them. A test invoice replaces a person with a stand-in later.</param>
 /// <param name="IsPaid">ikas reports the payment taken.</param>
 /// <param name="OrderedAt">When the order was placed.</param>
@@ -38,12 +38,13 @@ public sealed record OrderInvoiceDraft(
             return Result.Failure<OrderInvoiceDraft>(InvoicingErrors.InvoicedInIkas);
 
         var plan = SpecialBasePlan.Create(
-            TaxScheme.GoldSpecialBase,
+            TaxScheme.GoldExempt,
             order.TotalFinalPrice,
             order.CurrencyCode,
             settings.LaborSharePercent!.Value,
             TaxSchemes.DefaultVatPercent,
-            [.. order.Lines.Select(l => new InvoicedItem { Name = l.Name, Quantity = l.Quantity > 0m ? l.Quantity : 1m })]
+            // One name for the whole order, whatever the buyer chose: the products stay in ikas.
+            [new InvoicedItem { Name = settings.OnlineItemName.Trim(), Quantity = 1m }]
         );
         if (plan.IsFailure)
             return Result.Failure<OrderInvoiceDraft>(plan.Error);

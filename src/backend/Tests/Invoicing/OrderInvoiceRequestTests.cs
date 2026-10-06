@@ -274,7 +274,7 @@ public class OrderInvoiceRequestTests(SqlServerFixture fixture) : IAsyncLifetime
         await using var check = fixture.CreateContext(admin);
         var row = await check.Invoices.SingleAsync();
         Assert.Equal(InvoiceOrigin.Manual, row.Origin);
-        Assert.Equal("14 Ayar Bileklik", Assert.Single(row.Items).Name);
+        Assert.Equal(TaxSchemes.DefaultOnlineItemName, Assert.Single(row.Items).Name);
         Assert.Equal([InvoiceLineKind.Gold, InvoiceLineKind.Labor], row.Plan.Lines.Select(l => l.Kind));
         Assert.Equal(Seller.Title, row.Seller.Title);
         Assert.Empty(ikas.Recorded);

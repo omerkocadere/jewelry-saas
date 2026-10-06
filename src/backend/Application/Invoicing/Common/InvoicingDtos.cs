@@ -18,11 +18,14 @@ namespace KuyumSmart.Application.Invoicing.Common;
 /// invoicing is on and not halted, the run is not running.
 /// </param>
 /// <param name="AutoIssueHalt">Why the automatic run stopped for the shop, while it has.</param>
-/// <param name="SpecialBaseCode">The special-base code a gold invoice carries — the law's, not a setting.</param>
+/// <param name="OnlineItemName">What an online order's invoice calls what was sold. Empty for a shop with no online orders.</param>
+/// <param name="SpecialBaseCode">The special-base code a counter gold invoice carries — the law's, not a setting.</param>
+/// <param name="ExemptionCode">The exemption code an online order's gold carries — the law's, not a setting.</param>
 /// <param name="VatPercent">The VAT rate an invoice starts from — the law's, not a setting.</param>
 public sealed record InvoicingSettingsDto(
     InvoicingMode Mode,
     decimal? LaborSharePercent,
+    string OnlineItemName,
     InvoiceSellerDto Seller,
     InvoiceCarrierDto Carrier,
     PayFlexAccountDto? PayFlexAccount,
@@ -35,6 +38,7 @@ public sealed record InvoicingSettingsDto(
     bool CanIssueOnline,
     bool CanIssueCounter,
     string SpecialBaseCode,
+    string ExemptionCode,
     decimal VatPercent
 )
 {
@@ -44,6 +48,7 @@ public sealed record InvoicingSettingsDto(
         return new InvoicingSettingsDto(
             settings.Mode,
             settings.LaborSharePercent,
+            settings.OnlineItemName,
             InvoiceSellerDto.From(settings.Seller),
             new InvoiceCarrierDto(settings.Carrier.Title, settings.Carrier.TaxNumber),
             settings.PayFlexAccount is { } account
@@ -67,7 +72,8 @@ public sealed record InvoicingSettingsDto(
             liveAllowed,
             CanIssue(InvoiceSourceKind.ChannelOrder),
             CanIssue(InvoiceSourceKind.SaleDocument),
-            TaxScheme.GoldSpecialBase.SpecialBaseCode()!,
+            TaxScheme.GoldSpecialBase.ReasonCode()!,
+            TaxScheme.GoldExempt.ReasonCode()!,
             TaxSchemes.DefaultVatPercent
         );
 
