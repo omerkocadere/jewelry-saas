@@ -1,3 +1,4 @@
+using KuyumSmart.Application.Customers.Common;
 using KuyumSmart.Domain.Customers;
 
 namespace KuyumSmart.Application.Customers.Crm.AddCustomerNote;
@@ -12,13 +13,14 @@ public sealed record AddCustomerNoteCommand(int CustomerId, CustomerNoteKind Kin
     : ICommand<int>,
         ITenantScoped;
 
-internal sealed class AddCustomerNoteCommandHandler(IApplicationDbContext context)
+internal sealed class AddCustomerNoteCommandHandler(IApplicationDbContext context, ICurrentUser currentUser)
     : ICommandHandler<AddCustomerNoteCommand, int>
 {
     public async Task<Result<int>> Handle(AddCustomerNoteCommand request, CancellationToken cancellationToken)
     {
-        if (!await context.Customers.AnyAsync(c => c.Id == request.CustomerId, cancellationToken))
-            return Result.Failure<int>(CustomerErrors.NotFound(request.CustomerId));
+        var visible = await CustomerAccess.EnsureVisibleAsync(context, currentUser, request.CustomerId, cancellationToken);
+        if (visible.IsFailure)
+            return Result.Failure<int>(visible.Error);
 
         var note = new CustomerNote
         {

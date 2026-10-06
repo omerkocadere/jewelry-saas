@@ -157,6 +157,17 @@ export const routes: Routes = [
               import('./features/inventory/inventory.routes').then((m) => m.inventoryRoutes),
           },
           {
+            // Goods bought by weight from a workshop or a wholesaler. The owner's and the stock
+            // officer's, reads included: a purchase says what the shop paid for its goods, so the
+            // endpoints sit behind the same policy and this only keeps a seller from being bounced.
+            path: 'stock-purchases',
+            canMatch: [canManageStoreGuard],
+            loadChildren: () =>
+              import('./features/stock-purchases/stock-purchases.routes').then(
+                (m) => m.stockPurchasesRoutes,
+              ),
+          },
+          {
             path: 'customers',
             loadChildren: () =>
               import('./features/customers/customers.routes').then((m) => m.customersRoutes),

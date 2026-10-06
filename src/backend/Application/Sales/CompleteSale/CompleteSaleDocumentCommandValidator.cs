@@ -57,6 +57,15 @@ public class CompleteSaleDocumentCommandValidator : AbstractValidator<CompleteSa
                 .WithName(localizer["PropertyName.Product"])
                 .WithMessage(localizer["Valuable.InvalidReference"]);
 
+            // An item line's kind is any ValuableKind off the wire, and the handler would take whatever
+            // is a valid valuable. Unbarcoded jewellery is one, and it does not go on a fiş — see
+            // ValuableKindExtensions.IsOnTheCounter. The tender side cannot name it at all.
+            RuleFor(x => x.Kind)
+                .Must(kind => kind!.Value.IsOnTheCounter())
+                .When(x => x.Kind.HasValue)
+                .WithName(localizer["PropertyName.Kind"])
+                .WithMessage(localizer[ValuableErrors.NotOnTheCounter.Code]);
+
             // Skipped for a product: its quantity is fixed at one piece and the input's is ignored.
             //
             // The ceiling belongs here as much as on the price, and was missing: a valuable line is

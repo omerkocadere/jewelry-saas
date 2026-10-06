@@ -9,7 +9,7 @@ public sealed record GetCustomerNotesQuery : QueryParamsBase, IQuery<PaginatedLi
     public int CustomerId { get; init; }
 }
 
-internal sealed class GetCustomerNotesQueryHandler(IApplicationDbContext context)
+internal sealed class GetCustomerNotesQueryHandler(IApplicationDbContext context, ICurrentUser currentUser)
     : IQueryHandler<GetCustomerNotesQuery, PaginatedList<CustomerNoteDto>>
 {
     public async Task<Result<PaginatedList<CustomerNoteDto>>> Handle(
@@ -17,6 +17,11 @@ internal sealed class GetCustomerNotesQueryHandler(IApplicationDbContext context
         CancellationToken cancellationToken
     )
     {
+        // The notes never touch the card itself, so the card rule is asked first — see CustomerAccess.
+        var visible = await CustomerAccess.EnsureVisibleAsync(context, currentUser, request.CustomerId, cancellationToken);
+        if (visible.IsFailure)
+            return Result.Failure<PaginatedList<CustomerNoteDto>>(visible.Error);
+
         var page = await context
             .CustomerNotes.AsNoTracking()
             .Where(n => n.CustomerId == request.CustomerId)

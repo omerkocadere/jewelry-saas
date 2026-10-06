@@ -67,6 +67,26 @@
         <app-field-error [field]="customerForm.type" [label]="t('customer.customerType')" />
       </div>
 
+      <!-- Whether the shop sells to this card or buys its goods from it. Drawn only for those who
+           may set it; the server is what refuses anyone else. -->
+      @if (canSetRole()) {
+        <div class="flex flex-col gap-2">
+          <p-floatlabel variant="on">
+            <p-select
+              inputId="customerRole"
+              [formField]="customerForm.role"
+              [options]="roleOptions()"
+              optionLabel="label"
+              optionValue="value"
+              fluid
+            />
+            <label for="customerRole">{{ t('customer.roleLabel') }}</label>
+          </p-floatlabel>
+          <app-field-error [field]="customerForm.role" [label]="t('customer.roleLabel')" />
+          <small class="text-muted-color">{{ t('customerForm.roleHint') }}</small>
+        </div>
+      }
+
       <div class="flex flex-col gap-2">
         <p-floatlabel variant="on">
           <input pInputText id="customerCity" fluid [formField]="customerForm.city" />

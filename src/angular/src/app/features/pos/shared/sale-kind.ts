@@ -43,6 +43,7 @@ export function kindOfValuable(kind: ValuableKind): SaleKind | null {
     case 'GoldCoin':
     case 'ScrapGold':
     case 'GoldBar':
+    case 'GoldJewelry':
       return 'Gold';
     case 'SilverBar':
       return 'Silver';

@@ -1,4 +1,5 @@
 using KuyumSmart.Application.CurrentAccounts.Common;
+using KuyumSmart.Application.Customers.Common;
 using KuyumSmart.Application.Sales.Invoicing.Common;
 using KuyumSmart.Application.Vaults.Common;
 using KuyumSmart.Domain.CurrentAccounts;
@@ -24,6 +25,7 @@ public sealed record GetCurrentAccountEntriesQuery
 
 internal sealed class GetCurrentAccountEntriesQueryHandler(
     IApplicationDbContext context,
+    ICurrentUser currentUser,
     SaleInvoiceBadges invoiceBadges
 ) : IQueryHandler<GetCurrentAccountEntriesQuery, PaginatedList<CurrentAccountEntryDto>>
 {
@@ -32,8 +34,11 @@ internal sealed class GetCurrentAccountEntriesQueryHandler(
         CancellationToken cancellationToken
     )
     {
+        // A supplier's ledger is what the shop paid for its goods; to a seller the account is not
+        // there — see CustomerAccess.
         var accountId = await context
-            .CurrentAccounts.Where(a => a.CustomerId == request.CustomerId)
+            .CurrentAccounts.VisibleTo(currentUser)
+            .Where(a => a.CustomerId == request.CustomerId)
             .Select(a => (int?)a.Id)
             .FirstOrDefaultAsync(cancellationToken);
 

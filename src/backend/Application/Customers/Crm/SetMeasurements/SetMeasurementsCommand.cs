@@ -1,3 +1,4 @@
+using KuyumSmart.Application.Customers.Common;
 using KuyumSmart.Domain.Customers;
 using KuyumSmart.Domain.Products;
 
@@ -16,13 +17,14 @@ public sealed record SetMeasurementsCommand(int CustomerId, IReadOnlyList<Measur
     : ICommand,
         ITenantScoped;
 
-internal sealed class SetMeasurementsCommandHandler(IApplicationDbContext context)
+internal sealed class SetMeasurementsCommandHandler(IApplicationDbContext context, ICurrentUser currentUser)
     : ICommandHandler<SetMeasurementsCommand>
 {
     public async Task<Result> Handle(SetMeasurementsCommand request, CancellationToken cancellationToken)
     {
         var customer = await context
-            .Customers.Include(c => c.Measurements)
+            .Customers.VisibleTo(currentUser)
+            .Include(c => c.Measurements)
             .FirstOrDefaultAsync(c => c.Id == request.CustomerId, cancellationToken);
 
         if (customer is null)

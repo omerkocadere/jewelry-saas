@@ -1,3 +1,4 @@
+using KuyumSmart.Domain.StockPurchases;
 using KuyumSmart.Domain.Vaults;
 
 namespace KuyumSmart.Application.Vaults.Common;
@@ -10,7 +11,8 @@ namespace KuyumSmart.Application.Vaults.Common;
 /// customer's hand and what a jeweler reads out when asked about a sale.</para>
 ///
 /// <para><b>Everything else is a fixed letter and an id it already has</b> — <c>T</c> a transfer,
-/// <c>S</c> a count, <c>C</c> a cari entry, each by its source's id, so a transfer reads the same at
+/// <c>S</c> a count, <c>C</c> a cari entry, <c>A</c> a stock purchase (alış), <c>E</c> a piece labelled
+/// out of the drawer (etiket), each by its source's id, so a transfer reads the same at
 /// both of its ends; <c>M</c> a movement typed in by hand, by its transaction's id. None of them has a
 /// paper, and a numbering entity of their own would be a second sequence to keep gap-free for no
 /// reader.</para>
@@ -42,6 +44,9 @@ internal static class TransactionNumber
             VaultSourceKind.VaultCount => $"S{id}",
             VaultSourceKind.CurrentAccountEntry => $"C{id}",
             VaultSourceKind.Manual => $"M{id}",
+            // The purchase's own number, so the drawer and the purchase list read the same.
+            VaultSourceKind.StockPurchase => StockPurchase.NumberOf(id),
+            VaultSourceKind.Product => $"E{id}",
             _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "No number is defined for this source."),
         };
 }

@@ -16,6 +16,7 @@ using KuyumSmart.Domain.Payments;
 using KuyumSmart.Domain.PriceScreens;
 using KuyumSmart.Domain.Products;
 using KuyumSmart.Domain.Sales;
+using KuyumSmart.Domain.StockPurchases;
 using KuyumSmart.Domain.Stores;
 using KuyumSmart.Domain.SubscriptionPeriods;
 using KuyumSmart.Domain.Subscriptions;
@@ -120,6 +121,10 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
     public DbSet<SaleDocumentCounter> SaleDocumentCounters => Set<SaleDocumentCounter>();
 
     public DbSet<CardCommissionRate> CardCommissionRates => Set<CardCommissionRate>();
+
+    // Stock purchases (mal alış) — goods taken in by weight from a workshop or a wholesaler
+    public DbSet<StockPurchase> StockPurchases => Set<StockPurchase>();
+    public DbSet<StockPurchaseLine> StockPurchaseLines => Set<StockPurchaseLine>();
 
     // Transfer entities
     public DbSet<TransferRequest> TransferRequests => Set<TransferRequest>();

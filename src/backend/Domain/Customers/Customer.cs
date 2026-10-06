@@ -23,6 +23,12 @@ public class Customer : FullAuditableEntity<int>, ITenantEntity
 
     public CustomerType Type { get; set; }
 
+    /// <summary>
+    /// Whether the shop sells to this card or buys its goods from it. See <see cref="CounterpartyRole"/>
+    /// for why a supplier is a card rather than an entity of its own.
+    /// </summary>
+    public CounterpartyRole Role { get; set; }
+
     /// <summary>Also the WhatsApp number — the counter's usual way of reaching someone.</summary>
     public string? PhoneNumber { get; set; }
 

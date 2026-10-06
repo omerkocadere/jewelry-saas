@@ -380,6 +380,12 @@ export class ProductsService {
     ) {
       formData.append(`measurementValue`, createProductCommand.measurementValue.toString());
     }
+    if (
+      createProductCommand.sourceVaultId !== undefined &&
+      createProductCommand.sourceVaultId !== null
+    ) {
+      formData.append(`sourceVaultId`, createProductCommand.sourceVaultId.toString());
+    }
     if (createProductCommand.images !== undefined && createProductCommand.images !== null) {
       createProductCommand.images.forEach((value) => formData.append(`images`, value));
     }

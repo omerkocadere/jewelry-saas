@@ -1,6 +1,7 @@
 ﻿using KuyumSmart.Application.CurrentAccounts.Common;
 using KuyumSmart.Application.CurrentAccounts.Export;
 using KuyumSmart.Application.CurrentAccounts.GetBalances;
+using KuyumSmart.Application.CurrentAccounts.GetBalanceTotals;
 using KuyumSmart.Application.CurrentAccounts.GetCreditStanding;
 using KuyumSmart.Application.CurrentAccounts.GetEntries;
 using KuyumSmart.Application.CurrentAccounts.GetStatement;
@@ -29,6 +30,11 @@ public sealed class CurrentAccounts : IEndpointGroup
         reads
             .MapGet(GetBalances, "balances")
             .Produces<PaginatedList<CustomerBalanceRowDto>>(StatusCodes.Status200OK);
+
+        // What the list adds up to, under the list's own filter.
+        reads
+            .MapGet(GetBalanceTotals, "balances/totals")
+            .Produces<IReadOnlyList<CurrentAccountBalanceTotalDto>>(StatusCodes.Status200OK);
 
         reads
             .MapGet(GetEntries, "{customerId:int}/entries")
@@ -70,6 +76,16 @@ public sealed class CurrentAccounts : IEndpointGroup
 
     /// <summary>Who owes the shop, with each debt aged</summary>
     internal static async Task<IResult> GetBalances([AsParameters] GetCurrentAccountBalancesQuery query, ISender sender)
+    {
+        var result = await sender.Send(query);
+        return result.Match(Results.Ok, CustomResults.Problem);
+    }
+
+    /// <summary>What the balance list adds up to: owed and owing, per unit</summary>
+    internal static async Task<IResult> GetBalanceTotals(
+        [AsParameters] GetCurrentAccountBalanceTotalsQuery query,
+        ISender sender
+    )
     {
         var result = await sender.Send(query);
         return result.Match(Results.Ok, CustomResults.Problem);

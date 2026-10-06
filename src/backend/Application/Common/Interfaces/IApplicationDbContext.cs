@@ -15,6 +15,7 @@ using KuyumSmart.Domain.Payments;
 using KuyumSmart.Domain.PriceScreens;
 using KuyumSmart.Domain.Products;
 using KuyumSmart.Domain.Sales;
+using KuyumSmart.Domain.StockPurchases;
 using KuyumSmart.Domain.Stores;
 using KuyumSmart.Domain.SubscriptionPeriods;
 using KuyumSmart.Domain.Subscriptions;
@@ -101,6 +102,10 @@ public interface IApplicationDbContext
     DbSet<SaleDocumentCounter> SaleDocumentCounters { get; }
 
     DbSet<CardCommissionRate> CardCommissionRates { get; }
+
+    // Stock purchases (mal alış) — goods taken in by weight from a workshop or a wholesaler
+    DbSet<StockPurchase> StockPurchases { get; }
+    DbSet<StockPurchaseLine> StockPurchaseLines { get; }
 
     // Transfer entities
     DbSet<TransferRequest> TransferRequests { get; }

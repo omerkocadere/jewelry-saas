@@ -1,3 +1,4 @@
+using KuyumSmart.Application.Customers.Common;
 using KuyumSmart.Domain.Customers;
 
 namespace KuyumSmart.Application.Customers.Crm.SetSpecialDates;
@@ -19,13 +20,14 @@ public sealed record SetSpecialDatesCommand(int CustomerId, IReadOnlyList<Specia
     : ICommand,
         ITenantScoped;
 
-internal sealed class SetSpecialDatesCommandHandler(IApplicationDbContext context)
+internal sealed class SetSpecialDatesCommandHandler(IApplicationDbContext context, ICurrentUser currentUser)
     : ICommandHandler<SetSpecialDatesCommand>
 {
     public async Task<Result> Handle(SetSpecialDatesCommand request, CancellationToken cancellationToken)
     {
         var customer = await context
-            .Customers.Include(c => c.SpecialDates)
+            .Customers.VisibleTo(currentUser)
+            .Include(c => c.SpecialDates)
             .FirstOrDefaultAsync(c => c.Id == request.CustomerId, cancellationToken);
 
         if (customer is null)

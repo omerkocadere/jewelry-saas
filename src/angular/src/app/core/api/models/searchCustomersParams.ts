@@ -9,4 +9,5 @@
 export type SearchCustomersParams = {
   Term?: string;
   Limit?: number;
+  SuppliersOnly?: boolean;
 };

@@ -22,8 +22,10 @@ internal sealed class GetCustomer360QueryHandler(
 {
     public async Task<Result<Customer360Dto>> Handle(GetCustomer360Query request, CancellationToken cancellationToken)
     {
+        // A supplier's card reads as not found to a seller — see CustomerAccess.
         var customer = await context
             .Customers.AsNoTracking()
+            .VisibleTo(currentUser)
             .Where(c => c.Id == request.CustomerId)
             .Select(c => new
             {

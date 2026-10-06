@@ -36,6 +36,11 @@ internal sealed class ValuationService(
         if (quantity < 0)
             return Result.Failure<ValuationResult>(ValuableErrors.NegativeQuantity);
 
+        // Unbarcoded jewellery is a valid valuable and not a counter one: there is no price to quote
+        // for it. Answered as a refusal, so the switch below stays total over what the counter trades.
+        if (!asset.Kind.IsOnTheCounter())
+            return Result.Failure<ValuationResult>(ValuableErrors.NotOnTheCounter);
+
         return asset.Kind switch
         {
             ValuableKind.Cash => await ValueCashAsync(asset, quantity, side, currency, cancellationToken),

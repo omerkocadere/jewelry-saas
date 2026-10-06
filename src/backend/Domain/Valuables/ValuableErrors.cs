@@ -10,6 +10,15 @@ public static class ValuableErrors
     public static Error InvalidReference(string assetKey) =>
         Error.Validation("Valuable.InvalidReference", "'{0}' is not a valid valuable reference.", assetKey);
 
+    /// <summary>
+    /// Unbarcoded jewellery was put on a fiş, or a quote was asked for it.
+    /// </summary>
+    /// <remarks>See <see cref="ValuableKindExtensions.IsOnTheCounter"/> for why the counter does not trade it.</remarks>
+    public static readonly Error NotOnTheCounter = Error.Validation(
+        "Valuable.NotOnTheCounter",
+        "Unbarcoded jewellery is not sold or bought on a fiş. Label the pieces first, or record a stock purchase."
+    );
+
     /// <summary>The tender names a coin that is not in the catalog, or one that has been retired.</summary>
     public static Error CoinNotFound(int goldCoinId) =>
         Error.NotFound("Valuable.Coin.NotFound", "Gold coin with ID {0} was not found.", goldCoinId);

@@ -4,12 +4,14 @@ import { disabled, form, maxLength, pattern } from '@angular/forms/signals';
 import { CustomersService } from '@core/api/customers/customers.service';
 import { CustomerTagsService } from '@core/api/customer-tags/customer-tags.service';
 import type {
+  CounterpartyRole,
   CreateCustomerCommand,
   CustomerDto,
   CustomerType,
   UpdateCustomerCommand,
 } from '@core/api/models';
 import { injectT } from '@core/i18n';
+import { SessionStore } from '@core/state';
 import { ToastHelper } from '@core/ui';
 import { valueOr } from '@core/utils/resource-value';
 import { requiredWhenTouched, SIGNAL_FORM, submitToApi } from '@shared/forms';
@@ -31,6 +33,7 @@ const NATIONAL_ID = /^[0-9]{11}$/;
 interface CustomerFormModel {
   fullName: string;
   type: CustomerType;
+  role: CounterpartyRole;
   phoneNumber: string;
   email: string;
   nationalId: string;
@@ -59,6 +62,7 @@ export class CustomerFormDialog {
   private readonly api = inject(CustomersService);
   private readonly tagsApi = inject(CustomerTagsService);
   private readonly toast = inject(ToastHelper);
+  private readonly session = inject(SessionStore);
   protected readonly t = injectT();
 
   readonly visible = model.required<boolean>();
@@ -116,6 +120,20 @@ export class CustomerFormDialog {
     })),
   );
 
+  protected readonly roleOptions = computed(() =>
+    (['Customer', 'Wholesaler', 'Workshop'] as const).map((value) => ({
+      value,
+      label: this.t(`customer.role.${value}`),
+    })),
+  );
+
+  /**
+   * Whether this user may say what a card is to the shop. A supplier's card is read only by those
+   * who may see cost, so the role is theirs to set — the server refuses anyone else
+   * (`CustomerErrors.RoleIsSupervised`), and a seller's form simply sends back the role it loaded.
+   */
+  protected readonly canSetRole = this.session.canSeeProductCost;
+
   /**
    * Seeded from the card every time the dialog opens, and again when the fetch lands under it.
    * `ResetOnDialogClose` (inside `SIGNAL_FORM`) clears `touched` so a reopen shows no red boxes.
@@ -135,6 +153,7 @@ export class CustomerFormDialog {
       return {
         fullName: customer?.fullName ?? '',
         type: customer?.type ?? 'Individual',
+        role: customer?.role ?? 'Customer',
         phoneNumber: formatPhone(customer?.phoneNumber),
         email: customer?.email ?? '',
         nationalId: customer?.nationalId ?? '',
@@ -187,6 +206,7 @@ export class CustomerFormDialog {
           const payload = {
             fullName: draft.fullName,
             type: draft.type,
+            role: draft.role,
             phoneNumber: draft.phoneNumber || null,
             email: draft.email || null,
             nationalId: draft.nationalId || null,

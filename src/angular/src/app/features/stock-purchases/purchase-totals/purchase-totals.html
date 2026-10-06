@@ -1,0 +1,29 @@
+<dl class="flex flex-col gap-2">
+  <div class="flex items-baseline justify-between gap-3">
+    <dt class="text-muted-color text-sm">{{ t('stockPurchase.totalGrams') }}</dt>
+    <dd class="tabular-nums">{{ grams() | gram }} {{ t('valuable.grams') }}</dd>
+  </div>
+
+  <div class="flex items-baseline justify-between gap-3">
+    <dt class="text-muted-color text-sm">{{ t('stockPurchase.fineInGoods') }}</dt>
+    <dd class="tabular-nums">{{ fineGrams() | fine: 'PureGoldGram' }}</dd>
+  </div>
+
+  <!-- What the supplier's account is debited with: the has of the goods plus any labour quoted in
+       milyem as one figure, and each money on a row of its own. -->
+  <div class="border-surface flex flex-col gap-2 border-t pt-2">
+    <dt class="text-sm font-medium">{{ t('stockPurchase.owes') }}</dt>
+
+    @for (debt of debts(); track debt.unit) {
+      <dd class="flex items-baseline justify-between gap-3">
+        <span class="text-muted-color text-sm">{{ t('settlementUnit.' + debt.unit) }}</span>
+        <span class="text-lg font-semibold tabular-nums">
+          {{ debt.amount | settlement: debt.unit }}
+        </span>
+      </dd>
+    } @empty {
+      <!-- The dialog before a line is typed. A recorded purchase owes at least its metal. -->
+      <dd class="text-muted-color text-sm">{{ t('stockPurchase.owesNothing') }}</dd>
+    }
+  </div>
+</dl>

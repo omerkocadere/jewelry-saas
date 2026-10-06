@@ -6,12 +6,14 @@
  * OpenAPI spec version: v1
  */
 import type { AgingBucketsDto } from './agingBucketsDto';
+import type { CounterpartyRole } from './counterpartyRole';
 import type { CurrentAccountBalanceDto } from './currentAccountBalanceDto';
 import type { SettlementUnit } from './settlementUnit';
 
 export interface CustomerBalanceRowDto {
   customerId: number;
   customerFullName: string;
+  role: CounterpartyRole;
   /** @nullable */
   phoneNumber: string | null;
   balances: CurrentAccountBalanceDto[];

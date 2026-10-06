@@ -17,6 +17,9 @@ public enum VaultTransactionLinkTarget
     SaleDocument = 1,
     VaultTransfer = 2,
     CustomerStatement = 3,
+
+    /// <summary>A stock purchase — goods taken in by weight from a workshop or a wholesaler.</summary>
+    StockPurchase = 4,
 }
 
 /// <summary>The one place a transaction can send its reader.</summary>

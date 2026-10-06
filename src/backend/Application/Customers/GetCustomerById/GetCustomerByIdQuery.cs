@@ -7,19 +7,25 @@ namespace KuyumSmart.Application.Customers.GetCustomerById;
 /// <summary>The customer card — what the edit form and the "Bilgiler & Ölçüler" tab read.</summary>
 public sealed record GetCustomerByIdQuery(int Id) : IQuery<CustomerDto>, ITenantScoped;
 
-internal sealed class GetCustomerByIdQueryHandler(IApplicationDbContext context, TimeProvider timeProvider)
-    : IQueryHandler<GetCustomerByIdQuery, CustomerDto>
+internal sealed class GetCustomerByIdQueryHandler(
+    IApplicationDbContext context,
+    ICurrentUser currentUser,
+    TimeProvider timeProvider
+) : IQueryHandler<GetCustomerByIdQuery, CustomerDto>
 {
     public async Task<Result<CustomerDto>> Handle(GetCustomerByIdQuery request, CancellationToken cancellationToken)
     {
+        // A supplier's card reads as not found to a seller — see CustomerAccess.
         var customer = await context
             .Customers.AsNoTracking()
+            .VisibleTo(currentUser)
             .Where(c => c.Id == request.Id)
             .Select(c => new
             {
                 c.Id,
                 c.FullName,
                 c.Type,
+                c.Role,
                 c.PhoneNumber,
                 c.Email,
                 c.NationalId,
@@ -70,6 +76,7 @@ internal sealed class GetCustomerByIdQueryHandler(IApplicationDbContext context,
                 customer.Id,
                 customer.FullName,
                 customer.Type,
+                customer.Role,
                 customer.PhoneNumber,
                 customer.Email,
                 customer.NationalId,

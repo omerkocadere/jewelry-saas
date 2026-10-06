@@ -3,8 +3,8 @@
   [searchFn]="searchFn"
   optionLabel="fullName"
   [minQueryLength]="minQueryLength"
-  [placeholder]="t('sale.findCustomer')"
-  [emptyMessage]="t('sale.noCustomerMatch')"
+  [placeholder]="placeholder()"
+  [emptyMessage]="emptyMessage()"
   scrollHeight="12rem"
 >
   <!-- Every open balance, each in its own unit — a dollar debt must show beside the name as readily

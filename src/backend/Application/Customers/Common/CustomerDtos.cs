@@ -20,6 +20,7 @@ public sealed record CustomerListItemDto(
     int Id,
     string FullName,
     CustomerType Type,
+    CounterpartyRole Role,
     string? PhoneNumber,
     string? City,
     bool MarketingConsent,
@@ -33,6 +34,7 @@ public sealed record CustomerDto(
     int Id,
     string FullName,
     CustomerType Type,
+    CounterpartyRole Role,
     string? PhoneNumber,
     string? Email,
     string? NationalId,
@@ -90,6 +92,7 @@ public sealed record CustomerNoteDto(
 public sealed record CustomerOptionDto(
     int Id,
     string FullName,
+    CounterpartyRole Role,
     string? PhoneNumber,
     IReadOnlyList<CurrentAccountBalanceDto> Balances
 );

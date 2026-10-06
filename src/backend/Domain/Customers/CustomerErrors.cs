@@ -31,6 +31,31 @@ public static class CustomerErrors
         "This customer's current account is not settled. Clear the balance before deleting."
     );
 
+    /// <summary>
+    /// A seller tried to make a card a supplier's, or to change a card's role at all.
+    /// </summary>
+    /// <remarks>
+    /// A supplier's card is read only by those who may see what the shop paid
+    /// (<c>ICurrentUser.CanSeeProductCost</c>), so the role is theirs to set: a seller who could set it
+    /// would be filing cards out of their own sight, or pulling a workshop's statement into it.
+    /// </remarks>
+    public static readonly Error RoleIsSupervised = Error.Forbidden(
+        "Customer.Role.Supervised",
+        "Only the owner or a stock officer may mark a card as a wholesaler or a workshop."
+    );
+
+    /// <summary>
+    /// A card goods were bought from cannot be turned back into a customer's.
+    /// </summary>
+    /// <remarks>
+    /// Its statement lists what each delivery owed — the labour of the goods on the shelf — and a
+    /// customer's statement is read at the counter. Relabelling the card would publish it.
+    /// </remarks>
+    public static readonly Error RoleLockedByPurchases = Error.Conflict(
+        "Customer.Role.LockedByPurchases",
+        "Goods have been bought from this card, so it cannot be turned into a customer."
+    );
+
     public static Error TagNotFound(int id) =>
         Error.NotFound("Customer.Tag.NotFound", "Customer tag with ID {0} was not found.", id);
 

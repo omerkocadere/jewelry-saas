@@ -1,21 +1,25 @@
 import { DatePipe } from '@angular/common';
 import { Component, computed, inject, linkedSignal, signal } from '@angular/core';
+import { rxResource } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { form } from '@angular/forms/signals';
 import { Router } from '@angular/router';
 import { CurrentAccountsService } from '@core/api/current-accounts/current-accounts.service';
 import type {
+  CounterpartyRole,
   CustomerBalanceFilter,
   CustomerBalanceRowDto,
   DisplayCurrency,
   GetBalancesParams,
+  GetBalanceTotalsParams,
   SettlementUnit,
 } from '@core/api/models';
 import { LookupData } from '@core/data/lookup-data';
 import { injectT } from '@core/i18n';
 import { suppressErrors } from '@core/interceptors';
-import { NavigationStore } from '@core/state';
+import { NavigationStore, SessionStore } from '@core/state';
 import { InfiniteScroll, TableState, TableStateDirective } from '@core/ui';
+import { heldValue } from '@core/utils/resource-value';
 import { SIGNAL_FORM } from '@shared/forms';
 import { balanceToneClass, SettlementPipe, settlementUnitOptions } from '@shared/money';
 import { PhonePipe } from '@shared/phone';
@@ -38,13 +42,22 @@ import { Tag } from 'primeng/tag';
 interface BalanceFilters {
   /** `null` — what the select's clear button writes — is every account. */
   balanceState: CustomerBalanceFilter | null;
+  /** Customers, wholesalers or workshops; `null` is every card the reader may see. */
+  role: CounterpartyRole | null;
   searchTerm: string;
 }
 
 const defaults = (): BalanceFilters => ({
   balanceState: null,
+  role: null,
   searchTerm: '',
 });
+
+/** One side of the list's totals in one register — a positive figure and the unit it is in. */
+interface TotalChip {
+  readonly unit: SettlementUnit;
+  readonly amount: number;
+}
 
 /**
  * Who owes the shop, oldest debt first — the call list.
@@ -85,6 +98,7 @@ export class BalanceList {
   private readonly api = inject(CurrentAccountsService);
   private readonly router = inject(Router);
   private readonly lookup = inject(LookupData);
+  protected readonly session = inject(SessionStore);
   protected readonly nav = inject(NavigationStore);
   protected readonly table = inject(TableState<CustomerBalanceRowDto>);
   protected readonly t = injectT();
@@ -122,6 +136,18 @@ export class BalanceList {
     })),
   );
 
+  /**
+   * Customers, wholesalers or workshops — "atölyelere borcum" is this list narrowed to workshops.
+   * Offered only to those the server shows a supplier's card to at all: for a seller every row is a
+   * customer, and a filter with one answer is noise.
+   */
+  protected readonly roleOptions = computed(() =>
+    (['Customer', 'Wholesaler', 'Workshop'] as const).map((value) => ({
+      value,
+      label: this.t(`customer.role.${value}`),
+    })),
+  );
+
   constructor() {
     this.table
       .withInfiniteScroll(() => this.nav.isMobile())
@@ -132,6 +158,7 @@ export class BalanceList {
           ...page,
           AgedUnit: this.agedUnit(),
           BalanceState: f.balanceState,
+          Role: f.role,
           SearchTerm: f.searchTerm || undefined,
         }),
         // Suppressed because the template renders the failure inline — otherwise one failed page
@@ -143,6 +170,49 @@ export class BalanceList {
   protected readonly rows = this.table.visibleItems;
 
   protected readonly isEmpty = this.table.isEmpty;
+
+  // ── What the list adds up to ─────────────────────────────────────────
+
+  /**
+   * The totals, asked with the filters the list was last asked with — debounced, a too-short search
+   * held back — so the line above the table never runs ahead of the rows under it. Every page of
+   * them: the server sums the whole filtered book, not the rows scrolled into view.
+   *
+   * The ageing register is not in it: that picks which columns are aged and removes no row.
+   */
+  private readonly totalsResource = rxResource({
+    params: (): GetBalanceTotalsParams => {
+      const applied = this.table.appliedCriteria() as Partial<BalanceFilters>;
+
+      return {
+        BalanceState: applied.balanceState ?? undefined,
+        Role: applied.role ?? undefined,
+        SearchTerm: applied.searchTerm || undefined,
+      };
+    },
+    stream: ({ params }) => this.api.getBalanceTotals(params),
+  });
+
+  /** Held through the next read, so the line does not blank each time a filter moves. */
+  private readonly totals = heldValue(this.totalsResource);
+
+  /** What the listed cards owe the shop, one figure per register. Never netted against {@link payables}. */
+  protected readonly receivables = computed<TotalChip[]>(() =>
+    (this.totals() ?? [])
+      .filter((total) => total.receivable > 0)
+      .map((total) => ({ unit: total.unit, amount: total.receivable })),
+  );
+
+  /** What the shop owes the listed cards — a workshop's has and its labour among them. */
+  protected readonly payables = computed<TotalChip[]>(() =>
+    (this.totals() ?? [])
+      .filter((total) => total.payable > 0)
+      .map((total) => ({ unit: total.unit, amount: total.payable })),
+  );
+
+  protected readonly hasTotals = computed(
+    () => this.receivables().length > 0 || this.payables().length > 0,
+  );
 
   protected whatsappFor(phone: string | null | undefined): string | null {
     return phone ? whatsappUrl(phone) : null;

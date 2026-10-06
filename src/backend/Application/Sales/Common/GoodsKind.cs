@@ -33,6 +33,16 @@ public enum GoodsKind
 
     /// <summary>Silver bullion by weight (gümüş külçe).</summary>
     SilverBar = 6,
+
+    /// <summary>
+    /// Unbarcoded gold jewellery by weight (etiketsiz mamul).
+    /// </summary>
+    /// <remarks>
+    /// Classified, though no fiş carries it yet (<c>ValuableKindExtensions.IsOnTheCounter</c>): the
+    /// money/goods line below is total on purpose, and jewellery is goods on whichever day a document
+    /// first moves it.
+    /// </remarks>
+    GoldJewelry = 7,
 }
 
 /// <summary>Sorting a fiş's lines into money and goods.</summary>
@@ -58,6 +68,7 @@ public static class GoodsKindExtensions
             ValuableKind.ScrapGold => GoodsKind.ScrapGold,
             ValuableKind.GoldBar => GoodsKind.GoldBar,
             ValuableKind.SilverBar => GoodsKind.SilverBar,
+            ValuableKind.GoldJewelry => GoodsKind.GoldJewelry,
             _ => throw new ArgumentOutOfRangeException(
                 nameof(kind),
                 kind,

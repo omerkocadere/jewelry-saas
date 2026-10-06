@@ -61,6 +61,19 @@
           fluid
         />
 
+        @if (session.canSeeProductCost()) {
+          <p-select
+            [formField]="filterForm.role"
+            [options]="roleOptions()"
+            optionLabel="label"
+            optionValue="value"
+            [ariaLabel]="t('customer.roleFilter')"
+            [placeholder]="t('customer.roleFilter')"
+            [showClear]="true"
+            fluid
+          />
+        }
+
         <input
           pInputText
           fluid
@@ -90,7 +103,17 @@
         >
           <div class="flex items-start justify-between gap-2">
             <div class="min-w-0">
-              <div class="truncate font-semibold">{{ row.fullName }}</div>
+              <div class="flex items-center gap-2">
+                <span class="truncate font-semibold">{{ row.fullName }}</span>
+                <!-- Said only when the card is not a customer's: on this list that is the exception. -->
+                @if (row.role !== 'Customer') {
+                  <p-tag
+                    class="shrink-0"
+                    severity="secondary"
+                    [value]="t('customer.role.' + row.role)"
+                  />
+                }
+              </div>
               @if (row.phoneNumber) {
                 <div class="text-muted-color text-sm">{{ row.phoneNumber | phone }}</div>
               }
@@ -188,7 +211,18 @@
             (click)="openCustomer(row.id)"
             (keydown.enter)="openCustomer(row.id)"
           >
-            <td class="font-medium">{{ row.fullName }}</td>
+            <td class="font-medium">
+              <span class="flex items-center gap-2">
+                <span class="truncate">{{ row.fullName }}</span>
+                @if (row.role !== 'Customer') {
+                  <p-tag
+                    class="shrink-0"
+                    severity="secondary"
+                    [value]="t('customer.role.' + row.role)"
+                  />
+                }
+              </span>
+            </td>
             <td>{{ row.phoneNumber | phone }}</td>
             <td>
               <div class="flex flex-wrap gap-1">

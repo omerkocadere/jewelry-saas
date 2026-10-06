@@ -24,9 +24,10 @@ public static class ValuationRates
     /// <param name="coins">The whole minted-coin catalog, by id.</param>
     /// <param name="coinRates">The tenant's coin rows by coin id. A coin with no row is absent.</param>
     /// <remarks>
-    /// <para><b>The one place every fallback is spent.</b> Three families, three sources for the
-    /// multiplier, one answer per valuable: an unset hallmark counts at the hallmark, an unset coin at
-    /// the catalog convention. Resolved here rather than at the board's accessor so the arithmetic that
+    /// <para><b>The one place every fallback is spent.</b> Three families the shop keeps rows for, three
+    /// sources for the multiplier, one answer per valuable: an unset hallmark counts at the hallmark,
+    /// an unset coin at the catalog convention. A fourth, unbarcoded jewellery, has no rows at all and
+    /// always counts at its hallmark. Resolved here rather than at the board's accessor so the arithmetic that
     /// reads the board decides nothing, and so "what does an unconfigured shop count this at" is
     /// answered once instead of once per family.</para>
     ///
@@ -63,6 +64,13 @@ public static class ValuationRates
 
         foreach (var (id, coin) in coins)
             conversions[ValuableRef.Coin(id)] = CoinPureGoldGrams(coin, coinRates.GetValueOrDefault(id));
+
+        // Unbarcoded jewellery counts at its hallmark, with no row of the shop's to overrule it: the
+        // shop sets a çarpan for what it trades over the counter, and these goods are not traded
+        // there. Their labour is not in the figure either — a drawer holds metal, and what the goods
+        // were bought for is on the purchase.
+        foreach (var purity in KaratFineness.GoldKarats)
+            conversions[ValuableRef.GoldJewelry(purity)] = purity.GetFineness();
 
         return conversions;
     }

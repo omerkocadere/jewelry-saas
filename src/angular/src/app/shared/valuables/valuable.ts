@@ -34,6 +34,7 @@ export const VALUABLE_KINDS: readonly ValuableKind[] = [
   'ScrapGold',
   'GoldCoin',
   'GoldBar',
+  'GoldJewelry',
   'Cash',
   'SilverBar',
 ] as const;
@@ -49,9 +50,14 @@ export const VALUABLE_KINDS: readonly ValuableKind[] = [
  * <p>Scrap still leaves a drawer, just never through a fiş: it goes to a refinery or another branch
  * as a withdrawal or a transfer, which is what those movement types are for. Nothing is trapped by
  * this list.</p>
+ *
+ * <p><b>Unbarcoded jewellery is not on it either</b>, and for a different reason: it goes on no fiş
+ * at all, on either side (`ValuableKindExtensions.IsOnTheCounter`, which the server enforces). It
+ * arrives on a stock purchase and leaves as each piece is labelled; the drawer dialogs still move,
+ * transfer and count it.</p>
  */
 export const GIVEN_VALUABLE_KINDS: readonly ValuableKind[] = VALUABLE_KINDS.filter(
-  (kind) => kind !== 'ScrapGold',
+  (kind) => kind !== 'ScrapGold' && kind !== 'GoldJewelry',
 );
 
 /**
@@ -317,6 +323,8 @@ const KIND_ICONS: Record<ValuableKind, string> = {
   ScrapGold: 'pi-hammer',
   GoldBar: 'ki-ingot',
   SilverBar: 'ki-ingot',
+  // Finished goods, not metal by the gram: the one shape here that is something to wear.
+  GoldJewelry: 'pi-crown',
 };
 
 export function kindIcon(kind: ValuableKind): string {
@@ -350,6 +358,7 @@ const KIND_TONES: Record<ValuableKind, string> = {
   ScrapGold: 'text-tender-gold',
   GoldBar: 'text-tender-gold',
   SilverBar: 'text-tender-silver',
+  GoldJewelry: 'text-tender-gold',
 };
 
 export function kindTone(kind: ValuableKind): string {

@@ -23,7 +23,7 @@ public sealed record ValuableRef
     /// <summary>Set for <see cref="ValuableKind.Cash"/> only, and only to a currency unit.</summary>
     public SettlementUnit? Currency { get; init; }
 
-    /// <summary>Set for scrap and bullion only — a gold karat, or 999 for a silver bar.</summary>
+    /// <summary>Set for scrap, bullion and unbarcoded jewellery only — a gold karat, or 999 for a silver bar.</summary>
     public Karat? Purity { get; init; }
 
     /// <summary>Set for <see cref="ValuableKind.GoldCoin"/> only — a <see cref="GoldCoin"/> id.</summary>
@@ -36,6 +36,8 @@ public sealed record ValuableRef
     public static ValuableRef GoldBar(Karat purity) => new() { Kind = ValuableKind.GoldBar, Purity = purity };
 
     public static ValuableRef SilverBar(Karat purity) => new() { Kind = ValuableKind.SilverBar, Purity = purity };
+
+    public static ValuableRef GoldJewelry(Karat purity) => new() { Kind = ValuableKind.GoldJewelry, Purity = purity };
 
     public static ValuableRef Coin(int goldCoinId) => new() { Kind = ValuableKind.GoldCoin, GoldCoinId = goldCoinId };
 
@@ -56,7 +58,7 @@ public sealed record ValuableRef
 
     /// <summary>
     /// A compact, stable key for this valuable — <c>CASH:TRY</c>, <c>SCRAP:22</c>, <c>BAR:24</c>,
-    /// <c>SBAR:999</c>, <c>COIN:7</c>.
+    /// <c>SBAR:999</c>, <c>JEWEL:18</c>, <c>COIN:7</c>.
     /// </summary>
     /// <remarks>
     /// Groups a drawer's rows and addresses them in API payloads. Computed rather than stored: the
@@ -72,6 +74,7 @@ public sealed record ValuableRef
             ValuableKind.ScrapGold => $"SCRAP:{(int?)Purity}",
             ValuableKind.GoldBar => $"BAR:{(int?)Purity}",
             ValuableKind.SilverBar => $"SBAR:{(int?)Purity}",
+            ValuableKind.GoldJewelry => $"JEWEL:{(int?)Purity}",
             _ => $"?:{Kind}",
         };
 
@@ -86,6 +89,8 @@ public sealed record ValuableRef
             ValuableKind.GoldBar => Only(purity: true) && KaratFineness.GoldBarKarats.Contains(Purity!.Value),
             // 999 and nothing else — the market quotes one silver instrument. See SilverBarKarats.
             ValuableKind.SilverBar => Only(purity: true) && KaratFineness.SilverBarKarats.Contains(Purity!.Value),
+            // Any gold hallmark, like scrap: new goods are made at all of them.
+            ValuableKind.GoldJewelry => Only(purity: true) && KaratFineness.GoldKarats.Contains(Purity!.Value),
             _ => false,
         };
 

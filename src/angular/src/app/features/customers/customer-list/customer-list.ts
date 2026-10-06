@@ -8,6 +8,7 @@ import { CustomersService } from '@core/api/customers/customers.service';
 import type {
   CustomerBalanceFilter,
   CustomerListItemDto,
+  CounterpartyRole,
   CustomerType,
   GetCustomersParams,
 } from '@core/api/models';
@@ -38,6 +39,7 @@ import { tagSeverity } from '../tag-severity';
 
 interface CustomerFilters {
   type: CustomerType | null;
+  role: CounterpartyRole | null;
   city: string;
   tagIds: number[] | null;
   balanceState: CustomerBalanceFilter | null;
@@ -47,6 +49,7 @@ interface CustomerFilters {
 
 const noFilters = (): CustomerFilters => ({
   type: null,
+  role: null,
   city: '',
   tagIds: null,
   balanceState: null,
@@ -135,6 +138,17 @@ export class CustomerList {
     })),
   );
 
+  /**
+   * Customers, wholesalers or workshops. Offered only to those the server shows a supplier's card
+   * to at all — for a seller every row is a customer, and a filter with one answer is noise.
+   */
+  protected readonly roleOptions = computed(() =>
+    (['Customer', 'Wholesaler', 'Workshop'] as const).map((value) => ({
+      value,
+      label: this.t(`customer.role.${value}`),
+    })),
+  );
+
   // ── Dialog state ─────────────────────────────────────────────────
   protected readonly formVisible = signal(false);
   /** Which card the form dialog is editing — `null` opens it on a blank one. */
@@ -153,6 +167,7 @@ export class CustomerList {
           ...page,
           SearchTerm: f.searchTerm || undefined,
           Type: f.type,
+          Role: f.role,
           City: f.city || undefined,
           TagIds: f.tagIds,
           BalanceState: f.balanceState,

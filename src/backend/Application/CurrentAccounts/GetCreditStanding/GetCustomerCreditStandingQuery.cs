@@ -1,4 +1,5 @@
 using KuyumSmart.Application.CurrentAccounts.Common;
+using KuyumSmart.Application.Customers.Common;
 using KuyumSmart.Domain.CurrentAccounts;
 
 namespace KuyumSmart.Application.CurrentAccounts.GetCreditStanding;
@@ -17,7 +18,7 @@ public sealed record GetCustomerCreditStandingQuery : IQuery<CustomerCreditStand
     public int CustomerId { get; init; }
 }
 
-internal sealed class GetCustomerCreditStandingQueryHandler(IApplicationDbContext context)
+internal sealed class GetCustomerCreditStandingQueryHandler(IApplicationDbContext context, ICurrentUser currentUser)
     : IQueryHandler<GetCustomerCreditStandingQuery, CustomerCreditStandingDto>
 {
     public async Task<Result<CustomerCreditStandingDto>> Handle(
@@ -25,8 +26,11 @@ internal sealed class GetCustomerCreditStandingQueryHandler(IApplicationDbContex
         CancellationToken cancellationToken
     )
     {
+        // Through the card rule: a supplier's balances answer a seller as an account that owes
+        // nothing, the same answer as no account at all — see CustomerAccess.
         var standing = await context
             .CurrentAccounts.AsNoTracking()
+            .VisibleTo(currentUser)
             .Where(a => a.CustomerId == request.CustomerId)
             .Select(a => new CustomerCreditStandingDto(
                 a.CreditLimit,

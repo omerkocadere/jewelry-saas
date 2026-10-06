@@ -25,6 +25,7 @@ export * from './reports/reports.service';
 export * from './sales/sales.service';
 export * from './settings/settings.service';
 export * from './short-codes/short-codes.service';
+export * from './stock-purchases/stock-purchases.service';
 export * from './stores/stores.service';
 export * from './subscription-plans/subscription-plans.service';
 export * from './subscriptions/subscriptions.service';

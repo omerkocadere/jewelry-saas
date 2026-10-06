@@ -139,6 +139,7 @@ public class ValuableRefTests
             ValuableRef.ScrapGold(Karat.Karat21),
             ValuableRef.GoldBar(Karat.Karat24),
             ValuableRef.SilverBar(Karat.Silver999),
+            ValuableRef.GoldJewelry(Karat.Karat18),
             ValuableRef.Coin(1),
         ];
 
@@ -156,6 +157,9 @@ public class ValuableRefTests
             ValuableRef.Cash(SettlementUnit.USD).AssetKey,
             ValuableRef.ScrapGold(Karat.Karat22).AssetKey,
             ValuableRef.GoldBar(Karat.Karat22).AssetKey,
+            // Unbarcoded jewellery at the hallmark scrap and a bar already share: three valuables.
+            ValuableRef.GoldJewelry(Karat.Karat22).AssetKey,
+            ValuableRef.GoldJewelry(Karat.Karat18).AssetKey,
             ValuableRef.SilverBar(Karat.Silver999).AssetKey,
             ValuableRef.Coin(1).AssetKey,
             ValuableRef.Coin(2).AssetKey,
@@ -171,7 +175,32 @@ public class ValuableRefTests
         Assert.Equal("SCRAP:22", ValuableRef.ScrapGold(Karat.Karat22).AssetKey);
         Assert.Equal("BAR:24", ValuableRef.GoldBar(Karat.Karat24).AssetKey);
         Assert.Equal("SBAR:999", ValuableRef.SilverBar(Karat.Silver999).AssetKey);
+        Assert.Equal("JEWEL:18", ValuableRef.GoldJewelry(Karat.Karat18).AssetKey);
         Assert.Equal("COIN:7", ValuableRef.Coin(7).AssetKey);
+    }
+
+    /// <summary>
+    /// Unbarcoded jewellery is made at every gold hallmark, like scrap and unlike a bar — and it is
+    /// gold: a silver hallmark describes nothing a drawer can hold under this kind.
+    /// </summary>
+    [Fact]
+    public void GoldJewelry_TakesEveryGoldHallmark_AndNoSilverOne()
+    {
+        Assert.All(KaratFineness.GoldKarats, purity => Assert.True(ValuableRef.GoldJewelry(purity).IsValid()));
+        Assert.All(KaratFineness.SilverKarats, purity => Assert.False(ValuableRef.GoldJewelry(purity).IsValid()));
+    }
+
+    /// <summary>
+    /// A valid valuable, and still not one the counter trades: the two questions are separate, and the
+    /// fiş and its quote ask the second.
+    /// </summary>
+    [Fact]
+    public void GoldJewelry_IsTheOneKindOffTheCounter()
+    {
+        Assert.All(
+            Enum.GetValues<ValuableKind>(),
+            kind => Assert.Equal(kind is not ValuableKind.GoldJewelry, kind.IsOnTheCounter())
+        );
     }
 
     [Fact]

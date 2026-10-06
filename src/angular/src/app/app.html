@@ -69,6 +69,26 @@
       </div>
     }
 
+    <!-- Reason box (confirmCancel). Optional to fill, and its label says so. `maxlength` is the
+         server's own limit, so the box stops where a save would be refused. -->
+    @if (config.reason; as reason) {
+      <div class="mt-6 w-full text-left">
+        <label for="confirm-reason" class="block text-sm text-muted-color mb-2">
+          {{ reason.label }}
+        </label>
+        <input
+          #reasonInput
+          id="confirm-reason"
+          pInputText
+          class="w-full"
+          [maxLength]="reason.maxLength"
+          [value]="confirmDialogHelper.reasonInput()"
+          (input)="confirmDialogHelper.setReasonInput(reasonInput.value)"
+          autocomplete="off"
+        />
+      </div>
+    }
+
     <ng-template #alertFooter>
       <!-- Wrapped so the pair can stack: PrimeNG's own footer is a no-wrap flex row, and
            `acceptLabel` is caller-supplied — a long one ("Tüm ürünleri kalıcı olarak sil") pushes the

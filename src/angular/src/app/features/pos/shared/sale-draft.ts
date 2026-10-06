@@ -721,13 +721,17 @@ export class SaleDraft {
       return 'entered';
     }
 
-    if (!this.admits(kindOfValuable(entry.ref.kind))) return 'wrongKind';
+    // A substance is taken under the tender spelled like it. One substance has no tender at all —
+    // unbarcoded jewellery goes on no fiş — and the taking tray offers tenders only, so the null is
+    // the type saying so rather than a tap that can happen.
+    const tenderKind = tenderOfSubstance(entry.ref.kind);
+
+    if (tenderKind === null || !this.admits(kindOfValuable(entry.ref.kind))) return 'wrongKind';
     if (price === null) return 'needsPrice';
 
-    // A substance is taken under the tender spelled like it: every valuable kind is a tender kind.
     this.landTender(
       {
-        tenderKind: entry.ref.kind,
+        tenderKind,
         ...entry.ref,
         quantity: entry.quantity,
         basis: 'PerUnit',
@@ -1135,10 +1139,15 @@ function stepped<T extends { quantity: number }>(line: T, delta: 1 | -1): T {
 }
 
 /**
- * The substance a tender button opens a tray of, or null for a payment rail — a card or a wire is
- * money at a bank, asked in its own dialog.
+ * The substance a button opens a tray of, or null for a payment rail — a card or a wire is money at
+ * a bank, asked in its own dialog.
+ *
+ * <p>Takes either side's buttons: the taking side offers tenders, which open the tray of what they
+ * are made of, and the giving side offers substances, each its own tray.</p>
  */
-export function trayKindOf(kind: TenderKind): ValuableKind | null {
+export function trayKindOf(kind: ValuableKind | TenderKind): ValuableKind | null {
+  if (!isTenderKind(kind)) return kind;
+
   return settlesAtABank(kind) ? null : tenderValuableKind(kind);
 }
 
@@ -1665,6 +1674,22 @@ const TENDER_SUBSTANCE: Record<TenderKind, ValuableKind> = {
 
 export function tenderValuableKind(kind: TenderKind): ValuableKind {
   return TENDER_SUBSTANCE[kind];
+}
+
+/**
+ * Whether a kind names a tender. Every tender is spelled like a substance or is a rail; one
+ * substance — unbarcoded jewellery — is spelled like no tender, because no fiş takes it.
+ */
+function isTenderKind(kind: ValuableKind | TenderKind): kind is TenderKind {
+  return kind in TENDER_SUBSTANCE;
+}
+
+/**
+ * The tender a substance is taken under — the one spelled like it — or null for a substance no
+ * tender is made of.
+ */
+export function tenderOfSubstance(kind: ValuableKind): TenderKind | null {
+  return isTenderKind(kind) ? kind : null;
 }
 
 /** True for the one tender that is split over months. */

@@ -211,6 +211,16 @@ export function getMenuItems(
     // for sale before anything can be rung up.
     ...(session.canManageStore()
       ? [
+          // Goods bought by weight from a workshop or a wholesaler — where stock arrives, so it
+          // heads the block. The same roles as the rest of it, and for a reason of its own: a
+          // purchase says what the shop paid, which is withheld from the counter everywhere else.
+          {
+            id: 'stock-purchases',
+            label: t('nav.stockPurchases'),
+            icon: 'pi pi-truck',
+            description: t('nav.desc.stockPurchases'),
+            routerLink: '/stock-purchases',
+          },
           {
             id: 'transfers',
             label: t('nav.transfers'),

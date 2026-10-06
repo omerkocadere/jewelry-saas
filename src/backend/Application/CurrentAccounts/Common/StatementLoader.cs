@@ -1,3 +1,4 @@
+using KuyumSmart.Application.Customers.Common;
 using KuyumSmart.Domain.CurrentAccounts;
 using KuyumSmart.Domain.Customers;
 using KuyumSmart.Domain.Valuables;
@@ -11,8 +12,13 @@ namespace KuyumSmart.Application.CurrentAccounts.Common;
 /// </summary>
 internal static class StatementLoader
 {
+    /// <param name="user">
+    /// Who is reading. A supplier's statement lists what each delivery owed, so it is loaded through
+    /// the card rule and reads as not found to a seller — see <see cref="CustomerAccess"/>.
+    /// </param>
     public static async Task<Result<LoadedStatement>> LoadAsync(
         IApplicationDbContext context,
+        ICurrentUser user,
         int customerId,
         SettlementUnit unit,
         DateTimeOffset from,
@@ -22,6 +28,7 @@ internal static class StatementLoader
     {
         var customer = await context
             .Customers.AsNoTracking()
+            .VisibleTo(user)
             .Where(c => c.Id == customerId)
             .Select(c => new { c.FullName, AccountId = (int?)c.CurrentAccount!.Id })
             .FirstOrDefaultAsync(cancellationToken);

@@ -15,6 +15,9 @@ public sealed record GetCustomersQuery : QueryParamsBase, IQuery<PaginatedList<C
 {
     public CustomerType? Type { get; init; }
 
+    /// <summary>Customers, wholesalers or workshops. Unset, every card the caller may see.</summary>
+    public CounterpartyRole? Role { get; init; }
+
     public string? City { get; init; }
 
     /// <summary>Customers carrying any of these tags.</summary>
@@ -26,7 +29,7 @@ public sealed record GetCustomersQuery : QueryParamsBase, IQuery<PaginatedList<C
     public bool? MarketingConsent { get; init; }
 }
 
-internal sealed class GetCustomersQueryHandler(IApplicationDbContext context)
+internal sealed class GetCustomersQueryHandler(IApplicationDbContext context, ICurrentUser currentUser)
     : IQueryHandler<GetCustomersQuery, PaginatedList<CustomerListItemDto>>
 {
     public async Task<Result<PaginatedList<CustomerListItemDto>>> Handle(
@@ -34,9 +37,12 @@ internal sealed class GetCustomersQueryHandler(IApplicationDbContext context)
         CancellationToken cancellationToken
     )
     {
+        // Supplier cards are the owner's and the stock officer's to read — see CustomerAccess.
         var query = context
-            .Customers.WhereMatchesSearch(request.SearchTerm)
+            .Customers.VisibleTo(currentUser)
+            .WhereMatchesSearch(request.SearchTerm)
             .WhereIf(request.Type, c => c.Type == request.Type!.Value)
+            .WhereIf(request.Role, c => c.Role == request.Role!.Value)
             .WhereIf(request.City, c => c.City == request.City)
             .WhereIf(request.TagIds, c => c.TagLinks.Any(l => request.TagIds!.Contains(l.CustomerTagId)))
             .WhereIf(request.MarketingConsent, c => c.MarketingConsent == request.MarketingConsent!.Value)
@@ -50,6 +56,7 @@ internal sealed class GetCustomersQueryHandler(IApplicationDbContext context)
                 c.Id,
                 c.FullName,
                 c.Type,
+                c.Role,
                 c.PhoneNumber,
                 c.City,
                 c.MarketingConsent,

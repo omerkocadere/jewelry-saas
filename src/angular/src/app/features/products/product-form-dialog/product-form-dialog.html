@@ -512,6 +512,31 @@
         <app-field-error [field]="productForm.storeId" [label]="t('productForm.store')" />
       </div>
 
+      <!-- Labelling out of unbarcoded goods. Drawn only when a drawer of this store holds goods at
+           this hallmark — a shop that never bought by weight never sees the field. -->
+      @if (sourceVaultOptions().length) {
+        <div class="flex flex-col gap-2">
+          <p-floatlabel variant="on">
+            <p-select
+              inputId="sourceVaultId"
+              [ariaLabel]="t('productForm.sourceVault')"
+              [options]="sourceVaultOptions()"
+              optionLabel="label"
+              optionValue="value"
+              [showClear]="true"
+              class="w-full"
+              [formField]="productForm.sourceVaultId"
+            />
+            <label for="sourceVaultId">{{ t('productForm.sourceVault') }}</label>
+          </p-floatlabel>
+          <app-field-error
+            [field]="productForm.sourceVaultId"
+            [label]="t('productForm.sourceVault')"
+          />
+          <small class="text-muted-color">{{ t('productForm.sourceVaultHint') }}</small>
+        </div>
+      }
+
       <!-- Profit Margin -->
       <div class="flex flex-col gap-2">
         <div class="flex items-center gap-1">

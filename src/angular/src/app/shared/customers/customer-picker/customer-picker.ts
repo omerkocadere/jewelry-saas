@@ -34,6 +34,23 @@ export class CustomerPicker {
   readonly customer = model<CustomerOptionDto | null>(null);
 
   /**
+   * Narrows the search to wholesalers and workshops — the picker of a stock purchase, which may
+   * name no other card. Off, it finds every card the caller may see.
+   *
+   * <p>The server decides who sees a supplier's card at all (`CustomerAccess`); this only asks it
+   * for fewer rows.</p>
+   */
+  readonly suppliersOnly = input(false);
+
+  protected readonly placeholder = computed(() =>
+    this.t(this.suppliersOnly() ? 'customer.findSupplier' : 'sale.findCustomer'),
+  );
+
+  protected readonly emptyMessage = computed(() =>
+    this.t(this.suppliersOnly() ? 'customer.noSupplierMatch' : 'sale.noCustomerMatch'),
+  );
+
+  /**
    * The screen's own credit-standing read, or <c>null</c> while it has yet to answer.
    *
    * <p>Nullable rather than an empty array, because the two mean opposite things: an empty array is
@@ -61,5 +78,9 @@ export class CustomerPicker {
   protected readonly minQueryLength = 2;
 
   protected readonly searchFn = (query?: string): Observable<CustomerOptionDto[]> =>
-    this.customers.searchCustomers({ Term: query, Limit: 8 });
+    this.customers.searchCustomers({
+      Term: query,
+      Limit: 8,
+      SuppliersOnly: this.suppliersOnly() || undefined,
+    });
 }

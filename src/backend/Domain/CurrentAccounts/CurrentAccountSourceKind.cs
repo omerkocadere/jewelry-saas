@@ -13,4 +13,7 @@ public enum CurrentAccountSourceKind
 
     /// <summary>A sale or purchase document (fiş).</summary>
     SaleDocument = 1,
+
+    /// <summary>Goods taken in by weight from a workshop or a wholesaler (mal alış).</summary>
+    StockPurchase = 2,
 }

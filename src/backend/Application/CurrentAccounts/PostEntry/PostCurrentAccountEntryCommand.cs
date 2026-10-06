@@ -1,4 +1,5 @@
 using KuyumSmart.Application.CurrentAccounts.Common;
+using KuyumSmart.Application.Customers.Common;
 using KuyumSmart.Application.Vaults.Common;
 using KuyumSmart.Domain.CurrentAccounts;
 using KuyumSmart.Domain.Customers;
@@ -108,8 +109,11 @@ internal sealed class PostCurrentAccountEntryCommandHandler(
                 return Result.Failure<int>(target.Error);
         }
 
-        if (!await context.Customers.AnyAsync(c => c.Id == request.CustomerId, cancellationToken))
-            return Result.Failure<int>(CustomerErrors.NotFound(request.CustomerId));
+        // A supplier's account is posted to by those who may read it — see CustomerAccess. To a
+        // seller the card is not there, which is also the answer for one that does not exist.
+        var visible = await CustomerAccess.EnsureVisibleAsync(context, currentUser, request.CustomerId, cancellationToken);
+        if (visible.IsFailure)
+            return Result.Failure<int>(visible.Error);
 
         return await context.ExecuteInTransactionAsync(ct => WriteAsync(request, ct), cancellationToken);
     }

@@ -13,4 +13,5 @@ export const VaultTransactionLinkTarget = {
   SaleDocument: 'SaleDocument',
   VaultTransfer: 'VaultTransfer',
   CustomerStatement: 'CustomerStatement',
+  StockPurchase: 'StockPurchase',
 } as const;

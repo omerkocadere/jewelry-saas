@@ -1,5 +1,6 @@
 using KuyumSmart.Application.Sales.Invoicing.Common;
 using KuyumSmart.Domain.CurrentAccounts;
+using KuyumSmart.Domain.Customers;
 using KuyumSmart.Domain.Valuables;
 
 namespace KuyumSmart.Application.CurrentAccounts.Common;
@@ -80,6 +81,7 @@ public sealed record AgingBucketsDto(decimal UpTo30, decimal Days31To60, decimal
 public sealed record CustomerBalanceRowDto(
     int CustomerId,
     string CustomerFullName,
+    CounterpartyRole Role,
     string? PhoneNumber,
     IReadOnlyList<CurrentAccountBalanceDto> Balances,
     SettlementUnit AgedUnit,
@@ -89,3 +91,12 @@ public sealed record CustomerBalanceRowDto(
     bool IsOverLimit,
     DateTimeOffset? LastMovementAt
 );
+
+/// <summary>What the balance list adds up to in one register.</summary>
+/// <param name="Receivable">What the listed cards owe the shop, as a positive figure.</param>
+/// <param name="Payable">What the shop owes the listed cards, as a positive figure.</param>
+/// <remarks>
+/// Two figures and never their difference: who to call and whom to pay are separate errands, and a
+/// net of the two answers neither.
+/// </remarks>
+public sealed record CurrentAccountBalanceTotalDto(SettlementUnit Unit, decimal Receivable, decimal Payable);

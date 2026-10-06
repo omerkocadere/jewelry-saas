@@ -1,4 +1,5 @@
 using KuyumSmart.Application.Common.Helpers;
+using KuyumSmart.Application.Customers.Common;
 using KuyumSmart.Application.Sales.Common;
 using KuyumSmart.Application.Vaults.Common;
 using KuyumSmart.Domain.Sales;
@@ -56,9 +57,13 @@ internal sealed class GetSalesExportQueryHandler(
     {
         var reachable = context.Vaults.AsNoTracking().OfAnyKind().Accessible(currentUser).Select(v => v.Id);
 
+        // The names the sheet may print and the search may match — the list's own rule, so a seller's
+        // export carries exactly the names their screen does. See CustomerAccess.
+        var cards = context.Customers.VisibleTo(currentUser);
+
         var rows = await context
             .SaleDocuments.AsNoTracking()
-            .ApplySaleFilters(request, reachable, context.Customers)
+            .ApplySaleFilters(request, reachable, cards)
             .OrderByDescending(d => d.OccurredAt)
             .ThenByDescending(d => d.Id)
             .Take(ExportLimit)
@@ -71,10 +76,7 @@ internal sealed class GetSalesExportQueryHandler(
                 // are HasOne<T>().WithMany()). Both are PK equality returning one row, which the
                 // optimizer decorrelates into the same outer join a hand-written one would produce —
                 // so writing the join out buys nothing and costs the reader ten lines.
-                CustomerName = context
-                    .Customers.Where(c => c.Id == d.CustomerId)
-                    .Select(c => c.FullName)
-                    .FirstOrDefault(),
+                CustomerName = cards.Where(c => c.Id == d.CustomerId).Select(c => c.FullName).FirstOrDefault(),
                 VaultName = context.Vaults.Where(v => v.Id == d.VaultId).Select(v => v.Name).FirstOrDefault(),
                 Currency = d.Currency,
                 ItemsTotal = d.ItemsTotal,

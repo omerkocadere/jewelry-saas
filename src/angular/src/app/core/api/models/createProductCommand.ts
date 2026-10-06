@@ -41,5 +41,7 @@ export interface CreateProductCommand {
   /** @nullable */
   measurementValue?: number | null;
   /** @nullable */
+  sourceVaultId?: number | null;
+  /** @nullable */
   images?: IFormFile[] | null;
 }

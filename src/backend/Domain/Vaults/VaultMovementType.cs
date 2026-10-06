@@ -4,8 +4,9 @@ namespace KuyumSmart.Domain.Vaults;
 /// <remarks>
 /// A document supplies two of these, not one: whatever the customer handed over arrives as a
 /// <see cref="SaleTender"/> and whatever left the drawer as a <see cref="SaleItemOut"/>. That covers a
-/// purchase too — the shop buying scrap is scrap in and cash out — so there is no separate purchase
-/// type to keep in step with it.
+/// purchase over the counter too — the shop buying scrap is scrap in and cash out — so a fiş has no
+/// separate purchase type to keep in step with it. Goods taken in from a supplier are not a fiş and do
+/// have one: <see cref="StockPurchase"/>.
 ///
 /// <para><b>Value 6 is reserved, not free.</b> It was a count adjustment, and a count no longer writes
 /// to the drawer — it records what was counted and the difference, and a real shortage is corrected by
@@ -54,6 +55,19 @@ public enum VaultMovementType
     /// anywhere.
     /// </remarks>
     Reversal = 10,
+
+    /// <summary>Goods a supplier handed over by weight, taken in on a stock purchase.</summary>
+    /// <remarks>
+    /// Its own type rather than a <see cref="SaleTender"/>: a tender is what a customer paid a fiş with,
+    /// and the day's takings are read off it. A delivery from a workshop is nobody's payment.
+    /// </remarks>
+    StockPurchase = 11,
+
+    /// <summary>
+    /// Unbarcoded goods that left the drawer because a piece was labelled out of them — the weight is
+    /// on the shelf now, as a <c>Product</c>.
+    /// </summary>
+    Labelled = 12,
 }
 
 /// <summary>The sign convention for a drawer's history.</summary>
@@ -75,12 +89,14 @@ public static class VaultMovementTypeExtensions
             VaultMovementType.OpeningBalance
             or VaultMovementType.SaleTender
             or VaultMovementType.TransferIn
-            or VaultMovementType.Deposit => 1,
+            or VaultMovementType.Deposit
+            or VaultMovementType.StockPurchase => 1,
 
             VaultMovementType.SaleItemOut
             or VaultMovementType.TransferOut
             or VaultMovementType.Expense
-            or VaultMovementType.Withdrawal => -1,
+            or VaultMovementType.Withdrawal
+            or VaultMovementType.Labelled => -1,
 
             _ => null,
         };

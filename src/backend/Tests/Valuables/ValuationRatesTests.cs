@@ -169,6 +169,11 @@ public class ValuationRatesTests
 
         foreach (var purity in KaratFineness.SilverBarKarats)
             Assert.Equal(purity.GetFineness(), table[ValuableRef.SilverBar(purity)]);
+
+        // Unbarcoded jewellery, at its hallmark in full: a kilo of new 18 ayar goods is 750 g of has,
+        // not the shop's price for old gold.
+        foreach (var purity in KaratFineness.GoldKarats)
+            Assert.Equal(purity.GetFineness(), table[ValuableRef.GoldJewelry(purity)]);
     }
 
     /// <summary>

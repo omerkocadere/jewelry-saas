@@ -1,3 +1,4 @@
+using KuyumSmart.Application.Customers.Common;
 using KuyumSmart.Domain.Customers;
 
 namespace KuyumSmart.Application.Customers.Crm.SetMarketingConsent;
@@ -13,12 +14,17 @@ namespace KuyumSmart.Application.Customers.Crm.SetMarketingConsent;
 /// </remarks>
 public sealed record SetMarketingConsentCommand(int CustomerId, bool Consent) : ICommand, ITenantScoped;
 
-internal sealed class SetMarketingConsentCommandHandler(IApplicationDbContext context, TimeProvider timeProvider)
-    : ICommandHandler<SetMarketingConsentCommand>
+internal sealed class SetMarketingConsentCommandHandler(
+    IApplicationDbContext context,
+    ICurrentUser currentUser,
+    TimeProvider timeProvider
+) : ICommandHandler<SetMarketingConsentCommand>
 {
     public async Task<Result> Handle(SetMarketingConsentCommand request, CancellationToken cancellationToken)
     {
-        var customer = await context.Customers.FirstOrDefaultAsync(c => c.Id == request.CustomerId, cancellationToken);
+        var customer = await context
+            .Customers.VisibleTo(currentUser)
+            .FirstOrDefaultAsync(c => c.Id == request.CustomerId, cancellationToken);
 
         if (customer is null)
             return Result.Failure(CustomerErrors.NotFound(request.CustomerId));

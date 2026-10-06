@@ -18,7 +18,7 @@ public sealed record GetCurrentAccountStatementQuery(
     DateTimeOffset To
 ) : IQuery<CurrentAccountStatementDto>, ITenantScoped;
 
-internal sealed class GetCurrentAccountStatementQueryHandler(IApplicationDbContext context)
+internal sealed class GetCurrentAccountStatementQueryHandler(IApplicationDbContext context, ICurrentUser currentUser)
     : IQueryHandler<GetCurrentAccountStatementQuery, CurrentAccountStatementDto>
 {
     public async Task<Result<CurrentAccountStatementDto>> Handle(
@@ -28,6 +28,7 @@ internal sealed class GetCurrentAccountStatementQueryHandler(IApplicationDbConte
     {
         var loaded = await StatementLoader.LoadAsync(
             context,
+            currentUser,
             request.CustomerId,
             request.Unit,
             request.From,

@@ -38,6 +38,19 @@
           [showClear]="true"
           fluid
         />
+
+        @if (session.canSeeProductCost()) {
+          <p-select
+            [formField]="filterForm.role"
+            [options]="roleOptions()"
+            optionLabel="label"
+            optionValue="value"
+            [ariaLabel]="t('customer.roleFilter')"
+            [placeholder]="t('customer.roleFilter')"
+            [showClear]="true"
+            fluid
+          />
+        }
       </form>
 
       <!-- Picks the register the ageing columns are counted in; it never removes a row. -->
@@ -56,6 +69,40 @@
     <app-load-error [message]="t('currentAccount.loadError')" (retry)="table.reload()" />
   }
 
+  <!-- ── What the list adds up to ─────────────────────────────────────────
+       Who owes the shop and whom the shop owes, per register, under the filters above — so
+       "atölyelere toplam borcum" is the workshops filter and this line, not a card opened at a time.
+       Two lines and never their difference, and never across units: who to call and whom to pay are
+       separate errands, and grams and lira share no scale. The same tones as the rows below. -->
+  @if (hasTotals()) {
+    <dl
+      class="bg-content border-surface rounded-border grid grid-cols-[auto_minmax(0,1fr)] items-baseline gap-x-4 gap-y-1 border p-3 text-sm"
+      [attr.aria-label]="t('customer.totals.label')"
+    >
+      <dt class="text-muted-color">{{ t('customer.totals.receivable') }}</dt>
+      <dd class="flex flex-wrap justify-end gap-x-3">
+        @for (total of receivables(); track total.unit) {
+          <span class="font-semibold tabular-nums" [class]="balanceTone(total.amount)">
+            {{ total.amount | settlement: total.unit }}
+          </span>
+        } @empty {
+          <span class="text-muted-color">{{ t('customer.settled') }}</span>
+        }
+      </dd>
+
+      <dt class="text-muted-color">{{ t('customer.totals.payable') }}</dt>
+      <dd class="flex flex-wrap justify-end gap-x-3">
+        @for (total of payables(); track total.unit) {
+          <span class="font-semibold tabular-nums" [class]="balanceTone(-total.amount)">
+            {{ total.amount | settlement: total.unit }}
+          </span>
+        } @empty {
+          <span class="text-muted-color">{{ t('customer.settled') }}</span>
+        }
+      </dd>
+    </dl>
+  }
+
   @if (nav.isMobile()) {
     <!-- ── Phone: the call list ─────────────────────────────────────────────
          Name, what they owe, how old it is, and the button that starts the conversation. Nothing
@@ -69,7 +116,17 @@
               class="min-w-0 flex-1 text-left"
               (click)="openCustomer(row.customerId)"
             >
-              <div class="truncate font-semibold">{{ row.customerFullName }}</div>
+              <div class="flex items-center gap-2">
+                <span class="truncate font-semibold">{{ row.customerFullName }}</span>
+                <!-- Said only when the card is not a customer's: on this list that is the exception. -->
+                @if (row.role !== 'Customer') {
+                  <p-tag
+                    class="shrink-0"
+                    severity="secondary"
+                    [value]="t('customer.role.' + row.role)"
+                  />
+                }
+              </div>
               @if (row.phoneNumber) {
                 <div class="text-muted-color text-sm">{{ row.phoneNumber | phone }}</div>
               }
@@ -203,7 +260,12 @@
             (keydown.enter)="openCustomer(row.customerId)"
           >
             <td>
-              <div class="font-medium">{{ row.customerFullName }}</div>
+              <div class="flex items-center gap-2">
+                <span class="font-medium">{{ row.customerFullName }}</span>
+                @if (row.role !== 'Customer') {
+                  <p-tag severity="secondary" [value]="t('customer.role.' + row.role)" />
+                }
+              </div>
               <div class="text-muted-color text-sm">{{ row.phoneNumber | phone }}</div>
               @if (row.isOverLimit) {
                 <p-tag severity="danger" [value]="t('currentAccount.overLimit')" />

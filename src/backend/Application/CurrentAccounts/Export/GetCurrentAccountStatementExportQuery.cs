@@ -25,6 +25,7 @@ public sealed record GetCurrentAccountStatementExportQuery(
 
 internal sealed class GetCurrentAccountStatementExportQueryHandler(
     IApplicationDbContext context,
+    ICurrentUser currentUser,
     ILocalizer localizer,
     [FromKeyedServices(ExportFormat.Excel)] IExportBuilder excelBuilder
 ) : IQueryHandler<GetCurrentAccountStatementExportQuery, byte[]>
@@ -36,6 +37,7 @@ internal sealed class GetCurrentAccountStatementExportQueryHandler(
     {
         var loaded = await StatementLoader.LoadAsync(
             context,
+            currentUser,
             request.CustomerId,
             request.Unit,
             request.From,

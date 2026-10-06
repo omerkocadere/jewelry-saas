@@ -13,9 +13,11 @@ import { Injectable, inject } from '@angular/core';
 import type { Observable } from 'rxjs';
 
 import type {
+  CurrentAccountBalanceTotalDto,
   CurrentAccountStatementDto,
   CustomerCreditStandingDto,
   ExportStatementParams,
+  GetBalanceTotalsParams,
   GetBalancesParams,
   GetEntriesParams,
   GetStatementParams,
@@ -176,6 +178,49 @@ export class CurrentAccountsService {
     }
 
     return this.http.get<TData>(`/api/CurrentAccounts/balances`, {
+      ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      observe: 'body',
+      params: filteredParams,
+    });
+  }
+  /**
+   * @summary What the balance list adds up to: owed and owing, per unit
+   */
+  getBalanceTotals<TData = CurrentAccountBalanceTotalDto[]>(
+    params?: GetBalanceTotalsParams,
+    options?: HttpClientBodyOptions,
+  ): Observable<TData>;
+  getBalanceTotals<TData = CurrentAccountBalanceTotalDto[]>(
+    params?: GetBalanceTotalsParams,
+    options?: HttpClientEventOptions,
+  ): Observable<HttpEvent<TData>>;
+  getBalanceTotals<TData = CurrentAccountBalanceTotalDto[]>(
+    params?: GetBalanceTotalsParams,
+    options?: HttpClientResponseOptions,
+  ): Observable<AngularHttpResponse<TData>>;
+  getBalanceTotals<TData = CurrentAccountBalanceTotalDto[]>(
+    params?: GetBalanceTotalsParams,
+    options?: HttpClientObserveOptions,
+  ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    const filteredParams = filterParams({ ...params, ...options?.params }, new Set<string>([]));
+
+    if (options?.observe === 'events') {
+      return this.http.get<TData>(`/api/CurrentAccounts/balances/totals`, {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+        params: filteredParams,
+      });
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.get<TData>(`/api/CurrentAccounts/balances/totals`, {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+        params: filteredParams,
+      });
+    }
+
+    return this.http.get<TData>(`/api/CurrentAccounts/balances/totals`, {
       ...(options as Omit<NonNullable<typeof options>, 'observe'>),
       observe: 'body',
       params: filteredParams,

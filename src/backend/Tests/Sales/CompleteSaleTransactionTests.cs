@@ -4,6 +4,8 @@ using KuyumSmart.Application.Sales.CompleteSale;
 using KuyumSmart.Application.Valuables.Common;
 using KuyumSmart.Application.Vaults.Common;
 using KuyumSmart.Domain.Common;
+using KuyumSmart.Domain.CurrentAccounts;
+using KuyumSmart.Domain.Customers;
 using KuyumSmart.Domain.Products;
 using KuyumSmart.Domain.Sales;
 using KuyumSmart.Domain.Stores;
@@ -16,6 +18,7 @@ using KuyumSmart.Tests.TestSupport;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.Logging.Abstractions;
+using AppRoles = KuyumSmart.Domain.Common.Roles;
 
 namespace KuyumSmart.Tests.Sales;
 
@@ -41,8 +44,12 @@ public class CompleteSaleTransactionTests(SqlServerFixture fixture)
 
     private static readonly DateTimeOffset RungAt = new(2026, 9, 16, 12, 0, 0, TimeSpan.Zero);
 
-    /// <param name="OwnerId">A real account: the sold piece records who sold it, through a foreign key.</param>
-    private sealed record Shop(int KasaId, int DepoId, int BankId, int RingId, int OwnerId);
+    /// <param name="OwnerId">
+    /// A real account: the sold piece records who sold it, through a foreign key. Assigned to Kasa as
+    /// well, so the same account can ring the fiş as a seller.
+    /// </param>
+    /// <param name="WorkshopId">A supplier's card, with its account — a card a seller may not see.</param>
+    private sealed record Shop(int KasaId, int DepoId, int BankId, int RingId, int OwnerId, int WorkshopId);
 
     /// <summary>Prices nothing: the question here is where the fiş is written, not what it earned.</summary>
     private sealed class NoQuotes : IValuationService
@@ -175,9 +182,58 @@ public class CompleteSaleTransactionTests(SqlServerFixture fixture)
         return result.Value;
     }
 
-    private async Task<Result<int>> TryCompleteAsync(Shop shop, IInterceptor? racer = null)
+    /// <summary>
+    /// A seller cannot ring a fiş to a supplier's card by sending its id: to them the card is not
+    /// there, on this door as on every other (<c>CustomerAccess</c>). The owner, who can see it, can —
+    /// which is how a workshop is paid in metal.
+    /// </summary>
+    [RequiresDockerFact]
+    public async Task ASeller_CannotRingAFisToASuppliersCard_AndTheOwnerCan()
     {
-        var user = new FakeCurrentUser { UserId = shop.OwnerId };
+        var shop = await SeedAsync();
+
+        try
+        {
+            var seller = new FakeCurrentUser { Role = AppRoles.StoreStaff, UserId = shop.OwnerId };
+
+            var refused = await TryCompleteAsync(shop, asUser: seller, customerId: shop.WorkshopId);
+
+            Assert.Equal(CustomerErrors.NotFound(shop.WorkshopId).Code, refused.Error.Code);
+
+            await using (var db = fixture.CreateContext())
+                Assert.False(await db.SaleDocuments.AnyAsync());
+
+            // The same seller, the same basket, and nobody's name on it: an ordinary sale.
+            var anonymous = await TryCompleteAsync(shop, asUser: seller);
+            Assert.True(anonymous.IsSuccess, anonymous.IsFailure ? anonymous.Error.Code : null);
+        }
+        finally
+        {
+            await ClearAsync();
+        }
+
+        shop = await SeedAsync();
+
+        try
+        {
+            var owners = await TryCompleteAsync(shop, customerId: shop.WorkshopId);
+
+            Assert.True(owners.IsSuccess, owners.IsFailure ? owners.Error.Code : null);
+        }
+        finally
+        {
+            await ClearAsync();
+        }
+    }
+
+    private async Task<Result<int>> TryCompleteAsync(
+        Shop shop,
+        IInterceptor? racer = null,
+        FakeCurrentUser? asUser = null,
+        int? customerId = null
+    )
+    {
+        var user = asUser ?? new FakeCurrentUser { UserId = shop.OwnerId };
         List<IInterceptor> interceptors = [new TenantEntityInterceptor(user)];
         if (racer is not null)
             interceptors.Add(racer);
@@ -208,7 +264,7 @@ public class CompleteSaleTransactionTests(SqlServerFixture fixture)
         return await handler.Handle(
             new CompleteSaleDocumentCommand(
                 shop.KasaId,
-                CustomerId: null,
+                CustomerId: customerId,
                 DisplayCurrency.TRY,
                 CurrentAccountUnit: null,
                 OccurredAt: RungAt,
@@ -245,6 +301,7 @@ public class CompleteSaleTransactionTests(SqlServerFixture fixture)
 
         await db.VaultBalances.ExecuteDeleteAsync();
         await db.Products.ExecuteDeleteAsync();
+        await db.Customers.ExecuteDeleteAsync();
         await db.Vaults.ExecuteDeleteAsync();
         await db.Categories.ExecuteDeleteAsync();
         await db.PriceScreens.IgnoreQueryFilters().ExecuteDeleteAsync();
@@ -269,7 +326,17 @@ public class CompleteSaleTransactionTests(SqlServerFixture fixture)
         var bank = Vault.OpenBankAccount("Garanti POS", SettlementUnit.TRY);
         foreach (var vault in new[] { kasa, depo, bank })
             vault.TenantId = Tenant;
+        kasa.AssignedUsers.Add(new VaultUser { UserId = owner.UserId!.Value });
         db.Vaults.AddRange(kasa, depo, bank);
+
+        var workshop = new Customer
+        {
+            TenantId = Tenant,
+            FullName = "Ahmet Atölye",
+            Type = CustomerType.Corporate,
+            Role = CounterpartyRole.Workshop,
+        };
+        db.Customers.Add(workshop);
 
         var ring = new Product
         {
@@ -288,7 +355,12 @@ public class CompleteSaleTransactionTests(SqlServerFixture fixture)
         db.Products.Add(ring);
         await db.SaveChangesAsync();
 
-        return new Shop(kasa.Id, depo.Id, bank.Id, ring.Id, owner.UserId!.Value);
+        var account = CurrentAccount.Open(workshop.Id);
+        account.TenantId = Tenant;
+        db.CurrentAccounts.Add(account);
+        await db.SaveChangesAsync();
+
+        return new Shop(kasa.Id, depo.Id, bank.Id, ring.Id, owner.UserId!.Value, workshop.Id);
     }
 
     /// <summary>
@@ -302,5 +374,7 @@ public class CompleteSaleTransactionTests(SqlServerFixture fixture)
         await db.VaultTransactions.ExecuteDeleteAsync();
         await db.SaleDocuments.ExecuteDeleteAsync();
         await db.SaleDocumentCounters.ExecuteDeleteAsync();
+        await db.CurrentAccountEntries.ExecuteDeleteAsync();
+        await db.CurrentAccounts.ExecuteDeleteAsync();
     }
 }

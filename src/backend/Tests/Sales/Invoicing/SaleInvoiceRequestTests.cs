@@ -953,7 +953,7 @@ public class SaleInvoiceRequestTests(SqlServerFixture fixture) : IAsyncLifetime
     {
         var user = asUser ?? shop.Owner;
         await using var db = fixture.CreateContext(user);
-        var page = await new GetCurrentAccountEntriesQueryHandler(db, new SaleInvoiceBadges(db, user)).Handle(
+        var page = await new GetCurrentAccountEntriesQueryHandler(db, user, new SaleInvoiceBadges(db, user)).Handle(
             new GetCurrentAccountEntriesQuery { CustomerId = shop.CustomerId },
             CancellationToken.None
         );

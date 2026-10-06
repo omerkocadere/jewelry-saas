@@ -12,6 +12,7 @@ internal interface ICustomerCardFields
 {
     string FullName { get; }
     CustomerType Type { get; }
+    CounterpartyRole Role { get; }
     string? PhoneNumber { get; }
     string? Email { get; }
     string? NationalId { get; }
@@ -31,6 +32,10 @@ internal static class CustomerCardRules
         validator.RuleFor(x => x.FullName).NotEmpty().MaximumLength(200).WithName(localizer["PropertyName.FullName"]);
 
         validator.RuleFor(x => x.Type).IsInEnum().WithName(localizer["PropertyName.Type"]);
+
+        // Who may set which role is the handler's to say (CustomerAccess.MayAssign) — it is a matter of
+        // who is asking, which a validator does not know.
+        validator.RuleFor(x => x.Role).IsInEnum().WithName(localizer["PropertyName.CounterpartyRole"]);
 
         // Validity, not length: E.164 is at most sixteen characters, and "is this a real number
         // anywhere" is the rule that actually matters. A foreign number carries its own + country

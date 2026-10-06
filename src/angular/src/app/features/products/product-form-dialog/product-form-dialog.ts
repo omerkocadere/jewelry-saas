@@ -35,6 +35,7 @@ import type {
   UsageInfoDto,
 } from '@core/api/models';
 import { ProductsService } from '@core/api/products/products.service';
+import { VaultsService } from '@core/api/vaults/vaults.service';
 import {
   MAX_MONEY_AMOUNT,
   PRODUCT_CODE_MAX_LENGTH,
@@ -44,8 +45,9 @@ import { LookupData } from '@core/data/lookup-data';
 import { injectT } from '@core/i18n';
 import { SessionStore } from '@core/state/session.store';
 import { ToastHelper } from '@core/ui';
+import { valueOr } from '@core/utils/resource-value';
 import { UsageIndicator } from '@features/admin/subscription/usage-indicator/usage-indicator';
-import { CURRENCY_OPTIONS, GramPipe } from '@shared/money';
+import { CURRENCY_OPTIONS, formatGrams, GramPipe } from '@shared/money';
 import { SIGNAL_FORM, atLeast, atMost, requiredWhenTouched, submitToApi } from '@shared/forms';
 import { AppDialog, Explain } from '@shared/ui';
 import {
@@ -100,6 +102,11 @@ interface ProductFormModel {
   state: ProductState;
   isPublic: boolean;
   measurementValue: number | null;
+  /**
+   * The drawer whose unbarcoded goods a new piece is labelled out of, or `null` for a piece that
+   * did not come out of one. Create only — see {@link ProductFormDialog.sourceVaultOptions}.
+   */
+  sourceVaultId: number | null;
 }
 
 // Image order format constants (must match backend)
@@ -151,6 +158,7 @@ export class ProductFormDialog {
   readonly saved = output<void>();
 
   private readonly api = inject(ProductsService);
+  private readonly vaults = inject(VaultsService);
   private readonly http = inject(HttpClient);
   private readonly toast = inject(ToastHelper);
   private readonly sessionStore = inject(SessionStore);
@@ -283,8 +291,70 @@ export class ProductFormDialog {
         state: product?.state ?? 'Draft',
         isPublic: product?.isPublic ?? false,
         measurementValue: product?.measurementValue ?? null,
+        sourceVaultId: null,
       };
     },
+  });
+
+  // ── Labelling out of unbarcoded goods ─────────────────────────────────
+
+  /**
+   * The drawers this user works, read only while a new piece is being added: an edit moves no
+   * drawer, so it has no use for them. No inline error state — a failed read leaves the field
+   * undrawn, which is also what a shop with no unbarcoded goods sees, and the interceptor reports it.
+   */
+  private readonly drawersResource = rxResource({
+    params: () => (this.visible() && !this.isEditMode() ? {} : undefined),
+    stream: () => this.vaults.getMyVaults(),
+  });
+
+  private readonly drawers = valueOr(this.drawersResource, []);
+
+  /**
+   * The drawers a piece of this hallmark, in this store, could be labelled out of — each with the
+   * grams it still holds, which is the figure that decides whether the piece fits.
+   *
+   * <p>Goods taken in by weight on a stock purchase sit in a drawer as unbarcoded jewellery. Naming
+   * the drawer here takes the new piece's net weight back out of it in the same save, so the drawer
+   * keeps saying how much of a delivery is still unlabelled. Left unset, nothing moves — which is
+   * every piece that was never bought by weight.</p>
+   *
+   * <p>Empty for anything that is not gram-based gold: unbarcoded goods are gold by hallmark and by
+   * gram, and the server refuses any other piece (`ProductErrors.UnbarcodedSourceNeedsGoldWeight`).</p>
+   */
+  protected readonly sourceVaultOptions = computed(() => {
+    const { pricingMode, metalType, purity, storeId } = this.draft();
+
+    if (this.isEditMode() || pricingMode !== 'GramBased' || metalType !== 'Gold' || purity === null)
+      return [];
+
+    return this.drawers().flatMap((vault) => {
+      if (vault.kind !== 'Drawer' || vault.storeId !== storeId) return [];
+
+      const held = vault.holdings.find(
+        ({ asset }) => asset.kind === 'GoldJewelry' && asset.purity === purity,
+      );
+
+      return held && held.quantity > 0
+        ? [
+            {
+              value: vault.id,
+              label: `${vault.name} · ${formatGrams(held.quantity, this.locale)} ${this.t('valuable.grams')}`,
+            },
+          ]
+        : [];
+    });
+  });
+
+  /**
+   * The drawer actually sent: the one picked, while it is still one of the choices. A store or a
+   * hallmark changed after the pick leaves the model holding a drawer that no longer applies, and
+   * sending it would take grams of the wrong hallmark — or be refused for the wrong store.
+   */
+  private readonly sourceVaultId = computed(() => {
+    const picked = this.draft().sourceVaultId;
+
+    return this.sourceVaultOptions().some((option) => option.value === picked) ? picked : null;
   });
 
   // ── Category-derived state ────────────────────────────────────────────
@@ -690,6 +760,7 @@ export class ProductFormDialog {
     if (this.showMeasurement()) {
       append('measurementValue', f.measurementValue);
     }
+    if (!isUpdate) append('sourceVaultId', this.sourceVaultId());
 
     return fd;
   }

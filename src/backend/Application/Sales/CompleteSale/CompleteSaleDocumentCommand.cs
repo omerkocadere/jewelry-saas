@@ -1,4 +1,5 @@
 using KuyumSmart.Application.CurrentAccounts.Common;
+using KuyumSmart.Application.Customers.Common;
 using KuyumSmart.Application.Products.Common;
 using KuyumSmart.Application.Sales.Common;
 using KuyumSmart.Application.Valuables.Common;
@@ -1065,8 +1066,12 @@ internal sealed class CompleteSaleDocumentCommandHandler(
         if (customerId is not { } id)
             return Result.Success<CurrentAccount?>(null);
 
+        // Through the card rule: a seller cannot ring a fiş to a supplier's card, which they cannot
+        // see either — see CustomerAccess. Both lookups ask it, so such a card falls through to
+        // "not found" below, the answer the counter gets for it everywhere else.
         var account = await context
-            .CurrentAccounts.Include(a => a.Balances)
+            .CurrentAccounts.VisibleTo(currentUser)
+            .Include(a => a.Balances)
             .FirstOrDefaultAsync(a => a.CustomerId == id, cancellationToken);
 
         if (account is null)
@@ -1075,7 +1080,7 @@ internal sealed class CompleteSaleDocumentCommandHandler(
             // every customer, so this is only ever a card that predates that — and telling the seller
             // "customer not found" about somebody they just picked off a list was a lie the counter
             // could do nothing about. Opening it here is the same thing, a few months late.
-            if (!await context.Customers.AnyAsync(c => c.Id == id, cancellationToken))
+            if (!await context.Customers.VisibleTo(currentUser).AnyAsync(c => c.Id == id, cancellationToken))
                 return Result.Failure<CurrentAccount?>(CustomerErrors.NotFound(id));
 
             account = CurrentAccount.Open(id);

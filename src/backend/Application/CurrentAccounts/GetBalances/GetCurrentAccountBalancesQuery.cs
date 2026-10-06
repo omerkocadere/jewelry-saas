@@ -1,6 +1,7 @@
 ﻿using KuyumSmart.Application.CurrentAccounts.Common;
 using KuyumSmart.Application.Customers.Common;
 using KuyumSmart.Domain.CurrentAccounts;
+using KuyumSmart.Domain.Customers;
 using KuyumSmart.Domain.Valuables;
 
 namespace KuyumSmart.Application.CurrentAccounts.GetBalances;
@@ -19,7 +20,8 @@ namespace KuyumSmart.Application.CurrentAccounts.GetBalances;
 public sealed record GetCurrentAccountBalancesQuery
     : QueryParamsBase,
         IQuery<PaginatedList<CustomerBalanceRowDto>>,
-        ITenantScoped
+        ITenantScoped,
+        IBalanceFilter
 {
     /// <remarks>
     /// Nullable, with the default applied in the handler rather than as a property initialiser:
@@ -35,21 +37,32 @@ public sealed record GetCurrentAccountBalancesQuery
     /// </summary>
     /// <inheritdoc cref="AgedUnit" path="/remarks"/>
     public CustomerBalanceFilter? BalanceState { get; init; }
+
+    /// <summary>
+    /// Customers, wholesalers or workshops — "atölyelere borcum" is this list narrowed to workshops.
+    /// Unset means every card the caller may see.
+    /// </summary>
+    /// <inheritdoc cref="AgedUnit" path="/remarks"/>
+    public CounterpartyRole? Role { get; init; }
+
+    // SearchTerm comes from QueryParamsBase and satisfies IBalanceFilter as it stands.
 }
 
-internal sealed class GetCurrentAccountBalancesQueryHandler(IApplicationDbContext context, TimeProvider timeProvider)
-    : IQueryHandler<GetCurrentAccountBalancesQuery, PaginatedList<CustomerBalanceRowDto>>
+internal sealed class GetCurrentAccountBalancesQueryHandler(
+    IApplicationDbContext context,
+    ICurrentUser currentUser,
+    TimeProvider timeProvider
+) : IQueryHandler<GetCurrentAccountBalancesQuery, PaginatedList<CustomerBalanceRowDto>>
 {
     public async Task<Result<PaginatedList<CustomerBalanceRowDto>>> Handle(
         GetCurrentAccountBalancesQuery request,
         CancellationToken cancellationToken
     )
     {
-        var term = request.SearchTerm?.Trim();
         var agedUnit = request.AgedUnit ?? SettlementUnit.TRY;
-        var query = context
-            .CurrentAccounts.WhereIf(term, a => a.Customer!.FullName.Contains(term!))
-            .WhereBalanceState(request.BalanceState);
+
+        // The one filter the totals above the table apply too — the card rule included.
+        var query = context.CurrentAccounts.ApplyBalanceFilters(request, context.Customers, currentUser);
 
         var page = await query
             // Biggest debt in the aged register first: this screen is a call list, and a call list
@@ -62,6 +75,7 @@ internal sealed class GetCurrentAccountBalancesQueryHandler(IApplicationDbContex
                 AccountId = a.Id,
                 a.CustomerId,
                 CustomerFullName = a.Customer!.FullName,
+                a.Customer.Role,
                 a.Customer.PhoneNumber,
                 a.CreditLimit,
                 a.CreditLimitUnit,
@@ -97,6 +111,7 @@ internal sealed class GetCurrentAccountBalancesQueryHandler(IApplicationDbContex
                 return new CustomerBalanceRowDto(
                     r.CustomerId,
                     r.CustomerFullName,
+                    r.Role,
                     r.PhoneNumber,
                     r.Balances,
                     agedUnit,

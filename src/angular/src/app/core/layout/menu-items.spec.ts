@@ -98,6 +98,18 @@ describe('getMenuItems', () => {
     expect(row('products')?.unavailable).toBeUndefined();
   });
 
+  it('shows goods bought by weight to whoever manages the store, and not to the counter', () => {
+    // A purchase says what the shop paid for its goods; its endpoints refuse a seller, reads included.
+    signIn(AppRoles.TenantAdmin, ['Core']);
+    expect(row('stock-purchases')?.routerLink).toBe('/stock-purchases');
+
+    signIn(AppRoles.StockOfficer, ['Core']);
+    expect(row('stock-purchases')?.routerLink).toBe('/stock-purchases');
+
+    signIn(AppRoles.StoreStaff, ['Core']);
+    expect(row('stock-purchases')).toBeUndefined();
+  });
+
   it('gathers the owner’s reports under one heading: the closing screen, the sales analysis and the stock report', () => {
     signIn(AppRoles.TenantAdmin, ['Core']);
 

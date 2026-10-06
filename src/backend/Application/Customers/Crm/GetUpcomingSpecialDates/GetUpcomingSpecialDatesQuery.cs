@@ -20,8 +20,11 @@ public sealed record GetUpcomingSpecialDatesQuery(int Days = 14, int Limit = 50)
     : IQuery<List<UpcomingSpecialDateDto>>,
         ITenantScoped;
 
-internal sealed class GetUpcomingSpecialDatesQueryHandler(IApplicationDbContext context, TimeProvider timeProvider)
-    : IQueryHandler<GetUpcomingSpecialDatesQuery, List<UpcomingSpecialDateDto>>
+internal sealed class GetUpcomingSpecialDatesQueryHandler(
+    IApplicationDbContext context,
+    ICurrentUser currentUser,
+    TimeProvider timeProvider
+) : IQueryHandler<GetUpcomingSpecialDatesQuery, List<UpcomingSpecialDateDto>>
 {
     private const int MaxLimit = 200;
 
@@ -42,9 +45,13 @@ internal sealed class GetUpcomingSpecialDatesQueryHandler(IApplicationDbContext 
         var months = window.Select(d => d.Month).Distinct().ToList();
         var days = window.Select(d => d.Day).Distinct().ToList();
 
+        // Rooted on the dates, so the card rule is asked of each date's card — see CustomerAccess.
+        var visibleCards = context.Customers.VisibleTo(currentUser);
+
         var candidates = await context
             .CustomerSpecialDates.AsNoTracking()
             .Where(d => months.Contains(d.Month) && days.Contains(d.Day))
+            .Where(d => visibleCards.Any(c => c.Id == d.CustomerId))
             .Select(d => new
             {
                 d.CustomerId,

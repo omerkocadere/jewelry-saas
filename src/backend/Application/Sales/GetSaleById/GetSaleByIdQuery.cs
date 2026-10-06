@@ -1,4 +1,5 @@
 using KuyumSmart.Application.Confidentiality;
+using KuyumSmart.Application.Customers.Common;
 using KuyumSmart.Application.Sales.Common;
 using KuyumSmart.Application.Sales.Invoicing.Common;
 using KuyumSmart.Application.Vaults.Common;
@@ -38,9 +39,12 @@ internal sealed class GetSaleByIdQueryHandler(
         if (!reachable)
             return Result.Failure<SaleDocumentDto>(VaultErrors.NotAssigned);
 
+        // Through the card rule: a seller who reaches the drawer reads the fiş, and not the name of
+        // a supplier it was rung to — see CustomerAccess.
         var customer = document.CustomerId is { } customerId
             ? await context
                 .Customers.AsNoTracking()
+                .VisibleTo(currentUser)
                 .Where(c => c.Id == customerId)
                 .Select(c => new { c.FullName, c.PhoneNumber })
                 .FirstOrDefaultAsync(cancellationToken)

@@ -115,6 +115,7 @@ import {
   type PieceArrival,
   type ScannedPiece,
   tenderIcon,
+  tenderOfSubstance,
   tenderTone,
   tenderValuableKind,
   SaleDraft,
@@ -1411,8 +1412,10 @@ export class PosScreen {
 
     if (outcome === 'wrongKind') this.warnMixedKind(kindOfValuable(entry.ref.kind));
     if (outcome === 'needsPrice') {
-      // Taken under the tender spelled like its substance: every valuable kind is a tender kind.
-      this.openTenderEdit({ kind: entry.ref.kind, index: null, start: entry });
+      // Taken under the tender spelled like its substance — see tenderOfSubstance.
+      const kind = tenderOfSubstance(entry.ref.kind);
+
+      if (kind !== null) this.openTenderEdit({ kind, index: null, start: entry });
     }
   }
 

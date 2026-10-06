@@ -233,6 +233,41 @@ public static class ProductErrors
         "Tenant ID exceeds the EPC encoding limit of 99999. Contact support."
     );
 
+    /// <summary>
+    /// A piece that is not gram-based gold was sent with a drawer to be labelled out of.
+    /// </summary>
+    /// <remarks>
+    /// A drawer's unbarcoded goods are gold by hallmark and by gram, so only a piece with a gold
+    /// hallmark and a weight has anything to take out of them.
+    /// </remarks>
+    public static readonly Error UnbarcodedSourceNeedsGoldWeight = Error.Validation(
+        "Product.UnbarcodedSource.NeedsGoldWeight",
+        "Only a gram-based gold piece can be labelled out of a drawer's unbarcoded goods."
+    );
+
+    /// <summary>The drawer named stands in another store than the one the piece is going to.</summary>
+    /// <remarks>
+    /// A piece labelled in Avcılar out of a Kuyumcukent drawer would be goods moving between stores with
+    /// no transfer behind them.
+    /// </remarks>
+    public static readonly Error UnbarcodedSourceInAnotherStore = Error.Validation(
+        "Product.UnbarcodedSource.InAnotherStore",
+        "The drawer is not a drawer of the store this piece is being added to."
+    );
+
+    /// <summary>
+    /// The drawer does not hold as much unbarcoded jewellery at the piece's hallmark as the piece weighs.
+    /// </summary>
+    /// <remarks>
+    /// A state conflict, not a validation failure: the request is well formed, the drawer is short. The
+    /// goods were never taken in on a purchase, or more has been labelled out of them than arrived —
+    /// which is exactly what the drawer's count is for.
+    /// </remarks>
+    public static readonly Error NotEnoughUnbarcodedGoods = Error.Conflict(
+        "Product.UnbarcodedSource.NotEnough",
+        "The drawer does not hold that much unbarcoded jewellery at this hallmark."
+    );
+
     public static readonly Error StoreForbidden = Error.Forbidden(
         "Product.StoreScoped.Forbidden",
         "You are not authorized to perform operations on products belonging to a different store."

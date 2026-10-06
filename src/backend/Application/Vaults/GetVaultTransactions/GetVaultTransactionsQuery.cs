@@ -1,4 +1,5 @@
 using KuyumSmart.Application.Confidentiality;
+using KuyumSmart.Application.Customers.Common;
 using KuyumSmart.Application.Sales.Common;
 using KuyumSmart.Application.Vaults.Common;
 using KuyumSmart.Domain.Products;
@@ -260,7 +261,11 @@ internal sealed class GetVaultTransactionsQueryHandler(IApplicationDbContext con
             movements.ToLookup(m => m.VaultTransactionId),
             transfers,
             customers,
-            vaultNames
+            vaultNames,
+            // A purchase says what the shop paid for its goods, and its screen is the owner's and the
+            // stock officer's. A seller working the drawer still sees the grams arrive; the row just
+            // leads nowhere for them.
+            OpensStockPurchases: currentUser.CanManageStore
         );
     }
 
@@ -274,7 +279,11 @@ internal sealed class GetVaultTransactionsQueryHandler(IApplicationDbContext con
         (
             from entry in context.CurrentAccountEntries.AsNoTracking()
             join account in context.CurrentAccounts.AsNoTracking() on entry.CurrentAccountId equals account.Id
-            join customer in context.Customers.AsNoTracking() on account.CustomerId equals customer.Id
+            // Through the card rule: a payment to a workshop is still a line of the drawer it left,
+            // but a seller is not handed the workshop's name or a link to its statement — see
+            // CustomerAccess. The row then has no link, like any whose source has gone.
+            join customer in context.Customers.AsNoTracking().VisibleTo(currentUser)
+                on account.CustomerId equals customer.Id
             where entryIds.Contains(entry.Id)
             select new
             {
@@ -300,7 +309,8 @@ internal sealed class GetVaultTransactionsQueryHandler(IApplicationDbContext con
         ILookup<int, VaultMovement> Movements,
         IReadOnlyDictionary<int, VaultTransfer> Transfers,
         IReadOnlyDictionary<int, CustomerRef> Customers,
-        IReadOnlyDictionary<int, string> VaultNames
+        IReadOnlyDictionary<int, string> VaultNames,
+        bool OpensStockPurchases
     )
     {
         public VaultTransactionDto Transaction(int vaultId, TransactionHead head) =>
@@ -343,8 +353,13 @@ internal sealed class GetVaultTransactionsQueryHandler(IApplicationDbContext con
                 Number: TransactionNumber.For(head.SourceKind, head.NumberedBy, documentNo: null),
                 OccurredAt: head.OccurredAt,
                 // A hand-typed entry has no document to carry a status, so its own lines say it: the
-                // undo is written into the same transaction.
-                IsCancelled: head.SourceKind == VaultSourceKind.Manual
+                // undo is written into the same transaction. A stock purchase and a labelled piece are
+                // read the same way — both are taken back whole, by reversals in their own block — so
+                // the page needs no read of the purchase to say it was cancelled.
+                IsCancelled: head.SourceKind
+                    is VaultSourceKind.Manual
+                        or VaultSourceKind.StockPurchase
+                        or VaultSourceKind.Product
                     ? HandTypedEntries.IsCancelled(Movements[head.Id])
                     : transfer?.WasReturnedToSource ?? false,
                 Kind: null,
@@ -372,6 +387,12 @@ internal sealed class GetVaultTransactionsQueryHandler(IApplicationDbContext con
                     new(VaultTransactionLinkTarget.VaultTransfer, transfer.Id, name),
                 VaultSourceKind.CurrentAccountEntry when Customers.TryGetValue(head.NumberedBy, out var customer) =>
                     new(VaultTransactionLinkTarget.CustomerStatement, customer.CustomerId, customer.FullName),
+                // No label: the row's own number is the purchase's, as a fiş's is.
+                VaultSourceKind.StockPurchase when OpensStockPurchases => new(
+                    VaultTransactionLinkTarget.StockPurchase,
+                    head.NumberedBy,
+                    Label: null
+                ),
                 _ => null,
             };
     }

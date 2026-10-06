@@ -1,4 +1,5 @@
 using KuyumSmart.Application.Confidentiality;
+using KuyumSmart.Application.Customers.Common;
 using KuyumSmart.Application.Sales.Common;
 using KuyumSmart.Application.Sales.Invoicing.Common;
 using KuyumSmart.Application.Vaults.Common;
@@ -59,9 +60,12 @@ internal sealed class GetSalesQueryHandler(
         // template is an honest UI and the payload is one fetch away in any browser.
         var showsEarnings = currentUser.CanSeeEarnings;
 
-        var documents = context
-            .SaleDocuments.AsNoTracking()
-            .ApplySaleFilters(request, reachable, context.Customers);
+        // Whose name a row may carry, and whose name the search may match. A fiş rung to a workshop —
+        // a bar handed over against what it is owed — is still a row of the drawer it left, but a
+        // seller is not handed the workshop's name with it: see CustomerAccess.
+        var cards = context.Customers.VisibleTo(currentUser);
+
+        var documents = context.SaleDocuments.AsNoTracking().ApplySaleFilters(request, reachable, cards);
 
         // Counted on the documents rather than on the projection: every row below carries correlated
         // reads — a customer, a drawer, its line counts, its profit rows — that a COUNT has no use for.
@@ -74,7 +78,7 @@ internal sealed class GetSalesQueryHandler(
                 d.Status,
                 d.OccurredAt,
                 d.CustomerId,
-                context.Customers.Where(c => c.Id == d.CustomerId).Select(c => c.FullName).FirstOrDefault(),
+                cards.Where(c => c.Id == d.CustomerId).Select(c => c.FullName).FirstOrDefault(),
                 context.Vaults.Where(v => v.Id == d.VaultId).Select(v => v.Name).FirstOrDefault() ?? string.Empty,
                 d.Currency,
                 d.ItemsTotal,

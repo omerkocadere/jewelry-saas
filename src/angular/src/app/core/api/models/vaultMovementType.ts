@@ -18,4 +18,6 @@ export const VaultMovementType = {
   Deposit: 'Deposit',
   Withdrawal: 'Withdrawal',
   Reversal: 'Reversal',
+  StockPurchase: 'StockPurchase',
+  Labelled: 'Labelled',
 } as const;
