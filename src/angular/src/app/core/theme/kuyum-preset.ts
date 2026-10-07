@@ -436,6 +436,25 @@ export const KuyumPreset = definePreset(Aura, {
     },
 
     /*
+     * A table's column headings read as the table's own voice, not its rows': muted, where Aura sets
+     * them in `{content.color}` — the body's colour, at 600 weight. In a list whose first column is
+     * bold names (the sales lists, the sold pieces) the heading row was the same white at the same
+     * weight as the rows under it, and nothing said where the data started. The period table has
+     * always drawn its headings in `text-muted-color`; this makes every `p-table` do the same.
+     *
+     * Only `color`: the column being sorted keeps `selectedColor`, so the one heading that is acting
+     * on the rows is the one that stays in the body's colour.
+     *
+     * **In the brand colour.** Muted grey was still the same family as the rows' own secondary text
+     * (the pieces, the share), so the heading row did not read as a different kind of line ("kolon
+     * yazısının rengi başka olsun, satırlardan ayrılsın"). The heading text takes the primary colour,
+     * a hue nothing in a row uses. Text only — no band behind it, which the owner did not ask for.
+     */
+    datatable: {
+      headerCell: { color: '{primary.color}' },
+    },
+
+    /*
      * The nav panel, one step up from Aura: an 18px glyph over a 15px label, so a row is found by
      * its icon instead of read word by word. A phone gets the same row.
      *
