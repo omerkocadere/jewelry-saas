@@ -170,6 +170,21 @@ describe('InvoicingSettings', () => {
     expect(el.querySelector('#invoicing-auto')).not.toBeNull();
   });
 
+  it('keeps the ikas panel folded while the product name and the carrier are both saved', async () => {
+    const { el } = await render(['Core', 'Marketplace']);
+
+    expect(el.querySelector('p-accordion-header')?.getAttribute('aria-expanded')).toBe('false');
+  });
+
+  it('opens the ikas panel by itself while the carrier is still empty — its boxes are required', async () => {
+    const { el } = await render(['Core', 'Marketplace'], {
+      ...SAVED,
+      carrier: { title: null, taxNumber: null },
+    });
+
+    expect(el.querySelector('p-accordion-header')?.getAttribute('aria-expanded')).toBe('true');
+  });
+
   it('asks a counter-only shop for none of what only an online order’s invoice needs', async () => {
     const { el } = await render(['Core'], COUNTER_ONLY);
 

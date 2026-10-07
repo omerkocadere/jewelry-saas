@@ -65,43 +65,25 @@
               }
             </section>
 
-            <!-- The seller and the carrier: a heading, and the boxes the invoice prints them from. -->
-            @for (party of parties(); track party.id) {
-              <section class="flex flex-col gap-3" [attr.aria-labelledby]="party.id">
-                <h2 [id]="party.id" class="font-semibold">{{ t(party.title) }}</h2>
-                @if (party.hint) {
-                  <p class="text-muted-color text-sm">{{ t(party.hint) }}</p>
-                }
-                <div class="grid grid-cols-1 gap-3 @xl:grid-cols-2">
-                  @for (box of party.fields; track box.id) {
-                    <div class="flex flex-col gap-2" [class]="box.wide ? '@xl:col-span-2' : ''">
-                      <p-floatlabel variant="on">
-                        <input
-                          pInputText
-                          [id]="box.id"
-                          fluid
-                          [attr.type]="box.type"
-                          [attr.inputmode]="box.inputmode"
-                          [attr.placeholder]="box.placeholder"
-                          [formField]="box.field"
-                        />
-                        <label [for]="box.id">{{ t(box.label) }}</label>
-                      </p-floatlabel>
-                      <app-field-error [field]="box.field" [label]="t(box.label)" />
-                    </div>
-                  }
-                </div>
-              </section>
-            }
+            <!-- The seller: a heading, and the boxes the invoice prints it from. -->
+            <section class="flex flex-col gap-3" aria-labelledby="invoicing-seller">
+              <h2 id="invoicing-seller" class="font-semibold">{{ t('invoicing.seller.title') }}</h2>
+              <ng-container *ngTemplateOutlet="boxes; context: { $implicit: sellerBoxes() }" />
+            </section>
 
             <!-- ikas orders only, and rarely touched: folded. Its own panel, so the counter's rule above
-                 is not read as covering it. -->
+                 is not read as covering it. What an online order's invoice names that a fiş's never does —
+                 the product's name and the carrier — lives here. The panel's own `pt-2`: a floating label
+                 sits half above its box, and the panel clips what leaves it while it moves. -->
             @if (online()) {
               <p-accordion [(value)]="onlineOpen">
-                <p-accordion-panel value="online">
+                <p-accordion-panel value="online" class="border-b-0!">
                   <p-accordion-header>{{ t('invoicing.online.title') }}</p-accordion-header>
                   <p-accordion-content>
-                    <div class="flex flex-col gap-3">
+                    <div class="flex flex-col gap-4 pt-2">
+                      <p class="text-muted-color text-sm">
+                        {{ t('invoicing.rule.onlineItemName.hint') }}
+                      </p>
                       <div class="flex flex-col gap-2 sm:max-w-md">
                         <p-floatlabel variant="on">
                           <input
@@ -119,9 +101,18 @@
                           [label]="t('invoicing.rule.onlineItemName')"
                         />
                       </div>
-                      <p class="text-muted-color text-sm">
-                        {{ t('invoicing.rule.onlineItemName.hint') }}
-                      </p>
+
+                      <!-- The carrier: an e-Arşiv internet sale names who carried the goods. -->
+                      <section class="flex flex-col gap-3" aria-labelledby="invoicing-carrier">
+                        <h3 id="invoicing-carrier" class="font-semibold">
+                          {{ t('invoicing.carrier.title') }}
+                        </h3>
+                        <p class="text-muted-color text-sm">{{ t('invoicing.carrier.hint') }}</p>
+                        <ng-container
+                          *ngTemplateOutlet="boxes; context: { $implicit: carrierBoxes }"
+                        />
+                      </section>
+
                       <!-- The law's part, not the shop's: shown so the owner can see what each invoice will say. -->
                       <p-message severity="secondary" size="small" variant="simple">
                         {{
@@ -411,5 +402,28 @@
       [settings]="current"
       (saved)="accountSaved($event)"
     />
+
+    <!-- A run of text boxes — the seller's, the carrier's — two to a row from a wide container. -->
+    <ng-template #boxes let-fields>
+      <div class="grid grid-cols-1 gap-3 @xl:grid-cols-2">
+        @for (box of fields; track box.id) {
+          <div class="flex flex-col gap-2" [class]="box.wide ? '@xl:col-span-2' : ''">
+            <p-floatlabel variant="on">
+              <input
+                pInputText
+                [id]="box.id"
+                fluid
+                [attr.type]="box.type"
+                [attr.inputmode]="box.inputmode"
+                [attr.placeholder]="box.placeholder"
+                [formField]="box.field"
+              />
+              <label [for]="box.id">{{ t(box.label) }}</label>
+            </p-floatlabel>
+            <app-field-error [field]="box.field" [label]="t(box.label)" />
+          </div>
+        }
+      </div>
+    </ng-template>
   }
 </div>

@@ -1,4 +1,4 @@
-import { DatePipe } from '@angular/common';
+import { DatePipe, NgTemplateOutlet } from '@angular/common';
 import { Component, computed, inject, linkedSignal, LOCALE_ID, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
@@ -68,14 +68,6 @@ interface PartyField {
   readonly placeholder?: string;
 }
 
-/** The seller or the carrier: a section of the form, its heading and its boxes. */
-interface Party {
-  readonly id: string;
-  readonly title: string;
-  readonly hint?: string;
-  readonly fields: readonly PartyField[];
-}
-
 function draftOf(settings: InvoicingSettingsDto | null): RuleDraft {
   return {
     laborSharePercent: settings?.laborSharePercent ?? null,
@@ -131,6 +123,7 @@ const orNull = (text: string): string | null => text.trim() || null;
     InputText,
     LoadError,
     Message,
+    NgTemplateOutlet,
     PageHeader,
     PayFlexAccountDialog,
     SelectButton,
@@ -154,12 +147,14 @@ export class InvoicingSettings {
 
   /**
    * The ikas section is folded: most shops never touch it. It opens by itself while the product name
-   * is still empty, because a required box hidden inside a folded panel would refuse the save with
-   * no error in sight. Re-derived only when the saved name changes, never while it is typed.
+   * or the carrier is still empty, because a required box hidden inside a folded panel would refuse the
+   * save with no error in sight. Re-derived only when what was saved changes, never while it is typed.
    */
-  protected readonly onlineOpen = linkedSignal<string | null>(() =>
-    this.online() && !this.settings()?.onlineItemName ? 'online' : null,
-  );
+  protected readonly onlineOpen = linkedSignal<string | null>(() => {
+    const settings = this.settings();
+    const complete = !!settings?.onlineItemName && !!settings.carrier.title && !!settings.carrier.taxNumber;
+    return this.online() && !complete ? 'online' : null;
+  });
 
   /** The shop sells at the counter: its fişler are invoiced from here too. */
   protected readonly counter = computed(() => this.session.canUseModule('Core'));
@@ -374,35 +369,25 @@ export class InvoicingSettings {
     wide: true,
   };
 
-  private readonly carrier: Party = {
-    id: 'invoicing-carrier',
-    title: 'invoicing.carrier.title',
-    hint: 'invoicing.carrier.hint',
-    fields: [
-      {
-        id: 'carrierTitle',
-        label: 'invoicing.carrier.name',
-        field: this.ruleForm.carrier.title,
-      },
-      {
-        id: 'carrierTaxNumber',
-        label: 'invoicing.carrier.taxNumber',
-        field: this.ruleForm.carrier.taxNumber,
-        inputmode: 'numeric',
-      },
-    ],
-  };
+  /** The seller's boxes — and, for a shop with online orders, its site. */
+  protected readonly sellerBoxes = computed<readonly PartyField[]>(() =>
+    this.online() ? [...this.sellerFields, this.webAddressField] : this.sellerFields,
+  );
 
-  /** The seller — and, for a shop with online orders, its site and the carrier that ships them. */
-  protected readonly parties = computed<readonly Party[]>(() => {
-    const online = this.online();
-    const seller: Party = {
-      id: 'invoicing-seller',
-      title: 'invoicing.seller.title',
-      fields: online ? [...this.sellerFields, this.webAddressField] : this.sellerFields,
-    };
-    return online ? [seller, this.carrier] : [seller];
-  });
+  /** Who carries an online order's goods: inside the ikas panel, since only those invoices name a carrier. */
+  protected readonly carrierBoxes: readonly PartyField[] = [
+    {
+      id: 'carrierTitle',
+      label: 'invoicing.carrier.name',
+      field: this.ruleForm.carrier.title,
+    },
+    {
+      id: 'carrierTaxNumber',
+      label: 'invoicing.carrier.taxNumber',
+      field: this.ruleForm.carrier.taxNumber,
+      inputmode: 'numeric',
+    },
+  ];
 
   // ── the PayFlex account ──────────────────────────────────────────────────
 
