@@ -109,6 +109,33 @@ public static class VaultErrors
     );
 
     /// <summary>
+    /// A store's own kasa was asked to be deleted.
+    /// </summary>
+    /// <remarks>
+    /// Whatever is in it, or not: every store has exactly one, and the counter starts on it. A store
+    /// whose kasa is gone has nowhere for the first lira to land — the kasa goes with its store
+    /// (<c>DeleteStoreCommand</c>) and in no other way. It can be closed, which is what a shop that
+    /// wants nothing posted to it does.
+    /// </remarks>
+    public static readonly Error StoreKasaCannotBeDeleted = Error.Conflict(
+        "Vault.Delete.StoreKasa",
+        "A store's own kasa cannot be deleted. It goes with its store, or it can be closed."
+    );
+
+    /// <summary>
+    /// A drawer something refers to was asked to be deleted.
+    /// </summary>
+    /// <remarks>
+    /// A movement, a transfer, a count, a fiş or a customer's entry names the drawer where the money
+    /// went, and a deleted drawer is one nobody can open to answer "nereye gitti". Closing keeps all of
+    /// that: it takes no new movements and its history stays.
+    /// </remarks>
+    public static readonly Error HasHistory = Error.Conflict(
+        "Vault.Delete.HasHistory",
+        "This vault has a history and cannot be deleted. Close it instead."
+    );
+
+    /// <summary>
     /// Raised when DbUpdateConcurrencyException is caught — two sellers moved the same drawer at once
     /// and the second lost the race. Retry, do not merge: the quantity the caller read is stale.
     /// </summary>

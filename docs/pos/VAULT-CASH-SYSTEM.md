@@ -67,7 +67,8 @@ everywhere in the UI, and the bank has its own menu group and its own `/bank` ro
 **Every store has exactly one kasa of its own** (`Vault.IsStoreDefault`). It is opened in the same
 save as the store, by both doors that create one (`StoreKasa`), held to one per store by a filtered
 unique index, and never moved to another store — renamed or closed like any drawer, but a move is
-refused. Everyone standing in the store works it without an assignment (next section), and it is the
+refused, and it is deleted only with its store, never on its own. Its name is built from the store's at
+the moment the kasa is opened; renaming the store later leaves it alone. Everyone standing in the store works it without an assignment (next section), and it is the
 drawer the till and the cari dialog start on (`defaultDrawerId`, frontend). That is what lets money
 always name a drawer at no cost to the counter. An admin who spans stores has no one kasa, so they
 start on the drawer they last picked on that device (`RememberedDrawer`) — and otherwise on nothing,
@@ -411,6 +412,12 @@ with their own note of why.
 - **`VaultMovement` → `Vault` is `Restrict`, `VaultBalance` → `Vault` is `Cascade`.** A drawer is
   closed (`IsActive = false`), never deleted out from under the movements that explain where its
   contents went; balances are derived from those movements and may go with it.
+- **A drawer is deleted only while nothing names it.** `VaultHistory.WithoutHistory` is the one
+  question — every table that carries a drawer id — and both `DeleteVaultCommand` and the admin
+  list's `VaultDto.CanDelete` ask it, so the "Sil" button and the refusal cannot disagree. Add a table
+  that names a drawer and it goes in that list, or a drawer with a fiş on it becomes deletable. The
+  delete is soft, which frees the name (the unique index skips deleted rows) and leaves the row in
+  place for `VaultNames`. A store's own kasa and a bank account are refused outright.
 - **A non-nullable value type on an `[AsParameters]` query record is required by minimal-API
   binding** — the request is rejected with 400 before any property initialiser runs. Make such a filter
   nullable and default it in the handler.

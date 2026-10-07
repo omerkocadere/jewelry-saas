@@ -103,12 +103,34 @@
       <app-field-error [field]="vaultForm.description" [label]="t('vault.description')" />
     </div>
 
-    <!-- Closing rather than deleting: a closed drawer keeps its history and its balances, which is
-         exactly what a deleted one could not do. -->
+    <!-- A drawer something refers to is closed, never deleted: a closed one keeps its history and its
+         balances, which is exactly what a deleted one could not do. Delete is offered only while
+         nothing does — a drawer opened by mistake — and the server re-checks it. -->
     @if (isEdit()) {
-      <div class="flex items-center justify-between gap-2">
-        <label for="vaultIsActive" class="text-sm">{{ t('vault.isActive') }}</label>
-        <p-toggleswitch inputId="vaultIsActive" [formField]="vaultForm.isActive" />
+      <div class="flex flex-col gap-2">
+        <div class="flex items-center justify-between gap-2">
+          <label for="vaultIsActive" class="text-sm">{{ t('vault.isActive') }}</label>
+          <p-toggleswitch inputId="vaultIsActive" [formField]="vaultForm.isActive" />
+        </div>
+
+        @if (canDelete()) {
+          <div>
+            <button
+              pButton
+              type="button"
+              size="small"
+              severity="danger"
+              [text]="true"
+              [disabled]="vaultForm().submitting()"
+              (click)="confirmDelete()"
+            >
+              <i class="pi pi-trash" aria-hidden="true"></i>
+              {{ t('vault.delete') }}
+            </button>
+          </div>
+        } @else if (!isStoreDefault()) {
+          <small class="text-muted-color">{{ t('vault.closeInsteadHint') }}</small>
+        }
       </div>
     }
 

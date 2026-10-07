@@ -636,6 +636,8 @@
   "Vault.NotADrawer": "Dies ist ein Bankkonto; für diesen Vorgang wird eine Kasse benötigt.",
   "Vault.StoreDefaultName": "{0} Kasse",
   "Vault.StoreDefaultStaysInItsStore": "Die Ladenkasse bleibt in der Filiale, in der sie eröffnet wurde.",
+  "Vault.Delete.StoreKasa": "Die Ladenkasse kann nicht gelöscht werden; sie verschwindet mit ihrer Filiale. Wenn sie nicht mehr benutzt werden soll, schließen Sie sie.",
+  "Vault.Delete.HasHistory": "Diese Kasse hat eine Historie und kann nicht gelöscht werden. Schließen Sie sie stattdessen; Historie und Salden bleiben erhalten.",
   "Vault.CurrencyNotPriceable": "Für diese Währung gibt es keinen Has-Grammkurs, daher kann sie nicht in eine Kasse eingehen. Bitte eine andere Währung wählen.",
   "Vault.DuplicateAsset": "Dieselbe Wertsache kommt in dieser Bewegung mehrfach vor; fasse sie in einer Zeile zusammen.",
   "StockPurchase.Get.NotFound": "Wareneinkauf {0} wurde nicht gefunden.",

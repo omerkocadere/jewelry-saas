@@ -636,6 +636,8 @@
   "Vault.NotADrawer": "Burası bir banka hesabı; bu işlem için bir kasa seçmelisiniz.",
   "Vault.StoreDefaultName": "{0} Kasası",
   "Vault.StoreDefaultStaysInItsStore": "Mağaza kasası açıldığı mağazada kalır, başka bir mağazaya taşınamaz.",
+  "Vault.Delete.StoreKasa": "Mağaza kasası silinemez; mağazasıyla birlikte gider. Kullanılmasını istemiyorsanız kapatabilirsiniz.",
+  "Vault.Delete.HasHistory": "Bu kasanın geçmişi var, silinemez. Kasayı kapatın; geçmişi ve bakiyeleri korunur.",
   "Vault.CurrencyNotPriceable": "Bu para birimi için has gram kuru yok, bu yüzden kasaya giremez. Farklı bir para birimi seç.",
   "Vault.DuplicateAsset": "Aynı kıymet bu harekette birden fazla kez yer alıyor; tek satırda toplayın.",
   "StockPurchase.Get.NotFound": "{0} numaralı mal alışı bulunamadı.",

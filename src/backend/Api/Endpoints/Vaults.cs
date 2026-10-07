@@ -1,6 +1,7 @@
 using KuyumSmart.Application.Vaults.CancelEntry;
 using KuyumSmart.Application.Vaults.Common;
 using KuyumSmart.Application.Vaults.CreateVault;
+using KuyumSmart.Application.Vaults.DeleteVault;
 using KuyumSmart.Application.Vaults.GetMyVaults;
 using KuyumSmart.Application.Vaults.GetVaultAssets;
 using KuyumSmart.Application.Vaults.GetVaultOptions;
@@ -99,6 +100,13 @@ public sealed class Vaults : IEndpointGroup
             .Produces(StatusCodes.Status204NoContent)
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict);
+
+        admin
+            .MapDelete(DeleteVault, "{id:int}")
+            .Produces(StatusCodes.Status204NoContent)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            // Something refers to it, or it is a store's own kasa, or it is a bank account.
+            .ProducesProblem(StatusCodes.Status409Conflict);
     }
 
     /// <summary>Every drawer this user may work, with what is in each</summary>
@@ -188,6 +196,13 @@ public sealed class Vaults : IEndpointGroup
     internal static async Task<IResult> UpdateVault(int id, UpdateVaultCommand command, ISender sender)
     {
         var result = await sender.Send(command with { Id = id });
+        return result.Match(Results.NoContent, CustomResults.Problem);
+    }
+
+    /// <summary>Delete a drawer nothing refers to</summary>
+    internal static async Task<IResult> DeleteVault(int id, ISender sender)
+    {
+        var result = await sender.Send(new DeleteVaultCommand(id));
         return result.Match(Results.NoContent, CustomResults.Problem);
     }
 }

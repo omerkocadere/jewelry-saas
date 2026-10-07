@@ -636,6 +636,8 @@
   "Vault.NotADrawer": "This is a bank account, and this operation needs a drawer.",
   "Vault.StoreDefaultName": "{0} Till",
   "Vault.StoreDefaultStaysInItsStore": "A store's own till stays in the store it was opened with.",
+  "Vault.Delete.StoreKasa": "A store's own till cannot be deleted; it goes with its store. If you do not want it used, close it.",
+  "Vault.Delete.HasHistory": "This till has a history and cannot be deleted. Close it instead; its history and balances are kept.",
   "Vault.CurrencyNotPriceable": "There is no has gram rate for this currency, so it cannot enter a vault. Choose a different currency.",
   "Vault.DuplicateAsset": "The same valuable appears more than once in this movement; put it on one line.",
   "StockPurchase.Get.NotFound": "Stock purchase {0} was not found.",

@@ -26,4 +26,5 @@ export interface VaultDto {
   isActive: boolean;
   isStoreDefault: boolean;
   assignedUserCount: number;
+  canDelete: boolean;
 }
