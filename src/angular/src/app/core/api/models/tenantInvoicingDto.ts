@@ -6,7 +6,15 @@
  * OpenAPI spec version: v1
  */
 import type { InvoicingMode } from './invoicingMode';
+import type { PayFlexAccountDto } from './payFlexAccountDto';
 
-export interface ChangeInvoicingModeCommand {
+export interface TenantInvoicingDto {
   mode: InvoicingMode;
+  payFlexAccount: null | PayFlexAccountDto;
+  liveAllowed: boolean;
+  sellsAtCounter: boolean;
+  sellsOnline: boolean;
+  canIssueCounter: boolean;
+  canIssueOnline: boolean;
+  autoIssueEnabled: boolean;
 }

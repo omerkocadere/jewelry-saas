@@ -253,7 +253,6 @@ public class InvoicingSettingsTests
         var told = InvoicingSettingsDto.From(settings, liveAllowed: false, passwordOpens: true);
 
         Assert.Equal((canCounter, canOnline), (told.CanIssueCounter, told.CanIssueOnline));
-        Assert.Equal((online ? "ARI" : null, counter ? "KGA" : null), (told.PayFlexAccount!.OnlineEArchivePrefix, told.PayFlexAccount.CounterEArchivePrefix));
     }
 
     [Fact]

@@ -9,14 +9,13 @@ import {
   output,
 } from '@angular/core';
 import { form, maxLength } from '@angular/forms/signals';
-import { InvoicingService } from '@core/api/invoicing/invoicing.service';
 import type {
-  InvoicingSettingsDto,
   PayFlexEnvironment,
-  SavePayFlexAccountCommand,
+  SaveTenantPayFlexAccountCommand,
+  TenantInvoicingDto,
 } from '@core/api/models';
+import { TenantInvoicingService } from '@core/api/tenant-invoicing/tenant-invoicing.service';
 import { injectT } from '@core/i18n';
-import { SessionStore } from '@core/state';
 import { ToastHelper } from '@core/ui';
 import { SIGNAL_FORM, requiredWhen, requiredWhenTouched, submitToApi } from '@shared/forms';
 import { AppDialog } from '@shared/ui';
@@ -27,6 +26,7 @@ import { InputText } from 'primeng/inputtext';
 import { Message } from 'primeng/message';
 import { SelectButton } from 'primeng/selectbutton';
 import { tap } from 'rxjs';
+import { sellingWays } from '../selling-ways';
 
 interface AccountDraft {
   environment: PayFlexEnvironment;
@@ -39,20 +39,20 @@ interface AccountDraft {
   senderAlias: string;
 }
 
-/** A prefix as PayFlex numbers by it — or nothing, for a kind of sale the shop does not make. */
+/** A prefix as PayFlex numbers by it — or nothing, for a kind of sale the tenant does not make. */
 const prefixOrNull = (typed: string): string | null => typed.trim().toUpperCase() || null;
 
 /**
- * Saves the shop's PayFlex account — or replaces the one saved. The owner's alone.
+ * Saves a tenant's PayFlex account — or replaces the one saved. The platform admin's alone: the account is the
+ * tenant's own at PayFlex, opened through Innova and handed to us.
  *
  * <p>The server asks PayFlex before it stores anything — the account, and that each prefix numbers what it
  * is meant to — so a typo, or an internet-sale prefix given for the counter, is refused here, on the form,
  * rather than at the first invoice. The password is sent once and never comes back.</p>
  *
  * <p><b>PayFlex keeps e-Arşiv prefixes apart for the counter and for internet sales</b>, and refuses an
- * invoice numbered from the wrong one. So there is a box for each, shown to the shop that sells that way —
- * the counter's with the counter's plan, the internet's with the online orders' — and a shop that sells
- * one way is asked for one.</p>
+ * invoice numbered from the wrong one. So there is a box for each way the tenant's plan sells by
+ * ({@link sellingWays}), and a tenant that sells one way is asked for one.</p>
  */
 @Component({
   selector: 'app-payflex-account-dialog',
@@ -69,27 +69,28 @@ const prefixOrNull = (typed: string): string | null => typed.trim().toUpperCase(
   templateUrl: './payflex-account-dialog.html',
 })
 export class PayFlexAccountDialog {
-  private readonly api = inject(InvoicingService);
-  private readonly session = inject(SessionStore);
+  private readonly api = inject(TenantInvoicingService);
   private readonly toast = inject(ToastHelper);
   protected readonly t = injectT();
   protected readonly locale = inject(LOCALE_ID);
 
   readonly visible = model.required<boolean>();
-  readonly settings = input.required<InvoicingSettingsDto>();
-  /** The settings as the server now has them, with the account saved. */
-  readonly saved = output<InvoicingSettingsDto>();
+  readonly tenantId = input.required<number>();
+  /** Named in the dialog's header: real credentials typed into the wrong tenant are worse than none. */
+  readonly tenantName = input.required<string>();
+  readonly invoicing = input.required<TenantInvoicingDto>();
+  /** The tenant's invoicing as the server now has it, with the account saved. */
+  readonly saved = output<TenantInvoicingDto>();
 
-  /** The shop sells at the counter: its fişler are numbered from a normal-sale prefix. */
-  protected readonly counter = computed(() => this.session.canUseModule('Core'));
-  /** The shop takes online orders: their invoices are numbered from an internet-sale prefix. */
-  protected readonly online = computed(() => this.session.canUseModule('Marketplace'));
+  private readonly ways = computed(() => sellingWays(this.invoicing()));
+  protected readonly counter = computed(() => this.ways().counter);
+  protected readonly online = computed(() => this.ways().online);
 
   /** Seeded on every open from the saved account — the password never: it is typed again or not at all. */
   private readonly draft = linkedSignal<boolean, AccountDraft>({
     source: this.visible,
     computation: () => {
-      const account = this.settings().payFlexAccount;
+      const account = this.invoicing().payFlexAccount;
       return {
         environment: account?.environment ?? 'Test',
         institutionId: account?.institutionId ?? null,
@@ -105,19 +106,19 @@ export class PayFlexAccountDialog {
 
   /** Live is offered only where this server issues real invoices. */
   protected readonly environmentOptions = computed(() => [
-    { value: 'Test', label: this.t('invoicing.payflex.env.Test'), disabled: false },
+    { value: 'Test', label: this.t('tenantInvoicing.payflex.env.Test'), disabled: false },
     {
       value: 'Live',
-      label: this.t('invoicing.payflex.env.Live'),
-      disabled: !this.settings().liveAllowed,
+      label: this.t('tenantInvoicing.payflex.env.Live'),
+      disabled: !this.invoicing().liveAllowed,
     },
   ]);
 
   protected readonly accountForm = form(
     this.draft,
     (path) => {
-      // Mirrors `SavePayFlexAccountCommandValidator`, which wants one e-Arşiv prefix at least and leaves
-      // which to the shop. Here the plan says which: a shop that sells one way must give that way's, and
+      // Mirrors `SaveTenantPayFlexAccountCommandValidator`, which wants one e-Arşiv prefix at least and leaves
+      // which to the admin. Here the plan says which: a tenant that sells one way must give that way's, and
       // one that sells both ways may leave either out — the server then says if neither was given. The
       // prefixes' shape and the characters are the server's to police.
       requiredWhenTouched(path.institutionId);
@@ -135,7 +136,7 @@ export class PayFlexAccountDialog {
       submission: {
         action: async (field) => {
           const draft = this.draft();
-          const command: SavePayFlexAccountCommand = {
+          const command: SaveTenantPayFlexAccountCommand = {
             environment: draft.environment,
             institutionId: draft.institutionId ?? 0,
             username: draft.username.trim(),
@@ -148,12 +149,12 @@ export class PayFlexAccountDialog {
 
           const failure = await submitToApi(field, (o) =>
             this.api
-              .savePayFlexAccount(command, o)
-              .pipe(tap((settings) => this.saved.emit(settings))),
+              .saveTenantPayFlexAccount(this.tenantId(), command, o)
+              .pipe(tap((invoicing) => this.saved.emit(invoicing))),
           );
           if (failure) return failure;
 
-          this.toast.success(this.t('invoicing.payflex.saved'));
+          this.toast.success(this.t('tenantInvoicing.payflex.saved'));
           this.visible.set(false);
           return undefined;
         },

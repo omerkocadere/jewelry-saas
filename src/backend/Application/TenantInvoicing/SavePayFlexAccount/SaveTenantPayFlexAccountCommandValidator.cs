@@ -1,8 +1,8 @@
-namespace KuyumSmart.Application.Invoicing.SavePayFlexAccount;
+namespace KuyumSmart.Application.TenantInvoicing.SavePayFlexAccount;
 
-public sealed class SavePayFlexAccountCommandValidator : AbstractValidator<SavePayFlexAccountCommand>
+public sealed class SaveTenantPayFlexAccountCommandValidator : AbstractValidator<SaveTenantPayFlexAccountCommand>
 {
-    public SavePayFlexAccountCommandValidator(ILocalizer localizer)
+    public SaveTenantPayFlexAccountCommandValidator(ILocalizer localizer)
     {
         RuleFor(x => x.Environment).IsInEnum().WithName(localizer["PropertyName.PayFlexEnvironment"]);
 

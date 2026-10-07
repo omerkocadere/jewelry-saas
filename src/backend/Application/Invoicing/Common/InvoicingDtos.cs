@@ -2,8 +2,13 @@ using KuyumSmart.Domain.Invoicing;
 
 namespace KuyumSmart.Application.Invoicing.Common;
 
-/// <summary>The shop's invoicing settings as the settings screen reads them. Never carries the PayFlex password.</summary>
-/// <param name="LiveAllowed">This server issues real invoices. When false the live mode is shown, and locked.</param>
+/// <summary>The shop's invoicing settings as the owner's settings screen reads them.</summary>
+/// <remarks>
+/// The owner sets the rule, the seller and the carrier, and switches the automatic run. Where the invoices go and the PayFlex
+/// account behind them are the platform's to set (<c>TenantInvoicingDto</c>) — the owner is only told the mode, and whether
+/// an invoice can go out now.
+/// </remarks>
+/// <param name="Mode">Where the shop's invoices go. Set by the platform; read here to say what the automatic run would do.</param>
 /// <param name="CanIssueOnline">
 /// An online order's invoice could be issued under these settings now: the share, the seller with its site and the
 /// carrier set, a mode this server allows, and an account whose password opens and that has an internet-sale prefix.
@@ -28,13 +33,11 @@ public sealed record InvoicingSettingsDto(
     string OnlineItemName,
     InvoiceSellerDto Seller,
     InvoiceCarrierDto Carrier,
-    PayFlexAccountDto? PayFlexAccount,
     bool AutoIssueEnabled,
     DateTimeOffset? AutoIssueSince,
     DateTimeOffset? AutoIssueCheckedUntil,
     AutoIssueHalt? AutoIssueHalt,
     DateTimeOffset? AutoIssueHaltedAt,
-    bool LiveAllowed,
     bool CanIssueOnline,
     bool CanIssueCounter,
     string SpecialBaseCode,
@@ -51,42 +54,17 @@ public sealed record InvoicingSettingsDto(
             settings.OnlineItemName,
             InvoiceSellerDto.From(settings.Seller),
             new InvoiceCarrierDto(settings.Carrier.Title, settings.Carrier.TaxNumber),
-            settings.PayFlexAccount is { } account
-                ? new PayFlexAccountDto(
-                    account.Environment,
-                    account.InstitutionId,
-                    account.Username,
-                    account.OnlineEArchivePrefix,
-                    account.CounterEArchivePrefix,
-                    account.EInvoicePrefix,
-                    account.SenderAlias,
-                    settings.PayFlexVerifiedAt,
-                    RequiresResave: !passwordOpens
-                )
-                : null,
             settings.AutoIssueEnabled,
             settings.AutoIssueSince,
             settings.AutoIssueCheckedUntil,
             settings.AutoIssueHalt,
             settings.AutoIssueHaltedAt,
-            liveAllowed,
-            CanIssue(InvoiceSourceKind.ChannelOrder),
-            CanIssue(InvoiceSourceKind.SaleDocument),
+            settings.CanIssueNow(InvoiceSourceKind.ChannelOrder, liveAllowed, passwordOpens),
+            settings.CanIssueNow(InvoiceSourceKind.SaleDocument, liveAllowed, passwordOpens),
             TaxScheme.GoldSpecialBase.ReasonCode()!,
             TaxScheme.GoldExempt.ReasonCode()!,
             TaxSchemes.DefaultVatPercent
         );
-
-        // What the settings themselves allow, and what this server and the saved account add to it: a live mode only
-        // where live invoices are issued, and — in a PayFlex mode — a password that opens and an e-Arşiv prefix for
-        // where the sale is made. A person's invoice is always an e-Arşiv one, so without that prefix nothing goes out.
-        bool CanIssue(InvoiceSourceKind source) =>
-            settings.CanIssue(source).IsSuccess
-            && (settings.Mode != InvoicingMode.PayFlexLive || liveAllowed)
-            && (
-                InvoicingSettings.EnvironmentOf(settings.Mode) is null
-                || (passwordOpens && settings.PayFlexAccount?.PrefixFor(InvoiceKind.EArchive, source) is not null)
-            );
     }
 }
 
@@ -161,22 +139,6 @@ public sealed record InvoiceCarrierDto(string? Title, string? TaxNumber)
 {
     public ShippingCarrier ToCarrier() => new() { Title = Title?.Trim() ?? string.Empty, TaxNumber = TaxNumber?.Trim() ?? string.Empty };
 }
-
-/// <summary>The PayFlex account saved for the shop, without its password.</summary>
-/// <param name="OnlineEArchivePrefix">The e-Arşiv prefix of its online orders' invoices — an internet-sale prefix. Null when it has none.</param>
-/// <param name="CounterEArchivePrefix">The e-Arşiv prefix of its counter sales' invoices — a normal-sale prefix. Null when it has none.</param>
-/// <param name="RequiresResave">The saved password will not open on this server — it has to be saved again.</param>
-public sealed record PayFlexAccountDto(
-    PayFlexEnvironment Environment,
-    long InstitutionId,
-    string Username,
-    string? OnlineEArchivePrefix,
-    string? CounterEArchivePrefix,
-    string EInvoicePrefix,
-    string SenderAlias,
-    DateTimeOffset? VerifiedAt,
-    bool RequiresResave
-);
 
 /// <summary>An order's invoice from KuyumSmart, in the shop's current mode.</summary>
 /// <param name="ErrorCode">Why it has no invoice, when it has none: PayFlex's code, or ours for an unissuable order.</param>

@@ -12,12 +12,7 @@ import { Injectable, inject } from '@angular/core';
 
 import type { Observable } from 'rxjs';
 
-import type {
-  ChangeInvoicingModeCommand,
-  InvoicingSettingsDto,
-  SavePayFlexAccountCommand,
-  UpdateInvoicingSettingsCommand,
-} from '../models';
+import type { InvoicingSettingsDto, UpdateInvoicingSettingsCommand } from '../models';
 
 import type { HttpHeaders, HttpResponse as AngularHttpResponse } from '@angular/common/http';
 
@@ -61,7 +56,7 @@ type HttpClientObserveOptions = HttpClientOptions & {
 export class InvoicingService {
   private readonly http = inject(HttpClient);
   /**
-   * Never carries the PayFlex password. A shop that never saved any reads the defaults: the demo, nothing set.
+   * A shop that never saved any reads the defaults: the demo, nothing set.
    * @summary Get the shop's invoicing settings
    */
   getInvoicingSettings<TData = InvoicingSettingsDto>(
@@ -129,119 +124,6 @@ export class InvoicingService {
     }
 
     return this.http.put<TData>(`/api/Invoicing/settings`, updateInvoicingSettingsCommand, {
-      ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-      observe: 'body',
-    });
-  }
-  /**
-   * The demo, PayFlex's test environment, or live invoicing. Always switches automatic invoicing off.
-   * @summary Change where the shop's invoices go
-   */
-  changeInvoicingMode<TData = InvoicingSettingsDto>(
-    changeInvoicingModeCommand: ChangeInvoicingModeCommand,
-    options?: HttpClientBodyOptions,
-  ): Observable<TData>;
-  changeInvoicingMode<TData = InvoicingSettingsDto>(
-    changeInvoicingModeCommand: ChangeInvoicingModeCommand,
-    options?: HttpClientEventOptions,
-  ): Observable<HttpEvent<TData>>;
-  changeInvoicingMode<TData = InvoicingSettingsDto>(
-    changeInvoicingModeCommand: ChangeInvoicingModeCommand,
-    options?: HttpClientResponseOptions,
-  ): Observable<AngularHttpResponse<TData>>;
-  changeInvoicingMode<TData = InvoicingSettingsDto>(
-    changeInvoicingModeCommand: ChangeInvoicingModeCommand,
-    options?: HttpClientObserveOptions,
-  ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
-    if (options?.observe === 'events') {
-      return this.http.put<TData>(`/api/Invoicing/mode`, changeInvoicingModeCommand, {
-        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'events',
-      });
-    }
-
-    if (options?.observe === 'response') {
-      return this.http.put<TData>(`/api/Invoicing/mode`, changeInvoicingModeCommand, {
-        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'response',
-      });
-    }
-
-    return this.http.put<TData>(`/api/Invoicing/mode`, changeInvoicingModeCommand, {
-      ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-      observe: 'body',
-    });
-  }
-  /**
-   * Checked against PayFlex first, prefixes included, and saved only if PayFlex accepts it.
-   * @summary Save the shop's PayFlex account
-   */
-  savePayFlexAccount<TData = InvoicingSettingsDto>(
-    savePayFlexAccountCommand: SavePayFlexAccountCommand,
-    options?: HttpClientBodyOptions,
-  ): Observable<TData>;
-  savePayFlexAccount<TData = InvoicingSettingsDto>(
-    savePayFlexAccountCommand: SavePayFlexAccountCommand,
-    options?: HttpClientEventOptions,
-  ): Observable<HttpEvent<TData>>;
-  savePayFlexAccount<TData = InvoicingSettingsDto>(
-    savePayFlexAccountCommand: SavePayFlexAccountCommand,
-    options?: HttpClientResponseOptions,
-  ): Observable<AngularHttpResponse<TData>>;
-  savePayFlexAccount<TData = InvoicingSettingsDto>(
-    savePayFlexAccountCommand: SavePayFlexAccountCommand,
-    options?: HttpClientObserveOptions,
-  ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
-    if (options?.observe === 'events') {
-      return this.http.put<TData>(`/api/Invoicing/payflex`, savePayFlexAccountCommand, {
-        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'events',
-      });
-    }
-
-    if (options?.observe === 'response') {
-      return this.http.put<TData>(`/api/Invoicing/payflex`, savePayFlexAccountCommand, {
-        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'response',
-      });
-    }
-
-    return this.http.put<TData>(`/api/Invoicing/payflex`, savePayFlexAccountCommand, {
-      ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-      observe: 'body',
-    });
-  }
-  /**
-   * A shop invoicing through it goes back to the demo.
-   * @summary Remove the shop's PayFlex account
-   */
-  removePayFlexAccount<TData = InvoicingSettingsDto>(
-    options?: HttpClientBodyOptions,
-  ): Observable<TData>;
-  removePayFlexAccount<TData = InvoicingSettingsDto>(
-    options?: HttpClientEventOptions,
-  ): Observable<HttpEvent<TData>>;
-  removePayFlexAccount<TData = InvoicingSettingsDto>(
-    options?: HttpClientResponseOptions,
-  ): Observable<AngularHttpResponse<TData>>;
-  removePayFlexAccount<TData = InvoicingSettingsDto>(
-    options?: HttpClientObserveOptions,
-  ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
-    if (options?.observe === 'events') {
-      return this.http.delete<TData>(`/api/Invoicing/payflex`, {
-        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'events',
-      });
-    }
-
-    if (options?.observe === 'response') {
-      return this.http.delete<TData>(`/api/Invoicing/payflex`, {
-        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
-        observe: 'response',
-      });
-    }
-
-    return this.http.delete<TData>(`/api/Invoicing/payflex`, {
       ...(options as Omit<NonNullable<typeof options>, 'observe'>),
       observe: 'body',
     });

@@ -37,13 +37,11 @@ const SAVED: InvoicingSettingsDto = {
     webAddress: 'https://altin.example',
   },
   carrier: { title: 'Yurtiçi Kargo', taxNumber: '9860008925' },
-  payFlexAccount: null,
   autoIssueEnabled: true,
   autoIssueSince: '2026-10-01T09:00:00Z',
   autoIssueCheckedUntil: '2026-10-01T09:00:00Z',
   autoIssueHalt: null,
   autoIssueHaltedAt: null,
-  liveAllowed: false,
   canIssueOnline: true,
   canIssueCounter: true,
   specialBaseCode: '805',
@@ -312,77 +310,36 @@ describe('InvoicingSettings', () => {
   });
 
   /**
-   * A shop that sells both ways may save an account with one e-Arşiv prefix — the server asks for one at
-   * least. The other way of selling then cannot be invoiced through PayFlex, and the owner has to read
-   * that here: at the counter it is the stock officer who meets the refusal, and cannot fix it.
+   * Where the invoices go and the PayFlex account behind them are the platform's, set per tenant. The owner is
+   * told only what it can act on: that a fiş cannot be invoiced yet.
    */
-  describe('an account that cannot number every kind of sale the shop makes', () => {
-    const through = (
-      prefixes: { counter: string | null; online: string | null },
-      canIssueCounter: boolean,
-    ): InvoicingSettingsDto => ({
-      ...SAVED,
-      mode: 'PayFlexTest',
-      canIssueCounter,
-      payFlexAccount: {
-        environment: 'Test',
-        institutionId: 4242,
-        username: 'kuyumcu',
-        counterEArchivePrefix: prefixes.counter,
-        onlineEArchivePrefix: prefixes.online,
-        eInvoicePrefix: 'KGF',
-        senderAlias: 'defaultgb',
-        verifiedAt: '2026-10-02T00:00:00Z',
-        requiresResave: false,
-      },
+  describe('what the owner no longer sets', () => {
+    it('shows no mode to choose and no PayFlex account to change', async () => {
+      const { el } = await render(['Core', 'Marketplace']);
+
+      expect(el.querySelector('p-selectbutton')).toBeNull();
+      expect(el.querySelector('app-payflex-account-dialog')).toBeNull();
+      expect(el.querySelector('#invoicing-mode')).toBeNull();
+      expect(el.querySelector('#invoicing-payflex')).toBeNull();
     });
 
-    const notes = (el: HTMLElement) => ({
-      counterPrefix: el.querySelector('[data-testid="payflex-missing-counter"]'),
-      onlinePrefix: el.querySelector('[data-testid="payflex-missing-online"]'),
-      counterNotReady: el.querySelector('[data-testid="counter-not-ready"]'),
+    it('says a fiş cannot be invoiced yet while the server says so', async () => {
+      const { el } = await render(['Core', 'Marketplace'], { ...SAVED, canIssueCounter: false });
+
+      expect(el.querySelector('[data-testid="counter-not-ready"]')).not.toBeNull();
     });
 
-    it('says so where the counter prefix is missing, and that a fiş cannot be invoiced now', async () => {
-      const { el } = await render(
-        ['Core', 'Marketplace'],
-        through({ counter: null, online: 'ARI' }, false),
-      );
+    it('says nothing while a fiş can be invoiced', async () => {
+      const { el } = await render(['Core', 'Marketplace']);
 
-      expect(notes(el).counterPrefix).not.toBeNull();
-      expect(notes(el).counterNotReady).not.toBeNull();
-      expect(notes(el).onlinePrefix).toBeNull();
+      expect(el.querySelector('[data-testid="counter-not-ready"]')).toBeNull();
     });
 
-    it('says so where the internet prefix is missing', async () => {
-      const { el } = await render(
-        ['Core', 'Marketplace'],
-        through({ counter: 'KGA', online: null }, true),
-      );
+    it('asks nothing of the counter for a shop that has none', async () => {
+      // Online orders only: a fiş is no concern of this shop's, so neither is whether it can be invoiced.
+      const { el } = await render(['Marketplace'], { ...SAVED, canIssueCounter: false });
 
-      expect(notes(el).onlinePrefix).not.toBeNull();
-      expect(notes(el).counterPrefix).toBeNull();
-      expect(notes(el).counterNotReady).toBeNull();
-    });
-
-    it('says nothing where the account numbers both', async () => {
-      const { el } = await render(
-        ['Core', 'Marketplace'],
-        through({ counter: 'KGA', online: 'ARI' }, true),
-      );
-
-      expect(notes(el)).toEqual({ counterPrefix: null, onlinePrefix: null, counterNotReady: null });
-    });
-
-    it('asks nothing of a way the shop does not sell by', async () => {
-      // Online orders only: the counter's prefix is no concern of this shop's, and neither is the counter.
-      const { el } = await render(
-        ['Marketplace'],
-        through({ counter: null, online: 'ARI' }, false),
-      );
-
-      expect(notes(el).counterPrefix).toBeNull();
-      expect(notes(el).counterNotReady).toBeNull();
+      expect(el.querySelector('[data-testid="counter-not-ready"]')).toBeNull();
     });
   });
 });

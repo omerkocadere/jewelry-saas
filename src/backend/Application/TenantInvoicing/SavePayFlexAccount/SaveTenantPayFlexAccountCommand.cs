@@ -1,11 +1,14 @@
+using System.Text.Json.Serialization;
 using KuyumSmart.Application.Common.Interfaces.Invoicing;
 using KuyumSmart.Application.Common.Interfaces.Security;
 using KuyumSmart.Application.Invoicing.Common;
+using KuyumSmart.Application.TenantInvoicing.Common;
 using KuyumSmart.Domain.Invoicing;
 
-namespace KuyumSmart.Application.Invoicing.SavePayFlexAccount;
+namespace KuyumSmart.Application.TenantInvoicing.SavePayFlexAccount;
 
-/// <summary>Saves the shop's PayFlex account — or replaces the one saved.</summary>
+/// <summary>Saves a shop's PayFlex account — or replaces the one saved.</summary>
+/// <param name="TenantId">The shop. Taken from the route.</param>
 /// <param name="InstitutionId">PayFlex's institution code (<i>kurum kodu</i>).</param>
 /// <param name="Password">Stored encrypted; never read back to a screen.</param>
 /// <param name="OnlineEArchivePrefix">The three characters the e-Arşiv invoices of online orders start with — an internet-sale prefix. Empty for a shop with no online orders.</param>
@@ -13,7 +16,8 @@ namespace KuyumSmart.Application.Invoicing.SavePayFlexAccount;
 /// <param name="EInvoicePrefix">The three characters e-Fatura invoice numbers start with.</param>
 /// <param name="SenderAlias">The shop's e-Fatura sender unit (<i>gönderici birim</i>).</param>
 /// <remarks>At least one of the two e-Arşiv prefixes is needed: an account with neither could invoice nobody but a registered company.</remarks>
-public sealed record SavePayFlexAccountCommand(
+public sealed record SaveTenantPayFlexAccountCommand(
+    [property: JsonIgnore] int TenantId,
     PayFlexEnvironment Environment,
     long InstitutionId,
     string Username,
@@ -22,24 +26,27 @@ public sealed record SavePayFlexAccountCommand(
     string? CounterEArchivePrefix,
     string EInvoicePrefix,
     string SenderAlias
-) : ICommand<InvoicingSettingsDto>, ITenantScoped;
+) : ICommand<TenantInvoicingDto>;
 
-internal sealed class SavePayFlexAccountCommandHandler(
-    InvoicingSettingsService settings,
+internal sealed class SaveTenantPayFlexAccountCommandHandler(
+    TenantInvoicingService tenants,
     InvoiceIssuer issuer,
     IPayFlexClient payFlex,
     ISecretProtector protector,
-    ICurrentUser currentUser,
     TimeProvider timeProvider
-) : ICommandHandler<SavePayFlexAccountCommand, InvoicingSettingsDto>
+) : ICommandHandler<SaveTenantPayFlexAccountCommand, TenantInvoicingDto>
 {
-    public async Task<Result<InvoicingSettingsDto>> Handle(SavePayFlexAccountCommand request, CancellationToken cancellationToken)
+    public async Task<Result<TenantInvoicingDto>> Handle(SaveTenantPayFlexAccountCommand request, CancellationToken cancellationToken)
     {
+        // Before anything is asked of PayFlex: a wrong shop is no reason to send it a password.
+        if (await tenants.EnsureExistsAsync(request.TenantId, cancellationToken) is { IsFailure: true } missing)
+            return Result.Failure<TenantInvoicingDto>(missing.Error);
+
         // A live account is not even checked on a server that does not issue live invoices: checking is a call to the
         // shop's real PayFlex account.
         if (request.Environment == PayFlexEnvironment.Live
             && issuer.EnsureAllowed(InvoicingMode.PayFlexLive) is { IsFailure: true } locked)
-            return Result.Failure<InvoicingSettingsDto>(locked.Error);
+            return Result.Failure<TenantInvoicingDto>(locked.Error);
 
         // Trimmed: a pasted value carries the line break or space the copy put around it.
         var credentials = new PayFlexCredentials(
@@ -58,12 +65,10 @@ internal sealed class SavePayFlexAccountCommandHandler(
         // prefix it does not have for the institution, which would fail every invoice, is refused now rather than then.
         var verified = await payFlex.VerifyAsync(credentials, prefixes, cancellationToken);
         if (verified.IsFailure)
-            return Result.Failure<InvoicingSettingsDto>(verified.Error);
+            return Result.Failure<TenantInvoicingDto>(verified.Error);
 
-        var protectedPassword = protector.Protect(
-            credentials.Password,
-            InvoicingSettings.SecretPurpose(currentUser.TenantId!.Value)
-        );
+        // Sealed for the shop it will be opened for: the same ciphertext copied into another shop's row will not open there.
+        var protectedPassword = protector.Protect(credentials.Password, InvoicingSettings.SecretPurpose(request.TenantId));
         var account = new PayFlexAccount(
             request.Environment,
             request.InstitutionId,
@@ -74,7 +79,11 @@ internal sealed class SavePayFlexAccountCommandHandler(
             request.SenderAlias.Trim()
         );
 
-        return await settings.ChangeAsync(s => s.SetPayFlexAccount(account, protectedPassword, timeProvider.GetUtcNow()), cancellationToken);
+        return await tenants.ChangeAsync(
+            request.TenantId,
+            s => s.SetPayFlexAccount(account, protectedPassword, timeProvider.GetUtcNow()),
+            cancellationToken
+        );
     }
 
     /// <summary>A prefix as PayFlex has it — upper case, nothing around it — or null for one left empty.</summary>

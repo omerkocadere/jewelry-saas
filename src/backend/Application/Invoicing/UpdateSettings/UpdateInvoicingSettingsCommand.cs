@@ -20,12 +20,18 @@ public sealed record UpdateInvoicingSettingsCommand(
     InvoiceCarrierDto Carrier
 ) : ICommand<InvoicingSettingsDto>, ITenantScoped;
 
-internal sealed class UpdateInvoicingSettingsCommandHandler(InvoicingSettingsService settings)
+internal sealed class UpdateInvoicingSettingsCommandHandler(InvoicingSettingsService settings, ICurrentUser currentUser)
     : ICommandHandler<UpdateInvoicingSettingsCommand, InvoicingSettingsDto>
 {
-    public Task<Result<InvoicingSettingsDto>> Handle(UpdateInvoicingSettingsCommand request, CancellationToken cancellationToken) =>
-        settings.ChangeAsync(
+    public async Task<Result<InvoicingSettingsDto>> Handle(UpdateInvoicingSettingsCommand request, CancellationToken cancellationToken)
+    {
+        var tenantId = currentUser.TenantId!.Value;
+        var changed = await settings.ChangeAsync(
+            tenantId,
             s => s.UpdateRule(request.LaborSharePercent, request.OnlineItemName.Trim(), request.Seller.ToSeller(), request.Carrier.ToCarrier()),
             cancellationToken
         );
+
+        return changed.Map(s => settings.Describe(tenantId, s));
+    }
 }

@@ -1,0 +1,215 @@
+<!-- A tenant's invoicing, set by the platform. One column on a phone; from a wide container the two cards sit
+     side by side. `@container`, because the open sidebar takes ~224px a viewport breakpoint would not see.
+     Each card saves on its own — a mode tap and an account dialog — so there is no page-level save bar. -->
+<div class="@container flex flex-col gap-4">
+  <p-card>
+    <section class="flex flex-col gap-3" aria-labelledby="tenant-invoicing-pick">
+      <h2 id="tenant-invoicing-pick" class="font-semibold">{{ t('tenantInvoicing.pickTitle') }}</h2>
+      <p class="text-muted-color text-sm">{{ t('tenantInvoicing.pickHint') }}</p>
+      <div class="@xl:max-w-md">
+        <app-entity-autocomplete
+          [(selection)]="tenant"
+          [searchFn]="searchTenants"
+          optionLabel="name"
+          [placeholder]="t('tenantAutocomplete.placeholder')"
+        />
+      </div>
+    </section>
+  </p-card>
+
+  @if (!tenant()) {
+    <app-empty-state icon="pi pi-building" [message]="t('tenantInvoicing.noTenant')" />
+  } @else if (loadFailed()) {
+    <app-load-error [message]="t('tenantInvoicing.loadFailed')" (retry)="reload()" />
+  } @else if (!invoicing()) {
+    <div class="flex flex-col gap-3">
+      @for (row of [1, 2]; track row) {
+        <p-skeleton height="8rem" />
+      }
+    </div>
+  } @else {
+    @let current = invoicing()!;
+    <div class="grid items-start gap-4 @3xl:grid-cols-2">
+      <!-- ── Where invoices go. ───────────────────────────────────────────────────────────── -->
+      <p-card>
+        <section class="flex flex-col gap-3" aria-labelledby="tenant-invoicing-mode">
+          <h2 id="tenant-invoicing-mode" class="font-semibold">
+            {{ t('tenantInvoicing.mode.title') }}
+          </h2>
+          <p-selectbutton
+            ariaLabelledBy="tenant-invoicing-mode"
+            [options]="modeOptions()"
+            optionLabel="label"
+            optionValue="value"
+            optionDisabled="disabled"
+            [allowEmpty]="false"
+            [disabled]="changingMode()"
+            [ngModel]="mode()"
+            (ngModelChange)="changeMode($event)"
+          />
+          <p-message
+            [severity]="mode() === 'PayFlexLive' ? 'warn' : 'secondary'"
+            size="small"
+            variant="simple"
+          >
+            {{ t('tenantInvoicing.mode.hint.' + mode()) }}
+          </p-message>
+          @if (!current.liveAllowed) {
+            <p class="text-muted-color text-sm">{{ t('tenantInvoicing.mode.liveLocked') }}</p>
+          }
+          @if (current.autoIssueEnabled) {
+            <p class="text-muted-color text-sm">{{ t('tenantInvoicing.mode.stopsAuto') }}</p>
+          }
+
+          <!-- What the server says can be invoiced as things stand, so a "no" is seen here rather than by
+               whoever presses "Fatura kes" with a customer waiting. -->
+          <div class="flex flex-col gap-1 text-sm" data-testid="tenant-invoicing-ready">
+            <span class="text-muted-color">{{ t('tenantInvoicing.ready.title') }}</span>
+            @if (ways().counter) {
+              <div class="flex justify-between gap-3">
+                <span>{{ t('tenantInvoicing.ready.counter') }}</span>
+                <span
+                  [class]="current.canIssueCounter ? 'text-accent-success' : 'text-accent-error'"
+                  data-testid="ready-counter"
+                >
+                  {{
+                    t(
+                      current.canIssueCounter
+                        ? 'tenantInvoicing.ready.yes'
+                        : 'tenantInvoicing.ready.no'
+                    )
+                  }}
+                </span>
+              </div>
+            }
+            @if (ways().online) {
+              <div class="flex justify-between gap-3">
+                <span>{{ t('tenantInvoicing.ready.online') }}</span>
+                <span
+                  [class]="current.canIssueOnline ? 'text-accent-success' : 'text-accent-error'"
+                  data-testid="ready-online"
+                >
+                  {{
+                    t(
+                      current.canIssueOnline
+                        ? 'tenantInvoicing.ready.yes'
+                        : 'tenantInvoicing.ready.no'
+                    )
+                  }}
+                </span>
+              </div>
+            }
+          </div>
+          <p class="text-muted-color text-sm">{{ t('tenantInvoicing.ready.hint') }}</p>
+        </section>
+      </p-card>
+
+      <!-- ── The PayFlex account. ─────────────────────────────────────────────────────────── -->
+      <p-card>
+        <section class="flex flex-col gap-3" aria-labelledby="tenant-invoicing-payflex">
+          <h2 id="tenant-invoicing-payflex" class="font-semibold">
+            {{ t('tenantInvoicing.payflex.title') }}
+          </h2>
+          @if (current.payFlexAccount; as account) {
+            <dl class="flex flex-col gap-1 text-sm">
+              <div class="flex justify-between gap-3">
+                <dt class="text-muted-color">{{ t('tenantInvoicing.payflex.environment') }}</dt>
+                <dd>{{ t('tenantInvoicing.payflex.env.' + account.environment) }}</dd>
+              </div>
+              <div class="flex justify-between gap-3">
+                <dt class="text-muted-color">{{ t('tenantInvoicing.payflex.institutionId') }}</dt>
+                <dd class="tabular-nums">{{ account.institutionId }}</dd>
+              </div>
+              <div class="flex justify-between gap-3">
+                <dt class="text-muted-color">{{ t('tenantInvoicing.payflex.username') }}</dt>
+                <dd class="truncate">{{ account.username }}</dd>
+              </div>
+              <!-- Each prefix numbers one kind of invoice, and a tenant has only the kinds it sells by. -->
+              @if (account.counterEArchivePrefix; as prefix) {
+                <div class="flex justify-between gap-3">
+                  <dt class="text-muted-color">
+                    {{ t('tenantInvoicing.payflex.counterEArchivePrefix') }}
+                  </dt>
+                  <dd>{{ prefix }}</dd>
+                </div>
+              }
+              @if (account.onlineEArchivePrefix; as prefix) {
+                <div class="flex justify-between gap-3">
+                  <dt class="text-muted-color">
+                    {{ t('tenantInvoicing.payflex.onlineEArchivePrefix') }}
+                  </dt>
+                  <dd>{{ prefix }}</dd>
+                </div>
+              }
+              <div class="flex justify-between gap-3">
+                <dt class="text-muted-color">{{ t('tenantInvoicing.payflex.eInvoicePrefix') }}</dt>
+                <dd>{{ account.eInvoicePrefix }}</dd>
+              </div>
+              @if (account.verifiedAt) {
+                <div class="flex justify-between gap-3">
+                  <dt class="text-muted-color">{{ t('tenantInvoicing.payflex.verifiedAt') }}</dt>
+                  <dd class="tabular-nums">
+                    {{ account.verifiedAt | date: 'dd.MM.yyyy HH:mm' }}
+                  </dd>
+                </div>
+              }
+            </dl>
+            @if (account.requiresResave) {
+              <p-message severity="warn" size="small">
+                {{ t('tenantInvoicing.payflex.requiresResave') }}
+              </p-message>
+            }
+            <!-- A way the tenant sells that this account cannot number an e-Arşiv for. -->
+            @for (missing of unnumbered(); track missing) {
+              <p-message
+                severity="warn"
+                size="small"
+                [attr.data-testid]="'payflex-missing-' + missing"
+              >
+                {{ t('tenantInvoicing.payflex.missing.' + missing) }}
+              </p-message>
+            }
+          } @else {
+            <p class="text-muted-color text-sm">{{ t('tenantInvoicing.payflex.none') }}</p>
+          }
+          <div class="flex flex-wrap gap-2">
+            <button
+              pButton
+              type="button"
+              severity="secondary"
+              [outlined]="true"
+              (click)="accountOpen.set(true)"
+            >
+              <i class="pi pi-key" aria-hidden="true"></i>
+              {{
+                current.payFlexAccount
+                  ? t('tenantInvoicing.payflex.replace')
+                  : t('tenantInvoicing.payflex.add')
+              }}
+            </button>
+            @if (current.payFlexAccount) {
+              <button
+                pButton
+                type="button"
+                severity="danger"
+                [text]="true"
+                (click)="removeAccount()"
+              >
+                <i class="pi pi-times-circle" aria-hidden="true"></i>
+                {{ t('common.remove') }}
+              </button>
+            }
+          </div>
+        </section>
+      </p-card>
+    </div>
+
+    <app-payflex-account-dialog
+      [(visible)]="accountOpen"
+      [tenantId]="tenant()!.id"
+      [tenantName]="tenant()!.name"
+      [invoicing]="current"
+      (saved)="keep($event)"
+    />
+  }
+</div>

@@ -126,6 +126,8 @@ public class ModuleGateEndpointFilterTests
                 "SubscriptionPlans",
                 "Subscriptions",
                 "SystemHealth",
+                // A platform admin sets another shop's PayFlex account and mode: no shop, no plan.
+                "TenantInvoicing",
                 "Tenants",
                 "Users",
             ],

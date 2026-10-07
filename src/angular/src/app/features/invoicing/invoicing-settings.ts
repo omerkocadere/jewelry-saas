@@ -1,15 +1,10 @@
 import { DatePipe, NgTemplateOutlet } from '@angular/common';
 import { Component, computed, inject, linkedSignal, LOCALE_ID, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
-import { FormsModule } from '@angular/forms';
 import { form, maxLength, type FieldTree } from '@angular/forms/signals';
 import { InvoicingService } from '@core/api/invoicing/invoicing.service';
 import { MarketplaceInvoicingService } from '@core/api/marketplace-invoicing/marketplace-invoicing.service';
-import type {
-  InvoicingMode,
-  InvoicingSettingsDto,
-  UpdateInvoicingSettingsCommand,
-} from '@core/api/models';
+import type { InvoicingSettingsDto, UpdateInvoicingSettingsCommand } from '@core/api/models';
 import { injectT } from '@core/i18n';
 import { suppressErrors } from '@core/interceptors';
 import { SessionStore } from '@core/state';
@@ -25,10 +20,8 @@ import { FloatLabel } from 'primeng/floatlabel';
 import { InputNumber } from 'primeng/inputnumber';
 import { InputText } from 'primeng/inputtext';
 import { Message } from 'primeng/message';
-import { SelectButton } from 'primeng/selectbutton';
 import { Skeleton } from 'primeng/skeleton';
 import { lastValueFrom, tap } from 'rxjs';
-import { PayFlexAccountDialog } from './payflex-account-dialog/payflex-account-dialog';
 
 /** Three missed turns of the five-minute run, and the owner is told it is not running. */
 const AUTO_STALE_AFTER_MS = 15 * 60_000;
@@ -96,10 +89,13 @@ const orNull = (text: string): string | null => text.trim() || null;
 /**
  * Fatura Ayarları — how the shop invoices what it sells, at the counter and online. The owner's alone.
  *
- * <p>Four things, each saved on its own: <b>where invoices go</b> (the demo, PayFlex's test environment,
- * live — the last locked unless this server issues real invoices), <b>the rule</b> with the seller every
- * invoice names, <b>the PayFlex account</b>, and — for a shop with online orders — <b>automatic
- * invoicing</b>.</p>
+ * <p>Two things, each saved on its own: <b>the rule</b> with the seller every invoice names, and — for a shop
+ * with online orders — <b>automatic invoicing</b>.</p>
+ *
+ * <p><b>Where the invoices go and the PayFlex account behind them are not here.</b> The account is the shop's
+ * own at PayFlex, opened through Innova and handed to us, and whether its invoices are real is not the shop's
+ * to decide: both are set by the platform, per tenant (<code>TenantInvoicing</code>). The owner is told only
+ * what it can act on — that a fiş cannot be invoiced yet, and why the automatic run stopped.</p>
  *
  * <p><b>What only an online order's invoice needs is asked only of a shop that has online orders</b>: the
  * web address, the carrier, the workmanship share as a must, the internet-sale prefix, the automatic run.
@@ -118,15 +114,12 @@ const orNull = (text: string): string | null => text.trim() || null;
     Card,
     DatePipe,
     FloatLabel,
-    FormsModule,
     InputNumber,
     InputText,
     LoadError,
     Message,
     NgTemplateOutlet,
     PageHeader,
-    PayFlexAccountDialog,
-    SelectButton,
     SIGNAL_FORM,
     Skeleton,
   ],
@@ -152,7 +145,8 @@ export class InvoicingSettings {
    */
   protected readonly onlineOpen = linkedSignal<string | null>(() => {
     const settings = this.settings();
-    const complete = !!settings?.onlineItemName && !!settings.carrier.title && !!settings.carrier.taxNumber;
+    const complete =
+      !!settings?.onlineItemName && !!settings.carrier.title && !!settings.carrier.taxNumber;
     return this.online() && !complete ? 'online' : null;
   });
 
@@ -174,72 +168,6 @@ export class InvoicingSettings {
 
   /** What every command answers with: the settings as the server now has them. */
   private readonly keep = (settings: InvoicingSettingsDto) => this.settingsResource.set(settings);
-
-  // ── where invoices go ────────────────────────────────────────────────────
-
-  /**
-   * The three modes. A PayFlex one is open only with an account for its environment — the server would
-   * refuse it otherwise — and live only where this server issues real invoices.
-   */
-  protected readonly modeOptions = computed(() => {
-    const settings = this.settings();
-    const account = settings?.payFlexAccount?.environment;
-    return [
-      { value: 'Simulation', label: this.t('invoicing.mode.Simulation'), disabled: false },
-      {
-        value: 'PayFlexTest',
-        label: this.t('invoicing.mode.PayFlexTest'),
-        disabled: account !== 'Test',
-      },
-      {
-        value: 'PayFlexLive',
-        label: this.t('invoicing.mode.PayFlexLive'),
-        disabled: !settings?.liveAllowed || account !== 'Live',
-      },
-    ];
-  });
-
-  /** The control's value: moved at once, put back if the owner thinks again or the server refuses. */
-  protected readonly mode = linkedSignal<InvoicingMode>(
-    () => this.settings()?.mode ?? 'Simulation',
-  );
-  protected readonly changingMode = signal(false);
-
-  /**
-   * At once — unless automatic invoicing is on, which a new mode switches off: that is asked first, or
-   * the shop's orders would quietly stop being invoiced.
-   */
-  protected changeMode(mode: InvoicingMode): void {
-    const settings = this.settings();
-    if (!settings || mode === settings.mode) return;
-
-    const previous = settings.mode;
-    this.mode.set(mode);
-    if (!settings.autoIssueEnabled) {
-      void this.applyMode(mode, previous);
-      return;
-    }
-
-    this.confirm.confirmAction(() => this.api.changeInvoicingMode({ mode }).pipe(tap(this.keep)), {
-      header: this.t('invoicing.mode.autoOff.title'),
-      message: this.t('invoicing.mode.autoOff.message'),
-      successMessage: this.t(`invoicing.mode.changed.${mode}`),
-      severity: 'warn',
-      acceptLabel: this.t('invoicing.mode.autoOff.accept'),
-      acceptIcon: 'pi pi-arrow-right-arrow-left',
-      onDismiss: () => this.mode.set(previous),
-    });
-  }
-
-  private async applyMode(mode: InvoicingMode, previous: InvoicingMode): Promise<void> {
-    const applied = await runBusy(
-      this.changingMode,
-      () => lastValueFrom(this.api.changeInvoicingMode({ mode }).pipe(tap(this.keep))),
-      () => this.toast.success(this.t(`invoicing.mode.changed.${mode}`)),
-    );
-    // Refused, and reported by the global interceptor: the control goes back to what the shop still has.
-    if (!applied) this.mode.set(previous);
-  }
 
   // ── the rule, the seller, the carrier ────────────────────────────────────
 
@@ -388,42 +316,6 @@ export class InvoicingSettings {
       inputmode: 'numeric',
     },
   ];
-
-  // ── the PayFlex account ──────────────────────────────────────────────────
-
-  protected readonly accountOpen = signal(false);
-
-  /**
-   * The ways the shop sells that the saved account cannot number an e-Arşiv for. The server takes an
-   * account with one e-Arşiv prefix — a shop may only invoice one way through PayFlex — so a shop that
-   * sells both ways can save one that leaves the other unable to issue. Said here, to the owner: at the
-   * counter it is a stock officer who would meet the refusal, and they cannot change the account.
-   */
-  protected readonly unnumbered = computed<readonly ('counter' | 'online')[]>(() => {
-    const account = this.settings()?.payFlexAccount;
-    if (!account) return [];
-
-    return [
-      ...(this.counter() && !account.counterEArchivePrefix ? (['counter'] as const) : []),
-      ...(this.online() && !account.onlineEArchivePrefix ? (['online'] as const) : []),
-    ];
-  });
-
-  protected removeAccount(): void {
-    this.confirm.confirmAction(() => this.api.removePayFlexAccount().pipe(tap(this.keep)), {
-      header: this.t('invoicing.payflex.remove.title'),
-      message: this.t('invoicing.payflex.remove.message'),
-      successMessage: this.t('invoicing.payflex.remove.success'),
-      severity: 'error',
-      acceptLabel: this.t('common.remove'),
-      acceptIcon: 'pi pi-times-circle',
-      acceptSeverity: 'danger',
-    });
-  }
-
-  protected accountSaved(settings: InvoicingSettingsDto): void {
-    this.keep(settings);
-  }
 
   // ── automatic invoicing — the online orders' ─────────────────────────────
 

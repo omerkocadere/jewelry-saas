@@ -1,19 +1,20 @@
 <app-dialog
   [(visible)]="visible"
-  [title]="t('invoicing.payflex.dialogTitle')"
+  [title]="t('tenantInvoicing.payflex.dialogTitle')"
+  [subtitle]="tenantName()"
   icon="pi-key"
   [busy]="accountForm().submitting()"
   width="max-w-lg"
   submitFor="payFlexAccountForm"
-  [submitLabel]="t('invoicing.payflex.save')"
+  [submitLabel]="t('tenantInvoicing.payflex.save')"
   submitIcon="pi-check"
 >
   <form id="payFlexAccountForm" [formRoot]="accountForm" class="mt-2 flex flex-col gap-4">
-    <p class="text-muted-color text-sm">{{ t('invoicing.payflex.help') }}</p>
+    <p class="text-muted-color text-sm">{{ t('tenantInvoicing.payflex.help') }}</p>
 
     <div class="flex flex-col gap-2">
       <span id="payFlexEnvironmentLabel" class="text-sm font-medium">
-        {{ t('invoicing.payflex.environment') }}
+        {{ t('tenantInvoicing.payflex.environment') }}
       </span>
       <p-selectbutton
         ariaLabelledBy="payFlexEnvironmentLabel"
@@ -36,11 +37,11 @@
             [locale]="locale"
             fluid
           />
-          <label for="payFlexInstitution">{{ t('invoicing.payflex.institutionId') }}</label>
+          <label for="payFlexInstitution">{{ t('tenantInvoicing.payflex.institutionId') }}</label>
         </p-floatlabel>
         <app-field-error
           [field]="accountForm.institutionId"
-          [label]="t('invoicing.payflex.institutionId')"
+          [label]="t('tenantInvoicing.payflex.institutionId')"
         />
       </div>
 
@@ -54,9 +55,12 @@
             spellcheck="false"
             [formField]="accountForm.username"
           />
-          <label for="payFlexUsername">{{ t('invoicing.payflex.username') }}</label>
+          <label for="payFlexUsername">{{ t('tenantInvoicing.payflex.username') }}</label>
         </p-floatlabel>
-        <app-field-error [field]="accountForm.username" [label]="t('invoicing.payflex.username')" />
+        <app-field-error
+          [field]="accountForm.username"
+          [label]="t('tenantInvoicing.payflex.username')"
+        />
       </div>
     </div>
 
@@ -71,9 +75,12 @@
           autocomplete="new-password"
           [formField]="accountForm.password"
         />
-        <label for="payFlexPassword">{{ t('invoicing.payflex.password') }}</label>
+        <label for="payFlexPassword">{{ t('tenantInvoicing.payflex.password') }}</label>
       </p-floatlabel>
-      <app-field-error [field]="accountForm.password" [label]="t('invoicing.payflex.password')" />
+      <app-field-error
+        [field]="accountForm.password"
+        [label]="t('tenantInvoicing.payflex.password')"
+      />
     </div>
 
     <!-- One box per kind of invoice the shop issues. Labels this long want a row each: side by side at
@@ -91,12 +98,12 @@
               [formField]="accountForm.counterEArchivePrefix"
             />
             <label for="payFlexCounterEArchivePrefix">
-              {{ t('invoicing.payflex.counterEArchivePrefix') }}
+              {{ t('tenantInvoicing.payflex.counterEArchivePrefix') }}
             </label>
           </p-floatlabel>
           <app-field-error
             [field]="accountForm.counterEArchivePrefix"
-            [label]="t('invoicing.payflex.counterEArchivePrefix')"
+            [label]="t('tenantInvoicing.payflex.counterEArchivePrefix')"
           />
         </div>
       }
@@ -113,12 +120,12 @@
               [formField]="accountForm.onlineEArchivePrefix"
             />
             <label for="payFlexOnlineEArchivePrefix">
-              {{ t('invoicing.payflex.onlineEArchivePrefix') }}
+              {{ t('tenantInvoicing.payflex.onlineEArchivePrefix') }}
             </label>
           </p-floatlabel>
           <app-field-error
             [field]="accountForm.onlineEArchivePrefix"
-            [label]="t('invoicing.payflex.onlineEArchivePrefix')"
+            [label]="t('tenantInvoicing.payflex.onlineEArchivePrefix')"
           />
         </div>
       }
@@ -134,12 +141,12 @@
             [formField]="accountForm.eInvoicePrefix"
           />
           <label for="payFlexEInvoicePrefix">
-            {{ t('invoicing.payflex.eInvoicePrefix') }}
+            {{ t('tenantInvoicing.payflex.eInvoicePrefix') }}
           </label>
         </p-floatlabel>
         <app-field-error
           [field]="accountForm.eInvoicePrefix"
-          [label]="t('invoicing.payflex.eInvoicePrefix')"
+          [label]="t('tenantInvoicing.payflex.eInvoicePrefix')"
         />
       </div>
     </div>
@@ -147,7 +154,7 @@
     <!-- The trap the test environment showed: PayFlex keeps e-Arşiv prefixes apart for counter and
          internet sales, and refuses an invoice numbered from the wrong one. -->
     <p-message severity="secondary" size="small" variant="simple">
-      {{ t('invoicing.payflex.prefixHint') }}
+      {{ t('tenantInvoicing.payflex.prefixHint') }}
     </p-message>
 
     <div class="flex flex-col gap-2">
@@ -160,11 +167,11 @@
           spellcheck="false"
           [formField]="accountForm.senderAlias"
         />
-        <label for="payFlexSenderAlias">{{ t('invoicing.payflex.senderAlias') }}</label>
+        <label for="payFlexSenderAlias">{{ t('tenantInvoicing.payflex.senderAlias') }}</label>
       </p-floatlabel>
       <app-field-error
         [field]="accountForm.senderAlias"
-        [label]="t('invoicing.payflex.senderAlias')"
+        [label]="t('tenantInvoicing.payflex.senderAlias')"
       />
     </div>
 

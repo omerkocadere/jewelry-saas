@@ -31,6 +31,7 @@ export * from './subscription-plans/subscription-plans.service';
 export * from './subscriptions/subscriptions.service';
 export * from './system-health/system-health.service';
 export * from './tenant-category-settings/tenant-category-settings.service';
+export * from './tenant-invoicing/tenant-invoicing.service';
 export * from './tenants/tenants.service';
 export * from './transfer-requests/transfer-requests.service';
 export * from './users/users.service';

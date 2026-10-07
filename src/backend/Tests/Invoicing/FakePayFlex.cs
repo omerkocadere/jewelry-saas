@@ -18,11 +18,21 @@ internal sealed class FakePayFlex : IPayFlexClient
     /// <summary>How many times it was asked what became of an invoice.</summary>
     public int Inquiries { get; private set; }
 
+    /// <summary>What it says when asked whether an account and its prefixes are real — set to a failure for the account it refuses.</summary>
+    public Result VerifyAnswer { get; set; } = Result.Success();
+
+    /// <summary>The accounts it was asked to vouch for.</summary>
+    public List<PayFlexCredentials> Verified { get; } = [];
+
     public Task<Result> VerifyAsync(
         PayFlexCredentials credentials,
         PayFlexPrefixes prefixes,
         CancellationToken cancellationToken
-    ) => Task.FromResult(Result.Success());
+    )
+    {
+        Verified.Add(credentials);
+        return Task.FromResult(VerifyAnswer);
+    }
 
     public Task<Result<string?>> FindEInvoiceMailboxAsync(
         PayFlexCredentials credentials,

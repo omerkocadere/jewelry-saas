@@ -81,6 +81,9 @@ public static class DependencyInjection
         services.AddScoped<Invoicing.Common.InvoiceFiles>();
         services.AddScoped<Invoicing.Common.InvoicingSettingsService>();
 
+        // The platform's side of a shop's invoicing: the mode and the PayFlex account, set by an admin for another shop.
+        services.AddScoped<TenantInvoicing.Common.TenantInvoicingService>();
+
         // The online orders' side of it: an order read from ikas and figured, and its invoice written back there.
         services.AddScoped<
             Invoicing.Common.IChannelInvoiceRecorder,

@@ -7,7 +7,7 @@
  */
 import type { PayFlexEnvironment } from './payFlexEnvironment';
 
-export interface SavePayFlexAccountCommand {
+export interface SaveTenantPayFlexAccountCommand {
   environment: PayFlexEnvironment;
   institutionId: number;
   username: string;
