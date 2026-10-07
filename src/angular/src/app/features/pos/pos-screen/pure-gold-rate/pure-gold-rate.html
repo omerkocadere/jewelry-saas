@@ -65,7 +65,6 @@
       <span [class.text-muted-color]="lockExpired()">{{
         boardRate() | settlement: currency()
       }}</span>
-      <span class="text-muted-color">{{ t('rate.perGram') }}</span>
       <!-- One item of the row that wraps: the dot, the time it introduces and the way to renew it.
            As items of their own, a wrap between them left the dot alone at the end of a line. The
            dot goes with the time: a lapsed lock has none left to introduce. -->
