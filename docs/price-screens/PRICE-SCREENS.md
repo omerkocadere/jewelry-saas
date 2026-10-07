@@ -47,7 +47,10 @@ price arithmetic.
 
 **What a board can carry is one list** (`PriceScreenCatalog`): the has line, then the counter's own
 `PriceBoardCatalog`. The prices a board draws, the edit dialog's checklist and the update validator all
-read it, so a line cannot be offered and then refused. A screen's saved list can still outlive the
+read it, so a line cannot be offered and then refused. **It carries no "24 Ayar" line:** 24 ayar is gram
+altın, which the board has as the 24K bar, so the 24K scrap valuable (`SCRAP:24`) is left out of this list
+— and so off every board — while the counter still takes 24K in as scrap through its own tiles. Every
+other scrap karat stays. A screen's saved list can still outlive the
 catalog — a coin taken out of trade — so the admin list hands the dialog only keys the catalog still has
 (the board skips the rest anyway), and a save never sends one back to be refused. The dialog keeps a key
 it does not offer as a box — the notes, on a shop that prices in dollars — exactly as it was, so ticking

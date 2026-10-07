@@ -50,9 +50,22 @@ public sealed record PriceScreenLine(
 /// <para><b>One list for all three readers</b> — the prices a board draws, the checklist the edit dialog
 /// offers and the keys the update validator accepts — so a line cannot be offered and then refused, or
 /// accepted and then never priced.</para>
+///
+/// <para><b>No "24 Ayar" line.</b> On a kuyumcu's board 24 ayar <i>is</i> gram altın, which the board already
+/// carries as the 24K bar; a second line at the same hallmark, priced as scrap, reads as a second 24 ayar
+/// price next to has and gram. The counter still takes 24K in as scrap and prices it through its own tiles —
+/// only the board has no line for it. Every other scrap karat stays: 22 ayar and 18 ayar are lines a board
+/// is read for.</para>
 /// </remarks>
 public sealed class PriceScreenCatalog(PriceBoardCatalog catalog)
 {
+    private static readonly ValuableRef TwentyFourKaratScrap = ValuableRef.ScrapGold(Karat.Karat24);
+
     public async Task<IReadOnlyList<PriceScreenLine>> AllAsync(CancellationToken cancellationToken) =>
-        [PriceScreenLine.PureGold, .. (await catalog.AllAsync(cancellationToken)).Select(PriceScreenLine.Of)];
+        [
+            PriceScreenLine.PureGold,
+            .. (await catalog.AllAsync(cancellationToken))
+                .Where(entry => entry.Asset != TwentyFourKaratScrap)
+                .Select(PriceScreenLine.Of),
+        ];
 }
