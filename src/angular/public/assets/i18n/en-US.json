@@ -2384,7 +2384,6 @@
   "sale.rateEntered": "rate entered by hand",
   "sale.sealedRate": "Rate used",
   "rate.transaction": "Transaction rate",
-  "rate.perGram": "per fine gram",
   "rate.feedDown": "No rate feed",
   "rate.loading": "Fetching rate…",
   "rate.enterIt": "Transaction rate (fine gram)",

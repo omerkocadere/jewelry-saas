@@ -2384,7 +2384,6 @@
   "sale.rateEntered": "Kurs manuell erfasst",
   "sale.sealedRate": "Verwendeter Kurs",
   "rate.transaction": "Transaktionskurs",
-  "rate.perGram": "je Feingramm",
   "rate.feedDown": "Kein Kursfeed",
   "rate.loading": "Kurs wird geladen…",
   "rate.enterIt": "Transaktionskurs (Feingramm)",
