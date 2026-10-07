@@ -116,11 +116,15 @@
        rankings: the panel above has already said there is nothing here, and a screenful of noughts
        arguing with it reads as a broken request. -->
   @if (isAdmin() && !isEmptyPeriod()) {
-    <app-earnings-panel
-      [report]="profit()"
-      [stores]="stores()"
-      [failed]="profitError()"
-      (retry)="reload()"
-    />
+    <!-- The panel's two sections are this grid's items: side by side from `lg`, like the money and
+         goods panels above it. -->
+    <div class="grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
+      <app-earnings-panel
+        [report]="profit()"
+        [stores]="stores()"
+        [failed]="profitError()"
+        (retry)="reload()"
+      />
+    </div>
   }
 </div>

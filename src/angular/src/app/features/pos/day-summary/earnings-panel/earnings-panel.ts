@@ -33,11 +33,10 @@ import { earningTotals, rankByUnit, unitName } from './earning-units';
  */
 @Component({
   selector: 'app-earnings-panel',
-  // The page's own twelve columns: the two sections take the left seven, as the sales lists above
-  // them do, so a card of three columns is not stretched across a wide screen. A component boundary
-  // drops the screen's `flex flex-col gap-4` — an unstyled host is `display: inline` — so the rhythm
-  // is restated here.
-  host: { class: 'grid grid-cols-1 gap-4 xl:grid-cols-12' },
+  // `contents`: the two sections are the screen's grid items, and the screen decides how wide each
+  // is — beside its siblings on a wide screen, stacked on a phone. An unstyled host is
+  // `display: inline`, which would make the pair one flow-box the grid cannot split.
+  host: { class: 'contents' },
   imports: [Card, Explain, LoadError, ProfitLines, SelectButton, SIGNAL_FORM],
   templateUrl: './earnings-panel.html',
 })

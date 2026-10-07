@@ -1,6 +1,8 @@
-<section class="flex flex-col gap-4 xl:col-span-7">
-  <h2 class="text-color mt-2 text-lg font-semibold">
-    {{ t('daySummary.earnings') }}<app-explain key="daySummary.help.earnings" />
+<section class="flex flex-col gap-4">
+  <!-- `min-h-9` on both headings: the breakdown's carries a toggle, and the two cards sit in a row
+       beside each other — a heading a few pixels shorter would put its card out of line. -->
+  <h2 class="text-color m-0 flex min-h-9 items-center text-lg font-semibold">
+    <span>{{ t('daySummary.earnings') }}<app-explain key="daySummary.help.earnings" /></span>
   </h2>
 
   @if (failed()) {
@@ -27,10 +29,10 @@
 </section>
 
 @if (rankingUnit()) {
-  <section class="flex flex-col gap-4 xl:col-span-7">
+  <section class="flex flex-col gap-4">
     <!-- ═══ Where it came from ═══════════════════════════════════════════════ -->
-    <div class="mt-2 flex flex-wrap items-center justify-between gap-3">
-      <h2 class="text-color text-lg font-semibold">{{ t('daySummary.breakdown') }}</h2>
+    <div class="flex min-h-9 flex-wrap items-center justify-between gap-3">
+      <h2 class="text-color m-0 text-lg font-semibold">{{ t('daySummary.breakdown') }}</h2>
 
       <!-- Which unit the rankings are in. Only when there is a choice: a period that earned in one
            unit has nothing to pick, and a one-button toggle is a label pretending to be a control. -->

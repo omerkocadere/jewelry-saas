@@ -15,13 +15,14 @@
   </div>
 
   <!-- How it is going: the figures, what they were made of, then the picture. Stacked on a phone in
-       that order, so the table is followed by what sold and who sold it rather than by a chart; from
-       `xl` the table and the lists share the left column and the picture takes the right, spanning
-       both. `items-start`: the blocks are different heights by nature, and stretched to match, the
-       shorter ends in a card-shaped hole. -->
+       that order, so the table is followed by what sold and who sold it rather than by a chart. From
+       `xl` the table and the picture share the first row, and the lists take the second across the
+       whole width — the picture is shorter than the lists, so any column the lists shared with it
+       left the room under the picture empty. `items-start`: the blocks are different heights by
+       nature, and stretched to match, the shorter ends in a card-shaped hole. -->
   <div class="grid grid-cols-1 xl:grid-cols-12 gap-4 items-start">
     <app-period-table
-      class="xl:col-span-7 xl:col-start-1"
+      class="xl:col-span-7"
       [sales]="sales()"
       [soldPoints]="soldPoints()"
       [period]="period()"
@@ -32,9 +33,9 @@
       [intake]="intake()"
     />
 
-    <!-- What sold, and who sold it. -->
+    <!-- What sold, and who sold it — side by side inside, from `xl`. -->
     <app-period-breakdown
-      class="xl:col-span-7 xl:col-start-1"
+      class="xl:col-span-12"
       [breakdown]="sales().periodBreakdown"
       [period]="period()"
       [periodLabel]="periodLabel()"
@@ -42,7 +43,7 @@
     />
 
     <app-period-chart
-      class="xl:col-span-5 xl:col-start-8 xl:row-start-1 xl:row-span-2"
+      class="xl:col-span-5 xl:col-start-8 xl:row-start-1"
       [sales]="sales()"
       [soldPoints]="soldPoints()"
       [period]="period()"
@@ -68,26 +69,27 @@
        one day and one drawer; pooled over a week or a month they reconcile against nothing, so they
        live on Gün Sonu, one link away under "Diğer raporlar".
        ============================================================ -->
-  <!-- A count and a total: stretched across a wide screen it is a card of two figures and a field of
-       nothing. -->
-  <app-period-invoices
-    class="mt-2 max-w-xl"
-    [pulse]="invoices()"
-    [failed]="invoicesFailed()"
-    [period]="period()"
-    [periodLabel]="periodLabel()"
-    (retry)="reloadInvoices()"
-  />
-
-  <!-- What the period earned — the closing screen's own panel, whole: the totals a unit at a time,
-       then who earned them and where. It prints its own heading. Gone on a period with no fiş, where
-       four tiles of nought read as a request that failed. -->
-  @if (!isEmptyPeriod()) {
-    <app-earnings-panel
-      [report]="profit()"
-      [stores]="stores()"
-      [failed]="profitFailed()"
-      (retry)="reloadProfit()"
+  <!-- A count and a total, and what the period earned — the closing screen's own panel: the totals a
+       unit at a time, then who earned them and where. Three cards in a row from `xl`, each under its
+       own heading, instead of three short ones down the left with the right left empty. The panel
+       prints its own headings and is gone on a period with no fiş, where a table of nought reads as a
+       request that failed; the invoices card then keeps its third. -->
+  <div class="grid grid-cols-1 items-start gap-4 xl:grid-cols-3">
+    <app-period-invoices
+      [pulse]="invoices()"
+      [failed]="invoicesFailed()"
+      [period]="period()"
+      [periodLabel]="periodLabel()"
+      (retry)="reloadInvoices()"
     />
-  }
+
+    @if (!isEmptyPeriod()) {
+      <app-earnings-panel
+        [report]="profit()"
+        [stores]="stores()"
+        [failed]="profitFailed()"
+        (retry)="reloadProfit()"
+      />
+    }
+  </div>
 </div>

@@ -3,7 +3,7 @@ import { Component, computed, inject, input, LOCALE_ID, output } from '@angular/
 import type { InvoicePulseDto } from '@core/api/models';
 import { injectT } from '@core/i18n';
 import { formatMoney } from '@shared/money';
-import { CardHeader, LoadError } from '@shared/ui';
+import { LoadError } from '@shared/ui';
 import { Card } from 'primeng/card';
 import { Skeleton } from 'primeng/skeleton';
 import { Tag } from 'primeng/tag';
@@ -27,31 +27,39 @@ import { PulsePeriod } from '../sales-calendar';
 @Component({
   selector: 'app-period-invoices',
   host: { class: 'block' },
-  imports: [Card, CardHeader, LoadError, Skeleton, Tag],
+  imports: [Card, LoadError, Skeleton, Tag],
+  // The heading is above the card, as on the panels it sits in a row with: three cards whose titles
+  // are in different places do not share a top edge. `min-h-9` is the toggle that one of them carries.
   template: `
-    <p-card>
-      <ng-template #header>
-        <app-card-header [title]="title()" />
-      </ng-template>
+    <section class="flex flex-col gap-4">
+      <h2 class="text-color m-0 flex min-h-9 items-center text-lg font-semibold">{{ title() }}</h2>
 
-      @if (failed()) {
-        <app-load-error [message]="t('reports.period.invoices.loadError')" (retry)="retry.emit()" />
-      } @else if (totals(); as issued) {
-        <p class="m-0 flex flex-wrap items-baseline gap-x-2 gap-y-1">
-          <span class="text-2xl font-bold tabular-nums text-color whitespace-nowrap">
-            {{ issued.count }}
-            <span class="text-base font-medium text-muted-color">{{ t('common.pieceUnit') }}</span>
-          </span>
-          <span class="text-muted-color tabular-nums whitespace-nowrap">· {{ issued.total }}</span>
-          @if (modeLabel(); as mode) {
-            <p-tag severity="secondary" [value]="mode" />
-          }
-        </p>
-        <p class="m-0 mt-1 text-sm text-muted-color">{{ t('reports.period.invoices.basis') }}</p>
-      } @else {
-        <p-skeleton height="2.5rem" />
-      }
-    </p-card>
+      <p-card>
+        @if (failed()) {
+          <app-load-error
+            [message]="t('reports.period.invoices.loadError')"
+            (retry)="retry.emit()"
+          />
+        } @else if (totals(); as issued) {
+          <p class="m-0 flex flex-wrap items-baseline gap-x-2 gap-y-1">
+            <!-- The count and the total are one reading and one size: a figure set huge beside a
+                 muted one tells the reader the money matters less than the number of slips. -->
+            <span class="text-lg font-semibold tabular-nums text-color whitespace-nowrap">
+              {{ issued.count }} {{ t('common.pieceUnit') }}
+            </span>
+            <span class="text-lg font-semibold tabular-nums text-color whitespace-nowrap">
+              · {{ issued.total }}
+            </span>
+            @if (modeLabel(); as mode) {
+              <p-tag severity="secondary" [value]="mode" />
+            }
+          </p>
+          <p class="m-0 mt-1 text-sm text-muted-color">{{ t('reports.period.invoices.basis') }}</p>
+        } @else {
+          <p-skeleton height="2.5rem" />
+        }
+      </p-card>
+    </section>
   `,
 })
 export class PeriodInvoices {

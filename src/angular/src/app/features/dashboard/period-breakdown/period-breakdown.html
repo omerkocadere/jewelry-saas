@@ -1,5 +1,8 @@
 @if (groups().length > 0) {
-  <div class="flex flex-col gap-4">
+  <!-- Side by side from `xl`, "what sold" beside "who sold it": one under the other they ran down a
+       column that was half the page, and the other half stood empty. `items-start` — the two have
+       different row counts, and stretched to match, the shorter ends in a card-shaped hole. -->
+  <div class="grid grid-cols-1 items-start gap-4 xl:grid-cols-2">
     @for (group of groups(); track group.key) {
       <section class="flex flex-col gap-2">
         <!-- The question, then the lists that answer it: "Ne satıldı" over category and purity, "Kim
