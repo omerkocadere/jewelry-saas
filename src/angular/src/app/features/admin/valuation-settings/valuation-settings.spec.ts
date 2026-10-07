@@ -249,11 +249,14 @@ async function render(
 }
 
 describe('ValuationSettings', () => {
-  /** Each card saves its own rows; the command leaves a section it was not sent alone. */
+  /**
+   * Each card saves its own rows; the command leaves a section it was not sent alone. The sheet is typed in
+   * whole milyem — 900 — and goes out as the fraction the API takes, 0,9.
+   */
   it('saves only the card whose Kaydet was pressed', async () => {
     const { sheet, save, submit } = await render();
 
-    sheet.scrapRates[1].pureFineness().value.set(0.9);
+    sheet.scrapRates[1].pureFineness().value.set(900);
     await submit('scrap');
 
     expect(save).toHaveBeenCalledTimes(1);
@@ -276,8 +279,8 @@ describe('ValuationSettings', () => {
   it('saves the has line on its own card, and nothing else', async () => {
     const { sheet, save, submit } = await render();
 
-    sheet.pureGoldRate.buyFineness().value.set(0.995);
-    sheet.pureGoldRate.sellFineness().value.set(1.005);
+    sheet.pureGoldRate.buyFineness().value.set(995);
+    sheet.pureGoldRate.sellFineness().value.set(1005);
     await submit('pureGold');
 
     expect(save.mock.calls[0][0]).toEqual({
@@ -313,10 +316,10 @@ describe('ValuationSettings', () => {
   it('holds back has bought above has, and has sold below it', async () => {
     const { sheet, save, submit } = await render();
 
-    sheet.pureGoldRate.buyFineness().value.set(1.001);
+    sheet.pureGoldRate.buyFineness().value.set(1001);
     await submit('pureGold');
-    sheet.pureGoldRate.buyFineness().value.set(0.995);
-    sheet.pureGoldRate.sellFineness().value.set(0.999);
+    sheet.pureGoldRate.buyFineness().value.set(995);
+    sheet.pureGoldRate.sellFineness().value.set(999);
     await submit('pureGold');
 
     expect(save).not.toHaveBeenCalled();
@@ -325,11 +328,11 @@ describe('ValuationSettings', () => {
   it('previews the has line the board will show, at the figures being typed', async () => {
     const { sheet, fixture, text } = await render();
 
-    sheet.pureGoldRate.buyFineness().value.set(0.995);
-    sheet.pureGoldRate.sellFineness().value.set(1.005);
+    sheet.pureGoldRate.buyFineness().value.set(995);
+    sheet.pureGoldRate.sellFineness().value.set(1005);
     fixture.detectChanges();
 
-    // 0,995 × 7.000 and 1,005 × 7.000.
+    // 995 milyem is 0,995 of a gram: × 7.000, and 1005 likewise.
     expect(text()).toMatch(/6[.,]965/);
     expect(text()).toMatch(/7[.,]035/);
   });
@@ -369,14 +372,14 @@ describe('ValuationSettings', () => {
         sheet.scrapRates[1].sellFineness,
         sheet.scrapRates[1].pureFineness,
       ].map((field) => field().value()),
-    ).toEqual([0.916, 0.916, 0.916]);
+    ).toEqual([916, 916, 916]);
     expect(resets('scrap')[1].disabled).toBe(true);
   });
 
   it('puts the has line back at the has itself, and a note back at no spread', async () => {
     const { sheet, reset } = await render();
 
-    sheet.pureGoldRate.buyFineness().value.set(0.995);
+    sheet.pureGoldRate.buyFineness().value.set(995);
     sheet.currencyRates[0].sellMargin().value.set(0.25);
     await reset('pureGold', 0);
     await reset('currency', 0);
@@ -384,7 +387,7 @@ describe('ValuationSettings', () => {
     expect([
       sheet.pureGoldRate.buyFineness().value(),
       sheet.pureGoldRate.sellFineness().value(),
-    ]).toEqual([1, 1]);
+    ]).toEqual([1000, 1000]);
     expect([
       sheet.currencyRates[0].buyMargin().value(),
       sheet.currencyRates[0].sellMargin().value(),
@@ -429,7 +432,7 @@ describe('ValuationSettings', () => {
     const { sheet, submit } = await render();
 
     sheet.coinRates[0].sellPureGoldGrams().value.set(1.63);
-    sheet.scrapRates[1].pureFineness().value.set(0.9);
+    sheet.scrapRates[1].pureFineness().value.set(900);
     await submit('scrap');
 
     expect(sheet.coinRates[0].sellPureGoldGrams().value()).toBe(1.63);
@@ -510,8 +513,8 @@ describe('ValuationSettings', () => {
   it('refuses scrap counted over its mark, under that row’s box', async () => {
     const { sheet, fixture, save, submit } = await render();
 
-    sheet.scrapRates[1].sellFineness().value.set(0.94);
-    sheet.scrapRates[1].pureFineness().value.set(0.93);
+    sheet.scrapRates[1].sellFineness().value.set(940);
+    sheet.scrapRates[1].pureFineness().value.set(930);
     fixture.detectChanges();
     await submit('scrap');
 
@@ -526,7 +529,7 @@ describe('ValuationSettings', () => {
   it('refuses scrap sold under its çarpan', async () => {
     const { sheet, save, submit } = await render();
 
-    sheet.scrapRates[1].sellFineness().value.set(0.91);
+    sheet.scrapRates[1].sellFineness().value.set(910);
     await submit('scrap');
 
     expect(save).not.toHaveBeenCalled();
@@ -542,11 +545,11 @@ describe('ValuationSettings', () => {
    * A bar over its hallmark is the ordinary case — the premium the market pays for a certified
    * piece — so the scrap warning must stay quiet for it, and the box must accept the figure.
    */
-  it('takes a bullion çarpan above 1 — the one card where the mark is not a ceiling', async () => {
+  it('takes a bullion çarpan above 1000 — the one card where the mark is not a ceiling', async () => {
     const { sheet, fixture, save, submit } = await render();
 
-    sheet.barRates[0].sellFineness().value.set(1.005);
-    sheet.barRates[0].pureFineness().value.set(1.002);
+    sheet.barRates[0].sellFineness().value.set(1005);
+    sheet.barRates[0].pureFineness().value.set(1002);
     fixture.detectChanges();
 
     expect(sheet.barRates[0].pureFineness().invalid()).toBe(false);
@@ -561,8 +564,8 @@ describe('ValuationSettings', () => {
   it('takes a bar’s buying and selling milyem, and refuses buying above its çarpan', async () => {
     const { sheet, save, submit } = await render();
 
-    sheet.barRates[0].buyFineness().value.set(1.01);
-    sheet.barRates[0].sellFineness().value.set(1.005);
+    sheet.barRates[0].buyFineness().value.set(1010);
+    sheet.barRates[0].sellFineness().value.set(1005);
     await submit('bar');
 
     expect(save).not.toHaveBeenCalled();
@@ -573,7 +576,7 @@ describe('ValuationSettings', () => {
         .map((e) => e.kind),
     ).toContain('buyOverPure');
 
-    sheet.barRates[0].buyFineness().value.set(0.99);
+    sheet.barRates[0].buyFineness().value.set(990);
     await submit('bar');
 
     expect(save.mock.calls[0][0].barRates).toEqual([
@@ -594,7 +597,7 @@ describe('ValuationSettings', () => {
   it('refuses a bullion çarpan past the ceiling', async () => {
     const { sheet, save, submit } = await render();
 
-    sheet.barRates[0].pureFineness().value.set(10.02);
+    sheet.barRates[0].pureFineness().value.set(10020);
     await submit('bar');
 
     expect(save).not.toHaveBeenCalled();
@@ -713,7 +716,8 @@ describe('ValuationSettings', () => {
    * other case here types. A bound handed to that box is a clamp: as focus leaves it, and on Enter,
    * a figure outside the bound becomes the bound and the form is told the bound. Here that was a
    * 22 ayar satış milyemi saved as 1,000 — scrap sold at the price of has — by an owner who typed
-   * 93 for 0,93; and an alış milyemi or a has fiyatı of 0,0001 by one who typed 0.
+   * 93 for 0,93 (the sheet was typed as fractions then); and an alış milyemi or a has fiyatı of the
+   * bound itself by one who typed 0.
    */
   describe('a figure typed in the box itself', () => {
     /** A box as PrimeNG drew it, by the id its label points at. */
@@ -729,20 +733,20 @@ describe('ValuationSettings', () => {
     /** A figure the sheet cannot hold: its card and box, the keys, how it stays, and what is said. */
     const REFUSED = [
       [
-        'a satış milyemi typed as 93 for 0,93',
+        'a satış milyemi typed as 9300 for 930',
         'scrap',
         'sell-22K',
-        '93',
-        '93.000',
-        'valuationSettings.sellFineness <= 1',
+        '9300',
+        '9300',
+        'valuationSettings.sellFineness <= 1,000',
       ],
       [
         'an alış milyemi of nothing',
         'scrap',
         'buy-22K',
         '0',
-        '0.000',
-        'valuationSettings.buyFineness >= 0.0001',
+        '0',
+        'valuationSettings.buyFineness >= 1',
       ],
       [
         'a has fiyatı of nothing',
@@ -770,15 +774,47 @@ describe('ValuationSettings', () => {
       });
     });
 
-    it('saves the figure typed', async () => {
+    /**
+     * What a jeweler reads off the board is what the box shows: 890, not 0,890 — and never with a
+     * thousands separator, which would write 1002 as "1.002" and read as the old 1,002.
+     */
+    it('shows a figure in whole milyem, with no thousands separator', async () => {
+      const { host } = await render();
+
+      expect(box(host, 'buy-22K').value).toBe('890');
+      expect(box(host, 'sell-22K').value).toBe('930');
+      expect(box(host, 'has-buy').value).toBe('1000');
+    });
+
+    it('saves the figure typed, as the fraction the API takes', async () => {
       const { host, save, submit } = await render();
       const typed = numberBox(box(host, 'sell-22K'));
 
-      typed.type('0.95');
+      typed.type('950');
       typed.leave();
       await submit('scrap');
 
       expect(save).toHaveBeenCalledOnce();
+      expect(save.mock.calls[0][0].scrapRates?.[1]).toMatchObject({
+        purity: '22K',
+        sellFineness: 0.95,
+      });
+    });
+
+    /**
+     * The old way of writing a milyem — "0,950" — is not a trap: a whole-number box takes no decimal sign, so
+     * the keys land as 0950 and the box reads 950, the figure the jeweler meant. (A figure that drops a
+     * digit — "0,89" for 0,890 — reads 89, and is as valid as any alış under its çarpan.)
+     */
+    it('reads a figure typed the old way, with its decimal sign, as the whole milyem it spelled', async () => {
+      const { host, save, submit } = await render();
+      const typed = numberBox(box(host, 'sell-22K'));
+
+      typed.type('0.950');
+      typed.leave();
+      await submit('scrap');
+
+      expect(box(host, 'sell-22K').value).toBe('950');
       expect(save.mock.calls[0][0].scrapRates?.[1]).toMatchObject({
         purity: '22K',
         sellFineness: 0.95,

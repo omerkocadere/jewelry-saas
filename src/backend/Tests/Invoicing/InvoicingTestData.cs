@@ -17,7 +17,7 @@ internal static class InvoicingTestData
         District = "Kadıköy",
         City = "İstanbul",
         Email = "dukkan@altin.example",
-        WebAddress = "https://altin.example",
+        WebAddress = "www.altin.example",
     };
 
     public static readonly ShippingCarrier Carrier = new() { Title = "Yurtiçi Kargo Servisi A.Ş.", TaxNumber = "9860008925" };

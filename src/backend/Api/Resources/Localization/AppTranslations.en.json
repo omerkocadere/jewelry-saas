@@ -344,7 +344,7 @@
   "Validation.Marketplace.Periods.TooMany": "At most {0} periods can be counted.",
   "Validation.Marketplace.Credential.NotAscii": "Copy this again from the ikas admin panel: it can only hold unaccented letters, digits and symbols.",
   "Validation.Invoicing.TaxNumber.Invalid": "A tax number (VKN) has 10 digits, a TCKN 11.",
-  "Validation.Invoicing.WebAddress.Invalid": "Enter a valid web address starting with https://.",
+  "Validation.Invoicing.WebAddress.Invalid": "Enter a valid web address, for example www.shop.com.",
   "Validation.Invoicing.Credential.NotAscii": "Copy this again from what Innova gave you: it can only hold unaccented letters, digits and symbols.",
   "Validation.Invoicing.Prefix.Invalid": "A prefix is 3 letters or digits.",
   "Validation.Invoicing.Prefix.OneEArchiveRequired": "Enter at least one e-Arşiv prefix: for internet sales or for counter sales.",

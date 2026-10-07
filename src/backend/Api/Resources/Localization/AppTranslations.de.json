@@ -344,7 +344,7 @@
   "Validation.Marketplace.Periods.TooMany": "Es können höchstens {0} Zeiträume gezählt werden.",
   "Validation.Marketplace.Credential.NotAscii": "Kopieren Sie dies erneut aus dem ikas-Adminbereich: Es darf nur Buchstaben ohne Akzente, Ziffern und Symbole enthalten.",
   "Validation.Invoicing.TaxNumber.Invalid": "Eine Steuernummer (VKN) hat 10 Ziffern, eine TCKN 11.",
-  "Validation.Invoicing.WebAddress.Invalid": "Geben Sie eine gültige Webadresse ein, die mit https:// beginnt.",
+  "Validation.Invoicing.WebAddress.Invalid": "Geben Sie eine gültige Webadresse ein, zum Beispiel www.shop.de.",
   "Validation.Invoicing.Credential.NotAscii": "Kopieren Sie dies erneut aus den Angaben von Innova: Es darf nur Buchstaben ohne Akzente, Ziffern und Symbole enthalten.",
   "Validation.Invoicing.Prefix.Invalid": "Ein Präfix besteht aus 3 Buchstaben oder Ziffern.",
   "Validation.Invoicing.Prefix.OneEArchiveRequired": "Geben Sie mindestens ein e-Arşiv-Präfix an: für Internetverkäufe oder für Ladenverkäufe.",

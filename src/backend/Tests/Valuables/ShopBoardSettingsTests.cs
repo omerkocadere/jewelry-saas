@@ -1,7 +1,5 @@
 using FluentValidation.TestHelper;
 using KuyumSmart.Application.Common.Extensions;
-using KuyumSmart.Application.Common.Interfaces;
-using KuyumSmart.Application.Common.Interfaces.Authentication;
 using KuyumSmart.Application.Valuables.Common;
 using KuyumSmart.Application.ValuationSettings.Common;
 using KuyumSmart.Application.ValuationSettings.GetSettings;
@@ -149,6 +147,44 @@ public class ShopBoardSettingsTests(SqlServerFixture fixture)
         );
 
         (await Validator().TestValidateAsync(command)).ShouldNotHaveAnyValidationErrors();
+    }
+
+    /// <summary>
+    /// <b>A milyem is a whole number.</b> The sheet types 890, not 0,890 — the way a product's işçilik is typed
+    /// — so a figure it cannot show is refused rather than saved: half a milyem on any of the three boxes, and
+    /// anything under one milyem, which is what a jeweler's old "0,89" becomes in a box that reads thousandths.
+    /// </summary>
+    /// <remarks>
+    /// Every case breaks no other rule (alış ≤ çarpan ≤ satış, çarpan ≤ the mark), so a single error is the
+    /// precision rule and nothing else.
+    /// </remarks>
+    [Theory]
+    [InlineData(0.8925, 0.930, 0.916)] // half a milyem on the alış
+    [InlineData(0.890, 0.9305, 0.916)] // … on the satış
+    [InlineData(0.890, 0.930, 0.9155)] // … on the çarpan
+    [InlineData(0.0009, 0.930, 0.916)] // under one milyem
+    public async Task AScrapFigureThatIsNotAWholeMilyem_IsRefused(double buy, double sell, double pure)
+    {
+        var command = new SaveValuationSettingsCommand(
+            [new FinenessRateDto(Karat.Karat22, (decimal)buy, (decimal)sell, (decimal)pure)],
+            [],
+            [],
+            [],
+            []
+        );
+
+        var result = await Validator().TestValidateAsync(command);
+
+        Assert.Single(result.Errors);
+    }
+
+    [Fact]
+    public async Task ABullionFigureThatIsNotAWholeMilyem_IsRefused()
+    {
+        var result = await Validator()
+            .TestValidateAsync(Command(bars: [new FinenessRateDto(Bar, 0.9900m, 1.0055m, 1.0020m)]));
+
+        Assert.Single(result.Errors);
     }
 
     [Fact]

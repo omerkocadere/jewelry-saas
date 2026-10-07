@@ -179,7 +179,7 @@
       <div class="flex min-w-0 flex-col gap-4">
         <!-- Has altın: the has line of the shop's price boards — the live has rate × these two milyem. Its own
              card because it is no valuable: nothing at the counter is sold as has, so it has no çarpan and
-             prices only the boards. Alış may not pass 1 and satış may not fall under it. -->
+             prices only the boards. Alış may not pass 1000 and satış may not fall under it. -->
         <form [formRoot]="pureGoldForm" class="flex flex-col">
           <p-card [pt]="stickyFooter">
             <div class="flex flex-col gap-3">
@@ -261,7 +261,7 @@
 
         <!-- Bullion: the same three figures as scrap, priced the same way — milyem × the live has rate of
          the bar's metal. Its own card rather than more rows on the sheet above: these are different
-         hallmarks (a bar exists at four, scrap at seven), and all three figures here may pass 1 where a
+         hallmarks (a bar exists at four, scrap at seven), and all three figures here may pass 1000 where a
          scrap milyem may not. -->
         <form [formRoot]="barForm" class="flex flex-col">
           <p-card [pt]="stickyFooter">
@@ -623,6 +623,9 @@
        about a bound. Its card's bounds are the form's (`atLeast` / `atMost`): handed to the box, they
        moved a typed figure to the bound and the sheet saved that instead of refusing it.
 
+       No thousands grouping: a milyem is never grouped. 1002 drawn as "1.002" reads as the 1,002 this
+       sheet used to show, and a separator is one more key to hit while typing 890.
+
        Below `sm` the label sits above its box; from `sm` up the column heading names it and the label is
        for a screen reader alone. All three labels hold two lines' height and sit on the box: "Hasa
        dönüşüm çarpanı" takes two lines in a third of a 375 px row, and the three boxes staying level is
@@ -639,6 +642,7 @@
         mode="decimal"
         [minFractionDigits]="bounds.minFractionDigits"
         [maxFractionDigits]="bounds.maxFractionDigits"
+        [useGrouping]="false"
         [min]="0"
         fluid
         inputStyleClass="text-right tabular-nums"

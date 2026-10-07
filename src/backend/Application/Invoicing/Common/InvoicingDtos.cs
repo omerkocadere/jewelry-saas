@@ -129,8 +129,27 @@ public sealed record InvoiceSellerDto(
             City = City.Trim(),
             Phone = Phone.TrimToNull(),
             Email = Email.TrimToNull(),
-            WebAddress = WebAddress?.Trim() ?? string.Empty,
+            WebAddress = BareWebAddress(WebAddress),
         };
+
+    /// <summary>
+    /// The address as an internet sale's invoice prints it — <c>www.shop.com</c>, with no scheme and no closing slash —
+    /// whether the owner typed it that way or pasted it from a browser's address bar. Empty for none.
+    /// </summary>
+    public static string BareWebAddress(string? address)
+    {
+        var bare = address?.Trim() ?? string.Empty;
+        foreach (var scheme in (ReadOnlySpan<string>)["https://", "http://"])
+        {
+            if (bare.StartsWith(scheme, StringComparison.OrdinalIgnoreCase))
+            {
+                bare = bare[scheme.Length..];
+                break;
+            }
+        }
+
+        return bare.TrimEnd('/');
+    }
 }
 
 /// <summary>

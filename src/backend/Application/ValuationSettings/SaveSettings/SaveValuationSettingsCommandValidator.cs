@@ -27,9 +27,12 @@ namespace KuyumSmart.Application.ValuationSettings.SaveSettings;
 /// would be saved, listed nowhere and priced against nothing — a row the sheet never sent and the
 /// counter can never use.</para>
 ///
-/// <para><b>Four decimals, because that is what the column holds.</b> A board quotes milyem to the
-/// thousandth and shops do use half-milyem steps; a fifth decimal would be rounded away on the way in,
-/// so the shop would save one number and price against another with nothing saying so.</para>
+/// <para><b>A milyem is a whole number: three decimals.</b> The sheet types 890, not 0,890 — the way a
+/// product's işçilik is typed — so a fourth decimal is half a milyem the box cannot show and would round
+/// away on the next save, the shop pricing against a figure it never typed. The column still holds four;
+/// the validator is the narrower door. The floor follows from it: the smallest positive figure is one
+/// milyem (0,001), which is also what a jeweler's old "0,89" would otherwise become in a box that reads
+/// thousandths.</para>
 ///
 /// <para>A coin's figures carry three decimals, the module's has precision, and stop short of 1000 has a
 /// piece: the heaviest coin minted is a beşibirlik at 33, so past three figures the number is a slipped
@@ -168,7 +171,7 @@ public class SaveValuationSettingsCommandValidator : AbstractValidator<SaveValua
             {
                 rate.RuleFor(r => r.BuyFineness)
                     .GreaterThan(0m)
-                    .PrecisionScale(5, 4, ignoreTrailingZeros: true)
+                    .PrecisionScale(4, 3, ignoreTrailingZeros: true)
                     .WithName(localizer["PropertyName.BuyFineness"]);
 
                 rate.RuleFor(r => r.BuyFineness)
@@ -178,7 +181,7 @@ public class SaveValuationSettingsCommandValidator : AbstractValidator<SaveValua
 
                 rate.RuleFor(r => r.SellFineness)
                     .LessThanOrEqualTo(ValidationLimits.MaxFineConversion)
-                    .PrecisionScale(5, 4, ignoreTrailingZeros: true)
+                    .PrecisionScale(4, 3, ignoreTrailingZeros: true)
                     .WithName(localizer["PropertyName.SellFineness"]);
 
                 rate.RuleFor(r => r.SellFineness)
@@ -225,31 +228,31 @@ public class SaveValuationSettingsCommandValidator : AbstractValidator<SaveValua
     private const decimal MaxCurrencySpread = 10m;
 
     /// <summary>
-    /// A hallmark row's three figures, each in (0, <paramref name="max"/>] at the four decimals the column
-    /// holds.
+    /// A hallmark row's three figures, each a whole milyem in [1, <paramref name="max"/>] — three decimals,
+    /// the lowest of which is the floor.
     /// </summary>
     /// <remarks>
-    /// Exclusive of zero: a fineness of nothing prices metal at nothing, and a shop that typed it would pay
-    /// a customer zero for their gold. The ceiling is the one thing scrap and bullion disagree on.
+    /// Above zero: a fineness of nothing prices metal at nothing, and a shop that typed it would pay a
+    /// customer zero for their gold. The ceiling is the one thing scrap and bullion disagree on.
     /// </remarks>
     private static void FinenessFigures(AbstractValidator<Common.FinenessRateDto> rate, decimal max, ILocalizer localizer)
     {
         rate.RuleFor(r => r.BuyFineness)
             .GreaterThan(0m)
             .LessThanOrEqualTo(max)
-            .PrecisionScale(5, 4, ignoreTrailingZeros: true)
+            .PrecisionScale(4, 3, ignoreTrailingZeros: true)
             .WithName(localizer["PropertyName.BuyFineness"]);
 
         rate.RuleFor(r => r.SellFineness)
             .GreaterThan(0m)
             .LessThanOrEqualTo(max)
-            .PrecisionScale(5, 4, ignoreTrailingZeros: true)
+            .PrecisionScale(4, 3, ignoreTrailingZeros: true)
             .WithName(localizer["PropertyName.SellFineness"]);
 
         rate.RuleFor(r => r.PureFineness)
             .GreaterThan(0m)
             .LessThanOrEqualTo(max)
-            .PrecisionScale(5, 4, ignoreTrailingZeros: true)
+            .PrecisionScale(4, 3, ignoreTrailingZeros: true)
             .WithName(localizer["PropertyName.PureFineness"]);
     }
 

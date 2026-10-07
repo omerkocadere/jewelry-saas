@@ -344,7 +344,7 @@
   "Validation.Marketplace.Periods.TooMany": "En fazla {0} dönem sayılabilir.",
   "Validation.Marketplace.Credential.NotAscii": "Bunu ikas yönetim panelinden yeniden kopyalayın: yalnızca aksansız harf, rakam ve sembol içerebilir.",
   "Validation.Invoicing.TaxNumber.Invalid": "VKN 10, TCKN 11 haneli olmalıdır.",
-  "Validation.Invoicing.WebAddress.Invalid": "https:// ile başlayan geçerli bir web adresi girin.",
+  "Validation.Invoicing.WebAddress.Invalid": "Geçerli bir web adresi girin, örneğin www.dukkan.com.",
   "Validation.Invoicing.Credential.NotAscii": "Bunu Innova'nın verdiği bilgilerden yeniden kopyalayın: yalnızca aksansız harf, rakam ve sembol içerebilir.",
   "Validation.Invoicing.Prefix.Invalid": "Ön ek 3 harf veya rakamdan oluşmalıdır.",
   "Validation.Invoicing.Prefix.OneEArchiveRequired": "En az bir e-Arşiv ön eki girin: internet satışı ya da mağaza satışı için.",

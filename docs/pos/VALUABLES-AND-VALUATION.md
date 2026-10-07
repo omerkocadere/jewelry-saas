@@ -669,7 +669,7 @@ with the others left empty — the command leaves a section it was not sent alon
 
 **Every row can go back to its default** — the figure the counter uses when nothing is set: the hallmark
 for hurda and külçe, the catalog's has for a coin (`CoinRateDto.CatalogPureGoldGrams`, sent so the screen
-never remembers or works it out), 1 for the has line, no spread for a note. The button only fills the
+never remembers or works it out), the has itself (1000) for the has line, no spread for a note. The button only fills the
 boxes; the card's Kaydet saves them, and the rules above then store no row — except for a coin, whose row
 is kept at the catalog figure. The coin's save shape is `CoinRateInput`, narrower than the row the sheet
 reads, for `FineRateInput`'s reason: the code and the catalog figure are context, not the shop's to write.
@@ -697,8 +697,21 @@ profit shows it. The rule is `SaveValuationSettingsCommandValidator.ForbidLoss` 
 page-level banner. A bar may sit over its hallmark: that is the premium a certified piece carries.
 
 Beyond that, the validator refuses a figure that cannot mean anything: a scrap fineness outside 0–1, a
-bullion figure past twice its weight, a has figure at or below zero, more decimals than the column
-holds, or a duplicate row.
+bullion figure past twice its weight, a has figure at or below zero, a figure that is not a whole milyem,
+or a duplicate row.
+
+**Milyem is typed whole (2026-10): 890, not 0,890.** Every milyem box on the sheet — hurda, külçe, the has
+line — takes a whole number of milyem, the way a jeweler says it and the way a product's işçilik is typed.
+The wire is unchanged: the API carries the fraction (0,89), and the screen converts at its edges with
+`toMilyem` on the way in and `fromMilyem` on the way out (`shared/utils/product-helpers`, the same pair the
+işçilik uses), so a draft holds milyem and a payload never does. The validator is the narrower door to
+match: `PrecisionScale(4, 3)`, which is whole milyem — a half milyem (0,8925) is refused because the box
+could not show it back and the next save would round it away — and its lowest figure is the floor, one
+milyem (0,001). The ceilings are the same figures in milyem: 1000 on hurda, 2000 on bullion and the has
+satış, and the has alış stops at the has itself (1000). The coin card (has grams per piece) and the
+döviz farkı (lira) are not milyem and are untouched. The number box takes no decimal sign, so "0,890"
+typed the old way lands as 890; a figure that drops a digit ("0,89" → 89) is as valid as any alış under its
+çarpan, and what catches the same slip on satış or çarpan is the ordering above, not a bound.
 
 **A çarpan meets two has figures, and the screen names both.** A **price** is always çarpan × the
 feed's live has altın **alış (bid)** — `ValuationService`, never the satış, never the `KULCEALTIN` bar,

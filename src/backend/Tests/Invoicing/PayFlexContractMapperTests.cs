@@ -174,7 +174,7 @@ public class PayFlexContractMapperTests
         Assert.Equal(2, header.InvoiceMembershipType);
         Assert.Equal(2, header.InvoiceSaleType);
         Assert.Equal("ARI", header.InvoiceNumberPrefix);
-        Assert.Equal("https://altin.example", header.OnlineSaleInfo.WebAddress);
+        Assert.Equal("www.altin.example", header.OnlineSaleInfo.WebAddress);
         Assert.Null(header.ReceiverAlias);
     }
 
@@ -256,7 +256,7 @@ public class PayFlexContractMapperTests
         var body = PayFlexContractMapper.ToSendRequest(Credentials, Composed(Order())).Invoices.Single().Body;
 
         Assert.Equal("1001", body.OrderReference.ID);
-        Assert.Equal("https://altin.example", body.AccountingSupplierParty.Party.WebsiteURI);
+        Assert.Equal("www.altin.example", body.AccountingSupplierParty.Party.WebsiteURI);
     }
 
     [Fact]

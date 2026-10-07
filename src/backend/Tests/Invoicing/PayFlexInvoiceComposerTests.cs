@@ -123,7 +123,7 @@ public class PayFlexInvoiceComposerTests
         Assert.Equal("ARI", invoice.Prefix);
         Assert.Null(invoice.ReceiverAlias);
         Assert.NotNull(invoice.OnlineSale);
-        Assert.Equal("https://altin.example", invoice.OnlineSale.WebAddress);
+        Assert.Equal("www.altin.example", invoice.OnlineSale.WebAddress);
         Assert.Equal("KREDIKARTI/BANKAKARTI", invoice.OnlineSale.PaymentType);
         Assert.Equal("iyzico", invoice.OnlineSale.PaymentAgent);
     }

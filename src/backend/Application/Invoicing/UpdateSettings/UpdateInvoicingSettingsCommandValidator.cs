@@ -1,3 +1,5 @@
+using KuyumSmart.Application.Invoicing.Common;
+
 namespace KuyumSmart.Application.Invoicing.UpdateSettings;
 
 /// <summary>The rule and the seller as an invoice can carry them.</summary>
@@ -82,9 +84,11 @@ public sealed class UpdateInvoicingSettingsCommandValidator : AbstractValidator<
                 .WithName(localizer["PropertyName.WebAddress"]);
         }
 
+        // Judged as it will be stored: a pasted https:// is dropped, so what is left must be a host with a dot.
         private static bool BeAWebAddress(string? value) =>
-            Uri.TryCreate(value?.Trim(), UriKind.Absolute, out var uri)
-            && uri.Scheme is "https" or "http"
+            InvoiceSellerDto.BareWebAddress(value) is { Length: > 0 } bare
+            && !bare.Any(char.IsWhiteSpace)
+            && Uri.TryCreate($"https://{bare}", UriKind.Absolute, out var uri)
             && uri.Host.Contains('.');
     }
 }

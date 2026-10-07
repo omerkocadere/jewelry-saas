@@ -58,6 +58,8 @@ public class PureGoldRateTests(SqlServerFixture fixture)
     [Theory]
     [InlineData(0, 1.005)] // pays nothing for the customer's gold
     [InlineData(0.995, 2.5)] // a slipped digit: no gram of has sells at two and a half
+    [InlineData(0.9951, 1.005)] // half a milyem: the sheet types whole milyem, so it could not show it back
+    [InlineData(0.0009, 1.005)] // under one milyem — a jeweler's old "0,9" in a box that now reads thousandths
     [InlineData(0.99512, 1.005)] // a fifth decimal the column would round away
     public async Task AFigureOutsideWhatTheColumnHoldsOrAShopCharges_IsRefused(decimal buy, decimal sell)
     {
