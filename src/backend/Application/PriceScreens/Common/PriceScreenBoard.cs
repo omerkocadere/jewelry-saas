@@ -14,26 +14,38 @@ internal static class PriceScreenBoard
     /// <summary>A TV's board: the screen's chosen valuables, in the catalog's order.</summary>
     public static PriceScreenDto Compose(PriceScreenConfig config, ScreenQuotes quotes, string? logoUrl, DateTimeOffset now)
     {
-        var visible = config.VisibleAssets.ToHashSet(StringComparer.Ordinal);
-
         return Draw(
             config.Shop,
             config.StoreName,
             config.Theme,
             config.Announcement,
-            quotes with { Rows = [.. quotes.Rows.Where(row => visible.Contains(row.AssetKey))] },
+            Pick(quotes, config.VisibleAssets),
             logoUrl,
             now
         );
     }
 
     /// <summary>
-    /// The app's board, for the shop's own people: every line the counter prices, in the catalog's order —
-    /// no screen chooses for it, and it stands in no one branch.
+    /// The app's board, for the shop's own people: <paramref name="lines"/> — what a new screen shows — in the
+    /// catalog's order. No screen chooses for it, and it stands in no one branch.
     /// </summary>
-    public static PriceScreenDto ComposeShop(ShopBoardSettings shop, ScreenQuotes quotes, string? logoUrl, DateTimeOffset now) =>
+    public static PriceScreenDto ComposeShop(
+        ShopBoardSettings shop,
+        ScreenQuotes quotes,
+        IReadOnlyCollection<string> lines,
+        string? logoUrl,
+        DateTimeOffset now
+    ) =>
         // The theme is a TV's; the app draws its board in the person's own light or dark.
-        Draw(shop, storeName: null, PriceScreenTheme.Dark, announcement: null, quotes, logoUrl, now);
+        Draw(shop, storeName: null, PriceScreenTheme.Dark, announcement: null, Pick(quotes, lines), logoUrl, now);
+
+    /// <summary>The quotes of the chosen lines, in the order they came.</summary>
+    private static ScreenQuotes Pick(ScreenQuotes quotes, IReadOnlyCollection<string> lines)
+    {
+        var visible = lines.ToHashSet(StringComparer.Ordinal);
+
+        return quotes with { Rows = [.. quotes.Rows.Where(row => visible.Contains(row.AssetKey))] };
+    }
 
     /// <summary>The lines the shop's boards draw (<see cref="ShopBoardSettings.Draws"/>), with the board around them.</summary>
     private static PriceScreenDto Draw(

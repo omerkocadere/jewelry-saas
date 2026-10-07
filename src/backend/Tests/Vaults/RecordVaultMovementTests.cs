@@ -95,7 +95,7 @@ public class RecordVaultMovementTests(SqlServerFixture fixture)
                     VaultMovementType.OpeningBalance,
                     Cash(SettlementUnit.TRY, 1_000m),
                     Cash(SettlementUnit.USD, 100m),
-                    new ValuableLineInput(ValuableKind.ScrapGold, null, Karat.Karat22, null, 12.50m)
+                    new ValuableLineInput(ValuableKind.Gold, null, Karat.Karat22, null, 12.50m)
                 );
 
                 Assert.True(result.IsSuccess);

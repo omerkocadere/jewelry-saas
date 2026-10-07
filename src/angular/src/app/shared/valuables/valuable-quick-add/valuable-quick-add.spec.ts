@@ -41,7 +41,7 @@ const COINS: GoldCoinDto[] = [
 ];
 
 const ceyrek: ValuableRef = { kind: 'GoldCoin', currency: null, purity: null, goldCoinId: 3 };
-const bar22: ValuableRef = { kind: 'GoldBar', currency: null, purity: '22K', goldCoinId: null };
+const gold22: ValuableRef = { kind: 'Gold', currency: null, purity: '22K', goldCoinId: null };
 const lira: ValuableRef = { kind: 'Cash', currency: 'TRY', purity: null, goldCoinId: null };
 
 function holding(...rows: [ValuableRef, number][]): ValuableStock {
@@ -141,26 +141,26 @@ describe('ValuableQuickAdd', () => {
   });
 
   it('asks the weight of a gram line, then sets the line to it', async () => {
-    host.kind.set('GoldBar');
+    host.kind.set('Gold');
     await settle();
 
-    tile('GoldBar:22K').click();
+    tile('Gold:22K').click();
     await settle();
     expect(amountBox()).not.toBeNull();
 
     seams().amountForm.amount().value.set(5);
     await confirm();
 
-    expect(host.entries).toEqual([{ ref: bar22, quantity: 5, replace: true }]);
+    expect(host.entries).toEqual([{ ref: gold22, quantity: 5, replace: true }]);
     expect(amountBox()).toBeNull();
   });
 
   it('refuses a weight the drawer cannot give', async () => {
-    host.kind.set('GoldBar');
-    host.stock.set(holding([bar22, 20]));
+    host.kind.set('Gold');
+    host.stock.set(holding([gold22, 20]));
     await settle();
 
-    tile('GoldBar:22K').click();
+    tile('Gold:22K').click();
     await settle();
     seams().amountForm.amount().value.set(25);
     await confirm();
@@ -172,12 +172,12 @@ describe('ValuableQuickAdd', () => {
   it('lets a line already on the list be set up to its own weight plus what is left', async () => {
     // Stock is what the drawer can still give once the list is counted, so the line's own 5 g is
     // not "taken" from it — correcting 5 g to 25 g needs only 20 more.
-    host.kind.set('GoldBar');
-    host.stock.set(holding([bar22, 20]));
-    host.added.set(holding([bar22, 5]));
+    host.kind.set('Gold');
+    host.stock.set(holding([gold22, 20]));
+    host.added.set(holding([gold22, 5]));
     await settle();
 
-    tile('GoldBar:22K').click();
+    tile('Gold:22K').click();
     await settle();
 
     expect(seams().amountForm.amount().value()).toBe(5);
@@ -185,7 +185,7 @@ describe('ValuableQuickAdd', () => {
     seams().amountForm.amount().value.set(25);
     await confirm();
 
-    expect(host.entries).toEqual([{ ref: bar22, quantity: 25, replace: true }]);
+    expect(host.entries).toEqual([{ ref: gold22, quantity: 25, replace: true }]);
   });
 
   it('opens money at par on what is still owed', async () => {
@@ -232,11 +232,11 @@ describe('ValuableQuickAdd', () => {
 
   it('opens on the line with its figure selected, so the first key replaces it', async () => {
     // With the caret parked after "43,00 gr", Backspace hit the suffix and did nothing at all.
-    host.kind.set('GoldBar');
-    host.added.set(holding([bar22, 43]));
+    host.kind.set('Gold');
+    host.added.set(holding([gold22, 43]));
     await settle();
 
-    tile('GoldBar:22K').click();
+    tile('Gold:22K').click();
     await settle();
 
     const input = document.getElementById('quickAddAmount') as HTMLInputElement;
@@ -248,9 +248,9 @@ describe('ValuableQuickAdd', () => {
   it('says nothing of an empty box left for another tile, and offers no Ekle until it has a figure', async () => {
     // Leaving 22K empty for 24K flashed "22K Gram Altın alanı zorunludur" — an empty box is nothing
     // to add, not a mistake.
-    host.kind.set('GoldBar');
+    host.kind.set('Gold');
     await settle();
-    tile('GoldBar:22K').click();
+    tile('Gold:22K').click();
     await settle();
 
     seams().amountForm.amount().markAsTouched();
@@ -268,9 +268,9 @@ describe('ValuableQuickAdd', () => {
   });
 
   it('closes the box when the tray moves to another kind', async () => {
-    host.kind.set('GoldBar');
+    host.kind.set('Gold');
     await settle();
-    tile('GoldBar:22K').click();
+    tile('Gold:22K').click();
     await settle();
 
     host.kind.set('GoldCoin');
@@ -282,13 +282,13 @@ describe('ValuableQuickAdd', () => {
   it('measures the box against the line it replaces, not every row of the valuable', async () => {
     // 12,30 g already on a lot row; a typed weight opens a new row. The box starts empty, says "Ekle",
     // and may take only what the drawer still has — not that plus the lot's grams.
-    host.kind.set('GoldBar');
-    host.stock.set(holding([bar22, 20]));
-    host.added.set(holding([bar22, 12.3]));
+    host.kind.set('Gold');
+    host.stock.set(holding([gold22, 20]));
+    host.added.set(holding([gold22, 12.3]));
     host.replaces.set(holding());
     await settle();
 
-    tile('GoldBar:22K').click();
+    tile('Gold:22K').click();
     await settle();
 
     expect(seams().amountForm.amount().value()).toBeNull();
@@ -302,7 +302,7 @@ describe('ValuableQuickAdd', () => {
 
     seams().amountForm.amount().value.set(20);
     await confirm();
-    expect(host.entries).toEqual([{ ref: bar22, quantity: 20, replace: true }]);
+    expect(host.entries).toEqual([{ ref: gold22, quantity: 20, replace: true }]);
   });
 
   it('keeps the figure it opened on when the open tile is tapped again', async () => {
@@ -320,9 +320,9 @@ describe('ValuableQuickAdd', () => {
 
   it('says while an amount is typed but not yet added', async () => {
     // A screen must not send, or seal a fiş, with a figure still sitting in the box.
-    host.kind.set('GoldBar');
+    host.kind.set('Gold');
     await settle();
-    tile('GoldBar:22K').click();
+    tile('Gold:22K').click();
     await settle();
     expect(host.holding).toBe(false);
 
@@ -350,9 +350,9 @@ describe('ValuableQuickAdd', () => {
 
     /** The 22K tile's box, open and empty, ready to be typed in. */
     async function open22K() {
-      host.kind.set('GoldBar');
+      host.kind.set('Gold');
       await settle();
-      tile('GoldBar:22K').click();
+      tile('Gold:22K').click();
       await settle();
 
       return numberBox(amountInput());
@@ -399,7 +399,7 @@ describe('ValuableQuickAdd', () => {
       box.type('0');
       box.leave();
       await settle();
-      tile('GoldBar:24K').click();
+      tile('Gold:24K').click();
       await settle();
 
       // The box is the 24K tile's now, and empty: the 0 went nowhere.
@@ -415,7 +415,7 @@ describe('ValuableQuickAdd', () => {
       box.leave();
       await confirm();
 
-      expect(host.entries).toEqual([{ ref: bar22, quantity: 5.25, replace: true }]);
+      expect(host.entries).toEqual([{ ref: gold22, quantity: 5.25, replace: true }]);
       expect(amountBox()).toBeNull();
     });
 

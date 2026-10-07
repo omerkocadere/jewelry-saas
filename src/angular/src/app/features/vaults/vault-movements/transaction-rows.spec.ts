@@ -21,7 +21,7 @@ const DRAWER = 2;
 /** Only `label` and `quantity` are asked of the namer; the rest of it needs an injector. */
 const namer = {
   label: (asset: ValuableRefDto) =>
-    asset.kind === 'Cash' ? 'Türk Lirası' : `${asset.purity} Hurda`,
+    asset.kind === 'Cash' ? 'Türk Lirası' : `${asset.purity} Altın`,
   quantity: (_asset: unknown, quantity: number) => `${quantity} gr`,
 } as unknown as ValuableNamer;
 
@@ -43,11 +43,11 @@ const lira: ValuableRefDto = {
 };
 
 const scrap14: ValuableRefDto = {
-  kind: 'ScrapGold',
+  kind: 'Gold',
   currency: null,
   purity: '14K',
   goldCoinId: null,
-  assetKey: 'SCRAP:14',
+  assetKey: 'GOLD:14',
 };
 
 function leg(overrides: Partial<LegDto>): LegDto {
@@ -88,7 +88,7 @@ const scrapIn = leg({
   asset: scrap14,
   productCode: null,
   productName: null,
-  tenderKind: 'ScrapGold',
+  tenderKind: 'Gold',
   quantity: 2.6,
   unitPrice: 3_846.15,
   amount: 10_000,
@@ -184,7 +184,7 @@ describe('toTransactionRows', () => {
     });
     expect(row.legs.map((l) => [l.code, l.place])).toEqual([
       ['productOut', 'legs.place.shelf'],
-      ['scrapIn', null],
+      ['goldIn', null],
       ['cashIn', null],
     ]);
   });
@@ -341,7 +341,7 @@ describe('toTransactionRows', () => {
       lines: [
         { ref: { kind: 'Cash', currency: 'TRY', purity: null, goldCoinId: null }, quantity: 5_000 },
         {
-          ref: { kind: 'ScrapGold', currency: null, purity: '14K', goldCoinId: null },
+          ref: { kind: 'Gold', currency: null, purity: '14K', goldCoinId: null },
           quantity: 2.6,
         },
       ],

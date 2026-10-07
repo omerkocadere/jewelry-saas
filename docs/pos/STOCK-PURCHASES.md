@@ -33,7 +33,7 @@ shelf; unlabelled goods are grams in a drawer. The Assets screen shows both and 
 other's count.
 
 **Paying a supplier needs nothing new.** Money goes out as a cari `Payment`, which moves a drawer.
-Metal goes out on a fiş rung to the supplier's card — the bar as an item line, the residual carried
+Metal goes out on a fiş rung to the supplier's card — gram altın as an item line (24K, the one gold a fiş hands out), the residual carried
 in has — which lands on the same account with the opposite sign. A seller who reaches that drawer
 reads the fiş, without the supplier's name on it.
 

@@ -69,7 +69,7 @@ public class SaleLinesTests
         Assert.Empty(
             SaleLines.GivenAndTaken(
                 [Gives(ValuableKind.Cash, SettlementUnit.TRY)],
-                [Takes(TenderKind.ScrapGold, purity: Karat.Karat22)]
+                [Takes(TenderKind.Gold, purity: Karat.Karat22)]
             )
         );
     }
@@ -135,8 +135,8 @@ public class SaleLinesTests
     {
         Assert.Empty(
             SaleLines.GivenAndTaken(
-                [Gives(ValuableKind.GoldBar, purity: Karat.Karat22)],
-                [Takes(TenderKind.GoldBar, purity: Karat.Karat14)]
+                [Gives(ValuableKind.Gold, purity: Karat.Karat22)],
+                [Takes(TenderKind.Gold, purity: Karat.Karat14)]
             )
         );
     }

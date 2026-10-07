@@ -12,7 +12,6 @@ export const PriceScreenLineKind = {
   PureGold: 'PureGold',
   Cash: 'Cash',
   GoldCoin: 'GoldCoin',
-  ScrapGold: 'ScrapGold',
-  GoldBar: 'GoldBar',
+  Gold: 'Gold',
   SilverBar: 'SilverBar',
 } as const;

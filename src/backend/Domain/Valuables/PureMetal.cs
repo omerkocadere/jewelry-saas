@@ -75,12 +75,10 @@ public static class PureMetal
             // every sarrafiye board the shop reads.
             ValuableKind.GoldCoin when asset.GoldCoinId is { } id && coins.TryGetValue(id, out var coin) =>
                 coin.PureGoldGrams * quantity,
-            // Scrap, a bar and unbarcoded jewellery share one rule: a hallmark is a hallmark whatever
-            // shape the metal is in. Scrap and bar were split while 24K scrap booked at 999.9 and a
-            // certified bar at 995; both are 995 now, and a branch that computes the same number twice
-            // is a place to drift apart.
-            ValuableKind.ScrapGold or ValuableKind.GoldBar or ValuableKind.GoldJewelry
-                when asset.Purity is { } purity => GoldGrams(purity, quantity),
+            // Gold and unbarcoded jewellery share one rule: a hallmark is a hallmark whatever shape the
+            // metal is in. 24K booked at 999.9 as scrap and at 995 as a bar while the two were separate
+            // kinds; one kind is one number.
+            ValuableKind.Gold or ValuableKind.GoldJewelry when asset.Purity is { } purity => GoldGrams(purity, quantity),
             _ => 0m,
         };
 

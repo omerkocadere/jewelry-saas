@@ -76,7 +76,7 @@ public class TenantRateSheetTests(SqlServerFixture fixture)
         await using var db = fixture.CreateContext(platformAdmin);
         var sheet = RateSheets.Fresh(db, platformAdmin);
 
-        Assert.Empty(await sheet.ScrapAsync(CancellationToken.None));
+        Assert.Empty(await sheet.GoldAsync(CancellationToken.None));
         Assert.Empty(await sheet.CoinsAsync(CancellationToken.None));
     }
 
@@ -207,7 +207,7 @@ public class TenantRateSheetTests(SqlServerFixture fixture)
         await using var db = fixture.CreateContext(user);
         var settings = await SheetAsync(db, user);
 
-        return settings.ScrapRates.Single(row => row.Purity == Purity).PureFineness;
+        return settings.GoldRates.Single(row => row.Purity == Purity).PureFineness;
     }
 
     /// <summary>The hasa dönüşüm çarpanı the settings screen shows <paramref name="user"/> for the coin.</summary>
@@ -270,7 +270,7 @@ public class TenantRateSheetTests(SqlServerFixture fixture)
     {
         await using var db = fixture.CreateContext(user);
 
-        return (await RateSheets.Fresh(db, user).ScrapAsync(CancellationToken.None))[Purity].PureFineness;
+        return (await RateSheets.Fresh(db, user).GoldAsync(CancellationToken.None))[Purity].PureFineness;
     }
 
     private async Task<decimal> BoardFinenessAsync(ICurrentUser user)
@@ -281,7 +281,7 @@ public class TenantRateSheetTests(SqlServerFixture fixture)
         var valuer = new Valuer(RateSheets.Fresh(db, user), StubGoldCoinCatalog.Empty, new FineGramRates(feed));
 
         return (await valuer.DocumentBoardAsync(CancellationToken.None)).FineGramsPerUnitOf(
-                ValuableRef.ScrapGold(Purity)
+                ValuableRef.Gold(Purity)
             ) ?? throw new InvalidOperationException($"The board carries no çarpan for {Purity}.");
     }
 
@@ -296,7 +296,7 @@ public class TenantRateSheetTests(SqlServerFixture fixture)
         );
 
         var quote = await valuation.ValueAsync(
-            ValuableRef.ScrapGold(Purity),
+            ValuableRef.Gold(Purity),
             quantity: 1m,
             ValuationSide.Buy,
             DisplayCurrency.TRY,
@@ -334,11 +334,11 @@ public class TenantRateSheetTests(SqlServerFixture fixture)
         await using var db = fixture.CreateContext();
 
         await db
-            .TenantScrapRates.IgnoreQueryFilters()
+            .TenantGoldRates.IgnoreQueryFilters()
             .Where(rate => rate.Purity == Purity)
             .ExecuteDeleteAsync(CancellationToken.None);
 
-        db.TenantScrapRates.AddRange(
+        db.TenantGoldRates.AddRange(
             Scrap(Us, OurBuyFineness, OurPureFineness),
             Scrap(TheOtherShop, TheirBuyFineness, TheirPureFineness)
         );
@@ -376,7 +376,7 @@ public class TenantRateSheetTests(SqlServerFixture fixture)
         await db.SaveChangesAsync(CancellationToken.None);
     }
 
-    private static TenantScrapRate Scrap(int tenantId, decimal buy, decimal pure) =>
+    private static TenantGoldRate Scrap(int tenantId, decimal buy, decimal pure) =>
         new()
         {
             TenantId = tenantId,

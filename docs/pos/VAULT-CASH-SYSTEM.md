@@ -32,8 +32,8 @@ and the immutable history that explains what is in them.
 ## How the parts fit
 
 A shop runs several drawers inside one store — the sales call describes seven, each with a till two or
-three sellers share. A drawer holds cash, minted coins, scrap, bullion and finished jewellery that has
-not been barcoded yet (etiketsiz mamul): things that are counted, weighed or tallied, and that have no
+three sellers share. A drawer holds cash, minted coins, gold by weight at any karat, silver bars and
+finished jewellery that has not been barcoded yet (etiketsiz mamul): things that are counted, weighed or tallied, and that have no
 barcode.
 
 **Barcoded stock is not in a drawer.** A `Product` belongs to its `Store` and moves by
@@ -261,7 +261,7 @@ produces a row here — the numbering must not throw over a kind nobody expected
 `VaultHoldings.Of` is the one place a drawer is reduced to figures, and what it refuses to add is the
 point:
 
-- **Fine gold totals across rows.** Çeyrek, hurda and külçe are only comparable once each is has, and
+- **Fine gold totals across rows.** Çeyrek and gold of every karat are only comparable once each is has, and
   that total is the figure a jeweler reads off the foot of the list.
 - **Cash never joins the metal total, and never sums across currencies.** Lira and grams share no
   scale, and neither do lira and dollars; a total over either pair is a number in no unit at all — and
@@ -373,21 +373,21 @@ how many there are, never what one is worth.
 
 One drawer, a sale that crosses it, and a count that finds a difference.
 
-**A sale.** The counter drawer holds 38,25 g of 22K scrap and 62.400,00 ₺. A customer buys a ring for
+**A sale.** The counter drawer holds 38,25 g of 22K gold and 62.400,00 ₺. A customer buys a ring for
 12.000 ₺, paying 10.000 ₺ cash and 2,60 g of 14K hurda for the rest. Completing the fiş writes one
 `VaultTransaction` on this drawer with two `SaleTender` lines — cash and hurda — and no `SaleItemOut`,
-because the ring is a product, and selling one moves nothing in a drawer. The 22K scrap balance is untouched at
+because the ring is a product, and selling one moves nothing in a drawer. The 22K gold balance is untouched at
 38,25 g; a new 14K row opens at 2,60 g; cash moves to 72.400,00 ₺. Kasa Hareketleri lists the
 transaction once, under the fiş's `DocumentNo`, with both legs and — for an admin — the fiş's profit;
 a seller sees the same block with no profit and no leg has values.
 
 **A count that corrects one row and leaves the rest alone.** The sheet is opened on the same drawer,
-its 22K scrap still at 38,25 g. The counter weighs it at 38,00 g (0,25 g short) and does not count the
+its 22K gold still at 38,25 g. The counter weighs it at 38,00 g (0,25 g short) and does not count the
 cash or the new 14K row.
 
 | Row | Sheet | Live at close | Written |
 | --- | --- | --- | --- |
-| 22K scrap | 38,00 g counted | 38,25 g | *nothing* — sheet records **−0,25 g** |
+| 22K gold | 38,00 g counted | 38,25 g | *nothing* — sheet records **−0,25 g** |
 | Cash TRY | not counted | 72.400,00 | *nothing* |
 
 Two rules are doing the work. An uncounted row is `null`, never zero — treating it as zero would empty
@@ -402,7 +402,7 @@ with their own note of why.
 
 - **EF adds `WHERE <col> IS NOT NULL` to a unique index over nullable columns**, and every
   `VaultBalance` row leaves at least two of its three discriminators null — cash sets only `Currency`,
-  scrap only `Purity`, a coin only `GoldCoinId`. The generated filter therefore matches **no rows**
+  gold only `Purity`, a coin only `GoldCoinId`. The generated filter therefore matches **no rows**
   and the index constrains nothing. `HasFilter(null)` restores SQL Server's own rule, which treats
   NULLs as equal. Any future entity holding a `ValuableRef` needs the same.
 - **Joining `Users` carries Identity's soft-delete filter**, so a departed colleague's assignment
@@ -489,10 +489,10 @@ What matters after that migration has run:
 - **Every tenant starts with sarrafiye priced at the catalog figure** — buy = has = sell, no spread —
   until its admin sets its own figures in Değerleme Ayarları › Sarrafiye. Scrap's çarpan starts equal to
   the buying milyem it already had. Tell the shops, or seed the defaults before deploying.
-- **Bullion starts at its hallmark, and a shop that trades gram altın should not leave it there.** The
+- **Gold starts at its hallmark, and a shop that sells gram altın should not leave the 24K row there.** The
   market pays a premium for a certified bar, so 0,995 understates what the shop is holding and gives that
-  premium away on the first sale. Değerleme Ayarları › Külçe is where it is set; nothing breaks until it
-  is, the shop simply earns nothing on the bar's own margin.
+  premium away on the first sale. Değerleme Ayarları › Altın is where it is set; nothing breaks until it
+  is, the shop simply earns nothing on gram altın's own margin.
 - **No tenant has a has fiyatı of its own after this migration**, so every shop keeps reading the feed
   exactly as before. A shop that wants to work off its own board — or to keep computing profit through an
   outage, which is the only way a silver fiş can — sets it on the same screen.

@@ -10,7 +10,7 @@ namespace KuyumSmart.Tests.Vaults;
 /// </summary>
 public class VaultCountTests
 {
-    private static readonly ValuableRef Scrap22 = ValuableRef.From(ValuableKind.ScrapGold, null, Karat.Karat22, null);
+    private static readonly ValuableRef Scrap22 = ValuableRef.From(ValuableKind.Gold, null, Karat.Karat22, null);
 
     private static readonly DateTimeOffset Morning = new(2026, 8, 23, 9, 0, 0, TimeSpan.Zero);
 

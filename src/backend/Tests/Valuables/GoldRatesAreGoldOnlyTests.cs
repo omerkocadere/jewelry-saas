@@ -8,14 +8,14 @@ using KuyumSmart.Tests.TestSupport;
 namespace KuyumSmart.Tests.Valuables;
 
 /// <summary>
-/// A scrap milyem is set for a gold karat and for nothing else.
+/// A gold milyem is set for a gold karat and for nothing else.
 /// </summary>
 /// <remarks>
-/// Scrap is only gold — the one silver a drawer holds is a bar, priced off the market's quote. A silver
+/// The gold sheet is only gold — the one silver a drawer holds is a bar, on a sheet of its own. A silver
 /// purity row would be saved, shown on no sheet and read by no price, so the save refuses it rather than
 /// keep a setting that changes nothing.
 /// </remarks>
-public class ScrapRatesAreGoldOnlyTests
+public class GoldRatesAreGoldOnlyTests
 {
     private static readonly SaveValuationSettingsCommandValidator Validator = new(
         new FakeLocalizer(),
@@ -34,7 +34,7 @@ public class ScrapRatesAreGoldOnlyTests
     {
         var result = await Validator.TestValidateAsync(Sheet(Karat.Karat22, purity));
 
-        Assert.Contains(result.Errors, e => e.ErrorMessage == "Valuation.ScrapRateNotGold");
+        Assert.Contains(result.Errors, e => e.ErrorMessage == "Valuation.GoldRateNotGold");
     }
 
     [Fact]
@@ -51,7 +51,7 @@ public class ScrapRatesAreGoldOnlyTests
     public async Task TheSheetATenantStartsWith_Saves()
     {
         // Exactly what the settings screen loads and sends back untouched.
-        var purities = ValuationRates.DefaultScrapRates().Select(r => r.Purity).ToArray();
+        var purities = ValuationRates.DefaultGoldRates().Select(r => r.Purity).ToArray();
 
         var result = await Validator.TestValidateAsync(Sheet(purities));
 

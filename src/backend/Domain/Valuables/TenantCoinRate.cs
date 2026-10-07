@@ -22,7 +22,7 @@ namespace KuyumSmart.Domain.Valuables;
 /// margin, and never accidentally trades at a loss. Inventing a default spread would have the shop
 /// charging something it never agreed to.</para>
 ///
-/// <para>Shaped after <see cref="TenantScrapRate"/>: a flat per-tenant override row keyed by what it
+/// <para>Shaped after <see cref="TenantGoldRate"/>: a flat per-tenant override row keyed by what it
 /// overrides, with no parent settings entity above it.</para>
 /// </remarks>
 public class TenantCoinRate : BaseAuditableEntity<int>, ITenantEntity

@@ -3,7 +3,7 @@
     kasa islemleri ve hareketleri, cari hareketler ve bakiyeler. Tenant hic islem yapmamis gibi kalir.
 
     DOKUNULMAZ: urunler, urun gorselleri, musteriler ve cari hesaplari, AI Studio, magazalar, kasalar,
-    kasa yetkileri, hasa donusum carpanlari (hurda, kulce, sarrafiye) ve gunun has
+    kasa yetkileri, hasa donusum carpanlari (altin, gumus kulce, sarrafiye) ve gunun has
     fiyati, banka hesaplari, kart komisyonlari, abonelik, kullanicilar, kategoriler,
     envanter sayimlari, transfer talepleri.
 

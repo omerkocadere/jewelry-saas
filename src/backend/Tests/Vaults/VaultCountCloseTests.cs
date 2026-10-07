@@ -26,7 +26,7 @@ public class VaultCountCloseTests(SqlServerFixture fixture)
 {
     private const int Tenant = 1;
 
-    private static readonly ValuableRef Scrap22 = ValuableRef.ScrapGold(Karat.Karat22);
+    private static readonly ValuableRef Scrap22 = ValuableRef.Gold(Karat.Karat22);
     private static readonly ValuableRef Lira = ValuableRef.Cash(SettlementUnit.TRY);
     private static readonly ValuableRef Dollar = ValuableRef.Cash(SettlementUnit.USD);
 

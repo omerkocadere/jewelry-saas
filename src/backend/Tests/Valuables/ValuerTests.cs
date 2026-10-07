@@ -47,7 +47,7 @@ public class ValuerTests(SqlServerFixture fixture)
         var coin = await SeedAsync();
         var board = await BoardAsync(coin);
 
-        Assert.Equal(OurPureFineness, board.FineGramsPerUnitOf(ValuableRef.ScrapGold(Configured)));
+        Assert.Equal(OurPureFineness, board.FineGramsPerUnitOf(ValuableRef.Gold(Configured)));
         Assert.Equal(OurCeyrekHas, board.FineGramsPerUnitOf(ValuableRef.Coin(coin.Id)));
     }
 
@@ -68,7 +68,7 @@ public class ValuerTests(SqlServerFixture fixture)
 
         var board = await BoardAsync(coin, alsoInCatalog: uncounted);
 
-        Assert.Equal(Unconfigured.GetFineness(), board.FineGramsPerUnitOf(ValuableRef.ScrapGold(Unconfigured)));
+        Assert.Equal(Unconfigured.GetFineness(), board.FineGramsPerUnitOf(ValuableRef.Gold(Unconfigured)));
         Assert.Equal(uncounted.PureGoldGrams, board.FineGramsPerUnitOf(ValuableRef.Coin(uncounted.Id)));
     }
 
@@ -81,19 +81,19 @@ public class ValuerTests(SqlServerFixture fixture)
         Assert.Null((await BoardAsync(coin)).FineGramsPerUnitOf(ValuableRef.Coin(-1)));
     }
 
-    /// <summary>A bullion çarpan is a shop figure like any other, and reaches the board the same way.</summary>
+    /// <summary>The çarpan of gram altın — the 24K row — is a shop figure like any other, and reaches the board the same way.</summary>
     [RequiresDockerFact]
-    public async Task TheBoardCarriesTheShopsBullionCarpan()
+    public async Task TheBoardCarriesTheShopsGramAltinCarpan()
     {
         var coin = await SeedAsync();
-        await SeedBarRateAsync(Karat.Karat24, 1.0020m);
+        await SeedGoldRateAsync(Karat.Karat24, 1.0020m);
 
         var board = await BoardAsync(coin);
 
-        Assert.Equal(1.0020m, board.FineGramsPerUnitOf(ValuableRef.GoldBar(Karat.Karat24)));
+        Assert.Equal(1.0020m, board.FineGramsPerUnitOf(ValuableRef.Gold(Karat.Karat24)));
 
         // And the hallmark still answers for the one it has not set.
-        Assert.Equal(Karat.Karat22.GetFineness(), board.FineGramsPerUnitOf(ValuableRef.GoldBar(Karat.Karat22)));
+        Assert.Equal(Unconfigured.GetFineness(), board.FineGramsPerUnitOf(ValuableRef.Gold(Unconfigured)));
     }
 
     /// <summary>
@@ -344,21 +344,23 @@ public class ValuerTests(SqlServerFixture fixture)
             .ExecuteDeleteAsync(CancellationToken.None);
     }
 
-    /// <summary>This shop's çarpan for one hallmark of bullion. Replaced, not added to.</summary>
-    private async Task SeedBarRateAsync(Karat purity, decimal pureFineness)
+    /// <summary>This shop's çarpan for one karat of gold, priced at its çarpan on both sides. Replaced, not added to.</summary>
+    private async Task SeedGoldRateAsync(Karat purity, decimal pureFineness)
     {
         await using var db = fixture.CreateContext();
 
         await db
-            .TenantBarRates.IgnoreQueryFilters()
+            .TenantGoldRates.IgnoreQueryFilters()
             .Where(r => r.TenantId == Us && r.Purity == purity)
             .ExecuteDeleteAsync(CancellationToken.None);
 
-        db.TenantBarRates.Add(
-            new TenantBarRate
+        db.TenantGoldRates.Add(
+            new TenantGoldRate
             {
                 TenantId = Us,
                 Purity = purity,
+                BuyFineness = pureFineness,
+                SellFineness = pureFineness,
                 PureFineness = pureFineness,
             }
         );
@@ -372,12 +374,12 @@ public class ValuerTests(SqlServerFixture fixture)
         await using var db = fixture.CreateContext();
 
         await db
-            .TenantScrapRates.IgnoreQueryFilters()
+            .TenantGoldRates.IgnoreQueryFilters()
             .Where(rate => rate.Purity == Configured)
             .ExecuteDeleteAsync(CancellationToken.None);
 
-        db.TenantScrapRates.Add(
-            new TenantScrapRate
+        db.TenantGoldRates.Add(
+            new TenantGoldRate
             {
                 TenantId = Us,
                 Purity = Configured,

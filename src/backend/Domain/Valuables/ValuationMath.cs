@@ -145,16 +145,21 @@ public static class ValuationMath
     }
 
     /// <summary>
-    /// Values scrap gold (hurda) held by weight, priced per gram against the shop's own milyem.
+    /// Values gold or a silver bar held by weight, priced per gram against the shop's own milyem.
     /// </summary>
     /// <param name="grams">Weight on the scale.</param>
     /// <param name="payableFineness">
-    /// Fineness actually paid for — the tenant's buying or selling rate for this hallmark, or the
-    /// hallmark itself when the shop has set none.
+    /// Fineness actually paid for — the tenant's alış or satış milyemi for this hallmark, or the hallmark
+    /// itself when the shop has set none. A silver bar's may pass 1: a certified bar trades above its metal.
     /// </param>
-    /// <param name="gramRate">Market price of one gram of fine gold — the has rate — in the display currency.</param>
+    /// <param name="gramRate">
+    /// Live price of one gram of the metal's fine form — has altın for gold, has gümüş for a silver bar — in the
+    /// display currency.
+    /// </param>
     /// <param name="pureGoldGrams">
-    /// Fine gold this line carries, from <see cref="PureMetal.GoldOf(ValuableRef, decimal, IReadOnlyDictionary{int, GoldCoin})"/>.
+    /// Fine gold this line carries, from <see cref="PureMetal.GoldOf(ValuableRef, decimal, IReadOnlyDictionary{int, GoldCoin})"/>
+    /// — zero for silver, which carries none: a silver line that said otherwise would overstate the shop's gold
+    /// position by the whole silver drawer.
     /// </param>
     /// <remarks>
     /// <para><b>The gold weight is supplied, never derived from the hallmark here.</b> The service
@@ -165,49 +170,10 @@ public static class ValuationMath
     ///
     /// <para>Same shape as <see cref="Coin"/>, which takes the coin's fine gold from the catalog for
     /// the same reason — price and metal are two independent facts and neither may be inferred from
-    /// the other.</para>
-    /// </remarks>
-    public static ValuationResult Scrap(
-        decimal grams,
-        decimal payableFineness,
-        decimal gramRate,
-        decimal pureGoldGrams
-    ) =>
-        Line(
-            unitPrice: payableFineness * gramRate,
-            quantity: grams,
-            pureGrams: pureGoldGrams,
-            rateUsed: gramRate
-        );
-
-    /// <summary>
-    /// Values stamped bullion (külçe) held by weight, priced per gram against the shop's own milyem.
-    /// </summary>
-    /// <param name="grams">Weight on the scale.</param>
-    /// <param name="payableFineness">
-    /// Fineness actually paid for — the tenant's alış or satış milyemi for this hallmark of bar, or the
-    /// hallmark itself when the shop has set none. May pass 1: a certified bar trades above its metal.
-    /// </param>
-    /// <param name="gramRate">
-    /// Live price of one gram of the bar's fine metal — has altın for a gold bar, has gümüş for a
-    /// silver one — in the display currency.
-    /// </param>
-    /// <param name="pureGoldGrams">
-    /// Fine gold this line carries: the hallmark's share of the weight for a gold bar, zero for silver,
-    /// which carries none — a silver line that said otherwise would overstate the shop's gold position
-    /// by the whole silver drawer.
-    /// </param>
-    /// <remarks>
-    /// <para><b>The shape of <see cref="Scrap"/>, and deliberately so.</b> The shop trades a bar against
-    /// the live has kur like everything else it holds, and its spread on a bar is its own two milyem —
-    /// not a bar quote it has no say in. A separate method rather than <see cref="Scrap"/> itself only
-    /// because the two are different valuables with different rows, and a reader following a bar should
-    /// not land in a docblock about hurda.</para>
-    ///
-    /// <para><c>PureGoldGrams</c> answers in gold only. What a silver bar counts for in has gümüş is
+    /// the other. <c>PureGoldGrams</c> answers in gold only; what a silver bar counts for in has gümüş is
     /// <see cref="FineValuation.Of"/>, on the shop's own board.</para>
     /// </remarks>
-    public static ValuationResult Bullion(
+    public static ValuationResult Metal(
         decimal grams,
         decimal payableFineness,
         decimal gramRate,
@@ -239,7 +205,7 @@ public static class ValuationMath
     /// lira quote for the piece instead meant the shop could not price a coin nobody quoted — reşat,
     /// hamit, anything it added itself — and could not price any coin at all during an outage.</para>
     ///
-    /// <para><b>Exactly the shape of <see cref="Scrap"/>, and for the same reason.</b> One figure prices
+    /// <para><b>Exactly the shape of <see cref="Metal"/>, and for the same reason.</b> One figure prices
     /// the line and a different one books the metal, so the shop's margin never becomes gold in a
     /// drawer and the drawer never quietly pays for the margin.</para>
     /// </remarks>

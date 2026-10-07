@@ -23,8 +23,8 @@ describe('kindOfProduct', () => {
 describe('kindOfValuable', () => {
   it.each([
     ['GoldCoin', 'Gold'],
-    ['ScrapGold', 'Gold'],
-    ['GoldBar', 'Gold'],
+    ['Gold', 'Gold'],
+    ['GoldJewelry', 'Gold'],
     ['SilverBar', 'Silver'],
     ['Cash', null],
   ] as const)('%s forces %s', (kind, expected) => {

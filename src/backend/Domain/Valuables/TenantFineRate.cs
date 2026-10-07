@@ -25,7 +25,7 @@ namespace KuyumSmart.Domain.Valuables;
 /// a drawer are counted at the dollar's own has rate, and has gümüş is a different number again. One
 /// row per pair, and the pairs the shop leaves unset keep reading the feed.</para>
 ///
-/// <para>Shaped after <see cref="TenantScrapRate"/>: a flat per-tenant row keyed by what it overrides,
+/// <para>Shaped after <see cref="TenantGoldRate"/>: a flat per-tenant row keyed by what it overrides,
 /// with no parent settings entity above it.</para>
 /// </remarks>
 public class TenantFineRate : BaseAuditableEntity<int>, ITenantEntity

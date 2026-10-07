@@ -51,21 +51,19 @@ public sealed record PriceScreenLine(
 /// offers and the keys the update validator accepts — so a line cannot be offered and then refused, or
 /// accepted and then never priced.</para>
 ///
-/// <para><b>No "24 Ayar" line.</b> On a kuyumcu's board 24 ayar <i>is</i> gram altın, which the board already
-/// carries as the 24K bar; a second line at the same hallmark, priced as scrap, reads as a second 24 ayar
-/// price next to has and gram. The counter still takes 24K in as scrap and prices it through its own tiles —
-/// only the board has no line for it. Every other scrap karat stays: 22 ayar and 18 ayar are lines a board
-/// is read for.</para>
+/// <para><b>A board carries less than the counter trades.</b> Every karat of gold is on the list, because a
+/// shop may want 18 ayar on its wall; <b>Reşat and Hamit are not</b>
+/// (<see cref="PriceScreenLines.CoinsOffTheBoard"/>). Which lines a screen shows by default is
+/// <see cref="PriceScreenDefaults"/>'s. The counter still takes in whatever the board leaves off.</para>
 /// </remarks>
 public sealed class PriceScreenCatalog(PriceBoardCatalog catalog)
 {
-    private static readonly ValuableRef TwentyFourKaratScrap = ValuableRef.ScrapGold(Karat.Karat24);
-
     public async Task<IReadOnlyList<PriceScreenLine>> AllAsync(CancellationToken cancellationToken) =>
         [
             PriceScreenLine.PureGold,
-            .. (await catalog.AllAsync(cancellationToken))
-                .Where(entry => entry.Asset != TwentyFourKaratScrap)
-                .Select(PriceScreenLine.Of),
+            .. (await catalog.AllAsync(cancellationToken)).Where(CanBeOnABoard).Select(PriceScreenLine.Of),
         ];
+
+    private static bool CanBeOnABoard(PriceBoardEntry entry) =>
+        entry.CoinCode is not { } code || !PriceScreenLines.CoinsOffTheBoard.Contains(code);
 }

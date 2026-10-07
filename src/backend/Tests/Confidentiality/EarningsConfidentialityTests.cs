@@ -107,8 +107,8 @@ public class EarningsConfidentialityTests
                 },
                 Leg("tender:1", LegKind.Tender, LegDirection.In) with
                 {
-                    Asset = new ValuableRefDto(ValuableKind.ScrapGold, null, Karat.Karat14, null, "scrapgold:14"),
-                    TenderKind = TenderKind.ScrapGold,
+                    Asset = new ValuableRefDto(ValuableKind.Gold, null, Karat.Karat14, null, "scrapgold:14"),
+                    TenderKind = TenderKind.Gold,
                     Quantity = 2.60m,
                     FineValue = 1.482m,
                     StandardAmount = 10_374m,
@@ -183,7 +183,7 @@ public class EarningsConfidentialityTests
                 Bought: new GoodsSideDto(
                     10_000m,
                     [new FineTotalDto(SettlementUnit.PureGoldGram, 1.482m)],
-                    [new GoodsRowDto(GoodsKind.ScrapGold, SettlementUnit.PureGoldGram, 1, 10_000m, 1.482m)]
+                    [new GoodsRowDto(GoodsKind.Gold, SettlementUnit.PureGoldGram, 1, 10_000m, 1.482m)]
                 ),
                 Net: [new FineTotalDto(SettlementUnit.PureGoldGram, -0.232m)]
             )

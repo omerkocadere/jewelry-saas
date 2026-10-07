@@ -13,8 +13,8 @@ using Microsoft.EntityFrameworkCore;
 namespace KuyumSmart.Tests.Valuables;
 
 /// <summary>
-/// The two figures the shop's board gained: what it counts a bar as, and what it says a gram of fine
-/// metal costs.
+/// The figures the shop's board holds beyond a coin's: what it pays, charges and counts a gram of gold as, the
+/// silver bar's three, and what it says a gram of fine metal costs.
 /// </summary>
 /// <remarks>
 /// <para>Against a real server because both are rows, and the questions here are about rows: what comes
@@ -22,7 +22,7 @@ namespace KuyumSmart.Tests.Valuables;
 /// at all price identically, so "did it save" can only be answered by looking at the table.</para>
 ///
 /// <para><b>Its own hallmark and its own currency pair.</b> The SQL classes share one database and run
-/// serially, so this class edits 14K bullion and the dollar rates while <see cref="ValuerTests"/> keeps
+/// serially, so this class edits the 999 silver bar and the dollar rates while <see cref="ValuerTests"/> keeps
 /// 24K and lira — a leftover row from either then cannot make the other's assertion pass or fail for the
 /// wrong reason.</para>
 /// </remarks>
@@ -32,16 +32,16 @@ public class ShopBoardSettingsTests(SqlServerFixture fixture)
     private const int Us = 1;
 
     /// <summary>A bar hallmark of this class's own — see the class remarks.</summary>
-    private const Karat Bar = Karat.Karat14;
+    private const Karat Bar = Karat.Silver999;
 
     private const decimal FeedHasAltinUsd = 200m;
 
-    // ── The bullion row ───────────────────────────────────────────────────────
+    // ── The silver bar's row ──────────────────────────────────────────────────
 
     /// <summary>
     /// <b>The premium case.</b> A stamped bar trades above its metal content, so a satış milyemi and a
-    /// çarpan over 1 are the shop saying so — the only figures on this sheet allowed past 1. All three
-    /// come back as they were sent.
+    /// çarpan over 1 are the shop saying so — the only figures on this sheet, besides a gold satış, allowed
+    /// past 1. All three come back as they were sent.
     /// </summary>
     [RequiresDockerFact]
     public async Task ABullionRowAboveOne_SavesAndComesBackOnTheSheet()
@@ -50,7 +50,7 @@ public class ShopBoardSettingsTests(SqlServerFixture fixture)
 
         Assert.True((await SaveAsync(bars: [new FinenessRateDto(Bar, 0.9900m, 1.0050m, 1.0020m)])).IsSuccess);
 
-        var row = (await SheetAsync()).BarRates.Single(r => r.Purity == Bar);
+        var row = (await SheetAsync()).SilverBarRates.Single(r => r.Purity == Bar);
         Assert.Equal((0.9900m, 1.0050m, 1.0020m), (row.BuyFineness, row.SellFineness, row.PureFineness));
     }
 
@@ -68,19 +68,30 @@ public class ShopBoardSettingsTests(SqlServerFixture fixture)
         await SaveAsync(bars: [new FinenessRateDto(Bar, hallmark, hallmark, hallmark)]);
 
         await using var db = fixture.CreateContext();
-        Assert.False(await db.TenantBarRates.IgnoreQueryFilters().AnyAsync(r => r.TenantId == Us && r.Purity == Bar));
+        Assert.False(await db.TenantSilverBarRates.IgnoreQueryFilters().AnyAsync(r => r.TenantId == Us && r.Purity == Bar));
 
         // And the sheet still shows the hallmark, so the screen never has to tell the two apart.
-        Assert.Equal(Bar.GetFineness(), (await SheetAsync()).BarRates.Single(r => r.Purity == Bar).PureFineness);
+        Assert.Equal(Bar.GetFineness(), (await SheetAsync()).SilverBarRates.Single(r => r.Purity == Bar).PureFineness);
     }
 
     /// <summary>Every hallmark a bar is quoted at comes back whether or not the shop has set one.</summary>
     [RequiresDockerFact]
-    public async Task TheSheetCarriesEveryHallmarkABarIsQuotedAt()
+    public async Task TheSheetCarriesTheSilverBarsHallmark()
     {
-        var expected = KaratFineness.GoldBarKarats.Concat(KaratFineness.SilverBarKarats).ToHashSet();
+        Assert.Equal(
+            KaratFineness.SilverBarKarats.ToHashSet(),
+            (await SheetAsync()).SilverBarRates.Select(r => r.Purity).ToHashSet()
+        );
+    }
 
-        Assert.Equal(expected, (await SheetAsync()).BarRates.Select(r => r.Purity).ToHashSet());
+    /// <summary>The gold sheet carries every karat, whether or not the shop has set one — gram altın among them.</summary>
+    [RequiresDockerFact]
+    public async Task TheSheetCarriesEveryGoldKarat_GramAltinIncluded()
+    {
+        var gold = (await SheetAsync()).GoldRates.Select(r => r.Purity).ToHashSet();
+
+        Assert.Equal(KaratFineness.GoldKarats.ToHashSet(), gold);
+        Assert.Contains(KaratFineness.GramGoldKarat, gold);
     }
 
     [Fact]
@@ -92,7 +103,7 @@ public class ShopBoardSettingsTests(SqlServerFixture fixture)
         Assert.NotEmpty(result.Errors);
     }
 
-    // ── No setting that loses metal: alış ≤ çarpan ≤ satış, and scrap never over its mark ──────────
+    // ── No setting that loses metal: alış ≤ çarpan ≤ satış, and gold never bought or counted over its mark ────
 
     [Fact]
     public async Task ABullionBoughtAboveItsCarpan_IsRefused()
@@ -119,7 +130,7 @@ public class ShopBoardSettingsTests(SqlServerFixture fixture)
     [InlineData(0.880, 0.885, 0.890, "Valuation.SellUnderPure")]
     // Counted over the 916 mark: has a refinery will never pay for.
     [InlineData(0.890, 0.930, 0.920, "Valuation.PureOverHallmark")]
-    public async Task AScrapRowThatLosesMetal_IsRefused(double buy, double sell, double pure, string error)
+    public async Task AGoldRowThatLosesMetal_IsRefused(double buy, double sell, double pure, string error)
     {
         var command = new SaveValuationSettingsCommand(
             [new FinenessRateDto(Karat.Karat22, (decimal)buy, (decimal)sell, (decimal)pure)],
@@ -135,7 +146,7 @@ public class ShopBoardSettingsTests(SqlServerFixture fixture)
     }
 
     [Fact]
-    public async Task AScrapRowWithAMargin_Saves()
+    public async Task AGoldRowWithAMargin_Saves()
     {
         // The ordinary sheet: bought under the çarpan, sold over it, counted at the mark.
         var command = new SaveValuationSettingsCommand(
@@ -163,7 +174,7 @@ public class ShopBoardSettingsTests(SqlServerFixture fixture)
     [InlineData(0.890, 0.9305, 0.916)] // … on the satış
     [InlineData(0.890, 0.930, 0.9155)] // … on the çarpan
     [InlineData(0.0009, 0.930, 0.916)] // under one milyem
-    public async Task AScrapFigureThatIsNotAWholeMilyem_IsRefused(double buy, double sell, double pure)
+    public async Task AGoldFigureThatIsNotAWholeMilyem_IsRefused(double buy, double sell, double pure)
     {
         var command = new SaveValuationSettingsCommand(
             [new FinenessRateDto(Karat.Karat22, (decimal)buy, (decimal)sell, (decimal)pure)],
@@ -188,12 +199,42 @@ public class ShopBoardSettingsTests(SqlServerFixture fixture)
     }
 
     [Fact]
-    public async Task ABullionCarpanForAHallmarkNoBarIsQuotedAt_IsRefused()
+    public async Task ASilverBarFigureForAHallmarkNoBarIsHeldAt_IsRefused()
     {
         var result = await Validator()
             .TestValidateAsync(Command(bars: [new FinenessRateDto(Karat.Karat18, 0.750m, 0.750m, 0.750m)]));
 
-        Assert.Contains(result.Errors, e => e.ErrorMessage == "Valuation.BarRateNotQuoted");
+        Assert.Contains(result.Errors, e => e.ErrorMessage == "Valuation.SilverBarRateNotQuoted");
+    }
+
+    /// <summary>
+    /// <b>Gram altın is the 24K row of the gold sheet</b>, so it may be sold above its metal — a satış over 1 is the
+    /// premium a certified piece carries — while what the shop pays and counts stays at or under the mark.
+    /// </summary>
+    [Fact]
+    public async Task AGramAltinSoldAboveItsMark_Saves()
+    {
+        var command = new SaveValuationSettingsCommand([new FinenessRateDto(Karat.Karat24, 0.985m, 1.005m, 0.995m)], [], [], [], []);
+
+        (await Validator().TestValidateAsync(command)).ShouldNotHaveAnyValidationErrors();
+    }
+
+    [Theory]
+    [InlineData(1.001, 1.005, 1.001)] // bought and counted over 1000
+    [InlineData(0.990, 1.005, 1.000)] // counted over the 995 mark
+    public async Task GoldCountedOverItsMark_IsRefused(double buy, double sell, double pure)
+    {
+        var command = new SaveValuationSettingsCommand(
+            [new FinenessRateDto(Karat.Karat24, (decimal)buy, (decimal)sell, (decimal)pure)],
+            [],
+            [],
+            [],
+            []
+        );
+
+        var result = await Validator().TestValidateAsync(command);
+
+        Assert.NotEmpty(result.Errors);
     }
 
     // ── The shop's own has fiyatı ─────────────────────────────────────────────
@@ -427,7 +468,7 @@ public class ShopBoardSettingsTests(SqlServerFixture fixture)
         await using var db = fixture.CreateContext();
 
         await db
-            .TenantBarRates.IgnoreQueryFilters()
+            .TenantSilverBarRates.IgnoreQueryFilters()
             .Where(r => r.TenantId == Us && r.Purity == Bar)
             .ExecuteDeleteAsync(CancellationToken.None);
 

@@ -18,13 +18,14 @@ namespace KuyumSmart.Application.ValuationSettings.SaveSettings;
 /// seller types the agreed price and the profit shows it. The ordering also covers alış ≤ satış, which is
 /// why that rule has no line of its own.</para>
 ///
-/// <para><b>Scrap may not be counted over its hallmark.</b> Hurda goes to a refinery, which pays for the
-/// gold in it and not a milyem more; a çarpan over the mark books profit and has that will never be paid
-/// for, and the loss surfaces the day the metal is sold. A bar is the exception — it trades above its
-/// metal as a certified piece — so its figures are bounded only by the digit-slip ceiling.</para>
+/// <para><b>Gold may not be bought or counted over its hallmark.</b> Gold taken in goes to a refinery, which
+/// pays for the metal in it and not a milyem more; an alış or çarpan over the mark books profit and has that
+/// will never be paid for, and the loss surfaces the day the metal is sold. Its satış may pass 1 — gram altın is
+/// sold above its metal, as a certified piece — bounded only by the digit-slip ceiling. The silver bar is the
+/// other exception: all three of its figures may.</para>
 ///
-/// <para><b>A scrap rate is for a gold karat.</b> Scrap is only gold, so a milyem for a silver purity
-/// would be saved, listed nowhere and priced against nothing — a row the sheet never sent and the
+/// <para><b>A gold rate is for a gold karat, and a bar rate for the bar.</b> A milyem for a silver purity on the
+/// gold sheet would be saved, listed nowhere and priced against nothing — a row the sheet never sent and the
 /// counter can never use.</para>
 ///
 /// <para><b>A milyem is a whole number: three decimals.</b> The sheet types 890, not 0,890 — the way a
@@ -49,7 +50,7 @@ public class SaveValuationSettingsCommandValidator : AbstractValidator<SaveValua
         IGoldCoinCatalog coinCatalog
     )
     {
-        RuleForEach(x => x.ScrapRates)
+        RuleForEach(x => x.GoldRates)
             .ChildRules(rate =>
             {
                 // Stop at the first failure: a value outside the enum is not a gold karat either, and
@@ -58,10 +59,10 @@ public class SaveValuationSettingsCommandValidator : AbstractValidator<SaveValua
                     .Cascade(CascadeMode.Stop)
                     .IsInEnum()
                     .Must(KaratFineness.GoldKarats.Contains)
-                    .WithMessage(localizer["Valuation.ScrapRateNotGold"])
+                    .WithMessage(localizer["Valuation.GoldRateNotGold"])
                     .WithName(localizer["PropertyName.Purity"]);
 
-                FinenessFigures(rate, max: 1m, localizer);
+                FinenessFigures(rate, maxBuy: 1m, maxSell: ValidationLimits.MaxFineConversion, maxPure: 1m, localizer);
 
                 ForbidLoss(rate, r => r.BuyFineness, r => r.PureFineness, r => r.SellFineness, localizer);
 
@@ -77,11 +78,11 @@ public class SaveValuationSettingsCommandValidator : AbstractValidator<SaveValua
         // NotNull leads each sheet's chain and stops it: a body that leaves a list out binds it as null,
         // and the list-wide rules below would dereference it — a 500 where the caller is owed a 400.
         // The screen always sends all four, empty or not.
-        RuleFor(x => x.ScrapRates)
+        RuleFor(x => x.GoldRates)
             .Cascade(CascadeMode.Stop)
             .NotNull()
             .Must(rates => rates.Select(r => r.Purity).Distinct().Count() == rates.Count)
-            .WithMessage(localizer["Valuation.DuplicateScrapRate"])
+            .WithMessage(localizer["Valuation.DuplicateGoldRate"])
             .WithName(localizer["PropertyName.Purity"]);
 
         RuleForEach(x => x.CoinRates)
@@ -127,32 +128,36 @@ public class SaveValuationSettingsCommandValidator : AbstractValidator<SaveValua
             .WithMessage(localizer["Valuation.CoinRateUnknownCoin"])
             .WithName(localizer["PropertyName.Coin"]);
 
-        RuleForEach(x => x.BarRates)
+        RuleForEach(x => x.SilverBarRates)
             .ChildRules(rate =>
             {
-                // A bar exists only at 14K, 22K, 24K and 999. Figures for anything else would be a setting
+                // The silver bar exists at 999 and nowhere else. A figure for anything else would be a setting
                 // for an instrument the shop cannot hold.
                 rate.RuleFor(r => r.Purity)
                     .Cascade(CascadeMode.Stop)
                     .IsInEnum()
-                    .Must(purity =>
-                        KaratFineness.GoldBarKarats.Contains(purity) || KaratFineness.SilverBarKarats.Contains(purity)
-                    )
-                    .WithMessage(localizer["Valuation.BarRateNotQuoted"])
+                    .Must(KaratFineness.SilverBarKarats.Contains)
+                    .WithMessage(localizer["Valuation.SilverBarRateNotQuoted"])
                     .WithName(localizer["PropertyName.Purity"]);
 
-                // Above 1 is allowed here and nowhere else on this sheet — see
-                // ValidationLimits.MaxFineConversion. A bar carries a premium over its metal; hurda does not.
-                FinenessFigures(rate, max: ValidationLimits.MaxFineConversion, localizer);
+                // Above 1 on all three figures — see ValidationLimits.MaxFineConversion. A certified bar carries a
+                // premium over its metal; gold taken in does not.
+                FinenessFigures(
+                    rate,
+                    maxBuy: ValidationLimits.MaxFineConversion,
+                    maxSell: ValidationLimits.MaxFineConversion,
+                    maxPure: ValidationLimits.MaxFineConversion,
+                    localizer
+                );
 
                 ForbidLoss(rate, r => r.BuyFineness, r => r.PureFineness, r => r.SellFineness, localizer);
             });
 
-        RuleFor(x => x.BarRates)
+        RuleFor(x => x.SilverBarRates)
             .Cascade(CascadeMode.Stop)
             .NotNull()
             .Must(rates => rates.Select(r => r.Purity).Distinct().Count() == rates.Count)
-            .WithMessage(localizer["Valuation.DuplicateBarRate"])
+            .WithMessage(localizer["Valuation.DuplicateSilverBarRate"])
             .WithName(localizer["PropertyName.Purity"]);
 
         RuleForEach(x => x.FineRates).SetValidator(new FineRateInputValidator(localizer, exchangeRates));
@@ -228,30 +233,36 @@ public class SaveValuationSettingsCommandValidator : AbstractValidator<SaveValua
     private const decimal MaxCurrencySpread = 10m;
 
     /// <summary>
-    /// A hallmark row's three figures, each a whole milyem in [1, <paramref name="max"/>] — three decimals,
-    /// the lowest of which is the floor.
+    /// A hallmark row's three figures, each a whole milyem in [1, its own ceiling] — three decimals, the lowest
+    /// of which is the floor.
     /// </summary>
     /// <remarks>
     /// Above zero: a fineness of nothing prices metal at nothing, and a shop that typed it would pay a
-    /// customer zero for their gold. The ceiling is the one thing scrap and bullion disagree on.
+    /// customer zero for their gold. The ceilings are the one thing gold and the silver bar disagree on.
     /// </remarks>
-    private static void FinenessFigures(AbstractValidator<Common.FinenessRateDto> rate, decimal max, ILocalizer localizer)
+    private static void FinenessFigures(
+        AbstractValidator<Common.FinenessRateDto> rate,
+        decimal maxBuy,
+        decimal maxSell,
+        decimal maxPure,
+        ILocalizer localizer
+    )
     {
         rate.RuleFor(r => r.BuyFineness)
             .GreaterThan(0m)
-            .LessThanOrEqualTo(max)
+            .LessThanOrEqualTo(maxBuy)
             .PrecisionScale(4, 3, ignoreTrailingZeros: true)
             .WithName(localizer["PropertyName.BuyFineness"]);
 
         rate.RuleFor(r => r.SellFineness)
             .GreaterThan(0m)
-            .LessThanOrEqualTo(max)
+            .LessThanOrEqualTo(maxSell)
             .PrecisionScale(4, 3, ignoreTrailingZeros: true)
             .WithName(localizer["PropertyName.SellFineness"]);
 
         rate.RuleFor(r => r.PureFineness)
             .GreaterThan(0m)
-            .LessThanOrEqualTo(max)
+            .LessThanOrEqualTo(maxPure)
             .PrecisionScale(4, 3, ignoreTrailingZeros: true)
             .WithName(localizer["PropertyName.PureFineness"]);
     }

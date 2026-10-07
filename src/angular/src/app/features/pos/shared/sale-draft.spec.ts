@@ -43,9 +43,8 @@ const noLock = (): Promise<RateLockDto> =>
  */
 describe('tenderValuableKind', () => {
   it.each([
-    ['ScrapGold', 'ScrapGold'],
+    ['Gold', 'Gold'],
     ['GoldCoin', 'GoldCoin'],
-    ['GoldBar', 'GoldBar'],
     ['SilverBar', 'SilverBar'],
   ] as const)('%s is booked as %s', (tender, substance) => {
     expect(tenderValuableKind(tender)).toBe(substance);
@@ -79,9 +78,9 @@ describe('tenderValuableKind', () => {
 describe('tenderIcon', () => {
   it('gives a substance the icon its own metal already has', () => {
     // One drawer of gold cannot show a coin on one basket and something else on the other.
-    expect(tenderIcon('GoldBar')).toBe(kindIcon('GoldBar'));
-    expect(tenderIcon('ScrapGold')).toBe(kindIcon('ScrapGold'));
-    expect(tenderIcon('GoldBar')).toBe(tenderIcon('SilverBar'));
+    expect(tenderIcon('Gold')).toBe(kindIcon('Gold'));
+    expect(tenderIcon('GoldCoin')).toBe(kindIcon('GoldCoin'));
+    expect(tenderIcon('SilverBar')).toBe(kindIcon('SilverBar'));
   });
 
   it('gives the payment rails their own', () => {
@@ -92,19 +91,18 @@ describe('tenderIcon', () => {
 
 /**
  * The other half of the icon. Because the shapes above are shared per substance on purpose, tone is
- * the only thing standing between "Gram Altın" and "Gram Gümüş" on the grid — the two buttons were
+ * the only thing standing between "Altın" and "Gümüş Külçe" on the grid — the two buttons were
  * literally the same picture until it existed, which is the bug this block exists to keep fixed.
  */
 describe('tenderTone', () => {
   it('separates the two metals that share a shape', () => {
-    expect(tenderIcon('GoldBar')).toBe(tenderIcon('SilverBar'));
-    expect(tenderTone('GoldBar')).not.toBe(tenderTone('SilverBar'));
+    expect(tenderIcon('Gold')).toBe(tenderIcon('SilverBar'));
+    expect(tenderTone('Gold')).not.toBe(tenderTone('SilverBar'));
   });
 
   it('gives one metal one tone, whatever shape it arrives in', () => {
-    // A drawer of gold reads as gold whether it walked in as hurda, as a coin or as a bar.
-    expect(tenderTone('ScrapGold')).toBe(tenderTone('GoldBar'));
-    expect(tenderTone('GoldCoin')).toBe(tenderTone('GoldBar'));
+    // A drawer of gold reads as gold whether it walked in by the gram or as a coin.
+    expect(tenderTone('GoldCoin')).toBe(tenderTone('Gold'));
   });
 
   it('gives each of the three money buttons its own tone', () => {
@@ -511,7 +509,7 @@ describe('SaleDraft coalescing', () => {
 
   const scrap = (over: Partial<DraftItem> = {}): DraftItem => ({
     productId: null,
-    kind: 'ScrapGold',
+    kind: 'Gold',
     currency: null,
     purity: '22K',
     goldCoinId: null,
@@ -883,7 +881,7 @@ describe('SaleDraft givenAndTaken', () => {
     productId: null,
     kind,
     currency,
-    purity: kind === 'ScrapGold' || kind === 'GoldBar' ? '22K' : null,
+    purity: kind === 'Gold' ? '22K' : null,
     goldCoinId: null,
     quantity: 1,
     basis: 'Lot',
@@ -897,7 +895,7 @@ describe('SaleDraft givenAndTaken', () => {
   const takes = (tenderKind: TenderKind, currency: DisplayCurrency | null = null): DraftTender => ({
     tenderKind,
     currency,
-    purity: tenderKind === 'ScrapGold' || tenderKind === 'GoldBar' ? '22K' : null,
+    purity: tenderKind === 'Gold' ? '22K' : null,
     goldCoinId: null,
     quantity: 1,
     basis: 'Lot',
@@ -926,7 +924,7 @@ describe('SaleDraft givenAndTaken', () => {
   it('leaves an ordinary exchange alone — one thing given, another taken', () => {
     const basket = draft();
     basket.addItem(gives('Cash', 'TRY'));
-    basket.addTender(takes('ScrapGold'));
+    basket.addTender(takes('Gold'));
 
     expect(basket.givenAndTaken()).toEqual([]);
   });
@@ -1158,7 +1156,7 @@ describe('SaleDraft kinds', () => {
   const takes = (tenderKind: TenderKind, quantity = 1_000): DraftTender => ({
     tenderKind,
     currency: tenderKind === 'Cash' ? 'TRY' : null,
-    purity: tenderKind === 'ScrapGold' ? '14K' : tenderKind === 'SilverBar' ? '999' : null,
+    purity: tenderKind === 'Gold' ? '14K' : tenderKind === 'SilverBar' ? '999' : null,
     goldCoinId: null,
     quantity,
     basis: 'Lot',
@@ -1188,11 +1186,11 @@ describe('SaleDraft kinds', () => {
     expect(basket.items().map((line) => line.productId)).toEqual([1]);
   });
 
-  it('refuses a hurda on a watch fiş, and a çeyrek handed over with it', () => {
+  it('refuses gold on a watch fiş, which takes money and nothing else', () => {
     const basket = draft();
     basket.addItem(piece(1, 'FixedCost'));
 
-    expect(basket.addTender(takes('ScrapGold'))).toBe(false);
+    expect(basket.addTender(takes('Gold'))).toBe(false);
     expect(basket.admits('Gold')).toBe(false);
     // Money settles a watch like anything else.
     expect(basket.addTender(takes('CreditCard'))).toBe(true);
@@ -1326,7 +1324,7 @@ describe('SaleDraft palette entries', () => {
   const draft = () => new SaleDraft(signal<DisplayCurrency>('TRY').asReadonly(), () => [], noLock);
 
   const ceyrek = { kind: 'GoldCoin', currency: null, purity: null, goldCoinId: 3 } as const;
-  const bar22 = { kind: 'GoldBar', currency: null, purity: '22K', goldCoinId: null } as const;
+  const gold22 = { kind: 'Gold', currency: null, purity: '22K', goldCoinId: null } as const;
   const silver = { kind: 'SilverBar', currency: null, purity: '999', goldCoinId: null } as const;
   const lira = { kind: 'Cash', currency: 'TRY', purity: null, goldCoinId: null } as const;
 
@@ -1362,9 +1360,9 @@ describe('SaleDraft palette entries', () => {
 
   it('makes a weighed line exactly what was typed', () => {
     const basket = draft();
-    basket.enterItem(typed(bar22, 3), 6_400, '22K Gram Altın');
+    basket.enterItem(typed(gold22, 3), 6_400, '22K Gram Altın');
 
-    basket.enterItem(typed(bar22, 5), 6_400, '22K Gram Altın');
+    basket.enterItem(typed(gold22, 5), 6_400, '22K Gram Altın');
 
     expect(basket.items()).toHaveLength(1);
     expect(basket.items()[0].quantity).toBe(5);
@@ -1433,9 +1431,9 @@ describe('SaleDraft palette entries', () => {
   it('books a taken valuable under the tender of its own substance', () => {
     const basket = draft();
 
-    basket.enterTender(typed(bar22, 10), 6_200, '22K Gram Altın');
+    basket.enterTender(typed(gold22, 10), 6_200, '22K Altın');
 
-    expect(basket.tenders()[0]).toMatchObject({ tenderKind: 'GoldBar', ...bar22, price: 6_200 });
+    expect(basket.tenders()[0]).toMatchObject({ tenderKind: 'Gold', ...gold22, price: 6_200 });
   });
 
   it('steps a counted line by one, and never below one', () => {
@@ -1451,19 +1449,18 @@ describe('SaleDraft palette entries', () => {
   });
 
   it('names the row a typed amount replaces — a lot beside it is not that row', () => {
-    // 12,30 g of hurda agreed as a lot of ₺20.000: a weight typed on the tile opens a new row, so the
+    // 12,30 g of gold agreed as a lot of ₺20.000: a weight typed on the tile opens a new row, so the
     // box must start empty and be capped for a new row, not for the lot it will not touch.
     const basket = draft();
-    const scrap22 = { kind: 'ScrapGold', currency: null, purity: '22K', goldCoinId: null } as const;
-    basket.enterTender(typed(scrap22, 12.3), 5_900, '22K Hurda Altın');
+    basket.enterTender(typed(gold22, 12.3), 5_900, '22K Altın');
     basket.updateTender(0, { ...basket.tenders()[0], basis: 'Lot', price: 20_000 });
 
-    expect(basket.tenderTally().quantityOf(scrap22)).toBe(12.3);
-    expect(basket.tenderEntryLines().quantityOf(scrap22)).toBe(0);
+    expect(basket.tenderTally().quantityOf(gold22)).toBe(12.3);
+    expect(basket.tenderEntryLines().quantityOf(gold22)).toBe(0);
 
-    basket.enterTender(typed(scrap22, 3.1), 5_900, '22K Hurda Altın');
+    basket.enterTender(typed(gold22, 3.1), 5_900, '22K Altın');
 
-    expect(basket.tenderEntryLines().quantityOf(scrap22)).toBe(3.1);
+    expect(basket.tenderEntryLines().quantityOf(gold22)).toBe(3.1);
   });
 
   it('names the plain row on the giving side the same way', () => {
@@ -1472,7 +1469,7 @@ describe('SaleDraft palette entries', () => {
     basket.enterItem(tap(ceyrek), 11_250, 'Yeni Çeyrek');
 
     expect(basket.itemEntryLines().quantityOf(ceyrek)).toBe(2);
-    expect(basket.itemEntryLines().quantityOf(bar22)).toBe(0);
+    expect(basket.itemEntryLines().quantityOf(gold22)).toBe(0);
   });
 
   it('tallies each valuable across its rows, for the badges on the tray', () => {
@@ -1483,7 +1480,7 @@ describe('SaleDraft palette entries', () => {
     basket.enterItem(tap(ceyrek), 11_250, 'Yeni Çeyrek');
 
     expect(basket.itemTally().quantityOf(ceyrek)).toBe(3);
-    expect(basket.itemTally().quantityOf(bar22)).toBe(0);
+    expect(basket.itemTally().quantityOf(gold22)).toBe(0);
   });
 
   it('tallies taken cash without the card slips in the same money', () => {
@@ -1520,7 +1517,7 @@ describe('SaleDraft palette entries', () => {
     const basket = draft();
 
     basket.enterItem(tap(ceyrek), 11_250, 'Yeni Çeyrek');
-    basket.enterTender(typed(bar22, 10), 6_200, '22K Gram Altın');
+    basket.enterTender(typed(gold22, 10), 6_200, '22K Gram Altın');
 
     expect(basket.items()[0].labelPrice).toBe(11_250);
     expect(basket.tenders()[0].labelPrice).toBe(6_200);
@@ -2447,7 +2444,7 @@ describe('opensOnAQuote', () => {
     expect(opensOnAQuote('Cash', null, 'USD')).toBe(false);
   });
 
-  it.each(['GoldCoin', 'GoldBar', 'ScrapGold', 'SilverBar'] as const)(
+  it.each(['GoldCoin', 'Gold', 'SilverBar'] as const)(
     'always asks one for %s, which is never money',
     (kind) => {
       // Metal carries no currency of its own; a null there is not "the fiş's own".
@@ -2628,7 +2625,7 @@ describe('SaleDraft reprice', () => {
   /** Hurda taken in, `quantity` grams at `price` against `labelPrice`. */
   const scrap = (quantity: number, price: number, labelPrice: number): DraftTender => ({
     ...cash(quantity),
-    tenderKind: 'ScrapGold',
+    tenderKind: 'Gold',
     currency: null,
     purity: '22K',
     price,

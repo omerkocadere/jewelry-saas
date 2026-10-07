@@ -61,10 +61,9 @@ public readonly record struct PriceLines(decimal? Label, decimal? Red)
     /// the metal inside it is the red line.
     /// </summary>
     /// <param name="metalValue">
-    /// What the line's fine metal is worth at the document's rate. Honoured for scrap and bullion
-    /// only — a coin is worth its quote and a banknote its face, and both trade above what they would
-    /// melt for, so treating melt as a limit would refuse ordinary business on either side of the
-    /// counter.
+    /// What the line's fine metal is worth at the document's rate. Honoured for gold only — a coin is
+    /// worth its quote and a banknote its face, and both trade above what they would melt for, so
+    /// treating melt as a limit would refuse ordinary business on either side of the counter.
     /// </param>
     /// <remarks>
     /// One statement for both directions, because it is one rule: what the shop would have asked for
@@ -72,5 +71,5 @@ public readonly record struct PriceLines(decimal? Label, decimal? Red)
     /// the same floor under one that it is a ceiling over the other.
     /// </remarks>
     public static PriceLines ForValuable(ValuableKind kind, decimal? standard, decimal? metalValue) =>
-        new(standard, kind is ValuableKind.ScrapGold or ValuableKind.GoldBar ? metalValue : null);
+        new(standard, kind is ValuableKind.Gold ? metalValue : null);
 }

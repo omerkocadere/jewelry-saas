@@ -1,9 +1,9 @@
 <#
 .SYNOPSIS
-    Test DB'de TenantScrapRates tablosunu doldurur (hurda milyemi).
+    Test DB'de TenantGoldRates tablosunu doldurur (altin milyemi).
 
 .DESCRIPTION
-    TenantScrapRates bostken degerleme motoru hurdayi nominal ayarindan
+    TenantGoldRates bostken degerleme motoru altini nominal ayarindan
     fiyatliyor - alis ile satis ayni rakam, marj sifir. Bu script o tabloyu
     doldurur.
 
@@ -86,7 +86,7 @@ $probe = @'
 SET NOCOUNT ON;
 DECLARE @T int = 1;
 SELECT 'Hedef tenant    : ' + ISNULL((SELECT Name FROM Tenants WHERE Id = @T), '(YOK)');
-SELECT 'Hurda milyemi   : ' + CAST(COUNT(*) AS varchar(12)) + ' satir' FROM TenantScrapRates WHERE TenantId = @T;
+SELECT 'Altin milyemi    : ' + CAST(COUNT(*) AS varchar(12)) + ' satir' FROM TenantGoldRates WHERE TenantId = @T;
 SELECT 'Sarrafiye carpani: ' + CAST(COUNT(*) AS varchar(12)) + ' satir (bos olmasi normal)' FROM TenantCoinRates WHERE TenantId = @T;
 SELECT 'Gram altin kuru : ' + ISNULL((
     SELECT TOP 1 CAST(BuyingPrice AS varchar(20)) FROM ExchangeRates
@@ -108,7 +108,7 @@ if ($WhatIfOnly) {
 
 # --- Onay --------------------------------------------------------------------
 if (-not $Force) {
-    Write-Host "TEST veritabaninda ('$database') 1 numarali tenant icin 7 altin hurda milyemi" -ForegroundColor Yellow
+    Write-Host "TEST veritabaninda ('$database') 1 numarali tenant icin 7 altin milyemi" -ForegroundColor Yellow
     Write-Host 'yazilacak. Ayni tenant''in ESKI satirlari once SILINIR.'                    -ForegroundColor Yellow
     Write-Host 'Baska tenant ve baska tablo degismez; sarrafiyeye dokunulmaz.'              -ForegroundColor Yellow
     $answer = Read-Host 'Devam edilsin mi? (evet/hayir)'
@@ -136,8 +136,8 @@ if ($code -ne 0) {
 Write-Host 'TAMAM.' -ForegroundColor Green
 Write-Host ''
 Write-Host 'Dogrulama:' -ForegroundColor Yellow
-Write-Host '  1) /admin/valuation-settings — hurda satirlari dolu gelmeli.'
-Write-Host '  2) POS''ta 22 ayar hurda — alis ile satis artik FARKLI olmali.'
+Write-Host '  1) /admin/valuation-settings — altin satirlari dolu gelmeli.'
+Write-Host '  2) Canli Fiyatlar'da 22 ayar — alis ile satis artik FARKLI olmali.'
 Write-Host ''
 Write-Host 'Sarrafiye ayri is: fiyati has altin kuru ile kiracinin has'
 Write-Host 'carpanindan cikiyor. Kur eskirse sarrafiye fiyati bos gelir ve satici'

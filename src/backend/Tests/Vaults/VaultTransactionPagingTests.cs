@@ -69,8 +69,8 @@ public class VaultTransactionPagingTests(SqlServerFixture fixture)
 
     private static readonly ValuableRef Lira = ValuableRef.Cash(SettlementUnit.TRY);
     private static readonly ValuableRef Dollar = ValuableRef.Cash(SettlementUnit.USD);
-    private static readonly ValuableRef Scrap14 = ValuableRef.ScrapGold(Karat.Karat14);
-    private static readonly ValuableRef Bar24 = ValuableRef.GoldBar(Karat.Karat24);
+    private static readonly ValuableRef Scrap14 = ValuableRef.Gold(Karat.Karat14);
+    private static readonly ValuableRef Bar24 = ValuableRef.Gold(Karat.Karat24);
     private static readonly ValuableRef SilverBar = ValuableRef.SilverBar(Karat.Silver999);
 
     private static DateTimeOffset At(int day, int hour) => new(2026, 9, day, hour, 0, 0, TimeSpan.Zero);
@@ -251,7 +251,7 @@ public class VaultTransactionPagingTests(SqlServerFixture fixture)
             [SaleDocumentItem.ForProduct(ring, 12_124m, 1.170m, 1.714m)],
             [
                 SaleDocumentTender.Take(
-                    TenderKind.ScrapGold,
+                    TenderKind.Gold,
                     Scrap14,
                     LinePricing.Of(PriceBasis.Lot, 2.60m, 10_374m),
                     PureMetal.GoldGrams(Karat.Karat14, 2.60m),
@@ -521,7 +521,7 @@ public class VaultTransactionPagingTests(SqlServerFixture fixture)
                 new GetVaultTransactionsQuery
                 {
                     VaultId = seeded.VaultId,
-                    AssetKind = ValuableKind.ScrapGold,
+                    AssetKind = ValuableKind.Gold,
                     AssetPurity = Karat.Karat14,
                 }
             );
@@ -675,7 +675,7 @@ public class VaultTransactionPagingTests(SqlServerFixture fixture)
                 a.Legs.Where(l => l.Kind == LegKind.Tender && l.TenderKind != TenderKind.CreditCard),
                 l => Assert.Equal((seeded.VaultId, "Kasa"), (l.VaultId!.Value, l.VaultName!))
             );
-            Assert.Equal(1.482m, a.Legs.Single(l => l.TenderKind == TenderKind.ScrapGold).FineValue);
+            Assert.Equal(1.482m, a.Legs.Single(l => l.TenderKind == TenderKind.Gold).FineValue);
 
             // The card settled at the bank, and says so.
             var card = Assert.Single(a.Legs, l => l.TenderKind == TenderKind.CreditCard);

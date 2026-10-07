@@ -26,7 +26,7 @@ const piece = (productId: number, labelPrice: number, price = labelPrice): Draft
 
 /** Hurda taken in. */
 const scrap = (quantity: number, labelPrice: number): DraftTender => ({
-  tenderKind: 'ScrapGold',
+  tenderKind: 'Gold',
   currency: null,
   purity: '22K',
   goldCoinId: null,

@@ -27,17 +27,14 @@ public enum TenderKind
     /// <summary>Wire or EFT into one of the shop's bank accounts (havale).</summary>
     BankTransfer = 3,
 
-    /// <summary>Scrap gold (hurda) the customer brought in.</summary>
-    ScrapGold = 4,
+    /// <summary>Gold by weight the customer brought in, at any karat.</summary>
+    Gold = 4,
 
     /// <summary>Minted gold (sarrafiye) the customer brought in.</summary>
     GoldCoin = 5,
 
-    /// <summary>Gold bullion by weight the customer brought in.</summary>
-    GoldBar = 6,
-
-    // 7 was scrap silver, retired with the kind itself. Reserved, not free: stored rows and the
-    // deploy check that counts them still read 7 as that tender.
+    // 6 was gold bullion, folded into Gold. 7 was scrap silver, retired with the kind itself. Reserved,
+    // not free: stored rows and the deploy check that counts them still read them as those tenders.
 
     /// <summary>Silver bullion by weight (gümüş külçe) the customer brought in.</summary>
     SilverBar = 8,
@@ -58,9 +55,8 @@ public static class TenderKindExtensions
     public static ValuableKind ToValuableKind(this TenderKind kind) =>
         kind switch
         {
-            TenderKind.ScrapGold => ValuableKind.ScrapGold,
+            TenderKind.Gold => ValuableKind.Gold,
             TenderKind.GoldCoin => ValuableKind.GoldCoin,
-            TenderKind.GoldBar => ValuableKind.GoldBar,
             TenderKind.SilverBar => ValuableKind.SilverBar,
             TenderKind.Cash or TenderKind.CreditCard or TenderKind.BankTransfer => ValuableKind.Cash,
             _ => throw new ArgumentOutOfRangeException(

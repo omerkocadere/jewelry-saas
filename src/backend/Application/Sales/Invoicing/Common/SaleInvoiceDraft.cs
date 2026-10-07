@@ -230,8 +230,8 @@ public static class SaleInvoiceDraft
             ValuableKind.GoldCoin => item.GoldCoinId is { } id && coinCodes.TryGetValue(id, out var code)
                 ? CoinName(code)
                 : "Sarrafiye",
-            ValuableKind.GoldBar => $"Külçe Altın{KaratOf(item)} (gr)",
-            ValuableKind.ScrapGold => $"Hurda Altın{KaratOf(item)} (gr)",
+            // The tax code's own word for what the counter hands out by the gram — see TaxScheme.GoldExempt.
+            ValuableKind.Gold => $"Külçe Altın{KaratOf(item)} (gr)",
             ValuableKind.SilverBar => "Külçe Gümüş (gr)",
             _ => throw new InvalidOperationException($"A {item.Kind} line is money, not something sold."),
         };

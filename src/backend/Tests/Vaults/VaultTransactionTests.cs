@@ -89,7 +89,7 @@ public class VaultTransactionTests
         Assert.Throws<ArgumentNullException>(() =>
             VaultMovement.Create(
                 null!,
-                ValuableRef.ScrapGold(Karat.Karat22),
+                ValuableRef.Gold(Karat.Karat22),
                 1m,
                 VaultMovementType.Deposit,
                 Context

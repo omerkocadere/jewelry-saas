@@ -140,8 +140,8 @@ internal sealed class Valuer(TenantRateSheet rateSheet, IGoldCoinCatalog coinCat
         CancellationToken cancellationToken
     ) =>
         _conversions ??= ValuationRates.FineConversions(
-            await rateSheet.ScrapAsync(cancellationToken),
-            await rateSheet.BarsAsync(cancellationToken),
+            await rateSheet.GoldAsync(cancellationToken),
+            await rateSheet.SilverBarsAsync(cancellationToken),
             await coinCatalog.AllAsync(cancellationToken),
             await rateSheet.CoinsAsync(cancellationToken)
         );

@@ -73,6 +73,8 @@ export class ValuableQuickAdd {
   protected readonly t = injectT();
 
   readonly kind = input.required<ValuableKind>();
+  /** The giving side of a fiş — see {@link ValuablePalette.handedOut}. */
+  readonly handedOut = input(false);
   /** What can still be given, on a screen that is spending — see {@link ValuablePalette.stock}. */
   readonly stock = input<ValuableStock | null>(null);
   readonly added = input<ValuableStock>(NO_STOCK);

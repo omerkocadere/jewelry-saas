@@ -175,7 +175,7 @@ Rules both hold to:
 
 - **A sale is a goods line on a completed fiş, and nothing else is one** — said once, in `SoldLines`, for
   the sales report and the sold-items list: a barcoded piece or a valuable out of the drawer (a çeyrek,
-  gram altın, a bar). The lira a hurda alımı hands over is an item line too and is money; a cancelled fiş
+  gram altın, a silver bar). The lira a hurda alımı hands over is an item line too and is money; a cancelled fiş
   sold nothing. So these two, the Gün Sonu summary, the earnings report and the invoices all count the
   same documents — never add a second reading of a sale (a product row's stamp) beside them.
 - **A coin is counted by the piece, weighed metal by the line**; a coin's line carries no karat or name,

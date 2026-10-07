@@ -118,7 +118,7 @@ public class VaultTransferTests
         Assert.Throws<ArgumentNullException>(() =>
             VaultMovement.Create(
                 Transfer9,
-                ValuableRef.From(ValuableKind.ScrapGold, null, Karat.Karat22, null),
+                ValuableRef.From(ValuableKind.Gold, null, Karat.Karat22, null),
                 quantity: 2m,
                 VaultMovementType.Reversal,
                 new VaultMovementContext(Noon, 4, "Test")

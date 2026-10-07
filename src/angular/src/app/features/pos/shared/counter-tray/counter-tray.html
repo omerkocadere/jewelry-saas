@@ -12,6 +12,7 @@
        moment asks for a price instead. -->
   <app-valuable-quick-add
     [kind]="kind"
+    [handedOut]="side() === 'Sell'"
     [stock]="stock()"
     [added]="added()"
     [replaces]="replaces()"

@@ -3,11 +3,11 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace KuyumSmart.Infrastructure.Data.Configurations;
 
-public sealed class TenantScrapRateConfiguration : IEntityTypeConfiguration<TenantScrapRate>
+public sealed class TenantGoldRateConfiguration : IEntityTypeConfiguration<TenantGoldRate>
 {
-    public void Configure(EntityTypeBuilder<TenantScrapRate> builder)
+    public void Configure(EntityTypeBuilder<TenantGoldRate> builder)
     {
-        // One rate per purity per tenant — the row IS the override, so its key is what it overrides.
+        // One rate per karat per tenant — the row IS the override, so its key is what it overrides.
         builder.HasIndex(r => new { r.TenantId, r.Purity }).IsUnique();
 
         // precision(6,4): a fineness coefficient — 0.8900. Four decimals because milyem is quoted to

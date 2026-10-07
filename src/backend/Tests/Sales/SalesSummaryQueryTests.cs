@@ -74,8 +74,8 @@ public class SalesSummaryQueryTests(SqlServerFixture fixture)
 
     private static SaleDocumentTender HurdaIn(decimal amount) =>
         SaleDocumentTender.Take(
-            TenderKind.ScrapGold,
-            ValuableRef.ScrapGold(Karat.Karat14),
+            TenderKind.Gold,
+            ValuableRef.Gold(Karat.Karat14),
             LinePricing.Of(PriceBasis.Lot, 2.60m, amount),
             PureMetal.GoldGrams(Karat.Karat14, 2.60m),
             GoldFis

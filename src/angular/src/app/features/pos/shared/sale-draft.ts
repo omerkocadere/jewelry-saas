@@ -1603,9 +1603,8 @@ export interface CardSettlement {
 
 /** The buttons the tender basket offers, in the order the jeweler listed them on the call. */
 export const TENDER_ORDER: readonly TenderKind[] = [
-  'ScrapGold',
+  'Gold',
   'GoldCoin',
-  'GoldBar',
   'CreditCard',
   'BankTransfer',
   'Cash',
@@ -1663,9 +1662,8 @@ export function tenderTone(kind: TenderKind): string {
  * way, the next kind added to `TenderKind` cannot build until someone says what it is made of.</p>
  */
 const TENDER_SUBSTANCE: Record<TenderKind, ValuableKind> = {
-  ScrapGold: 'ScrapGold',
+  Gold: 'Gold',
   GoldCoin: 'GoldCoin',
-  GoldBar: 'GoldBar',
   SilverBar: 'SilverBar',
   Cash: 'Cash',
   CreditCard: 'Cash',

@@ -18,7 +18,7 @@ import { isAtLabel } from './sale-draft';
 import { injectValuableQuote, valuableQuery } from './valuable-quote';
 
 const ceyrek: ValuableRef = { kind: 'GoldCoin', currency: null, purity: null, goldCoinId: 3 };
-const scrap22: ValuableRef = { kind: 'ScrapGold', currency: null, purity: '22K', goldCoinId: null };
+const scrap22: ValuableRef = { kind: 'Gold', currency: null, purity: '22K', goldCoinId: null };
 const dollar: ValuableRef = { kind: 'Cash', currency: 'USD', purity: null, goldCoinId: null };
 
 /**
@@ -41,7 +41,7 @@ describe('valuableQuery', () => {
   it('names weighed metal by its karat, in the numeric form the query binder reads', () => {
     // "22", not "22K": query binding goes through `Enum.TryParse` — see `Karat.cs`.
     expect(valuableQuery(scrap22, 'Buy', 'TRY', 'lock-1')).toEqual({
-      Kind: 'ScrapGold',
+      Kind: 'Gold',
       Purity: '22',
       Quantity: 1,
       Side: 'Buy',

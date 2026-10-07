@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { boardPrices, boardQuestion } from './price-board';
 
 const ceyrek: ValuableRef = { kind: 'GoldCoin', currency: null, purity: null, goldCoinId: 3 };
-const bar22: ValuableRef = { kind: 'GoldBar', currency: null, purity: '22K', goldCoinId: null };
+const gold22: ValuableRef = { kind: 'Gold', currency: null, purity: '22K', goldCoinId: null };
 const lira: ValuableRef = { kind: 'Cash', currency: 'TRY', purity: null, goldCoinId: null };
 const dollar: ValuableRef = { kind: 'Cash', currency: 'USD', purity: null, goldCoinId: null };
 
@@ -14,10 +14,10 @@ function row(ref: ValuableRef, unitPrice: number | null): BoardPriceDto {
 
 describe('boardPrices', () => {
   it('answers a valuable with the price the board quoted for one unit', () => {
-    const prices = boardPrices([row(ceyrek, 11_250), row(bar22, 6_400)], 'TRY');
+    const prices = boardPrices([row(ceyrek, 11_250), row(gold22, 6_400)], 'TRY');
 
     expect(prices.priceOf(ceyrek)).toBe(11_250);
-    expect(prices.priceOf(bar22)).toBe(6_400);
+    expect(prices.priceOf(gold22)).toBe(6_400);
   });
 
   it('answers null — never zero — for a valuable nothing quotes', () => {
@@ -28,7 +28,7 @@ describe('boardPrices', () => {
   });
 
   it('answers null for a valuable the board does not carry yet', () => {
-    expect(boardPrices([], 'TRY').priceOf(bar22)).toBeNull();
+    expect(boardPrices([], 'TRY').priceOf(gold22)).toBeNull();
   });
 
   it('prices money in the document currency at par, board or no board', () => {

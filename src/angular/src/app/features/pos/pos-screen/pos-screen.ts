@@ -368,10 +368,10 @@ export class PosScreen {
    * The giving grid — what the drawer hands over — with anything it is out of greyed rather than
    * merely refused later.
    *
-   * <p><b>Four buttons, not five.</b> {@link GIVEN_VALUABLE_KINDS} drops hurda: a shop takes scrap
-   * in and never hands it back, so that button was a tap that could only end in a tray nobody
-   * wanted. The taking grid still carries it, which is the one place the two grids deliberately
-   * differ — everything the drawer gives, it can also take.</p>
+   * <p><b>Gold is here at one karat.</b> {@link GIVEN_VALUABLE_KINDS} carries the same buttons the
+   * taking grid does bar unbarcoded jewellery, but its gold tray holds gram altın alone: a shop takes
+   * gold in at any karat and hands it out at 24 ayar. A drawer of nothing but 22 ayar has no gold to
+   * give, so the button greys — see `kindsInStock`.</p>
    *
    * <p>The coarsest of the three gates, and the first one a seller meets: a kind is closed off only
    * when every row under it is empty, because pressing it would otherwise open a tray of nothing but
@@ -397,9 +397,9 @@ export class PosScreen {
   /**
    * The tender buttons: substances A–Z, then the two rails.
    *
-   * <p><b>A fixed-cost fiş shows money only.</b> A watch may not be paid for in hurda, sarrafiye or
-   * bullion — the shop would be taking metal against a lira cost, and the server refuses the fiş — so
-   * those four buttons leave the grid while a watch is in the basket, and come back when it goes.
+   * <p><b>A fixed-cost fiş shows money only.</b> A watch may not be paid for in gold, sarrafiye or
+   * silver bars — the shop would be taking metal against a lira cost, and the server refuses the fiş — so
+   * those three buttons leave the grid while a watch is in the basket, and come back when it goes.
    * On a gold or a silver fiş the other metal stays, and pressing it says why it cannot be taken.</p>
    *
    * <p><b>Substances first, then the rails.</b> Kart and Havale are appended rather than sorted in

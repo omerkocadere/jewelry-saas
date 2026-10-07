@@ -8,7 +8,7 @@ using KuyumSmart.Domain.Valuables;
 namespace KuyumSmart.Application.ValuationSettings.SaveSettings;
 
 /// <summary>
-/// Sets the shop's own board: what it buys, sells and counts scrap, sarrafiye and bullion at, what it
+/// Sets the shop's own board: what it buys, sells and counts gold, sarrafiye and silver bars at, what it
 /// quotes has at, and what it says a gram of fine metal costs.
 /// </summary>
 /// <remarks>
@@ -20,7 +20,7 @@ namespace KuyumSmart.Application.ValuationSettings.SaveSettings;
 /// the shop's board.</para>
 ///
 /// <para>Rows equal to the fallback are deleted rather than stored. A row saying "22K buys, sells and
-/// counts at 916‰" — scrap or bar — and no row at all price identically — see <see cref="ValuationRates"/> — so keeping
+/// counts at 916‰" — gold or bar — and no row at all price identically — see <see cref="ValuationRates"/> — so keeping
 /// it would be a second way to say the same thing, and the two would drift the day the hallmark table
 /// is corrected. A has fiyatı follows the same rule from the other direction: <c>null</c> means "follow
 /// the feed", which is what no row means.</para>
@@ -31,7 +31,7 @@ namespace KuyumSmart.Application.ValuationSettings.SaveSettings;
 /// said 1,605 — dropping the row because it matches today's convention would let the next correction
 /// silently restate what the owner chose.</para>
 ///
-/// <para><b>Scrap and bullion are two tables saved by one routine.</b> The rows share
+/// <para><b>Gold and the silver bar are two tables saved by one routine.</b> The rows share
 /// <see cref="IFinenessRate"/>, so "what happens when a shop types the hallmark" has one answer.</para>
 ///
 /// <para><b>This shop's rows, said out loud.</b> The global tenant filter reads
@@ -49,9 +49,9 @@ namespace KuyumSmart.Application.ValuationSettings.SaveSettings;
 /// </remarks>
 /// <param name="PureGoldRate">The has line's two milyem, or <c>null</c> to leave them as they are.</param>
 public sealed record SaveValuationSettingsCommand(
-    IReadOnlyList<FinenessRateDto> ScrapRates,
+    IReadOnlyList<FinenessRateDto> GoldRates,
     IReadOnlyList<CoinRateInput> CoinRates,
-    IReadOnlyList<FinenessRateDto> BarRates,
+    IReadOnlyList<FinenessRateDto> SilverBarRates,
     IReadOnlyList<FineRateInput> FineRates,
     IReadOnlyList<CurrencyRateDto> CurrencyRates,
     PureGoldRateDto? PureGoldRate = null
@@ -69,9 +69,9 @@ internal sealed class SaveValuationSettingsCommandHandler(
         if (currentUser.TenantId is not { } tenantId)
             return Result.Failure(TenantErrors.MissingContext);
 
-        await ApplyFinenessRatesAsync(context.TenantScrapRates, request.ScrapRates, tenantId, cancellationToken);
+        await ApplyFinenessRatesAsync(context.TenantGoldRates, request.GoldRates, tenantId, cancellationToken);
         await ApplyCoinsAsync(request.CoinRates, tenantId, cancellationToken);
-        await ApplyFinenessRatesAsync(context.TenantBarRates, request.BarRates, tenantId, cancellationToken);
+        await ApplyFinenessRatesAsync(context.TenantSilverBarRates, request.SilverBarRates, tenantId, cancellationToken);
         await ApplyFineRatesAsync(request.FineRates, tenantId, cancellationToken);
         await ApplyCurrenciesAsync(request.CurrencyRates, tenantId, cancellationToken);
         await ApplyPureGoldAsync(request.PureGoldRate, tenantId, cancellationToken);
@@ -84,7 +84,7 @@ internal sealed class SaveValuationSettingsCommandHandler(
         return Result.Success();
     }
 
-    /// <summary>Saves one hallmark sheet — scrap or bullion — row by row.</summary>
+    /// <summary>Saves one hallmark sheet — gold or the silver bar — row by row.</summary>
     /// <remarks>
     /// A row at the hallmark on all three figures is the fallback itself, so it is removed rather than
     /// stored (see the class remarks); anything else is written over the shop's row or added as one.

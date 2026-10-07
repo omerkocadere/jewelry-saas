@@ -21,9 +21,9 @@ public class ValuationSheetListsTests
 
     public static TheoryData<string> Lists() =>
         [
-            nameof(SaveValuationSettingsCommand.ScrapRates),
+            nameof(SaveValuationSettingsCommand.GoldRates),
             nameof(SaveValuationSettingsCommand.CoinRates),
-            nameof(SaveValuationSettingsCommand.BarRates),
+            nameof(SaveValuationSettingsCommand.SilverBarRates),
             nameof(SaveValuationSettingsCommand.FineRates),
         ];
 
@@ -32,9 +32,9 @@ public class ValuationSheetListsTests
     public async Task ALeftOutList_IsAValidationError(string list)
     {
         var sheet = new SaveValuationSettingsCommand(
-            list == nameof(SaveValuationSettingsCommand.ScrapRates) ? null! : [],
+            list == nameof(SaveValuationSettingsCommand.GoldRates) ? null! : [],
             list == nameof(SaveValuationSettingsCommand.CoinRates) ? null! : [],
-            list == nameof(SaveValuationSettingsCommand.BarRates) ? null! : [],
+            list == nameof(SaveValuationSettingsCommand.SilverBarRates) ? null! : [],
             list == nameof(SaveValuationSettingsCommand.FineRates) ? null! : [],
             []
         );

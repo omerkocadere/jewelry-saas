@@ -3,18 +3,17 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace KuyumSmart.Infrastructure.Data.Configurations;
 
-public sealed class TenantBarRateConfiguration : IEntityTypeConfiguration<TenantBarRate>
+public sealed class TenantSilverBarRateConfiguration : IEntityTypeConfiguration<TenantSilverBarRate>
 {
-    public void Configure(EntityTypeBuilder<TenantBarRate> builder)
+    public void Configure(EntityTypeBuilder<TenantSilverBarRate> builder)
     {
         // One çarpan per hallmark per tenant — the row IS the override, so its key is what it
-        // overrides. The hallmark alone tells gold from silver: a bar exists at 14K/22K/24K and at 999
-        // and nowhere else, so no metal column is needed to keep the four apart.
+        // overrides. The silver bar exists at 999 and nowhere else, so there is one row at most.
         builder.HasIndex(r => new { r.TenantId, r.Purity }).IsUnique();
 
-        // precision(6,4): a fineness coefficient, sharing TenantScrapRate.PureFineness's scale because
-        // it is the same kind of figure read off the same board. A third scale would be a rounding
-        // difference between what the shop counts a gram of bar as and what it counts a gram of hurda as.
+        // precision(6,4): a fineness coefficient, sharing TenantGoldRate's scale because it is the same
+        // kind of figure read off the same board. A third scale would be a rounding difference between
+        // what the shop counts a gram of bar as and what it counts a gram of gold as.
         builder.Property(r => r.BuyFineness).HasPrecision(6, 4);
         builder.Property(r => r.SellFineness).HasPrecision(6, 4);
         builder.Property(r => r.PureFineness).HasPrecision(6, 4);

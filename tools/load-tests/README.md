@@ -48,7 +48,7 @@ the admin list can say which TVs are on.
   | Watcher | `SELECT MAX(CAST([e].[Id] AS bigint)) FROM [ExchangeRates]` | 60/min, whatever the load |
   | Rate copy | `… CROSS JOIN STRING_SPLIT(@codes, ',') …` | one per feed write the watcher sees, while any screen asks (~15/min on a weekday) |
   | Presence | `UPDATE [p] SET [p].[LastSeenAt] …` | one per open stream per minute |
-  | Margins | `FROM [Tenant{Scrap,Bar,Coin,Fine,Currency}Rates]` | five per shop when its cache turns over (every 10 min in process), ~0 |
+  | Margins | `FROM [Tenant{Gold,SilverBar,Coin,Fine,Currency}Rates]` | five per shop when its cache turns over (every 10 min in process), ~0 |
 
   Everything but the presence line should read the same at `--count 1` and `--count 300`. Every
   stream here shares one screen, so every presence stamp lands on one row and a burst of them queues

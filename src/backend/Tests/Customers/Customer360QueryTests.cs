@@ -210,8 +210,8 @@ public class Customer360QueryTests(SqlServerFixture fixture)
                 ],
                 [
                     SaleDocumentTender.Take(
-                        TenderKind.ScrapGold,
-                        ValuableRef.ScrapGold(Karat.Karat14),
+                        TenderKind.Gold,
+                        ValuableRef.Gold(Karat.Karat14),
                         LinePricing.Of(PriceBasis.Lot, 2.60m, 10_000m),
                         PureMetal.GoldGrams(Karat.Karat14, 2.60m),
                         GoldFis

@@ -1,3 +1,4 @@
+using KuyumSmart.Application.Common.Interfaces.Services;
 using KuyumSmart.Application.PriceScreens.Common;
 using KuyumSmart.Domain.PriceScreens;
 using KuyumSmart.Domain.Tenants;
@@ -10,8 +11,9 @@ namespace KuyumSmart.Application.PriceScreens.GetLivePrices;
 /// engine, cached once per rate copy and margin version — so a person at a desk and the TV in the window
 /// can never read two figures for one line.</para>
 ///
-/// <para><b>Every line, no screen.</b> Nobody chose what this board shows, so it shows everything the
-/// counter prices; the notes still wait for the shop's accepted currency notice.</para>
+/// <para><b>The lines a new screen shows, no screen.</b> Nobody chose what this board shows, so it shows what
+/// a freshly paired TV would (<see cref="PriceScreenDefaults"/>); the notes still wait for the shop's accepted
+/// currency notice.</para>
 ///
 /// <para><b>The TV's pause, on every tick.</b> The subscription middleware sees only the moment the page
 /// connects; a stream then runs for hours. So the shop's standing is read here, as the TV query reads it:
@@ -21,8 +23,12 @@ namespace KuyumSmart.Application.PriceScreens.GetLivePrices;
 /// </remarks>
 public sealed record GetLivePricesQuery : IQuery<PriceScreenDto>, ITenantScoped;
 
-internal sealed class GetLivePricesQueryHandler(PriceScreenSheet sheet, PriceScreenQuotes quotes, TimeProvider timeProvider)
-    : IQueryHandler<GetLivePricesQuery, PriceScreenDto>
+internal sealed class GetLivePricesQueryHandler(
+    PriceScreenSheet sheet,
+    PriceScreenQuotes quotes,
+    IGoldCoinCatalog coinCatalog,
+    TimeProvider timeProvider
+) : IQueryHandler<GetLivePricesQuery, PriceScreenDto>
 {
     public async Task<Result<PriceScreenDto>> Handle(GetLivePricesQuery request, CancellationToken cancellationToken)
     {
@@ -34,6 +40,8 @@ internal sealed class GetLivePricesQueryHandler(PriceScreenSheet sheet, PriceScr
 
         var prices = await quotes.ForAsync(shop.QuoteCurrency, cancellationToken);
 
-        return PriceScreenBoard.ComposeShop(shop, prices, sheet.LogoUrl(shop), timeProvider.GetUtcNow());
+        var lines = PriceScreenDefaults.VisibleAssets((await coinCatalog.AllAsync(cancellationToken)).Values);
+
+        return PriceScreenBoard.ComposeShop(shop, prices, lines, sheet.LogoUrl(shop), timeProvider.GetUtcNow());
     }
 }

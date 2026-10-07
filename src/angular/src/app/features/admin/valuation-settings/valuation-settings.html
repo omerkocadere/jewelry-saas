@@ -15,9 +15,10 @@
         [sections]="[
           'figures',
           'noLoss',
+          'gramGold',
           'coins',
           'pureGold',
-          'bullion',
+          'silverBar',
           'rates',
           'hasPrice',
           'reset',
@@ -34,7 +35,7 @@
 
   @if (isError()) {
     <app-load-error [message]="t('valuationSettings.loadError')" (retry)="reload()" />
-  } @else if (isLoading() && !scrapRows().length) {
+  } @else if (isLoading() && !goldRows().length) {
     <div class="flex flex-col gap-2">
       @for (row of [1, 2, 3, 4, 5, 6, 7]; track row) {
         <p-skeleton height="4rem" />
@@ -43,36 +44,37 @@
   } @else {
     <!-- Two cards side by side on a wide page, so no card is ever stretched across the whole desk. Two
          plain columns rather than one grid with a spanning card, which would open gaps beside the tall
-         sarrafiye card; hurda + sarrafiye left, külçe + has fiyatı right keeps the phone's reading and
-         tab order exactly as it was — on a phone the two columns simply stack. -->
+         sarrafiye card; altın + sarrafiye left, has altın + gümüş külçe + has fiyatı right keeps the phone's
+         reading and tab order — on a phone the two columns simply stack. -->
     <div class="grid items-start gap-4 @5xl:grid-cols-2">
       <div class="flex min-w-0 flex-col gap-4">
-        <form [formRoot]="scrapForm" class="flex flex-col">
+        <!-- Altın: one row per ayar and no other gold card — gram altın is the 24K row. The hint is one
+             line that keeps the third box from reading as a third price: alış and satış make the money, the
+             çarpan only ever decides what the metal counts for. The rest is the guide's. -->
+        <form [formRoot]="goldForm" class="flex flex-col">
           <p-card [pt]="stickyFooter">
-            <!-- The hint is one line that keeps the third box from reading as a third price: alış and satış
-                 make the money, the çarpan only ever decides what the metal counts for. The rest is the guide's. -->
             <ng-container
               *ngTemplateOutlet="
                 hallmarkSheet;
                 context: {
-                  form: scrapForm,
-                  rates: scrapForm.scrapRates,
-                  rows: scrapRows(),
+                  form: goldForm,
+                  rates: goldForm.goldRates,
+                  rows: goldRows(),
                   idPrefix: '',
-                  bounds: bounds.scrap,
-                  reset: resetScrap,
-                  title: t('valuationSettings.goldScrap'),
-                  hint: t('valuationSettings.scrapHint'),
+                  bounds: bounds.gold,
+                  reset: resetGold,
+                  title: t('valuationSettings.gold'),
+                  hint: t('valuationSettings.goldHint'),
                 }
               "
             />
             <ng-template #footer>
-              <ng-container *ngTemplateOutlet="saveButton; context: { $implicit: scrapForm }" />
+              <ng-container *ngTemplateOutlet="saveButton; context: { $implicit: goldForm }" />
             </ng-template>
           </p-card>
         </form>
 
-        <!-- Sarrafiye: the same three figures as the scrap card above, counted in has grams per piece rather
+        <!-- Sarrafiye: the same three figures as the gold card above, counted in has grams per piece rather
          than a milyem on a gram — which is why its two prices are named çarpan here, not milyem. Same
          columns in the same order, and the same markup from the phone up. -->
         <form [formRoot]="coinForm" class="flex flex-col">
@@ -259,29 +261,28 @@
           </p-card>
         </form>
 
-        <!-- Bullion: the same three figures as scrap, priced the same way — milyem × the live has rate of
-         the bar's metal. Its own card rather than more rows on the sheet above: these are different
-         hallmarks (a bar exists at four, scrap at seven), and all three figures here may pass 1000 where a
-         scrap milyem may not. -->
-        <form [formRoot]="barForm" class="flex flex-col">
+        <!-- Gümüş külçe: the same three figures as gold, priced the same way — milyem × the live has rate of
+         silver. Its own card because it is another metal on one hallmark, and all three figures here may pass
+         1000 where a gold alış and çarpan may not. -->
+        <form [formRoot]="silverBarForm" class="flex flex-col">
           <p-card [pt]="stickyFooter">
             <ng-container
               *ngTemplateOutlet="
                 hallmarkSheet;
                 context: {
-                  form: barForm,
-                  rates: barForm.barRates,
-                  rows: barRows(),
-                  idPrefix: 'bar-',
-                  bounds: bounds.bar,
-                  reset: resetBar,
-                  title: t('valuationSettings.bullion'),
-                  hint: t('valuationSettings.bullionHint'),
+                  form: silverBarForm,
+                  rates: silverBarForm.silverBarRates,
+                  rows: silverBarRows(),
+                  idPrefix: 'silver-bar-',
+                  bounds: bounds.silverBar,
+                  reset: resetSilverBar,
+                  title: t('valuationSettings.silverBar'),
+                  hint: t('valuationSettings.silverBarHint'),
                 }
               "
             />
             <ng-template #footer>
-              <ng-container *ngTemplateOutlet="saveButton; context: { $implicit: barForm }" />
+              <ng-container *ngTemplateOutlet="saveButton; context: { $implicit: silverBarForm }" />
             </ng-template>
           </p-card>
         </form>
@@ -435,7 +436,7 @@
                     @let currency = rate.currency().value();
                     @let preview = currencyRows()[$index];
 
-                    <!-- The scrap card's shape: the name, then its boxes side by side on a phone; one aligned
+                    <!-- The gold card's shape: the name, then its boxes side by side on a phone; one aligned
                          row from `sm` up. -->
                     <div
                       class="border-surface grid grid-cols-[minmax(0,1fr)_auto] items-start gap-2 border-t py-3 first:border-t-0 first:pt-0 sm:grid-cols-[minmax(0,1fr)_repeat(2,7rem)_2.25rem] sm:items-start sm:gap-3"
@@ -509,7 +510,7 @@
     </div>
   }
 
-  <!-- A hallmark sheet — scrap gold's, or bullion's: the heading, the column headings and a row of three
+  <!-- A hallmark sheet — gold's, or the silver bar's: the heading, the column headings and a row of three
        boxes per hallmark. The two cards differ only in what they are handed: the form, its rows, their
        bounds, the box ids' prefix and the reset. The heading's hint carries the card's own sentence. -->
   <ng-template

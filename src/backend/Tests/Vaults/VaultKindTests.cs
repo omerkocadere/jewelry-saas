@@ -81,7 +81,7 @@ public class VaultKindTests
 
         Assert.True(drawer.Holds(ValuableRef.Cash(SettlementUnit.TRY)));
         Assert.True(drawer.Holds(ValuableRef.Cash(SettlementUnit.USD)));
-        Assert.True(drawer.Holds(ValuableRef.ScrapGold(Karat.Karat22)));
+        Assert.True(drawer.Holds(ValuableRef.Gold(Karat.Karat22)));
         Assert.True(drawer.Holds(ValuableRef.Coin(1)));
     }
 
@@ -96,7 +96,7 @@ public class VaultKindTests
 
         Assert.True(account.Holds(ValuableRef.Cash(SettlementUnit.TRY)));
         Assert.False(account.Holds(ValuableRef.Cash(SettlementUnit.USD)));
-        Assert.False(account.Holds(ValuableRef.ScrapGold(Karat.Karat22)));
+        Assert.False(account.Holds(ValuableRef.Gold(Karat.Karat22)));
         Assert.False(account.Holds(ValuableRef.Coin(1)));
     }
 

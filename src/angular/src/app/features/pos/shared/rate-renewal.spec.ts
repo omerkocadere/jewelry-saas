@@ -4,7 +4,7 @@ import { LineNotRepriced, readShopPrices, renewalOf, type ShopPriceReader } from
 import { isAtLabel, type DraftItem, type DraftTender } from './sale-draft';
 
 const ceyrek: ValuableRef = { kind: 'GoldCoin', currency: null, purity: null, goldCoinId: 3 };
-const scrap22: ValuableRef = { kind: 'ScrapGold', currency: null, purity: '22K', goldCoinId: null };
+const scrap22: ValuableRef = { kind: 'Gold', currency: null, purity: '22K', goldCoinId: null };
 
 /** A barcoded piece: at its label unless a price was argued. */
 const piece = (productId: number, labelPrice: number, price = labelPrice): DraftItem => ({
@@ -41,7 +41,7 @@ const coins = (
 
 /** Hurda taken in. */
 const scrap = (quantity: number, labelPrice: number, price = labelPrice): DraftTender => ({
-  tenderKind: 'ScrapGold',
+  tenderKind: 'Gold',
   currency: null,
   purity: '22K',
   goldCoinId: null,

@@ -181,7 +181,7 @@ describe('ItemDialog', () => {
     // A gram of bullion on a live lock, and the connection drops under its one ask. "Kur yok —
     // fiyatı elle girin" there told the seller to do what a second ask would have done for them.
     valuation = () => throwError(() => new Error('the connection dropped'));
-    const { settle } = await open((h) => h.kind.set('GoldBar'));
+    const { settle } = await open((h) => h.kind.set('Gold'));
 
     const retry = () =>
       document.querySelector<HTMLButtonElement>('[role="dialog"] app-load-error button');
@@ -206,7 +206,7 @@ describe('ItemDialog', () => {
     // A gram of bullion with no lock to ask its price on and none coming: the open failed. Not
     // "Kur yok — fiyatı elle girin" — no server has said that nothing quotes it.
     const { host, settle } = await open((h) => {
-      h.kind.set('GoldBar');
+      h.kind.set('Gold');
       h.rateLockId.set(null);
     });
 
@@ -238,7 +238,7 @@ describe('ItemDialog', () => {
     // A gram of bullion whose lock would not open: nothing to quote on, so the price is typed by
     // hand. Clamped, 99.999.999 became a line at 9.999.999,99 — a price nobody typed.
     const { host, settle } = await open((h) => {
-      h.kind.set('GoldBar');
+      h.kind.set('Gold');
       h.rateLockId.set(null);
     });
     const quantity = numberBox(quantityInput());

@@ -1,7 +1,7 @@
 /* =============================================================================
-   Test DB — TenantScrapRates tablosunu doldurur (hurda milyemi).
+   Test DB — TenantGoldRates tablosunu doldurur (altin milyemi: her ayar tek satir, 24 ayar gram altin).
    -----------------------------------------------------------------------------
-   NE ICIN. Bu tablo bostken degerleme motoru hurdayi NOMINAL ayarindan
+   NE ICIN. Bu tablo bostken degerleme motoru altini NOMINAL ayarindan
    fiyatliyor: alis ile satis ayni rakam, marj sifir. Kod dogru, girilmemis olan
    veri.
 
@@ -63,7 +63,7 @@ END;
    migration eski gumus satirlarini sildi. Dusuk ayarda iskonto daha genis:
    rafinasyon kaybi ve karisim riski orada buyuk.
    -------------------------------------------------------------------------- */
-DECLARE @Scrap TABLE (
+DECLARE @Gold TABLE (
     Purity       int NOT NULL PRIMARY KEY,
     BuyFineness  decimal(6, 4) NOT NULL,
     SellFineness decimal(6, 4) NOT NULL,
@@ -74,7 +74,7 @@ DECLARE @Scrap TABLE (
 /* PureFineness kolonunun tabloda DEFAULT 0 kisiti var: INSERT'te yazilmazsa
    sifir gider ve hurda hicbir has yazmaz. Bu yuzden her satirda ACIKCA. */
 
-INSERT INTO @Scrap (Purity, BuyFineness, SellFineness, PureFineness, Label)
+INSERT INTO @Gold (Purity, BuyFineness, SellFineness, PureFineness, Label)
 VALUES
     ( 8, 0.3000, 0.3330, 0.3000, N'8K'),
     (10, 0.3800, 0.4170, 0.3800, N'10K'),
@@ -87,34 +87,34 @@ VALUES
 BEGIN TRY
     BEGIN TRANSACTION;
 
-    DELETE FROM TenantScrapRates WHERE TenantId = @TenantId;
+    DELETE FROM TenantGoldRates WHERE TenantId = @TenantId;
 
-    INSERT INTO TenantScrapRates (TenantId, Purity, BuyFineness, SellFineness, PureFineness, Created, CreatedBy)
+    INSERT INTO TenantGoldRates (TenantId, Purity, BuyFineness, SellFineness, PureFineness, Created, CreatedBy)
     SELECT @TenantId, s.Purity, s.BuyFineness, s.SellFineness, s.PureFineness, @Now, NULL
-    FROM @Scrap AS s;
+    FROM @Gold AS s;
 
     /* --- Degismezler --------------------------------------------------------
        Tutmazsa hicbir sey yazilmaz. */
-    DECLARE @Written int = (SELECT COUNT(*) FROM TenantScrapRates WHERE TenantId = @TenantId);
+    DECLARE @Written int = (SELECT COUNT(*) FROM TenantGoldRates WHERE TenantId = @TenantId);
 
-    IF @Written <> (SELECT COUNT(*) FROM @Scrap)
+    IF @Written <> (SELECT COUNT(*) FROM @Gold)
         RAISERROR (N'Hurda milyemi satir sayisi tutmadi (%d).', 16, 1, @Written);
 
-    IF EXISTS (SELECT 1 FROM @Scrap WHERE Purity NOT IN (8, 10, 14, 18, 21, 22, 24))
+    IF EXISTS (SELECT 1 FROM @Gold WHERE Purity NOT IN (8, 10, 14, 18, 21, 22, 24))
         RAISERROR (N'Altin olmayan bir ayar var - hurda yalnizca altin.', 16, 1);
 
-    IF EXISTS (SELECT 1 FROM @Scrap WHERE BuyFineness >= SellFineness)
+    IF EXISTS (SELECT 1 FROM @Gold WHERE BuyFineness >= SellFineness)
         RAISERROR (N'Bir ayarda alis milyemi satis milyemine esit veya ondan buyuk - marj ters.', 16, 1);
 
     /* Has milyemi alistan dusukse alinan hurda odendiginden az has yazar: her
        alis zararla baslar. Demo verisinde bu bir yazim hatasidir. */
-    IF EXISTS (SELECT 1 FROM @Scrap WHERE PureFineness < BuyFineness OR PureFineness <= 0)
+    IF EXISTS (SELECT 1 FROM @Gold WHERE PureFineness < BuyFineness OR PureFineness <= 0)
         RAISERROR (N'Bir ayarda has milyemi bos ya da alis milyeminin altinda.', 16, 1);
 
     /* Dusuk ayar daha ucuza alinmali. Siralama bozuksa bir satir yanlis
        yazilmistir ve fiyat listesi gozle bakinca dogru gorunur. */
     IF EXISTS (
-        SELECT 1 FROM @Scrap a JOIN @Scrap b ON b.Purity > a.Purity
+        SELECT 1 FROM @Gold a JOIN @Gold b ON b.Purity > a.Purity
         WHERE a.BuyFineness >= b.BuyFineness
     )
         RAISERROR (N'Hurda alis milyemleri ayara gore artan sirada degil.', 16, 1);
@@ -141,7 +141,7 @@ BEGIN TRY
             CAST(CAST(100 * s.SellFineness * @Gram AS decimal(18, 2)) AS varchar(20)) AS [Satis],
             CAST(CAST(100 * (s.SellFineness - s.BuyFineness) * @Gram AS decimal(18, 2)) AS varchar(20)) AS [Marj],
             CAST(CAST(100 * s.PureFineness AS decimal(18, 2)) AS varchar(20))                        AS [Has gr]
-        FROM @Scrap AS s
+        FROM @Gold AS s
         ORDER BY s.Purity;
     END;
 END TRY

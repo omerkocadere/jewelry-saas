@@ -1,6 +1,7 @@
 import type { DisplayCurrency, SettlementUnit, TenderKind, ValuableKind } from '@core/api/models';
 import { describe, expect, it } from 'vitest';
 import {
+  canBeHandedOut,
   defaultPurity,
   enteredQuantity,
   formatUnitPrice,
@@ -23,18 +24,18 @@ import {
  */
 describe('defaultPurity', () => {
   it.each([
-    ['GoldBar', '24K'],
-    ['ScrapGold', '24K'],
+    ['Gold', '24K'],
     ['SilverBar', '999'],
   ] as const)('opens %s on %s', (kind, expected) => {
     expect(defaultPurity(kind)).toBe(expected);
   });
 
   it('never opens a kind on a karat its own select cannot show', () => {
-    const kinds: ValuableKind[] = ['ScrapGold', 'GoldBar', 'SilverBar'];
+    const kinds: ValuableKind[] = ['Gold', 'SilverBar'];
 
     for (const kind of kinds) {
       expect(purityOptionsFor(kind)).toContain(defaultPurity(kind));
+      expect(purityOptionsFor(kind, true)).toContain(defaultPurity(kind));
     }
   });
 });
@@ -46,9 +47,40 @@ describe('purityOptionsFor', () => {
     expect(purityOptionsFor('SilverBar')).toEqual(['999']);
   });
 
-  it('keeps hurda on gold karats alone', () => {
-    // Scrap is only gold. A silver purity offered here would be a line the backend refuses.
-    expect(purityOptionsFor('ScrapGold')).toEqual(['8K', '10K', '14K', '18K', '21K', '22K', '24K']);
+  it('keeps gold on gold karats alone', () => {
+    // A silver purity offered here would be a line the backend refuses.
+    expect(purityOptionsFor('Gold')).toEqual(['8K', '10K', '14K', '18K', '21K', '22K', '24K']);
+  });
+
+  it('hands gold out at gram altın alone — it comes in at any karat, and goes out at one', () => {
+    // Mirrors `Valuable.OnlyGramGoldIsHandedOut`: the server refuses any other karat on a giving line,
+    // so the giving side never offers one.
+    expect(purityOptionsFor('Gold', true)).toEqual(['24K']);
+    expect(purityOptionsFor('SilverBar', true)).toEqual(['999']);
+  });
+});
+
+describe('canBeHandedOut', () => {
+  const gold = (purity: ValuableRef['purity']): ValuableRef => ({
+    kind: 'Gold',
+    currency: null,
+    purity,
+    goldCoinId: null,
+  });
+
+  it('lets gram altın leave over a fiş, and no other karat of gold', () => {
+    expect(canBeHandedOut(gold('24K'))).toBe(true);
+    expect(canBeHandedOut(gold('22K'))).toBe(false);
+    expect(canBeHandedOut(gold('14K'))).toBe(false);
+  });
+
+  it('asks nothing of what is not gold by weight', () => {
+    expect(
+      canBeHandedOut({ kind: 'GoldCoin', currency: null, purity: null, goldCoinId: 3 }),
+    ).toBe(true);
+    expect(
+      canBeHandedOut({ kind: 'SilverBar', currency: null, purity: '999', goldCoinId: null }),
+    ).toBe(true);
   });
 });
 
@@ -70,7 +102,7 @@ describe('isPricedAtPar', () => {
   it('is never par for metal, whatever the currency field happens to hold', () => {
     // A scrap line carries a currency only because the draft is one flat object; it means nothing
     // here, and reading it as "TRY against TRY" would hide the gram price.
-    expect(par('TRY', 'TRY', 'ScrapGold')).toBe(false);
+    expect(par('TRY', 'TRY', 'Gold')).toBe(false);
     expect(par('TRY', 'TRY', 'GoldCoin')).toBe(false);
     expect(par('PureGoldGram', 'TRY', 'Cash')).toBe(false);
   });
@@ -103,8 +135,20 @@ describe('valuablesOf', () => {
     expect(valuablesOf('GoldCoin', coins).map((ref) => ref.goldCoinId)).toEqual([3, 7]);
   });
 
-  it('offers a bar at the three hallmarks a bar exists at, and nothing else', () => {
-    expect(valuablesOf('GoldBar', coins).map((ref) => ref.purity)).toEqual(['14K', '22K', '24K']);
+  it('offers gold at every karat it is taken in at', () => {
+    expect(valuablesOf('Gold', coins).map((ref) => ref.purity)).toEqual([
+      '8K',
+      '10K',
+      '14K',
+      '18K',
+      '21K',
+      '22K',
+      '24K',
+    ]);
+  });
+
+  it('offers only gram altın when the tiles are what a fiş hands out', () => {
+    expect(valuablesOf('Gold', coins, true).map((ref) => ref.purity)).toEqual(['24K']);
   });
 
   it('offers only the money a drawer can take in', () => {
@@ -112,12 +156,12 @@ describe('valuablesOf', () => {
   });
 
   it('names each valuable by exactly the one detail its kind carries', () => {
-    const [scrap] = valuablesOf('ScrapGold', coins);
+    const [gold] = valuablesOf('Gold', coins);
 
-    expect(scrap).toEqual({
-      kind: 'ScrapGold',
+    expect(gold).toEqual({
+      kind: 'Gold',
       currency: null,
-      purity: scrap.purity,
+      purity: gold.purity,
       goldCoinId: null,
     });
   });
@@ -131,7 +175,7 @@ describe('palette lists', () => {
   const ceyrek: ValuableRef = { kind: 'GoldCoin', currency: null, purity: null, goldCoinId: 3 };
   const lira: ValuableRef = { kind: 'Cash', currency: 'TRY', purity: null, goldCoinId: null };
   const scrap22: ValuableRef = {
-    kind: 'ScrapGold',
+    kind: 'Gold',
     currency: null,
     purity: '22K',
     goldCoinId: null,
@@ -186,7 +230,7 @@ describe('formatUnitPrice', () => {
   const t = (key: string) => ({ 'valuable.grams': 'gr', 'valuable.pieces': 'adet' })[key] ?? key;
 
   it('writes what the price is per, with no space before the slash', () => {
-    expect(formatUnitPrice(3846.15, 'ScrapGold', 'TRY', 'en-US', t)).toBe('₺3,846.15/gr');
+    expect(formatUnitPrice(3846.15, 'Gold', 'TRY', 'en-US', t)).toBe('₺3,846.15/gr');
     expect(formatUnitPrice(42987.36, 'GoldCoin', 'TRY', 'en-US', t)).toBe('₺42,987.36/adet');
   });
 
@@ -206,6 +250,6 @@ describe('kindLabelKey', () => {
     // The items basket holds a `ValuableKind` and the tenders basket a `TenderKind`; the same
     // substance has to reach the same key or one grid calls it something the other does not.
     expect(kindLabelKey('SilverBar' as ValuableKind)).toBe(kindLabelKey('SilverBar' as TenderKind));
-    expect(kindLabelKey('ScrapGold' as ValuableKind)).toBe('sale.tenderKind.ScrapGold');
+    expect(kindLabelKey('Gold' as ValuableKind)).toBe('sale.tenderKind.Gold');
   });
 });

@@ -184,8 +184,8 @@ public class PriceLinesTests
     [Fact]
     public void ScrapAndBullionCarryAMeltLine_AndNothingElseDoes()
     {
-        Assert.Equal(9_500m, PriceLines.ForValuable(ValuableKind.ScrapGold, 10_374m, 9_500m).Red);
-        Assert.Equal(9_500m, PriceLines.ForValuable(ValuableKind.GoldBar, 10_374m, 9_500m).Red);
+        Assert.Equal(9_500m, PriceLines.ForValuable(ValuableKind.Gold, 10_374m, 9_500m).Red);
+        Assert.Equal(9_500m, PriceLines.ForValuable(ValuableKind.Gold, 10_374m, 9_500m).Red);
 
         // A coin is worth its quote and a banknote its face — on both sides of the counter. Treating
         // melt as a limit would refuse a çeyrek sold at the going rate and every one the shop buys.

@@ -5,24 +5,27 @@ using KuyumSmart.Domain.Valuables;
 namespace KuyumSmart.Application.ValuationSettings.Common;
 
 /// <summary>
-/// The shop's three milyem figures for one hallmark — a scrap karat per gram, or a bar per gram.
+/// The shop's three milyem figures for one hallmark — a gold karat per gram, or the silver bar per gram.
 /// </summary>
 /// <param name="BuyFineness">
-/// Alış milyemi — what the shop pays on. A jeweler takes 22K hurda in at around 890‰ rather than its
+/// Alış milyemi — what the shop pays on. A jeweler takes 22K gold in at around 890‰ rather than its
 /// 916‰ hallmark, and that gap is the margin on metal. The buying price of a gram is this × the live has
 /// rate.
 /// </param>
-/// <param name="SellFineness">Satış milyemi, the same way round.</param>
+/// <param name="SellFineness">
+/// Satış milyemi, the same way round. What the shop charges for a gram — at 24 ayar, gram altın, which is the one
+/// karat the counter hands out; at any other karat the figure a board shows beside the alış.
+/// </param>
 /// <param name="PureFineness">
 /// What the shop <i>counts</i> a gram as — its hasa dönüşüm çarpanı. A fiş earns the has difference
 /// between what crossed the counter each way, so this figure decides the profit and the drawer's has
 /// total while the two above only decide the money.
 /// </param>
 /// <remarks>
-/// <b>A scrap figure stops at 1; a bar's may exceed it.</b> Hurda goes to a refinery that pays for the
-/// gold in it and not a milyem more, while a stamped gram altın changes hands above its metal content
-/// because the market pays for a certified, resaleable bar — so a shop that sells one at its 995
-/// hallmark gives that premium away.
+/// <b>A gold figure's alış and çarpan stop at 1; a satış, and a silver bar's every figure, may exceed it.</b>
+/// Gold taken in goes to a refinery that pays for the metal in it and not a milyem more, so it is never bought
+/// or counted over its mark; a gram altın is sold above its metal content because the market pays for a
+/// certified, resaleable piece — a shop that sells one at its 995 hallmark gives that premium away.
 /// </remarks>
 public sealed record FinenessRateDto(
     Karat Purity,
@@ -128,21 +131,21 @@ public sealed record FineRateInput(FineMetal Metal, DisplayCurrency Currency, de
 /// what it says a gram of fine metal costs.
 /// </summary>
 /// <remarks>
-/// <para>Complete, never sparse: every gold karat, every coin the shop trades and every hallmark a bar is
-/// quoted at comes back whether or not the tenant has saved a row — the hallmark standing in for a
+/// <para>Complete, never sparse: every gold karat, every coin the shop trades and the silver bar's hallmark
+/// come back whether or not the tenant has saved a row — the hallmark standing in for a
 /// karat, the catalog convention for a coin. A screen that had to distinguish "not configured" from
 /// "configured at the default" would make the jeweler discover a missing row by finding a price they did
 /// not expect.</para>
 ///
-/// <para><b>Scrap and sarrafiye are one sheet.</b> Both are an alış milyemi, a satış milyemi and a hasa
-/// dönüşüm çarpanı — a scrap karat per gram, a coin per piece — and a shop sets them in the same sitting,
+/// <para><b>Gold and sarrafiye are one sheet.</b> Both are an alış milyemi, a satış milyemi and a hasa
+/// dönüşüm çarpanı — a gold karat per gram, a coin per piece — and a shop sets them in the same sitting,
 /// so they load and save together.</para>
 /// </remarks>
 /// <param name="PureGoldRate">The has line's two milyem — 1 and 1 when the shop has set none.</param>
 public sealed record ValuationSettingsDto(
-    IReadOnlyList<FinenessRateDto> ScrapRates,
+    IReadOnlyList<FinenessRateDto> GoldRates,
     IReadOnlyList<CoinRateDto> CoinRates,
-    IReadOnlyList<FinenessRateDto> BarRates,
+    IReadOnlyList<FinenessRateDto> SilverBarRates,
     IReadOnlyList<ShopFineRateDto> FineRates,
     IReadOnlyList<CurrencyRateDto> CurrencyRates,
     PureGoldRateDto PureGoldRate

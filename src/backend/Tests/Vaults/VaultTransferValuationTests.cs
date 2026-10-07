@@ -63,7 +63,7 @@ public class VaultTransferValuationTests
 
     private static VaultTransferLineRow Coins(decimal count) => new(ValuableKind.GoldCoin, null, null, CeyrekId, count);
 
-    private static VaultTransferLineRow Scrap14(decimal grams) => new(ValuableKind.ScrapGold, null, Karat.Karat14, null, grams);
+    private static VaultTransferLineRow Scrap14(decimal grams) => new(ValuableKind.Gold, null, Karat.Karat14, null, grams);
 
     [Fact]
     public void GoldValuables_AreValuedAtTheShopsOwnHasFigures_AsTheKasaValuesThem()
@@ -96,7 +96,7 @@ public class VaultTransferValuationTests
     [Fact]
     public void AnUnlistedKarat_FallsBackToItsHallmark_AsTheKasaDoes()
     {
-        var transfer = Transfer(new VaultTransferLineRow(ValuableKind.ScrapGold, null, Karat.Karat22, null, 10m));
+        var transfer = Transfer(new VaultTransferLineRow(ValuableKind.Gold, null, Karat.Karat22, null, 10m));
 
         Assert.Equal(9.160m, transfer.TotalPureGold);
     }
@@ -104,7 +104,7 @@ public class VaultTransferValuationTests
     [Fact]
     public void ABar_CountsAtItsHallmark()
     {
-        var transfer = Transfer(new VaultTransferLineRow(ValuableKind.GoldBar, null, Karat.Karat24, null, 100m));
+        var transfer = Transfer(new VaultTransferLineRow(ValuableKind.Gold, null, Karat.Karat24, null, 100m));
 
         Assert.Equal(99.500m, transfer.TotalPureGold);
     }

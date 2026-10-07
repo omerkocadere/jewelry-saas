@@ -96,7 +96,7 @@ public class NullListValidationTests
         );
 
         var result = await validator.TestValidateAsync(
-            new UpdatePriceScreenCommand(1, "Vitrin", 1, PriceScreenTheme.Dark, null, [.. Enumerable.Repeat("BAR:24", 61)])
+            new UpdatePriceScreenCommand(1, "Vitrin", 1, PriceScreenTheme.Dark, null, [.. Enumerable.Repeat("GOLD:24", 61)])
         );
 
         result.ShouldHaveValidationErrorFor(x => x.VisibleAssets);

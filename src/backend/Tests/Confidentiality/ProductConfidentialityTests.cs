@@ -258,7 +258,7 @@ public class ProductConfidentialityTests
                 Rows:
                 [
                     new VaultAssetRowDto(
-                        ValuableRefDto.From(ValuableRef.ScrapGold(Karat.Karat22)),
+                        ValuableRefDto.From(ValuableRef.Gold(Karat.Karat22)),
                         Quantity: 20m,
                         FineMetal.Gold,
                         FineGrams: 18.320m
@@ -267,7 +267,7 @@ public class ProductConfidentialityTests
                 InTransit:
                 [
                     new VaultAssetRowDto(
-                        ValuableRefDto.From(ValuableRef.ScrapGold(Karat.Karat14)),
+                        ValuableRefDto.From(ValuableRef.Gold(Karat.Karat14)),
                         Quantity: 5m,
                         FineMetal.Gold,
                         FineGrams: 2.925m

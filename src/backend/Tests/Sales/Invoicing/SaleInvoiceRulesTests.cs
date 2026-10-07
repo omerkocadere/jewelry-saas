@@ -29,9 +29,8 @@ public class SaleInvoiceRulesTests
 
     [Theory]
     [InlineData(ValuableKind.GoldCoin)]
-    [InlineData(ValuableKind.GoldBar)]
+    [InlineData(ValuableKind.Gold)]
     [InlineData(ValuableKind.SilverBar)]
-    [InlineData(ValuableKind.ScrapGold)]
     public void WhatIsSoldOutOfTheDrawer_IsASaleToo(ValuableKind sold) =>
         Assert.Null(SaleInvoiceRules.Refusal(ASale(items: [sold])));
 
@@ -68,9 +67,8 @@ public class SaleInvoiceRulesTests
     }
 
     [Theory]
-    [InlineData(ValuableKind.ScrapGold)]
+    [InlineData(ValuableKind.Gold)]
     [InlineData(ValuableKind.GoldCoin)]
-    [InlineData(ValuableKind.GoldBar)]
     [InlineData(ValuableKind.SilverBar)]
     public void AFisThatTookGoodsIn_IsNotAPlainSale(ValuableKind handedOver)
     {
@@ -98,7 +96,7 @@ public class SaleInvoiceRulesTests
             hasCustomer: false,
             DisplayCurrency.USD,
             [ValuableKind.Cash],
-            [ValuableKind.ScrapGold]
+            [ValuableKind.Gold]
         );
 
         Assert.Equal(InvoicingErrors.SaleCancelled, SaleInvoiceRules.Refusal(everythingWrong));

@@ -53,6 +53,9 @@ export class ValuablePicker {
   /** The kind the seller pressed — what decides which detail is asked. */
   readonly selectedKind = input.required<ValuableKind>();
 
+  /** The giving side of a fiş: gold is offered at gram altın's karat alone — see `purityOptionsFor`. */
+  readonly handedOut = input(false);
+
   /**
    * What is on hand, when the caller is spending rather than receiving. An option this cannot cover is
    * shown greyed and renamed "kasada yok" instead of being offered.
@@ -88,7 +91,7 @@ export class ValuablePicker {
   protected readonly purityOptions = computed(() => {
     const kind = this.selectedKind();
 
-    return purityOptionsFor(kind).map((value) =>
+    return purityOptionsFor(kind, this.handedOut()).map((value) =>
       this.gateOnStock(value, value, { kind, currency: null, purity: value, goldCoinId: null }),
     );
   });

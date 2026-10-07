@@ -29,7 +29,7 @@ public class WorkedExampleTests
     /// <summary>A scrap line, composed the way <c>ValuationService.ValueScrapAsync</c> composes it.</summary>
     /// <remarks>The fine gold comes from <see cref="PureMetal.GoldGrams"/> — see <c>ValuationMathTests.Scrap</c>.</remarks>
     private static ValuationResult Scrap(Karat purity, decimal grams, decimal payableFineness, decimal gramRate) =>
-        ValuationMath.Scrap(grams, payableFineness, gramRate, PureMetal.GoldGrams(purity, grams));
+        ValuationMath.Metal(grams, payableFineness, gramRate, PureMetal.GoldGrams(purity, grams));
 
     /// <summary>A coin line, composed the way <c>ValuationService.ValueCoinAsync</c> composes it.</summary>
     private static ValuationResult Coins(decimal count, decimal payableHas) =>

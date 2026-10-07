@@ -7,7 +7,7 @@ namespace KuyumSmart.Tests.Valuables;
 /// Pins how a tenant's own buying and selling rates are resolved, and what happens when it has none.
 /// </summary>
 /// <remarks>
-/// A shop that has not configured its rates must still be able to take scrap over the counter. The
+/// A shop that has not configured its rates must still be able to take gold over the counter. The
 /// safe default is the hallmark itself: it prices the metal at exactly what it is, so the shop makes
 /// no margin but never accidentally buys at a loss. Silently inventing a margin would be worse —
 /// a jeweler would find the shop paying less than agreed, with nothing on screen saying why.
@@ -26,7 +26,7 @@ public class ValuationRatesTests
     [Fact]
     public void PayableFineness_UsesTheTenantsBuyingRate()
     {
-        var rate = new TenantScrapRate
+        var rate = new TenantGoldRate
         {
             Purity = Karat.Karat22,
             BuyFineness = 0.890m,
@@ -39,7 +39,7 @@ public class ValuationRatesTests
     [Fact]
     public void PayableFineness_UsesTheTenantsSellingRate_OnTheOtherSide()
     {
-        var rate = new TenantScrapRate
+        var rate = new TenantGoldRate
         {
             Purity = Karat.Karat22,
             BuyFineness = 0.890m,
@@ -49,20 +49,19 @@ public class ValuationRatesTests
         Assert.Equal(0.925m, ValuationRates.PayableFineness(Karat.Karat22, rate, ValuationSide.Sell));
     }
 
+    /// <summary>One routine reads a gold row and a silver bar row alike: both are an alış, a satış and a çarpan.</summary>
     [Fact]
-    public void PayableFineness_ForScrap_AppliesTheTenantsSpread()
+    public void PayableFineness_ReadsASilverBarRowTheSameWay()
     {
-        var scrapSpread = new TenantScrapRate
+        var bar = new TenantSilverBarRate
         {
-            Purity = Karat.Karat22,
-            BuyFineness = 0.890m,
-            SellFineness = 0.925m,
+            Purity = Karat.Silver999,
+            BuyFineness = 0.990m,
+            SellFineness = 1.005m,
         };
 
-        Assert.Equal(
-            0.890m,
-            ValuationRates.PayableFinenessFor(ValuableRef.ScrapGold(Karat.Karat22), scrapSpread, ValuationSide.Buy)
-        );
+        Assert.Equal(0.990m, ValuationRates.PayableFineness(Karat.Silver999, bar, ValuationSide.Buy));
+        Assert.Equal(1.005m, ValuationRates.PayableFineness(Karat.Silver999, bar, ValuationSide.Sell));
     }
 
     [Fact]
@@ -70,7 +69,7 @@ public class ValuationRatesTests
     {
         // The has milyem a fiş measures its profit against. At the hallmark, a purchase paid for at the
         // hallmark earns exactly nothing — which is the honest answer for a shop that configured nothing.
-        var defaults = ValuationRates.DefaultScrapRates().ToList();
+        var defaults = ValuationRates.DefaultGoldRates().ToList();
 
         Assert.All(defaults, r => Assert.Equal(r.Purity.GetFineness(), r.PureFineness));
     }
@@ -79,7 +78,7 @@ public class ValuationRatesTests
     public void DefaultRates_ForATenant_MirrorTheHallmarkOnAllThreeFigures()
     {
         // What a new tenant starts with: every gold karat present, no margin baked in, ready to edit.
-        var defaults = ValuationRates.DefaultScrapRates().ToList();
+        var defaults = ValuationRates.DefaultGoldRates().ToList();
 
         Assert.Equal(KaratFineness.GoldKarats.Count, defaults.Count);
         Assert.All(
@@ -97,7 +96,7 @@ public class ValuationRatesTests
     public void DefaultRates_CoverEveryGoldKarat_AndNoSilverPurity()
     {
         // Scrap is only gold. A silver row on the sheet would be a milyem that prices nothing.
-        var covered = ValuationRates.DefaultScrapRates().Select(r => r.Purity).ToHashSet();
+        var covered = ValuationRates.DefaultGoldRates().Select(r => r.Purity).ToHashSet();
 
         Assert.Equal(KaratFineness.GoldKarats.ToHashSet(), covered);
     }
@@ -113,14 +112,14 @@ public class ValuationRatesTests
     /// proposal, not something this compiler accepts.
     /// </remarks>
     private static IReadOnlyDictionary<ValuableRef, decimal> Conversions(
-        IReadOnlyDictionary<Karat, TenantScrapRate>? scrap = null,
-        IReadOnlyDictionary<Karat, TenantBarRate>? bars = null,
+        IReadOnlyDictionary<Karat, TenantGoldRate>? gold = null,
+        IReadOnlyDictionary<Karat, TenantSilverBarRate>? silverBars = null,
         IReadOnlyDictionary<int, GoldCoin>? coins = null,
         IReadOnlyDictionary<int, TenantCoinRate>? coinRates = null
     ) =>
         ValuationRates.FineConversions(
-            scrap ?? new Dictionary<Karat, TenantScrapRate>(),
-            bars ?? new Dictionary<Karat, TenantBarRate>(),
+            gold ?? new Dictionary<Karat, TenantGoldRate>(),
+            silverBars ?? new Dictionary<Karat, TenantSilverBarRate>(),
             coins ?? new Dictionary<int, GoldCoin>(),
             coinRates ?? new Dictionary<int, TenantCoinRate>()
         );
@@ -128,26 +127,27 @@ public class ValuationRatesTests
     // ── Bullion's own çarpan ──────────────────────────────────────────────────
 
     [Fact]
-    public void BarPureFineness_FallsBackToTheHallmark_WhenTheTenantHasNoRate()
+    public void CountedFineness_FallsBackToTheHallmark_WhenTheTenantHasNoRate()
     {
-        Assert.Equal(KaratFineness.Karat22Fineness, ValuationRates.BarPureFineness(Karat.Karat22, rate: null));
+        Assert.Equal(KaratFineness.Karat22Fineness, ValuationRates.CountedFineness(Karat.Karat22, rate: null));
     }
 
     [Fact]
-    public void BarPureFineness_UsesTheTenantsCarpan()
+    public void CountedFineness_UsesTheTenantsCarpan_OnABarAsOnGold()
     {
-        var rate = new TenantBarRate { Purity = Karat.Karat24, PureFineness = 1.002m };
+        var bar = new TenantSilverBarRate { Purity = Karat.Silver999, PureFineness = 1.002m };
 
-        Assert.Equal(1.002m, ValuationRates.BarPureFineness(Karat.Karat24, rate));
+        Assert.Equal(1.002m, ValuationRates.CountedFineness(Karat.Silver999, bar));
     }
 
+    /// <summary>The silver bar exists at 999 and nowhere else; gram altın is the 24K row of the gold sheet.</summary>
     [Fact]
-    public void DefaultBarRates_CoverEveryHallmarkABarIsQuotedAt_AndNothingElse()
+    public void DefaultSilverBarRates_CoverTheOneHallmarkABarIsHeldAt_AndNothingElse()
     {
-        var covered = ValuationRates.DefaultBarRates().Select(r => r.Purity).ToHashSet();
+        var covered = ValuationRates.DefaultSilverBarRates().Select(r => r.Purity).ToHashSet();
 
-        Assert.Equal(KaratFineness.GoldBarKarats.Concat(KaratFineness.SilverBarKarats).ToHashSet(), covered);
-        Assert.All(ValuationRates.DefaultBarRates(), r => Assert.Equal(r.Purity.GetFineness(), r.PureFineness));
+        Assert.Equal(KaratFineness.SilverBarKarats.ToHashSet(), covered);
+        Assert.All(ValuationRates.DefaultSilverBarRates(), r => Assert.Equal(r.Purity.GetFineness(), r.PureFineness));
     }
 
     // ── The whole table ───────────────────────────────────────────────────────
@@ -162,10 +162,7 @@ public class ValuationRatesTests
         var table = Conversions();
 
         foreach (var purity in KaratFineness.GoldKarats)
-            Assert.Equal(purity.GetFineness(), table[ValuableRef.ScrapGold(purity)]);
-
-        foreach (var purity in KaratFineness.GoldBarKarats)
-            Assert.Equal(purity.GetFineness(), table[ValuableRef.GoldBar(purity)]);
+            Assert.Equal(purity.GetFineness(), table[ValuableRef.Gold(purity)]);
 
         foreach (var purity in KaratFineness.SilverBarKarats)
             Assert.Equal(purity.GetFineness(), table[ValuableRef.SilverBar(purity)]);
@@ -177,26 +174,28 @@ public class ValuationRatesTests
     }
 
     /// <summary>
-    /// <b>Scrap and a bar at the same hallmark are two valuables with two çarpanları.</b> Hurda at 22K
-    /// is bought under its mark to be refined; a certified 22K bar is resaleable as it stands. One
-    /// figure for both is what left the bar with none of its own.
+    /// <b>Gold is counted at its own karat's çarpan, the silver bar at its own.</b> Gram altın is the 24K row of
+    /// the gold sheet — there is no second figure for it — and the silver bar, which may be counted over its
+    /// hallmark, has its own table.
     /// </summary>
     [Fact]
-    public void FineConversions_KeepScrapAndBullionApart_AtTheSameHallmark()
+    public void FineConversions_ReadGoldFromTheGoldSheet_AndTheSilverBarFromItsOwn()
     {
         var table = Conversions(
-            scrap: new Dictionary<Karat, TenantScrapRate>
+            gold: new Dictionary<Karat, TenantGoldRate>
             {
                 [Karat.Karat22] = new() { Purity = Karat.Karat22, PureFineness = 0.900m },
+                [Karat.Karat24] = new() { Purity = Karat.Karat24, PureFineness = 0.990m },
             },
-            bars: new Dictionary<Karat, TenantBarRate>
+            silverBars: new Dictionary<Karat, TenantSilverBarRate>
             {
-                [Karat.Karat22] = new() { Purity = Karat.Karat22, PureFineness = 0.920m },
+                [Karat.Silver999] = new() { Purity = Karat.Silver999, PureFineness = 1.002m },
             }
         );
 
-        Assert.Equal(0.900m, table[ValuableRef.ScrapGold(Karat.Karat22)]);
-        Assert.Equal(0.920m, table[ValuableRef.GoldBar(Karat.Karat22)]);
+        Assert.Equal(0.900m, table[ValuableRef.Gold(Karat.Karat22)]);
+        Assert.Equal(0.990m, table[ValuableRef.Gold(Karat.Karat24)]);
+        Assert.Equal(1.002m, table[ValuableRef.SilverBar(Karat.Silver999)]);
     }
 
     [Fact]
@@ -239,21 +238,6 @@ public class ValuationRatesTests
         Assert.DoesNotContain(table.Keys, key => key.Kind == ValuableKind.Cash);
     }
 
-    [Fact]
-    public void BarPayableFineness_ReadsTheShopsMilyemPerSide()
-    {
-        var rate = new TenantBarRate
-        {
-            Purity = Karat.Karat24,
-            BuyFineness = 0.990m,
-            SellFineness = 1.005m,
-            PureFineness = 1.002m,
-        };
-
-        Assert.Equal(0.990m, ValuationRates.BarPayableFineness(Karat.Karat24, rate, ValuationSide.Buy));
-        Assert.Equal(1.005m, ValuationRates.BarPayableFineness(Karat.Karat24, rate, ValuationSide.Sell));
-    }
-
     /// <summary>A shop that set nothing quotes has at itself on both sides — no margin nobody chose.</summary>
     [Fact]
     public void PureGoldPayableFineness_FallsBackToTheHasItself_OnBothSides()
@@ -275,7 +259,7 @@ public class ValuationRatesTests
     public void BarPayableFineness_FallsBackToTheHallmark_OnBothSides()
     {
         // A shop that set nothing trades a bar at exactly what it is made of — no margin nobody chose.
-        Assert.Equal(0.995m, ValuationRates.BarPayableFineness(Karat.Karat24, null, ValuationSide.Buy));
-        Assert.Equal(0.995m, ValuationRates.BarPayableFineness(Karat.Karat24, null, ValuationSide.Sell));
+        Assert.Equal(0.995m, ValuationRates.PayableFineness(Karat.Karat24, null, ValuationSide.Buy));
+        Assert.Equal(0.995m, ValuationRates.PayableFineness(Karat.Karat24, null, ValuationSide.Sell));
     }
 }

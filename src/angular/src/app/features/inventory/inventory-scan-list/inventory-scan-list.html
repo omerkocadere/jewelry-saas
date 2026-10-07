@@ -180,7 +180,7 @@
                 @for (p of scan.participants; track p.userId) {
                   <!-- Projected rather than passed through [value] — a tag's value is a string and
                        cannot carry the deleted marker. -->
-                  <p-tag severity="warn" [pt]="{ root: { class: 'whitespace-nowrap' } }">
+                  <p-tag severity="secondary" [pt]="{ root: { class: 'whitespace-nowrap' } }">
                     <app-user-name
                       [name]="p.user.displayName"
                       [deleted]="p.user.isDeleted"
@@ -192,13 +192,28 @@
             </td>
             <td class="text-center">{{ scan.isOpen ? '-' : scan.tagsScanned }}</td>
             <td class="text-center">{{ scan.isOpen ? '-' : scan.stockAtCount }}</td>
-            <td class="text-center text-accent-success font-medium">
+            <!-- A zero is the absence of a finding: only a figure that calls for a look gets a colour. -->
+            <td
+              class="text-center"
+              [class.text-accent-success]="!scan.isOpen && scan.foundCount > 0"
+              [class.text-muted-color]="scan.isOpen || scan.foundCount === 0"
+            >
               {{ scan.isOpen ? '-' : scan.foundCount }}
             </td>
-            <td class="text-center text-accent-error font-medium">
+            <td
+              class="text-center"
+              [class.text-accent-error]="!scan.isOpen && scan.missingCount > 0"
+              [class.font-medium]="!scan.isOpen && scan.missingCount > 0"
+              [class.text-muted-color]="scan.isOpen || scan.missingCount === 0"
+            >
               {{ scan.isOpen ? '-' : scan.missingCount }}
             </td>
-            <td class="text-center text-accent-warn font-medium">
+            <td
+              class="text-center"
+              [class.text-accent-warn]="!scan.isOpen && scan.surplusCount > 0"
+              [class.font-medium]="!scan.isOpen && scan.surplusCount > 0"
+              [class.text-muted-color]="scan.isOpen || scan.surplusCount === 0"
+            >
               {{ scan.isOpen ? '-' : scan.surplusCount }}
             </td>
             <td class="text-center font-medium" [class.text-muted-color]="!scan.isOpen">

@@ -1,3 +1,5 @@
+using System.Collections.Frozen;
+using KuyumSmart.Domain.Products;
 using KuyumSmart.Domain.Valuables;
 
 namespace KuyumSmart.Domain.PriceScreens;
@@ -17,9 +19,7 @@ public enum PriceScreenLineKind
 
     GoldCoin,
 
-    ScrapGold,
-
-    GoldBar,
+    Gold,
 
     SilverBar,
 }
@@ -28,9 +28,33 @@ public enum PriceScreenLineKind
 public static class PriceScreenLines
 {
     /// <summary>
-    /// The has line's key, beside the valuables' own (<c>BAR:24</c>, <c>COIN:3</c>) in a screen's visible list.
+    /// The has line's key, beside the valuables' own (<c>GOLD:24</c>, <c>COIN:3</c>) in a screen's visible list.
     /// </summary>
     public const string PureGoldKey = "PURE:GOLD";
+
+    /// <summary>
+    /// The karats a new screen shows, and the shop's own board: gram altın, 22 ayar and 14 ayar. Any other
+    /// karat is one tick away on a screen's edit list, and priced at the counter whether a board shows it or not.
+    /// </summary>
+    public static readonly FrozenSet<Karat> DefaultGoldKarats = FrozenSet.Create(
+        KaratFineness.GramGoldKarat,
+        Karat.Karat22,
+        Karat.Karat14
+    );
+
+    /// <summary>
+    /// The mintages a board does not carry — Reşat and Hamit, which change hands rarely and by name. Every
+    /// other coin of the catalog is on the board: çeyrek, yarım, tam, ata, gremse and beşibirlik, eski and
+    /// yeni.
+    /// </summary>
+    /// <remarks>
+    /// The counter still trades them: this is what a <i>board</i> is read for, not what a shop may take in.
+    /// </remarks>
+    public static readonly FrozenSet<string> CoinsOffTheBoard = FrozenSet.Create(
+        StringComparer.Ordinal,
+        GoldCoinCatalog.Resat,
+        GoldCoinCatalog.Hamit
+    );
 
     /// <summary>A valuable's line kind — the same name, one enum over.</summary>
     public static PriceScreenLineKind KindOf(ValuableKind kind) =>
@@ -38,8 +62,7 @@ public static class PriceScreenLines
         {
             ValuableKind.Cash => PriceScreenLineKind.Cash,
             ValuableKind.GoldCoin => PriceScreenLineKind.GoldCoin,
-            ValuableKind.ScrapGold => PriceScreenLineKind.ScrapGold,
-            ValuableKind.GoldBar => PriceScreenLineKind.GoldBar,
+            ValuableKind.Gold => PriceScreenLineKind.Gold,
             ValuableKind.SilverBar => PriceScreenLineKind.SilverBar,
             _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "No board line for this valuable."),
         };

@@ -19,7 +19,7 @@ namespace KuyumSmart.Domain.Banking;
 /// replaced a hard-coded <c>[1,2,3,6,9,12]</c> in the tender dialog, which both offered runs the
 /// shop's bank did not sell and hid the ones it did.</para>
 ///
-/// <para>Shaped after <c>TenantScrapRate</c>: a flat row keyed by what it configures, with no parent
+/// <para>Shaped after <c>TenantGoldRate</c>: a flat row keyed by what it configures, with no parent
 /// settings entity above it.</para>
 /// </remarks>
 public class CardCommissionRate : BaseAuditableEntity<int>, ITenantEntity

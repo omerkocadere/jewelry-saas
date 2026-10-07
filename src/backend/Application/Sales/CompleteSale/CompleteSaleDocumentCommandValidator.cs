@@ -1,6 +1,7 @@
 using KuyumSmart.Application.Sales.Common;
 using KuyumSmart.Application.Valuables.Common;
 using KuyumSmart.Domain.ExchangeRates;
+using KuyumSmart.Domain.Products;
 using KuyumSmart.Domain.Sales;
 using KuyumSmart.Domain.Valuables;
 using KuyumSmart.Domain.Vaults;
@@ -65,6 +66,14 @@ public class CompleteSaleDocumentCommandValidator : AbstractValidator<CompleteSa
                 .When(x => x.Kind.HasValue)
                 .WithName(localizer["PropertyName.Kind"])
                 .WithMessage(localizer[ValuableErrors.NotOnTheCounter.Code]);
+
+            // Gold is taken in at any karat but handed out at one: gram altın. 22 ayar and 14 ayar leave as
+            // finished pieces, which are barcoded stock — see ValuableErrors.OnlyGramGoldIsHandedOut.
+            RuleFor(x => x.Purity)
+                .Must(purity => purity == KaratFineness.GramGoldKarat)
+                .When(x => x.Kind == ValuableKind.Gold)
+                .WithName(localizer["PropertyName.Purity"])
+                .WithMessage(localizer[ValuableErrors.OnlyGramGoldIsHandedOut.Code]);
 
             // Skipped for a product: its quantity is fixed at one piece and the input's is ignored.
             //

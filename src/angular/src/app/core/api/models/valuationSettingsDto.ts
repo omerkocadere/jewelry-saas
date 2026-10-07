@@ -12,9 +12,9 @@ import type { PureGoldRateDto } from './pureGoldRateDto';
 import type { ShopFineRateDto } from './shopFineRateDto';
 
 export interface ValuationSettingsDto {
-  scrapRates: FinenessRateDto[];
+  goldRates: FinenessRateDto[];
   coinRates: CoinRateDto[];
-  barRates: FinenessRateDto[];
+  silverBarRates: FinenessRateDto[];
   fineRates: ShopFineRateDto[];
   currencyRates: CurrencyRateDto[];
   pureGoldRate: PureGoldRateDto;

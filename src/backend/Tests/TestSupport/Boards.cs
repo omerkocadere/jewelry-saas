@@ -33,8 +33,8 @@ internal static class Boards
         IReadOnlyDictionary<int, decimal>? coins = null
     ) =>
         ValuationRates.FineConversions(
-            scrap?.ToDictionary(e => e.Key, e => new TenantScrapRate { Purity = e.Key, PureFineness = e.Value }) ?? [],
-            bars?.ToDictionary(e => e.Key, e => new TenantBarRate { Purity = e.Key, PureFineness = e.Value }) ?? [],
+            scrap?.ToDictionary(e => e.Key, e => new TenantGoldRate { Purity = e.Key, PureFineness = e.Value }) ?? [],
+            bars?.ToDictionary(e => e.Key, e => new TenantSilverBarRate { Purity = e.Key, PureFineness = e.Value }) ?? [],
             coins?.ToDictionary(e => e.Key, e => new GoldCoin { Id = e.Key, PureGoldGrams = e.Value }) ?? [],
             // Empty, because the figures above are already the ones this shop counts by: a çarpan and
             // the catalog entry it overrides produce one number, and a test that named both would be

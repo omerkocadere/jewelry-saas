@@ -15,8 +15,7 @@ export interface RowGroup<T extends Pick<PriceScreenRowDto, 'kind'> = PriceScree
 
 const GROUP_OF: Record<PriceScreenLineKind, ScreenGroup> = {
   PureGold: 'gold',
-  GoldBar: 'gold',
-  ScrapGold: 'gold',
+  Gold: 'gold',
   GoldCoin: 'coins',
   SilverBar: 'silver',
   Cash: 'currency',
@@ -119,13 +118,11 @@ export function rowLabel(
       return t(`goldCoin.${row.coinCode}`);
     case 'Cash':
       return t(`settlementUnit.${row.currency}`);
-    case 'GoldBar':
-      // The 24-karat gram bar is the board's headline item, and every board calls it by one name.
+    case 'Gold':
+      // 24 ayar is gram altın — the board's headline item, and every board calls it by one name.
       return row.purity === '24K'
         ? t('priceScreen.row.gramGold')
-        : t('priceScreen.row.goldBar', { karat: getKaratNumericValue(row.purity) });
-    case 'ScrapGold':
-      return t('priceScreen.row.scrapGold', { karat: getKaratNumericValue(row.purity) });
+        : t('priceScreen.row.gold', { karat: getKaratNumericValue(row.purity) });
     case 'SilverBar':
       return t('priceScreen.row.silver');
   }

@@ -8,7 +8,7 @@ namespace KuyumSmart.Tests.Valuables;
 /// vault balances, vault movements and sale tenders.
 /// </summary>
 /// <remarks>
-/// Every kind carries a different discriminator (cash a currency, scrap a karat, a minted coin a
+/// Every kind carries a different discriminator (cash a currency, gold a karat, a minted coin a
 /// catalog id) and exactly one of them may be set. Without that invariant a row can claim to be
 /// 22K US dollars, and nothing downstream — pricing, has conversion, the drawer count — has a
 /// sensible answer for it.
@@ -27,14 +27,14 @@ public class ValuableRefTests
     }
 
     [Fact]
-    public void ScrapGold_CarriesOnlyThePurity()
+    public void Gold_CarriesOnlyThePurity()
     {
-        var scrap = ValuableRef.ScrapGold(Karat.Karat22);
+        var gold = ValuableRef.Gold(Karat.Karat22);
 
-        Assert.Equal(ValuableKind.ScrapGold, scrap.Kind);
-        Assert.Equal(Karat.Karat22, scrap.Purity);
-        Assert.Null(scrap.Currency);
-        Assert.Null(scrap.GoldCoinId);
+        Assert.Equal(ValuableKind.Gold, gold.Kind);
+        Assert.Equal(Karat.Karat22, gold.Purity);
+        Assert.Null(gold.Currency);
+        Assert.Null(gold.GoldCoinId);
     }
 
     [Fact]
@@ -72,8 +72,8 @@ public class ValuableRefTests
     }
 
     [Theory]
-    [InlineData(ValuableKind.ScrapGold)]
-    [InlineData(ValuableKind.GoldBar)]
+    [InlineData(ValuableKind.Gold)]
+    [InlineData(ValuableKind.GoldJewelry)]
     public void GoldKinds_RejectASilverPurity(ValuableKind kind)
     {
         var invalid = new ValuableRef
@@ -85,17 +85,14 @@ public class ValuableRefTests
         Assert.False(invalid.IsValid());
     }
 
+    /// <summary>
+    /// Gold is one kind at every karat — the shop's own milyem prices any hallmark — and none of the silver ones.
+    /// </summary>
     [Fact]
-    public void GoldBar_RejectsAKaratTheMarketDoesNotQuoteDirectly()
+    public void Gold_TakesEveryGoldHallmark_AndNoSilverOne()
     {
-        // Only 24K/22K/14K bar have their own market quote (GRAM_ALTIN/AYAR_22/AYAR_14 — see
-        // EXCHANGE-RATE-CONTRACT.md). 18K scrap is fine — the shop's own milyem prices any hallmark —
-        // but an 18K bar has nothing honest to price it at.
-        var invalidBar = new ValuableRef { Kind = ValuableKind.GoldBar, Purity = Karat.Karat18 };
-        var validScrap = new ValuableRef { Kind = ValuableKind.ScrapGold, Purity = Karat.Karat18 };
-
-        Assert.False(invalidBar.IsValid());
-        Assert.True(validScrap.IsValid());
+        Assert.All(KaratFineness.GoldKarats, purity => Assert.True(ValuableRef.Gold(purity).IsValid()));
+        Assert.All(KaratFineness.SilverKarats, purity => Assert.False(ValuableRef.Gold(purity).IsValid()));
     }
 
     [Fact]
@@ -136,8 +133,8 @@ public class ValuableRefTests
         ValuableRef[] refs =
         [
             ValuableRef.Cash(SettlementUnit.GBP),
-            ValuableRef.ScrapGold(Karat.Karat21),
-            ValuableRef.GoldBar(Karat.Karat24),
+            ValuableRef.Gold(Karat.Karat21),
+            ValuableRef.Gold(Karat.Karat24),
             ValuableRef.SilverBar(Karat.Silver999),
             ValuableRef.GoldJewelry(Karat.Karat18),
             ValuableRef.Coin(1),
@@ -150,14 +147,14 @@ public class ValuableRefTests
     public void AssetKey_IsDistinctPerKindAndDiscriminator()
     {
         // The key groups a drawer's rows and addresses them in API payloads, so two different
-        // valuables must never collapse onto one string — 22K scrap and a 22K bar least of all.
+        // valuables must never collapse onto one string — 22K gold and 22K jewellery least of all.
         string[] keys =
         [
             ValuableRef.Cash(SettlementUnit.TRY).AssetKey,
             ValuableRef.Cash(SettlementUnit.USD).AssetKey,
-            ValuableRef.ScrapGold(Karat.Karat22).AssetKey,
-            ValuableRef.GoldBar(Karat.Karat22).AssetKey,
-            // Unbarcoded jewellery at the hallmark scrap and a bar already share: three valuables.
+            ValuableRef.Gold(Karat.Karat22).AssetKey,
+            ValuableRef.Gold(Karat.Karat24).AssetKey,
+            // Unbarcoded jewellery at a hallmark gold already holds: two valuables.
             ValuableRef.GoldJewelry(Karat.Karat22).AssetKey,
             ValuableRef.GoldJewelry(Karat.Karat18).AssetKey,
             ValuableRef.SilverBar(Karat.Silver999).AssetKey,
@@ -172,15 +169,15 @@ public class ValuableRefTests
     public void AssetKey_ReadsAsKindAndDiscriminator()
     {
         Assert.Equal("CASH:TRY", ValuableRef.Cash(SettlementUnit.TRY).AssetKey);
-        Assert.Equal("SCRAP:22", ValuableRef.ScrapGold(Karat.Karat22).AssetKey);
-        Assert.Equal("BAR:24", ValuableRef.GoldBar(Karat.Karat24).AssetKey);
+        Assert.Equal("GOLD:22", ValuableRef.Gold(Karat.Karat22).AssetKey);
+        Assert.Equal("GOLD:24", ValuableRef.Gold(Karat.Karat24).AssetKey);
         Assert.Equal("SBAR:999", ValuableRef.SilverBar(Karat.Silver999).AssetKey);
         Assert.Equal("JEWEL:18", ValuableRef.GoldJewelry(Karat.Karat18).AssetKey);
         Assert.Equal("COIN:7", ValuableRef.Coin(7).AssetKey);
     }
 
     /// <summary>
-    /// Unbarcoded jewellery is made at every gold hallmark, like scrap and unlike a bar — and it is
+    /// Unbarcoded jewellery is made at every gold hallmark, like gold by weight — and it is
     /// gold: a silver hallmark describes nothing a drawer can hold under this kind.
     /// </summary>
     [Fact]
@@ -207,7 +204,8 @@ public class ValuableRefTests
     public void Refs_WithTheSameShape_AreEqual()
     {
         // Value equality is what lets a tender line find its matching drawer balance.
-        Assert.Equal(ValuableRef.ScrapGold(Karat.Karat22), ValuableRef.ScrapGold(Karat.Karat22));
-        Assert.NotEqual(ValuableRef.ScrapGold(Karat.Karat22), ValuableRef.GoldBar(Karat.Karat22));
+        Assert.Equal(ValuableRef.Gold(Karat.Karat22), ValuableRef.Gold(Karat.Karat22));
+        Assert.NotEqual(ValuableRef.Gold(Karat.Karat22), ValuableRef.Gold(Karat.Karat24));
+        Assert.NotEqual(ValuableRef.Gold(Karat.Karat22), ValuableRef.GoldJewelry(Karat.Karat22));
     }
 }

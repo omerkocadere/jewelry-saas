@@ -99,6 +99,13 @@ export class ValuablePalette {
   readonly kind = input.required<ValuableKind>();
 
   /**
+   * Whether the tiles are what a fiş hands over — the counter's giving side. Gold then has the one tile,
+   * gram altın: see `purityOptionsFor`. Off on every taking screen and every drawer dialog, where gold
+   * comes and goes at any karat.
+   */
+  readonly handedOut = input(false);
+
+  /**
    * What can still be given — pass it only on a screen that is spending. Absent, nothing is greyed
    * and nothing folded away: what a drawer receives is never bounded by what it already holds.
    */
@@ -128,7 +135,7 @@ export class ValuablePalette {
   readonly picked = output<ValuableRef>();
 
   private readonly tiles = computed(() =>
-    paletteTiles(valuablesOf(this.kind(), this.catalog.selectableCoins()), {
+    paletteTiles(valuablesOf(this.kind(), this.catalog.selectableCoins(), this.handedOut()), {
       stock: this.stock(),
       added: this.added(),
       replaces: this.replaces() ?? this.added(),

@@ -11,8 +11,7 @@ export type GoodsKind = (typeof GoodsKind)[keyof typeof GoodsKind];
 export const GoodsKind = {
   Product: 'Product',
   GoldCoin: 'GoldCoin',
-  ScrapGold: 'ScrapGold',
-  GoldBar: 'GoldBar',
+  Gold: 'Gold',
   SilverBar: 'SilverBar',
   GoldJewelry: 'GoldJewelry',
 } as const;

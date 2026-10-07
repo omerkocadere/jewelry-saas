@@ -28,14 +28,14 @@ const SCREEN: PriceScreenSummaryDto = {
   storeName: 'Avcılar',
   theme: 'Dark',
   announcement: null,
-  visibleAssets: ['BAR:24', 'CASH:USD'],
+  visibleAssets: ['GOLD:24', 'CASH:USD'],
   lastSeenAt: null,
   isOnline: false,
 };
 
 const OFFERED: PriceScreenAssetDto[] = [
-  { assetKey: 'BAR:24', kind: 'GoldBar', purity: '24K', currency: null, coinCode: null },
-  { assetKey: 'SCRAP:22', kind: 'ScrapGold', purity: '22K', currency: null, coinCode: null },
+  { assetKey: 'GOLD:24', kind: 'Gold', purity: '24K', currency: null, coinCode: null },
+  { assetKey: 'GOLD:22', kind: 'Gold', purity: '22K', currency: null, coinCode: null },
 ];
 
 @Component({
@@ -94,13 +94,13 @@ describe('PriceScreenEditDialog', () => {
   it('keeps a line the checklist does not offer when a box is ticked', async () => {
     const { dialog, fixture, updatePriceScreen } = await render();
 
-    dialog.setShown('SCRAP:22', true);
+    dialog.setShown('GOLD:22', true);
     fixture.detectChanges();
     await submit(dialog.editForm);
 
     expect(updatePriceScreen.mock.calls[0][1].visibleAssets).toEqual([
-      'BAR:24',
-      'SCRAP:22',
+      'GOLD:24',
+      'GOLD:22',
       'CASH:USD',
     ]);
   });
@@ -108,7 +108,7 @@ describe('PriceScreenEditDialog', () => {
   it('keeps it when a box is unticked, too', async () => {
     const { dialog, fixture, updatePriceScreen } = await render();
 
-    dialog.setShown('BAR:24', false);
+    dialog.setShown('GOLD:24', false);
     fixture.detectChanges();
     await submit(dialog.editForm);
 

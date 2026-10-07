@@ -137,7 +137,7 @@ public class AssetsQueryTests(SqlServerFixture fixture)
         var opening = VaultTransaction.Open(vault.Id, VaultSourceKind.Manual, null, DateTimeOffset.UnixEpoch);
         db.VaultTransactions.Add(opening);
 
-        Deposit(db, opening, vault.Id, ValuableRef.ScrapGold(Karat.Karat22), 20m);
+        Deposit(db, opening, vault.Id, ValuableRef.Gold(Karat.Karat22), 20m);
         Deposit(db, opening, vault.Id, ValuableRef.Coin(ceyrek.Id), 2m);
 
         List<Product> stock =
@@ -195,10 +195,10 @@ public class AssetsQueryTests(SqlServerFixture fixture)
     private static async Task<GoldCoin> SeedRatesAsync(ApplicationDbContext db)
     {
         await db.TenantCoinRates.IgnoreQueryFilters().ExecuteDeleteAsync();
-        await db.TenantScrapRates.IgnoreQueryFilters().Where(rate => rate.Purity == Karat.Karat22).ExecuteDeleteAsync();
+        await db.TenantGoldRates.IgnoreQueryFilters().Where(rate => rate.Purity == Karat.Karat22).ExecuteDeleteAsync();
 
-        db.TenantScrapRates.Add(
-            new TenantScrapRate
+        db.TenantGoldRates.Add(
+            new TenantGoldRate
             {
                 TenantId = Tenant,
                 Purity = Karat.Karat22,
@@ -297,7 +297,7 @@ public class AssetsQueryTests(SqlServerFixture fixture)
         Assert.Equal(2m, coin.Quantity);
         Assert.Equal(OurCeyrekHas * 2m, coin.FineGrams);
 
-        var hurda = Assert.Single(assets.Vault.Rows, r => r.Asset.Kind == ValuableKind.ScrapGold);
+        var hurda = Assert.Single(assets.Vault.Rows, r => r.Asset.Kind == ValuableKind.Gold);
         Assert.Equal(OurScrapFineness * 20m, hurda.FineGrams);
 
         // The rows add up to the total printed over them, and neither is the catalog's answer.

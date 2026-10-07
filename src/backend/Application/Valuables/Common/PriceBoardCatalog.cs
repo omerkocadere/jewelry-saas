@@ -15,8 +15,8 @@ public sealed record PriceBoardEntry(ValuableRef Asset, string? CoinCode);
 /// <para><b>One list, two boards.</b> The counter's tiles and a shop's price screen read the same
 /// catalog, so a valuable cannot be quotable on one and missing from the other.</para>
 ///
-/// <para><b>In a board's order:</b> notes, coins by their catalog order, then bullion, scrap and silver,
-/// gold from the highest karat down — how a jeweler's board reads top to bottom. The hallmark sets are
+/// <para><b>In a board's order:</b> notes, coins by their catalog order, then gold from the highest karat
+/// down, then silver — how a jeweler's board reads top to bottom. The hallmark sets are
 /// frozen sets with no order of their own, so the order is stated here.</para>
 /// </remarks>
 public sealed class PriceBoardCatalog(IGoldCoinCatalog coinCatalog)
@@ -36,8 +36,7 @@ public sealed class PriceBoardCatalog(IGoldCoinCatalog coinCatalog)
         [
             .. cash,
             .. coins,
-            .. Metal(KaratFineness.GoldBarKarats.OrderDescending(), ValuableRef.GoldBar),
-            .. Metal(KaratFineness.GoldKarats.OrderDescending(), ValuableRef.ScrapGold),
+            .. Metal(KaratFineness.GoldKarats.OrderDescending(), ValuableRef.Gold),
             .. Metal(KaratFineness.SilverBarKarats.OrderDescending(), ValuableRef.SilverBar),
         ];
     }

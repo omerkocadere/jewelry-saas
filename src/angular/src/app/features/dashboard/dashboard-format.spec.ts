@@ -16,8 +16,8 @@ describe('valuableLabel', () => {
   });
 
   it('names anything weighed by its kind', () => {
-    expect(valuableLabel(t, 'GoldBar', '')).toBe('sale.tenderKind.GoldBar');
-    expect(valuableLabel(t, 'ScrapGold', null)).toBe('sale.tenderKind.ScrapGold');
+    expect(valuableLabel(t, 'Gold', '')).toBe('sale.tenderKind.Gold');
+    expect(valuableLabel(t, 'Gold', null)).toBe('sale.tenderKind.Gold');
   });
 
   it('falls back to the kind for a coin the catalog did not name', () => {

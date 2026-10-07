@@ -186,7 +186,7 @@ public class UnbarcodedSalesReportTests(SqlServerFixture fixture)
                     SaleKind.Gold,
                     [
                         SaleDocumentItem.ForValuable(
-                            ValuableRef.GoldBar(Karat.Karat24),
+                            ValuableRef.Gold(Karat.Karat24),
                             LinePricing.Of(PriceBasis.PerUnit, 5m, 7_000m),
                             pureGoldGrams: BarHas,
                             fineValue: BarHas
@@ -304,7 +304,7 @@ public class UnbarcodedSalesReportTests(SqlServerFixture fixture)
                 [
                     (null, "YUZ", 1),
                     (ValuableKind.GoldCoin, "CEYREK", 3),
-                    (ValuableKind.GoldBar, string.Empty, 1),
+                    (ValuableKind.Gold, string.Empty, 1),
                     (ValuableKind.SilverBar, string.Empty, 1),
                 ],
                 rows
@@ -428,7 +428,7 @@ public class UnbarcodedSalesReportTests(SqlServerFixture fixture)
         Assert.Null(coins.CategoryId);
 
         // Weighed metal: its grams are its weight, and it is one piece.
-        var bar = Assert.Single(list.Items, i => i.Valuable == ValuableKind.GoldBar);
+        var bar = Assert.Single(list.Items, i => i.Valuable == ValuableKind.Gold);
         Assert.Equal(5m, bar.Weight);
         Assert.Equal(1, bar.Pieces);
         Assert.Equal(Karat.Karat24, bar.Purity);

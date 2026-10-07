@@ -140,7 +140,7 @@ public class SaleInvoiceRequestTests(SqlServerFixture fixture) : IAsyncLifetime
     private static SaleDocumentItem[] ABar() =>
         [
             SaleDocumentItem.ForValuable(
-                ValuableRef.GoldBar(Karat.Karat24),
+                ValuableRef.Gold(Karat.Karat24),
                 LinePricing.Of(PriceBasis.PerUnit, 10m, 1_000m),
                 pureGoldGrams: 10m,
                 fineValue: 10m

@@ -94,7 +94,7 @@ describe('ValuableEntryPanel', () => {
     await settle();
 
     expect(kindButton('valuable.kind.GoldCoin').disabled).toBe(false);
-    expect(kindButton('valuable.kind.GoldBar').disabled).toBe(true);
+    expect(kindButton('valuable.kind.Gold').disabled).toBe(true);
   });
 
   it('stops a tile once the list has taken all the drawer holds', async () => {
@@ -111,9 +111,9 @@ describe('ValuableEntryPanel', () => {
   });
 
   it('tells the dialog, and says so under the list, while an amount waits in the box', async () => {
-    kindButton('valuable.kind.GoldBar').click();
+    kindButton('valuable.kind.Gold').click();
     await settle();
-    tile('GoldBar:22K').click();
+    tile('Gold:22K').click();
     await settle();
 
     amountOf().value.set(50);

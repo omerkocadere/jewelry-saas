@@ -39,8 +39,8 @@ export type LegSide = 'in' | 'out';
 export type LegCode =
   | 'productOut'
   | 'coinOut'
+  | 'goldOut'
   | 'barOut'
-  | 'scrapOut'
   | 'jewelleryOut'
   | 'cashOut'
   | 'payableOut'
@@ -48,8 +48,8 @@ export type LegCode =
   | 'cardIn'
   | 'transferIn'
   | 'coinIn'
+  | 'goldIn'
   | 'barIn'
-  | 'scrapIn'
   | 'jewelleryIn'
   | 'receivableIn';
 
@@ -275,11 +275,10 @@ function substanceCode(asset: ValuableRefDto | null, side: LegSide): LegCode {
   switch (asset?.kind) {
     case 'GoldCoin':
       return incoming ? 'coinIn' : 'coinOut';
-    case 'GoldBar':
+    case 'Gold':
+      return incoming ? 'goldIn' : 'goldOut';
     case 'SilverBar':
       return incoming ? 'barIn' : 'barOut';
-    case 'ScrapGold':
-      return incoming ? 'scrapIn' : 'scrapOut';
     // Unbarcoded goods taken in on a purchase, or leaving as a piece is labelled. Named, because
     // the default below is cash — and a kilo of bracelets read as "nakit giriş" in a drawer's history.
     case 'GoldJewelry':

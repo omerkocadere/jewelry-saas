@@ -16,7 +16,7 @@ import { fineUnitOf, fixedCostTotals, legTotals, toLegRows, type LegRowContext }
 /** Only `label` and `quantity` are ever asked of the namer here; the rest of it needs an injector. */
 const namer = {
   label: (asset: { kind: string; purity: string | null }) =>
-    asset.kind === 'Cash' ? 'Türk Lirası' : `${asset.purity} Hurda`,
+    asset.kind === 'Cash' ? 'Türk Lirası' : `${asset.purity} Altın`,
   quantity: (_asset: unknown, quantity: number) => `${quantity} gr`,
 } as unknown as ValuableNamer;
 
@@ -80,13 +80,13 @@ const ring = leg({});
 const scrap = tender({
   id: 'tender:1',
   asset: {
-    kind: 'ScrapGold',
+    kind: 'Gold',
     currency: null,
     purity: '14K',
     goldCoinId: null,
-    assetKey: 'SCRAP:14',
+    assetKey: 'GOLD:14',
   },
-  tenderKind: 'ScrapGold',
+  tenderKind: 'Gold',
   quantity: 2.6,
   unitPrice: 3_846.15,
   amount: 10_000,
@@ -127,14 +127,14 @@ describe('toLegRows', () => {
     });
   });
 
-  it('prints a hurda by weight and the price per gram, and the shop standard beside it', () => {
+  it('prints gold taken in by weight and the price per gram, and the shop standard beside it', () => {
     const [row] = toLegRows([scrap], context);
 
     expect(row).toMatchObject({
       direction: 'in',
-      code: 'scrapIn',
+      code: 'goldIn',
       // Metal over the counter is named by what it is; its instrument would only say it again.
-      label: '14K Hurda',
+      label: '14K Altın',
       sublabel: null,
       quantity: '2.6 gr',
       unitPrice: `${lira(3_846.15)}/valuable.grams`,
@@ -369,7 +369,7 @@ describe('toLegRows', () => {
     expect(rows.map((row) => [row.code, row.place])).toEqual([
       ['coinOut', null],
       ['cashOut', null],
-      ['scrapOut', null],
+      ['goldOut', null],
     ]);
   });
 

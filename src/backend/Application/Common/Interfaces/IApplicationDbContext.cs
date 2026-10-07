@@ -67,9 +67,9 @@ public interface IApplicationDbContext
 
     // Valuables — the shared vocabulary for unbarcoded valuables (cash, coins, scrap, bullion)
     DbSet<GoldCoin> GoldCoins { get; }
-    DbSet<TenantScrapRate> TenantScrapRates { get; }
+    DbSet<TenantGoldRate> TenantGoldRates { get; }
     DbSet<TenantCoinRate> TenantCoinRates { get; }
-    DbSet<TenantBarRate> TenantBarRates { get; }
+    DbSet<TenantSilverBarRate> TenantSilverBarRates { get; }
     DbSet<TenantFineRate> TenantFineRates { get; }
     DbSet<TenantCurrencyRate> TenantCurrencyRates { get; }
     DbSet<TenantPureGoldRate> TenantPureGoldRates { get; }

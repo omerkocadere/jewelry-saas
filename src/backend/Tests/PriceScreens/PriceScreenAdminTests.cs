@@ -39,7 +39,7 @@ public class PriceScreenAdminTests(SqlServerFixture fixture)
         await using var db = fixture.CreateContext(shop.Admin);
         var screen = await db.PriceScreens.SingleAsync(s => s.Id == result.Value);
         Assert.Equal(("Vitrin TV", PriceScreenTheme.Dark), (screen.Name, screen.Theme));
-        Assert.Contains("BAR:24", screen.VisibleAssets);
+        Assert.Contains("GOLD:24", screen.VisibleAssets);
     }
 
     [RequiresDockerFact]
@@ -76,7 +76,7 @@ public class PriceScreenAdminTests(SqlServerFixture fixture)
         await using (var db = fixture.CreateContext(shop.Admin))
         {
             var result = await new UpdatePriceScreenCommandHandler(db).Handle(
-                new UpdatePriceScreenCommand(id, "Kasa arkası", shop.StoreId, PriceScreenTheme.Light, "  Açığız  ", ["SCRAP:22", "SCRAP:22", "BAR:24"]),
+                new UpdatePriceScreenCommand(id, "Kasa arkası", shop.StoreId, PriceScreenTheme.Light, "  Açığız  ", ["GOLD:22", "GOLD:22", "GOLD:24"]),
                 CancellationToken.None
             );
             Assert.True(result.IsSuccess);
@@ -85,7 +85,7 @@ public class PriceScreenAdminTests(SqlServerFixture fixture)
         await using var read = fixture.CreateContext(shop.Admin);
         var screen = await read.PriceScreens.SingleAsync(s => s.Id == id);
         Assert.Equal(("Kasa arkası", PriceScreenTheme.Light, "Açığız"), (screen.Name, screen.Theme, screen.Announcement));
-        Assert.Equal(["SCRAP:22", "BAR:24"], screen.VisibleAssets);
+        Assert.Equal(["GOLD:22", "GOLD:24"], screen.VisibleAssets);
     }
 
     [RequiresDockerFact]
@@ -96,7 +96,7 @@ public class PriceScreenAdminTests(SqlServerFixture fixture)
 
         await using (var db = fixture.CreateContext(shop.Admin))
             await new UpdatePriceScreenCommandHandler(db).Handle(
-                new UpdatePriceScreenCommand(id, "Vitrin TV", shop.StoreId, PriceScreenTheme.Dark, "   ", ["BAR:24"]),
+                new UpdatePriceScreenCommand(id, "Vitrin TV", shop.StoreId, PriceScreenTheme.Dark, "   ", ["GOLD:24"]),
                 CancellationToken.None
             );
 
@@ -221,13 +221,13 @@ public class PriceScreenAdminTests(SqlServerFixture fixture)
         await using (var db = fixture.CreateContext(shop.Admin))
         {
             var screen = await db.PriceScreens.SingleAsync(s => s.Id == id);
-            screen.VisibleAssets = ["BAR:24", "COIN:999", "CASH:USD"];
+            screen.VisibleAssets = ["GOLD:24", "COIN:999", "CASH:USD"];
             await db.SaveChangesAsync();
         }
 
         var listed = Assert.Single((await ListAsync(shop, TimeProvider.System)).Screens);
 
-        Assert.Equal(["BAR:24", "CASH:USD"], listed.VisibleAssets);
+        Assert.Equal(["GOLD:24", "CASH:USD"], listed.VisibleAssets);
     }
 
     /// <summary>
@@ -264,7 +264,7 @@ public class PriceScreenAdminTests(SqlServerFixture fixture)
         var validator = new UpdatePriceScreenCommandValidator(new FakeLocalizer(), new PriceScreenCatalog(new PriceBoardCatalog(StubGoldCoinCatalog.Empty)));
 
         var result = await validator.TestValidateAsync(
-            new UpdatePriceScreenCommand(1, "Vitrin", 1, PriceScreenTheme.Dark, null, ["BAR:24", "BAR:18", "COIN:999"])
+            new UpdatePriceScreenCommand(1, "Vitrin", 1, PriceScreenTheme.Dark, null, ["GOLD:24", "BAR:18", "COIN:999"])
         );
 
         var unknown = result.Errors.Where(e => e.ErrorMessage == "PriceScreen.Update.UnknownAsset").ToList();
@@ -283,7 +283,7 @@ public class PriceScreenAdminTests(SqlServerFixture fixture)
         );
 
         var result = await validator.TestValidateAsync(
-            new UpdatePriceScreenCommand(1, "Vitrin", 1, PriceScreenTheme.Dark, null, [PriceScreenLines.PureGoldKey, "BAR:24"])
+            new UpdatePriceScreenCommand(1, "Vitrin", 1, PriceScreenTheme.Dark, null, [PriceScreenLines.PureGoldKey, "GOLD:24"])
         );
 
         result.ShouldNotHaveAnyValidationErrors();
@@ -295,7 +295,7 @@ public class PriceScreenAdminTests(SqlServerFixture fixture)
         var validator = new UpdatePriceScreenCommandValidator(new FakeLocalizer(), new PriceScreenCatalog(new PriceBoardCatalog(StubGoldCoinCatalog.Empty)));
 
         var result = await validator.TestValidateAsync(
-            new UpdatePriceScreenCommand(1, "Vitrin", 1, PriceScreenTheme.Dark, new string('a', 281), ["BAR:24"])
+            new UpdatePriceScreenCommand(1, "Vitrin", 1, PriceScreenTheme.Dark, new string('a', 281), ["GOLD:24"])
         );
 
         result.ShouldHaveValidationErrorFor(x => x.Announcement);

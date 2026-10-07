@@ -99,16 +99,16 @@ public class SaleDocumentLineTests
     {
         // 34.55 g of 22K hurda taken at 868 a gram.
         var tender = SaleDocumentTender.Take(
-            TenderKind.ScrapGold,
-            ValuableRef.ScrapGold(Karat.Karat22),
+            TenderKind.Gold,
+            ValuableRef.Gold(Karat.Karat22),
             LinePricing.Of(PriceBasis.PerUnit, quantity: 34.55m, price: 868m),
             pureGoldGrams: 31.6478m,
             settlement: FisLines.NoHas,
             rateUsed: 6627.34m
         );
 
-        Assert.Equal(TenderKind.ScrapGold, tender.TenderKind);
-        Assert.Equal(ValuableKind.ScrapGold, tender.Kind);
+        Assert.Equal(TenderKind.Gold, tender.TenderKind);
+        Assert.Equal(ValuableKind.Gold, tender.Kind);
         Assert.Equal(29_989.40m, tender.LineAmount);
 
         // No commission, so the shop keeps the line whole.
@@ -123,7 +123,7 @@ public class SaleDocumentLineTests
         Assert.Throws<ArgumentException>(() =>
             SaleDocumentTender.Take(
                 TenderKind.CreditCard,
-                ValuableRef.ScrapGold(Karat.Karat22),
+                ValuableRef.Gold(Karat.Karat22),
                 LinePricing.Of(PriceBasis.PerUnit, 1m, 1m),
                 0m,
                 FisLines.NoHas

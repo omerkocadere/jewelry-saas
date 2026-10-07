@@ -16,11 +16,11 @@ import { CountScreen } from './count-screen';
 const LINE: VaultCountLineDto = {
   id: 3,
   asset: {
-    kind: 'ScrapGold',
+    kind: 'Gold',
     currency: null,
     purity: '22K',
     goldCoinId: null,
-    assetKey: 'SCRAP:22',
+    assetKey: 'GOLD:22',
   },
   expectedQuantity: 20,
   countedQuantity: null,

@@ -114,8 +114,8 @@ public class SaleProfitTests
     /// <summary>2,60 gr of 14 ayar hurda, settled for <paramref name="agreed"/> as a lot.</summary>
     private static SaleDocumentTender Scrap(decimal agreed, FineSettlement settlement) =>
         SaleDocumentTender.Take(
-            TenderKind.ScrapGold,
-            ValuableRef.ScrapGold(Karat.Karat14),
+            TenderKind.Gold,
+            ValuableRef.Gold(Karat.Karat14),
             LinePricing.Of(PriceBasis.Lot, quantity: 2.60m, price: agreed),
             PureMetal.GoldGrams(Karat.Karat14, 2.60m),
             settlement,
@@ -573,8 +573,8 @@ public class SaleProfitTests
         var outage = Gold(Board(goldInTry: false));
 
         var hurda = SaleDocumentTender.Take(
-            TenderKind.ScrapGold,
-            ValuableRef.ScrapGold(Karat.Karat14),
+            TenderKind.Gold,
+            ValuableRef.Gold(Karat.Karat14),
             LinePricing.Of(PriceBasis.Lot, 2.60m, 11_375m),
             PureMetal.GoldGrams(Karat.Karat14, 2.60m),
             outage
@@ -722,7 +722,7 @@ public class SaleProfitTests
     public void AWatchPaidForInHurda_IsRefused()
     {
         var hurda = new SaleTenderInput(
-            TenderKind.ScrapGold,
+            TenderKind.Gold,
             null,
             Karat.Karat14,
             null,

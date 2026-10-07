@@ -204,7 +204,7 @@ public class SaleInvoiceDraftTests
             SaleKind.Gold,
             [
                 FromTheDrawer(ValuableRef.Coin(3), quantity: 2m, unitPrice: 11_000m),
-                FromTheDrawer(ValuableRef.GoldBar(Karat.Karat24), quantity: 10m, unitPrice: 7_000m),
+                FromTheDrawer(ValuableRef.Gold(Karat.Karat24), quantity: 10m, unitPrice: 7_000m),
             ]
         );
 

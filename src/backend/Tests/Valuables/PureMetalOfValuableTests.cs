@@ -31,10 +31,10 @@ public class PureMetalOfValuableTests
     };
 
     [Fact]
-    public void ScrapGold_IsItsWeightAtNominalFineness()
+    public void Gold_IsItsWeightAtNominalFineness()
     {
         // 28.25 g of 22K. Nominal, not the ~890 the shop pays — what is in the drawer is physics.
-        Assert.Equal(25.877m, PureMetal.GoldOf(ValuableRef.ScrapGold(Karat.Karat22), 28.25m, Coins));
+        Assert.Equal(25.877m, PureMetal.GoldOf(ValuableRef.Gold(Karat.Karat22), 28.25m, Coins));
     }
 
     [Fact]
@@ -44,8 +44,8 @@ public class PureMetalOfValuableTests
         // reference nothing trades at here. The two ran apart for a fortnight — bar 995, scrap 999.9
         // — and that split is what let a drawer and the fiş that filled it disagree about the same ten
         // grams. Settled 2026-09-02; the equality below is the half that must never come apart again.
-        var bar = PureMetal.GoldOf(ValuableRef.GoldBar(Karat.Karat24), 10m, Coins);
-        var scrap = PureMetal.GoldOf(ValuableRef.ScrapGold(Karat.Karat24), 10m, Coins);
+        var bar = PureMetal.GoldOf(ValuableRef.Gold(Karat.Karat24), 10m, Coins);
+        var scrap = PureMetal.GoldOf(ValuableRef.Gold(Karat.Karat24), 10m, Coins);
 
         Assert.Equal(9.950m, bar);
         Assert.Equal(bar, scrap);

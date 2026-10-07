@@ -142,12 +142,10 @@ export class InventoryScanList {
     );
   }
 
+  // Only a cancelled scan changes the row itself; every other outcome is carried by the edge stripe
+  // and the non-zero counts, so a page of scans stays one calm surface instead of a colour wall.
   private resolveRowClass(scan: InventoryStockReportDto): string {
-    if (scan.status === 'Canceled') return 'bg-emphasis text-muted-color opacity-75';
-    if (this.isPerfectMatch(scan)) return 'bg-accent-success-surface';
-    if (scan.missingCount > 0) return 'bg-accent-error-surface';
-    if (scan.surplusCount > 0) return 'bg-accent-warn-surface';
-    return '';
+    return scan.status === 'Canceled' ? 'text-muted-color opacity-60' : '';
   }
 
   private resolveFirstCellClass(scan: InventoryStockReportDto): string {

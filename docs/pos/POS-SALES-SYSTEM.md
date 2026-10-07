@@ -258,16 +258,17 @@ vocabulary, their buttons and their pricing:
 - **One mark per basket** (`BASKET_TONE`) — an arrow for which way the goods move and a decorative
   `category` hue, the same on the tray, its section of the fiş and the phone's switch. Never red or
   green: on this screen those are "Kalan"'s, where they say who owes whom.
-- **Hurda is taken, never given.** `GIVEN_VALUABLE_KINDS` is `VALUABLE_KINDS` less ScrapGold (and
-  less GoldJewelry, which goes on no fiş on either side): a shop
-  takes scrap in to melt it and does not hand it back over the counter, so that button could only ever
-  open a tray nobody wanted. It still leaves a drawer — to a refinery or
-  another branch — as a `Withdrawal` or a `TransferOut`, so nothing is trapped by the shorter list.
-  This is the one place the two grids deliberately differ.
+- **Gold is taken at any karat and given at 24 ayar only.** `GIVEN_VALUABLE_KINDS` is `VALUABLE_KINDS`
+  less GoldJewelry, which goes on no fiş on either side; the giving tray's gold holds the one tile, gram
+  altın (`purityOptionsFor(kind, handedOut)`, `GRAM_GOLD_KARAT`). A shop takes the other karats in to melt
+  them and hands them back only as finished pieces, which are barcoded stock — so the server refuses a
+  giving line of any other karat (`Valuable.OnlyGramGoldIsHandedOut`, `SaleItemInputValidator`). Gold of
+  another karat still leaves a drawer — to a refinery or another branch — as a `Withdrawal` or a
+  `TransferOut`, so nothing is trapped. This is the one place the two baskets deliberately differ.
 - **One name per substance** (`kindLabelKey`) — a drawer of hurda gümüş cannot be called one thing on
   one side of the counter and another on the other.
 - **One shape per substance, one tone per metal** (`kindIcon` + `kindTone`, and the rails' own pair in
-  `sale-draft.ts`) — a bar is a bar and hurda is hurda, so the glyph answers "what is this" and the
+  `sale-draft.ts`) — metal by weight is an ingot, so the glyph answers "what is this" and the
   colour answers "which metal". Splitting the glyph instead would claim gold and silver bars are
   different objects; keeping them identical without the tone is what made "Gram Altın" and "Gram
   Gümüş" the same picture. Both are `text-*` classes, so a screen that wants its own colour — the
@@ -443,8 +444,8 @@ rate lock — see `VALUABLES-AND-VALUATION.md` § 3c):
 | --- | --- |
 | Barcoded product | `(İşçilik + Milyem) × NetGram` — no rate in the expression, gold or silver alike |
 | Sarrafiye | Count × the shop's çarpan for that coin, or the catalog default |
-| Hurda | Grams × the shop's çarpan for that ayar, or the ayar's own milyemi |
-| Bullion (gram altın / gümüş külçe) | Grams × the shop's çarpan for that hallmark, or the hallmark itself |
+| Gold (hurda, gram altın) | Grams × the shop's çarpan for that ayar, or the ayar's own milyemi |
+| Silver bar (gümüş külçe) | Grams × the shop's çarpan for 999, or the hallmark itself |
 | Cash | Amount ÷ the fiş's own metal rate on the basket's rate lock — has altın (`HAS_ALTIN`/`HAS_USD`/`HAS_EUR`) on a gold fiş and has gümüş (`GUMUS_TL`/`XAG_USD`/`XAG_EUR`) on a silver one. Never the shop's own has fiyatı, which counts holdings only |
 | Card / havale | The same, on the **net** that actually lands (`SettledQuantity`) — the bank's cut lowers the fiş's profit by itself, with nobody folding it in by hand |
 | Veresiye residual | Whichever side of the difference the ledger already put it on — a receivable arrives, a payable leaves |
@@ -622,8 +623,9 @@ engine is here; the modes, and a real invoice standing in all of them, are the e
   cancelled fiş.
 - **The fiş's kind picks how it is taxed** (`SaleInvoiceDraft.SchemeOf`): gold is special base 805,
   silver 808, a fixed-cost fiş a standard invoice with a line per item — each one piece, as a product row
-  is; `StandardPlan` refuses any other quantity rather than send it as one unit. **Bullion is invoiced like coin
-  and jewellery, under 805** — the owner's decision. The scheme is not the issuer's to change; a gold
+  is; `StandardPlan` refuses any other quantity rather than send it as one unit. **Gram altın is invoiced like
+  coin and jewellery, under 805** — the owner's decision — and named "Külçe Altın" there, the tax code's own
+  word; the app says gram altın everywhere else. The scheme is not the issuer's to change; a gold
   piece priced at a fixed cost rings on a fixed-cost fiş and gets a standard invoice.
 - **The share and the VAT rate are the issuer's, per invoice.** The shop's share and 20% are where the
   dialog starts; the rate is one of `TaxSchemes.AllowedVatPercents`. The request carries those two
@@ -648,7 +650,7 @@ engine is here; the modes, and a real invoice standing in all of them, are the e
   prefix, and is left to the issue. What PayFlex's test service takes of a counter sale is in
   [PAYFLEX-EINVOICE-NOTES.md §9.0](../marketplace/PAYFLEX-EINVOICE-NOTES.md#90-settled-by-the-test-service).
 
-For the accountant, before the first real one: bullion under 805 rather than exempt (230); a flat share
+For the accountant, before the first real one: gram altın under 805 rather than exempt (230); a flat share
 standing in for the KDV 23 base, and the same share for silver; `11111111111` for a buyer with no TCKN.
 
 ---

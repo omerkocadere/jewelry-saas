@@ -43,6 +43,7 @@ import {
   getKaratLabel,
   toMilyem,
 } from '@shared/utils/product-helpers';
+import { GRAM_GOLD_KARAT } from '@shared/valuables/valuable';
 import { ButtonDirective } from 'primeng/button';
 import { Card } from 'primeng/card';
 import { InputNumber } from 'primeng/inputnumber';
@@ -52,7 +53,7 @@ import { Tooltip } from 'primeng/tooltip';
 import { catchError, forkJoin, map, of } from 'rxjs';
 
 /**
- * The smallest and largest milyem a scrap box can hold, mirroring
+ * The smallest and largest milyem a gold box can hold, mirroring
  * `SaveValuationSettingsCommandValidator`.
  *
  * <p><b>Milyem is typed whole</b> — 890, the way a jeweler says it and the way a product's işçilik is
@@ -70,14 +71,16 @@ const MAX_MILYEM = 1000;
 const PURE_MILYEM = 1000;
 
 /**
- * The ceiling a bullion figure may reach, mirroring `ValidationLimits.MaxFineConversion`.
+ * The ceiling a premium figure may reach, mirroring `ValidationLimits.MaxFineConversion`.
  *
- * <p><b>Above 1000, and bullion is the only card on this sheet that may go there.</b> A stamped bar
- * changes hands above its metal content, so a shop that sells a gram altın at 1005 and counts it at
- * 1002 is right — and a ceiling of 1000 would refuse the premium outright. Two thousand is a
- * digit-slip guard rather than a market view: no bar trades at twice its weight in has.</p>
+ * <p><b>Above 1000, and only on a figure that is charged.</b> A certified gram altın or a stamped silver
+ * bar changes hands above its metal content, so a shop that sells a gram altın at 1005 is right — and a
+ * ceiling of 1000 would refuse the premium outright. What a shop pays and counts never passes the metal
+ * itself, gold's alış and çarpan included; only a gold satış and every figure of a silver bar may go
+ * above. Two thousand is a digit-slip guard rather than a market view: nothing trades at twice its
+ * weight in has.</p>
  */
-const MAX_BAR_MILYEM = 2000;
+const MAX_PREMIUM_MILYEM = 2000;
 
 /**
  * The smallest and largest figure a sarrafiye box can hold, mirroring the coin rules of
@@ -115,20 +118,33 @@ interface FigureBounds {
  * keeps the minus sign out.</p>
  */
 const BOUNDS = {
-  scrap: { min: MIN_MILYEM, max: MAX_MILYEM, minFractionDigits: 0, maxFractionDigits: 0 },
+  // What gold is bought and counted at — never over the metal itself.
+  gold: { min: MIN_MILYEM, max: MAX_MILYEM, minFractionDigits: 0, maxFractionDigits: 0 },
+  // What gold is charged: gram altın's premium is the reason this one ceiling is higher.
+  goldSell: {
+    min: MIN_MILYEM,
+    max: MAX_PREMIUM_MILYEM,
+    minFractionDigits: 0,
+    maxFractionDigits: 0,
+  },
   coin: {
     min: MIN_COIN_FIGURE,
     max: MAX_COIN_FIGURE,
     minFractionDigits: 3,
     maxFractionDigits: 3,
   },
-  bar: { min: MIN_MILYEM, max: MAX_BAR_MILYEM, minFractionDigits: 0, maxFractionDigits: 0 },
+  silverBar: {
+    min: MIN_MILYEM,
+    max: MAX_PREMIUM_MILYEM,
+    minFractionDigits: 0,
+    maxFractionDigits: 0,
+  },
   // The has line: alış at most the has itself and satış at least it — buying a gram of has for more than
   // a gram of has, or selling it for less, loses metal on every trade. Mirrors the server's has rule.
   pureGoldBuy: { min: MIN_MILYEM, max: PURE_MILYEM, minFractionDigits: 0, maxFractionDigits: 0 },
   pureGoldSell: {
     min: PURE_MILYEM,
-    max: MAX_BAR_MILYEM,
+    max: MAX_PREMIUM_MILYEM,
     minFractionDigits: 0,
     maxFractionDigits: 0,
   },
@@ -143,6 +159,20 @@ const BOUNDS = {
   // wrong box from pricing a note at double.
   currency: { min: 0, max: 10, minFractionDigits: 2, maxFractionDigits: 4 },
 } as const satisfies Record<string, FigureBounds>;
+
+/** The three figures of one row, each with the bounds of its own box. */
+interface SpreadBounds {
+  readonly buy: FigureBounds;
+  readonly pure: FigureBounds;
+  readonly sell: FigureBounds;
+}
+
+/** What each card's rows take — a row's three boxes do not all share one ceiling. */
+const SPREADS = {
+  gold: { buy: BOUNDS.gold, pure: BOUNDS.gold, sell: BOUNDS.goldSell },
+  coin: { buy: BOUNDS.coin, pure: BOUNDS.coin, sell: BOUNDS.coin },
+  silverBar: { buy: BOUNDS.silverBar, pure: BOUNDS.silverBar, sell: BOUNDS.silverBar },
+} as const satisfies Record<string, SpreadBounds>;
 
 /** The has line with nothing set: the has itself on both sides, so the board quotes the bare has rate. */
 const PURE_GOLD_DEFAULT = { buyFineness: PURE_MILYEM, sellFineness: PURE_MILYEM } as const;
@@ -174,11 +204,11 @@ const KNOWN_FEED_SYMBOLS: ReadonlySet<string> = new Set([
 ]);
 
 /**
- * One hallmark's three milyem while the sheet is being edited — a scrap row and a bar row alike, which
- * are the same three figures on a karat.
+ * One hallmark's three milyem while the sheet is being edited — a gold row and a silver-bar row alike,
+ * which are the same three figures on a karat.
  *
  * <p><b>In whole milyem</b> — 890 where the DTO carries 0,89: `hallmarkDraft` brings a row in and
- * `hallmarkRates` sends it back. Nullable where `ScrapRateDto` and `BarRateDto` are not:
+ * `hallmarkRates` sends it back. Nullable where `FinenessRateDto` is not:
  * `p-inputnumber` reports a cleared box as
  * `null`, and a model that could not hold one would take an empty field as a zero and send it. Null is
  * what `requiredWhenTouched` refuses, which is the honest place for "a fineness of nothing" to
@@ -217,16 +247,16 @@ interface FineRateDraft {
 
 /*
  * One model per section, each an object around its array rather than the array itself: the server keys a
- * field error `scrapRates[0].buyFineness`, and {@link submitToApi} walks that path from the form's root.
+ * field error `goldRates[0].buyFineness`, and {@link submitToApi} walks that path from the form's root.
  */
-interface ScrapSection {
-  scrapRates: HallmarkRateDraft[];
+interface GoldSection {
+  goldRates: HallmarkRateDraft[];
 }
 interface CoinSection {
   coinRates: CoinRateDraft[];
 }
-interface BarSection {
-  barRates: HallmarkRateDraft[];
+interface SilverBarSection {
+  silverBarRates: HallmarkRateDraft[];
 }
 interface FineSection {
   fineRates: FineRateDraft[];
@@ -257,7 +287,7 @@ interface CurrencySection {
  *
  * <p>Each card saves on its own, and a save reloads the whole answer. Keyed on the slice's content rather
  * than its identity, the buffer of a card that was not saved sees an equal slice and keeps whatever is
- * being typed into it — a reload would otherwise wipe the other three cards' unsaved edits. Seeds are
+ * being typed into it — a reload would otherwise wipe the other cards' unsaved edits. Seeds are
  * cloned, so the answer a reload restores from is never the one being typed into.</p>
  */
 function sectionBuffer<T>(seed: () => T): WritableSignal<T> {
@@ -275,11 +305,17 @@ interface HallmarkRow {
   readonly atDefault: boolean;
 }
 
-/** A hallmark card's rows, index-aligned with its form's array. */
-function hallmarkRows(drafts: readonly HallmarkRateDraft[]): HallmarkRow[] {
+/**
+ * A hallmark card's rows, index-aligned with its form's array. `nameOf` says what a hallmark is called
+ * on this card — the karat's own label unless the card knows better.
+ */
+function hallmarkRows(
+  drafts: readonly HallmarkRateDraft[],
+  nameOf: (purity: Karat) => string = getKaratLabel,
+): HallmarkRow[] {
   return drafts.map((draft) => ({
     purity: draft.purity,
-    name: getKaratLabel(draft.purity),
+    name: nameOf(draft.purity),
     atDefault: isAtDefault(draft, atHallmark),
   }));
 }
@@ -339,7 +375,7 @@ function hallmarkDraft(rate: FinenessRateDto): HallmarkRateDraft {
 }
 
 /**
- * A hallmark card's rows as the command takes them — scrap and bars alike, each figure back as the
+ * A hallmark card's rows as the command takes them — gold and silver bars alike, each figure back as the
  * fraction the API carries.
  *
  * <p>Non-null by now: `submit()` marks the tree touched before reading validity, so a cleared required
@@ -427,7 +463,7 @@ function boundedRules(path: SchemaPath<number | null>, bounds: FigureBounds): vo
 }
 
 /**
- * One row's spread: each of its three figures required and within its card's {@link BOUNDS}, and the
+ * One row's spread: each of its three figures required and within its card's {@link SPREADS}, and the
  * three in the order that loses no metal — see {@link forbidLoss}. The same rule on every card; only
  * the bounds differ.
  */
@@ -435,9 +471,11 @@ function spreadRules(
   buy: SchemaPath<number | null>,
   pure: SchemaPath<number | null>,
   sell: SchemaPath<number | null>,
-  bounds: FigureBounds,
+  bounds: SpreadBounds,
 ): void {
-  for (const path of [buy, sell, pure]) boundedRules(path, bounds);
+  boundedRules(buy, bounds.buy);
+  boundedRules(sell, bounds.sell);
+  boundedRules(pure, bounds.pure);
 
   forbidLoss(buy, pure, sell);
 }
@@ -457,27 +495,29 @@ function gramPriceRules(path: SchemaPath<number | null>): void {
 /**
  * The shop's own board: what it counts each valuable at, and what it says a gram of fine metal costs.
  *
- * <p><b>Why this screen exists at all.</b> A jeweler takes 22K scrap in at around 890‰, not its 916‰
- * hallmark, and sells it on above what it paid. Until these are set every figure falls back to the
+ * <p><b>Why this screen exists at all.</b> A jeweler takes 22K gold in at around 890‰, not its 916‰
+ * hallmark, and sells on above what it paid. Until these are set every figure falls back to the
  * hallmark, which is a shop buying and selling metal at exactly what it is worth — correct
  * arithmetic, and no margin.</p>
  *
  * <p><b>Milyem is typed whole, as the jeweler says it</b> — 890, not 0,89 — and every milyem box on the
- * sheet (hurda, külçe, the has line) edits that figure. Only a coin's has grams and a note's spread are
+ * sheet (gold, the silver bar, the has line) edits that figure. Only a coin's has grams and a note's spread are
  * not milyem and stay as they were. See {@link MIN_MILYEM}.</p>
  *
  * <p><b>The sections answer different questions.</b></p>
  * <ul>
- *   <li><b>Hurda.</b> Alış and satış are prices — multiplied by the day's has altın gram rate they are
- *   the lira the counter quotes. The hasa dönüşüm çarpanı is what the metal <i>is</i>: it decides the
- *   drawer's has total and a fiş's profit, and nothing else. A shop buying 22K at 890 and counting it
- *   at 916 has written 26 milyem of profit the moment the metal crossed the counter.</li>
+ *   <li><b>Altın.</b> One row per ayar, gram altın being the 24K one. Alış and satış are prices —
+ *   multiplied by the day's has altın gram rate they are the lira the counter quotes. The hasa dönüşüm
+ *   çarpanı is what the metal <i>is</i>: it decides the drawer's has total and a fiş's profit, and
+ *   nothing else. A shop buying 22K at 890 and counting it at 916 has written 26 milyem of profit the
+ *   moment the metal crossed the counter. The counter hands out 24K alone, so a satış on another ayar
+ *   is only what a price screen shows beside the alış.</li>
  *   <li><b>Sarrafiye.</b> The same three figures under the same three names, counted per piece rather
- *   than per gram — a çeyrek bought at 1,585 and counted at 1,605. One sheet with scrap because the
+ *   than per gram — a çeyrek bought at 1,585 and counted at 1,605. One sheet with gold because the
  *   jeweler sets them in one sitting and reads them as one board.</li>
- *   <li><b>Külçe.</b> The same three figures as scrap, priced the same way — milyem × the live has
- *   rate of the bar's metal — except that all three may pass 1000: a stamped bar is worth more than its
- *   metal, and the satış milyemi is where the shop charges for that.</li>
+ *   <li><b>Gümüş külçe.</b> The same three figures, priced the same way — milyem × the live has rate
+ *   of silver — except that all three may pass 1000: a stamped bar is worth more than its metal, and
+ *   the satış milyemi is where the shop charges for that.</li>
  *   <li><b>Has altın.</b> The has line of the price boards — the live has rate × the shop's own alış and
  *   satış milyem, 1000 and 1000 when it has set nothing. Nothing at the counter is sold as has, so it prices only
  *   the boards.</li>
@@ -486,7 +526,7 @@ function gramPriceRules(path: SchemaPath<number | null>): void {
  *   the drawer's has value are counted at it; leave it empty and those follow the feed too.</li>
  * </ul>
  *
- * <p><b>No row may be set to lose metal:</b> alış ≤ hasa dönüşüm çarpanı ≤ satış on every row, and hurda
+ * <p><b>No row may be set to lose metal:</b> alış ≤ hasa dönüşüm çarpanı ≤ satış on every row, and gold
  * never counted over its mark — see {@link forbidLoss}. A one-off concession belongs on the fiş.</p>
  *
  * <p><b>Every row can go back to its default</b> — the figure the counter uses with nothing set. The
@@ -541,14 +581,14 @@ export class ValuationSettings {
   protected readonly isLoading = this.resource.isLoading;
   protected readonly isError = computed(() => this.resource.status() === 'error');
 
-  private readonly scrapSheet = sectionBuffer<ScrapSection>(() => ({
-    scrapRates: (this.saved()?.scrapRates ?? []).map(hallmarkDraft),
+  private readonly goldSheet = sectionBuffer<GoldSection>(() => ({
+    goldRates: (this.saved()?.goldRates ?? []).map(hallmarkDraft),
   }));
   private readonly coinSheet = sectionBuffer<CoinSection>(() => ({
     coinRates: this.saved()?.coinRates ?? [],
   }));
-  private readonly barSheet = sectionBuffer<BarSection>(() => ({
-    barRates: (this.saved()?.barRates ?? []).map(hallmarkDraft),
+  private readonly silverBarSheet = sectionBuffer<SilverBarSection>(() => ({
+    silverBarRates: (this.saved()?.silverBarRates ?? []).map(hallmarkDraft),
   }));
   // The shop's own figure only: the feed's figures ride the same rows and move by the minute, and a
   // buffer keyed on them would re-seed — and drop an edit — every time the page reloaded.
@@ -579,14 +619,15 @@ export class ValuationSettings {
    */
   protected readonly tradesNotes = computed(() => this.currencySheet().currencyRates.length > 0);
 
-  protected readonly scrapForm = form(
-    this.scrapSheet,
+  protected readonly goldForm = form(
+    this.goldSheet,
     (path) =>
-      applyEach(path.scrapRates, (rate) => {
-        spreadRules(rate.buyFineness, rate.pureFineness, rate.sellFineness, BOUNDS.scrap);
+      applyEach(path.goldRates, (rate) => {
+        spreadRules(rate.buyFineness, rate.pureFineness, rate.sellFineness, SPREADS.gold);
 
-        // Hurda goes to a refinery, which pays for the gold in it and not a milyem more: a çarpan over
-        // the mark books has that will never be paid for. Bars are exempt — they trade above their metal.
+        // Gold taken in goes to a refinery, which pays for the gold in it and not a milyem more: a
+        // çarpan over the mark books has that will never be paid for. The silver bar is exempt — it
+        // trades above its metal.
         validate(rate.pureFineness, ({ value, valueOf }) => {
           const pure = value();
           const mark = getKaratFinenessMark(valueOf(rate.purity));
@@ -596,7 +637,7 @@ export class ValuationSettings {
     {
       submission: {
         action: (field) =>
-          this.save(field, { scrapRates: hallmarkRates(this.scrapSheet().scrapRates) }),
+          this.save(field, { goldRates: hallmarkRates(this.goldSheet().goldRates) }),
       },
     },
   );
@@ -605,7 +646,7 @@ export class ValuationSettings {
     this.coinSheet,
     (path) =>
       applyEach(path.coinRates, (rate) =>
-        spreadRules(rate.buyPureGoldGrams, rate.pureGoldGrams, rate.sellPureGoldGrams, BOUNDS.coin),
+        spreadRules(rate.buyPureGoldGrams, rate.pureGoldGrams, rate.sellPureGoldGrams, SPREADS.coin),
       ),
     {
       submission: {
@@ -623,15 +664,18 @@ export class ValuationSettings {
     },
   );
 
-  protected readonly barForm = form(
-    this.barSheet,
+  protected readonly silverBarForm = form(
+    this.silverBarSheet,
     (path) =>
-      applyEach(path.barRates, (rate) =>
-        spreadRules(rate.buyFineness, rate.pureFineness, rate.sellFineness, BOUNDS.bar),
+      applyEach(path.silverBarRates, (rate) =>
+        spreadRules(rate.buyFineness, rate.pureFineness, rate.sellFineness, SPREADS.silverBar),
       ),
     {
       submission: {
-        action: (field) => this.save(field, { barRates: hallmarkRates(this.barSheet().barRates) }),
+        action: (field) =>
+          this.save(field, {
+            silverBarRates: hallmarkRates(this.silverBarSheet().silverBarRates),
+          }),
       },
     },
   );
@@ -666,7 +710,7 @@ export class ValuationSettings {
     (path) => applyEach(path.fineRates, (rate) => gramPriceRules(rate.gramPrice)),
     {
       submission: {
-        // Copied field by field like the other three — see `hallmarkRates`.
+        // Copied field by field like the other cards — see `hallmarkRates`.
         action: (field) =>
           this.save(field, {
             fineRates: this.fineSheet().fineRates.map(({ metal, currency, gramPrice }) => ({
@@ -752,8 +796,17 @@ export class ValuationSettings {
     });
   });
 
-  /** One row per scrap hallmark, index-aligned with `scrapForm.scrapRates`. */
-  protected readonly scrapRows = computed(() => hallmarkRows(this.scrapSheet().scrapRates));
+  /**
+   * One row per gold karat, index-aligned with `goldForm.goldRates`. Gram altın is not a card of its own:
+   * it is the 24K row, and the only one the counter hands out — so it is the one with a name.
+   */
+  protected readonly goldRows = computed(() =>
+    hallmarkRows(this.goldSheet().goldRates, (purity) =>
+      purity === GRAM_GOLD_KARAT
+        ? this.t('valuationSettings.gramGoldRow', { karat: getKaratLabel(purity) })
+        : getKaratLabel(purity),
+    ),
+  );
 
   /**
    * The feed's live has altın gram rate — the bid, which is what `ValuationService` prices from — for
@@ -823,8 +876,10 @@ export class ValuationSettings {
     };
   });
 
-  /** One row per bar hallmark, index-aligned with `barForm.barRates`. */
-  protected readonly barRows = computed(() => hallmarkRows(this.barSheet().barRates));
+  /** One row per silver-bar hallmark, index-aligned with `silverBarForm.silverBarRates`. */
+  protected readonly silverBarRows = computed(() =>
+    hallmarkRows(this.silverBarSheet().silverBarRates),
+  );
 
   /**
    * One row per metal-and-money pair, index-aligned with `fineForm.fineRates`.
@@ -892,13 +947,13 @@ export class ValuationSettings {
 
   /*
    * Each row's "back to the default": the figure the counter uses when the shop has set nothing — the
-   * hallmark for hurda and külçe, the catalog's has for a coin, the has itself for the has line and no
+   * hallmark for gold and the silver bar, the catalog's has for a coin, the has itself for the has line and no
    * spread for a note. It only fills the boxes; Kaydet still saves, as with anything typed. Functions
    * in fields rather than methods, because the template hands them to a shared button by reference.
    */
-  protected readonly resetScrap = rowReset(this.scrapSheet, 'scrapRates', atHallmark);
+  protected readonly resetGold = rowReset(this.goldSheet, 'goldRates', atHallmark);
 
-  protected readonly resetBar = rowReset(this.barSheet, 'barRates', atHallmark);
+  protected readonly resetSilverBar = rowReset(this.silverBarSheet, 'silverBarRates', atHallmark);
 
   protected readonly resetCoin = rowReset(this.coinSheet, 'coinRates', atCatalog);
 
@@ -908,17 +963,17 @@ export class ValuationSettings {
   protected readonly resetCurrency = rowReset(this.currencySheet, 'currencyRates', noSpread);
 
   /**
-   * Saves one section: its own rows, and empty lists for the other four, which the command leaves alone.
+   * Saves one section: its own rows, and empty lists for the others, which the command leaves alone.
    *
    * <p>`submitToApi` rather than a bare call: the server names the row and the field it refused
-   * (`scrapRates[3].pureFineness`), and this is what puts that message under the box that has to change
+   * (`goldRates[3].pureFineness`), and this is what puts that message under the box that has to change
    * instead of flattening the section into one toast.</p>
    */
   private async save<T>(field: FieldTree<T>, part: Partial<SaveValuationSettingsCommand>) {
     const failure = await submitToApi(field, (options) =>
       // No `pureGoldRate` unless this is the has card: left out, the command leaves the has line alone.
       this.api.saveValuationSettings(
-        { scrapRates: [], coinRates: [], barRates: [], fineRates: [], currencyRates: [], ...part },
+        { goldRates: [], coinRates: [], silverBarRates: [], fineRates: [], currencyRates: [], ...part },
         options,
       ),
     );

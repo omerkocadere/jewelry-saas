@@ -11,8 +11,7 @@ export type ValuableKind = (typeof ValuableKind)[keyof typeof ValuableKind];
 export const ValuableKind = {
   Cash: 'Cash',
   GoldCoin: 'GoldCoin',
-  ScrapGold: 'ScrapGold',
-  GoldBar: 'GoldBar',
+  Gold: 'Gold',
   SilverBar: 'SilverBar',
   GoldJewelry: 'GoldJewelry',
 } as const;

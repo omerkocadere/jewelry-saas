@@ -80,8 +80,8 @@ public class ProfitReportQueryTests(SqlServerFixture fixture)
             [SaleDocumentItem.ForValuable(cash, LinePricing.Of(PriceBasis.PerUnit, paid, 1m), 0m, gold.Of(cash, paid))],
             [
                 SaleDocumentTender.Take(
-                    TenderKind.ScrapGold,
-                    ValuableRef.ScrapGold(Karat.Karat14),
+                    TenderKind.Gold,
+                    ValuableRef.Gold(Karat.Karat14),
                     LinePricing.Of(PriceBasis.Lot, 2.60m, paid),
                     PureMetal.GoldGrams(Karat.Karat14, 2.60m),
                     gold
