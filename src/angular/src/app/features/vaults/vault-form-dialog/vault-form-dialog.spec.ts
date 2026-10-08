@@ -30,7 +30,11 @@ const VAULT: VaultDto = {
 
 @Component({
   imports: [VaultFormDialog],
-  template: `<app-vault-form-dialog [(visible)]="open" [vault]="vault" (saved)="saved = saved + 1" />`,
+  template: `<app-vault-form-dialog
+    [(visible)]="open"
+    [vault]="vault"
+    (saved)="saved = saved + 1"
+  />`,
 })
 class HostComponent {
   readonly open = signal(true);
@@ -103,7 +107,14 @@ async function render(vault: VaultDto = VAULT) {
   const dialog = fixture.debugElement.query(By.directive(VaultFormDialog))
     .componentInstance as unknown as DialogSeams;
 
-  return { dialog, fixture, host: fixture.componentInstance, updateVault, deleteVault, confirmDelete };
+  return {
+    dialog,
+    fixture,
+    host: fixture.componentInstance,
+    updateVault,
+    deleteVault,
+    confirmDelete,
+  };
 }
 
 /** The dialog's panel is drawn into the document body, so the button is found there, by its label key. */
@@ -203,7 +214,10 @@ describe('VaultFormDialog, creating', () => {
         provideTranslocoTesting(),
         {
           provide: VaultsService,
-          useValue: { getVaultUsers: () => of([]), createVault: vi.fn() } as unknown as VaultsService,
+          useValue: {
+            getVaultUsers: () => of([]),
+            createVault: vi.fn(),
+          } as unknown as VaultsService,
         },
         {
           provide: LookupData,

@@ -169,7 +169,9 @@ export class VaultFormDialog {
    * waits on it. The failure itself is the global toast's to report: this dialog shows no inline
    * error, and reopening retries the fetch.
    */
-  protected readonly staffPending = computed(() => this.isEdit() && !this.assignedResource.hasValue());
+  protected readonly staffPending = computed(
+    () => this.isEdit() && !this.assignedResource.hasValue(),
+  );
 
   // The default store is read untracked, as in `ProductFormDialog`: a linkedSignal's computation
   // tracks what it reads, and the store list landing while "Yeni kasa" is open — a cold session —
