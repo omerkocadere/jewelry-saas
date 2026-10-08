@@ -71,8 +71,8 @@ means the wrong name.
 `text-sm`. Dense screens use the component's `size="small"`.
 
 **Kasa Hareketleri's desk table is the deliberate exception — the default size, not `small`.** Its
-first cell merges into a block spanning every leg of one transaction (`rowspan`), so a block with three
-or four lines already stacks several rows of text; `small`'s tighter padding crowds that stack rather
+leading cells (when, who, which transaction, its kind) merge into a block spanning every leg of one
+transaction (`rowspan`), so a block with three or four lines already stacks several rows of text; `small`'s tighter padding crowds that stack rather
 than reading as dense.
 
 **`text-sm` is the floor for anything read.** `text-xs` is for icon glyphs only — a `pi` sitting one
@@ -183,6 +183,9 @@ and `modal` **false**, and nothing errors when an opt-out is forgotten.
 - **`busy` means in flight and nothing else.** Validity and quota guards go in `submitDisabled`, which
   reaches only the submit; sharing one flag disables Cancel and traps the user.
 - Anything not that shape uses `<ng-template #dialogFooter>` — not `#footer`, which a `p-table` claims.
+- **Content between the `<app-dialog>` tags is built with its owner, open or not.** A child that holds
+  state — an entry panel with its open tray and half-typed box — keeps it across openings and shows it
+  again instead of what is saved. Wrap it in `@if (visible())` so each opening builds it fresh.
 - **Help is `<app-guide-drawer>` for a screen and `<app-explain>` for a figure — never `pTooltip`.**
   A tooltip opens on hover, and the jeweler this app is built for is holding a phone, so the
   explanation never appears on the screen that needs it most. The drawer answers "what is this screen
@@ -255,6 +258,11 @@ Only what no section above already states — the rest of this doc is the rule, 
 | `#hex` / `rgba()` in a template or component | a palette name or `color-mix()`     |
 | Raw palette colours on a button              | the `severity` prop                 |
 | A destructive action without confirmation    | `severity="danger"` behind a confirm |
+
+**No per-field workaround for `p-inputnumber`'s number mask.** Taking out the leading digit of
+`3.000,00` leaves `000,00`, which the mask reads as 0 — PrimeNG's own behaviour, the same in every box,
+and no input changes it. Fixing it in one box would make that box differ from the rest; if it is ever
+fixed, it is fixed once for all of them.
 
 Motion 200–300ms for layout, 400ms+ only for modals. Colour alone never carries meaning.
 
