@@ -90,10 +90,15 @@ same ten grams. **The counter takes gold in at any karat and hands it out at 24K
 (`KaratFineness.GramGoldKarat`): 22 and 14 ayar leave as finished pieces, which are barcoded stock. The
 server refuses any other karat on a giving line — `ValuableErrors.OnlyGramGoldIsHandedOut`, in
 `CompleteSaleDocumentCommandValidator`'s `SaleItemInputValidator` — and the till mirrors it
-(`GRAM_GOLD_KARAT`, `purityOptionsFor(kind, handedOut)`, `canBeHandedOut` in
-`shared/valuables/valuable.ts`), so its giving side offers gold at 24K alone while the drawer dialogs,
-counts and transfers still move any karat. A satış on another karat is a figure for the price boards; no
-fiş reads it.
+(`GRAM_GOLD_KARAT`, `givenShelf`, `canBeHandedOut` in `shared/valuables/valuable.ts`), so its giving side
+offers gold at 24K alone while the drawer dialogs, counts and transfers still move any karat. A satış on
+another karat is a figure for the price boards; no fiş reads it.
+
+**On screen the one kind is two shelves.** A jeweler keeps *gram altın* (24K) and *hurda* (every karat
+below it, `ALLOYED_GOLD_KARATS`) apart, so a drawer dialog opens them from two buttons — `ValuableShelf`
+in `valuable.ts`, which is a kind or one of those two halves, never a second kind on the server. A line of
+gold at 22K is named "22K Hurda", and only 24K is "Gram Altın". 24 ayar is never hurda and never
+jewellery: `KaratFineness.AlloyedGoldKarats` is what jewellery and a delivery line may be made at.
 
 On screen a karat never outlives its kind, and is never guessed. Every screen that picks a valuable —
 both POS baskets and the drawer movement, transfer and count line — picks it from the palette
@@ -377,7 +382,7 @@ public enum ValuableKind
     Gold = 3,        // altın, held by karat — quantity is grams; 24K is gram altın, the rest is taken in
     // 4 and 5 are gaps: GoldBar (folded into Gold) and ScrapSilver (retired) — see below
     SilverBar = 6,   // gümüş külçe, 999 only — quantity is grams
-    GoldJewelry = 7, // etiketsiz mamul, held by gold karat — quantity is grams; never on a fiş
+    GoldJewelry = 7, // etiketsiz mamul, held by alloyed karat (never 24K) — quantity is grams; never on a fiş
 }
 ```
 
@@ -444,7 +449,7 @@ public sealed record ValuableRef
 ```
 
 **Exactly one discriminator is set**, and it must be of the right family — a gold karat for
-`Gold` and `GoldJewelry`, `999` and nothing else for `SilverBar`
+`Gold`, an alloyed one (below 24K) for `GoldJewelry`, `999` and nothing else for `SilverBar`
 (`KaratFineness.SilverBarKarats`), a currency (not a metal unit) for `Cash`. Without the
 invariant a row can claim to be 22K US dollars, and nothing downstream has an answer for it.
 

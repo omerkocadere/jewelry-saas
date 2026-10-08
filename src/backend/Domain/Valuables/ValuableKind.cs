@@ -63,6 +63,9 @@ public enum ValuableKind
     /// full. Booked as gold, a kilo of 18 ayar bracelets would read on the Assets screen as the shop's
     /// discount on old gold.</para>
     ///
+    /// <para><b>Never at 24 ayar</b> (<see cref="KaratFineness.AlloyedGoldKarats"/>): gold that pure is
+    /// gram altın, held as <see cref="Gold"/>. There is no 24-ayar piece to label out of a delivery.</para>
+    ///
     /// <para><b>It carries no labour.</b> A drawer holds a quantity and nothing else, so the işçilik
     /// the goods were bought with lives on the purchase and on the supplier's account, not here.</para>
     /// </remarks>

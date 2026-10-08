@@ -91,6 +91,16 @@ public static class KaratFineness
     public const Karat GramGoldKarat = Karat.Karat24;
 
     /// <summary>
+    /// Every gold hallmark below gram altın's: gold alloyed with another metal. Two things are made of it
+    /// and nothing else is — the hurda a customer brings, and the finished jewellery a supplier delivers.
+    /// 24 ayar is neither: gold at that hallmark is gram altın, and there is no 24-ayar piece of jewellery
+    /// to label out of a delivery. Mirrored in `ALLOYED_GOLD_KARATS` on the client.
+    /// </summary>
+    public static readonly FrozenSet<Karat> AlloyedGoldKarats = GoldKarats
+        .Where(karat => karat != GramGoldKarat)
+        .ToFrozenSet();
+
+    /// <summary>
     /// The one hallmark a silver bar (gümüş külçe) may be held at: the provider quotes exactly one silver
     /// instrument, <c>GUMUS_TL</c> — a gram of fine silver — and there is no 925 ingot trade to price
     /// against. Sterling reaches the counter as jewelry, which is barcoded stock and already has a home.

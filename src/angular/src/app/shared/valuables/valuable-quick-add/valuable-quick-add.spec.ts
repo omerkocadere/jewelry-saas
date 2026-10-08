@@ -2,7 +2,7 @@ import { Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import type { FieldTree } from '@angular/forms/signals';
 import { By } from '@angular/platform-browser';
-import type { GoldCoinDto, ValuableKind } from '@core/api/models';
+import type { GoldCoinDto } from '@core/api/models';
 import { DEFAULT_LANG } from '@core/i18n/language-manager';
 import { provideTranslocoTesting } from '@core/i18n/transloco-testing';
 import { TranslocoService } from '@jsverse/transloco';
@@ -15,6 +15,7 @@ import {
   isSameValuable,
   type ValuableEntry,
   type ValuableRef,
+  type ValuableShelf,
   type ValuableStock,
 } from '../valuable';
 import { ValuableQuickAdd } from './valuable-quick-add';
@@ -51,7 +52,7 @@ function holding(...rows: [ValuableRef, number][]): ValuableStock {
 @Component({
   imports: [ValuableQuickAdd],
   template: `<app-valuable-quick-add
-    [kind]="kind()"
+    [shelf]="shelf()"
     [stock]="stock()"
     [added]="added()"
     [replaces]="replaces()"
@@ -62,7 +63,7 @@ function holding(...rows: [ValuableRef, number][]): ValuableStock {
   />`,
 })
 class HostComponent {
-  readonly kind = signal<ValuableKind>('GoldCoin');
+  readonly shelf = signal<ValuableShelf>('GoldCoin');
   readonly stock = signal<ValuableStock | null>(null);
   readonly added = signal<ValuableStock>(holding());
   readonly replaces = signal<ValuableStock | null>(null);
@@ -141,7 +142,7 @@ describe('ValuableQuickAdd', () => {
   });
 
   it('asks the weight of a gram line, then sets the line to it', async () => {
-    host.kind.set('Gold');
+    host.shelf.set('Gold');
     await settle();
 
     tile('Gold:22K').click();
@@ -156,7 +157,7 @@ describe('ValuableQuickAdd', () => {
   });
 
   it('refuses a weight the drawer cannot give', async () => {
-    host.kind.set('Gold');
+    host.shelf.set('Gold');
     host.stock.set(holding([gold22, 20]));
     await settle();
 
@@ -172,7 +173,7 @@ describe('ValuableQuickAdd', () => {
   it('lets a line already on the list be set up to its own weight plus what is left', async () => {
     // Stock is what the drawer can still give once the list is counted, so the line's own 5 g is
     // not "taken" from it — correcting 5 g to 25 g needs only 20 more.
-    host.kind.set('Gold');
+    host.shelf.set('Gold');
     host.stock.set(holding([gold22, 20]));
     host.added.set(holding([gold22, 5]));
     await settle();
@@ -189,7 +190,7 @@ describe('ValuableQuickAdd', () => {
   });
 
   it('opens money at par on what is still owed', async () => {
-    host.kind.set('Cash');
+    host.shelf.set('Cash');
     host.suggested.set(1_500);
     await settle();
 
@@ -206,7 +207,7 @@ describe('ValuableQuickAdd', () => {
   it('opens money at par already on the list on the figure that closes the fiş', async () => {
     // ₺1.000 in lira is on the fiş and ₺500 is still owed: the box offers ₺1.500 for the line, so
     // "Güncelle" settles it — opening on the ₺1.000 alone left the seller to do the sum.
-    host.kind.set('Cash');
+    host.shelf.set('Cash');
     host.added.set(holding([lira, 1_000]));
     host.suggested.set(500);
     await settle();
@@ -220,7 +221,7 @@ describe('ValuableQuickAdd', () => {
   });
 
   it('opens money at par on the line alone once nothing is owed', async () => {
-    host.kind.set('Cash');
+    host.shelf.set('Cash');
     host.added.set(holding([lira, 1_000]));
     await settle();
 
@@ -232,7 +233,7 @@ describe('ValuableQuickAdd', () => {
 
   it('opens on the line with its figure selected, so the first key replaces it', async () => {
     // With the caret parked after "43,00 gr", Backspace hit the suffix and did nothing at all.
-    host.kind.set('Gold');
+    host.shelf.set('Gold');
     host.added.set(holding([gold22, 43]));
     await settle();
 
@@ -248,7 +249,7 @@ describe('ValuableQuickAdd', () => {
   it('says nothing of an empty box left for another tile, and offers no Ekle until it has a figure', async () => {
     // Leaving 22K empty for 24K flashed "22K Gram Altın alanı zorunludur" — an empty box is nothing
     // to add, not a mistake.
-    host.kind.set('Gold');
+    host.shelf.set('Gold');
     await settle();
     tile('Gold:22K').click();
     await settle();
@@ -268,12 +269,12 @@ describe('ValuableQuickAdd', () => {
   });
 
   it('closes the box when the tray moves to another kind', async () => {
-    host.kind.set('Gold');
+    host.shelf.set('Gold');
     await settle();
     tile('Gold:22K').click();
     await settle();
 
-    host.kind.set('GoldCoin');
+    host.shelf.set('GoldCoin');
     await settle();
 
     expect(amountBox()).toBeNull();
@@ -282,7 +283,7 @@ describe('ValuableQuickAdd', () => {
   it('measures the box against the line it replaces, not every row of the valuable', async () => {
     // 12,30 g already on a lot row; a typed weight opens a new row. The box starts empty, says "Ekle",
     // and may take only what the drawer still has — not that plus the lot's grams.
-    host.kind.set('Gold');
+    host.shelf.set('Gold');
     host.stock.set(holding([gold22, 20]));
     host.added.set(holding([gold22, 12.3]));
     host.replaces.set(holding());
@@ -306,7 +307,7 @@ describe('ValuableQuickAdd', () => {
   });
 
   it('keeps the figure it opened on when the open tile is tapped again', async () => {
-    host.kind.set('Cash');
+    host.shelf.set('Cash');
     host.suggested.set(1_500);
     await settle();
 
@@ -320,7 +321,7 @@ describe('ValuableQuickAdd', () => {
 
   it('says while an amount is typed but not yet added', async () => {
     // A screen must not send, or seal a fiş, with a figure still sitting in the box.
-    host.kind.set('Gold');
+    host.shelf.set('Gold');
     await settle();
     tile('Gold:22K').click();
     await settle();
@@ -350,7 +351,7 @@ describe('ValuableQuickAdd', () => {
 
     /** The 22K tile's box, open and empty, ready to be typed in. */
     async function open22K() {
-      host.kind.set('Gold');
+      host.shelf.set('Gold');
       await settle();
       tile('Gold:22K').click();
       await settle();
@@ -434,7 +435,7 @@ describe('ValuableQuickAdd', () => {
       async (_, end) => {
         // Lira into the drawer, with nothing capping it but the server's own ceiling. Clamped,
         // 99.999.999 went onto the fiş as ₺9.999.999,99.
-        host.kind.set('Cash');
+        host.shelf.set('Cash');
         await settle();
         tile('Cash:TRY').click();
         await settle();

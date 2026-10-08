@@ -9,15 +9,15 @@ import {
   output,
 } from '@angular/core';
 import { form } from '@angular/forms/signals';
-import type { AddVaultCountLineCommand, ValuableKind } from '@core/api/models';
+import type { AddVaultCountLineCommand } from '@core/api/models';
 import { VaultCountsService } from '@core/api/vault-counts/vault-counts.service';
 import { injectT } from '@core/i18n';
 import { SIGNAL_FORM, submitToApi } from '@shared/forms';
 import { AppDialog } from '@shared/ui';
 import { KindButtons } from '@shared/valuables/kind-buttons/kind-buttons';
-import type { ValuableRef } from '@shared/valuables/valuable';
+import type { ValuableRef, ValuableShelf } from '@shared/valuables/valuable';
 import { ValuablePalette } from '@shared/valuables/valuable-palette/valuable-palette';
-import { drawerKindButtons } from '../../valuable-entry/valuable-entry';
+import { drawerShelfButtons } from '../../valuable-entry/valuable-entry';
 
 /**
  * Adds a line for something found in the drawer that the book has no row for.
@@ -50,13 +50,13 @@ export class CountLineDialog {
     computation: () => ({ valuable: null as ValuableRef | null }),
   });
 
-  /** The kind whose tiles are open — closed again on every open of the dialog. */
-  protected readonly open = linkedSignal<boolean, ValuableKind | null>({
+  /** The shelf whose tiles are open — closed again on every open of the dialog. */
+  protected readonly open = linkedSignal<boolean, ValuableShelf | null>({
     source: this.visible,
     computation: () => null,
   });
 
-  protected readonly buttons = computed(() => drawerKindButtons(this.t, this.locale));
+  protected readonly buttons = computed(() => drawerShelfButtons(this.t, this.locale));
 
   protected readonly picked = computed(() => this.draft().valuable);
 
@@ -82,8 +82,8 @@ export class CountLineDialog {
     },
   });
 
-  protected pick(kind: ValuableKind): void {
-    this.open.update((open) => (open === kind ? null : kind));
+  protected pick(shelf: ValuableShelf): void {
+    this.open.update((open) => (open === shelf ? null : shelf));
   }
 
   protected choose(ref: ValuableRef): void {

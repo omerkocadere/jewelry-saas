@@ -1,6 +1,6 @@
 <app-kind-buttons [options]="buttons()" [active]="open()" (picked)="pick($event)" />
 
-@if (openKind(); as kind) {
+@if (openShelf(); as shelf) {
   <!-- Said where the prices are missing, with the way to fetch them again. Until then a tap still
        works — it opens the line's dialog to be priced by hand — and this says why it does. -->
   @if (board.failed()) {
@@ -11,8 +11,7 @@
        then every tile would read "fiyat yok" for a moment and then change its mind; a tap in that
        moment asks for a price instead. -->
   <app-valuable-quick-add
-    [kind]="kind"
-    [handedOut]="side() === 'Sell'"
+    [shelf]="shelf"
     [stock]="stock()"
     [added]="added()"
     [replaces]="replaces()"

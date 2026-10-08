@@ -10,7 +10,7 @@ import {
 } from '@angular/core';
 import type { ValuableKind } from '@core/api/models';
 import { ButtonDirective } from 'primeng/button';
-import { kindIcon, kindTone } from '../valuable';
+import { kindIcon, kindOfShelf, kindTone, type ValuableShelf } from '../valuable';
 
 /** One button in the grid: what it picks, what it says, the icon over the label, and whether it may
  *  be pressed at all. */
@@ -29,6 +29,16 @@ export interface KindButton<T extends string> {
  */
 export function valuableKindButton(kind: ValuableKind, label: string): KindButton<ValuableKind> {
   return { value: kind, label, icon: `${kindIcon(kind)} ${kindTone(kind)}` };
+}
+
+/** {@link valuableKindButton} for a drawer dialog, whose buttons are shelves — gold is two of them. */
+export function valuableShelfButton(
+  shelf: ValuableShelf,
+  label: string,
+): KindButton<ValuableShelf> {
+  const kind = kindOfShelf(shelf);
+
+  return { value: shelf, label, icon: `${kindIcon(kind)} ${kindTone(kind)}` };
 }
 
 /**

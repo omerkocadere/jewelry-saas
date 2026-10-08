@@ -1,14 +1,20 @@
 import type { DisplayCurrency, SettlementUnit, TenderKind, ValuableKind } from '@core/api/models';
 import { describe, expect, it } from 'vitest';
 import {
+  ALLOYED_GOLD_KARATS,
   canBeHandedOut,
   defaultPurity,
+  DRAWER_SHELVES,
   enteredQuantity,
   formatUnitPrice,
+  givenShelf,
   isPricedAtPar,
   kindLabelKey,
+  kindOfShelf,
   kindsWithStock,
   purityOptionsFor,
+  shelfOf,
+  shelvesWithStock,
   steppedQuantity,
   stockLess,
   tallyOf,
@@ -35,7 +41,7 @@ describe('defaultPurity', () => {
 
     for (const kind of kinds) {
       expect(purityOptionsFor(kind)).toContain(defaultPurity(kind));
-      expect(purityOptionsFor(kind, true)).toContain(defaultPurity(kind));
+      expect(purityOptionsFor(givenShelf(kind))).toContain(defaultPurity(kind));
     }
   });
 });
@@ -55,8 +61,77 @@ describe('purityOptionsFor', () => {
   it('hands gold out at gram altın alone — it comes in at any karat, and goes out at one', () => {
     // Mirrors `Valuable.OnlyGramGoldIsHandedOut`: the server refuses any other karat on a giving line,
     // so the giving side never offers one.
-    expect(purityOptionsFor('Gold', true)).toEqual(['24K']);
-    expect(purityOptionsFor('SilverBar', true)).toEqual(['999']);
+    expect(purityOptionsFor(givenShelf('Gold'))).toEqual(['24K']);
+    expect(purityOptionsFor(givenShelf('SilverBar'))).toEqual(['999']);
+  });
+
+  it('splits gold into gram altın and hurda, and hurda is every karat below it', () => {
+    expect(purityOptionsFor('GramGold')).toEqual(['24K']);
+    expect(purityOptionsFor('Scrap')).toEqual(['8K', '10K', '14K', '18K', '21K', '22K']);
+  });
+
+  it('makes jewellery at an alloyed hallmark — 24 ayar is gram altın, not a piece of jewellery', () => {
+    // Mirrors `KaratFineness.AlloyedGoldKarats`: the server refuses a 24-ayar delivery line.
+    expect(purityOptionsFor('GoldJewelry')).toEqual(ALLOYED_GOLD_KARATS);
+    expect(purityOptionsFor('GoldJewelry')).not.toContain('24K');
+  });
+});
+
+describe('shelves', () => {
+  const gold = (purity: ValuableRef['purity']): ValuableRef => ({
+    kind: 'Gold',
+    currency: null,
+    purity,
+    goldCoinId: null,
+  });
+
+  it('files gold on the shelf its karat belongs to', () => {
+    expect(shelfOf(gold('24K'))).toBe('GramGold');
+    expect(shelfOf(gold('22K'))).toBe('Scrap');
+    expect(shelfOf(gold('8K'))).toBe('Scrap');
+  });
+
+  it('files everything else under its own kind', () => {
+    expect(shelfOf({ kind: 'GoldCoin', currency: null, purity: null, goldCoinId: 3 })).toBe(
+      'GoldCoin',
+    );
+    expect(shelfOf({ kind: 'GoldJewelry', currency: null, purity: '14K', goldCoinId: null })).toBe(
+      'GoldJewelry',
+    );
+  });
+
+  it('knows which kind each shelf is made of', () => {
+    expect(kindOfShelf('GramGold')).toBe('Gold');
+    expect(kindOfShelf('Scrap')).toBe('Gold');
+    expect(kindOfShelf('GoldCoin')).toBe('GoldCoin');
+  });
+
+  it('puts every drawer valuable on exactly one shelf, and every shelf holds at least one', () => {
+    const drawer = DRAWER_SHELVES.flatMap((shelf) => valuablesOf(shelf, []));
+    const keys = drawer.map((ref) => `${ref.kind}/${ref.purity}/${ref.currency}`);
+
+    expect(new Set(keys).size).toBe(keys.length);
+
+    for (const shelf of DRAWER_SHELVES.filter((s) => s !== 'GoldCoin')) {
+      expect(valuablesOf(shelf, []).length).toBeGreaterThan(0);
+    }
+  });
+
+  it('hands over a gram altın shelf for gold and the kind itself for everything else', () => {
+    expect(givenShelf('Gold')).toBe('GramGold');
+    expect(givenShelf('GoldCoin')).toBe('GoldCoin');
+  });
+
+  it('agrees with canBeHandedOut: only hurda cannot leave over a fiş', () => {
+    for (const purity of ['8K', '14K', '22K', '24K'] as const) {
+      expect(canBeHandedOut(gold(purity))).toBe(shelfOf(gold(purity)) !== 'Scrap');
+    }
+  });
+
+  it('greys only the shelf the drawer holds nothing on', () => {
+    const stock = { quantityOf: (ref: ValuableRef) => (ref.purity === '22K' ? 4 : 0) };
+
+    expect([...shelvesWithStock(stock, valuablesOf('Gold', []))]).toEqual(['Scrap']);
   });
 });
 
@@ -148,7 +223,14 @@ describe('valuablesOf', () => {
   });
 
   it('offers only gram altın when the tiles are what a fiş hands out', () => {
-    expect(valuablesOf('Gold', coins, true).map((ref) => ref.purity)).toEqual(['24K']);
+    expect(valuablesOf(givenShelf('Gold'), coins).map((ref) => ref.purity)).toEqual(['24K']);
+  });
+
+  it('offers hurda every karat below gram altın, as gold', () => {
+    const scrap = valuablesOf('Scrap', coins);
+
+    expect(scrap.map((ref) => ref.purity)).toEqual(['8K', '10K', '14K', '18K', '21K', '22K']);
+    expect(scrap.every((ref) => ref.kind === 'Gold')).toBe(true);
   });
 
   it('offers only the money a drawer can take in', () => {

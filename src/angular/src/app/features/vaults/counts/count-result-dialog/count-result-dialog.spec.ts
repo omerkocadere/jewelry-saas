@@ -98,7 +98,7 @@ describe('CountResultDialog', () => {
     const { rows } = await render(sheet([line(1, '22K', 20, 18, -1)]));
 
     expect(rows).toHaveLength(1);
-    expect(rows[0]).toContain('22K valuable.kind.Gold -1.00 valuable.grams');
+    expect(rows[0]).toContain('22K valuable.scrap -1.00 valuable.grams');
     expect(rows[0]).toContain('vaultCount.expectedShort 19.00 valuable.grams');
     expect(rows[0]).toContain('vaultCount.result.counted 18.00 valuable.grams');
     expect(rows[0]).not.toContain('20.00');

@@ -177,14 +177,27 @@ public class ValuableRefTests
     }
 
     /// <summary>
-    /// Unbarcoded jewellery is made at every gold hallmark, like gold by weight — and it is
-    /// gold: a silver hallmark describes nothing a drawer can hold under this kind.
+    /// Unbarcoded jewellery is made at every alloyed gold hallmark — and it is gold: a silver hallmark
+    /// describes nothing a drawer can hold under this kind, and 24 ayar is gram altın, never a piece of
+    /// jewellery to label out of a delivery.
     /// </summary>
     [Fact]
-    public void GoldJewelry_TakesEveryGoldHallmark_AndNoSilverOne()
+    public void GoldJewelry_TakesEveryAlloyedGoldHallmark_NeitherGramGoldNorSilver()
     {
-        Assert.All(KaratFineness.GoldKarats, purity => Assert.True(ValuableRef.GoldJewelry(purity).IsValid()));
+        Assert.All(KaratFineness.AlloyedGoldKarats, purity => Assert.True(ValuableRef.GoldJewelry(purity).IsValid()));
+        Assert.False(ValuableRef.GoldJewelry(KaratFineness.GramGoldKarat).IsValid());
         Assert.All(KaratFineness.SilverKarats, purity => Assert.False(ValuableRef.GoldJewelry(purity).IsValid()));
+    }
+
+    [Fact]
+    public void AlloyedGoldKarats_AreEveryGoldHallmarkBelowGramGold()
+    {
+        Assert.DoesNotContain(KaratFineness.GramGoldKarat, (IReadOnlySet<Karat>)KaratFineness.AlloyedGoldKarats);
+        Assert.Equal(KaratFineness.GoldKarats.Count - 1, KaratFineness.AlloyedGoldKarats.Count);
+        Assert.All(
+            KaratFineness.AlloyedGoldKarats,
+            purity => Assert.Contains(purity, (IReadOnlySet<Karat>)KaratFineness.GoldKarats)
+        );
     }
 
     /// <summary>

@@ -13,7 +13,7 @@ import { atLeast, atMost, requiredWhenTouched, SIGNAL_FORM, submitToApi } from '
 import { isMetalUnit } from '@shared/money';
 import { AppDialog } from '@shared/ui';
 import { getKaratLabel } from '@shared/utils/product-helpers';
-import { GOLD_KARATS } from '@shared/valuables/valuable';
+import { ALLOYED_GOLD_KARATS } from '@shared/valuables/valuable';
 import { ButtonDirective } from 'primeng/button';
 import { DatePicker } from 'primeng/datepicker';
 import { FloatLabel } from 'primeng/floatlabel';
@@ -252,7 +252,8 @@ export class StockPurchaseDialog {
 
   // ── The lines ────────────────────────────────────────────────────────────
 
-  protected readonly purityOptions = GOLD_KARATS.map((value) => ({
+  // Jewellery is made at an alloyed hallmark; 24 ayar is gram altın, which a delivery is not.
+  protected readonly purityOptions = ALLOYED_GOLD_KARATS.map((value) => ({
     value,
     label: getKaratLabel(value),
   }));

@@ -12,8 +12,8 @@
 
     <app-kind-buttons [options]="buttons()" [active]="open()" (picked)="pick($event)" />
 
-    @if (open(); as kind) {
-      <app-valuable-palette [kind]="kind" [selected]="picked()" (picked)="choose($event)" />
+    @if (open(); as shelf) {
+      <app-valuable-palette [shelf]="shelf" [selected]="picked()" (picked)="choose($event)" />
     }
 
     <!-- The sheet already has a line for this valuable, or the count has closed under them. -->

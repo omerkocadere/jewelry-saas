@@ -1,8 +1,8 @@
 <app-kind-buttons [options]="buttons()" [active]="open()" (picked)="pick($event)" />
 
-@if (open(); as kind) {
+@if (open(); as shelf) {
   <app-valuable-quick-add
-    [kind]="kind"
+    [shelf]="shelf"
     [stock]="remaining()"
     [added]="added()"
     [idPrefix]="idPrefix()"

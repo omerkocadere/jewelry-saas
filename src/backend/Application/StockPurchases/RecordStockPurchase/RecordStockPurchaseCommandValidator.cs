@@ -36,12 +36,12 @@ internal sealed class StockPurchaseLineInputValidator : AbstractValidator<StockP
 {
     public StockPurchaseLineInputValidator(ILocalizer localizer)
     {
-        // Gold only: the goods land as ValuableKind.GoldJewelry, and a drawer has no row for unbarcoded
-        // silver.
+        // Alloyed gold only: the goods land as ValuableKind.GoldJewelry, a drawer has no row for unbarcoded
+        // silver, and 24 ayar is gram altın rather than a piece of jewellery.
         RuleFor(x => x.Purity)
-            .Must(purity => KaratFineness.GoldKarats.Contains(purity))
+            .Must(purity => KaratFineness.AlloyedGoldKarats.Contains(purity))
             .WithName(localizer["PropertyName.Purity"])
-            .WithMessage(localizer["StockPurchase.Purity.NotGold"]);
+            .WithMessage(localizer["StockPurchase.Purity.NotJewelry"]);
 
         // A scale reading: positive, and two decimals — the column is (9,2) and a third digit would be
         // rounded away under the figure the supplier is debited with.

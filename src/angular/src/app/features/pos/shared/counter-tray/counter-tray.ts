@@ -4,7 +4,12 @@ import type { DisplayCurrency, TenderKind, ValuableKind, ValuationSide } from '@
 import { injectT } from '@core/i18n';
 import { LoadError } from '@shared/ui';
 import { KindButtons, type KindButton } from '@shared/valuables/kind-buttons/kind-buttons';
-import type { ValuableEntry, ValuableStock } from '@shared/valuables/valuable';
+import {
+  givenShelf,
+  type ValuableEntry,
+  type ValuableShelf,
+  type ValuableStock,
+} from '@shared/valuables/valuable';
 import { ValuableQuickAdd } from '@shared/valuables/valuable-quick-add/valuable-quick-add';
 import { injectPriceBoard } from '../price-board';
 import { trayKindOf } from '../sale-draft';
@@ -120,6 +125,18 @@ export class CounterTray<T extends ValuableKind | TenderKind> {
     const open = this.open();
 
     return open === null ? null : trayKindOf(open);
+  });
+
+  /**
+   * The tiles the open button offers. What the shop takes in is of any karat; what it hands over is gold
+   * at 24 ayar alone — the giving side's shelf is gram altın, see `givenShelf`.
+   */
+  protected readonly openShelf = computed<ValuableShelf | null>(() => {
+    const kind = this.openKind();
+
+    if (kind === null) return null;
+
+    return this.side() === 'Sell' ? givenShelf(kind) : kind;
   });
 
   /** What the open box last reported — read only while a tray is open. */

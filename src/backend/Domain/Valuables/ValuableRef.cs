@@ -84,8 +84,8 @@ public sealed record ValuableRef
             ValuableKind.Gold => Only(purity: true) && KaratFineness.GoldKarats.Contains(Purity!.Value),
             // 999 and nothing else — the market quotes one silver instrument. See SilverBarKarats.
             ValuableKind.SilverBar => Only(purity: true) && KaratFineness.SilverBarKarats.Contains(Purity!.Value),
-            // Any gold hallmark, like scrap: new goods are made at all of them.
-            ValuableKind.GoldJewelry => Only(purity: true) && KaratFineness.GoldKarats.Contains(Purity!.Value),
+            // Every alloyed hallmark, and not 24 ayar: gold that pure is gram altın, not a piece of jewellery.
+            ValuableKind.GoldJewelry => Only(purity: true) && KaratFineness.AlloyedGoldKarats.Contains(Purity!.Value),
             _ => false,
         };
 

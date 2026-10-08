@@ -13,7 +13,7 @@ import {
 } from '@angular/core';
 import { outputFromObservable, toObservable } from '@angular/core/rxjs-interop';
 import { form, submit, validate } from '@angular/forms/signals';
-import type { DisplayCurrency, ValuableKind } from '@core/api/models';
+import type { DisplayCurrency } from '@core/api/models';
 import { MAX_MONEY_AMOUNT } from '@core/constants';
 import { injectT } from '@core/i18n';
 import { atLeast, atMost, SIGNAL_FORM } from '@shared/forms';
@@ -26,11 +26,13 @@ import {
   isCountedInPieces,
   isPricedAtPar,
   isSameValuable,
+  kindOfShelf,
   NO_STOCK,
   ValuableNamer,
   type ValuableEntry,
   type ValuablePrices,
   type ValuableRef,
+  type ValuableShelf,
   type ValuableStock,
 } from '../valuable';
 import { ValuablePalette } from '../valuable-palette/valuable-palette';
@@ -72,9 +74,8 @@ export class ValuableQuickAdd {
   protected readonly locale = inject(LOCALE_ID);
   protected readonly t = injectT();
 
-  readonly kind = input.required<ValuableKind>();
-  /** The giving side of a fiş — see {@link ValuablePalette.handedOut}. */
-  readonly handedOut = input(false);
+  /** The shelf whose tray is open — see {@link ValuablePalette.shelf}. */
+  readonly shelf = input.required<ValuableShelf>();
   /** What can still be given, on a screen that is spending — see {@link ValuablePalette.stock}. */
   readonly stock = input<ValuableStock | null>(null);
   readonly added = input<ValuableStock>(NO_STOCK);
@@ -104,9 +105,9 @@ export class ValuableQuickAdd {
   /** What the line a typed amount replaces holds — the box's seed and the base of its cap. */
   protected readonly line = computed(() => this.replaces() ?? this.added());
 
-  /** The weighed or money valuable whose box is open. Closed whenever the tray changes kind. */
-  protected readonly open = linkedSignal<ValuableKind, ValuableRef | null>({
-    source: this.kind,
+  /** The weighed or money valuable whose box is open. Closed whenever the tray changes shelf. */
+  protected readonly open = linkedSignal<ValuableShelf, ValuableRef | null>({
+    source: this.shelf,
     computation: () => null,
   });
 
@@ -151,7 +152,7 @@ export class ValuableQuickAdd {
   });
 
   protected readonly quantityInput = injectQuantityInput(
-    () => this.open()?.kind ?? this.kind(),
+    () => this.open()?.kind ?? kindOfShelf(this.shelf()),
     () => this.open()?.currency ?? null,
   );
 

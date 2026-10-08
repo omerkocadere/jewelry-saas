@@ -51,6 +51,8 @@ reads the fiş, without the supplier's name on it.
   it is added up.
 - **Unbarcoded jewellery counts at its hallmark in full**, with no tenant row to overrule it: the shop
   sets a çarpan for what it trades over the counter, and these goods are not traded there.
+- **A delivery line is never 24 ayar** (`KaratFineness.AlloyedGoldKarats`): gold that pure is gram
+  altın, which is held as `Gold`, not labelled out as a piece.
 - **It goes on no fiş, on either side, and cannot be quoted** (`IsOnTheCounter`). A fiş that took it
   would print a profit with no labour in it.
 - **A purchase is never edited.** Cancelling reverses the drawer and the account in their own blocks,

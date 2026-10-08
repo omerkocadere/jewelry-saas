@@ -648,7 +648,7 @@
   "StockPurchase.DocumentChanged": "Mal alışı başka biri tarafından değiştirildi. Sayfayı yenileyip tekrar deneyin.",
   "StockPurchase.Cancel.GoodsNoLongerInDrawer": "Bu alışla kasaya giren mal artık kasada değil (etiketlenmiş, taşınmış ya da çıkarılmış); alış iptal edilemez. Önce kasayı düzeltin.",
   "StockPurchase.TooManyLines": "Bir mal alışında en fazla {0} kalem olabilir.",
-  "StockPurchase.Purity.NotGold": "Mal alışı yalnızca altın ayarlarıyla girilir.",
+  "StockPurchase.Purity.NotJewelry": "Mal alışı 24 ayardan düşük bir altın ayarıyla girilir; 24 ayar mamul değil, gram altındır.",
   "StockPurchase.LabourUnit.Invalid": "İşçilik milyem, TL, dolar ya da euro olarak girilebilir.",
   "Vault.CurrencyIsSetWhenOpened": "Bir hesabın para birimi açılışta belirlenir ve sonradan değiştirilemez. Farklı para birimi için yeni bir hesap aç.",
   "Vault.Conflict.BalanceChanged": "Kasa bakiyesi başka bir işlem tarafından değiştirildi. Lütfen sayfayı yenileyip tekrar deneyin.",

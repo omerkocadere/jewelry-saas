@@ -82,8 +82,8 @@ public sealed class StockPurchaseLine : BaseEntity<int>
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(grams);
         ArgumentOutOfRangeException.ThrowIfNegative(labourRate);
 
-        if (!KaratFineness.GoldKarats.Contains(purity))
-            throw new ArgumentException($"{purity} is not a gold hallmark.", nameof(purity));
+        if (!KaratFineness.AlloyedGoldKarats.Contains(purity))
+            throw new ArgumentException($"{purity} is not a hallmark jewellery is made at.", nameof(purity));
 
         if (!IsLabourUnit(labourUnit))
             throw new ArgumentException($"Labour cannot be owed in {labourUnit}.", nameof(labourUnit));

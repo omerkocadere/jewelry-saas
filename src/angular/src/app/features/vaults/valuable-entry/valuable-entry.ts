@@ -1,22 +1,22 @@
 import { Component, computed, inject, input, LOCALE_ID, model, signal } from '@angular/core';
 import { outputFromObservable, toObservable } from '@angular/core/rxjs-interop';
-import type { ValuableKind } from '@core/api/models';
 import { injectT, type TranslateFn } from '@core/i18n';
 import {
   KindButtons,
   sortedByLabel,
-  valuableKindButton,
+  valuableShelfButton,
   type KindButton,
 } from '@shared/valuables/kind-buttons/kind-buttons';
 import {
+  DRAWER_SHELVES,
   GoldCoinCatalog,
-  kindsWithStock,
+  shelvesWithStock,
   stockLess,
   tallyOf,
-  VALUABLE_KINDS,
   ValuableNamer,
   valuablesOf,
   type ValuableEntry,
+  type ValuableShelf,
   type ValuableStock,
 } from '@shared/valuables/valuable';
 import { ValuableQuickAdd } from '@shared/valuables/valuable-quick-add/valuable-quick-add';
@@ -28,20 +28,32 @@ import {
   type ValuableLine,
 } from '../valuable-lines/valuable-lines';
 
+/** What a shelf's button says — gold's two halves by the words a jeweler uses, the rest by their kind. */
+function shelfLabel(t: TranslateFn, shelf: ValuableShelf): string {
+  switch (shelf) {
+    case 'GramGold':
+      return t('valuable.gramGold');
+    case 'Scrap':
+      return t('valuable.scrap');
+    default:
+      return t(`valuable.kind.${shelf}`);
+  }
+}
+
 /**
- * The kind buttons a drawer screen opens its tiles from: every kind, A–Z by the name on screen — the
- * drawer row's own longer name, not the counter's button word. Given the kinds a drawer holds, the
- * rest are greyed.
+ * The shelf buttons a drawer screen opens its tiles from: gram altın and hurda in place of gold, then
+ * the other kinds, A–Z by the name on screen. Given the shelves a drawer holds something on, the rest
+ * are greyed.
  */
-export function drawerKindButtons(
+export function drawerShelfButtons(
   t: TranslateFn,
   locale: string,
-  held: ReadonlySet<ValuableKind> | null = null,
-): KindButton<ValuableKind>[] {
+  held: ReadonlySet<ValuableShelf> | null = null,
+): KindButton<ValuableShelf>[] {
   return sortedByLabel(
-    VALUABLE_KINDS.map((kind) => ({
-      ...valuableKindButton(kind, t(`valuable.kind.${kind}`)),
-      disabled: held !== null && !held.has(kind),
+    DRAWER_SHELVES.map((shelf) => ({
+      ...valuableShelfButton(shelf, shelfLabel(t, shelf)),
+      disabled: held !== null && !held.has(shelf),
     })),
     locale,
   );
@@ -80,7 +92,7 @@ export class ValuableEntryPanel {
 
   readonly idPrefix = input.required<string>();
 
-  protected readonly open = signal<ValuableKind | null>(null);
+  protected readonly open = signal<ValuableShelf | null>(null);
 
   /** What the open box last reported — read only while a kind is open. */
   protected readonly boxHolding = signal(false);
@@ -99,29 +111,29 @@ export class ValuableEntryPanel {
     return stock === null ? null : stockLess(stock, this.added());
   });
 
-  /** Every kind; one the drawer holds nothing of is greyed while the entry takes out. */
+  /** Every shelf; one the drawer holds nothing of is greyed while the entry takes out. */
   protected readonly buttons = computed(() =>
-    drawerKindButtons(this.t, this.locale, this.heldKinds()),
+    drawerShelfButtons(this.t, this.locale, this.heldShelves()),
   );
 
   /**
-   * The kinds the drawer holds any of that a tile can offer, or null when nothing is capped. A retired
-   * coin still in the drawer does not count: no tile offers it, so its kind would open onto nothing.
+   * The shelves the drawer holds any of that a tile can offer, or null when nothing is capped. A retired
+   * coin still in the drawer does not count: no tile offers it, so its shelf would open onto nothing.
    */
-  private readonly heldKinds = computed<ReadonlySet<ValuableKind> | null>(() => {
+  private readonly heldShelves = computed<ReadonlySet<ValuableShelf> | null>(() => {
     const stock = this.stock();
     if (stock === null) return null;
 
     const coins = this.catalog.selectableCoins();
 
-    return kindsWithStock(
+    return shelvesWithStock(
       stock,
-      VALUABLE_KINDS.flatMap((kind) => valuablesOf(kind, coins)),
+      DRAWER_SHELVES.flatMap((shelf) => valuablesOf(shelf, coins)),
     );
   });
 
-  protected pick(kind: ValuableKind): void {
-    this.open.update((open) => (open === kind ? null : kind));
+  protected pick(shelf: ValuableShelf): void {
+    this.open.update((open) => (open === shelf ? null : shelf));
   }
 
   protected enter(entry: ValuableEntry): void {

@@ -7,6 +7,7 @@ import { atLeast, atMost, requiredWhen, requiredWhenTouched, SIGNAL_FORM } from 
 import { AppDialog } from '@shared/ui';
 import {
   defaultPurity,
+  givenShelf,
   kindIcon,
   kindLabelKey,
   needsCoin,
@@ -55,6 +56,9 @@ export class ItemDialog {
   /** What is being handed out, decided by the button rather than asked again inside the dialog. */
   readonly kind = input.required<ValuableKind>();
   readonly currency = input.required<DisplayCurrency>();
+
+  /** What the picker offers: the shelf a fiş hands this kind over from — gold as gram altın alone. */
+  protected readonly shelf = computed(() => givenShelf(this.kind()));
 
   /**
    * The row being corrected, or null while a new one is being built.

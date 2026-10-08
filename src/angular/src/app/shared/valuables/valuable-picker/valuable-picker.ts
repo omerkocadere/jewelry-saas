@@ -1,6 +1,6 @@
 import { Component, computed, inject, input } from '@angular/core';
 import type { Field } from '@angular/forms/signals';
-import type { Karat, SettlementUnit, ValuableKind } from '@core/api/models';
+import type { Karat, SettlementUnit } from '@core/api/models';
 import { injectT } from '@core/i18n';
 import { SIGNAL_FORM } from '@shared/forms';
 import { SETTLEMENT_UNITS_VALUED_IN_HAS } from '@shared/money';
@@ -8,11 +8,13 @@ import { FloatLabel } from 'primeng/floatlabel';
 import { Select } from 'primeng/select';
 import {
   GoldCoinCatalog,
+  kindOfShelf,
   needsCoin,
   needsCurrency,
   needsPurity,
   purityOptionsFor,
   type ValuableRef,
+  type ValuableShelf,
   type ValuableStock,
 } from '@shared/valuables/valuable';
 
@@ -30,8 +32,8 @@ interface PickerOption<T> {
  * the form at all. A screen that asks for the kind too uses the vaults' single list instead, which
  * offers every valuable whole and so cannot land on a karat the kind does not have.</p>
  *
- * <p>{@link selectedKind} is a plain value rather than a field: the kind is the caller's own model,
- * which it already holds, and introspecting a bound field to recover a value the parent has in hand is
+ * <p>{@link shelf} is a plain value rather than a field: the kind is the caller's own model, which it
+ * already holds, and introspecting a bound field to recover a value the parent has in hand is
  * indirection for nothing.</p>
  *
  * <p>Pass {@link stock} on a screen that is spending, and the same principle extends to quantity: a
@@ -50,11 +52,11 @@ export class ValuablePicker {
   readonly purity = input.required<Field<Karat>>();
   readonly goldCoinId = input.required<Field<number | null>>();
 
-  /** The kind the seller pressed — what decides which detail is asked. */
-  readonly selectedKind = input.required<ValuableKind>();
-
-  /** The giving side of a fiş: gold is offered at gram altın's karat alone — see `purityOptionsFor`. */
-  readonly handedOut = input(false);
+  /**
+   * The shelf the seller pressed — what decides which detail is asked. The giving side passes
+   * `givenShelf(kind)`, so gold is offered at gram altın's karat alone.
+   */
+  readonly shelf = input.required<ValuableShelf>();
 
   /**
    * What is on hand, when the caller is spending rather than receiving. An option this cannot cover is
@@ -72,9 +74,11 @@ export class ValuablePicker {
   /** Distinguishes this picker's inputs when a screen shows more than one. */
   readonly idPrefix = input('valuable');
 
-  protected readonly needsCurrency = computed(() => needsCurrency(this.selectedKind()));
-  protected readonly needsCoin = computed(() => needsCoin(this.selectedKind()));
-  protected readonly needsPurity = computed(() => needsPurity(this.selectedKind()));
+  private readonly kind = computed(() => kindOfShelf(this.shelf()));
+
+  protected readonly needsCurrency = computed(() => needsCurrency(this.kind()));
+  protected readonly needsCoin = computed(() => needsCoin(this.kind()));
+  protected readonly needsPurity = computed(() => needsPurity(this.kind()));
 
   /** The money a drawer can value — see `valuablesOf`, which offers cash from the same list. */
   protected readonly currencyOptions = computed(() =>
@@ -89,9 +93,9 @@ export class ValuablePicker {
   );
 
   protected readonly purityOptions = computed(() => {
-    const kind = this.selectedKind();
+    const kind = this.kind();
 
-    return purityOptionsFor(kind, this.handedOut()).map((value) =>
+    return purityOptionsFor(this.shelf()).map((value) =>
       this.gateOnStock(value, value, { kind, currency: null, purity: value, goldCoinId: null }),
     );
   });

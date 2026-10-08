@@ -43,7 +43,7 @@ export const VALUABLE_KINDS: readonly ValuableKind[] = [
  *
  * <p><b>Gold is on it, at one karat.</b> A shop takes gold in at any karat and hands it out at 24 ayar
  * only — {@link GRAM_GOLD_KARAT} — so the button is the same on both sides and the giving side's tray
- * simply holds the one tile: see {@link purityOptionsFor} and {@link canBeHandedOut}.</p>
+ * is the {@link givenShelf} of gold, gram altın: see {@link canBeHandedOut}.</p>
  *
  * <p>Gold of another karat still leaves a drawer, just never through a fiş: it goes to a refinery or
  * another branch as a withdrawal or a transfer, which is what those movement types are for. Nothing is
@@ -80,6 +80,18 @@ export const GOLD_KARATS: readonly Karat[] = KARAT_OPTIONS.filter(
 export const GRAM_GOLD_KARAT: Karat = '24K';
 
 /**
+ * Every gold hallmark below gram altın's — gold alloyed with another metal. Mirrors
+ * `KaratFineness.AlloyedGoldKarats`.
+ *
+ * <p>Two things are made of it and nothing else is: the hurda a customer brings, and the finished
+ * jewellery a supplier delivers. 24 ayar is neither — gold at that hallmark is gram altın, and there is
+ * no 24-ayar piece of jewellery to label out of a delivery.</p>
+ */
+export const ALLOYED_GOLD_KARATS: readonly Karat[] = GOLD_KARATS.filter(
+  (karat) => karat !== GRAM_GOLD_KARAT,
+);
+
+/**
  * The one hallmark a silver bar exists at. Mirrors `KaratFineness.SilverBarKarats` — the provider
  * quotes a single silver instrument (`GUMUS_TL`, a gram of fine silver), so there is no 925 ingot to
  * price. Sterling reaches the counter as jewelry, which is barcoded stock and already has a home.
@@ -87,15 +99,68 @@ export const GRAM_GOLD_KARAT: Karat = '24K';
 export const SILVER_BAR_KARATS: readonly Karat[] = ['999'] as const;
 
 /**
- * The karats a kind may be held at, or — with `handedOut` — offered on the giving side of a fiş.
- * {@link GOLD_KARATS} is the fallback: gold weighed against the shop's own milyem prices at any
- * hallmark. A silver bar has the one; gold handed out has {@link GRAM_GOLD_KARAT}.
+ * What one button opens: a {@link ValuableKind}, or one of the two halves gold splits into.
+ *
+ * <p><b>Gold is one kind and two shelves.</b> The data has one row per ayar, but a jeweler keeps two
+ * things apart: <i>gram altın</i>, the 24 ayar the shop sells by the gram, and <i>hurda</i>, everything
+ * below it that a customer brings in. A drawer dialog shows them as two buttons, the way the shop says
+ * them. {@link ValuableKind} `'Gold'` itself stays a shelf — every karat at once — for the counter's
+ * taking side, where the customer's gold may be either.</p>
+ *
+ * <p>Not an enum from the server on purpose: the server has one kind, and a second enum there would
+ * invent a distinction the books do not make.</p>
  */
-export function purityOptionsFor(kind: ValuableKind, handedOut = false): readonly Karat[] {
-  if (kind === 'SilverBar') return SILVER_BAR_KARATS;
-  if (kind === 'Gold' && handedOut) return [GRAM_GOLD_KARAT];
+export type ValuableShelf = ValuableKind | 'GramGold' | 'Scrap';
 
-  return GOLD_KARATS;
+/**
+ * The shelves a drawer dialog opens its tiles from — gold's two halves in place of gold, otherwise
+ * {@link VALUABLE_KINDS}.
+ */
+export const DRAWER_SHELVES: readonly ValuableShelf[] = [
+  'GramGold',
+  'Scrap',
+  'GoldCoin',
+  'GoldJewelry',
+  'Cash',
+  'SilverBar',
+] as const;
+
+/** The kind a shelf is made of. */
+export function kindOfShelf(shelf: ValuableShelf): ValuableKind {
+  return shelf === 'GramGold' || shelf === 'Scrap' ? 'Gold' : shelf;
+}
+
+/** The shelf a valuable is kept on. */
+export function shelfOf(ref: ValuableRef): ValuableShelf {
+  if (ref.kind !== 'Gold') return ref.kind;
+
+  return ref.purity === GRAM_GOLD_KARAT ? 'GramGold' : 'Scrap';
+}
+
+/**
+ * The shelf a fiş hands a kind over from — gold only as gram altın, everything else as it is. The
+ * giving side's tray, picker and button all ask this rather than each knowing the rule.
+ */
+export function givenShelf(kind: ValuableKind): ValuableShelf {
+  return kind === 'Gold' ? 'GramGold' : kind;
+}
+
+/**
+ * The karats a shelf may be held at. {@link GOLD_KARATS} is the fallback: gold weighed against the
+ * shop's own milyem prices at any hallmark, which is what the whole `'Gold'` shelf is.
+ */
+export function purityOptionsFor(shelf: ValuableShelf): readonly Karat[] {
+  switch (shelf) {
+    case 'GramGold':
+      return [GRAM_GOLD_KARAT];
+    case 'Scrap':
+    case 'GoldJewelry':
+      return ALLOYED_GOLD_KARATS;
+    case 'SilverBar':
+      return SILVER_BAR_KARATS;
+    default:
+      return GOLD_KARATS;
+  }
 }
 
 /**
@@ -130,8 +195,6 @@ export function defaultPurity(kind: ValuableKind): Karat {
 /**
  * Every valuable of one kind a screen may offer, in the order a jeweler's own board lists them.
  *
- * <p>`handedOut` is the giving side of a fiş: gold is offered at {@link GRAM_GOLD_KARAT} alone.</p>
- *
  * <p>Coins come from the caller — `GoldCoinCatalog.selectableCoins`, never every coin: a coin the shop
  * has switched off must still name an old drawer row, but offering it would book a new one nobody
  * quotes. They are sorted by the catalog's display order, which is the order the trade says them in —
@@ -141,11 +204,9 @@ export function defaultPurity(kind: ValuableKind): Karat {
  * a banknote, and sterling is not a drawer's money: nothing prices it in has, so a sterling cash line
  * would be refused wherever it was chosen, one tap after the choice.</p>
  */
-export function valuablesOf(
-  kind: ValuableKind,
-  coins: readonly GoldCoinDto[],
-  handedOut = false,
-): ValuableRef[] {
+export function valuablesOf(shelf: ValuableShelf, coins: readonly GoldCoinDto[]): ValuableRef[] {
+  const kind = kindOfShelf(shelf);
+
   switch (kind) {
     case 'Cash':
       return SETTLEMENT_UNITS_VALUED_IN_HAS.map((currency) => valuableRefOf(kind, { currency }));
@@ -154,7 +215,7 @@ export function valuablesOf(
         .sort((a, b) => a.displayOrder - b.displayOrder)
         .map((coin) => valuableRefOf(kind, { goldCoinId: coin.id }));
     default:
-      return purityOptionsFor(kind, handedOut).map((purity) => valuableRefOf(kind, { purity }));
+      return purityOptionsFor(shelf).map((purity) => valuableRefOf(kind, { purity }));
   }
 }
 
@@ -299,6 +360,17 @@ export function kindsWithStock(
   refs: readonly ValuableRef[],
 ): ReadonlySet<ValuableKind> {
   return new Set(refs.filter((ref) => stock.quantityOf(ref) > 0).map((ref) => ref.kind));
+}
+
+/**
+ * {@link kindsWithStock} for a drawer dialog's buttons, which are shelves: a drawer of nothing but 22
+ * ayar has hurda to take out and no gram altın, so only the second button greys.
+ */
+export function shelvesWithStock(
+  stock: ValuableStock,
+  refs: readonly ValuableRef[],
+): ReadonlySet<ValuableShelf> {
+  return new Set(refs.filter((ref) => stock.quantityOf(ref) > 0).map(shelfOf));
 }
 
 /**
@@ -624,7 +696,7 @@ export class GoldCoinCatalog {
 }
 
 /**
- * Names a valuable the way a jeweler says it: "Çeyrek", "22K Altın", "Gram Altın", "TL".
+ * Names a valuable the way a jeweler says it: "Çeyrek", "22K Hurda", "Gram Altın", "TL".
  *
  * A method on an injectable rather than a pipe, because it needs both the translation function and
  * the coin catalog — and because the same string is wanted in aria-labels and dialog titles, where a
@@ -656,12 +728,13 @@ export class ValuableNamer {
       }
 
       case 'Gold':
-        // Gram altın is 24 ayar — what a jeweler calls it, and what the price boards call it.
+        // Gram altın is 24 ayar — what a jeweler calls it, and what the price boards call it. Gold
+        // of any other karat is hurda: it only ever comes in, and that is what the shop calls it.
         if (asset.purity === GRAM_GOLD_KARAT) return this.t('valuable.gramGold');
 
         return asset.purity
-          ? `${asset.purity} ${this.t('valuable.kind.Gold')}`
-          : this.t('valuable.kind.Gold');
+          ? `${asset.purity} ${this.t('valuable.scrap')}`
+          : this.t('valuable.scrap');
 
       default:
         return asset.purity

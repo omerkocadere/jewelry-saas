@@ -61,7 +61,7 @@ public static class ValuationRates
         // shop sets a çarpan for what it trades over the counter, and these goods are not traded
         // there. Their labour is not in the figure either — a drawer holds metal, and what the goods
         // were bought for is on the purchase.
-        foreach (var purity in KaratFineness.GoldKarats)
+        foreach (var purity in KaratFineness.AlloyedGoldKarats)
             conversions[ValuableRef.GoldJewelry(purity)] = purity.GetFineness();
 
         return conversions;

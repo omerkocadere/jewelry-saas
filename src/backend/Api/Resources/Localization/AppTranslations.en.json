@@ -648,7 +648,7 @@
   "StockPurchase.DocumentChanged": "The stock purchase was changed by someone else. Reload and try again.",
   "StockPurchase.Cancel.GoodsNoLongerInDrawer": "The vault no longer holds the goods this purchase put into it (labelled, moved or taken out), so it cannot be cancelled. Correct the vault first.",
   "StockPurchase.TooManyLines": "A stock purchase can have at most {0} lines.",
-  "StockPurchase.Purity.NotGold": "A stock purchase takes gold hallmarks only.",
+  "StockPurchase.Purity.NotJewelry": "A stock purchase takes a gold karat below 24; 24 karat is gram altın, not a piece of jewellery.",
   "StockPurchase.LabourUnit.Invalid": "Workmanship can be quoted in milyem, lira, dollars or euros.",
   "Vault.CurrencyIsSetWhenOpened": "An account's currency is set when it is opened and cannot be changed afterwards. Open a separate account for another currency.",
   "Vault.Conflict.BalanceChanged": "The vault balance was changed by another operation. Please reload and try again.",
