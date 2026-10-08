@@ -3,6 +3,8 @@ import {
   Component,
   computed,
   contentChild,
+  DOCUMENT,
+  inject,
   input,
   model,
   output,
@@ -17,6 +19,7 @@ import { Dialog } from 'primeng/dialog';
 import type { ButtonSeverity } from 'primeng/types/button';
 import { DialogEscapeGuard } from './dialog-escape-guard.directive';
 import { DialogHeader } from './dialog-header';
+import { DialogSubmitShortcut } from './dialog-submit-shortcut.directive';
 
 /**
  * Every dialog in the app, and the only place `p-dialog` appears. The centred alert/confirm panel
@@ -56,13 +59,21 @@ import { DialogHeader } from './dialog-header';
  */
 @Component({
   selector: 'app-dialog',
-  imports: [Dialog, DialogEscapeGuard, DialogHeader, ButtonDirective, NgTemplateOutlet],
+  imports: [
+    Dialog,
+    DialogEscapeGuard,
+    DialogSubmitShortcut,
+    DialogHeader,
+    ButtonDirective,
+    NgTemplateOutlet,
+  ],
   templateUrl: './dialog.html',
 })
 export class AppDialog {
   protected readonly closeButtonProps = CLOSE_BUTTON_PROPS;
 
   protected readonly t = injectT();
+  private readonly document = inject(DOCUMENT);
 
   readonly visible = model.required<boolean>();
 
@@ -212,6 +223,27 @@ export class AppDialog {
   protected onSubmit(): void {
     if (!this.submitFor()) this.submitAction.emit();
   }
+
+  /** Whether the footer's submit button can be pressed right now — the one rule the button and the
+   *  shortcut share, so the chord never does what the disabled button would refuse. */
+  protected readonly canSubmit = computed(
+    () => this.showStandardFooter() && !this.busy() && !this.submitDisabled(),
+  );
+
+  /** What Ctrl+Enter runs, or `null` while the button is not pressable. A form dialog goes through
+   *  `requestSubmit`, not `submit`, so validation and the form's own submit handler both run. */
+  protected readonly submitShortcut = computed(() => {
+    if (!this.canSubmit()) return null;
+    const formId = this.submitFor();
+    return formId
+      ? () => (this.document.getElementById(formId) as HTMLFormElement | null)?.requestSubmit()
+      : () => this.submitAction.emit();
+  });
+
+  /** The chord as the user's keyboard names it: ⌘ on a Mac, Ctrl elsewhere. */
+  protected readonly shortcutKey = /Mac|iPhone|iPad/.test(globalThis.navigator?.platform ?? '')
+    ? '⌘'
+    : 'Ctrl';
 
   /** `overflow-hidden` only when headerless: there the content reaches the panel's rounded corners
    *  and would otherwise square them off. */
