@@ -19,7 +19,6 @@ async function render() {
   const settings = signal({
     preferredCurrency: 'TRY',
     allowPublicProducts: true,
-    vaultTransferApprovalMode: 'Open',
     sellerLatitudePercent: 10,
   } as unknown as TenantSettingsDto);
   // The session's own copy of the settings, as every other screen reads it.

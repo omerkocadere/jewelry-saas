@@ -349,8 +349,7 @@ public class VaultTransactionPagingTests(SqlServerFixture fixture)
             depo.Id,
             At(13, 12),
             "Depoya",
-            [VaultTransferItem.Create(Lira, 5_000m)],
-            needsApproval: true
+            [VaultTransferItem.Create(Lira, 5_000m)]
         );
         t.TenantId = Tenant;
         db.VaultTransfers.Add(t);

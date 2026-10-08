@@ -459,8 +459,7 @@ public class VaultPostingTests(SqlServerFixture fixture)
                     fis.DepoId,
                     sentAt,
                     "Depoya",
-                    [VaultTransferItem.Create(Lira, 1_000m)],
-                    needsApproval: false
+                    [VaultTransferItem.Create(Lira, 1_000m)]
                 );
                 context.VaultTransfers.Add(transfer);
                 await context.SaveChangesAsync();

@@ -170,4 +170,21 @@ export class SidebarNav {
   protected badgeOf(item: NavItem): NavBadge | undefined {
     return item.routerLink ? this.badges()[item.routerLink] : undefined;
   }
+
+  /**
+   * What a group's children are waiting with, for the group's own row to say.
+   *
+   * <p>A child's count is only seen with its group open at full width: a closed group and the icon
+   * rail both hide it, and a pending request nobody can see is one nobody answers. The group's row
+   * therefore carries a dot (and the same words for a screen reader) whenever any child has a count.</p>
+   */
+  protected childBadgesOf(item: NavItem): readonly NavBadge[] {
+    return (item.children ?? []).flatMap((child) => this.badgeOf(child) ?? []);
+  }
+
+  protected childBadgeLabel(item: NavItem): string {
+    return this.childBadgesOf(item)
+      .map((badge) => badge.ariaLabel)
+      .join(', ');
+  }
 }

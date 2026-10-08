@@ -1,5 +1,4 @@
 using KuyumSmart.Application.Tenants.Common;
-using KuyumSmart.Domain.Vaults;
 
 namespace KuyumSmart.Application.Tenants.GetSettings;
 
@@ -18,9 +17,7 @@ internal sealed class GetTenantSettingsQueryHandler(IApplicationDbContext contex
     {
         // SuperAdmin has no tenant — return defaults so the UI uses its own fallback values.
         if (!currentUser.TenantId.HasValue)
-            return Result.Success(
-                new TenantSettingsDto(true, DisplayCurrency.TRY, null, null, VaultTransferApprovalMode.RequirePermission, 0m, false)
-            );
+            return Result.Success(new TenantSettingsDto(true, DisplayCurrency.TRY, null, null, 0m, false));
 
         var dto = await context
             .TenantSettings.Where(s => s.TenantId == currentUser.TenantId.Value)
@@ -29,7 +26,6 @@ internal sealed class GetTenantSettingsQueryHandler(IApplicationDbContext contex
                 s.PreferredCurrency,
                 s.DefaultLabelType,
                 s.DefaultLabelSheetSize,
-                s.VaultTransferApprovalMode,
                 s.SellerLatitudePercent,
                 s.ShowCurrenciesOnPriceScreens
             ))

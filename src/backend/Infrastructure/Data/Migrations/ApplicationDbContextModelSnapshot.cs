@@ -3285,11 +3285,6 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                     b.Property<int>("TenantId")
                         .HasColumnType("int");
 
-                    b.Property<int>("VaultTransferApprovalMode")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("int")
-                        .HasDefaultValue(2);
-
                     b.HasKey("Id");
 
                     b.HasIndex("TenantId")

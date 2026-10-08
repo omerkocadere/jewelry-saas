@@ -21,6 +21,8 @@ import { valuableRefOf, type ValuableRef } from '@shared/valuables/valuable';
 /** Where a transaction's number leads, already spelled as this app's route. */
 export interface TransactionLink {
   readonly route: readonly unknown[];
+  /** A transfer opens as a dialog on its list, named by `?detail=`; everything else is a page of its own. */
+  readonly queryParams?: Readonly<Record<string, number>>;
   /**
    * Who or where is at the other end — the drawer a transfer went to, the customer a cari entry is
    * for. Null on a fiş: the server sends no label for one, since its number is the row's own.
@@ -259,7 +261,7 @@ function linkOf(link: VaultTransactionLinkDto | null): TransactionLink | null {
     case 'SaleDocument':
       return { route: ['/sales', link.id], counterpart };
     case 'VaultTransfer':
-      return { route: ['/my-vault/transfers', link.id], counterpart };
+      return { route: ['/my-vault/transfers'], queryParams: { detail: link.id }, counterpart };
     case 'CustomerStatement':
       return { route: ['/customers', link.id, 'statement'], counterpart };
     case 'StockPurchase':

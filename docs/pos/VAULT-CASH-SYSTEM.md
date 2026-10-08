@@ -318,24 +318,28 @@ them in the safe. So `Pending` *is* in transit — the value is in neither drawe
 count should find it. That is the whole reason `VaultTransfer` exists rather than a movement pair, and
 it is what every screen, handler and status label has to keep saying.
 
-**How much approval a handover needs is a tenant setting**, `TenantSettings.VaultTransferApprovalMode`
-— a statement about how much the shop's staff are trusted, not a choice the person starting a transfer
-makes. Two of the three modes land the value at once and differ only in who may start one; only
-`RequireApproval` leaves it in transit, and only its transfers can be refused.
+**Every transfer waits to be accepted.** There is no tenant setting and no way to land one at once: a
+transfer is a request, decided the way a product transfer between stores is. A one-person shop has an
+admin accept its own, which the review allows.
 
-**Both drawers must be in the same store — and only when both are drawers.** Value crossing between
-branches is a physical journey somebody makes, and settling it as a drawer transfer would move metal
-between towns with one tap and no record of the trip. Neither half of that applies to a bank account:
-it stands in no branch and money reaches it by wire, so drawer↔bank and bank↔bank are allowed. The
-check is written as a kind test rather than left to the null comparison, or two accounts would pass
-by accident and read as a rule somebody had thought about. Neither end may be handed something it
-cannot hold.
+**It may cross stores, and a bank account is just another end.** Whoever works the **source** drawer
+(or an admin) starts one; whoever works the **target** drawer (or an admin) accepts or refuses it, and
+never the person who started it — admins are exempt, being who the rule is enforced on behalf of. A
+store's own kasa is worked by everyone standing in that store, so the receiving store's staff accept
+what arrives. Neither end may be handed something it cannot hold.
 
-The reviewer is whoever works the **target** drawer, and never the person who started it — that is
-what the strict mode is for. Admins are exempt; they are who the rule is enforced on behalf of.
+**The transfer dialog reads its own picker, `GetTransferVaultsQuery`, not `GetVaultOptions`.** The
+latter stays narrowed to the caller's own store; a transfer's list adds each other store's *kasa* —
+never its other drawers or the shop's accounts — so a seller can name where value is going without
+learning every drawer in the company.
 
 A refusal or a cancellation returns the value as a `Reversal`, never a `TransferIn` — crediting the
 source with *receiving* value it had itself sent would double the day's incoming metal.
+
+The transfer screens mirror the product transfers screen — its table, its filters, its words and its
+status colours (`TRANSFER-REQUESTS.md` owns that one). A line's has beside its quantity is the same
+arithmetic as the transfer's total, and the two people filters are a manager's: the tenant's users load
+for a manager's session only.
 
 ---
 
@@ -530,8 +534,8 @@ reading one, recording movements against it and taking back a hand-typed entry o
 tenant role, because the seller at the counter is usually `StoreStaff` and a flow the person doing the
 job cannot complete is a broken flow — and a seller who may record the opposite movement gains nothing
 by cancelling instead, while the history keeps the mistake marked as one.
-Who may *start* a transfer is not a policy either: it is the tenant's approval mode, and a policy
-compiled into the route would apply the strictest shop's rule to every shop.
+Who may *start* or *accept* a transfer is not a policy either: it is `VaultAccess` on the source or the
+target drawer, which a policy compiled into the route cannot know — a request names the drawer.
 
 **The drawer screen renders the same cards at every width.** Not a mobile fallback: a drawer's
 contents are a handful of unlike rows — pieces, grams, lira — and a table of them needs a column per

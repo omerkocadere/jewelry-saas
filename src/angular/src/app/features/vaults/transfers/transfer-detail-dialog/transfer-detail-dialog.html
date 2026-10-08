@@ -1,0 +1,173 @@
+<app-dialog
+  [(visible)]="visible"
+  [title]="t('vaultTransfer.detailTitle')"
+  icon="pi-arrow-right-arrow-left"
+  [busy]="inProgress()"
+  width="max-w-2xl"
+>
+  @if (detail(); as d) {
+    <div class="flex flex-col gap-4">
+      <!-- Said in words, because the status alone does not tell a jeweler where the metal physically
+           is. "Pending" is an envelope in transit — in neither drawer — and that is the one thing
+           somebody counting either drawer this afternoon needs to know. -->
+      <div class="flex items-start justify-between gap-3">
+        <p class="text-muted-color text-sm">{{ t('vaultTransfer.whereItIs.' + d.status) }}</p>
+        <p-tag
+          [value]="t('vaultTransfer.status.' + d.status)"
+          [severity]="severity(d.status)"
+          class="shrink-0"
+        />
+      </div>
+
+      <div class="grid grid-cols-1 gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
+        <div>
+          <span class="text-muted-color">{{ t('vaultTransfer.sourceVault') }}:</span>
+          {{ d.sourceVaultName }}
+        </div>
+        <div>
+          <span class="text-muted-color">{{ t('vaultTransfer.targetVault') }}:</span>
+          {{ d.targetVaultName }}
+        </div>
+        <div>
+          <span class="text-muted-color">{{ t('vaultTransfer.startedBy') }}:</span>
+          <app-user-name
+            class="ml-1"
+            [name]="d.initiatedBy.displayName"
+            [deleted]="d.initiatedBy.isDeleted"
+            [fallback]="t('vaultTransfer.unknownUser')"
+          />
+        </div>
+        <div>
+          <span class="text-muted-color">{{ t('vaultTransfer.reviewedBy') }}:</span>
+          <app-user-name
+            class="ml-1"
+            [name]="d.reviewedBy?.displayName"
+            [deleted]="!!d.reviewedBy?.isDeleted"
+          />
+        </div>
+        <div>
+          <span class="text-muted-color">{{ t('vault.occurredAt') }}:</span>
+          {{ d.occurredAt | date: 'short' }}
+        </div>
+        <div>
+          <span class="text-muted-color">{{ t('vaultTransfer.reviewedAt') }}:</span>
+          {{ d.reviewedAt ? (d.reviewedAt | date: 'short') : '—' }}
+        </div>
+        @if (d.description) {
+          <div class="sm:col-span-2">
+            <span class="text-muted-color">{{ t('vault.description') }}:</span>
+            {{ d.description }}
+          </div>
+        }
+        @if (d.reviewNote) {
+          <div class="sm:col-span-2">
+            <span class="text-muted-color">{{ t('vaultTransfer.reviewNote') }}:</span>
+            {{ d.reviewNote }}
+          </div>
+        }
+      </div>
+
+      <!-- PrimeNG's own `.p-datatable-table-container` is already `overflow-x: auto`, so these two
+           columns scroll inside the dialog on a phone without a wrapper of ours. -->
+      <p-table [value]="d.items" size="small">
+        <ng-template #header>
+          <tr>
+            <th scope="col">{{ t('vaultTransfer.items') }}</th>
+            <th scope="col" class="text-right">{{ t('vaultMovements.columnQuantity') }}</th>
+          </tr>
+        </ng-template>
+        <ng-template #body let-item>
+          <tr>
+            <td>{{ namer.label(item.asset) }}</td>
+            <td class="text-right tabular-nums">
+              {{ namer.quantity(item.asset, item.quantity) }}
+              @if (item.pureGold > 0) {
+                <span class="text-muted-color">({{ item.pureGold | fine: 'PureGoldGram' }})</span>
+              }
+            </td>
+          </tr>
+        </ng-template>
+        @if (d.totalPureGold > 0) {
+          <ng-template #footer>
+            <tr>
+              <td class="text-muted-color">{{ t('vault.totalPureGold') }}</td>
+              <td class="text-right font-semibold tabular-nums">
+                {{ d.totalPureGold | fine: 'PureGoldGram' }}
+              </td>
+            </tr>
+          </ng-template>
+        }
+      </p-table>
+
+      @if (canReview()) {
+        <div class="flex flex-col gap-2">
+          <label for="vault-transfer-review-note" class="text-sm font-medium">{{
+            t('vaultTransfer.reviewNote')
+          }}</label>
+          <textarea
+            id="vault-transfer-review-note"
+            pTextarea
+            [rows]="3"
+            [(ngModel)]="reviewNote"
+            [placeholder]="t('vaultTransfer.reviewNotePlaceholder')"
+            [maxlength]="500"
+            fluid
+          ></textarea>
+        </div>
+      }
+    </div>
+  } @else if (failed()) {
+    <app-load-error [message]="t('vaultTransfer.detailLoadError')" (retry)="reload()" />
+  } @else {
+    <!-- Still on its way. Shaped like the content it replaces — info grid, then the table — so nothing
+         resizes under the user when it lands. -->
+    <div class="flex flex-col gap-4">
+      <div class="grid grid-cols-1 gap-x-6 gap-y-2 sm:grid-cols-2">
+        @for (row of [1, 2, 3, 4]; track row) {
+          <p-skeleton height="1.25rem" />
+        }
+      </div>
+      <p-skeleton height="8rem" />
+    </div>
+  }
+
+  <!-- Actions only. Dismissal is the X, Escape and Back, as in every dialog. `canCancel` and
+       `canReview` both read `detail()`, so there is nothing to show until it lands. -->
+  <ng-template #dialogFooter>
+    <div class="flex justify-end gap-2">
+      @if (canCancel()) {
+        <button
+          pButton
+          type="button"
+          severity="secondary"
+          [outlined]="true"
+          [disabled]="inProgress()"
+          (click)="cancel()"
+        >
+          {{ t('vaultTransfer.cancel') }}
+        </button>
+      }
+      @if (canReview()) {
+        <button
+          pButton
+          type="button"
+          severity="danger"
+          [outlined]="true"
+          [disabled]="inProgress()"
+          (click)="reject()"
+        >
+          {{ t('vaultTransfer.reject') }}
+        </button>
+        <button
+          pButton
+          type="button"
+          severity="success"
+          [disabled]="inProgress()"
+          (click)="approve()"
+        >
+          {{ t('vaultTransfer.approve') }}
+        </button>
+      }
+    </div>
+  </ng-template>
+</app-dialog>

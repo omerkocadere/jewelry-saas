@@ -5,7 +5,12 @@ using KuyumSmart.Domain.Vaults;
 namespace KuyumSmart.Application.VaultTransfers.Common;
 
 /// <summary>One valuable on a transfer.</summary>
-public sealed record VaultTransferItemDto(ValuableRefDto Asset, decimal Quantity);
+/// <param name="PureGold">
+/// This line's share of <see cref="VaultTransferDto.TotalPureGold"/>, valued the same way — so the list
+/// can write it beside the quantity it belongs to. Nought for a line the total does not count (cash,
+/// silver). Every figure prints at two decimals, so lines can sit 0,01 off the printed total.
+/// </param>
+public sealed record VaultTransferItemDto(ValuableRefDto Asset, decimal Quantity, decimal PureGold);
 
 /// <summary>A transfer as the list and the detail screen show it.</summary>
 /// <param name="ItemCount">

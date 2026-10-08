@@ -25,8 +25,23 @@
                   tooltipPosition="right"
                   (click)="openFromRail(item)"
                 >
-                  <i [class]="item.icon" aria-hidden="true"></i>
-                  <span>{{ item.label }}</span>
+                  <span class="relative flex shrink-0">
+                    <i [class]="item.icon" aria-hidden="true"></i>
+                    <!-- A child is waiting with a count and the rail hides every child: the dot is
+                         how the group says so. -->
+                    @if (childBadgesOf(item).length) {
+                      <span
+                        aria-hidden="true"
+                        class="alert-dot bg-accent-error absolute -top-1 -right-1"
+                      ></span>
+                    }
+                  </span>
+                  <span>
+                    {{ item.label }}
+                    @if (childBadgesOf(item).length) {
+                      <span class="sr-only">, {{ childBadgeLabel(item) }}</span>
+                    }
+                  </span>
                 </button>
               </p-sidebar-menu-item>
             } @else {
@@ -45,7 +60,16 @@
                   [attr.aria-controls]="'nav-sub-' + item.id"
                 >
                   <i [class]="item.icon" aria-hidden="true"></i>
-                  <span class="min-w-0 flex-1 truncate">{{ item.label }}</span>
+                  <span class="min-w-0 flex-1 truncate">
+                    {{ item.label }}
+                    @if (childBadgesOf(item).length) {
+                      <span class="sr-only">, {{ childBadgeLabel(item) }}</span>
+                    }
+                  </span>
+                  <!-- Only while the group is shut: open, the child shows its own count. -->
+                  @if (childBadgesOf(item).length && !isOpen(item)) {
+                    <span aria-hidden="true" class="alert-dot bg-accent-error shrink-0"></span>
+                  }
                   <i
                     aria-hidden="true"
                     class="pi pi-chevron-down shrink-0 text-xs transition-transform duration-200 in-data-open:rotate-180"
@@ -79,8 +103,17 @@
                           [isActive]="activeLink() === child.routerLink"
                           [attr.aria-current]="activeLink() === child.routerLink ? 'page' : null"
                         >
-                          <span>{{ child.label }}</span>
+                          <span>
+                            {{ child.label }}
+                            @if (badgeOf(child); as childBadge) {
+                              <span class="sr-only">, {{ childBadge.ariaLabel }}</span>
+                            }
+                          </span>
                         </a>
+                        <!-- A sibling of the link, as the top-level row's badge is. -->
+                        @if (badgeOf(child); as childBadge) {
+                          <p-sidebar-menu-badge>{{ childBadge.count }}</p-sidebar-menu-badge>
+                        }
                       }
                     </p-sidebar-menu-sub-item>
                   }

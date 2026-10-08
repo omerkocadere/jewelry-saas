@@ -18,6 +18,7 @@ import type {
   GetTransfersParams,
   PaginatedListOfVaultTransferDto,
   ReviewVaultTransferCommand,
+  VaultOptionDto,
   VaultTransferDto,
 } from '../models';
 
@@ -210,6 +211,38 @@ export class VaultTransfersService {
     }
 
     return this.http.post<TData>(`/api/VaultTransfers`, createVaultTransferCommand, {
+      ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      observe: 'body',
+    });
+  }
+  /**
+   * @summary Every drawer and account a transfer may name, as either end
+   */
+  getTransferVaults<TData = VaultOptionDto[]>(options?: HttpClientBodyOptions): Observable<TData>;
+  getTransferVaults<TData = VaultOptionDto[]>(
+    options?: HttpClientEventOptions,
+  ): Observable<HttpEvent<TData>>;
+  getTransferVaults<TData = VaultOptionDto[]>(
+    options?: HttpClientResponseOptions,
+  ): Observable<AngularHttpResponse<TData>>;
+  getTransferVaults<TData = VaultOptionDto[]>(
+    options?: HttpClientObserveOptions,
+  ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.get<TData>(`/api/VaultTransfers/vaults`, {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      });
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.get<TData>(`/api/VaultTransfers/vaults`, {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      });
+    }
+
+    return this.http.get<TData>(`/api/VaultTransfers/vaults`, {
       ...(options as Omit<NonNullable<typeof options>, 'observe'>),
       observe: 'body',
     });

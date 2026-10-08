@@ -179,8 +179,7 @@ public class DeleteVaultTests(SqlServerFixture fixture)
                     shop.EmptyId,
                     Morning,
                     "Vitrinden",
-                    [VaultTransferItem.Create(ValuableRef.Cash(SettlementUnit.TRY), 1_000m)],
-                    needsApproval: true
+                    [VaultTransferItem.Create(ValuableRef.Cash(SettlementUnit.TRY), 1_000m)]
                 );
                 transfer.TenantId = Tenant;
                 db.VaultTransfers.Add(transfer);

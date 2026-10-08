@@ -15,13 +15,19 @@ import { Popover } from 'primeng/popover';
 import { Tooltip } from 'primeng/tooltip';
 
 /**
- * Shape of the (enriched) JSON payload a notification carries — a transfer's, or an invoice's that was
- * not issued. Every member optional: a row of another kind simply lacks them.
+ * Shape of the (enriched) JSON payload a notification carries — a product transfer's, a kasa
+ * transfer's, or an invoice's that was not issued. Every member optional: a row of another kind
+ * simply lacks them.
  */
 interface NotificationPayload {
   sourceStoreName?: string;
   targetStoreName?: string;
   productCount?: number;
+  /** A kasa transfer's two ends, named — what the row draws under its title. */
+  sourceVaultName?: string;
+  targetVaultName?: string;
+  /** How many valuables the kasa transfer carries. */
+  itemCount?: number;
   /** Requester (created) or reviewer (approved/rejected) full name. */
   actorName?: string;
   /** An online order left without an invoice: ikas's id, opened in the order drawer. */
@@ -39,8 +45,9 @@ interface NotificationRow {
   notification: NotificationDto;
   payload: NotificationPayload;
   /**
-   * The line under the title an invoicing notification adds: the order or the fiş, or why the run
-   * stopped. A transfer's stores and people are drawn from its payload instead.
+   * The line under the title an invoicing or a kasa-transfer notification adds: the order or the fiş,
+   * or why the run stopped, or the two kasas. A product transfer's stores and people are drawn from
+   * its payload instead.
    */
   detail: string | null;
   icon: string;
@@ -58,11 +65,31 @@ interface NotificationKind {
   ) => readonly [commands: string[], extras?: NavigationExtras];
 }
 
-/** Any of the six transfer events: no line of its own, and a tap opens the transfer. */
+/** Any of the three product transfer events: no line of its own, and a tap opens the transfer. */
 const TRANSFER: NotificationKind = {
   icon: 'pi pi-arrow-right-arrow-left text-accent-primary',
   // The lazy transfers route reads ?detail= and opens its detail dialog — works from any page.
   target: (n) => [['/transfers'], { queryParams: { detail: n.referenceId } }],
+};
+
+/**
+ * Any of the three kasa transfer events. Its `referenceId` is a *kasa* transfer's id, so the tap goes to
+ * the kasa list — which reads ?detail= the same way — and never to the product screen, where the same
+ * number names another record entirely (and a seller is turned away at the door).
+ */
+const VAULT_TRANSFER: NotificationKind = {
+  icon: 'pi pi-arrow-right-arrow-left text-accent-primary',
+  detail: (payload, t) => {
+    if (!payload.sourceVaultName || !payload.targetVaultName) return null;
+
+    const ends = `${payload.sourceVaultName} → ${payload.targetVaultName}`;
+    const count = payload.itemCount
+      ? t('notification.valuableCount', { count: payload.itemCount })
+      : null;
+
+    return count ? `${ends} · ${count}` : ends;
+  },
+  target: (n) => [['/my-vault/transfers'], { queryParams: { detail: n.referenceId } }],
 };
 
 /**
@@ -73,9 +100,9 @@ const KINDS: Record<NotificationType, NotificationKind> = {
   TransferRequestCreated: TRANSFER,
   TransferRequestApproved: TRANSFER,
   TransferRequestRejected: TRANSFER,
-  VaultTransferCreated: TRANSFER,
-  VaultTransferApproved: TRANSFER,
-  VaultTransferRejected: TRANSFER,
+  VaultTransferCreated: VAULT_TRANSFER,
+  VaultTransferApproved: VAULT_TRANSFER,
+  VaultTransferRejected: VAULT_TRANSFER,
   OrderNotInvoiced: {
     icon: 'pi pi-file-excel text-accent-error',
     detail: (payload) => (payload.number ? `#${payload.number}` : null),

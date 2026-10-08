@@ -31,6 +31,8 @@ Key design decisions:
 - **StockOfficer scoping**: StockOfficers can only see and act on transfers involving their assigned store.
 - **Source store validation**: All products in a single request must come from the same source store.
 
+> **Not the kasa transfer.** Valuables moving between kasas are a separate flow (`VaultTransfer`) — see `pos/VAULT-CASH-SYSTEM.md` → *Moving value between drawers*. The two screens share their words and their colours on purpose (Talep Eden, İnceleyen, Beklemede, a refused or cancelled request in red), so a status must wear one colour on both: `STATUS_SEVERITY` here and `transferSeverity` there are one table kept in two files, and `transfer-status.spec.ts` pins the kasa side to this one.
+
 ---
 
 ## Domain
@@ -364,7 +366,7 @@ Lazy-loaded in `app.routes.ts`:
 
 Transfer signals are split across two surfaces, each carrying the concept it is best at:
 
-- **Sidebar "Transfers" menu badge** = an **action counter** (number of Pending requests awaiting *my* review). Driven by `TransferAlertsStore.pendingCount`, mapped onto the row by `AppShell.menuBadges` (keyed on `routerLink`) and rendered by `SidebarNav`. It only drops when a request is actually approved/rejected (by anyone) — never on merely glancing at a list — and never needs manual clearing. On the collapsed 3rem desktop rail PrimeNG hides `.p-sidebar-menu-badge` outright, so the count degrades to a **dot** on the row's icon, with the number itself kept in the row's screen-reader text.
+- **Sidebar "Ürün Transferleri" menu badge** = an **action counter** (number of Pending requests awaiting *my* review). Driven by `TransferAlertsStore.pendingCount`, mapped onto the row by `AppShell.menuBadges` (keyed on `routerLink`) and rendered by `SidebarNav`. It only drops when a request is actually approved/rejected (by anyone) — never on merely glancing at a list — and never needs manual clearing. On the collapsed 3rem desktop rail PrimeNG hides `.p-sidebar-menu-badge` outright, so the count degrades to a **dot** on the row's icon, with the number itself kept in the row's screen-reader text.
 - **Notification bell** = the **event feed** (what happened: created/approved/rejected). Carries the durable record for the requester and — since the observer-notification fix — also updates TenantAdmins and target StockOfficers. Its overlay badge is a **dot** (unread exists) — the meaningful number lives on the menu, so the two never compete. The bell appears in the topbar under normal layout and in the sidebar footer when the topbar is hidden (compact/desktop-only mode).
 
 ### Notification Bell
@@ -374,6 +376,7 @@ Transfer signals are split across two surfaces, each carrying the concept it is 
 - Bell icon shows an unread **dot** (no number); click opens a PrimeNG `Popover`.
 - Each row renders: type title + `Source → Target · N ürün` + actor (`👤`) + timestamp, parsed from the notification payload.
 - **Clicking a row** marks it read and navigates to `/transfers?detail=<referenceId>`; `TransferList` reads the query param and opens that request's detail dialog (works from any page, then strips the param).
+- **A kasa transfer's three events (`VaultTransfer*`) are a kind of their own** in `notification-bell.ts`: the same number names a *different record* on `/transfers`, so their row draws the two kasa names from the payload and a tap opens `/my-vault/transfers?detail=<referenceId>` — the kasa list's own dialog, reached the same way.
 - Header actions: ✓ "mark all read" (`POST /read-all`, clears the dot) and 🗑 "clear all" (`DELETE /api/Notifications`, empties the feed).
 
 ### NotificationManager (Angular)
@@ -386,6 +389,7 @@ Transfer signals are split across two surfaces, each carrying the concept it is 
 
 - `pendingCount` signal; `refresh()` reads `getTransferRequests(status=Pending, …).totalCount` (StockOfficer scoped to `targetStoreId = own store`; TenantAdmin sees all).
 - Recounts on every `NotificationManager.notifications` change (covers cross-reviewer activity), on login, and after the user's own approve/reject/create (`transfer-list` calls `refresh()`).
+- `vaultPendingCount` is the same counter for kasa transfers (`getTransfers({ AwaitingMyReview: true })`, which the server answers with the review's own rule), for every shop role rather than `canManageStore`. It lands on the "Kasa Transferleri" row, which is a *child* of "Kasa": `SidebarNav` renders a child's count, and puts a dot on the group's row while the group is shut or the rail is collapsed — both hide the child.
 
 ### Product Move Dialog (modified)
 

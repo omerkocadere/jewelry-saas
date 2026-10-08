@@ -658,8 +658,6 @@
   "Vault.Transaction.AlreadyCancelled": "This entry has already been cancelled.",
   "VaultTransfer.Get.NotFound": "Transfer {0} was not found.",
   "VaultTransfer.SameVault": "A transfer needs two different vaults.",
-  "VaultTransfer.CrossStore": "Both vaults must belong to the same store.",
-  "VaultTransfer.PermissionRequired": "Only a manager may start a vault transfer in this tenant.",
   "VaultTransfer.NotPending": "This transfer has already been reviewed.",
   "VaultTransfer.SelfReview": "You cannot review a transfer you started.",
   "VaultTransfer.NotInitiator": "Only the person who started this transfer may cancel it.",

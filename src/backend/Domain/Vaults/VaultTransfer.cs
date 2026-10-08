@@ -6,6 +6,11 @@ namespace KuyumSmart.Domain.Vaults;
 /// Value moving from one of the shop's drawers to another — the bank-teller handover.
 /// </summary>
 /// <remarks>
+/// <para><b>Every transfer waits to be accepted</b>, whether the two drawers stand in one store or in
+/// two. There is no setting that lets one land at once: a transfer is a request the receiving side
+/// accepts or refuses, the way a product transfer between stores is. A shop with a single person in it
+/// has an admin accept their own, which the rule allows.</para>
+///
 /// <para><b>The value leaves the source when the transfer is created, not when it is accepted.</b> A
 /// jeweler who has taken two çeyrek out of the safe and walked them to the front counter no longer has
 /// them in the safe, and a source drawer still claiming them would be short at the next count with
@@ -41,9 +46,7 @@ public sealed class VaultTransfer : BaseAuditableEntity<int>, ITenantEntity
     public DateTimeOffset OccurredAt { get; private set; }
 
     /// <summary>
-    /// Who accepted or refused it. Null on a transfer nobody reviewed — including an
-    /// <see cref="VaultTransferStatus.Approved"/> one, which under a mode that needs no approval is the
-    /// shop's own decision rather than a missing record.
+    /// Who accepted, refused or took it back. Null while it is still pending.
     /// </summary>
     public int? ReviewedByUserId { get; private set; }
 
@@ -63,11 +66,6 @@ public sealed class VaultTransfer : BaseAuditableEntity<int>, ITenantEntity
 
     private VaultTransfer() { }
 
-    /// <param name="needsApproval">
-    /// From the tenant's <see cref="VaultTransferApprovalMode"/>. False starts the transfer already
-    /// approved — the caller still has to write both movements, because a transfer that lands at once
-    /// is two movements in one transaction, not one.
-    /// </param>
     /// <exception cref="ArgumentException">
     /// Either both ends are the same drawer, or there are no lines. Both are refused by the validator
     /// long before this; the guard is here because a transfer that moves nothing, or moves it to where
@@ -78,8 +76,7 @@ public sealed class VaultTransfer : BaseAuditableEntity<int>, ITenantEntity
         int targetVaultId,
         DateTimeOffset occurredAt,
         string? description,
-        IReadOnlyList<VaultTransferItem> items,
-        bool needsApproval
+        IReadOnlyList<VaultTransferItem> items
     )
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(sourceVaultId);
@@ -98,7 +95,6 @@ public sealed class VaultTransfer : BaseAuditableEntity<int>, ITenantEntity
             OccurredAt = occurredAt,
             Description = description,
             Items = [.. items],
-            Status = needsApproval ? VaultTransferStatus.Pending : VaultTransferStatus.Approved,
         };
     }
 

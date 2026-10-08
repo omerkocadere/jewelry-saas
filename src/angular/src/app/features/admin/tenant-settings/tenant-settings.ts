@@ -8,11 +8,7 @@ import {
   type WritableSignal,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import type {
-  DisplayCurrency,
-  TenantSettingsDto,
-  VaultTransferApprovalMode,
-} from '@core/api/models';
+import type { DisplayCurrency, TenantSettingsDto } from '@core/api/models';
 import { SettingsService } from '@core/api/settings/settings.service';
 import { LookupData } from '@core/data/lookup-data';
 import { injectT } from '@core/i18n';
@@ -23,7 +19,6 @@ import { Explain, FlagSelect, PageHeader } from '@shared/ui';
 import { Card } from 'primeng/card';
 import { InputNumber } from 'primeng/inputnumber';
 import { Message } from 'primeng/message';
-import { Select } from 'primeng/select';
 import { ToggleSwitch } from 'primeng/toggleswitch';
 import { lastValueFrom, type Observable } from 'rxjs';
 
@@ -32,17 +27,7 @@ const MAX_SELLER_LATITUDE = 100;
 
 @Component({
   selector: 'app-tenant-settings',
-  imports: [
-    PageHeader,
-    FormsModule,
-    Card,
-    Message,
-    Select,
-    FlagSelect,
-    ToggleSwitch,
-    InputNumber,
-    Explain,
-  ],
+  imports: [PageHeader, FormsModule, Card, Message, FlagSelect, ToggleSwitch, InputNumber, Explain],
   templateUrl: './tenant-settings.html',
 })
 export class TenantSettings {
@@ -55,7 +40,6 @@ export class TenantSettings {
 
   readonly pendingCurrency = signal<DisplayCurrency | null>(null);
   readonly savingPublicProducts = signal(false);
-  readonly savingTransferMode = signal(false);
 
   /**
    * Read from LookupData rather than from a resource of this screen's own. Both would hold the same
@@ -66,14 +50,6 @@ export class TenantSettings {
   readonly settings = this.lookupData.tenantSettings;
 
   protected readonly currencyOptions = CURRENCY_OPTIONS;
-
-  protected readonly transferModeOptions = computed(() =>
-    (['Open', 'RequirePermission', 'RequireApproval'] as const).map((value) => ({
-      value,
-      label: this.t(`vaultTransfer.mode.${value}`),
-      hint: this.t(`vaultTransfer.modeHint.${value}`),
-    })),
-  );
 
   async onCurrencyChange(currency: DisplayCurrency): Promise<void> {
     this.pendingCurrency.set(currency);
@@ -87,23 +63,6 @@ export class TenantSettings {
     } finally {
       this.pendingCurrency.set(null);
     }
-  }
-
-  /**
-   * How much ceremony this shop wants around moving value between its own drawers.
-   *
-   * A shop that believes it needs two people on a handover and does not is worse than one that knows
-   * it, which is why {@link saveSetting} puts the old rule back rather than leaving the attempt on
-   * screen.
-   */
-  async onTransferModeChange(mode: VaultTransferApprovalMode): Promise<void> {
-    const previous = this.settings()?.vaultTransferApprovalMode ?? 'RequirePermission';
-
-    await this.saveSetting(this.savingTransferMode, 'transferMode', {
-      applied: { vaultTransferApprovalMode: mode },
-      previous: { vaultTransferApprovalMode: previous },
-      call: () => this.settingsClient.updateVaultTransferApproval({ mode }),
-    });
   }
 
   /**

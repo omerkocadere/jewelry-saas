@@ -499,8 +499,7 @@ public class StoreKasaTests(SqlServerFixture fixture)
                     vitrin.Id,
                     Morning,
                     "Vitrine",
-                    [VaultTransferItem.Create(ValuableRef.Cash(SettlementUnit.TRY), 1_000m)],
-                    needsApproval: true
+                    [VaultTransferItem.Create(ValuableRef.Cash(SettlementUnit.TRY), 1_000m)]
                 );
                 transfer.TenantId = Tenant;
                 db.VaultTransfers.Add(transfer);

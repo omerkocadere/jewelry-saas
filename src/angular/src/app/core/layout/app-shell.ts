@@ -345,11 +345,19 @@ export class AppShell {
   protected readonly menuBadges = computed<Record<string, NavBadge>>(() => {
     const badges: Record<string, NavBadge> = {};
     const pendingTransfers = this.transferAlerts.pendingCount();
+    const pendingVaultTransfers = this.transferAlerts.vaultPendingCount();
 
     if (pendingTransfers) {
       badges['/transfers'] = {
         count: pendingTransfers,
         ariaLabel: this.t('nav.transfersPendingAria', { count: pendingTransfers }),
+      };
+    }
+
+    if (pendingVaultTransfers) {
+      badges['/my-vault/transfers'] = {
+        count: pendingVaultTransfers,
+        ariaLabel: this.t('nav.vaultTransfersPendingAria', { count: pendingVaultTransfers }),
       };
     }
 

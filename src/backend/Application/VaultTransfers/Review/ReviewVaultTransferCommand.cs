@@ -17,9 +17,10 @@ public enum VaultTransferDecision
 /// The receiving side accepts a pending transfer — or refuses it, sending the value back.
 /// </summary>
 /// <remarks>
-/// Only a transfer created under <see cref="VaultTransferApprovalMode.RequireApproval"/> is ever
-/// pending, so this is the whole of the bank-teller handover. Whoever started it may not review it:
-/// that is what the mode is for. Admins are exempt — they are who the rule protects.
+/// Every transfer is pending until this runs, so this is the whole of the bank-teller handover. The
+/// receiving side is whoever works the target drawer (or an admin), and whoever started the transfer
+/// may not review it: that is what asking the receiving side is for. Admins are exempt — they are who
+/// the rule protects, and a shop with one person in it has to be able to accept its own.
 /// </remarks>
 public sealed record ReviewVaultTransferCommand(int TransferId, VaultTransferDecision Decision, string? ReviewNote)
     : ICommand,

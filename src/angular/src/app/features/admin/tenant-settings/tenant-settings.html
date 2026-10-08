@@ -43,35 +43,6 @@
       </div>
     </p-card>
 
-    <!-- Vault transfer approval -->
-    <p-card [header]="t('tenantSettings.transferModeSection')">
-      <div class="flex flex-col gap-3">
-        <p class="text-muted-color text-sm">{{ t('tenantSettings.transferModeHint') }}</p>
-        <div class="flex items-center gap-3">
-          <p-select
-            [ngModel]="settings()?.vaultTransferApprovalMode ?? 'RequirePermission'"
-            (ngModelChange)="onTransferModeChange($event)"
-            [options]="transferModeOptions()"
-            optionLabel="label"
-            optionValue="value"
-            [disabled]="savingTransferMode()"
-            class="w-full"
-            fluid
-          >
-            <ng-template #item let-option>
-              <div class="flex flex-col">
-                <span>{{ option.label }}</span>
-                <span class="text-muted-color text-sm">{{ option.hint }}</span>
-              </div>
-            </ng-template>
-          </p-select>
-          @if (savingTransferMode()) {
-            <i class="pi pi-spin pi-spinner text-muted-color text-sm"></i>
-          }
-        </div>
-      </div>
-    </p-card>
-
     <!-- Seller latitude -->
     <p-card>
       <ng-template #header>

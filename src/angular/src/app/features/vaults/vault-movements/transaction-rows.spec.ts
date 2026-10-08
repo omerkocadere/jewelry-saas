@@ -395,7 +395,7 @@ describe('toTransactionRows', () => {
 
     expect(row).toMatchObject({
       kindLabel: 'vaultMovements.kind.VaultTransfer',
-      link: { route: ['/my-vault/transfers', 7], counterpart: 'Depo' },
+      link: { route: ['/my-vault/transfers'], queryParams: { detail: 7 }, counterpart: 'Depo' },
       isCancelled: true,
       // The same note on both legs is one note.
       note: 'Sevk',

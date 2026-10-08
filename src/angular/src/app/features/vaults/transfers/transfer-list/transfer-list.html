@@ -12,25 +12,10 @@
     </ng-template>
   </app-page-header>
 
-  <!-- Stacked on a phone, side by side from `sm`. The primary action sits above the list rather than
-       in a sticky bar: this screen is a list, not a form, and the thumb reaches the top of a short one
-       as easily as the bottom. -->
-  <div class="flex flex-col gap-3 sm:flex-row sm:items-center">
-    <form [formRoot]="filterForm" class="sm:w-56">
-      <p-floatlabel variant="on">
-        <p-select
-          inputId="transferStatus"
-          [formField]="filterForm.status"
-          [options]="statusOptions()"
-          optionLabel="label"
-          optionValue="value"
-          [showClear]="true"
-          fluid
-        />
-        <label for="transferStatus">{{ t('vaultTransfer.statusLabel') }}</label>
-      </p-floatlabel>
-    </form>
-
+  <!-- The primary action sits above the list rather than in a sticky bar: this screen is a list, not a
+       form, and the thumb reaches the top of a short one as easily as the bottom. Full width on a
+       phone, at the end of the row from `sm`. -->
+  <div class="flex">
     <button
       pButton
       type="button"
@@ -42,76 +27,292 @@
     </button>
   </div>
 
-  <ul class="flex flex-col gap-2">
-    @for (transfer of transfers.accumulatedItems(); track transfer.id) {
-      <li>
-        <a
-          [routerLink]="['/my-vault/transfers', transfer.id]"
-          class="bg-content border-surface rounded-border hover:bg-highlight flex flex-col gap-2 border p-3"
-        >
-          <div class="flex items-start justify-between gap-2">
-            <!-- Two drawer names and an arrow. Wrapped rather than truncated to one line: which
-                 drawer the value went to is the whole sentence, and a cut-off name is unreadable. -->
-            <p class="min-w-0 font-medium">
-              {{ transfer.sourceVaultName }}
-              <i class="pi pi-arrow-right text-muted-color mx-1 text-xs" aria-hidden="true"></i>
-              {{ transfer.targetVaultName }}
-            </p>
+  <app-filter-panel>
+    <!-- Each control names itself with `ariaLabel`: a placeholder disappears once a value is picked, so
+         it is not an accessible name, and these filters have no visible label to point at. -->
+    <form [formRoot]="filterForm">
+      <!-- Six across only at `xl`, for the reason the product transfers screen gives: the open sidebar
+           takes ~250px off the container, so the breakpoints follow the container, not the window. -->
+      <div class="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
+        <p-select
+          [formField]="filterForm.status"
+          [options]="statusOptions()"
+          optionLabel="label"
+          optionValue="value"
+          [ariaLabel]="t('vaultTransfer.statusFilter')"
+          [placeholder]="t('vaultTransfer.statusFilter')"
+          [showClear]="true"
+          fluid
+        />
 
-            <p-tag
-              [value]="t('vaultTransfer.status.' + transfer.status)"
-              [severity]="severity(transfer.status)"
-              class="shrink-0"
-            />
-          </div>
+        <p-select
+          [formField]="filterForm.sourceVaultId"
+          [options]="vaultOptions()"
+          optionLabel="label"
+          optionValue="value"
+          [ariaLabel]="t('vaultTransfer.sourceVaultFilter')"
+          [placeholder]="t('vaultTransfer.sourceVaultFilter')"
+          [filter]="true"
+          [showClear]="true"
+          fluid
+        />
 
-          <ul class="flex flex-wrap gap-x-3 gap-y-1 text-sm">
-            @for (item of transfer.items; track item.asset.assetKey) {
-              <li class="tabular-nums">
-                <span class="text-muted-color">{{ namer.label(item.asset) }}</span>
-                {{ namer.quantity(item.asset, item.quantity) }}
-              </li>
-            }
-          </ul>
+        <p-select
+          [formField]="filterForm.targetVaultId"
+          [options]="vaultOptions()"
+          optionLabel="label"
+          optionValue="value"
+          [ariaLabel]="t('vaultTransfer.targetVaultFilter')"
+          [placeholder]="t('vaultTransfer.targetVaultFilter')"
+          [filter]="true"
+          [showClear]="true"
+          fluid
+        />
 
-          <div class="text-muted-color flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
-            <span>{{ transfer.occurredAt | date: 'dd.MM HH:mm' }}</span>
-            <span aria-hidden="true">·</span>
-            <span class="truncate">{{
-              transfer.initiatedBy.displayName || t('vaultTransfer.unknownUser')
-            }}</span>
+        <p-datepicker
+          [formField]="filterForm.occurredRange"
+          selectionMode="range"
+          [ariaLabel]="t('vaultTransfer.dateFilter')"
+          [placeholder]="t('vaultTransfer.dateFilter')"
+          [showClear]="true"
+          [showButtonBar]="true"
+          fluid
+        />
 
-            @if (transfer.totalPureGold > 0) {
+        <!-- The tenant's users load for a manager only (`LookupData`), so a seller is not handed two
+             empty boxes. -->
+        @if (session.canManageStore()) {
+          <p-select
+            [multiple]="true"
+            [formField]="filterForm.initiatedByUserIds"
+            [options]="lookup.users()"
+            optionLabel="fullName"
+            optionValue="id"
+            [ariaLabel]="t('vaultTransfer.startedBy')"
+            [placeholder]="t('vaultTransfer.startedBy')"
+            [filter]="true"
+            [showClear]="true"
+            fluid
+          >
+            <ng-template #item let-user>
+              <app-user-name [name]="user.fullName" [deleted]="user.isDeleted" fallback="" />
+            </ng-template>
+          </p-select>
+
+          <p-select
+            [multiple]="true"
+            [formField]="filterForm.reviewedByUserIds"
+            [options]="lookup.users()"
+            optionLabel="fullName"
+            optionValue="id"
+            [ariaLabel]="t('vaultTransfer.reviewedBy')"
+            [placeholder]="t('vaultTransfer.reviewedBy')"
+            [filter]="true"
+            [showClear]="true"
+            fluid
+          >
+            <ng-template #item let-user>
+              <app-user-name [name]="user.fullName" [deleted]="user.isDeleted" fallback="" />
+            </ng-template>
+          </p-select>
+        }
+      </div>
+    </form>
+  </app-filter-panel>
+
+  @if (nav.isMobile()) {
+    <!-- ══ Phone: one card per transfer, accumulating as the list scrolls ═══════════ -->
+    <ul class="flex flex-col gap-2">
+      @for (transfer of transfers.accumulatedItems(); track transfer.id) {
+        <li>
+          <!-- A link to this same page with `?detail=`: the list's own deep-link handler opens the
+               dialog, so a tap, the bell and a drawer history's link all arrive by one path. -->
+          <a
+            [routerLink]="[]"
+            [queryParams]="{ detail: transfer.id }"
+            class="bg-content border-surface rounded-border hover:bg-highlight flex flex-col gap-2 border p-3"
+          >
+            <div class="flex items-start justify-between gap-2">
+              <!-- Two drawer names and an arrow. Wrapped rather than truncated to one line: which
+                   drawer the value went to is the whole sentence, and a cut-off name is unreadable. -->
+              <p class="min-w-0 font-medium">
+                {{ transfer.sourceVaultName }}
+                <i class="pi pi-arrow-right text-muted-color mx-1 text-xs" aria-hidden="true"></i>
+                {{ transfer.targetVaultName }}
+              </p>
+
+              <p-tag
+                [value]="t('vaultTransfer.status.' + transfer.status)"
+                [severity]="severity(transfer.status)"
+                class="shrink-0"
+              />
+            </div>
+
+            <ul class="flex flex-wrap gap-x-3 gap-y-1 text-sm">
+              @for (item of transfer.items; track item.asset.assetKey) {
+                <li class="tabular-nums">
+                  <span class="text-muted-color">{{ namer.label(item.asset) }}</span>
+                  {{ namer.quantity(item.asset, item.quantity) }}
+                  @if (item.pureGold > 0) {
+                    <span class="text-muted-color"
+                      >({{ item.pureGold | fine: 'PureGoldGram' }})</span
+                    >
+                  }
+                </li>
+              }
+            </ul>
+
+            <div class="text-muted-color flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
+              <span>{{ transfer.occurredAt | date: 'dd.MM HH:mm' }}</span>
               <span aria-hidden="true">·</span>
-              <span class="tabular-nums">
-                {{ transfer.totalPureGold | fine: 'PureGoldGram' }}
-              </span>
-            }
-          </div>
-        </a>
-      </li>
+              <span class="truncate">{{
+                transfer.initiatedBy.displayName || t('vaultTransfer.unknownUser')
+              }}</span>
+            </div>
+          </a>
+        </li>
+      }
+    </ul>
+
+    @if (transfers.status() !== 'loading' && !transfers.accumulatedItems().length) {
+      <!-- No CTA: "create a request" is already the button above the list. -->
+      <app-empty-state icon="pi pi-arrow-right-arrow-left" [message]="t('vaultTransfer.none')" />
     }
-  </ul>
 
-  @if (transfers.status() !== 'loading' && !transfers.accumulatedItems().length) {
-    <!-- No CTA: the screen opens filtered to "pending", so the usual reason this is empty is that
-         nothing is waiting — a good outcome, not a gap to fill. "Yeni Transfer" is already in the
-         header for the other case. -->
-    <app-empty-state icon="pi pi-arrow-right-arrow-left" [message]="t('vaultTransfer.none')" />
+    @if (transfers.hasMore()) {
+      <div
+        appInfiniteScroll
+        [disabled]="transfers.status() === 'loading'"
+        (scrolled)="transfers.loadMore()"
+        aria-hidden="true"
+      ></div>
+    }
+    <app-infinite-scroll-footer
+      [state]="transfers"
+      [endOfResultsLabel]="t('vaultTransfer.allShown')"
+    />
+  } @else {
+    <!-- ══ Desk: one row per transfer, paged ════════════════════════════════════════
+         The valuables are a list inside one cell, not a column per unit. The server fixes the order
+         (newest first), so no header sorts. -->
+    <p-card>
+      <p-table
+        [appTableState]="transfers"
+        [value]="transfers.items()"
+        [lazy]="true"
+        [paginator]="true"
+        [(first)]="transfers.first"
+        [(rows)]="transfers.pageSize"
+        [rowsPerPageOptions]="pageSizes"
+        [showCurrentPageReport]="true"
+        [currentPageReportTemplate]="t('common.pageReport')"
+        [totalRecords]="transfers.totalCount()"
+        [loading]="transfers.status() === 'loading'"
+        [rowHover]="true"
+        size="small"
+        showGridlines
+        stripedRows
+      >
+        <ng-template #header>
+          <tr>
+            <th scope="col">{{ t('vault.occurredAt') }}</th>
+            <th scope="col">{{ t('vaultTransfer.sourceVault') }}</th>
+            <th scope="col">{{ t('vaultTransfer.targetVault') }}</th>
+            <th scope="col">{{ t('vaultTransfer.items') }}</th>
+            <th scope="col" class="text-right">{{ t('vaultMovements.columnQuantity') }}</th>
+            <th scope="col">{{ t('vaultTransfer.statusLabel') }}</th>
+            <th scope="col">{{ t('vaultTransfer.startedBy') }}</th>
+            <th scope="col">{{ t('vaultTransfer.reviewedBy') }}</th>
+            <th scope="col" class="w-20 text-center">{{ t('common.actions') }}</th>
+          </tr>
+        </ng-template>
+        <ng-template #body let-row>
+          <tr>
+            <td>
+              <div>{{ row.occurredAt | date: 'shortDate' }}</div>
+              <div class="text-muted-color text-sm">{{ row.occurredAt | date: 'shortTime' }}</div>
+            </td>
+            <td>{{ row.sourceVaultName }}</td>
+            <td>{{ row.targetVaultName }}</td>
+            <!-- The valuable and its quantity are two cells with the same lines in them: one line to a
+                 valuable in each, never wrapped, so line three of one is line three of the other. -->
+            <td>
+              <ul class="flex flex-col gap-0.5 text-sm">
+                @for (item of row.items; track item.asset.assetKey) {
+                  <li class="leading-5 whitespace-nowrap">{{ namer.label(item.asset) }}</li>
+                }
+              </ul>
+            </td>
+            <td class="text-right">
+              <ul class="flex flex-col gap-0.5 text-sm">
+                @for (item of row.items; track item.asset.assetKey) {
+                  <li class="leading-5 whitespace-nowrap tabular-nums">
+                    {{ namer.quantity(item.asset, item.quantity) }}
+                    @if (item.pureGold > 0) {
+                      <span class="text-muted-color"
+                        >({{ item.pureGold | fine: 'PureGoldGram' }})</span
+                      >
+                    }
+                  </li>
+                }
+              </ul>
+            </td>
+            <td>
+              <p-tag
+                [value]="t('vaultTransfer.status.' + row.status)"
+                [severity]="severity(row.status)"
+              />
+            </td>
+            <td>
+              <app-user-name
+                [name]="row.initiatedBy.displayName"
+                [deleted]="row.initiatedBy.isDeleted"
+                [fallback]="t('vaultTransfer.unknownUser')"
+              />
+            </td>
+            <td>
+              <app-user-name
+                [name]="row.reviewedBy?.displayName"
+                [deleted]="!!row.reviewedBy?.isDeleted"
+              />
+            </td>
+            <td class="text-center">
+              <!-- Icon-only, so `aria-label` is the whole accessible name. -->
+              <a
+                pButton
+                iconOnly
+                size="small"
+                [text]="true"
+                [raised]="true"
+                severity="info"
+                [routerLink]="[]"
+                [queryParams]="{ detail: row.id }"
+                [attr.aria-label]="t('common.viewDetails')"
+              >
+                <i class="pi pi-eye"></i>
+              </a>
+            </td>
+          </tr>
+        </ng-template>
+        <ng-template #emptymessage>
+          <tr>
+            <td colspan="9">
+              <app-empty-state
+                icon="pi pi-arrow-right-arrow-left"
+                [message]="t('vaultTransfer.none')"
+              />
+            </td>
+          </tr>
+        </ng-template>
+      </p-table>
+    </p-card>
   }
-
-  @if (transfers.hasMore()) {
-    <div
-      appInfiniteScroll
-      [disabled]="transfers.status() === 'loading'"
-      (scrolled)="transfers.loadMore()"
-      aria-hidden="true"
-    ></div>
-  }
-  <app-infinite-scroll-footer
-    [state]="transfers"
-    [endOfResultsLabel]="t('vaultTransfer.allShown')"
-  />
 </div>
 
 <app-transfer-dialog [(visible)]="dialogVisible" (created)="onCreated()" />
+
+<app-vault-transfer-detail-dialog
+  [(visible)]="detailVisible"
+  [transferId]="detailId()"
+  (reviewed)="onReviewed()"
+/>

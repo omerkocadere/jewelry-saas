@@ -168,7 +168,12 @@
        layout arranges them; the words are these. -->
   <ng-template #numberOf let-row>
     @if (row.link; as link) {
-      <a [routerLink]="link.route" class="text-primary hover:underline">{{ row.number }}</a>
+      <a
+        [routerLink]="link.route"
+        [queryParams]="link.queryParams"
+        class="text-primary hover:underline"
+        >{{ row.number }}</a
+      >
     } @else {
       <span>{{ row.number }}</span>
     }

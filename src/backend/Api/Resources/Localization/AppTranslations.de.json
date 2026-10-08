@@ -658,8 +658,6 @@
   "Vault.Transaction.AlreadyCancelled": "Diese Buchung wurde bereits storniert.",
   "VaultTransfer.Get.NotFound": "Transfer {0} wurde nicht gefunden.",
   "VaultTransfer.SameVault": "Ein Transfer benötigt zwei verschiedene Kassen.",
-  "VaultTransfer.CrossStore": "Beide Kassen müssen zur selben Filiale gehören.",
-  "VaultTransfer.PermissionRequired": "In diesem Mandanten darf nur eine Führungskraft einen Kassentransfer starten.",
   "VaultTransfer.NotPending": "Dieser Transfer wurde bereits bearbeitet.",
   "VaultTransfer.SelfReview": "Sie können einen von Ihnen gestarteten Transfer nicht selbst freigeben.",
   "VaultTransfer.NotInitiator": "Nur wer diesen Transfer gestartet hat, darf ihn zurücknehmen.",

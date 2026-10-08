@@ -122,4 +122,28 @@ public class VaultTransferValuationTests
         Assert.Equal(3, transfer.ItemCount);
         Assert.Equal(["COIN:7", "CASH:TRY", "SBAR:999"], transfer.Items.Select(i => i.Asset.AssetKey));
     }
+
+    [Fact]
+    public void EachLineCarriesItsOwnHas_AndTheLinesAddUpToTheTotal()
+    {
+        // The list writes a line's has beside its quantity, so it is the same arithmetic as the total:
+        // five çeyrek 8,025 and 2,60 g of 14K hurda 1,482.
+        var transfer = Transfer(Coins(5m), Scrap14(2.60m));
+
+        Assert.Equal([8.025m, 1.482m], transfer.Items.Select(i => i.PureGold));
+        Assert.Equal(transfer.TotalPureGold, transfer.Items.Sum(i => i.PureGold));
+    }
+
+    [Fact]
+    public void ALineTheTotalDoesNotCount_CarriesNoHas()
+    {
+        var transfer = Transfer(
+            Coins(1m),
+            new VaultTransferLineRow(ValuableKind.Cash, SettlementUnit.TRY, null, null, 70_000m),
+            new VaultTransferLineRow(ValuableKind.SilverBar, null, Karat.Silver999, null, 1_000m)
+        );
+
+        // Nought, so the screen writes no "(0 has)" beside a lira line.
+        Assert.Equal([1.605m, 0m, 0m], transfer.Items.Select(i => i.PureGold));
+    }
 }

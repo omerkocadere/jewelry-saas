@@ -658,8 +658,6 @@
   "Vault.Transaction.AlreadyCancelled": "Bu kayıt zaten iptal edilmiş.",
   "VaultTransfer.Get.NotFound": "{0} numaralı transfer bulunamadı.",
   "VaultTransfer.SameVault": "Transfer için iki farklı kasa gerekir.",
-  "VaultTransfer.CrossStore": "Her iki kasa da aynı mağazaya ait olmalı.",
-  "VaultTransfer.PermissionRequired": "Bu işletmede kasa transferini yalnızca yetkili başlatabilir.",
   "VaultTransfer.NotPending": "Bu transfer zaten sonuçlandırılmış.",
   "VaultTransfer.SelfReview": "Kendi başlattığınız transferi siz onaylayamazsınız.",
   "VaultTransfer.NotInitiator": "Bu transferi yalnızca başlatan kişi geri alabilir.",
