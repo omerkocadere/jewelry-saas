@@ -5,15 +5,17 @@ import { CustomerTagsService } from '@core/api/customer-tags/customer-tags.servi
 import type { CustomerTagDto } from '@core/api/models';
 import { injectT } from '@core/i18n';
 import { suppressErrors } from '@core/interceptors';
-import { ConfirmDialogHelper, ToastHelper } from '@core/ui';
+import { ConfirmDialogHelper, GlobalDialogHelper, ToastHelper } from '@core/ui';
 import { valueOr } from '@core/utils/resource-value';
 import { SIGNAL_FORM, requiredWhenTouched, submitToApi } from '@shared/forms';
 import { AppDialog, EmptyState, LoadError, PageHeader } from '@shared/ui';
 import { ButtonDirective } from 'primeng/button';
+import { Card } from 'primeng/card';
 import { FloatLabel } from 'primeng/floatlabel';
 import { InputText } from 'primeng/inputtext';
 import { Select } from 'primeng/select';
 import { Skeleton } from 'primeng/skeleton';
+import { TableModule } from 'primeng/table';
 import { Tag } from 'primeng/tag';
 import { TAG_SEVERITIES, tagSeverity } from '../tag-severity';
 
@@ -32,6 +34,7 @@ import { TAG_SEVERITIES, tagSeverity } from '../tag-severity';
   imports: [
     AppDialog,
     ButtonDirective,
+    Card,
     EmptyState,
     FloatLabel,
     InputText,
@@ -40,6 +43,7 @@ import { TAG_SEVERITIES, tagSeverity } from '../tag-severity';
     Select,
     SIGNAL_FORM,
     Skeleton,
+    TableModule,
     Tag,
   ],
   templateUrl: './customer-tags.html',
@@ -47,6 +51,7 @@ import { TAG_SEVERITIES, tagSeverity } from '../tag-severity';
 export class CustomerTags {
   private readonly api = inject(CustomerTagsService);
   private readonly confirm = inject(ConfirmDialogHelper);
+  private readonly dialog = inject(GlobalDialogHelper);
   private readonly toast = inject(ToastHelper);
   protected readonly t = injectT();
 
@@ -57,7 +62,8 @@ export class CustomerTags {
     stream: () => this.api.getCustomerTags(suppressErrors()),
   });
 
-  protected readonly tags = valueOr(this.resource, []);
+  // Typed fallback: a bare `[]` is `never[]`, which `@for` accepts and `p-table`'s `[value]` does not.
+  protected readonly tags = valueOr<CustomerTagDto[], CustomerTagDto[]>(this.resource, []);
   protected readonly isLoading = this.resource.isLoading;
   protected readonly isError = computed(() => this.resource.status() === 'error');
 
@@ -131,11 +137,26 @@ export class CustomerTags {
   /**
    * Deletes a tag.
    *
-   * <p>The server refuses with a 409 while a card still carries it — the count on each row is what
-   * lets the reader see that coming. Not blocked here: the count can change between the render and
-   * the click, so the server holds the line and the interceptor reports it.</p>
+   * <p>The server refuses while a card still carries it, and the count on each row says so before
+   * the click — so a tag that is in use is explained here instead of asked about: "delete it?"
+   * followed by a refusal sends the reader through two dialogs to learn what the row already knew.
+   * The list is read again as the explanation opens, so a count that has since fallen to nought is
+   * not held against the reader for long.</p>
+   *
+   * <p>A tag with no count still goes to the server, which holds the line for the card tagged
+   * between the render and the click; the interceptor reports that refusal.</p>
    */
   protected confirmDelete(tag: CustomerTagDto): void {
+    if (tag.customerCount > 0) {
+      this.dialog.show(
+        this.t('customerTag.inUseTitle'),
+        this.t('customerTag.inUseMessage', { name: tag.name, count: tag.customerCount }),
+        'warn',
+      );
+      this.resource.reload();
+      return;
+    }
+
     this.confirm.confirmDelete(() => this.api.deleteCustomerTag(tag.id), {
       message: this.t('customerTag.deleteConfirm', { name: tag.name }),
       successMessage: this.t('customerTag.deleted'),

@@ -1,4 +1,7 @@
-<div class="max-w-9xl mx-auto flex flex-col gap-4">
+<!-- A narrow column on purpose, left under the heading like every other page: a tag is a chip, a
+     count and two buttons, and across a full-width table those three things sat at opposite ends of
+     the screen with nothing between them. -->
+<div class="flex max-w-2xl flex-col gap-4">
   <app-page-header [title]="t('customerTag.title')" [subtitle]="t('customerTag.subtitle')" tagline>
     <ng-template #actions>
       <button pButton type="button" (click)="openCreate()">
@@ -17,53 +20,81 @@
       }
     </div>
   } @else {
-    <ul class="flex flex-col gap-2">
-      @for (tag of tags(); track tag.id) {
-        <li
-          class="bg-content border-surface rounded-border flex items-center justify-between gap-3 border p-3"
-        >
-          <div class="flex min-w-0 items-center gap-3">
-            <p-tag [value]="tag.name" [severity]="severity(tag.color)" />
-            <!-- The count is what makes a refused delete predictable: a tag on eleven customers is
-                 not going anywhere, and the row says so before the click. -->
-            <span class="text-muted-color shrink-0 text-sm tabular-nums">
-              {{ t('customerTag.customerCount', { count: tag.customerCount }) }}
-            </span>
-          </div>
+    <p-card>
+      <!-- No paginator and no `TableState`: the endpoint returns every tag and a shop keeps a
+           handful, so a pager would be furniture. Fixed layout, so a long name wraps inside its own
+           column instead of widening the table past a phone. -->
+      <p-table
+        [value]="tags()"
+        dataKey="id"
+        size="small"
+        [rowHover]="true"
+        [tableStyle]="{ 'table-layout': 'fixed' }"
+      >
+        <ng-template #header>
+          <tr>
+            <th scope="col">{{ t('customerTag.name') }}</th>
+            <th scope="col" class="w-24 text-right">{{ t('customerTag.customers') }}</th>
+            <th scope="col" class="w-28 text-center">{{ t('common.actions') }}</th>
+          </tr>
+        </ng-template>
 
-          <div class="flex shrink-0 gap-1">
-            <button
-              pButton
-              iconOnly
-              text
-              severity="info"
-              type="button"
-              [attr.aria-label]="t('common.edit')"
-              (click)="openEdit(tag)"
+        <ng-template #body let-tag>
+          <tr>
+            <td class="min-w-0">
+              <p-tag [value]="tag.name" [severity]="severity(tag.color)" class="max-w-full" />
+            </td>
+            <!-- The count is what makes a refused delete predictable: a tag on eleven customers is
+                 not going anywhere, and the row says so before the click. Nought stays printed but
+                 muted, so the tags that are in use are the ones in full contrast. -->
+            <td
+              class="text-right tabular-nums"
+              [class]="tag.customerCount === 0 ? 'text-muted-color' : 'font-semibold'"
             >
-              <i class="pi pi-pencil"></i>
-            </button>
-            <button
-              pButton
-              iconOnly
-              text
-              severity="danger"
-              type="button"
-              [attr.aria-label]="t('common.delete')"
-              (click)="confirmDelete(tag)"
-            >
-              <i class="pi pi-trash"></i>
-            </button>
-          </div>
-        </li>
-      } @empty {
-        <app-empty-state
-          icon="pi pi-tags"
-          [title]="t('customerTag.none')"
-          [message]="t('customerTag.noneHint')"
-        />
-      }
-    </ul>
+              {{ tag.customerCount }}
+            </td>
+            <td>
+              <div class="flex justify-center gap-1">
+                <button
+                  pButton
+                  iconOnly
+                  text
+                  severity="info"
+                  type="button"
+                  [attr.aria-label]="t('common.edit')"
+                  (click)="openEdit(tag)"
+                >
+                  <i class="pi pi-pencil"></i>
+                </button>
+                <button
+                  pButton
+                  iconOnly
+                  text
+                  severity="danger"
+                  type="button"
+                  [attr.aria-label]="t('common.delete')"
+                  (click)="confirmDelete(tag)"
+                >
+                  <i class="pi pi-trash"></i>
+                </button>
+              </div>
+            </td>
+          </tr>
+        </ng-template>
+
+        <ng-template #emptymessage>
+          <tr>
+            <td colspan="3">
+              <app-empty-state
+                icon="pi pi-tags"
+                [title]="t('customerTag.none')"
+                [message]="t('customerTag.noneHint')"
+              />
+            </td>
+          </tr>
+        </ng-template>
+      </p-table>
+    </p-card>
   }
 
   <app-dialog
