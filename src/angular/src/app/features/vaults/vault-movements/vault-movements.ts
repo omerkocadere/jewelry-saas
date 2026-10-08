@@ -44,6 +44,7 @@ import { FloatLabel } from 'primeng/floatlabel';
 import { Select } from 'primeng/select';
 import { TableModule } from 'primeng/table';
 import { Tag } from 'primeng/tag';
+import { Tooltip } from 'primeng/tooltip';
 import { VaultMovementDialog } from '../vault-movement-dialog/vault-movement-dialog';
 import {
   groupByDay,
@@ -132,6 +133,7 @@ const PAGE_SIZES: readonly number[] = [PAGE_SIZE, 25, 50];
     TableModule,
     TableStateDirective,
     Tag,
+    Tooltip,
     VaultMovementDialog,
   ],
   providers: [TableState],
@@ -227,23 +229,70 @@ export class VaultMovements {
    * so this only keeps an always-empty column off a seller's table. Read off the same role
    * `EarningsConfidentiality` reads, so the two cannot disagree about who sees it.</p>
    */
-  protected readonly showsFine = this.session.canSeeEarnings;
+  protected readonly canSeeFine = this.session.canSeeEarnings;
+
+  /**
+   * The money and has columns, only while a row on this page has something to put in them. A drawer
+   * entry — "18K Etiketsiz Mamul 5.500 gr" — has neither, and two wide empty columns beside the one
+   * figure that matters read as a table with something missing.
+   */
+  protected readonly showsAmount = computed(() =>
+    this.transactions().some((row) => row.legs.some((leg) => leg.amount)),
+  );
+
+  protected readonly showsFine = computed(
+    () => this.canSeeFine() && this.transactions().some((row) => row.legs.some((leg) => leg.fine)),
+  );
+
+  /** The note column: a note, a fiş's profit or its two sides on some row of this page. */
+  protected readonly showsNote = computed(() =>
+    this.transactions().some((row) => row.note || row.profit || row.totals),
+  );
+
+  /** The undo pair's column: only for a reader who may write, and a page with a hand-typed entry. */
+  protected readonly showsActions = computed(
+    () => this.canWrite() && this.transactions().some((row) => row.entry),
+  );
+
+  /** How many columns the desk table has now — what an empty row spans. */
+  protected readonly columnCount = computed(
+    () =>
+      6 +
+      [this.showsNote(), this.showsAmount(), this.showsFine(), this.showsActions()].filter(Boolean)
+        .length,
+  );
 
   /**
    * The guide's topics, in reading order. The işlem kârı topic explains figures a seller's payload
    * does not carry, so it is left out rather than describing something that is not there.
    */
   protected readonly guideSections = computed(() => [
-    'blocks',
-    'places',
-    ...(this.session.canSeeEarnings() ? ['profit'] : []),
-    'filter',
-    'order',
-    'link',
-    'types',
     'handTyped',
-    'fromDocument',
+    'filter',
+    ...(this.session.canSeeEarnings() ? ['profit'] : []),
   ]);
+
+  /** The letters a Hareket No can lead with — the guide spells each one out, as a tag like the table's. */
+  protected readonly numberLetters = ['M', 'T', 'S', 'C', 'A', 'E'] as const;
+
+  /** The letters a line leads with, by the key of their name — `legs.code.*` and `legs.codeName.*`. */
+  protected readonly legCodes = [
+    'cashIn',
+    'cashOut',
+    'cardIn',
+    'goldIn',
+    'goldOut',
+    'coinIn',
+    'coinOut',
+    'barIn',
+    'barOut',
+    'jewelleryIn',
+    'jewelleryOut',
+    'productOut',
+    'transferIn',
+    'receivableIn',
+    'payableOut',
+  ] as const;
 
   // ── Which valuables this drawer has ever held ────────────────────────
 
@@ -369,6 +418,15 @@ export class VaultMovements {
       { vaultId: this.id(), locale: this.locale, namer: this.namer, t: this.t },
       this.drawn(),
     ),
+  );
+
+  /**
+   * The desk table's rows: one per leg, each carrying the transaction it belongs to, so the table's
+   * own row-group merge can span a transaction's first cells over its legs. `value` stays the page the
+   * server cut — counting, paging and rows-per-page are the server's, by transaction.
+   */
+  protected readonly legItems = computed(() =>
+    this.transactions().flatMap((row) => row.legs.map((leg) => ({ row, leg }))),
   );
 
   /** The same blocks cut into days — the phone's headings. See `groupByDay`. */

@@ -5,6 +5,7 @@ import { FinePipe, fineUnitKey, GramPipe } from '@shared/money';
 import { RateLines } from '@shared/valuables/rate-lines/rate-lines';
 import { kindIcon, kindTone, ValuableNamer } from '@shared/valuables/valuable';
 import { Message } from 'primeng/message';
+import { TableModule } from 'primeng/table';
 import { vaultContentsView } from './vault-contents-view';
 
 /**
@@ -26,7 +27,7 @@ import { vaultContentsView } from './vault-contents-view';
  */
 @Component({
   selector: 'app-vault-contents',
-  imports: [FinePipe, GramPipe, Message, RateLines],
+  imports: [FinePipe, GramPipe, Message, RateLines, TableModule],
   templateUrl: './vault-contents.html',
   // `display: contents`, so the blocks below are laid out by whatever flex column wraps this tag
   // rather than by the tag itself — the caller's `gap-*` spaces them.
@@ -47,4 +48,7 @@ export class VaultContents {
 
     return vault ? vaultContentsView(vault) : null;
   });
+
+  /** A copy: `p-table` takes a mutable array, and the view's rows are read-only. */
+  protected readonly rows = computed(() => [...(this.view()?.rows ?? [])]);
 }

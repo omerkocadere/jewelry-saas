@@ -7,6 +7,7 @@ import type { VaultRailTakingsDto, VaultSummaryDto } from '@core/api/models';
 import { injectT } from '@core/i18n';
 import { suppressErrors } from '@core/interceptors';
 import { SessionStore } from '@core/state';
+import { BREAKPOINT, mediaQuerySignal } from '@core/utils/media-query.signal';
 import { valueOr } from '@core/utils/resource-value';
 import { RailTakings } from '@features/pos/shared/rail-takings/rail-takings';
 import { EmptyState, GuideDrawer, LoadError, PageHeader } from '@shared/ui';
@@ -138,8 +139,8 @@ export class MyVault {
    */
   protected readonly guideSections = computed(() =>
     this.session.canSeeEarnings()
-      ? ['whatIsAVault', 'inHas', 'cashFloats', 'actions', 'vaultChange']
-      : ['whatIsAVault', 'inHas', 'cashFloats', 'actions'],
+      ? ['whatIsAVault', 'inHas', 'actions', 'vaultChange']
+      : ['whatIsAVault', 'inHas', 'actions'],
   );
 
   /** Everything on the screen, again: the has figures move with the rate, the rails with the day. */
@@ -149,6 +150,9 @@ export class MyVault {
   }
 
   // ── Recording a movement ─────────────────────────────────────────────
+  /** The words beside a drawer's two icons — only where a card has room for them. */
+  protected readonly actionLabelsVisible = mediaQuerySignal(BREAKPOINT.atLeastLg);
+
   protected readonly dialogVisible = signal(false);
   protected readonly activeVault = signal<VaultSummaryDto | null>(null);
 
