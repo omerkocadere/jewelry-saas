@@ -10,12 +10,14 @@ import {
 import {
   DRAWER_SHELVES,
   GoldCoinCatalog,
+  shelfOf,
   shelvesWithStock,
   stockLess,
   tallyOf,
   ValuableNamer,
   valuablesOf,
   type ValuableEntry,
+  type ValuableRef,
   type ValuableShelf,
   type ValuableStock,
 } from '@shared/valuables/valuable';
@@ -76,7 +78,8 @@ export function drawerShelfButtons(
   selector: 'app-valuable-entry',
   imports: [KindButtons, ValuableLineList, ValuableQuickAdd],
   templateUrl: './valuable-entry.html',
-  host: { class: 'flex flex-col gap-3' },
+  // A container, so the two columns follow the dialog's width rather than the window's.
+  host: { class: '@container block' },
 })
 export class ValuableEntryPanel {
   private readonly catalog = inject(GoldCoinCatalog);
@@ -93,6 +96,19 @@ export class ValuableEntryPanel {
   readonly idPrefix = input.required<string>();
 
   protected readonly open = signal<ValuableShelf | null>(null);
+
+  /**
+   * The line whose box the tray should open on. Cleared with the kind buttons: a tray built afresh
+   * would otherwise open on a line nobody asked for.
+   */
+  protected readonly target = signal<ValuableRef | null>(null);
+
+  /**
+   * Counts the asks to correct a line. The tray is built again for each one — see the template — so
+   * its box reads the line as it is on the list, whatever was half-typed in the last box. Setting the
+   * box's value from outside did not hold while it had focus.
+   */
+  protected readonly generation = signal(0);
 
   /** What the open box last reported — read only while a kind is open. */
   protected readonly boxHolding = signal(false);
@@ -133,7 +149,17 @@ export class ValuableEntryPanel {
   });
 
   protected pick(shelf: ValuableShelf): void {
+    this.target.set(null);
     this.open.update((open) => (open === shelf ? null : shelf));
+  }
+
+  /** A weighed or money line corrected: its shelf's tray opens with the box on that line. */
+  protected edit(index: number): void {
+    const { ref } = this.lines()[index];
+
+    this.open.set(shelfOf(ref));
+    this.target.set(ref);
+    this.generation.update((n) => n + 1);
   }
 
   protected enter(entry: ValuableEntry): void {

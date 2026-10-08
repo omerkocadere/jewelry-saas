@@ -97,6 +97,13 @@ export class ValuableQuickAdd {
    */
   readonly suggestedAmount = input<number | null>(null);
 
+  /**
+   * A line asked to be corrected: the box opens on it, on what the line holds, as soon as this tray
+   * is built. The entry builds a fresh tray for every such ask, so a figure half-typed in an earlier
+   * box can never be what the pencil shows.
+   */
+  readonly target = input<ValuableRef | null>(null);
+
   /** Distinguishes this box's input when a screen shows two quick-adds — the two POS baskets. */
   readonly idPrefix = input('quickAdd');
 
@@ -105,10 +112,17 @@ export class ValuableQuickAdd {
   /** What the line a typed amount replaces holds — the box's seed and the base of its cap. */
   protected readonly line = computed(() => this.replaces() ?? this.added());
 
-  /** The weighed or money valuable whose box is open. Closed whenever the tray changes shelf. */
-  protected readonly open = linkedSignal<ValuableShelf, ValuableRef | null>({
-    source: this.shelf,
-    computation: () => null,
+  /**
+   * The weighed or money valuable whose box is open: the line asked to be corrected ({@link target})
+   * if there is one, otherwise none — and the same again whenever the tray changes shelf or is asked
+   * for another line. Taps on the tiles set it from there.
+   */
+  protected readonly open = linkedSignal<
+    { readonly shelf: ValuableShelf; readonly target: ValuableRef | null },
+    ValuableRef | null
+  >({
+    source: () => ({ shelf: this.shelf(), target: this.target() }),
+    computation: ({ target }) => target,
   });
 
   private readonly entry = linkedSignal({
@@ -193,6 +207,14 @@ export class ValuableQuickAdd {
    */
   readonly holdingChange = outputFromObservable(toObservable(this.holding));
 
+  constructor() {
+    // A tray built for a line to correct has its box open from the first frame; the focus goes where
+    // the tile taps put it. A DOM call, so after render, once the inputs are in.
+    afterNextRender(() => {
+      if (this.target() !== null) this.focusAmountBox();
+    });
+  }
+
   protected pick(ref: ValuableRef): void {
     if (isCountedInPieces(ref.kind)) {
       this.emit({ ref, quantity: 1, replace: false });
@@ -207,20 +229,21 @@ export class ValuableQuickAdd {
     this.amountForm.amount().reset(null);
     this.open.set(ref);
 
-    // Focused so the number pad is up the moment the box is, with what it opened on selected: the
-    // first key replaces the figure, and Backspace clears it. Left to the browser, the caret sat after
-    // the " gr" suffix, where Backspace tries the suffix and does nothing. Scrolled only as far as it
-    // takes, so a tray already in view does not jump.
-    afterNextRender(
-      () => {
-        const box = this.document.getElementById(this.amountId());
+    afterNextRender(() => this.focusAmountBox(), { injector: this.injector });
+  }
 
-        box?.focus();
-        if (box instanceof HTMLInputElement) box.select();
-        box?.scrollIntoView?.({ block: 'nearest' });
-      },
-      { injector: this.injector },
-    );
+  /**
+   * Focused so the number pad is up the moment the box is, with what it opened on selected: the first
+   * key replaces the figure, and Backspace clears it. Left to the browser, the caret sat after the
+   * " gr" suffix, where Backspace tries the suffix and does nothing. Scrolled only as far as it
+   * takes, so a tray already in view does not jump.
+   */
+  private focusAmountBox(): void {
+    const box = this.document.getElementById(this.amountId());
+
+    box?.focus();
+    if (box instanceof HTMLInputElement) box.select();
+    box?.scrollIntoView?.({ block: 'nearest' });
   }
 
   protected async confirm(): Promise<void> {

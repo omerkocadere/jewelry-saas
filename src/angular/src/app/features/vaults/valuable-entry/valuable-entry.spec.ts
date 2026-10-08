@@ -2,7 +2,12 @@ import { Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import type { GoldCoinDto } from '@core/api/models';
 import { provideTranslocoTesting } from '@core/i18n/transloco-testing';
-import { GoldCoinCatalog, isSameValuable, type ValuableRef, type ValuableStock } from '@shared/valuables/valuable';
+import {
+  GoldCoinCatalog,
+  isSameValuable,
+  type ValuableRef,
+  type ValuableStock,
+} from '@shared/valuables/valuable';
 import { providePrimeNG } from 'primeng/config';
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { ValuableLine } from '../valuable-lines/valuable-lines';
@@ -12,7 +17,15 @@ import { ValuableQuickAdd } from '@shared/valuables/valuable-quick-add/valuable-
 import { ValuableEntryPanel } from './valuable-entry';
 
 const COINS: GoldCoinDto[] = [
-  { id: 3, code: 'CEYREK_YENI', gramWeight: 1.75, fineness: 0.916, pureGoldGrams: 1.605, displayOrder: 1, isActive: true },
+  {
+    id: 3,
+    code: 'CEYREK_YENI',
+    gramWeight: 1.75,
+    fineness: 0.916,
+    pureGoldGrams: 1.605,
+    displayOrder: 1,
+    isActive: true,
+  },
 ];
 
 /** The open amount box's field, reached the way its template reaches it. */
@@ -117,7 +130,14 @@ describe('ValuableEntryPanel', () => {
     kindButton('valuable.scrap').click();
     await settle();
 
-    expect(tiles()).toEqual(['Gold:8K', 'Gold:10K', 'Gold:14K', 'Gold:18K', 'Gold:21K', 'Gold:22K']);
+    expect(tiles()).toEqual([
+      'Gold:8K',
+      'Gold:10K',
+      'Gold:14K',
+      'Gold:18K',
+      'Gold:21K',
+      'Gold:22K',
+    ]);
 
     kindButton('valuable.gramGold').click();
     await settle();
@@ -146,7 +166,30 @@ describe('ValuableEntryPanel', () => {
     expect(host.lines()[0].quantity).toBe(1);
   });
 
-  it('tells the dialog, and says so under the list, while an amount waits in the box', async () => {
+  it('reopens a weighed line in its box from the pencil, on the line it holds', async () => {
+    kindButton('valuable.scrap').click();
+    await settle();
+    tile('Gold:22K').click();
+    await settle();
+    amountOf().value.set(50);
+    await settle();
+    fixture.nativeElement.querySelector('button[data-add]').click();
+    await settle();
+
+    // Another kind is open by now, so the pencil has to bring the line's own tray back.
+    kindButton('valuable.kind.GoldCoin').click();
+    await settle();
+    fixture.nativeElement
+      .querySelector('app-valuable-line-list button .pi-pencil')
+      .closest('button')
+      .click();
+    await settle();
+
+    expect(amountOf().value()).toBe(50);
+    expect(kindButton('valuable.scrap').getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('tells the dialog while an amount waits in the box', async () => {
     kindButton('valuable.scrap').click();
     await settle();
     tile('Gold:22K').click();
@@ -156,7 +199,5 @@ describe('ValuableEntryPanel', () => {
     await settle();
 
     expect(host.holding).toBe(true);
-    expect(fixture.nativeElement.textContent).toContain('valuable.palette.pending');
   });
 });
-

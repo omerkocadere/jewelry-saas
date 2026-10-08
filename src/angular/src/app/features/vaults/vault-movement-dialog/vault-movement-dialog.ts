@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import {
   Component,
   computed,
@@ -88,6 +89,7 @@ const RECORDABLE_TYPES: VaultMovementType[] = [
   selector: 'app-vault-movement-dialog',
   imports: [
     AppDialog,
+    NgTemplateOutlet,
     DatePicker,
     FloatLabel,
     InputNumber,
