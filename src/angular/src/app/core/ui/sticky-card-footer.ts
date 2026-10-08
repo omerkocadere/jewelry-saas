@@ -8,11 +8,12 @@ import type { CardPassThrough } from 'primeng/types/card';
  * cards that each save on their own cannot pin one bar to the viewport: it would float over cards it does
  * not save. PrimeNG renders the footer inside the card's body, which is as tall as the card, so `sticky`
  * is bounded by the card for free. It bleeds to the card's edges (`--p-card-body-padding`) on the card's
- * own background, with a rule above, so what scrolls beneath it is hidden.
+ * own background, so what scrolls beneath it is hidden. No rule above it: the background already does
+ * that job, and a line over every Save only added one more line to a screen that has plenty.
  */
 export const STICKY_CARD_FOOTER: CardPassThrough = {
   footer: {
     class:
-      'bg-content border-surface sticky bottom-0 z-10 -mx-(--p-card-body-padding) border-t px-(--p-card-body-padding) py-3',
+      'bg-content sticky bottom-0 z-10 -mx-(--p-card-body-padding) px-(--p-card-body-padding) py-1',
   },
 };
