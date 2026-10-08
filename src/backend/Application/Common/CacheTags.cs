@@ -50,12 +50,6 @@ public static class CacheTags
     public const string ProfitReport = "profit-report";
 
     /// <summary>
-    /// Customer tag catalog cache (tenant-scoped). The customer list itself is deliberately not
-    /// cached: it carries current-account balances, which every collection at the counter changes.
-    /// </summary>
-    public const string CustomerTags = "customer-tags";
-
-    /// <summary>
     /// The shop's bank accounts (tenant-scoped). A handful of rows that change about never and are
     /// read on every POS load — unlike the sale documents themselves, which are never cached because
     /// a seller refreshes the list while working.

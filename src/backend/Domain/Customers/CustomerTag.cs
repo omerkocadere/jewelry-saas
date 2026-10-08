@@ -1,6 +1,6 @@
 namespace KuyumSmart.Domain.Customers;
 
-/// <summary>A label a shop puts on its own customers — VIP, toptancı, düzenli.</summary>
+/// <summary>A label a shop puts on its own cards — VIP, düzenli, kampanya.</summary>
 /// <remarks>
 /// Tenant-defined rather than a fixed enum: what is worth marking differs from shop to shop, and a
 /// shop that cannot add its own word will use the notes field instead, where nothing can filter on it.

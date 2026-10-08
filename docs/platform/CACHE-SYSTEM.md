@@ -33,7 +33,6 @@ Invalidation is best-effort — logged, never bubbled. Only successful `Result`s
 | `TenantReport`           | Tenant |                                                |
 | `SalesReport`            | Tenant | Split from `TenantReport` — see below          |
 | `ProfitReport`           | Tenant | Reads `SaleDocuments` and its lines directly, not `Products.Sold*` |
-| `CustomerTags`           | Tenant |                                                |
 | `BankAccounts`           | Tenant | Read on every POS load                         |
 | `CardCommissions`        | Tenant | Read on every card line                        |
 | `Tenants`                | Global | SuperAdmin autocomplete · **manual**           |
@@ -60,7 +59,6 @@ it must invalidate the tag, or edits stay stale.
 | `GetTenantCategorySettings`    | `TenantCategorySettings` | 30 min     | —                    |
 | `GetCategoriesQuery`           | `Categories`             | 30 min     | UI language          |
 | `GetGoldCoinsQuery`            | `GoldCoins`              | 30 min     | — · codes, not names |
-| `GetCustomerTagsQuery`         | `CustomerTags`           | 30 min     | —                    |
 | `GetDashboardStatisticsQuery`  | `Dashboard`              | **5 min**  | —                    |
 | `GetAllSubscriptionPlansQuery` | `SubscriptionPlans`      | **1 h**    | `active`/`all`       |
 | `GetCreditPackagesQuery`       | `CreditPackages`         | 30 min     | `ActiveOnly`         |

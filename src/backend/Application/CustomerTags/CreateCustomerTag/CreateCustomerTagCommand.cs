@@ -2,14 +2,8 @@ using KuyumSmart.Domain.Customers;
 
 namespace KuyumSmart.Application.CustomerTags.CreateCustomerTag;
 
-/// <summary>Creates a customer label the shop defines for itself — VIP, toptancı, düzenli.</summary>
-public sealed record CreateCustomerTagCommand(string Name, string? Color)
-    : ICommand<int>,
-        ITenantScoped,
-        ICacheInvalidating
-{
-    IReadOnlyCollection<string> ICacheInvalidating.InvalidationTags => [CacheTags.CustomerTags];
-}
+/// <summary>Creates a card label the shop defines for itself — VIP, düzenli, kampanya.</summary>
+public sealed record CreateCustomerTagCommand(string Name, string? Color) : ICommand<int>, ITenantScoped;
 
 internal sealed class CreateCustomerTagCommandHandler(IApplicationDbContext context)
     : ICommandHandler<CreateCustomerTagCommand, int>

@@ -311,10 +311,15 @@ nobody has agreed. That is why `Unit` is a required parameter and not a filter.
   warning, exactly as `TransferRequestItem` does.
 - **`CustomerMeasurement` is unique on `(CustomerId, MeasurementType)`.** A second ring size is a
   correction, not a new fact — the write is keyed by kind for that reason.
-- **Nothing in this module is cached except the tag catalog.** Every customer list, balance,
-  statement and movement carries live figures that each counter collection changes. `CacheTags`
-  deliberately has **no** `Customers` or `CurrentAccounts` constant: one that nothing invalidates is
-  an invitation to cache the wrong thing later.
+- **Nothing in this module is cached.** Every customer list, balance, statement and movement carries
+  live figures that each counter collection changes, and the tag list carries a count that a card
+  deleted or tagged a minute ago moves. `CacheTags` deliberately has **no** `Customers`,
+  `CurrentAccounts` or `CustomerTags` constant: one that nothing invalidates is an invitation to
+  cache the wrong thing later.
+- **A tag is carried by cards, never by join rows.** A deleted card keeps its `CustomerTagLink` rows,
+  so the tag's count and the guard on deleting it ask the *cards* (`GetCustomerTagsQuery`,
+  `DeleteCustomerTagCommand`). Counting the rows leaves a tag held by nothing anyone can open,
+  and so never deletable. The count is read through `CustomerAccess`: a seller's leaves the suppliers' cards out.
 
 ---
 

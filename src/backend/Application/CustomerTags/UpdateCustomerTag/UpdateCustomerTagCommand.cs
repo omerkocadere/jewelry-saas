@@ -2,14 +2,8 @@ using KuyumSmart.Domain.Customers;
 
 namespace KuyumSmart.Application.CustomerTags.UpdateCustomerTag;
 
-/// <summary>Renames or recolours a customer label.</summary>
-public sealed record UpdateCustomerTagCommand(int Id, string Name, string? Color)
-    : ICommand,
-        ITenantScoped,
-        ICacheInvalidating
-{
-    IReadOnlyCollection<string> ICacheInvalidating.InvalidationTags => [CacheTags.CustomerTags];
-}
+/// <summary>Renames or recolours a card label.</summary>
+public sealed record UpdateCustomerTagCommand(int Id, string Name, string? Color) : ICommand, ITenantScoped;
 
 internal sealed class UpdateCustomerTagCommandHandler(IApplicationDbContext context)
     : ICommandHandler<UpdateCustomerTagCommand>

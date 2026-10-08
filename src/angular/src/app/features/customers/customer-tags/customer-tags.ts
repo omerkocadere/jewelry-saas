@@ -18,7 +18,7 @@ import { Tag } from 'primeng/tag';
 import { TAG_SEVERITIES, tagSeverity } from '../tag-severity';
 
 /**
- * The tag vocabulary — VIP, toptancı, düzenli.
+ * The tag vocabulary of the cards — VIP, düzenli, kampanya.
  *
  * <p>The dialog lives in this file rather than its own component: it is three fields with no
  * behaviour of its own and exactly one caller, and a folder for it would be a folder to open every
@@ -131,7 +131,7 @@ export class CustomerTags {
   /**
    * Deletes a tag.
    *
-   * <p>The server refuses with a 409 while customers still carry it — the count on each row is what
+   * <p>The server refuses with a 409 while a card still carries it — the count on each row is what
    * lets the reader see that coming. Not blocked here: the count can change between the render and
    * the click, so the server holds the line and the interceptor reports it.</p>
    */
