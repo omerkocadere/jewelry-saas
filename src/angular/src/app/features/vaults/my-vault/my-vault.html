@@ -73,6 +73,7 @@
                 <a
                   pButton
                   severity="info"
+                  [outlined]="actionLabelsVisible()"
                   [text]="!actionLabelsVisible()"
                   [iconOnly]="!actionLabelsVisible()"
                   [routerLink]="['/my-vault', vault.id]"
