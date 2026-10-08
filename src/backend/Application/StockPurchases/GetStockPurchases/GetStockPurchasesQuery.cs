@@ -17,7 +17,7 @@ public sealed record GetStockPurchasesQuery
     /// One supplier's purchases. Nullable because minimal-API binding makes a non-nullable value type
     /// on an <c>[AsParameters]</c> record required.
     /// </summary>
-    public int? CustomerId { get; init; }
+    public int? CounterpartyId { get; init; }
 
     public StockPurchaseStatus? Status { get; init; }
 
@@ -44,7 +44,7 @@ internal sealed class GetStockPurchasesQueryHandler(IApplicationDbContext contex
         var purchases = context
             .StockPurchases.AsNoTracking()
             .Accessible(currentUser)
-            .WhereIf(request.CustomerId, p => p.CustomerId == request.CustomerId!.Value)
+            .WhereIf(request.CounterpartyId, p => p.CounterpartyId == request.CounterpartyId!.Value)
             .WhereIf(request.Status, p => p.Status == request.Status!.Value)
             .WhereIf(fromUtc, p => p.OccurredAt >= fromUtc!.Value)
             .WhereIf(toExclusiveUtc, p => p.OccurredAt < toExclusiveUtc!.Value);
@@ -58,10 +58,10 @@ internal sealed class GetStockPurchasesQueryHandler(IApplicationDbContext contex
                 p.Id,
                 p.Status,
                 p.OccurredAt,
-                p.CustomerId,
+                p.CounterpartyId,
                 // Removed cards included: a card is soft-deleted once its account is settled, and a
                 // purchase from last year still has to say whom it was bought from.
-                context.Customers.WithDeleted().Where(c => c.Id == p.CustomerId).Select(c => c.FullName).FirstOrDefault()
+                context.Counterparties.WithDeleted().Where(c => c.Id == p.CounterpartyId).Select(c => c.FullName).FirstOrDefault()
                     ?? string.Empty,
                 p.VaultId,
                 context.Vaults.Where(v => v.Id == p.VaultId).Select(v => v.Name).FirstOrDefault() ?? string.Empty,
@@ -91,8 +91,8 @@ internal sealed class GetStockPurchasesQueryHandler(IApplicationDbContext contex
         int Id,
         StockPurchaseStatus Status,
         DateTimeOffset OccurredAt,
-        int CustomerId,
-        string CustomerName,
+        int CounterpartyId,
+        string CounterpartyName,
         int VaultId,
         string VaultName,
         string RecordedByFullName
@@ -104,8 +104,8 @@ internal sealed class GetStockPurchasesQueryHandler(IApplicationDbContext contex
                 StockPurchase.NumberOf(Id),
                 Status,
                 OccurredAt,
-                CustomerId,
-                CustomerName,
+                CounterpartyId,
+                CounterpartyName,
                 VaultId,
                 VaultName,
                 lines.Sum(line => line.Grams),

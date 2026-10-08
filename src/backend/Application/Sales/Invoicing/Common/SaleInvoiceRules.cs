@@ -10,7 +10,7 @@ namespace KuyumSmart.Application.Sales.Invoicing.Common;
 /// <param name="TenderKinds">What each thing the customer handed over is made of.</param>
 public sealed record SaleInvoiceFacts(
     SaleDocumentStatus Status,
-    bool HasCustomer,
+    bool HasCounterparty,
     DisplayCurrency Currency,
     IReadOnlyCollection<ValuableKind?> ItemKinds,
     IReadOnlyCollection<ValuableKind> TenderKinds
@@ -19,7 +19,7 @@ public sealed record SaleInvoiceFacts(
     public static SaleInvoiceFacts Of(SaleDocument document) =>
         new(
             document.Status,
-            document.CustomerId is not null,
+            document.CounterpartyId is not null,
             document.Currency,
             [.. document.Items.Select(item => item.Kind)],
             [.. document.Tenders.Select(tender => tender.Kind)]
@@ -54,8 +54,8 @@ public static class SaleInvoiceRules
         if (fis.Status != SaleDocumentStatus.Completed)
             return InvoicingErrors.SaleCancelled;
 
-        if (!fis.HasCustomer)
-            return InvoicingErrors.SaleCustomerRequired;
+        if (!fis.HasCounterparty)
+            return InvoicingErrors.SaleCounterpartyRequired;
 
         if (fis.Currency != DisplayCurrency.TRY)
             return InvoicingErrors.UnsupportedCurrency(fis.Currency.ToString());

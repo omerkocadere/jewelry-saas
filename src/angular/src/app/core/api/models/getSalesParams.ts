@@ -9,7 +9,7 @@ import type { SaleDocumentStatus } from './saleDocumentStatus';
 
 export type GetSalesParams = {
   VaultId?: number;
-  CustomerId?: number;
+  CounterpartyId?: number;
   Status?: SaleDocumentStatus;
   From?: string;
   To?: string;

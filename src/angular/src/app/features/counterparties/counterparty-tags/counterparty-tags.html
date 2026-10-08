@@ -1,0 +1,146 @@
+<!-- A narrow column on purpose, left under the heading like every other page: a tag is a chip, a
+     count and two buttons, and across a full-width table those three things sat at opposite ends of
+     the screen with nothing between them. -->
+<div class="flex max-w-2xl flex-col gap-4">
+  <app-page-header [title]="t('counterpartyTag.title')" [subtitle]="t('counterpartyTag.subtitle')" tagline>
+    <ng-template #actions>
+      <button pButton type="button" (click)="openCreate()">
+        <i class="pi pi-plus" aria-hidden="true"></i>
+        <span>{{ t('counterpartyTag.add') }}</span>
+      </button>
+    </ng-template>
+  </app-page-header>
+
+  @if (isError()) {
+    <app-load-error [message]="t('counterpartyTag.loadError')" (retry)="reload()" />
+  } @else if (isLoading() && !tags().length) {
+    <div class="flex flex-col gap-2">
+      @for (row of [1, 2, 3]; track row) {
+        <p-skeleton height="3.5rem" />
+      }
+    </div>
+  } @else {
+    <p-card>
+      <!-- No paginator and no `TableState`: the endpoint returns every tag and a shop keeps a
+           handful, so a pager would be furniture. Fixed layout, so a long name wraps inside its own
+           column instead of widening the table past a phone. -->
+      <p-table
+        [value]="tags()"
+        dataKey="id"
+        size="small"
+        [rowHover]="true"
+        [tableStyle]="{ 'table-layout': 'fixed' }"
+      >
+        <ng-template #header>
+          <tr>
+            <th scope="col">{{ t('counterpartyTag.name') }}</th>
+            <th scope="col" class="w-24 text-right">{{ t('counterpartyTag.customers') }}</th>
+            <th scope="col" class="w-28 text-center">{{ t('common.actions') }}</th>
+          </tr>
+        </ng-template>
+
+        <ng-template #body let-tag>
+          <tr>
+            <td class="min-w-0">
+              <p-tag [value]="tag.name" [severity]="severity(tag.color)" class="max-w-full" />
+            </td>
+            <!-- The count is what makes a refused delete predictable: a tag on eleven customers is
+                 not going anywhere, and the row says so before the click. Nought stays printed but
+                 muted, so the tags that are in use are the ones in full contrast. -->
+            <td
+              class="text-right tabular-nums"
+              [class]="tag.counterpartyCount === 0 ? 'text-muted-color' : 'font-semibold'"
+            >
+              {{ tag.counterpartyCount }}
+            </td>
+            <td>
+              <div class="flex justify-center gap-1">
+                <button
+                  pButton
+                  iconOnly
+                  text
+                  severity="info"
+                  type="button"
+                  [attr.aria-label]="t('common.edit')"
+                  (click)="openEdit(tag)"
+                >
+                  <i class="pi pi-pencil"></i>
+                </button>
+                <button
+                  pButton
+                  iconOnly
+                  text
+                  severity="danger"
+                  type="button"
+                  [attr.aria-label]="t('common.delete')"
+                  (click)="confirmDelete(tag)"
+                >
+                  <i class="pi pi-trash"></i>
+                </button>
+              </div>
+            </td>
+          </tr>
+        </ng-template>
+
+        <ng-template #emptymessage>
+          <tr>
+            <td colspan="3">
+              <app-empty-state
+                icon="pi pi-tags"
+                [title]="t('counterpartyTag.none')"
+                [message]="t('counterpartyTag.noneHint')"
+              />
+            </td>
+          </tr>
+        </ng-template>
+      </p-table>
+    </p-card>
+  }
+
+  <app-dialog
+    [(visible)]="dialogVisible"
+    [title]="dialogTitle()"
+    [editMode]="isEditMode()"
+    [busy]="tagForm().submitting()"
+    submitFor="counterpartyTagForm"
+    [submitLabel]="isEditMode() ? t('common.update') : t('common.create')"
+  >
+    <form id="counterpartyTagForm" [formRoot]="tagForm" class="mt-2 flex flex-col gap-4">
+      <div class="flex flex-col gap-2">
+        <p-floatlabel variant="on">
+          <input pInputText id="counterpartyTagName" fluid [formField]="tagForm.name" />
+          <label for="counterpartyTagName">{{ t('counterpartyTag.name') }}</label>
+        </p-floatlabel>
+        <app-field-error [field]="tagForm.name" [label]="t('counterpartyTag.name')" />
+      </div>
+
+      <div class="flex flex-col gap-2">
+        <p-floatlabel variant="on">
+          <p-select
+            inputId="counterpartyTagColor"
+            [formField]="tagForm.color"
+            [options]="colorOptions()"
+            optionLabel="label"
+            optionValue="value"
+            fluid
+          />
+          <label for="counterpartyTagColor">{{ t('counterpartyTag.colorLabel') }}</label>
+        </p-floatlabel>
+        <app-field-error [field]="tagForm.color" [label]="t('counterpartyTag.colorLabel')" />
+      </div>
+
+      <!-- What the chip will look like. A colour named in a dropdown means nothing until it is on
+           the shape it will be worn on. -->
+      <div class="flex items-center gap-2">
+        <span class="text-muted-color text-sm">{{ t('counterpartyTag.preview') }}</span>
+        <p-tag
+          [value]="tagForm.name().value() || t('counterpartyTag.name')"
+          [severity]="severity(tagForm.color().value())"
+        />
+      </div>
+
+      <!-- A duplicate name belongs to no single field and lands here. -->
+      <app-field-error [field]="tagForm" />
+    </form>
+  </app-dialog>
+</div>

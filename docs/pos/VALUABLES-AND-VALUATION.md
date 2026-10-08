@@ -943,7 +943,7 @@ document, not here. What the shop *earned* is a separate figure from any of the 
 [POS-SALES-SYSTEM.md](POS-SALES-SYSTEM.md) § What a fiş earned.
 
 > Amounts above are what this layer returns. Posting them to a drawer and a ledger is
-> `VAULT-CASH-SYSTEM.md` and `CUSTOMER-CURRENT-ACCOUNT.md`.
+> `VAULT-CASH-SYSTEM.md` and `COUNTERPARTY-CURRENT-ACCOUNT.md`.
 
 ---
 

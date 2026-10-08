@@ -19,9 +19,9 @@ Aliases: `@core/*`, `@features/*`, `@shared/*`, `@environments/*`.
 one feature → that feature's folder, at its consumers' nearest common ancestor; only `core/` →
 `core/`. **Generic UI** — a component with no domain in it (a dialog shell, a metric tile, an empty
 state) — lives in `shared/ui/` and is imported through the `@shared/ui` barrel, never by file path.
-**A domain's reusable pieces** live with that domain in `shared/{domain}/` (`valuables`, `customers`,
+**A domain's reusable pieces** live with that domain in `shared/{domain}/` (`valuables`, `counterparties`,
 `pricing`) and are imported by file or through that domain's own barrel, never through `@shared/ui`:
-`app.ts` imports that barrel eagerly, so a palette or a customer picker in it would ship on every cold
+`app.ts` imports that barrel eagerly, so a palette or a counterparty picker in it would ship on every cold
 page load (landmine 1 below).
 
 ## Barrels — two landmines, neither caught by `tsc`, lint, or a green build

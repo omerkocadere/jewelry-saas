@@ -409,7 +409,7 @@ describe('toTransactionRows', () => {
         movement({
           sourceKind: 'CurrentAccountEntry',
           number: 'C31',
-          link: { target: 'CustomerStatement', id: 5, label: 'Ahmet Yılmaz' },
+          link: { target: 'CounterpartyStatement', id: 5, label: 'Ahmet Yılmaz' },
           legs: [movementLeg({ direction: 'In', movementType: 'Deposit' })],
         }),
       ],
@@ -418,7 +418,7 @@ describe('toTransactionRows', () => {
 
     expect(row).toMatchObject({
       kindLabel: 'vaultMovements.kind.CurrentAccountEntry',
-      link: { route: ['/customers', 5, 'statement'], counterpart: 'Ahmet Yılmaz' },
+      link: { route: ['/counterparties', 5, 'statement'], counterpart: 'Ahmet Yılmaz' },
     });
   });
 

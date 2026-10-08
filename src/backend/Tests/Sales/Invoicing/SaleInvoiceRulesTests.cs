@@ -18,11 +18,11 @@ public class SaleInvoiceRulesTests
     /// <summary>A ring sold to a customer for lira — the plain sale every other case departs from.</summary>
     private static SaleInvoiceFacts ASale(
         SaleDocumentStatus status = SaleDocumentStatus.Completed,
-        bool hasCustomer = true,
+        bool hasCounterparty = true,
         DisplayCurrency currency = DisplayCurrency.TRY,
         ValuableKind?[]? items = null,
         ValuableKind[]? tenders = null
-    ) => new(status, hasCustomer, currency, items ?? [Piece], tenders ?? [ValuableKind.Cash]);
+    ) => new(status, hasCounterparty, currency, items ?? [Piece], tenders ?? [ValuableKind.Cash]);
 
     [Fact]
     public void APlainSale_IsInvoiced() => Assert.Null(SaleInvoiceRules.Refusal(ASale()));
@@ -53,7 +53,7 @@ public class SaleInvoiceRulesTests
 
     [Fact]
     public void AFisWithNoCustomer_IsNotInvoiced() =>
-        Assert.Equal(InvoicingErrors.SaleCustomerRequired, SaleInvoiceRules.Refusal(ASale(hasCustomer: false)));
+        Assert.Equal(InvoicingErrors.SaleCounterpartyRequired, SaleInvoiceRules.Refusal(ASale(hasCounterparty: false)));
 
     [Theory]
     [InlineData(DisplayCurrency.USD, "USD")]
@@ -93,7 +93,7 @@ public class SaleInvoiceRulesTests
     {
         var everythingWrong = ASale(
             SaleDocumentStatus.Cancelled,
-            hasCustomer: false,
+            hasCounterparty: false,
             DisplayCurrency.USD,
             [ValuableKind.Cash],
             [ValuableKind.Gold]
@@ -101,7 +101,7 @@ public class SaleInvoiceRulesTests
 
         Assert.Equal(InvoicingErrors.SaleCancelled, SaleInvoiceRules.Refusal(everythingWrong));
         Assert.Equal(
-            InvoicingErrors.SaleCustomerRequired,
+            InvoicingErrors.SaleCounterpartyRequired,
             SaleInvoiceRules.Refusal(everythingWrong with { Status = SaleDocumentStatus.Completed })
         );
     }

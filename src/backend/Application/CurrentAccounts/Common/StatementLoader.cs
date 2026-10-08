@@ -1,6 +1,6 @@
-using KuyumSmart.Application.Customers.Common;
+using KuyumSmart.Application.Counterparties.Common;
 using KuyumSmart.Domain.CurrentAccounts;
-using KuyumSmart.Domain.Customers;
+using KuyumSmart.Domain.Counterparties;
 using KuyumSmart.Domain.Valuables;
 
 namespace KuyumSmart.Application.CurrentAccounts.Common;
@@ -14,34 +14,34 @@ internal static class StatementLoader
 {
     /// <param name="user">
     /// Who is reading. A supplier's statement lists what each delivery owed, so it is loaded through
-    /// the card rule and reads as not found to a seller — see <see cref="CustomerAccess"/>.
+    /// the card rule and reads as not found to a seller — see <see cref="CounterpartyAccess"/>.
     /// </param>
     public static async Task<Result<LoadedStatement>> LoadAsync(
         IApplicationDbContext context,
         ICurrentUser user,
-        int customerId,
+        int counterpartyId,
         SettlementUnit unit,
         DateTimeOffset from,
         DateTimeOffset to,
         CancellationToken cancellationToken
     )
     {
-        var customer = await context
-            .Customers.AsNoTracking()
+        var counterparty = await context
+            .Counterparties.AsNoTracking()
             .VisibleTo(user)
-            .Where(c => c.Id == customerId)
+            .Where(c => c.Id == counterpartyId)
             .Select(c => new { c.FullName, AccountId = (int?)c.CurrentAccount!.Id })
             .FirstOrDefaultAsync(cancellationToken);
 
-        if (customer is null)
-            return Result.Failure<LoadedStatement>(CustomerErrors.NotFound(customerId));
+        if (counterparty is null)
+            return Result.Failure<LoadedStatement>(CounterpartyErrors.NotFound(counterpartyId));
 
-        if (customer.AccountId is null)
-            return Result.Failure<LoadedStatement>(CurrentAccountErrors.NotFound(customerId));
+        if (counterparty.AccountId is null)
+            return Result.Failure<LoadedStatement>(CurrentAccountErrors.NotFound(counterpartyId));
 
         var ledger = context
             .CurrentAccountEntries.AsNoTracking()
-            .Where(e => e.CurrentAccountId == customer.AccountId && e.Unit == unit);
+            .Where(e => e.CurrentAccountId == counterparty.AccountId && e.Unit == unit);
 
         // Summed in SQL, not walked: a customer of ten years has thousands of entries and none of them
         // belong on this page — only the one number they add up to.
@@ -56,8 +56,8 @@ internal static class StatementLoader
             .Select(e => new StatementEntry(e.OccurredAt, e.EntryType, e.Description, e.ActorFullName, e.Amount))
             .ToListAsync(cancellationToken);
 
-        return Result.Success(new LoadedStatement(customer.FullName, StatementBuilder.Build(unit, openingBalance, entries)));
+        return Result.Success(new LoadedStatement(counterparty.FullName, StatementBuilder.Build(unit, openingBalance, entries)));
     }
 }
 
-internal sealed record LoadedStatement(string CustomerFullName, Statement Statement);
+internal sealed record LoadedStatement(string CounterpartyFullName, Statement Statement);

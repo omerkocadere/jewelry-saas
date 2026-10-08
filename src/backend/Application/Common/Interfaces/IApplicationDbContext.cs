@@ -5,7 +5,7 @@ using KuyumSmart.Domain.AiStudio.Studio.Events;
 using KuyumSmart.Domain.AiStudio.Studio.Inspirations;
 using KuyumSmart.Domain.Banking;
 using KuyumSmart.Domain.CurrentAccounts;
-using KuyumSmart.Domain.Customers;
+using KuyumSmart.Domain.Counterparties;
 using KuyumSmart.Domain.ExchangeRates;
 using KuyumSmart.Domain.InventoryStocks;
 using KuyumSmart.Domain.Invoicing;
@@ -55,12 +55,12 @@ public interface IApplicationDbContext
     DbSet<Payment> Payments { get; }
 
     // Customers and their running accounts (cari)
-    DbSet<Customer> Customers { get; }
-    DbSet<CustomerSpecialDate> CustomerSpecialDates { get; }
-    DbSet<CustomerMeasurement> CustomerMeasurements { get; }
-    DbSet<CustomerNote> CustomerNotes { get; }
-    DbSet<CustomerTag> CustomerTags { get; }
-    DbSet<CustomerTagLink> CustomerTagLinks { get; }
+    DbSet<Counterparty> Counterparties { get; }
+    DbSet<CounterpartySpecialDate> CounterpartySpecialDates { get; }
+    DbSet<CounterpartyMeasurement> CounterpartyMeasurements { get; }
+    DbSet<CounterpartyNote> CounterpartyNotes { get; }
+    DbSet<CounterpartyTag> CounterpartyTags { get; }
+    DbSet<CounterpartyTagLink> CounterpartyTagLinks { get; }
     DbSet<CurrentAccount> CurrentAccounts { get; }
     DbSet<CurrentAccountBalance> CurrentAccountBalances { get; }
     DbSet<CurrentAccountEntry> CurrentAccountEntries { get; }

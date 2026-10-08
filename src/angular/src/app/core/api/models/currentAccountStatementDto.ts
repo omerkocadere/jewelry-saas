@@ -9,8 +9,8 @@ import type { SettlementUnit } from './settlementUnit';
 import type { StatementLineDto } from './statementLineDto';
 
 export interface CurrentAccountStatementDto {
-  customerId: number;
-  customerFullName: string;
+  counterpartyId: number;
+  counterpartyFullName: string;
   unit: SettlementUnit;
   from: string;
   to: string;

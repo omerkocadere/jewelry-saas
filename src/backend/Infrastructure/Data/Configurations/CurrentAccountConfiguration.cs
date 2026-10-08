@@ -12,7 +12,7 @@ public sealed class CurrentAccountConfiguration : IEntityTypeConfiguration<Curre
         // Open factory sets it, the same way TenantSettings.AllowPublicProducts is handled.
 
         // One account per customer. The 1:1 relationship itself is configured on the Customer side.
-        builder.HasIndex(a => a.CustomerId).IsUnique().HasFilter("[IsDeleted] = 0");
+        builder.HasIndex(a => a.CounterpartyId).IsUnique().HasFilter("[IsDeleted] = 0");
 
         // precision(18,2) covers a lira limit; a gram limit fits comfortably inside it. One column
         // rather than two because CreditLimitUnit already says which it is.

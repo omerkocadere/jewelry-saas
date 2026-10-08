@@ -145,10 +145,10 @@ internal sealed class PayFlexClient(PayFlexChannels channels, ILogger<PayFlexCli
 
         // A tax number without a mailbox comes back as an error message rather than an empty list: either way it is
         // not registered for e-Fatura, and gets e-Arşiv.
-        var customer = answer.Value.Customers?.FirstOrDefault(c => c.IdentityNumber == taxNumber && c.IsExists);
+        var counterparty = answer.Value.Customers?.FirstOrDefault(c => c.IdentityNumber == taxNumber && c.IsExists);
 
         // Explicit: "no mailbox" is an answer, not a failure — the implicit conversion would make null one.
-        return Result.Success(customer?.ReceiverAliasses?.Select(a => a.Alias).FirstOrDefault(a => !string.IsNullOrWhiteSpace(a)));
+        return Result.Success(counterparty?.ReceiverAliasses?.Select(a => a.Alias).FirstOrDefault(a => !string.IsNullOrWhiteSpace(a)));
     }
 
     public async Task<Result<PayFlexAnswer>> SendAsync(

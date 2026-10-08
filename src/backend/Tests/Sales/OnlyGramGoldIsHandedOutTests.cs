@@ -22,7 +22,7 @@ public class OnlyGramGoldIsHandedOutTests
     private static CompleteSaleDocumentCommand Fis(ValuableKind kind, Karat purity) =>
         new(
             VaultId: 1,
-            CustomerId: null,
+            CounterpartyId: null,
             Currency: DisplayCurrency.TRY,
             CurrentAccountUnit: null,
             OccurredAt: null,

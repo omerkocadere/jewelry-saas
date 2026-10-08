@@ -1,8 +1,8 @@
 using KuyumSmart.Application.CurrentAccounts.Common;
-using KuyumSmart.Application.Customers.Common;
+using KuyumSmart.Application.Counterparties.Common;
 using KuyumSmart.Application.Vaults.Common;
 using KuyumSmart.Domain.CurrentAccounts;
-using KuyumSmart.Domain.Customers;
+using KuyumSmart.Domain.Counterparties;
 using KuyumSmart.Domain.Valuables;
 using KuyumSmart.Domain.Vaults;
 
@@ -57,7 +57,7 @@ namespace KuyumSmart.Application.CurrentAccounts.PostEntry;
 /// this entry has to seal.</para>
 /// </remarks>
 public sealed record PostCurrentAccountEntryCommand(
-    int CustomerId,
+    int CounterpartyId,
     SettlementUnit Unit,
     decimal Amount,
     CurrentAccountEntryType EntryType,
@@ -109,9 +109,9 @@ internal sealed class PostCurrentAccountEntryCommandHandler(
                 return Result.Failure<int>(target.Error);
         }
 
-        // A supplier's account is posted to by those who may read it — see CustomerAccess. To a
+        // A supplier's account is posted to by those who may read it — see CounterpartyAccess. To a
         // seller the card is not there, which is also the answer for one that does not exist.
-        var visible = await CustomerAccess.EnsureVisibleAsync(context, currentUser, request.CustomerId, cancellationToken);
+        var visible = await CounterpartyAccess.EnsureVisibleAsync(context, currentUser, request.CounterpartyId, cancellationToken);
         if (visible.IsFailure)
             return Result.Failure<int>(visible.Error);
 
@@ -132,10 +132,10 @@ internal sealed class PostCurrentAccountEntryCommandHandler(
     {
         var account = await context
             .CurrentAccounts.Include(a => a.Balances.Where(b => b.Unit == request.Unit))
-            .FirstOrDefaultAsync(a => a.CustomerId == request.CustomerId, cancellationToken);
+            .FirstOrDefaultAsync(a => a.CounterpartyId == request.CounterpartyId, cancellationToken);
 
         if (account is null)
-            return Result.Failure<int>(CurrentAccountErrors.NotFound(request.CustomerId));
+            return Result.Failure<int>(CurrentAccountErrors.NotFound(request.CounterpartyId));
 
         if (!account.IsActive)
             return Result.Failure<int>(CurrentAccountErrors.Inactive);

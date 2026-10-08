@@ -12,13 +12,15 @@
   [optionLabel]="optionLabel()"
   [forceSelection]="true"
   [showClear]="true"
-  [minQueryLength]="minQueryLength()"
+  [minQueryLength]="minLength()"
+  [dropdown]="browsable()"
+  [completeOnFocus]="browsable() && selection() === null"
   [delay]="300"
   [disabled]="disabled()"
   [placeholder]="placeholder()"
   [ariaLabel]="placeholder()"
   [scrollHeight]="scrollHeight()"
-  [emptyMessage]="emptyMessage()"
+  [emptyMessage]="emptyText()"
   appendTo="body"
   fluid
 >

@@ -20,10 +20,10 @@
     <div class="grid grid-cols-1 items-start gap-2 sm:grid-cols-2 xl:grid-cols-4">
       <!-- Not a form control — the picker holds a card, the criteria its id — so it sits outside
            the form and writes through `supplier`. Its placeholder is its accessible name. -->
-      <app-customer-picker
+      <app-counterparty-picker
         [suppliersOnly]="true"
-        [customer]="supplier.entity()"
-        (customerChange)="supplier.pick($event)"
+        [counterparty]="supplier.entity()"
+        (counterpartyChange)="supplier.pick($event)"
       />
 
       <!-- `contents` so the form disappears from the layout and its three fields sit in the grid
@@ -85,7 +85,7 @@
               [routerLink]="['/stock-purchases', row.id]"
               class="hover:bg-emphasis grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-3 gap-y-1 px-3 py-2.5"
             >
-              <span class="truncate font-medium">{{ row.customerName }}</span>
+              <span class="truncate font-medium">{{ row.counterpartyName }}</span>
 
               <!-- One chip per register, never a sum. Capped so two chips wrap under each other
                    instead of squeezing the supplier's name out of the line. -->
@@ -194,7 +194,7 @@
               <span class="text-muted-color ms-2">{{ row.occurredAt | date: 'HH:mm' }}</span>
             </td>
             <td class="max-w-64">
-              <span class="block truncate">{{ row.customerName }}</span>
+              <span class="block truncate">{{ row.counterpartyName }}</span>
             </td>
             <td>
               <div>{{ row.vaultName }}</div>

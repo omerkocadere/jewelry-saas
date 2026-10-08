@@ -23,11 +23,11 @@ export interface SaleDocumentDto {
   vaultId: number;
   vaultName: string;
   /** @nullable */
-  customerId: number | null;
+  counterpartyId: number | null;
   /** @nullable */
-  customerName: string | null;
+  counterpartyName: string | null;
   /** @nullable */
-  customerPhoneNumber: string | null;
+  counterpartyPhoneNumber: string | null;
   currency: DisplayCurrency;
   kind: SaleKind;
   itemsTotal: number;

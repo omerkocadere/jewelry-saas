@@ -1,5 +1,5 @@
 using KuyumSmart.Application.Confidentiality;
-using KuyumSmart.Application.Customers.Common;
+using KuyumSmart.Application.Counterparties.Common;
 using KuyumSmart.Application.Sales.Common;
 using KuyumSmart.Application.Vaults.Common;
 using KuyumSmart.Domain.Products;
@@ -245,7 +245,7 @@ internal sealed class GetVaultTransactionsQueryHandler(IApplicationDbContext con
                     .Where(t => transferIds.Contains(t.Id))
                     .ToDictionaryAsync(t => t.Id, cancellationToken);
 
-        var customers = entryIds.Count == 0 ? [] : await CustomersAsync(entryIds, cancellationToken);
+        var counterparties = entryIds.Count == 0 ? [] : await CounterpartiesAsync(entryIds, cancellationToken);
 
         var vaultNames = await context.VaultNamesAsync(
             [
@@ -260,7 +260,7 @@ internal sealed class GetVaultTransactionsQueryHandler(IApplicationDbContext con
             documents,
             movements.ToLookup(m => m.VaultTransactionId),
             transfers,
-            customers,
+            counterparties,
             vaultNames,
             // A purchase says what the shop paid for its goods, and its screen is the owner's and the
             // stock officer's. A seller working the drawer still sees the grams arrive; the row just
@@ -275,23 +275,23 @@ internal sealed class GetVaultTransactionsQueryHandler(IApplicationDbContext con
     /// the id this produces is the <i>customer's</i>, not the entry's. See
     /// <see cref="VaultTransactionLinkTarget"/>.
     /// </remarks>
-    private Task<Dictionary<int, CustomerRef>> CustomersAsync(List<int> entryIds, CancellationToken cancellationToken) =>
+    private Task<Dictionary<int, CounterpartyRef>> CounterpartiesAsync(List<int> entryIds, CancellationToken cancellationToken) =>
         (
             from entry in context.CurrentAccountEntries.AsNoTracking()
             join account in context.CurrentAccounts.AsNoTracking() on entry.CurrentAccountId equals account.Id
             // Through the card rule: a payment to a workshop is still a line of the drawer it left,
             // but a seller is not handed the workshop's name or a link to its statement — see
-            // CustomerAccess. The row then has no link, like any whose source has gone.
-            join customer in context.Customers.AsNoTracking().VisibleTo(currentUser)
-                on account.CustomerId equals customer.Id
+            // CounterpartyAccess. The row then has no link, like any whose source has gone.
+            join counterparty in context.Counterparties.AsNoTracking().VisibleTo(currentUser)
+                on account.CounterpartyId equals counterparty.Id
             where entryIds.Contains(entry.Id)
             select new
             {
                 EntryId = entry.Id,
-                account.CustomerId,
-                customer.FullName,
+                account.CounterpartyId,
+                counterparty.FullName,
             }
-        ).ToDictionaryAsync(x => x.EntryId, x => new CustomerRef(x.CustomerId, x.FullName), cancellationToken);
+        ).ToDictionaryAsync(x => x.EntryId, x => new CounterpartyRef(x.CounterpartyId, x.FullName), cancellationToken);
 
     private static List<int> SourceIdsOf(IEnumerable<TransactionHead> heads, VaultSourceKind kind) =>
         [.. heads.Where(h => h.SourceKind == kind).Select(h => h.NumberedBy).Distinct()];
@@ -300,7 +300,7 @@ internal sealed class GetVaultTransactionsQueryHandler(IApplicationDbContext con
     private static int Counterpart(VaultTransfer transfer, int vaultId) =>
         transfer.SourceVaultId == vaultId ? transfer.TargetVaultId : transfer.SourceVaultId;
 
-    private sealed record CustomerRef(int CustomerId, string FullName);
+    private sealed record CounterpartyRef(int CounterpartyId, string FullName);
 
     /// <summary>One page's worth of loaded rows, and how each transaction is drawn from them.</summary>
     /// <param name="Movements">This drawer's movements of the page's non-fiş transactions, by header id.</param>
@@ -308,7 +308,7 @@ internal sealed class GetVaultTransactionsQueryHandler(IApplicationDbContext con
         IReadOnlyDictionary<int, SaleDocument> Documents,
         ILookup<int, VaultMovement> Movements,
         IReadOnlyDictionary<int, VaultTransfer> Transfers,
-        IReadOnlyDictionary<int, CustomerRef> Customers,
+        IReadOnlyDictionary<int, CounterpartyRef> Counterparties,
         IReadOnlyDictionary<int, string> VaultNames,
         bool OpensStockPurchases
     )
@@ -385,8 +385,8 @@ internal sealed class GetVaultTransactionsQueryHandler(IApplicationDbContext con
                 VaultSourceKind.VaultTransfer
                     when transfer is not null && VaultNames.TryGetValue(Counterpart(transfer, vaultId), out var name) =>
                     new(VaultTransactionLinkTarget.VaultTransfer, transfer.Id, name),
-                VaultSourceKind.CurrentAccountEntry when Customers.TryGetValue(head.NumberedBy, out var customer) =>
-                    new(VaultTransactionLinkTarget.CustomerStatement, customer.CustomerId, customer.FullName),
+                VaultSourceKind.CurrentAccountEntry when Counterparties.TryGetValue(head.NumberedBy, out var counterparty) =>
+                    new(VaultTransactionLinkTarget.CounterpartyStatement, counterparty.CounterpartyId, counterparty.FullName),
                 // No label: the row's own number is the purchase's, as a fiş's is.
                 VaultSourceKind.StockPurchase when OpensStockPurchases => new(
                     VaultTransactionLinkTarget.StockPurchase,

@@ -97,7 +97,7 @@ import {
 import { TenderDialog } from '../tender-dialog/tender-dialog';
 import { BasketLines } from '@features/pos/shared/basket-lines/basket-lines';
 import { CounterTray, type PricedEntry } from '../shared/counter-tray/counter-tray';
-import { CustomerPicker } from '@shared/customers/customer-picker/customer-picker';
+import { CounterpartyPicker } from '@shared/counterparties/counterparty-picker/counterparty-picker';
 import {
   lastEntered,
   toItemRows,
@@ -232,7 +232,7 @@ interface Blocker {
     BasketLines,
     BelowCostDialog,
     ButtonDirective,
-    CustomerPicker,
+    CounterpartyPicker,
     EmptyState,
     Explain,
     FloatLabel,
@@ -1789,7 +1789,7 @@ export class PosScreen {
 
       const command: CompleteSaleDocumentCommand = {
         vaultId: this.draft.vaultId()!,
-        customerId: this.draft.customer()?.id ?? null,
+        counterpartyId: this.draft.customer()?.id ?? null,
         currency: this.draft.currency(),
         // Null keeps the debt in money, and is what a paid-up fiş sends whatever the toggle last said.
         // The metal is the fiş's own; whether to carry the debt in it is asked, never inferred: a fiş

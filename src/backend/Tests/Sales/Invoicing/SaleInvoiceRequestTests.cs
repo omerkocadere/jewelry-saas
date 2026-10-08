@@ -14,7 +14,7 @@ using KuyumSmart.Application.Sales.Invoicing.PreviewSaleInvoice;
 using KuyumSmart.Application.Sales.Invoicing.RefreshSaleInvoice;
 using KuyumSmart.Domain.Common;
 using KuyumSmart.Domain.CurrentAccounts;
-using KuyumSmart.Domain.Customers;
+using KuyumSmart.Domain.Counterparties;
 using KuyumSmart.Domain.ExchangeRates;
 using KuyumSmart.Domain.Invoicing;
 using KuyumSmart.Domain.Products;
@@ -54,7 +54,7 @@ public class SaleInvoiceRequestTests(SqlServerFixture fixture) : IAsyncLifetime
     public Task DisposeAsync() => FisSeed.RemoveAsync(fixture, _fisler);
 
     /// <summary>A shop of its own: a store with two drawers, a customer with a card, and invoicing set up in a mode.</summary>
-    private sealed record Shop(FakeCurrentUser Owner, int StoreId, int DrawerId, int OtherDrawerId, int CustomerId);
+    private sealed record Shop(FakeCurrentUser Owner, int StoreId, int DrawerId, int OtherDrawerId, int CounterpartyId);
 
     /// <summary>A sales channel that must never hear of a fiş's invoice: it was sold at the counter.</summary>
     private sealed class NoChannel : IChannelInvoiceRecorder
@@ -82,7 +82,7 @@ public class SaleInvoiceRequestTests(SqlServerFixture fixture) : IAsyncLifetime
     private async Task<Shop> ShopAsync(
         InvoicingMode mode = InvoicingMode.Simulation,
         Action<InvoicingSettings>? also = null,
-        Action<Customer>? customer = null
+        Action<Counterparty>? counterparty = null
     )
     {
         int tenantId;
@@ -106,17 +106,17 @@ public class SaleInvoiceRequestTests(SqlServerFixture fixture) : IAsyncLifetime
         drawer.TenantId = otherDrawer.TenantId = tenantId;
         own.Vaults.AddRange(drawer, otherDrawer);
 
-        var card = new Customer
+        var card = new Counterparty
         {
             TenantId = tenantId,
             FullName = "Mehmet Demir",
-            Type = CustomerType.Individual,
+            Type = CounterpartyType.Individual,
             NationalId = "12345678901",
             Address = "Bağdat Cad. 10",
             City = "İstanbul",
         };
-        customer?.Invoke(card);
-        own.Customers.Add(card);
+        counterparty?.Invoke(card);
+        own.Counterparties.Add(card);
 
         var settings = Settings();
         if (InvoicingSettings.EnvironmentOf(mode) is { } environment)
@@ -151,7 +151,7 @@ public class SaleInvoiceRequestTests(SqlServerFixture fixture) : IAsyncLifetime
     private async Task<int> SoldAsync(
         Shop shop,
         string no = "2026-00001",
-        bool withCustomer = true,
+        bool withCounterparty = true,
         SaleDocumentItem[]? items = null,
         SaleDocumentTender[]? tenders = null,
         int? drawerId = null
@@ -162,7 +162,7 @@ public class SaleInvoiceRequestTests(SqlServerFixture fixture) : IAsyncLifetime
             no,
             shop.StoreId,
             drawerId ?? shop.DrawerId,
-            withCustomer ? shop.CustomerId : null,
+            withCounterparty ? shop.CounterpartyId : null,
             DisplayCurrency.TRY,
             SaleKind.Gold,
             items,
@@ -387,15 +387,15 @@ public class SaleInvoiceRequestTests(SqlServerFixture fixture) : IAsyncLifetime
     public async Task AFisThatIsNoPlainSale_IsRefusedWithItsOwnReason_ByThePreviewAndTheIssueAlike()
     {
         var shop = await ShopAsync();
-        var walkIn = await SoldAsync(shop, "2026-00002", withCustomer: false);
+        var walkIn = await SoldAsync(shop, "2026-00002", withCounterparty: false);
         var exchange = await SoldAsync(
             shop,
             "2026-00003",
             tenders: [FisLines.Taken(4_000m), FisLines.Taken(6_000m, pureGoldGrams: 1m)]
         );
 
-        Assert.Equal(InvoicingErrors.SaleCustomerRequired, (await PreviewAsync(shop, walkIn)).Error);
-        Assert.Equal(InvoicingErrors.SaleCustomerRequired, (await IssueAsync(shop, walkIn)).Error);
+        Assert.Equal(InvoicingErrors.SaleCounterpartyRequired, (await PreviewAsync(shop, walkIn)).Error);
+        Assert.Equal(InvoicingErrors.SaleCounterpartyRequired, (await IssueAsync(shop, walkIn)).Error);
         Assert.Equal(InvoicingErrors.SaleNotASale, (await PreviewAsync(shop, exchange)).Error);
         Assert.Equal(InvoicingErrors.SaleNotASale, (await IssueAsync(shop, exchange)).Error);
 
@@ -406,20 +406,20 @@ public class SaleInvoiceRequestTests(SqlServerFixture fixture) : IAsyncLifetime
     [RequiresDockerFact]
     public async Task ACompanyWithoutATaxNumberOnItsCard_IsRefused_UntilTheCardIsFixed()
     {
-        var shop = await ShopAsync(customer: c =>
+        var shop = await ShopAsync(counterparty: c =>
         {
-            c.Type = CustomerType.Corporate;
+            c.Type = CounterpartyType.Corporate;
             c.NationalId = null;
             c.TaxNumber = null;
         });
         var fisId = await SoldAsync(shop);
 
-        Assert.Equal(InvoicingErrors.SaleCustomerTaxNumberInvalid, (await PreviewAsync(shop, fisId)).Error);
-        Assert.Equal(InvoicingErrors.SaleCustomerTaxNumberInvalid, (await IssueAsync(shop, fisId)).Error);
+        Assert.Equal(InvoicingErrors.SaleCounterpartyTaxNumberInvalid, (await PreviewAsync(shop, fisId)).Error);
+        Assert.Equal(InvoicingErrors.SaleCounterpartyTaxNumberInvalid, (await IssueAsync(shop, fisId)).Error);
 
         await using (var db = fixture.CreateContext(shop.Owner))
         {
-            (await db.Customers.SingleAsync()).TaxNumber = "9876543210";
+            (await db.Counterparties.SingleAsync()).TaxNumber = "9876543210";
             await db.SaveChangesAsync();
         }
 
@@ -581,9 +581,9 @@ public class SaleInvoiceRequestTests(SqlServerFixture fixture) : IAsyncLifetime
     [RequiresDockerFact]
     public async Task TheDemosPdf_IsStillDrawn_OnceTheCompanysTaxNumberHasGoneFromItsCard()
     {
-        var shop = await ShopAsync(customer: c =>
+        var shop = await ShopAsync(counterparty: c =>
         {
-            c.Type = CustomerType.Corporate;
+            c.Type = CounterpartyType.Corporate;
             c.NationalId = null;
             c.TaxNumber = "1234567890";
         });
@@ -593,7 +593,7 @@ public class SaleInvoiceRequestTests(SqlServerFixture fixture) : IAsyncLifetime
         // The card is edited afterwards. No new invoice would be issued to it — the one issued is no less there.
         await using (var db = fixture.CreateContext(shop.Owner))
         {
-            (await db.Customers.SingleAsync(c => c.Id == shop.CustomerId)).TaxNumber = null;
+            (await db.Counterparties.SingleAsync(c => c.Id == shop.CounterpartyId)).TaxNumber = null;
             await db.SaveChangesAsync();
         }
 
@@ -740,7 +740,7 @@ public class SaleInvoiceRequestTests(SqlServerFixture fixture) : IAsyncLifetime
     public async Task ASaleThatCannotBeInvoiced_SaysWhy_OnTheFis_ToWhoeverIssues()
     {
         var shop = await ShopAsync();
-        var walkIn = await SoldAsync(shop, "2026-00002", withCustomer: false);
+        var walkIn = await SoldAsync(shop, "2026-00002", withCounterparty: false);
         var exchange = await SoldAsync(
             shop,
             "2026-00003",
@@ -752,7 +752,7 @@ public class SaleInvoiceRequestTests(SqlServerFixture fixture) : IAsyncLifetime
         Assert.Null(await ListBadgeAsync(shop, exchange));
 
         // The fiş's own screen is where the button is looked for, and says why it is not there.
-        Assert.Equal(Why(InvoicingErrors.SaleCustomerRequired), await DetailBadgeAsync(shop, walkIn));
+        Assert.Equal(Why(InvoicingErrors.SaleCounterpartyRequired), await DetailBadgeAsync(shop, walkIn));
         Assert.Equal(Why(InvoicingErrors.SaleNotASale), await DetailBadgeAsync(shop, exchange));
 
         // A seller issues nothing, and is told nothing about issuing.
@@ -776,7 +776,7 @@ public class SaleInvoiceRequestTests(SqlServerFixture fixture) : IAsyncLifetime
         );
 
         // A sale taken back: it has no invoice to get, and its screen already says it was cancelled.
-        var cancelled = await SoldAsync(shop, "2026-00003", withCustomer: false);
+        var cancelled = await SoldAsync(shop, "2026-00003", withCounterparty: false);
         await using (var db = fixture.CreateContext(shop.Owner))
         {
             Assert.True((await db.SaleDocuments.SingleAsync(d => d.Id == cancelled)).Cancel(Now, null, "Ayşe"));
@@ -920,10 +920,10 @@ public class SaleInvoiceRequestTests(SqlServerFixture fixture) : IAsyncLifetime
     )
     {
         await using var db = fixture.CreateContext(shop.Owner);
-        var account = await db.CurrentAccounts.SingleOrDefaultAsync(a => a.CustomerId == shop.CustomerId);
+        var account = await db.CurrentAccounts.SingleOrDefaultAsync(a => a.CounterpartyId == shop.CounterpartyId);
         if (account is null)
         {
-            account = CurrentAccount.Open(shop.CustomerId);
+            account = CurrentAccount.Open(shop.CounterpartyId);
             account.TenantId = shop.Owner.TenantId!.Value;
             db.CurrentAccounts.Add(account);
             await db.SaveChangesAsync();
@@ -954,7 +954,7 @@ public class SaleInvoiceRequestTests(SqlServerFixture fixture) : IAsyncLifetime
         var user = asUser ?? shop.Owner;
         await using var db = fixture.CreateContext(user);
         var page = await new GetCurrentAccountEntriesQueryHandler(db, user, new SaleInvoiceBadges(db, user)).Handle(
-            new GetCurrentAccountEntriesQuery { CustomerId = shop.CustomerId },
+            new GetCurrentAccountEntriesQuery { CounterpartyId = shop.CounterpartyId },
             CancellationToken.None
         );
         return page.Value.Items;

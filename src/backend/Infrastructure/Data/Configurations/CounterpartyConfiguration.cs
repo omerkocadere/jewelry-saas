@@ -1,0 +1,50 @@
+using KuyumSmart.Domain.Counterparties;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
+
+namespace KuyumSmart.Infrastructure.Data.Configurations;
+
+public sealed class CounterpartyConfiguration : IEntityTypeConfiguration<Counterparty>
+{
+    public void Configure(EntityTypeBuilder<Counterparty> builder)
+    {
+        builder.Property(c => c.FullName).HasMaxLength(200);
+        builder.Property(c => c.PhoneNumber).HasMaxLength(30);
+        builder.Property(c => c.Email).HasMaxLength(256);
+        builder.Property(c => c.NationalId).HasMaxLength(11);
+        builder.Property(c => c.TaxNumber).HasMaxLength(20);
+        builder.Property(c => c.TaxOffice).HasMaxLength(100);
+        builder.Property(c => c.Address).HasMaxLength(500);
+        builder.Property(c => c.City).HasMaxLength(100);
+        builder.Property(c => c.Notes).HasMaxLength(2000);
+
+        // The counter finds a returning customer by phone, so two live cards must not share one.
+        // Filtered: a number frees up when the card it was on is soft-deleted.
+        builder
+            .HasIndex(c => new { c.TenantId, c.PhoneNumber })
+            .IsUnique()
+            .HasFilter("[PhoneNumber] IS NOT NULL AND [IsDeleted] = 0");
+
+        // Name search is the other way in, and the list defaults to it.
+        builder.HasIndex(c => new { c.TenantId, c.FullName });
+
+        // Customer lists page newest-first; index-ordered Top-N, mirroring Product/TransferRequest.
+        builder.HasIndex(c => new { c.TenantId, c.Created });
+
+        // Restrict, deliberately not Cascade: the account fronts a financial ledger, and no hard
+        // delete of a customer card may take it along silently. Customer deletion is soft —
+        // DeleteCounterpartyCommand refuses while any balance is open — so this FK exists to stop the
+        // one path that bypasses that guard, a raw hard delete, from reaching the books.
+        builder
+            .HasOne(c => c.CurrentAccount)
+            .WithOne(a => a.Counterparty)
+            .HasForeignKey<Domain.CurrentAccounts.CurrentAccount>(a => a.CounterpartyId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        builder.HasMany(c => c.SpecialDates).WithOne(d => d.Counterparty).HasForeignKey(d => d.CounterpartyId).OnDelete(DeleteBehavior.Cascade);
+        builder.HasMany(c => c.Measurements).WithOne(m => m.Counterparty).HasForeignKey(m => m.CounterpartyId).OnDelete(DeleteBehavior.Cascade);
+        builder.HasMany(c => c.CounterpartyNotes).WithOne(n => n.Counterparty).HasForeignKey(n => n.CounterpartyId).OnDelete(DeleteBehavior.Cascade);
+        builder.HasMany(c => c.TagLinks).WithOne(l => l.Counterparty).HasForeignKey(l => l.CounterpartyId).OnDelete(DeleteBehavior.Cascade);
+
+        // NOTE: the standalone TenantId index is added automatically by EntityIndexConventions.
+    }
+}

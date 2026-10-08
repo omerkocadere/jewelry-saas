@@ -655,7 +655,7 @@
      to owe — a paid-up sale needs no name, and asking for one anyway is a field between the seller
      and the receipt. -->
 <ng-template #customer>
-  <app-customer-picker [(customer)]="draft.customer" [balances]="openBalances()" />
+  <app-counterparty-picker [(counterparty)]="draft.customer" [balances]="openBalances()" />
 </ng-template>
 
 <ng-template #remaining>

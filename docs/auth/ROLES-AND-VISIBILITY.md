@@ -66,7 +66,7 @@ has value, wherever that fiş is shown whole: its own detail, the fiş list, and
 Hareketleri, which reads a fiş from its document rather than from the drawer's own movements. A
 drawer movement itself carries nothing to redact — it is a bare quantity, never a price or a cost.
 For both, handlers build in full and hand the DTO over; none decides inline. Which *cards* a reader
-sees is a third rule, narrowed in the query — `CustomerAccess` (`Application/Customers/Common/`). A test enumerates each shape
+sees is a third rule, narrowed in the query — `CounterpartyAccess` (`Application/Counterparties/Common/`). A test enumerates each shape
 against a seller allow-list, so a new money field fails rather than ships. A has figure is caught by
 the same rule as the money it came from: a fiş's profit is nothing but the difference of its legs'
 has values, so leaving those standing would leave the profit one subtraction away.

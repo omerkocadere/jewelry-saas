@@ -14,7 +14,7 @@ namespace KuyumSmart.Application.Vaults.Common;
 /// narrow to a store and narrows to a drawer even less, so a handler that forgets to ask gives every
 /// seller in the tenant the run of every drawer, and nothing in the response says so.</para>
 ///
-/// <para>One copy for the same reason <c>CustomerTagAssignment.ApplyAsync</c> is one copy: a second
+/// <para>One copy for the same reason <c>CounterpartyTagAssignment.ApplyAsync</c> is one copy: a second
 /// would be the one that forgot a case.</para>
 /// </remarks>
 internal static class VaultAccess

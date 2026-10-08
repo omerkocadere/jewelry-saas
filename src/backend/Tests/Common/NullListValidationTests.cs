@@ -1,7 +1,7 @@
 using FluentValidation.TestHelper;
 using KuyumSmart.Application.CardCommissions.SaveCardCommissions;
-using KuyumSmart.Application.Customers.Crm.SetMeasurements;
-using KuyumSmart.Application.Customers.Crm.SetSpecialDates;
+using KuyumSmart.Application.Counterparties.Crm.SetMeasurements;
+using KuyumSmart.Application.Counterparties.Crm.SetSpecialDates;
 using KuyumSmart.Application.PriceScreens.Common;
 using KuyumSmart.Application.PriceScreens.Update;
 using KuyumSmart.Application.Transfers.Create;

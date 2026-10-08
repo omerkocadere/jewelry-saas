@@ -144,7 +144,7 @@
             </span>
 
             <span class="truncate text-base font-medium">
-              {{ sale.customerName ?? t('sale.walkIn') }}
+              {{ sale.counterpartyName ?? t('sale.walkIn') }}
               @if (sale.status === 'Cancelled') {
                 <p-tag [value]="t('sale.status.Cancelled')" severity="danger" />
               }

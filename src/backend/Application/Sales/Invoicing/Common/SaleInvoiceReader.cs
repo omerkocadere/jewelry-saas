@@ -1,5 +1,5 @@
 using KuyumSmart.Application.Vaults.Common;
-using KuyumSmart.Domain.Customers;
+using KuyumSmart.Domain.Counterparties;
 using KuyumSmart.Domain.Sales;
 
 namespace KuyumSmart.Application.Sales.Invoicing.Common;
@@ -9,7 +9,7 @@ namespace KuyumSmart.Application.Sales.Invoicing.Common;
 /// <param name="CoinCodes">The catalog code of every coin sold on the fiş, by its id.</param>
 public sealed record SaleToInvoice(
     SaleDocument Document,
-    Customer? Customer,
+    Counterparty? Counterparty,
     IReadOnlyDictionary<int, string> CoinCodes
 );
 
@@ -54,19 +54,19 @@ public sealed class SaleInvoiceReader(IApplicationDbContext context, ICurrentUse
                     .Where(coin => coinIds.Contains(coin.Id))
                     .ToDictionaryAsync(coin => coin.Id, coin => coin.Code, cancellationToken);
 
-        return new SaleToInvoice(document, await CustomerOfAsync(document, cancellationToken), coinCodes);
+        return new SaleToInvoice(document, await CounterpartyOfAsync(document, cancellationToken), coinCodes);
     }
 
     /// <summary>
     /// The fiş's customer as their card is now. A card since deleted is read too: the sale was made to them, and an
     /// invoice already issued is still theirs.
     /// </summary>
-    public async Task<Customer?> CustomerOfAsync(SaleDocument document, CancellationToken cancellationToken) =>
-        document.CustomerId is { } customerId
+    public async Task<Counterparty?> CounterpartyOfAsync(SaleDocument document, CancellationToken cancellationToken) =>
+        document.CounterpartyId is { } counterpartyId
             ? await context
-                .Customers.WithDeleted()
+                .Counterparties.WithDeleted()
                 .AsNoTracking()
-                .FirstOrDefaultAsync(c => c.Id == customerId, cancellationToken)
+                .FirstOrDefaultAsync(c => c.Id == counterpartyId, cancellationToken)
             : null;
 
     private async Task<Result<SaleDocument>> LoadAsync(

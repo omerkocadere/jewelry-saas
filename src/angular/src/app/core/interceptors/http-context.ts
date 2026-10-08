@@ -26,7 +26,7 @@ export const SUPPRESS_ERRORS = new HttpContextToken<ErrorSuppression>(() => 'non
  *
  * ```ts
  * stream: () => this.api.getBankAccounts(suppressErrors()),
- * fetch: (params) => this.api.getCustomers(params, suppressErrors()),
+ * fetch: (params) => this.api.getCounterparties(params, suppressErrors()),
  * ```
  */
 export const suppressErrors = (level: Exclude<ErrorSuppression, 'none'> = 'all') => ({

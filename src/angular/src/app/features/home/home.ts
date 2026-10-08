@@ -1,6 +1,6 @@
 import { Component, computed, inject, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { UpcomingDatesCard } from '@features/customers/upcoming-dates-card/upcoming-dates-card';
+import { UpcomingDatesCard } from '@features/counterparties/upcoming-dates-card/upcoming-dates-card';
 import { TenantDashboard } from '@features/dashboard/tenant-dashboard';
 import { Ripple } from 'primeng/ripple';
 import { injectT } from '@core/i18n';

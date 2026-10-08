@@ -1,7 +1,7 @@
 ﻿using KuyumSmart.Application.CurrentAccounts.Common;
-using KuyumSmart.Application.Customers.Common;
+using KuyumSmart.Application.Counterparties.Common;
 using KuyumSmart.Domain.CurrentAccounts;
-using KuyumSmart.Domain.Customers;
+using KuyumSmart.Domain.Counterparties;
 using KuyumSmart.Domain.Valuables;
 
 namespace KuyumSmart.Application.CurrentAccounts.GetBalances;
@@ -19,7 +19,7 @@ namespace KuyumSmart.Application.CurrentAccounts.GetBalances;
 /// </remarks>
 public sealed record GetCurrentAccountBalancesQuery
     : QueryParamsBase,
-        IQuery<PaginatedList<CustomerBalanceRowDto>>,
+        IQuery<PaginatedList<CounterpartyBalanceRowDto>>,
         ITenantScoped,
         IBalanceFilter
 {
@@ -36,7 +36,7 @@ public sealed record GetCurrentAccountBalancesQuery
     /// default that hid them made an empty table look like missing data.
     /// </summary>
     /// <inheritdoc cref="AgedUnit" path="/remarks"/>
-    public CustomerBalanceFilter? BalanceState { get; init; }
+    public CounterpartyBalanceFilter? BalanceState { get; init; }
 
     /// <summary>
     /// Customers, wholesalers or workshops — "atölyelere borcum" is this list narrowed to workshops.
@@ -52,9 +52,9 @@ internal sealed class GetCurrentAccountBalancesQueryHandler(
     IApplicationDbContext context,
     ICurrentUser currentUser,
     TimeProvider timeProvider
-) : IQueryHandler<GetCurrentAccountBalancesQuery, PaginatedList<CustomerBalanceRowDto>>
+) : IQueryHandler<GetCurrentAccountBalancesQuery, PaginatedList<CounterpartyBalanceRowDto>>
 {
-    public async Task<Result<PaginatedList<CustomerBalanceRowDto>>> Handle(
+    public async Task<Result<PaginatedList<CounterpartyBalanceRowDto>>> Handle(
         GetCurrentAccountBalancesQuery request,
         CancellationToken cancellationToken
     )
@@ -62,21 +62,21 @@ internal sealed class GetCurrentAccountBalancesQueryHandler(
         var agedUnit = request.AgedUnit ?? SettlementUnit.TRY;
 
         // The one filter the totals above the table apply too — the card rule included.
-        var query = context.CurrentAccounts.ApplyBalanceFilters(request, context.Customers, currentUser);
+        var query = context.CurrentAccounts.ApplyBalanceFilters(request, context.Counterparties, currentUser);
 
         var page = await query
             // Biggest debt in the aged register first: this screen is a call list, and a call list
             // sorted by name buries the customer worth phoning.
             .OrderByDescending(a => a.Balances.Where(b => b.Unit == agedUnit).Select(b => b.Balance).FirstOrDefault())
-            .ThenBy(a => a.Customer!.FullName)
+            .ThenBy(a => a.Counterparty!.FullName)
             .AsNoTracking()
             .Select(a => new
             {
                 AccountId = a.Id,
-                a.CustomerId,
-                CustomerFullName = a.Customer!.FullName,
-                a.Customer.Role,
-                a.Customer.PhoneNumber,
+                a.CounterpartyId,
+                CounterpartyFullName = a.Counterparty!.FullName,
+                a.Counterparty.Role,
+                a.Counterparty.PhoneNumber,
                 a.CreditLimit,
                 a.CreditLimitUnit,
                 Balances = a
@@ -108,9 +108,9 @@ internal sealed class GetCurrentAccountBalancesQueryHandler(
                 var limitUnit = r.CreditLimitUnit ?? agedUnit;
                 var balanceInLimitUnit = r.Balances.FirstOrDefault(b => b.Unit == limitUnit)?.Balance ?? 0m;
 
-                return new CustomerBalanceRowDto(
-                    r.CustomerId,
-                    r.CustomerFullName,
+                return new CounterpartyBalanceRowDto(
+                    r.CounterpartyId,
+                    r.CounterpartyFullName,
                     r.Role,
                     r.PhoneNumber,
                     r.Balances,

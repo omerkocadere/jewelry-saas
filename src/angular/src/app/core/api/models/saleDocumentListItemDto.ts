@@ -18,9 +18,9 @@ export interface SaleDocumentListItemDto {
   status: SaleDocumentStatus;
   occurredAt: string;
   /** @nullable */
-  customerId: number | null;
+  counterpartyId: number | null;
   /** @nullable */
-  customerName: string | null;
+  counterpartyName: string | null;
   vaultName: string;
   currency: DisplayCurrency;
   itemsTotal: number;

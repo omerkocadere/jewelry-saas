@@ -6,7 +6,7 @@ using KuyumSmart.Domain.AiStudio.Studio.Events;
 using KuyumSmart.Domain.AiStudio.Studio.Inspirations;
 using KuyumSmart.Domain.Banking;
 using KuyumSmart.Domain.CurrentAccounts;
-using KuyumSmart.Domain.Customers;
+using KuyumSmart.Domain.Counterparties;
 using KuyumSmart.Domain.ExchangeRates;
 using KuyumSmart.Domain.InventoryStocks;
 using KuyumSmart.Domain.Invoicing;
@@ -76,12 +76,12 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
     public DbSet<Payment> Payments => Set<Payment>();
 
     // Customers and their running accounts (cari)
-    public DbSet<Customer> Customers => Set<Customer>();
-    public DbSet<CustomerSpecialDate> CustomerSpecialDates => Set<CustomerSpecialDate>();
-    public DbSet<CustomerMeasurement> CustomerMeasurements => Set<CustomerMeasurement>();
-    public DbSet<CustomerNote> CustomerNotes => Set<CustomerNote>();
-    public DbSet<CustomerTag> CustomerTags => Set<CustomerTag>();
-    public DbSet<CustomerTagLink> CustomerTagLinks => Set<CustomerTagLink>();
+    public DbSet<Counterparty> Counterparties => Set<Counterparty>();
+    public DbSet<CounterpartySpecialDate> CounterpartySpecialDates => Set<CounterpartySpecialDate>();
+    public DbSet<CounterpartyMeasurement> CounterpartyMeasurements => Set<CounterpartyMeasurement>();
+    public DbSet<CounterpartyNote> CounterpartyNotes => Set<CounterpartyNote>();
+    public DbSet<CounterpartyTag> CounterpartyTags => Set<CounterpartyTag>();
+    public DbSet<CounterpartyTagLink> CounterpartyTagLinks => Set<CounterpartyTagLink>();
     public DbSet<CurrentAccount> CurrentAccounts => Set<CurrentAccount>();
     public DbSet<CurrentAccountBalance> CurrentAccountBalances => Set<CurrentAccountBalance>();
     public DbSet<CurrentAccountEntry> CurrentAccountEntries => Set<CurrentAccountEntry>();

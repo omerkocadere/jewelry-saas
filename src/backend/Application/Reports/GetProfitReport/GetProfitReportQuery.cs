@@ -65,7 +65,7 @@ public sealed record GetProfitReportQuery(
     SaleDocumentStatus? ISaleFilter.Status => SaleDocumentStatus.Completed;
 
     /// <summary>Never narrowed to one customer: the question is what the shop made, from anyone.</summary>
-    int? ISaleFilter.CustomerId => null;
+    int? ISaleFilter.CounterpartyId => null;
 
     /// <summary>A period is not looked up by name — the fiş list is where a document is found.</summary>
     string? ISaleFilter.SearchTerm => null;
@@ -124,7 +124,7 @@ internal sealed class GetProfitReportQueryHandler(
             // Drawer, dates and completed-only all travel in the filter — the same one the fiş list,
             // the export and the day summary use, so none of the four can disagree about which
             // fişler a day holds. `reachable` is what keeps a seller out of another branch's figures.
-            .ApplySaleFilters(filter, reachable, context.Customers)
+            .ApplySaleFilters(filter, reachable, context.Counterparties)
             .WhereIf(request.StoreId, d => d.StoreId == request.StoreId!.Value);
 
         // Sequential, never Task.WhenAll: IApplicationDbContext is scoped and not thread-safe, and

@@ -54,7 +54,7 @@ public class VaultTransferAcrossStoresTests(SqlServerFixture fixture)
 
         await using var db = fixture.CreateContext();
 
-        await db.Customers.ExecuteDeleteAsync();
+        await db.Counterparties.ExecuteDeleteAsync();
         await db.Products.ExecuteDeleteAsync();
         await db.VaultBalances.ExecuteDeleteAsync();
         await db.Vaults.IgnoreQueryFilters().ExecuteDeleteAsync();

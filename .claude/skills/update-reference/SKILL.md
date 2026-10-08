@@ -57,7 +57,7 @@ are not references — propose deleting them.
 | `ai-studio/AI-STUDIO-SYSTEM.md` | AI Studio implementation: credits, pipeline, entities, composer, library/export |
 | `ai-studio/AI-JEWELRY-IMAGE-PLAYBOOK.md` | Image-quality standard: model choice, prompt recipe, creative rules |
 | `platform/CACHE-SYSTEM.md` | Cacheable queries, `CacheTags`, invalidation |
-| `pos/CUSTOMER-CURRENT-ACCOUNT.md` | Customer card, CRM, cari ledger, ageing, statement, KVKK consent |
+| `pos/COUNTERPARTY-CURRENT-ACCOUNT.md` | Customer card, CRM, cari ledger, ageing, statement, KVKK consent |
 | `pos/VALUABLES-AND-VALUATION.md` | Unbarcoded valuables, coin catalog, fineness and buying-rate arithmetic |
 | `pos/VAULT-CASH-SYSTEM.md` | Vaults (kasa/depo/çekmece): drawer balances, movement ledger, user↔vault authorization |
 | `pos/POS-SALES-SYSTEM.md` | Sale/purchase documents (fiş): multi-tender, balance invariant, cancellation, bank accounts, what invoicing a fiş adds |

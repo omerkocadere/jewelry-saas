@@ -6,7 +6,7 @@ using KuyumSmart.Application.StockPurchases.RecordStockPurchase;
 using KuyumSmart.Application.Vaults.Common;
 using KuyumSmart.Domain.Common;
 using KuyumSmart.Domain.CurrentAccounts;
-using KuyumSmart.Domain.Customers;
+using KuyumSmart.Domain.Counterparties;
 using KuyumSmart.Domain.Products;
 using KuyumSmart.Domain.StockPurchases;
 using KuyumSmart.Domain.Stores;
@@ -40,7 +40,7 @@ public class StockPurchaseTests(SqlServerFixture fixture) : IAsyncLifetime
 
     private static readonly FakeCurrentUser Owner = new();
 
-    private sealed record Shop(int StoreId, int KasaId, int OtherStoreId, int WorkshopId, int CustomerId);
+    private sealed record Shop(int StoreId, int KasaId, int OtherStoreId, int WorkshopId, int CounterpartyId);
 
     // Before each test and after it: the neighbours on this container delete stores, drawers and
     // customers without knowing a purchase can hold all three in place.
@@ -69,7 +69,7 @@ public class StockPurchaseTests(SqlServerFixture fixture) : IAsyncLifetime
         // left them.
         await db.Invoices.IgnoreQueryFilters().Where(i => i.SaleDocumentId != null).ExecuteDeleteAsync();
         await db.SaleDocuments.ExecuteDeleteAsync();
-        await db.Customers.ExecuteDeleteAsync();
+        await db.Counterparties.ExecuteDeleteAsync();
         await db.Vaults.IgnoreQueryFilters().ExecuteDeleteAsync();
         await db.PriceScreens.IgnoreQueryFilters().ExecuteDeleteAsync();
         await db.Stores.IgnoreQueryFilters().ExecuteDeleteAsync();
@@ -89,18 +89,18 @@ public class StockPurchaseTests(SqlServerFixture fixture) : IAsyncLifetime
         var otherKasa = Vault.OpenStoreDefault(avcilar, "Avcılar Kasası");
         db.Vaults.AddRange(kasa, otherKasa);
 
-        var workshop = new Customer
+        var workshop = new Counterparty
         {
             TenantId = Tenant,
             FullName = "Ahmet Atölye",
-            Type = CustomerType.Corporate,
+            Type = CounterpartyType.Corporate,
             Role = CounterpartyRole.Workshop,
         };
-        var customer = new Customer { TenantId = Tenant, FullName = "Mehmet Demir", Type = CustomerType.Individual };
-        db.Customers.AddRange(workshop, customer);
+        var counterparty = new Counterparty { TenantId = Tenant, FullName = "Mehmet Demir", Type = CounterpartyType.Individual };
+        db.Counterparties.AddRange(workshop, counterparty);
         await db.SaveChangesAsync();
 
-        foreach (var card in new[] { workshop, customer })
+        foreach (var card in new[] { workshop, counterparty })
         {
             var account = CurrentAccount.Open(card.Id);
             account.TenantId = Tenant;
@@ -109,7 +109,7 @@ public class StockPurchaseTests(SqlServerFixture fixture) : IAsyncLifetime
 
         await db.SaveChangesAsync();
 
-        return new Shop(kuyumcukent.Id, kasa.Id, avcilar.Id, workshop.Id, customer.Id);
+        return new Shop(kuyumcukent.Id, kasa.Id, avcilar.Id, workshop.Id, counterparty.Id);
     }
 
     private async Task<Result<int>> RecordAsync(
@@ -167,7 +167,7 @@ public class StockPurchaseTests(SqlServerFixture fixture) : IAsyncLifetime
 
         return await db
             .CurrentAccountBalances.Where(b =>
-                db.CurrentAccounts.Any(a => a.Id == b.CurrentAccountId && a.CustomerId == cardId) && b.Balance != 0
+                db.CurrentAccounts.Any(a => a.Id == b.CurrentAccountId && a.CounterpartyId == cardId) && b.Balance != 0
             )
             .ToDictionaryAsync(b => b.Unit, b => b.Balance);
     }
@@ -231,13 +231,13 @@ public class StockPurchaseTests(SqlServerFixture fixture) : IAsyncLifetime
         await using var db = fixture.CreateContext(Owner);
 
         var page = await new GetStockPurchasesQueryHandler(db, Owner).Handle(
-            new GetStockPurchasesQuery { CustomerId = shop.WorkshopId },
+            new GetStockPurchasesQuery { CounterpartyId = shop.WorkshopId },
             CancellationToken.None
         );
         var row = Assert.Single(page.Value.Items);
 
         Assert.Equal(StockPurchase.NumberOf(id), row.Number);
-        Assert.Equal("Ahmet Atölye", row.CustomerName);
+        Assert.Equal("Ahmet Atölye", row.CounterpartyName);
         Assert.Equal(1_200.00m, row.Grams);
         Assert.Equal(702.000m, row.FineGrams);
         // 702 of metal and 40 of milyem labour in has; 600 dollars for the second line.
@@ -367,11 +367,11 @@ public class StockPurchaseTests(SqlServerFixture fixture) : IAsyncLifetime
     {
         var shop = await SeedAsync();
 
-        var recorded = await RecordAsync(shop, Owner, shop.CustomerId, Line(100m, 0.040m, SettlementUnit.PureGoldGram));
+        var recorded = await RecordAsync(shop, Owner, shop.CounterpartyId, Line(100m, 0.040m, SettlementUnit.PureGoldGram));
 
         Assert.Equal(StockPurchaseErrors.NotASupplier.Code, recorded.Error.Code);
         Assert.Equal(0m, await InDrawerAsync(shop.KasaId));
-        Assert.Empty(await OwedAsync(shop.CustomerId));
+        Assert.Empty(await OwedAsync(shop.CounterpartyId));
     }
 
     /// <summary>

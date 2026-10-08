@@ -8,8 +8,8 @@
 import type { SpecialDateKind } from './specialDateKind';
 
 export interface UpcomingSpecialDateDto {
-  customerId: number;
-  customerFullName: string;
+  counterpartyId: number;
+  counterpartyFullName: string;
   /** @nullable */
   phoneNumber: string | null;
   kind: SpecialDateKind;

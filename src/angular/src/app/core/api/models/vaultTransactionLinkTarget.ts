@@ -12,6 +12,6 @@ export type VaultTransactionLinkTarget =
 export const VaultTransactionLinkTarget = {
   SaleDocument: 'SaleDocument',
   VaultTransfer: 'VaultTransfer',
-  CustomerStatement: 'CustomerStatement',
+  CounterpartyStatement: 'CounterpartyStatement',
   StockPurchase: 'StockPurchase',
 } as const;

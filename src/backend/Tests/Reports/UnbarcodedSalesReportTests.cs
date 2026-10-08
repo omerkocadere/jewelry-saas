@@ -75,7 +75,7 @@ public class UnbarcodedSalesReportTests(SqlServerFixture fixture)
             no,
             storeId,
             vaultId,
-            customerId: null,
+            counterpartyId: null,
             currency,
             kind,
             items,

@@ -18,7 +18,7 @@ import { FormsModule } from '@angular/forms';
 import { form, readonly, type FieldTree, type TreeValidationResult } from '@angular/forms/signals';
 import type {
   CompleteSaleDocumentCommand,
-  CustomerOptionDto,
+  CounterpartyOptionDto,
   VaultSummaryDto,
 } from '@core/api/models';
 import { ProductsService } from '@core/api/products/products.service';
@@ -30,7 +30,7 @@ import { LookupData } from '@core/data/lookup-data';
 import { injectT } from '@core/i18n';
 import { ToastHelper } from '@core/ui';
 import { valueOr } from '@core/utils/resource-value';
-import { CustomerPicker } from '@shared/customers/customer-picker/customer-picker';
+import { CounterpartyPicker } from '@shared/counterparties/counterparty-picker/counterparty-picker';
 import { SIGNAL_FORM, atLeast, atMost, requiredWhenTouched, submitToApi } from '@shared/forms';
 import { formatMoney } from '@shared/money';
 import { BelowCostDialog, belowCostLosses, type BelowCostLine } from '@shared/pricing';
@@ -88,7 +88,7 @@ interface LossQuestion {
     AppDialog,
     BelowCostDialog,
     ButtonDirective,
-    CustomerPicker,
+    CounterpartyPicker,
     FloatLabel,
     FormsModule,
     InputGroup,
@@ -200,7 +200,7 @@ export class QuickSaleDialog {
 
   // ── Customer ─────────────────────────────────────────────────────────
   /** Optional: a paid-up fiş needs no name, but one given puts the sale in that customer's history. */
-  protected readonly customer = linkedSignal<boolean, CustomerOptionDto | null>({
+  protected readonly customer = linkedSignal<boolean, CounterpartyOptionDto | null>({
     source: this.visible,
     computation: () => null,
   });
@@ -577,7 +577,7 @@ export class QuickSaleDialog {
 
     const command: CompleteSaleDocumentCommand = {
       vaultId,
-      customerId: this.customer()?.id ?? null,
+      counterpartyId: this.customer()?.id ?? null,
       currency,
       currentAccountUnit: null,
       occurredAt: null,

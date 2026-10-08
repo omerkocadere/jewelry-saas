@@ -8,7 +8,7 @@
 import type { StockPurchaseLineInput } from './stockPurchaseLineInput';
 
 export interface RecordStockPurchaseCommand {
-  customerId: number;
+  counterpartyId: number;
   vaultId: number;
   lines: StockPurchaseLineInput[];
   /** @nullable */

@@ -1,0 +1,221 @@
+<div class="flex flex-col gap-8">
+  <!-- ── Recurring dates ──────────────────────────────────────────────────
+       The reason someone walks in and buys gold, so it goes first. -->
+  <section class="flex flex-col gap-3">
+    <h2 class="text-sm font-semibold">{{ t('customer.specialDates') }}</h2>
+
+    @for (row of dateRows(); track $index) {
+      <!-- One field per line on a phone. Three across only from `lg`, because the date picker and
+           the label both need room to be readable and the container is already inside a card. -->
+      <div class="grid grid-cols-1 items-start gap-2 lg:grid-cols-[10rem_12rem_1fr_auto]">
+        <p-select
+          [(ngModel)]="row.kind"
+          [options]="kindOptions()"
+          optionLabel="label"
+          optionValue="value"
+          [ariaLabel]="t('customer.specialDateKindLabel')"
+          fluid
+        />
+        <p-datepicker
+          [(ngModel)]="row.date"
+          dateFormat="dd.mm.yy"
+          [showIcon]="true"
+          [ariaLabel]="t('customer.specialDateLabel')"
+          [placeholder]="t('customer.specialDateLabel')"
+          fluid
+        />
+        <input
+          pInputText
+          [(ngModel)]="row.label"
+          [attr.aria-label]="t('customer.specialDateNote')"
+          [placeholder]="t('customer.specialDateNote')"
+          fluid
+        />
+        <button
+          pButton
+          type="button"
+          iconOnly
+          [text]="true"
+          severity="danger"
+          [attr.aria-label]="t('common.delete')"
+          (click)="removeDateRow($index)"
+        >
+          <i class="pi pi-trash"></i>
+        </button>
+      </div>
+    } @empty {
+      <p class="text-muted-color text-sm">{{ t('customer.noSpecialDates') }}</p>
+    }
+
+    <div class="flex flex-wrap gap-2">
+      <button
+        pButton
+        type="button"
+        [outlined]="true"
+        class="flex-1 sm:flex-none"
+        (click)="addDateRow()"
+      >
+        <i class="pi pi-plus"></i>
+        {{ t('customer.addSpecialDate') }}
+      </button>
+      <button
+        pButton
+        type="button"
+        severity="success"
+        class="flex-1 sm:flex-none"
+        [disabled]="savingDates()"
+        (click)="saveDates()"
+      >
+        <i [class]="savingDates() ? 'pi pi-spin pi-spinner' : 'pi pi-check'" aria-hidden="true"></i>
+        {{ t('common.save') }}
+      </button>
+    </div>
+  </section>
+
+  <!-- ── Measurements ─────────────────────────────────────────────────── -->
+  <section class="flex flex-col gap-3">
+    <h2 class="text-sm font-semibold">{{ t('customer.measurements') }}</h2>
+
+    @for (row of measurementRows(); track row.measurementType) {
+      <div class="grid grid-cols-1 items-center gap-2 lg:grid-cols-[10rem_10rem_1fr]">
+        <label class="text-sm" [attr.for]="'measurement-' + row.measurementType">
+          {{ measurementLabel(row.measurementType) }}
+        </label>
+        <p-inputnumber
+          [locale]="locale"
+          [inputId]="'measurement-' + row.measurementType"
+          [(ngModel)]="row.value"
+          mode="decimal"
+          [minFractionDigits]="0"
+          [maxFractionDigits]="2"
+          [min]="0"
+          [showClear]="true"
+          fluid
+        />
+        <input
+          pInputText
+          [(ngModel)]="row.note"
+          [attr.aria-label]="t('customer.measurementNote')"
+          [placeholder]="t('customer.measurementNote')"
+          fluid
+        />
+      </div>
+    }
+
+    <div>
+      <button
+        pButton
+        type="button"
+        severity="success"
+        class="w-full sm:w-auto"
+        [disabled]="savingMeasurements()"
+        (click)="saveMeasurements()"
+      >
+        <i
+          [class]="savingMeasurements() ? 'pi pi-spin pi-spinner' : 'pi pi-check'"
+          aria-hidden="true"
+        ></i>
+        {{ t('common.save') }}
+      </button>
+    </div>
+  </section>
+
+  <!-- ── Tags ─────────────────────────────────────────────────────────── -->
+  <section class="flex flex-col gap-3">
+    <h2 class="text-sm font-semibold">{{ t('counterparty.tags') }}</h2>
+
+    <div class="flex flex-col gap-2 sm:flex-row sm:items-center">
+      <p-select
+        [multiple]="true"
+        [(ngModel)]="tagIds"
+        [options]="tags()"
+        optionLabel="name"
+        optionValue="id"
+        [ariaLabel]="t('counterparty.tags')"
+        [placeholder]="t('counterparty.tags')"
+        [showClear]="true"
+        class="flex-1"
+        fluid
+      />
+      <button
+        pButton
+        type="button"
+        severity="success"
+        class="w-full sm:w-auto"
+        [disabled]="savingTags()"
+        (click)="saveTags()"
+      >
+        <i [class]="savingTags() ? 'pi pi-spin pi-spinner' : 'pi pi-check'" aria-hidden="true"></i>
+        {{ t('common.save') }}
+      </button>
+    </div>
+  </section>
+
+  <!-- ── KVKK ─────────────────────────────────────────────────────────────
+       Saves on the switch: a legal record that needs a second click to take effect is one that
+       quietly does not. -->
+  <section class="flex flex-col gap-3">
+    <h2 class="text-sm font-semibold">{{ t('customer.marketingConsent') }}</h2>
+
+    <div class="flex items-start gap-3">
+      <p-toggleswitch
+        inputId="crmConsent"
+        [ngModel]="consent()"
+        (ngModelChange)="setConsent($event)"
+      />
+      <label for="crmConsent" class="text-sm">
+        {{ t('customer.marketingConsentHint') }}
+        @if (customer().marketingConsentAt) {
+          <span class="text-muted-color block">
+            {{ t('customer.consentGivenAt') }}
+          </span>
+        }
+      </label>
+    </div>
+  </section>
+
+  <!-- ── Risk limit ───────────────────────────────────────────────────────
+       An admin decision, and the backend agrees: the endpoint is TenantAdmin only, so hiding it
+       from everyone else is an honest UI rather than the boundary. -->
+  @if (session.isTenantAdmin()) {
+    <section class="flex flex-col gap-3">
+      <h2 class="text-sm font-semibold">{{ t('currentAccount.creditLimit') }}</h2>
+      <p class="text-muted-color text-sm">{{ t('currentAccount.creditLimitHint') }}</p>
+
+      <div class="grid grid-cols-1 gap-2 sm:grid-cols-[1fr_12rem_auto]">
+        <p-inputnumber
+          [locale]="locale"
+          inputId="creditLimit"
+          [(ngModel)]="creditLimit"
+          mode="decimal"
+          [minFractionDigits]="0"
+          [maxFractionDigits]="2"
+          [min]="0"
+          [showClear]="true"
+          [placeholder]="t('currentAccount.noLimit')"
+          fluid
+        />
+        <p-select
+          [(ngModel)]="creditLimitUnit"
+          [options]="unitOptions()"
+          optionLabel="label"
+          optionValue="value"
+          [ariaLabel]="t('currentAccount.limitUnit')"
+          [placeholder]="t('currentAccount.limitUnit')"
+          [disabled]="creditLimit() === null"
+          fluid
+        />
+        <button
+          pButton
+          type="button"
+          severity="success"
+          [disabled]="savingLimit()"
+          (click)="saveCreditLimit()"
+        >
+          <i [class]="savingLimit() ? 'pi pi-spin pi-spinner' : 'pi pi-check'" aria-hidden="true"></i>
+          {{ t('common.save') }}
+        </button>
+      </div>
+    </section>
+  }
+</div>

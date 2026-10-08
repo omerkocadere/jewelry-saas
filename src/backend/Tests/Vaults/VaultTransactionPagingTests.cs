@@ -4,7 +4,7 @@ using KuyumSmart.Application.Sales.Common;
 using KuyumSmart.Application.Vaults.Common;
 using KuyumSmart.Application.Vaults.GetVaultTransactions;
 using KuyumSmart.Domain.Common;
-using KuyumSmart.Domain.Customers;
+using KuyumSmart.Domain.Counterparties;
 using KuyumSmart.Domain.ExchangeRates;
 using KuyumSmart.Domain.Products;
 using KuyumSmart.Domain.Sales;
@@ -95,7 +95,7 @@ public class VaultTransactionPagingTests(SqlServerFixture fixture)
         string no,
         int storeId,
         int vaultId,
-        int? customerId,
+        int? counterpartyId,
         SaleKind kind,
         FineSettlement settlement,
         DateTimeOffset at,
@@ -108,7 +108,7 @@ public class VaultTransactionPagingTests(SqlServerFixture fixture)
             no,
             storeId,
             vaultId,
-            customerId,
+            counterpartyId,
             DisplayCurrency.TRY,
             kind,
             items,
@@ -183,7 +183,7 @@ public class VaultTransactionPagingTests(SqlServerFixture fixture)
 
         await using var db = fixture.CreateContext();
 
-        await db.Customers.ExecuteDeleteAsync();
+        await db.Counterparties.ExecuteDeleteAsync();
         await db.Products.ExecuteDeleteAsync();
         await db.VaultBalances.ExecuteDeleteAsync();
         await db.Vaults.ExecuteDeleteAsync();
@@ -214,13 +214,13 @@ public class VaultTransactionPagingTests(SqlServerFixture fixture)
         bank.TenantId = Tenant;
         db.Vaults.AddRange(kasa, depo, bank);
 
-        var mehmet = new Customer
+        var mehmet = new Counterparty
         {
             TenantId = Tenant,
             FullName = "Mehmet Demir",
-            Type = CustomerType.Individual,
+            Type = CounterpartyType.Individual,
         };
-        db.Customers.Add(mehmet);
+        db.Counterparties.Add(mehmet);
 
         Product Piece(string code, PricingMode mode, MetalType? metal) =>
             new()

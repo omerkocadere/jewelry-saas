@@ -1,0 +1,307 @@
+<div class="max-w-9xl mx-auto flex flex-col gap-4">
+  <app-page-header [title]="t(wording().title)" [subtitle]="t(wording().subtitle)" tagline>
+    <ng-template #actions>
+      <!-- The guide is the counter's: credit limits and tags, which a supplier's card has no use for. -->
+      @if (kind() === 'customer') {
+        <app-guide-drawer key="customer.guide" [sections]="['balance', 'limit', 'tag']" />
+      }
+
+      <button pButton type="button" severity="success" (click)="openCreate()">
+        <i class="pi pi-user-plus"></i>
+        {{ t(wording().add) }}
+      </button>
+    </ng-template>
+  </app-page-header>
+
+  <app-filter-panel>
+    <!-- Each control names itself with `ariaLabel`: a placeholder disappears once a value is picked,
+         so it is not an accessible name, and these filters have no visible label to point at. -->
+    <form [formRoot]="filterForm">
+      <!-- One per row on a phone, five across only at `xl`. The expanded sidebar takes ~224px off
+           the container, so a `md:` five-column rule fires while each column is still ~120px and
+           every placeholder truncates to nothing. -->
+      <div class="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
+        <input
+          pInputText
+          type="search"
+          fluid
+          [formField]="filterForm.searchTerm"
+          [attr.aria-label]="t('counterparty.searchPlaceholder')"
+          [placeholder]="t('counterparty.searchPlaceholder')"
+        />
+
+        <p-select
+          [formField]="filterForm.balanceState"
+          [options]="balanceOptions()"
+          optionLabel="label"
+          optionValue="value"
+          [ariaLabel]="t('counterparty.balanceStateFilter')"
+          [placeholder]="t('counterparty.balanceStateFilter')"
+          [showClear]="true"
+          fluid
+        />
+
+        <p-select
+          [multiple]="true"
+          [formField]="filterForm.tagIds"
+          [options]="tags()"
+          optionLabel="name"
+          optionValue="id"
+          [ariaLabel]="t('counterparty.tagFilter')"
+          [placeholder]="t('counterparty.tagFilter')"
+          [showClear]="true"
+          fluid
+        />
+
+        <p-select
+          [formField]="filterForm.type"
+          [options]="typeOptions()"
+          optionLabel="label"
+          optionValue="value"
+          [ariaLabel]="t('counterparty.typeFilter')"
+          [placeholder]="t('counterparty.typeFilter')"
+          [showClear]="true"
+          fluid
+        />
+
+        <!-- Wholesaler or workshop. Only the suppliers' list asks: every row of the customers' is a
+             customer, and a filter with one answer is noise. -->
+        @if (kind() === 'supplier') {
+          <p-select
+            [formField]="filterForm.role"
+            [options]="roleOptions()"
+            optionLabel="label"
+            optionValue="value"
+            [ariaLabel]="t('supplier.roleFilter')"
+            [placeholder]="t('supplier.roleFilter')"
+            [showClear]="true"
+            fluid
+          />
+        }
+
+        <input
+          pInputText
+          fluid
+          [formField]="filterForm.city"
+          [attr.aria-label]="t('counterparty.city')"
+          [placeholder]="t('counterparty.city')"
+        />
+      </div>
+    </form>
+  </app-filter-panel>
+
+  @if (table.status() === 'error') {
+    <app-load-error [message]="t(wording().loadError)" (retry)="table.reload()" />
+  }
+
+  @if (nav.isMobile()) {
+    <!-- ── Phone: a card per row ────────────────────────────────────────────
+         Not a narrowed table. The counter reads four things off this list — who, their number,
+         what they owe and when they were last in — and a horizontally scrolling table hides three
+         of them behind a swipe. -->
+    <div class="flex flex-col gap-3">
+      @for (row of rows(); track row.id) {
+        <button
+          type="button"
+          class="bg-content border-surface hover:bg-emphasis rounded-border flex w-full flex-col gap-2 border p-3 text-left transition-colors"
+          (click)="openCounterparty(row.id)"
+        >
+          <div class="flex items-start justify-between gap-2">
+            <div class="min-w-0">
+              <div class="flex items-center gap-2">
+                <span class="truncate font-semibold">{{ row.fullName }}</span>
+                <!-- Which kind of supplier. A customer's row says nothing: on its list that is every row. -->
+                @if (row.role !== 'Customer') {
+                  <p-tag
+                    class="shrink-0"
+                    severity="secondary"
+                    [value]="t('counterparty.role.' + row.role)"
+                  />
+                }
+              </div>
+              @if (row.phoneNumber) {
+                <div class="text-muted-color text-sm">{{ row.phoneNumber | phone }}</div>
+              }
+            </div>
+            <i class="pi pi-chevron-right text-muted-color mt-1 shrink-0"></i>
+          </div>
+
+          @if (row.tags.length) {
+            <div class="flex flex-wrap gap-1">
+              @for (tag of row.tags; track tag.id) {
+                <p-tag [value]="tag.name" [severity]="tagSeverity(tag.color)" />
+              }
+            </div>
+          }
+
+          <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+            <div class="flex flex-wrap gap-x-3 gap-y-1">
+              @for (balance of row.balances; track balance.unit) {
+                <span
+                  class="text-sm font-semibold tabular-nums"
+                  [class]="balanceTone(balance.balance)"
+                >
+                  {{ balance.balance | settlement: balance.unit }}
+                </span>
+              } @empty {
+                <span class="text-muted-color text-sm">{{ t('counterparty.settled') }}</span>
+              }
+            </div>
+
+            @if (row.lastMovementAt) {
+              <span class="text-muted-color text-sm">{{
+                row.lastMovementAt | date: 'shortDate'
+              }}</span>
+            }
+          </div>
+        </button>
+      }
+    </div>
+
+    @if (isEmpty()) {
+      <app-empty-state icon="pi pi-users" [message]="t(wording().empty)" />
+    }
+
+    @if (table.hasMore()) {
+      <div
+        appInfiniteScroll
+        [disabled]="table.status() === 'loading'"
+        (scrolled)="table.loadMore()"
+        aria-hidden="true"
+      ></div>
+    }
+    <app-infinite-scroll-footer [state]="table" [endOfResultsLabel]="t(wording().allShown)" />
+  } @else {
+    <!-- ── Desk: the same rows, scannable in columns ─────────────────────── -->
+    <p-card>
+      <p-table
+        [appTableState]="table"
+        [value]="rows()"
+        [lazy]="true"
+        [paginator]="true"
+        [(rows)]="table.pageSize"
+        [(first)]="table.first"
+        [rowsPerPageOptions]="[10, 25, 50]"
+        [showCurrentPageReport]="true"
+        [currentPageReportTemplate]="t('common.pageReport')"
+        [totalRecords]="table.totalCount()"
+        [loading]="table.status() === 'loading'"
+        [rowHover]="true"
+        (onSort)="table.onSort($event)"
+        size="small"
+        showGridlines
+        stripedRows
+      >
+        <ng-template #header>
+          <tr>
+            <th scope="col" pSortableColumn="fullName">
+              {{ t(wording().nameLabel) }} <p-sorticon field="fullName" />
+            </th>
+            <th scope="col">{{ t('counterparty.phoneNumber') }}</th>
+            <th scope="col">{{ t('counterparty.tags') }}</th>
+            <th scope="col" class="text-right">{{ t('counterparty.balances') }}</th>
+            <th scope="col">{{ t('counterparty.city') }}</th>
+            <th scope="col">{{ t('counterparty.lastMovement') }}</th>
+            <th scope="col" class="w-28 text-center">{{ t('common.actions') }}</th>
+          </tr>
+        </ng-template>
+
+        <ng-template #body let-row>
+          <!-- The whole row opens the card, the way the product list works. `tabindex` + Enter
+               because a `tr` is not focusable and the actions cell alone would otherwise be the only
+               keyboard route to a customer. -->
+          <tr
+            class="cursor-pointer"
+            tabindex="0"
+            (click)="openCounterparty(row.id)"
+            (keydown.enter)="openCounterparty(row.id)"
+          >
+            <td class="font-medium">
+              <span class="flex items-center gap-2">
+                <span class="truncate">{{ row.fullName }}</span>
+                @if (row.role !== 'Customer') {
+                  <p-tag
+                    class="shrink-0"
+                    severity="secondary"
+                    [value]="t('counterparty.role.' + row.role)"
+                  />
+                }
+              </span>
+            </td>
+            <td>{{ row.phoneNumber | phone }}</td>
+            <td>
+              <div class="flex flex-wrap gap-1">
+                @for (tag of row.tags; track tag.id) {
+                  <p-tag [value]="tag.name" [severity]="tagSeverity(tag.color)" />
+                }
+              </div>
+            </td>
+            <td class="text-right">
+              <div class="flex flex-col items-end">
+                @for (balance of row.balances; track balance.unit) {
+                  <span class="tabular-nums" [class]="balanceTone(balance.balance)">
+                    {{ balance.balance | settlement: balance.unit }}
+                  </span>
+                } @empty {
+                  <span class="text-muted-color">{{ t('counterparty.settled') }}</span>
+                }
+              </div>
+            </td>
+            <td>{{ row.city }}</td>
+            <td>{{ row.lastMovementAt | date: 'shortDate' }}</td>
+            <!-- No "view" button any more: the row itself is that. `stopPropagation` on each
+                 action, or editing a customer would also navigate away from the list behind the
+                 dialog. Icon-only, so `aria-label` is the whole accessible name. -->
+            <td class="text-center">
+              <div class="flex justify-center gap-2">
+                <button
+                  pButton
+                  type="button"
+                  iconOnly
+                  size="small"
+                  [text]="true"
+                  [raised]="true"
+                  severity="info"
+                  [attr.aria-label]="t('common.edit')"
+                  (click)="editCounterparty(row.id); $event.stopPropagation()"
+                >
+                  <i class="pi pi-pencil"></i>
+                </button>
+                @if (session.isTenantAdmin()) {
+                  <button
+                    pButton
+                    type="button"
+                    iconOnly
+                    size="small"
+                    [text]="true"
+                    [raised]="true"
+                    severity="danger"
+                    [attr.aria-label]="t('common.delete')"
+                    (click)="deleteCounterparty(row); $event.stopPropagation()"
+                  >
+                    <i class="pi pi-trash"></i>
+                  </button>
+                }
+              </div>
+            </td>
+          </tr>
+        </ng-template>
+
+        <ng-template #emptymessage>
+          <tr>
+            <td colspan="7">
+              <app-empty-state icon="pi pi-users" [message]="t(wording().empty)" />
+            </td>
+          </tr>
+        </ng-template>
+      </p-table>
+    </p-card>
+  }
+</div>
+
+<app-counterparty-form-dialog
+  [(visible)]="formVisible"
+  [kind]="kind()"
+  [counterpartyId]="editingId()"
+  (saved)="onSaved()"
+/>

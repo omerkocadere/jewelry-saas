@@ -3,9 +3,9 @@ import { Component, signal, type Signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { submit, type FieldTree } from '@angular/forms/signals';
 import { By } from '@angular/platform-browser';
-import { CustomersService } from '@core/api/customers/customers.service';
+import { CounterpartiesService } from '@core/api/counterparties/counterparties.service';
 import type {
-  CustomerOptionDto,
+  CounterpartyOptionDto,
   RecordStockPurchaseCommand,
   VaultSummaryDto,
 } from '@core/api/models';
@@ -43,7 +43,7 @@ const vault = (id: number, name: string, over: Partial<VaultSummaryDto> = {}): V
     ...over,
   }) as VaultSummaryDto;
 
-const WORKSHOP: CustomerOptionDto = {
+const WORKSHOP: CounterpartyOptionDto = {
   id: 42,
   fullName: 'Usta Atölye',
   role: 'Workshop',
@@ -54,10 +54,10 @@ const WORKSHOP: CustomerOptionDto = {
 /** The dialog's own seams, reached the way its template reaches them. */
 interface DialogSeams {
   purchaseForm: FieldTree<PurchaseDraft>;
-  supplier: Signal<CustomerOptionDto | null>;
+  supplier: Signal<CounterpartyOptionDto | null>;
   drawerOptions(): { value: number; label: string }[];
   preview(): PurchasePreview;
-  pickSupplier(customer: CustomerOptionDto | null): void;
+  pickSupplier(customer: CounterpartyOptionDto | null): void;
   addLine(): void;
   removeLine(index: number): void;
 }
@@ -90,8 +90,8 @@ async function render({
       },
       // The picker's search; nothing here types into it.
       {
-        provide: CustomersService,
-        useValue: { searchCustomers: () => of([]) } as unknown as CustomersService,
+        provide: CounterpartiesService,
+        useValue: { searchCounterparties: () => of([]) } as unknown as CounterpartiesService,
       },
       { provide: ToastHelper, useValue: { success: vi.fn() } },
     ],
@@ -237,7 +237,7 @@ describe('StockPurchaseDialog', () => {
 
     expect(recordStockPurchase).toHaveBeenCalledOnce();
     expect(recordStockPurchase.mock.calls[0][0]).toEqual({
-      customerId: 42,
+      counterpartyId: 42,
       vaultId: 7,
       occurredAt: null,
       notes: null,
@@ -262,7 +262,7 @@ describe('StockPurchaseDialog', () => {
     await submit(dialog.purchaseForm);
 
     expect(recordStockPurchase).not.toHaveBeenCalled();
-    expect(dialog.purchaseForm.customerId().invalid()).toBe(true);
+    expect(dialog.purchaseForm.counterpartyId().invalid()).toBe(true);
     expect(dialog.purchaseForm.lines[0].purity().invalid()).toBe(true);
     expect(dialog.purchaseForm.lines[0].grams().invalid()).toBe(true);
     expect(dialog.purchaseForm.lines[0].labourRate().invalid()).toBe(true);
@@ -302,7 +302,7 @@ describe('StockPurchaseDialog', () => {
         errors: {
           'lines[1].grams': ['Too heavy for this scale'],
           'lines[0].labourRate': ['No such rate'],
-          customerId: ['Not a supplier’s card'],
+          counterpartyId: ['Not a supplier’s card'],
         },
       },
     });
@@ -332,7 +332,7 @@ describe('StockPurchaseDialog', () => {
     ).toEqual(['No such rate']);
     expect(
       dialog.purchaseForm
-        .customerId()
+        .counterpartyId()
         .errors()
         .map((e) => e.message),
     ).toEqual(['Not a supplier’s card']);
@@ -349,12 +349,12 @@ describe('StockPurchaseDialog', () => {
 
     dialog.pickSupplier(WORKSHOP);
     await settle();
-    expect(dialog.purchaseForm.customerId().value()).toBe(42);
+    expect(dialog.purchaseForm.counterpartyId().value()).toBe(42);
     expect(dialog.supplier()).toEqual(WORKSHOP);
 
     dialog.pickSupplier(null);
     await settle();
-    expect(dialog.purchaseForm.customerId().value()).toBeNull();
+    expect(dialog.purchaseForm.counterpartyId().value()).toBeNull();
     expect(dialog.supplier()).toBeNull();
     expect(dialogText()).toContain('stockPurchase.supplier required');
   });
@@ -374,7 +374,7 @@ describe('StockPurchaseDialog', () => {
 
     expect(dialog.purchaseForm.lines.length).toBe(1);
     expect(dialog.purchaseForm.lines[0].grams().value()).toBeNull();
-    expect(dialog.purchaseForm.customerId().value()).toBeNull();
+    expect(dialog.purchaseForm.counterpartyId().value()).toBeNull();
     expect(dialog.supplier()).toBeNull();
     // The lone drawer is chosen again.
     expect(dialog.purchaseForm.vaultId().value()).toBe(7);

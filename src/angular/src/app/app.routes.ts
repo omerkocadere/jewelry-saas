@@ -13,7 +13,7 @@ import {
 } from '@core/auth';
 import { SessionStore } from '@core/state';
 // A type alone: it is erased, so the customers' chunk stays out of this file's.
-import type { CardKind } from './features/customers/card-kind';
+import type { CardKind } from './features/counterparties/card-kind';
 // All guards are CanMatchFn — evaluated before route matching and before lazy bundle download.
 //
 // The counter's screens sit in one group behind `moduleGuard('Core')`, mirroring the backend, where every
@@ -173,20 +173,34 @@ export const routes: Routes = [
             // The suppliers' door onto the card list: wholesalers and workshops, which no screen
             // calls customers. Guarded like the purchases above, and for their reason — a supplier's
             // card is served only to those who may see what the shop paid, so for a seller this would
-            // be a list that is always empty. A card itself, of either kind, opens under `customers`.
+            // be a list that is always empty. A card itself, of either kind, opens under `counterparties`.
             path: 'suppliers',
             canMatch: [canManageStoreGuard],
             loadComponent: () =>
-              import('./features/customers/customer-list/customer-list').then(
-                (m) => m.CustomerList,
+              import('./features/counterparties/counterparty-list/counterparty-list').then(
+                (m) => m.CounterpartyList,
               ),
             data: { kind: 'supplier' satisfies CardKind },
             title: 'suppliers',
           },
           {
+            // The customers' door onto the same list, and no guard: every tenant role sells to customers.
             path: 'customers',
+            loadComponent: () =>
+              import('./features/counterparties/counterparty-list/counterparty-list').then(
+                (m) => m.CounterpartyList,
+              ),
+            data: { kind: 'customer' satisfies CardKind },
+            title: 'customers',
+          },
+          {
+            // What both kinds of card share: the card itself, its statement, the current accounts
+            // and the tags. The list is not here — it has the two doors above.
+            path: 'counterparties',
             loadChildren: () =>
-              import('./features/customers/customers.routes').then((m) => m.customersRoutes),
+              import('./features/counterparties/counterparties.routes').then(
+                (m) => m.counterpartiesRoutes,
+              ),
           },
           {
             // Everything the shop physically holds — the drawers and the shelves. Its own top-level path

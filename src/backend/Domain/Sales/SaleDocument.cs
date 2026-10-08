@@ -38,7 +38,7 @@ public sealed class SaleDocument : BaseAuditableEntity<int>, ITenantEntity
     public int VaultId { get; private set; }
 
     /// <summary>Required whenever the document does not settle — see <see cref="SaleTotals"/>.</summary>
-    public int? CustomerId { get; private set; }
+    public int? CounterpartyId { get; private set; }
 
     /// <summary>The money every line total on this document is expressed in.</summary>
     public DisplayCurrency Currency { get; private set; }
@@ -229,7 +229,7 @@ public sealed class SaleDocument : BaseAuditableEntity<int>, ITenantEntity
         string documentNo,
         int storeId,
         int vaultId,
-        int? customerId,
+        int? counterpartyId,
         DisplayCurrency currency,
         SaleKind kind,
         IReadOnlyCollection<SaleDocumentItem> items,
@@ -246,7 +246,7 @@ public sealed class SaleDocument : BaseAuditableEntity<int>, ITenantEntity
 
         var totals = SaleTotals.Of(items, tenders);
 
-        if (!totals.IsSettled && customerId is null)
+        if (!totals.IsSettled && counterpartyId is null)
         {
             throw new InvalidOperationException(
                 $"A document leaving {totals.CurrentAccountAmount} on account must name a customer."
@@ -270,7 +270,7 @@ public sealed class SaleDocument : BaseAuditableEntity<int>, ITenantEntity
             Status = SaleDocumentStatus.Completed,
             StoreId = storeId,
             VaultId = vaultId,
-            CustomerId = customerId,
+            CounterpartyId = counterpartyId,
             Currency = currency,
             Kind = kind,
             ItemsTotal = totals.ItemsTotal,

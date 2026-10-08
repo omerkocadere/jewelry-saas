@@ -1,4 +1,4 @@
-using KuyumSmart.Domain.Customers;
+using KuyumSmart.Domain.Counterparties;
 using KuyumSmart.Domain.StockPurchases;
 using KuyumSmart.Domain.Stores;
 using KuyumSmart.Domain.Vaults;
@@ -23,7 +23,7 @@ public sealed class StockPurchaseConfiguration : IEntityTypeConfiguration<StockP
         builder.HasIndex(p => new { p.TenantId, p.OccurredAt });
 
         // "What have we bought from this workshop" — the list filtered to one supplier.
-        builder.HasIndex(p => new { p.TenantId, p.CustomerId });
+        builder.HasIndex(p => new { p.TenantId, p.CounterpartyId });
 
         builder.HasOne<Store>().WithMany().HasForeignKey(p => p.StoreId).OnDelete(DeleteBehavior.Restrict);
 
@@ -32,7 +32,7 @@ public sealed class StockPurchaseConfiguration : IEntityTypeConfiguration<StockP
 
         // Restrict: a supplier with purchases is soft-deleted, and dropping the link would orphan a
         // debt from whoever is owed it.
-        builder.HasOne<Customer>().WithMany().HasForeignKey(p => p.CustomerId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<Counterparty>().WithMany().HasForeignKey(p => p.CounterpartyId).OnDelete(DeleteBehavior.Restrict);
 
         builder.HasMany(p => p.Lines).WithOne().HasForeignKey(l => l.StockPurchaseId).OnDelete(DeleteBehavior.Cascade);
     }

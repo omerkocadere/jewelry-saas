@@ -107,7 +107,7 @@ public class StockFlowPairingTests(SqlServerFixture fixture)
                 "2026-00001",
                 store.Id,
                 vault.Id,
-                customerId: null,
+                counterpartyId: null,
                 DisplayCurrency.TRY,
                 SaleKind.Gold,
                 [SaleDocumentItem.ForProduct(ring, 12_000m, RingMetal, RingHas)],

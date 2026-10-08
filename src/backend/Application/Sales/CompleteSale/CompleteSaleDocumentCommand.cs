@@ -1,11 +1,11 @@
 using KuyumSmart.Application.CurrentAccounts.Common;
-using KuyumSmart.Application.Customers.Common;
+using KuyumSmart.Application.Counterparties.Common;
 using KuyumSmart.Application.Products.Common;
 using KuyumSmart.Application.Sales.Common;
 using KuyumSmart.Application.Valuables.Common;
 using KuyumSmart.Application.Vaults.Common;
 using KuyumSmart.Domain.CurrentAccounts;
-using KuyumSmart.Domain.Customers;
+using KuyumSmart.Domain.Counterparties;
 using KuyumSmart.Domain.ExchangeRates;
 using KuyumSmart.Domain.Products;
 using KuyumSmart.Domain.Sales;
@@ -31,7 +31,7 @@ public sealed record EnteredPureGoldRate(DisplayCurrency Currency, decimal Rate)
 /// Closes a fiş: what the customer took, what they handed over, and what is left between them.
 /// </summary>
 /// <param name="VaultId">The drawer everything physical moves through.</param>
-/// <param name="CustomerId">Required whenever the document does not settle in full.</param>
+/// <param name="CounterpartyId">Required whenever the document does not settle in full.</param>
 /// <param name="OccurredAt">
 /// When the deal was struck. Defaults to now — a jeweler entering last night's sale in the morning
 /// needs it dated last night, or the day's takings are wrong for the rest of their life.
@@ -47,7 +47,7 @@ public sealed record EnteredPureGoldRate(DisplayCurrency Currency, decimal Rate)
 /// </remarks>
 public sealed record CompleteSaleDocumentCommand(
     int VaultId,
-    int? CustomerId,
+    int? CounterpartyId,
     DisplayCurrency Currency,
     /// <summary>
     /// The register any residual is carried in. Null means <paramref name="Currency"/> — the debt
@@ -321,10 +321,10 @@ internal sealed class CompleteSaleDocumentCommandHandler(
         // customer and the residual have to be settled before the document exists.
         var totals = SaleTotals.Of(items, tenders);
 
-        if (!totals.IsSettled && request.CustomerId is null)
-            return Result.Failure<SaleWriteResult>(SaleErrors.CustomerRequiredForCredit);
+        if (!totals.IsSettled && request.CounterpartyId is null)
+            return Result.Failure<SaleWriteResult>(SaleErrors.CounterpartyRequiredForCredit);
 
-        var accountResult = await FindAccountAsync(request.CustomerId, totals, cancellationToken);
+        var accountResult = await FindAccountAsync(request.CounterpartyId, totals, cancellationToken);
         if (accountResult.IsFailure)
             return Result.Failure<SaleWriteResult>(accountResult.Error);
 
@@ -355,7 +355,7 @@ internal sealed class CompleteSaleDocumentCommandHandler(
             documentNo,
             storeId,
             request.VaultId,
-            request.CustomerId,
+            request.CounterpartyId,
             request.Currency,
             kind,
             items,
@@ -1058,30 +1058,30 @@ internal sealed class CompleteSaleDocumentCommandHandler(
     }
 
     private async Task<Result<CurrentAccount?>> FindAccountAsync(
-        int? customerId,
+        int? counterpartyId,
         SaleTotals totals,
         CancellationToken cancellationToken
     )
     {
-        if (customerId is not { } id)
+        if (counterpartyId is not { } id)
             return Result.Success<CurrentAccount?>(null);
 
         // Through the card rule: a seller cannot ring a fiş to a supplier's card, which they cannot
-        // see either — see CustomerAccess. Both lookups ask it, so such a card falls through to
+        // see either — see CounterpartyAccess. Both lookups ask it, so such a card falls through to
         // "not found" below, the answer the counter gets for it everywhere else.
         var account = await context
             .CurrentAccounts.VisibleTo(currentUser)
             .Include(a => a.Balances)
-            .FirstOrDefaultAsync(a => a.CustomerId == id, cancellationToken);
+            .FirstOrDefaultAsync(a => a.CounterpartyId == id, cancellationToken);
 
         if (account is null)
         {
-            // A customer card without an account behind it. `CreateCustomerCommand` opens one with
+            // A customer card without an account behind it. `CreateCounterpartyCommand` opens one with
             // every customer, so this is only ever a card that predates that — and telling the seller
             // "customer not found" about somebody they just picked off a list was a lie the counter
             // could do nothing about. Opening it here is the same thing, a few months late.
-            if (!await context.Customers.VisibleTo(currentUser).AnyAsync(c => c.Id == id, cancellationToken))
-                return Result.Failure<CurrentAccount?>(CustomerErrors.NotFound(id));
+            if (!await context.Counterparties.VisibleTo(currentUser).AnyAsync(c => c.Id == id, cancellationToken))
+                return Result.Failure<CurrentAccount?>(CounterpartyErrors.NotFound(id));
 
             account = CurrentAccount.Open(id);
             context.CurrentAccounts.Add(account);

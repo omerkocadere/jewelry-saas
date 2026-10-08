@@ -6,7 +6,7 @@ Goods bought by weight from a workshop or a wholesaler (mal alış): what lands 
 supplier is owed for it, and how a piece labelled out of those goods keeps the two honest.
 
 > The drawer and its ledger: [VAULT-CASH-SYSTEM.md](VAULT-CASH-SYSTEM.md) · the card and its account:
-> [CUSTOMER-CURRENT-ACCOUNT.md](CUSTOMER-CURRENT-ACCOUNT.md) · valuable kinds and has:
+> [COUNTERPARTY-CURRENT-ACCOUNT.md](COUNTERPARTY-CURRENT-ACCOUNT.md) · valuable kinds and has:
 > [VALUABLES-AND-VALUATION.md](VALUABLES-AND-VALUATION.md) · who sees cost:
 > [ROLES-AND-VISIBILITY.md](../auth/ROLES-AND-VISIBILITY.md)
 
@@ -69,7 +69,7 @@ which drawer one may fill, are settled in the handlers (`StockPurchaseAccess`, `
 
 **A supplier's card is a cost.** Its balance and statement are the has and the labour of the goods on
 the shelf, so a card whose role is not `Customer` is read only by those who may see product cost.
-`CustomerAccess` is the single rule, and every handler that reaches a card or its account — by the
+`CounterpartyAccess` is the single rule, and every handler that reaches a card or its account — by the
 card's id, or by a note's, a date's or a ledger entry's — has to ask it; the tenant filter knows nothing
 of roles. Out of sight answers *not found*, never *forbidden*.
 
@@ -83,17 +83,22 @@ Two consequences that are easy to undo by accident:
 
 ## What a supplier is called
 
-A wholesaler or a workshop shares the customers' card table and is **not a customer**. On every
-screen and in every message: *Müşteri* is whom the shop sells to, *Tedarikçi* (a *Toptancı* or an
-*Atölye*) whom it buys from, and *Cari* the word for either — a card, an account, a balance.
+A wholesaler or a workshop is a `Counterparty` like a customer — one card, one account — and is **not a
+customer**. On every screen and in every message: *Müşteri* is whom the shop sells to, *Tedarikçi* (a
+*Toptancı* or an *Atölye*) whom it buys from, and *Cari* the word for either — a card, an account, a
+balance. In code the word for either is *counterparty*, and `CounterpartyRole.Customer` is the role.
 
 - **A screen that serves one kind is named for it; only one that serves both says "cari".** The card
   list has two doors, `/customers` and `/suppliers`, onto one component: a supplier is never a row of
-  the first, and is added only through the second (`features/customers/card-kind.ts`).
+  the first, and is added only through the second (`features/counterparties/card-kind.ts`). A card
+  itself, of either kind, opens under `/counterparties/:id`.
 - **A message that can be about either kind names neither**, which is also what keeps a seller from
   learning that a card they were refused is a supplier's.
-- The code still says `Customer` for the card. Renaming it is a tree-wide change that has not been
-  made; a new name anywhere a user reads must not wait for it.
+- **Translation keys follow the same line**: what only customers have (their list's words, their CRM,
+  their trade figures) stays `customer.*`; what both kinds share is `counterparty.*`.
+- A customer's wording survives in the code only where it means the role — `CounterpartyRole.Customer`,
+  the commission a customer bears (`CommissionBearer.Customer`) — or the outside world's own: ikas has
+  customers of its own, and the invoice provider's contract names its `Customer`.
 
 ---
 
@@ -150,7 +155,7 @@ count does it); silver; a hallmark at any milyem but its own; counting a purchas
 | --- | --- |
 | The document, its lines, the debt fold | `Domain/StockPurchases/` |
 | Record, cancel, list, read | `Application/StockPurchases/` |
-| Card role and who may see a card | `Domain/Customers/CounterpartyRole.cs` · `Application/Customers/Common/CustomerAccess.cs` |
-| Which kind a card's screens speak for | `src/angular/src/app/features/customers/card-kind.ts` |
+| Card role and who may see a card | `Domain/Counterparties/CounterpartyRole.cs` · `Application/Counterparties/Common/CounterpartyAccess.cs` |
+| Which kind a card's screens speak for | `src/angular/src/app/features/counterparties/card-kind.ts` |
 | Labelling a piece out of a drawer | `Application/Products/Common/UnbarcodedGoods.cs` |
 | Screens | `src/angular/src/app/features/stock-purchases/` |

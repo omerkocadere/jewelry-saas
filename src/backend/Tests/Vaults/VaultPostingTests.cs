@@ -97,7 +97,7 @@ public class VaultPostingTests(SqlServerFixture fixture)
             "2026-00001",
             store.Id,
             vault.Id,
-            customerId: null,
+            counterpartyId: null,
             DisplayCurrency.TRY,
             SaleKind.Gold,
             items,

@@ -3,7 +3,7 @@ import { Component, computed, inject, signal } from '@angular/core';
 import { form } from '@angular/forms/signals';
 import { Router, RouterLink } from '@angular/router';
 import type {
-  CustomerOptionDto,
+  CounterpartyOptionDto,
   GetStockPurchasesParams,
   StockPurchaseListItemDto,
   StockPurchaseStatus,
@@ -13,7 +13,7 @@ import { injectT } from '@core/i18n';
 import { suppressErrors } from '@core/interceptors';
 import { NavigationStore } from '@core/state';
 import { InfiniteScroll, TableState, TableStateDirective } from '@core/ui';
-import { CustomerPicker } from '@shared/customers/customer-picker/customer-picker';
+import { CounterpartyPicker } from '@shared/counterparties/counterparty-picker/counterparty-picker';
 import { SIGNAL_FORM } from '@shared/forms';
 import { FinePipe, GramPipe, SettlementPipe } from '@shared/money';
 import {
@@ -36,7 +36,7 @@ import { StockPurchaseDialog } from '../stock-purchase-dialog/stock-purchase-dia
 
 interface PurchaseFilters {
   /** The supplier's card — an id, so the criteria stay flat; the picker's own entity rides beside it. */
-  customerId: number | null;
+  counterpartyId: number | null;
   /** `null` — what the select's clear button writes — is every purchase, cancelled ones included. */
   status: StockPurchaseStatus | null;
   from: Date | null;
@@ -45,7 +45,7 @@ interface PurchaseFilters {
 
 // A factory, not a constant: `clear` hands its result straight to the model, and a shared object
 // would let one screen's cleared filters alias the next one's.
-const noFilters = (): PurchaseFilters => ({ customerId: null, status: null, from: null, to: null });
+const noFilters = (): PurchaseFilters => ({ counterpartyId: null, status: null, from: null, to: null });
 
 /**
  * Goods bought by weight (mal alışları), newest first.
@@ -67,7 +67,7 @@ const noFilters = (): PurchaseFilters => ({ customerId: null, status: null, from
   imports: [
     ButtonDirective,
     Card,
-    CustomerPicker,
+    CounterpartyPicker,
     DatePicker,
     DatePipe,
     EmptyState,
@@ -108,8 +108,8 @@ export class StockPurchaseList {
    * keeps the card beside it and drops it the moment the id is cleared from anywhere else — the
    * panel's "clear filters", for one.
    */
-  protected readonly supplier = idBackedSelection<CustomerOptionDto>(
-    this.filterForm.customerId().value,
+  protected readonly supplier = idBackedSelection<CounterpartyOptionDto>(
+    this.filterForm.counterpartyId().value,
   );
 
   protected readonly statusOptions = computed(() =>
@@ -127,7 +127,7 @@ export class StockPurchaseList {
         clear: () => this.filters.set(noFilters()),
         params: (f, page): GetStockPurchasesParams => ({
           ...page,
-          CustomerId: f.customerId,
+          CounterpartyId: f.counterpartyId,
           Status: f.status,
           // The calendar day that was picked, never an instant: the endpoint takes `DateOnly`, and
           // local midnight as an instant is the day before in UTC.

@@ -262,8 +262,8 @@ function linkOf(link: VaultTransactionLinkDto | null): TransactionLink | null {
       return { route: ['/sales', link.id], counterpart };
     case 'VaultTransfer':
       return { route: ['/my-vault/transfers'], queryParams: { detail: link.id }, counterpart };
-    case 'CustomerStatement':
-      return { route: ['/customers', link.id, 'statement'], counterpart };
+    case 'CounterpartyStatement':
+      return { route: ['/counterparties', link.id, 'statement'], counterpart };
     case 'StockPurchase':
       return { route: ['/stock-purchases', link.id], counterpart };
   }

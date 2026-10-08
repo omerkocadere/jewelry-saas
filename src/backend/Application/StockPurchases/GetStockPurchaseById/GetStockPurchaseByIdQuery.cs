@@ -27,11 +27,11 @@ internal sealed class GetStockPurchaseByIdQueryHandler(IApplicationDbContext con
             return Result.Failure<StockPurchaseDto>(StockPurchaseErrors.NotFound(request.Id));
 
         // Removed cards included — see GetStockPurchasesQuery.
-        var customerName =
+        var counterpartyName =
             await context
-                .Customers.AsNoTracking()
+                .Counterparties.AsNoTracking()
                 .WithDeleted()
-                .Where(c => c.Id == purchase.CustomerId)
+                .Where(c => c.Id == purchase.CounterpartyId)
                 .Select(c => c.FullName)
                 .FirstOrDefaultAsync(cancellationToken) ?? string.Empty;
 
@@ -43,8 +43,8 @@ internal sealed class GetStockPurchaseByIdQueryHandler(IApplicationDbContext con
                 purchase.Number,
                 purchase.Status,
                 purchase.OccurredAt,
-                purchase.CustomerId,
-                customerName,
+                purchase.CounterpartyId,
+                counterpartyName,
                 purchase.StoreId,
                 purchase.VaultId,
                 vaultNames.GetValueOrDefault(purchase.VaultId) ?? string.Empty,

@@ -14,7 +14,7 @@ public class RecordStockPurchaseCommandValidator : AbstractValidator<RecordStock
 
     public RecordStockPurchaseCommandValidator(ILocalizer localizer)
     {
-        RuleFor(x => x.CustomerId).GreaterThan(0).WithName(localizer["PropertyName.Supplier"]);
+        RuleFor(x => x.CounterpartyId).GreaterThan(0).WithName(localizer["PropertyName.Supplier"]);
         RuleFor(x => x.VaultId).GreaterThan(0).WithName(localizer["PropertyName.VaultId"]);
 
         RuleFor(x => x.Lines).NotEmpty().WithName(localizer["PropertyName.Items"]);

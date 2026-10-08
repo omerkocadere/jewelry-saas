@@ -1,7 +1,7 @@
 using System.Globalization;
 using KuyumSmart.Application.Invoicing.Common;
 using KuyumSmart.Application.Sales.Common;
-using KuyumSmart.Domain.Customers;
+using KuyumSmart.Domain.Counterparties;
 using KuyumSmart.Domain.Invoicing;
 using KuyumSmart.Domain.Sales;
 using KuyumSmart.Domain.Valuables;
@@ -84,12 +84,12 @@ public static class SaleInvoiceDraft
     public static Result<InvoiceDraft> Prepare(
         InvoicingSettings settings,
         SaleDocument document,
-        Customer? customer,
+        Counterparty? counterparty,
         IReadOnlyDictionary<int, string> coinCodes,
         SaleInvoiceTerms terms
     )
     {
-        var basis = BasisOf(settings, document, customer, coinCodes);
+        var basis = BasisOf(settings, document, counterparty, coinCodes);
         if (basis.IsFailure)
             return Result.Failure<InvoiceDraft>(basis.Error);
 
@@ -117,7 +117,7 @@ public static class SaleInvoiceDraft
     public static Result<SaleInvoiceBasis> BasisOf(
         InvoicingSettings settings,
         SaleDocument document,
-        Customer? customer,
+        Counterparty? counterparty,
         IReadOnlyDictionary<int, string> coinCodes
     )
     {
@@ -128,10 +128,10 @@ public static class SaleInvoiceDraft
             return Result.Failure<SaleInvoiceBasis>(notReady.Error);
 
         // The rule let a fiş through only with a customer on it; one whose card is gone altogether names nobody.
-        if (customer is null)
-            return Result.Failure<SaleInvoiceBasis>(InvoicingErrors.SaleCustomerRequired);
+        if (counterparty is null)
+            return Result.Failure<SaleInvoiceBasis>(InvoicingErrors.SaleCounterpartyRequired);
 
-        var buyer = BuyerOf(customer);
+        var buyer = BuyerOf(counterparty);
         if (buyer.IsFailure)
             return Result.Failure<SaleInvoiceBasis>(buyer.Error);
 
@@ -178,44 +178,44 @@ public static class SaleInvoiceDraft
     /// the TCKN it is taxed under, who is a person on the invoice too — and to nothing else: a card with neither is
     /// refused. A person without a valid TCKN is GİB's unidentified person.
     /// </summary>
-    public static Result<InvoiceBuyer> BuyerOf(Customer customer) =>
-        IdentityOf(customer) is { } identity
-            ? Named(customer, identity)
-            : Result.Failure<InvoiceBuyer>(InvoicingErrors.SaleCustomerTaxNumberInvalid);
+    public static Result<InvoiceBuyer> BuyerOf(Counterparty counterparty) =>
+        IdentityOf(counterparty) is { } identity
+            ? Named(counterparty, identity)
+            : Result.Failure<InvoiceBuyer>(InvoicingErrors.SaleCounterpartyTaxNumberInvalid);
 
     /// <summary>
     /// The buyer of an invoice already issued, as their card reads now. Never refused: the invoice is there, whatever
     /// has been taken off the card since — a company left with no tax number is drawn without one.
     /// </summary>
-    public static InvoiceBuyer BuyerAsIssued(Customer customer) => Named(customer, IdentityOf(customer) ?? "-");
+    public static InvoiceBuyer BuyerAsIssued(Counterparty counterparty) => Named(counterparty, IdentityOf(counterparty) ?? "-");
 
     /// <summary>The number the card bills to; null for a company whose card has none that could be one.</summary>
-    private static string? IdentityOf(Customer customer)
+    private static string? IdentityOf(Counterparty counterparty)
     {
-        if (customer.Type == CustomerType.Corporate)
-            return customer.TaxNumber.DigitsOnly() is { Length: 10 or 11 } taxNumber ? taxNumber : null;
+        if (counterparty.Type == CounterpartyType.Corporate)
+            return counterparty.TaxNumber.DigitsOnly() is { Length: 10 or 11 } taxNumber ? taxNumber : null;
 
-        return customer.NationalId.DigitsOnly() is { Length: 11 } tckn ? tckn : InvoiceBuyer.UnidentifiedPerson;
+        return counterparty.NationalId.DigitsOnly() is { Length: 11 } tckn ? tckn : InvoiceBuyer.UnidentifiedPerson;
     }
 
-    private static InvoiceBuyer Named(Customer customer, string identity)
+    private static InvoiceBuyer Named(Counterparty counterparty, string identity)
     {
-        var (first, family) = InvoiceParty.SplitName(customer.FullName);
-        var company = customer.Type == CustomerType.Corporate;
+        var (first, family) = InvoiceParty.SplitName(counterparty.FullName);
+        var company = counterparty.Type == CounterpartyType.Corporate;
 
         return new InvoiceBuyer(
             identity,
-            company ? customer.FullName : null,
+            company ? counterparty.FullName : null,
             first,
             family,
-            company ? customer.TaxOffice.TrimToNull() : null,
-            customer.Address.TrimToNull() ?? "-",
+            company ? counterparty.TaxOffice.TrimToNull() : null,
+            counterparty.Address.TrimToNull() ?? "-",
             // The card keeps no district of its own.
             "-",
-            customer.City.TrimToNull() ?? "-",
+            counterparty.City.TrimToNull() ?? "-",
             "Türkiye",
-            customer.Email.TrimToNull(),
-            customer.PhoneNumber.TrimToNull()
+            counterparty.Email.TrimToNull(),
+            counterparty.PhoneNumber.TrimToNull()
         );
     }
 

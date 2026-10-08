@@ -29,7 +29,7 @@ public sealed class CurrentAccounts : IEndpointGroup
 
         reads
             .MapGet(GetBalances, "balances")
-            .Produces<PaginatedList<CustomerBalanceRowDto>>(StatusCodes.Status200OK);
+            .Produces<PaginatedList<CounterpartyBalanceRowDto>>(StatusCodes.Status200OK);
 
         // What the list adds up to, under the list's own filter.
         reads
@@ -37,39 +37,39 @@ public sealed class CurrentAccounts : IEndpointGroup
             .Produces<IReadOnlyList<CurrentAccountBalanceTotalDto>>(StatusCodes.Status200OK);
 
         reads
-            .MapGet(GetEntries, "{customerId:int}/entries")
+            .MapGet(GetEntries, "{counterpartyId:int}/entries")
             .Produces<PaginatedList<CurrentAccountEntryDto>>(StatusCodes.Status200OK)
             .ProducesProblem(StatusCodes.Status404NotFound);
 
         reads
-            .MapGet(GetStatement, "{customerId:int}/statement")
+            .MapGet(GetStatement, "{counterpartyId:int}/statement")
             .Produces<CurrentAccountStatementDto>(StatusCodes.Status200OK)
             .ProducesProblem(StatusCodes.Status404NotFound);
 
         // No 404 on this one: a customer with no account owes nothing, which is an answer the
-        // counter can use. See GetCustomerCreditStandingQueryHandler.
+        // counter can use. See GetCounterpartyCreditStandingQueryHandler.
         reads
-            .MapGet(GetCreditStanding, "{customerId:int}/credit-standing")
-            .Produces<CustomerCreditStandingDto>(StatusCodes.Status200OK);
+            .MapGet(GetCreditStanding, "{counterpartyId:int}/credit-standing")
+            .Produces<CounterpartyCreditStandingDto>(StatusCodes.Status200OK);
 
         // The same page the screen shows, as a file. A read, so the same policy: the customer asking
         // for their ekstre is standing at the counter, not waiting for an admin.
         reads
-            .MapGet(ExportStatement, "{customerId:int}/statement/export")
+            .MapGet(ExportStatement, "{counterpartyId:int}/statement/export")
             // Xlsx, not OctetStream: this endpoint has no Format param, so the concrete type is the
             // honest one. Exactly one, either way — see docs/API-CLIENT.md.
             .Produces<Stream>(StatusCodes.Status200OK, ExportContentTypes.Xlsx)
             .ProducesProblem(StatusCodes.Status404NotFound);
 
         counter
-            .MapPost(PostEntry, "{customerId:int}/entries")
+            .MapPost(PostEntry, "{counterpartyId:int}/entries")
             .Produces<int>(StatusCodes.Status201Created)
             .ProducesProblem(StatusCodes.Status403Forbidden)
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict);
 
         admin
-            .MapPut(SetCreditLimit, "{customerId:int}/credit-limit")
+            .MapPut(SetCreditLimit, "{counterpartyId:int}/credit-limit")
             .Produces(StatusCodes.Status204NoContent)
             .ProducesProblem(StatusCodes.Status404NotFound);
     }
@@ -100,7 +100,7 @@ public sealed class CurrentAccounts : IEndpointGroup
 
     /// <summary>One customer's risk position: credit limit and open balances</summary>
     internal static async Task<IResult> GetCreditStanding(
-        [AsParameters] GetCustomerCreditStandingQuery query,
+        [AsParameters] GetCounterpartyCreditStandingQuery query,
         ISender sender
     )
     {
@@ -129,30 +129,30 @@ public sealed class CurrentAccounts : IEndpointGroup
         var to = DateOnly.FromDateTime(query.To.Date);
 
         return result.Match(
-            bytes => Results.File(bytes, ExportContentTypes.Xlsx, $"statement-{query.CustomerId}-{from}_{to}.xlsx"),
+            bytes => Results.File(bytes, ExportContentTypes.Xlsx, $"statement-{query.CounterpartyId}-{from}_{to}.xlsx"),
             CustomResults.Problem
         );
     }
 
     /// <summary>Post a collection, payment, correction or opening balance</summary>
     internal static async Task<IResult> PostEntry(
-        int customerId,
+        int counterpartyId,
         PostCurrentAccountEntryCommand command,
         ISender sender
     )
     {
-        var result = await sender.Send(command with { CustomerId = customerId });
+        var result = await sender.Send(command with { CounterpartyId = counterpartyId });
 
         return result.Match(
-            id => Results.Created($"/api/CurrentAccounts/{customerId}/entries/{id}", id),
+            id => Results.Created($"/api/CurrentAccounts/{counterpartyId}/entries/{id}", id),
             CustomResults.Problem
         );
     }
 
     /// <summary>Set or clear a customer's risk limit</summary>
-    internal static async Task<IResult> SetCreditLimit(int customerId, SetCreditLimitCommand command, ISender sender)
+    internal static async Task<IResult> SetCreditLimit(int counterpartyId, SetCreditLimitCommand command, ISender sender)
     {
-        var result = await sender.Send(command with { CustomerId = customerId });
+        var result = await sender.Send(command with { CounterpartyId = counterpartyId });
         return result.Match(Results.NoContent, CustomResults.Problem);
     }
 }

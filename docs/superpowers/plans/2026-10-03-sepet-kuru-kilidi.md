@@ -358,7 +358,7 @@ public class CompleteSaleRateTests(SqlServerFixture fixture)
 
         var command = new CompleteSaleDocumentCommand(
             shop.KasaId,
-            CustomerId: null,
+            CounterpartyId: null,
             DisplayCurrency.TRY,
             CurrentAccountUnit: null,
             OccurredAt: RungAt,
@@ -3078,7 +3078,7 @@ public class RateLockIsRequiredTests
     private static CompleteSaleDocumentCommand Fis(Guid rateLockId) =>
         new(
             VaultId: 1,
-            CustomerId: null,
+            CounterpartyId: null,
             Currency: DisplayCurrency.TRY,
             CurrentAccountUnit: null,
             OccurredAt: null,
@@ -5322,7 +5322,7 @@ export function recordLapse(lock: RateLockHolder, id: string | null, error: unkn
 ```ts
 import type {
   CommissionBearer,
-  CustomerOptionDto,
+  CounterpartyOptionDto,
   DisplayCurrency,
   PriceBasis,
   SaleItemInput,
@@ -5344,7 +5344,7 @@ import { defaultDrawerId } from '@shared/valuables/default-drawer';
 ```ts
 import type {
   CommissionBearer,
-  CustomerOptionDto,
+  CounterpartyOptionDto,
   DisplayCurrency,
   PriceBasis,
   RateLockDto,

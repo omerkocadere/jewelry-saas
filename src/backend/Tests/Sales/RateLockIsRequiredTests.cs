@@ -14,7 +14,7 @@ public class RateLockIsRequiredTests
     private static CompleteSaleDocumentCommand Fis(Guid rateLockId) =>
         new(
             VaultId: 1,
-            CustomerId: null,
+            CounterpartyId: null,
             Currency: DisplayCurrency.TRY,
             CurrentAccountUnit: null,
             OccurredAt: null,

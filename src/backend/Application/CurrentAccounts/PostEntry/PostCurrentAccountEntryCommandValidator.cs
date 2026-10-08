@@ -8,7 +8,7 @@ public class PostCurrentAccountEntryCommandValidator : AbstractValidator<PostCur
 {
     public PostCurrentAccountEntryCommandValidator(ILocalizer localizer)
     {
-        RuleFor(x => x.CustomerId).GreaterThan(0).WithName(localizer["PropertyName.CustomerId"]);
+        RuleFor(x => x.CounterpartyId).GreaterThan(0).WithName(localizer["PropertyName.CounterpartyId"]);
 
         RuleFor(x => x.Unit).IsInEnum().WithName(localizer["PropertyName.Unit"]);
 

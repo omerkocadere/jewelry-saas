@@ -13,8 +13,8 @@ export interface StockPurchaseListItemDto {
   number: string;
   status: StockPurchaseStatus;
   occurredAt: string;
-  customerId: number;
-  customerName: string;
+  counterpartyId: number;
+  counterpartyName: string;
   vaultId: number;
   vaultName: string;
   grams: number;

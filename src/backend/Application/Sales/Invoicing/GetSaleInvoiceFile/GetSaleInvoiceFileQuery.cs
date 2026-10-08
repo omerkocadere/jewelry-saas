@@ -37,8 +37,8 @@ internal sealed class GetSaleInvoiceFileQueryHandler(
         // The buyer as their card is now: the invoice's row keeps nobody's identity to draw them from. Not asked whether
         // the card could be invoiced today — this invoice was.
         async Task<Result<SaleParty>> ReadPartyAsync(CancellationToken ct) =>
-            await sales.CustomerOfAsync(fis, ct) is { } customer
-                ? new SaleParty(SaleInvoiceDraft.BuyerAsIssued(customer), fis.OccurredAt)
-                : Result.Failure<SaleParty>(InvoicingErrors.SaleCustomerRequired);
+            await sales.CounterpartyOfAsync(fis, ct) is { } counterparty
+                ? new SaleParty(SaleInvoiceDraft.BuyerAsIssued(counterparty), fis.OccurredAt)
+                : Result.Failure<SaleParty>(InvoicingErrors.SaleCounterpartyRequired);
     }
 }

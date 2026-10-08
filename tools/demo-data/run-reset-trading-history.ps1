@@ -94,7 +94,7 @@ SELECT 'Fissiz satilmis urun   : ' + CAST(COUNT(*) AS varchar(10)) + ' (satilmis
     AND NOT EXISTS (SELECT 1 FROM SaleDocumentItems i JOIN SaleDocuments d ON d.Id = i.SaleDocumentId
                     WHERE i.ProductId = p.Id AND d.TenantId = @T AND d.CancelledAt IS NULL);
 SELECT 'Urun (dokunulmaz)      : ' + CAST(COUNT(*) AS varchar(10)) FROM Products WHERE TenantId = @T;
-SELECT 'Musteri (dokunulmaz)   : ' + CAST(COUNT(*) AS varchar(10)) FROM Customers WHERE TenantId = @T;
+SELECT 'Musteri (dokunulmaz)   : ' + CAST(COUNT(*) AS varchar(10)) FROM Counterparties WHERE TenantId = @T;
 SELECT 'Cari hesap (dokunulmaz): ' + CAST(COUNT(*) AS varchar(10)) FROM CurrentAccounts WHERE TenantId = @T;
 SELECT 'AI Studio (dokunulmaz) : ' + CAST(COUNT(*) AS varchar(10)) FROM AiStudioAssets WHERE TenantId = @T;
 "@

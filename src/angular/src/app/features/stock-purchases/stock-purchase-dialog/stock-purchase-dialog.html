@@ -11,19 +11,19 @@
   width="max-w-4xl"
 >
   <form id="stockPurchaseForm" [formRoot]="purchaseForm" class="mt-2 flex flex-col gap-4">
-    <!-- Who from, into which drawer, when. One column on a phone, the drawer and the date side by
-         side from `sm`; the supplier keeps the full width at every size, because the picker prints
-         the card's open balance under itself. -->
-    <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-      <div class="flex flex-col gap-2 sm:col-span-2">
+    <!-- Who from, into which drawer, when. One column on a phone; from `sm` the supplier has a row of
+         its own, over the drawer and the date side by side; from `lg` all three share one row, which
+         is all a supplier's name and its open balance, printed under the box, need. -->
+    <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      <div class="flex flex-col gap-2 sm:col-span-2 lg:col-span-1">
         <!-- Not a form control: the picker holds the card, the form its id. `pickSupplier` keeps
              the two in step. -->
-        <app-customer-picker
+        <app-counterparty-picker
           [suppliersOnly]="true"
-          [customer]="supplier()"
-          (customerChange)="pickSupplier($event)"
+          [counterparty]="supplier()"
+          (counterpartyChange)="pickSupplier($event)"
         />
-        <app-field-error [field]="purchaseForm.customerId" [label]="t('stockPurchase.supplier')" />
+        <app-field-error [field]="purchaseForm.counterpartyId" [label]="t('stockPurchase.supplier')" />
       </div>
 
       <!-- No clear button: there is no "nowhere" to put the goods. With one drawer it is already

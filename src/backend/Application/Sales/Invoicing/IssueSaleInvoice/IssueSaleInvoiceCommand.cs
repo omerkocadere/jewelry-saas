@@ -44,13 +44,13 @@ internal sealed class IssueSaleInvoiceCommandHandler(
         if (settings.Mode != request.Mode)
             return Result.Failure<InvoiceStateDto>(InvoicingErrors.ModeChanged);
 
-        var (document, customer, coinCodes) = sale.Value;
+        var (document, counterparty, coinCodes) = sale.Value;
         var terms = new SaleInvoiceTerms(request.LaborSharePercent, request.VatPercent);
 
         var issued = await issuer.IssueAsync(
             settings,
             InvoiceSource.Sale(tenantId, document.Id, document.DocumentNo),
-            () => SaleInvoiceDraft.Prepare(settings, document, customer, coinCodes, terms),
+            () => SaleInvoiceDraft.Prepare(settings, document, counterparty, coinCodes, terms),
             InvoiceOrigin.Manual,
             cancellationToken
         );

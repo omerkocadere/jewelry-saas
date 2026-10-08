@@ -22,14 +22,14 @@ public class SaleDocumentTests
     private static SaleDocument Complete(
         decimal given,
         decimal taken,
-        int? customerId = null,
+        int? counterpartyId = null,
         decimal pureGoldIn = 0m
     ) =>
         SaleDocument.Complete(
             documentNo: "FIS-2026-00001",
             storeId: 1,
             vaultId: 2,
-            customerId: customerId,
+            counterpartyId: counterpartyId,
             currency: DisplayCurrency.TRY,
             kind: SaleKind.Gold,
             items: [FisLines.Given(given)],
@@ -42,7 +42,7 @@ public class SaleDocumentTests
     [Fact]
     public void ACompletedDocument_KeepsItsOwnArithmetic()
     {
-        var document = Complete(100_000m, 80_000m, customerId: 4, pureGoldIn: 34.55m);
+        var document = Complete(100_000m, 80_000m, counterpartyId: 4, pureGoldIn: 34.55m);
 
         Assert.Equal(SaleDocumentStatus.Completed, document.Status);
         Assert.Equal(100_000m, document.ItemsTotal);
@@ -85,15 +85,15 @@ public class SaleDocumentTests
         // Veresiye with nobody's name on it is a debt the shop cannot collect. The handler returns a
         // field error long before this; the guard is here because it is the invariant, and a second
         // caller would otherwise get to skip it.
-        Assert.Throws<InvalidOperationException>(() => Complete(100_000m, 80_000m, customerId: null));
+        Assert.Throws<InvalidOperationException>(() => Complete(100_000m, 80_000m, counterpartyId: null));
     }
 
     [Fact]
     public void APaidUpDocument_NeedsNoCustomer()
     {
-        var document = Complete(1_000m, 1_000m, customerId: null);
+        var document = Complete(1_000m, 1_000m, counterpartyId: null);
 
-        Assert.Null(document.CustomerId);
+        Assert.Null(document.CounterpartyId);
     }
 
     [Fact]

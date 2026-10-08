@@ -1,7 +1,7 @@
 using KuyumSmart.Application.CurrentAccounts.Common;
 using KuyumSmart.Application.Vaults.Common;
 using KuyumSmart.Domain.CurrentAccounts;
-using KuyumSmart.Domain.Customers;
+using KuyumSmart.Domain.Counterparties;
 using KuyumSmart.Domain.Products;
 using KuyumSmart.Domain.StockPurchases;
 using KuyumSmart.Domain.Valuables;
@@ -13,7 +13,7 @@ namespace KuyumSmart.Application.StockPurchases.RecordStockPurchase;
 /// Records goods bought by weight from a workshop or a wholesaler: the grams go into a drawer as
 /// unbarcoded jewellery, and the supplier's account is debited with what was agreed for them.
 /// </summary>
-/// <param name="CustomerId">The supplier's card. A wholesaler or a workshop — never a customer's.</param>
+/// <param name="CounterpartyId">The supplier's card. A wholesaler or a workshop — never a customer's.</param>
 /// <param name="VaultId">The drawer the goods are put in.</param>
 /// <param name="Lines">A weight at a hallmark, and the labour it was bought at — one line per rate.</param>
 /// <param name="OccurredAt">
@@ -29,7 +29,7 @@ namespace KuyumSmart.Application.StockPurchases.RecordStockPurchase;
 /// stock report counts barcoded pieces, which a purchase does not create.</para>
 /// </remarks>
 public sealed record RecordStockPurchaseCommand(
-    int CustomerId,
+    int CounterpartyId,
     int VaultId,
     IReadOnlyList<StockPurchaseLineInput> Lines,
     DateTimeOffset? OccurredAt,
@@ -76,13 +76,13 @@ internal sealed class RecordStockPurchaseCommandHandler(
             return Result.Failure<int>(StockPurchaseErrors.VaultNotADrawer);
 
         var role = await context
-            .Customers.AsNoTracking()
-            .Where(c => c.Id == request.CustomerId)
+            .Counterparties.AsNoTracking()
+            .Where(c => c.Id == request.CounterpartyId)
             .Select(c => (CounterpartyRole?)c.Role)
             .FirstOrDefaultAsync(cancellationToken);
 
         if (role is null)
-            return Result.Failure<int>(CustomerErrors.NotFound(request.CustomerId));
+            return Result.Failure<int>(CounterpartyErrors.NotFound(request.CounterpartyId));
 
         // See StockPurchaseErrors.NotASupplier: a customer's card is read at the counter, and what
         // this posts would say what the goods cost.
@@ -105,10 +105,10 @@ internal sealed class RecordStockPurchaseCommandHandler(
     {
         var account = await context
             .CurrentAccounts.Include(a => a.Balances)
-            .FirstOrDefaultAsync(a => a.CustomerId == request.CustomerId, cancellationToken);
+            .FirstOrDefaultAsync(a => a.CounterpartyId == request.CounterpartyId, cancellationToken);
 
         if (account is null)
-            return Result.Failure<int>(CurrentAccountErrors.NotFound(request.CustomerId));
+            return Result.Failure<int>(CurrentAccountErrors.NotFound(request.CounterpartyId));
 
         if (!account.IsActive)
             return Result.Failure<int>(CurrentAccountErrors.Inactive);
@@ -118,7 +118,7 @@ internal sealed class RecordStockPurchaseCommandHandler(
         var purchase = StockPurchase.Record(
             storeId,
             request.VaultId,
-            request.CustomerId,
+            request.CounterpartyId,
             [
                 .. request.Lines.Select(line =>
                     StockPurchaseLine.Create(

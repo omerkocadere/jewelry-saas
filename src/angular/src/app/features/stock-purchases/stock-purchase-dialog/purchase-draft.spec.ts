@@ -60,7 +60,7 @@ describe('toCommand', () => {
 
   const draft = (overrides: Partial<PurchaseDraft>): PurchaseDraft => ({
     ...freshDraft(7),
-    customerId: 42,
+    counterpartyId: 42,
     ...overrides,
   });
 
@@ -105,7 +105,7 @@ describe('toCommand', () => {
     );
 
     expect(command).toEqual({
-      customerId: 42,
+      counterpartyId: 42,
       vaultId: 7,
       occurredAt: null,
       notes: 'Cuma teslimatı',

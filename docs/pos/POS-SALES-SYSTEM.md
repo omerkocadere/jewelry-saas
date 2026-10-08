@@ -6,7 +6,7 @@ The counter document — fiş — that records what a customer took away, what t
 was left between the two.
 
 > For the drawers it moves, see [VAULT-CASH-SYSTEM.md](VAULT-CASH-SYSTEM.md).
-> For the ledger it posts to, see [CUSTOMER-CURRENT-ACCOUNT.md](CUSTOMER-CURRENT-ACCOUNT.md).
+> For the ledger it posts to, see [COUNTERPARTY-CURRENT-ACCOUNT.md](COUNTERPARTY-CURRENT-ACCOUNT.md).
 > For `ValuableRef` and the fineness arithmetic, see
 > [VALUABLES-AND-VALUATION.md](VALUABLES-AND-VALUATION.md).
 > For goods bought by weight from a supplier, which is not a fiş, see
@@ -73,7 +73,7 @@ perfectly valid number.
 Two refusals follow from it:
 
 - **`CurrentAccountAmount ≠ 0` requires a customer.** Veresiye with nobody's name on it is a debt the
-  shop cannot collect. `SaleErrors.CustomerRequiredForCredit` (400); `SaleDocument.Complete` throws if
+  shop cannot collect. `SaleErrors.CounterpartyRequiredForCredit` (400); `SaleDocument.Complete` throws if
   a second caller ever skips the handler.
 - **A document with no lines at all is not a document.** `SaleErrors.Empty` (400). Tenders with no
   items is an ordinary purchase and items with no tenders an ordinary veresiye; only an empty basket

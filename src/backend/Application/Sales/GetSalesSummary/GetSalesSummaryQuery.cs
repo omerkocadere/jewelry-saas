@@ -79,7 +79,7 @@ public sealed record GetSalesSummaryQuery : IQuery<SalesSummaryDto>, ITenantScop
     SaleDocumentStatus? ISaleFilter.Status => SaleDocumentStatus.Completed;
 
     /// <summary>Never narrowed to one customer: the question is what the counter did, with anyone.</summary>
-    int? ISaleFilter.CustomerId => null;
+    int? ISaleFilter.CounterpartyId => null;
 
     /// <summary>A period is not looked up by name — the fiş list is where a document is found.</summary>
     string? ISaleFilter.SearchTerm => null;
@@ -111,7 +111,7 @@ internal sealed class GetSalesSummaryQueryHandler(
 
         var documents = context
             .SaleDocuments.AsNoTracking()
-            .ApplySaleFilters(filter, reachable, context.Customers)
+            .ApplySaleFilters(filter, reachable, context.Counterparties)
             .WhereIf(request.StoreId, d => d.StoreId == request.StoreId!.Value);
 
         // One narrowing, applied to every line query below it. A document keeps the currency its

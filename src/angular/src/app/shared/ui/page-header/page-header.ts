@@ -76,11 +76,13 @@ export class PageHeader {
   readonly backTo = input<BackTarget>();
 
   /**
-   * Steps back through history instead, falling back to {@link backTo} when there is nowhere to step.
+   * Steps back through history instead, falling back to {@link backTo} when the app has no earlier
+   * screen to step to — a link opened cold, or a reload.
    *
    * <p>For the screen reachable from more than one place — AI Studio's inspirations, opened from both
-   * the create page and the library — where a fixed link strands whoever came from the other one.
-   * Everywhere else the parent is a fact about the route and the plain link is the better control.</p>
+   * the create page and the library; the customer card, opened from five lists — where a fixed link
+   * strands whoever came from the other one. Everywhere else the parent is a fact about the route and
+   * the plain link is the better control.</p>
    */
   readonly preferHistory = input(false, { transform: booleanAttribute });
 
@@ -109,11 +111,25 @@ export class PageHeader {
   protected readonly actionsClass = computed(() => ACTIONS_CLASS[this.stackUntil()]);
 
   protected goBack(fallback: BackTarget): void {
-    if (globalThis.history.length > 1) {
+    if (this.hasEarlierScreen()) {
       this.location.back();
       return;
     }
 
     void this.router.navigate(Array.isArray(fallback) ? [...fallback] : [fallback]);
+  }
+
+  /**
+   * Whether this page load has an earlier screen of the app to step back to.
+   *
+   * <p>The router stamps every entry it creates with a `navigationId` that counts from 1 on each page
+   * load, so an id above 1 means the user has moved inside the app. `history.length` cannot say that:
+   * it counts entries from before the app too — a new tab's blank page, the site a link was followed
+   * from — and stepping back onto one of those leaves the app. A reload starts the count over, which
+   * lands on the parent link: the safe side of the same question.</p>
+   */
+  private hasEarlierScreen(): boolean {
+    const state = this.location.getState() as { navigationId?: number } | null;
+    return (state?.navigationId ?? 0) > 1;
   }
 }

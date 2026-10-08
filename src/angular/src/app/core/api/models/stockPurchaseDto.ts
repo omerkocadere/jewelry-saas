@@ -14,8 +14,8 @@ export interface StockPurchaseDto {
   number: string;
   status: StockPurchaseStatus;
   occurredAt: string;
-  customerId: number;
-  customerName: string;
+  counterpartyId: number;
+  counterpartyName: string;
   storeId: number;
   vaultId: number;
   vaultName: string;

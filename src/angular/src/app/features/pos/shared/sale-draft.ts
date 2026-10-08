@@ -8,7 +8,7 @@ import {
 } from '@angular/core';
 import type {
   CommissionBearer,
-  CustomerOptionDto,
+  CounterpartyOptionDto,
   DisplayCurrency,
   PriceBasis,
   RateLockDto,
@@ -154,12 +154,12 @@ export class SaleDraft {
   /**
    * Whose fiş this is — the whole option, not an id beside a name.
    *
-   * <p>It was `customerId` and `customerName` side by side, and every writer had to remember
+   * <p>It was `counterpartyId` and `counterpartyName` side by side, and every writer had to remember
    * both: the picker set two, `reset` cleared two, and the screen that displayed the name kept
    * its own copy of the balances that arrived with it. One object cannot half-agree with
    * itself. `CompleteSaleDocumentCommand` takes the id off it at the last moment.</p>
    */
-  readonly customer = signal<CustomerOptionDto | null>(null);
+  readonly customer = signal<CounterpartyOptionDto | null>(null);
 
   /**
    * Whether the seller asked for the residual to be carried in has rather than in money.

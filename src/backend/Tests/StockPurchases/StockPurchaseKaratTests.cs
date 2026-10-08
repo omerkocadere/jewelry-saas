@@ -15,7 +15,7 @@ public class StockPurchaseKaratTests
 {
     private static RecordStockPurchaseCommand Purchase(Karat purity) =>
         new(
-            CustomerId: 1,
+            CounterpartyId: 1,
             VaultId: 1,
             Lines: [new StockPurchaseLineInput(purity, 10m, 150m, SettlementUnit.TRY, PieceCount: null, Description: null)],
             OccurredAt: null,

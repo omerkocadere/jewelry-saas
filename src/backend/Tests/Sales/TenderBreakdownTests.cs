@@ -87,13 +87,13 @@ public class TenderBreakdownTests
         // row holding any two of them answers one of the two questions with silence — and which one
         // goes unanswered depends on the bearer, which no total carries.
         var store = TenderBreakdown.Fold([StoreBorne(Garanti)], Banks).Single();
-        var customer = TenderBreakdown.Fold([CustomerBorne(Garanti)], Banks).Single();
+        var counterparty = TenderBreakdown.Fold([CustomerBorne(Garanti)], Banks).Single();
 
         Assert.Equal(store.Amount, store.Charged);
         Assert.NotEqual(store.Amount, store.Net);
 
-        Assert.NotEqual(customer.Amount, customer.Charged);
-        Assert.Equal(customer.Amount, customer.Net);
+        Assert.NotEqual(counterparty.Amount, counterparty.Charged);
+        Assert.Equal(counterparty.Amount, counterparty.Net);
     }
 
     [Fact]

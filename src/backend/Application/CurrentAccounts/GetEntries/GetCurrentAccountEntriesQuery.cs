@@ -1,5 +1,5 @@
 using KuyumSmart.Application.CurrentAccounts.Common;
-using KuyumSmart.Application.Customers.Common;
+using KuyumSmart.Application.Counterparties.Common;
 using KuyumSmart.Application.Sales.Invoicing.Common;
 using KuyumSmart.Application.Vaults.Common;
 using KuyumSmart.Domain.CurrentAccounts;
@@ -13,7 +13,7 @@ public sealed record GetCurrentAccountEntriesQuery
         IQuery<PaginatedList<CurrentAccountEntryDto>>,
         ITenantScoped
 {
-    public int CustomerId { get; init; }
+    public int CounterpartyId { get; init; }
 
     /// <summary>Left null the tab shows every register at once, which is how a card is usually read.</summary>
     public SettlementUnit? Unit { get; init; }
@@ -35,16 +35,16 @@ internal sealed class GetCurrentAccountEntriesQueryHandler(
     )
     {
         // A supplier's ledger is what the shop paid for its goods; to a seller the account is not
-        // there — see CustomerAccess.
+        // there — see CounterpartyAccess.
         var accountId = await context
             .CurrentAccounts.VisibleTo(currentUser)
-            .Where(a => a.CustomerId == request.CustomerId)
+            .Where(a => a.CounterpartyId == request.CounterpartyId)
             .Select(a => (int?)a.Id)
             .FirstOrDefaultAsync(cancellationToken);
 
         if (accountId is null)
             return Result.Failure<PaginatedList<CurrentAccountEntryDto>>(
-                CurrentAccountErrors.NotFound(request.CustomerId)
+                CurrentAccountErrors.NotFound(request.CounterpartyId)
             );
 
         var toExclusive = request.To?.EndOfDayExclusive();

@@ -1,6 +1,6 @@
-using KuyumSmart.Application.Customers.Common;
+using KuyumSmart.Application.Counterparties.Common;
 using KuyumSmart.Domain.CurrentAccounts;
-using KuyumSmart.Domain.Customers;
+using KuyumSmart.Domain.Counterparties;
 
 namespace KuyumSmart.Application.CurrentAccounts.Common;
 
@@ -15,7 +15,7 @@ internal interface IBalanceFilter
     /// <summary>Free text over the card's name and phone number.</summary>
     string? SearchTerm { get; }
 
-    CustomerBalanceFilter? BalanceState { get; }
+    CounterpartyBalanceFilter? BalanceState { get; }
 
     /// <summary>Customers, wholesalers or workshops. Unset, every card the caller may see.</summary>
     CounterpartyRole? Role { get; }
@@ -25,12 +25,12 @@ internal static class BalanceFilters
 {
     /// <param name="customers">
     /// The card rows the search and the role are matched against. Passed in because an account holds
-    /// only a <c>CustomerId</c>.
+    /// only a <c>CounterpartyId</c>.
     /// </param>
     /// <param name="user">
     /// Who is reading. Applied here rather than left to each caller because the tenant filter knows
     /// nothing of roles: forget it and a seller reads what the shop owes every workshop — see
-    /// <see cref="CustomerAccess"/>.
+    /// <see cref="CounterpartyAccess"/>.
     /// </param>
     /// <remarks>
     /// <para><b>One subquery over the cards answers all three questions</b> — may this user see the
@@ -43,11 +43,11 @@ internal static class BalanceFilters
     public static IQueryable<CurrentAccount> ApplyBalanceFilters(
         this IQueryable<CurrentAccount> accounts,
         IBalanceFilter filter,
-        IQueryable<Customer> customers,
+        IQueryable<Counterparty> counterparties,
         ICurrentUser user
     )
     {
-        var cards = customers
+        var cards = counterparties
             .VisibleTo(user)
             .WhereMatchesSearch(filter.SearchTerm)
             .WhereIf(filter.Role, c => c.Role == filter.Role!.Value);
@@ -56,7 +56,7 @@ internal static class BalanceFilters
             !user.CanSeeProductCost || !string.IsNullOrWhiteSpace(filter.SearchTerm) || filter.Role is not null;
 
         return accounts
-            .WhereIf(narrowsByCard, a => cards.Any(c => c.Id == a.CustomerId))
+            .WhereIf(narrowsByCard, a => cards.Any(c => c.Id == a.CounterpartyId))
             .WhereBalanceState(filter.BalanceState);
     }
 }

@@ -78,9 +78,9 @@
         </span>
       }
 
-      @if (s.customerId) {
-        <a [routerLink]="['/customers', s.customerId]" class="text-primary truncate text-base">
-          {{ s.customerName }}
+      @if (s.counterpartyId) {
+        <a [routerLink]="['/counterparties', s.counterpartyId]" class="text-primary truncate text-base">
+          {{ s.counterpartyName }}
         </a>
       }
 

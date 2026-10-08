@@ -49,7 +49,7 @@ internal sealed class GetVaultRailTakingsQueryHandler(
     private sealed record TodaysRails(DateOnly? From, DateOnly? To) : ISaleFilter
     {
         public int? VaultId => null;
-        public int? CustomerId => null;
+        public int? CounterpartyId => null;
         public SaleDocumentStatus? Status => SaleDocumentStatus.Completed;
         public string? SearchTerm => null;
     }
@@ -68,7 +68,7 @@ internal sealed class GetVaultRailTakingsQueryHandler(
         // no unit. There is no gram figure here to span the excluded ones.
         var documents = context
             .SaleDocuments.AsNoTracking()
-            .ApplySaleFilters(new TodaysRails(today, today), reachable, context.Customers)
+            .ApplySaleFilters(new TodaysRails(today, today), reachable, context.Counterparties)
             .Where(d => d.Currency == currency);
 
         var grouped = await documents

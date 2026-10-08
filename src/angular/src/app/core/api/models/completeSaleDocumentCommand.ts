@@ -14,7 +14,7 @@ import type { SettlementUnit } from './settlementUnit';
 export interface CompleteSaleDocumentCommand {
   vaultId: number;
   /** @nullable */
-  customerId: number | null;
+  counterpartyId: number | null;
   currency: DisplayCurrency;
   currentAccountUnit: null | SettlementUnit;
   /** @nullable */

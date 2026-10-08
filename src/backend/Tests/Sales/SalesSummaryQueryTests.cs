@@ -94,7 +94,7 @@ public class SalesSummaryQueryTests(SqlServerFixture fixture)
             no,
             shop.StoreId,
             shop.VaultId,
-            customerId: null,
+            counterpartyId: null,
             DisplayCurrency.TRY,
             kind,
             items,

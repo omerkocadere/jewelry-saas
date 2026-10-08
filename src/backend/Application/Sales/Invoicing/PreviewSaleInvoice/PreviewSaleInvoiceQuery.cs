@@ -36,14 +36,14 @@ internal sealed class PreviewSaleInvoiceQueryHandler(
         if (issuer.EnsureAllowed(settings.Mode) is { IsFailure: true } locked)
             return Result.Failure<SaleInvoicePreviewDto>(locked.Error);
 
-        var (document, customer, coinCodes) = sale.Value;
+        var (document, counterparty, coinCodes) = sale.Value;
 
         // What the issue itself would answer first: a screen that has not heard of the fiş's invoice yet learns of it
         // here, not after its figures were read and its button pressed.
         var source = InvoiceSource.Sale(tenantId, document.Id, document.DocumentNo);
         if (await issuer.EnsureNotInvoicedAsync(source, settings.Mode, cancellationToken) is { IsFailure: true } invoiced)
             return Result.Failure<SaleInvoicePreviewDto>(invoiced.Error);
-        var figured = SaleInvoiceDraft.BasisOf(settings, document, customer, coinCodes);
+        var figured = SaleInvoiceDraft.BasisOf(settings, document, counterparty, coinCodes);
         if (figured.IsFailure)
             return Result.Failure<SaleInvoicePreviewDto>(figured.Error);
 

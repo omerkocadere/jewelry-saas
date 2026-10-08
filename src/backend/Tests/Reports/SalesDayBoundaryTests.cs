@@ -118,7 +118,7 @@ public class SalesDayBoundaryTests(SqlServerFixture fixture)
                     $"2026-{ring.Id:D5}",
                     store.Id,
                     vault.Id,
-                    customerId: null,
+                    counterpartyId: null,
                     DisplayCurrency.TRY,
                     SaleKind.Gold,
                     [SaleDocumentItem.ForProduct(ring, 12_000m, 1.170m, 1.714m)],

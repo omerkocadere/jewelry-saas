@@ -298,7 +298,7 @@ export function getMenuItems(
     // heading over both is the word that holds both. A seller is served no supplier's card anywhere:
     // their group holds customers alone, and keeps the customers' name.
     {
-      id: 'customers-group',
+      id: 'counterparties-group',
       label: t(session.canManageStore() ? 'nav.cardsGroup' : 'nav.customersGroup'),
       icon: 'pi pi-users',
       children: [
@@ -321,18 +321,18 @@ export function getMenuItems(
             ]
           : []),
         {
-          id: 'customer-balances',
+          id: 'counterparty-balances',
           label: t('nav.currentAccounts'),
           icon: 'pi pi-wallet',
           description: t('nav.desc.currentAccounts'),
-          routerLink: '/customers/balances',
+          routerLink: '/counterparties/balances',
         },
         {
-          id: 'customer-tags',
-          label: t('nav.customerTags'),
+          id: 'counterparty-tags',
+          label: t('nav.counterpartyTags'),
           icon: 'pi pi-tags',
-          description: t('nav.desc.customerTags'),
-          routerLink: '/customers/tags',
+          description: t('nav.desc.counterpartyTags'),
+          routerLink: '/counterparties/tags',
         },
       ],
     },

@@ -122,7 +122,7 @@ public class SalesReportQueryTests(SqlServerFixture fixture)
             no,
             storeId,
             vaultId,
-            customerId: null,
+            counterpartyId: null,
             currency,
             kind,
             items,

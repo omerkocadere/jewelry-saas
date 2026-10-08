@@ -8,7 +8,7 @@
 import type { SettlementUnit } from './settlementUnit';
 
 export interface SetCreditLimitCommand {
-  customerId: number;
+  counterpartyId: number;
   /** @nullable */
   limit: number | null;
   unit: null | SettlementUnit;

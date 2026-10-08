@@ -1,0 +1,157 @@
+import { DatePipe } from '@angular/common';
+import { Component, computed, inject, input, numberAttribute, signal } from '@angular/core';
+import { rxResource } from '@angular/core/rxjs-interop';
+import { Router } from '@angular/router';
+import { CounterpartiesService } from '@core/api/counterparties/counterparties.service';
+import { injectT } from '@core/i18n';
+import { suppressErrors } from '@core/interceptors';
+import { SessionStore } from '@core/state';
+import { ConfirmDialogHelper } from '@core/ui';
+import { valueOr } from '@core/utils/resource-value';
+import { balanceToneClass, FinePipe, SettlementPipe } from '@shared/money';
+import { PhonePipe } from '@shared/phone';
+import { LoadError, PageHeader, StatCard, StatIcon, whatsappUrl } from '@shared/ui';
+import { ButtonDirective } from 'primeng/button';
+import { Card } from 'primeng/card';
+import { Skeleton } from 'primeng/skeleton';
+import { Tab, TabList, Tabs } from 'primeng/tabs';
+import { Tag } from 'primeng/tag';
+import { CARD_WORDING, cardKindOf, listRouteOf } from '../card-kind';
+import { CollectionDialog } from '../collection-dialog/collection-dialog';
+import { CounterpartyFormDialog } from '../counterparty-form-dialog/counterparty-form-dialog';
+import { CounterpartyCrmPanel } from './counterparty-crm-panel/counterparty-crm-panel';
+import { CounterpartyEntries } from './counterparty-entries/counterparty-entries';
+import { CounterpartyNotes } from './counterparty-notes/counterparty-notes';
+
+type DetailTab = 'notes' | 'entries' | 'crm';
+
+/**
+ * The customer card — 360 above, the relationship underneath.
+ *
+ * Built for a phone first: balances stack into one column, the tabs scroll sideways rather than
+ * wrapping, and the one action a jeweler comes here to take — record a collection — sits in a bar
+ * pinned to the bottom of the viewport instead of under a long page.
+ *
+ * Two resources, not one. The card and the 360 summary change on different events: editing an
+ * address invalidates the card alone, and taking a collection invalidates the summary alone. One
+ * combined fetch would refetch both every time and still be wrong about which is stale.
+ */
+@Component({
+  selector: 'app-counterparty-detail',
+  imports: [
+    PageHeader,
+    ButtonDirective,
+    Card,
+    CollectionDialog,
+    CounterpartyCrmPanel,
+    CounterpartyEntries,
+    CounterpartyFormDialog,
+    CounterpartyNotes,
+    DatePipe,
+    FinePipe,
+    LoadError,
+    PhonePipe,
+    SettlementPipe,
+    Skeleton,
+    StatCard,
+    StatIcon,
+    Tab,
+    TabList,
+    Tabs,
+    Tag,
+  ],
+  templateUrl: './counterparty-detail.html',
+})
+export class CounterpartyDetail {
+  private readonly customers = inject(CounterpartiesService);
+  private readonly router = inject(Router);
+  private readonly confirm = inject(ConfirmDialogHelper);
+  protected readonly session = inject(SessionStore);
+  protected readonly t = injectT();
+
+  /**
+   * Bound from `/customers/:id` by `withComponentInputBinding()`. `numberAttribute` because a route
+   * param arrives as a string.
+   */
+  readonly id = input.required({ transform: numberAttribute });
+
+  protected readonly counterpartyId = this.id;
+
+  // Toast suppressed on the card: the template shows its failure inline, and without this the same
+  // failure would hit the user twice. The 360 summary below is NOT suppressed — it has no inline
+  // error state, so the toast is its only report.
+  private readonly cardResource = rxResource({
+    params: () => ({ id: this.counterpartyId() }),
+    stream: ({ params }) => this.customers.getCounterpartyById(params.id, suppressErrors()),
+  });
+
+  private readonly summaryResource = rxResource({
+    params: () => ({ id: this.counterpartyId() }),
+    stream: ({ params }) => this.customers.getCounterparty360(params.id, {}),
+  });
+
+  // `valueOr`, not a bare `value()`: reading an errored resource throws, and these two are bound by
+  // the template — the throw would land in change detection and blank the page rather than the card.
+  protected readonly card = valueOr(this.cardResource, undefined);
+  protected readonly summary = valueOr(this.summaryResource, undefined);
+
+  protected readonly loading = computed(
+    () => this.cardResource.isLoading() && this.card() === undefined,
+  );
+
+  protected readonly failed = computed(
+    () => this.cardResource.status() === 'error' && this.card() === undefined,
+  );
+
+  /** Both reads back the screen, so a retry has to bring back both. */
+  protected reload(): void {
+    this.cardResource.reload();
+    this.summaryResource.reload();
+  }
+
+  protected readonly balanceTone = balanceToneClass;
+
+  /** A phone number is a WhatsApp conversation in this trade, so the card offers it directly. */
+  protected readonly whatsappHref = computed(() => {
+    const phone = this.card()?.phoneNumber;
+    return phone ? whatsappUrl(phone) : null;
+  });
+
+  /**
+   * Whose card this is. Until the card lands it reads as a customer's — the kind every role may
+   * open — and by then nothing that depends on it is drawn but the way back.
+   */
+  protected readonly kind = computed(() => cardKindOf(this.card()?.role ?? 'Customer'));
+
+  /** The list this card belongs to: where the arrow leads, and where a delete lands. */
+  protected readonly listRoute = computed(() => listRouteOf(this.kind()));
+
+  protected readonly activeTab = signal<DetailTab>('notes');
+
+  protected readonly editVisible = signal(false);
+  protected readonly collectionVisible = signal(false);
+
+  protected onEdited(): void {
+    this.cardResource.reload();
+  }
+
+  /** A collection moves the balances, which live on both reads. */
+  protected onPosted(): void {
+    this.summaryResource.reload();
+    this.cardResource.reload();
+  }
+
+  protected deleteCounterparty(): void {
+    const card = this.card();
+    if (!card) return;
+
+    // The helper owns the dialog, the call and the success toast. A rejected delete — an unsettled
+    // account, which is the usual one — is reported by the error interceptor with the balance named
+    // in it, so there is nothing useful to add here.
+    this.confirm.confirmDelete(() => this.customers.deleteCounterparty(card.id), {
+      message: this.t('counterparty.deleteConfirm', { name: card.fullName }),
+      successMessage: this.t(CARD_WORDING[this.kind()].deleted),
+      onSuccess: () => void this.router.navigate([this.listRoute()]),
+    });
+  }
+}

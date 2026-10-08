@@ -1,4 +1,4 @@
-using KuyumSmart.Domain.Customers;
+using KuyumSmart.Domain.Counterparties;
 using KuyumSmart.Domain.Sales;
 
 namespace KuyumSmart.Application.Sales.Common;
@@ -12,7 +12,7 @@ namespace KuyumSmart.Application.Sales.Common;
 internal interface ISaleFilter
 {
     int? VaultId { get; }
-    int? CustomerId { get; }
+    int? CounterpartyId { get; }
     SaleDocumentStatus? Status { get; }
 
     /// <summary>Inclusive, and a calendar day rather than an instant — see <see cref="SaleFilters"/>.</summary>
@@ -43,14 +43,14 @@ internal static class SaleFilters
     /// </param>
     /// <param name="customers">
     /// The customer rows <see cref="ISaleFilter.SearchTerm"/> matches names against. Passed in because a
-    /// fiş holds only a <c>CustomerId</c> — the name lives one table away, and a document number is
+    /// fiş holds only a <c>CounterpartyId</c> — the name lives one table away, and a document number is
     /// the half of the search nobody remembers.
     /// </param>
     public static IQueryable<SaleDocument> ApplySaleFilters(
         this IQueryable<SaleDocument> query,
         ISaleFilter filter,
         IQueryable<int> reachableVaultIds,
-        IQueryable<Customer> customers
+        IQueryable<Counterparty> counterparties
     )
     {
         // Days in, instants out — the conversion happens once, here, at an explicit UTC anchor.
@@ -69,7 +69,7 @@ internal static class SaleFilters
         return query
             .Where(d => reachableVaultIds.Contains(d.VaultId))
             .WhereIf(filter.VaultId, d => d.VaultId == filter.VaultId!.Value)
-            .WhereIf(filter.CustomerId, d => d.CustomerId == filter.CustomerId!.Value)
+            .WhereIf(filter.CounterpartyId, d => d.CounterpartyId == filter.CounterpartyId!.Value)
             .WhereIf(filter.Status, d => d.Status == filter.Status!.Value)
             .WhereIf(fromUtc, d => d.OccurredAt >= fromUtc!.Value)
             .WhereIf(toExclusiveUtc, d => d.OccurredAt < toExclusiveUtc!.Value)
@@ -77,7 +77,7 @@ internal static class SaleFilters
                 term,
                 d =>
                     d.DocumentNo.Contains(term!)
-                    || customers.Any(c => c.Id == d.CustomerId && c.FullName.Contains(term!))
+                    || counterparties.Any(c => c.Id == d.CounterpartyId && c.FullName.Contains(term!))
             );
     }
 }

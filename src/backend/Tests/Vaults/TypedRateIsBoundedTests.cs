@@ -29,7 +29,7 @@ public class TypedRateIsBoundedTests
     private static CompleteSaleDocumentCommand Fis(params decimal[] rates) =>
         new(
             VaultId: 1,
-            CustomerId: 4,
+            CounterpartyId: 4,
             Currency: DisplayCurrency.TRY,
             CurrentAccountUnit: SettlementUnit.PureGoldGram,
             OccurredAt: null,

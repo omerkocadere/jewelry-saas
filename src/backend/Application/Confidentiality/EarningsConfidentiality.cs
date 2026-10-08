@@ -1,4 +1,4 @@
-using KuyumSmart.Application.Customers.Common;
+using KuyumSmart.Application.Counterparties.Common;
 using KuyumSmart.Application.Sales.Common;
 using KuyumSmart.Application.Vaults.Common;
 
@@ -131,7 +131,7 @@ public static class EarningsConfidentiality
     /// customer paid, which the seller rang up.
     /// </remarks>
     /// <param name="showsEarnings"><c>currentUser.CanSeeEarnings</c>, as everywhere.</param>
-    public static Customer360Dto Redact(Customer360Dto dto, bool showsEarnings) =>
+    public static Counterparty360Dto Redact(Counterparty360Dto dto, bool showsEarnings) =>
         showsEarnings ? dto : dto with { HasBought = [] };
 
     /// <summary>

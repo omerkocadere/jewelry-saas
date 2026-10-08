@@ -1,7 +1,7 @@
 using KuyumSmart.Application.Invoicing.Common;
 using KuyumSmart.Application.Sales.Invoicing.Common;
 using KuyumSmart.Domain.Common;
-using KuyumSmart.Domain.Customers;
+using KuyumSmart.Domain.Counterparties;
 using KuyumSmart.Domain.ExchangeRates;
 using KuyumSmart.Domain.Invoicing;
 using KuyumSmart.Domain.Products;
@@ -22,11 +22,11 @@ public class SaleInvoiceDraftTests
 
     private static readonly IReadOnlyDictionary<int, string> NoCoins = new Dictionary<int, string>();
 
-    private static Customer Person(string? nationalId = "12345678901") =>
+    private static Counterparty Person(string? nationalId = "12345678901") =>
         new()
         {
             FullName = "Mehmet Demir",
-            Type = CustomerType.Individual,
+            Type = CounterpartyType.Individual,
             NationalId = nationalId,
             Address = "Bağdat Cad. 10",
             City = "İstanbul",
@@ -34,11 +34,11 @@ public class SaleInvoiceDraftTests
             PhoneNumber = "+905320000000",
         };
 
-    private static Customer Company(string? taxNumber = "9876543210") =>
+    private static Counterparty Company(string? taxNumber = "9876543210") =>
         new()
         {
             FullName = "Parlak Kuyumculuk AŞ",
-            Type = CustomerType.Corporate,
+            Type = CounterpartyType.Corporate,
             TaxNumber = taxNumber,
             TaxOffice = "Beşiktaş",
             City = "İstanbul",
@@ -81,7 +81,7 @@ public class SaleInvoiceDraftTests
         SaleKind kind,
         SaleDocumentItem[] items,
         SaleDocumentTender[]? tenders = null,
-        bool withCustomer = true
+        bool withCounterparty = true
     )
     {
         // Paid in full unless the test says how: a fiş left open has to name a customer, and is another test's subject.
@@ -90,7 +90,7 @@ public class SaleInvoiceDraftTests
             "2026-00042",
             storeId: 1,
             vaultId: 1,
-            customerId: withCustomer ? 7 : null,
+            counterpartyId: withCounterparty ? 7 : null,
             DisplayCurrency.TRY,
             kind,
             items,
@@ -105,7 +105,7 @@ public class SaleInvoiceDraftTests
 
     private static Result<InvoiceDraft> Prepare(
         SaleDocument fis,
-        Customer? customer = null,
+        Counterparty? counterparty = null,
         InvoicingSettings? settings = null,
         decimal? share = null,
         decimal? vat = null,
@@ -114,7 +114,7 @@ public class SaleInvoiceDraftTests
         SaleInvoiceDraft.Prepare(
             settings ?? Settings(),
             fis,
-            customer ?? Person(),
+            counterparty ?? Person(),
             coins ?? NoCoins,
             new SaleInvoiceTerms(share, vat)
         );
@@ -304,12 +304,12 @@ public class SaleInvoiceDraftTests
     [Fact]
     public void AFisWithNoCustomer_IsNotInvoiced() =>
         Assert.Equal(
-            InvoicingErrors.SaleCustomerRequired,
+            InvoicingErrors.SaleCounterpartyRequired,
             SaleInvoiceDraft
                 .Prepare(
                     Settings(),
-                    Fis(SaleKind.Gold, [Sold("Yüzük", 1_000m)], withCustomer: false),
-                    customer: null,
+                    Fis(SaleKind.Gold, [Sold("Yüzük", 1_000m)], withCounterparty: false),
+                    counterparty: null,
                     NoCoins,
                     SaleInvoiceTerms.Defaults
                 )
@@ -385,7 +385,7 @@ public class SaleInvoiceDraftTests
     [InlineData("123456789012")]
     public void ACompanyWithoutAValidTaxNumber_IsRefused(string? taxNumber) =>
         // A company is billed to a tax number or not at all: it cannot be GİB's unidentified person.
-        Assert.Equal(InvoicingErrors.SaleCustomerTaxNumberInvalid, Prepare(AGoldFis(), Company(taxNumber)).Error);
+        Assert.Equal(InvoicingErrors.SaleCounterpartyTaxNumberInvalid, Prepare(AGoldFis(), Company(taxNumber)).Error);
 
     [Fact]
     public void ThePreview_IsGivenEverythingButTheFigures_WhileTheShareIsUnknown()

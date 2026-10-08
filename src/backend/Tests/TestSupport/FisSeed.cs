@@ -44,7 +44,7 @@ internal static class FisSeed
             // A drawer opened in a store, as this one was, names it.
             vault.StoreId ?? throw new InvalidOperationException("The test's drawer belongs to no store."),
             vault.Id,
-            customerId: null,
+            counterpartyId: null,
             DisplayCurrency.TRY,
             SaleKind.Gold,
             items: [],

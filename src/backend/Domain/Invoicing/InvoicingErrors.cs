@@ -175,8 +175,8 @@ public static class InvoicingErrors
     );
 
     /// <summary>An invoice is issued to someone, and a fiş rung up for nobody names nobody.</summary>
-    public static readonly Error SaleCustomerRequired = Error.Conflict(
-        "Invoicing.Sale.CustomerRequired",
+    public static readonly Error SaleCounterpartyRequired = Error.Conflict(
+        "Invoicing.Sale.CounterpartyRequired",
         "A fiş with no customer on it is not invoiced."
     );
 
@@ -196,8 +196,8 @@ public static class InvoicingErrors
     );
 
     /// <summary>A company is billed to a tax number, and the customer's card carries none an invoice can name.</summary>
-    public static readonly Error SaleCustomerTaxNumberInvalid = Error.Conflict(
-        "Invoicing.Sale.CustomerTaxNumberInvalid",
+    public static readonly Error SaleCounterpartyTaxNumberInvalid = Error.Conflict(
+        "Invoicing.Sale.CounterpartyTaxNumberInvalid",
         "The customer's card has no valid tax number: a 10-digit VKN, or the 11-digit TCKN it is taxed under."
     );
 

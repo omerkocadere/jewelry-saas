@@ -1,5 +1,5 @@
 using KuyumSmart.Application.Confidentiality;
-using KuyumSmart.Application.Customers.Common;
+using KuyumSmart.Application.Counterparties.Common;
 using KuyumSmart.Application.Sales.Common;
 using KuyumSmart.Application.Sales.Invoicing.Common;
 using KuyumSmart.Application.Vaults.Common;
@@ -24,7 +24,7 @@ public sealed record GetSalesQuery
     /// </summary>
     public int? VaultId { get; init; }
 
-    public int? CustomerId { get; init; }
+    public int? CounterpartyId { get; init; }
 
     public SaleDocumentStatus? Status { get; init; }
 
@@ -62,8 +62,8 @@ internal sealed class GetSalesQueryHandler(
 
         // Whose name a row may carry, and whose name the search may match. A fiş rung to a workshop —
         // a bar handed over against what it is owed — is still a row of the drawer it left, but a
-        // seller is not handed the workshop's name with it: see CustomerAccess.
-        var cards = context.Customers.VisibleTo(currentUser);
+        // seller is not handed the workshop's name with it: see CounterpartyAccess.
+        var cards = context.Counterparties.VisibleTo(currentUser);
 
         var documents = context.SaleDocuments.AsNoTracking().ApplySaleFilters(request, reachable, cards);
 
@@ -77,8 +77,8 @@ internal sealed class GetSalesQueryHandler(
                 d.DocumentNo,
                 d.Status,
                 d.OccurredAt,
-                d.CustomerId,
-                cards.Where(c => c.Id == d.CustomerId).Select(c => c.FullName).FirstOrDefault(),
+                d.CounterpartyId,
+                cards.Where(c => c.Id == d.CounterpartyId).Select(c => c.FullName).FirstOrDefault(),
                 context.Vaults.Where(v => v.Id == d.VaultId).Select(v => v.Name).FirstOrDefault() ?? string.Empty,
                 d.Currency,
                 d.ItemsTotal,

@@ -1,9 +1,9 @@
 import { signal, type Signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { CustomersService } from '@core/api/customers/customers.service';
+import { CounterpartiesService } from '@core/api/counterparties/counterparties.service';
 import type {
-  CustomerOptionDto,
+  CounterpartyOptionDto,
   GetStockPurchasesParams,
   PaginatedListOfStockPurchaseListItemDto,
   StockPurchaseListItemDto,
@@ -23,8 +23,8 @@ const purchase = (over: Partial<StockPurchaseListItemDto> = {}): StockPurchaseLi
   number: 'A418',
   status: 'Completed',
   occurredAt: '2026-10-05T09:30:00Z',
-  customerId: 42,
-  customerName: 'Usta Atölye',
+  counterpartyId: 42,
+  counterpartyName: 'Usta Atölye',
   vaultId: 7,
   vaultName: 'Mal Kasası',
   grams: 1200,
@@ -47,7 +47,7 @@ const pageOf = (items: StockPurchaseListItemDto[]): PaginatedListOfStockPurchase
   items,
 });
 
-const WORKSHOP: CustomerOptionDto = {
+const WORKSHOP: CounterpartyOptionDto = {
   id: 42,
   fullName: 'Usta Atölye',
   role: 'Workshop',
@@ -62,7 +62,7 @@ interface ListSeams {
     from: () => { value: { set(v: Date | null): void } };
     to: () => { value: { set(v: Date | null): void } };
   };
-  supplier: { entity: Signal<CustomerOptionDto | null>; pick(c: CustomerOptionDto | null): void };
+  supplier: { entity: Signal<CounterpartyOptionDto | null>; pick(c: CounterpartyOptionDto | null): void };
   table: { reset(): void };
 }
 
@@ -98,7 +98,7 @@ describe('StockPurchaseList', () => {
           },
         },
         { provide: VaultsService, useValue: { getMyVaults: () => of([]) } },
-        { provide: CustomersService, useValue: { searchCustomers: () => of([]) } },
+        { provide: CounterpartiesService, useValue: { searchCounterparties: () => of([]) } },
         { provide: NavigationStore, useValue: { isMobile: signal(mobile) } },
       ],
     });
@@ -127,7 +127,7 @@ describe('StockPurchaseList', () => {
     expect(asked).toHaveLength(1);
     expect(asked[0]).toMatchObject({ PageNumber: 1 });
     expect(asked[0].Status).toBeUndefined();
-    expect(asked[0].CustomerId).toBeUndefined();
+    expect(asked[0].CounterpartyId).toBeUndefined();
     expect(asked[0].From).toBeUndefined();
     expect(asked[0].To).toBeUndefined();
   });
@@ -172,7 +172,7 @@ describe('StockPurchaseList', () => {
     screen.filterForm.status().value.set('Cancelled');
     await settle();
 
-    expect(asked.at(-1)).toMatchObject({ CustomerId: 42, Status: 'Cancelled', PageNumber: 1 });
+    expect(asked.at(-1)).toMatchObject({ CounterpartyId: 42, Status: 'Cancelled', PageNumber: 1 });
   });
 
   it('sends the days that were picked, not the instants behind them', async () => {
@@ -197,7 +197,7 @@ describe('StockPurchaseList', () => {
     await settle();
 
     expect(screen.supplier.entity()).toBeNull();
-    expect(asked.at(-1)?.CustomerId).toBeUndefined();
+    expect(asked.at(-1)?.CounterpartyId).toBeUndefined();
   });
 
   it('says so when there is nothing to list', async () => {

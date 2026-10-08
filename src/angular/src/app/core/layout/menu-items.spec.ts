@@ -117,12 +117,12 @@ describe('getMenuItems', () => {
       signIn(role, ['Core']);
 
       expect(row('suppliers')?.routerLink).toBe('/suppliers');
-      expect(row('customers-group')?.label).toBe('nav.cardsGroup');
-      expect(row('customers-group')?.children?.map((child) => child.id)).toEqual([
+      expect(row('counterparties-group')?.label).toBe('nav.cardsGroup');
+      expect(row('counterparties-group')?.children?.map((child) => child.id)).toEqual([
         'customers',
         'suppliers',
-        'customer-balances',
-        'customer-tags',
+        'counterparty-balances',
+        'counterparty-tags',
       ]);
     }
   });
@@ -131,7 +131,7 @@ describe('getMenuItems', () => {
     signIn(AppRoles.StoreStaff, ['Core']);
 
     expect(row('suppliers')).toBeUndefined();
-    expect(row('customers-group')?.label).toBe('nav.customersGroup');
+    expect(row('counterparties-group')?.label).toBe('nav.customersGroup');
     expect(row('customers')?.routerLink).toBe('/customers');
   });
 

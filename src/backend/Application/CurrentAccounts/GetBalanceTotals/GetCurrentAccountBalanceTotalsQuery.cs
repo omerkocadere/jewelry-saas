@@ -1,6 +1,6 @@
 using KuyumSmart.Application.CurrentAccounts.Common;
-using KuyumSmart.Application.Customers.Common;
-using KuyumSmart.Domain.Customers;
+using KuyumSmart.Application.Counterparties.Common;
+using KuyumSmart.Domain.Counterparties;
 
 namespace KuyumSmart.Application.CurrentAccounts.GetBalanceTotals;
 
@@ -29,7 +29,7 @@ public sealed record GetCurrentAccountBalanceTotalsQuery
     /// Nullable because minimal-API binding makes a non-nullable value type on an
     /// <c>[AsParameters]</c> record required.
     /// </summary>
-    public CustomerBalanceFilter? BalanceState { get; init; }
+    public CounterpartyBalanceFilter? BalanceState { get; init; }
 
     /// <inheritdoc cref="BalanceState" path="/summary"/>
     public CounterpartyRole? Role { get; init; }
@@ -47,7 +47,7 @@ internal sealed class GetCurrentAccountBalanceTotalsQueryHandler(IApplicationDbC
         // a balance is already the sum of its entries.
         var totals = await context
             .CurrentAccounts.AsNoTracking()
-            .ApplyBalanceFilters(request, context.Customers, currentUser)
+            .ApplyBalanceFilters(request, context.Counterparties, currentUser)
             .SelectMany(a => a.Balances)
             .Where(b => b.Balance != 0)
             .GroupBy(b => b.Unit)

@@ -5,7 +5,7 @@ using KuyumSmart.Application.Valuables.Common;
 using KuyumSmart.Application.Vaults.Common;
 using KuyumSmart.Domain.Common;
 using KuyumSmart.Domain.CurrentAccounts;
-using KuyumSmart.Domain.Customers;
+using KuyumSmart.Domain.Counterparties;
 using KuyumSmart.Domain.Products;
 using KuyumSmart.Domain.Sales;
 using KuyumSmart.Domain.Stores;
@@ -184,7 +184,7 @@ public class CompleteSaleTransactionTests(SqlServerFixture fixture)
 
     /// <summary>
     /// A seller cannot ring a fiş to a supplier's card by sending its id: to them the card is not
-    /// there, on this door as on every other (<c>CustomerAccess</c>). The owner, who can see it, can —
+    /// there, on this door as on every other (<c>CounterpartyAccess</c>). The owner, who can see it, can —
     /// which is how a workshop is paid in metal.
     /// </summary>
     [RequiresDockerFact]
@@ -196,9 +196,9 @@ public class CompleteSaleTransactionTests(SqlServerFixture fixture)
         {
             var seller = new FakeCurrentUser { Role = AppRoles.StoreStaff, UserId = shop.OwnerId };
 
-            var refused = await TryCompleteAsync(shop, asUser: seller, customerId: shop.WorkshopId);
+            var refused = await TryCompleteAsync(shop, asUser: seller, counterpartyId: shop.WorkshopId);
 
-            Assert.Equal(CustomerErrors.NotFound(shop.WorkshopId).Code, refused.Error.Code);
+            Assert.Equal(CounterpartyErrors.NotFound(shop.WorkshopId).Code, refused.Error.Code);
 
             await using (var db = fixture.CreateContext())
                 Assert.False(await db.SaleDocuments.AnyAsync());
@@ -216,7 +216,7 @@ public class CompleteSaleTransactionTests(SqlServerFixture fixture)
 
         try
         {
-            var owners = await TryCompleteAsync(shop, customerId: shop.WorkshopId);
+            var owners = await TryCompleteAsync(shop, counterpartyId: shop.WorkshopId);
 
             Assert.True(owners.IsSuccess, owners.IsFailure ? owners.Error.Code : null);
         }
@@ -230,7 +230,7 @@ public class CompleteSaleTransactionTests(SqlServerFixture fixture)
         Shop shop,
         IInterceptor? racer = null,
         FakeCurrentUser? asUser = null,
-        int? customerId = null
+        int? counterpartyId = null
     )
     {
         var user = asUser ?? new FakeCurrentUser { UserId = shop.OwnerId };
@@ -264,7 +264,7 @@ public class CompleteSaleTransactionTests(SqlServerFixture fixture)
         return await handler.Handle(
             new CompleteSaleDocumentCommand(
                 shop.KasaId,
-                CustomerId: customerId,
+                CounterpartyId: counterpartyId,
                 DisplayCurrency.TRY,
                 CurrentAccountUnit: null,
                 OccurredAt: RungAt,
@@ -301,7 +301,7 @@ public class CompleteSaleTransactionTests(SqlServerFixture fixture)
 
         await db.VaultBalances.ExecuteDeleteAsync();
         await db.Products.ExecuteDeleteAsync();
-        await db.Customers.ExecuteDeleteAsync();
+        await db.Counterparties.ExecuteDeleteAsync();
         await db.Vaults.ExecuteDeleteAsync();
         await db.Categories.ExecuteDeleteAsync();
         await db.PriceScreens.IgnoreQueryFilters().ExecuteDeleteAsync();
@@ -329,14 +329,14 @@ public class CompleteSaleTransactionTests(SqlServerFixture fixture)
         kasa.AssignedUsers.Add(new VaultUser { UserId = owner.UserId!.Value });
         db.Vaults.AddRange(kasa, depo, bank);
 
-        var workshop = new Customer
+        var workshop = new Counterparty
         {
             TenantId = Tenant,
             FullName = "Ahmet Atölye",
-            Type = CustomerType.Corporate,
+            Type = CounterpartyType.Corporate,
             Role = CounterpartyRole.Workshop,
         };
-        db.Customers.Add(workshop);
+        db.Counterparties.Add(workshop);
 
         var ring = new Product
         {

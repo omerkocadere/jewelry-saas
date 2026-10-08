@@ -3,7 +3,7 @@ import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { submit, type FieldTree } from '@angular/forms/signals';
 import { By } from '@angular/platform-browser';
-import { CustomersService } from '@core/api/customers/customers.service';
+import { CounterpartiesService } from '@core/api/counterparties/counterparties.service';
 import type { CompleteSaleDocumentCommand, RateLockDto, VaultSummaryDto } from '@core/api/models';
 import { ProductsService } from '@core/api/products/products.service';
 import { SalesService } from '@core/api/sales/sales.service';
@@ -169,7 +169,7 @@ describe('QuickSaleDialog', () => {
           provide: VaultsService,
           useValue: { getMyVaults: () => of([KASA]) } as unknown as VaultsService,
         },
-        { provide: CustomersService, useValue: { searchCustomers: () => of([]) } },
+        { provide: CounterpartiesService, useValue: { searchCounterparties: () => of([]) } },
         { provide: LookupData, useValue: { preferredCurrency: signal('TRY') } },
         { provide: RememberedDrawer, useValue: { id: signal(null), remember: vi.fn() } },
         { provide: ToastHelper, useValue: { success: vi.fn() } },

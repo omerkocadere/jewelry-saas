@@ -9,7 +9,7 @@ namespace KuyumSmart.Application.CurrentAccounts.SetCreditLimit;
 /// Which register the limit is in. A shop that caps lira exposure has said nothing about gold, and a
 /// limit without a unit cannot be checked against anything.
 /// </param>
-public sealed record SetCreditLimitCommand(int CustomerId, decimal? Limit, SettlementUnit? Unit)
+public sealed record SetCreditLimitCommand(int CounterpartyId, decimal? Limit, SettlementUnit? Unit)
     : ICommand,
         ITenantScoped;
 
@@ -19,12 +19,12 @@ internal sealed class SetCreditLimitCommandHandler(IApplicationDbContext context
     public async Task<Result> Handle(SetCreditLimitCommand request, CancellationToken cancellationToken)
     {
         var account = await context.CurrentAccounts.FirstOrDefaultAsync(
-            a => a.CustomerId == request.CustomerId,
+            a => a.CounterpartyId == request.CounterpartyId,
             cancellationToken
         );
 
         if (account is null)
-            return Result.Failure(CurrentAccountErrors.NotFound(request.CustomerId));
+            return Result.Failure(CurrentAccountErrors.NotFound(request.CounterpartyId));
 
         account.SetCreditLimit(request.Limit, request.Unit);
         await context.SaveChangesAsync(cancellationToken);

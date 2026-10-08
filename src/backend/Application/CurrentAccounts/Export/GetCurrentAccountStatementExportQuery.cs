@@ -17,7 +17,7 @@ namespace KuyumSmart.Application.CurrentAccounts.Export;
 /// leaves the arithmetic open.</para>
 /// </remarks>
 public sealed record GetCurrentAccountStatementExportQuery(
-    int CustomerId,
+    int CounterpartyId,
     SettlementUnit Unit,
     DateTimeOffset From,
     DateTimeOffset To
@@ -38,7 +38,7 @@ internal sealed class GetCurrentAccountStatementExportQueryHandler(
         var loaded = await StatementLoader.LoadAsync(
             context,
             currentUser,
-            request.CustomerId,
+            request.CounterpartyId,
             request.Unit,
             request.From,
             request.To,

@@ -2,8 +2,8 @@ namespace KuyumSmart.Domain.CurrentAccounts;
 
 public static class CurrentAccountErrors
 {
-    public static Error NotFound(int customerId) =>
-        Error.NotFound("CurrentAccount.Get.NotFound", "Customer {0} has no current account.", customerId);
+    public static Error NotFound(int counterpartyId) =>
+        Error.NotFound("CurrentAccount.Get.NotFound", "Counterparty {0} has no current account.", counterpartyId);
 
     public static readonly Error Inactive = Error.Conflict(
         "CurrentAccount.Inactive",

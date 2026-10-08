@@ -29,7 +29,7 @@ export interface PurchaseLineDraft {
 
 /** A purchase while it is being typed — the dialog's form model. */
 export interface PurchaseDraft {
-  customerId: number | null;
+  counterpartyId: number | null;
   vaultId: number | null;
   /** The day the goods were taken over, or `null` for now. */
   occurredAt: Date | null;
@@ -62,7 +62,7 @@ export function lineAfter(previous?: PurchaseLineDraft): PurchaseLineDraft {
 
 /** An empty purchase with its one empty line, in the drawer the dialog starts on. */
 export function freshDraft(vaultId: number | null): PurchaseDraft {
-  return { customerId: null, vaultId, occurredAt: null, notes: '', lines: [lineAfter()] };
+  return { counterpartyId: null, vaultId, occurredAt: null, notes: '', lines: [lineAfter()] };
 }
 
 /** A typed line as the arithmetic reads it — the same rate {@link toCommand} sends. */
@@ -108,7 +108,7 @@ export function occurredAtOf(day: Date | null, now: Date): string | null {
  */
 export function toCommand(draft: PurchaseDraft, now: Date): RecordStockPurchaseCommand {
   return {
-    customerId: draft.customerId!,
+    counterpartyId: draft.counterpartyId!,
     vaultId: draft.vaultId!,
     occurredAt: occurredAtOf(draft.occurredAt, now),
     notes: draft.notes.trim() || null,

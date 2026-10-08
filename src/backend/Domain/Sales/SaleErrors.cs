@@ -15,8 +15,8 @@ public static class SaleErrors
     /// with nobody's name on it cannot be collected, chased, or shown to anyone. Validation rather
     /// than conflict — there is a field to fill in, and the POS screen puts the cursor in it.
     /// </remarks>
-    public static readonly Error CustomerRequiredForCredit = Error.Validation(
-        "Sale.CustomerRequiredForCredit",
+    public static readonly Error CounterpartyRequiredForCredit = Error.Validation(
+        "Sale.CounterpartyRequiredForCredit",
         "A document that does not settle in full must name a customer."
     );
 

@@ -36,7 +36,7 @@ public sealed class StockPurchase : BaseAuditableEntity<int>, ITenantEntity
     public int VaultId { get; private set; }
 
     /// <summary>The supplier's card — the account the debt is carried on.</summary>
-    public int CustomerId { get; private set; }
+    public int CounterpartyId { get; private set; }
 
     /// <summary>When the goods were taken over — not when the row was written.</summary>
     public DateTimeOffset OccurredAt { get; private set; }
@@ -70,7 +70,7 @@ public sealed class StockPurchase : BaseAuditableEntity<int>, ITenantEntity
     public static StockPurchase Record(
         int storeId,
         int vaultId,
-        int customerId,
+        int counterpartyId,
         IReadOnlyCollection<StockPurchaseLine> lines,
         StockPurchaseContext context,
         string? notes = null
@@ -78,7 +78,7 @@ public sealed class StockPurchase : BaseAuditableEntity<int>, ITenantEntity
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(storeId);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(vaultId);
-        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(customerId);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(counterpartyId);
 
         if (lines.Count == 0)
             throw new ArgumentException("A stock purchase needs at least one line.", nameof(lines));
@@ -88,7 +88,7 @@ public sealed class StockPurchase : BaseAuditableEntity<int>, ITenantEntity
             Status = StockPurchaseStatus.Completed,
             StoreId = storeId,
             VaultId = vaultId,
-            CustomerId = customerId,
+            CounterpartyId = counterpartyId,
             OccurredAt = context.OccurredAt,
             RecordedById = context.RecordedById,
             RecordedByFullName = context.RecordedByFullName,

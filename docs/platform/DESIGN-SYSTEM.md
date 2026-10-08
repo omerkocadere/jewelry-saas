@@ -32,7 +32,7 @@ means the wrong name.
   the cell means a third kind of thing. The pencil had drifted across `info` and `secondary` about
   evenly — eight one way, seven the other — which is the only reason it is written down. **A row that
   opens something needs no "view" button** — the row is that (`cursor-pointer` + `tabindex="0"` +
-  Enter, `customer-list` is the reference), and each action then wants `$event.stopPropagation()` or
+  Enter, `counterparty-list` is the reference), and each action then wants `$event.stopPropagation()` or
   editing also navigates.
 - **`tender-{gold|silver|cash|card|transfer}`** — what a POS line is made of, never how it is going.
   Its green and blue are deliberately not `accent-success` / `accent-info`; a banknote is not a success.

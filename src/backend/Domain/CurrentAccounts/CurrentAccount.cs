@@ -1,4 +1,4 @@
-using KuyumSmart.Domain.Customers;
+using KuyumSmart.Domain.Counterparties;
 using KuyumSmart.Domain.Valuables;
 
 namespace KuyumSmart.Domain.CurrentAccounts;
@@ -18,9 +18,9 @@ public sealed class CurrentAccount : FullAuditableEntity<int>, ITenantEntity
 {
     public int TenantId { get; set; }
 
-    public int CustomerId { get; private set; }
+    public int CounterpartyId { get; private set; }
 
-    public Customer? Customer { get; set; }
+    public Counterparty? Counterparty { get; set; }
 
     /// <summary>
     /// Most the customer may owe before the shop flags them as over the line. <c>null</c> — the
@@ -46,11 +46,11 @@ public sealed class CurrentAccount : FullAuditableEntity<int>, ITenantEntity
 
     private CurrentAccount() { }
 
-    public static CurrentAccount Open(int customerId)
+    public static CurrentAccount Open(int counterpartyId)
     {
-        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(customerId);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(counterpartyId);
 
-        return new CurrentAccount { CustomerId = customerId, IsActive = true };
+        return new CurrentAccount { CounterpartyId = counterpartyId, IsActive = true };
     }
 
     /// <summary>Sets or clears the risk limit. Pass <c>null</c> for both to remove it.</summary>

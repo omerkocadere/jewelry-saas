@@ -3,12 +3,12 @@ using System.Reflection;
 using KuyumSmart.Application.Common.Interfaces.Authentication;
 using KuyumSmart.Application.Confidentiality;
 using KuyumSmart.Application.CurrentAccounts.Common;
-using KuyumSmart.Application.Customers.Common;
+using KuyumSmart.Application.Counterparties.Common;
 using KuyumSmart.Application.Sales.Common;
 using KuyumSmart.Application.Sales.Invoicing.Common;
 using KuyumSmart.Application.Vaults.Common;
 using KuyumSmart.Domain.Common;
-using KuyumSmart.Domain.Customers;
+using KuyumSmart.Domain.Counterparties;
 using KuyumSmart.Domain.ExchangeRates;
 using KuyumSmart.Domain.Products;
 using KuyumSmart.Domain.Sales;
@@ -31,7 +31,7 @@ namespace KuyumSmart.Tests.Confidentiality;
 ///
 /// <para>Every read path hands its finished DTO to <see cref="EarningsConfidentiality"/>; the handlers
 /// that do are pinned against a real server in <c>SalesSummaryQueryTests</c>,
-/// <c>Customer360QueryTests</c> and <c>VaultTransactionPagingTests</c>.</para>
+/// <c>Counterparty360QueryTests</c> and <c>VaultTransactionPagingTests</c>.</para>
 /// </remarks>
 public class EarningsConfidentialityTests
 {
@@ -72,9 +72,9 @@ public class EarningsConfidentialityTests
             StoreId: 1,
             VaultId: 2,
             VaultName: "Vitrin",
-            CustomerId: 5,
-            CustomerName: "Mehmet",
-            CustomerPhoneNumber: null,
+            CounterpartyId: 5,
+            CounterpartyName: "Mehmet",
+            CounterpartyPhoneNumber: null,
             Currency: DisplayCurrency.TRY,
             Kind: SaleKind.Gold,
             ItemsTotal: 12_000m,
@@ -132,8 +132,8 @@ public class EarningsConfidentialityTests
             DocumentNo: "F-2026-000418",
             Status: SaleDocumentStatus.Completed,
             OccurredAt: DateTimeOffset.UnixEpoch,
-            CustomerId: 5,
-            CustomerName: "Mehmet",
+            CounterpartyId: 5,
+            CounterpartyName: "Mehmet",
             VaultName: "Vitrin",
             Currency: DisplayCurrency.TRY,
             ItemsTotal: 12_000m,
@@ -190,9 +190,9 @@ public class EarningsConfidentialityTests
         );
 
     /// <summary>A customer who bought gold and silver, owes a little, and has a birthday coming.</summary>
-    private static Customer360Dto Card() =>
+    private static Counterparty360Dto Card() =>
         new(
-            CustomerId: 5,
+            CounterpartyId: 5,
             FullName: "Mehmet",
             Currency: DisplayCurrency.TRY,
             TotalPurchases: 15_000m,
@@ -204,7 +204,7 @@ public class EarningsConfidentialityTests
             DocumentCount: 2,
             LastPurchaseAt: DateTimeOffset.UnixEpoch,
             Balances: [new CurrentAccountBalanceDto(SettlementUnit.TRY, 5_000m)],
-            UpcomingDates: [new CustomerSpecialDateDto(1, SpecialDateKind.Birthday, new DateOnly(1990, 9, 20), null, 3)]
+            UpcomingDates: [new CounterpartySpecialDateDto(1, SpecialDateKind.Birthday, new DateOnly(1990, 9, 20), null, 3)]
         );
 
     /// <summary>The fiş above as a drawer's history shows it — one block, whole.</summary>
@@ -461,9 +461,9 @@ public class EarningsConfidentialityTests
                     nameof(SaleDocumentDto.StoreId),
                     nameof(SaleDocumentDto.VaultId),
                     nameof(SaleDocumentDto.VaultName),
-                    nameof(SaleDocumentDto.CustomerId),
-                    nameof(SaleDocumentDto.CustomerName),
-                    nameof(SaleDocumentDto.CustomerPhoneNumber),
+                    nameof(SaleDocumentDto.CounterpartyId),
+                    nameof(SaleDocumentDto.CounterpartyName),
+                    nameof(SaleDocumentDto.CounterpartyPhoneNumber),
                     nameof(SaleDocumentDto.Currency),
                     nameof(SaleDocumentDto.Kind),
                     nameof(SaleDocumentDto.ItemsTotal),
@@ -494,8 +494,8 @@ public class EarningsConfidentialityTests
                     nameof(SaleDocumentListItemDto.DocumentNo),
                     nameof(SaleDocumentListItemDto.Status),
                     nameof(SaleDocumentListItemDto.OccurredAt),
-                    nameof(SaleDocumentListItemDto.CustomerId),
-                    nameof(SaleDocumentListItemDto.CustomerName),
+                    nameof(SaleDocumentListItemDto.CounterpartyId),
+                    nameof(SaleDocumentListItemDto.CounterpartyName),
                     nameof(SaleDocumentListItemDto.VaultName),
                     nameof(SaleDocumentListItemDto.Currency),
                     nameof(SaleDocumentListItemDto.ItemsTotal),
@@ -655,16 +655,16 @@ public class EarningsConfidentialityTests
                 ]
             },
             {
-                typeof(Customer360Dto),
+                typeof(Counterparty360Dto),
                 [
-                    nameof(Customer360Dto.CustomerId),
-                    nameof(Customer360Dto.FullName),
-                    nameof(Customer360Dto.Currency),
-                    nameof(Customer360Dto.TotalPurchases),
-                    nameof(Customer360Dto.DocumentCount),
-                    nameof(Customer360Dto.LastPurchaseAt),
-                    nameof(Customer360Dto.Balances),
-                    nameof(Customer360Dto.UpcomingDates),
+                    nameof(Counterparty360Dto.CounterpartyId),
+                    nameof(Counterparty360Dto.FullName),
+                    nameof(Counterparty360Dto.Currency),
+                    nameof(Counterparty360Dto.TotalPurchases),
+                    nameof(Counterparty360Dto.DocumentCount),
+                    nameof(Counterparty360Dto.LastPurchaseAt),
+                    nameof(Counterparty360Dto.Balances),
+                    nameof(Counterparty360Dto.UpcomingDates),
                 ]
             },
             {
@@ -675,13 +675,13 @@ public class EarningsConfidentialityTests
             },
             {
                 // A birthday to mention while they are standing there.
-                typeof(CustomerSpecialDateDto),
+                typeof(CounterpartySpecialDateDto),
                 [
-                    nameof(CustomerSpecialDateDto.Id),
-                    nameof(CustomerSpecialDateDto.Kind),
-                    nameof(CustomerSpecialDateDto.Date),
-                    nameof(CustomerSpecialDateDto.Label),
-                    nameof(CustomerSpecialDateDto.DaysUntil),
+                    nameof(CounterpartySpecialDateDto.Id),
+                    nameof(CounterpartySpecialDateDto.Kind),
+                    nameof(CounterpartySpecialDateDto.Date),
+                    nameof(CounterpartySpecialDateDto.Label),
+                    nameof(CounterpartySpecialDateDto.DaysUntil),
                 ]
             },
             {

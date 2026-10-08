@@ -5,13 +5,13 @@
  * KuyumSmart Jewelry Management System API - Comprehensive endpoints for product management, inventory tracking, and business operations
  * OpenAPI spec version: v1
  */
+import type { CounterpartyBalanceFilter } from './counterpartyBalanceFilter';
 import type { CounterpartyRole } from './counterpartyRole';
-import type { CustomerBalanceFilter } from './customerBalanceFilter';
 import type { SettlementUnit } from './settlementUnit';
 
 export type GetBalancesParams = {
   AgedUnit?: SettlementUnit;
-  BalanceState?: CustomerBalanceFilter;
+  BalanceState?: CounterpartyBalanceFilter;
   Role?: CounterpartyRole;
   PageNumber?: number;
   PageSize?: number;

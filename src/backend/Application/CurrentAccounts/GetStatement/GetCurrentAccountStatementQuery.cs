@@ -12,7 +12,7 @@ namespace KuyumSmart.Application.CurrentAccounts.GetStatement;
 /// </param>
 /// <param name="To">Inclusive. A movement posted at 14:00 on the last day belongs on the page.</param>
 public sealed record GetCurrentAccountStatementQuery(
-    int CustomerId,
+    int CounterpartyId,
     SettlementUnit Unit,
     DateTimeOffset From,
     DateTimeOffset To
@@ -29,7 +29,7 @@ internal sealed class GetCurrentAccountStatementQueryHandler(IApplicationDbConte
         var loaded = await StatementLoader.LoadAsync(
             context,
             currentUser,
-            request.CustomerId,
+            request.CounterpartyId,
             request.Unit,
             request.From,
             request.To,
@@ -39,12 +39,12 @@ internal sealed class GetCurrentAccountStatementQueryHandler(IApplicationDbConte
         if (loaded.IsFailure)
             return Result.Failure<CurrentAccountStatementDto>(loaded.Error);
 
-        var (customerFullName, statement) = loaded.Value;
+        var (counterpartyFullName, statement) = loaded.Value;
 
         return Result.Success(
             new CurrentAccountStatementDto(
-                request.CustomerId,
-                customerFullName,
+                request.CounterpartyId,
+                counterpartyFullName,
                 statement.Unit,
                 request.From,
                 request.To,

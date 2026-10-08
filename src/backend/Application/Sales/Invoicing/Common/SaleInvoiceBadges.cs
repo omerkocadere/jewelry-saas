@@ -119,7 +119,7 @@ public sealed class SaleInvoiceBadges(IApplicationDbContext context, ICurrentUse
             {
                 d.Id,
                 d.Status,
-                HasCustomer = d.CustomerId != null,
+                HasCounterparty = d.CounterpartyId != null,
                 d.Currency,
                 ItemKinds = d.Items.Select(item => item.Kind).ToList(),
                 TenderKinds = d.Tenders.Select(tender => tender.Kind).ToList(),
@@ -133,7 +133,7 @@ public sealed class SaleInvoiceBadges(IApplicationDbContext context, ICurrentUse
             .. facts
                 .Where(d =>
                     SaleInvoiceRules.Refusal(
-                        new SaleInvoiceFacts(d.Status, d.HasCustomer, d.Currency, d.ItemKinds, d.TenderKinds)
+                        new SaleInvoiceFacts(d.Status, d.HasCounterparty, d.Currency, d.ItemKinds, d.TenderKinds)
                     )
                         is null
                 )

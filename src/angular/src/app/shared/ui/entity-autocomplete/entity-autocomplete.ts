@@ -1,6 +1,7 @@
 import { NgTemplateOutlet } from '@angular/common';
 import {
   Component,
+  computed,
   contentChild,
   input,
   linkedSignal,
@@ -13,6 +14,7 @@ import {
 } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
+import { injectT } from '@core/i18n';
 import { valueOr } from '@core/utils/resource-value';
 import { AutoComplete, type AutoCompleteCompleteEvent } from 'primeng/autocomplete';
 import type { Observable } from 'rxjs';
@@ -46,6 +48,8 @@ export interface EntityOption {
   templateUrl: './entity-autocomplete.html',
 })
 export class EntityAutocomplete<T extends EntityOption> {
+  private readonly t = injectT();
+
   readonly searchFn = input.required<(query?: string) => Observable<T[]>>();
   readonly optionLabel = input.required<string>();
   readonly placeholder = input('');
@@ -56,6 +60,16 @@ export class EntityAutocomplete<T extends EntityOption> {
    * book wants two, where a single letter matches most of it.
    */
   readonly minQueryLength = input(1);
+
+  /**
+   * A short list a person opens without typing — the suppliers of a stock purchase, where nobody
+   * should have to remember a name to find one. Puts a chevron beside the box and lists what there
+   * is when an empty box is focused or the chevron pressed; typing still searches.
+   *
+   * <p>Overrides `minQueryLength`: here an empty box is a question the server answers. Leave it off
+   * for a long list — the customer book — where an empty box asking for everything is the mistake.</p>
+   */
+  readonly browsable = input(false);
 
   /** Kept short on purpose: this opens over a counter phone, not a desktop page. */
   readonly scrollHeight = input('14rem');
@@ -85,12 +99,38 @@ export class EntityAutocomplete<T extends EntityOption> {
 
   protected readonly suggestions = valueOr(this.results, [] as T[]);
 
-  protected search(event: AutoCompleteCompleteEvent): void {
-    const query = event.query.trim();
+  /**
+   * The panel's line for an empty list: the caller's "nothing matches" — but only once the answer is
+   * in. A new question drops the suggestions to `[]` for the length of its request, and the
+   * autocomplete opens the panel on that, so over a slow connection "no supplier matches" was the
+   * first thing a jeweler read on opening the list, before the suppliers arrived.
+   */
+  protected readonly emptyText = computed(() =>
+    this.results.isLoading() ? this.t('common.loading') : this.emptyMessage(),
+  );
 
-    // `undefined`, not an empty string: that is what stops `rxResource` firing at all, where a blank
-    // param would ask the server for the whole book.
-    this.query.set(query.length >= this.minQueryLength() ? query : undefined);
+  /** What the box needs before it asks: nothing for a browsable list, `minQueryLength` otherwise. */
+  protected readonly minLength = computed(() => (this.browsable() ? 0 : this.minQueryLength()));
+
+  protected search(event: AutoCompleteCompleteEvent): void {
+    const typed = event.query.trim();
+
+    // `undefined`, not an empty string, for "too short": that is what stops `rxResource` firing at
+    // all, where a blank param would ask the server for the whole book. A browsable list has a
+    // `minLength` of 0, so its empty box passes and is that question.
+    const query = typed.length >= this.minLength() ? typed : undefined;
+
+    // The same question again — a list opened a second time — changes no signal, so no request goes
+    // out and the panel would show what it fetched last time, with the balances it printed then.
+    // Those move with every purchase, so ask again. A request already in flight for it (focus and
+    // chevron in one gesture) is the answer being waited for, and is left to finish.
+    if (query !== undefined && query === this.query()) {
+      if (!this.results.isLoading()) this.results.reload();
+
+      return;
+    }
+
+    this.query.set(query);
   }
 
   /**

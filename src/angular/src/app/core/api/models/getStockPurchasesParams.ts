@@ -8,7 +8,7 @@
 import type { StockPurchaseStatus } from './stockPurchaseStatus';
 
 export type GetStockPurchasesParams = {
-  CustomerId?: number;
+  CounterpartyId?: number;
   Status?: StockPurchaseStatus;
   From?: string;
   To?: string;

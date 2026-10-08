@@ -404,7 +404,7 @@ public class CompleteSaleRateTests(SqlServerFixture fixture)
 
         var command = new CompleteSaleDocumentCommand(
             shop.KasaId,
-            CustomerId: null,
+            CounterpartyId: null,
             DisplayCurrency.TRY,
             CurrentAccountUnit: null,
             OccurredAt: RungAt,

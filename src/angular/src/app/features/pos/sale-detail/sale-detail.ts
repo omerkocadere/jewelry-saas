@@ -285,7 +285,7 @@ export class SaleDetail {
    */
   protected readonly whatsappHref = computed(() => {
     const s = this.sale();
-    if (!s?.customerPhoneNumber) return null;
+    if (!s?.counterpartyPhoneNumber) return null;
 
     const lines = [
       `${this.shopName()} — ${this.t('sale.documentNo')}: ${s.documentNo}`,
@@ -302,7 +302,7 @@ export class SaleDetail {
       lines.push(`${this.t('sale.remaining')}: ${residual} (${direction})`);
     }
 
-    return whatsappUrl(s.customerPhoneNumber, lines.join('\n'));
+    return whatsappUrl(s.counterpartyPhoneNumber, lines.join('\n'));
   });
 
   /**

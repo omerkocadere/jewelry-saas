@@ -83,8 +83,8 @@ public sealed record SaleDocumentListItemDto(
     string DocumentNo,
     SaleDocumentStatus Status,
     DateTimeOffset OccurredAt,
-    int? CustomerId,
-    string? CustomerName,
+    int? CounterpartyId,
+    string? CounterpartyName,
     string VaultName,
     DisplayCurrency Currency,
     decimal ItemsTotal,
@@ -103,9 +103,9 @@ public sealed record SaleDocumentListItemDto(
 );
 
 /// <summary>A fiş in full.</summary>
-/// <param name="CustomerPhoneNumber">
+/// <param name="CounterpartyPhoneNumber">
 /// For the "send the fiş" button — carried here rather than fetched by the receipt screen. It comes off
-/// the same customer row <paramref name="CustomerName"/> does, so it is free.
+/// the same customer row <paramref name="CounterpartyName"/> does, so it is free.
 /// </param>
 /// <param name="Kind">Gold, silver or fixed-cost — the register <paramref name="Profits"/> is in.</param>
 /// <param name="CurrentAccountUnit">The register the residual was carried in — the document's money, or fine grams.</param>
@@ -146,9 +146,9 @@ public sealed record SaleDocumentDto(
     int StoreId,
     int VaultId,
     string VaultName,
-    int? CustomerId,
-    string? CustomerName,
-    string? CustomerPhoneNumber,
+    int? CounterpartyId,
+    string? CounterpartyName,
+    string? CounterpartyPhoneNumber,
     DisplayCurrency Currency,
     SaleKind Kind,
     decimal ItemsTotal,

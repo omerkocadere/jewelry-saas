@@ -20,8 +20,8 @@ const PURCHASE: StockPurchaseDto = {
   number: 'A418',
   status: 'Completed',
   occurredAt: '2026-10-05T09:30:00Z',
-  customerId: 42,
-  customerName: 'Usta Atölye',
+  counterpartyId: 42,
+  counterpartyName: 'Usta Atölye',
   storeId: 1,
   vaultId: 7,
   vaultName: 'Mal Kasası',
@@ -133,7 +133,7 @@ describe('StockPurchaseDetail', () => {
     const { el } = await render();
     const link = [...el.querySelectorAll('a')].find((a) => a.textContent?.includes('Usta Atölye'));
 
-    expect(link?.getAttribute('href')).toBe('/customers/42/statement');
+    expect(link?.getAttribute('href')).toBe('/counterparties/42/statement');
   });
 
   it('prints a line’s labour the way it was quoted: whole milyem, or money a gram at its four decimals', async () => {

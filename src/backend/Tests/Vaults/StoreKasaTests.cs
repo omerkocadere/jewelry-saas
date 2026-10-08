@@ -7,7 +7,7 @@ using KuyumSmart.Application.Vaults.Common;
 using KuyumSmart.Application.Vaults.GetVaultOptions;
 using KuyumSmart.Domain.Common;
 using KuyumSmart.Domain.CurrentAccounts;
-using KuyumSmart.Domain.Customers;
+using KuyumSmart.Domain.Counterparties;
 using KuyumSmart.Domain.Stores;
 using KuyumSmart.Domain.Tenants;
 using KuyumSmart.Domain.Valuables;
@@ -44,7 +44,7 @@ public class StoreKasaTests(SqlServerFixture fixture)
         int AvcilarKasaId,
         int KadikoyKasaId,
         int BankId,
-        int CustomerId,
+        int CounterpartyId,
         FakeCurrentUser AvcilarSeller
     );
 
@@ -63,7 +63,7 @@ public class StoreKasaTests(SqlServerFixture fixture)
 
         await using var db = fixture.CreateContext();
 
-        await db.Customers.ExecuteDeleteAsync();
+        await db.Counterparties.ExecuteDeleteAsync();
         await db.Products.ExecuteDeleteAsync();
         await db.VaultBalances.ExecuteDeleteAsync();
         await db.Vaults.IgnoreQueryFilters().ExecuteDeleteAsync();
@@ -89,11 +89,11 @@ public class StoreKasaTests(SqlServerFixture fixture)
         bank.TenantId = Tenant;
         db.Vaults.AddRange(avcilarKasa, kadikoyKasa, bank);
 
-        var customer = new Customer { TenantId = Tenant, FullName = "Mehmet Demir", Type = CustomerType.Individual };
-        db.Customers.Add(customer);
+        var counterparty = new Counterparty { TenantId = Tenant, FullName = "Mehmet Demir", Type = CounterpartyType.Individual };
+        db.Counterparties.Add(counterparty);
         await db.SaveChangesAsync();
 
-        var account = CurrentAccount.Open(customer.Id);
+        var account = CurrentAccount.Open(counterparty.Id);
         account.TenantId = Tenant;
         db.CurrentAccounts.Add(account);
         await db.SaveChangesAsync();
@@ -104,7 +104,7 @@ public class StoreKasaTests(SqlServerFixture fixture)
             avcilarKasa.Id,
             kadikoyKasa.Id,
             bank.Id,
-            customer.Id,
+            counterparty.Id,
             new FakeCurrentUser { Role = seller.Role, UserId = seller.UserId, StoreId = avcilar.Id }
         );
     }
@@ -136,7 +136,7 @@ public class StoreKasaTests(SqlServerFixture fixture)
             user
         );
 
-    private async Task<Result<int>> CollectAsync(ICurrentUser user, int customerId, int vaultId, decimal amount)
+    private async Task<Result<int>> CollectAsync(ICurrentUser user, int counterpartyId, int vaultId, decimal amount)
     {
         await using var context = fixture.CreateContext(user);
 
@@ -149,7 +149,7 @@ public class StoreKasaTests(SqlServerFixture fixture)
 
         return await handler.Handle(
             new PostCurrentAccountEntryCommand(
-                customerId,
+                counterpartyId,
                 SettlementUnit.TRY,
                 amount,
                 CurrentAccountEntryType.Collection,
@@ -179,7 +179,7 @@ public class StoreKasaTests(SqlServerFixture fixture)
 
         try
         {
-            var result = await CollectAsync(shop.AvcilarSeller, shop.CustomerId, shop.AvcilarKasaId, 100_000m);
+            var result = await CollectAsync(shop.AvcilarSeller, shop.CounterpartyId, shop.AvcilarKasaId, 100_000m);
 
             Assert.True(result.IsSuccess, result.IsFailure ? result.Error.Code : null);
             Assert.Equal(100_000m, await LiraInAsync(shop.AvcilarKasaId));
@@ -197,7 +197,7 @@ public class StoreKasaTests(SqlServerFixture fixture)
 
         try
         {
-            var result = await CollectAsync(shop.AvcilarSeller, shop.CustomerId, shop.KadikoyKasaId, 100_000m);
+            var result = await CollectAsync(shop.AvcilarSeller, shop.CounterpartyId, shop.KadikoyKasaId, 100_000m);
 
             Assert.True(result.IsFailure);
             Assert.Equal(VaultErrors.NotAssigned.Code, result.Error.Code);
@@ -221,7 +221,7 @@ public class StoreKasaTests(SqlServerFixture fixture)
 
         try
         {
-            var result = await CollectAsync(shop.AvcilarSeller, shop.CustomerId, shop.BankId, 40_000m);
+            var result = await CollectAsync(shop.AvcilarSeller, shop.CounterpartyId, shop.BankId, 40_000m);
 
             Assert.True(result.IsSuccess, result.IsFailure ? result.Error.Code : null);
             Assert.Equal(40_000m, await LiraInAsync(shop.BankId));
@@ -245,7 +245,7 @@ public class StoreKasaTests(SqlServerFixture fixture)
                 await db.Vaults.Where(v => v.Id == shop.BankId).ExecuteUpdateAsync(s => s.SetProperty(v => v.IsActive, false));
             }
 
-            var result = await CollectAsync(shop.AvcilarSeller, shop.CustomerId, shop.BankId, 40_000m);
+            var result = await CollectAsync(shop.AvcilarSeller, shop.CounterpartyId, shop.BankId, 40_000m);
 
             Assert.True(result.IsFailure);
             Assert.Equal(VaultErrors.Inactive.Code, result.Error.Code);
@@ -274,7 +274,7 @@ public class StoreKasaTests(SqlServerFixture fixture)
                 new FixedTimeProvider(Morning)
             ).Handle(
                 new PostCurrentAccountEntryCommand(
-                    shop.CustomerId,
+                    shop.CounterpartyId,
                     SettlementUnit.TRY,
                     250m,
                     CurrentAccountEntryType.Adjustment,
@@ -322,7 +322,7 @@ public class StoreKasaTests(SqlServerFixture fixture)
                 new FixedTimeProvider(Morning)
             ).Handle(
                 new PostCurrentAccountEntryCommand(
-                    shop.CustomerId,
+                    shop.CounterpartyId,
                     SettlementUnit.PureGoldGram,
                     5m,
                     CurrentAccountEntryType.Collection,
@@ -459,7 +459,7 @@ public class StoreKasaTests(SqlServerFixture fixture)
 
         try
         {
-            Assert.True((await CollectAsync(shop.AvcilarSeller, shop.CustomerId, shop.AvcilarKasaId, 5_000m)).IsSuccess);
+            Assert.True((await CollectAsync(shop.AvcilarSeller, shop.CounterpartyId, shop.AvcilarKasaId, 5_000m)).IsSuccess);
 
             var admin = new FakeCurrentUser();
             await using var context = SoftDeletingContext(admin);

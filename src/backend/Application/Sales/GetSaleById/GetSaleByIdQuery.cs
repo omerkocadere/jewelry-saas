@@ -1,5 +1,5 @@
 using KuyumSmart.Application.Confidentiality;
-using KuyumSmart.Application.Customers.Common;
+using KuyumSmart.Application.Counterparties.Common;
 using KuyumSmart.Application.Sales.Common;
 using KuyumSmart.Application.Sales.Invoicing.Common;
 using KuyumSmart.Application.Vaults.Common;
@@ -40,12 +40,12 @@ internal sealed class GetSaleByIdQueryHandler(
             return Result.Failure<SaleDocumentDto>(VaultErrors.NotAssigned);
 
         // Through the card rule: a seller who reaches the drawer reads the fiş, and not the name of
-        // a supplier it was rung to — see CustomerAccess.
-        var customer = document.CustomerId is { } customerId
+        // a supplier it was rung to — see CounterpartyAccess.
+        var counterparty = document.CounterpartyId is { } counterpartyId
             ? await context
-                .Customers.AsNoTracking()
+                .Counterparties.AsNoTracking()
                 .VisibleTo(currentUser)
-                .Where(c => c.Id == customerId)
+                .Where(c => c.Id == counterpartyId)
                 .Select(c => new { c.FullName, c.PhoneNumber })
                 .FirstOrDefaultAsync(cancellationToken)
             : null;
@@ -70,9 +70,9 @@ internal sealed class GetSaleByIdQueryHandler(
                     document.StoreId,
                     document.VaultId,
                     vaultNames.GetValueOrDefault(document.VaultId, string.Empty),
-                    document.CustomerId,
-                    customer?.FullName,
-                    customer?.PhoneNumber,
+                    document.CounterpartyId,
+                    counterparty?.FullName,
+                    counterparty?.PhoneNumber,
                     document.Currency,
                     document.Kind,
                     document.ItemsTotal,

@@ -1,6 +1,6 @@
 using KuyumSmart.Application.Sales.Invoicing.Common;
 using KuyumSmart.Domain.CurrentAccounts;
-using KuyumSmart.Domain.Customers;
+using KuyumSmart.Domain.Counterparties;
 using KuyumSmart.Domain.Valuables;
 
 namespace KuyumSmart.Application.CurrentAccounts.Common;
@@ -54,8 +54,8 @@ public sealed record StatementLineDto(
 /// customer check the page by hand, which is what the page is for.
 /// </remarks>
 public sealed record CurrentAccountStatementDto(
-    int CustomerId,
-    string CustomerFullName,
+    int CounterpartyId,
+    string CounterpartyFullName,
     SettlementUnit Unit,
     DateTimeOffset From,
     DateTimeOffset To,
@@ -78,9 +78,9 @@ public sealed record AgingBucketsDto(decimal UpTo30, decimal Days31To60, decimal
 /// The customer has passed the risk limit the shop set for them. A flag, not a block: the jeweler
 /// standing at the counter knows things the limit does not.
 /// </param>
-public sealed record CustomerBalanceRowDto(
-    int CustomerId,
-    string CustomerFullName,
+public sealed record CounterpartyBalanceRowDto(
+    int CounterpartyId,
+    string CounterpartyFullName,
     CounterpartyRole Role,
     string? PhoneNumber,
     IReadOnlyList<CurrentAccountBalanceDto> Balances,

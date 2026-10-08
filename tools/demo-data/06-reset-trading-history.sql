@@ -17,7 +17,7 @@
     silmez. Rafa dondurseydi, gercekte satilmis bir parca vitrine geri dusurdu.
 
     CARI HESAPLAR KALIR, hareketleri ve bakiyeleri gider. Hesap musteriyle birlikte acilir
-    (CreateCustomerCommand) ve kredi limitini tasir; tahsilat, ekstre ve limit ekranlari
+    (CreateCounterpartyCommand) ve kredi limitini tasir; tahsilat, ekstre ve limit ekranlari
     hesabi olmayan musteriyi "bulunamadi" diye reddeder. Musteri kalip hesabi gitseydi,
     reset sonrasi hicbir musteriye tahsilat girilemezdi.
 
@@ -147,7 +147,7 @@ SELECT 'Notifications          ' + CAST(COUNT(*) AS varchar(10)) FROM Notificati
 SELECT '';
 SELECT 'Urunler (duruyor)      ' + CAST(COUNT(*) AS varchar(10)) FROM Products WHERE TenantId = @TenantId;
 SELECT 'Fissiz satilmis urun   ' + CAST(COUNT(*) AS varchar(10)) FROM Products WHERE TenantId = @TenantId AND SoldAt IS NOT NULL;
-SELECT 'Musteriler (duruyor)   ' + CAST(COUNT(*) AS varchar(10)) FROM Customers WHERE TenantId = @TenantId;
+SELECT 'Musteriler (duruyor)   ' + CAST(COUNT(*) AS varchar(10)) FROM Counterparties WHERE TenantId = @TenantId;
 SELECT 'Cari hesap (duruyor)   ' + CAST(COUNT(*) AS varchar(10)) FROM CurrentAccounts WHERE TenantId = @TenantId;
 SELECT 'Kasalar (duruyor)      ' + CAST(COUNT(*) AS varchar(10)) FROM Vaults WHERE TenantId = @TenantId;
 SELECT 'AI Studio (duruyor)    ' + CAST(COUNT(*) AS varchar(10)) FROM AiStudioAssets WHERE TenantId = @TenantId;

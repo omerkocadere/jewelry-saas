@@ -242,7 +242,7 @@ and silver rates, and every leg's `FineValue` — because a fiş's profit is not
 its legs' has values, so leaving those standing would leave the profit one subtraction away. A
 transaction that is not a fiş earns nothing and carries no profit to withhold. Two links are withheld
 in the query itself, being rows rather than figures: the customer on a cari line whose card is a
-supplier's (`CustomerAccess`), and the purchase behind a stock-purchase line for anyone its screen is
+supplier's (`CounterpartyAccess`), and the purchase behind a stock-purchase line for anyone its screen is
 closed to. See
 [ROLES-AND-VISIBILITY.md](../auth/ROLES-AND-VISIBILITY.md).
 

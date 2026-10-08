@@ -1,14 +1,14 @@
 import { Component, computed, inject, linkedSignal, LOCALE_ID, model, output } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { applyEach, form, maxError, maxLength, validate } from '@angular/forms/signals';
-import type { CustomerOptionDto } from '@core/api/models';
+import type { CounterpartyOptionDto } from '@core/api/models';
 import { StockPurchasesService } from '@core/api/stock-purchases/stock-purchases.service';
 import { VaultsService } from '@core/api/vaults/vaults.service';
 import { MAX_MONEY_AMOUNT } from '@core/constants';
 import { injectT } from '@core/i18n';
 import { ToastHelper } from '@core/ui';
 import { valueOr } from '@core/utils/resource-value';
-import { CustomerPicker } from '@shared/customers/customer-picker/customer-picker';
+import { CounterpartyPicker } from '@shared/counterparties/counterparty-picker/counterparty-picker';
 import { atLeast, atMost, requiredWhenTouched, SIGNAL_FORM, submitToApi } from '@shared/forms';
 import { isMetalUnit } from '@shared/money';
 import { AppDialog } from '@shared/ui';
@@ -57,7 +57,7 @@ const MAX_MILYEM = 999;
   imports: [
     AppDialog,
     ButtonDirective,
-    CustomerPicker,
+    CounterpartyPicker,
     DatePicker,
     FloatLabel,
     InputNumber,
@@ -149,7 +149,7 @@ export class StockPurchaseDialog {
     (path) => {
       // Mirrors `RecordStockPurchaseCommandValidator`, so the jeweler reads a refusal under the box
       // rather than after a round trip.
-      requiredWhenTouched(path.customerId);
+      requiredWhenTouched(path.counterpartyId);
       requiredWhenTouched(path.vaultId);
       maxLength(path.notes, 1000);
 
@@ -221,7 +221,7 @@ export class StockPurchaseDialog {
 
   /**
    * The picked card, kept in step with the id the form holds — the picker shows a customer, the
-   * command names an id, and `customerId` is where a server refusal of the card lands.
+   * command names an id, and `counterpartyId` is where a server refusal of the card lands.
    *
    * <p>`idBackedSelection`'s own rule — an id that arrives from anywhere but a pick clears the card
    * rather than leaving the old name up — written out here because that helper wants the field's
@@ -229,8 +229,8 @@ export class StockPurchaseDialog {
    * `visible`, a required input that is not bound yet (NG0952). Linked to the draft instead, nothing
    * is read until the template asks.</p>
    */
-  protected readonly supplier = linkedSignal<number | null, CustomerOptionDto | null>({
-    source: () => this.draft().customerId,
+  protected readonly supplier = linkedSignal<number | null, CounterpartyOptionDto | null>({
+    source: () => this.draft().counterpartyId,
     computation: (id, previous) => (previous?.value?.id === id ? previous.value : null),
   });
 
@@ -242,8 +242,8 @@ export class StockPurchaseDialog {
    * touched: the picker reports no blur, and without this a cleared supplier would stay silent until
    * the save was pressed.</p>
    */
-  protected pickSupplier(customer: CustomerOptionDto | null): void {
-    const field = this.purchaseForm.customerId();
+  protected pickSupplier(customer: CounterpartyOptionDto | null): void {
+    const field = this.purchaseForm.counterpartyId();
 
     this.supplier.set(customer);
     field.value.set(customer?.id ?? null);

@@ -8,6 +8,6 @@
 import type { SpecialDateInput } from './specialDateInput';
 
 export interface SetSpecialDatesCommand {
-  customerId: number;
+  counterpartyId: number;
   dates: SpecialDateInput[];
 }
