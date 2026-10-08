@@ -29,6 +29,21 @@ import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { Tooltip } from 'primeng/tooltip';
 
+interface ScanOutcome {
+  /** Whole Tailwind class for the first cell's edge — Tailwind only finds literal names. */
+  readonly stripe: string;
+  readonly icon: string;
+  /** Screen-reader name of the icon; absent when the figures beside it already say it. */
+  readonly labelKey?: 'inventory.col.missing' | 'inventory.col.surplus';
+}
+
+// A scan with nothing to report (still open, or nothing counted) keeps a grey stripe and glyph, so
+// its id lines up with the rows that carry an outcome.
+const QUIET_OUTCOME: ScanOutcome = {
+  stripe: 'border-l-muted',
+  icon: 'pi pi-minus-circle text-muted-color',
+};
+
 @Component({
   selector: 'app-inventory-scan-list',
   imports: [
@@ -128,7 +143,7 @@ export class InventoryScanList {
       ...scan,
       isOpen: scan.status === 'Open',
       rowClass: this.resolveRowClass(scan),
-      borderClass: this.resolveFirstCellClass(scan),
+      outcome: this.resolveOutcome(scan),
       matchSeverity: this.getMatchSeverity(scan.matchPercentage),
       statusLabel: this.resolveStatusLabel(scan.status),
       statusSeverity: this.getStatusSeverity(scan.status),
@@ -148,12 +163,28 @@ export class InventoryScanList {
     return scan.status === 'Canceled' ? 'text-muted-color opacity-60' : '';
   }
 
-  private resolveFirstCellClass(scan: InventoryStockReportDto): string {
-    if (scan.status === 'Canceled') return 'border-l-4 border-l-muted';
-    if (this.isPerfectMatch(scan)) return 'border-l-4 border-l-accent-success-surface-edge';
-    if (scan.missingCount > 0) return 'border-l-4 border-l-accent-error-surface-edge';
-    if (scan.surplusCount > 0) return 'border-l-4 border-l-accent-warn-surface-edge';
-    return '';
+  // Every scan gets its outcome in the first cell — green, red, orange or grey stripe and icon — and
+  // the rows themselves stay unpainted.
+  private resolveOutcome(scan: InventoryStockReportDto): ScanOutcome {
+    if (scan.status !== 'Closed') return QUIET_OUTCOME;
+    if (scan.missingCount > 0) {
+      return {
+        stripe: 'border-l-accent-error',
+        icon: 'pi pi-exclamation-circle text-accent-error',
+        labelKey: 'inventory.col.missing',
+      };
+    }
+    if (scan.surplusCount > 0) {
+      return {
+        stripe: 'border-l-accent-warn',
+        icon: 'pi pi-exclamation-triangle text-accent-warn',
+        labelKey: 'inventory.col.surplus',
+      };
+    }
+    if (this.isPerfectMatch(scan)) {
+      return { stripe: 'border-l-accent-success', icon: 'pi pi-check-circle text-accent-success' };
+    }
+    return QUIET_OUTCOME;
   }
 
   private getMatchSeverity(percentage: number): 'success' | 'warn' | 'danger' | 'secondary' {

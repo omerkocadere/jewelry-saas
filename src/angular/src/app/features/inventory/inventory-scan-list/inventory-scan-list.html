@@ -101,6 +101,7 @@
         [totalRecords]="inventoryTable.totalCount()"
         [loading]="inventoryTable.status() === 'loading'"
         [rowHover]="true"
+        stripedRows
         (onSort)="inventoryTable.onSort($event)"
         size="small"
       >
@@ -125,13 +126,21 @@
         </ng-template>
         <ng-template #body let-scan>
           <tr
-            class="cursor-pointer"
+            class="cursor-pointer tabular-nums"
             [class]="scan.rowClass"
             [pTooltip]="scan.canceledTooltip || null"
             tooltipPosition="top"
             [routerLink]="['/inventory', scan.id]"
           >
-            <td class="font-medium text-muted-color" [class]="scan.borderClass">#{{ scan.id }}</td>
+            <td class="border-l-4 font-medium text-muted-color" [class]="scan.outcome.stripe">
+              <span class="inline-flex items-center gap-2">
+                <i [class]="scan.outcome.icon" aria-hidden="true"></i>
+                @if (scan.outcome.labelKey) {
+                  <span class="sr-only">{{ t(scan.outcome.labelKey) }}</span>
+                }
+                #{{ scan.id }}
+              </span>
+            </td>
             <td>
               <div>{{ scan.created | date: 'shortDate' }}</div>
               <div class="text-sm text-muted-color">{{ scan.created | date: 'shortTime' }}</div>
@@ -164,7 +173,7 @@
               @if (scan.categoryName || scan.purity) {
                 <div class="flex flex-wrap gap-1">
                   @if (scan.categoryName) {
-                    <p-tag [value]="scan.categoryName" icon="pi pi-tag" severity="contrast" />
+                    <p-tag [value]="scan.categoryName" icon="pi pi-tag" severity="secondary" />
                   }
                   @if (scan.purity) {
                     <p-tag [value]="karatLabel(scan.purity)" icon="pi pi-star" severity="warn" />
