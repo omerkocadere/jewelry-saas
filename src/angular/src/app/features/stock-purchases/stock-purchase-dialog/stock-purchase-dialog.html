@@ -16,14 +16,16 @@
          is all a supplier's name and its open balance, printed under the box, need. -->
     <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
       <div class="flex flex-col gap-2 sm:col-span-2 lg:col-span-1">
-        <!-- Not a form control: the picker holds the card, the form its id. `pickSupplier` keeps
+        <!-- Not a form control: the select holds the card, the form its id. `pickSupplier` keeps
              the two in step. -->
-        <app-counterparty-picker
-          [suppliersOnly]="true"
+        <app-supplier-select
           [counterparty]="supplier()"
           (counterpartyChange)="pickSupplier($event)"
         />
-        <app-field-error [field]="purchaseForm.counterpartyId" [label]="t('stockPurchase.supplier')" />
+        <app-field-error
+          [field]="purchaseForm.counterpartyId"
+          [label]="t('stockPurchase.supplier')"
+        />
       </div>
 
       <!-- No clear button: there is no "nowhere" to put the goods. With one drawer it is already

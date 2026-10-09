@@ -1,0 +1,245 @@
+import { Component, LOCALE_ID, signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
+import { CounterpartiesService } from '@core/api/counterparties/counterparties.service';
+import type {
+  CounterpartyListItemDto,
+  CounterpartyOptionDto,
+  GetCounterpartiesParams,
+  PaginatedListOfCounterpartyListItemDto,
+} from '@core/api/models';
+import { DEFAULT_LANG } from '@core/i18n/language-manager';
+import { provideTranslocoTesting } from '@core/i18n/transloco-testing';
+import { NavigationStore } from '@core/state/navigation.store';
+import { TranslocoService } from '@jsverse/transloco';
+import { providePrimeNG } from 'primeng/config';
+import { Select } from 'primeng/select';
+import { firstValueFrom, of } from 'rxjs';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
+import { SupplierSelect } from './supplier-select';
+
+const supplier = (
+  id: number,
+  fullName: string,
+  over: Partial<CounterpartyListItemDto> = {},
+): CounterpartyListItemDto =>
+  ({
+    id,
+    fullName,
+    role: 'Wholesaler',
+    phoneNumber: '5320000000',
+    balances: [],
+    tags: [],
+    city: null,
+    marketingConsent: false,
+    lastMovementAt: null,
+    ...over,
+  }) as CounterpartyListItemDto;
+
+const SETTLED = supplier(1, 'Salih Atölye', { role: 'Workshop', phoneNumber: '5327362997' });
+const OWED = supplier(2, 'Veysel Toptan', { balances: [{ unit: 'USD', balance: -300 }] });
+
+/** One page of the server's list, cut the way it cuts them. */
+const pageOf = (
+  all: CounterpartyListItemDto[],
+  { PageNumber = 1, PageSize = 50 }: GetCounterpartiesParams,
+): PaginatedListOfCounterpartyListItemDto => {
+  const totalPages = Math.max(1, Math.ceil(all.length / PageSize));
+
+  return {
+    pageNumber: PageNumber,
+    pageSize: PageSize,
+    totalPages,
+    totalCount: all.length,
+    hasPreviousPage: PageNumber > 1,
+    hasNextPage: PageNumber < totalPages,
+    items: all.slice((PageNumber - 1) * PageSize, PageNumber * PageSize),
+  };
+};
+
+@Component({
+  imports: [SupplierSelect],
+  template: `<app-supplier-select [(counterparty)]="picked" />`,
+})
+class HostComponent {
+  readonly picked = signal<CounterpartyOptionDto | null>(null);
+}
+
+// jsdom has no `matchMedia`, which PrimeNG's overlay asks before it draws a panel — on the document's
+// own window, the object the overlay reads it from.
+beforeAll(() => {
+  Object.defineProperty(document.defaultView, 'matchMedia', {
+    configurable: true,
+    writable: true,
+    value: (query: string): Partial<MediaQueryList> => ({
+      matches: false,
+      media: query,
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+    }),
+  });
+});
+
+async function render(all: CounterpartyListItemDto[]) {
+  const getCounterparties = vi.fn((params: GetCounterpartiesParams) => of(pageOf(all, params)));
+
+  await TestBed.configureTestingModule({
+    imports: [HostComponent],
+    providers: [
+      providePrimeNG({}),
+      provideTranslocoTesting({
+        'counterparty.findSupplier': 'Toptancı ya da atölye ara',
+        'counterparty.noSupplierMatch': 'Eşleşen yok',
+        'counterparty.settled': 'Bakiye yok',
+        'currentAccount.counterpartyOwes': 'Bize borçlu',
+        'currentAccount.shopOwes': 'Biz borçluyuz',
+        'sale.openBalance': 'Açık bakiye',
+      }),
+      { provide: LOCALE_ID, useValue: 'tr-TR' },
+      { provide: CounterpartiesService, useValue: { getCounterparties } },
+      { provide: NavigationStore, useValue: { isMobile: signal(false) } },
+    ],
+  }).compileComponents();
+
+  await firstValueFrom(TestBed.inject(TranslocoService).load(DEFAULT_LANG));
+
+  const fixture = TestBed.createComponent(HostComponent);
+  const settle = async (): Promise<void> => {
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+  };
+  await settle();
+
+  /** Opens the panel the way a tap on the box does. */
+  const open = async (): Promise<void> => {
+    (fixture.debugElement.query(By.css('.p-select')).nativeElement as HTMLElement).click();
+    await settle();
+  };
+
+  const names = () =>
+    Array.from(document.querySelectorAll('[role="option"]')).map((o) =>
+      (o.querySelector('span')?.textContent ?? '').trim(),
+    );
+
+  return {
+    host: fixture.componentInstance,
+    select: () => fixture.debugElement.query(By.directive(Select)).componentInstance as Select,
+    getCounterparties,
+    settle,
+    open,
+    names,
+    /** What each option prints, as a reader sees it: its pieces of text in order, one space apart. */
+    rows: () =>
+      Array.from(document.querySelectorAll('[role="option"]')).map((o) =>
+        Array.from(o.querySelectorAll('span'))
+          .filter((s) => !s.querySelector('span'))
+          .map((s) => (s.textContent ?? '').replace(/\s+/g, ' ').trim())
+          .filter(Boolean)
+          .join(' '),
+      ),
+    text: () => fixture.nativeElement.textContent as string,
+  };
+}
+
+describe('SupplierSelect', () => {
+  it('loads every supplier — a page of fifty at a time — and lists them all when opened', async () => {
+    const many = Array.from({ length: 53 }, (_, i) => supplier(100 + i, `Toptancı ${i + 1}`));
+    const { getCounterparties, open, names } = await render(many);
+
+    expect(getCounterparties.mock.calls.map(([params]) => params)).toEqual([
+      { SuppliersOnly: true, PageNumber: 1, PageSize: 50 },
+      { SuppliersOnly: true, PageNumber: 2, PageSize: 50 },
+    ]);
+
+    await open();
+
+    expect(names()).toHaveLength(53);
+  });
+
+  it('opens nothing by itself — the list waits for a tap', async () => {
+    const { getCounterparties, names } = await render([SETTLED, OWED]);
+
+    expect(names()).toEqual([]);
+    // The one read is the list it will show, made when it was created.
+    expect(getCounterparties).toHaveBeenCalledTimes(1);
+  });
+
+  it('reads the list again each time the panel is shown, so a balance a purchase just moved is not stale', async () => {
+    const all = [SETTLED, OWED];
+    const { getCounterparties, open, select, settle, rows } = await render(all);
+
+    await open();
+    expect(rows()[0]).toBe('Salih Atölye Bakiye yok');
+    expect(getCounterparties).toHaveBeenCalledTimes(1);
+
+    // A purchase from Salih is recorded; the next time the select reports its panel shown ...
+    all[0] = { ...SETTLED, balances: [{ unit: 'USD', balance: -500 }] };
+    select().onShow.emit({} as never);
+    await settle();
+
+    // ... the list is read again, and the row says what it says now.
+    expect(getCounterparties).toHaveBeenCalledTimes(2);
+    expect(rows()[0]).toMatch(/500/);
+    expect(rows()[0]).not.toContain('Bakiye yok');
+  });
+
+  it('states where the account stands instead of a phone number, settled included', async () => {
+    const { open, rows } = await render([SETTLED, OWED]);
+
+    await open();
+
+    const [settled, owed] = rows();
+    expect(settled).toBe('Salih Atölye Bakiye yok');
+    // An open balance is its own statement of standing; it is not followed by "settled".
+    expect(owed).toContain('Veysel Toptan');
+    expect(owed).toMatch(/300/);
+    expect(owed).not.toContain('Bakiye yok');
+    // Neither row carries the number.
+    expect(rows().join(' ')).not.toMatch(/532|736|235/);
+  });
+
+  it('narrows the list as a name is typed into its own search box', async () => {
+    const { open, settle, rows } = await render([SETTLED, OWED]);
+
+    await open();
+    const filter = document.querySelector('input.p-select-filter') as HTMLInputElement;
+    filter.value = 'vey';
+    filter.dispatchEvent(new Event('input'));
+    await settle();
+
+    expect(rows()).toHaveLength(1);
+    expect(rows()[0]).toContain('Veysel Toptan');
+  });
+
+  it('hands the picked card to its parent and keeps the standing under the box', async () => {
+    const { host, open, settle, text } = await render([SETTLED, OWED]);
+
+    await open();
+    (document.querySelectorAll('[role="option"]')[1] as HTMLElement).click();
+    await settle();
+
+    expect(host.picked()).toEqual(
+      expect.objectContaining({ id: 2, fullName: 'Veysel Toptan', role: 'Wholesaler' }),
+    );
+    expect(text()).toContain('Açık bakiye');
+    expect(text()).toMatch(/300/);
+  });
+
+  it('clears to nothing, and the standing goes with the card', async () => {
+    const { host, settle, text } = await render([SETTLED, OWED]);
+
+    host.picked.set({ ...OWED });
+    await settle();
+    expect(text()).toContain('Açık bakiye');
+
+    // The clear cross is an SVG, which has no `click()`.
+    document
+      .querySelector('.p-select-clear-icon')!
+      .dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    await settle();
+
+    expect(host.picked()).toBeNull();
+    expect(text()).not.toContain('Açık bakiye');
+  });
+});

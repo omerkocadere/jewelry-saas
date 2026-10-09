@@ -13,7 +13,7 @@ import { injectT } from '@core/i18n';
 import { suppressErrors } from '@core/interceptors';
 import { NavigationStore } from '@core/state';
 import { InfiniteScroll, TableState, TableStateDirective } from '@core/ui';
-import { CounterpartyPicker } from '@shared/counterparties/counterparty-picker/counterparty-picker';
+import { SupplierSelect } from '@shared/counterparties/supplier-select/supplier-select';
 import { SIGNAL_FORM } from '@shared/forms';
 import { FinePipe, GramPipe, SettlementPipe } from '@shared/money';
 import {
@@ -67,7 +67,6 @@ const noFilters = (): PurchaseFilters => ({ counterpartyId: null, status: null, 
   imports: [
     ButtonDirective,
     Card,
-    CounterpartyPicker,
     DatePicker,
     DatePipe,
     EmptyState,
@@ -83,6 +82,7 @@ const noFilters = (): PurchaseFilters => ({ counterpartyId: null, status: null, 
     SettlementPipe,
     SIGNAL_FORM,
     StockPurchaseDialog,
+    SupplierSelect,
     TableModule,
     TableStateDirective,
     Tag,

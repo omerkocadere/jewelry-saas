@@ -1,0 +1,45 @@
+<!--
+  The overlay is appended to the body for the reason the autocomplete's was: this sits in a dialog as
+  readily as on an open page, and a panel clipped by an ancestor is one nobody can read on a phone.
+  The search box is the select's own: the list filters by name or number as it is typed.
+-->
+<p-select
+  [(ngModel)]="counterparty"
+  [options]="options()"
+  optionLabel="fullName"
+  dataKey="id"
+  [filter]="true"
+  filterBy="fullName,phoneNumber"
+  [autofocusFilter]="!isMobile()"
+  [showClear]="true"
+  [loading]="suppliers.isLoading()"
+  (onShow)="suppliers.reload()"
+  [placeholder]="t('counterparty.findSupplier')"
+  [ariaLabel]="t('counterparty.findSupplier')"
+  [emptyMessage]="t('counterparty.noSupplierMatch')"
+  [emptyFilterMessage]="t('counterparty.noSupplierMatch')"
+  scrollHeight="12rem"
+  appendTo="body"
+  fluid
+>
+  <!-- A supplier's phone says nothing from a dropdown — a handful are told apart by name — so the row
+       says where the account stands instead, settled included. -->
+  <ng-template #item let-supplier>
+    <span class="flex w-full items-center justify-between gap-2">
+      <span class="min-w-0 truncate text-sm">{{ supplier.fullName }}</span>
+      <app-counterparty-standing
+        [balances]="supplier.balances"
+        class="max-w-[60%] shrink-0 justify-end text-xs"
+      />
+    </span>
+  </ng-template>
+</p-select>
+
+<!-- The standing stays on screen after the pick: the box can show only the name, and what the shop and
+     this supplier owe each other is what a purchase is about to move. -->
+@if (counterparty(); as supplier) {
+  <div class="flex items-baseline justify-between gap-3 text-sm">
+    <span class="text-muted-color shrink-0">{{ t('sale.openBalance') }}</span>
+    <app-counterparty-standing [balances]="supplier.balances" class="justify-end" />
+  </div>
+}

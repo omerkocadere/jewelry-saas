@@ -8,7 +8,7 @@ import { MAX_MONEY_AMOUNT } from '@core/constants';
 import { injectT } from '@core/i18n';
 import { ToastHelper } from '@core/ui';
 import { valueOr } from '@core/utils/resource-value';
-import { CounterpartyPicker } from '@shared/counterparties/counterparty-picker/counterparty-picker';
+import { SupplierSelect } from '@shared/counterparties/supplier-select/supplier-select';
 import { atLeast, atMost, requiredWhenTouched, SIGNAL_FORM, submitToApi } from '@shared/forms';
 import { isMetalUnit } from '@shared/money';
 import { AppDialog } from '@shared/ui';
@@ -57,7 +57,6 @@ const MAX_MILYEM = 999;
   imports: [
     AppDialog,
     ButtonDirective,
-    CounterpartyPicker,
     DatePicker,
     FloatLabel,
     InputNumber,
@@ -65,6 +64,7 @@ const MAX_MILYEM = 999;
     PurchaseTotals,
     Select,
     SIGNAL_FORM,
+    SupplierSelect,
     Textarea,
   ],
   templateUrl: './stock-purchase-dialog.html',

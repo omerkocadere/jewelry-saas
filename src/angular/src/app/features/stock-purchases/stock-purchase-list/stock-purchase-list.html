@@ -20,8 +20,7 @@
     <div class="grid grid-cols-1 items-start gap-2 sm:grid-cols-2 xl:grid-cols-4">
       <!-- Not a form control — the picker holds a card, the criteria its id — so it sits outside
            the form and writes through `supplier`. Its placeholder is its accessible name. -->
-      <app-counterparty-picker
-        [suppliersOnly]="true"
+      <app-supplier-select
         [counterparty]="supplier.entity()"
         (counterpartyChange)="supplier.pick($event)"
       />

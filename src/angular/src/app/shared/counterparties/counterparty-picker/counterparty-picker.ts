@@ -7,12 +7,6 @@ import { PhonePipe } from '@shared/phone';
 import { EntityAutocomplete } from '@shared/ui';
 import type { Observable } from 'rxjs';
 
-/** Eight matches fit a phone's panel; a customer is found by typing, so no more are wanted. */
-const CUSTOMER_LIMIT = 8;
-
-/** A supplier list is shown whole, up to the ceiling the search handler enforces (its `MaxLimit`). */
-const SUPPLIER_LIMIT = 25;
-
 /**
  * Whose fiş this is — search by name or phone, pick one, and keep their standing debt on screen.
  *
@@ -38,27 +32,6 @@ export class CounterpartyPicker {
   protected readonly t = injectT();
 
   readonly counterparty = model<CounterpartyOptionDto | null>(null);
-
-  /**
-   * Narrows the search to wholesalers and workshops — the picker of a stock purchase, which may
-   * name no other card. Off, it finds every card the caller may see.
-   *
-   * <p>A shop has a handful of suppliers and nobody should have to remember one's name, so this
-   * picker also opens on its list — the chevron, or a focused empty box — where the customer book,
-   * too long for that, waits for two characters.</p>
-   *
-   * <p>The server decides who sees a supplier's card at all (`CustomerAccess`); this only asks it
-   * for fewer rows.</p>
-   */
-  readonly suppliersOnly = input(false);
-
-  protected readonly placeholder = computed(() =>
-    this.t(this.suppliersOnly() ? 'counterparty.findSupplier' : 'sale.findCustomer'),
-  );
-
-  protected readonly emptyMessage = computed(() =>
-    this.t(this.suppliersOnly() ? 'counterparty.noSupplierMatch' : 'sale.noCustomerMatch'),
-  );
 
   /**
    * The screen's own credit-standing read, or <c>null</c> while it has yet to answer.
@@ -88,9 +61,5 @@ export class CounterpartyPicker {
   protected readonly minQueryLength = 2;
 
   protected readonly searchFn = (query?: string): Observable<CounterpartyOptionDto[]> =>
-    this.counterparties.searchCounterparties({
-      Term: query,
-      Limit: this.suppliersOnly() ? SUPPLIER_LIMIT : CUSTOMER_LIMIT,
-      SuppliersOnly: this.suppliersOnly() || undefined,
-    });
+    this.counterparties.searchCounterparties({ Term: query, Limit: 8 });
 }
