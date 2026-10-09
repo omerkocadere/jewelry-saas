@@ -6,6 +6,9 @@
     stackUntil="never"
   >
     <ng-template #actions>
+      <!-- The rate the money was divided by, said once up here as the Kasa page does, rather than under
+           the money tile. Beside the buttons: on a phone the row stacks under the title. -->
+      <app-rate-lines [rates]="rates()" />
       <app-guide-drawer
         key="assets.guide"
         [sections]="['shelfHas', 'sections', 'transit', 'notSummed', 'store']"

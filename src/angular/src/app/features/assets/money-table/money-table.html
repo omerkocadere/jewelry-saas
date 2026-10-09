@@ -1,0 +1,64 @@
+<!-- A container of its own, for the reason the holdings table has one: the card's width is what decides
+     whether the has gets a column, and the viewport says nothing of it. -->
+<div class="@container min-w-0">
+  <p-table
+    [value]="lines()"
+    dataKey="key"
+    size="small"
+    [showGridlines]="true"
+    [tableStyle]="{ 'table-layout': 'fixed' }"
+  >
+    <ng-template #header>
+      <tr>
+        <th scope="col">{{ heading() }}</th>
+        <th scope="col" class="w-36 text-right">{{ t('assets.column.amount') }}</th>
+        <th scope="col" class="hidden @min-[34rem]:table-cell w-44 text-right">
+          {{ t('assets.column.inGold') }}
+        </th>
+      </tr>
+    </ng-template>
+
+    <ng-template #body let-line>
+      <tr>
+        <td class="min-w-0">
+          <!-- The whole name is the link, marked by a chevron rather than a coloured name: on a phone
+               there is no hover to discover an affordance with. -->
+          @if (line.link; as link) {
+            <a
+              [routerLink]="link"
+              class="hover:bg-emphasis rounded-border -mx-1 flex min-w-0 items-center gap-2 px-1"
+            >
+              <i class="pi {{ line.icon }} shrink-0" aria-hidden="true"></i>
+              <span class="truncate text-sm font-medium">{{ line.label }}</span>
+              <i
+                class="pi pi-angle-right text-muted-color ml-auto shrink-0 text-xs"
+                aria-hidden="true"
+              ></i>
+            </a>
+          } @else {
+            <div class="flex min-w-0 items-center gap-2">
+              <i class="pi {{ line.icon }} shrink-0" aria-hidden="true"></i>
+              <span class="truncate text-sm font-medium">{{ line.label }}</span>
+            </div>
+          }
+        </td>
+        <td class="text-right">
+          <div
+            class="text-sm font-semibold tabular-nums whitespace-nowrap"
+            [class.text-muted-color]="line.amount === 0"
+          >
+            {{ line.amount | settlement: line.currency }}
+          </div>
+          @if (line.amount !== 0) {
+            <app-in-gold class="justify-end @min-[34rem]:hidden" [fine]="line.fineGoldGrams" />
+          }
+        </td>
+        <td class="hidden @min-[34rem]:table-cell text-right">
+          @if (line.amount !== 0) {
+            <app-in-gold class="justify-end" [fine]="line.fineGoldGrams" [bare]="true" />
+          }
+        </td>
+      </tr>
+    </ng-template>
+  </p-table>
+</div>

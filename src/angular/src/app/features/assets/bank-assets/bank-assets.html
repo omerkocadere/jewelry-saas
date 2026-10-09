@@ -25,37 +25,6 @@
       </p>
     }
 
-    <!-- The whole row is the link, marked by a chevron rather than a coloured name: on a phone there is
-         no hover to discover an affordance with. -->
-    <ul class="flex flex-col gap-1">
-      @for (row of accounts(); track row.vaultId) {
-        <li>
-          <a
-            [routerLink]="['/bank/accounts', row.vaultId]"
-            class="hover:bg-emphasis rounded-border -mx-2 flex items-start gap-3 px-2 py-1.5"
-          >
-            <i class="pi pi-building-columns text-muted-color mt-1 shrink-0" aria-hidden="true"></i>
-            <span class="mt-0.5 min-w-0 flex-1 truncate text-sm font-medium">{{ row.name }}</span>
-            <span class="flex shrink-0 flex-col items-end">
-              <!-- Muted at nought rather than missing, so the accounts holding something are the ones
-                   in full contrast — and no has line under a nought, which would say nothing. -->
-              <span
-                class="text-sm font-semibold tabular-nums"
-                [class.text-muted-color]="row.amount === 0"
-              >
-                {{ row.amount | settlement: row.currency }}
-              </span>
-              @if (row.amount !== 0) {
-                <app-in-gold [fine]="row.fineGoldGrams" />
-              }
-            </span>
-            <i
-              class="pi pi-angle-right text-muted-color mt-1.5 shrink-0 text-xs"
-              aria-hidden="true"
-            ></i>
-          </a>
-        </li>
-      }
-    </ul>
+    <app-money-table [lines]="lines()" [heading]="t('assets.column.account')" />
   </div>
 </p-card>

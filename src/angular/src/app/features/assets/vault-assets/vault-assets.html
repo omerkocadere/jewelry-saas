@@ -26,75 +26,37 @@
       <app-empty-state [message]="t('assets.noVault')" />
     } @else {
       @if (rows.held.length > 0) {
-        <ul class="flex flex-col gap-4">
-          @for (holding of rows.held; track holding.key) {
-            <li><app-holding-row [holding]="holding" /></li>
-          }
-        </ul>
+        <app-holdings-table [holdings]="rows.held" [heading]="t('assets.column.holding')" />
       }
 
       <!-- What left one drawer and has not been accepted into the next — metal and money alike. Absent
            entirely on the ordinary day, which is most of them. -->
-      @if (rows.inTransit.length > 0 || vault().inTransitCash.length > 0) {
-        <div class="border-surface flex flex-col gap-4 border-t pt-4">
+      @if (rows.inTransit.length > 0 || cashInTransit().length > 0) {
+        <div class="flex flex-col gap-2">
           <h3 class="text-muted-color text-sm font-medium">{{ t('assets.inTransit') }}</h3>
 
-          <ul class="flex flex-col gap-4">
-            @for (holding of rows.inTransit; track holding.key) {
-              <li><app-holding-row [holding]="holding" /></li>
-            }
-            @for (row of vault().inTransitCash; track row.currency) {
-              <ng-container
-                [ngTemplateOutlet]="cashLine"
-                [ngTemplateOutletContext]="{ $implicit: row, icon: 'pi-arrows-h text-muted-color' }"
-              />
-            }
-          </ul>
+          @if (rows.inTransit.length > 0) {
+            <app-holdings-table
+              [holdings]="rows.inTransit"
+              [heading]="t('assets.column.holding')"
+            />
+          }
+          @if (cashInTransit().length > 0) {
+            <app-money-table [lines]="cashInTransit()" [heading]="t('assets.column.currency')" />
+          }
         </div>
       }
 
-      <!-- The drawers' cash: rows of the same shape as the metal above — what it is, then its figure —
-           under a heading of its own, and outside the card's has, which is metal. The rule only
-           separates it from metal above; a drawer holding nothing but cash draws none. -->
-      @if (vault().cash.length > 0) {
-        <div
-          class="flex flex-col gap-4"
-          [class]="rows.held.length || rows.inTransit.length ? 'border-surface border-t pt-4' : ''"
-        >
+      <!-- The drawers' cash, under a heading of its own and outside the card's has, which is metal. -->
+      @if (cash().length > 0) {
+        <div class="flex flex-col gap-2">
           <h3 class="text-muted-color text-sm font-medium">
             {{ t('valuable.kind.Cash') }}<app-explain key="assets.help.cash" />
           </h3>
 
-          <ul class="flex flex-col gap-4">
-            @for (row of vault().cash; track row.currency) {
-              <ng-container
-                [ngTemplateOutlet]="cashLine"
-                [ngTemplateOutletContext]="{
-                  $implicit: row,
-                  icon: 'pi-money-bill text-tender-cash',
-                }"
-              />
-            }
-          </ul>
+          <app-money-table [lines]="cash()" [heading]="t('assets.column.currency')" />
         </div>
       }
     }
   </div>
 </p-card>
-
-<!-- One currency of money: its name, its amount, and its has at today's rate — in a drawer, or in an
-     envelope between two of them, which only its icon tells apart. -->
-<ng-template #cashLine let-row let-icon="icon">
-  <li class="flex items-start gap-3">
-    <i class="pi mt-1 shrink-0" [class]="icon" aria-hidden="true"></i>
-    <p class="min-w-0 flex-1 truncate text-sm font-medium">
-      {{ t('settlementUnit.' + row.currency) }}
-    </p>
-    <span class="flex shrink-0 flex-col items-end">
-      <span class="text-sm font-semibold tabular-nums">
-        {{ row.amount | settlement: row.currency }}
-      </span>
-      <app-in-gold [fine]="row.fineGoldGrams" />
-    </span>
-  </li>
-</ng-template>

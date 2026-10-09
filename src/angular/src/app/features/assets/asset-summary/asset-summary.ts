@@ -1,7 +1,6 @@
 import { Component, computed, input } from '@angular/core';
 import type { AssetsDto } from '@core/api/models';
 import { injectT } from '@core/i18n';
-import { RateLines } from '@shared/valuables/rate-lines/rate-lines';
 import { Message } from 'primeng/message';
 import { REGISTER_METER_COLOR } from '../register-figures';
 import { SplitTile, type SplitPart } from '../split-tile/split-tile';
@@ -41,7 +40,7 @@ const COLUMNS: Readonly<Record<number, string>> = {
  */
 @Component({
   selector: 'app-asset-summary',
-  imports: [Message, RateLines, SplitTile],
+  imports: [Message, SplitTile],
   templateUrl: './asset-summary.html',
 })
 export class AssetSummary {

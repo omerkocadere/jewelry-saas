@@ -5,7 +5,7 @@ import { formatGrams, SettlementPipe } from '@shared/money';
 import { EmptyState, Explain } from '@shared/ui';
 import { getKaratLabel } from '@shared/utils/product-helpers';
 import { Card } from 'primeng/card';
-import { HoldingRow, type Holding } from '../holding-row/holding-row';
+import { HoldingsTable, type Holding } from '../holdings-table/holdings-table';
 import { registerFigure, withShares } from '../register-figures';
 import { RegisterHeading } from '../register-heading/register-heading';
 
@@ -34,7 +34,7 @@ import { RegisterHeading } from '../register-heading/register-heading';
  */
 @Component({
   selector: 'app-shelf-assets',
-  imports: [Card, EmptyState, Explain, HoldingRow, RegisterHeading, SettlementPipe],
+  imports: [Card, EmptyState, Explain, HoldingsTable, RegisterHeading, SettlementPipe],
   templateUrl: './shelf-assets.html',
 })
 export class ShelfAssets {
@@ -67,8 +67,6 @@ export class ShelfAssets {
     // A hallmark whose every piece is missing a field holds real pieces and a has of nought, and that
     // nought is honest; only a withheld figure is null.
     const has = row.fineCostGrams;
-    const pieces = this.t('assets.pieces', { count: row.productCount });
-    const grams = `${formatGrams(row.netWeightGrams, this.locale)} ${this.t('common.gramUnit')}`;
 
     return {
       // One row per metal and hallmark, which is the grain the server groups at.
@@ -76,7 +74,8 @@ export class ShelfAssets {
       icon: row.metal === 'Gold' ? 'pi-tag text-tender-gold' : 'pi-tag text-tender-silver',
       // "14K (585)" — the one label the product screens already use for a hallmark.
       label: getKaratLabel(row.purity),
-      detail: `${pieces} · ${grams}`,
+      quantity: this.t('assets.pieces', { count: row.productCount }),
+      weight: formatGrams(row.netWeightGrams, this.locale),
       fine: has === null ? null : registerFigure(has, row.metal),
     };
   }

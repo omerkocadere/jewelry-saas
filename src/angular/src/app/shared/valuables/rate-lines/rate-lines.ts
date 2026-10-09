@@ -42,8 +42,8 @@ function timeFormatOf(asOf: string | null, now: Date): RateLine['timeFormat'] {
  * What money on the screen was divided by to be read in has, and when that rate was read.
  *
  * <p>One line per currency, none when no money was valued: nothing else moves with the rate. Shared by
- * the Kasa card and Varlıklarım's money card, so the same figure cannot be explained two ways — and
- * both mark the has figures this explains with the same `pi-sync`.</p>
+ * the Kasa page and Varlıklarım, both in the page header, so the same figure cannot be explained two
+ * ways — and both mark the has figures this explains with the same `pi-sync`.</p>
  */
 @Component({
   selector: 'app-rate-lines',

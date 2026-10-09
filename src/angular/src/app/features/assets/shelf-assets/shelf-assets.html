@@ -12,11 +12,7 @@
     @if (isEmpty()) {
       <app-empty-state [message]="t('assets.noShelf')" />
     } @else if (holdings().length > 0) {
-      <ul class="flex flex-col gap-4">
-        @for (holding of holdings(); track holding.key) {
-          <li><app-holding-row [holding]="holding" /></li>
-        }
-      </ul>
+      <app-holdings-table [holdings]="holdings()" [heading]="t('assets.column.hallmark')" />
     }
 
     <!-- Stock priced by the piece — a watch, a strap. On the shelf and the shop's; it simply has no
