@@ -1,4 +1,4 @@
-import { Component, DestroyRef, inject, input, signal } from '@angular/core';
+import { booleanAttribute, Component, DestroyRef, inject, input, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { injectT } from '@core/i18n';
 import { NavigationStore } from '@core/state';
@@ -46,6 +46,9 @@ export class ExportButton {
   protected readonly exporting = signal(false);
 
   readonly exportFn = input.required<() => Observable<Blob>>();
+
+  /** For a screen whose export needs a choice the reader has not made yet. */
+  readonly disabled = input(false, { transform: booleanAttribute });
 
   /**
    * Accepts a factory so callers can stamp a fresh timestamp at click time — a plain string (or a

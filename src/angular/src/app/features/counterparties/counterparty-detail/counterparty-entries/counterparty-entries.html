@@ -1,8 +1,8 @@
 <div class="flex flex-col gap-3">
-  <!-- The filter and the way out to the statement share a row, stacking at 375px. This list is the
-       shop looking at what happened; the statement is the page the customer is handed, and someone
-       reading the ledger is one tap from needing it. -->
-  <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+  <!-- The filters are the period and the register; the statement the customer is handed is this same
+       list as a spreadsheet, so its button sits with them. It needs one unit — a statement mixing
+       lira and grams is a column in no unit — and says so while none is picked. -->
+  <div class="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
     <p-select
       [(ngModel)]="unit"
       [options]="unitOptions()"
@@ -11,18 +11,44 @@
       [ariaLabel]="t('currentAccount.unitFilter')"
       [placeholder]="t('currentAccount.allUnits')"
       [showClear]="true"
-      class="w-full sm:w-64"
+      class="w-full sm:w-56"
     />
 
-    <a
-      pButton
-      severity="secondary"
-      outlined
-      [routerLink]="['/counterparties', counterpartyId(), 'statement']"
-    >
-      <i class="pi pi-file"></i>
-      {{ t('currentAccount.openStatement') }}
-    </a>
+    <p-datepicker
+      [(ngModel)]="from"
+      dateFormat="dd.mm.yy"
+      [showIcon]="true"
+      [showClear]="true"
+      [maxDate]="to()"
+      [placeholder]="t('sale.from')"
+      [ariaLabel]="t('sale.from')"
+      class="w-full sm:w-44"
+      fluid
+    />
+
+    <p-datepicker
+      [(ngModel)]="to"
+      dateFormat="dd.mm.yy"
+      [showIcon]="true"
+      [showClear]="true"
+      [minDate]="from()"
+      [placeholder]="t('sale.to')"
+      [ariaLabel]="t('sale.to')"
+      class="w-full sm:w-44"
+      fluid
+    />
+
+    <span class="flex items-center gap-2 sm:ml-auto">
+      @if (unit() === null) {
+        <span class="text-muted-color text-sm">{{ t('currentAccount.exportPickUnit') }}</span>
+      }
+      <app-export-button
+        variant="button"
+        [exportFn]="exportFn"
+        [fileName]="exportFileName"
+        [disabled]="unit() === null"
+      />
+    </span>
   </div>
 
   @if (entries.status() === 'error') {
@@ -97,16 +123,21 @@
           {{ t('currentAccount.entryType.' + entry.entryType) }}
         </td>
 
-        <!-- The number the drawer screen prints for the same movement, and the way to it: the fiş, the
-             mal alış, or the statement for one typed at the counter. A fiş's invoice rides beside it. -->
+        <!-- The number the drawer screen prints for the same movement, and the way to it: the fiş or the
+             mal alış. One typed at the counter has no document, so its number is plain text. A fiş's
+             invoice rides beside it. -->
         <td class="whitespace-nowrap">
           <span class="flex items-center gap-2">
-            <a
-              [routerLink]="row.route"
-              class="text-primary font-semibold tabular-nums hover:underline"
-            >
-              {{ entry.number }}
-            </a>
+            @if (row.route; as route) {
+              <a
+                [routerLink]="route"
+                class="text-primary font-semibold tabular-nums hover:underline"
+              >
+                {{ entry.number }}
+              </a>
+            } @else {
+              <span class="font-semibold tabular-nums">{{ entry.number }}</span>
+            }
             @if (row.saleId !== null) {
               <app-sale-invoice-chip [badge]="row.invoice" (open)="openInvoice(row)" />
             }

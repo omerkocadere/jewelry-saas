@@ -17,8 +17,9 @@ import { SaleInvoiceDialog } from '@shared/invoicing/sale-invoice-dialog/sale-in
 import type { SaleInvoiceTarget } from '@shared/invoicing/sale-invoice-dialog/sale-invoice-target';
 import { saleInvoiceMoves } from '@shared/invoicing/sale-invoice-moves';
 import { balanceToneClass, SettlementPipe, settlementUnitOptions } from '@shared/money';
-import { EmptyState, LoadError } from '@shared/ui';
-import { ButtonDirective } from 'primeng/button';
+import { EmptyState, ExportButton, LoadError } from '@shared/ui';
+import { formatDay } from '@shared/utils/date-range';
+import { DatePicker } from 'primeng/datepicker';
 import { Select } from 'primeng/select';
 import { TableModule } from 'primeng/table';
 
@@ -27,8 +28,11 @@ interface EntryRow {
   readonly entry: CurrentAccountEntryDto;
   /** The fiş behind the movement — a sale left on account, or the correction its cancellation wrote. */
   readonly saleId: number | null;
-  /** Where the movement's number leads — the same places the drawer screen's numbers lead. */
-  readonly route: readonly unknown[];
+  /**
+   * Where the movement's number leads — the fiş or the mal alış it came from. Null for one typed at the
+   * counter: it has no document, and the page the reader is on is already its place.
+   */
+  readonly route: readonly unknown[] | null;
   /** The fiş's invoice: what the ledger read, or what the dialog has since done to it. */
   readonly invoice: SaleInvoiceBadgeDto | null;
 }
@@ -37,16 +41,12 @@ interface EntryRow {
 const saleIdOf = (entry: CurrentAccountEntryDto): number | null =>
   entry.sourceKind === 'SaleDocument' ? entry.sourceId : null;
 
-/**
- * Where a movement's number leads: its fiş, its mal alış, or — for one typed at the counter, which has
- * no document of its own — the statement, as the drawer screen sends a cari number.
- */
-const routeOf = (entry: CurrentAccountEntryDto, counterpartyId: number): readonly unknown[] => {
-  if (entry.sourceId !== null) {
-    if (entry.sourceKind === 'SaleDocument') return ['/sales', entry.sourceId];
-    if (entry.sourceKind === 'StockPurchase') return ['/stock-purchases', entry.sourceId];
-  }
-  return ['/counterparties', counterpartyId, 'statement'];
+/** Where a movement's number leads, or null when it has no document of its own. */
+const routeOf = (entry: CurrentAccountEntryDto): readonly unknown[] | null => {
+  if (entry.sourceId === null) return null;
+  if (entry.sourceKind === 'SaleDocument') return ['/sales', entry.sourceId];
+  if (entry.sourceKind === 'StockPurchase') return ['/stock-purchases', entry.sourceId];
+  return null;
 };
 
 /**
@@ -70,7 +70,8 @@ const routeOf = (entry: CurrentAccountEntryDto, counterpartyId: number): readonl
     DatePipe,
     FormsModule,
     RouterLink,
-    ButtonDirective,
+    DatePicker,
+    ExportButton,
     Select,
     LoadError,
     TableModule,
@@ -92,12 +93,26 @@ export class CounterpartyEntries {
 
   protected readonly unit = signal<SettlementUnit | null>(null);
 
+  /** The period, both ends optional: left empty the tab shows the whole history. */
+  protected readonly from = signal<Date | null>(null);
+  protected readonly to = signal<Date | null>(null);
+
   protected readonly unitOptions = computed(() => settlementUnitOptions(this.t));
 
   constructor() {
     this.entries.connectSource({
-      criteria: computed(() => ({ counterpartyId: this.counterpartyId(), unit: this.unit() })),
-      params: (c, page): GetEntriesParams => ({ ...page, Unit: c.unit }),
+      criteria: computed(() => ({
+        counterpartyId: this.counterpartyId(),
+        unit: this.unit(),
+        from: this.from(),
+        to: this.to(),
+      })),
+      params: (c, page): GetEntriesParams => ({
+        ...page,
+        Unit: c.unit,
+        From: formatDay(c.from),
+        To: formatDay(c.to),
+      }),
       fetch: (params) => this.api.getEntries(this.counterpartyId(), params),
     });
   }
@@ -108,7 +123,7 @@ export class CounterpartyEntries {
       return {
         entry,
         saleId,
-        route: routeOf(entry, this.counterpartyId()),
+        route: routeOf(entry),
         // Only the entry the server hung an invoice on carries one — the fiş's own debt, never the
         // correction beside it — so a move is laid over that entry and no other.
         invoice:
@@ -140,4 +155,23 @@ export class CounterpartyEntries {
   }
 
   protected readonly balanceTone = balanceToneClass;
+
+  /**
+   * The cari ekstre, as the spreadsheet the customer is handed: one register and one period, devir and
+   * kapanış included. A statement is one unit — mixing lira and grams is a column in no unit at all — so
+   * it waits for the unit filter; an open period starts at the beginning of the books.
+   */
+  protected readonly exportFn = () =>
+    this.api.exportStatement(this.counterpartyId(), {
+      Unit: this.unit()!,
+      From: formatDay(this.from()) ?? '2000-01-01',
+      To: formatDay(this.to()) ?? formatDay(new Date())!,
+    });
+
+  protected readonly exportFileName = (): string => {
+    const to = formatDay(this.to() ?? new Date())!;
+    const from = formatDay(this.from());
+
+    return `${this.t('export.filePrefix.statement')}-${from ? `${from}_${to}` : to}.xlsx`;
+  };
 }

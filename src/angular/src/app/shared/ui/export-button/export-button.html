@@ -12,7 +12,7 @@
   [rounded]="icon"
   [size]="icon ? 'small' : undefined"
   [iconOnly]="icon && isMobile()"
-  [disabled]="exporting()"
+  [disabled]="exporting() || disabled()"
   [attr.aria-busy]="exporting()"
   [attr.aria-label]="t('common.exportExcel')"
   (click)="onClick($event)"
