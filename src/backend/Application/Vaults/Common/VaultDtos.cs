@@ -104,6 +104,13 @@ public sealed record PureGoldRateQuoteDto(
 /// </remarks>
 public sealed record VaultAssetOptionDto(ValuableRefDto Asset, decimal Quantity);
 
+/// <summary>One person who recorded a movement on a drawer — an option of the history's person filter.</summary>
+/// <param name="Id">The user's id: what the history filters by.</param>
+/// <param name="FullName">
+/// The name on the person's latest movement here — a snapshot, so it still reads after they leave.
+/// </param>
+public sealed record VaultActorOptionDto(int Id, string FullName);
+
 /// <summary>A vault as the admin list and the picker show it.</summary>
 /// <param name="StoreId">Null for a bank account, which stands in no branch.</param>
 /// <param name="Currency">The money a bank account is held in. Null for a drawer.</param>

@@ -21,6 +21,7 @@ import type {
   PaginatedListOfVaultTransactionDto,
   RecordVaultMovementCommand,
   UpdateVaultCommand,
+  VaultActorOptionDto,
   VaultAssetOptionDto,
   VaultOptionDto,
   VaultSummaryDto,
@@ -275,6 +276,44 @@ export class VaultsService {
     }
 
     return this.http.get<TData>(`/api/Vaults/${vaultId}/assets`, {
+      ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+      observe: 'body',
+    });
+  }
+  /**
+   * @summary Everyone who ever recorded a movement on this drawer
+   */
+  getVaultActors<TData = VaultActorOptionDto[]>(
+    vaultId: number,
+    options?: HttpClientBodyOptions,
+  ): Observable<TData>;
+  getVaultActors<TData = VaultActorOptionDto[]>(
+    vaultId: number,
+    options?: HttpClientEventOptions,
+  ): Observable<HttpEvent<TData>>;
+  getVaultActors<TData = VaultActorOptionDto[]>(
+    vaultId: number,
+    options?: HttpClientResponseOptions,
+  ): Observable<AngularHttpResponse<TData>>;
+  getVaultActors<TData = VaultActorOptionDto[]>(
+    vaultId: number,
+    options?: HttpClientObserveOptions,
+  ): Observable<TData | HttpEvent<TData> | AngularHttpResponse<TData>> {
+    if (options?.observe === 'events') {
+      return this.http.get<TData>(`/api/Vaults/${vaultId}/actors`, {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'events',
+      });
+    }
+
+    if (options?.observe === 'response') {
+      return this.http.get<TData>(`/api/Vaults/${vaultId}/actors`, {
+        ...(options as Omit<NonNullable<typeof options>, 'observe'>),
+        observe: 'response',
+      });
+    }
+
+    return this.http.get<TData>(`/api/Vaults/${vaultId}/actors`, {
       ...(options as Omit<NonNullable<typeof options>, 'observe'>),
       observe: 'body',
     });

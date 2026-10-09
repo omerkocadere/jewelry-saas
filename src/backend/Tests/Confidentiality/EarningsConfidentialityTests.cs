@@ -219,7 +219,8 @@ public class EarningsConfidentialityTests
             Profits: [new ProfitAmountDto(SettlementUnit.PureGoldGram, 0.054m)],
             IsProfitUncomputed: false,
             Link: new VaultTransactionLinkDto(VaultTransactionLinkTarget.SaleDocument, 418, Label: null),
-            Legs: Fis().Legs
+            Legs: Fis().Legs,
+            BalancesAfter: []
         );
 
     /// <summary>A transfer out of the drawer: a quantity, and no earning anywhere on it.</summary>
@@ -243,7 +244,8 @@ public class EarningsConfidentialityTests
                     VaultId = 2,
                     VaultName = "Vitrin",
                 },
-            ]
+            ],
+            BalancesAfter: []
         );
 
     [Theory]
@@ -698,6 +700,17 @@ public class EarningsConfidentialityTests
                     nameof(VaultTransactionDto.Link),
                     // The legs travel; what each may carry is the LegDto row's question.
                     nameof(VaultTransactionDto.Legs),
+                    // What the drawer held after it: a quantity, the same one the card beside it shows
+                    // to whoever may open the drawer. No price, no has, nothing a profit is made of.
+                    nameof(VaultTransactionDto.BalancesAfter),
+                ]
+            },
+            {
+                typeof(VaultBalanceAfterDto),
+                [
+                    nameof(VaultBalanceAfterDto.Asset),
+                    nameof(VaultBalanceAfterDto.Quantity),
+                    nameof(VaultBalanceAfterDto.LegId),
                 ]
             },
             {

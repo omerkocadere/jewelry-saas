@@ -1,5 +1,5 @@
 import type { LegDto, ValuableRefDto, VaultTransactionDto } from '@core/api/models';
-import type { ValuableNamer } from '@shared/valuables/valuable';
+import { valuableRefOf, type ValuableNamer } from '@shared/valuables/valuable';
 import { describe, expect, it } from 'vitest';
 import {
   groupByDay,
@@ -126,6 +126,7 @@ function fis(overrides: Partial<VaultTransactionDto> = {}): VaultTransactionDto 
     isProfitUncomputed: false,
     link: { target: 'SaleDocument', id: 77, label: null },
     legs: [ring, scrapIn, cashIn],
+    balancesAfter: [],
     ...overrides,
   };
 }
@@ -164,6 +165,7 @@ function movement(overrides: Partial<VaultTransactionDto>): VaultTransactionDto 
     isProfitUncomputed: null,
     link: null,
     legs: [movementLeg({})],
+    balancesAfter: [],
     ...overrides,
   };
 }
@@ -440,6 +442,78 @@ describe('toTransactionRows', () => {
 
     expect(again).toBe(once);
     expect(next.id).toBe(419);
+  });
+});
+
+describe('the balance after a leg', () => {
+  it("is what the drawer held of the leg's valuable, written in its own unit", () => {
+    const [row] = toTransactionRows(
+      [movement({ balancesAfter: [{ asset: lira, quantity: 660_000, legId: 'movement:1' }] })],
+      context,
+    );
+
+    expect(row.legs[0].balanceAfter).toBe(
+      context.namer.quantity(valuableRefOf(lira.kind, lira), 660_000),
+    );
+  });
+
+  it('is nothing for a leg that never touched this drawer', () => {
+    const elsewhere = movementLeg({ vaultId: 99, vaultName: 'Depo' });
+    const [row] = toTransactionRows(
+      [
+        movement({
+          legs: [elsewhere],
+          balancesAfter: [{ asset: lira, quantity: 660_000, legId: 'movement:1' }],
+        }),
+      ],
+      context,
+    );
+
+    expect(row.legs[0].balanceAfter).toBeNull();
+  });
+
+  it('reads a movement block line by line: the debit and then the return are two figures', () => {
+    const two = [
+      movementLeg({ id: 'movement:1', direction: 'Out', quantity: 1 }),
+      movementLeg({ id: 'movement:2', direction: 'In', quantity: 1 }),
+    ];
+    const [row] = toTransactionRows(
+      [
+        movement({
+          legs: two,
+          balancesAfter: [
+            { asset: lira, quantity: 600_000, legId: 'movement:1' },
+            { asset: lira, quantity: 600_001, legId: 'movement:2' },
+          ],
+        }),
+      ],
+      context,
+    );
+    const lira600 = context.namer.quantity(valuableRefOf(lira.kind, lira), 600_000);
+    const lira601 = context.namer.quantity(valuableRefOf(lira.kind, lira), 600_001);
+
+    expect(row.legs.map((l) => l.balanceAfter)).toEqual([lira600, lira601]);
+  });
+
+  it('is shared by two legs of one valuable on a fiş, which has no movement to be matched to', () => {
+    const [row] = toTransactionRows(
+      [
+        fis({
+          legs: [cashIn, cashIn],
+          balancesAfter: [{ asset: lira, quantity: 1_000, legId: null }],
+        }),
+      ],
+      context,
+    );
+
+    expect(row.legs[0].balanceAfter).not.toBeNull();
+    expect(row.legs[0].balanceAfter).toBe(row.legs[1].balanceAfter);
+  });
+
+  it('is nothing where the server counted none', () => {
+    const [row] = toTransactionRows([movement({ balancesAfter: [] })], context);
+
+    expect(row.legs[0].balanceAfter).toBeNull();
   });
 });
 

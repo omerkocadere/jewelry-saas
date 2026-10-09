@@ -3,13 +3,14 @@ import { rxResource } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { SalesService } from '@core/api/sales/sales.service';
 import { VaultsService } from '@core/api/vaults/vaults.service';
-import type { VaultRailTakingsDto, VaultSummaryDto } from '@core/api/models';
+import type { PureGoldRateQuoteDto, VaultRailTakingsDto, VaultSummaryDto } from '@core/api/models';
 import { injectT } from '@core/i18n';
 import { suppressErrors } from '@core/interceptors';
 import { SessionStore } from '@core/state';
 import { BREAKPOINT, mediaQuerySignal } from '@core/utils/media-query.signal';
 import { valueOr } from '@core/utils/resource-value';
 import { RailTakings } from '@features/pos/shared/rail-takings/rail-takings';
+import { RateLines } from '@shared/valuables/rate-lines/rate-lines';
 import { EmptyState, GuideDrawer, LoadError, PageHeader } from '@shared/ui';
 import { GoldCoinCatalog } from '@shared/valuables/valuable';
 import { VaultContents } from '@shared/valuables/vault-contents/vault-contents';
@@ -53,6 +54,7 @@ import { VaultMovementDialog } from '../vault-movement-dialog/vault-movement-dia
     LoadError,
     PageHeader,
     RailTakings,
+    RateLines,
     VaultContents,
     VaultMovementDialog,
   ],
@@ -77,6 +79,22 @@ export class MyVault {
   });
 
   protected readonly vaults = valueOr(this.resource, [] as VaultSummaryDto[]);
+
+  /**
+   * What the cash on the cards was divided by, once for all of them: the rate is the shop's, so every
+   * card that holds that currency carries the same quote. One line per currency, the newest reading.
+   */
+  protected readonly rates = computed(() => {
+    const latest = new Map<string, PureGoldRateQuoteDto>();
+
+    for (const rate of this.vaults().flatMap((vault) => vault.rates)) {
+      const seen = latest.get(rate.currency);
+
+      if (!seen || (rate.asOf ?? '') > (seen.asOf ?? '')) latest.set(rate.currency, rate);
+    }
+
+    return [...latest.values()];
+  });
 
   /**
    * The first load, and only that. A refresh keeps the cards on screen — their figures are a moment

@@ -39,6 +39,12 @@ export class VaultContents {
 
   readonly vault = input.required<VaultSummaryDto | null>();
 
+  /**
+   * Whether the rate line closes the list. A screen that shows several drawers side by side says it
+   * once for all of them instead — the rate is the shop's, the same under every card.
+   */
+  readonly showRates = input(true);
+
   protected readonly icon = kindIcon;
   protected readonly tone = kindTone;
   protected readonly unitKey = fineUnitKey;

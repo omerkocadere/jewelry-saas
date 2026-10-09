@@ -3,6 +3,7 @@ using KuyumSmart.Application.Vaults.Common;
 using KuyumSmart.Application.Vaults.CreateVault;
 using KuyumSmart.Application.Vaults.DeleteVault;
 using KuyumSmart.Application.Vaults.GetMyVaults;
+using KuyumSmart.Application.Vaults.GetVaultActors;
 using KuyumSmart.Application.Vaults.GetVaultAssets;
 using KuyumSmart.Application.Vaults.GetVaultOptions;
 using KuyumSmart.Application.Vaults.GetVaults;
@@ -52,6 +53,14 @@ public sealed class Vaults : IEndpointGroup
         counter
             .MapGet(GetVaultAssets, "{vaultId:int}/assets")
             .Produces<IReadOnlyList<VaultAssetOptionDto>>(StatusCodes.Status200OK)
+            .ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status404NotFound);
+
+        // Everyone who ever recorded a movement here, for the history screen's person picker — the
+        // ledger's own people, so one who has left is still in it.
+        counter
+            .MapGet(GetVaultActors, "{vaultId:int}/actors")
+            .Produces<IReadOnlyList<VaultActorOptionDto>>(StatusCodes.Status200OK)
             .ProducesProblem(StatusCodes.Status403Forbidden)
             .ProducesProblem(StatusCodes.Status404NotFound);
 
@@ -134,6 +143,13 @@ public sealed class Vaults : IEndpointGroup
     internal static async Task<IResult> GetVaultAssets(int vaultId, ISender sender)
     {
         var result = await sender.Send(new GetVaultAssetsQuery(vaultId));
+        return result.Match(Results.Ok, CustomResults.Problem);
+    }
+
+    /// <summary>Everyone who ever recorded a movement on this drawer</summary>
+    internal static async Task<IResult> GetVaultActors(int vaultId, ISender sender)
+    {
+        var result = await sender.Send(new GetVaultActorsQuery(vaultId));
         return result.Match(Results.Ok, CustomResults.Problem);
     }
 

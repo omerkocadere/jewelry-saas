@@ -83,6 +83,12 @@ public sealed record VaultTransactionLinkDto(VaultTransactionLinkTarget Target, 
 /// Everything the transaction is made of, in the order it reads: a fiş's items, tenders and residual;
 /// otherwise this drawer's own movements, oldest first.
 /// </param>
+/// <param name="BalancesAfter">
+/// What this drawer held of each valuable the transaction moved here — the "bakiye". A transfer, a cari
+/// entry or a hand-typed row carries one per movement, found by the leg's id, so a cancellation reads
+/// line by line: the debit, then the return. A fiş carries one per valuable, right after the fiş, found
+/// by the valuable. A leg that did not touch this drawer finds none.
+/// </param>
 public sealed record VaultTransactionDto(
     int Id,
     VaultSourceKind SourceKind,
@@ -93,5 +99,13 @@ public sealed record VaultTransactionDto(
     IReadOnlyList<ProfitAmountDto>? Profits,
     bool? IsProfitUncomputed,
     VaultTransactionLinkDto? Link,
-    IReadOnlyList<LegDto> Legs
+    IReadOnlyList<LegDto> Legs,
+    IReadOnlyList<VaultBalanceAfterDto> BalancesAfter
 );
+
+/// <summary>What a drawer held of one valuable, immediately after a movement or a transaction moved it.</summary>
+/// <param name="LegId">
+/// The leg this is the balance after — a movement's own leg. <c>null</c> for a fiş, whose legs are read
+/// from its document and so are matched by <paramref name="Asset"/>.
+/// </param>
+public sealed record VaultBalanceAfterDto(ValuableRefDto Asset, decimal Quantity, string? LegId);

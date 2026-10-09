@@ -48,6 +48,12 @@ export interface TransactionLeg extends LegRow {
    * which colours debts and would paint an incoming ₺2.000 red.
    */
   readonly quantityTone: string;
+  /**
+   * What this drawer held of the leg's valuable right after the transaction, written in the valuable's
+   * own unit — the "bakiye". Null where the leg never touched this drawer (a card at the bank, the
+   * shelf, a debt), which holds none of it.
+   */
+  readonly balanceAfter: string | null;
 }
 
 /**
@@ -192,7 +198,9 @@ function toTransactionRow(
     profit,
     actor: transaction.legs.find((leg) => leg.actorFullName)?.actorFullName ?? null,
     note: noteOf(transaction.legs),
-    legs: rows.map(withDirection),
+    legs: rows.map((row, index) =>
+      withDirection(row, balanceAfterOf(transaction, transaction.legs[index], row, context)),
+    ),
     totals: profit === null ? null : totalsOf(rows, metal, context),
     entry: entryOf(transaction),
   };
@@ -284,7 +292,7 @@ function noteOf(legs: readonly LegDto[]): string | null {
   return notes.size === 0 ? null : [...notes].join(' · ');
 }
 
-function withDirection(row: LegRow): TransactionLeg {
+function withDirection(row: LegRow, balanceAfter: string | null): TransactionLeg {
   const incoming = row.direction === 'in';
   const sign = incoming ? '+' : '−';
 
@@ -292,7 +300,33 @@ function withDirection(row: LegRow): TransactionLeg {
     ...row,
     signedQuantity: row.quantity === null ? null : `${sign}${row.quantity}`,
     quantityTone: signToneClass(incoming ? 1 : -1),
+    balanceAfter,
   };
+}
+
+/**
+ * The balance the server worked out for this leg, or null for a leg that did not touch this drawer.
+ *
+ * <p>A movement block's legs are matched by their own id — the server counts after each movement, so a
+ * cancelled transfer reads as the debit and then the return. A fiş's legs come from its document and
+ * have no movement to be matched to; the server counts one figure per valuable, so they are matched by
+ * the valuable, and a fiş that took two ₺ tenders shows that one figure twice.</p>
+ */
+function balanceAfterOf(
+  transaction: VaultTransactionDto,
+  leg: LegDto,
+  row: LegRow,
+  { namer }: TransactionRowContext,
+): string | null {
+  if (row.place !== null || leg.asset === null) return null;
+
+  const held =
+    transaction.balancesAfter.find((b) => b.legId === leg.id) ??
+    transaction.balancesAfter.find(
+      (b) => b.legId === null && b.asset.assetKey === leg.asset?.assetKey,
+    );
+
+  return held ? namer.quantity(valuableRefOf(leg.asset.kind, leg.asset), held.quantity) : null;
 }
 
 /** Both sides or nothing: one side's total beside a blank would be half a subtraction. */

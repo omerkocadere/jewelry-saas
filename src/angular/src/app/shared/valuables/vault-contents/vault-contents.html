@@ -3,34 +3,38 @@
     <p class="text-muted-color py-2 text-center text-sm">{{ t('vault.empty') }}</p>
   } @else {
     <!-- ── A table, like the dashboard's lists ──
-         Fixed layout, so the quantities and the has figures of every row land on the same x and run
-         down the card in a column — the name takes whatever the figures leave and clips instead of
-         pushing them out. Every row renders all three cells: a missing one would slide the figures
-         of that row one place to the left. -->
+         The two figure columns are as wide as their widest figure and no wider (`w-px` plus nowrap),
+         so they line up down the card; the name column takes all the rest (`w-full max-w-0`) and wraps instead of
+         pushing them out — a cut name leaves the seller guessing which item it is. Fixed columns of 7rem each left a 375px card's names at "Tür…".
+         Every row renders all three cells: a missing one would slide the figures of that row one
+         place to the left. -->
     <p-table
       class="[&_tbody_tr:last-child>td]:border-b-0"
       [value]="rows()"
       dataKey="asset.assetKey"
       size="small"
-      [tableStyle]="{ 'table-layout': 'fixed' }"
     >
       <ng-template #header>
         <tr>
-          <th scope="col">{{ t('vault.contents') }}</th>
-          <th scope="col" class="w-28 text-right">{{ t('vault.quantity') }}</th>
-          <th scope="col" class="w-28 text-right">{{ t('vault.pureGoldShort') }}</th>
+          <th scope="col" class="w-full">{{ t('vault.contents') }}</th>
+          <th scope="col" class="w-px text-right whitespace-nowrap">{{ t('vault.quantity') }}</th>
+          <th scope="col" class="w-px text-right whitespace-nowrap">
+            {{ t('vault.pureGoldShort') }}
+          </th>
         </tr>
       </ng-template>
 
       <ng-template #body let-row>
         <tr>
-          <td class="min-w-0">
+          <td class="w-full max-w-0">
             <div class="flex items-center gap-2">
               <i
                 class="pi {{ icon(row.asset.kind) }} {{ tone(row.asset.kind) }} shrink-0"
                 aria-hidden="true"
               ></i>
-              <span class="text-color truncate font-medium">{{ namer.label(row.asset) }}</span>
+              <span class="text-color font-medium wrap-break-word">{{
+                namer.label(row.asset)
+              }}</span>
             </div>
           </td>
           <td class="text-right whitespace-nowrap tabular-nums">
@@ -88,5 +92,7 @@
   <!-- ── What the cash was divided by, and when it was read ──
        One line per currency the drawer holds, none for a drawer without cash: nothing else on the
        card moves with the rate. -->
-  <app-rate-lines [rates]="contents.rates" />
+  @if (showRates()) {
+    <app-rate-lines [rates]="contents.rates" />
+  }
 }

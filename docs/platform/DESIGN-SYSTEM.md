@@ -174,6 +174,7 @@ and `modal` **false**, and nothing errors when an opt-out is forgotten.
 | ------------------------------------------------------ | ----------------------------------------------------------- |
 | `title` · `subtitle` · `icon` · `editMode`             | the header — always `DialogHeader`                          |
 | `width`                                                | a Tailwind `max-w-*` token, never pixels                    |
+| `height`                                               | a Tailwind `h-*` token, only for a dialog of tabs — it keeps one height on every tab and scrolls inside |
 | `busy`                                                 | in flight — locks all four exits (X, Escape, Back, Cancel)  |
 | `autofocus`                                            | `false` only where a keystroke isn't typing (scanner input) |
 | `submitFor` + `submitLabel` (+ icon/severity/disabled) | the standard Cancel + Submit footer                         |
@@ -258,6 +259,12 @@ Only what no section above already states — the rest of this doc is the rule, 
 | `#hex` / `rgba()` in a template or component | a palette name or `color-mix()`     |
 | Raw palette colours on a button              | the `severity` prop                 |
 | A destructive action without confirmation    | `severity="danger"` behind a confirm |
+
+**A table that holds more than one item per page-row pages with a standalone `p-paginator`, never
+`[paginator]`.** With `[paginator]` on, `p-table` cuts `value` to `rows` items even when `[lazy]` — one
+page-row is taken to be one item. Kasa Hareketleri lists one item per *leg* of a transaction while the
+server pages by transaction, so the table's own paginator silently dropped the last transactions of a
+page. Bind `[(first)]` / `[(rows)]` on the `p-paginator`, as the table would have.
 
 **No per-field workaround for `p-inputnumber`'s number mask.** Taking out the leading digit of
 `3.000,00` leaves `000,00`, which the mask reads as 0 — PrimeNG's own behaviour, the same in every box,

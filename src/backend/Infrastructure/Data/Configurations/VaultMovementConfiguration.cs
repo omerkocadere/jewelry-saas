@@ -27,6 +27,19 @@ public sealed class VaultMovementConfiguration : IEntityTypeConfiguration<VaultM
             })
             .IncludeProperties(m => new { m.VaultTransactionId, m.TenantId });
 
+        // A drawer's movements by person — the history's person filter and its picker. Seeks the
+        // person and ranges on the date, and hands back the transaction of each match without a lookup,
+        // so "Ayşe's entries" costs hers rather than every movement the drawer has.
+        builder
+            .HasIndex(m => new
+            {
+                m.VaultId,
+                m.ActorId,
+                m.OccurredAt,
+                m.Id,
+            })
+            .IncludeProperties(m => new { m.VaultTransactionId, m.TenantId });
+
         // A drawer's movements by date: the Kasa card's "last moved" clock, and the history's date
         // filter, which finds the transactions that moved the drawer inside a range — a fiş cancelled
         // today is found by today's reversal. Slim on purpose: the transaction id is all the filter
@@ -40,9 +53,10 @@ public sealed class VaultMovementConfiguration : IEntityTypeConfiguration<VaultM
             })
             .IncludeProperties(m => new { m.VaultTransactionId, m.TenantId });
 
-        // "This drawer, this valuable" — the history's asset filter. It seeks the valuable and ranges
-        // on the date, and hands back the transaction of each match without a lookup, so a filter on a
-        // rarely-moved valuable costs its own few rows rather than the drawer's history.
+        // "This drawer, this valuable" — the history's asset filter, and the running balance's range. It
+        // seeks the valuable and ranges on the date, and hands back the transaction and the quantity of
+        // each match without a lookup, so a filter on a rarely-moved valuable costs its own few rows
+        // rather than the drawer's history.
         builder
             .HasIndex(m => new
             {
@@ -58,6 +72,7 @@ public sealed class VaultMovementConfiguration : IEntityTypeConfiguration<VaultM
             {
                 m.VaultTransactionId,
                 m.MovementType,
+                m.Quantity,
                 m.TenantId,
             });
 

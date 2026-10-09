@@ -38,13 +38,15 @@ public class VaultTransactionIndexTests
             { typeof(VaultMovement), ["VaultTransactionId", "VaultId"], [], null, false },
             // The type filter.
             { typeof(VaultMovement), ["VaultId", "MovementType", "OccurredAt", "Id"], ["VaultTransactionId", "TenantId"], null, false },
+            // The person filter and its picker.
+            { typeof(VaultMovement), ["VaultId", "ActorId", "OccurredAt", "Id"], ["VaultTransactionId", "TenantId"], null, false },
             // The date filter, and the Kasa card's clock.
             { typeof(VaultMovement), ["VaultId", "OccurredAt", "Id"], ["VaultTransactionId", "TenantId"], null, false },
-            // The valuable filter.
+            // The valuable filter, and the running balance's range: the quantity rides in the index.
             {
                 typeof(VaultMovement),
                 ["VaultId", "Kind", "Currency", "Purity", "GoldCoinId", "OccurredAt", "Id"],
-                ["VaultTransactionId", "MovementType", "TenantId"],
+                ["VaultTransactionId", "MovementType", "Quantity", "TenantId"],
                 null,
                 false
             },

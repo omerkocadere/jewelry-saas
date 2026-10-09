@@ -1,6 +1,9 @@
 <div class="max-w-9xl mx-auto flex flex-col gap-4">
   <app-page-header [title]="t('vault.myVaults')" [subtitle]="t('vault.myVaultsSubtitle')" tagline>
     <ng-template #actions>
+      <!-- The rate the cash on every card was divided by, said once here rather than under each card.
+           Beside the buttons: on a phone the row stacks under the title, on a desk it sits at the right. -->
+      <app-rate-lines [rates]="rates()" />
       <!-- Cash is valued at the live has rate, so its figures move while the screen sits open. The
            button asks again; the cards stay up while it does. -->
       <button
@@ -105,7 +108,7 @@
             </header>
 
             <!-- The has figures and the rows, shared with the counter's "kasada ne var" panel. -->
-            <app-vault-contents [vault]="vault" />
+            <app-vault-contents [vault]="vault" [showRates]="false" />
 
             <!-- What this drawer took by card and havale today, and into which account. Not a
                  holding — the money is at the bank — which is why it is its own block. -->
