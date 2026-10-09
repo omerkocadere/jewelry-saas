@@ -39,9 +39,41 @@ describe('getMenuItems', () => {
   it('opens everything but the online orders on a counter-only plan', () => {
     signIn(AppRoles.TenantAdmin, ['Core']);
 
-    expect(row('marketplace-ikas')?.unavailable).toBe('module');
+    expect(row('marketplace-group')?.unavailable).toBe('module');
     expect(row('products')?.unavailable).toBeUndefined();
     expect(row('customers')?.unavailable).toBeUndefined();
+  });
+
+  /**
+   * A heading that still drew its chevron over four locked rows read as something to open, and opened on
+   * nothing. With every row under it locked it is locked with them, and the menu is that much shorter.
+   */
+  it('locks a heading whose every row is locked, as one row with nothing under it', () => {
+    signIn(AppRoles.TenantAdmin, ['Marketplace']);
+
+    for (const id of ['reports-group', 'counterparties-group', 'vault-group', 'banking']) {
+      expect(row(id)?.unavailable).toBe('module');
+      expect(row(id)?.children).toBeUndefined();
+    }
+    expect(row('customers')).toBeUndefined();
+
+    signIn(AppRoles.TenantAdmin, ['Core']);
+
+    // The online orders are one heading over one row: on a counter-only plan, one locked row.
+    expect(row('marketplace-group')?.children).toBeUndefined();
+    expect(row('marketplace-ikas')).toBeUndefined();
+  });
+
+  it('leaves a heading open while one row under it still opens', () => {
+    signIn(AppRoles.TenantAdmin, ['Marketplace']);
+
+    // Yönetim keeps the stores, the users, the subscription and the invoicing settings on every plan;
+    // the counter's settings beside them stay drawn, locked, each on its own row.
+    expect(row('admin')?.unavailable).toBeUndefined();
+    expect(row('admin-stores')?.unavailable).toBeUndefined();
+    expect(row('vault-manage')?.unavailable).toBe('module');
+    expect(row('marketplace-group')?.unavailable).toBeUndefined();
+    expect(row('marketplace-ikas')?.unavailable).toBeUndefined();
   });
 
   it('opens both on a plan with both', () => {
@@ -62,7 +94,7 @@ describe('getMenuItems', () => {
       'marketplace-ikas',
     ]);
     expect(row('products')?.unavailable).toBe('module');
-    expect(row('customers')?.unavailable).toBe('module');
+    expect(row('counterparties-group')?.unavailable).toBe('module');
     expect(row('home')?.unavailable).toBe('module');
   });
 
@@ -108,6 +140,35 @@ describe('getMenuItems', () => {
 
     signIn(AppRoles.StoreStaff, ['Core']);
     expect(row('stock-purchases')).toBeUndefined();
+  });
+
+  /** The ids of the section a row sits in, top to bottom — group headings by their own id. */
+  const sectionOf = (id: string) =>
+    getMenuItems(session, subscription, t)
+      .find((section) => section.some((item) => item.id === id))
+      ?.map((item) => item.id);
+
+  it('puts the product transfers and the count straight under the sale, for those who manage the store', () => {
+    for (const role of [AppRoles.TenantAdmin, AppRoles.StockOfficer]) {
+      signIn(role, ['Core']);
+
+      expect(sectionOf('pos')).toEqual(['products', 'kiosk', 'pos', 'transfers', 'inventory']);
+    }
+
+    // A seller moves no stock between stores and counts none: the counter's three rows, as before.
+    signIn(AppRoles.StoreStaff, ['Core']);
+    expect(sectionOf('pos')).toEqual(['products', 'kiosk', 'pos']);
+  });
+
+  it('lists the goods bought under the fişler: what the shop sold, then what it bought', () => {
+    signIn(AppRoles.TenantAdmin, ['Core']);
+
+    const below = sectionOf('sales')!;
+    expect(below.slice(below.indexOf('sales'), below.indexOf('sales') + 2)).toEqual([
+      'sales',
+      'stock-purchases',
+    ]);
+    expect(below[0]).toBe('ai-studio');
   });
 
   it('gives the suppliers a row of their own, under a heading that names both kinds of card', () => {

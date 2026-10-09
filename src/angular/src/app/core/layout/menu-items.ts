@@ -57,7 +57,11 @@ interface NavRow extends Omit<NavItem, 'unavailable' | 'children'> {
 
 /**
  * Each leaf the plan lacks the module of, locked — shown, so the shop sees what it could add. A row
- * without a module of its own takes its group's. Group headers are never locked themselves.
+ * without a module of its own takes its group's.
+ *
+ * A heading whose every row is locked is locked with them, and drawn as that one row: a heading that
+ * kept its chevron over four locked rows read as something to open, and opened on nothing. A heading
+ * with one row that still opens stays a heading, its locked rows beside the open one.
  */
 function lockByPlan(
   rows: readonly NavRow[],
@@ -66,8 +70,14 @@ function lockByPlan(
 ): NavItem[] {
   return rows.map(({ module, children, ...item }): NavItem => {
     const own = module === undefined ? inherited : module;
-    if (children) return { ...item, children: lockByPlan(children, session, own) };
-    return own && !session.canUseModule(own) ? { ...item, unavailable: 'module' } : item;
+    if (!children) {
+      return own && !session.canUseModule(own) ? { ...item, unavailable: 'module' } : item;
+    }
+
+    const under = lockByPlan(children, session, own);
+    return under.every((row) => row.unavailable)
+      ? { ...item, unavailable: 'module' }
+      : { ...item, children: under };
   });
 }
 
@@ -149,7 +159,11 @@ export function getMenuItems(
     : [];
 
   // The counter, in the order it is worked: find the piece, show it to the customer, ring it up. Every
-  // role reaches all three; only the plan can lock them.
+  // role reaches those three; only the plan can lock them.
+  //
+  // Under them, for whoever manages the store, the two jobs done on the same shelves every day: moving
+  // pieces between stores and counting them. They sit with the counter rather than further down because
+  // they are reached as often as the sale is.
   const counter: NavRow[] = [
     {
       id: 'products',
@@ -172,6 +186,24 @@ export function getMenuItems(
       description: t('nav.desc.pos'),
       routerLink: '/pos',
     },
+    ...(session.canManageStore()
+      ? [
+          {
+            id: 'transfers',
+            label: t('nav.transfers'),
+            icon: 'pi pi-arrow-right-arrow-left',
+            description: t('nav.desc.transfers'),
+            routerLink: '/transfers',
+          },
+          {
+            id: 'inventory',
+            label: t('nav.inventory'),
+            icon: 'pi pi-wifi',
+            description: t('nav.desc.inventory'),
+            routerLink: '/inventory',
+          },
+        ]
+      : []),
   ];
 
   // What the day took AND what it earned, on one row, because they are one question asked twice
@@ -206,35 +238,9 @@ export function getMenuItems(
   ];
 
   const items: NavRow[] = [
-    // Store-management block — TenantAdmin and StockOfficer only. It opens the section under the
-    // counter because that is the order of the day: stock arrives and is transferred, counted and dressed
-    // for sale before anything can be rung up.
+    // What whoever manages the store dresses a piece for sale with — TenantAdmin and StockOfficer only.
     ...(session.canManageStore()
       ? [
-          // Goods bought by weight from a workshop or a wholesaler — where stock arrives, so it
-          // heads the block. The same roles as the rest of it, and for a reason of its own: a
-          // purchase says what the shop paid, which is withheld from the counter everywhere else.
-          {
-            id: 'stock-purchases',
-            label: t('nav.stockPurchases'),
-            icon: 'pi pi-truck',
-            description: t('nav.desc.stockPurchases'),
-            routerLink: '/stock-purchases',
-          },
-          {
-            id: 'transfers',
-            label: t('nav.transfers'),
-            icon: 'pi pi-arrow-right-arrow-left',
-            description: t('nav.desc.transfers'),
-            routerLink: '/transfers',
-          },
-          {
-            id: 'inventory',
-            label: t('nav.inventory'),
-            icon: 'pi pi-wifi',
-            description: t('nav.desc.inventory'),
-            routerLink: '/inventory',
-          },
           {
             id: 'ai-studio',
             label: t('nav.aiStudio'),
@@ -276,6 +282,21 @@ export function getMenuItems(
       description: t('nav.desc.sales'),
       routerLink: '/sales',
     },
+    // Goods bought by weight from a workshop or a wholesaler, under the fişler: what the shop sold,
+    // then what it bought. Reached far less often than the rows above it, so it no longer heads a
+    // block. TenantAdmin and StockOfficer only, and for a reason of its own: a purchase says what the
+    // shop paid, which is withheld from the counter everywhere else.
+    ...(session.canManageStore()
+      ? [
+          {
+            id: 'stock-purchases',
+            label: t('nav.stockPurchases'),
+            icon: 'pi pi-truck',
+            description: t('nav.desc.stockPurchases'),
+            routerLink: '/stock-purchases',
+          },
+        ]
+      : []),
     // The reports, under one heading for the account that has more than one of them. The owner's
     // panel at /home is the short form of all three; these are where each is read in full.
     //

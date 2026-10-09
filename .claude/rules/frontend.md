@@ -143,7 +143,8 @@ for a VIP — the server decides, the client never re-derives it) — and `landi
 both are **closed by default**: a counter route goes inside its routes file's `Core` group (one empty-path
 parent behind `moduleGuard('Core')`, placed after the plan-free routes, since the guard redirects rather
 than declines), and a menu row belongs to `Core` unless it or its group names another module or `null` —
-locked, still visible, on a plan without it. **Anything that loads at
+locked, still visible, on a plan without it (a heading whose rows are all locked is drawn as that one
+locked row). **Anything that loads at
 startup must ask `canUseModule` first** — `LookupData`, the transfer badge and the credit wallet do —
 or a Marketplace-only shop opens every session on a row of 403 toasts.
 Hiding a control is an honest UI, **never** a security boundary — the endpoint's policy is.
