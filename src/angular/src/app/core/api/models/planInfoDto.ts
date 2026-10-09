@@ -11,5 +11,4 @@ export interface PlanInfoDto {
   planId: number;
   planName: string;
   enabledModules: TenantModules[];
-  pricePerSeat: number;
 }

@@ -11,8 +11,15 @@ public sealed class RecordPaymentCommandValidator : AbstractValidator<RecordPaym
             .WithMessage(localizer["Validation.TenantId.Invalid"])
             .WithName(localizer["PropertyName.TenantId"]);
 
-        // Amount is only validated for supplementary payments (caller-supplied).
-        // Standard payments auto-compute the amount from the subscription.
+        // The amount is the admin's to say, for both kinds — see RecordPaymentCommand. A period may be opened at
+        // 0 (a shop that pays nothing), but the 0 is said; a supplementary payment is more than nothing.
+        RuleFor(x => x.Amount)
+            .NotNull()
+            .GreaterThanOrEqualTo(0)
+            .WithMessage(localizer["Validation.Payment.Amount.Required"])
+            .WithName(localizer["PropertyName.Amount"])
+            .When(x => !x.IsSupplementary);
+
         RuleFor(x => x.Amount)
             .NotNull()
             .GreaterThan(0)

@@ -8,7 +8,6 @@ public sealed record CreateSubscriptionCommand(
     int PlanId,
     BillingCycle BillingCycle,
     int SeatCount,
-    decimal? MonthlyDiscount,
     int? ProductLimitOverride,
     bool IsTrial = false
 ) : ICommand<int>;
@@ -51,15 +50,8 @@ public sealed class CreateSubscriptionCommandHandler(
             )
             : Subscription.Create(request.TenantId, plan, request.BillingCycle, today, request.SeatCount);
 
-        if (request.MonthlyDiscount.HasValue || request.ProductLimitOverride.HasValue)
-        {
-            var discount = request.MonthlyDiscount ?? 0m;
-            var grossMonthly = request.SeatCount * plan.PricePerSeat;
-            if (discount > grossMonthly)
-                return Result.Failure<int>(SubscriptionErrors.DiscountExceedsGross(discount, grossMonthly));
-
-            subscription.SetMonthlyDiscountAndProductLimit(discount, request.ProductLimitOverride);
-        }
+        if (request.ProductLimitOverride is { } productLimit)
+            subscription.SetProductLimitOverride(productLimit);
 
         dbContext.Subscriptions.Add(subscription);
 

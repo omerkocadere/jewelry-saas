@@ -31,7 +31,8 @@ public sealed class SubscriptionPeriod : BaseAuditableEntity<int>
     public DateOnly GracePeriodEnd { get; set; }
 
     /// <summary>
-    /// Amount charged for this period.
+    /// What this period cost the shop: the amount agreed with it and said by the platform as the period was
+    /// opened. 0 for a trial, and for a shop that pays nothing.
     /// </summary>
     public decimal Amount { get; set; }
 
@@ -46,12 +47,6 @@ public sealed class SubscriptionPeriod : BaseAuditableEntity<int>
 
     /// <summary>Snapshot of seat count when this period was created.</summary>
     public int SeatCountSnapshot { get; set; }
-
-    /// <summary>Snapshot of the effective per-seat price (plan default) when this period was created.</summary>
-    public decimal EffectivePricePerSeatSnapshot { get; set; }
-
-    /// <summary>Snapshot of the flat monthly discount applied when this period was created.</summary>
-    public decimal MonthlyDiscountSnapshot { get; set; }
 
     /// <summary>
     /// Indicates if this period is a free trial (Amount = 0).

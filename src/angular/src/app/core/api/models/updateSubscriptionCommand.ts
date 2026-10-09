@@ -15,7 +15,5 @@ export interface UpdateSubscriptionCommand {
   /** @nullable */
   newSeatCount: number | null;
   /** @nullable */
-  monthlyDiscount: number | null;
-  /** @nullable */
   productLimitOverride: number | null;
 }

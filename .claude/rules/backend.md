@@ -217,9 +217,10 @@ claim that survives SecurityStamp revalidation.
 
 ## Subscriptions & module gating
 
-Each tenant has one `Subscription` bound to a DB-driven `SubscriptionPlan` (per-seat pricing,
-`TenantModules` flags — `Core`, the counter, and `Marketplace`, the online orders; a plan is one or
-both). Use `ISubscriptionLimitService` for numeric limits; modules are gated per endpoint group
+Each tenant has one `Subscription` bound to a DB-driven `SubscriptionPlan` (`TenantModules` flags —
+`Core`, the counter, and `Marketplace`, the online orders; a plan is one or both — and no price: what a
+shop pays is said as each period is opened, `RecordPaymentCommand.Amount`). Use
+`ISubscriptionLimitService` for numeric limits; modules are gated per endpoint group
 (`IEndpointGroup.RequiredModule`, see **API**), never inside a handler. Status (`Active`/`Overdue`/`Suspended`/`Inactive`) is
 **computed at runtime, never stored**, enforced by `SubscriptionStatusMiddleware`.
 → **[docs/SUBSCRIPTION-BILLING-SYSTEM.md](../../docs/SUBSCRIPTION-BILLING-SYSTEM.md)**

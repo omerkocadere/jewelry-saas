@@ -2967,10 +2967,6 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                     b.Property<int?>("CreatedBy")
                         .HasColumnType("int");
 
-                    b.Property<decimal>("EffectivePricePerSeatSnapshot")
-                        .HasPrecision(18, 2)
-                        .HasColumnType("decimal(18,2)");
-
                     b.Property<int>("EnabledModulesSnapshot")
                         .HasColumnType("int");
 
@@ -2985,12 +2981,6 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
 
                     b.Property<int?>("LastModifiedBy")
                         .HasColumnType("int");
-
-                    b.Property<decimal>("MonthlyDiscountSnapshot")
-                        .ValueGeneratedOnAdd()
-                        .HasPrecision(18, 2)
-                        .HasColumnType("decimal(18,2)")
-                        .HasDefaultValue(0m);
 
                     b.Property<DateOnly>("PeriodEnd")
                         .HasColumnType("date");
@@ -3045,12 +3035,6 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
 
                     b.Property<int?>("LastModifiedBy")
                         .HasColumnType("int");
-
-                    b.Property<decimal>("MonthlyDiscount")
-                        .ValueGeneratedOnAdd()
-                        .HasPrecision(18, 2)
-                        .HasColumnType("decimal(18,2)")
-                        .HasDefaultValue(0m);
 
                     b.Property<int>("PlanId")
                         .HasColumnType("int");
@@ -3110,10 +3094,6 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                         .IsRequired()
                         .HasMaxLength(100)
                         .HasColumnType("nvarchar(100)");
-
-                    b.Property<decimal>("PricePerSeat")
-                        .HasPrecision(18, 2)
-                        .HasColumnType("decimal(18,2)");
 
                     b.HasKey("Id");
 

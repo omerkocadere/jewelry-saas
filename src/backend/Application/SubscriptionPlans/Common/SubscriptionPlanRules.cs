@@ -10,8 +10,6 @@ public interface ISubscriptionPlanFields
     /// <summary>The modules the plan opens, one name each: the counter (Core), the online orders (Marketplace), or both.</summary>
     IReadOnlyList<TenantModules> EnabledModules { get; }
 
-    decimal PricePerSeat { get; }
-
     int? DefaultProductLimit { get; }
 }
 
@@ -27,12 +25,6 @@ internal static class SubscriptionPlanRules
             .MaximumLength(100)
             .WithMessage(localizer["Validation.SubscriptionPlan.Name.Required"])
             .WithName(localizer["PropertyName.Name"]);
-
-        validator
-            .RuleFor(x => x.PricePerSeat)
-            .GreaterThan(0m)
-            .WithMessage(localizer["Validation.Subscription.Price.Invalid"])
-            .WithName(localizer["PropertyName.PricePerSeat"]);
 
         validator
             .RuleFor(x => x.DefaultProductLimit)

@@ -29,7 +29,7 @@ public class PlanModuleRemovalTests(SqlServerFixture fixture)
         new(db, new SubscriptionStatusChangeNotifier(new NoPublisher(), NullLogger<SubscriptionStatusChangeNotifier>.Instance));
 
     private static UpdateSubscriptionPlanCommand Edit(SubscriptionPlan plan, TenantModules modules) =>
-        new(plan.Id, plan.Name, modules.Split(), plan.PricePerSeat, plan.DefaultProductLimit);
+        new(plan.Id, plan.Name, modules.Split(), plan.DefaultProductLimit);
 
     [RequiresDockerFact]
     public async Task APlanInUse_CanGainAModule_ButNeverLoseOne()
@@ -37,7 +37,7 @@ public class PlanModuleRemovalTests(SqlServerFixture fixture)
         await using var db = fixture.CreateContext(FakeCurrentUser.SuperAdmin());
         await using var transaction = await db.Database.BeginTransactionAsync();
 
-        var plan = SubscriptionPlan.Create($"Both {Guid.NewGuid():N}", TenantModules.Core | TenantModules.Marketplace, 50m, null);
+        var plan = SubscriptionPlan.Create($"Both {Guid.NewGuid():N}", TenantModules.Core | TenantModules.Marketplace, null);
         var shop = new Tenant { Name = "Goldman" };
         db.AddRange(plan, shop);
         await db.SaveChangesAsync();
@@ -61,7 +61,7 @@ public class PlanModuleRemovalTests(SqlServerFixture fixture)
         await using var db = fixture.CreateContext(FakeCurrentUser.SuperAdmin());
         await using var transaction = await db.Database.BeginTransactionAsync();
 
-        var plan = SubscriptionPlan.Create($"Spare {Guid.NewGuid():N}", TenantModules.Core | TenantModules.Marketplace, 50m, null);
+        var plan = SubscriptionPlan.Create($"Spare {Guid.NewGuid():N}", TenantModules.Core | TenantModules.Marketplace, null);
         db.Add(plan);
         await db.SaveChangesAsync();
 
@@ -76,7 +76,7 @@ public class PlanModuleRemovalTests(SqlServerFixture fixture)
         await using var db = fixture.CreateContext(FakeCurrentUser.SuperAdmin());
         await using var transaction = await db.Database.BeginTransactionAsync();
 
-        var plan = SubscriptionPlan.Create($"Counter {Guid.NewGuid():N}", TenantModules.Core, 50m, null);
+        var plan = SubscriptionPlan.Create($"Counter {Guid.NewGuid():N}", TenantModules.Core, null);
         var shop = new Tenant { Name = "Goldman" };
         db.AddRange(plan, shop);
         await db.SaveChangesAsync();

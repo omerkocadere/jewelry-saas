@@ -11,7 +11,6 @@ export interface SubscriptionPlanDto {
   id: number;
   name: string;
   enabledModules: TenantModules[];
-  pricePerSeat: number;
   /** @nullable */
   defaultProductLimit?: number | null;
   isActive: boolean;

@@ -28,16 +28,8 @@ public static class SubscriptionErrors
 
     public static readonly Error UpdateNoChange = Error.Validation(
         "Subscription.Update.NoChange",
-        "At least one change is required (plan, billing cycle, seat count, monthly discount, or product limit)."
+        "At least one change is required (plan, billing cycle, seat count, or product limit)."
     );
-
-    public static Error DiscountExceedsGross(decimal discount, decimal gross) =>
-        Error.Validation(
-            "Subscription.Update.DiscountExceedsGross",
-            "Monthly discount ({0}) cannot exceed the gross monthly amount ({1}).",
-            discount,
-            gross
-        );
 
     public static readonly Error DuplicateTransactionReference = Error.Conflict(
         "Subscription.Payment.DuplicateReference",
@@ -57,6 +49,12 @@ public static class SubscriptionErrors
     public static readonly Error SupplementaryAmountRequired = Error.Validation(
         "Subscription.Payment.SupplementaryAmountRequired",
         "Supplementary payments must specify an explicit amount."
+    );
+
+    /// <summary>A period opened with no amount said. An amount left out is not a period given free: that is a 0, said.</summary>
+    public static readonly Error AmountRequired = Error.Validation(
+        "Subscription.Payment.AmountRequired",
+        "State the amount collected for the period — 0 for a period given at no charge."
     );
 
     public static readonly Error NotScheduledForCancellation = Error.Conflict(

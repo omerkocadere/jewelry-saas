@@ -10,7 +10,6 @@ public sealed record SubscriptionPlanDto
     /// <summary>The modules the plan opens, one name each.</summary>
     public required IReadOnlyList<TenantModules> EnabledModules { get; init; }
 
-    public required decimal PricePerSeat { get; init; }
     public int? DefaultProductLimit { get; init; }
     public required bool IsActive { get; init; }
 }

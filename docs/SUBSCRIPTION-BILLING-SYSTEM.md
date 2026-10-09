@@ -1,10 +1,10 @@
 # Subscription & Billing System
 
-Multi-tenant SaaS subscription system with **per-seat pricing**, **DB-driven plans**, **module-flag feature gating**, **fair billing**, **grace / suspension windows**, and **per-tenant overrides** for negotiated deals.
+Multi-tenant SaaS subscription system with **DB-driven plans**, **module-flag feature gating**, **a price agreed shop by shop**, **fair billing**, and **grace / suspension windows**.
 
 > Greenfield rewrite (April 2026). Replaces the legacy fixed-tier (enum-based) plan system.
+> **Rev 4 (October 2026):** per-seat pricing was removed. A plan carries no price; what a shop pays is said by the platform as each of its periods is opened and kept on the period — see [What a period costs](#what-a-period-costs). Seats remain, as the user limit.
 > **Rev 3 (October 2026):** modules collapsed to two — `Core` (the counter: everything) and `Marketplace` (the online orders, ikas). A plan is either or both, never neither; `Core` is no longer forced into every plan. Gating moved from a per-request pipeline behaviour to one filter per endpoint group — see [Module gating](#module-gating).
-> **Rev 2 (April 2026):** the per-tenant `PricePerSeatOverride` was removed in favour of a flat `MonthlyDiscount` applied to the gross monthly amount. Per-seat unit price is always the plan price; the override only reduces the total. `SubscriptionDto` was inlined into `SubscriptionDetailDto`.
 
 ---
 
@@ -37,14 +37,14 @@ Multi-tenant SaaS subscription system with **per-seat pricing**, **DB-driven pla
 
 | Principle                    | Description                                                                                                                                                                                                                                                                                                                                                                                                            |
 | ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Per-seat pricing**         | Tenant pays `seats × price`. No tiered user buckets — buy as many seats as you need.                                                                                                                                                                                                                                                                                                                                   |
+| **Price agreed per shop**    | Nothing computes what a shop pays. The platform says the amount as it opens each period (`RecordPaymentCommand.Amount`) — `0` for a shop that pays nothing. A plan carries no price. |
 | **DB-driven plans**          | Plans are rows in `SubscriptionPlans`, managed by SuperAdmin. Add/retire plans without code changes.                                                                                                                                                                                                                                                                                                                   |
 | **Module flags, not tiers**  | `[Flags] TenantModules` bitmask defines feature access. Plans pick a module set; tenants inherit it.                                                                                                                                                                                                                                                                                                                   |
-| **Per-tenant overrides**     | `Subscription.MonthlyDiscount` (flat per-month discount) and `ProductLimitOverride` allow negotiated deals without forking plans. Per-seat price is **never** overridden — the displayed unit price always matches the plan.                                                                                                                                                                                           |
+| **Per-tenant overrides**     | `Subscription.ProductLimitOverride` lets one shop hold more products than its plan allows by default. |
 | **Status = Computed**        | Status is never stored — always derived from period dates and payment state.                                                                                                                                                                                                                                                                                                                                           |
 | **Single Subscription**      | Each tenant has exactly one row in `Subscriptions` (unique index on `TenantId`).                                                                                                                                                                                                                                                                                                                                       |
 | **Fair Billing**             | Customers are never charged for service they couldn't use. Grace windows continue the cycle; gaps are forgiven.                                                                                                                                                                                                                                                                                                        |
-| **Period Snapshots**         | Each `SubscriptionPeriod` immutably snapshots plan, modules, seats, effective per-seat price, and monthly discount for clean history.                                                                                                                                                                                                                                                                                  |
+| **Period Snapshots**         | Each `SubscriptionPeriod` immutably snapshots plan, modules and seats, beside the amount agreed for it. |
 | **Soft Lock Over Hard Lock** | Users are never fully blocked from logging in or viewing their subscription/payment status, even when Inactive.                                                                                                                                                                                                                                                                                                        |
 | **VIP Bypass**               | Tenants flagged `IsVip = true` on the `Tenant` entity bypass **all** subscription enforcement. Status is still computed and returned in headers/DTOs, but the middleware never restricts access. VIP is a business-relationship flag — `CancelAtPeriodEnd` does **not** remove VIP access; only SuperAdmin removing `IsVip` restores normal enforcement. Managed via `PUT /api/tenants/{id}/vip` (`SuperAdminPolicy`). |
 
@@ -58,9 +58,9 @@ SubscriptionPlan (1)──(N) Subscription (1:1) Tenant
                                 └──(N) SubscriptionPeriod (1)──(N) Payment
 ```
 
-- A **`SubscriptionPlan`** is a template (name, modules, default per-seat price, default product limit).
+- A **`SubscriptionPlan`** is a template (name, modules, default product limit).
 - A **`Subscription`** binds a tenant to a plan and stores per-tenant overrides + seat count + billing cycle.
-- A **`SubscriptionPeriod`** is the unit of billing: each payment that opens a new cycle creates a fresh period, snapshotting the plan/modules/seats/price/discount at the moment of payment.
+- A **`SubscriptionPeriod`** is the unit of billing: each payment that opens a new cycle creates a fresh period, snapshotting the plan/modules/seats at the moment of payment, at the amount agreed for it.
 - A **`Payment`** is the single money-journal row for any cash received from a tenant. A `Purpose` discriminator says what it was for: **subscription** payments (standard or supplementary) are linked to a `SubscriptionPeriod`; **credit-purchase** payments (AI Studio prepaid packages) carry `Purpose = CreditPurchase`, have a **null** `SubscriptionPeriodId`, and are instead linked from `CreditLot.PaymentId`. The null period keeps credit purchases out of period-scoped subscription payment history.
 
 Reactivation after lapse adds a new `SubscriptionPeriod` to the existing subscription — never a new `Subscription` row. Plan changes update the FK on `Subscription` and take effect for future periods only; existing snapshots are immutable.
@@ -78,7 +78,6 @@ Reactivation after lapse adds a new `SubscriptionPeriod` to the existing subscri
 | `Id`                  | `int`           | Primary key                                                                                             |
 | `Name`                | `string` (≤100) | Display label (e.g. `"Basic"`, `"Online only"`) — free-form, no enum                                     |
 | `EnabledModules`      | `TenantModules` | `Core`, `Marketplace`, or both. Stored as given; the validators refuse `None`.                          |
-| `PricePerSeat`        | `decimal(18,2)` | Default per-seat monthly price **in USD**                                                               |
 | `DefaultProductLimit` | `int?`          | Default product cap. `null` = unlimited                                                                 |
 | `IsActive`            | `bool`          | When `false`, plan can no longer be assigned to new subscriptions (existing subscriptions keep working) |
 
@@ -86,7 +85,7 @@ Plans are **soft-deactivated** rather than deleted to preserve `PlanIdSnapshot` 
 
 ### Subscription (aggregate root)
 
-`Domain/Subscriptions/Subscription.cs` — `BaseAuditableEntity<int>, ITenantEntity`. Encapsulated; private setters with intention-revealing methods (`UpdatePlan`, `SetMonthlyDiscountAndProductLimit`, `ChangeSeatCount`, `Cancel`, `UndoCancellation`, `CreatePeriodForPayment`).
+`Domain/Subscriptions/Subscription.cs` — `BaseAuditableEntity<int>, ITenantEntity`. Encapsulated; private setters with intention-revealing methods (`UpdatePlan`, `SetProductLimitOverride`, `ChangeSeatCount`, `Cancel`, `UndoCancellation`, `CreatePeriodForPayment`).
 
 | Property               | Type                | Description                                                                                                                                                                 |
 | ---------------------- | ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -96,8 +95,7 @@ Plans are **soft-deactivated** rather than deleted to preserve `PlanIdSnapshot` 
 | `Plan`                 | `SubscriptionPlan?` | Navigation — eagerly loaded by `SubscriptionQueryExtensions.ForTenant(...)` (always materialized)                                                                           |
 | `BillingCycle`         | `BillingCycle`      | `Monthly` (1) or `Yearly` (12) — int value = months per cycle                                                                                                               |
 | `StartedAt`            | `DateOnly`          | Date subscription was first activated (immutable `init`)                                                                                                                    |
-| `SeatCount`            | `int`               | Paid user seats — tenant cannot have more active users than this                                                                                                            |
-| `MonthlyDiscount`      | `decimal`           | Flat per-month discount (USD) applied to gross monthly amount (`SeatCount × Plan.PricePerSeat`). Default `0`. Per-seat unit price is **never** overridden — only the total. |
+| `SeatCount`            | `int`               | User seats — tenant cannot have more active users than this. A limit, not a price                                                                                           |
 | `ProductLimitOverride` | `int?`              | Per-tenant override. `null` → fall back to `Plan.DefaultProductLimit`                                                                                                       |
 | `CancelAtPeriodEnd`    | `bool`              | When `true`, skips grace/suspension on expiry → goes directly to `Inactive`. Auto-reset by new payment.                                                                     |
 | `CancellationReason`   | `string?`           | Operator note (≤1000)                                                                                                                                                       |
@@ -107,8 +105,6 @@ Plans are **soft-deactivated** rather than deleted to preserve `PlanIdSnapshot` 
 
 | Method                       | Returns                                                                                                           |
 | ---------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| `GetEffectivePricePerSeat()` | `Plan.PricePerSeat` (no per-seat override exists; the unit price is always the plan price)                        |
-| `GetMonthlyNetAmount()`      | `max(0, SeatCount × Plan.PricePerSeat − MonthlyDiscount)` — net monthly charge, used as the base for renewal math |
 | `GetEffectiveProductLimit()` | `ProductLimitOverride ?? Plan.DefaultProductLimit` (`null`=unlim.)                                                |
 | `GetEffectiveModules()`      | `Plan?.EnabledModules ?? TenantModules.None` — the plan's modules, nothing added                                  |
 
@@ -127,8 +123,6 @@ Plans are **soft-deactivated** rather than deleted to preserve `PlanIdSnapshot` 
 | `PlanIdSnapshot`                | `int`           | Plan at moment of period creation                                      |
 | `EnabledModulesSnapshot`        | `TenantModules` | The plan's modules at creation                                         |
 | `SeatCountSnapshot`             | `int`           | Seats at creation                                                      |
-| `EffectivePricePerSeatSnapshot` | `decimal`       | Effective per-seat price at creation (snapshot of `Plan.PricePerSeat`) |
-| `MonthlyDiscountSnapshot`       | `decimal`       | Flat per-month discount in effect at period creation (`0` if none)     |
 | `IsTrial`                       | `bool`          | `true` for `Amount=0` trial period (no payment required)               |
 | `Payments`                      | `List<Payment>` | Standard payment that opened this period + any supplementary tops      |
 
@@ -209,31 +203,24 @@ Decision flow (first match wins):
 
 ## Pricing & Renewal Math
 
-`Subscription.ComputePeriodAmount(yearlyDiscountPercentage)` prices **one** billing period; `ComputeRenewalAmount(periodCount, yearlyDiscountPercentage)` is that times the period count:
+### What a period costs
 
-```text
-monthlyNet   = max(0, SeatCount × Plan.PricePerSeat − MonthlyDiscount)
-gross        = monthlyNet × (BillingCycle months)
+Nothing computes it. Every shop is on a price of its own, so `RecordPaymentCommand.Amount` is the platform admin's to say for both kinds of payment, and the server records it as said:
 
-Yearly cycle:  periodAmount = round(gross × (1 − yearlyDiscountPercentage / 100), 2)
-Monthly cycle: periodAmount = round(gross, 2)
+- **Standard** — opens `PeriodCount` periods at `Amount`, kept on the period and on its payment. `0` is a shop that pays nothing. A missing amount is refused (`Subscription.Payment.AmountRequired`): an amount left out is not a period given free.
+- **Supplementary** — `Amount > 0`, added to the latest period.
 
-renewal amount = periodAmount × periodCount
-```
+The payment form's amount box arrives empty for the same reason — a box that arrives filled is saved by habit.
 
-Each period is rounded on its own, so N periods cost exactly N × one period. `GetSubscriptionByTenantQuery` exposes `periodAmount` as `SubscriptionDetailDto.StandardPeriodAmount`, and the payment form's pre-filled amount is `StandardPeriodAmount × periodCount` — the discount math lives only on the server, so the form cannot show a different figure from what `RecordPaymentCommand` records.
+**A period at `0` is still recorded with a payment of `0`.** That row is deliberate. Whether a non-trial period stands is asked as "does it have a payment" in more than one place — `Subscription.GetLatestValidPeriod`, the SQL status filters of `GetAllTenantsQuery`, the double-submit guard — so a period with no payment row would read as inactive in each of them. Never open a zero-amount period without its payment, and never special-case a shop that pays nothing in a reader.
 
-The flat `MonthlyDiscount` is applied **before** the yearly percentage discount, so customers receive both reductions on yearly cycles.
-
-The yearly offer is **one month of twelve free** — `YearlyDiscountPercentage` = 100/12 ≈ 8.33%, so a $100/month store pays $1,100 for a yearly period (`round(1200 × (1 − 0.0833333333333333), 2)` = 1100.00). The marketing site (`KuyumSmart-Web`, `site/src/data/subscription.ts`) publishes the same figure; change the two together.
-
-`RecordPaymentCommand` always uses this for **standard** payments — the caller cannot override the standard amount. Supplementary payments require an explicit `Amount` from the caller (used for upgrade differences, partial top-ups, etc.).
+**Seats are a limit, not a price.** `Subscription.SeatCount` caps active users (`ISubscriptionLimitService.CanAddUserAsync`) and prices nothing. `BillingCycle` is only the unit periods are counted in: months or years.
 
 ---
 
 ## Fair Billing
 
-The fair-billing **start-date** decision lives in `Subscription.GetNextPeriodStart(today)` — the single source of truth called by both `CreatePeriodForPayment` (when a payment mints the period) and `GetSubscriptionByTenantQuery` (to fill the client payment-preview, see below). It returns a `NextPeriodStart(Date, IsFreshStart)` value. `CreatePeriodForPayment(amount, periodCount, gracePeriodDays, today)` wraps it with the amount / period-length math.
+The fair-billing **start-date** decision lives in `Subscription.GetNextPeriodStart(today)` — the single source of truth called by both `CreatePeriodForPayment` (when a payment mints the period) and `GetSubscriptionByTenantQuery` (to fill the client payment-preview, see below). It returns a `NextPeriodStart(Date, IsFreshStart)` value. `CreatePeriodForPayment(amount, periodCount, gracePeriodDays, today)` wraps it with the period-length math and keeps the amount as given.
 
 ### Standard Payments
 
@@ -263,7 +250,7 @@ Set `IsSupplementary = true` in `RecordPaymentCommand`:
 
 ### Payment Preview (client)
 
-The payment-record UI previews the next period's start/end dates and per-month cost live as the operator adjusts seat/period count. To stop that preview from drifting from what a payment actually does, the grace-vs-fresh-start decision is **server-computed**: `GetSubscriptionByTenantQuery` exposes `NextPeriodStartDate` and `IsNextPeriodFreshStart` on `SubscriptionDetailDto` (both from `GetNextPeriodStart(today)`). The client reads those and only projects the end date forward locally (`start + BillingCycle months × periodCount − 1 day`) — it no longer re-derives the forgiveness rule, so the preview and `RecordPaymentCommand` cannot diverge.
+The payment-record UI previews the next period's start/end dates, and what the typed amount comes to per month, live as the operator types the amount and the period count. To stop that preview from drifting from what a payment actually does, the grace-vs-fresh-start decision is **server-computed**: `GetSubscriptionByTenantQuery` exposes `NextPeriodStartDate` and `IsNextPeriodFreshStart` on `SubscriptionDetailDto` (both from `GetNextPeriodStart(today)`). The client reads those and only projects the end date forward locally (`start + BillingCycle months × periodCount − 1 day`) — it no longer re-derives the forgiveness rule, so the preview and `RecordPaymentCommand` cannot diverge.
 
 ---
 
@@ -307,11 +294,11 @@ Every endpoint group declares the module it belongs to, and one filter enforces 
 | `ModuleGateEndpointFilter` | `Api/Common/ModuleGateEndpointFilter.cs` | Added by `MapEndpoints()` to every group whose module is not `None`. Passes a request with no `TenantId` (SuperAdmin, anonymous — their own policies decide), and any endpoint open to anyone (`.AllowAnonymous()`, e.g. a product's public QR page — it answers a stranger with no session, so it cannot refuse a signed-in one for its own shop's plan); otherwise reads the cached `ISubscriptionStatusService` and answers **403** when `EffectiveModules()` lacks the module — the plan's modules, or every module for a VIP (VIP lifts each restriction, a missing plan's included). The profile's `enabledModules`, which the menu and route guards read, is the same call. |
 | `ModuleAccess.NotEnabled(module)` | `Application/Common/ModuleAccess.cs` | The one module → error map: `Core` → `Subscription.Module.CoreNotEnabled`, `Marketplace` → `Marketplace.Access.ModuleNotEnabled`. A module without an entry throws, and a test enumerates the enum so a new module cannot ship without its error. |
 
-**A plan in use can gain modules, never lose them** (`SubscriptionPlan.Update.ModuleInUse`, 409): an edit reaches every shop on the plan at once, and a lost module closes its screens for all of them. A downgrade is a new plan and a move. **Self-registration starts on the cheapest active plan that includes `Core`** — an online-orders-only plan is the natural cheapest and would open a new jeweler's trial with the counter locked.
+**A plan in use can gain modules, never lose them** (`SubscriptionPlan.Update.ModuleInUse`, 409): an edit reaches every shop on the plan at once, and a lost module closes its screens for all of them. A downgrade is a new plan and a move. **Self-registration starts on the oldest active plan that includes `Core`** (`SubscriptionPlanResolver`) — plans carry no price to rank by, and an online-orders-only plan would open a new jeweler's trial with the counter locked.
 
 **`None` is only for the account itself**, which every plan keeps — identity and users, notifications, stores, the subscription, platform tooling — and for the invoicing settings, which the counter and the online orders share. Everything else is `Core` by default, so a new group is gated without anyone remembering to. Never gate per request (a marker interface, a pipeline behaviour, a check in a handler): whatever does not opt in stays open.
 
-**Frontend mirror** (UX only — the filter is the boundary). `SessionStore.canUseModule(m)` restates the filter's rule; `moduleGuard(m)` guards the counter's route group and `/marketplace` (which `tenantRoleGuard` also keeps to a shop's own people, as its endpoints' `AnyTenantRolePolicy` does — a platform admin passes the module gate but has no shop), sending a refused session to `SessionStore.landingPath` (`/home`, else `/marketplace/ikas`, else `/profile` — never a loop); the menu keeps a missing module's rows, locked. **Anything loaded at startup must ask `canUseModule` first**, or a Marketplace-only session opens on a row of 403 toasts — rules in `.claude/rules/frontend.md`.
+**Frontend mirror** (UX only — the filter is the boundary). `SessionStore.canUseModule(m)` restates the filter's rule; `moduleGuard(m)` guards the counter's route group and `/marketplace` (which `tenantRoleGuard` also keeps to a shop's own people, as its endpoints' `AnyTenantRolePolicy` does — a platform admin passes the module gate but has no shop), sending a refused session to `SessionStore.landingPath` (`/home`, else `/marketplace/ikas`, else `/profile` — never a loop); the menu keeps a missing module's rows, locked — and a heading whose every row is locked is drawn as that one locked row, with nothing under it. **Anything loaded at startup must ask `canUseModule` first**, or a Marketplace-only session opens on a row of 403 toasts — rules in `.claude/rules/frontend.md`.
 
 **Downgrade follows the grandfather rule**: existing data is preserved (never deleted), viewing/editing existing resources is always allowed, only new additions are blocked when the new limit would be exceeded.
 
@@ -386,7 +373,7 @@ Every authenticated tenant response includes:
 - **Cache key**: `subscription:status:{tenantId}`
 - **TTL**: `min(24 h, time-until-midnight-UTC)` — guarantees date-boundary transitions are detected even without an event
 - **Stampede protection**: HybridCache coalesces concurrent fetches for the same key
-- **Invalidation**: pure key-based via `cache.RemoveAsync("subscription:status:{tenantId}")`. Triggered by `InvalidateSubscriptionCacheHandler` when `SubscriptionStatusChangedEvent` is published from any state-mutating command (create, payment, update, cancel, undo, change-seat-count). `UpdateSubscriptionPlanCommand` (editing a plan's own `EnabledModules`/price/limit) fans this out to every tenant currently bound to that plan — it looks up all affected `TenantId`s and calls `NotifyChangedAsync` for each, so a plan edit takes effect immediately instead of waiting for the midnight TTL fallback. **No cache tags are used for the status entry.** The separate `SubscriptionPlans` list cache uses the `CacheTags.SubscriptionPlans` tag and is invalidated on plan create/update/set-active.
+- **Invalidation**: pure key-based via `cache.RemoveAsync("subscription:status:{tenantId}")`. Triggered by `InvalidateSubscriptionCacheHandler` when `SubscriptionStatusChangedEvent` is published from any state-mutating command (create, payment, update, cancel, undo, change-seat-count). `UpdateSubscriptionPlanCommand` (editing a plan's own `EnabledModules`/limit) fans this out to every tenant currently bound to that plan — it looks up all affected `TenantId`s and calls `NotifyChangedAsync` for each, so a plan edit takes effect immediately instead of waiting for the midnight TTL fallback. **No cache tags are used for the status entry.** The separate `SubscriptionPlans` list cache uses the `CacheTags.SubscriptionPlans` tag and is invalidated on plan create/update/set-active.
 
 ```text
 RecordPaymentCommandHandler.SaveChangesAsync()
@@ -409,7 +396,7 @@ All endpoints under `/api/subscriptions` (subscription management) and `/api/sub
 | GET    | `/api/subscriptions/usage/{id}`        | TenantAdmin (own) or SuperAdmin | Current resource usage vs effective limits. **TenantAdmin: `{id}` is silently overridden to caller's tenant**                                                                                                                  |
 | POST   | `/api/subscriptions`                   | SuperAdmin                      | Create subscription. Creates an **initial trial period only when `IsTrial=true`**; for paid subscriptions the first period is created by the first `RecordPayment` call                                                        |
 | POST   | `/api/subscriptions/record-payment`    | SuperAdmin                      | Record manual payment (standard or supplementary). Self-service tenant payments are not yet exposed                                                                                                                            |
-| POST   | `/api/subscriptions/update`            | SuperAdmin                      | Patch plan / cycle / seat count / monthly discount / product-limit override (null fields ignored)                                                                                                                              |
+| POST   | `/api/subscriptions/update`            | SuperAdmin                      | Patch plan / cycle / seat count / product-limit override (null fields ignored)                                                                                                                              |
 | POST   | `/api/subscriptions/change-seat-count` | SuperAdmin                      | Change seat count (cannot drop below active users)                                                                                                                                                                             |
 | POST   | `/api/subscriptions/cancel`            | SuperAdmin                      | Schedule cancel-at-period-end                                                                                                                                                                                                  |
 | POST   | `/api/subscriptions/undo-cancellation` | SuperAdmin                      | Revert pending cancellation                                                                                                                                                                                                    |
@@ -417,7 +404,7 @@ All endpoints under `/api/subscriptions` (subscription management) and `/api/sub
 > A subscription is also created **atomically with the tenant itself** by `POST /api/Tenants`
 > (`CreateTenantCommand` → `TenantProvisioningService`, SuperAdmin) — trial or paid, with explicit plan,
 > billing cycle, and seat count — so a tenant never exists without a subscription. The self-service
-> register flow does the same with a Monthly trial on the first active plan, but is disabled while
+> register flow does the same with a Monthly trial on the oldest active plan with `Core`, but is disabled while
 > `Registration:Enabled=false`.
 
 ### SubscriptionPlan endpoints (SuperAdmin only)
@@ -447,7 +434,6 @@ public sealed record CreateSubscriptionCommand(
     int PlanId,
     BillingCycle BillingCycle,
     int SeatCount,
-    decimal? MonthlyDiscount,
     int? ProductLimitOverride,
     bool IsTrial = false
 ) : ICommand<int>;
@@ -457,7 +443,7 @@ public sealed record RecordPaymentCommand(
     int PeriodCount,                   // 1–36 (ignored when IsSupplementary=true)
     bool IsSupplementary,
     PaymentMethod PaymentMethod,
-    decimal? Amount = null,            // required for IsSupplementary; ignored otherwise (auto-computed)
+    decimal? Amount = null,            // required: what the periods cost (>= 0), or the top-up (> 0) when IsSupplementary
     string? TransactionReference = null,
     string? Notes = null
 ) : ICommand<int>;
@@ -467,11 +453,10 @@ public sealed record UpdateSubscriptionCommand(
     int? NewPlanId,
     BillingCycle? NewBillingCycle,
     int? NewSeatCount,
-    decimal? MonthlyDiscount,
     int? ProductLimitOverride
 ) : ICommand;
 // Pure PATCH semantics: any null field is ignored (left unchanged).
-// To clear a discount, pass 0. The product-limit override cannot currently be cleared
+// The product-limit override cannot currently be cleared
 // via this command — once set, only a non-null new value replaces it.
 
 public sealed record ChangeSeatCountCommand(int TenantId, int NewSeatCount) : ICommand;
@@ -481,7 +466,6 @@ public sealed record UndoCancellationCommand(int TenantId) : ICommand;
 public sealed record CreateSubscriptionPlanCommand(
     string Name,
     IReadOnlyList<TenantModules> EnabledModules,      // by name; folded to the stored flags by Combine()
-    decimal PricePerSeat,
     int? DefaultProductLimit
 ) : ICommand<int>;
 
@@ -489,7 +473,6 @@ public sealed record UpdateSubscriptionPlanCommand(
     int Id,
     string Name,
     IReadOnlyList<TenantModules> EnabledModules,
-    decimal PricePerSeat,
     int? DefaultProductLimit
 ) : ICommand;
 
@@ -504,7 +487,6 @@ public sealed record PlanInfoDto
     public required int PlanId { get; init; }
     public required string PlanName { get; init; }
     public required IReadOnlyList<TenantModules> EnabledModules { get; init; } // by name, never "Core, Marketplace"
-    public required decimal PricePerSeat { get; init; }
 
     public static PlanInfoDto Of(Subscription subscription);          // the one way it is built
 }
@@ -516,9 +498,7 @@ public sealed record SubscriptionDetailDto
     public required PlanInfoDto Plan { get; init; }
     public required BillingCycle BillingCycle { get; init; }
     public required int SeatCount { get; init; }
-    public required decimal EffectivePricePerSeat { get; init; }       // = Plan.PricePerSeat
     public int? EffectiveProductLimit { get; init; }
-    public required decimal MonthlyDiscount { get; init; }             // 0 if none
     public int? ProductLimitOverride { get; init; }
 
     // Status
@@ -527,11 +507,6 @@ public sealed record SubscriptionDetailDto
     public int? DaysUntilExpiry { get; init; }
     public DateOnly? PaidUntilDate { get; init; }
     public SubscriptionPeriodDto? CurrentPeriod { get; init; }
-
-    // Pricing
-    public decimal? StandardPrice { get; init; }                       // SeatCount × EffectivePricePerSeat (gross)
-    public decimal? MonthlyNet { get; init; }                          // max(0, StandardPrice − MonthlyDiscount)
-    public required decimal StandardPeriodAmount { get; init; }        // one standard period, yearly discount included
 
     // History
     public required List<SubscriptionPeriodDto> Periods { get; init; } // SuperAdmin only — empty for TenantAdmin
@@ -554,8 +529,6 @@ public sealed record SubscriptionPeriodDto
     public required int PlanIdSnapshot { get; init; }
     public required IReadOnlyList<TenantModules> EnabledModulesSnapshot { get; init; } // SubscriptionPeriodMappingConfig splits the stored flags
     public required int SeatCountSnapshot { get; init; }
-    public required decimal EffectivePricePerSeatSnapshot { get; init; }
-    public required decimal MonthlyDiscountSnapshot { get; init; }
     public required bool IsTrial { get; init; }
 }
 
@@ -650,8 +623,7 @@ export class SubscriptionStore {
   "Subscription": {
     "GracePeriodDays": 7,
     "SuspensionPeriodDays": 30,
-    "DefaultTrialDays": 30,
-    "YearlyDiscountPercentage": 8.33333333333333
+    "DefaultTrialDays": 30
   }
 }
 ```
@@ -664,11 +636,10 @@ public sealed class SubscriptionOptions
     [Range(1, 30)]  public required int GracePeriodDays      { get; init; }
     [Range(1, 60)]  public required int SuspensionPeriodDays { get; init; }
     [Range(1, 90)]  public required int DefaultTrialDays     { get; init; }
-    [Range(0, 100)] public decimal     YearlyDiscountPercentage { get; init; } = 100m / 12m;
 }
 ```
 
-> Plan-specific limits and per-seat prices are **NOT** in `appsettings`. They live on the `SubscriptionPlan` rows in the database, edited via the SuperAdmin platform UI at `/platform/subscription-plans`.
+> Plan-specific limits are **NOT** in `appsettings`. They live on the `SubscriptionPlan` rows in the database, edited via the SuperAdmin platform UI at `/platform/subscription-plans`. What a shop pays is in neither: it is on the shop's periods.
 
 ---
 

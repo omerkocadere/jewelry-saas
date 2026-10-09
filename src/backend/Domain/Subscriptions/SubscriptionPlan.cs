@@ -1,11 +1,15 @@
 namespace KuyumSmart.Domain.Subscriptions;
 
 /// <summary>
-/// A subscription plan template defining which feature modules are enabled and the
-/// per-seat price. Plans are admin-managed (SuperAdmin) and shared across tenants.
+/// A subscription plan template: which feature modules a shop on it may open, and how many products it may
+/// hold. Plans are admin-managed (SuperAdmin) and shared across tenants.
 /// Soft-deactivate by setting <see cref="IsActive"/> to <c>false</c> — existing
 /// subscriptions keep their snapshot semantics and continue to work.
 /// </summary>
+/// <remarks>
+/// A plan carries no price. Every shop is on a price of its own, agreed with it and said by the platform as each
+/// of its periods is opened (<c>RecordPaymentCommand</c>) — so what a shop pays is on its periods, never here.
+/// </remarks>
 public sealed class SubscriptionPlan : BaseAuditableEntity<int>
 {
     /// <summary>Display name (e.g. "Basic", "Pro", "Enterprise", "Premium-RFID").</summary>
@@ -13,9 +17,6 @@ public sealed class SubscriptionPlan : BaseAuditableEntity<int>
 
     /// <summary>Bitmask of enabled feature modules — exactly what the tenant gets; <see cref="TenantModules.Core"/> is not implied.</summary>
     public TenantModules EnabledModules { get; private set; }
-
-    /// <summary>Default monthly price per seat (USD). Per-tenant flat discounts are applied via <c>Subscription.MonthlyDiscount</c>.</summary>
-    public decimal PricePerSeat { get; private set; }
 
     /// <summary>Default product cap. <c>null</c> = unlimited. Subscriptions may override via <c>ProductLimitOverride</c>.</summary>
     public int? DefaultProductLimit { get; private set; }
@@ -25,39 +26,31 @@ public sealed class SubscriptionPlan : BaseAuditableEntity<int>
 
     private SubscriptionPlan() { }
 
-    public static SubscriptionPlan Create(
-        string name,
-        TenantModules enabledModules,
-        decimal pricePerSeat,
-        int? defaultProductLimit
-    )
+    public static SubscriptionPlan Create(string name, TenantModules enabledModules, int? defaultProductLimit)
     {
-        Guard(name, enabledModules, pricePerSeat, defaultProductLimit);
+        Guard(name, enabledModules, defaultProductLimit);
 
         return new SubscriptionPlan
         {
             Name = name.Trim(),
             EnabledModules = enabledModules,
-            PricePerSeat = pricePerSeat,
             DefaultProductLimit = defaultProductLimit,
             IsActive = true,
         };
     }
 
-    public void Update(string name, TenantModules enabledModules, decimal pricePerSeat, int? defaultProductLimit)
+    public void Update(string name, TenantModules enabledModules, int? defaultProductLimit)
     {
-        Guard(name, enabledModules, pricePerSeat, defaultProductLimit);
+        Guard(name, enabledModules, defaultProductLimit);
 
         Name = name.Trim();
         EnabledModules = enabledModules;
-        PricePerSeat = pricePerSeat;
         DefaultProductLimit = defaultProductLimit;
     }
 
-    private static void Guard(string name, TenantModules enabledModules, decimal pricePerSeat, int? defaultProductLimit)
+    private static void Guard(string name, TenantModules enabledModules, int? defaultProductLimit)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
-        ArgumentOutOfRangeException.ThrowIfNegative(pricePerSeat);
         if (defaultProductLimit is < 1)
             throw new ArgumentOutOfRangeException(nameof(defaultProductLimit), "Must be null (unlimited) or >= 1.");
 

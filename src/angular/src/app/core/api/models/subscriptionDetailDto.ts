@@ -18,10 +18,8 @@ export interface SubscriptionDetailDto {
   plan: PlanInfoDto;
   billingCycle: BillingCycle;
   seatCount: number;
-  effectivePricePerSeat: number;
   /** @nullable */
   effectiveProductLimit?: number | null;
-  monthlyDiscount: number;
   /** @nullable */
   productLimitOverride?: number | null;
   periods: SubscriptionPeriodDto[];
@@ -36,11 +34,6 @@ export interface SubscriptionDetailDto {
   isNextPeriodFreshStart: boolean;
   currentPeriod?: null | SubscriptionPeriodDto;
   usage: UsageInfoDto;
-  /** @nullable */
-  standardPrice?: number | null;
-  /** @nullable */
-  monthlyNet?: number | null;
-  standardPeriodAmount: number;
   cancelAtPeriodEnd: boolean;
   /** @nullable */
   cancellationReason?: string | null;

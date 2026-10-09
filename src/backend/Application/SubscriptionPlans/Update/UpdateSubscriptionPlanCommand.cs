@@ -7,7 +7,6 @@ public sealed record UpdateSubscriptionPlanCommand(
     int Id,
     string Name,
     IReadOnlyList<TenantModules> EnabledModules,
-    decimal PricePerSeat,
     int? DefaultProductLimit
 ) : ICommand, ISubscriptionPlanFields, ICacheInvalidating
 {
@@ -47,14 +46,14 @@ public sealed class UpdateSubscriptionPlanCommandHandler(
                 return Result.Failure(SubscriptionPlanErrors.ModuleInUse(shopsOnPlan));
         }
 
-        plan.Update(trimmed, modules, request.PricePerSeat, request.DefaultProductLimit);
+        plan.Update(trimmed, modules, request.DefaultProductLimit);
 
         await dbContext.SaveChangesAsync(cancellationToken);
 
-        // The plan definition itself changed (modules/price/limit) — every tenant currently bound to it has a
+        // The plan definition itself changed (modules/limit) — every tenant currently bound to it has a
         // cached SubscriptionStatusDto (up to 24h TTL) that now reflects the OLD plan. Editing a subscription's
         // own record already re-notifies its one tenant (see UpdateSubscriptionCommand); a plan edit fans out to
-        // ALL tenants on it, or module/price changes wouldn't take effect until the cache's midnight TTL fallback.
+        // ALL tenants on it, or module changes wouldn't take effect until the cache's midnight TTL fallback.
         var affectedTenantIds = await dbContext
             .Subscriptions.Where(s => s.PlanId == plan.Id)
             .Select(s => s.TenantId)

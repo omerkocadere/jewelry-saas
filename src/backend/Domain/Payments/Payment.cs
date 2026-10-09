@@ -21,7 +21,7 @@ public sealed class Payment : BaseAuditableEntity<int>, ITenantEntity
     public PaymentPurpose Purpose { get; set; } = PaymentPurpose.Subscription;
 
     /// <summary>
-    /// Amount paid (in USD). Matches the billing currency used by <c>SubscriptionPlan.PricePerSeat</c>.
+    /// Amount paid (in USD) — as the platform's admin stated it. 0 when a period was given at no charge.
     /// </summary>
     public decimal Amount { get; set; }
 

@@ -13,8 +13,6 @@ export interface CreateSubscriptionCommand {
   billingCycle: BillingCycle;
   seatCount: number;
   /** @nullable */
-  monthlyDiscount: number | null;
-  /** @nullable */
   productLimitOverride: number | null;
   isTrial: boolean;
 }

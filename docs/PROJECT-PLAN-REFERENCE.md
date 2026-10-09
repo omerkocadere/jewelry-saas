@@ -482,8 +482,8 @@ Angular builds into `src/backend/Api/wwwroot`.
 
 ## Subscriptions & AI Studio
 
-One `Subscription` per tenant, bound to a DB-driven `SubscriptionPlan` (per-seat pricing, `TenantModules`
-flags — `Core`, the counter, and `Marketplace`, the online orders). Use `ISubscriptionLimitService` for
+One `Subscription` per tenant, bound to a DB-driven `SubscriptionPlan` (`TenantModules` flags — `Core`,
+the counter, and `Marketplace`, the online orders; no price — a shop's is said per period). Use `ISubscriptionLimitService` for
 numeric limits; modules are gated per endpoint group (`IEndpointGroup.RequiredModule`) — never check
 modules inside a handler. **Status is computed at runtime, never stored**, and enforced by
 `SubscriptionStatusMiddleware`.

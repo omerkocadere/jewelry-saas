@@ -7,6 +7,8 @@ public sealed record SubscriptionPeriodDto
 {
     public required DateOnly PeriodStart { get; init; }
     public required DateOnly PeriodEnd { get; init; }
+
+    /// <summary>What the period cost the shop — the amount said as it was opened; 0 for a trial or a period given free.</summary>
     public required decimal Amount { get; init; }
     public required int PlanIdSnapshot { get; init; }
 
@@ -14,8 +16,6 @@ public sealed record SubscriptionPeriodDto
     public required IReadOnlyList<TenantModules> EnabledModulesSnapshot { get; init; }
 
     public required int SeatCountSnapshot { get; init; }
-    public required decimal EffectivePricePerSeatSnapshot { get; init; }
-    public required decimal MonthlyDiscountSnapshot { get; init; }
 
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public required bool IsTrial { get; init; }

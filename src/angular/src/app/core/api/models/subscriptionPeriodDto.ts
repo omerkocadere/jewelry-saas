@@ -14,7 +14,5 @@ export interface SubscriptionPeriodDto {
   planIdSnapshot: number;
   enabledModulesSnapshot: TenantModules[];
   seatCountSnapshot: number;
-  effectivePricePerSeatSnapshot: number;
-  monthlyDiscountSnapshot: number;
   isTrial: boolean;
 }

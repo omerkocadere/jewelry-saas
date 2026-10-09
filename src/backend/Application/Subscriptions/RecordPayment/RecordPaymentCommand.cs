@@ -6,8 +6,9 @@ namespace KuyumSmart.Application.Subscriptions.RecordPayment;
 
 /// <summary>
 /// Record a payment and update subscription period with fair billing logic.
-/// Standard payments: amount is auto-computed from seats × effective price × period multiplier (with yearly discount).
-/// Supplementary payments (IsSupplementary=true): caller supplies <see cref="Amount"/>, no new period is created.
+/// Standard payments open <see cref="PeriodCount"/> periods at <see cref="Amount"/> — what the platform agreed with
+/// this shop for them, 0 for a shop that pays nothing. Every shop is on a price of its own, so nothing computes it.
+/// Supplementary payments (IsSupplementary=true): <see cref="Amount"/> is added to the latest period, no new period is created.
 /// </summary>
 public sealed record RecordPaymentCommand(
     int TenantId,
@@ -47,20 +48,15 @@ public sealed partial class RecordPaymentCommandHandler(
             return Result.Failure<int>(SubscriptionErrors.NotFound);
         }
 
-        // Determine the payment amount.
-        // Supplementary: caller MUST supply Amount.
-        // Standard:      always auto-compute from current plan/seats/cycle (ignore any caller-supplied Amount).
-        decimal amount;
-        if (request.IsSupplementary)
-        {
-            if (!request.Amount.HasValue || request.Amount.Value <= 0)
-                return Result.Failure<int>(SubscriptionErrors.SupplementaryAmountRequired);
-            amount = request.Amount.Value;
-        }
-        else
-        {
-            amount = subscription.ComputeRenewalAmount(request.PeriodCount, _options.YearlyDiscountPercentage);
-        }
+        // The amount is the admin's to say, for both kinds: every shop is on a price of its own, so the plan's
+        // seats-times-price figure prices nothing and is not read here.
+        // Supplementary: money added to a period already open — more than nothing.
+        // Standard:      what these periods cost this shop — 0 for one that pays nothing, but said: an amount
+        //                left out is not a period given free.
+        if (request.IsSupplementary && request.Amount is not > 0)
+            return Result.Failure<int>(SubscriptionErrors.SupplementaryAmountRequired);
+        if (request.Amount is not { } amount || amount < 0)
+            return Result.Failure<int>(SubscriptionErrors.AmountRequired);
 
         // Idempotency: Prevent duplicate payment for the same bank receipt.
         // Must run BEFORE the CancelAtPeriodEnd auto-reset so retries of already-recorded payments

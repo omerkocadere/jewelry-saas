@@ -28,7 +28,7 @@ internal sealed class GetAllSubscriptionPlansQueryHandler(IApplicationDbContext 
             .SubscriptionPlans.AsNoTracking()
             .WhereIf(request.ActiveOnly, p => p.IsActive)
             .OrderByDescending(p => p.IsActive)
-            .ThenBy(p => p.PricePerSeat)
+            .ThenBy(p => p.Id)
             .ToListAsync(cancellationToken);
 
         // Mapped after the read: splitting the module flags into names is not something SQL can do.
@@ -38,7 +38,6 @@ internal sealed class GetAllSubscriptionPlansQueryHandler(IApplicationDbContext 
                 Id = p.Id,
                 Name = p.Name,
                 EnabledModules = p.EnabledModules.Split(),
-                PricePerSeat = p.PricePerSeat,
                 DefaultProductLimit = p.DefaultProductLimit,
                 IsActive = p.IsActive,
             }),

@@ -1,11 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { maxPeriodCountOf, periodAmount, periodProjection } from './payment-terms';
+import { leastAmountOf, maxPeriodCountOf, periodProjection } from './payment-terms';
 
-/** A subscription whose next period starts on 21 July 2026, at 100 a period. */
+/** A subscription whose next period starts on 21 July 2026. */
 const terms = (billingCycle: 'Monthly' | 'Yearly') => ({
   billingCycle,
   nextPeriodStartDate: '2026-07-21',
-  standardPeriodAmount: 100,
 });
 
 /** A day as the preview prints it, without the clock: the dates are local midnights. */
@@ -34,6 +33,20 @@ describe('a subscription payment', () => {
       expect(projection!.perMonth).toBe(100);
     });
 
+    it('is drawn for a shop that pays nothing: twelve months, at nothing a month', () => {
+      const projection = periodProjection({ periodCount: 12, amount: 0 }, terms('Monthly'));
+
+      expect(projection).toMatchObject({ periodCount: 12, perMonth: 0 });
+      expect(day(projection!.newEndDate)).toBe('2027-07-20');
+    });
+
+    it('shows how long before it is said how much: the dates, and no monthly figure yet', () => {
+      const projection = periodProjection({ periodCount: 12, amount: null }, terms('Monthly'));
+
+      expect(day(projection!.newEndDate)).toBe('2027-07-20');
+      expect(projection!.perMonth).toBeNull();
+    });
+
     it.each([
       ['one month', 'Monthly', 1],
       ['thirty-six months', 'Monthly', 36],
@@ -50,30 +63,11 @@ describe('a subscription payment', () => {
     ] as const)('is none for %s', (_, cycle, periodCount) => {
       expect(periodProjection({ periodCount, amount: 500 }, terms(cycle))).toBeNull();
     });
-
-    it.each([
-      ['an amount of nothing', 0],
-      ['an amount under the least a payment may be', 0.5],
-      ['an empty amount', null],
-    ] as const)('is none for %s', (_, amount) => {
-      expect(periodProjection({ periodCount: 3, amount }, terms('Monthly'))).toBeNull();
-    });
   });
 
-  describe('the total its periods cost', () => {
-    it('is the server’s per-period price times the count', () => {
-      expect(periodAmount(3, terms('Monthly'))).toBe(300);
-      expect(periodAmount(36, terms('Monthly'))).toBe(3_600);
-    });
-
-    it.each([
-      ['a count of 0', 'Monthly', 0],
-      ['99 months', 'Monthly', 99],
-      ['four years', 'Yearly', 4],
-      ['an empty box', 'Monthly', null],
-    ] as const)('is none for %s: a payment the form refuses has no price', (_, cycle, count) => {
-      expect(periodAmount(count, terms(cycle))).toBeNull();
-    });
+  it('may be for nothing when it opens a period, and for no less than 1 when it adds to one', () => {
+    expect(leastAmountOf(false)).toBe(0);
+    expect(leastAmountOf(true)).toBe(1);
   });
 
   it('may open three years, counted in the subscription’s own cycle', () => {

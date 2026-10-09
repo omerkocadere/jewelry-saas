@@ -13,11 +13,7 @@ public sealed record SubscriptionDetailDto
     public required PlanInfoDto Plan { get; init; }
     public required BillingCycle BillingCycle { get; init; }
     public required int SeatCount { get; init; }
-    public required decimal EffectivePricePerSeat { get; init; }
     public int? EffectiveProductLimit { get; init; }
-
-    /// <summary>Flat per-month negotiated discount (0 if none). In same currency as <see cref="EffectivePricePerSeat"/>.</summary>
-    public required decimal MonthlyDiscount { get; init; }
     public int? ProductLimitOverride { get; init; }
 
     public required List<SubscriptionPeriodDto> Periods { get; init; }
@@ -49,20 +45,6 @@ public sealed record SubscriptionDetailDto
     public SubscriptionPeriodDto? CurrentPeriod { get; init; }
 
     public required UsageInfoDto Usage { get; init; }
-
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public decimal? StandardPrice { get; init; }
-
-    /// <summary>Net monthly amount actually charged (gross monthly minus <see cref="MonthlyDiscount"/>, floored at 0).</summary>
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public decimal? MonthlyNet { get; init; }
-
-    /// <summary>
-    /// What one standard (non-supplementary) period costs right now, yearly discount included — the
-    /// per-period amount <c>RecordPaymentCommand</c> charges. The payment form multiplies it by the
-    /// chosen period count instead of re-deriving the discount, so the two can never drift.
-    /// </summary>
-    public required decimal StandardPeriodAmount { get; init; }
 
     public bool CancelAtPeriodEnd { get; init; }
 

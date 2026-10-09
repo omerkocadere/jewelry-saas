@@ -24,10 +24,10 @@ public class SubscriptionModulesAndSeatsTests
     [Fact]
     public void APlanCreatedWithoutCore_StaysWithoutCore_AndOneUpdatedToAddIt_HasIt()
     {
-        var plan = SubscriptionPlan.Create("Pazar Yeri", TenantModules.Marketplace, 100m, null);
+        var plan = SubscriptionPlan.Create("Pazar Yeri", TenantModules.Marketplace, null);
         Assert.Equal(TenantModules.Marketplace, plan.EnabledModules);
 
-        plan.Update("Pazar Yeri + Temel", TenantModules.Marketplace | TenantModules.Core, 150m, null);
+        plan.Update("Pazar Yeri + Temel", TenantModules.Marketplace | TenantModules.Core, null);
         Assert.Equal(TenantModules.Marketplace | TenantModules.Core, plan.EnabledModules);
     }
 

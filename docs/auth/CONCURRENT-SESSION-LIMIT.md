@@ -7,7 +7,7 @@
 
 ## Overview
 
-KuyumSmart is sold on a **per-seat license** model. Without this feature, tenants could bypass the licensed `SeatCount` on their subscription by creating a single account and sharing the credentials across multiple staff members. This feature enforces the invariant:
+A subscription caps a shop's active users at its `SeatCount`. Without this feature, tenants could bypass that cap by creating a single account and sharing the credentials across multiple staff members. This feature enforces the invariant:
 
 > **One account = one active session at any moment.**
 
