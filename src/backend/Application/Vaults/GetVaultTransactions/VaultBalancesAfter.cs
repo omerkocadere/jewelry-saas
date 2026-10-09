@@ -26,6 +26,9 @@ internal readonly record struct MovementKey(DateTimeOffset OccurredAt, int Id) :
 /// <summary>A movement of one valuable, as far as a running balance needs to know it.</summary>
 internal readonly record struct LedgerMovement(MovementKey Key, decimal Quantity);
 
+/// <summary>One valuable in one drawer — what a balance is a balance of.</summary>
+internal readonly record struct DrawerAsset(int VaultId, ValuableRef Asset);
+
 /// <summary>
 /// What a drawer held of a valuable right after a transaction moved it — the history's "bakiye".
 /// </summary>
@@ -35,6 +38,12 @@ internal readonly record struct LedgerMovement(MovementKey Key, decimal Quantity
 /// minus everything written after it. A page deep in the history therefore reads only the movements of
 /// the valuables it shows, from its oldest line to the present — one index range per valuable — and
 /// never the drawer's whole past.</para>
+///
+/// <para><b>Per drawer, so a page of several drawers keeps each one's own.</b> A balance is what <i>a</i>
+/// drawer holds, never the shop's: the page's blocks are grouped by the (drawer, valuable) they moved
+/// and each group is counted back from its own drawer's balance. A transfer is two blocks, one in each
+/// drawer, and reads the debit in one and the credit in the other. A page costs one range per
+/// (drawer, valuable) it shows — a handful, since a shop has few drawers and a page few valuables.</para>
 ///
 /// <para><b>In the order of the date, not of writing.</b> A hand-typed entry may be dated in the past,
 /// and the list is ordered by that date, so the balance is too: an entry typed today for last week is
@@ -78,20 +87,22 @@ internal static class VaultBalancesAfter
     /// <summary>The balances of a page: per movement for a movement block, per valuable for a fiş.</summary>
     public static async Task<IReadOnlyDictionary<int, IReadOnlyList<VaultBalanceAfterDto>>> ForPageAsync(
         IApplicationDbContext context,
-        int vaultId,
         IReadOnlyCollection<TransactionHead> heads,
         CancellationToken cancellationToken
     )
     {
         var byId = heads.ToDictionary(h => h.Id);
         var headIds = byId.Keys.ToList();
+        var vaultIds = heads.Select(h => h.VaultId).Distinct().ToList();
 
-        // The page's own movements, by key only: which valuables each transaction moved here, and when.
+        // The page's own movements, by key only: which valuables each transaction moved in its drawer,
+        // and when.
         var rows = await context
             .VaultMovements.AsNoTracking()
-            .Where(m => m.VaultId == vaultId && headIds.Contains(m.VaultTransactionId))
+            .Where(m => vaultIds.Contains(m.VaultId) && headIds.Contains(m.VaultTransactionId))
             .Select(m => new
             {
+                m.VaultId,
                 m.VaultTransactionId,
                 m.Kind,
                 m.Currency,
@@ -105,7 +116,7 @@ internal static class VaultBalancesAfter
         var shown = rows.Select(m => new ShownMovement(
                 m.VaultTransactionId,
                 m.Id,
-                ValuableRef.From(m.Kind, m.Currency, m.Purity, m.GoldCoinId),
+                new DrawerAsset(m.VaultId, ValuableRef.From(m.Kind, m.Currency, m.Purity, m.GoldCoinId)),
                 new MovementKey(m.OccurredAt, m.Id)
             ))
             .ToList();
@@ -114,19 +125,20 @@ internal static class VaultBalancesAfter
             return new Dictionary<int, IReadOnlyList<VaultBalanceAfterDto>>();
 
         var holdings = (
-            await context.VaultBalances.AsNoTracking().Where(b => b.VaultId == vaultId).ToListAsync(cancellationToken)
-        ).ToDictionary(b => b.Asset, b => b.Quantity);
+            await context.VaultBalances.AsNoTracking().Where(b => vaultIds.Contains(b.VaultId)).ToListAsync(cancellationToken)
+        ).ToDictionary(b => new DrawerAsset(b.VaultId, b.Asset), b => b.Quantity);
 
-        var afterByAsset = new Dictionary<ValuableRef, IReadOnlyDictionary<MovementKey, decimal>>();
+        var afterByAsset = new Dictionary<DrawerAsset, IReadOnlyDictionary<MovementKey, decimal>>();
 
-        // One range per valuable the page shows, seeking the (drawer, valuable, date) index.
+        // One range per valuable the page shows in each drawer, seeking the (drawer, valuable, date) index.
         foreach (var group in shown.GroupBy(m => m.Asset))
         {
             if (!holdings.TryGetValue(group.Key, out var current))
                 continue;
 
             var oldest = group.Min(m => m.Key);
-            var asset = ValuableFilters.Movement(group.Key);
+            var vaultId = group.Key.VaultId;
+            var asset = ValuableFilters.Movement(group.Key.Asset);
 
             var range = await context
                 .VaultMovements.AsNoTracking()
@@ -148,12 +160,12 @@ internal static class VaultBalancesAfter
             .ToDictionary(g => g.Key, g => BalancesOf(byId[g.Key], [.. g], afterByAsset));
     }
 
-    private sealed record ShownMovement(int TransactionId, int MovementId, ValuableRef Asset, MovementKey Key);
+    private sealed record ShownMovement(int TransactionId, int MovementId, DrawerAsset Asset, MovementKey Key);
 
     private static IReadOnlyList<VaultBalanceAfterDto> BalancesOf(
         TransactionHead head,
         IReadOnlyList<ShownMovement> movements,
-        IReadOnlyDictionary<ValuableRef, IReadOnlyDictionary<MovementKey, decimal>> afterByAsset
+        IReadOnlyDictionary<DrawerAsset, IReadOnlyDictionary<MovementKey, decimal>> afterByAsset
     ) =>
         head.SourceKind == VaultSourceKind.SaleDocument
             ? FisBalances(head, movements, afterByAsset)
@@ -162,9 +174,13 @@ internal static class VaultBalancesAfter
     /// <summary>One line per movement: a cancellation reads as the debit and then the return.</summary>
     private static VaultBalanceAfterDto ForMovement(
         ShownMovement movement,
-        IReadOnlyDictionary<ValuableRef, IReadOnlyDictionary<MovementKey, decimal>> afterByAsset
+        IReadOnlyDictionary<DrawerAsset, IReadOnlyDictionary<MovementKey, decimal>> afterByAsset
     ) =>
-        new(ValuableRefDto.From(movement.Asset), afterByAsset[movement.Asset][movement.Key], $"movement:{movement.MovementId}");
+        new(
+            ValuableRefDto.From(movement.Asset.Asset),
+            afterByAsset[movement.Asset][movement.Key],
+            $"movement:{movement.MovementId}"
+        );
 
     /// <summary>
     /// A fiş's legs come from its document and have no movement of their own to be matched to, so the
@@ -175,14 +191,14 @@ internal static class VaultBalancesAfter
     private static IReadOnlyList<VaultBalanceAfterDto> FisBalances(
         TransactionHead head,
         IReadOnlyList<ShownMovement> movements,
-        IReadOnlyDictionary<ValuableRef, IReadOnlyDictionary<MovementKey, decimal>> afterByAsset
+        IReadOnlyDictionary<DrawerAsset, IReadOnlyDictionary<MovementKey, decimal>> afterByAsset
     ) =>
     [
         .. movements
             .Where(m => m.Key.OccurredAt == head.OccurredAt)
             .GroupBy(m => m.Asset)
             .Select(a => new VaultBalanceAfterDto(
-                ValuableRefDto.From(a.Key),
+                ValuableRefDto.From(a.Key.Asset),
                 afterByAsset[a.Key][a.Max(m => m.Key)],
                 LegId: null
             ))

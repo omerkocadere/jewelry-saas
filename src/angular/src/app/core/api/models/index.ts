@@ -174,6 +174,8 @@ export * from './getTransfersParams';
 export * from './getUnresolvedOrderInvoicesParams';
 export * from './getUpcomingSpecialDatesParams';
 export * from './getUsersByTenantParams';
+export * from './getVaultActorsParams';
+export * from './getVaultAssetsParams';
 export * from './getVaultsParams';
 export * from './goldCoinDto';
 export * from './goodsFlowDto';

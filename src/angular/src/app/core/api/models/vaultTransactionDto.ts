@@ -14,6 +14,8 @@ import type { VaultTransactionLinkDto } from './vaultTransactionLinkDto';
 
 export interface VaultTransactionDto {
   id: number;
+  vaultId: number;
+  vaultName: string;
   sourceKind: VaultSourceKind;
   number: string;
   occurredAt: string;

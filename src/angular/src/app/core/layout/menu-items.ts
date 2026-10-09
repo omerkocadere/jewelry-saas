@@ -370,6 +370,14 @@ export function getMenuItems(
           routerLink: '/my-vault',
         },
         {
+          // Every kasa's history in one list — the way in for an owner who asks "what happened today".
+          id: 'vault-movements',
+          label: t('nav.vaultMovements'),
+          icon: 'pi pi-list',
+          description: t('nav.desc.vaultMovements'),
+          routerLink: '/my-vault/all',
+        },
+        {
           id: 'vault-transfers',
           label: t('nav.vaultTransfers'),
           icon: 'pi pi-arrows-h',

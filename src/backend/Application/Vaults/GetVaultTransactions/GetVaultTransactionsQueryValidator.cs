@@ -1,3 +1,4 @@
+using KuyumSmart.Application.Vaults.Common;
 using KuyumSmart.Domain.Sales;
 
 namespace KuyumSmart.Application.Vaults.GetVaultTransactions;
@@ -6,8 +7,7 @@ public sealed class GetVaultTransactionsQueryValidator : AbstractValidator<GetVa
 {
     public GetVaultTransactionsQueryValidator(ILocalizer localizer)
     {
-        RuleFor(x => x.VaultId).GreaterThan(0).WithName(localizer["PropertyName.VaultId"]);
-
+        this.ApplyVaultScopeRules(localizer);
         this.ApplyPagingRules(localizer);
 
         // Transaction time is the only order a history of blocks has: a leg-level column would sort

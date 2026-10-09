@@ -85,6 +85,9 @@ export interface TransactionTotals {
 export interface TransactionRow {
   /** The drawer's transaction header: unique on the list and stable across pages. */
   readonly id: number;
+  /** The drawer this block is of — what its legs are "here" against, and its balances are of. */
+  readonly vaultId: number;
+  readonly vaultName: string;
   /** The "Hareket No" — the fiş number, or a letter and an id. */
   readonly number: string;
   readonly link: TransactionLink | null;
@@ -125,10 +128,12 @@ export interface TransactionRow {
 }
 
 /**
- * What the mapper needs from the screen: a leg's own context, less the metal — each transaction says
- * its own, and a drawer's history lists gold, silver and fixed-cost fişler side by side.
+ * What the mapper needs from the screen: a leg's own context, less the metal and the drawer — each
+ * transaction says its own. A drawer's history lists gold, silver and fixed-cost fişler side by side,
+ * and the history of several drawers lists blocks of different drawers: a leg is "here" when it is on
+ * the drawer of the block it belongs to.
  */
-export interface TransactionRowContext extends Omit<LegRowContext, 'metal'> {
+export interface TransactionRowContext extends Omit<LegRowContext, 'metal' | 'vaultId'> {
   /**
    * The zone {@link TransactionRow.dayKey} is worked out in: an offset such as `'+0300'`, as
    * `formatDate` takes it. Omitted — as the screen omits it, and as its date pipe does — it is the
@@ -182,11 +187,13 @@ function toTransactionRow(
   context: TransactionRowContext,
 ): TransactionRow {
   const metal = transaction.kind === null ? null : fineUnitOf(transaction.kind);
-  const rows = toLegRows(transaction.legs, { ...context, metal });
+  const rows = toLegRows(transaction.legs, { ...context, metal, vaultId: transaction.vaultId });
   const profit = readEarning(transaction);
 
   return {
     id: transaction.id,
+    vaultId: transaction.vaultId,
+    vaultName: transaction.vaultName,
     number: transaction.number,
     link: linkOf(transaction.link),
     kindLabel: kindLabelOf(transaction, context.t),

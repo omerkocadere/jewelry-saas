@@ -3,7 +3,7 @@ using KuyumSmart.Application.Vaults.Common;
 namespace KuyumSmart.Application.Vaults.GetVaultAssets;
 
 /// <summary>
-/// Every valuable one drawer has ever held — the history screen's picker.
+/// Every valuable the drawers a history covers have ever held — the history screen's picker.
 /// </summary>
 /// <remarks>
 /// <para><b>Read off <c>VaultBalances</c>, not scanned out of the movements.</b> <c>VaultPosting</c>
@@ -19,8 +19,16 @@ namespace KuyumSmart.Application.Vaults.GetVaultAssets;
 ///
 /// <para><b>Not cacheable.</b> It changes on every movement, it costs one seek, and a stale picker
 /// beside a live movement list is exactly the inconsistency this screen exists to remove.</para>
+///
+/// <para><b>Which drawers is <see cref="VaultScope"/>'s answer</b> — one vault, one store's drawers, or
+/// every drawer the reader may work. A valuable held in several is one option, its quantity the sum:
+/// what the covered drawers hold of it together, which is what the history's "şu an kasada" line says
+/// beside a picked valuable.</para>
 /// </remarks>
-public sealed record GetVaultAssetsQuery(int VaultId) : IQuery<IReadOnlyList<VaultAssetOptionDto>>, ITenantScoped;
+public sealed record GetVaultAssetsQuery(int? VaultId = null, int? StoreId = null)
+    : IQuery<IReadOnlyList<VaultAssetOptionDto>>,
+        ITenantScoped,
+        IVaultScope;
 
 internal sealed class GetVaultAssetsQueryHandler(
     IApplicationDbContext context,
@@ -32,14 +40,16 @@ internal sealed class GetVaultAssetsQueryHandler(
         CancellationToken cancellationToken
     )
     {
-        var readable = await VaultAccess.EnsureReadableAsync(context, currentUser, request.VaultId, cancellationToken);
+        var scope = await VaultScope.ResolveAsync(context, currentUser, request, cancellationToken);
 
-        if (readable.IsFailure)
-            return Result.Failure<IReadOnlyList<VaultAssetOptionDto>>(readable.Error);
+        if (scope.IsFailure)
+            return Result.Failure<IReadOnlyList<VaultAssetOptionDto>>(scope.Error);
+
+        var vaultIds = scope.Value;
 
         var balances = await context
             .VaultBalances.AsNoTracking()
-            .Where(b => b.VaultId == request.VaultId)
+            .Where(b => vaultIds.Contains(b.VaultId))
             .ToListAsync(cancellationToken);
 
         // Ordered the way VaultSummaryMapper orders a drawer card, so the picker and the card list a
@@ -47,7 +57,8 @@ internal sealed class GetVaultAssetsQueryHandler(
         IReadOnlyList<VaultAssetOptionDto> options =
         [
             .. balances
-                .Select(b => new VaultAssetOptionDto(ValuableRefDto.From(b.Asset), b.Quantity))
+                .GroupBy(b => b.Asset)
+                .Select(g => new VaultAssetOptionDto(ValuableRefDto.From(g.Key), g.Sum(b => b.Quantity)))
                 .OrderBy(o => o.Asset.Kind)
                 .ThenBy(o => o.Asset.AssetKey, StringComparer.Ordinal),
         ];

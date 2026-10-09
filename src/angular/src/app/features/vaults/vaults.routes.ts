@@ -40,6 +40,12 @@ export const vaultsRoutes: Routes = [
     title: 'vaultCounts',
   },
   {
+    // The history of every drawer the reader may work — the same screen as `:id`, with no id.
+    path: 'all',
+    loadComponent: () => import('./vault-movements/vault-movements').then((m) => m.VaultMovements),
+    title: 'vaultMovementsAll',
+  },
+  {
     path: ':id',
     canMatch: [recordIdParam()],
     loadComponent: () => import('./vault-movements/vault-movements').then((m) => m.VaultMovements),

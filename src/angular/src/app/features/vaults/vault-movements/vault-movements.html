@@ -1,10 +1,5 @@
 <div class="max-w-9xl mx-auto flex flex-col gap-4">
-  <app-page-header
-    [title]="vault()?.name ?? t('vault.movements')"
-    [subtitle]="subtitle()"
-    [backTo]="backTo()"
-    preferHistory
-  >
+  <app-page-header [title]="title()" [subtitle]="subtitle()" [backTo]="backTo()" preferHistory>
     <ng-template #actions>
       <!-- The one thing this screen creates, so a success "+"; icon-only below `lg` with the same
            words as its accessible name. A closed drawer or account takes no more entries. -->
@@ -69,10 +64,11 @@
     filter row whose last control nobody reaches. The panel brings the active-filter badge, the
     record count and the clear button with it.
   -->
-  <app-filter-panel>
+  <app-filter-panel barInline>
     <!-- The one box that stays in reach while the panel is folded: the number a customer, a slip or a
          colleague reads out. Typed whole ("T14", "M199") or, for a fiş, from its front ("2026-0012") —
-         the server answers it. The rest narrow by what moved and stay inside the panel. -->
+         the server answers it. The rest narrow by what moved and stay inside the panel. It is one
+         control, so on a wide card it sits in the header's line instead of under it. -->
     <div filterBar>
       <p-iconfield iconPosition="left" class="md:w-72">
         <p-inputicon class="pi pi-search" />
@@ -91,6 +87,43 @@
       [formRoot]="filterForm"
       class="grid grid-cols-1 gap-3 p-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-6"
     >
+      <!-- Which drawers, on the history of all of them. Each is offered only while it has something to
+           choose, and changing either starts the valuable and the person over — their pickers are read
+           for the scope. `onClear` too: clearing is not a change event on a select. -->
+      @if (showsStoreFilter()) {
+        <p-floatlabel variant="on">
+          <p-select
+            inputId="movementStore"
+            [formField]="filterForm.storeId"
+            [options]="storeOptions()"
+            optionLabel="label"
+            optionValue="value"
+            [showClear]="true"
+            fluid
+            (onChange)="onStoreChange()"
+            (onClear)="onStoreChange()"
+          />
+          <label for="movementStore">{{ t('vaultMovements.filter.store') }}</label>
+        </p-floatlabel>
+      }
+
+      @if (showsVaultFilter()) {
+        <p-floatlabel variant="on">
+          <p-select
+            inputId="movementVault"
+            [formField]="filterForm.vaultId"
+            [options]="vaultOptions()"
+            optionLabel="label"
+            optionValue="value"
+            [showClear]="true"
+            fluid
+            (onChange)="onVaultChange()"
+            (onClear)="onVaultChange()"
+          />
+          <label for="movementVault">{{ t('vaultMovements.filter.vault') }}</label>
+        </p-floatlabel>
+      }
+
       <!-- No placeholder on this one. `variant="on"` prints the label inside the field until
            something is chosen, and a placeholder prints in the same place — "Tüm kıymetler" and
            "Kıymet" were rendering on top of each other as an unreadable smear. The other controls
@@ -98,7 +131,8 @@
       <p-floatlabel variant="on">
         <p-select
           inputId="movementAsset"
-          [formField]="filterForm.assetKey"
+          [formField]="filterForm.asset"
+          dataKey="assetKey"
           [options]="assetOptions()"
           optionLabel="label"
           optionValue="value"
@@ -180,7 +214,7 @@
   @if (balanceStrip(); as held) {
     <div class="bg-highlight rounded-border flex items-baseline justify-between gap-2 px-3 py-2">
       <span class="text-muted-color min-w-0 truncate text-sm">
-        {{ held.label }} — {{ t('vaultMovements.balanceNow')
+        {{ held.label }} — {{ t(balanceNowKey())
         }}<app-explain key="vaultMovements.help.balanceNow" />
       </span>
       <span class="shrink-0 text-xl font-semibold tabular-nums">
@@ -307,6 +341,15 @@
                 >
                   <!-- The head: which transaction and what it earned, then what kind, when, who. -->
                   <header class="border-surface flex flex-col gap-1.5 border-b px-3 py-2.5">
+                    <!-- Whose ledger this block is of, on the history of several drawers: a balance
+                         below is that drawer's. Its name opens its own history. -->
+                    @if (showsVault()) {
+                      <a
+                        [routerLink]="['/my-vault', row.vaultId]"
+                        class="text-muted-color hover:text-primary w-fit text-sm font-medium hover:underline"
+                        >{{ row.vaultName }}</a
+                      >
+                    }
                     <div class="flex items-baseline justify-between gap-3">
                       <h3
                         [id]="'tx-' + row.id"
@@ -484,6 +527,9 @@
         <ng-template #header>
           <tr>
             <th scope="col">{{ t('vault.occurredAt') }}</th>
+            @if (showsVault()) {
+              <th scope="col">{{ t('vaultMovements.columnVault') }}</th>
+            }
             <th scope="col">{{ t('vaultMovements.columnActor') }}</th>
             <th scope="col" class="whitespace-nowrap">{{ t('vaultMovements.columnNumber') }}</th>
             <th scope="col">{{ t('vaultMovements.columnType') }}</th>
@@ -537,6 +583,20 @@
                   }}</span>
                 </time>
               </th>
+
+              @if (showsVault()) {
+                <th
+                  scope="row"
+                  [attr.rowspan]="rowspan"
+                  class="border-(--p-datatable-body-cell-border-color) border-t-2 border-b border-l px-3.5 py-2 text-left align-top font-normal"
+                >
+                  <a
+                    [routerLink]="['/my-vault', row.vaultId]"
+                    class="text-primary whitespace-nowrap hover:underline"
+                    >{{ row.vaultName }}</a
+                  >
+                </th>
+              }
 
               <th
                 scope="row"
@@ -694,11 +754,14 @@
     </p-card>
   }
 
-  <!-- The entry dialog: a new entry from "+", or "Düzelt" opened on a wrong one, which saving replaces. -->
-  <app-vault-movement-dialog
-    [(visible)]="entryOpen"
-    [vault]="vault()"
-    [corrects]="correcting()"
-    (recorded)="reloadAll()"
-  />
+  <!-- The entry dialog: a new entry from "+", or "Düzelt" opened on a wrong one, which saving replaces.
+       One drawer's, so the history of all of them has none. -->
+  @if (!isAll()) {
+    <app-vault-movement-dialog
+      [(visible)]="entryOpen"
+      [vault]="vault()"
+      [corrects]="correcting()"
+      (recorded)="reloadAll()"
+    />
+  }
 </div>

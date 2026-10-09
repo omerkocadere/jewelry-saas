@@ -3,7 +3,8 @@ using KuyumSmart.Application.Vaults.Common;
 namespace KuyumSmart.Application.Vaults.GetVaultActors;
 
 /// <summary>
-/// Everyone who ever recorded a movement on one drawer — the history screen's person picker.
+/// Everyone who ever recorded a movement on the drawers a history covers — the history screen's person
+/// picker.
 /// </summary>
 /// <remarks>
 /// <para><b>Read off the movements, and that is the point.</b> The history has to keep reading after a
@@ -20,8 +21,15 @@ namespace KuyumSmart.Application.Vaults.GetVaultActors;
 /// filter seeks — grouped as it is read. <b>Not cacheable</b>: it changes on the first movement of
 /// someone new, it costs one pass, and a stale picker beside a live list is the inconsistency the
 /// screen exists to remove.</para>
+///
+/// <para><b>Which drawers is <see cref="VaultScope"/>'s answer</b> — one vault, one store's drawers, or
+/// every drawer the reader may work — the same one the history it picks for asks. Someone who recorded
+/// on two of them is one person, once.</para>
 /// </remarks>
-public sealed record GetVaultActorsQuery(int VaultId) : IQuery<IReadOnlyList<VaultActorOptionDto>>, ITenantScoped;
+public sealed record GetVaultActorsQuery(int? VaultId = null, int? StoreId = null)
+    : IQuery<IReadOnlyList<VaultActorOptionDto>>,
+        ITenantScoped,
+        IVaultScope;
 
 internal sealed class GetVaultActorsQueryHandler(IApplicationDbContext context, ICurrentUser currentUser)
     : IQueryHandler<GetVaultActorsQuery, IReadOnlyList<VaultActorOptionDto>>
@@ -31,12 +39,12 @@ internal sealed class GetVaultActorsQueryHandler(IApplicationDbContext context, 
         CancellationToken cancellationToken
     )
     {
-        var readable = await VaultAccess.EnsureReadableAsync(context, currentUser, request.VaultId, cancellationToken);
+        var scope = await VaultScope.ResolveAsync(context, currentUser, request, cancellationToken);
 
-        if (readable.IsFailure)
-            return Result.Failure<IReadOnlyList<VaultActorOptionDto>>(readable.Error);
+        if (scope.IsFailure)
+            return Result.Failure<IReadOnlyList<VaultActorOptionDto>>(scope.Error);
 
-        var people = await Actors(context, request.VaultId).ToListAsync(cancellationToken);
+        var people = await Actors(context, scope.Value).ToListAsync(cancellationToken);
 
         IReadOnlyList<VaultActorOptionDto> options =
         [
@@ -46,11 +54,11 @@ internal sealed class GetVaultActorsQueryHandler(IApplicationDbContext context, 
         return Result.Success(options);
     }
 
-    /// <summary>The drawer's people, one row each, labelled by their latest movement's name.</summary>
-    internal static IQueryable<VaultActorOptionDto> Actors(IApplicationDbContext context, int vaultId) =>
+    /// <summary>The drawers' people, one row each, labelled by their latest movement's name.</summary>
+    internal static IQueryable<VaultActorOptionDto> Actors(IApplicationDbContext context, IReadOnlyList<int> vaultIds) =>
         context
             .VaultMovements.AsNoTracking()
-            .Where(m => m.VaultId == vaultId && m.ActorId != null)
+            .Where(m => vaultIds.Contains(m.VaultId) && m.ActorId != null)
             .GroupBy(m => m.ActorId!.Value)
             .Select(g => new VaultActorOptionDto(
                 g.Key,

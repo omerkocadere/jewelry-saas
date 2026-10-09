@@ -1,5 +1,13 @@
 import { DecimalPipe } from '@angular/common';
-import { Component, computed, inject, input, output, signal } from '@angular/core';
+import {
+  booleanAttribute,
+  Component,
+  computed,
+  inject,
+  input,
+  output,
+  signal,
+} from '@angular/core';
 import { injectT } from '@core/i18n';
 import { NavigationStore } from '@core/state';
 import { TableState } from '@core/ui';
@@ -49,6 +57,13 @@ export class FilterPanel {
    * such as the ikas list's period on a phone. Without it a folded panel hides which window is listed.
    */
   readonly summary = input<string>();
+
+  /**
+   * Seats the `[filterBar]` in the header row, between the count and the buttons, once the card is
+   * wide enough for all three; narrower it keeps the line of its own. For a bar that is one control —
+   * a bar of several (the ikas list's search and its periods) would not fit a header's line.
+   */
+  readonly barInline = input(false, { transform: booleanAttribute });
 
   readonly exportFn = input<(() => Observable<Blob>) | undefined>(undefined);
   /**

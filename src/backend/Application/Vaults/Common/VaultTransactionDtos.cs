@@ -35,7 +35,7 @@ public enum VaultTransactionLinkTarget
 public sealed record VaultTransactionLinkDto(VaultTransactionLinkTarget Target, int Id, string? Label);
 
 /// <summary>
-/// One transaction on a drawer's history — a fiş, a transfer, a cari entry or a movement typed in by
+/// One transaction on a drawer's ledger — a fiş, a transfer, a cari entry or a movement typed in by
 /// hand — with every leg it is made of.
 /// </summary>
 /// <remarks>
@@ -57,6 +57,12 @@ public sealed record VaultTransactionLinkDto(VaultTransactionLinkTarget Target, 
 /// The drawer's transaction header — one per source on this drawer, so unique across the list and
 /// stable across reads. The same fiş has another id on the bank account its card settled into.
 /// </param>
+/// <param name="VaultId">
+/// The drawer whose ledger this block is a part of — and the one its <see cref="BalancesAfter"/> are
+/// of. On one drawer's history it is the same on every row; on the history of several it is what tells
+/// the rows apart: a transfer is two blocks, one in each drawer's ledger, with the same number.
+/// </param>
+/// <param name="VaultName">That drawer's name, for the column that says which one.</param>
 /// <param name="SourceKind">What wrote it; <see cref="VaultSourceKind.Manual"/> for a hand-typed movement.</param>
 /// <param name="SourceId">The source's id; <c>null</c> for a hand-typed movement, which has no source.</param>
 /// <param name="Number">The "Hareket No" — see <c>TransactionNumber</c>.</param>
@@ -91,6 +97,8 @@ public sealed record VaultTransactionLinkDto(VaultTransactionLinkTarget Target, 
 /// </param>
 public sealed record VaultTransactionDto(
     int Id,
+    int VaultId,
+    string VaultName,
     VaultSourceKind SourceKind,
     string Number,
     DateTimeOffset OccurredAt,

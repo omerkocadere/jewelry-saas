@@ -11,7 +11,7 @@ import {
 import { rxResource } from '@angular/core/rxjs-interop';
 import { form } from '@angular/forms/signals';
 import { RouterLink } from '@angular/router';
-import type { GetTransactionsParams, VaultTransactionDto } from '@core/api/models';
+import type { GetTransactionsParams, ValuableRefDto, VaultTransactionDto } from '@core/api/models';
 // Value import, not `import type`: Orval emits the enum as a runtime const beside the type, and the
 // filter list is read off it.
 import { VaultMovementType } from '@core/api/models';
@@ -85,8 +85,37 @@ const PAGE_SIZE = 10;
 const PAGE_SIZES: readonly number[] = [PAGE_SIZE, 25, 50];
 
 /**
- * ⭐ One drawer's history, a transaction at a time — and, for a single valuable, what the drawer
- * holds of it now.
+ * Which drawers the three history reads cover — the route's vault, or what the filters name. The
+ * server's own pair (`VaultScope`): a vault by id, or one store's drawers, or neither, which is every
+ * drawer the reader may work.
+ */
+type Scope = Pick<GetTransactionsParams, 'VaultId' | 'StoreId'>;
+
+/**
+ * The scope a set of criteria names: the route's vault when there is one, else the kasa the filters
+ * name, else the store, else every drawer. A pure function of what it is given, so the page's
+ * request reads its scope from the very snapshot it reads the other filters from.
+ */
+function scopeOf(
+  id: number | undefined,
+  { vaultId, storeId }: { vaultId?: number | null; storeId?: number | null },
+): Scope {
+  if (id !== undefined) return { VaultId: id };
+
+  if (vaultId != null) return { VaultId: vaultId };
+
+  return storeId != null ? { StoreId: storeId } : {};
+}
+
+/** A route param that may be absent: one vault's history carries its id, the history of all carries none. */
+function optionalNumber(value: unknown): number | undefined {
+  return value === undefined || value === null || value === '' ? undefined : numberAttribute(value);
+}
+
+/**
+ * ⭐ The history of a drawer, a transaction at a time — and, for a single valuable, what the drawer
+ * holds of it now. With no vault in the route it is the history of **every drawer the reader may
+ * work** ("Tüm Kasalar"), narrowed by store or by kasa from the filter panel.
  *
  * <p><b>The transaction is the unit.</b> A fiş, a transfer, a cari entry or a hand-typed row arrives
  * with all its legs, paged, filtered and sorted on the server so a transaction is never split across
@@ -105,6 +134,13 @@ const PAGE_SIZES: readonly number[] = [PAGE_SIZE, 25, 50];
  *
  * <p>375 px: filters collapse into `app-filter-panel`, then the "şu an kasada" strip for a picked
  * valuable, then the days of cards, fetched a page at a time as the reader scrolls.</p>
+ *
+ * <p><b>The history of all of them is the same screen, read-only.</b> Every block carries its own
+ * drawer, so a transfer is two blocks with one number — each in its drawer's ledger, with that
+ * drawer's balance — and a column says which drawer a block is of. Nothing here is written: a new
+ * entry, a correction and an undo need one drawer, and the name of the drawer on each block opens its
+ * own history, where they live. Changing the store or the kasa starts the valuable and the person
+ * over, since both pickers are read for the scope.</p>
  *
  * <p><b>A hand-typed entry typed wrong is put right here.</b> "Düzelt" opens the entry dialog on it and
  * saves the right entry in its place; "İptal et" takes it back. Neither edits the ledger — the wrong
@@ -160,15 +196,25 @@ export class VaultMovements {
   // A copy: the paginator's input is typed as a mutable array, and it never writes to it.
   protected readonly pageSizes = [...PAGE_SIZES];
 
-  /** From the route. `numberAttribute` because a route param arrives as a string. */
-  readonly id = input.required({ transform: numberAttribute });
+  /**
+   * From the route — a string there, so `optionalNumber`. Absent on `/my-vault/all`, which is the
+   * history of every drawer the reader may work.
+   */
+  readonly id = input<number | undefined, unknown>(undefined, { transform: optionalNumber });
+
+  /** The history of every drawer the reader may work, not of one. */
+  protected readonly isAll = computed(() => this.id() === undefined);
 
   // ── The drawer ───────────────────────────────────────────────────────
 
   // Not suppressed, unlike the history below: this has no inline error state, so the toast is its
-  // only report.
+  // only report. Idle on the history of all of them, which has no one drawer to read.
   private readonly vaultResource = rxResource({
-    params: () => ({ id: this.id() }),
+    params: () => {
+      const id = this.id();
+
+      return id === undefined ? undefined : { id };
+    },
     stream: ({ params }) => this.api.getVaultSummary(params.id),
   });
 
@@ -178,6 +224,7 @@ export class VaultMovements {
    * Whether this drawer or account takes an entry here — a new one, a correction or an undo. A closed
    * one takes no more movements, undo lines included; reading it is all it is for. Nothing else is
    * asked: whoever may open a drawer's history here may write to it, and the server asks again.
+   * The history of all of them has no one drawer to write to, so it is never true there.
    */
   protected readonly canWrite = computed(() => this.vault()?.isActive === true);
 
@@ -195,10 +242,12 @@ export class VaultMovements {
    */
   protected readonly actionLabelsVisible = mediaQuerySignal(BREAKPOINT.atLeastLg);
 
-  /** An empty history says which it is — a drawer's, or an account's. */
-  protected readonly noMovementsKey = computed(() =>
-    this.vault()?.kind === 'Bank' ? 'bankAccount.noMovements' : 'vault.noMovements',
-  );
+  /** An empty history says which it is — a drawer's, an account's, or the kasas'. */
+  protected readonly noMovementsKey = computed(() => {
+    if (this.isAll()) return 'vaultMovements.noMovementsAll';
+
+    return this.vault()?.kind === 'Bank' ? 'bankAccount.noMovements' : 'vault.noMovements';
+  });
 
   /**
    * Where the back arrow lands when there is no history to step through.
@@ -212,6 +261,13 @@ export class VaultMovements {
     this.vault()?.kind === 'Bank' ? '/bank/accounts' : '/my-vault',
   );
 
+  /** The drawer's name, or — over the history of all of them — what it is. */
+  protected readonly title = computed(() =>
+    this.isAll()
+      ? this.t('vaultMovements.allTitle')
+      : (this.vault()?.name ?? this.t('vault.movements')),
+  );
+
   /**
    * Where this vault stands, then what the page shows — "Avcılar · Hareketler".
    *
@@ -221,6 +277,8 @@ export class VaultMovements {
    * is no branch to name.</p>
    */
   protected readonly subtitle = computed(() => {
+    if (this.isAll()) return this.t('vault.movements');
+
     const vault = this.vault();
 
     if (vault === null) return '';
@@ -248,6 +306,9 @@ export class VaultMovements {
     this.transactions().some((row) => row.legs.some((leg) => leg.amount)),
   );
 
+  /** The drawer's column: only where the history covers several — one drawer's names it in the title. */
+  protected readonly showsVault = this.isAll;
+
   /** The balance column, while some line on this page has one to show. */
   protected readonly showsBalance = computed(() =>
     this.transactions().some((row) => row.legs.some((leg) => leg.balanceAfter !== null)),
@@ -272,6 +333,7 @@ export class VaultMovements {
     () =>
       6 +
       [
+        this.showsVault(),
         this.showsNote(),
         this.showsAmount(),
         this.showsFine(),
@@ -285,8 +347,11 @@ export class VaultMovements {
    * does not carry, so it is left out rather than describing something that is not there.
    */
   protected readonly guideSections = computed(() => [
+    // What the history of several drawers means — two blocks for a transfer, each drawer's own balance
+    // — is the first thing to say there; the hand-typed topic describes buttons it does not have.
+    ...(this.isAll() ? ['scope'] : []),
     'balance',
-    'handTyped',
+    ...(this.isAll() ? [] : ['handTyped']),
     ...(this.session.canSeeEarnings() ? ['profit'] : []),
   ]);
 
@@ -312,11 +377,67 @@ export class VaultMovements {
     'payableOut',
   ] as const;
 
-  // ── Which valuables this drawer has ever held ────────────────────────
+  // ── Which drawers the pickers are read for ──────────────────────────
+
+  /**
+   * The drawers' own names, for the store and the kasa filters — read only on the history of all of
+   * them, which is the one that picks among drawers. What the reader may work is the server's answer
+   * (`GetMyVaults`), so a seller is offered their own kasas and nothing else.
+   */
+  private readonly myVaultsResource = rxResource({
+    params: () => (this.isAll() ? {} : undefined),
+    stream: () => this.api.getMyVaults(),
+  });
+
+  private readonly myVaults = valueOr(this.myVaultsResource, []);
+
+  /** The stores those drawers stand in, A–Z. A bank account stands in none and is not here. */
+  protected readonly storeOptions = computed(() => {
+    const stores = new Map<number, string>();
+
+    for (const vault of this.myVaults()) {
+      if (vault.storeId != null && vault.storeName) stores.set(vault.storeId, vault.storeName);
+    }
+
+    return [...stores]
+      .map(([value, label]) => ({ value, label }))
+      .sort((a, b) => a.label.localeCompare(b.label, this.locale));
+  });
+
+  /** The kasas of the store picked, or all of them while none is. */
+  protected readonly vaultOptions = computed(() => {
+    const store = this.criteria().storeId;
+
+    return this.myVaults()
+      .filter((vault) => store === null || vault.storeId === store)
+      .map((vault) => ({ value: vault.id, label: vault.name }));
+  });
+
+  /** A filter with one thing to choose is no filter: a seller with one kasa is not offered it. */
+  protected readonly showsStoreFilter = computed(
+    () => this.isAll() && this.storeOptions().length > 1,
+  );
+
+  protected readonly showsVaultFilter = computed(() => this.isAll() && this.myVaults().length > 1);
+
+  /**
+   * What the two pickers are read for: the route's vault — or, on the history of all of them, what the
+   * filters name. The pickers read it live, so they follow a pick at once; the history itself reads
+   * the same scope off the debounced snapshot it reads every other filter from (`scopeOf`), so a
+   * store and the valuable it clears arrive in one request and never as a store with the old valuable.
+   *
+   * <p>Equal by value: the criteria signal changes on every keystroke in the number box, and a new
+   * object here would read both pickers again each time.</p>
+   */
+  private readonly scope = computed<Scope>(() => scopeOf(this.id(), this.criteria()), {
+    equal: (a, b) => a.VaultId === b.VaultId && a.StoreId === b.StoreId,
+  });
+
+  // ── Which valuables the drawers have ever held ───────────────────────
 
   private readonly assetsResource = rxResource({
-    params: () => ({ id: this.id() }),
-    stream: ({ params }) => this.api.getVaultAssets(params.id),
+    params: () => this.scope(),
+    stream: ({ params }) => this.api.getVaultAssets(params),
   });
 
   /** Hoisted to a field: `valueOr` builds a computed, and calling it inside another rebuilds one. */
@@ -327,19 +448,21 @@ export class VaultMovements {
   );
 
   /**
-   * The picked valuable.
+   * The picked valuable's row in the option list, for what the drawers hold of it.
    *
-   * <p>Null while the option list is still in flight even though a key is set — which is exactly what
-   * `params` below tests before it lets a request go out.</p>
+   * <p>Null while the list is still in flight even though a valuable is picked. Only the strip reads
+   * this: the request carries the valuable itself, read off the criteria, so it never waits for the
+   * list and never re-asks when the list changes under it.</p>
    */
   private readonly selectedAsset = computed(() => {
-    const key = this.criteria().assetKey;
+    const key = this.criteria().asset?.assetKey;
 
     return key ? (this.assetByKey().get(key) ?? null) : null;
   });
 
   /**
-   * What the drawer holds of it right now, named and counted — or null while nothing is picked.
+   * What the drawer holds of it right now, named and counted — or null while nothing is picked. Over
+   * several drawers it is what they hold of it together.
    *
    * <p>Named here rather than in the template: naming a valuable and counting it in its own unit are
    * `ValuableNamer`'s decisions, and a template that calls it re-asks on every change-detection
@@ -356,20 +479,25 @@ export class VaultMovements {
         };
   });
 
+  /**
+   * The value of an option is the valuable itself, not its key: the criteria then hold the four
+   * columns the server filters by, and the request is a pure function of them. The select tells two
+   * of them apart by `assetKey` (`dataKey`).
+   */
   protected readonly assetOptions = computed(() =>
     this.assets().map((asset) => ({
-      value: asset.asset.assetKey,
+      value: asset.asset,
       // The balance rides in the label: a valuable that has emptied reads "Çeyrek Altın · 0 adet",
       // which is the row somebody hunting "nereye gitti" is looking for.
       label: `${this.namer.label(asset.asset)} · ${this.namer.quantity(asset.asset, asset.quantity)}`,
     })),
   );
 
-  // ── Who recorded movements on this drawer ────────────────────────────
+  // ── Who recorded movements on these drawers ──────────────────────────
 
   private readonly actorsResource = rxResource({
-    params: () => ({ id: this.id() }),
-    stream: ({ params }) => this.api.getVaultActors(params.id),
+    params: () => this.scope(),
+    stream: ({ params }) => this.api.getVaultActors(params),
   });
 
   /** Hoisted to a field, like {@link assets}. */
@@ -385,6 +513,11 @@ export class VaultMovements {
       .sort((a, b) => a.label.localeCompare(b.label, this.locale)),
   );
 
+  /** The strip's first words: one drawer's, or the kasas'. */
+  protected readonly balanceNowKey = computed(() =>
+    this.isAll() ? 'vaultMovements.balanceNowAll' : 'vaultMovements.balanceNow',
+  );
+
   protected readonly typeOptions = computed(() =>
     MOVEMENT_TYPES.map((value) => ({ value, label: this.t(`vault.movementType.${value}`) })),
   );
@@ -397,7 +530,10 @@ export class VaultMovements {
     return {
       // What a customer, a slip or a colleague reads out: "T14", "A21", "2026-00123". Server-matched.
       number: '',
-      assetKey: null as string | null,
+      // Only the history of all of them offers these two; one drawer's leaves them null.
+      storeId: null as number | null,
+      vaultId: null as number | null,
+      asset: null as ValuableRefDto | null,
       movementType: null as VaultMovementType | null,
       actorId: null as number | null,
       from: null as Date | null,
@@ -434,12 +570,11 @@ export class VaultMovements {
    * The rows already drawn, per transaction — kept across "load more" (see `toTransactionRows`).
    *
    * <p>A fresh map whenever something a row is drawn from changes besides the transaction itself: the
-   * drawer, which decides every leg's place, and the coin catalog, which names every coin. The locale
-   * and the language are fixed for the tab (switching reloads), and what the reader may see arrives in
-   * each transaction's own payload.</p>
+   * coin catalog, which names every coin. The drawer is not one — each transaction carries its own,
+   * which decides every leg's place — and the locale and the language are fixed for the tab
+   * (switching reloads), and what the reader may see arrives in each transaction's own payload.</p>
    */
   private readonly drawn = computed(() => {
-    this.id();
     this.catalog.byId();
 
     return new WeakMap<VaultTransactionDto, TransactionRow>();
@@ -456,7 +591,7 @@ export class VaultMovements {
   protected readonly transactions = computed(() =>
     toTransactionRows(
       this.movements.visibleItems(),
-      { vaultId: this.id(), locale: this.locale, namer: this.namer, t: this.t },
+      { locale: this.locale, namer: this.namer, t: this.t },
       this.drawn(),
     ),
   );
@@ -502,6 +637,9 @@ export class VaultMovements {
   protected cancel(entry: HandTypedEntry): void {
     const vaultId = this.id();
 
+    // Offered only on one drawer's history, which has an id; the history of all of them has no undo.
+    if (vaultId === undefined) return;
+
     this.confirm.confirmCancel(
       () =>
         this.api.cancelEntry(vaultId, entry.transactionId, {
@@ -517,6 +655,20 @@ export class VaultMovements {
         onSuccess: () => this.reloadAll(),
       },
     );
+  }
+
+  /**
+   * The store changed: the kasa is cleared, since it may stand in another, and so are the valuable
+   * and the person — both pickers are read for the scope, and a choice from the last one may not be in
+   * the next. Beside the field's own write, never instead of it: this clears only what depends on it.
+   */
+  protected onStoreChange(): void {
+    this.criteria.update((c) => ({ ...c, vaultId: null, asset: null, actorId: null }));
+  }
+
+  /** The kasa changed: the valuable and the person start over, for the same reason. */
+  protected onVaultChange(): void {
+    this.criteria.update((c) => ({ ...c, asset: null, actorId: null }));
   }
 
   /**
@@ -542,33 +694,29 @@ export class VaultMovements {
           this.criteria.set(VaultMovements.defaults());
           this.order.set(NEWEST_FIRST);
         },
-        params: (filters, page): GetTransactionsParams | undefined => {
-          const picked = filters.assetKey ? this.assetByKey().get(filters.assetKey) : undefined;
-
-          // A valuable is chosen and the option list has not arrived. `undefined` — and only undefined
-          // — means "fetch nothing"; returning the params without the asset keys would list the whole
-          // drawer under a filter the user can see is set.
-          if (filters.assetKey && !picked) return undefined;
+        params: (filters, page): GetTransactionsParams => {
+          const picked = filters.asset;
 
           return {
             ...page,
+            ...scopeOf(this.id(), filters),
             OrderBy: this.order(),
             Number: filters.number?.trim() || undefined,
             MovementType: filters.movementType ?? undefined,
             ActorId: filters.actorId ?? undefined,
             From: formatDay(filters.from),
             To: formatDay(filters.to),
-            AssetKind: picked?.asset.kind,
-            AssetCurrency: picked?.asset.currency ?? undefined,
+            AssetKind: picked?.kind,
+            AssetCurrency: picked?.currency ?? undefined,
             // `Karat` binds on the query string through `Enum.TryParse`, which never sees the JSON
             // name "14K" — it wants the numeric value. Same helper the product list uses.
-            AssetPurity: toKaratQueryValue(picked?.asset.purity ?? null),
-            AssetGoldCoinId: picked?.asset.goldCoinId ?? undefined,
+            AssetPurity: toKaratQueryValue(picked?.purity ?? null),
+            AssetGoldCoinId: picked?.goldCoinId ?? undefined,
           };
         },
         // Suppressed because the template renders the failure inline — otherwise one failed page
         // reaches the user twice.
-        fetch: (params) => this.api.getTransactions(this.id(), params, suppressErrors()),
+        fetch: (params) => this.api.getTransactions(params, suppressErrors()),
       });
   }
 }

@@ -213,7 +213,7 @@ makes two net-nought "Düzelt"s of one entry collide. It is not a no-op to optim
 
 **A `VaultTransaction` is the header; a `VaultMovement` is a line.** A fiş that moves three valuables
 through one drawer is one block with one number, shown whole — not three loose movements a reader has
-to match up by hand. `Kasa Hareketleri` (`GetVaultTransactionsQuery`, `GET /api/Vaults/{vaultId}/transactions`)
+to match up by hand. `Kasa Hareketleri` (`GetVaultTransactionsQuery`, `GET /api/Vaults/transactions`)
 pages, filters and sorts by these headers and never by movement, so a page costs the same on a drawer
 open a day or a decade, and a fiş's legs are never split across a page boundary.
 
@@ -248,6 +248,21 @@ right after its **own** movements, the ones stamped with the header's time: a fi
 before its undoing. It travels as `VaultTransactionDto.BalancesAfter`. A page costs one range of the
 asset index per valuable it shows, from its oldest line to now — which is why that index carries
 `Quantity`.
+
+**The history of all the drawers is the same query with no vault in it** ("Tüm Kasalar",
+`/my-vault/all`). Which drawers a history covers — and the valuable and person pickers beside it — is
+one rule, `VaultScope`: a vault by id (a drawer, or a bank account opened from Banka; 403 / 404 as for
+any single vault), else one store's drawers (`StoreId`), else **every drawer the reader may work**
+(`VaultAccess.Accessible`, so a seller reads their own store's kasa and what they are assigned to, an
+admin the lot). With no vault named it is drawers only: a bank account is not a kasa. A store beside a
+vault only narrows; a store the reader works nothing in is an empty list, not an error. Because a
+header belongs to one drawer, **a transfer is two blocks with one number** — the debit in the source
+drawer's ledger and the credit in the target's, each with its own balance (`VaultBalancesAfter` counts
+per (drawer, valuable)) — and a fiş is one block, on the drawer it was rung on. `VaultTransactionDto`
+carries `VaultId` and `VaultName` so the rows tell their drawers apart. The screen is read-only there:
+a new entry, a correction and an undo need one drawer, and the drawer's name on each block opens its
+own history. The paging query is still a range of headers (`VaultId IN (…)`, one seek a drawer merged by
+time); `VaultHistoryAcrossDrawersTests` pins it, the seller's reach and the 403.
 
 **The history's person filter is by `ActorId`, never the name** — the name on a movement is a snapshot,
 kept so the history reads after the seller leaves. The picker (`GetVaultActorsQuery`) is read off the
@@ -543,7 +558,7 @@ What matters after that migration has run:
 | The drawer's single writer, values nothing | `Application/Vaults/Common/VaultPosting.cs` |
 | Taking back or correcting a hand-typed entry | `Application/Vaults/Common/HandTypedEntries.cs` |
 | A store's kasa: its name, and the one call both store-creating doors make | `Application/Vaults/Common/StoreKasa.cs` |
-| Kasa Hareketleri: paging, blocks, "Hareket No", "bakiye", the person picker | `Application/Vaults/GetVaultTransactions/` (`VaultBalancesAfter.cs`), `Application/Vaults/GetVaultActors/`, `Application/Vaults/Common/TransactionNumber.cs` |
+| Kasa Hareketleri: paging, blocks, "Hareket No", "bakiye", the pickers, the history of all drawers | `Application/Vaults/GetVaultTransactions/` (`VaultBalancesAfter.cs`), `Application/Vaults/GetVaultActors/`, `Application/Vaults/GetVaultAssets/`, `Application/Vaults/Common/` (`VaultScope.cs`, `TransactionNumber.cs`), `features/vaults/vault-movements/` |
 | Transfer handlers and the three posting legs | `Application/VaultTransfers/` |
 | Count handlers | `Application/VaultCounts/` |
 | Physical stock across drawers and shelves (Varlıklarım) | `Application/Assets/` |

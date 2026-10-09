@@ -222,7 +222,7 @@ public class VaultHistoryPersonAndBalanceTests(SqlServerFixture fixture)
         using var context = ModelOnlyContext.Create();
 
         var sql = GetVaultTransactionsQueryHandler
-            .Heads(context, new GetVaultTransactionsQuery { VaultId = 5, ActorId = 12 })
+            .Heads(context, new GetVaultTransactionsQuery { VaultId = 5, ActorId = 12 }, [5])
             .ToQueryString();
 
         Assert.Matches(@"\[ActorId\] = @", sql);
@@ -236,7 +236,7 @@ public class VaultHistoryPersonAndBalanceTests(SqlServerFixture fixture)
     {
         using var context = ModelOnlyContext.Create();
 
-        var sql = GetVaultActorsQueryHandler.Actors(context, vaultId: 5).ToQueryString();
+        var sql = GetVaultActorsQueryHandler.Actors(context, [5]).ToQueryString();
 
         Assert.Contains("GROUP BY", sql);
         Assert.Contains("[ActorId] IS NOT NULL", sql);

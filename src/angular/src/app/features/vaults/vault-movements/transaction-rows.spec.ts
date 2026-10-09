@@ -26,7 +26,6 @@ const namer = {
 } as unknown as ValuableNamer;
 
 const context: TransactionRowContext = {
-  vaultId: DRAWER,
   // en-US because only this locale's data is registered in the test environment.
   locale: 'en-US',
   namer,
@@ -117,6 +116,8 @@ const cashIn = leg({
 function fis(overrides: Partial<VaultTransactionDto> = {}): VaultTransactionDto {
   return {
     id: 418,
+    vaultId: DRAWER,
+    vaultName: 'Vitrin',
     sourceKind: 'SaleDocument',
     number: '2026-00001',
     occurredAt: '2026-09-07T11:47:00+00:00',
@@ -156,6 +157,8 @@ function movementLeg(overrides: Partial<LegDto>): LegDto {
 function movement(overrides: Partial<VaultTransactionDto>): VaultTransactionDto {
   return {
     id: 9,
+    vaultId: DRAWER,
+    vaultName: 'Vitrin',
     sourceKind: 'Manual',
     number: 'M9',
     occurredAt: '2026-09-07T12:00:00+00:00',
@@ -513,6 +516,83 @@ describe('the balance after a leg', () => {
   it('is nothing where the server counted none', () => {
     const [row] = toTransactionRows([movement({ balancesAfter: [] })], context);
 
+    expect(row.legs[0].balanceAfter).toBeNull();
+  });
+});
+
+describe('a history of several drawers', () => {
+  // The same transfer, as the two drawers' ledgers each read it: out of Vitrin (2), into Kasa (5).
+  const outOf = movement({
+    id: 21,
+    vaultId: 2,
+    vaultName: 'Vitrin',
+    number: 'T9',
+    legs: [
+      movementLeg({
+        id: 'movement:1',
+        direction: 'Out',
+        quantity: 100,
+        vaultId: 2,
+        vaultName: 'Vitrin',
+      }),
+    ],
+    balancesAfter: [{ asset: lira, quantity: 900, legId: 'movement:1' }],
+  });
+  const into = movement({
+    id: 22,
+    vaultId: 5,
+    vaultName: 'Kasa',
+    number: 'T9',
+    legs: [
+      movementLeg({
+        id: 'movement:2',
+        direction: 'In',
+        quantity: 100,
+        vaultId: 5,
+        vaultName: 'Kasa',
+      }),
+    ],
+    balancesAfter: [{ asset: lira, quantity: 600, legId: 'movement:2' }],
+  });
+
+  it('says which drawer each block is of', () => {
+    const [first, second] = toTransactionRows([outOf, into], context);
+
+    expect([first.vaultId, first.vaultName]).toEqual([2, 'Vitrin']);
+    expect([second.vaultId, second.vaultName]).toEqual([5, 'Kasa']);
+    // One transfer, two blocks, one number.
+    expect([first.number, second.number]).toEqual(['T9', 'T9']);
+  });
+
+  it("reads each block's legs against that block's own drawer, never the page's", () => {
+    // The leg of the Kasa block is on Kasa: "here" for it, though it is another drawer than the first
+    // block's. With one drawer for the whole page it would read as a leg elsewhere and lose its balance.
+    const [first, second] = toTransactionRows([outOf, into], context);
+
+    expect(first.legs[0].place).toBeNull();
+    expect(second.legs[0].place).toBeNull();
+    expect(first.legs[0].balanceAfter).toBe(
+      context.namer.quantity(valuableRefOf(lira.kind, lira), 900),
+    );
+    expect(second.legs[0].balanceAfter).toBe(
+      context.namer.quantity(valuableRefOf(lira.kind, lira), 600),
+    );
+  });
+
+  it('still names a leg that is on another drawer than its own block as a place', () => {
+    const [row] = toTransactionRows(
+      [
+        movement({
+          vaultId: 5,
+          vaultName: 'Kasa',
+          legs: [movementLeg({ vaultId: 2, vaultName: 'Vitrin' })],
+          balancesAfter: [{ asset: lira, quantity: 1, legId: 'movement:1' }],
+        }),
+      ],
+      context,
+    );
+
+    expect(row.legs[0].place).not.toBeNull();
     expect(row.legs[0].balanceAfter).toBeNull();
   });
 });

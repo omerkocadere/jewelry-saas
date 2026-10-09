@@ -10,22 +10,26 @@ using KuyumSmart.Domain.Vaults;
 namespace KuyumSmart.Application.Vaults.GetVaultTransactions;
 
 /// <summary>
-/// One drawer's history, a transaction at a time — Kasa Hareketleri.
+/// The history of the drawers, a transaction at a time — Kasa Hareketleri.
 /// </summary>
 /// <remarks>
-/// <para>Every fiş, transfer, cari entry and hand-typed movement that touched the drawer, each as one
+/// <para>Every fiş, transfer, cari entry and hand-typed movement that touched a drawer, each as one
 /// block with all its legs and — for a reader who may know — what the fiş earned. Paged, filtered and
-/// sorted by the drawer's <see cref="VaultTransaction"/> headers, so a block is never split and never
+/// sorted by the drawers' <see cref="VaultTransaction"/> headers, so a block is never split and never
 /// shown with a leg missing, and a page costs the same on a drawer of any age; see
 /// <see cref="GetVaultTransactionsQueryHandler.Heads"/>.</para>
 ///
-/// <para>Open to every tenant role; which drawer a store-bound reader may open is settled in the
-/// handler, from the drawer's assignments.</para>
+/// <para><b>One drawer's, or every one the reader may work.</b> Which drawers is
+/// <see cref="VaultScope"/>'s answer, settled in the handler from the drawers' assignments; the query
+/// is open to every tenant role. <b>A transaction is a block of one drawer's ledger</b>, so on the
+/// history of several the same transfer is two blocks — one in each drawer — with the same number, each
+/// with its own balances; a fiş is one, on the drawer it was rung on.</para>
 /// </remarks>
 public sealed record GetVaultTransactionsQuery
     : QueryParamsBase,
         IQuery<PaginatedList<VaultTransactionDto>>,
-        ITenantScoped
+        ITenantScoped,
+        IVaultScope
 {
     /// <summary>The default order: the latest transaction first.</summary>
     public const string NewestFirst = "occurredAt desc";
@@ -33,7 +37,15 @@ public sealed record GetVaultTransactionsQuery
     /// <summary>The one other order a drawer's history can be read in.</summary>
     public const string OldestFirst = "occurredAt asc";
 
-    public int VaultId { get; init; }
+    /// <summary>One vault. Absent, the history covers every drawer the reader may work.</summary>
+    /// <remarks>
+    /// Nullable because minimal-API binding makes a non-nullable value type on an
+    /// <c>[AsParameters]</c> record <i>required</i> — the request is rejected before any initialiser runs.
+    /// </remarks>
+    public int? VaultId { get; init; }
+
+    /// <summary>One store's drawers. Only narrows: beside a <see cref="VaultId"/>, the vault must stand in it.</summary>
+    public int? StoreId { get; init; }
 
     /// <summary>
     /// Selects the transactions with at least one movement of this type — a cancelled fiş, say, by its
@@ -115,9 +127,16 @@ public sealed record GetVaultTransactionsQuery
 }
 
 /// <summary>One transaction of a page, as its header reads — all the page query returns.</summary>
-/// <param name="Id">The header's id: the transaction's id on this drawer.</param>
+/// <param name="Id">The header's id: the transaction's id on its drawer.</param>
+/// <param name="VaultId">The drawer the header belongs to — the same on every head of a one-drawer page.</param>
 /// <param name="SourceId"><c>null</c> for a hand-typed movement.</param>
-internal sealed record TransactionHead(int Id, VaultSourceKind SourceKind, int? SourceId, DateTimeOffset OccurredAt)
+internal sealed record TransactionHead(
+    int Id,
+    int VaultId,
+    VaultSourceKind SourceKind,
+    int? SourceId,
+    DateTimeOffset OccurredAt
+)
 {
     /// <summary>The id the transaction is numbered by: its source's, or its own for a hand-typed one.</summary>
     public int NumberedBy => SourceId ?? Id;
@@ -131,25 +150,26 @@ internal sealed class GetVaultTransactionsQueryHandler(IApplicationDbContext con
         CancellationToken cancellationToken
     )
     {
-        var readable = await VaultAccess.EnsureReadableAsync(context, currentUser, request.VaultId, cancellationToken);
+        var scope = await VaultScope.ResolveAsync(context, currentUser, request, cancellationToken);
 
-        if (readable.IsFailure)
-            return Result.Failure<PaginatedList<VaultTransactionDto>>(readable.Error);
+        if (scope.IsFailure)
+            return Result.Failure<PaginatedList<VaultTransactionDto>>(scope.Error);
 
-        var page = await Heads(context, request).PageByAsync(request, cancellationToken);
+        // A scope with no drawer in it lists nothing: `Contains` over an empty list is `1 = 0`.
+        var page = await Heads(context, request, scope.Value).PageByAsync(request, cancellationToken);
 
         if (page.Items.Count == 0)
             return Result.Success(new PaginatedList<VaultTransactionDto>([], page.TotalCount, page.PageNumber, page.PageSize));
 
-        var content = await LoadAsync(request.VaultId, page.Items, cancellationToken);
-        var balances = await VaultBalancesAfter.ForPageAsync(context, request.VaultId, page.Items, cancellationToken);
+        var content = await LoadAsync(page.Items, cancellationToken);
+        var balances = await VaultBalancesAfter.ForPageAsync(context, page.Items, cancellationToken);
 
         // Built in full and then gated: what a seller may read is EarningsConfidentiality's decision,
         // never a ternary here.
         return Result.Success(
             page.Map(head =>
                 EarningsConfidentiality.Redact(
-                    content.Transaction(request.VaultId, head, balances.GetValueOrDefault(head.Id) ?? []),
+                    content.Transaction(head, balances.GetValueOrDefault(head.Id) ?? []),
                     currentUser.CanSeeEarnings
                 )
             )
@@ -157,14 +177,16 @@ internal sealed class GetVaultTransactionsQueryHandler(IApplicationDbContext con
     }
 
     /// <summary>
-    /// The page query: the drawer's transaction headers a request selects, in the order it asked for.
+    /// The page query: the transaction headers of the scope's drawers a request selects, in the order it
+    /// asked for.
     /// </summary>
     /// <remarks>
     /// <para><b>Headers are selected, ordered, counted and paged — never movements.</b> A page is a
     /// range of <c>(VaultId, OccurredAt, Id)</c> read in either direction, and nothing is grouped. It is
-    /// offset paging: the count and the skip walk that one drawer's headers along the index, which a
-    /// shop's volume keeps cheap, but no movement is read until the page is chosen. A block comes back
-    /// whole because the handler loads it by its header afterwards.</para>
+    /// offset paging: the count and the skip walk the scope's headers along the index — one seek a
+    /// drawer, merged by time, and a shop has a handful — which a shop's volume keeps cheap, but no
+    /// movement is read until the page is chosen. A block comes back whole because the handler loads it
+    /// by its header afterwards.</para>
     ///
     /// <para><b>A filter selects the transactions with at least one matching movement</b>, every filter
     /// on the same movement — "a reversal on the 15th" is one movement that is both. The matching
@@ -174,18 +196,27 @@ internal sealed class GetVaultTransactionsQueryHandler(IApplicationDbContext con
     /// time, the other half of the date filter.</para>
     ///
     /// <para><b>The tie-break is the header's id, in the direction asked</b>, so two transactions in the
-    /// same second never swap places across a page boundary.</para>
+    /// same second never swap places across a page boundary. A header's id is unique across drawers,
+    /// so it breaks a tie between two drawers' blocks the same way.</para>
+    ///
+    /// <para><b>The drawers are a list the handler has already settled</b> (<see cref="VaultScope"/>),
+    /// never a store or a vault id this query reads for itself: this is the one place the rule "which
+    /// drawers may this reader see" is not asked, so it cannot be asked wrongly.</para>
     ///
     /// <para>Composed through the <c>DbSet</c>s, so the global tenant filter applies to every part of it
     /// exactly as it does everywhere else.</para>
     /// </remarks>
-    internal static IQueryable<TransactionHead> Heads(IApplicationDbContext context, GetVaultTransactionsQuery request)
+    internal static IQueryable<TransactionHead> Heads(
+        IApplicationDbContext context,
+        GetVaultTransactionsQuery request,
+        IReadOnlyList<int> vaultIds
+    )
     {
         var toExclusive = request.To?.EndOfDayExclusive();
         var asset = request.Asset();
 
         var matchingMovements = context
-            .VaultMovements.Where(m => m.VaultId == request.VaultId)
+            .VaultMovements.Where(m => vaultIds.Contains(m.VaultId))
             .WhereIf(request.MovementType, m => m.MovementType == request.MovementType!.Value)
             .WhereIf(request.ActorId, m => m.ActorId == request.ActorId!.Value)
             .WhereIf(request.From, m => m.OccurredAt >= request.From!.Value)
@@ -193,7 +224,7 @@ internal sealed class GetVaultTransactionsQueryHandler(IApplicationDbContext con
             .WhereIf(asset is not null, ValuableFilters.Movement(asset))
             .Select(m => m.VaultTransactionId);
 
-        var drawer = context.VaultTransactions.Where(t => t.VaultId == request.VaultId);
+        var drawer = context.VaultTransactions.Where(t => vaultIds.Contains(t.VaultId));
 
         // A UNION ALL rather than an OR: each side seeks its own index, where an OR of the header's
         // time and a subquery reads every header the drawer has.
@@ -218,14 +249,14 @@ internal sealed class GetVaultTransactionsQueryHandler(IApplicationDbContext con
             ? headers.OrderBy(t => t.OccurredAt).ThenBy(t => t.Id)
             : headers.OrderByDescending(t => t.OccurredAt).ThenByDescending(t => t.Id);
 
-        return ordered.Select(t => new TransactionHead(t.Id, t.SourceKind, t.SourceId, t.OccurredAt));
+        return ordered.Select(t => new TransactionHead(t.Id, t.VaultId, t.SourceKind, t.SourceId, t.OccurredAt));
     }
 
     /// <summary>Everything the page's transactions are drawn from, in a fixed number of reads.</summary>
     /// <remarks>
-    /// <para><b>Per kind, never per transaction.</b> The fişler with their lines, this drawer's
-    /// movements for the rest, the transfers and cari entries behind them, and one read for every vault
-    /// name any of it mentions — each skipped when the page holds none of that kind.</para>
+    /// <para><b>Per kind, never per transaction.</b> The fişler with their lines, each block's own
+    /// drawer's movements for the rest, the transfers and cari entries behind them, and one read for
+    /// every vault name any of it mentions — each skipped when the page holds none of that kind.</para>
     ///
     /// <para><b>A fiş comes from its document, whole.</b> Its movements here are not read at all: the
     /// document says what crossed the counter wherever it landed, and a reversal is the fiş's status,
@@ -235,7 +266,6 @@ internal sealed class GetVaultTransactionsQueryHandler(IApplicationDbContext con
     /// transaction, so a kind added tomorrow still arrives with its legs.</para>
     /// </remarks>
     private async Task<PageContent> LoadAsync(
-        int vaultId,
         IReadOnlyCollection<TransactionHead> heads,
         CancellationToken cancellationToken
     )
@@ -281,9 +311,13 @@ internal sealed class GetVaultTransactionsQueryHandler(IApplicationDbContext con
 
         var vaultNames = await context.VaultNamesAsync(
             [
-                vaultId,
+                .. heads.Select(h => (int?)h.VaultId),
                 .. documents.Values.SelectMany(SaleLegProjection.PlacesOf),
-                .. transfers.Values.Select(t => (int?)Counterpart(t, vaultId)),
+                // The other end of a transfer, from each block's own side: the same transfer is two
+                // blocks on a page of several drawers, and each names the other's drawer.
+                .. heads
+                    .Where(h => h.SourceKind == VaultSourceKind.VaultTransfer)
+                    .Select(h => transfers.TryGetValue(h.NumberedBy, out var t) ? (int?)Counterpart(t, h.VaultId) : null),
             ],
             cancellationToken
         );
@@ -328,14 +362,14 @@ internal sealed class GetVaultTransactionsQueryHandler(IApplicationDbContext con
     private static List<int> SourceIdsOf(IEnumerable<TransactionHead> heads, VaultSourceKind kind) =>
         [.. heads.Where(h => h.SourceKind == kind).Select(h => h.NumberedBy).Distinct()];
 
-    /// <summary>The drawer at the other end of a transfer, from this drawer's side.</summary>
+    /// <summary>The drawer at the other end of a transfer, from the given drawer's side.</summary>
     private static int Counterpart(VaultTransfer transfer, int vaultId) =>
         transfer.SourceVaultId == vaultId ? transfer.TargetVaultId : transfer.SourceVaultId;
 
     private sealed record CounterpartyRef(int CounterpartyId, string FullName);
 
     /// <summary>One page's worth of loaded rows, and how each transaction is drawn from them.</summary>
-    /// <param name="Movements">This drawer's movements of the page's non-fiş transactions, by header id.</param>
+    /// <param name="Movements">Each block's own drawer's movements, for the page's non-fiş transactions, by header id.</param>
     private sealed record PageContent(
         IReadOnlyDictionary<int, SaleDocument> Documents,
         ILookup<int, VaultMovement> Movements,
@@ -345,14 +379,15 @@ internal sealed class GetVaultTransactionsQueryHandler(IApplicationDbContext con
         bool OpensStockPurchases
     )
     {
-        public VaultTransactionDto Transaction(
-            int vaultId,
-            TransactionHead head,
-            IReadOnlyList<VaultBalanceAfterDto> balancesAfter
-        ) =>
+        public VaultTransactionDto Transaction(TransactionHead head, IReadOnlyList<VaultBalanceAfterDto> balancesAfter) =>
             head.SourceKind == VaultSourceKind.SaleDocument
                 ? FisBlock(head, balancesAfter)
-                : MovementBlock(vaultId, head, balancesAfter);
+                : MovementBlock(head, balancesAfter);
+
+        // Every drawer on a page has its header, and a header cannot outlive its drawer (a drawer with a
+        // ledger is closed, never deleted), so the name is always here; the empty string is only what a
+        // test fixture without names reads.
+        private string NameOf(TransactionHead head) => VaultNames.GetValueOrDefault(head.VaultId, string.Empty);
 
         /// <summary>A fiş, whole, as its document records it.</summary>
         /// <remarks>
@@ -367,6 +402,8 @@ internal sealed class GetVaultTransactionsQueryHandler(IApplicationDbContext con
 
             return new VaultTransactionDto(
                 Id: head.Id,
+                VaultId: head.VaultId,
+                VaultName: NameOf(head),
                 SourceKind: head.SourceKind,
                 Number: TransactionNumber.For(head.SourceKind, head.NumberedBy, document.DocumentNo),
                 OccurredAt: head.OccurredAt,
@@ -381,17 +418,15 @@ internal sealed class GetVaultTransactionsQueryHandler(IApplicationDbContext con
         }
 
         /// <summary>A transfer, a cari entry or a hand-typed row: its movements on this drawer.</summary>
-        private VaultTransactionDto MovementBlock(
-            int vaultId,
-            TransactionHead head,
-            IReadOnlyList<VaultBalanceAfterDto> balancesAfter
-        )
+        private VaultTransactionDto MovementBlock(TransactionHead head, IReadOnlyList<VaultBalanceAfterDto> balancesAfter)
         {
             var transfer =
                 head.SourceKind == VaultSourceKind.VaultTransfer ? Transfers.GetValueOrDefault(head.NumberedBy) : null;
 
             return new VaultTransactionDto(
                 Id: head.Id,
+                VaultId: head.VaultId,
+                VaultName: NameOf(head),
                 SourceKind: head.SourceKind,
                 Number: TransactionNumber.For(head.SourceKind, head.NumberedBy, documentNo: null),
                 OccurredAt: head.OccurredAt,
@@ -408,7 +443,7 @@ internal sealed class GetVaultTransactionsQueryHandler(IApplicationDbContext con
                 Kind: null,
                 Profits: null,
                 IsProfitUncomputed: null,
-                Link: LinkFor(vaultId, head, transfer),
+                Link: LinkFor(head, transfer),
                 Legs: MovementLegProjection.Of(Movements[head.Id], VaultNames),
                 BalancesAfter: balancesAfter
             );
@@ -423,11 +458,11 @@ internal sealed class GetVaultTransactionsQueryHandler(IApplicationDbContext con
         /// <para>A source whose row has since gone gets nothing: the label is what the link is for, and
         /// inventing one would send the reader nowhere.</para>
         /// </remarks>
-        private VaultTransactionLinkDto? LinkFor(int vaultId, TransactionHead head, VaultTransfer? transfer) =>
+        private VaultTransactionLinkDto? LinkFor(TransactionHead head, VaultTransfer? transfer) =>
             head.SourceKind switch
             {
                 VaultSourceKind.VaultTransfer
-                    when transfer is not null && VaultNames.TryGetValue(Counterpart(transfer, vaultId), out var name) =>
+                    when transfer is not null && VaultNames.TryGetValue(Counterpart(transfer, head.VaultId), out var name) =>
                     new(VaultTransactionLinkTarget.VaultTransfer, transfer.Id, name),
                 VaultSourceKind.CurrentAccountEntry when Counterparties.TryGetValue(head.NumberedBy, out var counterparty) =>
                     new(VaultTransactionLinkTarget.CounterpartyStatement, counterparty.CounterpartyId, counterparty.FullName),

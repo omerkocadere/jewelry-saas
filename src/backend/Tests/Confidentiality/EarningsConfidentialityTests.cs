@@ -211,6 +211,8 @@ public class EarningsConfidentialityTests
     private static VaultTransactionDto FisBlock() =>
         new(
             Id: 7,
+            VaultId: 1,
+            VaultName: "Kasa",
             SourceKind: VaultSourceKind.SaleDocument,
             Number: "F-2026-000418",
             OccurredAt: DateTimeOffset.UnixEpoch,
@@ -227,6 +229,8 @@ public class EarningsConfidentialityTests
     private static VaultTransactionDto TransferBlock() =>
         new(
             Id: 8,
+            VaultId: 1,
+            VaultName: "Kasa",
             SourceKind: VaultSourceKind.VaultTransfer,
             Number: "T12",
             OccurredAt: DateTimeOffset.UnixEpoch,
@@ -690,6 +694,10 @@ public class EarningsConfidentialityTests
                 typeof(VaultTransactionDto),
                 [
                     nameof(VaultTransactionDto.Id),
+                    // Which drawer's ledger the block is of: a drawer the reader may open, named on the
+                    // counter's own Kasa screen.
+                    nameof(VaultTransactionDto.VaultId),
+                    nameof(VaultTransactionDto.VaultName),
                     nameof(VaultTransactionDto.SourceKind),
                     nameof(VaultTransactionDto.Number),
                     nameof(VaultTransactionDto.OccurredAt),

@@ -101,7 +101,7 @@ public class VaultTransactionIndexTests
         // ToQueryString throws on anything EF would evaluate on the client, so reaching the text at
         // all says the whole thing translated.
         var sql = GetVaultTransactionsQueryHandler
-            .Heads(context, new GetVaultTransactionsQuery { VaultId = 5 })
+            .Heads(context, new GetVaultTransactionsQuery { VaultId = 5 }, [5])
             .Skip(20)
             .Take(10)
             .ToQueryString();
@@ -130,7 +130,8 @@ public class VaultTransactionIndexTests
                     MovementType = VaultMovementType.SaleTender,
                     From = new DateTimeOffset(2026, 9, 1, 0, 0, 0, TimeSpan.Zero),
                     OrderBy = GetVaultTransactionsQuery.OldestFirst,
-                }
+                },
+                [5]
             )
             .ToQueryString();
 
@@ -152,7 +153,8 @@ public class VaultTransactionIndexTests
                 {
                     VaultId = 5,
                     To = new DateTimeOffset(2026, 9, 1, 0, 0, 0, TimeSpan.Zero),
-                }
+                },
+                [5]
             )
             .ToQueryString();
 
