@@ -1,7 +1,12 @@
 <div class="max-w-9xl mx-auto flex flex-col gap-4">
+  <!-- A way back, because a drawer's history lands here: its transfer number opens this list with that
+       transfer's dialog on top. History first, so that reader returns to the history; `/my-vault` only
+       when the page was opened cold (the bell's tap, a reload). -->
   <app-page-header
     [title]="t('vaultTransfer.listTitle')"
     [subtitle]="t('vaultTransfer.listSubtitle')"
+    [backTo]="['/my-vault']"
+    preferHistory
     tagline
   >
     <ng-template #actions>
