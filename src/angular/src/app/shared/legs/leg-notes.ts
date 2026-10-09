@@ -62,7 +62,6 @@ import type { LegRow } from './leg-rows';
         severity="secondary"
         [rounded]="true"
         class="mt-1 self-start"
-        [class.bg-content]="tinted()"
       />
     }
   `,
@@ -72,10 +71,4 @@ export class LegNotes {
   protected readonly signTone = signToneClass;
 
   readonly leg = input.required<LegRow>();
-
-  /**
-   * Whether the leg sits on a tinted block. A secondary tag is drawn in the tint's own tone, so there it
-   * sits on the card's surface instead, or it loses its edge.
-   */
-  readonly tinted = input(false);
 }
