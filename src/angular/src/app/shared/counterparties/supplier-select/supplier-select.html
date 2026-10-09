@@ -1,7 +1,8 @@
 <!--
   The overlay is appended to the body for the reason the autocomplete's was: this sits in a dialog as
   readily as on an open page, and a panel clipped by an ancestor is one nobody can read on a phone.
-  The search box is the select's own: the list filters by name or number as it is typed.
+  The search box is the select's own; what is typed in it goes to the server, so a long book is searched
+  there and never loaded whole. The select's own filtering stays on top of the answer, by name or number.
 -->
 <p-select
   [(ngModel)]="counterparty"
@@ -10,9 +11,12 @@
   dataKey="id"
   [filter]="true"
   filterBy="fullName,phoneNumber"
+  [resetFilterOnHide]="true"
   [autofocusFilter]="!isMobile()"
   [showClear]="true"
   [loading]="suppliers.isLoading()"
+  (onFilter)="term.set($event.filter ?? '')"
+  (onHide)="term.set('')"
   (onShow)="suppliers.reload()"
   [placeholder]="t('counterparty.findSupplier')"
   [ariaLabel]="t('counterparty.findSupplier')"

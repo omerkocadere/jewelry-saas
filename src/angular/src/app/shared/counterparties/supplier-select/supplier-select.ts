@@ -1,37 +1,32 @@
-import { Component, inject, model } from '@angular/core';
+import { Component, computed, inject, model, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { CounterpartiesService } from '@core/api/counterparties/counterparties.service';
-import type { CounterpartyListItemDto, CounterpartyOptionDto } from '@core/api/models';
+import type { CounterpartyOptionDto } from '@core/api/models';
 import { injectT } from '@core/i18n';
 import { NavigationStore } from '@core/state/navigation.store';
 import { valueOr } from '@core/utils/resource-value';
 import { Select } from 'primeng/select';
-import { EMPTY, expand, reduce, type Observable } from 'rxjs';
+import { switchMap, timer } from 'rxjs';
 import { CounterpartyStanding } from '../counterparty-standing/counterparty-standing';
 
-/** The list endpoint's own ceiling per page (`QueryParamsBase.MaxPageSize`). */
-const PAGE_SIZE = 50;
+/** The search endpoint's own ceiling (`SearchCounterpartiesQueryHandler.MaxLimit`). */
+const LIMIT = 25;
 
-const toOption = (supplier: CounterpartyListItemDto): CounterpartyOptionDto => ({
-  id: supplier.id,
-  fullName: supplier.fullName,
-  role: supplier.role,
-  phoneNumber: supplier.phoneNumber,
-  balances: supplier.balances,
-});
+/** A pause in typing long enough that a name is not asked for letter by letter. */
+const TYPING_PAUSE_MS = 250;
 
 /**
- * Which supplier a stock purchase is from: a wholesaler or a workshop, picked from the list of all
- * of them, with a search box over it — PrimeNG's `p-select` and nothing built on top of it.
+ * Which supplier a stock purchase is from: a wholesaler or a workshop, picked from a list with a
+ * search box over it — PrimeNG's `p-select` and nothing built on top of it.
  *
- * <p><b>A shop has a handful of suppliers, so the whole list is loaded once</b> — in pages of fifty
- * until the last — and the box filters it where it sits. Nobody has to remember a name, and nobody is
- * told "no match" about a supplier that was simply past the first page. The customer book is the
- * other case: too long for that, it stays an autocomplete (`app-counterparty-picker`).</p>
+ * <p><b>Never the whole book.</b> The list is the first {@link LIMIT} suppliers by name, and the
+ * search box asks the server for the rest by what is typed — so ten suppliers or ten thousand cost
+ * the same one small read, and a supplier past the first page is found by typing, not by scrolling.</p>
  *
  * <p><b>The value is the card, not its id</b>, like the picker's: a purchase needs the name as much as
- * the id, and the open balance printed under the box is on it.</p>
+ * the id, and the open balance printed under the box is on it. It stays in the list while a search
+ * narrows it to others, because the select can show only a name it finds among its options.</p>
  *
  * <p><b>Read again each time the panel opens.</b> The balances on its rows move with every purchase,
  * and this outlives the dialog's openings — a dialog is built with its page, not when it opens — so a
@@ -56,25 +51,30 @@ export class SupplierSelect {
    */
   protected readonly isMobile = inject(NavigationStore).isMobile;
 
+  /** What is typed in the box; empty is the first {@link LIMIT} by name. */
+  protected readonly term = signal('');
+
   /**
    * Not suppressed: the select has no inline error state, so the interceptor's toast is its only
    * report, and `valueOr` keeps a failure an empty list rather than a throw inside change detection.
+   * A new term cancels the read in flight, so the timer before it is the typing pause.
    */
-  protected readonly suppliers = rxResource({ stream: () => this.everySupplier() });
+  protected readonly suppliers = rxResource({
+    params: () => this.term().trim(),
+    stream: ({ params: Term }) =>
+      timer(Term ? TYPING_PAUSE_MS : 0).pipe(
+        switchMap(() =>
+          this.counterparties.searchCounterparties({ Term, Limit: LIMIT, SuppliersOnly: true }),
+        ),
+      ),
+  });
 
-  protected readonly options = valueOr(this.suppliers, [] as CounterpartyOptionDto[]);
+  private readonly found = valueOr(this.suppliers, [] as CounterpartyOptionDto[]);
 
-  private everySupplier(): Observable<CounterpartyOptionDto[]> {
-    const page = (PageNumber: number) =>
-      this.counterparties.getCounterparties({
-        SuppliersOnly: true,
-        PageNumber,
-        PageSize: PAGE_SIZE,
-      });
+  protected readonly options = computed(() => {
+    const picked = this.counterparty();
+    const found = this.found();
 
-    return page(1).pipe(
-      expand((last) => (last.hasNextPage ? page(last.pageNumber + 1) : EMPTY)),
-      reduce((all, last) => [...all, ...last.items.map(toOption)], [] as CounterpartyOptionDto[]),
-    );
-  }
+    return picked && !found.some((s) => s.id === picked.id) ? [picked, ...found] : found;
+  });
 }

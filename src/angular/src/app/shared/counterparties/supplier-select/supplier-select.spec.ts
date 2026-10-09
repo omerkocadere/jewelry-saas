@@ -5,8 +5,7 @@ import { CounterpartiesService } from '@core/api/counterparties/counterparties.s
 import type {
   CounterpartyListItemDto,
   CounterpartyOptionDto,
-  GetCounterpartiesParams,
-  PaginatedListOfCounterpartyListItemDto,
+  SearchCounterpartiesParams,
 } from '@core/api/models';
 import { DEFAULT_LANG } from '@core/i18n/language-manager';
 import { provideTranslocoTesting } from '@core/i18n/transloco-testing';
@@ -39,23 +38,18 @@ const supplier = (
 const SETTLED = supplier(1, 'Salih Atölye', { role: 'Workshop', phoneNumber: '5327362997' });
 const OWED = supplier(2, 'Veysel Toptan', { balances: [{ unit: 'USD', balance: -300 }] });
 
-/** One page of the server's list, cut the way it cuts them. */
-const pageOf = (
+/** What the search endpoint answers: by name or number, by name, at most `Limit` of them. */
+const answer = (
   all: CounterpartyListItemDto[],
-  { PageNumber = 1, PageSize = 50 }: GetCounterpartiesParams,
-): PaginatedListOfCounterpartyListItemDto => {
-  const totalPages = Math.max(1, Math.ceil(all.length / PageSize));
+  { Term = '', Limit = 10 }: SearchCounterpartiesParams,
+): CounterpartyOptionDto[] =>
+  all
+    .filter((c) => !Term || c.fullName.toLowerCase().includes(Term.toLowerCase()))
+    .sort((x, y) => x.fullName.localeCompare(y.fullName))
+    .slice(0, Math.min(Limit, 25));
 
-  return {
-    pageNumber: PageNumber,
-    pageSize: PageSize,
-    totalPages,
-    totalCount: all.length,
-    hasPreviousPage: PageNumber > 1,
-    hasNextPage: PageNumber < totalPages,
-    items: all.slice((PageNumber - 1) * PageSize, PageNumber * PageSize),
-  };
-};
+/** Longer than the pause the box waits after the last key. */
+const AFTER_TYPING = () => new Promise<void>((done) => setTimeout(done, 320));
 
 @Component({
   imports: [SupplierSelect],
@@ -81,7 +75,9 @@ beforeAll(() => {
 });
 
 async function render(all: CounterpartyListItemDto[]) {
-  const getCounterparties = vi.fn((params: GetCounterpartiesParams) => of(pageOf(all, params)));
+  const searchCounterparties = vi.fn((params: SearchCounterpartiesParams) =>
+    of(answer(all, params)),
+  );
 
   await TestBed.configureTestingModule({
     imports: [HostComponent],
@@ -96,7 +92,7 @@ async function render(all: CounterpartyListItemDto[]) {
         'sale.openBalance': 'Açık bakiye',
       }),
       { provide: LOCALE_ID, useValue: 'tr-TR' },
-      { provide: CounterpartiesService, useValue: { getCounterparties } },
+      { provide: CounterpartiesService, useValue: { searchCounterparties } },
       { provide: NavigationStore, useValue: { isMobile: signal(false) } },
     ],
   }).compileComponents();
@@ -125,7 +121,7 @@ async function render(all: CounterpartyListItemDto[]) {
   return {
     host: fixture.componentInstance,
     select: () => fixture.debugElement.query(By.directive(Select)).componentInstance as Select,
-    getCounterparties,
+    searchCounterparties,
     settle,
     open,
     names,
@@ -143,35 +139,73 @@ async function render(all: CounterpartyListItemDto[]) {
 }
 
 describe('SupplierSelect', () => {
-  it('loads every supplier — a page of fifty at a time — and lists them all when opened', async () => {
-    const many = Array.from({ length: 53 }, (_, i) => supplier(100 + i, `Toptancı ${i + 1}`));
-    const { getCounterparties, open, names } = await render(many);
+  it('never loads the whole book — one read of the first twenty-five, however many suppliers there are', async () => {
+    const many = Array.from({ length: 10_000 }, (_, i) => supplier(100 + i, `Toptancı ${i + 1}`));
+    const { searchCounterparties, open, names } = await render(many);
 
-    expect(getCounterparties.mock.calls.map(([params]) => params)).toEqual([
-      { SuppliersOnly: true, PageNumber: 1, PageSize: 50 },
-      { SuppliersOnly: true, PageNumber: 2, PageSize: 50 },
+    expect(searchCounterparties.mock.calls.map(([params]) => params)).toEqual([
+      { Term: '', Limit: 25, SuppliersOnly: true },
     ]);
 
     await open();
 
-    expect(names()).toHaveLength(53);
+    expect(names()).toHaveLength(25);
+  });
+
+  it('asks the server for what is typed, after a pause, and shows its answer', async () => {
+    const many = [
+      ...Array.from({ length: 40 }, (_, i) => supplier(100 + i, `Toptancı ${i + 1}`)),
+      supplier(999, 'Zeynep Kuyumculuk'),
+    ];
+    const { searchCounterparties, open, settle, rows } = await render(many);
+
+    await open();
+    expect(rows().join(' ')).not.toContain('Zeynep Kuyumculuk');
+
+    const filter = document.querySelector('input.p-select-filter') as HTMLInputElement;
+    for (const typed of ['z', 'ze', 'zey']) {
+      filter.value = typed;
+      filter.dispatchEvent(new Event('input'));
+    }
+    await AFTER_TYPING();
+    await settle();
+
+    // Three keys, one question: the first two were still being typed over.
+    const asked = searchCounterparties.mock.calls.map(([params]) => params.Term);
+    expect(asked.filter(Boolean)).toEqual(['zey']);
+    expect(rows()).toEqual(['Zeynep Kuyumculuk Bakiye yok']);
+  });
+
+  it('keeps the picked supplier in the box while a search shows others', async () => {
+    const { host, settle, open, text } = await render([SETTLED, OWED]);
+
+    host.picked.set({ ...OWED });
+    await settle();
+    await open();
+    const filter = document.querySelector('input.p-select-filter') as HTMLInputElement;
+    filter.value = 'salih';
+    filter.dispatchEvent(new Event('input'));
+    await AFTER_TYPING();
+    await settle();
+
+    expect(text()).toContain('Veysel Toptan');
   });
 
   it('opens nothing by itself — the list waits for a tap', async () => {
-    const { getCounterparties, names } = await render([SETTLED, OWED]);
+    const { searchCounterparties, names } = await render([SETTLED, OWED]);
 
     expect(names()).toEqual([]);
     // The one read is the list it will show, made when it was created.
-    expect(getCounterparties).toHaveBeenCalledTimes(1);
+    expect(searchCounterparties).toHaveBeenCalledTimes(1);
   });
 
   it('reads the list again each time the panel is shown, so a balance a purchase just moved is not stale', async () => {
     const all = [SETTLED, OWED];
-    const { getCounterparties, open, select, settle, rows } = await render(all);
+    const { searchCounterparties, open, select, settle, rows } = await render(all);
 
     await open();
     expect(rows()[0]).toBe('Salih Atölye Bakiye yok');
-    expect(getCounterparties).toHaveBeenCalledTimes(1);
+    expect(searchCounterparties).toHaveBeenCalledTimes(1);
 
     // A purchase from Salih is recorded; the next time the select reports its panel shown ...
     all[0] = { ...SETTLED, balances: [{ unit: 'USD', balance: -500 }] };
@@ -179,7 +213,7 @@ describe('SupplierSelect', () => {
     await settle();
 
     // ... the list is read again, and the row says what it says now.
-    expect(getCounterparties).toHaveBeenCalledTimes(2);
+    expect(searchCounterparties).toHaveBeenCalledTimes(2);
     expect(rows()[0]).toMatch(/500/);
     expect(rows()[0]).not.toContain('Bakiye yok');
   });
@@ -197,19 +231,6 @@ describe('SupplierSelect', () => {
     expect(owed).not.toContain('Bakiye yok');
     // Neither row carries the number.
     expect(rows().join(' ')).not.toMatch(/532|736|235/);
-  });
-
-  it('narrows the list as a name is typed into its own search box', async () => {
-    const { open, settle, rows } = await render([SETTLED, OWED]);
-
-    await open();
-    const filter = document.querySelector('input.p-select-filter') as HTMLInputElement;
-    filter.value = 'vey';
-    filter.dispatchEvent(new Event('input'));
-    await settle();
-
-    expect(rows()).toHaveLength(1);
-    expect(rows()[0]).toContain('Veysel Toptan');
   });
 
   it('hands the picked card to its parent and keeps the standing under the box', async () => {
