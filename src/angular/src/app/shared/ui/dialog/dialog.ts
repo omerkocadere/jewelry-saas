@@ -107,6 +107,16 @@ export class AppDialog {
   readonly width = input('max-w-lg');
 
   /**
+   * A height the panel keeps, as a Tailwind `h-*` token — for a dialog whose content changes length
+   * under the user. A dialog of tabs is as tall as the tab that is open, so it jumped at every tab;
+   * given a height it stays put and PrimeNG scrolls the content inside, the header where it was.
+   *
+   * Unset, the panel is as tall as what it holds, which is right for every form. PrimeNG caps the
+   * panel at 90% of the viewport either way, so a token taller than a phone is simply the cap there.
+   */
+  readonly height = input<string>();
+
+  /**
    * An operation is in flight. Locks **every** exit — the X, Escape, Back and the footer's Cancel —
    * until it finishes.
    *
@@ -247,8 +257,10 @@ export class AppDialog {
 
   /** `overflow-hidden` only when headerless: there the content reaches the panel's rounded corners
    *  and would otherwise square them off. */
-  protected readonly panelClass = computed(
-    () => `w-full ${this.width()}${this.headerless() ? ' overflow-hidden' : ''}`,
+  protected readonly panelClass = computed(() =>
+    ['w-full', this.width(), this.height(), this.headerless() ? 'overflow-hidden' : undefined]
+      .filter(Boolean)
+      .join(' '),
   );
 
   /**
