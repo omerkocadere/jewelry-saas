@@ -1,3 +1,5 @@
+using KuyumSmart.Domain.Sales;
+
 namespace KuyumSmart.Application.Vaults.GetVaultTransactions;
 
 public sealed class GetVaultTransactionsQueryValidator : AbstractValidator<GetVaultTransactionsQuery>
@@ -19,6 +21,12 @@ public sealed class GetVaultTransactionsQueryValidator : AbstractValidator<GetVa
             .IsInEnum()
             .When(x => x.MovementType.HasValue)
             .WithName(localizer["PropertyName.MovementType"]);
+
+        // The longest number there is is a fiş's. Anything longer names nothing; it is asked wrongly.
+        RuleFor(x => x.Number)
+            .MaximumLength(SaleDocumentNumber.MaxLength)
+            .When(x => x.Number is not null)
+            .WithName(localizer["PropertyName.TransactionNumber"]);
 
         // A backwards range is not an empty history, it is a mistake.
         RuleFor(x => x.To)

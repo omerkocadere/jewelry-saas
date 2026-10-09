@@ -200,6 +200,7 @@
   "PropertyName.Kind": "Kıymet Tipi",
   "PropertyName.Quantity": "Miktar",
   "PropertyName.MovementType": "Hareket Tipi",
+  "PropertyName.TransactionNumber": "Hareket No",
   "PropertyName.Currency": "Para Birimi",
   "PropertyName.VaultId": "Kasa",
   "PropertyName.TransactionId": "Hareket",

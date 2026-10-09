@@ -1,3 +1,5 @@
+using System.Globalization;
+using KuyumSmart.Domain.Sales;
 using KuyumSmart.Domain.StockPurchases;
 using KuyumSmart.Domain.Vaults;
 
@@ -49,4 +51,82 @@ internal static class TransactionNumber
             VaultSourceKind.Product => $"E{id}",
             _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "No number is defined for this source."),
         };
+
+    /// <summary>
+    /// The letter each kind but a fiş leads with, read off <see cref="For"/> itself — a second list
+    /// of letters would be one more thing to keep in step with it.
+    /// </summary>
+    private static readonly Dictionary<char, VaultSourceKind> KindByLetter = Enum.GetValues<VaultSourceKind>()
+        .Where(kind => kind != VaultSourceKind.SaleDocument)
+        .ToDictionary(kind => char.ToUpperInvariant(For(kind, 1, documentNo: null)[0]));
+
+    /// <summary>
+    /// Reads a number as printed — a letter and an id, <c>T14</c> — back into the kind and id it was
+    /// made from. The inverse of <see cref="For"/>, for every kind but a fiş.
+    /// </summary>
+    /// <remarks>
+    /// The letter is read in either case: it is typed from a screen, a slip or a phone call. A fiş's
+    /// number is not read here, because it is not made of a letter and an id — it begins with its year.
+    /// </remarks>
+    /// <returns><c>false</c> for a letter no kind leads with, an id that is not a positive whole number, or anything with a tail.</returns>
+    public static bool TryReadSource(string? number, out VaultSourceKind kind, out int id)
+    {
+        kind = default;
+        id = 0;
+
+        var typed = number?.Trim();
+
+        return typed is { Length: > 1 }
+            && KindByLetter.TryGetValue(char.ToUpperInvariant(typed[0]), out kind)
+            && int.TryParse(typed.AsSpan(1), NumberStyles.None, CultureInfo.InvariantCulture, out id)
+            && id > 0;
+    }
+
+    /// <summary>
+    /// Narrows a drawer's transaction headers to the one a typed "Hareket No" names — or to those a
+    /// fiş's number begins with.
+    /// </summary>
+    /// <remarks>
+    /// <para><b>A letter and an id is exact</b> — <c>T14</c> is transfer 14 and not 140 — and is a plain
+    /// read of the header's own columns, so it costs one seek. A hand-typed entry has no source; its
+    /// number is its transaction's own id.</para>
+    ///
+    /// <para><b>A fiş's number is matched from the front</b>, so the beginning of a long number said
+    /// aloud finds it: <c>2026-0012</c> lists the tens of the year. From the front because that is
+    /// what <c>(TenantId, DocumentNo)</c>'s index answers; a match anywhere inside a number would read
+    /// every fiş the shop has ever rung.</para>
+    ///
+    /// <para><b>A number nobody has finds nothing</b> — an unknown letter, an id too large to be one —
+    /// and is not an error: the person typed what they were told, and an empty list says "not here".</para>
+    /// </remarks>
+    /// <param name="headers">The drawer's headers, already narrowed by whatever else was asked.</param>
+    /// <param name="documents">The tenant's fişler, for the number printed on the paper.</param>
+    /// <param name="number">What was typed; blank asks nothing.</param>
+    public static IQueryable<VaultTransaction> Narrow(
+        IQueryable<VaultTransaction> headers,
+        IQueryable<SaleDocument> documents,
+        string? number
+    )
+    {
+        var typed = number?.Trim();
+
+        if (string.IsNullOrEmpty(typed))
+            return headers;
+
+        // Every kind but a fiş leads with a letter, and no fiş number does — so the first character
+        // says which of the two this is, and an unreadable one never falls through to the fişler.
+        if (char.IsAsciiLetter(typed[0]))
+        {
+            if (!TryReadSource(typed, out var kind, out var id))
+                return headers.Where(_ => false);
+
+            return kind == VaultSourceKind.Manual
+                ? headers.Where(t => t.SourceKind == VaultSourceKind.Manual && t.Id == id)
+                : headers.Where(t => t.SourceKind == kind && t.SourceId == id);
+        }
+
+        var fisIds = documents.Where(d => d.DocumentNo.StartsWith(typed)).Select(d => d.Id);
+
+        return headers.Where(t => t.SourceKind == VaultSourceKind.SaleDocument && fisIds.Contains(t.SourceId!.Value));
+    }
 }

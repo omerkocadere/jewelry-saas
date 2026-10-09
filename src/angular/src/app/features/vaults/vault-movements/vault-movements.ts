@@ -41,6 +41,9 @@ import { ButtonDirective } from 'primeng/button';
 import { Card } from 'primeng/card';
 import { DatePicker } from 'primeng/datepicker';
 import { FloatLabel } from 'primeng/floatlabel';
+import { IconField } from 'primeng/iconfield';
+import { InputIcon } from 'primeng/inputicon';
+import { InputText } from 'primeng/inputtext';
 import { Select } from 'primeng/select';
 import { TableModule } from 'primeng/table';
 import { Tag } from 'primeng/tag';
@@ -120,8 +123,11 @@ const PAGE_SIZES: readonly number[] = [PAGE_SIZE, 25, 50];
     FilterPanel,
     FloatLabel,
     GuideDrawer,
+    IconField,
     InfiniteScroll,
     InfiniteScrollFooter,
+    InputIcon,
+    InputText,
     LegNotes,
     LoadError,
     NgTemplateOutlet,
@@ -268,7 +274,6 @@ export class VaultMovements {
    */
   protected readonly guideSections = computed(() => [
     'handTyped',
-    'filter',
     ...(this.session.canSeeEarnings() ? ['profit'] : []),
   ]);
 
@@ -357,6 +362,8 @@ export class VaultMovements {
   // would let one visit's dates alias the next one's.
   private static defaults() {
     return {
+      // What a customer, a slip or a colleague reads out: "T14", "A21", "2026-00123". Server-matched.
+      number: '',
       assetKey: null as string | null,
       movementType: null as VaultMovementType | null,
       from: null as Date | null,
@@ -508,6 +515,7 @@ export class VaultMovements {
           return {
             ...page,
             OrderBy: this.order(),
+            Number: filters.number?.trim() || undefined,
             MovementType: filters.movementType ?? undefined,
             From: formatDay(filters.from),
             To: formatDay(filters.to),

@@ -584,6 +584,125 @@ public class VaultTransactionPagingTests(SqlServerFixture fixture)
         });
 
     [RequiresDockerFact]
+    public Task ANumber_FindsThatTransaction_AndOnlyThat_WhateverItsKind() =>
+        WithSeedAsync(async seeded =>
+        {
+            var everything = (await AllAsync(seeded)).Items;
+
+            // Every number the history prints — a fiş's, a transfer's, a hand-typed entry's, and K's,
+            // a fiş paid wholly by card that moved nothing on this drawer — finds exactly its own.
+            Assert.Equal(8, everything.Count);
+
+            foreach (var transaction in everything)
+            {
+                var found = await ReadAsync(
+                    new GetVaultTransactionsQuery { VaultId = seeded.VaultId, Number = transaction.Number }
+                );
+
+                Assert.Equal(transaction.Id, Assert.Single(found.Items).Id);
+                Assert.Equal(1, found.TotalCount);
+
+                // Found whole, with the legs it would have had unfiltered.
+                Assert.Equal(transaction.Legs.Select(l => l.Id), found.Items.Single().Legs.Select(l => l.Id));
+            }
+
+            // Typed from a slip, in lower case and with a space either side.
+            var transfer = everything.Single(t => t.Id == seeded["T"]);
+            var lower = await ReadAsync(
+                new GetVaultTransactionsQuery { VaultId = seeded.VaultId, Number = $" {transfer.Number.ToLowerInvariant()} " }
+            );
+
+            Assert.Equal(seeded["T"], Assert.Single(lower.Items).Id);
+        });
+
+    [RequiresDockerFact]
+    public Task AFisNumber_IsMatchedFromTheFront_AndOnlyAmongFisler() =>
+        WithSeedAsync(async seeded =>
+        {
+            async Task<string[]> Find(string number) =>
+                Names(
+                    seeded,
+                    (await ReadAsync(new GetVaultTransactionsQuery { VaultId = seeded.VaultId, Number = number })).Items
+                );
+
+            // The year, and then more of the sequence: a long number said aloud finds its own fiş as
+            // soon as enough of it is typed. The transfer and the two hand-typed entries are no fiş.
+            Assert.Equal(["K", "W", "G", "B", "A"], await Find("2026-"));
+            Assert.Equal(["K", "W", "G", "B", "A"], await Find("2026-0000"));
+            Assert.Equal(["B"], await Find("2026-00002"));
+
+            // From the front, never from inside: the bare sequence is not the beginning of any number.
+            Assert.Empty(await Find("00002"));
+            Assert.Empty(await Find("2027-"));
+        });
+
+    [RequiresDockerFact]
+    public Task ANumberNobodyHas_FindsNothing_AndIsNotAnError() =>
+        WithSeedAsync(async seeded =>
+        {
+            // Well-formed and absent, an unknown letter, an id too large to be one, and an id of zero.
+            foreach (var number in new[] { "T999999", "X5", "T99999999999", "M0", "A", "S1" })
+            {
+                var page = await ReadAsync(new GetVaultTransactionsQuery { VaultId = seeded.VaultId, Number = number });
+
+                Assert.Empty(page.Items);
+                Assert.Equal(0, page.TotalCount);
+            }
+        });
+
+    [RequiresDockerFact]
+    public Task ANumber_MeetsTheOtherFilters_AsAnAnd() =>
+        WithSeedAsync(async seeded =>
+        {
+            var all = (await AllAsync(seeded)).Items;
+            var numberOf = (string name) => all.Single(t => t.Id == seeded[name]).Number;
+
+            async Task<string[]> Find(string number, VaultMovementType type) =>
+                Names(
+                    seeded,
+                    (
+                        await ReadAsync(
+                            new GetVaultTransactionsQuery
+                            {
+                                VaultId = seeded.VaultId,
+                                Number = number,
+                                MovementType = type,
+                            }
+                        )
+                    ).Items
+                );
+
+            // Only B and T were ever reversed: a number names a transaction, and the type narrows it.
+            Assert.Equal(["B"], await Find(numberOf("B"), VaultMovementType.Reversal));
+            Assert.Equal(["T"], await Find(numberOf("T"), VaultMovementType.Reversal));
+            Assert.Empty(await Find(numberOf("A"), VaultMovementType.Reversal));
+
+            // A date alone finds a fiş by its header's own time, with the number beside it.
+            var onTheFourteenth = await ReadAsync(
+                new GetVaultTransactionsQuery
+                {
+                    VaultId = seeded.VaultId,
+                    Number = numberOf("K"),
+                    From = At(14, 0),
+                    To = At(14, 0),
+                }
+            );
+            Assert.Equal(seeded["K"], Assert.Single(onTheFourteenth.Items).Id);
+
+            // And the same number on a day it was not rung up finds nothing.
+            var onTheThirteenth = await ReadAsync(
+                new GetVaultTransactionsQuery
+                {
+                    VaultId = seeded.VaultId,
+                    Number = numberOf("K"),
+                    From = At(13, 0),
+                    To = At(13, 0),
+                }
+            );
+            Assert.Empty(onTheThirteenth.Items);
+        });
+
+    [RequiresDockerFact]
     public Task BothOrders_AreTotal_AndMirrorEachOther() =>
         WithSeedAsync(async seeded =>
         {

@@ -254,6 +254,11 @@ movement, by its own transaction's id. The switch is exhaustive over every `Vaul
 purpose, count included, even though a count no longer writes a movement and so never actually
 produces a row here — the numbering must not throw over a kind nobody expected to see.
 
+**The number is searchable, and it is the one history filter that selects by the header itself**
+(`TransactionNumber.Narrow`): a letter and an id is exact, a fiş's number is matched from the front, and
+a number nobody has lists nothing rather than failing. Because it needs no movement, it finds a fiş paid
+wholly by card, which the type and valuable filters never do.
+
 ---
 
 ## What totals and what does not

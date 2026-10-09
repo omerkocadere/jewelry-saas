@@ -200,6 +200,7 @@
   "PropertyName.Kind": "Valuable Type",
   "PropertyName.Quantity": "Quantity",
   "PropertyName.MovementType": "Movement Type",
+  "PropertyName.TransactionNumber": "Entry no.",
   "PropertyName.Currency": "Currency",
   "PropertyName.VaultId": "Vault",
   "PropertyName.TransactionId": "Transaction",

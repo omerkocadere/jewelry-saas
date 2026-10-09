@@ -45,6 +45,18 @@ public sealed record GetVaultTransactionsQuery
     /// </remarks>
     public VaultMovementType? MovementType { get; init; }
 
+    /// <summary>The "Hareket No" the history prints — what a customer, a slip or a colleague reads out.</summary>
+    /// <remarks>
+    /// <para>A letter and an id (<c>T14</c>, <c>A21</c>, <c>M199</c>) names that one transaction; the
+    /// beginning of a fiş's number (<c>2026-0012</c>) names every fiş that starts so. See
+    /// <see cref="TransactionNumber.Narrow"/>.</para>
+    ///
+    /// <para>It narrows the transactions themselves, not what they moved, so it meets the other filters
+    /// like any other — a number and a type name the transaction only if it has that movement — and
+    /// finds a fiş that moved nothing on this drawer, which the type and valuable filters never do.</para>
+    /// </remarks>
+    public string? Number { get; init; }
+
     /// <summary>The first day a matching movement may fall on.</summary>
     /// <remarks>
     /// <para>A transaction found by a movement inside the range keeps its own time: a fiş cancelled
@@ -181,6 +193,10 @@ internal sealed class GetVaultTransactionsQueryHandler(IApplicationDbContext con
             request.NarrowsByWhatMoved || request.NarrowsByDate,
             t => selected.Contains(t.Id)
         );
+
+        // The number is a fact of the header itself, so it narrows the headers directly and meets every
+        // filter above as an AND — the one thing that selects by the transaction rather than a movement.
+        headers = TransactionNumber.Narrow(headers, context.SaleDocuments, request.Number);
 
         var ordered = request.IsOldestFirst
             ? headers.OrderBy(t => t.OccurredAt).ThenBy(t => t.Id)

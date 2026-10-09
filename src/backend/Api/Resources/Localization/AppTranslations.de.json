@@ -200,6 +200,7 @@
   "PropertyName.Kind": "Wertart",
   "PropertyName.Quantity": "Menge",
   "PropertyName.MovementType": "Bewegungsart",
+  "PropertyName.TransactionNumber": "Buchungsnr.",
   "PropertyName.Currency": "Währung",
   "PropertyName.VaultId": "Kasse",
   "PropertyName.TransactionId": "Bewegung",

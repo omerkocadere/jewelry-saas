@@ -70,6 +70,23 @@
     record count and the clear button with it.
   -->
   <app-filter-panel>
+    <!-- The one box that stays in reach while the panel is folded: the number a customer, a slip or a
+         colleague reads out. Typed whole ("T14", "M199") or, for a fiş, from its front ("2026-0012") —
+         the server answers it. The rest narrow by what moved and stay inside the panel. -->
+    <div filterBar>
+      <p-iconfield iconPosition="left" class="md:w-72">
+        <p-inputicon class="pi pi-search" />
+        <input
+          pInputText
+          type="search"
+          fluid
+          [formField]="filterForm.number"
+          [placeholder]="t('vaultMovements.filter.numberPlaceholder')"
+          [attr.aria-label]="t('vaultMovements.columnNumber')"
+        />
+      </p-iconfield>
+    </div>
+
     <form
       [formRoot]="filterForm"
       class="grid grid-cols-1 gap-3 p-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5"
