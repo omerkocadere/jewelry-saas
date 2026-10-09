@@ -236,6 +236,26 @@ Everything else (a transfer, a cari entry, a hand-typed row) reads its own movem
 `SaleLegProjection.Of` and `MovementLegProjection.Of` build the two shapes; both produce the same
 `LegDto` list the fiş screen draws.
 
+**"Bakiye" is counted back from the drawer's balance, in the order of the date** (`VaultBalancesAfter`):
+what the drawer held of a valuable after a movement is `VaultBalance` now minus everything dated after
+it. It is never stored on the movement — a hand-typed entry may be dated in the past and the list is
+ordered by date, so a figure written at write time would answer a different question. "After the
+transaction" differs by block. A transfer, a cari entry or a hand-typed row carries **one figure per
+movement**, found by the leg's id (`movement:{id}`), so a cancelled one reads line by line — the debit,
+then the return, the drawer going down and back up — never one figure for the whole block. A fiş has
+no movement to be matched to (its legs come from its document), so it carries **one per valuable**,
+right after its **own** movements, the ones stamped with the header's time: a fiş cancelled later reads
+before its undoing. It travels as `VaultTransactionDto.BalancesAfter`. A page costs one range of the
+asset index per valuable it shows, from its oldest line to now — which is why that index carries
+`Quantity`.
+
+**The history's person filter is by `ActorId`, never the name** — the name on a movement is a snapshot,
+kept so the history reads after the seller leaves. The picker (`GetVaultActorsQuery`) is read off the
+movements, not the drawer's users, so a person who has left is still one to choose. Like the type and
+the valuable, it selects transactions by a movement of theirs, so a fiş paid wholly by card (no
+movement here) is never found by it. The `(VaultId, ActorId, OccurredAt, Id)` index is pinned in
+`VaultTransactionIndexTests`.
+
 **What a seller may not read is withheld by `EarningsConfidentiality`**, applied over the built DTO,
 never inline in the handler: the fiş's profit rows, whether they could be computed, the sealed gold
 and silver rates, and every leg's `FineValue` — because a fiş's profit is nothing but the difference of
@@ -257,7 +277,7 @@ produces a row here — the numbering must not throw over a kind nobody expected
 **The number is searchable, and it is the one history filter that selects by the header itself**
 (`TransactionNumber.Narrow`): a letter and an id is exact, a fiş's number is matched from the front, and
 a number nobody has lists nothing rather than failing. Because it needs no movement, it finds a fiş paid
-wholly by card, which the type and valuable filters never do.
+wholly by card, which the type, valuable and person filters never do.
 
 ---
 
@@ -524,7 +544,7 @@ What matters after that migration has run:
 | The drawer's single writer, values nothing | `Application/Vaults/Common/VaultPosting.cs` |
 | Taking back or correcting a hand-typed entry | `Application/Vaults/Common/HandTypedEntries.cs` |
 | A store's kasa: its name, and the one call both store-creating doors make | `Application/Vaults/Common/StoreKasa.cs` |
-| Kasa Hareketleri: paging, blocks, "Hareket No" | `Application/Vaults/GetVaultTransactions/`, `Application/Vaults/Common/TransactionNumber.cs` |
+| Kasa Hareketleri: paging, blocks, "Hareket No", "bakiye", the person picker | `Application/Vaults/GetVaultTransactions/` (`VaultBalancesAfter.cs`), `Application/Vaults/GetVaultActors/`, `Application/Vaults/Common/TransactionNumber.cs` |
 | Transfer handlers and the three posting legs | `Application/VaultTransfers/` |
 | Count handlers | `Application/VaultCounts/` |
 | Physical stock across drawers and shelves (Varlıklarım) | `Application/Assets/` |

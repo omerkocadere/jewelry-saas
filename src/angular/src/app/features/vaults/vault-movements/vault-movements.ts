@@ -45,6 +45,7 @@ import { IconField } from 'primeng/iconfield';
 import { InputIcon } from 'primeng/inputicon';
 import { InputText } from 'primeng/inputtext';
 import { Select } from 'primeng/select';
+import { Paginator } from 'primeng/paginator';
 import { TableModule } from 'primeng/table';
 import { Tag } from 'primeng/tag';
 import { Tooltip } from 'primeng/tooltip';
@@ -136,6 +137,7 @@ const PAGE_SIZES: readonly number[] = [PAGE_SIZE, 25, 50];
     RouterLink,
     Select,
     SIGNAL_FORM,
+    Paginator,
     TableModule,
     TableStateDirective,
     Tag,
@@ -246,6 +248,11 @@ export class VaultMovements {
     this.transactions().some((row) => row.legs.some((leg) => leg.amount)),
   );
 
+  /** The balance column, while some line on this page has one to show. */
+  protected readonly showsBalance = computed(() =>
+    this.transactions().some((row) => row.legs.some((leg) => leg.balanceAfter !== null)),
+  );
+
   protected readonly showsFine = computed(
     () => this.canSeeFine() && this.transactions().some((row) => row.legs.some((leg) => leg.fine)),
   );
@@ -264,8 +271,13 @@ export class VaultMovements {
   protected readonly columnCount = computed(
     () =>
       6 +
-      [this.showsNote(), this.showsAmount(), this.showsFine(), this.showsActions()].filter(Boolean)
-        .length,
+      [
+        this.showsNote(),
+        this.showsAmount(),
+        this.showsFine(),
+        this.showsBalance(),
+        this.showsActions(),
+      ].filter(Boolean).length,
   );
 
   /**
@@ -273,6 +285,7 @@ export class VaultMovements {
    * does not carry, so it is left out rather than describing something that is not there.
    */
   protected readonly guideSections = computed(() => [
+    'balance',
     'handTyped',
     ...(this.session.canSeeEarnings() ? ['profit'] : []),
   ]);
@@ -352,6 +365,26 @@ export class VaultMovements {
     })),
   );
 
+  // ── Who recorded movements on this drawer ────────────────────────────
+
+  private readonly actorsResource = rxResource({
+    params: () => ({ id: this.id() }),
+    stream: ({ params }) => this.api.getVaultActors(params.id),
+  });
+
+  /** Hoisted to a field, like {@link assets}. */
+  protected readonly actors = valueOr(this.actorsResource, []);
+
+  /**
+   * Everyone the ledger names on this drawer — one who has left included, which is why this is read
+   * off the history and not off the drawer's users. A–Z in the reader's own language.
+   */
+  protected readonly actorOptions = computed(() =>
+    this.actors()
+      .map((actor) => ({ value: actor.id, label: actor.fullName }))
+      .sort((a, b) => a.label.localeCompare(b.label, this.locale)),
+  );
+
   protected readonly typeOptions = computed(() =>
     MOVEMENT_TYPES.map((value) => ({ value, label: this.t(`vault.movementType.${value}`) })),
   );
@@ -366,6 +399,7 @@ export class VaultMovements {
       number: '',
       assetKey: null as string | null,
       movementType: null as VaultMovementType | null,
+      actorId: null as number | null,
       from: null as Date | null,
       to: null as Date | null,
     };
@@ -428,12 +462,16 @@ export class VaultMovements {
   );
 
   /**
-   * The desk table's rows: one per leg, each carrying the transaction it belongs to, so the table's
+   * The desk table's rows: one per leg, each carrying the transaction it belongs to and whether that
+   * transaction is an odd one on the page (the stripe — by transaction, never by row, so a block's legs
+   * share one tone and its merged cells sit on it whole), so the table's
    * own row-group merge can span a transaction's first cells over its legs. `value` stays the page the
    * server cut — counting, paging and rows-per-page are the server's, by transaction.
    */
   protected readonly legItems = computed(() =>
-    this.transactions().flatMap((row) => row.legs.map((leg) => ({ row, leg }))),
+    this.transactions().flatMap((row, block) =>
+      row.legs.map((leg) => ({ row, leg, tinted: block % 2 === 1 })),
+    ),
   );
 
   /** The same blocks cut into days — the phone's headings. See `groupByDay`. */
@@ -517,6 +555,7 @@ export class VaultMovements {
             OrderBy: this.order(),
             Number: filters.number?.trim() || undefined,
             MovementType: filters.movementType ?? undefined,
+            ActorId: filters.actorId ?? undefined,
             From: formatDay(filters.from),
             To: formatDay(filters.to),
             AssetKind: picked?.asset.kind,

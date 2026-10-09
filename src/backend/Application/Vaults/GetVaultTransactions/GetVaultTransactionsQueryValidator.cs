@@ -22,6 +22,11 @@ public sealed class GetVaultTransactionsQueryValidator : AbstractValidator<GetVa
             .When(x => x.MovementType.HasValue)
             .WithName(localizer["PropertyName.MovementType"]);
 
+        RuleFor(x => x.ActorId)
+            .GreaterThan(0)
+            .When(x => x.ActorId.HasValue)
+            .WithName(localizer["PropertyName.Person"]);
+
         // The longest number there is is a fiş's. Anything longer names nothing; it is asked wrongly.
         RuleFor(x => x.Number)
             .MaximumLength(SaleDocumentNumber.MaxLength)

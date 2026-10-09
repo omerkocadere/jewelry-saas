@@ -12,6 +12,7 @@ import type { VaultMovementType } from './vaultMovementType';
 
 export type GetTransactionsParams = {
   MovementType?: VaultMovementType;
+  ActorId?: number;
   Number?: string;
   From?: string;
   To?: string;

@@ -45,6 +45,17 @@ public sealed record GetVaultTransactionsQuery
     /// </remarks>
     public VaultMovementType? MovementType { get; init; }
 
+    /// <summary>Selects the transactions at least one of whose movements this person recorded.</summary>
+    /// <remarks>
+    /// <para>The user's id, never the name: the name on a movement is a snapshot, kept so the history
+    /// reads after the seller leaves, and two people can share one. The ids to ask with come from
+    /// <c>GetVaultActorsQuery</c>, so a person who has left is still one to choose.</para>
+    ///
+    /// <para>A movement written by the system itself has no actor and matches nobody. A fiş paid wholly
+    /// by card writes no movement here, so — like the type and the valuable — a person never finds it.</para>
+    /// </remarks>
+    public int? ActorId { get; init; }
+
     /// <summary>The "Hareket No" the history prints — what a customer, a slip or a colleague reads out.</summary>
     /// <remarks>
     /// <para>A letter and an id (<c>T14</c>, <c>A21</c>, <c>M199</c>) names that one transaction; the
@@ -53,7 +64,7 @@ public sealed record GetVaultTransactionsQuery
     ///
     /// <para>It narrows the transactions themselves, not what they moved, so it meets the other filters
     /// like any other — a number and a type name the transaction only if it has that movement — and
-    /// finds a fiş that moved nothing on this drawer, which the type and valuable filters never do.</para>
+    /// finds a fiş that moved nothing on this drawer, which the type, valuable and person never do.</para>
     /// </remarks>
     public string? Number { get; init; }
 
@@ -94,8 +105,8 @@ public sealed record GetVaultTransactionsQuery
     internal ValuableRef? Asset() =>
         AssetKind is { } kind ? ValuableRef.From(kind, AssetCurrency, AssetPurity, AssetGoldCoinId) : null;
 
-    /// <summary>A filter on what moved — its type or its valuable — which a fiş that moved nothing here cannot match.</summary>
-    internal bool NarrowsByWhatMoved => MovementType is not null || AssetKind is not null;
+    /// <summary>A filter on what moved — its type, its valuable or who recorded it — which a fiş that moved nothing here cannot match.</summary>
+    internal bool NarrowsByWhatMoved => MovementType is not null || AssetKind is not null || ActorId is not null;
 
     /// <summary>A date range, on either end.</summary>
     internal bool NarrowsByDate => From is not null || To is not null;
@@ -131,12 +142,16 @@ internal sealed class GetVaultTransactionsQueryHandler(IApplicationDbContext con
             return Result.Success(new PaginatedList<VaultTransactionDto>([], page.TotalCount, page.PageNumber, page.PageSize));
 
         var content = await LoadAsync(request.VaultId, page.Items, cancellationToken);
+        var balances = await VaultBalancesAfter.ForPageAsync(context, request.VaultId, page.Items, cancellationToken);
 
         // Built in full and then gated: what a seller may read is EarningsConfidentiality's decision,
         // never a ternary here.
         return Result.Success(
             page.Map(head =>
-                EarningsConfidentiality.Redact(content.Transaction(request.VaultId, head), currentUser.CanSeeEarnings)
+                EarningsConfidentiality.Redact(
+                    content.Transaction(request.VaultId, head, balances.GetValueOrDefault(head.Id) ?? []),
+                    currentUser.CanSeeEarnings
+                )
             )
         );
     }
@@ -172,6 +187,7 @@ internal sealed class GetVaultTransactionsQueryHandler(IApplicationDbContext con
         var matchingMovements = context
             .VaultMovements.Where(m => m.VaultId == request.VaultId)
             .WhereIf(request.MovementType, m => m.MovementType == request.MovementType!.Value)
+            .WhereIf(request.ActorId, m => m.ActorId == request.ActorId!.Value)
             .WhereIf(request.From, m => m.OccurredAt >= request.From!.Value)
             .WhereIf(toExclusive, m => m.OccurredAt < toExclusive!.Value)
             .WhereIf(asset is not null, ValuableFilters.Movement(asset))
@@ -329,15 +345,21 @@ internal sealed class GetVaultTransactionsQueryHandler(IApplicationDbContext con
         bool OpensStockPurchases
     )
     {
-        public VaultTransactionDto Transaction(int vaultId, TransactionHead head) =>
-            head.SourceKind == VaultSourceKind.SaleDocument ? FisBlock(head) : MovementBlock(vaultId, head);
+        public VaultTransactionDto Transaction(
+            int vaultId,
+            TransactionHead head,
+            IReadOnlyList<VaultBalanceAfterDto> balancesAfter
+        ) =>
+            head.SourceKind == VaultSourceKind.SaleDocument
+                ? FisBlock(head, balancesAfter)
+                : MovementBlock(vaultId, head, balancesAfter);
 
         /// <summary>A fiş, whole, as its document records it.</summary>
         /// <remarks>
         /// A fiş is never deleted, so its document is always there to read; a missing one is a broken
         /// ledger, and inventing a block for it would hide that rather than show it.
         /// </remarks>
-        private VaultTransactionDto FisBlock(TransactionHead head)
+        private VaultTransactionDto FisBlock(TransactionHead head, IReadOnlyList<VaultBalanceAfterDto> balancesAfter)
         {
             var document = Documents.TryGetValue(head.NumberedBy, out var found)
                 ? found
@@ -353,12 +375,17 @@ internal sealed class GetVaultTransactionsQueryHandler(IApplicationDbContext con
                 Profits: ProfitAmountDto.ListOf(document.Profits),
                 IsProfitUncomputed: document.IsProfitUncomputed,
                 Link: new VaultTransactionLinkDto(VaultTransactionLinkTarget.SaleDocument, document.Id, Label: null),
-                Legs: SaleLegProjection.Of(document, VaultNames)
+                Legs: SaleLegProjection.Of(document, VaultNames),
+                BalancesAfter: balancesAfter
             );
         }
 
         /// <summary>A transfer, a cari entry or a hand-typed row: its movements on this drawer.</summary>
-        private VaultTransactionDto MovementBlock(int vaultId, TransactionHead head)
+        private VaultTransactionDto MovementBlock(
+            int vaultId,
+            TransactionHead head,
+            IReadOnlyList<VaultBalanceAfterDto> balancesAfter
+        )
         {
             var transfer =
                 head.SourceKind == VaultSourceKind.VaultTransfer ? Transfers.GetValueOrDefault(head.NumberedBy) : null;
@@ -382,7 +409,8 @@ internal sealed class GetVaultTransactionsQueryHandler(IApplicationDbContext con
                 Profits: null,
                 IsProfitUncomputed: null,
                 Link: LinkFor(vaultId, head, transfer),
-                Legs: MovementLegProjection.Of(Movements[head.Id], VaultNames)
+                Legs: MovementLegProjection.Of(Movements[head.Id], VaultNames),
+                BalancesAfter: balancesAfter
             );
         }
 

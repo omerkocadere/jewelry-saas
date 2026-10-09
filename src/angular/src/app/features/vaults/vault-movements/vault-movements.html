@@ -89,7 +89,7 @@
 
     <form
       [formRoot]="filterForm"
-      class="grid grid-cols-1 gap-3 p-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5"
+      class="grid grid-cols-1 gap-3 p-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-6"
     >
       <!-- No placeholder on this one. `variant="on"` prints the label inside the field until
            something is chosen, and a placeholder prints in the same place — "Tüm kıymetler" and
@@ -119,6 +119,19 @@
           fluid
         />
         <label for="movementType">{{ t('vault.movementTypeLabel') }}</label>
+      </p-floatlabel>
+
+      <p-floatlabel variant="on">
+        <p-select
+          inputId="movementActor"
+          [formField]="filterForm.actorId"
+          [options]="actorOptions()"
+          optionLabel="label"
+          optionValue="value"
+          [showClear]="true"
+          fluid
+        />
+        <label for="movementActor">{{ t('vaultMovements.filter.person') }}</label>
       </p-floatlabel>
 
       <p-floatlabel variant="on">
@@ -196,10 +209,8 @@
     }
   </ng-template>
 
-  <!-- A secondary tag is drawn in the same tone as a tinted block, so there it sits on the card's own
-       surface instead. -->
-  <ng-template #kindOf let-row let-tinted="tinted">
-    <p-tag [value]="row.kindLabel" severity="secondary" [class.bg-content]="tinted" />
+  <ng-template #kindOf let-row>
+    <p-tag [value]="row.kindLabel" severity="secondary" />
     @if (row.isCancelled) {
       <p-tag [value]="t('vaultMovements.cancelled')" severity="danger" />
     }
@@ -392,6 +403,12 @@
                           }
 
                           <!-- A row the server withheld the has from simply has no line here. -->
+                          @if (leg.balanceAfter) {
+                            <p class="text-muted-color text-sm tabular-nums">
+                              {{ t('vaultMovements.columnBalance') }} {{ leg.balanceAfter }}
+                            </p>
+                          }
+
                           @if (leg.fine) {
                             <p class="text-muted-color text-sm tabular-nums">{{ leg.fine }}</p>
                           }
@@ -437,16 +454,22 @@
          gave, and the table spans the cells that are written only for the first leg of a
          transaction — when, who, which one, of what kind, what was typed against it — over the rest.
          Safe on a lazy table: the group is read off neighbours and nothing is sorted; sorting a lazy
-         table only asks for a load, and nothing here listens for one. Paging, the record count and
-         rows-per-page are the server's, and count transactions, not these rows.
+         table only asks for a load, and nothing here listens for one.
+
+         The paging is a `p-paginator` of its own, not the table's. With `[paginator]` on, the
+         table cuts `value` to `rows` items even when lazy — one page-row is assumed to be one item —
+         and this value is one item per *leg*: a page of ten transactions of thirteen legs lost its
+         last three transactions without a word. Paging, the record count and rows-per-page are the
+         server's, and count transactions, not these rows.
 
          One fact to a column, and a column only while a row on the page has something for it: the
          note, the money, the has figure and the undo pair stay off a page that has none of them.
          The merged cells are row headers so a screen reader moving down the legs hears which
          transaction they belong to; `row` scope, not `rowgroup`, which would reach every later
          transaction in PrimeNG's single body. PrimeNG styles only data cells, so they carry their
-         padding and rule by hand. -->
-    <p-card class="max-w-7xl">
+         padding and rule by hand — and, with `showGridlines` on, the left rule too, in the table's own
+         colour, which PrimeNG draws for data cells only. -->
+    <p-card>
       <p-table
         [appTableState]="movements"
         [value]="legItems()"
@@ -454,13 +477,7 @@
         rowGroupMode="rowspan"
         groupRowsBy="row.id"
         [lazy]="true"
-        [paginator]="true"
-        [(first)]="movements.first"
-        [(rows)]="movements.pageSize"
-        [rowsPerPageOptions]="pageSizes"
-        [showCurrentPageReport]="true"
-        [currentPageReportTemplate]="t('common.pageReport')"
-        [totalRecords]="movements.totalCount()"
+        [showGridlines]="true"
         [loading]="movements.status() === 'loading'"
         [tableStyle]="{ 'min-width': '60rem' }"
       >
@@ -477,6 +494,11 @@
             <th scope="col" class="text-right whitespace-nowrap">
               {{ t('vaultMovements.columnQuantity') }}
             </th>
+            @if (showsBalance()) {
+              <th scope="col" class="text-right whitespace-nowrap">
+                {{ t('vaultMovements.columnBalance') }}
+              </th>
+            }
             @if (showsAmount()) {
               <th scope="col" class="text-right whitespace-nowrap">
                 {{ t('vaultMovements.columnAmount') }}
@@ -498,25 +520,28 @@
         <ng-template #body let-item let-rowgroup="rowgroup" let-rowspan="rowspan">
           @let row = item.row;
           @let leg = item.leg;
-          <tr>
+          <!-- The stripe is the table's own striped tone, never `bg-emphasis`: that one is the hover tone,
+               which in the dark scheme is the very colour of the rule between two legs, so the rule
+               vanished on a striped block. -->
+          <tr [class]="item.tinted ? 'bg-(--p-datatable-row-striped-background)' : ''">
             @if (rowgroup) {
               <th
                 scope="row"
                 [attr.rowspan]="rowspan"
-                class="border-(--p-datatable-body-cell-border-color) border-t-2 border-b px-3.5 py-2 text-left align-top font-normal whitespace-nowrap tabular-nums"
+                class="border-(--p-datatable-body-cell-border-color) border-t-2 border-b border-l px-3.5 py-2 text-left align-top font-normal whitespace-nowrap tabular-nums"
               >
-                <time class="block font-semibold" [attr.datetime]="row.occurredAt">
-                  {{ row.occurredAt | date: 'dd.MM.yy' }}
+                <time [attr.datetime]="row.occurredAt">
+                  <span class="block font-semibold">{{ row.occurredAt | date: 'dd.MM.yy' }}</span>
+                  <span class="text-muted-color block text-sm">{{
+                    row.occurredAt | date: 'HH:mm'
+                  }}</span>
                 </time>
-                <span class="text-muted-color block text-sm">
-                  {{ row.occurredAt | date: 'HH:mm' }}
-                </span>
               </th>
 
               <th
                 scope="row"
                 [attr.rowspan]="rowspan"
-                class="border-(--p-datatable-body-cell-border-color) border-t-2 border-b px-3.5 py-2 text-left align-top font-normal"
+                class="border-(--p-datatable-body-cell-border-color) border-t-2 border-b border-l px-3.5 py-2 text-left align-top font-normal"
               >
                 <span class="whitespace-nowrap">{{ row.actor }}</span>
               </th>
@@ -524,7 +549,7 @@
               <th
                 scope="row"
                 [attr.rowspan]="rowspan"
-                class="border-(--p-datatable-body-cell-border-color) border-t-2 border-b px-3.5 py-2 text-left align-top font-semibold whitespace-nowrap tabular-nums"
+                class="border-(--p-datatable-body-cell-border-color) border-t-2 border-b border-l px-3.5 py-2 text-left align-top font-semibold whitespace-nowrap tabular-nums"
               >
                 <ng-container *ngTemplateOutlet="numberOf; context: { $implicit: row }" />
                 @if (row.link?.counterpart; as counterpart) {
@@ -535,7 +560,7 @@
               <th
                 scope="row"
                 [attr.rowspan]="rowspan"
-                class="border-(--p-datatable-body-cell-border-color) border-t-2 border-b px-3.5 py-2 text-left align-top font-normal"
+                class="border-(--p-datatable-body-cell-border-color) border-t-2 border-b border-l px-3.5 py-2 text-left align-top font-normal"
               >
                 <span class="flex flex-wrap items-center gap-1">
                   <ng-container *ngTemplateOutlet="kindOf; context: { $implicit: row }" />
@@ -545,7 +570,7 @@
               @if (showsNote()) {
                 <td
                   [attr.rowspan]="rowspan"
-                  class="border-(--p-datatable-body-cell-border-color) border-t-2 border-b px-3.5 py-2 align-top"
+                  class="border-(--p-datatable-body-cell-border-color) border-t-2 border-b border-l px-3.5 py-2 align-top"
                 >
                   <div class="flex flex-col gap-1">
                     <ng-container *ngTemplateOutlet="noteOf; context: { $implicit: row }" />
@@ -605,6 +630,15 @@
               }
             </td>
 
+            @if (showsBalance()) {
+              <td
+                class="text-right align-top whitespace-nowrap tabular-nums"
+                [class.border-t-2]="rowgroup"
+              >
+                {{ leg.balanceAfter }}
+              </td>
+            }
+
             @if (showsAmount()) {
               <td
                 class="text-right align-top whitespace-nowrap tabular-nums"
@@ -627,7 +661,7 @@
             @if (showsActions() && rowgroup) {
               <td
                 [attr.rowspan]="rowspan"
-                class="border-(--p-datatable-body-cell-border-color) border-t-2 border-b px-3.5 py-2 align-top"
+                class="border-(--p-datatable-body-cell-border-color) border-t-2 border-b border-l px-3.5 py-2 align-top"
               >
                 @if (row.entry) {
                   <ng-container *ngTemplateOutlet="undoOf; context: { $implicit: row.entry }" />
@@ -648,6 +682,15 @@
           </tr>
         </ng-template>
       </p-table>
+
+      <p-paginator
+        [(first)]="movements.first"
+        [(rows)]="movements.pageSize"
+        [rowsPerPageOptions]="pageSizes"
+        [showCurrentPageReport]="true"
+        [currentPageReportTemplate]="t('common.pageReport')"
+        [totalRecords]="movements.totalCount()"
+      />
     </p-card>
   }
 
