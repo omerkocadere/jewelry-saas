@@ -9,10 +9,10 @@
     <dd class="tabular-nums">{{ fineGrams() | fine: 'PureGoldGram' }}</dd>
   </div>
 
-  <!-- What the supplier's account is debited with: the has of the goods plus any labour quoted in
-       milyem as one figure, and each money on a row of its own. -->
+  <!-- What the purchase put on the supplier's account: the has of the goods plus any labour quoted
+       in milyem as one figure, and each money on a row of its own. Fixed at the purchase. -->
   <div class="border-surface flex flex-col gap-2 border-t pt-2">
-    <dt class="text-sm font-medium">{{ t('stockPurchase.owes') }}</dt>
+    <dt class="text-sm font-medium">{{ t('stockPurchase.amount') }}</dt>
 
     @for (debt of debts(); track debt.unit) {
       <dd class="flex items-baseline justify-between gap-3">
@@ -22,8 +22,16 @@
         </span>
       </dd>
     } @empty {
-      <!-- The dialog before a line is typed. A recorded purchase owes at least its metal. -->
-      <dd class="text-muted-color text-sm">{{ t('stockPurchase.owesNothing') }}</dd>
+      <!-- The dialog before a line is typed. A recorded purchase has at least its metal. -->
+      <dd class="text-muted-color text-sm">{{ t('stockPurchase.amountNothing') }}</dd>
     }
   </div>
+
+  <!-- Where the account stands now, apart from the amount above: a payment moves this and never that. -->
+  @if (standing(); as balances) {
+    <div class="border-surface flex flex-col gap-2 border-t pt-2">
+      <dt class="text-sm font-medium">{{ t('stockPurchase.standing') }}</dt>
+      <dd class="text-base"><app-counterparty-standing [balances]="balances" /></dd>
+    </div>
+  }
 </dl>

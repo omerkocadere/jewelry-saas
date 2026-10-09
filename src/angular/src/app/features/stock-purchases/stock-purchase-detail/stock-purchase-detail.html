@@ -134,7 +134,12 @@
       </p-card>
 
       <p-card>
-        <app-purchase-totals [grams]="p.grams" [fineGrams]="p.fineGrams" [debts]="p.debts" />
+        <app-purchase-totals
+          [grams]="p.grams"
+          [fineGrams]="p.fineGrams"
+          [debts]="p.debts"
+          [standing]="p.counterpartyBalances"
+        />
 
         @if (p.notes) {
           <!-- `pre-line`: a note typed on three lines is read on three. -->

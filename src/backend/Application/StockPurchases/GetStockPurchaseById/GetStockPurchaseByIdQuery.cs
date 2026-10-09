@@ -4,7 +4,7 @@ using KuyumSmart.Domain.StockPurchases;
 
 namespace KuyumSmart.Application.StockPurchases.GetStockPurchaseById;
 
-/// <summary>One stock purchase, whole: its lines and what it owes.</summary>
+/// <summary>One stock purchase, whole: its lines, what it came to, and where the supplier stands now.</summary>
 public sealed record GetStockPurchaseByIdQuery(int Id) : IQuery<StockPurchaseDto>, ITenantScoped;
 
 internal sealed class GetStockPurchaseByIdQueryHandler(IApplicationDbContext context, ICurrentUser currentUser)
@@ -36,6 +36,9 @@ internal sealed class GetStockPurchaseByIdQueryHandler(IApplicationDbContext con
                 .FirstOrDefaultAsync(cancellationToken) ?? string.Empty;
 
         var vaultNames = await context.VaultNamesAsync([purchase.VaultId], cancellationToken);
+
+        // Where the supplier stands today, beside the debt this purchase created — see SupplierStanding.
+        var standings = await context.SupplierStandingsAsync(currentUser, [purchase.CounterpartyId], cancellationToken);
 
         return Result.Success(
             new StockPurchaseDto(
@@ -69,7 +72,8 @@ internal sealed class GetStockPurchaseByIdQueryHandler(IApplicationDbContext con
                             line.Description
                         )),
                 ],
-                StockPurchaseDebtDto.ListOf(purchase.Lines)
+                StockPurchaseDebtDto.ListOf(purchase.Lines),
+                standings.GetValueOrDefault(purchase.CounterpartyId) ?? []
             )
         );
     }

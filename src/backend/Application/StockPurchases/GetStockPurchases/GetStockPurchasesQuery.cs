@@ -1,3 +1,4 @@
+using KuyumSmart.Application.CurrentAccounts.Common;
 using KuyumSmart.Application.StockPurchases.Common;
 using KuyumSmart.Domain.StockPurchases;
 
@@ -70,7 +71,7 @@ internal sealed class GetStockPurchasesQueryHandler(IApplicationDbContext contex
             .PageByAsync(request, purchases, cancellationToken);
 
         if (page.Items.Count == 0)
-            return Result.Success(page.Map(row => row.With([])));
+            return Result.Success(page.Map(row => row.With([], [])));
 
         // The page's lines in one read, folded in memory: what a purchase owes is StockPurchaseDebt.Of,
         // and a second spelling of that fold in SQL would be the one that rounds differently.
@@ -83,7 +84,18 @@ internal sealed class GetStockPurchasesQueryHandler(IApplicationDbContext contex
 
         var linesByPurchase = lines.ToLookup(line => line.StockPurchaseId);
 
-        return Result.Success(page.Map(row => row.With([.. linesByPurchase[row.Id]])));
+        // Where each supplier stands today, beside the debt the purchase created — see SupplierStanding.
+        var standings = await context.SupplierStandingsAsync(
+            currentUser,
+            page.Items.Select(row => row.CounterpartyId),
+            cancellationToken
+        );
+
+        return Result.Success(
+            page.Map(row =>
+                row.With([.. linesByPurchase[row.Id]], standings.GetValueOrDefault(row.CounterpartyId) ?? [])
+            )
+        );
     }
 
     /// <summary>One purchase of the page, before its lines are read.</summary>
@@ -98,7 +110,10 @@ internal sealed class GetStockPurchasesQueryHandler(IApplicationDbContext contex
         string RecordedByFullName
     )
     {
-        public StockPurchaseListItemDto With(IReadOnlyCollection<StockPurchaseLine> lines) =>
+        public StockPurchaseListItemDto With(
+            IReadOnlyCollection<StockPurchaseLine> lines,
+            IReadOnlyList<CurrentAccountBalanceDto> counterpartyBalances
+        ) =>
             new(
                 Id,
                 StockPurchase.NumberOf(Id),
@@ -111,6 +126,7 @@ internal sealed class GetStockPurchasesQueryHandler(IApplicationDbContext contex
                 lines.Sum(line => line.Grams),
                 lines.Sum(line => line.FineGrams),
                 StockPurchaseDebtDto.ListOf(lines),
+                counterpartyBalances,
                 RecordedByFullName
             );
     }

@@ -72,9 +72,9 @@
     <app-load-error [message]="t('stockPurchase.loadError')" (retry)="table.retry()" />
   } @else if (nav.isMobile()) {
     <!-- ── Phone: one box, a row a purchase ──────────────────────────────────
-         Who and what is owed on the first line; which purchase and when on the second, with the
-         one state that matters — cancelled — beside it; where the goods went on the third. Nothing
-         scrolls sideways. -->
+         Who and what the purchase came to on the first line; where that supplier's account stands
+         now under the name; which purchase and when next, with the one state that matters —
+         cancelled — beside it; where the goods went last. Nothing scrolls sideways. -->
     @if (rows().length) {
       <ul class="bg-content border-surface rounded-border divide-surface divide-y border">
         @for (row of rows(); track row.id) {
@@ -86,12 +86,19 @@
             >
               <span class="truncate font-medium">{{ row.counterpartyName }}</span>
 
-              <!-- One chip per register, never a sum. Capped so two chips wrap under each other
-                   instead of squeezing the supplier's name out of the line. -->
-              <span class="flex max-w-40 flex-wrap justify-end gap-1">
+              <!-- One figure per register, never a sum, and plain: it is what the purchase
+                   came to, not a state. Capped so two wrap under each other instead of squeezing the
+                   supplier's name out of the line. -->
+              <span class="flex max-w-40 flex-col items-end font-medium tabular-nums">
                 @for (debt of row.debts; track debt.unit) {
-                  <p-tag severity="secondary" [value]="debt.amount | settlement: debt.unit" />
+                  <span>{{ debt.amount | settlement: debt.unit }}</span>
                 }
+              </span>
+
+              <!-- Where the account stands today. The amount above is the purchase's and never
+                   changes; this is the account's, and moves with every payment. -->
+              <span class="col-span-2 text-sm">
+                <app-counterparty-standing [balances]="row.counterpartyBalances" />
               </span>
 
               <span class="text-muted-color min-w-0 truncate text-sm tabular-nums">
@@ -161,7 +168,7 @@
             <th scope="col">{{ t('stockPurchase.vault') }}</th>
             <th scope="col" class="text-right">{{ t('stockPurchase.grams') }}</th>
             <th scope="col" class="text-right">{{ t('stockPurchase.fine') }}</th>
-            <th scope="col" class="text-right">{{ t('stockPurchase.debt') }}</th>
+            <th scope="col" class="text-right">{{ t('stockPurchase.amount') }}</th>
             <!-- A column of its own only from `xl`. Below 1280 px the open sidebar leaves the
                  table a tablet's width, and an eighth column there wraps the supplier's name; who
                  recorded it rides under the drawer instead. -->
@@ -194,6 +201,9 @@
             </td>
             <td class="max-w-64">
               <span class="block truncate">{{ row.counterpartyName }}</span>
+              <!-- Under the name rather than a column of its own: the table is already nine wide
+                   at the desk, and the standing is the supplier's, so it reads with the name. -->
+              <app-counterparty-standing class="text-sm" [balances]="row.counterpartyBalances" />
             </td>
             <td>
               <div>{{ row.vaultName }}</div>
@@ -206,10 +216,10 @@
             <td class="text-right whitespace-nowrap tabular-nums">
               {{ row.fineGrams | gram }}
             </td>
-            <td>
-              <div class="flex flex-wrap justify-end gap-1">
+            <td class="text-right whitespace-nowrap tabular-nums">
+              <div class="flex flex-col items-end">
                 @for (debt of row.debts; track debt.unit) {
-                  <p-tag severity="secondary" [value]="debt.amount | settlement: debt.unit" />
+                  <span>{{ debt.amount | settlement: debt.unit }}</span>
                 }
               </div>
             </td>

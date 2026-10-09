@@ -1,3 +1,4 @@
+using KuyumSmart.Application.CurrentAccounts.Common;
 using KuyumSmart.Domain.Products;
 using KuyumSmart.Domain.StockPurchases;
 using KuyumSmart.Domain.Valuables;
@@ -13,11 +14,12 @@ public sealed record StockPurchaseDebtDto(SettlementUnit Unit, decimal Amount)
         [.. StockPurchaseDebt.Of(lines).Select(debt => new StockPurchaseDebtDto(debt.Unit, debt.Amount))];
 }
 
-/// <summary>A purchase as the list shows it: who, where, how much, and what is owed for it.</summary>
+/// <summary>A purchase as the list shows it: who, where, how much, and what it came to.</summary>
 /// <param name="Number">The number the purchase is known by, e.g. A418.</param>
 /// <param name="Grams">The weight taken in, across every line.</param>
 /// <param name="FineGrams">The fine gold in those goods, before any labour.</param>
-/// <param name="Debts">What the purchase owes, one row per register.</param>
+/// <param name="Debts">What the purchase created on the account, one row per register. Fixed at the purchase: a payment does not change it.</param>
+/// <param name="CounterpartyBalances">Where the supplier's account stands now, one row per open register. Negative: the shop owes; positive: the supplier owes the shop.</param>
 public sealed record StockPurchaseListItemDto(
     int Id,
     string Number,
@@ -30,6 +32,7 @@ public sealed record StockPurchaseListItemDto(
     decimal Grams,
     decimal FineGrams,
     IReadOnlyList<StockPurchaseDebtDto> Debts,
+    IReadOnlyList<CurrentAccountBalanceDto> CounterpartyBalances,
     string RecordedByFullName
 );
 
@@ -50,7 +53,9 @@ public sealed record StockPurchaseLineDto(
     string? Description
 );
 
-/// <summary>A purchase, whole: its lines and what it owes.</summary>
+/// <summary>A purchase, whole: its lines, what it came to, and where the supplier's account stands now.</summary>
+/// <param name="Debts">What the purchase created on the account, one row per register. Fixed at the purchase: a payment does not change it.</param>
+/// <param name="CounterpartyBalances">Where the supplier's account stands now, one row per open register. Negative: the shop owes; positive: the supplier owes the shop.</param>
 public sealed record StockPurchaseDto(
     int Id,
     string Number,
@@ -68,5 +73,6 @@ public sealed record StockPurchaseDto(
     decimal Grams,
     decimal FineGrams,
     IReadOnlyList<StockPurchaseLineDto> Lines,
-    IReadOnlyList<StockPurchaseDebtDto> Debts
+    IReadOnlyList<StockPurchaseDebtDto> Debts,
+    IReadOnlyList<CurrentAccountBalanceDto> CounterpartyBalances
 );

@@ -13,6 +13,7 @@ import { injectT } from '@core/i18n';
 import { suppressErrors } from '@core/interceptors';
 import { NavigationStore } from '@core/state';
 import { InfiniteScroll, TableState, TableStateDirective } from '@core/ui';
+import { CounterpartyStanding } from '@shared/counterparties/counterparty-standing/counterparty-standing';
 import { SupplierSelect } from '@shared/counterparties/supplier-select/supplier-select';
 import { SIGNAL_FORM } from '@shared/forms';
 import { FinePipe, GramPipe, SettlementPipe } from '@shared/money';
@@ -45,7 +46,12 @@ interface PurchaseFilters {
 
 // A factory, not a constant: `clear` hands its result straight to the model, and a shared object
 // would let one screen's cleared filters alias the next one's.
-const noFilters = (): PurchaseFilters => ({ counterpartyId: null, status: null, from: null, to: null });
+const noFilters = (): PurchaseFilters => ({
+  counterpartyId: null,
+  status: null,
+  from: null,
+  to: null,
+});
 
 /**
  * Goods bought by weight (mal alışları), newest first.
@@ -67,6 +73,7 @@ const noFilters = (): PurchaseFilters => ({ counterpartyId: null, status: null, 
   imports: [
     ButtonDirective,
     Card,
+    CounterpartyStanding,
     DatePicker,
     DatePipe,
     EmptyState,

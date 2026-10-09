@@ -1,3 +1,4 @@
+using KuyumSmart.Application.CurrentAccounts.PostEntry;
 using KuyumSmart.Application.Products.Common;
 using KuyumSmart.Application.StockPurchases.CancelStockPurchase;
 using KuyumSmart.Application.StockPurchases.GetStockPurchaseById;
@@ -251,6 +252,124 @@ public class StockPurchaseTests(SqlServerFixture fixture) : IAsyncLifetime
 
         Assert.Equal(2, card.Value.Lines.Count);
         Assert.Equal(row.Debts, card.Value.Debts);
+    }
+
+    /// <summary>
+    /// "625 gram has borçlandık, 1.000 gram ödedik": what the purchase came to does not move — a payment
+    /// is matched to no purchase — and where the supplier stands now is the account's own figure, beside it.
+    /// </summary>
+    [RequiresDockerFact]
+    public async Task APaymentLeavesWhatThePurchaseCameTo_AndMovesWhereTheSupplierStands()
+    {
+        var shop = await SeedAsync();
+        var recorded = await RecordAsync(shop, Owner, shop.WorkshopId, Line(1_000m, 0.040m, SettlementUnit.PureGoldGram));
+        Assert.True(recorded.IsSuccess, recorded.IsFailure ? recorded.Error.Code : null);
+
+        // 585 of metal and 40 of milyem labour, in has.
+        await using var before = fixture.CreateContext(Owner);
+        var listed = await new GetStockPurchasesQueryHandler(before, Owner).Handle(new GetStockPurchasesQuery(), CancellationToken.None);
+        var recordedRow = Assert.Single(listed.Value.Items);
+        Assert.Equal(625.00m, Assert.Single(recordedRow.Debts).Amount);
+        Assert.Equal(-625.00m, Assert.Single(recordedRow.CounterpartyBalances).Balance);
+
+        await PayAsync(shop.WorkshopId, SettlementUnit.PureGoldGram, 1_000m);
+
+        await using var db = fixture.CreateContext(Owner);
+        var page = await new GetStockPurchasesQueryHandler(db, Owner).Handle(new GetStockPurchasesQuery(), CancellationToken.None);
+        var row = Assert.Single(page.Value.Items);
+
+        // Still what the purchase created ...
+        Assert.Equal(625.00m, Assert.Single(row.Debts).Amount);
+        // ... and the account, which now owes the shop the 375 it was overpaid.
+        var standing = Assert.Single(row.CounterpartyBalances);
+        Assert.Equal(SettlementUnit.PureGoldGram, standing.Unit);
+        Assert.Equal(375.00m, standing.Balance);
+
+        var card = await new GetStockPurchaseByIdQueryHandler(db, Owner).Handle(
+            new GetStockPurchaseByIdQuery(recorded.Value),
+            CancellationToken.None
+        );
+
+        Assert.Equal(625.00m, Assert.Single(card.Value.Debts).Amount);
+        Assert.Equal(row.CounterpartyBalances, card.Value.CounterpartyBalances);
+    }
+
+    /// <summary>
+    /// Paid to the gram, the supplier has no open balance — an empty list, not a row of zeros — and
+    /// two suppliers each carry their own account, never a neighbour's.
+    /// </summary>
+    [RequiresDockerFact]
+    public async Task ASettledSupplierHasNoStanding_AndEachSupplierCarriesItsOwn()
+    {
+        var shop = await SeedAsync();
+        var second = await AddWorkshopAsync("Veysel Toptan");
+
+        Assert.True((await RecordAsync(shop, Owner, shop.WorkshopId, Line(1_000m, 0.040m, SettlementUnit.PureGoldGram))).IsSuccess);
+        Assert.True((await RecordAsync(shop, Owner, second, Line(200m, 0.040m, SettlementUnit.PureGoldGram))).IsSuccess);
+
+        await PayAsync(shop.WorkshopId, SettlementUnit.PureGoldGram, 625m);
+
+        await using var db = fixture.CreateContext(Owner);
+        var page = await new GetStockPurchasesQueryHandler(db, Owner).Handle(new GetStockPurchasesQuery(), CancellationToken.None);
+
+        var settled = page.Value.Items.Single(r => r.CounterpartyId == shop.WorkshopId);
+        var owing = page.Value.Items.Single(r => r.CounterpartyId == second);
+
+        Assert.Empty(settled.CounterpartyBalances);
+        // 200 g of 14 ayar is 117 of metal and 8 of labour, in has — and nothing of the neighbour's 625.
+        Assert.Equal(-125.00m, Assert.Single(owing.CounterpartyBalances).Balance);
+        // What the settled purchase came to is still on its row.
+        Assert.Equal(625.00m, Assert.Single(settled.Debts).Amount);
+    }
+
+    /// <summary>A second workshop with a current account, beside the one <see cref="SeedAsync"/> made.</summary>
+    private async Task<int> AddWorkshopAsync(string name)
+    {
+        await using var db = fixture.CreateContext();
+
+        var workshop = new Counterparty
+        {
+            TenantId = Tenant,
+            FullName = name,
+            Type = CounterpartyType.Corporate,
+            Role = CounterpartyRole.Workshop,
+        };
+        db.Counterparties.Add(workshop);
+        await db.SaveChangesAsync();
+
+        var account = CurrentAccount.Open(workshop.Id);
+        account.TenantId = Tenant;
+        db.CurrentAccounts.Add(account);
+        await db.SaveChangesAsync();
+
+        return workshop.Id;
+    }
+
+    /// <summary>The shop pays a supplier in a metal register: no drawer is touched, the account moves.</summary>
+    private async Task PayAsync(int supplierId, SettlementUnit unit, decimal amount)
+    {
+        await using var db = fixture.CreateContext(Owner);
+
+        var paid = await new PostCurrentAccountEntryCommandHandler(
+            db,
+            Owner,
+            new VaultPosting(db),
+            new FixedTimeProvider(Morning.AddHours(2))
+        ).Handle(
+            new PostCurrentAccountEntryCommand(
+                supplierId,
+                unit,
+                amount,
+                CurrentAccountEntryType.Payment,
+                Direction: null,
+                OccurredAt: null,
+                VaultId: null,
+                Description: null
+            ),
+            CancellationToken.None
+        );
+
+        Assert.True(paid.IsSuccess, paid.IsFailure ? paid.Error.Code : null);
     }
 
     /// <summary>

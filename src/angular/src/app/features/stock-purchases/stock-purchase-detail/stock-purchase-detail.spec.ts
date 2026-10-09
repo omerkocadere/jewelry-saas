@@ -59,6 +59,9 @@ const PURCHASE: StockPurchaseDto = {
     { unit: 'PureGoldGram', amount: 1452 },
     { unit: 'USD', amount: 2997 },
   ],
+  // Paid past the debt: the workshop now owes the shop 250 grams of has. The amount above is the
+  // purchase's and does not move; this is the account's.
+  counterpartyBalances: [{ unit: 'PureGoldGram', balance: 250 }],
 };
 
 type ConfirmCancel = ConfirmDialogHelper['confirmCancel'];
@@ -175,6 +178,29 @@ describe('StockPurchaseDetail', () => {
     expect(totals).toContain('1,452.00 gr');
     expect(totals).toContain('settlementUnit.USD');
     expect(totals).toContain('$2,997.00');
+  });
+
+  it('heads what the purchase came to an amount, and shows where the supplier stands apart from it', async () => {
+    const { el } = await render();
+    const totals = el.querySelector('app-purchase-totals')?.textContent ?? '';
+
+    // The amount is the purchase's: it is still 1.452 grams of has after the payment, and is not
+    // headed "debt", which a payment would make untrue.
+    expect(totals).toContain('stockPurchase.amount');
+    expect(totals).not.toContain('stockPurchase.owes');
+    expect(totals).toContain('1,452.00 gr');
+    // The account's standing is a section of its own, in words.
+    expect(totals).toContain('stockPurchase.standing');
+    const standing = el.querySelector('app-counterparty-standing');
+    expect(standing?.textContent).toContain('currentAccount.counterpartyOwes');
+    expect(standing?.textContent).toContain('250.00 gr');
+  });
+
+  it('says a supplier with no open balance is square, rather than leaving the section empty', async () => {
+    const { el } = await render({ read: () => of({ ...PURCHASE, counterpartyBalances: [] }) });
+    const standing = el.querySelector('app-counterparty-standing');
+
+    expect(standing?.textContent?.trim()).toBe('counterparty.settled');
   });
 
   it('cancels through the confirm, with the reason that was typed there', async () => {

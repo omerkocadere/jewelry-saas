@@ -46,6 +46,12 @@ reads the fiş, without the supplier's name on it.
   so a purchase asks for no rate and carries no rate lock.
 - **Has is one debt.** The metal of every line and every milyem labour post as a single has entry;
   each currency of money labour posts as its own. The ledger never nets across units.
+- **What a purchase came to and where the supplier stands are two facts, shown apart.** A payment lands
+  on the account and is matched to no purchase, so the purchase's amount (`Debts`) is fixed at the
+  purchase and never moves, while the supplier's open balances (`CounterpartyBalances`, read from the
+  account in one batch per page, never derived from the purchase) are the account's. The list and the
+  purchase's page head the first "amount", never "debt" — a "debt" on a paid purchase is a claim the
+  ledger does not make — and print the second in words and colour (`app-counterparty-standing`).
 - **Lines keep the milligram, the account is debited to the centigram** — the ledger's own two
   decimals, rounded once in the fold that adds the debt up (`StockPurchaseDebt.Of`), the only place
   it is added up.

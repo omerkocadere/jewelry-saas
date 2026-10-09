@@ -33,6 +33,12 @@ const purchase = (over: Partial<StockPurchaseListItemDto> = {}): StockPurchaseLi
     { unit: 'PureGoldGram', amount: 702 },
     { unit: 'USD', amount: 3600 },
   ],
+  // Where the account stands today, not what this purchase came to: the workshop owes the shop 2.200
+  // grams of has (paid past its debt) and the shop owes the workshop 300 dollars.
+  counterpartyBalances: [
+    { unit: 'PureGoldGram', balance: 2200 },
+    { unit: 'USD', balance: -300 },
+  ],
   recordedByFullName: 'Ayşe Demir',
   ...over,
 });
@@ -62,7 +68,10 @@ interface ListSeams {
     from: () => { value: { set(v: Date | null): void } };
     to: () => { value: { set(v: Date | null): void } };
   };
-  supplier: { entity: Signal<CounterpartyOptionDto | null>; pick(c: CounterpartyOptionDto | null): void };
+  supplier: {
+    entity: Signal<CounterpartyOptionDto | null>;
+    pick(c: CounterpartyOptionDto | null): void;
+  };
   table: { reset(): void };
 }
 
@@ -74,7 +83,12 @@ describe('StockPurchaseList', () => {
     vi.useFakeTimers();
     asked = [];
     answer = () =>
-      of(pageOf([purchase(), purchase({ id: 417, number: 'A417', status: 'Cancelled' })]));
+      of(
+        pageOf([
+          purchase(),
+          purchase({ id: 417, number: 'A417', status: 'Cancelled', counterpartyBalances: [] }),
+        ]),
+      );
   });
 
   afterEach(() => vi.useRealTimers());
@@ -132,7 +146,7 @@ describe('StockPurchaseList', () => {
     expect(asked[0].To).toBeUndefined();
   });
 
-  it('lists a purchase on a desk: its number, its supplier, a chip per debt, and who recorded it', async () => {
+  it('lists a purchase on a desk: its number, its supplier, what it came to, and who recorded it', async () => {
     const { el } = await render();
     const [first, second] = [...el.querySelectorAll('tbody tr')].map(
       (row) => row.textContent ?? '',
@@ -150,6 +164,38 @@ describe('StockPurchaseList', () => {
     expect(second).toContain('stockPurchase.status.Cancelled');
   });
 
+  it('heads the figure what the purchase came to, not a debt — a payment never changes it', async () => {
+    const { el } = await render();
+    const headers = [...el.querySelectorAll('thead th')].map((th) => th.textContent?.trim());
+
+    expect(headers).toContain('stockPurchase.amount');
+    expect(headers).not.toContain('stockPurchase.debt');
+    // Plain figures like the weights beside it; the only tag in the table is the cancelled one.
+    expect(el.querySelectorAll('tbody p-tag')).toHaveLength(1);
+  });
+
+  it('says where the supplier stands now, under the name, in words and unsigned, one line a register', async () => {
+    const { el } = await render();
+    const [owing, square] = [...el.querySelectorAll('tbody tr')].map((row) =>
+      row.querySelector('app-counterparty-standing'),
+    );
+
+    const lines = [...owing!.querySelectorAll(':scope > span')].map((line) =>
+      line.textContent?.replace(/\s+/g, ' ').trim(),
+    );
+    expect(lines).toEqual([
+      'currentAccount.counterpartyOwes 2,200.00 gr',
+      'currentAccount.shopOwes $300.00',
+    ]);
+    // The direction is the word's; a minus beside "we owe" would say it twice.
+    expect(owing!.textContent).not.toContain('-');
+    // The tone follows the direction: red for what is owed to the shop, green for what the shop owes.
+    expect(owing!.querySelector('.text-accent-error')?.textContent).toContain('2,200.00 gr');
+    expect(owing!.querySelector('.text-accent-success')?.textContent).toContain('$300.00');
+    // A square account says so rather than leaving a gap that reads as "not loaded".
+    expect(square!.textContent?.trim()).toBe('counterparty.settled');
+  });
+
   it('lists the same purchases on a phone as links to their own pages', async () => {
     const { el } = await render({ mobile: true });
     const rows = [...el.querySelectorAll<HTMLAnchorElement>('ul a')];
@@ -161,6 +207,10 @@ describe('StockPurchaseList', () => {
     expect(rows[0].textContent).toContain('Usta Atölye');
     expect(rows[0].textContent).toContain('702.00 gr');
     expect(rows[0].textContent).toContain('$3,600.00');
+    // The supplier's standing sits under the name on a phone too.
+    expect(rows[0].textContent).toContain('currentAccount.counterpartyOwes');
+    expect(rows[0].textContent).toContain('2,200.00 gr');
+    expect(rows[1].textContent).toContain('counterparty.settled');
     expect(rows[1].textContent).toContain('stockPurchase.status.Cancelled');
     expect(el.querySelector('table')).toBeNull();
   });
