@@ -17,7 +17,7 @@
     @for (debt of debts(); track debt.unit) {
       <dd class="flex items-baseline justify-between gap-3">
         <span class="text-muted-color text-sm">{{ t('settlementUnit.' + debt.unit) }}</span>
-        <span class="text-lg font-semibold tabular-nums">
+        <span class="font-semibold tabular-nums">
           {{ debt.amount | settlement: debt.unit }}
         </span>
       </dd>

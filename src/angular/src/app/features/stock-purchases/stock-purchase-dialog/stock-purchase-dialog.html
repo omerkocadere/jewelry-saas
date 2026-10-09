@@ -70,8 +70,6 @@
     <!-- ── The lines ──────────────────────────────────────────────────────────
          One line per rate: so many grams at a hallmark, at so much labour. -->
     <section class="flex flex-col gap-3">
-      <h3 class="text-sm font-semibold">{{ t('stockPurchase.lines') }}</h3>
-
       <ul class="flex flex-col gap-3">
         <!-- Tracked by the field itself, not by `$index`: Signal Forms keeps one field per line
              object, so taking the second of three lines away destroys that line's boxes rather than
@@ -80,8 +78,10 @@
           <!-- Two boxes across on a phone — hallmark and weight, labour and its unit, count and
                note — and one row from `lg`, where the dialog has its full width. `items-start` so a
                message under one box does not stretch the boxes beside it. -->
+          <!-- No card: on a phone a hairline under each line parts them, on a desk the row is
+               enough. -->
           <li
-            class="border-surface rounded-border grid grid-cols-2 items-start gap-x-2 gap-y-3 border p-3 lg:grid-cols-[8rem_7rem_7rem_7.5rem_5rem_minmax(0,1fr)_auto]"
+            class="border-surface grid grid-cols-2 items-start gap-x-2 gap-y-3 border-b pb-3 last:border-b-0 last:pb-0 lg:grid-cols-[8rem_7rem_7rem_7.5rem_5rem_minmax(0,1fr)_auto] lg:border-b-0 lg:pb-0"
           >
             <!-- The line's number and its cross: a row of its own above the boxes on a phone, and
                  the last cell of the row from `lg`, where the number is no longer needed to tell
@@ -241,33 +241,37 @@
       </div>
     </section>
 
-    <!-- ── What it comes to ───────────────────────────────────────────────────
-         Read off the lines as they are typed, and never sent: the server works every figure out
-         again. `aria-live` so a screen reader hears the debt change with the line that changed it. -->
-    <section
-      class="border-accent-primary-surface-edge bg-accent-primary-surface rounded-border border p-3"
-      aria-live="polite"
-    >
-      <app-purchase-totals
-        [grams]="preview().grams"
-        [fineGrams]="preview().fineGrams"
-        [debts]="preview().debts"
-      />
-    </section>
+    <!-- The note on the left, what it comes to on the right from `lg`; on a phone the figures come
+         first, the note under them. -->
+    <div class="grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]">
+      <!-- ── What it comes to ─────────────────────────────────────────────────
+           Read off the lines as they are typed, and never sent: the server works every figure out
+           again. `aria-live` so a screen reader hears the debt change with the line that changed it. -->
+      <section
+        class="border-accent-primary-surface-edge bg-accent-primary-surface rounded-border order-1 border px-3 py-2 lg:order-2"
+        aria-live="polite"
+      >
+        <app-purchase-totals
+          [grams]="preview().grams"
+          [fineGrams]="preview().fineGrams"
+          [debts]="preview().debts"
+        />
+      </section>
 
-    <div class="flex flex-col gap-2">
-      <p-floatlabel variant="on">
-        <textarea
-          pTextarea
-          id="stockPurchaseNotes"
-          rows="2"
-          fluid
-          [autoResize]="true"
-          [formField]="purchaseForm.notes"
-        ></textarea>
-        <label for="stockPurchaseNotes">{{ t('stockPurchase.notes') }}</label>
-      </p-floatlabel>
-      <app-field-error [field]="purchaseForm.notes" [label]="t('stockPurchase.notes')" />
+      <div class="order-2 flex flex-col gap-2 lg:order-1">
+        <p-floatlabel variant="on">
+          <textarea
+            pTextarea
+            id="stockPurchaseNotes"
+            rows="4"
+            fluid
+            [autoResize]="true"
+            [formField]="purchaseForm.notes"
+          ></textarea>
+          <label for="stockPurchaseNotes">{{ t('stockPurchase.notes') }}</label>
+        </p-floatlabel>
+        <app-field-error [field]="purchaseForm.notes" [label]="t('stockPurchase.notes')" />
+      </div>
     </div>
 
     <!-- A field message that matches no box above. The refusals that are not about a field — a
