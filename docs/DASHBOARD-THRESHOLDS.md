@@ -77,6 +77,12 @@ thresholds are judgment.
 | `SUMMARY_WEEKS`           | 8 — the period chart's week view           | `period-chart.ts`         |
 | `SUMMARY_MONTHS`          | 6 drawn, the same 6 a year earlier behind  | `period-chart.ts`         |
 | `TOP_ROWS`                | 5 per breakdown list, rest behind a toggle | `period-breakdown.ts`     |
+| list cut                  | 32rem — a list below it is the phone's three columns; the bar from 40rem | `period-breakdown.html` |
+
+The period report's purity list is the only breakdown list with a **weight column** (`PulseTotalsDto.WeightGrams`:
+net grams on the scale, a bar's or hurda's grams, nothing for a coin or a watch). Grams of one purity add up; a
+category, seller or store row mixes 8 and 22 ayar, where the has column is the honest sum. Each of the four lists is a
+card of its own, and 32rem is what the widest of them (weight included) needs beside a readable name.
 
 ## Open
 

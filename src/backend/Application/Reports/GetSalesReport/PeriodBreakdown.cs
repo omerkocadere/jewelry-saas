@@ -50,6 +50,9 @@ internal sealed class PeriodCell
     /// <summary><c>null</c> when nothing in the cell was sold in the report's currency — nought, folded in as such.</summary>
     public decimal? DayRevenue { get; init; }
 
+    /// <summary>What the cell's pieces weighed, in grams — <c>null</c> when none of them had a weight (a coin, a watch).</summary>
+    public decimal? DayGrams { get; init; }
+
     public int WeekCount { get; init; }
 
     /// <inheritdoc cref="DayGold"/>
@@ -61,6 +64,9 @@ internal sealed class PeriodCell
     /// <inheritdoc cref="DayRevenue"/>
     public decimal? WeekRevenue { get; init; }
 
+    /// <inheritdoc cref="DayGrams"/>
+    public decimal? WeekGrams { get; init; }
+
     public int MonthCount { get; init; }
 
     /// <inheritdoc cref="DayGold"/>
@@ -71,6 +77,9 @@ internal sealed class PeriodCell
 
     /// <inheritdoc cref="DayRevenue"/>
     public decimal? MonthRevenue { get; init; }
+
+    /// <inheritdoc cref="DayGrams"/>
+    public decimal? MonthGrams { get; init; }
 }
 
 /// <summary>
@@ -194,9 +203,9 @@ internal static class PeriodBreakdown
 
         public void Add(PeriodCell cell, string label)
         {
-            day = day.Plus(cell.DayCount, cell.DayGold, cell.DaySilver, cell.DayRevenue);
-            week = week.Plus(cell.WeekCount, cell.WeekGold, cell.WeekSilver, cell.WeekRevenue);
-            month = month.Plus(cell.MonthCount, cell.MonthGold, cell.MonthSilver, cell.MonthRevenue);
+            day = day.Plus(cell.DayCount, cell.DayGold, cell.DaySilver, cell.DayRevenue, cell.DayGrams);
+            week = week.Plus(cell.WeekCount, cell.WeekGold, cell.WeekSilver, cell.WeekRevenue, cell.WeekGrams);
+            month = month.Plus(cell.MonthCount, cell.MonthGold, cell.MonthSilver, cell.MonthRevenue, cell.MonthGrams);
 
             // Newest snapshot wins, so a renamed seller shows the name they go by now.
             if (cell.LastSoldAt > labelStamp && label.Length > 0)
@@ -223,10 +232,16 @@ internal static class PeriodBreakdown
     /// One period's running sums. A <c>null</c> has is nought grams valued — see <see cref="FineTotal"/> — and a
     /// <c>null</c> revenue is nought in the report's currency: every sale behind it was rung up in another.
     /// </summary>
-    private readonly record struct PeriodSum(int Count, decimal Gold, decimal Silver, decimal Revenue)
+    private readonly record struct PeriodSum(int Count, decimal Gold, decimal Silver, decimal Revenue, decimal Grams)
     {
-        public PeriodSum Plus(int count, decimal? gold, decimal? silver, decimal? revenue) =>
-            new(Count + count, Gold + (gold ?? 0m), Silver + (silver ?? 0m), Revenue + (revenue ?? 0m));
+        public PeriodSum Plus(int count, decimal? gold, decimal? silver, decimal? revenue, decimal? grams) =>
+            new(
+                Count + count,
+                Gold + (gold ?? 0m),
+                Silver + (silver ?? 0m),
+                Revenue + (revenue ?? 0m),
+                Grams + (grams ?? 0m)
+            );
 
         public PulseTotalsDto ToDto() =>
             new()
@@ -235,6 +250,7 @@ internal static class PeriodBreakdown
                 FineValueGoldGrams = FineTotal.Of(Gold),
                 FineValueSilverGrams = FineTotal.Of(Silver),
                 Revenue = Revenue,
+                WeightGrams = Grams,
             };
     }
 }

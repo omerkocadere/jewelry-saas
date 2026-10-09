@@ -179,7 +179,9 @@ public class SalesProjectionTests
         Assert.Contains("[FineValue]", sql, StringComparison.Ordinal);
         Assert.Contains("[LineTotal]", sql, StringComparison.Ordinal);
         Assert.Contains("[Currency]", sql, StringComparison.Ordinal);
-        Assert.DoesNotContain("NetWeight", sql, StringComparison.Ordinal);
+        // The has is the seal, never a weight times a purity: the only weight the query reads is the
+        // scale's own, for the grams column — no gross weight, no recomputed fineness.
+        Assert.DoesNotContain("GrossWeight", sql, StringComparison.Ordinal);
     }
 
     /// <summary>The INCLUDE list of the index keyed on exactly <paramref name="key"/>.</summary>
@@ -228,5 +230,6 @@ public class SalesProjectionTests
         Assert.Contains(nameof(SaleDocumentItem.Quantity), covered);
         Assert.Contains(nameof(SaleDocumentItem.LineTotal), covered);
         Assert.Contains(nameof(SaleDocumentItem.FineValue), covered);
+        Assert.Contains(nameof(SaleDocumentItem.NetWeight), covered);
     }
 }

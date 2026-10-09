@@ -312,6 +312,7 @@ describe('rankBreakdown', () => {
       fineValueGoldGrams: gold,
       fineValueSilverGrams: 0,
       revenue,
+      weightGrams: 0,
     });
 
     return {

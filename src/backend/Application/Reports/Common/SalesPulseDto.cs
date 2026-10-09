@@ -115,6 +115,16 @@ public record PulseTotalsDto
 
     /// <inheritdoc cref="SalesReportDto.Currency" path="/remarks"/>
     public decimal Revenue { get; init; }
+
+    /// <summary>
+    /// What the pieces weighed on the scale, in grams — a shelf piece's net weight, a bar's or hurda's
+    /// grams; a coin and a watch add nothing.
+    /// </summary>
+    /// <remarks>
+    /// Not a has, and not comparable across purities: only a list of one purity can honestly say it. The
+    /// client prints it on the purity list and nowhere else.
+    /// </remarks>
+    public decimal WeightGrams { get; init; }
 }
 
 /// <summary>

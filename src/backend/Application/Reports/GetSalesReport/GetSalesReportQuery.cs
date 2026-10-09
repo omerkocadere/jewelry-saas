@@ -110,6 +110,9 @@ internal sealed class GetSalesReportQueryHandler(
         /// <inheritdoc cref="SoldLine.Pieces"/>
         public int Pieces { get; init; }
 
+        /// <inheritdoc cref="SoldLine.Grams"/>
+        public decimal? Grams { get; init; }
+
         /// <summary>
         /// A barcoded piece off the shelf, rather than a valuable out of the drawer.
         /// </summary>
@@ -204,6 +207,7 @@ internal sealed class GetSalesReportQueryHandler(
                 SellerId = x.Fis.SellerId,
                 SellerName = x.Fis.SellerFullName,
                 Pieces = x.Pieces,
+                Grams = x.Grams,
                 Shelf = x.Line.ProductId != null,
                 FineGold = x.Fis.Kind == SaleKind.Gold ? x.Line.FineValue : null,
                 FineSilver = x.Fis.Kind == SaleKind.Silver ? x.Line.FineValue : null,
@@ -340,16 +344,19 @@ internal sealed class GetSalesReportQueryHandler(
                 DayGold = g.Sum(x => x.SoldAt >= dayStart ? x.FineGold : null),
                 DaySilver = g.Sum(x => x.SoldAt >= dayStart ? x.FineSilver : null),
                 DayRevenue = g.Sum(x => x.SoldAt >= dayStart ? x.Revenue : null),
+                DayGrams = g.Sum(x => x.SoldAt >= dayStart ? x.Grams : null),
                 WeekCount = g.Sum(x => x.SoldAt >= weekStart ? x.Pieces : 0),
                 WeekGold = g.Sum(x => x.SoldAt >= weekStart ? x.FineGold : null),
                 WeekSilver = g.Sum(x => x.SoldAt >= weekStart ? x.FineSilver : null),
                 WeekRevenue = g.Sum(x => x.SoldAt >= weekStart ? x.Revenue : null),
+                WeekGrams = g.Sum(x => x.SoldAt >= weekStart ? x.Grams : null),
                 // Conditional like the other two: the source opens at the earliest period, which
                 // reaches back into last month whenever this week does.
                 MonthCount = g.Sum(x => x.SoldAt >= monthStart ? x.Pieces : 0),
                 MonthGold = g.Sum(x => x.SoldAt >= monthStart ? x.FineGold : null),
                 MonthSilver = g.Sum(x => x.SoldAt >= monthStart ? x.FineSilver : null),
                 MonthRevenue = g.Sum(x => x.SoldAt >= monthStart ? x.Revenue : null),
+                MonthGrams = g.Sum(x => x.SoldAt >= monthStart ? x.Grams : null),
             });
 
     public async Task<Result<SalesReportDto>> Handle(GetSalesReportQuery request, CancellationToken cancellationToken)

@@ -1,7 +1,7 @@
 @if (groups().length > 0) {
-  <!-- Side by side from `xl`, "what sold" beside "who sold it": one under the other they ran down a
-       column that was half the page, and the other half stood empty. `items-start` — the two have
-       different row counts, and stretched to match, the shorter ends in a card-shaped hole. -->
+  <!-- "What sold" beside "who sold it" from `xl`, each list a card of its own: one under the other they
+       ran down a column that was half the page, and the other half stood empty. `items-start` — the
+       two have different row counts, and stretched to match, the shorter ends in a card-shaped hole. -->
   <div class="grid grid-cols-1 items-start gap-4 xl:grid-cols-2">
     @for (group of groups(); track group.key) {
       <section class="flex flex-col gap-2">
@@ -9,38 +9,45 @@
              sattı" over seller and store. Lists with nothing above them read as unrelated tables. -->
         <h3 class="m-0 text-base font-semibold text-color">{{ group.heading }}</h3>
 
-        <p-card>
-          <div class="flex flex-col gap-4">
-            @for (list of group.lists; track list.dimension) {
-              <!-- A container of its own: which columns a list can afford follows the room *it* has,
-                   which is the card's width on a phone and about a column of the page on a wide
-                   screen — the viewport says neither. The four figure columns take 448px, and a
-                   name wants ~130px beside them: 36rem (576px). Below it, a 1280px screen's
-                   squeezed column among them, the list is the phone's three columns. -->
+        <div class="flex flex-col gap-4">
+          @for (list of group.lists; track list.dimension) {
+            <p-card>
+              <!-- A container of its own: which columns a list can afford follows the room *it* has —
+                 a phone's card, or half the page — and the viewport says neither. The widest list
+                 (purity, with its weight) takes 424px of figure columns and a name wants ~90px beside
+                 them: 32rem. Below it the list is the phone's three columns, the rest under the name.
+                 The bar is decoration, so it waits for 40rem. -->
               <div class="@container min-w-0">
-                <!-- Fixed layout, so every list's columns land on the same x and the figures line up
-                     down the whole card — the one thing a spreadsheet does that a stack of cards
-                     does not. The name takes whatever the figures leave. -->
+                <!-- Fixed layout: the figure columns keep their widths and the name takes whatever they
+                   leave, clipping when it is longer. -->
                 <p-table
                   [value]="list.shown"
                   dataKey="key"
                   size="small"
+                  [showGridlines]="true"
                   [tableStyle]="{ 'table-layout': 'fixed' }"
                 >
                   <ng-template #header>
                     <tr>
                       <th scope="col">{{ list.title }}</th>
-                      <th scope="col" class="hidden @min-[36rem]:table-cell w-16 text-right">
+                      <th scope="col" class="hidden @min-[32rem]:table-cell w-16 text-right">
                         {{ t('reports.period.column.count') }}
                       </th>
-                      <th scope="col" class="hidden @min-[36rem]:table-cell w-24 text-right">
+                      <!-- Grams on the scale, on the purity list alone: a category or a seller adds an
+                           8 ayar to a 22, and a sum of those says nothing. -->
+                      @if (list.showsWeight) {
+                        <th scope="col" class="hidden @min-[32rem]:table-cell w-24 text-right">
+                          {{ t('reports.period.column.weight') }}
+                        </th>
+                      }
+                      <th scope="col" class="hidden @min-[32rem]:table-cell w-24 text-right">
                         {{ t('reports.period.column.fine') }}
                       </th>
-                      <th scope="col" class="w-28 @min-[36rem]:w-32 text-right">
+                      <th scope="col" class="w-28 text-right">
                         {{ revenueHeading() }}
                       </th>
                       <!-- A percentage alone on a phone; the bar is drawn from the width that has it. -->
-                      <th scope="col" class="w-14 @min-[36rem]:w-40 text-right">
+                      <th scope="col" class="w-14 @min-[40rem]:w-40 text-right">
                         {{ t('reports.period.column.share') }}
                       </th>
                     </tr>
@@ -58,15 +65,21 @@
                             fallback=""
                           />
                         </div>
-                        <!-- What the two hidden columns say, where they are hidden. -->
-                        <div class="truncate text-sm text-muted-color tabular-nums @min-[36rem]:hidden">
+                        <!-- What the hidden columns say, where they are hidden. It wraps rather than clips: on the purity
+                             list it carries three figures, and a phone's third would be cut off. -->
+                        <div class="text-sm text-muted-color tabular-nums @min-[32rem]:hidden">
                           {{ item.detail }}
                         </div>
                       </td>
-                      <td class="hidden @min-[36rem]:table-cell text-right tabular-nums">
+                      <td class="hidden @min-[32rem]:table-cell text-right tabular-nums">
                         {{ item.pieces }}
                       </td>
-                      <td class="hidden @min-[36rem]:table-cell text-right tabular-nums">
+                      @if (list.showsWeight) {
+                        <td class="hidden @min-[32rem]:table-cell text-right tabular-nums">
+                          {{ item.weight }}
+                        </td>
+                      }
+                      <td class="hidden @min-[32rem]:table-cell text-right tabular-nums">
                         {{ item.fine }}
                       </td>
                       <td class="text-right font-semibold tabular-nums whitespace-nowrap">
@@ -78,7 +91,7 @@
                                in text. Every bar is drawn on the same width, so the bars of one list
                                can be compared by eye — the one thing a bar is for. -->
                           <p-progressbar
-                            class="hidden @min-[36rem]:block h-1.5 flex-1"
+                            class="hidden @min-[40rem]:block h-1.5 flex-1"
                             [value]="item.share"
                             [showValue]="false"
                             aria-hidden="true"
@@ -116,9 +129,9 @@
                   </button>
                 }
               </div>
-            }
-          </div>
-        </p-card>
+            </p-card>
+          }
+        </div>
       </section>
     }
   </div>

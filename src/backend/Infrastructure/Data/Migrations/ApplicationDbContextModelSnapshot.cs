@@ -2672,7 +2672,7 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
 
                     b.HasIndex("SaleDocumentId");
 
-                    SqlServerIndexBuilderExtensions.IncludeProperties(b.HasIndex("SaleDocumentId"), new[] { "ProductId", "Kind", "GoldCoinId", "Purity", "Quantity", "LineTotal", "FineValue" });
+                    SqlServerIndexBuilderExtensions.IncludeProperties(b.HasIndex("SaleDocumentId"), new[] { "ProductId", "Kind", "GoldCoinId", "Purity", "Quantity", "LineTotal", "FineValue", "NetWeight" });
 
                     b.ToTable("SaleDocumentItems");
                 });

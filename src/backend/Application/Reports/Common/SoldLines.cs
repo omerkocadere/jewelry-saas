@@ -30,6 +30,13 @@ internal sealed class SoldLine
     /// grams of gram altın are one sale, not five.
     /// </remarks>
     public int Pieces { get; init; }
+
+    /// <summary>
+    /// What the line weighed, in grams: a shelf piece's net weight, a bar's or hurda's grams — and nothing
+    /// for a coin, whose quantity is a count.
+    /// </summary>
+    /// <remarks>The weight on the scale, not the has it counts for — that is <c>SaleDocumentItem.FineValue</c>.</remarks>
+    public decimal? Grams { get; init; }
 }
 
 /// <summary>
@@ -86,6 +93,10 @@ internal static class SoldLines
                         Line = x.Line,
                         Card = card,
                         Pieces = x.Line.Kind == ValuableKind.GoldCoin ? (int)x.Line.Quantity : 1,
+                        Grams =
+                            x.Line.ProductId != null ? x.Line.NetWeight
+                            : x.Line.Kind != ValuableKind.GoldCoin ? x.Line.Quantity
+                            : null,
                     }
             );
 }

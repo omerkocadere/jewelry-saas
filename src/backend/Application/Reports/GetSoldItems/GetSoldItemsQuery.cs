@@ -64,12 +64,7 @@ internal sealed class GetSoldItemsQueryHandler(IApplicationDbContext dbContext, 
                 Valuable = x.Line.Kind,
                 GoldCoinId = x.Line.GoldCoinId,
                 Purity = x.Line.Purity,
-                // A shelf piece's net weight, a bar's or hurda's grams — and nothing for a coin, whose
-                // quantity is a count.
-                Weight =
-                    x.Line.ProductId != null ? x.Line.NetWeight
-                    : x.Line.Kind != ValuableKind.GoldCoin ? x.Line.Quantity
-                    : null,
+                Weight = x.Grams,
                 Pieces = x.Pieces,
                 LineTotal = x.Line.LineTotal,
                 Currency = x.Fis.Currency,

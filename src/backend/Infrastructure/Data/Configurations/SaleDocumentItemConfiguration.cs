@@ -33,7 +33,7 @@ public sealed class SaleDocumentItemConfiguration : IEntityTypeConfiguration<Sal
         builder.Property(i => i.NetWeight).HasPrecision(9, 2);
 
         // The lines of a fiş, with what the sales report reads of each on the leaf: a sale is a goods
-        // line of a completed fiş, and the report sums these seven columns across every one of them.
+        // line of a completed fiş, and the report sums these eight columns across every one of them.
         // Measured beside the index on SaleDocuments: 838 pages of this table for the unbounded daily
         // grouping without the INCLUDE list — product names and descriptions ride the clustered index —
         // and 291 with it.
@@ -48,6 +48,8 @@ public sealed class SaleDocumentItemConfiguration : IEntityTypeConfiguration<Sal
                 i.Quantity,
                 i.LineTotal,
                 i.FineValue,
+                // The weight column of the purity list: a shelf piece's grams are its net weight.
+                i.NetWeight,
             });
 
         // "Has this piece been sold, and on which fiş" — the check the POS runs before it will take a

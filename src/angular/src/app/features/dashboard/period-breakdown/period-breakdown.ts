@@ -58,6 +58,8 @@ interface BreakdownItem {
   pieces: string;
   /** Has in grams of the metal that weighs more in the row, bare; a dash where there is no weight. */
   fine: string;
+  /** What the pieces weighed on the scale, bare — only the purity list prints it. */
+  weight: string;
   /**
    * The same two in words — "13 adet · 412,30 gr", the weight dropped where there is none. Printed
    * under the name where the list is too narrow for a column apiece.
@@ -72,6 +74,11 @@ interface BreakdownItem {
 interface BreakdownList {
   dimension: ShareDimension;
   title: string;
+  /**
+   * Whether the list has a weight column. The purity list only: grams on the scale add up within one
+   * purity, while a category, a seller or a store mixes 8 and 22 ayar and its honest sum is the has.
+   */
+  showsWeight: boolean;
   /** Every row that sold in the period, ranked. */
   items: BreakdownItem[];
   /** The rows on screen — all of them once expanded, else the first {@link TOP_ROWS}. */
@@ -90,12 +97,11 @@ interface BreakdownList {
  * the reader to go and find the other two.
  *
  * **A table, one line a row.** A row used to be three lines — name and money, pieces and percentage,
- * then a bar — and a month of two sales took a screen. Each list is now a `p-table` of its own at the
- * card's full width, every list on the same column widths, so pieces, has, money and share line up
- * down the whole card as they do in a spreadsheet; the bar sits in the share column, beside its
- * percentage. A list too narrow for a column apiece (a phone, a sidebar-squeezed column) keeps the
- * name, the money and the percentage, and the pieces and has drop under the name — squeezed onto one
- * line there, "Omer Kocadere" was clipped to "Omer K".
+ * then a bar — and a month of two sales took a screen. Each list is now a `p-table` in a card of its
+ * own, with a column apiece for pieces, has, money and share (and weight, on the purity list); the
+ * bar sits in the share column, beside its percentage. A list too narrow for a column apiece (a phone)
+ * keeps the name, the money and the percentage, and the rest drops under the name — squeezed onto
+ * one line there, "Omer Kocadere" was clipped to "Omer K".
  *
  * **Ranked by revenue, always.** The rows are in two metals and none — a gold bracelet, a silver
  * chain, a watch — and what they sold for is the one measure all of them share; ranked by has gold,
@@ -156,6 +162,7 @@ export class PeriodBreakdown {
 
     const period = this.period();
     const expanded = this.expanded().has(dimension);
+    const showsWeight = dimension === 'purity';
 
     const items = rankBreakdown(rows, period, 'revenue').map(
       ({ row, totals, share }): BreakdownItem => ({
@@ -167,7 +174,8 @@ export class PeriodBreakdown {
         revenue: formatMoney(totals.revenue, this.locale, this.currency()),
         pieces: formatNumber(totals.count, this.locale, '1.0-0'),
         fine: this.fine(totals),
-        detail: this.detail(totals),
+        weight: this.weight(row[period].weightGrams),
+        detail: this.detail(totals, showsWeight ? row[period].weightGrams : 0),
         share,
         shareText: formatPercent(share / 100, this.locale, '1.0-0'),
       }),
@@ -183,6 +191,7 @@ export class PeriodBreakdown {
         title: this.t(`reports.dimension.${dimension}`),
         period: this.periodLabel(),
       }),
+      showsWeight,
       items,
       shown: expanded ? items : items.slice(0, TOP_ROWS),
       expanded,
@@ -210,11 +219,22 @@ export class PeriodBreakdown {
    * reader, and the number that would actually answer that — 61 — is an order of magnitude away. A
    * fixed-price piece has no weight to show, so that half is dropped rather than zeroed.
    */
-  private detail(totals: Totals): string {
+  private detail(totals: Totals, weightGrams: number): string {
     const text = (of: 'count' | 'gold' | 'silver') => metricText(this.t, this.locale, totals, of);
     const heavier = heavierMetal(totals);
 
-    return totals[heavier] > 0 ? `${text('count')} · ${text(heavier)}` : text('count');
+    return [
+      text('count'),
+      weightGrams > 0 ? `${this.weight(weightGrams)} ${this.t('common.gramUnit')}` : null,
+      totals[heavier] > 0 ? text(heavier) : null,
+    ]
+      .filter((part) => part !== null)
+      .join(' · ');
+  }
+
+  /** The weight column's figure: grams on the scale, bare — a dash for pieces with none (a coin, a watch). */
+  private weight(grams: number): string {
+    return grams > 0 ? formatGrams(grams, this.locale) : '—';
   }
 
   /** The has column's figure: the heavier metal's grams, bare — a dash for a piece with no weight. */

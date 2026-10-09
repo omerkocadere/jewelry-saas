@@ -57,6 +57,49 @@ public class PeriodBreakdownTests
         };
 
     [Fact]
+    public void TheScalesGrams_AreSummedPerPeriod_AndAWeightlessCellAddsNone()
+    {
+        var breakdown = PeriodBreakdown.Build(
+            [
+                new PeriodCell
+                {
+                    SellerId = 7,
+                    SellerName = "Ayşe",
+                    CategoryId = 1,
+                    StoreId = 10,
+                    Purity = Karat.Karat22,
+                    LastSoldAt = Monday,
+                    DayGrams = 1.85m,
+                    WeekGrams = 1.85m + 4.10m,
+                    MonthGrams = 1.85m + 4.10m + 9.00m,
+                },
+                // A watch has no purity and no weight: its cell carries none, which is nought grams.
+                new PeriodCell
+                {
+                    SellerId = 7,
+                    SellerName = "Ayşe",
+                    CategoryId = 2,
+                    StoreId = 10,
+                    Purity = null,
+                    LastSoldAt = Monday,
+                },
+            ],
+            Categories,
+            Coins,
+            Stores,
+            NobodyDeleted
+        );
+
+        var karat22 = Assert.Single(breakdown.ByPurity, r => r.Id == (int)Karat.Karat22);
+        Assert.Equal(1.85m, karat22.Day.WeightGrams);
+        Assert.Equal(5.95m, karat22.Week.WeightGrams);
+        Assert.Equal(14.95m, karat22.Month.WeightGrams);
+
+        var noPurity = Assert.Single(breakdown.ByPurity, r => r.Id is null);
+        Assert.Equal(0m, noPurity.Month.WeightGrams);
+    }
+
+    [Fact]
     public void EveryDimension_AddsBackUpToTheSameTotal()
     {
         var breakdown = PeriodBreakdown.Build(

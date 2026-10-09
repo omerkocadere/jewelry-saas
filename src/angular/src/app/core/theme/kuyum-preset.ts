@@ -436,22 +436,27 @@ export const KuyumPreset = definePreset(Aura, {
     },
 
     /*
-     * A table's column headings read as the table's own voice, not its rows': muted, where Aura sets
-     * them in `{content.color}` — the body's colour, at 600 weight. In a list whose first column is
-     * bold names (the sales lists, the sold pieces) the heading row was the same white at the same
-     * weight as the rows under it, and nothing said where the data started. The period table has
-     * always drawn its headings in `text-muted-color`; this makes every `p-table` do the same.
+     * A table's column headings are the table's own voice, not its rows': a tone of their own.
+     * Aura sets them in `{content.color}` — the rows' own white at 600 weight — so in a list whose
+     * first column is bold names the heading row read as one more row ("kolon yazısının rengi başka
+     * olsun, satırlardan ayrılsın"). Muted grey was tried and was still the family of the rows' own
+     * secondary text; the brand amber at full strength is also the colour of every link and number a
+     * row carries, so the headings and the things to press were one yellow; and steel blue, the one
+     * hue no row draws in, was tried on the real screen and looked foreign beside the brand's gold.
      *
-     * Only `color`: the column being sorted keeps `selectedColor`, so the one heading that is acting
-     * on the rows is the one that stays in the body's colour.
-     *
-     * **In the brand colour.** Muted grey was still the same family as the rows' own secondary text
-     * (the pieces, the share), so the heading row did not read as a different kind of line ("kolon
-     * yazısının rengi başka olsun, satırlardan ayrılsın"). The heading text takes the primary colour,
-     * a hue nothing in a row uses. Text only — no band behind it, which the owner did not ask for.
+     * So the brand's own family, but muted: the link amber (`primary.400`) taken 28% of the way to
+     * neutral grey on the dark surface (#fbbf24 → #cca033, 7.3:1 on the page), a deep bronze
+     * (`primary.800`) on the light. Every step of the ramp itself was tried on the real screen and
+     * missed: `primary.200` read washed out, `primary.300` sits on the link's own yellow, `primary.500`
+     * is the old orange again, `primary.600` turns brown. A muted gold is none of those — darker than
+     * the pale one, and not the bright yellow a link is — so it reads as the brand and still as
+     * another kind of line. Only `color`: the column being sorted keeps `selectedColor`, so the one
+     * heading that is acting on the rows stays in the body's colour.
      */
     datatable: {
-      headerCell: { color: '{primary.color}' },
+      headerCell: {
+        color: 'light-dark({primary.800}, color-mix(in srgb, {primary.400} 72%, {surface.600}))',
+      },
     },
 
     /*
