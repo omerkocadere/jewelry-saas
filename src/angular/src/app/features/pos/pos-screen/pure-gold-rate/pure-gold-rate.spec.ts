@@ -953,10 +953,16 @@ describe('PureGoldRate — "Sepet kuru"', () => {
     expect(fixture.componentInstance.renews).toBe(0);
   });
 
-  /** The span the rate in force is drawn in. */
+  /**
+   * The span the rate in force is drawn in — the one that holds the figure itself, not the row's span
+   * around it. Once the "/gr" beside the figure was dropped, a lapsed lock left the figure the only
+   * text in that row span too, and the first span to match was the row.
+   */
   const figure = (fixture: ComponentFixture<HostComponent>) =>
     [...(fixture.nativeElement as HTMLElement).querySelectorAll('span')].find(
-      (span) => span.textContent?.trim() === formatMoney(7000, 'en-US', 'TRY'),
+      (span) =>
+        span.childElementCount === 0 &&
+        span.textContent?.trim() === formatMoney(7000, 'en-US', 'TRY'),
     )!;
 
   it('drops the countdown and its action once the lock has lapsed under lines, and keeps the figure', async () => {
