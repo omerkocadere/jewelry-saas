@@ -2,19 +2,27 @@ import { Component, computed, inject, model, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { CounterpartiesService } from '@core/api/counterparties/counterparties.service';
-import type { CounterpartyOptionDto } from '@core/api/models';
+import type { CounterpartyListItemDto, CounterpartyOptionDto } from '@core/api/models';
 import { injectT } from '@core/i18n';
 import { NavigationStore } from '@core/state/navigation.store';
 import { valueOr } from '@core/utils/resource-value';
 import { Select } from 'primeng/select';
-import { switchMap, timer } from 'rxjs';
+import { map, switchMap, timer } from 'rxjs';
 import { CounterpartyStanding } from '../counterparty-standing/counterparty-standing';
 
-/** The search endpoint's own ceiling (`SearchCounterpartiesQueryHandler.MaxLimit`). */
-const LIMIT = 25;
+/** How many suppliers the box lists at most: the list endpoint's own ceiling per page (`QueryParamsBase.MaxPageSize`). */
+const LIMIT = 50;
 
 /** A pause in typing long enough that a name is not asked for letter by letter. */
 const TYPING_PAUSE_MS = 250;
+
+const toOption = (supplier: CounterpartyListItemDto): CounterpartyOptionDto => ({
+  id: supplier.id,
+  fullName: supplier.fullName,
+  role: supplier.role,
+  phoneNumber: supplier.phoneNumber,
+  balances: supplier.balances,
+});
 
 /**
  * Which supplier a stock purchase is from: a wholesaler or a workshop, picked from a list with a
@@ -22,7 +30,8 @@ const TYPING_PAUSE_MS = 250;
  *
  * <p><b>Never the whole book.</b> The list is the first {@link LIMIT} suppliers by name, and the
  * search box asks the server for the rest by what is typed — so ten suppliers or ten thousand cost
- * the same one small read, and a supplier past the first page is found by typing, not by scrolling.</p>
+ * the same one small read, and a supplier past the first page is found by typing, not by scrolling.
+ * A shop does not have hundreds of wholesalers, so the first page is the list.</p>
  *
  * <p><b>The value is the card, not its id</b>, like the picker's: a purchase needs the name as much as
  * the id, and the open balance printed under the box is on it. It stays in the list while a search
@@ -61,11 +70,16 @@ export class SupplierSelect {
    */
   protected readonly suppliers = rxResource({
     params: () => this.term().trim(),
-    stream: ({ params: Term }) =>
-      timer(Term ? TYPING_PAUSE_MS : 0).pipe(
+    stream: ({ params: SearchTerm }) =>
+      timer(SearchTerm ? TYPING_PAUSE_MS : 0).pipe(
         switchMap(() =>
-          this.counterparties.searchCounterparties({ Term, Limit: LIMIT, SuppliersOnly: true }),
+          this.counterparties.getCounterparties({
+            SuppliersOnly: true,
+            SearchTerm: SearchTerm || undefined,
+            PageSize: LIMIT,
+          }),
         ),
+        map((page) => page.items.map((supplier) => toOption(supplier))),
       ),
   });
 

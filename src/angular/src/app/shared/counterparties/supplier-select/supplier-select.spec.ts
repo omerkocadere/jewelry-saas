@@ -5,7 +5,8 @@ import { CounterpartiesService } from '@core/api/counterparties/counterparties.s
 import type {
   CounterpartyListItemDto,
   CounterpartyOptionDto,
-  SearchCounterpartiesParams,
+  GetCounterpartiesParams,
+  PaginatedListOfCounterpartyListItemDto,
 } from '@core/api/models';
 import { DEFAULT_LANG } from '@core/i18n/language-manager';
 import { provideTranslocoTesting } from '@core/i18n/transloco-testing';
@@ -38,15 +39,27 @@ const supplier = (
 const SETTLED = supplier(1, 'Salih Atölye', { role: 'Workshop', phoneNumber: '5327362997' });
 const OWED = supplier(2, 'Veysel Toptan', { balances: [{ unit: 'USD', balance: -300 }] });
 
-/** What the search endpoint answers: by name or number, by name, at most `Limit` of them. */
-const answer = (
-  all: CounterpartyListItemDto[],
-  { Term = '', Limit = 10 }: SearchCounterpartiesParams,
-): CounterpartyOptionDto[] =>
-  all
-    .filter((c) => !Term || c.fullName.toLowerCase().includes(Term.toLowerCase()))
-    .sort((x, y) => x.fullName.localeCompare(y.fullName))
-    .slice(0, Math.min(Limit, 25));
+/** One page of the server's list, narrowed by the search term and cut the way it cuts them. */
+const pageOf = (
+  everyone: CounterpartyListItemDto[],
+  { PageNumber = 1, PageSize = 10, SearchTerm }: GetCounterpartiesParams,
+): PaginatedListOfCounterpartyListItemDto => {
+  const all = everyone.filter(
+    (c) => !SearchTerm || c.fullName.toLowerCase().includes(SearchTerm.toLowerCase()),
+  );
+  const size = Math.min(PageSize, 50);
+  const totalPages = Math.max(1, Math.ceil(all.length / size));
+
+  return {
+    pageNumber: PageNumber,
+    pageSize: size,
+    totalPages,
+    totalCount: all.length,
+    hasPreviousPage: PageNumber > 1,
+    hasNextPage: PageNumber < totalPages,
+    items: all.slice((PageNumber - 1) * size, PageNumber * size),
+  };
+};
 
 /** Longer than the pause the box waits after the last key. */
 const AFTER_TYPING = () => new Promise<void>((done) => setTimeout(done, 320));
@@ -75,9 +88,7 @@ beforeAll(() => {
 });
 
 async function render(all: CounterpartyListItemDto[]) {
-  const searchCounterparties = vi.fn((params: SearchCounterpartiesParams) =>
-    of(answer(all, params)),
-  );
+  const getCounterparties = vi.fn((params: GetCounterpartiesParams) => of(pageOf(all, params)));
 
   await TestBed.configureTestingModule({
     imports: [HostComponent],
@@ -92,7 +103,7 @@ async function render(all: CounterpartyListItemDto[]) {
         'sale.openBalance': 'Açık bakiye',
       }),
       { provide: LOCALE_ID, useValue: 'tr-TR' },
-      { provide: CounterpartiesService, useValue: { searchCounterparties } },
+      { provide: CounterpartiesService, useValue: { getCounterparties } },
       { provide: NavigationStore, useValue: { isMobile: signal(false) } },
     ],
   }).compileComponents();
@@ -121,7 +132,7 @@ async function render(all: CounterpartyListItemDto[]) {
   return {
     host: fixture.componentInstance,
     select: () => fixture.debugElement.query(By.directive(Select)).componentInstance as Select,
-    searchCounterparties,
+    getCounterparties,
     settle,
     open,
     names,
@@ -139,25 +150,25 @@ async function render(all: CounterpartyListItemDto[]) {
 }
 
 describe('SupplierSelect', () => {
-  it('never loads the whole book — one read of the first twenty-five, however many suppliers there are', async () => {
+  it('never loads the whole book — one read of the first fifty, however many suppliers there are', async () => {
     const many = Array.from({ length: 10_000 }, (_, i) => supplier(100 + i, `Toptancı ${i + 1}`));
-    const { searchCounterparties, open, names } = await render(many);
+    const { getCounterparties, open, names } = await render(many);
 
-    expect(searchCounterparties.mock.calls.map(([params]) => params)).toEqual([
-      { Term: '', Limit: 25, SuppliersOnly: true },
+    expect(getCounterparties.mock.calls.map(([params]) => params)).toEqual([
+      { SuppliersOnly: true, SearchTerm: undefined, PageSize: 50 },
     ]);
 
     await open();
 
-    expect(names()).toHaveLength(25);
+    expect(names()).toHaveLength(50);
   });
 
   it('asks the server for what is typed, after a pause, and shows its answer', async () => {
     const many = [
-      ...Array.from({ length: 40 }, (_, i) => supplier(100 + i, `Toptancı ${i + 1}`)),
+      ...Array.from({ length: 60 }, (_, i) => supplier(100 + i, `Toptancı ${i + 1}`)),
       supplier(999, 'Zeynep Kuyumculuk'),
     ];
-    const { searchCounterparties, open, settle, rows } = await render(many);
+    const { getCounterparties, open, settle, rows } = await render(many);
 
     await open();
     expect(rows().join(' ')).not.toContain('Zeynep Kuyumculuk');
@@ -171,7 +182,7 @@ describe('SupplierSelect', () => {
     await settle();
 
     // Three keys, one question: the first two were still being typed over.
-    const asked = searchCounterparties.mock.calls.map(([params]) => params.Term);
+    const asked = getCounterparties.mock.calls.map(([params]) => params.SearchTerm);
     expect(asked.filter(Boolean)).toEqual(['zey']);
     expect(rows()).toEqual(['Zeynep Kuyumculuk Bakiye yok']);
   });
@@ -192,20 +203,20 @@ describe('SupplierSelect', () => {
   });
 
   it('opens nothing by itself — the list waits for a tap', async () => {
-    const { searchCounterparties, names } = await render([SETTLED, OWED]);
+    const { getCounterparties, names } = await render([SETTLED, OWED]);
 
     expect(names()).toEqual([]);
     // The one read is the list it will show, made when it was created.
-    expect(searchCounterparties).toHaveBeenCalledTimes(1);
+    expect(getCounterparties).toHaveBeenCalledTimes(1);
   });
 
   it('reads the list again each time the panel is shown, so a balance a purchase just moved is not stale', async () => {
     const all = [SETTLED, OWED];
-    const { searchCounterparties, open, select, settle, rows } = await render(all);
+    const { getCounterparties, open, select, settle, rows } = await render(all);
 
     await open();
     expect(rows()[0]).toBe('Salih Atölye Bakiye yok');
-    expect(searchCounterparties).toHaveBeenCalledTimes(1);
+    expect(getCounterparties).toHaveBeenCalledTimes(1);
 
     // A purchase from Salih is recorded; the next time the select reports its panel shown ...
     all[0] = { ...SETTLED, balances: [{ unit: 'USD', balance: -500 }] };
@@ -213,7 +224,7 @@ describe('SupplierSelect', () => {
     await settle();
 
     // ... the list is read again, and the row says what it says now.
-    expect(searchCounterparties).toHaveBeenCalledTimes(2);
+    expect(getCounterparties).toHaveBeenCalledTimes(2);
     expect(rows()[0]).toMatch(/500/);
     expect(rows()[0]).not.toContain('Bakiye yok');
   });
