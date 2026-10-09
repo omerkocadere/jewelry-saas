@@ -100,15 +100,7 @@ internal static class VaultTransferMapper
             // nothing, as it does on the Kasa's stock screen, rather than turning a stale catalog into a
             // 500 on a list the seller can do nothing about.
             VaultHoldings.Of(lines, board).FineGoldGrams,
-            // The same holdings arithmetic, one line at a time: a line's has is what the total would lose
-            // without it, never a second way of valuing the goods.
-            [
-                .. lines.Select(l => new VaultTransferItemDto(
-                    ValuableRefDto.From(l.Asset),
-                    l.Quantity,
-                    VaultHoldings.Of([l], board).FineGoldGrams
-                )),
-            ]
+            [.. lines.Select(l => new VaultTransferItemDto(ValuableRefDto.From(l.Asset), l.Quantity))]
         );
     }
 }

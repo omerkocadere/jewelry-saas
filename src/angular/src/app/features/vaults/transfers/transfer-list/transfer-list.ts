@@ -16,7 +16,6 @@ import { NavigationStore, SessionStore, TransferAlertsStore } from '@core/state'
 import { InfiniteScroll, TableState, TableStateDirective } from '@core/ui';
 import { valueOr } from '@core/utils/resource-value';
 import { SIGNAL_FORM } from '@shared/forms';
-import { FinePipe } from '@shared/money';
 import {
   EmptyState,
   FilterPanel,
@@ -66,7 +65,8 @@ const noFilters = (): TransferFilters => ({
  * <p>The product transfers screen's table on a desk and cards on a phone — the split the drawer
  * history makes — with the same filters: status, the two ends, a date range, who asked and who
  * decided. One row per transfer; each valuable is a line inside the Kıymetler and Miktar cells, the
- * has beside its quantity. The server fixes the order (newest first), so no column sorts.</p>
+ * same line in both. The list says no has figure — the dialog totals it. The server fixes the order
+ * (newest first), so no column sorts.</p>
  *
  * <p>A row opens the transfer as a dialog, as a product transfer does, and so does
  * <code>?detail=&lt;id&gt;</code> — the notification bell's tap and a drawer history's link both arrive
@@ -88,7 +88,6 @@ const noFilters = (): TransferFilters => ({
     DatePipe,
     EmptyState,
     FilterPanel,
-    FinePipe,
     GuideDrawer,
     InfiniteScroll,
     InfiniteScrollFooter,

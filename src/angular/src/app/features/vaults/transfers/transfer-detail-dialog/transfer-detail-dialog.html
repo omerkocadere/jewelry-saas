@@ -79,12 +79,7 @@
         <ng-template #body let-item>
           <tr>
             <td>{{ namer.label(item.asset) }}</td>
-            <td class="text-right tabular-nums">
-              {{ namer.quantity(item.asset, item.quantity) }}
-              @if (item.pureGold > 0) {
-                <span class="text-muted-color">({{ item.pureGold | fine: 'PureGoldGram' }})</span>
-              }
-            </td>
+            <td class="text-right tabular-nums">{{ namer.quantity(item.asset, item.quantity) }}</td>
           </tr>
         </ng-template>
         @if (d.totalPureGold > 0) {

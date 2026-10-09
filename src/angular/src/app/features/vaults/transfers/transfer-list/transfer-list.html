@@ -158,11 +158,6 @@
                 <li class="tabular-nums">
                   <span class="text-muted-color">{{ namer.label(item.asset) }}</span>
                   {{ namer.quantity(item.asset, item.quantity) }}
-                  @if (item.pureGold > 0) {
-                    <span class="text-muted-color"
-                      >({{ item.pureGold | fine: 'PureGoldGram' }})</span
-                    >
-                  }
                 </li>
               }
             </ul>
@@ -253,11 +248,6 @@
                 @for (item of row.items; track item.asset.assetKey) {
                   <li class="leading-5 whitespace-nowrap tabular-nums">
                     {{ namer.quantity(item.asset, item.quantity) }}
-                    @if (item.pureGold > 0) {
-                      <span class="text-muted-color"
-                        >({{ item.pureGold | fine: 'PureGoldGram' }})</span
-                      >
-                    }
                   </li>
                 }
               </ul>
