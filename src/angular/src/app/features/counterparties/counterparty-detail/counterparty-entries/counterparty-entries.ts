@@ -10,21 +10,25 @@ import type {
   SettlementUnit,
 } from '@core/api/models';
 import { injectT } from '@core/i18n';
-import { InfiniteScroll, TableState } from '@core/ui';
+import { NavigationStore } from '@core/state';
+import { TableState, TableStateDirective } from '@core/ui';
 import { SaleInvoiceChip } from '@shared/invoicing/sale-invoice-chip/sale-invoice-chip';
 import { SaleInvoiceDialog } from '@shared/invoicing/sale-invoice-dialog/sale-invoice-dialog';
 import type { SaleInvoiceTarget } from '@shared/invoicing/sale-invoice-dialog/sale-invoice-target';
 import { saleInvoiceMoves } from '@shared/invoicing/sale-invoice-moves';
-import { SettlementPipe, settlementUnitOptions } from '@shared/money';
-import { EmptyState, InfiniteScrollFooter } from '@shared/ui';
+import { balanceToneClass, SettlementPipe, settlementUnitOptions } from '@shared/money';
+import { EmptyState, LoadError } from '@shared/ui';
 import { ButtonDirective } from 'primeng/button';
 import { Select } from 'primeng/select';
+import { TableModule } from 'primeng/table';
 
 /** A movement with the fiş it came from, worked out once per fetch. */
 interface EntryRow {
   readonly entry: CurrentAccountEntryDto;
   /** The fiş behind the movement — a sale left on account, or the correction its cancellation wrote. */
   readonly saleId: number | null;
+  /** Where the movement's number leads — the same places the drawer screen's numbers lead. */
+  readonly route: readonly unknown[];
   /** The fiş's invoice: what the ledger read, or what the dialog has since done to it. */
   readonly invoice: SaleInvoiceBadgeDto | null;
 }
@@ -34,7 +38,20 @@ const saleIdOf = (entry: CurrentAccountEntryDto): number | null =>
   entry.sourceKind === 'SaleDocument' ? entry.sourceId : null;
 
 /**
- * The ledger behind a customer's balance — every movement, newest first.
+ * Where a movement's number leads: its fiş, its mal alış, or — for one typed at the counter, which has
+ * no document of its own — the statement, as the drawer screen sends a cari number.
+ */
+const routeOf = (entry: CurrentAccountEntryDto, counterpartyId: number): readonly unknown[] => {
+  if (entry.sourceId !== null) {
+    if (entry.sourceKind === 'SaleDocument') return ['/sales', entry.sourceId];
+    if (entry.sourceKind === 'StockPurchase') return ['/stock-purchases', entry.sourceId];
+  }
+  return ['/counterparties', counterpartyId, 'statement'];
+};
+
+/**
+ * The ledger behind a customer's balance — every movement, newest first, in a paged `p-table`, one fact to
+ * a column, scrolling inside its own box on a phone.
  *
  * A running list with one signed amount column, not the two-column borç/alacak of a statement: a
  * statement is a document handed to the customer and closes with an arithmetic check, this is the
@@ -55,8 +72,9 @@ const saleIdOf = (entry: CurrentAccountEntryDto): number | null =>
     RouterLink,
     ButtonDirective,
     Select,
-    InfiniteScroll,
-    InfiniteScrollFooter,
+    LoadError,
+    TableModule,
+    TableStateDirective,
     SaleInvoiceChip,
     SaleInvoiceDialog,
     SettlementPipe,
@@ -67,6 +85,7 @@ const saleIdOf = (entry: CurrentAccountEntryDto): number | null =>
 export class CounterpartyEntries {
   private readonly api = inject(CurrentAccountsService);
   protected readonly entries = inject(TableState<CurrentAccountEntryDto>);
+  protected readonly nav = inject(NavigationStore);
   protected readonly t = injectT();
 
   readonly counterpartyId = input.required<number>();
@@ -76,7 +95,7 @@ export class CounterpartyEntries {
   protected readonly unitOptions = computed(() => settlementUnitOptions(this.t));
 
   constructor() {
-    this.entries.withInfiniteScroll().connectSource({
+    this.entries.connectSource({
       criteria: computed(() => ({ counterpartyId: this.counterpartyId(), unit: this.unit() })),
       params: (c, page): GetEntriesParams => ({ ...page, Unit: c.unit }),
       fetch: (params) => this.api.getEntries(this.counterpartyId(), params),
@@ -84,11 +103,12 @@ export class CounterpartyEntries {
   }
 
   protected readonly rows = computed<EntryRow[]>(() =>
-    this.entries.accumulatedItems().map((entry) => {
+    this.entries.items().map((entry) => {
       const saleId = saleIdOf(entry);
       return {
         entry,
         saleId,
+        route: routeOf(entry, this.counterpartyId()),
         // Only the entry the server hung an invoice on carries one — the fiş's own debt, never the
         // correction beside it — so a move is laid over that entry and no other.
         invoice:
@@ -119,15 +139,5 @@ export class CounterpartyEntries {
     this.invoiceOpen.set(true);
   }
 
-  /**
-   * Positive means the customer owes more. Shown as a word beside the number, not only a colour —
-   * colour alone never carries meaning, and this is the one figure that must not be misread.
-   */
-  protected directionLabel(amount: number): string {
-    return this.t(amount > 0 ? 'currentAccount.debit' : 'currentAccount.credit');
-  }
-
-  protected amountClass(amount: number): string {
-    return amount > 0 ? 'text-accent-error' : 'text-accent-success';
-  }
+  protected readonly balanceTone = balanceToneClass;
 }

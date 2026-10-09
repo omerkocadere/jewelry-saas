@@ -6,10 +6,20 @@ using KuyumSmart.Domain.Valuables;
 namespace KuyumSmart.Application.CurrentAccounts.Common;
 
 /// <summary>One movement, as the "Cari Hareketler" tab lists it.</summary>
+/// <param name="Number">
+/// The "Hareket No" — the number the drawer screen prints for the same movement, so one figure finds it
+/// on both: the printed number of the fiş it came from, a mal alış's number, or <c>C</c> and the entry's
+/// own id for one typed in at the counter (a collection, a correction, an opening balance).
+/// </param>
 /// <param name="Amount">
 /// Signed as stored — positive increases what the customer owes. The statement splits it into borç
 /// and alacak columns; a movement list does not, because a running list reads better with one column
 /// and a sign.
+/// </param>
+/// <param name="BalanceAfter">
+/// Where this unit's account stood right after the movement, signed like <paramref name="Amount"/> — the
+/// "Bakiye" a ledger sheet prints beside the amount. Over the whole account, not the page, so it reads
+/// the same whatever the page, the filter or the sort.
 /// </param>
 /// <param name="VaultName">
 /// The drawer or bank account the money went through — or, for a fiş's veresiye, the drawer the fiş
@@ -23,9 +33,11 @@ namespace KuyumSmart.Application.CurrentAccounts.Common;
 /// </param>
 public sealed record CurrentAccountEntryDto(
     int Id,
+    string Number,
     DateTimeOffset OccurredAt,
     SettlementUnit Unit,
     decimal Amount,
+    decimal BalanceAfter,
     CurrentAccountEntryType EntryType,
     CurrentAccountSourceKind SourceKind,
     int? SourceId,

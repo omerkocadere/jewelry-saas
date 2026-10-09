@@ -1,4 +1,4 @@
-<div class="flex flex-col gap-4">
+<div class="flex flex-col gap-3">
   <!-- The filter and the way out to the statement share a row, stacking at 375px. This list is the
        shop looking at what happened; the statement is the page the customer is handed, and someone
        reading the ledger is one tap from needing it. -->
@@ -25,80 +25,111 @@
     </a>
   </div>
 
-  <!-- A row per movement, not a table: at 375px a five-column ledger scrolls sideways and hides the
-       amount, which is the only column anybody is reading. -->
-  <div class="flex flex-col">
-    @for (row of rows(); track row.entry.id) {
-      @let entry = row.entry;
-
-      <div class="border-surface flex flex-col gap-2 border-t py-3">
-        <div class="flex items-start justify-between gap-3">
-          <div class="min-w-0">
-            <div class="text-sm font-medium">
-              {{ t('currentAccount.entryType.' + entry.entryType) }}
-            </div>
-            @if (entry.description) {
-              <div class="text-muted-color truncate text-sm">{{ entry.description }}</div>
-            }
-            <!-- Where the money went sits beside who took it: a drawer count that comes out over is
-                 reconciled from here, and a line that says which kasa answers it without a lookup. -->
-            <div class="text-muted-color text-sm">
-              {{ entry.occurredAt | date: 'short' }} · {{ entry.actorFullName }}
-              @if (entry.vaultName) {
-                ·
-                <span class="whitespace-nowrap">
-                  <i class="pi pi-wallet text-xs" aria-hidden="true"></i>
-                  {{ entry.vaultName }}
-                </span>
-              }
-            </div>
-          </div>
-
-          <div class="shrink-0 text-right">
-            <div class="font-semibold tabular-nums" [class]="amountClass(entry.amount)">
-              {{ entry.amount | settlement: entry.unit : true }}
-            </div>
-            <div class="text-muted-color text-sm">{{ directionLabel(entry.amount) }}</div>
-          </div>
-        </div>
-
-        <!-- The fiş behind the movement, and its invoice. On a line of their own under the movement: at
-             375px there is no room beside the amount, and the amount is what the row is read for. -->
-        @if (row.saleId; as saleId) {
-          <div class="flex flex-wrap items-center gap-2">
-            <a
-              pButton
-              size="small"
-              severity="secondary"
-              [text]="true"
-              [routerLink]="['/sales', saleId]"
-            >
-              <i class="pi pi-receipt" aria-hidden="true"></i>
-              {{ t('currentAccount.openFis') }}
-            </a>
-            <app-sale-invoice-chip [badge]="row.invoice" (open)="openInvoice(row)" />
-          </div>
-        }
-      </div>
-    } @empty {
-      @if (entries.status() !== 'loading') {
-        <app-empty-state icon="pi pi-book" [message]="t('currentAccount.noEntries')" />
-      }
-    }
-  </div>
-
-  @if (entries.hasMore()) {
-    <div
-      appInfiniteScroll
-      [disabled]="entries.status() === 'loading'"
-      (scrolled)="entries.loadMore()"
-      aria-hidden="true"
-    ></div>
+  @if (entries.status() === 'error') {
+    <app-load-error [message]="t('currentAccount.loadError')" (retry)="entries.reload()" />
   }
-  <app-infinite-scroll-footer
-    [state]="entries"
-    [endOfResultsLabel]="t('currentAccount.allEntriesShown')"
-  />
+
+  <!-- One fact to a column: when, what kind, how much, where the account stood after it, the note, who, which kasa, the fiş.
+       Eight columns do not fit 375px, so the table scrolls inside its own box (never the page) and
+       the order is the reading order of a phone: date, kind and amount sit in the first screenful,
+       the rest is a swipe away. -->
+  <p-table
+    [appTableState]="entries"
+    [value]="rows()"
+    [lazy]="true"
+    [scrollable]="true"
+    [tableStyle]="{ 'min-width': '46rem' }"
+    [paginator]="true"
+    [(first)]="entries.first"
+    [(rows)]="entries.pageSize"
+    [rowsPerPageOptions]="[10, 25, 50]"
+    [showCurrentPageReport]="!nav.isMobile()"
+    [currentPageReportTemplate]="t('common.pageReport')"
+    [totalRecords]="entries.totalCount()"
+    [loading]="entries.status() === 'loading'"
+    size="small"
+    showGridlines
+    stripedRows
+  >
+    <ng-template #header>
+      <tr>
+        <th scope="col" class="whitespace-nowrap">{{ t('vault.occurredAt') }}</th>
+        <th scope="col" class="text-right whitespace-nowrap">{{ t('currentAccount.amount') }}</th>
+        <th scope="col" class="text-right whitespace-nowrap">
+          {{ t('currentAccount.runningBalance') }}
+        </th>
+        <th scope="col" class="whitespace-nowrap">{{ t('currentAccount.entryTypeLabel') }}</th>
+        <th scope="col" class="whitespace-nowrap">{{ t('vaultMovements.columnNumber') }}</th>
+        <th scope="col" class="min-w-40">{{ t('currentAccount.description') }}</th>
+        <th scope="col" class="whitespace-nowrap">{{ t('vaultMovements.columnActor') }}</th>
+        <th scope="col" class="whitespace-nowrap">{{ t('currentAccount.vault') }}</th>
+      </tr>
+    </ng-template>
+
+    <ng-template #body let-row>
+      @let entry = row.entry;
+      <tr>
+        <td class="whitespace-nowrap tabular-nums">
+          <time [attr.datetime]="entry.occurredAt">
+            <span class="block">{{ entry.occurredAt | date: 'dd.MM.yy' }}</span>
+            <span class="text-muted-color block text-sm">{{
+              entry.occurredAt | date: 'HH:mm'
+            }}</span>
+          </time>
+        </td>
+
+        <!-- How much, and nothing more: the direction is the balance column's to say, and a second
+             colour here would argue with it. -->
+        <td class="text-right font-medium whitespace-nowrap tabular-nums">
+          {{ entry.amount | settlement: entry.unit : true }}
+        </td>
+
+        <!-- Where the account stood right after this movement. This is what says which way a movement
+             went — its sign and its colour, the card's own balance's — and the amount beside it is only
+             how much. -->
+        <td class="text-right whitespace-nowrap">
+          <span class="font-semibold tabular-nums" [class]="balanceTone(entry.balanceAfter)">
+            {{ entry.balanceAfter | settlement: entry.unit }}
+          </span>
+        </td>
+
+        <td class="font-medium whitespace-nowrap">
+          {{ t('currentAccount.entryType.' + entry.entryType) }}
+        </td>
+
+        <!-- The number the drawer screen prints for the same movement, and the way to it: the fiş, the
+             mal alış, or the statement for one typed at the counter. A fiş's invoice rides beside it. -->
+        <td class="whitespace-nowrap">
+          <span class="flex items-center gap-2">
+            <a
+              [routerLink]="row.route"
+              class="text-primary font-semibold tabular-nums hover:underline"
+            >
+              {{ entry.number }}
+            </a>
+            @if (row.saleId !== null) {
+              <app-sale-invoice-chip [badge]="row.invoice" (open)="openInvoice(row)" />
+            }
+          </span>
+        </td>
+
+        <td class="wrap-break-word">{{ entry.description }}</td>
+
+        <td class="whitespace-nowrap">{{ entry.actorFullName }}</td>
+
+        <!-- Where the money went: a drawer count that comes out over is reconciled from here. -->
+        <td class="whitespace-nowrap">{{ entry.vaultName }}</td>
+      </tr>
+    </ng-template>
+
+    <ng-template #emptymessage>
+      <tr>
+        <td colspan="8">
+          <app-empty-state icon="pi pi-book" [message]="t('currentAccount.noEntries')" />
+        </td>
+      </tr>
+    </ng-template>
+  </p-table>
 
   <!-- One dialog for the whole ledger: each entry's chip only says which fiş. -->
   <app-sale-invoice-dialog

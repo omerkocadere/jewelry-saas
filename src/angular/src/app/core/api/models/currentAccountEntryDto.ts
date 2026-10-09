@@ -12,9 +12,11 @@ import type { SettlementUnit } from './settlementUnit';
 
 export interface CurrentAccountEntryDto {
   id: number;
+  number: string;
   occurredAt: string;
   unit: SettlementUnit;
   amount: number;
+  balanceAfter: number;
   entryType: CurrentAccountEntryType;
   sourceKind: CurrentAccountSourceKind;
   /** @nullable */

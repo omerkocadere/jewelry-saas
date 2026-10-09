@@ -10,7 +10,7 @@ import { ConfirmDialogHelper } from '@core/ui';
 import { valueOr } from '@core/utils/resource-value';
 import { balanceToneClass, FinePipe, SettlementPipe } from '@shared/money';
 import { PhonePipe } from '@shared/phone';
-import { LoadError, PageHeader, StatCard, StatIcon, whatsappUrl } from '@shared/ui';
+import { LoadError, PageHeader, whatsappUrl } from '@shared/ui';
 import { ButtonDirective } from 'primeng/button';
 import { Card } from 'primeng/card';
 import { Skeleton } from 'primeng/skeleton';
@@ -28,8 +28,8 @@ type DetailTab = 'notes' | 'entries' | 'crm';
 /**
  * The customer card — 360 above, the relationship underneath.
  *
- * Built for a phone first: balances stack into one column, the tabs scroll sideways rather than
- * wrapping, and the one action a jeweler comes here to take — record a collection — sits in a bar
+ * Built for a phone first: who, balances and trade figures are one panel of key → value pairs, the
+ * ledger tab opens first, the tabs scroll sideways rather than wrapping, and the one action a jeweler comes here to take — record a collection — sits in a bar
  * pinned to the bottom of the viewport instead of under a long page.
  *
  * Two resources, not one. The card and the 360 summary change on different events: editing an
@@ -53,8 +53,6 @@ type DetailTab = 'notes' | 'entries' | 'crm';
     PhonePipe,
     SettlementPipe,
     Skeleton,
-    StatCard,
-    StatIcon,
     Tab,
     TabList,
     Tabs,
@@ -126,7 +124,7 @@ export class CounterpartyDetail {
   /** The list this card belongs to: where the arrow leads, and where a delete lands. */
   protected readonly listRoute = computed(() => listRouteOf(this.kind()));
 
-  protected readonly activeTab = signal<DetailTab>('notes');
+  protected readonly activeTab = signal<DetailTab>('entries');
 
   protected readonly editVisible = signal(false);
   protected readonly collectionVisible = signal(false);
