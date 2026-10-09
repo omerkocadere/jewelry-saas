@@ -2,12 +2,7 @@ import { DatePipe } from '@angular/common';
 import { Component, computed, inject, signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { form } from '@angular/forms/signals';
-import type {
-  GetAllTenantsParams,
-  SubscriptionStatus,
-  TenantDto,
-  TenantSearchDto,
-} from '@core/api/models';
+import type { GetAllTenantsParams, SubscriptionStatus, TenantDto } from '@core/api/models';
 import { SubscriptionPlansService } from '@core/api/subscription-plans/subscription-plans.service';
 import { TenantsService } from '@core/api/tenants/tenants.service';
 import { injectT } from '@core/i18n';
@@ -30,14 +25,11 @@ import { FloatLabelModule } from 'primeng/floatlabel';
 import { InputTextModule } from 'primeng/inputtext';
 import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
-import { Tab, TabList, Tabs } from 'primeng/tabs';
 import { TagModule } from 'primeng/tag';
 import { Tooltip } from 'primeng/tooltip';
 import { CreateTenantDialog } from './create-tenant-dialog/create-tenant-dialog';
 import { TenantFormDialog } from './tenant-form-dialog/tenant-form-dialog';
-import { TenantInvoicing } from './tenant-invoicing/tenant-invoicing';
-
-type TenantsTab = 'list' | 'invoicing';
+import { TenantInvoicingDialog } from './tenant-invoicing/tenant-invoicing-dialog';
 
 @Component({
   selector: 'app-tenants',
@@ -61,10 +53,7 @@ type TenantsTab = 'list' | 'invoicing';
     SubscriptionView,
     Card,
     FilterPanel,
-    Tab,
-    TabList,
-    Tabs,
-    TenantInvoicing,
+    TenantInvoicingDialog,
   ],
   providers: [TableState],
   templateUrl: './tenants.html',
@@ -119,20 +108,15 @@ export class Tenants {
     })),
   );
 
-  /**
-   * The page's two tabs: the tenants, and a tenant's invoicing — its mode and PayFlex account, which only the
-   * platform sets. Rendered one at a time, so the invoicing tab asks nothing until it is opened.
-   */
-  protected readonly activeTab = signal<TenantsTab>('list');
-
-  /** The tenant the invoicing tab shows — picked there, or handed over by a row's action. */
-  protected readonly invoicingTenant = signal<TenantSearchDto | null>(null);
-
   // Dialog state
   createDialogVisible = signal(false);
   editDialogVisible = signal(false);
   tenantUsersDialogVisible = signal(false);
   subscriptionDialogVisible = signal(false);
+  /** A tenant's invoicing — its mode and PayFlex account, which only the platform sets. */
+  protected readonly invoicingDialogVisible = signal(false);
+  /** The tenant the invoicing dialog is mounted for: kept until the dialog has closed, so it reads afresh each time. */
+  protected readonly invoicingTenant = signal<TenantDto | null>(null);
   selectedTenant = signal<TenantDto | null>(null);
 
   // Enriched tenant rows for the table
@@ -180,13 +164,14 @@ export class Tenants {
     this.subscriptionDialogVisible.set(true);
   }
 
-  protected selectTab(tab: string | number | undefined): void {
-    if (tab === 'list' || tab === 'invoicing') this.activeTab.set(tab);
+  openInvoicing(tenant: TenantDto): void {
+    this.invoicingTenant.set(tenant);
+    this.invoicingDialogVisible.set(true);
   }
 
-  openInvoicing(tenant: TenantDto): void {
-    this.invoicingTenant.set({ id: tenant.id, name: tenant.name });
-    this.activeTab.set('invoicing');
+  /** Let go of the tenant once the panel is out — unless the row was tapped again while it was leaving. */
+  protected invoicingClosed(): void {
+    if (!this.invoicingDialogVisible()) this.invoicingTenant.set(null);
   }
 
   deleteTenant(tenant: TenantDto): void {

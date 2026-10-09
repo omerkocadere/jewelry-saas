@@ -1,306 +1,287 @@
 <div class="max-w-9xl mx-auto flex flex-col gap-4">
   <app-page-header [title]="t('tenantList.title')" [subtitle]="t('tenantList.subtitle')" tagline>
     <ng-template #actions>
-      @if (activeTab() === 'list') {
-        <button pButton (click)="openCreateDialog()">
-          <i class="pi pi-plus"></i>
-          {{ t('tenantList.newTenant') }}
-        </button>
-      }
+      <button pButton (click)="openCreateDialog()">
+        <i class="pi pi-plus"></i>
+        {{ t('tenantList.newTenant') }}
+      </button>
     </ng-template>
   </app-page-header>
 
-  <!-- One tab at a time, outside `p-tabpanels` on purpose: the invoicing tab owns a resource, and an unmounted
-       one asks the server nothing until it is opened. The strip scrolls when it must; the page never does. -->
-  <p-tabs [value]="activeTab()" (valueChange)="selectTab($event)">
-    <div class="overflow-x-auto">
-      <p-tablist>
-        <p-tab value="list">{{ t('tenantList.tabList') }}</p-tab>
-        <p-tab value="invoicing">{{ t('tenantList.tabInvoicing') }}</p-tab>
-      </p-tablist>
-    </div>
-  </p-tabs>
+  <!-- Filters -->
+  <app-filter-panel>
+    <form [formRoot]="filterForm" class="grid grid-cols-1 md:grid-cols-3 gap-4">
+      <!-- Search Term -->
+      <div class="flex flex-col gap-2">
+        <p-floatlabel variant="on">
+          <input pInputText id="searchTerm" fluid [formField]="filterForm.searchTerm" />
+          <label for="searchTerm">{{ t('tenantList.searchPlaceholder') }}</label>
+        </p-floatlabel>
+      </div>
 
-  @if (activeTab() === 'list') {
-    <!-- Filters -->
-    <app-filter-panel>
-      <form [formRoot]="filterForm" class="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <!-- Search Term -->
-        <div class="flex flex-col gap-2">
-          <p-floatlabel variant="on">
-            <input pInputText id="searchTerm" fluid [formField]="filterForm.searchTerm" />
-            <label for="searchTerm">{{ t('tenantList.searchPlaceholder') }}</label>
-          </p-floatlabel>
-        </div>
-
-        <!-- Subscription Plan Filter -->
-        <!-- `ariaLabelledBy` is what names a p-select: `inputId` lands on the span carrying the
+      <!-- Subscription Plan Filter -->
+      <!-- `ariaLabelledBy` is what names a p-select: `inputId` lands on the span carrying the
              combobox role, and an HTML `for` binds only to labelable elements. The `<label>` element
              itself has to stay, because the float-label CSS selects `.p-floatlabel label`. -->
-        <div class="flex flex-col gap-2">
-          <p-floatlabel variant="on">
-            <p-select
-              inputId="subscriptionPlanId"
-              ariaLabelledBy="subscriptionPlanIdLabel"
-              [options]="planOptions()"
-              optionLabel="label"
-              optionValue="value"
-              fluid
-              [showClear]="true"
-              [formField]="filterForm.subscriptionPlanId"
-            />
-            <label id="subscriptionPlanIdLabel" for="subscriptionPlanId">{{
-              t('tenantList.planFilter')
-            }}</label>
-          </p-floatlabel>
-        </div>
+      <div class="flex flex-col gap-2">
+        <p-floatlabel variant="on">
+          <p-select
+            inputId="subscriptionPlanId"
+            ariaLabelledBy="subscriptionPlanIdLabel"
+            [options]="planOptions()"
+            optionLabel="label"
+            optionValue="value"
+            fluid
+            [showClear]="true"
+            [formField]="filterForm.subscriptionPlanId"
+          />
+          <label id="subscriptionPlanIdLabel" for="subscriptionPlanId">{{
+            t('tenantList.planFilter')
+          }}</label>
+        </p-floatlabel>
+      </div>
 
-        <!-- Subscription Status Filter -->
-        <div class="flex flex-col gap-2">
-          <p-floatlabel variant="on">
-            <p-select
-              inputId="subscriptionStatus"
-              ariaLabelledBy="subscriptionStatusLabel"
-              [options]="statusOptions()"
-              optionLabel="label"
-              optionValue="value"
-              fluid
-              [showClear]="true"
-              [formField]="filterForm.subscriptionStatus"
-            />
-            <label id="subscriptionStatusLabel" for="subscriptionStatus">{{
-              t('tenantList.statusFilter')
-            }}</label>
-          </p-floatlabel>
-        </div>
-      </form>
-    </app-filter-panel>
+      <!-- Subscription Status Filter -->
+      <div class="flex flex-col gap-2">
+        <p-floatlabel variant="on">
+          <p-select
+            inputId="subscriptionStatus"
+            ariaLabelledBy="subscriptionStatusLabel"
+            [options]="statusOptions()"
+            optionLabel="label"
+            optionValue="value"
+            fluid
+            [showClear]="true"
+            [formField]="filterForm.subscriptionStatus"
+          />
+          <label id="subscriptionStatusLabel" for="subscriptionStatus">{{
+            t('tenantList.statusFilter')
+          }}</label>
+        </p-floatlabel>
+      </div>
+    </form>
+  </app-filter-panel>
 
-    <!-- Data Table -->
-    <p-card>
-      <p-table
-        [appTableState]="tenantsTable"
-        [value]="enrichedTenants()"
-        [lazy]="true"
-        [paginator]="true"
-        [(rows)]="tenantsTable.pageSize"
-        [(first)]="tenantsTable.first"
-        [totalRecords]="tenantsTable.totalCount()"
-        [loading]="tenantsTable.status() === 'loading'"
-        [rowsPerPageOptions]="[10, 25, 50]"
-        [showCurrentPageReport]="true"
-        [currentPageReportTemplate]="t('tenantList.pageReport')"
-        (onSort)="tenantsTable.onSort($event)"
-        [tableStyle]="{ 'min-width': '60rem' }"
-        size="small"
-      >
-        <ng-template #header>
-          <tr>
-            <th pSortableColumn="Name" scope="col">
-              {{ t('tenantList.columnName') }} <p-sorticon field="Name" />
-            </th>
-            <th scope="col">{{ t('tenantList.columnContact') }}</th>
-            <th style="width: 6rem" class="text-center" scope="col">
-              {{ t('tenantList.columnStores') }}
-            </th>
-            <th style="width: 8rem" class="text-center" scope="col">
-              {{ t('tenantList.columnUsers') }}
-            </th>
-            <th style="width: 10rem" class="text-center" scope="col">
-              {{ t('tenantList.columnSubscription') }}
-            </th>
-            <th pSortableColumn="Created" style="width: 9rem" scope="col">
-              <span class="whitespace-nowrap">
-                {{ t('tenantList.columnCreated') }} <p-sorticon field="Created"
-              /></span>
-            </th>
-            <th style="width: 14rem" class="text-center" scope="col">{{ t('common.actions') }}</th>
-          </tr>
-        </ng-template>
+  <!-- Data Table -->
+  <p-card>
+    <p-table
+      [appTableState]="tenantsTable"
+      [value]="enrichedTenants()"
+      [lazy]="true"
+      [paginator]="true"
+      [(rows)]="tenantsTable.pageSize"
+      [(first)]="tenantsTable.first"
+      [totalRecords]="tenantsTable.totalCount()"
+      [loading]="tenantsTable.status() === 'loading'"
+      [rowsPerPageOptions]="[10, 25, 50]"
+      [showCurrentPageReport]="true"
+      [currentPageReportTemplate]="t('tenantList.pageReport')"
+      (onSort)="tenantsTable.onSort($event)"
+      [tableStyle]="{ 'min-width': '60rem' }"
+      size="small"
+    >
+      <ng-template #header>
+        <tr>
+          <th pSortableColumn="Name" scope="col">
+            {{ t('tenantList.columnName') }} <p-sorticon field="Name" />
+          </th>
+          <th scope="col">{{ t('tenantList.columnContact') }}</th>
+          <th style="width: 6rem" class="text-center" scope="col">
+            {{ t('tenantList.columnStores') }}
+          </th>
+          <th style="width: 8rem" class="text-center" scope="col">
+            {{ t('tenantList.columnUsers') }}
+          </th>
+          <th style="width: 10rem" class="text-center" scope="col">
+            {{ t('tenantList.columnSubscription') }}
+          </th>
+          <th pSortableColumn="Created" style="width: 9rem" scope="col">
+            <span class="whitespace-nowrap">
+              {{ t('tenantList.columnCreated') }} <p-sorticon field="Created"
+            /></span>
+          </th>
+          <th style="width: 14rem" class="text-center" scope="col">{{ t('common.actions') }}</th>
+        </tr>
+      </ng-template>
 
-        <ng-template #body let-tenant>
-          <tr>
-            <!-- Name -->
-            <td>
-              <div class="flex flex-col gap-1">
-                <div class="flex items-center gap-2">
-                  <span class="font-semibold text-color">{{ tenant.name }}</span>
-                  @if (tenant.isVip) {
-                    <p-tag
-                      [value]="t('tenantList.vipBadge')"
-                      severity="warn"
-                      icon="pi pi-star-fill"
-                      [rounded]="true"
-                    />
-                  }
-                </div>
-                @if (tenant.description) {
-                  <span class="text-sm text-muted-color line-clamp-1">{{
-                    tenant.description
-                  }}</span>
+      <ng-template #body let-tenant>
+        <tr>
+          <!-- Name -->
+          <td>
+            <div class="flex flex-col gap-1">
+              <div class="flex items-center gap-2">
+                <span class="font-semibold text-color">{{ tenant.name }}</span>
+                @if (tenant.isVip) {
+                  <p-tag
+                    [value]="t('tenantList.vipBadge')"
+                    severity="warn"
+                    icon="pi pi-star-fill"
+                    [rounded]="true"
+                  />
                 }
               </div>
-            </td>
-
-            <!-- Contact Info -->
-            <td>
-              <div class="flex flex-col gap-1 text-sm">
-                @if (tenant.contactEmail) {
-                  <div class="flex items-center gap-2">
-                    <i class="pi pi-envelope text-muted-color"></i>
-                    <span>{{ tenant.contactEmail }}</span>
-                  </div>
-                }
-                @if (tenant.contactPhone) {
-                  <div class="flex items-center gap-2">
-                    <i class="pi pi-phone text-muted-color"></i>
-                    <span>{{ tenant.contactPhone | mask: '(000) 000-0000' }}</span>
-                  </div>
-                }
-              </div>
-            </td>
-
-            <!-- Store Count -->
-            <td class="text-center">
-              <span
-                class="inline-flex items-center justify-center w-8 h-8 rounded-full bg-accent-primary-surface text-accent-primary font-semibold"
-              >
-                {{ tenant.storeCount }}
-              </span>
-            </td>
-
-            <!-- User Count -->
-            <td class="text-center">
-              <span
-                class="inline-flex items-center justify-center w-8 h-8 rounded-full bg-accent-info-surface text-accent-info font-semibold"
-              >
-                {{ tenant.userCount }}
-              </span>
-            </td>
-
-            <!-- Subscription Status & Plan -->
-            <td class="text-center">
-              @if (tenant.subscription) {
-                <div class="flex flex-col gap-1">
-                  <!-- Plan Badge -->
-                  <p-tag
-                    [value]="tenant.planDisplay.label"
-                    [severity]="tenant.planDisplay.severity"
-                  />
-                  <!-- Status Tag -->
-                  <p-tag
-                    [value]="tenant.statusDisplay.label"
-                    [severity]="tenant.statusDisplay.severity"
-                  />
-                  <!-- Days Until Expiry (if available) -->
-                  @if (tenant.daysDisplay.label) {
-                    <span class="text-xs text-muted-color">{{ tenant.daysDisplay.label }}</span>
-                  }
-                </div>
-              } @else {
-                <span class="text-sm text-muted-color">{{ t('tenantList.noSubscription') }}</span>
+              @if (tenant.description) {
+                <span class="text-sm text-muted-color line-clamp-1">{{ tenant.description }}</span>
               }
-            </td>
+            </div>
+          </td>
 
-            <!-- Created Date -->
-            <td class="text-center">
-              <span class="text-sm">{{ tenant.created | date: 'shortDate' }}</span>
-            </td>
+          <!-- Contact Info -->
+          <td>
+            <div class="flex flex-col gap-1 text-sm">
+              @if (tenant.contactEmail) {
+                <div class="flex items-center gap-2">
+                  <i class="pi pi-envelope text-muted-color"></i>
+                  <span>{{ tenant.contactEmail }}</span>
+                </div>
+              }
+              @if (tenant.contactPhone) {
+                <div class="flex items-center gap-2">
+                  <i class="pi pi-phone text-muted-color"></i>
+                  <span>{{ tenant.contactPhone | mask: '(000) 000-0000' }}</span>
+                </div>
+              }
+            </div>
+          </td>
 
-            <!-- Actions -->
-            <td class="text-center">
-              <div class="flex items-center justify-center gap-2">
-                <!-- Subscription Button -->
-                <button
-                  pButton
-                  iconOnly
-                  [text]="true"
-                  [raised]="true"
-                  size="small"
-                  severity="help"
-                  (click)="openSubscriptionDialog(tenant)"
-                  [attr.aria-label]="t('tenantList.subscriptionAction')"
-                  [pTooltip]="t('tenantList.subscriptionAction')"
-                >
-                  <i class="pi pi-credit-card"></i>
-                </button>
+          <!-- Store Count -->
+          <td class="text-center">
+            <span
+              class="inline-flex items-center justify-center w-8 h-8 rounded-full bg-accent-primary-surface text-accent-primary font-semibold"
+            >
+              {{ tenant.storeCount }}
+            </span>
+          </td>
 
-                <!-- Users Button -->
-                <button
-                  pButton
-                  iconOnly
-                  [text]="true"
-                  [raised]="true"
-                  size="small"
-                  severity="info"
-                  (click)="openTenantUsersDialog(tenant)"
-                  [attr.aria-label]="t('tenantList.usersAction')"
-                  [pTooltip]="t('tenantList.usersAction')"
-                >
-                  <i class="pi pi-users"></i>
-                </button>
+          <!-- User Count -->
+          <td class="text-center">
+            <span
+              class="inline-flex items-center justify-center w-8 h-8 rounded-full bg-accent-info-surface text-accent-info font-semibold"
+            >
+              {{ tenant.userCount }}
+            </span>
+          </td>
 
-                <!-- Invoicing Button: the tenant's PayFlex account and mode, which only the platform sets -->
-                <button
-                  pButton
-                  iconOnly
-                  [text]="true"
-                  [raised]="true"
-                  size="small"
-                  severity="info"
-                  (click)="openInvoicing(tenant)"
-                  [attr.aria-label]="t('tenantList.invoicingAction')"
-                  [pTooltip]="t('tenantList.invoicingAction')"
-                >
-                  <i class="pi pi-file"></i>
-                </button>
-
-                <!-- Edit Button -->
-                <button
-                  pButton
-                  iconOnly
-                  [text]="true"
-                  [raised]="true"
-                  size="small"
-                  severity="info"
-                  (click)="openEditDialog(tenant)"
-                  [attr.aria-label]="t('tenantList.editAction')"
-                  [pTooltip]="t('tenantList.editAction')"
-                >
-                  <i class="pi pi-pencil"></i>
-                </button>
-
-                <!-- Delete Button -->
-                <button
-                  pButton
-                  iconOnly
-                  [text]="true"
-                  [raised]="true"
-                  size="small"
-                  severity="danger"
-                  (click)="deleteTenant(tenant)"
-                  [attr.aria-label]="t('tenantList.deleteAction')"
-                  [pTooltip]="t('tenantList.deleteAction')"
-                >
-                  <i class="pi pi-trash"></i>
-                </button>
+          <!-- Subscription Status & Plan -->
+          <td class="text-center">
+            @if (tenant.subscription) {
+              <div class="flex flex-col gap-1">
+                <!-- Plan Badge -->
+                <p-tag
+                  [value]="tenant.planDisplay.label"
+                  [severity]="tenant.planDisplay.severity"
+                />
+                <!-- Status Tag -->
+                <p-tag
+                  [value]="tenant.statusDisplay.label"
+                  [severity]="tenant.statusDisplay.severity"
+                />
+                <!-- Days Until Expiry (if available) -->
+                @if (tenant.daysDisplay.label) {
+                  <span class="text-xs text-muted-color">{{ tenant.daysDisplay.label }}</span>
+                }
               </div>
-            </td>
-          </tr>
-        </ng-template>
+            } @else {
+              <span class="text-sm text-muted-color">{{ t('tenantList.noSubscription') }}</span>
+            }
+          </td>
 
-        <ng-template #emptymessage>
-          <tr>
-            <td colspan="7">
-              <app-empty-state icon="pi pi-building" [message]="t('tenantList.emptyMessage')" />
-            </td>
-          </tr>
-        </ng-template>
-      </p-table>
-    </p-card>
-  } @else {
-    <app-tenant-invoicing [(tenant)]="invoicingTenant" />
-  }
+          <!-- Created Date -->
+          <td class="text-center">
+            <span class="text-sm">{{ tenant.created | date: 'shortDate' }}</span>
+          </td>
+
+          <!-- Actions -->
+          <td class="text-center">
+            <div class="flex items-center justify-center gap-2">
+              <!-- Subscription Button -->
+              <button
+                pButton
+                iconOnly
+                [text]="true"
+                [raised]="true"
+                size="small"
+                severity="help"
+                (click)="openSubscriptionDialog(tenant)"
+                [attr.aria-label]="t('tenantList.subscriptionAction')"
+                [pTooltip]="t('tenantList.subscriptionAction')"
+              >
+                <i class="pi pi-credit-card"></i>
+              </button>
+
+              <!-- Users Button -->
+              <button
+                pButton
+                iconOnly
+                [text]="true"
+                [raised]="true"
+                size="small"
+                severity="info"
+                (click)="openTenantUsersDialog(tenant)"
+                [attr.aria-label]="t('tenantList.usersAction')"
+                [pTooltip]="t('tenantList.usersAction')"
+              >
+                <i class="pi pi-users"></i>
+              </button>
+
+              <!-- Invoicing Button: the tenant's PayFlex account and mode, which only the platform sets -->
+              <button
+                pButton
+                iconOnly
+                [text]="true"
+                [raised]="true"
+                size="small"
+                severity="info"
+                (click)="openInvoicing(tenant)"
+                [attr.aria-label]="t('tenantList.invoicingAction')"
+                [pTooltip]="t('tenantList.invoicingAction')"
+              >
+                <i class="pi pi-file"></i>
+              </button>
+
+              <!-- Edit Button -->
+              <button
+                pButton
+                iconOnly
+                [text]="true"
+                [raised]="true"
+                size="small"
+                severity="info"
+                (click)="openEditDialog(tenant)"
+                [attr.aria-label]="t('tenantList.editAction')"
+                [pTooltip]="t('tenantList.editAction')"
+              >
+                <i class="pi pi-pencil"></i>
+              </button>
+
+              <!-- Delete Button -->
+              <button
+                pButton
+                iconOnly
+                [text]="true"
+                [raised]="true"
+                size="small"
+                severity="danger"
+                (click)="deleteTenant(tenant)"
+                [attr.aria-label]="t('tenantList.deleteAction')"
+                [pTooltip]="t('tenantList.deleteAction')"
+              >
+                <i class="pi pi-trash"></i>
+              </button>
+            </div>
+          </td>
+        </tr>
+      </ng-template>
+
+      <ng-template #emptymessage>
+        <tr>
+          <td colspan="7">
+            <app-empty-state icon="pi pi-building" [message]="t('tenantList.emptyMessage')" />
+          </td>
+        </tr>
+      </ng-template>
+    </p-table>
+  </p-card>
 </div>
 
 <!-- Create Dialog -->
@@ -317,6 +298,17 @@
     [(visible)]="editDialogVisible"
     [tenant]="tenant"
     (saved)="tenantsTable.reload()"
+  />
+}
+
+<!-- Invoicing Dialog. Mounted for one tenant and dropped once it has closed: it asks the server when it is
+     created, and what it shows (what can be invoiced) moves with what the owner saves meanwhile. -->
+@if (invoicingTenant(); as tenant) {
+  <app-tenant-invoicing-dialog
+    [(visible)]="invoicingDialogVisible"
+    [tenantId]="tenant.id"
+    [tenantName]="tenant.name"
+    (closed)="invoicingClosed()"
   />
 }
 

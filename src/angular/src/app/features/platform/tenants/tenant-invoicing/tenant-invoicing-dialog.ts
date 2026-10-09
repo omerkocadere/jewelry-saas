@@ -1,17 +1,24 @@
 import { DatePipe } from '@angular/common';
-import { Component, computed, inject, linkedSignal, model, signal } from '@angular/core';
+import {
+  Component,
+  computed,
+  inject,
+  input,
+  linkedSignal,
+  model,
+  output,
+  signal,
+} from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
-import type { InvoicingMode, TenantInvoicingDto, TenantSearchDto } from '@core/api/models';
+import type { InvoicingMode, TenantInvoicingDto } from '@core/api/models';
 import { TenantInvoicingService } from '@core/api/tenant-invoicing/tenant-invoicing.service';
-import { TenantsService } from '@core/api/tenants/tenants.service';
 import { injectT } from '@core/i18n';
 import { suppressErrors } from '@core/interceptors';
 import { ConfirmDialogHelper, runBusy, ToastHelper } from '@core/ui';
 import { valueOr } from '@core/utils/resource-value';
-import { EmptyState, EntityAutocomplete, LoadError } from '@shared/ui';
+import { AppDialog, LoadError } from '@shared/ui';
 import { ButtonDirective } from 'primeng/button';
-import { Card } from 'primeng/card';
 import { Message } from 'primeng/message';
 import { SelectButton } from 'primeng/selectbutton';
 import { Skeleton } from 'primeng/skeleton';
@@ -25,18 +32,18 @@ import { sellingWays } from './selling-ways';
  * own at PayFlex, opened through Innova and handed to us, and whether its invoices are real is not the
  * tenant's to decide. The owner keeps the rule, the seller, the carrier and the automatic run.
  *
- * <p>The tenant is picked here, or handed in by the list's row action ({@link tenant}). Every change
- * answers with the invoicing as the server now has it, and the screen takes that as its own: what the server
- * kept is what is shown, never what was typed at it.</p>
+ * <p>A dialog over the tenants list, opened by a row's action like the list's other dialogs. The list mounts it
+ * for one tenant and drops it once it has closed, so each opening reads the tenant afresh: the readiness shown
+ * below depends on what the owner has saved since. Every change answers with the invoicing as the server now
+ * has it, and the dialog takes that as its own: what the server kept is what is shown, never what was typed at
+ * it.</p>
  */
 @Component({
-  selector: 'app-tenant-invoicing',
+  selector: 'app-tenant-invoicing-dialog',
   imports: [
+    AppDialog,
     ButtonDirective,
-    Card,
     DatePipe,
-    EmptyState,
-    EntityAutocomplete,
     FormsModule,
     LoadError,
     Message,
@@ -44,25 +51,24 @@ import { sellingWays } from './selling-ways';
     SelectButton,
     Skeleton,
   ],
-  templateUrl: './tenant-invoicing.html',
+  templateUrl: './tenant-invoicing-dialog.html',
 })
-export class TenantInvoicing {
+export class TenantInvoicingDialog {
   private readonly api = inject(TenantInvoicingService);
-  private readonly tenants = inject(TenantsService);
   private readonly confirm = inject(ConfirmDialogHelper);
   private readonly toast = inject(ToastHelper);
   protected readonly t = injectT();
 
-  /** The tenant being set up — whole, so the picker can show its name however it was chosen. */
-  readonly tenant = model<TenantSearchDto | null>(null);
+  readonly visible = model.required<boolean>();
+  readonly tenantId = input.required<number>();
+  readonly tenantName = input.required<string>();
 
-  protected readonly searchTenants = (query?: string): Observable<TenantSearchDto[]> =>
-    this.tenants.searchTenants({ TenantName: query });
+  /** The panel has finished animating out — the moment the list may let go of the tenant. */
+  readonly closed = output<void>();
 
-  /** Suppressed: the screen draws its own load error, with its retry. */
+  /** Suppressed: the dialog draws its own load error, with its retry. */
   private readonly resource = rxResource({
-    // Nothing is fetched until a tenant is picked: `undefined`, not `null`, is what holds a resource idle.
-    params: () => this.tenant()?.id,
+    params: () => this.tenantId(),
     stream: ({ params: tenantId }) => this.api.getTenantInvoicing(tenantId, suppressErrors()),
   });
 
@@ -134,13 +140,12 @@ export class TenantInvoicing {
    */
   protected changeMode(mode: InvoicingMode): void {
     const invoicing = this.invoicing();
-    const tenant = this.tenant();
-    if (!invoicing || !tenant || mode === invoicing.mode) return;
+    if (!invoicing || mode === invoicing.mode) return;
 
     const previous = invoicing.mode;
     this.mode.set(mode);
     const change = () =>
-      this.api.changeTenantInvoicingMode(tenant.id, { mode }).pipe(tap(this.keep));
+      this.api.changeTenantInvoicingMode(this.tenantId(), { mode }).pipe(tap(this.keep));
 
     if (!invoicing.autoIssueEnabled) {
       void this.applyMode(change, mode, previous);
@@ -174,14 +179,12 @@ export class TenantInvoicing {
 
   // ── the PayFlex account ──────────────────────────────────────────────────
 
+  /** The account's own dialog, above this one. */
   protected readonly accountOpen = signal(false);
 
   protected removeAccount(): void {
-    const tenant = this.tenant();
-    if (!tenant) return;
-
     this.confirm.confirmAction(
-      () => this.api.removeTenantPayFlexAccount(tenant.id).pipe(tap(this.keep)),
+      () => this.api.removeTenantPayFlexAccount(this.tenantId()).pipe(tap(this.keep)),
       {
         header: this.t('tenantInvoicing.payflex.remove.title'),
         message: this.t('tenantInvoicing.payflex.remove.message'),

@@ -94,7 +94,7 @@ const orNull = (text: string): string | null => text.trim() || null;
  *
  * <p><b>Where the invoices go and the PayFlex account behind them are not here.</b> The account is the shop's
  * own at PayFlex, opened through Innova and handed to us, and whether its invoices are real is not the shop's
- * to decide: both are set by the platform, per tenant (<code>TenantInvoicing</code>). The owner is told only
+ * to decide: both are set by the platform, per tenant (<code>TenantInvoicingDialog</code>). The owner is told only
  * what it can act on — that a fiş cannot be invoiced yet, and why the automatic run stopped.</p>
  *
  * <p><b>What only an online order's invoice needs is asked only of a shop that has online orders</b>: the

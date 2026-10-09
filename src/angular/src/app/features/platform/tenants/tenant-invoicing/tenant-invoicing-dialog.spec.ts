@@ -1,8 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import type { TenantInvoicingDto, TenantSearchDto } from '@core/api/models';
+import type { TenantInvoicingDto } from '@core/api/models';
 import { TenantInvoicingService } from '@core/api/tenant-invoicing/tenant-invoicing.service';
-import { TenantsService } from '@core/api/tenants/tenants.service';
 import { DEFAULT_LANG } from '@core/i18n/language-manager';
 import { provideTranslocoTesting } from '@core/i18n/transloco-testing';
 import { ConfirmDialogHelper, ToastHelper } from '@core/ui';
@@ -10,9 +9,9 @@ import { TranslocoService } from '@jsverse/transloco';
 import { providePrimeNG } from 'primeng/config';
 import { firstValueFrom, of } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
-import { TenantInvoicing } from './tenant-invoicing';
+import { TenantInvoicingDialog } from './tenant-invoicing-dialog';
 
-const GOLDMAN: TenantSearchDto = { id: 7, name: 'Goldman' };
+const GOLDMAN = { id: 7, name: 'Goldman' };
 
 /** A tenant on the counter's and the online orders' plan, in the demo, with no account yet. */
 const FRESH: TenantInvoicingDto = {
@@ -43,10 +42,7 @@ const WITH_TEST_ACCOUNT: TenantInvoicingDto = {
   },
 };
 
-async function render(
-  invoicing: TenantInvoicingDto = FRESH,
-  tenant: TenantSearchDto | null = GOLDMAN,
-) {
+async function render(invoicing: TenantInvoicingDto = FRESH) {
   const get = vi.fn(() => of({ ...invoicing }));
   const changeMode = vi.fn((_: number, command: { mode: TenantInvoicingDto['mode'] }) =>
     of({ ...invoicing, mode: command.mode }),
@@ -57,7 +53,7 @@ async function render(
   const confirmAction = vi.fn();
 
   await TestBed.configureTestingModule({
-    imports: [TenantInvoicing],
+    imports: [TenantInvoicingDialog],
     providers: [
       providePrimeNG({}),
       provideRouter([]),
@@ -70,10 +66,6 @@ async function render(
           removeTenantPayFlexAccount: remove,
         } as unknown as TenantInvoicingService,
       },
-      {
-        provide: TenantsService,
-        useValue: { searchTenants: () => of([GOLDMAN]) } as unknown as TenantsService,
-      },
       { provide: ToastHelper, useValue: { success: vi.fn() } },
       { provide: ConfirmDialogHelper, useValue: { confirmAction } },
     ],
@@ -82,8 +74,10 @@ async function render(
   // A message is translated as it is drawn, so its sentence has to be loaded before the page is.
   await firstValueFrom(TestBed.inject(TranslocoService).load(DEFAULT_LANG));
 
-  const fixture = TestBed.createComponent(TenantInvoicing);
-  if (tenant) fixture.componentRef.setInput('tenant', tenant);
+  const fixture = TestBed.createComponent(TenantInvoicingDialog);
+  fixture.componentRef.setInput('visible', true);
+  fixture.componentRef.setInput('tenantId', GOLDMAN.id);
+  fixture.componentRef.setInput('tenantName', GOLDMAN.name);
 
   const settle = async (): Promise<void> => {
     fixture.detectChanges();
@@ -98,17 +92,20 @@ async function render(
     removeAccount(): void;
     modeOptions(): { value: string; disabled: boolean }[];
   };
-  const el = fixture.nativeElement as HTMLElement;
+  // The dialog's panel is drawn by PrimeNG's overlay, not inside the host.
+  const el = document.body;
   return { fixture, page, el, settle, get, changeMode, remove, confirmAction };
 }
 
-describe('TenantInvoicing', () => {
-  it('asks the server nothing until a tenant is picked', async () => {
-    const { get, el } = await render(FRESH, null);
+describe('TenantInvoicingDialog', () => {
+  it('is named for the tenant, and its Close shuts it', async () => {
+    const { fixture, el, settle } = await render(FRESH);
 
-    expect(get).not.toHaveBeenCalled();
-    expect(el.querySelector('app-empty-state')).not.toBeNull();
-    expect(el.querySelector('#tenant-invoicing-mode')).toBeNull();
+    expect(el.querySelector('[role="dialog"]')?.textContent).toContain('Goldman');
+    el.querySelector<HTMLButtonElement>('[role="dialog"] .p-dialog-footer button')!.click();
+    await settle();
+
+    expect(fixture.componentInstance.visible()).toBe(false);
   });
 
   it('reads the tenant it is handed — by its id — and shows its mode and account', async () => {
