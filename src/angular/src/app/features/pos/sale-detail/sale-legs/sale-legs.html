@@ -1,19 +1,17 @@
 <!--
-  One side of the fiş. 375 px first: the code and the name take the room they need, the money and the
-  has stack in a fixed column on the right. Everything under the name is muted and one step down — it
-  explains the money on the right, it is not a second amount.
-
-  `h-full` so the two cards match height when they sit side by side from `lg`.
+  One side of the fiş, as a `p-card` with the card heading every other detail screen uses (Mal Alışı,
+  the cari card). 375 px first: the code and the name take the room they need, the money and the has
+  stack in a fixed column on the right, and the rows divide inside the one card. Everything under the
+  name is muted and one step down — it explains the money on the right, it is not a second amount.
 -->
-<section
-  class="bg-content border-surface rounded-border flex h-full flex-col border p-4"
-  [attr.aria-label]="heading()"
->
-  <h2 class="pb-2 text-lg font-semibold">{{ heading() }}</h2>
+<p-card [attr.aria-label]="heading()">
+  <ng-template #header>
+    <app-card-header [title]="heading()" />
+  </ng-template>
 
-  <ul class="flex flex-col">
+  <ul class="divide-surface divide-y">
     @for (row of rows(); track row.id) {
-      <li class="border-surface flex items-baseline gap-3 border-b py-2.5 last:border-b-0">
+      <li class="flex items-baseline gap-3 py-2.5 first:pt-0 last:pb-0">
         <!-- The letters a jeweler reads the fiş by. Neutral: the side's heading already says which
              way the leg went, and a tint here would only repeat it. -->
         <p-tag
@@ -24,7 +22,7 @@
         />
 
         <div class="flex min-w-0 flex-1 flex-col gap-0.5">
-          <p class="text-base font-medium wrap-break-word">
+          <p class="font-medium wrap-break-word">
             {{ row.label }}
             @if (row.sublabel) {
               <span class="text-muted-color font-normal">· {{ row.sublabel }}</span>
@@ -46,7 +44,7 @@
         </div>
 
         <div class="shrink-0 text-right">
-          <p class="text-base font-semibold tabular-nums">{{ row.amount }}</p>
+          <p class="font-semibold tabular-nums">{{ row.amount }}</p>
 
           <!-- What the leg carried in the fiş's own metal — the shop's reasoning, never printed. A
                row the server withheld it from simply has no line here. -->
@@ -56,7 +54,7 @@
         </div>
       </li>
     } @empty {
-      <li class="text-muted-color py-2 text-sm">{{ t('sale.noMovementsOnSide') }}</li>
+      <li class="text-muted-color text-sm">{{ t('sale.noMovementsOnSide') }}</li>
     }
   </ul>
-</section>
+</p-card>

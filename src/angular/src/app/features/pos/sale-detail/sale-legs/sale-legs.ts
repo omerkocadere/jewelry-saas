@@ -2,6 +2,8 @@ import { Component, input } from '@angular/core';
 import { injectT } from '@core/i18n';
 import { LegNotes } from '@shared/legs/leg-notes';
 import type { LegRow } from '@shared/legs/leg-rows';
+import { CardHeader } from '@shared/ui';
+import { Card } from 'primeng/card';
 import { Tag } from 'primeng/tag';
 
 /**
@@ -21,7 +23,7 @@ import { Tag } from 'primeng/tag';
  */
 @Component({
   selector: 'app-sale-legs',
-  imports: [LegNotes, Tag],
+  imports: [CardHeader, Card, LegNotes, Tag],
   templateUrl: './sale-legs.html',
 })
 export class SaleLegs {

@@ -9,6 +9,7 @@ import {
 } from '@shared/legs/leg-rows';
 import { compareEarningUnits, EarningPipe, SettlementPipe, signToneClass } from '@shared/money';
 import { Explain, type ShownEarning } from '@shared/ui';
+import { Card } from 'primeng/card';
 
 /**
  * What a fiş earned, written out as the subtraction it is.
@@ -33,7 +34,7 @@ import { Explain, type ShownEarning } from '@shared/ui';
  */
 @Component({
   selector: 'app-sale-earnings',
-  imports: [EarningPipe, Explain, SettlementPipe],
+  imports: [Card, EarningPipe, Explain, SettlementPipe],
   templateUrl: './sale-earnings.html',
 })
 export class SaleEarnings {

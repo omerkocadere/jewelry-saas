@@ -1,31 +1,36 @@
 <!--
   The subtraction, written the way a jeweler would write it on the back of the fiş: the two sides,
-  a rule, and the difference. 375 px first: label left, figure right, one pair a line — the densest
-  honest shape a phone has room for, and it reads the same at every width.
+  a rule, and the difference. A `p-card` like every other panel on a detail screen. 375 px first:
+  label left, figure right, one pair a line — the densest honest shape a phone has room for, and it
+  reads the same at every width.
+
+  The heading is `app-card-header`'s own markup, written out: it hosts the help popover beside the
+  title, which `app-card-header` has no slot for (`ranking-table` does the same).
 -->
-<section
-  class="bg-content border-surface rounded-border flex h-full flex-col gap-3 border p-4"
-  [attr.aria-label]="t('sale.earnings.title')"
->
-  <h2 class="text-lg font-semibold">
-    {{ t('sale.earnings.title') }}<app-explain key="sale.help.earnings" />
-  </h2>
+<p-card [attr.aria-label]="t('sale.earnings.title')">
+  <ng-template #header>
+    <div class="p-4 pb-0">
+      <h3 class="text-color m-0 text-base font-semibold">
+        {{ t('sale.earnings.title') }}<app-explain key="sale.help.earnings" />
+      </h3>
+    </div>
+  </ng-template>
 
   @if (metal(); as m) {
-    <dl class="flex flex-col gap-1.5">
+    <dl class="flex flex-col gap-2">
       <div class="flex items-baseline justify-between gap-3">
-        <dt class="text-muted-color">{{ t('sale.outgoing') }}</dt>
+        <dt class="text-muted-color text-sm">{{ t('sale.outgoing') }}</dt>
         <dd class="tabular-nums">{{ m.outgoing ?? t('sale.uncomputed') }}</dd>
       </div>
 
       <div class="flex items-baseline justify-between gap-3">
-        <dt class="text-muted-color">{{ t('sale.incoming') }}</dt>
+        <dt class="text-muted-color text-sm">{{ t('sale.incoming') }}</dt>
         <dd class="tabular-nums">{{ m.incoming ?? t('sale.uncomputed') }}</dd>
       </div>
 
       <div class="border-surface flex items-baseline justify-between gap-3 border-t pt-2">
-        <dt class="font-medium">{{ t('sale.earnings.result') }}</dt>
-        <dd class="text-xl font-semibold tabular-nums" [class]="signTone(m.profit)">
+        <dt class="text-sm font-medium">{{ t('sale.earnings.result') }}</dt>
+        <dd class="font-semibold tabular-nums" [class]="signTone(m.profit)">
           @if (m.profit !== null) {
             {{ m.profit | earning: m.unit }}
           } @else {
@@ -36,7 +41,7 @@
     </dl>
 
     @if (m.profit === null) {
-      <p class="text-muted-color text-sm">
+      <p class="text-muted-color pt-2 text-sm">
         <i class="pi pi-info-circle mr-1" aria-hidden="true"></i>{{ t('sale.profitUncomputed') }}
       </p>
     }
@@ -44,21 +49,21 @@
     @for (line of fixedCost(); track line.unit) {
       <!-- One subtraction per currency the pieces were bought in, never added across. -->
       <dl
-        class="border-surface flex flex-col gap-1.5 border-t pt-3 first-of-type:border-t-0 first-of-type:pt-0"
+        class="border-surface flex flex-col gap-2 border-t pt-3 first-of-type:border-t-0 first-of-type:pt-0"
       >
         <div class="flex items-baseline justify-between gap-3">
-          <dt class="text-muted-color">{{ t('sale.fixedCost.cost') }}</dt>
+          <dt class="text-muted-color text-sm">{{ t('sale.fixedCost.cost') }}</dt>
           <dd class="tabular-nums">{{ line.cost | settlement: line.unit }}</dd>
         </div>
 
         <div class="flex items-baseline justify-between gap-3">
-          <dt class="text-muted-color">{{ t('sale.fixedCost.sale') }}</dt>
+          <dt class="text-muted-color text-sm">{{ t('sale.fixedCost.sale') }}</dt>
           <dd class="tabular-nums">{{ line.sale | settlement: line.unit }}</dd>
         </div>
 
         <div class="border-surface flex items-baseline justify-between gap-3 border-t pt-2">
-          <dt class="font-medium">{{ t('sale.earnings.result') }}</dt>
-          <dd class="text-xl font-semibold tabular-nums" [class]="signTone(line.profit)">
+          <dt class="text-sm font-medium">{{ t('sale.earnings.result') }}</dt>
+          <dd class="font-semibold tabular-nums" [class]="signTone(line.profit)">
             {{ line.profit | earning: line.unit }}
           </dd>
         </div>
@@ -71,4 +76,4 @@
       </p>
     }
   }
-</section>
+</p-card>

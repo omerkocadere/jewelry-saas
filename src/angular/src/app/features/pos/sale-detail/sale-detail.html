@@ -109,7 +109,7 @@
     }
 
     <!-- The two sides of the fiş, stacked on a phone and side by side from `lg`. -->
-    <div class="grid grid-cols-1 items-stretch gap-4 lg:grid-cols-2">
+    <div class="grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
       <app-sale-legs [heading]="t('sale.outgoing')" [rows]="outgoing()" />
       <app-sale-legs [heading]="t('sale.incoming')" [rows]="incoming()" />
     </div>
@@ -124,19 +124,19 @@
 
       <p-card>
         <dl class="flex flex-col gap-2">
-          <div class="flex items-baseline justify-between gap-3 text-base">
-            <dt class="text-muted-color">{{ t('sale.itemsTotal') }}</dt>
+          <div class="flex items-baseline justify-between gap-3">
+            <dt class="text-muted-color text-sm">{{ t('sale.itemsTotal') }}</dt>
             <dd class="tabular-nums">{{ s.itemsTotal | settlement: s.currency }}</dd>
           </div>
 
-          <div class="flex items-baseline justify-between gap-3 text-base">
-            <dt class="text-muted-color">{{ t('sale.tendersTotal') }}</dt>
+          <div class="flex items-baseline justify-between gap-3">
+            <dt class="text-muted-color text-sm">{{ t('sale.tendersTotal') }}</dt>
             <dd class="tabular-nums">{{ s.tendersTotal | settlement: s.currency }}</dd>
           </div>
 
           <div class="border-surface flex items-baseline justify-between gap-3 border-t pt-2">
             <dt class="min-w-0">
-              <span class="font-medium">{{ t('sale.remaining') }}</span>
+              <span class="text-sm font-medium">{{ t('sale.remaining') }}</span>
               <!-- In words, not only in colour: print drops the colour, and this is the number the
                    customer came for. -->
               @if (residualDirection(); as direction) {
@@ -144,7 +144,7 @@
               }
             </dt>
             <dd
-              class="shrink-0 text-xl font-semibold tabular-nums"
+              class="shrink-0 font-semibold tabular-nums"
               [class]="balanceTone(s.currentAccountAmount)"
             >
               {{ s.currentAccountAmount | settlement: s.currency }}
@@ -156,14 +156,14 @@
           @if (metalResidual(); as metal) {
             <div class="border-surface flex items-baseline justify-between gap-3 border-t pt-2">
               <dt class="min-w-0">
-                <span class="font-medium">{{ t('sale.ledgerRegister') }}</span>
+                <span class="text-sm font-medium">{{ t('sale.ledgerRegister') }}</span>
                 @if (metal.rate) {
                   <span class="text-muted-color block text-sm tabular-nums">
                     {{ t('sale.rateUsed') }} {{ metal.rate | settlement: s.currency }}
                   </span>
                 }
               </dt>
-              <dd class="shrink-0 text-xl font-semibold tabular-nums">{{ metal.amount }}</dd>
+              <dd class="shrink-0 font-semibold tabular-nums">{{ metal.amount }}</dd>
             </div>
           }
         </dl>
