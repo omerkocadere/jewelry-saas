@@ -250,7 +250,8 @@
         class="w-full sm:w-auto"
         (click)="collectionVisible.set(true)"
       >
-        <i class="pi pi-arrow-down-left"></i>
+        <!-- The way the money goes, as the dialog behind it opens: in from a customer, out to a supplier. -->
+        <i [class]="kind() === 'supplier' ? 'pi pi-arrow-up-right' : 'pi pi-arrow-down-left'"></i>
         {{ t('currentAccount.recordEntry') }}
       </button>
     </div>
@@ -264,6 +265,7 @@
 
     <app-collection-dialog
       [(visible)]="collectionVisible"
+      [kind]="kind()"
       [counterpartyId]="customer.id"
       [counterpartyName]="customer.fullName"
       (posted)="onPosted()"

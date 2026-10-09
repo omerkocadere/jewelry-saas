@@ -35,6 +35,7 @@ import { AppDialog } from '@shared/ui';
 import { defaultDrawerId } from '@shared/valuables/default-drawer';
 import { RememberedDrawer } from '@shared/valuables/remembered-drawer';
 import { vaultOptionLabel } from '@shared/valuables/vault-option';
+import type { CardKind } from '../card-kind';
 import { DatePicker } from 'primeng/datepicker';
 import { FloatLabel } from 'primeng/floatlabel';
 import { InputNumber } from 'primeng/inputnumber';
@@ -70,8 +71,19 @@ interface EntryDraft {
   description: string;
 }
 
-const freshDraft = (vaultId: number | null): EntryDraft => ({
-  entryType: 'Collection',
+/**
+ * What each kind of card opens on. The shop takes money from a customer and pays a supplier, so the
+ * movement it posts there nine times in ten is the one this names — and the other is one tap away. A
+ * supplier's card that opened on "Tahsilat" made the shop's own payment a collection: the money went
+ * into the drawer, and the debt to the supplier grew instead of shrinking.
+ */
+const OPENS_ON: Record<CardKind, CurrentAccountEntryType> = {
+  customer: 'Collection',
+  supplier: 'Payment',
+};
+
+const freshDraft = (vaultId: number | null, entryType: CurrentAccountEntryType): EntryDraft => ({
+  entryType,
   unit: 'TRY',
   amount: null,
   direction: null,
@@ -111,6 +123,10 @@ export class CollectionDialog {
   readonly visible = model.required<boolean>();
   readonly counterpartyId = input.required<number>();
   readonly counterpartyName = input<string>('');
+
+  /** Whose card this is: decides which movement the dialog opens on — see {@link OPENS_ON}. */
+  readonly kind = input<CardKind>('customer');
+
   readonly posted = output<void>();
 
   // ── Where the money can go ──────────────────────────────────────────────
@@ -155,7 +171,7 @@ export class CollectionDialog {
 
   /**
    * The form's model. A `linkedSignal` on the dialog opening and on the drawer it starts on: a fresh
-   * draft each time the dialog opens, and — because the drawer list lands a moment after that — the
+   * draft each time the dialog opens, on the movement the card's kind calls for, and — because the drawer list lands a moment after that — the
    * kasa filled in when it does, without touching anything the seller has typed meanwhile or a
    * drawer they already picked.
    */
@@ -164,7 +180,7 @@ export class CollectionDialog {
     computation: (source, previous) =>
       previous && previous.source.open === source.open
         ? { ...previous.value, vaultId: previous.value.vaultId ?? source.startOn }
-        : freshDraft(source.startOn),
+        : freshDraft(source.startOn, OPENS_ON[this.kind()]),
   });
 
   // The three fields the rest of the dialog is derived from, each its own signal: a keystroke in the

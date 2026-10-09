@@ -22,14 +22,16 @@ import { RememberedDrawer } from '@shared/valuables/remembered-drawer';
 import { providePrimeNG } from 'primeng/config';
 import { firstValueFrom, of, type Observable } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
+import type { CardKind } from '../card-kind';
 import { CollectionDialog } from './collection-dialog';
 
 @Component({
   imports: [CollectionDialog],
-  template: `<app-collection-dialog [(visible)]="open" [counterpartyId]="7" />`,
+  template: `<app-collection-dialog [(visible)]="open" [kind]="kind()" [counterpartyId]="7" />`,
 })
 class HostComponent {
   readonly open = signal(true);
+  readonly kind = signal<CardKind>('customer');
 }
 
 const drawer = (id: number, name: string, over: Partial<VaultOptionDto> = {}): VaultOptionDto => ({
@@ -62,13 +64,14 @@ interface DialogSeams {
   unitOptions(): { value: SettlementUnit; label: string }[];
   vaultGroups(): { label: string; items: { value: number; label: string }[] }[];
   entryForm: FieldTree<{
+    entryType: string;
     unit: SettlementUnit;
     amount: number | null;
     vaultId: number | null;
   }>;
 }
 
-async function render({ canManageStore = false } = {}) {
+async function render({ canManageStore = false, kind = 'customer' as CardKind } = {}) {
   const postEntry = vi.fn<
     (counterpartyId: number, command: PostCurrentAccountEntryCommand) => Observable<number>
   >(() => of(1));
@@ -102,6 +105,7 @@ async function render({ canManageStore = false } = {}) {
   await firstValueFrom(TestBed.inject(TranslocoService).load(DEFAULT_LANG));
 
   const fixture = TestBed.createComponent(HostComponent);
+  fixture.componentInstance.kind.set(kind);
   const settle = async (): Promise<void> => {
     fixture.detectChanges();
     await fixture.whenStable();
@@ -112,10 +116,53 @@ async function render({ canManageStore = false } = {}) {
   const dialog = fixture.debugElement.query(By.directive(CollectionDialog))
     .componentInstance as unknown as DialogSeams;
 
-  return { dialog, postEntry, settle };
+  return { dialog, host: fixture.componentInstance, postEntry, settle };
 }
 
 describe('CollectionDialog', () => {
+  it('opens a customer’s card on a collection: the shop takes money from a customer', async () => {
+    const { dialog } = await render({ kind: 'customer' });
+
+    expect(dialog.entryForm.entryType().value()).toBe('Collection');
+  });
+
+  it('opens a supplier’s card on a payment, and posts it as one — the shop pays a supplier', async () => {
+    // Opened on "Tahsilat" it made the shop's own payment a collection: the money went into the
+    // drawer and the debt to the supplier grew by the amount instead of shrinking.
+    const { dialog, postEntry } = await render({ kind: 'supplier' });
+
+    expect(dialog.entryForm.entryType().value()).toBe('Payment');
+
+    dialog.entryForm.amount().value.set(30_000);
+    await submit(dialog.entryForm);
+
+    expect(postEntry.mock.calls[0][1]).toMatchObject({
+      entryType: 'Payment',
+      unit: 'TRY',
+      amount: 30_000,
+      vaultId: 2,
+    });
+  });
+
+  it('still offers the other movement on a supplier’s card: the default is a start, not a limit', async () => {
+    const { dialog } = await render({ kind: 'supplier' });
+
+    expect(dialog.typeOptions().map((o) => o.value)).toEqual(['Collection', 'Payment']);
+  });
+
+  it('starts every opening afresh on the card’s own movement, whatever was picked last time', async () => {
+    const { dialog, host, settle } = await render({ kind: 'supplier' });
+
+    dialog.entryForm.entryType().value.set('Collection');
+    await settle();
+    host.open.set(false);
+    await settle();
+    host.open.set(true);
+    await settle();
+
+    expect(dialog.entryForm.entryType().value()).toBe('Payment');
+  });
+
   it('opens on the store’s kasa, so the seller sends it without choosing', async () => {
     const { dialog } = await render();
 
