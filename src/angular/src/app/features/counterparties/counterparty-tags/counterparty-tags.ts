@@ -114,7 +114,9 @@ export class CounterpartyTags {
           );
           if (failure) return failure;
 
-          this.toast.success(this.t(existing ? 'counterpartyTag.updated' : 'counterpartyTag.created'));
+          this.toast.success(
+            this.t(existing ? 'counterpartyTag.updated' : 'counterpartyTag.created'),
+          );
           this.dialogVisible.set(false);
           this.resource.reload();
 

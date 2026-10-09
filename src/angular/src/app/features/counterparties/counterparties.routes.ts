@@ -21,20 +21,24 @@ export const counterpartiesRoutes: Routes = [
   },
   {
     path: 'tags',
-    loadComponent: () => import('./counterparty-tags/counterparty-tags').then((m) => m.CounterpartyTags),
+    loadComponent: () =>
+      import('./counterparty-tags/counterparty-tags').then((m) => m.CounterpartyTags),
     title: 'counterpartyTags',
   },
   {
     path: ':id',
     canMatch: [recordIdParam()],
-    loadComponent: () => import('./counterparty-detail/counterparty-detail').then((m) => m.CounterpartyDetail),
+    loadComponent: () =>
+      import('./counterparty-detail/counterparty-detail').then((m) => m.CounterpartyDetail),
     title: 'counterpartyDetail',
   },
   {
     path: ':id/statement',
     canMatch: [recordIdParam()],
     loadComponent: () =>
-      import('./counterparty-statement/counterparty-statement').then((m) => m.CounterpartyStatement),
+      import('./counterparty-statement/counterparty-statement').then(
+        (m) => m.CounterpartyStatement,
+      ),
     title: 'statement',
   },
 ];

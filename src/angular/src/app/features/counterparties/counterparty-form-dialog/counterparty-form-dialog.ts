@@ -248,7 +248,11 @@ export class CounterpartyFormDialog {
 
           const failure = await submitToApi(field, (o) =>
             id !== null
-              ? this.api.updateCounterparty(id, { id, ...payload } satisfies UpdateCounterpartyCommand, o)
+              ? this.api.updateCounterparty(
+                  id,
+                  { id, ...payload } satisfies UpdateCounterpartyCommand,
+                  o,
+                )
               : this.api.createCounterparty(
                   {
                     ...payload,
@@ -263,9 +267,7 @@ export class CounterpartyFormDialog {
 
           if (failure) return failure;
 
-          this.toast.success(
-            this.t(id !== null ? this.wording().updated : this.wording().created),
-          );
+          this.toast.success(this.t(id !== null ? this.wording().updated : this.wording().created));
           this.visible.set(false);
           this.saved.emit();
           return undefined;

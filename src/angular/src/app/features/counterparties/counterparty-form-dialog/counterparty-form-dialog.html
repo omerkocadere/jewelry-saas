@@ -34,7 +34,10 @@
           />
           <label for="counterpartyPhone">{{ t('counterparty.phoneNumber') }}</label>
         </p-floatlabel>
-        <app-field-error [field]="counterpartyForm.phoneNumber" [label]="t('counterparty.phoneNumber')" />
+        <app-field-error
+          [field]="counterpartyForm.phoneNumber"
+          [label]="t('counterparty.phoneNumber')"
+        />
       </div>
 
       <div class="flex flex-col gap-2">
@@ -110,15 +113,26 @@
             />
             <label for="counterpartyTaxNumber">{{ t('counterparty.taxNumber') }}</label>
           </p-floatlabel>
-          <app-field-error [field]="counterpartyForm.taxNumber" [label]="t('counterparty.taxNumber')" />
+          <app-field-error
+            [field]="counterpartyForm.taxNumber"
+            [label]="t('counterparty.taxNumber')"
+          />
         </div>
 
         <div class="flex flex-col gap-2">
           <p-floatlabel variant="on">
-            <input pInputText id="counterpartyTaxOffice" fluid [formField]="counterpartyForm.taxOffice" />
+            <input
+              pInputText
+              id="counterpartyTaxOffice"
+              fluid
+              [formField]="counterpartyForm.taxOffice"
+            />
             <label for="counterpartyTaxOffice">{{ t('counterparty.taxOffice') }}</label>
           </p-floatlabel>
-          <app-field-error [field]="counterpartyForm.taxOffice" [label]="t('counterparty.taxOffice')" />
+          <app-field-error
+            [field]="counterpartyForm.taxOffice"
+            [label]="t('counterparty.taxOffice')"
+          />
         </div>
       } @else {
         <div class="flex flex-col gap-2 sm:col-span-2">
@@ -132,7 +146,10 @@
             />
             <label for="counterpartyNationalId">{{ t('counterparty.nationalId') }}</label>
           </p-floatlabel>
-          <app-field-error [field]="counterpartyForm.nationalId" [label]="t('counterparty.nationalId')" />
+          <app-field-error
+            [field]="counterpartyForm.nationalId"
+            [label]="t('counterparty.nationalId')"
+          />
         </div>
       }
     </div>
@@ -188,7 +205,10 @@
          records when it was actually given. A customer's alone: nobody markets to their supplier. -->
     @if (!isEditMode() && kind() === 'customer') {
       <div class="flex items-start gap-3">
-        <p-toggleswitch inputId="counterpartyConsent" [formField]="counterpartyForm.marketingConsent" />
+        <p-toggleswitch
+          inputId="counterpartyConsent"
+          [formField]="counterpartyForm.marketingConsent"
+        />
         <label for="counterpartyConsent" class="text-sm">
           {{ t('customer.marketingConsent') }}
           <span class="text-muted-color block">{{ t('customer.marketingConsentHint') }}</span>

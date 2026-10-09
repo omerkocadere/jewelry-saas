@@ -1,7 +1,11 @@
 import { DatePipe } from '@angular/common';
 import { Component, computed, inject, input, signal } from '@angular/core';
 import { CounterpartiesService } from '@core/api/counterparties/counterparties.service';
-import type { CounterpartyNoteDto, CounterpartyNoteKind, GetCounterpartyNotesParams } from '@core/api/models';
+import type {
+  CounterpartyNoteDto,
+  CounterpartyNoteKind,
+  GetCounterpartyNotesParams,
+} from '@core/api/models';
 import { injectT } from '@core/i18n';
 import { ConfirmDialogHelper, TableState, ToastHelper, InfiniteScroll } from '@core/ui';
 import { EmptyState, InfiniteScrollFooter, UserName } from '@shared/ui';

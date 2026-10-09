@@ -2,7 +2,11 @@
      count and two buttons, and across a full-width table those three things sat at opposite ends of
      the screen with nothing between them. -->
 <div class="flex max-w-2xl flex-col gap-4">
-  <app-page-header [title]="t('counterpartyTag.title')" [subtitle]="t('counterpartyTag.subtitle')" tagline>
+  <app-page-header
+    [title]="t('counterpartyTag.title')"
+    [subtitle]="t('counterpartyTag.subtitle')"
+    tagline
+  >
     <ng-template #actions>
       <button pButton type="button" (click)="openCreate()">
         <i class="pi pi-plus" aria-hidden="true"></i>

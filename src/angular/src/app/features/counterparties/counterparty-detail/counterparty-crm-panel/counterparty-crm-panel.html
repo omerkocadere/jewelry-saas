@@ -212,7 +212,10 @@
           [disabled]="savingLimit()"
           (click)="saveCreditLimit()"
         >
-          <i [class]="savingLimit() ? 'pi pi-spin pi-spinner' : 'pi pi-check'" aria-hidden="true"></i>
+          <i
+            [class]="savingLimit() ? 'pi pi-spin pi-spinner' : 'pi pi-check'"
+            aria-hidden="true"
+          ></i>
           {{ t('common.save') }}
         </button>
       </div>
