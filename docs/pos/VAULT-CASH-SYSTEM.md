@@ -362,9 +362,8 @@ A refusal or a cancellation returns the value as a `Reversal`, never a `Transfer
 source with *receiving* value it had itself sent would double the day's incoming metal.
 
 The transfer screens mirror the product transfers screen — its table, its filters, its words and its
-status colours (`TRANSFER-REQUESTS.md` owns that one). A line's has beside its quantity is the same
-arithmetic as the transfer's total, and the two people filters are a manager's: the tenant's users load
-for a manager's session only.
+status colours (`TRANSFER-REQUESTS.md` owns that one). The list says no has figure, only the dialog's
+total; and the two people filters are a manager's: the tenant's users load for a manager's session only.
 
 ---
 
