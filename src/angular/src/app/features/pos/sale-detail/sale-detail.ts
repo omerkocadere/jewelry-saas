@@ -18,7 +18,10 @@ import { SessionStore } from '@core/state';
 import { ConfirmDialogHelper } from '@core/ui';
 import { valueOr } from '@core/utils/resource-value';
 import { isUnresolved, saleRefusalReason } from '@shared/invoicing/invoice-labels';
-import { SaleInvoiceChip } from '@shared/invoicing/sale-invoice-chip/sale-invoice-chip';
+import {
+  SaleInvoiceChip,
+  showsSaleInvoice,
+} from '@shared/invoicing/sale-invoice-chip/sale-invoice-chip';
 import { SaleInvoiceDialog } from '@shared/invoicing/sale-invoice-dialog/sale-invoice-dialog';
 import type { SaleInvoiceTarget } from '@shared/invoicing/sale-invoice-dialog/sale-invoice-target';
 import { fineUnitOf, toLegRows } from '@shared/legs/leg-rows';
@@ -219,6 +222,19 @@ export class SaleDetail {
   /** Why this sale gets no invoice from here — the words that stand where the button would. */
   protected readonly invoiceRefusal = computed(() =>
     saleRefusalReason(this.sale()?.invoice?.refusal),
+  );
+
+  /**
+   * Whether the chip draws anything for this reader. Asked before it is placed: an empty chip still
+   * takes the row's gap, and the line under it then starts a step to the right of the lines above.
+   */
+  protected readonly invoiceChipShown = computed(() =>
+    showsSaleInvoice(this.sale()?.invoice ?? null, this.session.canManageStore()),
+  );
+
+  /** Whether the invoice line has anything to say to this reader — a glyph with nothing beside it is noise. */
+  protected readonly invoiceLineShown = computed(
+    () => this.invoiceChipShown() || this.invoiceRefusal() !== null,
   );
 
   /**

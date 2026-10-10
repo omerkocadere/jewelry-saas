@@ -1,60 +1,186 @@
-<!--
-  One side of the fiş, as a `p-card` with the card heading every other detail screen uses (Mal Alışı,
-  the cari card). 375 px first: the code and the name take the room they need, the money and the has
-  stack in a fixed column on the right, and the rows divide inside the one card. Everything under the
-  name is muted and one step down — it explains the money on the right, it is not a second amount.
--->
-<p-card [attr.aria-label]="heading()">
-  <ng-template #header>
-    <app-card-header [title]="heading()" />
-  </ng-template>
+@if (nav.isMobile()) {
+  <!-- ── Phone: the two sides stacked ──────────────────────────────────────
+       375 px first: the code and the name take the room they need, the money and the has stack in a
+       fixed column on the right. Everything under the name is muted and one step down — it explains
+       the money on the right, it is not a second amount. -->
+  @for (side of sides(); track side.key) {
+    <section
+      class="border-surface not-first:mt-5 not-first:border-t not-first:pt-5"
+      [attr.aria-label]="side.heading"
+    >
+      <h3 class="text-color m-0 flex items-center gap-2 pb-3 text-base font-semibold">
+        <i class="pi {{ side.icon }} text-muted-color" aria-hidden="true"></i>
+        {{ side.heading }}
+      </h3>
 
-  <ul class="divide-surface divide-y">
-    @for (row of rows(); track row.id) {
-      <li class="flex items-baseline gap-3 py-2.5 first:pt-0 last:pb-0">
-        <!-- The letters a jeweler reads the fiş by. Neutral: the side's heading already says which
-             way the leg went, and a tint here would only repeat it. -->
-        <p-tag
-          [value]="row.codeText"
-          severity="secondary"
-          class="shrink-0 tabular-nums"
-          [attr.aria-label]="row.codeName"
-        />
+      <ul class="divide-surface divide-y pb-3">
+        @for (row of side.rows; track row.id) {
+          <li class="flex items-baseline gap-3 py-2.5 first:pt-0 last:pb-0">
+            <p-tag
+              [value]="row.codeText"
+              severity="secondary"
+              class="shrink-0 tabular-nums"
+              [attr.aria-label]="row.codeName"
+            />
 
-        <div class="flex min-w-0 flex-1 flex-col gap-0.5">
-          <p class="font-medium wrap-break-word">
-            {{ row.label }}
-            @if (row.sublabel) {
-              <span class="text-muted-color font-normal">· {{ row.sublabel }}</span>
-            }
-          </p>
+            <div class="flex min-w-0 flex-1 flex-col gap-0.5">
+              <p class="flex flex-wrap items-center gap-x-2 gap-y-1 font-medium wrap-break-word">
+                <span>
+                  {{ row.label }}
+                  @if (row.sublabel) {
+                    <span class="text-muted-color font-normal">· {{ row.sublabel }}</span>
+                  }
+                </span>
+                @if (row.place) {
+                  <p-tag
+                    [value]="row.place"
+                    icon="pi pi-map-marker"
+                    severity="secondary"
+                    [rounded]="true"
+                  />
+                }
+              </p>
 
-          @if (row.quantity) {
-            <p class="text-muted-color text-sm tabular-nums">
+              @if (row.quantity) {
+                <p class="text-muted-color text-sm tabular-nums">
+                  {{ row.quantity }}
+                  @if (row.unitPrice) {
+                    × {{ row.unitPrice }}
+                  }
+                </p>
+              }
+
+              <app-leg-notes [leg]="row" [showPlace]="false" />
+            </div>
+
+            <div class="shrink-0 text-right">
+              <p class="font-semibold tabular-nums">{{ row.amount }}</p>
+              @if (row.fine) {
+                <p data-print="hide" class="text-muted-color text-sm tabular-nums">
+                  {{ row.fine }}
+                </p>
+              }
+            </div>
+          </li>
+        } @empty {
+          <li class="text-muted-color text-sm">{{ t('sale.noMovementsOnSide') }}</li>
+        }
+      </ul>
+
+      <div class="border-surface flex items-baseline justify-between gap-3 border-t pt-3">
+        <span class="text-muted-color text-sm">{{ t('common.total') }}</span>
+        <span class="text-lg font-semibold tabular-nums">
+          {{ side.total | settlement: currency() }}
+        </span>
+      </div>
+    </section>
+  }
+} @else {
+  <!-- ── Desk: one ruled table ─────────────────────────────────────────────
+       The cari ledger's own dress (`size="small"`, gridlines). Every fact has a column, so the name
+       and its figure are joined by the rules between them instead of by a screen's width of nothing.
+       No group per side: the arrow in the first column says which way a leg went, and the two sides'
+       totals close the table. `scrollable` so a table narrowed by the open sidebar scrolls its own
+       box, never the page. -->
+  <p-table [value]="rows()" [scrollable]="true" size="small" showGridlines>
+    <ng-template #header>
+      <tr>
+        <th scope="col" class="w-24"></th>
+        <th scope="col">{{ t('vaultMovements.columnLeg') }}</th>
+        @if (showsQuantity()) {
+          <th scope="col" class="text-right whitespace-nowrap">
+            {{ t('vaultMovements.columnQuantity') }}
+          </th>
+        }
+        <th scope="col" class="text-right whitespace-nowrap">
+          {{ t('vaultMovements.columnAmount') }}
+        </th>
+        @if (showsFine()) {
+          <th scope="col" data-print="hide" class="text-right whitespace-nowrap">
+            {{ t('vaultMovements.columnFine') }}
+          </th>
+        }
+      </tr>
+    </ng-template>
+
+    <ng-template #body let-row>
+      <tr>
+        <!-- Which way it went, then the letters a jeweler reads the fiş by. The arrow is the only
+             thing here that says Çıkan or Giren, so it names itself for a screen reader. -->
+        <td class="whitespace-nowrap">
+          <span class="flex items-center gap-2">
+            <i
+              class="pi {{ side(row.direction).icon }} text-muted-color"
+              role="img"
+              [attr.aria-label]="side(row.direction).heading"
+            ></i>
+            <p-tag
+              [value]="row.codeText"
+              severity="secondary"
+              class="tabular-nums"
+              [attr.aria-label]="row.codeName"
+            />
+          </span>
+        </td>
+
+        <td class="wrap-break-word">
+          <div class="flex flex-col gap-0.5">
+            <span class="flex flex-wrap items-center gap-x-2 gap-y-1 font-medium">
+              <span>
+                {{ row.label }}
+                @if (row.sublabel) {
+                  <span class="text-muted-color font-normal">· {{ row.sublabel }}</span>
+                }
+              </span>
+              @if (row.place) {
+                <p-tag
+                  [value]="row.place"
+                  icon="pi pi-map-marker"
+                  severity="secondary"
+                  [rounded]="true"
+                />
+              }
+            </span>
+            <app-leg-notes [leg]="row" [showPlace]="false" />
+          </div>
+        </td>
+
+        @if (showsQuantity()) {
+          <td class="text-muted-color text-right whitespace-nowrap tabular-nums">
+            @if (row.quantity) {
               {{ row.quantity }}
               @if (row.unitPrice) {
                 × {{ row.unitPrice }}
               }
-            </p>
+            }
+          </td>
+        }
+
+        <td class="text-right font-medium whitespace-nowrap tabular-nums">{{ row.amount }}</td>
+
+        @if (showsFine()) {
+          <!-- What the leg carried in the fiş's own metal — the shop's reasoning, never printed. -->
+          <td data-print="hide" class="text-muted-color text-right whitespace-nowrap tabular-nums">
+            {{ row.fine }}
+          </td>
+        }
+      </tr>
+    </ng-template>
+
+    <ng-template #footer>
+      @for (total of sides(); track total.key) {
+        <tr>
+          <td [attr.colspan]="showsQuantity() ? 3 : 2" class="text-right">
+            <span class="text-muted-color">{{ total.heading }} · {{ t('common.total') }}</span>
+          </td>
+          <td class="text-right font-semibold whitespace-nowrap tabular-nums">
+            {{ total.total | settlement: currency() }}
+          </td>
+          @if (showsFine()) {
+            <td data-print="hide"></td>
           }
-
-          <!-- A card's terms, the shop's standard, a piece's cost and where the leg is — the last three
-               of which never reach the customer's copy. See LegNotes. -->
-          <app-leg-notes [leg]="row" />
-        </div>
-
-        <div class="shrink-0 text-right">
-          <p class="font-semibold tabular-nums">{{ row.amount }}</p>
-
-          <!-- What the leg carried in the fiş's own metal — the shop's reasoning, never printed. A
-               row the server withheld it from simply has no line here. -->
-          @if (row.fine) {
-            <p data-print="hide" class="text-muted-color text-sm tabular-nums">{{ row.fine }}</p>
-          }
-        </div>
-      </li>
-    } @empty {
-      <li class="text-muted-color text-sm">{{ t('sale.noMovementsOnSide') }}</li>
-    }
-  </ul>
-</p-card>
+        </tr>
+      }
+    </ng-template>
+  </p-table>
+}
