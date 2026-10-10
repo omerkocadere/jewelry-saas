@@ -4,13 +4,13 @@
 #
 # Parameters:
 #   -NonInteractive  Suppress all Read-Host pauses (for CI/CD or automated invocation)
-#   -Environment     ASPNETCORE_ENVIRONMENT written into the published .env (e.g. Staging for a test site).
+#   -Environment     ASPNETCORE_ENVIRONMENT written into the published .env (Development for the test site).
 #                    Empty = the host decides, which on IIS means Production. The repo's .env is never touched.
 
 param (
     [switch]$NonInteractive,
     [string]$OutputPath = "",
-    [ValidateSet("", "Staging", "Production")]
+    [ValidateSet("", "Development", "Production")]
     [string]$Environment = ""
 )
 
