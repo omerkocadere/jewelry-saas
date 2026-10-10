@@ -1,4 +1,5 @@
 using KuyumSmart.Application.Invoicing.Common;
+using KuyumSmart.Application.Invoicing.GetInvoices;
 using KuyumSmart.Application.Invoicing.GetSettings;
 using KuyumSmart.Application.Invoicing.UpdateSettings;
 using KuyumSmart.Domain.Subscriptions;
@@ -26,12 +27,25 @@ public class Invoicing : IEndpointGroup
     {
         var owner = groupBuilder.MapGroup(string.Empty).RequireAuthorization(SecurityExtensions.TenantAdminPolicy);
 
+        owner
+            .MapGet(GetInvoices, string.Empty)
+            .Produces<PaginatedList<InvoiceListItemDto>>(StatusCodes.Status200OK)
+            .ProducesValidationProblem();
+
         owner.MapGet(GetInvoicingSettings, "settings").Produces<InvoicingSettingsDto>(StatusCodes.Status200OK);
 
         owner
             .MapPut(UpdateInvoicingSettings, "settings")
             .Produces<InvoicingSettingsDto>(StatusCodes.Status200OK)
             .ProducesValidationProblem();
+    }
+
+    /// <summary>List the invoices the shop issued</summary>
+    /// <remarks>A fiş's and an online order's, newest first, one for each sale, in the shop's current invoicing mode.</remarks>
+    internal static async Task<IResult> GetInvoices([AsParameters] GetInvoicesQuery query, ISender sender)
+    {
+        var result = await sender.Send(query);
+        return result.Match(Results.Ok, CustomResults.Problem);
     }
 
     /// <summary>Get the shop's invoicing settings</summary>

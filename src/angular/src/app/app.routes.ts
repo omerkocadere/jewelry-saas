@@ -119,6 +119,16 @@ export const routes: Routes = [
         loadChildren: () =>
           import('./features/platform/platform.routes').then((m) => m.platformRoutes),
       },
+      // What the shop invoiced — the owner's. On every plan, ahead of the counter's group like the
+      // online orders: `/api/Invoicing` belongs to no module, and the list holds a fiş's invoices and an
+      // order's alike. `adminGuard` only keeps a seller from being bounced; the endpoint's policy is the boundary.
+      {
+        path: 'invoices',
+        canMatch: [adminGuard],
+        loadComponent: () =>
+          import('./features/invoicing/invoice-list/invoice-list').then((m) => m.InvoiceList),
+        title: 'invoices',
+      },
       // Admin routes - TenantAdmin only
       // canMatch: bundle is never downloaded for non-TenantAdmin users
       {

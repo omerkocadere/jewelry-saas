@@ -248,12 +248,19 @@ export function getMenuItems(
             description: t('nav.desc.aiStudio'),
             routerLink: '/ai-studio',
           },
-          // The page is not built yet, so the row has no `routerLink`: it looks like any other and a
-          // tap does nothing. Give it a `routerLink` the day `/invoices` exists.
+        ]
+      : []),
+    // The owner's list of what the shop invoiced: its endpoint is the owner's alone — a stock officer
+    // issues an invoice from the fiş and reads nothing across the whole shop — so the row is too.
+    ...(session.isTenantAdmin()
+      ? [
           {
             id: 'invoices',
             label: t('nav.invoices'),
             icon: 'pi pi-file-edit',
+            description: t('nav.desc.invoices'),
+            routerLink: '/invoices',
+            module: null,
           },
         ]
       : []),

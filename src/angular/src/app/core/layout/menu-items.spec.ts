@@ -91,6 +91,7 @@ describe('getMenuItems', () => {
       'admin-stores',
       'admin-subscription',
       'admin-users',
+      'invoices',
       'marketplace-ikas',
     ]);
     expect(row('products')?.unavailable).toBe('module');
@@ -109,6 +110,15 @@ describe('getMenuItems', () => {
     signIn(AppRoles.StockOfficer, ['Core', 'Marketplace']);
 
     expect(row('admin-invoicing')).toBeUndefined();
+  });
+
+  it('gives the invoice list to the owner alone, on any plan: it reads the whole shop', () => {
+    signIn(AppRoles.TenantAdmin, ['Core']);
+    expect(row('invoices')?.unavailable).toBeUndefined();
+    expect(row('invoices')?.routerLink).toBe('/invoices');
+
+    signIn(AppRoles.StockOfficer, ['Core', 'Marketplace']);
+    expect(row('invoices')).toBeUndefined();
   });
 
   it('on an online-orders-only plan, leaves the counter staff ikas alone', () => {

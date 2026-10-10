@@ -175,6 +175,30 @@ public sealed record InvoiceStateDto(
         );
 }
 
+/// <summary>One row of the shop's invoice list: what was invoiced, how far it has come, and for how much.</summary>
+/// <param name="SourceNumber">The number the shop sees: the fiş's, or the order's.</param>
+/// <param name="SaleDocumentId">The fiş invoiced; null for an order.</param>
+/// <param name="ExternalOrderId">The online order invoiced — the channel's id of it; null for a fiş.</param>
+/// <param name="InvoiceNumber">The invoice's own number; null until it has one.</param>
+/// <param name="At">When the invoice was issued, or — one that never was — when it was attempted.</param>
+/// <param name="ErrorCode">Why it has no invoice, when it has none.</param>
+public sealed record InvoiceListItemDto(
+    int Id,
+    InvoiceSourceKind Source,
+    string SourceNumber,
+    int? SaleDocumentId,
+    string? ExternalOrderId,
+    InvoicingMode Mode,
+    InvoiceStatus Status,
+    InvoiceKind Kind,
+    InvoiceOrigin Origin,
+    string? InvoiceNumber,
+    bool BuyerIsCompany,
+    decimal Total,
+    DateTimeOffset At,
+    string? ErrorCode
+);
+
 /// <summary>An invoice's money as the invoice prints it — its lines — and the rule behind it.</summary>
 /// <param name="Scheme">How it is taxed: by the special base of gold or of silver, or on all of it.</param>
 /// <param name="Total">What the customer paid, VAT included — the invoice's total.</param>
