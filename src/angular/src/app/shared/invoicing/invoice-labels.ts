@@ -101,7 +101,7 @@ export function saleRefusalReason(
   refusal: string | null | undefined,
 ): 'customer' | 'exchange' | 'currency' | null {
   switch (refusal) {
-    case 'Invoicing.Sale.CustomerRequired':
+    case 'Invoicing.Sale.CounterpartyRequired':
       return 'customer';
     case 'Invoicing.Sale.NotASale':
       return 'exchange';
