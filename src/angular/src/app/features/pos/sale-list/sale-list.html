@@ -5,47 +5,54 @@
         key="saleList.guide"
         [sections]="['twoSides', 'headline', 'direction', 'status', 'filter', 'export']"
       />
-
-      <app-export-button
-        variant="button"
-        [exportFn]="exportFn"
-        [fileName]="exportFileName"
-        [rowCount]="sales.totalCount()"
-      />
     </ng-template>
   </app-page-header>
 
-  <!-- 375 px: search, then the period presets, then the rest. The two controls a jeweler reaches for
-       at the counter — "hangi fişti bu" and "bugün ne oldu" — are the two always on screen, and the
-       dates only appear once a period is being picked by hand. Nothing scrolls sideways. -->
-  <form [formRoot]="filterForm" class="flex flex-col gap-3">
-    <p-iconfield iconPosition="left">
-      <p-inputicon class="pi pi-search" />
-      <input
-        pInputText
-        type="text"
-        [formField]="filterForm.search"
-        [placeholder]="t('sale.searchPlaceholder')"
-        [attr.aria-label]="t('sale.searchPlaceholder')"
-        [title]="t('sale.searchPlaceholder')"
-        class="w-full"
+  <!-- The search is what the counter reaches for ("hangi fişti bu"), so it sits in the panel's bar,
+       on screen while the panel is folded; the period presets and the rest open from its header.
+       Nothing scrolls sideways at 375 px. -->
+  <app-filter-panel
+    [exportFn]="exportFn"
+    [exportFileName]="exportFileName"
+    [summary]="periodSummary()"
+    barInline
+  >
+    <!-- The bar stays on screen while the panel is folded, and it is one control — the search — so on a wide
+         card it sits in the header's line beside the count. The period is the list's tab and not a
+         filter, so it is not counted by the badge and "clear" leaves it. -->
+    <div filterBar>
+      <p-iconfield iconPosition="left">
+        <p-inputicon class="pi pi-search" />
+        <input
+          pInputText
+          type="search"
+          fluid
+          [formField]="filterForm.search"
+          [placeholder]="t('sale.searchPlaceholder')"
+          [attr.aria-label]="t('sale.searchPlaceholder')"
+        />
+      </p-iconfield>
+    </div>
+
+    <form
+      [formRoot]="filterForm"
+      class="flex flex-col gap-3 p-3 sm:flex-row sm:flex-wrap sm:items-center"
+    >
+      <!-- `standalone`: inside a `<form>` an `ngModel` without a name throws in dev mode (and only there).
+           `flex-wrap`: five options, and at 375 px they take more than one row on a narrow phone. A
+           SelectButton that overflows would push the page sideways rather than wrap by itself. -->
+      <p-selectbutton
+        [(ngModel)]="preset"
+        [ngModelOptions]="{ standalone: true }"
+        [options]="presetOptions()"
+        optionLabel="label"
+        optionValue="value"
+        [allowEmpty]="false"
+        [attr.aria-label]="t('datePreset.label')"
+        [pt]="{ root: { class: 'flex flex-wrap' } }"
       />
-    </p-iconfield>
 
-    <!-- `flex-wrap`: five options, and at 375 px they take more than one row on a narrow phone. A
-         SelectButton that overflows would push the page sideways rather than wrap by itself. -->
-    <p-selectbutton
-      [formField]="filterForm.preset"
-      [options]="presetOptions()"
-      optionLabel="label"
-      optionValue="value"
-      [allowEmpty]="false"
-      [attr.aria-label]="t('datePreset.label')"
-      [pt]="{ root: { class: 'flex flex-wrap' } }"
-    />
-
-    <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
-      <p-floatlabel variant="on">
+      <p-floatlabel variant="on" class="sm:w-52">
         <p-select
           inputId="saleStatus"
           [formField]="filterForm.status"
@@ -62,7 +69,7 @@
         <!-- `selectOtherMonths`: PrimeNG draws the neighbouring month's days and leaves them dead by
              default. Opened on the first of a month, the very first cell is yesterday — the jeweler
              presses the day they can see, nothing happens, and nothing on screen says why. -->
-        <p-floatlabel variant="on">
+        <p-floatlabel variant="on" class="sm:w-52">
           <p-datepicker
             inputId="saleFrom"
             [formField]="filterForm.from"
@@ -74,7 +81,7 @@
           <label for="saleFrom">{{ t('sale.from') }}</label>
         </p-floatlabel>
 
-        <p-floatlabel variant="on">
+        <p-floatlabel variant="on" class="sm:w-52">
           <p-datepicker
             inputId="saleTo"
             [formField]="filterForm.to"
@@ -86,8 +93,8 @@
           <label for="saleTo">{{ t('sale.to') }}</label>
         </p-floatlabel>
       }
-    </div>
-  </form>
+    </form>
+  </app-filter-panel>
 
   <!-- One grid, two columns, three rows — not two independent stacks. Stacked separately the sides
        had three lines and four, so nothing lined up and the type sizes fanned out down the right
@@ -101,141 +108,238 @@
        <b>Each row pairs things that belong together.</b> The number and the moment go on row one
        because "which fiş, when" is one question; the price and the time were on a shared line for a
        while and read as a single mangled figure. -->
-  <ul class="flex flex-col gap-2">
-    @for (row of rows(); track row.sale.id) {
-      @let sale = row.sale;
+  @if (nav.isMobile()) {
+    <!-- One column of days. The date is a heading of its own, in full, so no row has to repeat it and
+         nobody counts digits to learn which day a fiş was on; a row carries only its time.
 
-      <li class="bg-content border-surface rounded-border flex overflow-hidden border">
-        <!-- The verdict, and the only thing on the card that is one: green where the fiş made
-             money, red where it lost, plain where there is nothing to say — including for a reader
-             who may not see earnings, whose cards are all plain rather than coded by something
-             else. On the edge rather than on the figure: a bright number on every row is a page
-             that shouts every line equally, which is the same as shouting none. -->
-        <span class="w-1.5 shrink-0 {{ row.stripe }}" aria-hidden="true"></span>
+         <b>One type size on the whole row.</b> The rank is colour and weight — the name and the amount
+         are the row, everything else is muted — never a bigger figure over a smaller one. Two lines
+         that read as the same thing, the same height, is what lets a jeweler run an eye down the
+         screen. The verdict stripe on the edge is the only colour that is not a label. -->
+    <div class="flex flex-col gap-5">
+      @for (day of days(); track day.key) {
+        <section class="flex flex-col gap-2">
+          <h2 class="flex items-baseline justify-between gap-3 px-1 text-base font-semibold">
+            <span>{{ day.date | date: 'fullDate' }}</span>
+            <span class="text-muted-color font-normal">{{
+              t('sale.lineCount', { count: day.rows.length })
+            }}</span>
+          </h2>
 
-        <div class="flex min-w-0 flex-1 flex-col">
-          <a
-            [routerLink]="['/sales', sale.id]"
-            class="hover:bg-highlight grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-3 gap-y-1.5 p-3"
+          <ul class="flex flex-col gap-2">
+            @for (row of day.rows; track row.sale.id) {
+              @let sale = row.sale;
+
+              <li class="bg-content border-surface rounded-border flex overflow-hidden border">
+                <span class="w-1.5 shrink-0 {{ row.stripe }}" aria-hidden="true"></span>
+
+                <div class="flex min-w-0 flex-1 flex-col">
+                  <a
+                    [routerLink]="['/sales', sale.id]"
+                    class="hover:bg-highlight grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-1 p-3 text-base"
+                  >
+                    <span class="flex min-w-0 items-center gap-2 font-medium">
+                      <span class="truncate">{{ sale.counterpartyName ?? t('sale.walkIn') }}</span>
+                      @if (sale.status === 'Cancelled') {
+                        <p-tag
+                          class="shrink-0"
+                          [value]="t('sale.status.Cancelled')"
+                          severity="danger"
+                        />
+                      }
+                    </span>
+                    <span class="text-right font-medium whitespace-nowrap tabular-nums">
+                      {{ row.amount | settlement: sale.currency }}
+                    </span>
+
+                    <!-- The direction keeps its tint — a category, never a verdict (the stripe carries
+                         that) — at the row's one size, on a line that holds nothing else to truncate. -->
+                    <span class="flex min-w-0 items-center">
+                      <span
+                        class="rounded-border inline-flex shrink-0 items-center gap-1 border px-2 {{
+                          row.style.chip
+                        }}"
+                      >
+                        <i class="pi {{ row.style.icon }}" aria-hidden="true"></i>
+                        {{ row.badgeLabel }}
+                      </span>
+                    </span>
+                    <span class="text-muted-color text-right whitespace-nowrap">
+                      @if (row.profit; as profit) {
+                        {{ t('sale.profitColumn') }}
+                        @if (profit.state === 'computed') {
+                          <app-profit-amounts class="inline" [profits]="profit.profits" />
+                        } @else {
+                          {{ t('sale.uncomputed') }}
+                        }
+                      }
+                    </span>
+
+                    <span class="text-muted-color col-span-2 truncate">
+                      {{ sale.occurredAt | date: 'HH:mm' }} · {{ sale.documentNo }}
+                    </span>
+
+                    <span class="text-muted-color col-span-2 truncate">
+                      {{ sale.sellerFullName }} · {{ sale.vaultName }}
+                    </span>
+
+                    @if (sale.currentAccountAmount) {
+                      <span class="col-span-2" [class]="balanceTone(sale.currentAccountAmount)">
+                        {{
+                          sale.currentAccountAmount > 0
+                            ? t('sale.customerOwes')
+                            : t('sale.shopOwes')
+                        }}
+                        {{ sale.currentAccountAmount | settlement: sale.currency : true }}
+                      </span>
+                    }
+                  </a>
+
+                  <!-- The invoice, in a strip of its own under the link: a button within a link is two
+                       targets in one, and a tap meant for "Fatura kes" would open the fiş. -->
+                  @if (row.showsInvoice) {
+                    <div class="border-surface flex justify-end border-t px-3 py-2">
+                      <app-sale-invoice-chip [badge]="row.invoice" (open)="openInvoice(row)" />
+                    </div>
+                  }
+                </div>
+              </li>
+            }
+          </ul>
+        </section>
+      }
+    </div>
+
+    @if (sales.isEmpty()) {
+      <app-empty-state icon="pi pi-receipt" [message]="t('sale.none')" />
+    }
+
+    @if (sales.hasMore()) {
+      <div
+        appInfiniteScroll
+        [disabled]="sales.status() === 'loading'"
+        (scrolled)="sales.loadMore()"
+        aria-hidden="true"
+      ></div>
+    }
+    <app-infinite-scroll-footer [state]="sales" [endOfResultsLabel]="t('sale.allShown')" />
+  } @else {
+    <!-- ── Desk: the same fişler, scannable in columns ─────────────────────── -->
+    <p-card>
+      <p-table
+        [appTableState]="sales"
+        [value]="rows()"
+        [lazy]="true"
+        [paginator]="true"
+        [(rows)]="sales.pageSize"
+        [(first)]="sales.first"
+        [rowsPerPageOptions]="[10, 25, 50]"
+        [showCurrentPageReport]="true"
+        [currentPageReportTemplate]="t('common.pageReport')"
+        [totalRecords]="sales.totalCount()"
+        [loading]="sales.status() === 'loading'"
+        [rowHover]="true"
+        size="small"
+        showGridlines
+        stripedRows
+      >
+        <ng-template #header>
+          <tr>
+            <th scope="col">{{ t('sale.documentNo') }}</th>
+            <th scope="col">{{ t('sale.columnDate') }}</th>
+            <th scope="col">{{ t('sale.columnDirection') }}</th>
+            <th scope="col">{{ t('sale.columnCounterparty') }}</th>
+            <th scope="col">{{ t('sale.columnSeller') }}</th>
+            <th scope="col">{{ t('sale.vault') }}</th>
+            <th scope="col" class="text-right">{{ t('sale.columnAmount') }}</th>
+            @if (session.canSeeEarnings()) {
+              <th scope="col" class="text-right">{{ t('sale.profitColumn') }}</th>
+            }
+            <th scope="col" class="text-right">{{ t('sale.openBalance') }}</th>
+            <th scope="col" class="text-center">{{ t('sale.columnInvoice') }}</th>
+          </tr>
+        </ng-template>
+
+        <ng-template #body let-row>
+          @let sale = row.sale;
+
+          <!-- The whole row opens the fiş; `tabindex` + Enter because a `tr` is not focusable. -->
+          <tr
+            class="cursor-pointer"
+            tabindex="0"
+            (click)="openSale(sale.id)"
+            (keydown.enter)="openSale(sale.id)"
           >
-            <div class="flex min-w-0 items-center gap-2">
-              <!-- Which way the gold went, as a word — or, on a silver or fixed-cost fiş, which kind
-                   it is. An arrow alone could not be read: up is equally "sold" and "went up". The
-                   tint is a category and never a verdict — a shop that sells gold runs "çıktı" every
-                   good day, so this palette is `category-*` and not the green/red the stripe
-                   carries. -->
+            <td class="font-medium whitespace-nowrap">
+              {{ sale.documentNo }}
+            </td>
+            <td class="whitespace-nowrap tabular-nums">
+              {{ sale.occurredAt | date: 'dd.MM.yyyy HH:mm' }}
+            </td>
+            <td>
               <span
-                class="rounded-border inline-flex shrink-0 items-center gap-1 border px-2 py-0.5 text-sm font-medium {{
+                class="rounded-border inline-flex items-center gap-1 border px-2 py-0.5 text-sm font-medium whitespace-nowrap {{
                   row.style.chip
                 }}"
               >
                 <i class="pi {{ row.style.icon }} text-xs" aria-hidden="true"></i>
                 {{ row.badgeLabel }}
               </span>
-            </div>
-
-            <!-- The rate heads the column because it dates every figure under it: two fişler an hour
-                 apart are not comparable in has until the reader knows what gold did between them.
-                 Gold fişler only — see `SaleRow.rate`. -->
-            <span class="text-muted-color shrink-0 text-sm tabular-nums">
-              @if (row.rate; as rate) {
-                {{ t('sale.rateUsed') }} {{ rate | settlement: sale.currency }}
-              }
-            </span>
-
-            <span class="truncate text-base font-medium">
-              {{ sale.counterpartyName ?? t('sale.walkIn') }}
-              @if (sale.status === 'Cancelled') {
-                <p-tag [value]="t('sale.status.Cancelled')" severity="danger" />
-              }
-            </span>
-
-            <!-- One headline, not one per role. Whoever may see what the fiş earned reads that, in
-                 the fiş's own unit — has, has gümüş, or the currency a watch was bought in — or
-                 "Hesaplanmadı" where a leg had no value. Whoever may not reads the money, and
-                 nothing says a figure was withheld. A cancelled fiş earned nothing, so it too leads
-                 with the money; its "İptal" tag says why.
-
-                 <b>Named, because the chip above it is about has as well.</b> The direction sits
-                 directly over it, and a reader takes the number under “Altın aldın” for the metal
-                 that came in. One word settles it. -->
-            <span class="flex shrink-0 items-baseline gap-1.5 whitespace-nowrap">
-              @if (row.profit; as profit) {
-                <span class="text-muted-color text-sm font-normal">{{
-                  t('sale.profitColumn')
-                }}</span>
-                @if (profit.state === 'computed') {
-                  <app-profit-amounts class="text-lg font-semibold" [profits]="profit.profits" />
-                } @else {
-                  <span class="text-muted-color text-sm">{{ t('sale.uncomputed') }}</span>
+            </td>
+            <td>
+              <span class="flex items-center gap-2">
+                <span class="truncate">{{ sale.counterpartyName ?? t('sale.walkIn') }}</span>
+                @if (sale.status === 'Cancelled') {
+                  <p-tag class="shrink-0" [value]="t('sale.status.Cancelled')" severity="danger" />
                 }
-              } @else {
-                <span class="text-lg font-semibold tabular-nums">
-                  {{ row.amount | settlement: sale.currency }}
+              </span>
+            </td>
+            <td>{{ sale.sellerFullName }}</td>
+            <td>{{ sale.vaultName }}</td>
+            <td class="text-right tabular-nums whitespace-nowrap">
+              {{ row.amount | settlement: sale.currency }}
+            </td>
+            @if (session.canSeeEarnings()) {
+              <td class="text-right whitespace-nowrap">
+                @if (row.profit; as profit) {
+                  @if (profit.state === 'computed') {
+                    <app-profit-amounts [profits]="profit.profits" />
+                  } @else {
+                    <span class="text-muted-color text-sm">{{ t('sale.uncomputed') }}</span>
+                  }
+                }
+              </td>
+            }
+            <td class="text-right whitespace-nowrap">
+              @if (sale.currentAccountAmount) {
+                <span class="tabular-nums" [class]="balanceTone(sale.currentAccountAmount)">
+                  {{ sale.currentAccountAmount | settlement: sale.currency : true }}
                 </span>
               }
-            </span>
-
-            <span class="text-muted-color truncate text-sm tabular-nums">
-              {{ sale.documentNo }} · {{ sale.occurredAt | date: 'dd.MM HH:mm' }}
-            </span>
-
-            <!-- The money, under the profit it did not decide — but only where the headline is the
-                 profit; otherwise the money is the headline already. -->
-            <span class="text-muted-color shrink-0 text-sm tabular-nums">
-              @if (row.profit) {
-                {{ row.amount | settlement: sale.currency }}
+            </td>
+            <!-- A button inside a clickable row: its tap must not also open the fiş. -->
+            <td
+              class="text-center"
+              (click)="$event.stopPropagation()"
+              (keydown.enter)="$event.stopPropagation()"
+            >
+              @if (row.showsInvoice) {
+                <app-sale-invoice-chip [badge]="row.invoice" (open)="openInvoice(row)" />
               }
-            </span>
+            </td>
+          </tr>
+        </ng-template>
 
-            <!-- Across both columns: who rang it up and out of which drawer is the least urgent line
-                 on the card, and squeezed into half the width at 375 px it was the one that lost its
-                 end to an ellipsis. -->
-            <span class="text-muted-color col-span-2 truncate text-sm">
-              {{ t('sale.lineCount', { count: sale.lineCount }) }} · {{ sale.sellerFullName }} ·
-              {{ sale.vaultName }}
-            </span>
-
-            <!-- Only where a fiş left something open, which is the minority of them. Drawn on every
-                 card it was ₺0,00 in the biggest type on the screen. The word travels with the
-                 colour — a red figure alone does not say who owes whom. -->
-            @if (sale.currentAccountAmount) {
-              <span
-                class="col-span-2 truncate text-sm font-medium"
-                [class]="balanceTone(sale.currentAccountAmount)"
-              >
-                {{ sale.currentAccountAmount > 0 ? t('sale.customerOwes') : t('sale.shopOwes') }}
-                {{ sale.currentAccountAmount | settlement: sale.currency : true }}
-              </span>
-            }
-          </a>
-
-          <!-- The fiş's invoice, in a strip of its own under the link rather than inside it: a button
-               within a link is two targets in one, and a tap meant for "Fatura kes" would open the fiş.
-               Drawn only where there is something in it. -->
-          @if (row.showsInvoice) {
-            <div class="border-surface flex justify-end border-t px-3 py-2">
-              <app-sale-invoice-chip [badge]="row.invoice" (open)="openInvoice(row)" />
-            </div>
-          }
-        </div>
-      </li>
-    }
-  </ul>
-
-  @if (sales.status() !== 'loading' && !rows().length) {
-    <app-empty-state icon="pi pi-receipt" [message]="t('sale.none')" />
+        <ng-template #emptymessage>
+          <tr>
+            <td [attr.colspan]="session.canSeeEarnings() ? 10 : 9">
+              <app-empty-state icon="pi pi-receipt" [message]="t('sale.none')" />
+            </td>
+          </tr>
+        </ng-template>
+      </p-table>
+    </p-card>
   }
-
-  @if (sales.hasMore()) {
-    <div
-      appInfiniteScroll
-      [disabled]="sales.status() === 'loading'"
-      (scrolled)="sales.loadMore()"
-      aria-hidden="true"
-    ></div>
-  }
-  <app-infinite-scroll-footer [state]="sales" [endOfResultsLabel]="t('sale.allShown')" />
 
   <!-- One dialog for the whole list: each card's chip only says which fiş. -->
   <app-sale-invoice-dialog

@@ -1,7 +1,8 @@
 import { DatePipe } from '@angular/common';
 import { Component, computed, inject, signal } from '@angular/core';
+import { FormsModule } from '@angular/forms';
 import { form } from '@angular/forms/signals';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import type {
   ExportSalesParams,
   GetSalesParams,
@@ -11,8 +12,8 @@ import type {
 } from '@core/api/models';
 import { SalesService } from '@core/api/sales/sales.service';
 import { injectT } from '@core/i18n';
-import { SessionStore } from '@core/state';
-import { InfiniteScroll, TableState } from '@core/ui';
+import { NavigationStore, SessionStore } from '@core/state';
+import { InfiniteScroll, TableState, TableStateDirective } from '@core/ui';
 import { SIGNAL_FORM } from '@shared/forms';
 import {
   SaleInvoiceChip,
@@ -24,7 +25,7 @@ import { saleInvoiceMoves } from '@shared/invoicing/sale-invoice-moves';
 import { balanceToneClass, SettlementPipe } from '@shared/money';
 import {
   EmptyState,
-  ExportButton,
+  FilterPanel,
   GuideDrawer,
   InfiniteScrollFooter,
   PageHeader,
@@ -35,6 +36,7 @@ import {
 } from '@shared/ui';
 import { formatDay } from '@shared/utils/date-range';
 import { kindIcon } from '@shared/valuables/valuable';
+import { Card } from 'primeng/card';
 import { DatePicker } from 'primeng/datepicker';
 import { FloatLabel } from 'primeng/floatlabel';
 import { IconField } from 'primeng/iconfield';
@@ -42,12 +44,25 @@ import { InputIcon } from 'primeng/inputicon';
 import { InputText } from 'primeng/inputtext';
 import { Select } from 'primeng/select';
 import { SelectButton } from 'primeng/selectbutton';
+import { TableModule } from 'primeng/table';
 import { Tag } from 'primeng/tag';
-import { datePresetOptions, rangeOf, type DatePreset } from '@shared/utils/date-presets';
+import {
+  datePresetLabel,
+  datePresetOptions,
+  rangeOf,
+  type DatePreset,
+} from '@shared/utils/date-presets';
 import { badgeOf, type SaleBadge } from './sale-reading';
 
 /** The list's own extra window: not a period, and so not a member of {@link DatePreset}. */
 type SalePreset = DatePreset | 'all';
+
+/** The fişler of one calendar day, in the order they arrived. */
+interface DayGroup {
+  readonly key: string;
+  readonly date: Date;
+  readonly rows: SaleRow[];
+}
 
 /** The icon, tint and words one badge is drawn with. */
 interface BadgeStyle {
@@ -104,9 +119,10 @@ interface SaleRow {
 /**
  * The fiş list, newest first.
  *
- * <p>Cards at every width, like the drawer screen and for the same reason: a fiş line is a document
- * number, a name, a date and figures in different units. A table of that needs a column per unit
- * with nothing worth sorting in most of them.</p>
+ * <p>Cards on a phone, a table on a desk — the viewport decides, like the counterparty list. A fiş
+ * line is a document number, a name, a date and figures in different units, which a 375 px table
+ * cannot hold; the desk table keeps one money column and states the profit and the open balance in
+ * their own, each figure carrying its unit.</p>
  *
  * <p><b>The card leads with metal, because the money cannot tell the two deals apart.</b> It used to
  * lead with the residual, which is zero on every fiş that closed — on a shop's ordinary day the
@@ -135,6 +151,7 @@ interface SaleRow {
     GuideDrawer,
     DatePipe,
     RouterLink,
+    Card,
     DatePicker,
     FloatLabel,
     IconField,
@@ -143,7 +160,9 @@ interface SaleRow {
     Select,
     SelectButton,
     Tag,
-    ExportButton,
+    TableModule,
+    TableStateDirective,
+    FilterPanel,
     EmptyState,
     PageHeader,
     InfiniteScroll,
@@ -153,13 +172,16 @@ interface SaleRow {
     SaleInvoiceDialog,
     SettlementPipe,
     SIGNAL_FORM,
+    FormsModule,
   ],
   providers: [TableState],
   templateUrl: './sale-list.html',
 })
 export class SaleList {
   private readonly api = inject(SalesService);
-  private readonly session = inject(SessionStore);
+  private readonly router = inject(Router);
+  protected readonly session = inject(SessionStore);
+  protected readonly nav = inject(NavigationStore);
   protected readonly sales = inject(TableState<SaleDocumentListItemDto>);
   protected readonly t = injectT();
 
@@ -168,9 +190,6 @@ export class SaleList {
   private static defaults() {
     return {
       search: '',
-      // Every fiş, not today's. The list is where a jeweler goes to find a document, and a screen
-      // that opens on one day hides the history behind a filter nobody was told about.
-      preset: 'all' as SalePreset,
       // Cancelled fişler are out by default. They are a correction, not business, and a list that
       // shows both by default reads as twice the day that happened.
       status: 'Completed' as SaleDocumentStatus | null,
@@ -180,6 +199,14 @@ export class SaleList {
   }
 
   private readonly criteria = signal(SaleList.defaults());
+
+  /**
+   * The period — the list's tab, not a filter: out of {@link criteria} so a tap asks at once, "clear"
+   * leaves it and the badge does not count it. Every fiş, not today's: the list is where a jeweler goes
+   * to find a document, and a screen that opens on one day hides the history behind a filter nobody
+   * was told about.
+   */
+  protected readonly preset = signal<SalePreset>('all');
 
   /** A filter form has no validators — the model *is* the criteria. */
   protected readonly filterForm = form(this.criteria);
@@ -195,7 +222,16 @@ export class SaleList {
     datePresetOptions(['all', 'today', 'week', 'month', 'custom'] as const, this.t),
   );
 
-  protected readonly isCustom = computed(() => this.criteria().preset === 'custom');
+  protected readonly isCustom = computed(() => this.preset() === 'custom');
+
+  /**
+   * The period in words, beside the record count — the panel is folded by default and the presets live
+   * inside it, so without this a list narrowed to "Bugün" gives no sign of why it is short. Nothing for
+   * "Tümü": that is the list's own state, not a narrowing.
+   */
+  protected readonly periodSummary = computed(() =>
+    this.preset() === 'all' ? undefined : datePresetLabel(this.preset(), this.t),
+  );
 
   /**
    * The dates a preset resolves to, spelled as the endpoint takes them.
@@ -222,20 +258,23 @@ export class SaleList {
   }
 
   constructor() {
-    this.sales.withInfiniteScroll().connectSource({
-      criteria: this.criteria,
-      clear: () => this.criteria.set(SaleList.defaults()),
-      // One character matches most of the fiş numbers in a year. The state holds the last applied
-      // filters until the second, rather than emptying the list on the way to a real term.
-      minLength: 2,
-      params: (f, page): GetSalesParams => ({
-        ...page,
-        SearchTerm: f.search,
-        Status: f.status ?? undefined,
-        ...SaleList.window(f.preset ?? 'all', f.from, f.to),
-      }),
-      fetch: (params) => this.api.getSales(params),
-    });
+    // Accumulate only on the phone: the cards scroll, the desk table pages.
+    this.sales
+      .withInfiniteScroll(() => this.nav.isMobile())
+      .connectSource({
+        criteria: this.criteria,
+        clear: () => this.criteria.set(SaleList.defaults()),
+        // One character matches most of the fiş numbers in a year. The state holds the last applied
+        // filters until the second, rather than emptying the list on the way to a real term.
+        minLength: 2,
+        params: (f, page): GetSalesParams => ({
+          ...page,
+          SearchTerm: f.search,
+          Status: f.status ?? undefined,
+          ...SaleList.window(this.preset(), f.from, f.to),
+        }),
+        fetch: (params) => this.api.getSales(params),
+      });
   }
 
   /**
@@ -247,7 +286,7 @@ export class SaleList {
   protected readonly rows = computed<SaleRow[]>(() => {
     const issues = this.session.canManageStore();
 
-    return this.sales.accumulatedItems().map((sale) => {
+    return this.sales.visibleItems().map((sale) => {
       const style = SaleList.styles[badgeOf(sale)];
       const profit = readDocumentEarning(sale);
       const invoice = this.invoices.badgeOf(sale.id, sale.invoice);
@@ -266,6 +305,25 @@ export class SaleList {
     });
   });
 
+  /**
+   * The phone's rows under their days, in the order they arrived — which is newest first, so a day is
+   * a run and one pass is enough. The heading carries the whole date; the rows below it only the time.
+   */
+  protected readonly days = computed<DayGroup[]>(() => {
+    const groups: DayGroup[] = [];
+
+    for (const row of this.rows()) {
+      const date = new Date(row.sale.occurredAt);
+      const key = formatDay(date) ?? '';
+      const last = groups.at(-1);
+
+      if (last?.key === key) last.rows.push(row);
+      else groups.push({ key, date, rows: [row] });
+    }
+
+    return groups;
+  });
+
   // ── a fiş's invoice ──────────────────────────────────────────────────────
 
   /** What the dialog did to a fiş's invoice, laid over its card without reading the list again. */
@@ -275,6 +333,10 @@ export class SaleList {
 
   /** The fiş the one dialog is opened for — handed over at the tap. */
   protected readonly invoiceFis = signal<SaleInvoiceTarget | null>(null);
+
+  protected openSale(id: number): void {
+    void this.router.navigate(['/sales', id]);
+  }
 
   protected openInvoice({ sale, invoice }: SaleRow): void {
     if (!invoice) return;
@@ -356,7 +418,7 @@ export class SaleList {
     return this.api.exportSales({
       SearchTerm: f.search || undefined,
       Status: f.status ?? undefined,
-      ...SaleList.window(f.preset, f.from ?? undefined, f.to ?? undefined),
+      ...SaleList.window(this.preset(), f.from ?? undefined, f.to ?? undefined),
     } satisfies ExportSalesParams);
   };
 
