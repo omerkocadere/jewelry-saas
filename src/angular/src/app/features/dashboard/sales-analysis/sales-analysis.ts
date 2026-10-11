@@ -33,9 +33,10 @@ export class SalesAnalysis {
   protected readonly scope = inject(ReportScope);
   protected readonly t = injectT();
 
-  // Toast suppressed: a failure of the sales half is shown inline, and without this it would reach
-  // the reader twice. The inventory half is suppressed too, because this screen has an honest
-  // reading without it — its absence is the stock columns arriving empty, not an error to announce.
+  // Toast suppressed on the sales half: its failure is shown inline, and without this it would reach
+  // the reader twice. The inventory half has no inline state of its own — the stock columns, the
+  // intake bars and the stock shares simply stay empty — so its failure is left to the interceptor's
+  // toast, the one report it gets. Suppressed, an empty stock column read as a fact about the case.
   private readonly salesResource = rxResource<SalesReportDto, { storeId: number | undefined }>({
     params: () => ({ storeId: this.scope.storeId() }),
     stream: ({ params }) => this.api.getSalesReport({ StoreId: params.storeId }, suppressErrors()),
@@ -44,8 +45,7 @@ export class SalesAnalysis {
   private readonly inventoryResource = rxResource<TenantReportDto, { storeId: number | undefined }>(
     {
       params: () => ({ storeId: this.scope.storeId() }),
-      stream: ({ params }) =>
-        this.api.getTenantReport({ StoreId: params.storeId }, suppressErrors()),
+      stream: ({ params }) => this.api.getTenantReport({ StoreId: params.storeId }),
     },
   );
 
