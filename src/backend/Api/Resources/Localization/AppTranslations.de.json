@@ -625,6 +625,7 @@
   "Counterparty.Role.LockedByPurchases": "Über diese Karte wurde Ware eingekauft; sie kann nicht in einen Kunden umgewandelt werden.",
   "CurrentAccount.Get.NotFound": "Karte {0} hat kein Kontokorrent.",
   "CurrentAccount.Inactive": "Dieses Kontokorrent ist geschlossen und nimmt keine neuen Buchungen an.",
+  "CurrentAccount.Reversal.AccountClosed": "Die Karte, auf die dieser Beleg gebucht wurde, ist gelöscht und ihr Kontokorrent geschlossen; der Beleg kann nicht mehr storniert werden.",
   "CurrentAccount.Conflict.BalanceChanged": "Der Saldo wurde durch einen anderen Vorgang geändert. Bitte laden Sie die Seite neu und versuchen Sie es erneut.",
   "CurrentAccount.EntryTypeNotPostable": "Eine {0}-Buchung stammt aus einem Beleg und kann nicht manuell erfasst werden.",
   "CurrentAccount.CorrectionIsSupervised": "Eröffnungssalden und Korrekturen bucht eine Führungskraft.",

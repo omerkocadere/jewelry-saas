@@ -62,7 +62,9 @@ reads the fiş, without the supplier's name on it.
 - **It goes on no fiş, on either side, and cannot be quoted** (`IsOnTheCounter`). A fiş that took it
   would print a profit with no labour in it.
 - **A purchase is never edited.** Cancelling reverses the drawer and the account in their own blocks,
-  and is refused once the drawer no longer holds the goods — labelled, moved or taken out since.
+  and is refused once the drawer no longer holds the goods — labelled, moved or taken out since — or
+  once the supplier's card has been deleted, which closed its account
+  (`CurrentAccount.Reversal.AccountClosed`; see `COUNTERPARTY-CURRENT-ACCOUNT.md` → Things that will bite).
 - **A purchase names a supplier's card only.** That is what keeps what the shop paid off a statement
   the counter can open.
 

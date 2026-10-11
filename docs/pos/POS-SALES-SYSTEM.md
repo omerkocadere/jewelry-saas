@@ -395,6 +395,13 @@ fiş put into it. That is not a bug — the shop settles it with its own movemen
 is a balance claiming metal that is not there. It is judged on the drawer's net: the reversals go
 through `VaultPosting.ApplyAllAsync`, every arrival before any departure.
 
+**It can also fail with `CurrentAccount.Reversal.AccountClosed` (409)** when the fiş posted to a card
+that has since been deleted. A card goes only at a zero balance and takes its account with it (closed,
+not removed); a reversal posted there would be a debt on a card no screen opens. The ledger's
+reversals go through `LedgerPosting.ReverseAsync`, which refuses it, and the whole cancellation rolls
+back. An entry the ledger once stored as 0,00 is skipped there rather than failing: there is nothing
+in it to undo.
+
 Products go back to `Active` and their `Sold*` fields clear — the mirror of step 2 above. Left out, the
 ring stays marked sold on a fiş that no longer exists.
 

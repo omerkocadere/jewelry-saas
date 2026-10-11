@@ -11,6 +11,18 @@ public static class CurrentAccountErrors
     );
 
     /// <summary>
+    /// A cancelled document would put its reversal onto a closed account — one whose card was deleted.
+    /// </summary>
+    /// <remarks>
+    /// A card is deleted only at a zero balance, and the delete closes its account. Taking the document
+    /// back now would leave a balance on a card no screen can open, so the cancellation is refused whole.
+    /// </remarks>
+    public static readonly Error ReversalOntoClosedAccount = Error.Conflict(
+        "CurrentAccount.Reversal.AccountClosed",
+        "The card this document posted to has been deleted and its current account is closed, so the document can no longer be cancelled."
+    );
+
+    /// <summary>
     /// Raised when DbUpdateConcurrencyException is caught — two sellers posted to the same customer
     /// at once and the second lost the race. Retry, do not merge: the balance the caller read is stale.
     /// </summary>

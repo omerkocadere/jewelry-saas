@@ -625,6 +625,7 @@
   "Counterparty.Role.LockedByPurchases": "Bu karttan mal alışı yapılmış; müşteriye çevrilemez.",
   "CurrentAccount.Get.NotFound": "{0} numaralı kartın cari hesabı bulunmuyor.",
   "CurrentAccount.Inactive": "Bu cari hesap kapalı; yeni hareket kabul etmiyor.",
+  "CurrentAccount.Reversal.AccountClosed": "Bu belgenin işlendiği kart silinmiş ve cari hesabı kapatılmış; belge artık iptal edilemez.",
   "CurrentAccount.Conflict.BalanceChanged": "Cari bakiye başka bir işlem tarafından değiştirildi. Lütfen sayfayı yenileyip tekrar deneyin.",
   "CurrentAccount.EntryTypeNotPostable": "{0} hareketi bir belgeden gelir, elle girilemez.",
   "CurrentAccount.CorrectionIsSupervised": "Açılış bakiyesi ve düzeltme kayıtlarını yönetici girer.",

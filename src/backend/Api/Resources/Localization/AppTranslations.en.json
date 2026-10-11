@@ -625,6 +625,7 @@
   "Counterparty.Role.LockedByPurchases": "Goods have been bought from this card, so it cannot be turned into a customer.",
   "CurrentAccount.Get.NotFound": "Card {0} has no current account.",
   "CurrentAccount.Inactive": "This current account is closed and takes no new entries.",
+  "CurrentAccount.Reversal.AccountClosed": "The card this document posted to has been deleted and its current account is closed, so the document can no longer be cancelled.",
   "CurrentAccount.Conflict.BalanceChanged": "The balance was changed by another operation. Please reload and try again.",
   "CurrentAccount.EntryTypeNotPostable": "A {0} entry comes from a document and cannot be posted by hand.",
   "CurrentAccount.CorrectionIsSupervised": "Opening balances and corrections are posted by a manager.",

@@ -73,7 +73,10 @@ internal sealed class CancelSaleDocumentCommandHandler(
         if (reversalResult.IsFailure)
             return reversalResult;
 
-        await ReverseLedgerEntriesAsync(document, at, reason, ct);
+        var ledgerResult = await ReverseLedgerEntriesAsync(document, at, reason, ct);
+        if (ledgerResult.IsFailure)
+            return ledgerResult;
+
         await ReturnProductsToStockAsync(document, ct);
 
         try
@@ -118,7 +121,7 @@ internal sealed class CancelSaleDocumentCommandHandler(
         );
     }
 
-    private async Task ReverseLedgerEntriesAsync(
+    private async Task<Result> ReverseLedgerEntriesAsync(
         SaleDocument document,
         DateTimeOffset at,
         string? reason,
@@ -135,7 +138,14 @@ internal sealed class CancelSaleDocumentCommandHandler(
             )
             .ToListAsync(ct);
 
-        await LedgerPosting.ReverseAsync(context, originals, at, currentUser, reason ?? document.DocumentNo, ct);
+        return await LedgerPosting.ReverseAsync(
+            context,
+            originals,
+            at,
+            currentUser,
+            reason ?? document.DocumentNo,
+            ct
+        );
     }
 
     /// <summary>

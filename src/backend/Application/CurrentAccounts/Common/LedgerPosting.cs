@@ -54,15 +54,30 @@ internal static class LedgerPosting
     /// </param>
     /// <param name="at">When the document is taken back.</param>
     /// <param name="description">What each statement line says: the reason given, or the document's number.</param>
+    /// <returns>
+    /// <see cref="CurrentAccountErrors.ReversalOntoClosedAccount"/> when an account the document posted to
+    /// is closed or its card was deleted; nothing is applied then, and the caller's transaction rolls back.
+    /// </returns>
     /// <remarks>
     /// <para>The ledger's half of a cancellation, as <c>VaultPosting.ReverseAsync</c> is the drawers':
     /// one copy, so a fiş and a stock purchase cannot come off an account in two different ways.</para>
+    ///
+    /// <para><b>A closed account takes no reversal either.</b> A card is deleted only at a zero balance,
+    /// and the delete closes its account (<c>DeleteCounterpartyCommand</c>). Reversing an old document
+    /// onto it afterwards would leave a balance on a card no screen can open — the debt the delete guard
+    /// exists to prevent, and a row the balance list drops while its totals still count it. The card is
+    /// asked as well as the flag, because a card deleted before the delete closed accounts left its
+    /// account open.</para>
+    ///
+    /// <para><b>An entry of nothing has nothing to undo.</b> Before amounts were rounded on the way in,
+    /// an entry under half a kuruş was accepted and stored as 0,00 — and no reversal of 0,00 can be
+    /// built, so such a fiş could never be cancelled.</para>
     ///
     /// <para><b>The balances are read first, tracked and in one query</b>, so the <c>Local</c> lookup in
     /// <see cref="ApplyAsync"/> hits for every reversal. Left out, each one costs its own round trip
     /// while the transaction holds.</para>
     /// </remarks>
-    public static async Task ReverseAsync(
+    public static async Task<Result> ReverseAsync(
         IApplicationDbContext context,
         IReadOnlyCollection<CurrentAccountEntry> originals,
         DateTimeOffset at,
@@ -71,15 +86,29 @@ internal static class LedgerPosting
         CancellationToken cancellationToken
     )
     {
-        if (originals.Count == 0)
-            return;
+        var reversible = originals.Where(e => e.Amount != 0).ToList();
+        if (reversible.Count == 0)
+            return Result.Success();
 
-        var accountIds = originals.Select(e => e.CurrentAccountId).Distinct().ToList();
+        var accountIds = reversible.Select(e => e.CurrentAccountId).Distinct().ToList();
+
+        var open = await context.CurrentAccounts.CountAsync(
+            a =>
+                accountIds.Contains(a.Id)
+                && a.IsActive
+                && context.Counterparties.Any(c => c.Id == a.CounterpartyId),
+            cancellationToken
+        );
+        if (open != accountIds.Count)
+            return Result.Failure(CurrentAccountErrors.ReversalOntoClosedAccount);
+
         await context
             .CurrentAccountBalances.Where(b => accountIds.Contains(b.CurrentAccountId))
             .LoadAsync(cancellationToken);
 
-        foreach (var original in originals)
+        foreach (var original in reversible)
             await ApplyAsync(context, original.Reverse(at, user.UserId, user.FullName, description), cancellationToken);
+
+        return Result.Success();
     }
 }

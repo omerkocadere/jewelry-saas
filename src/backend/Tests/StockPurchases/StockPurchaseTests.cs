@@ -1,3 +1,4 @@
+using KuyumSmart.Application.Counterparties.DeleteCounterparty;
 using KuyumSmart.Application.CurrentAccounts.PostEntry;
 using KuyumSmart.Application.Products.Common;
 using KuyumSmart.Application.StockPurchases.CancelStockPurchase;
@@ -478,6 +479,91 @@ public class StockPurchaseTests(SqlServerFixture fixture) : IAsyncLifetime
 
         Assert.Equal(StockPurchaseErrors.AlreadyCancelled.Code, again.Error.Code);
         Assert.Equal(0m, await InDrawerAsync(shop.KasaId));
+    }
+
+    /// <summary>
+    /// The workshop is paid to the gram and its card deleted, which closes its account. Cancelling the
+    /// old purchase afterwards would leave the debt on a card no screen opens, so it is refused whole:
+    /// the goods stay in the drawer and the account stays at nothing.
+    /// </summary>
+    [RequiresDockerFact]
+    public async Task APurchaseFromADeletedSupplier_CannotBeCancelled()
+    {
+        var shop = await SeedAsync();
+        var id = (
+            await RecordAsync(shop, Owner, shop.WorkshopId, Line(100m, 0.040m, SettlementUnit.PureGoldGram))
+        ).Value;
+        await PayAsync(shop.WorkshopId, SettlementUnit.PureGoldGram, 62.50m);
+
+        try
+        {
+            await using (var db = fixture.CreateContext(Owner))
+            {
+                var deleted = await new DeleteCounterpartyCommandHandler(db).Handle(
+                    new DeleteCounterpartyCommand(shop.WorkshopId),
+                    CancellationToken.None
+                );
+
+                Assert.True(deleted.IsSuccess, deleted.IsFailure ? deleted.Error.Code : null);
+            }
+
+            await using (var db = fixture.CreateContext())
+                Assert.False((await db.CurrentAccounts.SingleAsync(a => a.CounterpartyId == shop.WorkshopId)).IsActive);
+
+            var cancelled = await CancelAsync(id, Owner);
+
+            Assert.Equal(CurrentAccountErrors.ReversalOntoClosedAccount.Code, cancelled.Error.Code);
+            Assert.Equal(100.00m, await InDrawerAsync(shop.KasaId));
+            Assert.Empty(await OwedAsync(shop.WorkshopId));
+
+            await using var read = fixture.CreateContext();
+            Assert.Equal(StockPurchaseStatus.Completed, (await read.StockPurchases.SingleAsync()).Status);
+        }
+        finally
+        {
+            // Put back, so the class's own clearing — which reads through the filter — still finds it.
+            await using var db = fixture.CreateContext(Owner);
+            await db
+                .Counterparties.IgnoreQueryFilters()
+                .Where(c => c.Id == shop.WorkshopId)
+                .ExecuteUpdateAsync(set => set.SetProperty(c => c.IsDeleted, false));
+        }
+    }
+
+    /// <summary>
+    /// An entry the ledger once stored as 0,00 — a remainder under half a kuruş, accepted before amounts
+    /// were rounded on the way in — has nothing to undo. The purchase is cancelled around it rather than
+    /// failing on a reversal of nothing.
+    /// </summary>
+    [RequiresDockerFact]
+    public async Task AnEntryStoredAsNothing_DoesNotStopTheCancellation()
+    {
+        var shop = await SeedAsync();
+        var id = (await RecordAsync(shop, Owner, shop.WorkshopId, Line(1_200m, 3m, SettlementUnit.USD))).Value;
+
+        // The dollar half as a legacy row holds it: an entry of nothing, and a balance it never moved.
+        await using (var db = fixture.CreateContext())
+        {
+            await db
+                .CurrentAccountEntries.Where(e =>
+                    e.SourceKind == CurrentAccountSourceKind.StockPurchase
+                    && e.SourceId == id
+                    && e.Unit == SettlementUnit.USD
+                )
+                .ExecuteUpdateAsync(set => set.SetProperty(e => e.Amount, 0m));
+            await db
+                .CurrentAccountBalances.Where(b =>
+                    b.Unit == SettlementUnit.USD
+                    && db.CurrentAccounts.Any(a => a.Id == b.CurrentAccountId && a.CounterpartyId == shop.WorkshopId)
+                )
+                .ExecuteUpdateAsync(set => set.SetProperty(b => b.Balance, 0m));
+        }
+
+        var cancelled = await CancelAsync(id, Owner);
+
+        Assert.True(cancelled.IsSuccess, cancelled.IsFailure ? cancelled.Error.Code : null);
+        Assert.Equal(0m, await InDrawerAsync(shop.KasaId));
+        Assert.Empty(await OwedAsync(shop.WorkshopId));
     }
 
     /// <summary>
