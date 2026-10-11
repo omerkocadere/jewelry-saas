@@ -171,7 +171,7 @@ Two cacheable, tenant-scoped queries with an optional `StoreId`. Thresholds:
 - **`GetSalesReportQuery`** (15 min) — sales: 24-month trend, four month × dimension cross-tabs, daily
   grain, all-time records, the three pulse periods by category/purity/seller/store, hour-of-day. Seven
   `GROUP BY` round trips. **Revenue is the fiş line's total, summed in the shop's own currency only** —
-  a sale on a fiş written in another is counted (`OtherCurrencySaleCount`) and never converted. **`AsOf`**
+  a sale on a fiş written in another is counted per day (`SalesDayDto.OtherCurrencySaleCount`) and never converted. **`AsOf`**
   reads the whole response as of the end of a day that has ended; today or later reads live.
 - **`GetSoldItemsQuery`** (uncached, paged) — the same sales one line at a time, for the list under the
   figures.

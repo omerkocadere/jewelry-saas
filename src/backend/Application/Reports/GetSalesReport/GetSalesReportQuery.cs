@@ -621,14 +621,10 @@ internal sealed class GetSalesReportQueryHandler(
                     ShelfSaleCount = r.ShelfCount,
                     ShelfFineValueGoldGrams = FineTotal.Of(r.ShelfGold),
                     ShelfFineValueSilverGrams = FineTotal.Of(r.ShelfSilver),
+                    OtherCurrencySaleCount = r.OtherCurrency,
                 })
                 .OrderBy(d => d.Date),
         ];
-
-        // Over the days that reach the wire, since those are the days a revenue figure can be read from.
-        var otherCurrencySales = dailyRows
-            .Where(r => ReportWindows.EpochDay.AddDays(r.DayIndex) >= calendar.DailyCutoff)
-            .Sum(r => r.OtherCurrency);
 
         // ============================================================
         // Trend
@@ -692,7 +688,6 @@ internal sealed class GetSalesReportQueryHandler(
                 // Over the shelf pieces alone — see SalesReportDto.AverageDaysToSell.
                 AverageDaysToSell = shelfCount > 0 ? (double)totalDays / shelfCount : null,
                 Currency = currency,
-                OtherCurrencySaleCount = otherCurrencySales,
                 Monthly = monthly,
                 ByPurity = window.BuildSeries(purityCells, ordinal: true),
                 ByCategory = window.BuildSeries(categoryCells, ordinal: false),

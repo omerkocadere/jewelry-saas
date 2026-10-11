@@ -26,6 +26,7 @@ function day(date: string, count = 1, gold = 0, silver = 0): SalesDayDto {
     shelfSaleCount: count,
     shelfFineValueGoldGrams: gold,
     shelfFineValueSilverGrams: silver,
+    otherCurrencySaleCount: 0,
   };
 }
 
@@ -125,6 +126,7 @@ describe('shelfPoints', () => {
       shelfSaleCount: 1,
       shelfFineValueGoldGrams: 1.714,
       shelfFineValueSilverGrams: 0,
+      otherCurrencySaleCount: 0,
     };
 
     expect(shelfPoints([sold])).toEqual([

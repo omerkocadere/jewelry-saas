@@ -167,7 +167,6 @@ function sales(counts: number[]): SalesReportDto {
     unvaluedSaleCount: 0,
     averageDaysToSell: null,
     currency: 'TRY',
-    otherCurrencySaleCount: 0,
     monthly,
     byPurity: [],
     byCategory: [],

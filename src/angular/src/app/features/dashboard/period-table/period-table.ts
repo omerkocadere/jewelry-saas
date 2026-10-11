@@ -15,7 +15,7 @@ import {
   periodRows,
 } from '../period-report';
 import { RATE_DAYS } from '../pulse-metrics';
-import { DailyPoint, PeriodMetric, PulsePeriod, toDate, Totals } from '../sales-calendar';
+import { DailyPoint, PeriodMetric, PulsePeriod, toDate, toDayNumber, Totals } from '../sales-calendar';
 
 /**
  * The explanation behind each column heading's "?".
@@ -172,11 +172,14 @@ export class PeriodTable {
     return silver ? 'silver' : 'revenue';
   });
 
+  /** The table's lines and the days each reads — what its figures, and the note under them, cover. */
+  private readonly lines = computed(() => periodRows(this.soldPoints(), this.period(), this.sales().periodStarts));
+
   protected readonly rows = computed<TableRow[]>(() => {
     const period = this.period();
     const metrics = this.metrics();
     const points = this.soldPoints();
-    const lines = periodRows(points, period, this.sales().periodStarts);
+    const lines = this.lines();
     const current = lines[0];
     const elapsed = current.range.to - current.range.from + 1;
 
@@ -252,9 +255,17 @@ export class PeriodTable {
   /**
    * Sales the revenue column cannot include, formatted here because Transloco interpolates raw
    * values. Nought in a shop that never changed its currency, which is nearly every shop.
+   *
+   * Counted over the days the lines read and no others: a currency change months ago leaves every
+   * figure on a day, week or month table complete, and a note under it would say otherwise.
    */
   protected readonly otherCurrencyNote = computed(() => {
-    const count = this.sales().otherCurrencySaleCount;
+    const ranges = this.lines().map((line) => line.range);
+    const count = this.sales().daily.reduce((sum, day) => {
+      const n = toDayNumber(day.date);
+
+      return ranges.some((range) => n >= range.from && n <= range.to) ? sum + day.otherCurrencySaleCount : sum;
+    }, 0);
 
     return count > 0
       ? this.t('reports.period.otherCurrency', {

@@ -45,6 +45,17 @@ public record SalesDayDto
     /// <summary>The part of <see cref="FineValueSilverGrams"/> the shelf pieces carried.</summary>
     /// <remarks><inheritdoc cref="ShelfSaleCount" path="/remarks"/></remarks>
     public decimal ShelfFineValueSilverGrams { get; init; }
+
+    /// <summary>
+    /// The day's sales rung up in a currency other than <see cref="SalesReportDto.Currency"/>: in
+    /// <see cref="SaleCount"/> and the has figures, and not in <see cref="Revenue"/>.
+    /// </summary>
+    /// <remarks>
+    /// Per day so a screen can say how many sales its own revenue figures leave out — summed over the days
+    /// it shows, not over the whole series. Stated, never converted: no rate on a fiş line says what those
+    /// dollars were in lira.
+    /// </remarks>
+    public int OtherCurrencySaleCount { get; init; }
 }
 
 /// <summary>

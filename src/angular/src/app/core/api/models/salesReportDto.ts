@@ -22,7 +22,6 @@ export interface SalesReportDto {
   /** @nullable */
   averageDaysToSell?: number | null;
   currency: DisplayCurrency;
-  otherCurrencySaleCount: number;
   monthly: SalesMonthDto[];
   byPurity: SalesSeriesDto[];
   byCategory: SalesSeriesDto[];

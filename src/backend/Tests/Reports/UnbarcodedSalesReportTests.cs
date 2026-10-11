@@ -274,7 +274,7 @@ public class UnbarcodedSalesReportTests(SqlServerFixture fixture)
     {
         var report = await ReadAsync();
 
-        Assert.Equal(1, report.OtherCurrencySaleCount);
+        Assert.Equal(1, report.Daily.Sum(d => d.OtherCurrencySaleCount));
         Assert.Equal(RevenueInLira, Assert.Single(report.Monthly, m => m.SaleCount > 0).Revenue);
     }
 

@@ -89,15 +89,9 @@ public record SalesReportDto
     /// <para><b>One currency, never a sum across two.</b> A fiş is written in the shop's currency of the day,
     /// and a customer's dollars are a tender on it, already in that money — so in a shop that never changed
     /// its currency every sale is here. Sales rung up while it priced in another are in every count and has
-    /// figure and in no revenue: <see cref="OtherCurrencySaleCount"/> says how many.</para>
+    /// figure and in no revenue: each day's <see cref="SalesDayDto.OtherCurrencySaleCount"/> says how many.</para>
     /// </remarks>
     public DisplayCurrency Currency { get; init; }
-
-    /// <summary>
-    /// Sales in <see cref="Daily"/>'s window rung up in a currency other than <see cref="Currency"/>.
-    /// </summary>
-    /// <remarks>Stated, never converted: no rate on a fiş line says what those dollars were in lira.</remarks>
-    public int OtherCurrencySaleCount { get; init; }
 
     /// <summary>
     /// Exactly 24 buckets, oldest first, zero-filled. Every <c>SalesSeriesDto.Monthly*</c> array is

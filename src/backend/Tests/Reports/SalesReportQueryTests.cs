@@ -529,7 +529,7 @@ public class SalesReportQueryTests(SqlServerFixture fixture)
         // of the six sales, its price stays out of the sum, and the report says how many such sales
         // there are so the screen can.
         Assert.Equal(Sales, report.TotalSaleCount);
-        Assert.Equal(1, report.OtherCurrencySaleCount);
+        Assert.Equal(1, report.Daily.Sum(d => d.OtherCurrencySaleCount));
         Assert.NotEqual(RevenueInLira + WatchPriceUsd, Assert.Single(report.Daily).Revenue);
 
         var watches = Assert.Single(report.PeriodBreakdown.ByCategory, c => c.Label == "SAT");
