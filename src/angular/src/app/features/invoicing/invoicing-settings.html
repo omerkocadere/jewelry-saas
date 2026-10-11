@@ -57,7 +57,7 @@
               </div>
 
               @if (counter()) {
-                <p-message severity="secondary" variant="simple">
+                <p-message severity="secondary" variant="simple" data-testid="counter-law">
                   {{
                     t('invoicing.rule.law', {
                       code: current.specialBaseCode,
@@ -117,7 +117,7 @@
                       </section>
 
                       <!-- The law's part, not the shop's: shown so the owner can see what each invoice will say. -->
-                      <p-message severity="secondary" variant="simple">
+                      <p-message severity="secondary" variant="simple" data-testid="online-law">
                         {{
                           t('invoicing.rule.lawOnline', {
                             code: current.exemptionCode,

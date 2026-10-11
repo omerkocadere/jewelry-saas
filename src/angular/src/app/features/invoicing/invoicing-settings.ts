@@ -138,13 +138,21 @@ export class InvoicingSettings {
   /**
    * The ikas section is folded: most shops never touch it. It opens by itself while the product name
    * or the carrier is still empty, because a required box hidden inside a folded panel would refuse the
-   * save with no error in sight. Re-derived only when what was saved changes, never while it is typed.
+   * save with no error in sight. Re-derived only when whether those three are saved changes — read off
+   * {@link onlineComplete}, a boolean — never while they are typed, and never because another card's
+   * save handed the page a new settings object that says the same.
    */
-  protected readonly onlineOpen = linkedSignal<string | null>(() => {
+  protected readonly onlineOpen = linkedSignal<string | null>(() =>
+    this.online() && !this.onlineComplete() ? 'online' : null,
+  );
+
+  /**
+   * The product name and the carrier are all saved. A boolean, so a save that leaves them as they were
+   * — turning the automatic run off, say — does not fold the panel the owner has just opened.
+   */
+  private readonly onlineComplete = computed(() => {
     const settings = this.settings();
-    const complete =
-      !!settings?.onlineItemName && !!settings.carrier.title && !!settings.carrier.taxNumber;
-    return this.online() && !complete ? 'online' : null;
+    return !!settings?.onlineItemName && !!settings.carrier.title && !!settings.carrier.taxNumber;
   });
 
   /** The shop sells at the counter: its fişler are invoiced from here too. */
