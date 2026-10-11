@@ -43,6 +43,13 @@
       (remove)="remove($event)"
       (edit)="edit($event)"
     />
+
+    <!-- Why "kaydet" waits: the figure in the box is not on the list until it is added. The dialog
+         greys its button on `holdingChange`; a greyed button with nothing beside it says nothing. -->
+    @if (holding()) {
+      <p class="text-accent-warn text-sm">{{ t('valuable.palette.pending') }}</p>
+    }
+
     <ng-content />
   </div>
 </div>
