@@ -78,32 +78,41 @@
         <!-- Where it stands. One grid for every balance, so its three columns are shared: the unit, the
              figure right-aligned so the digits line up row under row, and the verdict — in the words,
              because this is the one place the colour is explained. -->
+        <!-- Three states, never two: the figures, the failure with its retry, and the shimmer only
+             while the summary is on its way. A failed read that kept shimmering told the seller the
+             balance was coming when nothing was. -->
         <p-card>
-          @let s = summary();
-          @if (s) {
-            <div class="grid grid-cols-[auto_1fr_auto] items-baseline gap-x-3 gap-y-1.5">
-              @for (balance of s.balances; track balance.unit) {
-                <div class="contents">
-                  <dt class="text-muted-color text-sm whitespace-nowrap">
-                    {{ t('settlementUnit.' + balance.unit) }}
-                  </dt>
-                  <dd
-                    class="text-right font-semibold whitespace-nowrap tabular-nums"
-                    [class]="balanceTone(balance.balance)"
-                  >
-                    {{ balance.balance | settlement: balance.unit }}
-                  </dd>
-                  <dd class="text-muted-color text-sm whitespace-nowrap">
-                    {{ verdict(balance.balance) }}
-                  </dd>
-                </div>
-              } @empty {
-                <div class="text-muted-color col-span-3 flex items-center gap-2 text-sm">
-                  <i class="pi pi-check-circle" aria-hidden="true"></i>
-                  {{ t('counterparty.settled') }}
-                </div>
-              }
-            </div>
+          @if (summary(); as s) {
+            @if (s.balances.length) {
+              <dl class="grid grid-cols-[auto_1fr_auto] items-baseline gap-x-3 gap-y-1.5">
+                @for (balance of s.balances; track balance.unit) {
+                  <div class="contents">
+                    <dt class="text-muted-color text-sm whitespace-nowrap">
+                      {{ t('settlementUnit.' + balance.unit) }}
+                    </dt>
+                    <dd
+                      class="text-right font-semibold whitespace-nowrap tabular-nums"
+                      [class]="balanceTone(balance.balance)"
+                    >
+                      {{ balance.balance | settlement: balance.unit }}
+                    </dd>
+                    <dd class="text-muted-color text-sm whitespace-nowrap">
+                      {{ verdict(balance.balance) }}
+                    </dd>
+                  </div>
+                }
+              </dl>
+            } @else {
+              <p class="text-muted-color flex items-center gap-2 text-sm">
+                <i class="pi pi-check-circle" aria-hidden="true"></i>
+                {{ t('counterparty.settled') }}
+              </p>
+            }
+          } @else if (summaryFailed()) {
+            <app-load-error
+              [message]="t('counterparty.summaryLoadError')"
+              (retry)="reloadSummary()"
+            />
           } @else {
             <p-skeleton height="1.25rem" />
           }
@@ -111,9 +120,11 @@
 
         <!-- ── The action ──────────────────────────────────────────────────────
              Pinned to the viewport on a phone: taking a collection is why this screen gets opened, and
-             a button under a page this long is a button nobody reaches. Inline from `sm` up. -->
+             a button under a page this long is a button nobody reaches. Inline from `sm` up. `z-10`,
+             like the shell's own bars: under the off-canvas menu's backdrop (z-15) and its panel
+             (z-30), so an open menu is never covered by a bar that still takes the tap. -->
         <div
-          class="bg-content border-surface fixed inset-x-0 bottom-0 z-40 border-t p-3 sm:static sm:border-0 sm:p-0"
+          class="bg-content border-surface fixed inset-x-0 bottom-0 z-10 border-t p-3 sm:static sm:border-0 sm:p-0"
         >
           <button
             pButton
@@ -168,71 +179,82 @@
         </dl>
       </p-card>
 
-      <p-card class="sm:col-span-2 xl:col-span-1">
-        @if (summary(); as s) {
-          <dl class="flex flex-col gap-1.5">
-            <!-- What they have been worth — off the completed fişler, so a customer who always pays
-                 cash counts the same as one who buys on account. The unit comes off the DTO, never
-                 re-derived here. -->
-            <div class="flex items-baseline justify-between gap-3">
-              <dt class="text-muted-color text-sm">{{ t('customer.totalPurchases') }}</dt>
-              <dd class="font-medium tabular-nums">
-                {{ s.totalPurchases | settlement: s.currency }}
-              </dd>
-            </div>
-            <!-- The has of what they bought, per metal. A piece's has gives away its işçilik, so the
-                 server sends it to admins only and the row is not drawn for anyone else. -->
-            @if (session.canSeeEarnings()) {
+      <!-- Not drawn when the summary failed: the balance card already says so, with the retry that
+           brings this one back too. -->
+      @if (!summaryFailed()) {
+        <p-card class="sm:col-span-2 xl:col-span-1">
+          @if (summary(); as s) {
+            <dl class="flex flex-col gap-1.5">
+              <!-- What they have been worth — off the completed fişler, so a customer who always pays
+                   cash counts the same as one who buys on account. The unit comes off the DTO, never
+                   re-derived here. -->
               <div class="flex items-baseline justify-between gap-3">
-                <dt class="text-muted-color text-sm">{{ t('customer.hasBought') }}</dt>
-                <dd class="text-right font-medium tabular-nums">
-                  @for (has of s.hasBought; track has.unit) {
-                    <span class="block">
-                      @if (has.amount !== null) {
-                        {{ has.amount | fine: has.unit }}
-                      } @else {
-                        {{ t('sale.uncomputed') }}
-                      }
-                    </span>
-                  } @empty {
-                    —
-                  }
+                <dt class="text-muted-color text-sm">{{ t('customer.totalPurchases') }}</dt>
+                <dd class="font-medium tabular-nums">
+                  {{ s.totalPurchases | settlement: s.currency }}
                 </dd>
               </div>
-            }
-            <div class="flex items-baseline justify-between gap-3">
-              <dt class="text-muted-color text-sm">{{ t('customer.documentCount') }}</dt>
-              <dd class="font-medium tabular-nums">{{ s.documentCount }}</dd>
-            </div>
-            <div class="flex items-baseline justify-between gap-3">
-              <dt class="text-muted-color text-sm">{{ t('customer.lastPurchase') }}</dt>
-              <dd class="font-medium tabular-nums">
-                {{ s.lastPurchaseAt ? (s.lastPurchaseAt | date: 'shortDate') : '—' }}
-              </dd>
-            </div>
-            <p class="text-muted-color pt-1 text-sm">{{ t('customer.tradeFiguresHint') }}</p>
-
-            @if (s.upcomingDates.length) {
-              <div class="border-surface my-1 border-t"></div>
-              <div class="text-muted-color text-sm">{{ t('customer.upcomingDates') }}</div>
-              @for (day of s.upcomingDates; track day.id) {
-                <div class="flex items-center justify-between gap-3 text-sm">
-                  <span>
-                    {{ day.label || t('customer.specialDateKind.' + day.kind) }}
-                    <span class="text-muted-color">{{ day.date | date: 'dd MMM' }}</span>
-                  </span>
-                  <p-tag
-                    [value]="t('customer.daysUntil', { count: day.daysUntil })"
-                    [severity]="day.daysUntil <= 7 ? 'warn' : 'secondary'"
-                  />
+              <!-- The has of what they bought, per metal. A piece's has gives away its işçilik, so the
+                   server sends it to admins only and the row is not drawn for anyone else. -->
+              @if (session.canSeeEarnings()) {
+                <div class="flex items-baseline justify-between gap-3">
+                  <dt class="text-muted-color text-sm">{{ t('customer.hasBought') }}</dt>
+                  <dd class="text-right font-medium tabular-nums">
+                    @for (has of s.hasBought; track has.unit) {
+                      <span class="block">
+                        @if (has.amount !== null) {
+                          {{ has.amount | fine: has.unit }}
+                        } @else {
+                          {{ t('sale.uncomputed') }}
+                        }
+                      </span>
+                    } @empty {
+                      —
+                    }
+                  </dd>
                 </div>
               }
+              <div class="flex items-baseline justify-between gap-3">
+                <dt class="text-muted-color text-sm">{{ t('customer.documentCount') }}</dt>
+                <dd class="font-medium tabular-nums">{{ s.documentCount }}</dd>
+              </div>
+              <div class="flex items-baseline justify-between gap-3">
+                <dt class="text-muted-color text-sm">{{ t('customer.lastPurchase') }}</dt>
+                <dd class="font-medium tabular-nums">
+                  {{ s.lastPurchaseAt ? (s.lastPurchaseAt | date: 'shortDate') : '—' }}
+                </dd>
+              </div>
+            </dl>
+            <!-- After the list, not inside it: a <dl> holds terms and their values, and a caption or
+                 a divider among them is read out as a broken pair. -->
+            <p class="text-muted-color pt-2.5 text-sm">{{ t('customer.tradeFiguresHint') }}</p>
+
+            @if (s.upcomingDates.length) {
+              <div class="border-surface mt-2.5 flex flex-col gap-1.5 border-t pt-2.5 text-sm">
+                <p id="counterpartyUpcomingDates" class="text-muted-color">
+                  {{ t('customer.upcomingDates') }}
+                </p>
+                <ul class="flex flex-col gap-1.5" aria-labelledby="counterpartyUpcomingDates">
+                  @for (day of s.upcomingDates; track day.id) {
+                    <li class="flex items-center justify-between gap-3">
+                      <span>
+                        {{ day.label || t('customer.specialDateKind.' + day.kind) }}
+                        <span class="text-muted-color">{{ day.date | date: 'dd MMM' }}</span>
+                      </span>
+                      <p-tag
+                        [value]="t('customer.daysUntil', { count: day.daysUntil })"
+                        [severity]="day.daysUntil <= 7 ? 'warn' : 'secondary'"
+                      />
+                    </li>
+                  }
+                </ul>
+              </div>
             }
-          </dl>
-        } @else {
-          <p-skeleton height="5rem" />
-        }
-      </p-card>
+          } @else {
+            <p-skeleton height="5rem" />
+          }
+        </p-card>
+      }
     </div>
 
     <!-- ── The relationship ──────────────────────────────────────────────────

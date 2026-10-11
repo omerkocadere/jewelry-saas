@@ -3,7 +3,7 @@ import { Component, computed, inject, linkedSignal, signal } from '@angular/core
 import { rxResource } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { form } from '@angular/forms/signals';
-import { Router } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { CurrentAccountsService } from '@core/api/current-accounts/current-accounts.service';
 import type {
   CounterpartyRole,
@@ -85,6 +85,7 @@ interface TotalChip {
     LoadError,
     PageHeader,
     PhonePipe,
+    RouterLink,
     SIGNAL_FORM,
     Select,
     SettlementPipe,
@@ -170,18 +171,25 @@ export class BalanceList {
    * them: the server sums the whole filtered book, not the rows scrolled into view.
    *
    * The ageing register is not in it: that picks which columns are aged and removes no row.
+   *
+   * Asked again with the list whenever the list is asked again — the panel's refresh, the load
+   * error's retry — through the table's `reloads`, so no path that refreshes the rows leaves the line
+   * above them telling an older story.
    */
   private readonly totalsResource = rxResource({
-    params: (): GetBalanceTotalsParams => {
+    params: (): { query: GetBalanceTotalsParams; reload: number } => {
       const applied = this.table.appliedCriteria() as Partial<BalanceFilters>;
 
       return {
-        BalanceState: applied.balanceState ?? undefined,
-        Role: applied.role ?? undefined,
-        SearchTerm: applied.searchTerm || undefined,
+        query: {
+          BalanceState: applied.balanceState ?? undefined,
+          Role: applied.role ?? undefined,
+          SearchTerm: applied.searchTerm || undefined,
+        },
+        reload: this.table.reloads(),
       };
     },
-    stream: ({ params }) => this.api.getBalanceTotals(params),
+    stream: ({ params }) => this.api.getBalanceTotals(params.query),
   });
 
   /** Held through the next read, so the line does not blank each time a filter moves. */

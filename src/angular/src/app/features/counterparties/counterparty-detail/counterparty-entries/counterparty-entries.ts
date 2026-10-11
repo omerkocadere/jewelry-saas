@@ -147,6 +147,15 @@ export class CounterpartyEntries {
     });
   }
 
+  /**
+   * Reads the ledger again from its first page, filters kept — for the card around it, after it has
+   * posted a movement: a request outside this list's own params, so nothing here would ask on its own.
+   * The first page because that is where a new movement lands, newest first.
+   */
+  reload(): void {
+    this.entries.reload();
+  }
+
   protected readonly rows = computed<EntryRow[]>(() =>
     this.entries.items().map((entry) => {
       const saleId = saleIdOf(entry);

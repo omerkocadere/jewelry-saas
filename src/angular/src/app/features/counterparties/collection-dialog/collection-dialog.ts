@@ -67,7 +67,11 @@ interface EntryDraft {
   amount: number | null;
   direction: LedgerDirection | null;
   vaultId: number | null;
-  occurredAt: Date;
+  /**
+   * Null while the box is empty: the date picker writes null when its text is cleared to be retyped,
+   * or when what was typed is not a date. Null is what `requiredWhenTouched` refuses.
+   */
+  occurredAt: Date | null;
   description: string;
 }
 
@@ -278,6 +282,10 @@ export class CollectionDialog {
       atLeast(path.amount, 0.01);
       maxLength(path.description, 500);
 
+      // The box opens on today, so it is only ever empty because the seller cleared it. Said under
+      // the box rather than quietly posted as "now": the seller emptied it to type another day.
+      requiredWhenTouched(path.occurredAt);
+
       // The server's rule, mirrored so the seller reads it under the box rather than after a round
       // trip. Normally already met: the kasa is filled in the moment the list lands.
       requiredWhen(path.vaultId, () => this.canNameVault(), 'vaultRequired');
@@ -303,7 +311,10 @@ export class CollectionDialog {
             // Sent only where it means something. The backend ignores it on the other types, but a
             // payload that claims a direction a Collection does not have reads as a bug later.
             direction: TWO_WAY_TYPES.has(draft.entryType) ? draft.direction : null,
-            occurredAt: draft.occurredAt.toISOString(),
+            // Never null here — the form refuses an empty box before the action runs — but written
+            // so a null could not throw inside a submit action, where the rejection is swallowed and
+            // the dialog just sits there. The server reads null as "now".
+            occurredAt: draft.occurredAt?.toISOString() ?? null,
             // Naming a vault moves it — see namedVaultId for what is sent when nothing valid is.
             vaultId: this.namedVaultId(),
             description: draft.description || null,

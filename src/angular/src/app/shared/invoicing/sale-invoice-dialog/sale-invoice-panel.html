@@ -72,7 +72,9 @@
         </div>
       </form>
 
-      @if (previewRefusal(); as refusal) {
+      @if (previewUnanswered()) {
+        <app-load-error [message]="t('invoicing.previewFailed')" (retry)="retryPreview()" />
+      } @else if (previewRefusal(); as refusal) {
         <p-message severity="warn" size="small">{{ refusal }}</p-message>
       } @else if (figures(); as figures) {
         <!-- Dimmed while a figure just typed is being worked out: what is drawn is the one before it. -->
@@ -102,6 +104,10 @@
       <p-message [severity]="mode() === 'PayFlexLive' ? 'warn' : 'secondary'" size="small">
         {{ t('invoicing.sale.confirm.' + mode()) }}
       </p-message>
+    } @else if (previewUnanswered()) {
+      <!-- No answer at all — a dropped connection, a timeout — is one tap from the figures. A refusal
+           below has nothing to retry and is a message. -->
+      <app-load-error [message]="t('invoicing.previewFailed')" (retry)="retryPreview()" />
     } @else if (previewRefusal(); as refusal) {
       <p-message severity="warn" size="small">{{ refusal }}</p-message>
     } @else if (previewLoading()) {

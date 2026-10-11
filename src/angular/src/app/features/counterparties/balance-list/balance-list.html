@@ -250,18 +250,21 @@
         </ng-template>
 
         <ng-template #body let-row>
-          <!-- The row opens the customer, the same as the address book next door and the same as
-               this list's own phone card. `tabindex` and the Enter handler because a `tr` is not
-               focusable and the actions cell would otherwise be the only keyboard route in. -->
-          <tr
-            class="cursor-pointer"
-            tabindex="0"
-            (click)="openCounterparty(row.counterpartyId)"
-            (keydown.enter)="openCounterparty(row.counterpartyId)"
-          >
+          <!-- The row opens the customer for a pointer, the same as the address book next door and
+               this list's own phone card. The keyboard and a screen reader get a real link on the
+               name — announced as one, opened on Enter — where a focusable `tr` had no role or name,
+               and its Enter also caught the one pressed on the WhatsApp link, opening the chat and
+               leaving the list at once. The link stops its own click, or the row would navigate
+               again. -->
+          <tr class="cursor-pointer" (click)="openCounterparty(row.counterpartyId)">
             <td>
               <div class="flex items-center gap-2">
-                <span class="font-medium">{{ row.counterpartyFullName }}</span>
+                <a
+                  class="text-color font-medium hover:underline"
+                  [routerLink]="['/counterparties', row.counterpartyId]"
+                  (click)="$event.stopPropagation()"
+                  >{{ row.counterpartyFullName }}</a
+                >
                 @if (row.role !== 'Customer') {
                   <p-tag severity="secondary" [value]="t('counterparty.role.' + row.role)" />
                 }

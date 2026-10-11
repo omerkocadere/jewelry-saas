@@ -1,5 +1,5 @@
 import { formatDate } from '@angular/common';
-import { Component, computed, inject, input, LOCALE_ID, signal, viewChild } from '@angular/core';
+import { Component, computed, inject, input, LOCALE_ID, model, viewChild } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import type {
   GetInvoicePulseParams,
@@ -90,11 +90,15 @@ export class PeriodPanel {
   protected readonly t = injectT();
 
   /**
-   * A plain signal, not a `linkedSignal`: all three periods are always valid. A shop with no sales
-   * this week still has a "this week" — it is nought. Kept across a change of day on purpose: a
-   * reader stepping back through the weeks is still reading weeks.
+   * Gün, Hafta or Ay — a model the page holds, not state of this panel's own. Kept across a change of
+   * day on purpose: a reader stepping back through the weeks is still reading weeks. The page reads
+   * null while another day's report is on its way and this panel is not drawn meanwhile, so a period
+   * kept here started again on "Gün" at every step.
+   *
+   * No `linkedSignal` anywhere for it: all three periods are always valid. A shop with no sales this
+   * week still has a "this week" — it is nought.
    */
-  readonly period = signal<PulsePeriod>('day');
+  readonly period = model<PulsePeriod>('day');
 
   protected readonly periodOptions = computed(() =>
     labelledOptions(this.t, ['day', 'week', 'month'] as const, 'reports.period.tab'),

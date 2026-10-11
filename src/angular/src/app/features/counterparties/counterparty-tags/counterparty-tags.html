@@ -7,11 +7,16 @@
     [subtitle]="t('counterpartyTag.subtitle')"
     tagline
   >
+    <!-- Naming, renaming and deleting a tag are a manager's: the endpoints are `CanManageStore`.
+         Anyone else may read the list, so the page stays open to them — without buttons that could
+         only end in "access denied". -->
     <ng-template #actions>
-      <button pButton type="button" (click)="openCreate()">
-        <i class="pi pi-plus" aria-hidden="true"></i>
-        <span>{{ t('counterpartyTag.add') }}</span>
-      </button>
+      @if (session.canManageStore()) {
+        <button pButton type="button" (click)="openCreate()">
+          <i class="pi pi-plus" aria-hidden="true"></i>
+          <span>{{ t('counterpartyTag.add') }}</span>
+        </button>
+      }
     </ng-template>
   </app-page-header>
 
@@ -39,7 +44,9 @@
           <tr>
             <th scope="col">{{ t('counterpartyTag.name') }}</th>
             <th scope="col" class="w-24 text-right">{{ t('counterpartyTag.customers') }}</th>
-            <th scope="col" class="w-28 text-center">{{ t('common.actions') }}</th>
+            @if (session.canManageStore()) {
+              <th scope="col" class="w-28 text-center">{{ t('common.actions') }}</th>
+            }
           </tr>
         </ng-template>
 
@@ -57,43 +64,50 @@
             >
               {{ tag.counterpartyCount }}
             </td>
-            <td>
-              <div class="flex justify-center gap-1">
-                <button
-                  pButton
-                  iconOnly
-                  text
-                  severity="info"
-                  type="button"
-                  [attr.aria-label]="t('common.edit')"
-                  (click)="openEdit(tag)"
-                >
-                  <i class="pi pi-pencil"></i>
-                </button>
-                <button
-                  pButton
-                  iconOnly
-                  text
-                  severity="danger"
-                  type="button"
-                  [attr.aria-label]="t('common.delete')"
-                  (click)="confirmDelete(tag)"
-                >
-                  <i class="pi pi-trash"></i>
-                </button>
-              </div>
-            </td>
+            @if (session.canManageStore()) {
+              <td>
+                <div class="flex justify-center gap-1">
+                  <button
+                    pButton
+                    iconOnly
+                    text
+                    severity="info"
+                    type="button"
+                    [attr.aria-label]="t('common.edit')"
+                    (click)="openEdit(tag)"
+                  >
+                    <i class="pi pi-pencil"></i>
+                  </button>
+                  <button
+                    pButton
+                    iconOnly
+                    text
+                    severity="danger"
+                    type="button"
+                    [attr.aria-label]="t('common.delete')"
+                    (click)="confirmDelete(tag)"
+                  >
+                    <i class="pi pi-trash"></i>
+                  </button>
+                </div>
+              </td>
+            }
           </tr>
         </ng-template>
 
         <ng-template #emptymessage>
           <tr>
-            <td colspan="3">
-              <app-empty-state
-                icon="pi pi-tags"
-                [title]="t('counterpartyTag.none')"
-                [message]="t('counterpartyTag.noneHint')"
-              />
+            <td [attr.colspan]="session.canManageStore() ? 3 : 2">
+              <!-- "Define one here" only to whoever can: anyone else is told there are none. -->
+              @if (session.canManageStore()) {
+                <app-empty-state
+                  icon="pi pi-tags"
+                  [title]="t('counterpartyTag.none')"
+                  [message]="t('counterpartyTag.noneHint')"
+                />
+              } @else {
+                <app-empty-state icon="pi pi-tags" [message]="t('counterpartyTag.none')" />
+              }
             </td>
           </tr>
         </ng-template>

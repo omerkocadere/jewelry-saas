@@ -43,6 +43,7 @@
       [inventory]="report()"
       [storeId]="storeId()"
       [live]="live()"
+      [(period)]="period"
     />
   } @else if (salesHasError()) {
     <app-load-error

@@ -197,6 +197,20 @@ describe('InvoicingSettings', () => {
     expect(el.querySelector('p-accordion-header')?.getAttribute('aria-expanded')).toBe('false');
   });
 
+  it('leaves the ikas panel the owner opened open when another card saves', async () => {
+    const { el, page, settle } = await render(['Core', 'Marketplace']);
+
+    el.querySelector<HTMLElement>('p-accordion-header button, p-accordion-header')!.click();
+    await settle();
+    expect(el.querySelector('p-accordion-header')?.getAttribute('aria-expanded')).toBe('true');
+
+    // A new settings object, the product name and the carrier as they were.
+    await page.turnAutoOff();
+    await settle();
+
+    expect(el.querySelector('p-accordion-header')?.getAttribute('aria-expanded')).toBe('true');
+  });
+
   it('opens the ikas panel by itself while the carrier is still empty — its boxes are required', async () => {
     const { el } = await render(['Core', 'Marketplace'], {
       ...SAVED,
@@ -240,8 +254,12 @@ describe('InvoicingSettings', () => {
   it('states both rules: the exemption an order’s invoice carries and the special base a fiş’s does', async () => {
     const { el } = await render(['Core', 'Marketplace']);
 
-    expect(el.textContent).toContain('invoicing.rule.lawOnline');
-    expect(el.textContent).toContain('invoicing.rule.law');
+    // Each read off its own message: 'invoicing.rule.law' is a prefix of 'invoicing.rule.lawOnline',
+    // so asked of the page's whole text it passed with the counter's message gone.
+    const said = (id: string) =>
+      el.querySelector(`[data-testid="${id}"]`)?.textContent?.trim() ?? null;
+    expect(said('online-law')).toBe('invoicing.rule.lawOnline');
+    expect(said('counter-law')).toBe('invoicing.rule.law');
   });
 
   it('saves a counter-only shop’s seller with no share, no site and no carrier', async () => {

@@ -1,5 +1,13 @@
 import { DatePipe } from '@angular/common';
-import { Component, computed, inject, input, numberAttribute, signal } from '@angular/core';
+import {
+  Component,
+  computed,
+  inject,
+  input,
+  numberAttribute,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
 import { CounterpartiesService } from '@core/api/counterparties/counterparties.service';
@@ -87,9 +95,9 @@ export class CounterpartyDetail {
 
   protected readonly counterpartyId = this.id;
 
-  // Toast suppressed on the card: the template shows its failure inline, and without this the same
-  // failure would hit the user twice. The 360 summary below is NOT suppressed — it has no inline
-  // error state, so the toast is its only report.
+  // Toast suppressed on both: the template shows each failure inline with its own retry — the card's
+  // in place of the page, the summary's in the balance card — and without this the same failure
+  // would hit the user twice.
   private readonly cardResource = rxResource({
     params: () => ({ id: this.counterpartyId() }),
     stream: ({ params }) => this.customers.getCounterpartyById(params.id, suppressErrors()),
@@ -97,8 +105,11 @@ export class CounterpartyDetail {
 
   private readonly summaryResource = rxResource({
     params: () => ({ id: this.counterpartyId() }),
-    stream: ({ params }) => this.customers.getCounterparty360(params.id, {}),
+    stream: ({ params }) => this.customers.getCounterparty360(params.id, {}, suppressErrors()),
   });
+
+  /** The ledger tab, while it is the one open — the other tabs keep it unmounted. */
+  private readonly ledger = viewChild(CounterpartyEntries);
 
   // `valueOr`, not a bare `value()`: reading an errored resource throws, and these two are bound by
   // the template — the throw would land in change detection and blank the page rather than the card.
@@ -113,9 +124,19 @@ export class CounterpartyDetail {
     () => this.cardResource.status() === 'error' && this.card() === undefined,
   );
 
+  /**
+   * The summary's own failure, apart from the card's: with the card on screen it is the balance card
+   * that says so and offers the retry, where a skeleton would have shimmered for good.
+   */
+  protected readonly summaryFailed = computed(() => this.summaryResource.status() === 'error');
+
   /** Both reads back the screen, so a retry has to bring back both. */
   protected reload(): void {
     this.cardResource.reload();
+    this.summaryResource.reload();
+  }
+
+  protected reloadSummary(): void {
     this.summaryResource.reload();
   }
 
@@ -151,13 +172,18 @@ export class CounterpartyDetail {
   }
 
   /**
-   * A collection moves the balances, and those are the summary's alone: nothing on the card itself —
-   * who it is, its tags, its dates and sizes, its limit — is touched by a ledger entry. Re-reading the
-   * card here would also hand {@link CounterpartyCrmPanel} a new card to re-seed from, and throw away
-   * whatever was typed there and not yet saved.
+   * A collection moves the balances and adds a line to the ledger — the summary's and the ledger
+   * tab's, and nothing on the card itself: who it is, its tags, its dates and sizes, its limit are
+   * untouched by a ledger entry, so the card is not read again.
+   *
+   * The ledger is asked from its first page, where a new movement lands (newest first). Left on its
+   * old page, the balance above moved while the list under it showed no new row, and the seller read
+   * that as a post that failed — and posted it again. Another tab open means no ledger is mounted,
+   * and the next opening of it reads afresh anyway.
    */
   protected onPosted(): void {
     this.summaryResource.reload();
+    this.ledger()?.reload();
   }
 
   protected deleteCounterparty(): void {

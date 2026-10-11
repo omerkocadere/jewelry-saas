@@ -1,6 +1,7 @@
 import { Component, computed, linkedSignal, model, output, viewChild } from '@angular/core';
 import { injectT } from '@core/i18n';
 import { AppDialog } from '@shared/ui';
+import { ButtonDirective } from 'primeng/button';
 import { SaleInvoicePanel } from './sale-invoice-panel';
 import type { SaleInvoiceChange, SaleInvoiceTarget } from './sale-invoice-target';
 
@@ -25,7 +26,7 @@ interface Opening {
  */
 @Component({
   selector: 'app-sale-invoice-dialog',
-  imports: [AppDialog, SaleInvoicePanel],
+  imports: [AppDialog, ButtonDirective, SaleInvoicePanel],
   templateUrl: './sale-invoice-dialog.html',
 })
 export class SaleInvoiceDialog {
@@ -71,7 +72,7 @@ export class SaleInvoiceDialog {
   protected readonly documentNo = computed(() => this.opening()?.fis.documentNo ?? undefined);
 
   protected readonly issuing = computed(() => this.panel()?.issuing() ?? false);
-  /** Empty while there is nothing to issue — the footer is then not drawn at all. */
+  /** Empty while there is nothing to issue — the footer is then a Close button alone. */
   protected readonly issueLabel = computed(() => this.panel()?.issueLabel() ?? undefined);
   protected readonly canIssue = computed(() => this.panel()?.canIssue() ?? false);
   /** A real invoice cannot be taken back: its button is the one that says so by colour. */

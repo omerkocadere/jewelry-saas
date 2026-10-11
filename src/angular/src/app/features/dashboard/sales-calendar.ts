@@ -185,6 +185,20 @@ export function startOfMonth(day: number): number {
   return Math.round(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), 1) / DAY_MS);
 }
 
+/**
+ * The same calendar day one year earlier — 11 Oct 2026 is 11 Oct 2025 — clamped to the month's length,
+ * so 29 Feb lands on 28 Feb rather than spilling into March. By the calendar, not by 365 days: the
+ * days a year-over-year comparison sets side by side are the ones on the same date.
+ */
+export function yearEarlier(day: number): number {
+  const date = toDate(day);
+  const year = date.getUTCFullYear() - 1;
+  const month = date.getUTCMonth();
+  const lastOfMonth = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
+
+  return Math.round(Date.UTC(year, month, Math.min(date.getUTCDate(), lastOfMonth)) / DAY_MS);
+}
+
 export function salesPoints(days: readonly SalesDayDto[]): DailyPoint[] {
   return days.map((d) => ({ day: toDayNumber(d.date), ...measuresOf(d) }));
 }

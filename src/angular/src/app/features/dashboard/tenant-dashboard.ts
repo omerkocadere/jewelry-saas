@@ -1,5 +1,5 @@
 import { formatDate } from '@angular/common';
-import { Component, computed, inject, input, LOCALE_ID, viewChild } from '@angular/core';
+import { Component, computed, inject, input, LOCALE_ID, signal, viewChild } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { Router, RouterLink } from '@angular/router';
 import type { GetSalesReportParams, SalesReportDto, TenantReportDto } from '@core/api/models';
@@ -14,6 +14,7 @@ import { DayNavigator } from './day-navigator/day-navigator';
 import { PeriodPanel } from './period-panel/period-panel';
 import { reportDay, toUtcDate, utcToday } from './report-day';
 import { ReportScope } from './report-scope';
+import type { PulsePeriod } from './sales-calendar';
 import { ReportToolbar } from './report-toolbar/report-toolbar';
 import { TodoStrip } from './todo-strip/todo-strip';
 
@@ -127,6 +128,13 @@ export class TenantDashboard {
       : formatDate(toUtcDate(day), 'd MMMM yyyy, EEEE', this.locale, 'UTC');
   });
 
+  /**
+   * Gün, Hafta or Ay in the period block — held here rather than in the block, which is not drawn
+   * while another day's or store's report is on its way. Kept across those on purpose: a reader
+   * stepping back through the weeks is still reading weeks.
+   */
+  protected readonly period = signal<PulsePeriod>('day');
+
   /** The line under the heading says the same thing in the tense the heading is in. */
   protected readonly subtitle = computed(() =>
     this.t(this.live() ? 'reports.subtitle' : 'reports.today.pastSubtitle'),
@@ -145,16 +153,16 @@ export class TenantDashboard {
   // ============================================================
 
   // A second resource rather than a wider first one: the two are cached under different tags on the
-  // server — entering stock all afternoon must not keep the sales figures cold. Toasts suppressed:
-  // the sales half shows its failure inline, and the inventory half has none to show — without it
-  // the page loses the to-do strip's stock rows and the intake line, which is not an error worth
-  // announcing.
+  // server — entering stock all afternoon must not keep the sales figures cold. The sales half
+  // suppresses its toast because it shows its failure inline. The inventory half does not: it has no
+  // inline state, and without it the to-do strip loses its stock rows and can read "nothing urgent"
+  // over a report that never arrived — so the interceptor's toast is the one thing that says so.
   //
   // The inventory report is always the shop as it stands: what is on the shelf has no "as of". Its
   // intake series is by the day each piece was taken in, which is what lets a past day read its own.
   private readonly reportResource = rxResource<TenantReportDto, { storeId: number | undefined }>({
     params: () => ({ storeId: this.storeId() }),
-    stream: ({ params }) => this.api.getTenantReport({ StoreId: params.storeId }, suppressErrors()),
+    stream: ({ params }) => this.api.getTenantReport({ StoreId: params.storeId }),
   });
 
   private readonly salesResource = rxResource<

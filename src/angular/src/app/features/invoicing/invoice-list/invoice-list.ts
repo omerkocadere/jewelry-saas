@@ -10,12 +10,13 @@ import type {
 } from '@core/api/models';
 import { InvoicingService } from '@core/api/invoicing/invoicing.service';
 import { injectT } from '@core/i18n';
+import { suppressErrors } from '@core/interceptors';
 import { NavigationStore, SessionStore } from '@core/state';
 import { InfiniteScroll, TableState, TableStateDirective } from '@core/ui';
 import { SIGNAL_FORM } from '@shared/forms';
 import { invoiceTag, type InvoiceTag } from '@shared/invoicing/invoice-labels';
 import { SettlementPipe } from '@shared/money';
-import { EmptyState, FilterPanel, InfiniteScrollFooter, PageHeader } from '@shared/ui';
+import { EmptyState, FilterPanel, InfiniteScrollFooter, LoadError, PageHeader } from '@shared/ui';
 import { datePresetOptions, presetWindow, type ListPreset } from '@shared/utils/date-presets';
 import { labelledOptions } from '@shared/utils/labelled-options';
 import { Card } from 'primeng/card';
@@ -53,6 +54,7 @@ interface InvoiceRow {
     FloatLabel,
     InfiniteScroll,
     InfiniteScrollFooter,
+    LoadError,
     PageHeader,
     Select,
     SelectButton,
@@ -132,7 +134,9 @@ export class InvoiceList {
           Source: f.source ?? undefined,
           ...presetWindow(this.preset(), f.from, f.to),
         }),
-        fetch: (params) => this.api.getInvoices(params),
+        // Suppressed because the template shows the failure inline with its retry — otherwise one
+        // failed page reaches the user twice.
+        fetch: (params) => this.api.getInvoices(params, suppressErrors()),
       });
   }
 

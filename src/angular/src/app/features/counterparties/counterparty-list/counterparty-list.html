@@ -207,18 +207,20 @@
         </ng-template>
 
         <ng-template #body let-row>
-          <!-- The whole row opens the card, the way the product list works. `tabindex` + Enter
-               because a `tr` is not focusable and the actions cell alone would otherwise be the only
-               keyboard route to a customer. -->
-          <tr
-            class="cursor-pointer"
-            tabindex="0"
-            (click)="openCounterparty(row.id)"
-            (keydown.enter)="openCounterparty(row.id)"
-          >
+          <!-- The whole row opens the card for a pointer, the way the product list works. The keyboard
+               and a screen reader get a real link on the name: it is announced as one, opens on Enter,
+               and can be opened in a new tab. A focusable `tr` had no role and no name, and its Enter
+               also caught the one pressed on the edit and delete buttons beside it. The link stops its
+               own click, or the row would navigate a second time. -->
+          <tr class="cursor-pointer" (click)="openCounterparty(row.id)">
             <td class="font-medium">
               <span class="flex items-center gap-2">
-                <span class="truncate">{{ row.fullName }}</span>
+                <a
+                  class="text-color truncate hover:underline"
+                  [routerLink]="['/counterparties', row.id]"
+                  (click)="$event.stopPropagation()"
+                  >{{ row.fullName }}</a
+                >
                 @if (row.role !== 'Customer') {
                   <p-tag
                     class="shrink-0"
@@ -249,7 +251,7 @@
             </td>
             <td>{{ row.city }}</td>
             <td>{{ row.lastMovementAt | date: 'shortDate' }}</td>
-            <!-- No "view" button any more: the row itself is that. `stopPropagation` on each
+            <!-- No "view" button: the name's link and the row are that. `stopPropagation` on each
                  action, or editing a customer would also navigate away from the list behind the
                  dialog. Icon-only, so `aria-label` is the whole accessible name. -->
             <td class="text-center">

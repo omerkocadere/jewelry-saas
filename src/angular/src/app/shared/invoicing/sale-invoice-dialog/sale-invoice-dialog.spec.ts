@@ -467,6 +467,56 @@ describe('SaleInvoiceDialog', () => {
     });
   });
 
+  it('offers a first preview that got no answer again, with its retry, and issues nothing meanwhile', async () => {
+    previewAnswer = () => throwError(() => new HttpErrorResponse({ status: 0 }));
+    const { fixture, panel, flush } = await open();
+    await flush(1_000);
+
+    expect(fixture.debugElement.query(By.css('app-load-error'))).not.toBeNull();
+    expect(fixture.debugElement.query(By.css('p-message[severity="warn"]'))).toBeNull();
+    expect(panel().canIssue()).toBe(false);
+
+    previewAnswer = (moved) => of(preview(moved));
+    fixture.debugElement
+      .query(By.css('app-load-error button'))
+      .nativeElement.dispatchEvent(new Event('click'));
+    await flush(1_000);
+
+    expect(previews).toEqual([{}, {}]);
+    expect(fixture.debugElement.query(By.css('app-load-error'))).toBeNull();
+    expect(panel().canIssue()).toBe(true);
+  });
+
+  it('keeps a refusal the server explained as a message — there is nothing to retry', async () => {
+    previewAnswer = () => refusal(400, 'Invoicing.Sale.CounterpartyRequired');
+    const { fixture, panel, flush } = await open();
+    await flush(1_000);
+
+    expect(fixture.debugElement.query(By.css('app-load-error'))).toBeNull();
+    expect(fixture.nativeElement.textContent).toContain('Invoicing.Sale.CounterpartyRequired');
+    expect(panel().canIssue()).toBe(false);
+  });
+
+  it('keeps a way out at the foot of the dialog when there is nothing to issue', async () => {
+    const { fixture, host, flush } = await open({
+      status: 'Issued',
+      mode: 'Simulation',
+      invoiceNumber: 'DEMO-2026-000001',
+      canIssue: false,
+    });
+    await flush(1_000);
+
+    const footer = document.querySelector('.p-dialog-footer');
+    const close = Array.from(footer?.querySelectorAll('button') ?? []).find((button) =>
+      button.textContent?.includes('common.close'),
+    );
+    expect(close).toBeDefined();
+
+    close!.click();
+    fixture.detectChanges();
+    expect(host.fis()).toBeNull();
+  });
+
   it('previews again where a refused issue left no invoice behind — the mode moved, say', async () => {
     issueAnswer = () => throwError(() => new Error('mode changed'));
     readAnswer = () => throwError(() => new Error('not invoiced'));

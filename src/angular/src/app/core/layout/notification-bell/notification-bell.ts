@@ -19,6 +19,12 @@ type Target = readonly [commands: string[], extras?: NavigationExtras];
 
 /** What a notification's payload decides about its row: how it reads, and where a tap on it goes. */
 interface Reading {
+  /**
+   * The row's title. Its type's own sentence — except where the type is wider than what happened: the
+   * invoice a run could not issue is raised under one type for an online order and a counter fiş alike,
+   * and a fiş is named as one rather than read out as an order.
+   */
+  readonly title: string;
   readonly icon: string;
   /**
    * The line under the title: a transfer's two ends and how much it carries, the order or the fiş
@@ -52,12 +58,15 @@ const TRANSFER_ICON = 'pi pi-arrow-right-arrow-left text-accent-primary';
  * newer than this bundle — the server updated under a tab left open — still arrives on the stream: it
  * is drawn as its title alone and opens nothing, rather than taking the whole bell down with it.</p>
  */
-function readingOf({ payload, referenceId }: NotificationDto, t: TranslateFn): Reading {
+function readingOf({ type, payload, referenceId }: NotificationDto, t: TranslateFn): Reading {
+  const title = t(`notification.${type}`);
+
   switch (payload.kind) {
     case 'Transfer': {
       const count = t('notification.itemCount', { count: payload.productCount });
 
       return {
+        title,
         icon: TRANSFER_ICON,
         detail: `${payload.sourceStoreName} → ${payload.targetStoreName} · ${count}`,
         actor: payload.actorName,
@@ -69,6 +78,7 @@ function readingOf({ payload, referenceId }: NotificationDto, t: TranslateFn): R
       const count = t('notification.valuableCount', { count: payload.itemCount });
 
       return {
+        title,
         icon: TRANSFER_ICON,
         detail: `${payload.sourceVaultName} → ${payload.targetVaultName} · ${count}`,
         actor: payload.actorName,
@@ -80,6 +90,7 @@ function readingOf({ payload, referenceId }: NotificationDto, t: TranslateFn): R
     }
     case 'InvoiceNotIssued':
       return {
+        title: payload.saleDocumentId !== null ? t('notification.invoiceNotIssued.sale') : title,
         icon: 'pi pi-file-excel text-accent-error',
         detail: `#${payload.number}`,
         actor: null,
@@ -92,6 +103,7 @@ function readingOf({ payload, referenceId }: NotificationDto, t: TranslateFn): R
       };
     case 'AutoInvoicingHalted':
       return {
+        title,
         icon: 'pi pi-pause-circle text-accent-warn',
         detail: t(`notification.halt.${payload.reason}`),
         actor: null,
@@ -100,7 +112,13 @@ function readingOf({ payload, referenceId }: NotificationDto, t: TranslateFn): R
     default:
       // Exhaustiveness check - TypeScript will error if a new kind is added.
       payload satisfies never;
-      return { icon: 'pi pi-bell text-muted-color', detail: null, actor: null, target: null };
+      return {
+        title,
+        icon: 'pi pi-bell text-muted-color',
+        detail: null,
+        actor: null,
+        target: null,
+      };
   }
 }
 
