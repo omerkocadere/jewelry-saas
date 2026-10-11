@@ -227,15 +227,25 @@ The fair-billing **start-date** decision lives in `Subscription.GetNextPeriodSta
 | Scenario              | Condition                           | Period Start               | Reason                                |
 | --------------------- | ----------------------------------- | -------------------------- | ------------------------------------- |
 | **First payment**     | No previous paid/trial period       | `today`                    | Service starts on payment day         |
-| **Renewal in grace**  | `today ≤ lastPeriod.GracePeriodEnd` | `lastPeriod.PeriodEnd + 1` | Continuity — keep their billing cycle |
-| **Late reactivation** | `today > lastPeriod.GracePeriodEnd` | `today`                    | Fresh start — old cycle long expired  |
+| **Renewal in service** | `today ≤` the last period's served-through day | `lastPeriod.PeriodEnd + 1` | Continuity — keep their billing cycle |
+| **Late reactivation** | `today >` that day                  | `today`                    | Fresh start — the gap is forgiven     |
+
+**Served through** is `GracePeriodEnd` for a paid period, but `PeriodEnd` for a **trial** or a subscription
+**cancelled at period end**: those get no grace window (they are Inactive the day after `PeriodEnd`), so
+continuing their cycle would bill the shop for the days it was locked out. A trial converted five days
+after it ended starts the day it is paid, though the trial row carries a `GracePeriodEnd` too.
 
 ```text
 PeriodEnd = PeriodStart + (BillingCycle months × periodCount) − 1 day
 GracePeriodEnd = PeriodEnd + GracePeriodDays
 ```
 
-A new-period payment **resets** `CancelAtPeriodEnd` (= "the operator decided to continue").
+A new-period payment **resets** `CancelAtPeriodEnd` (= "the operator decided to continue") — inside
+`CreatePeriodForPayment`, after the start has been worked out from it.
+
+**One payment opens three years at most** (`Subscription.MaxPeriodsPerPayment`: 36 monthly periods, 3 yearly).
+The validator caps `PeriodCount` at 36 without knowing the cycle; the handler refuses more than the cycle allows
+with `Subscription.Payment.PeriodCountTooLarge`, the bound the payment dialog already applies.
 
 ### Supplementary Payments
 

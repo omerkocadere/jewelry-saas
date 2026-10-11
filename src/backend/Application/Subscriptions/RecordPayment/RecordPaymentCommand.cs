@@ -58,6 +58,10 @@ public sealed partial class RecordPaymentCommandHandler(
         if (request.Amount is not { } amount || amount < 0)
             return Result.Failure<int>(SubscriptionErrors.AmountRequired);
 
+        // The validator's 36 is three years only on a monthly cycle; the cycle is known from here on.
+        if (!request.IsSupplementary && request.PeriodCount > subscription.MaxPeriodsPerPayment)
+            return Result.Failure<int>(SubscriptionErrors.PeriodCountTooLarge(subscription.MaxPeriodsPerPayment));
+
         // Idempotency: Prevent duplicate payment for the same bank receipt.
         // Must run BEFORE the CancelAtPeriodEnd auto-reset so retries of already-recorded payments
         // return DuplicateTransactionReference even when CancelAtPeriodEnd would have been reset.
@@ -93,13 +97,6 @@ public sealed partial class RecordPaymentCommandHandler(
                 return Result.Failure<int>(SubscriptionErrors.DuplicatePayment);
         }
 
-        // When a new billing period payment arrives for a cancel-scheduled subscription, the admin
-        // is explicitly choosing to continue — treat the payment as an undo of the cancellation.
-        // Supplementary payments (IsSupplementary=true) never create a new period so they do NOT
-        // reset the cancellation flag.
-        if (!request.IsSupplementary && subscription.CancelAtPeriodEnd)
-            subscription.UndoCancellation();
-
         var now = timeProvider.GetUtcNow();
         var payment = new Payment
         {
@@ -119,7 +116,11 @@ public sealed partial class RecordPaymentCommandHandler(
 
         if (!request.IsSupplementary)
         {
-            // Standard payment: create a new billing period
+            // Standard payment: create a new billing period. For a cancel-scheduled subscription this is
+            // the admin choosing to continue, and CreatePeriodForPayment clears the cancellation — after
+            // reading it to decide where the period starts, since a cancelled subscription had no grace
+            // window to continue from. Not cleared here first for that reason. Supplementary payments
+            // never create a period, so they leave the flag alone.
             var today = DateOnly.FromDateTime(now.UtcDateTime);
             var newPeriod = subscription.CreatePeriodForPayment(
                 amount,

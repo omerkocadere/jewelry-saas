@@ -123,6 +123,7 @@
   "Subscription.Payment.NoPeriodToSupplement": "Ek ödeme yapılabilecek mevcut bir faturalama dönemi bulunamadı.",
   "Subscription.Payment.SupplementaryAmountRequired": "Ek ödemeler için tutar açıkça belirtilmelidir.",
   "Subscription.Payment.AmountRequired": "Dönemin tutarını yazın — ücret alınmadıysa 0 yazın.",
+  "Subscription.Payment.PeriodCountTooLarge": "Bu ödeme döngüsünde tek ödemeyle en fazla {0} dönem açılabilir — üç yıl.",
   "Subscription.Limit.SeatsReached": "Koltuk limitine ulaşıldı ({0}/{1}). Daha fazla kullanıcı eklemek için koltuk sayısını artırın.",
   "Subscription.Seats.BelowActiveUsers": "Koltuk sayısı aktif kullanıcı sayısının ({0}) altına düşürülemez.",
 
@@ -208,6 +209,7 @@
   "PropertyName.VaultCode": "Kasa Kodu",
   "PropertyName.TargetVault": "Hedef Kasa",
   "PropertyName.Items": "Kalemler",
+  "PropertyName.Tenders": "Tahsilatlar",
   "PropertyName.TenderKind": "Tahsilat Tipi",
   "PropertyName.Product": "Ürün",
   "PropertyName.Price": "Birim Fiyat",
@@ -525,6 +527,7 @@
 
   "InventoryStock.Start.CategoryNotFound": "Seçilen kategori bulunamadı.",
   "InventoryStock.Start.StoreNotFound": "Seçilen mağaza bulunamadı.",
+  "InventoryStock.Start.StoreForbidden": "Sayımı yalnızca kendi mağazanızda başlatabilirsiniz.",
 
   "Export.ProductCode": "Ürün Kodu",
   "Export.ProductName": "Ürün Adı",
@@ -624,6 +627,7 @@
   "Counterparty.Role.LockedByPurchases": "Bu karttan mal alışı yapılmış; müşteriye çevrilemez.",
   "CurrentAccount.Get.NotFound": "{0} numaralı kartın cari hesabı bulunmuyor.",
   "CurrentAccount.Inactive": "Bu cari hesap kapalı; yeni hareket kabul etmiyor.",
+  "CurrentAccount.Reversal.AccountClosed": "Bu belgenin işlendiği kart silinmiş ve cari hesabı kapatılmış; belge artık iptal edilemez.",
   "CurrentAccount.Conflict.BalanceChanged": "Cari bakiye başka bir işlem tarafından değiştirildi. Lütfen sayfayı yenileyip tekrar deneyin.",
   "CurrentAccount.EntryTypeNotPostable": "{0} hareketi bir belgeden gelir, elle girilemez.",
   "CurrentAccount.CorrectionIsSupervised": "Açılış bakiyesi ve düzeltme kayıtlarını yönetici girer.",
@@ -650,6 +654,7 @@
   "StockPurchase.DocumentChanged": "Mal alışı başka biri tarafından değiştirildi. Sayfayı yenileyip tekrar deneyin.",
   "StockPurchase.Cancel.GoodsNoLongerInDrawer": "Bu alışla kasaya giren mal artık kasada değil (etiketlenmiş, taşınmış ya da çıkarılmış); alış iptal edilemez. Önce kasayı düzeltin.",
   "StockPurchase.TooManyLines": "Bir mal alışında en fazla {0} kalem olabilir.",
+  "StockPurchase.OccurredAt.InFuture": "Mal alışı ileri bir tarihe yazılamaz.",
   "StockPurchase.Purity.NotJewelry": "Mal alışı 24 ayardan düşük bir altın ayarıyla girilir; 24 ayar mamul değil, gram altındır.",
   "StockPurchase.LabourUnit.Invalid": "İşçilik milyem, TL, dolar ya da euro olarak girilebilir.",
   "Vault.CurrencyIsSetWhenOpened": "Bir hesabın para birimi açılışta belirlenir ve sonradan değiştirilemez. Farklı para birimi için yeni bir hesap aç.",
@@ -726,6 +731,7 @@
   "Sale.Price.OutsideSellerLatitude": "Bu fiyat yetkin dışında. Yöneticine sor.",
   "Sale.Price.BelowSellerFloor": "Bu satırda en az {0:N2} {1} alabilirsin.",
   "Sale.Price.AboveSellerCeiling": "Bu satırda en fazla {0:N2} {1} verebilirsin.",
+  "Sale.Price.UnlabelledPieceAtZero": "{0} için etiket fiyatı yok; fişe sıfır fiyatla giremez. Anlaşılan fiyatı yaz.",
   "Sale.Price.BelowCostNeedsConfirmation": "Mağazanın zararına giden {0} satır var. Devam etmek için onayla.",
   "PropertyName.SellerLatitude": "Pazarlık payı"
 }

@@ -366,12 +366,75 @@ public class CompleteSaleTransactionTests(SqlServerFixture fixture)
         }
     }
 
+    /// <summary>
+    /// The price is judged last, after every refusal that does not depend on what the ring cost. A seller
+    /// probing with nobody's name on an unpaid fiş gets the same answer below cost (₺5.000) as at it
+    /// (₺12.000) — "a customer is needed for credit" — so the answer cannot be used to find the cost
+    /// without selling the ring. Nothing is written either way.
+    /// </summary>
+    [RequiresDockerFact]
+    public async Task APriceProbe_MeetsTheFissOwnRefusalFirst_WhateverTheRingCost()
+    {
+        var shop = await SeedAsync();
+
+        try
+        {
+            var seller = new FakeCurrentUser { Role = AppRoles.StoreStaff, UserId = shop.OwnerId };
+
+            foreach (var price in new[] { 5_000m, 12_000m })
+            {
+                var probed = await TryCompleteAsync(shop, asUser: seller, price: price, paid: false, acceptLoss: false);
+
+                Assert.Equal(SaleErrors.CounterpartyRequiredForCredit.Code, probed.Error.Code);
+            }
+
+            await using var db = fixture.CreateContext();
+            Assert.False(await db.SaleDocuments.AnyAsync());
+            Assert.False(await db.SaleDocumentCounters.AnyAsync());
+        }
+        finally
+        {
+            await ClearAsync();
+        }
+    }
+
+    /// <summary>
+    /// With the feed silent the ring has no label and no cost to judge a price against — and still it
+    /// does not go for ₺0,00, for the owner or anyone: a zero there is a box nobody typed in.
+    /// </summary>
+    [RequiresDockerFact]
+    public async Task AnUnlabelledPiece_IsNotRungAtNothing()
+    {
+        var shop = await SeedAsync();
+
+        try
+        {
+            var refused = await TryCompleteAsync(shop, price: 0m, paid: false, gramRate: null);
+
+            Assert.Equal("Sale.Price.UnlabelledPieceAtZero", refused.Error.Code);
+
+            await using var db = fixture.CreateContext();
+            Assert.False(await db.SaleDocuments.AnyAsync());
+        }
+        finally
+        {
+            await ClearAsync();
+        }
+    }
+
+    /// <param name="price">What the ring is rung at.</param>
+    /// <param name="paid">Whether a card pays the price in full; unpaid, the fiş leaves it all on account.</param>
+    /// <param name="gramRate">The feed's has gram rate; <c>null</c> is a silent feed, so the ring has no label.</param>
     private async Task<Result<int>> TryCompleteAsync(
         Shop shop,
         IInterceptor? racer = null,
         FakeCurrentUser? asUser = null,
         int? counterpartyId = null,
-        Guid? rateLockId = null
+        Guid? rateLockId = null,
+        decimal price = 12_000m,
+        bool paid = true,
+        decimal? gramRate = 7_000m,
+        bool acceptLoss = true
     )
     {
         var user = asUser ?? new FakeCurrentUser { UserId = shop.OwnerId };
@@ -385,7 +448,7 @@ public class CompleteSaleTransactionTests(SqlServerFixture fixture)
             .Options;
         await using var db = new ApplicationDbContext(options, user);
 
-        var feed = new StubExchangeRateService(gramRate: 7_000m, silverGramRate: 60m);
+        var feed = new StubExchangeRateService(gramRate: gramRate, silverGramRate: 60m);
         var rates = new FineGramRates(feed);
         var catalog = StubGoldCoinCatalog.Empty;
 
@@ -410,24 +473,26 @@ public class CompleteSaleTransactionTests(SqlServerFixture fixture)
                 CurrentAccountUnit: null,
                 OccurredAt: RungAt,
                 Notes: null,
-                Items: [new SaleItemInput(shop.RingId, null, null, null, null, 1m, PriceBasis.PerUnit, 12_000m, null)],
-                Tenders:
+                Items: [new SaleItemInput(shop.RingId, null, null, null, null, 1m, PriceBasis.PerUnit, price, null)],
+                Tenders: paid
+                ?
                 [
                     new SaleTenderInput(
                         TenderKind.CreditCard,
                         SettlementUnit.TRY,
                         Purity: null,
                         GoldCoinId: null,
-                        Quantity: 12_000m,
+                        Quantity: price,
                         PriceBasis.PerUnit,
                         Price: 1m,
                         new SaleTenderCardInput(Instalments: 1, CommissionRate: 0m, CommissionBearer.Store),
                         SettlementVaultId: shop.BankId,
                         Description: null
                     ),
-                ],
+                ]
+                : [],
                 RateLockId: rateLockId ?? Guid.NewGuid(),
-                AcceptLoss: true
+                AcceptLoss: acceptLoss
             ),
             CancellationToken.None
         );

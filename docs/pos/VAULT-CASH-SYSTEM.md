@@ -371,7 +371,15 @@ what arrives. Neither end may be handed something it cannot hold.
 **The transfer dialog reads its own picker, `GetTransferVaultsQuery`, not `GetVaultOptions`.** The
 latter stays narrowed to the caller's own store; a transfer's list adds each other store's *kasa* —
 never its other drawers or the shop's accounts — so a seller can name where value is going without
-learning every drawer in the company.
+learning every drawer in the company. It also lists any drawer the caller works, wherever it stands.
+**The picker's list is the server's rule, not only a screen's** (`VaultTransferAccess.NameableBy`):
+`CreateVaultTransferCommand` answers a target outside it `Vault.Get.NotFound`, exactly as it answers an
+id that names nothing, so guessing ids learns no drawer's name.
+
+**A closed target takes nothing.** Creation refuses an inactive target, and so does acceptance
+(`Vault.Inactive`): the drawer may be closed while a transfer into it waits, and accepted then the value
+would land where no picker shows it and nothing can move it out. Refusing it still works — that sends
+the value back to the source, which is what a closed target needs.
 
 A refusal or a cancellation returns the value as a `Reversal`, never a `TransferIn` — crediting the
 source with *receiving* value it had itself sent would double the day's incoming metal.

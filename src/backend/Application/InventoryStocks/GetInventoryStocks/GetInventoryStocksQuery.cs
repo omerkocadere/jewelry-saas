@@ -30,7 +30,7 @@ public sealed record GetInventoryStocksQuery
     public int[]? ScannedByUserIds { get; init; }
 }
 
-internal sealed class GetInventoryStocksQueryHandler(IApplicationDbContext dbContext)
+internal sealed class GetInventoryStocksQueryHandler(IApplicationDbContext dbContext, ICurrentUser currentUser)
     : IQueryHandler<GetInventoryStocksQuery, PaginatedList<InventoryStockReportDto>>
 {
     public async Task<Result<PaginatedList<InventoryStockReportDto>>> Handle(
@@ -44,8 +44,10 @@ internal sealed class GetInventoryStocksQueryHandler(IApplicationDbContext dbCon
             : null;
         var dateEnd = dateStart?.AddDays(1);
 
+        // The officer's own store first: the request's StoreId then narrows within it, never past it.
         var paged = await dbContext
-            .InventoryStocks.Where(s => s.Details.Any() || s.ScanType == InventoryScanType.QrCode)
+            .InventoryStocks.Accessible(currentUser)
+            .Where(s => s.Details.Any() || s.ScanType == InventoryScanType.QrCode)
             .WhereIf(request.StoreId, s => s.StoreId == request.StoreId!.Value)
             .WhereIf(request.DateOn, s => s.Created >= dateStart!.Value && s.Created < dateEnd!.Value)
             .WhereIf(request.ScanTypes?.Length > 0, s => request.ScanTypes!.Contains(s.ScanType))

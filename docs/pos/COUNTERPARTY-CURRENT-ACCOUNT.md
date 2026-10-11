@@ -321,6 +321,14 @@ nobody has agreed. That is why `Unit` is a required parameter and not a filter.
   instead — the same rule `TenantSettingsConfiguration` records for `AllowPublicProducts`.
 - **The account relationship is `Restrict`, not `Cascade`.** Deleting a customer must not be able to
   take the ledger that explains their balance with it.
+- **Deleting a card closes its account, and a closed account takes no reversal.** A card goes only at a
+  zero balance (`Counterparty.Delete.HasOpenBalance`), and `DeleteCounterpartyCommand` then calls
+  `CurrentAccount.Close()`. Cancelling an old fiş or stock purchase afterwards would post its reversal
+  onto a card no screen can open — so `LedgerPosting.ReverseAsync` refuses an account that is closed or
+  whose card is gone with 409 `CurrentAccount.Reversal.AccountClosed`, and the cancellation rolls back
+  whole. The card is asked as well as the flag: a card deleted before the delete closed accounts left its
+  account open. The balance list and its totals both narrow through the live cards (`BalanceFilters`), so
+  a balance stranded there by older data is in neither, and the totals still add up the rows.
 - **`CounterpartyTagLink` carries no `TenantId`.** Both ends do, so the global filter reaches it either
   way; the relationships are marked optional at the model level purely to silence the mismatched-filter
   warning, exactly as `TransferRequestItem` does.

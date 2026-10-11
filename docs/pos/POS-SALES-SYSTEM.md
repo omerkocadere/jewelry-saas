@@ -395,6 +395,13 @@ fiş put into it. That is not a bug — the shop settles it with its own movemen
 is a balance claiming metal that is not there. It is judged on the drawer's net: the reversals go
 through `VaultPosting.ApplyAllAsync`, every arrival before any departure.
 
+**It can also fail with `CurrentAccount.Reversal.AccountClosed` (409)** when the fiş posted to a card
+that has since been deleted. A card goes only at a zero balance and takes its account with it (closed,
+not removed); a reversal posted there would be a debt on a card no screen opens. The ledger's
+reversals go through `LedgerPosting.ReverseAsync`, which refuses it, and the whole cancellation rolls
+back. An entry the ledger once stored as 0,00 is skipped there rather than failing: there is nothing
+in it to undo.
+
 Products go back to `Active` and their `Sold*` fields clear — the mirror of step 2 above. Left out, the
 ring stays marked sold on a fiş that no longer exists.
 
@@ -569,6 +576,22 @@ cost. `PriceRuling.Crossed` carries the cost itself and is written by one factor
 reach under `isOwner` alone, which is the whole of why it is safe to send. It rides to the client in
 `Error.Extensions` as a per-line list rather than inside the sentence, so the screen names each line
 from its own basket row and formats the figures in the reader's locale.
+
+**The price is judged last, so a request that passes it is a sale.** `CheckPrices` runs after every
+other refusal the fiş can meet — the customer a credit needs, their account, the residual's register,
+the drawer's own stock — and just before the commit; a refusal rolls the whole transaction back. Judged
+first, as it was, a seller could send an unsellable fiş at a series of prices and read the answer: below
+cost a latitude refusal, at or above it "a customer is needed for credit" — two answers that wrote
+nothing, enough to binary-search a piece's cost, and so its işçilik, whenever the latitude floor sits
+under the cost (latitude > margin ÷ (1 + margin)). **What remains is the rule itself, kept on purpose:**
+staff are refused below cost, so a refusal still says "the cost is above this price". The cost can be
+narrowed only from below, one refusal at a time, and pinned only by selling the piece at or above it, on
+a fiş under the seller's name. See [ROLES-AND-VISIBILITY.md](../auth/ROLES-AND-VISIBILITY.md).
+
+**A barcoded piece with no label never goes for ₺0,00** (`Sale.Price.UnlabelledPieceAtZero`). With no rate
+to price it by, it has neither a label nor a cost, so the policy holds its price to nothing — and a zero
+there is a box nobody typed in. Refused for every role; a labelled piece an owner gives away may still go
+for nothing.
 
 **Coins and currency have no ceiling on what they may be bought for.** A çeyrek is worth its quote, not
 its melt, and capping it at melt refuses every coin the shop buys.

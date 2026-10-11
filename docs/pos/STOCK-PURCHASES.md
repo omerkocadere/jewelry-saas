@@ -62,7 +62,13 @@ reads the fiş, without the supplier's name on it.
 - **It goes on no fiş, on either side, and cannot be quoted** (`IsOnTheCounter`). A fiş that took it
   would print a profit with no labour in it.
 - **A purchase is never edited.** Cancelling reverses the drawer and the account in their own blocks,
-  and is refused once the drawer no longer holds the goods — labelled, moved or taken out since.
+  and is refused once the drawer no longer holds the goods — labelled, moved or taken out since — or
+  once the supplier's card has been deleted, which closed its account
+  (`CurrentAccount.Reversal.AccountClosed`; see `COUNTERPARTY-CURRENT-ACCOUNT.md` → Things that will bite).
+- **A purchase is dated now or earlier, never ahead** (`StockPurchase.OccurredAt.InFuture`, five
+  minutes' slack for a phone's clock; the dialog's calendar stops at today). Dated tomorrow, it would
+  sit on the statement and the drawer's history after movements that came later, and its
+  cancellation — stamped now — would sort before it.
 - **A purchase names a supplier's card only.** That is what keeps what the shop paid off a statement
   the counter can open.
 
@@ -72,6 +78,12 @@ reads the fiş, without the supplier's name on it.
 
 The endpoints admit the owner and the stock officer. Which store's purchases an officer reaches, and
 which drawer one may fill, are settled in the handlers (`StockPurchaseAccess`, `VaultAccess`).
+
+**The two rules agree: an officer reads and cancels what they may record.** Recording is allowed by
+drawer, and an officer may be assigned a drawer in another branch, so `StockPurchaseAccess` admits a
+purchase in their own store *or* in any drawer they work (`VaultAccess.Accessible`, inlined as a
+subquery). Read by store alone, a purchase recorded into the other branch's kasa answered "not found"
+the moment it was saved — and the officer, unable to see or cancel it, recorded the delivery again.
 
 **A supplier's card is a cost.** Its balance and statement are the has and the labour of the goods on
 the shelf, so a card whose role is not `Customer` is read only by those who may see product cost.

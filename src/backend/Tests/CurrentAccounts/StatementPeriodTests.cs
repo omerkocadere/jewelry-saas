@@ -1,4 +1,5 @@
 using FluentValidation.TestHelper;
+using KuyumSmart.Application.Common.Extensions;
 using KuyumSmart.Application.Common.Helpers;
 using KuyumSmart.Application.CurrentAccounts.Common;
 using KuyumSmart.Application.CurrentAccounts.Export;
@@ -7,6 +8,7 @@ using KuyumSmart.Domain.CurrentAccounts;
 using KuyumSmart.Domain.Tenants;
 using KuyumSmart.Domain.Valuables;
 using KuyumSmart.Tests.TestSupport;
+using Microsoft.EntityFrameworkCore;
 
 namespace KuyumSmart.Tests.CurrentAccounts;
 
@@ -26,8 +28,36 @@ namespace KuyumSmart.Tests.CurrentAccounts;
 /// ₺12.000 owed.</para>
 /// </remarks>
 [Collection(SqlServerCollection.Name)]
-public class StatementPeriodTests(SqlServerFixture fixture)
+public class StatementPeriodTests(SqlServerFixture fixture) : IAsyncLifetime
 {
+    /// <summary>The shops this test seeded, removed when it ends.</summary>
+    /// <remarks>
+    /// Each test seeds a shop of its own, so nothing here clashes with a neighbour — but a card left
+    /// behind holds its account, and a neighbour that clears cards across shops then trips the account's
+    /// restricting foreign key. What this class writes, it takes away.
+    /// </remarks>
+    private readonly List<Shop> _seeded = [];
+
+    public Task InitializeAsync() => Task.CompletedTask;
+
+    public async Task DisposeAsync()
+    {
+        foreach (var shop in _seeded)
+        {
+            await using var db = fixture.CreateContext(shop.Owner);
+
+            var accountIds = await db
+                .CurrentAccounts.Where(a => a.CounterpartyId == shop.CounterpartyId)
+                .Select(a => a.Id)
+                .ToListAsync();
+
+            await db.CurrentAccountEntries.Where(e => accountIds.Contains(e.CurrentAccountId)).ExecuteDeleteAsync();
+            await db.CurrentAccountBalances.Where(b => accountIds.Contains(b.CurrentAccountId)).ExecuteDeleteAsync();
+            await db.CurrentAccounts.Where(a => accountIds.Contains(a.Id)).ExecuteDeleteAsync();
+            await db.Counterparties.WithDeleted().Where(c => c.Id == shop.CounterpartyId).ExecuteDeleteAsync();
+        }
+    }
+
     private static readonly DateTimeOffset September1 = new(2026, 9, 1, 9, 0, 0, TimeSpan.Zero);
     private static readonly DateTimeOffset September15 = new(2026, 9, 15, 12, 0, 0, TimeSpan.Zero);
     private static readonly DateTimeOffset September30At14 = new(2026, 9, 30, 14, 0, 0, TimeSpan.Zero);
@@ -98,7 +128,9 @@ public class StatementPeriodTests(SqlServerFixture fixture)
         );
         await own.SaveChangesAsync();
 
-        return new Shop(owner, card.Id);
+        var shop = new Shop(owner, card.Id);
+        _seeded.Add(shop);
+        return shop;
     }
 
     private static CurrentAccountEntry Entry(

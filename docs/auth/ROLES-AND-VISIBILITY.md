@@ -92,6 +92,17 @@ a real one. The other real boundary is not a figure but a card: a wholesaler's o
 its account and the purchases behind it are not served to `StoreStaff` at all — see
 [STOCK-PURCHASES.md](../pos/STOCK-PURCHASES.md).
 
+**One answer the till still gives about a cost, by design.** Staff are refused a price below a piece's
+cost (`SalePolicy`; [POS-SALES-SYSTEM.md](../pos/POS-SALES-SYSTEM.md) → What a seller may agree to). When
+the shop's latitude is wider than a piece's margin — latitude > margin ÷ (1 + margin), or any latitude on
+a zero-margin piece — the floor sits under the cost, and that refusal says "the cost is above this price",
+a figure the floor did not already give. It cannot be probed for free: the price is judged after every
+other refusal the fiş can meet, so a price that passes is a completed sale. The cost can be narrowed only
+from below, one refusal at a time, and pinned only by selling the piece at or above it, on a fiş under
+the seller's name that the owner reads. The rule is kept because the alternative, staff selling under
+cost, is the loss the red line exists to stop; a shop that wants `Workmanship` sealed against even this
+keeps its latitude under its thinnest margin.
+
 **A withheld total gives back the half you hid.** Varlıklarım prints "Has Altın" as the drawers plus the
 shelves, and only the shelf half is a cost — a shelf piece's has spends its işçilik, a drawer's hurda and
 sarrafiye carry none. Withholding the shelf figure and leaving the total is one subtraction from

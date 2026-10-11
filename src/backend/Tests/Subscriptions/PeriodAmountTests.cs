@@ -98,6 +98,36 @@ public class PeriodAmountTests(SqlServerFixture fixture)
     }
 
     /// <summary>
+    /// One payment opens three years at most, in months or in years. The validator's 36 knows no cycle, so on
+    /// a yearly plan the handler is what stops 36 periods from opening 36 years.
+    /// </summary>
+    [RequiresDockerFact]
+    public async Task AYearlyShop_PaysForThreeYearsAtMost()
+    {
+        await using var db = fixture.CreateContext(FakeCurrentUser.SuperAdmin());
+        await using var transaction = await db.Database.BeginTransactionAsync();
+        var shop = await AShop(db, BillingCycle.Yearly);
+        var handler = Handler(db, NineInTheMorning());
+
+        var refused = await handler.Handle(
+            new RecordPaymentCommand(shop.Id, PeriodCount: 4, IsSupplementary: false, PaymentMethod.Manual, 3_000m),
+            CancellationToken.None
+        );
+
+        Assert.Equal("Subscription.Payment.PeriodCountTooLarge", refused.Error.Code);
+        Assert.False(await db.SubscriptionPeriods.AnyAsync(p => p.Subscription!.TenantId == shop.Id));
+
+        var opened = await handler.Handle(
+            new RecordPaymentCommand(shop.Id, PeriodCount: 3, IsSupplementary: false, PaymentMethod.Manual, 3_000m),
+            CancellationToken.None
+        );
+
+        Assert.True(opened.IsSuccess, opened.IsFailure ? opened.Error.Code : null);
+        var period = await db.SubscriptionPeriods.SingleAsync(p => p.Subscription!.TenantId == shop.Id);
+        Assert.Equal(new DateOnly(2029, 10, 8), period.PeriodEnd);
+    }
+
+    /// <summary>
     /// A second press of the button is not a second year. The guard looks for the payment just recorded, and a
     /// payment of nothing is one it must still find.
     /// </summary>
@@ -182,14 +212,14 @@ public class PeriodAmountTests(SqlServerFixture fixture)
         new(shop.Id, PeriodCount: 12, IsSupplementary: false, PaymentMethod.Manual, amount);
 
     /// <summary>A shop of two people, on a plan of its own.</summary>
-    private static async Task<Tenant> AShop(ApplicationDbContext db)
+    private static async Task<Tenant> AShop(ApplicationDbContext db, BillingCycle cycle = BillingCycle.Monthly)
     {
         var plan = SubscriptionPlan.Create($"Plan {Guid.NewGuid():N}", TenantModules.Marketplace, null);
         // A name of its own: the container is shared, and the shop list is searched by it.
         var shop = new Tenant { Name = $"Online Kuyum {Guid.NewGuid():N}" };
         db.AddRange(plan, shop);
         await db.SaveChangesAsync();
-        db.Subscriptions.Add(Subscription.Create(shop.Id, plan, BillingCycle.Monthly, new DateOnly(2026, 10, 9), seatCount: 2));
+        db.Subscriptions.Add(Subscription.Create(shop.Id, plan, cycle, new DateOnly(2026, 10, 9), seatCount: 2));
         await db.SaveChangesAsync();
         return shop;
     }

@@ -17,7 +17,12 @@ internal sealed class UpdateCounterpartyTagCommandHandler(IApplicationDbContext 
 
         var name = request.Name.Trim();
 
-        if (name != tag.Name && await context.CounterpartyTags.AnyAsync(t => t.Name == name, cancellationToken))
+        // This tag left out: the column's collation is case-insensitive, so a rename that only changes the
+        // case ("gold" to "Gold") would otherwise find the tag itself and refuse it.
+        if (
+            name != tag.Name
+            && await context.CounterpartyTags.AnyAsync(t => t.Id != request.Id && t.Name == name, cancellationToken)
+        )
             return Result.Failure(CounterpartyErrors.TagNameAlreadyExists(name));
 
         tag.Name = name;

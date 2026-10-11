@@ -73,7 +73,10 @@ internal sealed class CancelSaleDocumentCommandHandler(
         if (reversalResult.IsFailure)
             return reversalResult;
 
-        await ReverseLedgerEntriesAsync(document, at, reason, ct);
+        var ledgerResult = await ReverseLedgerEntriesAsync(document, at, reason, ct);
+        if (ledgerResult.IsFailure)
+            return ledgerResult;
+
         await ReturnProductsToStockAsync(document, ct);
 
         try
@@ -118,7 +121,7 @@ internal sealed class CancelSaleDocumentCommandHandler(
         );
     }
 
-    private async Task ReverseLedgerEntriesAsync(
+    private async Task<Result> ReverseLedgerEntriesAsync(
         SaleDocument document,
         DateTimeOffset at,
         string? reason,
@@ -135,7 +138,14 @@ internal sealed class CancelSaleDocumentCommandHandler(
             )
             .ToListAsync(ct);
 
-        await LedgerPosting.ReverseAsync(context, originals, at, currentUser, reason ?? document.DocumentNo, ct);
+        return await LedgerPosting.ReverseAsync(
+            context,
+            originals,
+            at,
+            currentUser,
+            reason ?? document.DocumentNo,
+            ct
+        );
     }
 
     /// <summary>
@@ -144,7 +154,7 @@ internal sealed class CancelSaleDocumentCommandHandler(
     /// <remarks>
     /// The counterpart of the <c>Product.Sold*</c> write on completion. Left out, the ring stays
     /// marked sold on a fiş that no longer exists — invisible to the seller looking for it, and still
-    /// counted as revenue by every report that reads <c>SoldAt</c>.
+    /// listed as sold by its card and the product list's sold filter.
     /// </remarks>
     private async Task ReturnProductsToStockAsync(SaleDocument document, CancellationToken ct)
     {

@@ -44,7 +44,7 @@ internal sealed class GetStockPurchasesQueryHandler(IApplicationDbContext contex
 
         var purchases = context
             .StockPurchases.AsNoTracking()
-            .Accessible(currentUser)
+            .Accessible(context, currentUser)
             .WhereIf(request.CounterpartyId, p => p.CounterpartyId == request.CounterpartyId!.Value)
             .WhereIf(request.Status, p => p.Status == request.Status!.Value)
             .WhereIf(fromUtc, p => p.OccurredAt >= fromUtc!.Value)

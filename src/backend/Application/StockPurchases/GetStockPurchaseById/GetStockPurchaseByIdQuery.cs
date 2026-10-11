@@ -23,7 +23,7 @@ internal sealed class GetStockPurchaseByIdQueryHandler(IApplicationDbContext con
         // bought from and where it was put — see GetStockPurchasesQuery and VaultNames.
         var found = await context
             .StockPurchases.AsNoTracking()
-            .Accessible(currentUser)
+            .Accessible(context, currentUser)
             .Where(p => p.Id == request.Id)
             .Select(p => new
             {

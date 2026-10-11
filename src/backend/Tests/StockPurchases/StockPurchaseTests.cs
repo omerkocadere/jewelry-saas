@@ -1,3 +1,4 @@
+using KuyumSmart.Application.Counterparties.DeleteCounterparty;
 using KuyumSmart.Application.CurrentAccounts.PostEntry;
 using KuyumSmart.Application.Products.Common;
 using KuyumSmart.Application.StockPurchases.CancelStockPurchase;
@@ -41,7 +42,14 @@ public class StockPurchaseTests(SqlServerFixture fixture) : IAsyncLifetime
 
     private static readonly FakeCurrentUser Owner = new();
 
-    private sealed record Shop(int StoreId, int KasaId, int OtherStoreId, int WorkshopId, int CounterpartyId);
+    private sealed record Shop(
+        int StoreId,
+        int KasaId,
+        int OtherStoreId,
+        int OtherKasaId,
+        int WorkshopId,
+        int CounterpartyId
+    );
 
     // Before each test and after it: the neighbours on this container delete stores, drawers and
     // customers without knowing a purchase can hold all three in place.
@@ -115,11 +123,18 @@ public class StockPurchaseTests(SqlServerFixture fixture) : IAsyncLifetime
 
         await db.SaveChangesAsync();
 
-        return new Shop(kuyumcukent.Id, kasa.Id, avcilar.Id, workshop.Id, counterparty.Id);
+        return new Shop(kuyumcukent.Id, kasa.Id, avcilar.Id, otherKasa.Id, workshop.Id, counterparty.Id);
     }
 
-    private async Task<Result<int>> RecordAsync(
+    private Task<Result<int>> RecordAsync(
         Shop shop,
+        FakeCurrentUser asUser,
+        int supplierId,
+        params StockPurchaseLineInput[] lines
+    ) => RecordIntoAsync(shop.KasaId, asUser, supplierId, lines);
+
+    private async Task<Result<int>> RecordIntoAsync(
+        int vaultId,
         FakeCurrentUser asUser,
         int supplierId,
         params StockPurchaseLineInput[] lines
@@ -133,7 +148,7 @@ public class StockPurchaseTests(SqlServerFixture fixture) : IAsyncLifetime
             new VaultPosting(db),
             new FixedTimeProvider(Morning)
         ).Handle(
-            new RecordStockPurchaseCommand(supplierId, shop.KasaId, lines, OccurredAt: null, Notes: null),
+            new RecordStockPurchaseCommand(supplierId, vaultId, lines, OccurredAt: null, Notes: null),
             CancellationToken.None
         );
     }
@@ -481,6 +496,91 @@ public class StockPurchaseTests(SqlServerFixture fixture) : IAsyncLifetime
     }
 
     /// <summary>
+    /// The workshop is paid to the gram and its card deleted, which closes its account. Cancelling the
+    /// old purchase afterwards would leave the debt on a card no screen opens, so it is refused whole:
+    /// the goods stay in the drawer and the account stays at nothing.
+    /// </summary>
+    [RequiresDockerFact]
+    public async Task APurchaseFromADeletedSupplier_CannotBeCancelled()
+    {
+        var shop = await SeedAsync();
+        var id = (
+            await RecordAsync(shop, Owner, shop.WorkshopId, Line(100m, 0.040m, SettlementUnit.PureGoldGram))
+        ).Value;
+        await PayAsync(shop.WorkshopId, SettlementUnit.PureGoldGram, 62.50m);
+
+        try
+        {
+            await using (var db = fixture.CreateContext(Owner))
+            {
+                var deleted = await new DeleteCounterpartyCommandHandler(db).Handle(
+                    new DeleteCounterpartyCommand(shop.WorkshopId),
+                    CancellationToken.None
+                );
+
+                Assert.True(deleted.IsSuccess, deleted.IsFailure ? deleted.Error.Code : null);
+            }
+
+            await using (var db = fixture.CreateContext())
+                Assert.False((await db.CurrentAccounts.SingleAsync(a => a.CounterpartyId == shop.WorkshopId)).IsActive);
+
+            var cancelled = await CancelAsync(id, Owner);
+
+            Assert.Equal(CurrentAccountErrors.ReversalOntoClosedAccount.Code, cancelled.Error.Code);
+            Assert.Equal(100.00m, await InDrawerAsync(shop.KasaId));
+            Assert.Empty(await OwedAsync(shop.WorkshopId));
+
+            await using var read = fixture.CreateContext();
+            Assert.Equal(StockPurchaseStatus.Completed, (await read.StockPurchases.SingleAsync()).Status);
+        }
+        finally
+        {
+            // Put back, so the class's own clearing — which reads through the filter — still finds it.
+            await using var db = fixture.CreateContext(Owner);
+            await db
+                .Counterparties.IgnoreQueryFilters()
+                .Where(c => c.Id == shop.WorkshopId)
+                .ExecuteUpdateAsync(set => set.SetProperty(c => c.IsDeleted, false));
+        }
+    }
+
+    /// <summary>
+    /// An entry the ledger once stored as 0,00 — a remainder under half a kuruş, accepted before amounts
+    /// were rounded on the way in — has nothing to undo. The purchase is cancelled around it rather than
+    /// failing on a reversal of nothing.
+    /// </summary>
+    [RequiresDockerFact]
+    public async Task AnEntryStoredAsNothing_DoesNotStopTheCancellation()
+    {
+        var shop = await SeedAsync();
+        var id = (await RecordAsync(shop, Owner, shop.WorkshopId, Line(1_200m, 3m, SettlementUnit.USD))).Value;
+
+        // The dollar half as a legacy row holds it: an entry of nothing, and a balance it never moved.
+        await using (var db = fixture.CreateContext())
+        {
+            await db
+                .CurrentAccountEntries.Where(e =>
+                    e.SourceKind == CurrentAccountSourceKind.StockPurchase
+                    && e.SourceId == id
+                    && e.Unit == SettlementUnit.USD
+                )
+                .ExecuteUpdateAsync(set => set.SetProperty(e => e.Amount, 0m));
+            await db
+                .CurrentAccountBalances.Where(b =>
+                    b.Unit == SettlementUnit.USD
+                    && db.CurrentAccounts.Any(a => a.Id == b.CurrentAccountId && a.CounterpartyId == shop.WorkshopId)
+                )
+                .ExecuteUpdateAsync(set => set.SetProperty(b => b.Balance, 0m));
+        }
+
+        var cancelled = await CancelAsync(id, Owner);
+
+        Assert.True(cancelled.IsSuccess, cancelled.IsFailure ? cancelled.Error.Code : null);
+        Assert.Equal(0m, await InDrawerAsync(shop.KasaId));
+        Assert.Empty(await OwedAsync(shop.WorkshopId));
+    }
+
+    /// <summary>
     /// Once a piece has been labelled out of the delivery, the purchase cannot be taken back: the
     /// drawer would go below nothing. It is refused whole — neither the drawer nor the debt moves.
     /// </summary>
@@ -629,6 +729,64 @@ public class StockPurchaseTests(SqlServerFixture fixture) : IAsyncLifetime
             (await CancelAsync(recorded.Value, elsewhere)).Error.Code
         );
         Assert.Equal(100.00m, await InDrawerAsync(shop.KasaId));
+    }
+
+    /// <summary>
+    /// An officer of Kuyumcukent is also given Avcılar's kasa. What they record into it is theirs to
+    /// read and to cancel: reach follows the drawers they work as well as their own store, so a purchase
+    /// they just recorded never answers "not found".
+    /// </summary>
+    [RequiresDockerFact]
+    public async Task AnOfficer_AssignedAnotherStoresDrawer_ReadsAndCancelsWhatTheyRecordedThere()
+    {
+        var shop = await SeedAsync();
+
+        FakeCurrentUser officer;
+        await using (var db = fixture.CreateContext())
+        {
+            // A real account: the assignment row carries a foreign key to the user.
+            var account = await CounterSeller.EnsureAsync(db);
+            officer = new FakeCurrentUser
+            {
+                Role = AppRoles.StockOfficer,
+                StoreId = shop.StoreId,
+                UserId = account.UserId,
+            };
+
+            var avcilarKasa = await db.Vaults.SingleAsync(v => v.Id == shop.OtherKasaId);
+            avcilarKasa.AssignedUsers.Add(new VaultUser { UserId = officer.UserId!.Value });
+            await db.SaveChangesAsync();
+        }
+
+        var recorded = await RecordIntoAsync(
+            shop.OtherKasaId,
+            officer,
+            shop.WorkshopId,
+            Line(1_200m, 0.040m, SettlementUnit.PureGoldGram)
+        );
+        Assert.True(recorded.IsSuccess, recorded.IsFailure ? recorded.Error.Code : null);
+
+        await using (var db = fixture.CreateContext(officer))
+        {
+            var list = await new GetStockPurchasesQueryHandler(db, officer).Handle(
+                new GetStockPurchasesQuery(),
+                CancellationToken.None
+            );
+            var card = await new GetStockPurchaseByIdQueryHandler(db, officer).Handle(
+                new GetStockPurchaseByIdQuery(recorded.Value),
+                CancellationToken.None
+            );
+
+            Assert.Equal(recorded.Value, Assert.Single(list.Value.Items).Id);
+            Assert.True(card.IsSuccess, card.IsFailure ? card.Error.Code : null);
+            Assert.Equal("Avcılar Kasası", card.Value.VaultName);
+        }
+
+        var cancelled = await CancelAsync(recorded.Value, officer);
+
+        Assert.True(cancelled.IsSuccess, cancelled.IsFailure ? cancelled.Error.Code : null);
+        Assert.Equal(0m, await InDrawerAsync(shop.OtherKasaId));
+        Assert.Empty(await OwedAsync(shop.WorkshopId));
     }
 
     /// <summary>A gram-based 14 ayar ring in the store, not yet labelled out of anything.</summary>

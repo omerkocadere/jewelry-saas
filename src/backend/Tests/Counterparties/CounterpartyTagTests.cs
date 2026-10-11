@@ -1,7 +1,9 @@
+using KuyumSmart.Application.Common.Extensions;
 using KuyumSmart.Application.Counterparties.Crm.SetCounterpartyTags;
 using KuyumSmart.Application.Counterparties.DeleteCounterparty;
 using KuyumSmart.Application.CounterpartyTags.DeleteCounterpartyTag;
 using KuyumSmart.Application.CounterpartyTags.GetCounterpartyTags;
+using KuyumSmart.Application.CounterpartyTags.UpdateCounterpartyTag;
 using KuyumSmart.Domain.Common;
 using KuyumSmart.Domain.Counterparties;
 using KuyumSmart.Domain.Tenants;
@@ -42,13 +44,18 @@ public class CounterpartyTagTests(SqlServerFixture fixture) : IAsyncLifetime
 
     public Task DisposeAsync() => ClearAsync();
 
+    /// <remarks>
+    /// This shop's rows only, deleted ones included: <c>WithDeleted</c> lifts the soft-delete filter and
+    /// leaves the tenant's. A neighbour on the shared container that leaves a card and its account in a
+    /// shop of its own would otherwise make this delete trip the account's restricting foreign key.
+    /// </remarks>
     private async Task ClearAsync()
     {
         await using var db = fixture.CreateContext();
 
         await db.CounterpartyTagLinks.ExecuteDeleteAsync();
-        await db.Counterparties.IgnoreQueryFilters().ExecuteDeleteAsync();
-        await db.CounterpartyTags.IgnoreQueryFilters().ExecuteDeleteAsync();
+        await db.Counterparties.WithDeleted().ExecuteDeleteAsync();
+        await db.CounterpartyTags.WithDeleted().ExecuteDeleteAsync();
     }
 
     private async Task<Cards> SeedAsync()
@@ -175,6 +182,35 @@ public class CounterpartyTagTests(SqlServerFixture fixture) : IAsyncLifetime
 
         Assert.Equal(1, (await CountsAsync(Owner))["Düzenli"]);
         Assert.Equal(new Dictionary<string, int> { ["VIP"] = 1, ["Düzenli"] = 0, ["Eski"] = 1 }, await CountsAsync(Seller));
+    }
+
+    /// <summary>
+    /// A rename that only changes the case is the tag itself, not a clash: the name column is compared
+    /// case-insensitively, and the duplicate check leaves the tag being renamed out.
+    /// </summary>
+    [RequiresDockerFact]
+    public async Task ALabel_CanBeRenamedToItsOwnNameInAnotherCase()
+    {
+        var cards = await SeedAsync();
+
+        await using (var db = fixture.CreateContext(Owner))
+        {
+            var renamed = await new UpdateCounterpartyTagCommandHandler(db).Handle(
+                new UpdateCounterpartyTagCommand(cards.Old, "ESKI", "secondary"),
+                CancellationToken.None
+            );
+
+            Assert.True(renamed.IsSuccess, renamed.IsFailure ? renamed.Error.Code : null);
+
+            var clash = await new UpdateCounterpartyTagCommandHandler(db).Handle(
+                new UpdateCounterpartyTagCommand(cards.Old, "vip", "secondary"),
+                CancellationToken.None
+            );
+
+            Assert.Equal("Counterparty.Tag.NameAlreadyExists", clash.Error.Code);
+        }
+
+        Assert.Contains("ESKI", (await CountsAsync(Owner)).Keys);
     }
 
     /// <summary>A card tagged a moment ago is counted at once: nothing is held back from the next read.</summary>

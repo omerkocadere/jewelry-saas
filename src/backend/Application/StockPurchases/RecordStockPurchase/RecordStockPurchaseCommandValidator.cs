@@ -12,10 +12,24 @@ public class RecordStockPurchaseCommandValidator : AbstractValidator<RecordStock
     /// </summary>
     public const int MaxLines = 50;
 
-    public RecordStockPurchaseCommandValidator(ILocalizer localizer)
+    /// <summary>
+    /// How far ahead of the server's clock a date may be: a phone whose clock runs a little fast sends
+    /// "now" a minute or two in the future.
+    /// </summary>
+    public static readonly TimeSpan ClockSkew = TimeSpan.FromMinutes(5);
+
+    public RecordStockPurchaseCommandValidator(ILocalizer localizer, TimeProvider timeProvider)
     {
         RuleFor(x => x.CounterpartyId).GreaterThan(0).WithName(localizer["PropertyName.Supplier"]);
         RuleFor(x => x.VaultId).GreaterThan(0).WithName(localizer["PropertyName.VaultId"]);
+
+        // A delivery is entered when it arrived or later, never ahead of it. Dated tomorrow, it would sit
+        // on the supplier's statement and the drawer's history after movements that really came later —
+        // and a cancellation, stamped now, would sort before the purchase it undoes.
+        RuleFor(x => x.OccurredAt)
+            .Must(at => at is null || at <= timeProvider.GetUtcNow().Add(ClockSkew))
+            .WithName(localizer["PropertyName.Date"])
+            .WithMessage(localizer["StockPurchase.OccurredAt.InFuture"]);
 
         RuleFor(x => x.Lines).NotEmpty().WithName(localizer["PropertyName.Items"]);
 
@@ -25,7 +39,12 @@ public class RecordStockPurchaseCommandValidator : AbstractValidator<RecordStock
             .WithName(localizer["PropertyName.Items"])
             .WithMessage(localizer.Format("StockPurchase.TooManyLines", MaxLines));
 
-        RuleForEach(x => x.Lines).SetValidator(new StockPurchaseLineInputValidator(localizer));
+        // NotNull first: JSON binding never refuses a null element ("lines": [null]), and a child
+        // validator is not run on one — the handler would then dereference it and answer 500.
+        RuleForEach(x => x.Lines)
+            .NotNull()
+            .WithName(localizer["PropertyName.Items"])
+            .SetValidator(new StockPurchaseLineInputValidator(localizer));
 
         RuleFor(x => x.Notes).MaximumLength(1000).WithName(localizer["PropertyName.Notes"]);
     }

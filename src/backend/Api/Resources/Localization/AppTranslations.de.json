@@ -123,6 +123,7 @@
   "Subscription.Payment.NoPeriodToSupplement": "Kein vorhandener Abrechnungszeitraum gefunden, dem eine Ergänzungszahlung zugeordnet werden kann.",
   "Subscription.Payment.SupplementaryAmountRequired": "Ergänzungszahlungen müssen einen ausdrücklichen Betrag enthalten.",
   "Subscription.Payment.AmountRequired": "Geben Sie den Betrag für den Zeitraum an — 0 für einen kostenlosen Zeitraum.",
+  "Subscription.Payment.PeriodCountTooLarge": "Eine Zahlung kann in diesem Abrechnungszyklus höchstens {0} Zeiträume eröffnen — drei Jahre.",
   "Subscription.Limit.SeatsReached": "Sitzplatzlimit erreicht ({0}/{1}). Erhöhen Sie die Sitzplatzanzahl, um weitere Benutzer hinzuzufügen.",
   "Subscription.Seats.BelowActiveUsers": "Die Sitzplatzanzahl kann nicht unter die Anzahl aktiver Benutzer ({0}) reduziert werden.",
 
@@ -208,6 +209,7 @@
   "PropertyName.VaultCode": "Kassencode",
   "PropertyName.TargetVault": "Zielkasse",
   "PropertyName.Items": "Positionen",
+  "PropertyName.Tenders": "Zahlungen",
   "PropertyName.TenderKind": "Zahlungsart",
   "PropertyName.Product": "Produkt",
   "PropertyName.Price": "Einzelpreis",
@@ -525,6 +527,7 @@
 
   "InventoryStock.Start.CategoryNotFound": "Die ausgewählte Kategorie wurde nicht gefunden.",
   "InventoryStock.Start.StoreNotFound": "Das ausgewählte Geschäft wurde nicht gefunden.",
+  "InventoryStock.Start.StoreForbidden": "Sie können eine Inventur nur in Ihrem eigenen Geschäft starten.",
 
   "Export.ProductCode": "Produktcode",
   "Export.ProductName": "Produktname",
@@ -624,6 +627,7 @@
   "Counterparty.Role.LockedByPurchases": "Über diese Karte wurde Ware eingekauft; sie kann nicht in einen Kunden umgewandelt werden.",
   "CurrentAccount.Get.NotFound": "Karte {0} hat kein Kontokorrent.",
   "CurrentAccount.Inactive": "Dieses Kontokorrent ist geschlossen und nimmt keine neuen Buchungen an.",
+  "CurrentAccount.Reversal.AccountClosed": "Die Karte, auf die dieser Beleg gebucht wurde, ist gelöscht und ihr Kontokorrent geschlossen; der Beleg kann nicht mehr storniert werden.",
   "CurrentAccount.Conflict.BalanceChanged": "Der Saldo wurde durch einen anderen Vorgang geändert. Bitte laden Sie die Seite neu und versuchen Sie es erneut.",
   "CurrentAccount.EntryTypeNotPostable": "Eine {0}-Buchung stammt aus einem Beleg und kann nicht manuell erfasst werden.",
   "CurrentAccount.CorrectionIsSupervised": "Eröffnungssalden und Korrekturen bucht eine Führungskraft.",
@@ -650,6 +654,7 @@
   "StockPurchase.DocumentChanged": "Der Wareneinkauf wurde von jemand anderem geändert. Laden Sie die Seite neu und versuchen Sie es erneut.",
   "StockPurchase.Cancel.GoodsNoLongerInDrawer": "Die Kasse enthält die mit diesem Einkauf aufgenommene Ware nicht mehr (etikettiert, verschoben oder entnommen); der Einkauf kann nicht storniert werden. Korrigieren Sie zuerst die Kasse.",
   "StockPurchase.TooManyLines": "Ein Wareneinkauf kann höchstens {0} Positionen haben.",
+  "StockPurchase.OccurredAt.InFuture": "Ein Wareneinkauf kann nicht in die Zukunft datiert werden.",
   "StockPurchase.Purity.NotJewelry": "Ein Wareneinkauf akzeptiert ein Gold-Karat unter 24; 24 Karat ist Grammgold, kein Schmuckstück.",
   "StockPurchase.LabourUnit.Invalid": "Der Arbeitslohn kann in Milyem, Lira, Dollar oder Euro angegeben werden.",
   "Vault.CurrencyIsSetWhenOpened": "Die Währung eines Kontos wird bei der Eröffnung festgelegt und kann danach nicht mehr geändert werden. Für eine andere Währung bitte ein eigenes Konto anlegen.",
@@ -726,6 +731,7 @@
   "Sale.Price.OutsideSellerLatitude": "Dieser Preis liegt außerhalb Ihrer Befugnis. Fragen Sie eine Führungskraft.",
   "Sale.Price.BelowSellerFloor": "Für diese Position dürfen Sie mindestens {0:N2} {1} nehmen.",
   "Sale.Price.AboveSellerCeiling": "Für diese Position dürfen Sie höchstens {0:N2} {1} zahlen.",
+  "Sale.Price.UnlabelledPieceAtZero": "{0} hat keinen Etikettpreis und kann nicht für nichts auf den Beleg. Geben Sie den vereinbarten Preis ein.",
   "Sale.Price.BelowCostNeedsConfirmation": "{0} Position(en) liegen unter dem Wert der Ware für das Geschäft. Zum Fortfahren bestätigen.",
   "PropertyName.SellerLatitude": "Verhandlungsspielraum"
 }

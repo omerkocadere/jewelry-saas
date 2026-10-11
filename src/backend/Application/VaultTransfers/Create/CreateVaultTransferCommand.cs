@@ -22,7 +22,10 @@ namespace KuyumSmart.Application.VaultTransfers.Create;
 /// <para><b>One rule for every transfer</b>, between two drawers of one store or of two, and between a
 /// drawer and a bank account. Who may start one is who may work the source (<c>VaultAccess</c>) and
 /// who may accept one is who may work the target — there is no tenant setting and no cross-store
-/// refusal, because the acceptance is the record of the trip that refusal was standing in for.</para>
+/// refusal, because the acceptance is the record of the trip that refusal was standing in for. What
+/// the sender may <i>name</i> as the target is the transfer picker's list
+/// (<c>VaultTransferAccess.NameableBy</c>): another store's kasa, never its other drawers or the
+/// shop's accounts unless they are an admin.</para>
 /// </remarks>
 public sealed record CreateVaultTransferCommand(
     int SourceVaultId,
@@ -58,7 +61,14 @@ internal sealed class CreateVaultTransferCommandHandler(
         if (sourceResult.IsFailure)
             return Result.Failure<int>(sourceResult.Error);
 
-        var target = await context.Vaults.FirstOrDefaultAsync(v => v.Id == request.TargetVaultId, cancellationToken);
+        // The target is one the caller may name: the picker's rule, applied here because the picker is
+        // only a screen. Outside it reads exactly as an id that names nothing.
+        var workable = context.Vaults.OfAnyKind().Accessible(currentUser);
+
+        var target = await context
+            .Vaults.OfAnyKind()
+            .NameableBy(workable, currentUser)
+            .FirstOrDefaultAsync(v => v.Id == request.TargetVaultId, cancellationToken);
         if (target is null)
             return Result.Failure<int>(VaultErrors.NotFound(request.TargetVaultId));
 

@@ -6,14 +6,13 @@ namespace KuyumSmart.Application.Products.BulkDelete;
 public sealed record BulkDeleteProductsCommand(IReadOnlyList<int> ProductIds)
     : ICommand<BulkDeleteResultDto>,
         ITenantScoped,
-        IOpenToSuperAdmin,
-        ICacheInvalidating
-{
-    IReadOnlyCollection<string> ICacheInvalidating.InvalidationTags => [CacheTags.TenantReport];
-}
+        IOpenToSuperAdmin;
 
-internal sealed class BulkDeleteProductsCommandHandler(IApplicationDbContext context, TimeProvider timeProvider)
-    : ICommandHandler<BulkDeleteProductsCommand, BulkDeleteResultDto>
+internal sealed class BulkDeleteProductsCommandHandler(
+    IApplicationDbContext context,
+    ICacheService cacheService,
+    TimeProvider timeProvider
+) : ICommandHandler<BulkDeleteProductsCommand, BulkDeleteResultDto>
 {
     public async Task<Result<BulkDeleteResultDto>> Handle(
         BulkDeleteProductsCommand request,
@@ -39,6 +38,11 @@ internal sealed class BulkDeleteProductsCommandHandler(IApplicationDbContext con
         }
 
         await context.SaveChangesAsync(cancellationToken);
+
+        // Invalidated by each product's own tenant, not through ICacheInvalidating: that behaviour takes
+        // the tenant from the caller, which a shopless SuperAdmin does not have, and skips the work.
+        foreach (var tenantId in products.Select(p => p.TenantId).Distinct())
+            await cacheService.RemoveByTagAsync(CacheTags.ForTenant(tenantId, CacheTags.TenantReport), cancellationToken);
 
         return Result.Success(new BulkDeleteResultDto(products.Count));
     }

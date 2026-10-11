@@ -34,8 +34,10 @@ internal static class BalanceFilters
     /// </param>
     /// <remarks>
     /// <para><b>One subquery over the cards answers all three questions</b> — may this user see the
-    /// card, does it match the search, is it of the role asked for — and it is added only when one of
-    /// them actually narrows: the owner's unfiltered book reads every account without it.</para>
+    /// card, does it match the search, is it of the role asked for — and it is applied on every read,
+    /// the owner's unfiltered book included. It is also what keeps a deleted card's account out: the
+    /// list's rows reach the card's name through a filtered required navigation, an inner join that drops
+    /// such an account, so totals read without this subquery counted a balance no row showed.</para>
     ///
     /// <para><b>The search is the customer list's own</b> (<c>WhereMatchesSearch</c>), name or phone.
     /// This list used to match the name alone under a box that says "ad veya telefon".</para>
@@ -52,11 +54,6 @@ internal static class BalanceFilters
             .WhereMatchesSearch(filter.SearchTerm)
             .WhereIf(filter.Role, c => c.Role == filter.Role!.Value);
 
-        var narrowsByCard =
-            !user.CanSeeProductCost || !string.IsNullOrWhiteSpace(filter.SearchTerm) || filter.Role is not null;
-
-        return accounts
-            .WhereIf(narrowsByCard, a => cards.Any(c => c.Id == a.CounterpartyId))
-            .WhereBalanceState(filter.BalanceState);
+        return accounts.Where(a => cards.Any(c => c.Id == a.CounterpartyId)).WhereBalanceState(filter.BalanceState);
     }
 }

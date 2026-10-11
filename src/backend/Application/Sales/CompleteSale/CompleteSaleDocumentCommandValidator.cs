@@ -27,14 +27,24 @@ public class CompleteSaleDocumentCommandValidator : AbstractValidator<CompleteSa
 
         RuleFor(x => x.Notes).MaximumLength(1000).WithName(localizer["PropertyName.Notes"]);
 
-        RuleForEach(x => x.Items).SetValidator(new SaleItemInputValidator(localizer));
-        RuleForEach(x => x.Tenders).SetValidator(new SaleTenderInputValidator(localizer));
+        // NotNull first: JSON binding never refuses a null element ("items": [null]), and a child
+        // validator is not run on one — the handler would then dereference it and answer 500.
+        RuleForEach(x => x.Items)
+            .NotNull()
+            .WithName(localizer["PropertyName.Items"])
+            .SetValidator(new SaleItemInputValidator(localizer));
+        RuleForEach(x => x.Tenders)
+            .NotNull()
+            .WithName(localizer["PropertyName.Tenders"])
+            .SetValidator(new SaleTenderInputValidator(localizer));
 
         // A document that gives and takes the same valuable describes an exchange that did not
         // happen — see SaleLines.GivenAndTaken for what that costs. Refused here rather than repaired
-        // downstream: the arithmetic is right, and it is the document that is wrong.
+        // downstream: the arithmetic is right, and it is the document that is wrong. It reads every
+        // line, so it waits until none is null — that line is already refused above, by name.
         RuleFor(x => x)
             .Must(x => SaleLines.GivenAndTaken(x.Items, x.Tenders).Count == 0)
+            .When(x => x.Items?.All(item => item is not null) != false && x.Tenders?.All(t => t is not null) != false)
             .WithName(localizer["PropertyName.Items"])
             .WithMessage(localizer["Sale.ValuableGivenAndTaken"]);
 

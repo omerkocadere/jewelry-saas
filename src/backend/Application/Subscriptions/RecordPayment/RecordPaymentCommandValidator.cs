@@ -1,4 +1,5 @@
 using KuyumSmart.Domain.Payments;
+using KuyumSmart.Domain.Subscriptions;
 
 namespace KuyumSmart.Application.Subscriptions.RecordPayment;
 
@@ -31,7 +32,7 @@ public sealed class RecordPaymentCommandValidator : AbstractValidator<RecordPaym
         RuleFor(x => x.PeriodCount)
             .GreaterThanOrEqualTo(1)
             .WithMessage(localizer["Validation.Payment.PeriodCount.Negative"])
-            .LessThanOrEqualTo(36)
+            .LessThanOrEqualTo(Subscription.MaxMonthsPerPayment)
             .WithMessage(localizer["Validation.Payment.PeriodCount.TooLarge"])
             .WithName(localizer["PropertyName.PeriodCount"])
             .When(x => !x.IsSupplementary);

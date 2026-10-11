@@ -33,7 +33,7 @@ internal sealed class CancelStockPurchaseCommandHandler(
     {
         var purchase = await context
             .StockPurchases.AsNoTracking()
-            .Accessible(currentUser)
+            .Accessible(context, currentUser)
             .Where(p => p.Id == request.Id)
             .Select(p => new { p.Status, p.VaultId })
             .FirstOrDefaultAsync(cancellationToken);
@@ -74,7 +74,9 @@ internal sealed class CancelStockPurchaseCommandHandler(
         if (reversed.IsFailure)
             return reversed;
 
-        await ReverseLedgerEntriesAsync(purchase, at, reason, ct);
+        var ledgerResult = await ReverseLedgerEntriesAsync(purchase, at, reason, ct);
+        if (ledgerResult.IsFailure)
+            return ledgerResult;
 
         try
         {
@@ -117,7 +119,7 @@ internal sealed class CancelStockPurchaseCommandHandler(
             : posted;
     }
 
-    private async Task ReverseLedgerEntriesAsync(
+    private async Task<Result> ReverseLedgerEntriesAsync(
         StockPurchase purchase,
         DateTimeOffset at,
         string? reason,
@@ -131,6 +133,13 @@ internal sealed class CancelStockPurchaseCommandHandler(
             .ToListAsync(ct);
 
         // Each comes off the supplier's statement as a correction, with the purchase beside it.
-        await LedgerPosting.ReverseAsync(context, originals, at, currentUser, reason ?? purchase.Number, ct);
+        return await LedgerPosting.ReverseAsync(
+            context,
+            originals,
+            at,
+            currentUser,
+            reason ?? purchase.Number,
+            ct
+        );
     }
 }

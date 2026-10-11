@@ -123,6 +123,7 @@
   "Subscription.Payment.NoPeriodToSupplement": "No existing billing period found to attach a supplementary payment to.",
   "Subscription.Payment.SupplementaryAmountRequired": "Supplementary payments must specify an explicit amount.",
   "Subscription.Payment.AmountRequired": "State the amount collected for the period — 0 for a period given at no charge.",
+  "Subscription.Payment.PeriodCountTooLarge": "One payment can open at most {0} periods on this billing cycle — three years.",
   "Subscription.Limit.SeatsReached": "Seat limit reached ({0}/{1}). Increase seat count to add more users.",
   "Subscription.Seats.BelowActiveUsers": "Seat count cannot be reduced below the number of active users ({0}).",
 
@@ -208,6 +209,7 @@
   "PropertyName.VaultCode": "Vault Code",
   "PropertyName.TargetVault": "Target Vault",
   "PropertyName.Items": "Items",
+  "PropertyName.Tenders": "Tenders",
   "PropertyName.TenderKind": "Tender Type",
   "PropertyName.Product": "Product",
   "PropertyName.Price": "Unit Price",
@@ -525,6 +527,7 @@
 
   "InventoryStock.Start.CategoryNotFound": "The selected category was not found.",
   "InventoryStock.Start.StoreNotFound": "The selected store was not found.",
+  "InventoryStock.Start.StoreForbidden": "You can only start a count in your own store.",
 
   "Export.ProductCode": "Product Code",
   "Export.ProductName": "Product Name",
@@ -624,6 +627,7 @@
   "Counterparty.Role.LockedByPurchases": "Goods have been bought from this card, so it cannot be turned into a customer.",
   "CurrentAccount.Get.NotFound": "Card {0} has no current account.",
   "CurrentAccount.Inactive": "This current account is closed and takes no new entries.",
+  "CurrentAccount.Reversal.AccountClosed": "The card this document posted to has been deleted and its current account is closed, so the document can no longer be cancelled.",
   "CurrentAccount.Conflict.BalanceChanged": "The balance was changed by another operation. Please reload and try again.",
   "CurrentAccount.EntryTypeNotPostable": "A {0} entry comes from a document and cannot be posted by hand.",
   "CurrentAccount.CorrectionIsSupervised": "Opening balances and corrections are posted by a manager.",
@@ -650,6 +654,7 @@
   "StockPurchase.DocumentChanged": "The stock purchase was changed by someone else. Reload and try again.",
   "StockPurchase.Cancel.GoodsNoLongerInDrawer": "The vault no longer holds the goods this purchase put into it (labelled, moved or taken out), so it cannot be cancelled. Correct the vault first.",
   "StockPurchase.TooManyLines": "A stock purchase can have at most {0} lines.",
+  "StockPurchase.OccurredAt.InFuture": "A stock purchase cannot be dated in the future.",
   "StockPurchase.Purity.NotJewelry": "A stock purchase takes a gold karat below 24; 24 karat is gram altın, not a piece of jewellery.",
   "StockPurchase.LabourUnit.Invalid": "Workmanship can be quoted in milyem, lira, dollars or euros.",
   "Vault.CurrencyIsSetWhenOpened": "An account's currency is set when it is opened and cannot be changed afterwards. Open a separate account for another currency.",
@@ -726,6 +731,7 @@
   "Sale.Price.OutsideSellerLatitude": "This price is outside what you may agree to. Ask a manager.",
   "Sale.Price.BelowSellerFloor": "The least you may take on this line is {0:N2} {1}.",
   "Sale.Price.AboveSellerCeiling": "The most you may pay on this line is {0:N2} {1}.",
+  "Sale.Price.UnlabelledPieceAtZero": "{0} has no label price, so it cannot go on the fiş for nothing. Type the price agreed.",
   "Sale.Price.BelowCostNeedsConfirmation": "{0} line(s) trade below what the goods are worth to the shop. Confirm to continue.",
   "PropertyName.SellerLatitude": "Negotiating latitude"
 }
