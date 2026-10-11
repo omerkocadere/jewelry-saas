@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using KuyumSmart.Application.Common.Interfaces.Authentication;
 using KuyumSmart.Application.Common.Models;
 using KuyumSmart.Application.Vaults.Common;
@@ -168,78 +169,30 @@ public class VaultHistoryPersonAndBalanceTests(SqlServerFixture fixture)
     private static Dictionary<string, decimal[]> BalancesByName(Seeded seeded, IEnumerable<VaultTransactionDto> page) =>
         page.ToDictionary(t => seeded.Ids.Single(e => e.Value == t.Id).Key, LiraAfter);
 
-    // ── The arithmetic, with no server ──────────────────────────────────────────
-
-    [Fact]
-    public void TheBalanceAfterAMovement_IsWhatTheDrawerHoldsNow_MinusWhatWasWrittenAfterIt()
-    {
-        var movements = new LedgerMovement[]
-        {
-            new(new MovementKey(At(13, 10), 1), 50_000m),
-            new(new MovementKey(At(13, 11), 4), 1_000m),
-            new(new MovementKey(At(13, 12), 2), 10_000m),
-            new(new MovementKey(At(14, 10), 3), -500m),
-        };
-
-        var after = VaultBalancesAfter.AfterEach(60_500m, movements);
-
-        Assert.Equal(60_500m, after[new MovementKey(At(14, 10), 3)]);
-        Assert.Equal(61_000m, after[new MovementKey(At(13, 12), 2)]);
-        Assert.Equal(51_000m, after[new MovementKey(At(13, 11), 4)]);
-        Assert.Equal(50_000m, after[new MovementKey(At(13, 10), 1)]);
-    }
-
-    [Fact]
-    public void TheOrderTheMovementsArriveIn_DoesNotChangeTheAnswer()
-    {
-        LedgerMovement[] movements =
-        [
-            new(new MovementKey(At(13, 10), 1), 50_000m),
-            new(new MovementKey(At(13, 12), 2), 10_000m),
-            new(new MovementKey(At(14, 10), 3), -500m),
-        ];
-
-        var forward = VaultBalancesAfter.AfterEach(59_500m, movements);
-        var backward = VaultBalancesAfter.AfterEach(59_500m, movements.Reverse());
-
-        Assert.Equal(forward, backward);
-    }
-
-    [Fact]
-    public void TwoMovementsInTheSameSecond_AreOrderedByTheirId()
-    {
-        LedgerMovement[] movements =
-        [
-            new(new MovementKey(At(14, 13), 8), -500m),
-            new(new MovementKey(At(14, 13), 7), 9_000m),
-        ];
-
-        var after = VaultBalancesAfter.AfterEach(8_500m, movements);
-
-        // Id 7 came first: ₺9.000 in, then ₺500 out.
-        Assert.Equal(9_000m, after[new MovementKey(At(14, 13), 7)]);
-        Assert.Equal(8_500m, after[new MovementKey(At(14, 13), 8)]);
-    }
-
     // ── What the queries become, with no server ─────────────────────────────────
 
     [Fact]
-    public void TheBalanceRead_IsOneStatement_TheShownSpanAsRows_AndEverythingSinceAsOneSum()
+    public void TheBalanceRead_IsOneStatement_ForEveryValuableOnThePage_WithTheDrawersBalanceInIt()
     {
-        using var context = ModelOnlyContext.Create();
+        List<string> warnings = [];
+        using var context = ModelOnlyContext.Create(o =>
+            o.LogTo(warnings.Add, [Microsoft.EntityFrameworkCore.Diagnostics.SqlServerEventId.DecimalTypeDefaultWarning])
+        );
 
-        var sql = VaultBalancesAfter
-            .Span(context, new DrawerAsset(5, Lira), new MovementKey(At(13, 10), 1), new MovementKey(At(14, 10), 9))
-            .ToQueryString();
+        var sql = VaultBalancesAfter.Read(context, [1, 2, 9]).ToQueryString();
 
-        // The movements after the newest line shown never come back as rows: they are summed in a
-        // subquery of the one statement that reads the span — the valuable's movements are named twice
-        // and no more, and the rows are held between the oldest line shown and the newest.
-        Assert.Matches(@"SELECT COALESCE\(SUM\(\[\w+\]\.\[Quantity\]\), 0\.0\)", sql);
-        Assert.Equal(2, System.Text.RegularExpressions.Regex.Matches(sql, @"FROM \[VaultMovements\]").Count);
-        Assert.Matches(@"\[OccurredAt\] > @oldest_OccurredAt", sql);
-        Assert.Matches(@"\[OccurredAt\] < @newest_OccurredAt", sql);
-        Assert.DoesNotContain("ORDER BY", sql);
+        // However many drawers and valuables the page shows: the ids travel as one parameter, the drawer's
+        // balance is joined in the same statement as the movements counted back from it, and the sum
+        // after each line is a window over one walk of each valuable — never a round trip per valuable,
+        // nor a correlated sum per line.
+        Assert.Single(Regex.Matches(sql, @"OPENJSON\(@\w+\)"));
+        Assert.Single(Regex.Matches(sql, @"\[VaultBalances\]"));
+        Assert.Equal(2, Regex.Matches(sql, @"SUM\(\[l\]\.\[Quantity\]\) OVER \(").Count);
+        Assert.Contains("ROWS UNBOUNDED PRECEDING", sql);
+        Assert.DoesNotContain("SELECT COALESCE(SUM", sql);
+        // The lines the filter hides are summed, never returned: only the page's own come back.
+        Assert.Matches(@"WHERE \[Id\] IN \(SELECT \[Id\] FROM \[Shown\]\)\s*$", sql);
+        Assert.Empty(warnings);
     }
 
     [Fact]
