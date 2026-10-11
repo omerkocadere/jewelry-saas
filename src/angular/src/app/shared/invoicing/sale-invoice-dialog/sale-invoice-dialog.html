@@ -14,6 +14,30 @@
   [submitDisabled]="!canIssue()"
   (submitAction)="issue()"
 >
+  <!-- With nothing to issue — an invoice already issued, or one still being read — the standard footer
+       has no button to draw, and it took Cancel with it: on a phone the only ways out were the X up top,
+       Escape and Back. Its own way out then, the same size and place as Cancel, so the footer does not
+       jump when a refused invoice turns out to have a button after all.
+
+       Ahead of the panel, not after it: the panel is read here through a query, and a block after it
+       would ask a panel just made, before its `fis` is bound. -->
+  @if (!issueLabel()) {
+    <ng-template #dialogFooter>
+      <div class="flex justify-end">
+        <button
+          pButton
+          type="button"
+          severity="secondary"
+          [outlined]="true"
+          [disabled]="issuing()"
+          (click)="onVisibleChange(false)"
+        >
+          {{ t('common.close') }}
+        </button>
+      </div>
+    </ng-template>
+  }
+
   @for (opening of openings(); track opening) {
     <app-sale-invoice-panel [fis]="opening.fis" (changed)="changed.emit($event)" />
   }

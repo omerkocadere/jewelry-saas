@@ -1,3 +1,4 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import {
   Component,
   computed,
@@ -50,6 +51,21 @@ const HAS_ITS_INVOICE: ReadonlySet<string | null | undefined> = new Set([
 
 /** How long the figures wait for the typing to stop before the server is asked again. */
 const RETYPE_DEBOUNCE_MS = 400;
+
+/**
+ * Whether a failed preview is a refusal the server explained — a domain error with its code, or a field
+ * it refused — rather than no answer at all: a dropped connection, a timeout, its own fault. A refusal
+ * (no customer, an exchange) has nothing to retry; no answer is nearly always transient, and one tap
+ * away from figures.
+ */
+function isRefusal(error: unknown): boolean {
+  if (!(error instanceof HttpErrorResponse) || error.status < 400 || error.status >= 500) {
+    return false;
+  }
+
+  const problem = apiProblem(error);
+  return !!problem?.code || Object.keys(problem?.errors ?? {}).length > 0;
+}
 
 /** The share and the rate the invoice is issued at, as the two boxes hold them. */
 interface Terms {
@@ -325,19 +341,46 @@ export class SaleInvoicePanel {
     () => this.basisResource.isLoading() || this.retypedResource.isLoading(),
   );
 
+  /** The preview the figures hang on failed: the shop's own first, else the one at the share typed. */
+  private readonly previewError = computed(
+    () => this.basisResource.error() ?? (this.moved() ? this.retypedResource.error() : undefined),
+  );
+
+  /**
+   * The preview got no answer — see {@link isRefusal} — and is drawn as a load error with its retry, not
+   * as a refusal: a warning with no way back left the button off until the dialog was opened again.
+   */
+  protected readonly previewUnanswered = computed(() => {
+    const error = this.previewError();
+    return !!error && !isRefusal(error);
+  });
+
+  /** Asks the failed preview again — the one the figures were waiting on. */
+  protected retryPreview(): void {
+    if (this.basisResource.error()) this.basisResource.reload();
+    else this.retypedResource.reload();
+  }
+
   /**
    * Why the fiş gets no invoice — no customer, an exchange, settings unfinished — in the server's words;
-   * or, where the server has nothing against the fiş, why it gets none at the share typed.
+   * or, where the server has nothing against the fiş, why it gets none at the share typed. A preview
+   * that got no answer is not a refusal and is not said here ({@link previewUnanswered}).
    */
   protected readonly previewRefusal = computed(() => {
     const unfigurable = this.basisResource.error();
-    if (unfigurable) return problemMessage(unfigurable, this.t('invoicing.previewFailed'));
+    if (unfigurable) {
+      return isRefusal(unfigurable)
+        ? problemMessage(unfigurable, this.t('invoicing.previewFailed'))
+        : null;
+    }
 
     const shareRefusal = this.shareRefusal();
     if (shareRefusal) return shareRefusal;
 
     const error = this.moved() ? this.retypedResource.error() : undefined;
-    return error ? problemMessage(error, this.t('invoicing.previewFailed')) : null;
+    return error && isRefusal(error)
+      ? problemMessage(error, this.t('invoicing.previewFailed'))
+      : null;
   });
 
   /** A gold or a silver fiş is split by a share; a fixed-price one is taxed whole and has none to type. */
@@ -374,6 +417,7 @@ export class SaleInvoicePanel {
       this.issuable() &&
       !!this.figures() &&
       !this.previewRefusal() &&
+      !this.previewUnanswered() &&
       !this.previewLoading() &&
       this.settled(),
   );
