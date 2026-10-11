@@ -194,7 +194,11 @@
       </button>
     </div>
 
-    <app-field-error class="empty:hidden" [field]="tagsForm.tagIds" [label]="t('counterparty.tags')" />
+    <app-field-error
+      class="empty:hidden"
+      [field]="tagsForm.tagIds"
+      [label]="t('counterparty.tags')"
+    />
     <app-field-error class="empty:hidden" [field]="tagsForm" />
   </form>
 
@@ -254,10 +258,7 @@
           fluid
         />
         <button pButton type="submit" severity="success" [disabled]="savingLimit">
-          <i
-            [class]="savingLimit ? 'pi pi-spin pi-spinner' : 'pi pi-check'"
-            aria-hidden="true"
-          ></i>
+          <i [class]="savingLimit ? 'pi pi-spin pi-spinner' : 'pi pi-check'" aria-hidden="true"></i>
           {{ t('common.save') }}
         </button>
       </div>

@@ -219,7 +219,12 @@ describe('CollectionDialog', () => {
     await submit(dialog.entryForm);
 
     expect(postEntry).not.toHaveBeenCalled();
-    expect(dialog.entryForm.occurredAt().errors().map((error) => error.kind)).toEqual(['required']);
+    expect(
+      dialog.entryForm
+        .occurredAt()
+        .errors()
+        .map((error) => error.kind),
+    ).toEqual(['required']);
   });
 
   it('sends no account the entry’s currency can no longer reach', async () => {

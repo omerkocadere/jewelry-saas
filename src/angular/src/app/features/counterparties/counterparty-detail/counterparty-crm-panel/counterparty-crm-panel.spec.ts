@@ -130,7 +130,12 @@ describe('CounterpartyCrmPanel', () => {
       '2026-06-01',
     ]);
     // The dates section took the server's answer; the measurements kept what was typed.
-    expect(panel.datesForm.dates().value().map((date) => date.id)).toEqual([3, 4]);
+    expect(
+      panel.datesForm
+        .dates()
+        .value()
+        .map((date) => date.id),
+    ).toEqual([3, 4]);
     expect(panel.measurementsForm.rows[0].value().value()).toBe(18);
   });
 
@@ -141,9 +146,12 @@ describe('CounterpartyCrmPanel', () => {
     await submit(panel.measurementsForm);
 
     expect(setMeasurements).not.toHaveBeenCalled();
-    expect(panel.measurementsForm.rows[1].value().errors().map((error) => error.kind)).toEqual([
-      'max',
-    ]);
+    expect(
+      panel.measurementsForm.rows[1]
+        .value()
+        .errors()
+        .map((error) => error.kind),
+    ).toEqual(['max']);
   });
 
   it('drops a date row left without a date from the editor as well as from the save', async () => {
