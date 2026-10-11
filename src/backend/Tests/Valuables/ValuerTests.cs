@@ -81,16 +81,19 @@ public class ValuerTests(SqlServerFixture fixture)
         Assert.Null((await BoardAsync(coin)).FineGramsPerUnitOf(ValuableRef.Coin(-1)));
     }
 
-    /// <summary>The çarpan of gram altın — the 24K row — is a shop figure like any other, and reaches the board the same way.</summary>
+    /// <summary>
+    /// The çarpan of gram altın — the 24K row — is a shop figure like any other, and reaches the board the same way.
+    /// Seeded under its 995 mark, as the settings allow: gold is never counted over its hallmark.
+    /// </summary>
     [RequiresDockerFact]
     public async Task TheBoardCarriesTheShopsGramAltinCarpan()
     {
         var coin = await SeedAsync();
-        await SeedGoldRateAsync(Karat.Karat24, 1.0020m);
+        await SeedGoldRateAsync(Karat.Karat24, 0.9900m);
 
         var board = await BoardAsync(coin);
 
-        Assert.Equal(1.0020m, board.FineGramsPerUnitOf(ValuableRef.Gold(Karat.Karat24)));
+        Assert.Equal(0.9900m, board.FineGramsPerUnitOf(ValuableRef.Gold(Karat.Karat24)));
 
         // And the hallmark still answers for the one it has not set.
         Assert.Equal(Unconfigured.GetFineness(), board.FineGramsPerUnitOf(ValuableRef.Gold(Unconfigured)));
