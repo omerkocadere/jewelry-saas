@@ -449,14 +449,17 @@ export class SaleDraft {
    * Whether {@link netGivenAndTaken} can settle every collision exactly.
    *
    * <p>False wherever netting would have to invent a figure the seller never typed, which is the bar
-   * {@link coalesce} already holds itself to. Three things fail it, each for its own reason. A
+   * {@link coalesce} already holds itself to. Four things fail it, each for its own reason. A
    * <b>payment rail</b> on the takings side: a slip has a counterpart the shop does not own — a line
    * on the bank's own statement — and only the person at the counter knows whether one was run, so a
    * button must never make it disappear. <b>The same valuable on two rows of one side</b>: nothing
    * says which of them the netting comes off. A <b>lot price on the row that would survive</b>: a lot
-   * price is the line's total rather than a rate, so it does not shrink when its quantity does.</p>
+   * price is the line's total rather than a rate, so it does not shrink when its quantity does.
+   * <b>Two different rates</b>: a çeyrek sold at 11.250 against one bought back at 10.900 is the
+   * shop's spread, and folding them onto the survivor's price would hand that ₺350 to the customer
+   * with nothing said — see {@link netsAtTheSameMoney}.</p>
    *
-   * <p>The refusal stands in all three, and the seller writes the difference themselves.</p>
+   * <p>The refusal stands in all four, and the seller writes the difference themselves.</p>
    */
   readonly canNet = computed(() => this.netPairs() !== null);
 
@@ -498,6 +501,8 @@ export class SaleDraft {
         item.quantity > tender.quantity ? item : tender.quantity > item.quantity ? tender : null;
 
       if (survivor !== null && survivor.basis !== 'PerUnit') return null;
+
+      if (!netsAtTheSameMoney(item, tender)) return null;
 
       pairs.push({ item: given[0], tender: taken[0] });
     }
@@ -1126,6 +1131,33 @@ export interface Baskets {
 interface NetPair {
   readonly item: number;
   readonly tender: number;
+}
+
+/**
+ * Whether folding a colliding pair onto its survivor leaves the fiş's money exactly where it was —
+ * the one test that makes {@link SaleDraft.netGivenAndTaken} "only the quantity changes".
+ *
+ * <p>Asked of the money, not of the two prices. Equal prices are not enough — a lot row that goes
+ * away carries a total, not a rate, so the same figure on both rows can still be two rates — and
+ * unequal ones are not always a refusal: ₺1.000 paid out as a lot against ₺1.500 taken at par nets
+ * to ₺500 exactly. What must not happen is the money moving: before the fold the pair comes to the
+ * item's amount less the tender's, after it to what the survivor alone comes to, and the button is
+ * offered only where those are the same figure.</p>
+ *
+ * <p>Only foldable tenders reach here, so a tender's money is its own line total: no card
+ * commission stands between the two.</p>
+ */
+function netsAtTheSameMoney(item: DraftItem, tender: DraftTender): boolean {
+  const before = round(lineTotal(item) - lineTotal(tender));
+  const net = round(item.quantity - tender.quantity);
+  const after =
+    net > 0
+      ? lineTotal({ ...item, quantity: net })
+      : net < 0
+        ? -lineTotal({ ...tender, quantity: -net })
+        : 0;
+
+  return after === before;
 }
 
 /** Every index whose row answers the predicate. */
