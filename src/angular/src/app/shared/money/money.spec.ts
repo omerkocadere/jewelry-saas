@@ -102,6 +102,14 @@ describe('roundAwayFromZero', () => {
   it('removes the binary residue a sum of has figures leaves behind', () => {
     expect(roundAwayFromZero(1.482 + 0.286, 3)).toBe(1.768);
   });
+
+  it('rounds the half a product lands on, not the double just under it', () => {
+    // 1.007 × 0,975 is 981.8249999999999 in a double and 981,825 in the backend's decimal.
+    expect(roundAwayFromZero(1007 * (1 - 2.5 / 100), 2)).toBe(981.83);
+    // 5,50 g × 5.900,03 is 32450.164999999997 in a double and 32.450,165 in decimal.
+    expect(roundAwayFromZero(5.5 * 5900.03, 2)).toBe(32_450.17);
+    expect(roundAwayFromZero(-(5.5 * 5900.03), 2)).toBe(-32_450.17);
+  });
 });
 
 /** One sign, read twice: the words a balance is given and the colour it is drawn in must not part. */

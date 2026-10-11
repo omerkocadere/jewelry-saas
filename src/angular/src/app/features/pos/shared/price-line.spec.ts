@@ -51,6 +51,15 @@ describe('priceLine', () => {
     expect(priceLine('PerUnit', 3, 0.125)).toEqual({ quantity: 3, unitPrice: 0.125, amount: 0.38 });
   });
 
+  it('rounds the half kuruş a gram line lands on, not the double just under it', () => {
+    // 5,50 g × 5.900,03 is 32.450,165 in decimal and 32450.164999999997 in a double.
+    expect(priceLine('PerUnit', 5.5, 5900.03)).toEqual({
+      quantity: 5.5,
+      unitPrice: 5900.03,
+      amount: 32_450.17,
+    });
+  });
+
   it('keeps a kur to four decimals', () => {
     // A lira priced in dollars. At two decimals it was 0,02, and 10.000 ₺ went on the fiş as $200.
     expect(priceLine('PerUnit', 10_000, 0.024301)).toEqual({

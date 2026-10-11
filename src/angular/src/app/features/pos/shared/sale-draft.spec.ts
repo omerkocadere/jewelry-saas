@@ -752,6 +752,17 @@ describe('cardSettlement', () => {
     expect(cardSettlement(137.4, RATE, 'Customer')!.charged).toBe(140.92);
     expect(cardSettlement(137.4, RATE, 'Store')!.netToStore).toBe(133.97);
   });
+
+  it('rounds a half kuruş up even where the double falls just under it', () => {
+    // 137,40 × 0,975 happens to be exact in a double; 1.007 × 0,975 is 981.8249999999999. The
+    // backend's CardSettlement holds 981,825 and writes 981,83 — so must the basket, or the till
+    // seeds a Kalan of 25,18 the server reads as one kuruş short.
+    expect(cardSettlement(1007, RATE, 'Store')).toEqual({
+      charged: 1007,
+      netToStore: 981.83,
+      commission: 25.17,
+    });
+  });
 });
 
 describe('settlesAtABank', () => {

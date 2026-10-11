@@ -140,6 +140,14 @@ function shiftPoint(value: number, places: number): number {
  * purchase fiş's residual is negative and so is a losing fiş's profit, so the sign is folded out
  * first and back in after.</p>
  *
+ * <p><b>Normalised to fifteen significant digits first.</b> {@link shiftPoint} keeps a figure's
+ * decimal spelling exact, but the callers multiply before they round — a unit price by a quantity, a
+ * card line by its share — and the binary error is already in the product by then: 1.007 × 0,975 is
+ * `981.8249999999999` in a double, which rounds to 981,82 while the backend's `decimal` holds 981,825
+ * and writes 981,83. Fifteen digits is what a double always carries faithfully, and every product
+ * this app rounds — a four-decimal price by a two- or three-decimal quantity — fits in it, so the
+ * re-read lands on the decimal the server is working with and the residue past it is dropped.</p>
+ *
  * <p>Here rather than in the basket that first needed it: a fiş's has totals are the same kind of
  * figure, added on a different screen, and two copies of this rule are two chances for the counter
  * and the receipt to disagree in the third decimal.</p>
@@ -147,7 +155,7 @@ function shiftPoint(value: number, places: number): number {
 export function roundAwayFromZero(value: number, decimals: number): number {
   if (!Number.isFinite(value)) return value;
 
-  const shifted = shiftPoint(value, decimals);
+  const shifted = shiftPoint(Number(value.toPrecision(15)), decimals);
   const rounded = shifted < 0 ? -Math.round(-shifted) : Math.round(shifted);
 
   return shiftPoint(rounded, -decimals);
