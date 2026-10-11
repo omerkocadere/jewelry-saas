@@ -986,6 +986,7 @@
   "invoices.from": "From",
   "invoices.to": "To",
   "invoices.none": "No invoices in this range.",
+  "invoices.loadError": "The invoices could not be loaded.",
   "invoices.allShown": "All invoices shown",
   "invoices.columnInvoice": "Invoice no.",
   "invoices.columnDate": "Date",

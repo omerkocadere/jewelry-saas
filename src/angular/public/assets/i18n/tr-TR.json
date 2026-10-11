@@ -986,6 +986,7 @@
   "invoices.from": "Başlangıç",
   "invoices.to": "Bitiş",
   "invoices.none": "Bu aralıkta fatura yok.",
+  "invoices.loadError": "Faturalar yüklenemedi.",
   "invoices.allShown": "Tüm faturalar gösterildi",
   "invoices.columnInvoice": "Fatura no",
   "invoices.columnDate": "Tarih",

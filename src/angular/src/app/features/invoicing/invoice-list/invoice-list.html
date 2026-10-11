@@ -77,45 +77,56 @@
     </form>
   </app-filter-panel>
 
-  @if (nav.isMobile()) {
-    <!-- One column of cards. The invoice's own number is the line a jeweler reads off to a customer, so
-         it leads; the sale it is for, and the date, are muted beneath. -->
-    <ul class="flex flex-col gap-2">
-      @for (row of rows(); track row.invoice.id) {
-        @let invoice = row.invoice;
+  <!-- A list that could not be read says so, with its retry — never "no invoices in this range" over a
+       request that failed. A later page that failed is the scroll footer's to retry, under the rows
+       already shown. -->
+  @if (invoices.status() === 'error' && !invoices.loadMoreError()) {
+    <app-load-error [message]="t('invoices.loadError')" (retry)="invoices.retry()" />
+  } @else if (nav.isMobile()) {
+    <!-- The house phone list: one bordered box, a row of two lines in it. Who and how much first —
+         the invoice's own number, the line a jeweler reads off to a customer, with the sale it is for
+         beside it and free to wrap, since an order's number is what the owner looks an invoice up by
+         and cut beside the date it read "ORD-20…". When, and the one state, second. -->
+    @if (rows().length > 0) {
+      <ul
+        class="bg-content border-surface rounded-border divide-surface divide-y overflow-hidden border"
+      >
+        @for (row of rows(); track row.invoice.id) {
+          @let invoice = row.invoice;
 
-        <li>
-          <button
-            type="button"
-            class="bg-content border-surface rounded-border hover:bg-highlight grid w-full grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-1 border p-3 text-left text-base"
-            (click)="open(row)"
-          >
-            <span class="truncate font-medium">{{ invoice.invoiceNumber ?? '—' }}</span>
-            <span class="text-right font-medium whitespace-nowrap tabular-nums">
-              {{ invoice.total | settlement: 'TRY' }}
-            </span>
-
-            <!-- The sale on a line of its own, free to wrap: an order's number is what the owner looks
-                 an invoice up by, and beside the date it was cut to "ORD-20…". -->
-            <span class="text-muted-color col-span-2 min-w-0 break-words">
-              {{ row.sourceLabel }} · {{ invoice.sourceNumber }}
-            </span>
-
-            <span class="col-span-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-              @if (row.tag; as tag) {
-                <span class="flex items-center gap-2">
-                  <p-tag [value]="tag.label" [severity]="tag.severity" />
-                  <span class="text-muted-color">{{ t('invoicing.kind.' + invoice.kind) }}</span>
-                </span>
-              }
-              <span class="text-muted-color whitespace-nowrap">
-                {{ invoice.at | date: 'dd.MM.yyyy HH:mm' }}
+          <li>
+            <button
+              type="button"
+              class="hover:bg-emphasis grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 px-3 py-2.5 text-left"
+              (click)="open(row)"
+            >
+              <span class="min-w-0 break-words">
+                <span class="font-medium">{{ invoice.invoiceNumber ?? '—' }}</span>
+                <span class="text-muted-color text-sm">
+                  · {{ row.sourceLabel }} {{ invoice.sourceNumber }}</span
+                >
               </span>
-            </span>
-          </button>
-        </li>
-      }
-    </ul>
+              <span class="self-start text-right font-semibold whitespace-nowrap tabular-nums">
+                {{ invoice.total | settlement: 'TRY' }}
+              </span>
+
+              <span class="flex min-w-0 items-center gap-2 text-sm">
+                <span class="shrink-0 whitespace-nowrap tabular-nums">
+                  {{ invoice.at | date: 'dd.MM.yyyy' }}
+                  <span class="text-muted-color ms-1">{{ invoice.at | date: 'HH:mm' }}</span>
+                </span>
+                @if (row.tag; as tag) {
+                  <p-tag [value]="tag.label" [severity]="tag.severity" class="min-w-0 truncate" />
+                }
+              </span>
+              <span class="text-muted-color text-right text-sm whitespace-nowrap">
+                {{ t('invoicing.kind.' + invoice.kind) }}
+              </span>
+            </button>
+          </li>
+        }
+      </ul>
+    }
 
     @if (invoices.isEmpty()) {
       <app-empty-state icon="pi pi-file-edit" [message]="t('invoices.none')" />
