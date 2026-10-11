@@ -59,7 +59,7 @@ import {
   type ListPreset,
 } from '@shared/utils/date-presets';
 import { DIRECTION_ICON } from '../shared/basket-tone';
-import { badgeOf, type SaleBadge } from './sale-reading';
+import { badgeOf, counterpartyLabelOf, type SaleBadge } from './sale-reading';
 
 /** The fişler of one calendar day, in the order they arrived. */
 interface DayGroup {
@@ -86,6 +86,9 @@ interface SaleRow {
 
   /** "Altın aldın" / "Altın verdin" / "Takas" / "Para" / "Gümüş fişi" — resolved here. */
   readonly badgeLabel: string;
+
+  /** Whom the fiş is written to — see {@link counterpartyLabelOf}. */
+  readonly counterparty: string;
 
   /**
    * The profit the card leads with — one figure per unit, or that it could not be worked out — or
@@ -285,6 +288,7 @@ export class SaleList {
         style,
         stripe: SaleList.stripeOf(profit),
         badgeLabel: this.t(style.labelKey),
+        counterparty: counterpartyLabelOf(sale, this.t),
         profit,
         invoice,
         showsInvoice: showsSaleInvoice(invoice, issues),

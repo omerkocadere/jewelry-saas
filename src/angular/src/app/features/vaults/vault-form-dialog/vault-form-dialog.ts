@@ -25,7 +25,6 @@ import { InputText } from 'primeng/inputtext';
 import { Select } from 'primeng/select';
 import { Textarea } from 'primeng/textarea';
 import { ToggleSwitch } from 'primeng/toggleswitch';
-import { FormsModule } from '@angular/forms';
 
 /**
  * Open a drawer, or rename, move, close, re-staff and — while nothing refers to it — delete one.
@@ -41,7 +40,6 @@ import { FormsModule } from '@angular/forms';
     AppDialog,
     ButtonDirective,
     Chip,
-    FormsModule,
     FloatLabel,
     InputText,
     Select,
@@ -140,6 +138,14 @@ export class VaultFormDialog {
   protected readonly assignedUserIds = linkedSignal(
     () => this.assignedFromServer()?.map((u) => u.userId) ?? [],
   );
+
+  /**
+   * The staff picker's field — a Signal Form of its own over {@link assignedUserIds}, because the
+   * picker sits inside `<form [formRoot]>`, where `ngModel` would put a second form directive on the
+   * same element. Not a member of {@link draft}: that model reseeds with the dialog, this one with
+   * a fetch that can land after it opens. The submit reads the signal.
+   */
+  protected readonly staffForm = form(this.assignedUserIds);
 
   /**
    * The picker's chips. An account deleted since has no option to pick, so its name comes from the

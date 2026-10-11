@@ -1,5 +1,6 @@
+import type { TranslateFn } from '@core/i18n';
 import { describe, expect, it } from 'vitest';
-import { badgeOf, directionOf } from './sale-reading';
+import { badgeOf, counterpartyLabelOf, directionOf } from './sale-reading';
 
 /**
  * The figure the fiş card leads with, and the four things it can say.
@@ -61,5 +62,28 @@ describe('badgeOf', () => {
     // A silver bracelet sold for lira moves no gold, and "Para" beside a has gümüş profit is wrong.
     expect(badgeOf({ kind: 'Silver', pureGoldIn: 0, pureGoldOut: 0 })).toBe('silver');
     expect(badgeOf({ kind: 'FixedCost', pureGoldIn: 0, pureGoldOut: 0 })).toBe('fixedCost');
+  });
+});
+
+describe('counterpartyLabelOf', () => {
+  const t = ((key: string) => key) as TranslateFn;
+
+  it('names the counterparty the reader may see', () => {
+    expect(counterpartyLabelOf({ counterpartyId: 7, counterpartyName: 'Ayşe Yılmaz' }, t)).toBe(
+      'Ayşe Yılmaz',
+    );
+  });
+
+  it('calls a fiş with nobody on it a walk-in', () => {
+    expect(counterpartyLabelOf({ counterpartyId: null, counterpartyName: null }, t)).toBe(
+      'sale.walkIn',
+    );
+  });
+
+  it('never calls a fiş to a withheld workshop a walk-in', () => {
+    // The server keeps the id and withholds the name of a counterparty outside the reader's sight.
+    expect(counterpartyLabelOf({ counterpartyId: 12, counterpartyName: null }, t)).toBe(
+      'sale.withheldCounterparty',
+    );
   });
 });

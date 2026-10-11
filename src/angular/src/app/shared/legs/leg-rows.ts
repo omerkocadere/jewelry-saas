@@ -101,11 +101,12 @@ export interface LegRow {
    */
   readonly unitPrice: string | null;
   /**
-   * A card's own terms, one line each: the run, what the terminal was charged, what the bank kept.
+   * A card's own terms, one line each: the run, and what the terminal was charged.
    *
    * <p>Each only when it says something the amount does not. The customer's copy has to state the
    * charge: on a customer-borne card the slip was larger than the goods, and a fiş that said ₺1.000
-   * beside a statement reading ₺1.025,64 explained nothing.</p>
+   * beside a statement reading ₺1.025,64 explained nothing. What the bank deposits has no line of
+   * its own because it is the amount: the server writes a card leg's amount as its net.</p>
    */
   readonly cardNotes: readonly string[];
   /**
@@ -363,6 +364,14 @@ function standardNoteOf(
   return `${t('sale.standardBuy')}: ${formatMoney(leg.standardAmount, locale, currency)}`;
 }
 
+/**
+ * {@link LegRow.cardNotes}.
+ *
+ * <p><b>No "after commission" line.</b> A card leg's amount is the tender's `LineAmount`, which the
+ * server sets to `CardSettlement.Net` — so the net always equals the amount and a line for it could
+ * never print. A store-borne card says what it says through the charge: ₺1.950 on the row, "charged
+ * ₺2.000" under it.</p>
+ */
 function cardNotesOf(
   leg: LegDto,
   currency: CurrencyUnit | null,
@@ -387,8 +396,6 @@ function cardNotesOf(
 
     notes.push(`${t('sale.cardCharged')}: ${money(card.charged)}${rate}`);
   }
-
-  if (card.net !== amount) notes.push(`${t('sale.netAfterCommission')}: ${money(card.net)}`);
 
   return notes;
 }

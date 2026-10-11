@@ -276,13 +276,14 @@ describe('toLegRows', () => {
     ]);
   });
 
-  it('keeps a store-borne cut to the net, and never prints the shop rate', () => {
+  it('states the charge of a store-borne card, and never prints the shop rate', () => {
+    // The server's shape: a card leg's amount is the tender's LineAmount, which is the net.
     const [row] = toLegRows(
       [
         tender({
           asset: cash.asset,
           tenderKind: 'CreditCard',
-          amount: 2_000,
+          amount: 1_950,
           card: {
             instalments: 1,
             commissionRate: 2.5,
@@ -297,7 +298,7 @@ describe('toLegRows', () => {
       context,
     );
 
-    expect(row.cardNotes).toEqual([`sale.netAfterCommission: ${lira(1_950)}`]);
+    expect(row.cardNotes).toEqual([`sale.cardCharged: ${lira(2_000)}`]);
   });
 
   it('marks a leg in an account removed since the fiş as elsewhere all the same', () => {

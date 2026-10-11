@@ -133,7 +133,9 @@
             </span>
           </div>
 
-          @if (s.counterpartyId) {
+          <!-- A counterparty this reader may not see comes with its id and no name. The card would
+               refuse them, so there is no link to it — only that the fiş was written to someone. -->
+          @if (s.counterpartyId !== null && s.counterpartyName !== null) {
             <a
               [routerLink]="['/counterparties', s.counterpartyId]"
               class="text-primary flex min-w-0 items-center gap-2 font-medium"
@@ -141,6 +143,11 @@
               <i class="pi pi-user" aria-hidden="true"></i>
               <span class="truncate">{{ s.counterpartyName }}</span>
             </a>
+          } @else if (s.counterpartyId !== null) {
+            <span class="text-muted-color flex min-w-0 items-center gap-2">
+              <i class="pi pi-user" aria-hidden="true"></i>
+              <span class="truncate">{{ t('sale.withheldCounterparty') }}</span>
+            </span>
           }
 
           <!-- The customer's copy is the only record of what the metal cost at that minute. Printed

@@ -55,12 +55,14 @@
          drawer is created, not discovered by a seller who cannot open it. -->
     <div class="flex flex-col gap-2">
       <!-- Every name as a chip rather than the default comma-joined line, which a phone cuts off
-           after the second name — and who holds this drawer is the one thing to be sure of here. -->
+           after the second name — and who holds this drawer is the one thing to be sure of here.
+           Its own Signal Form (`staffForm`), not a member of the draft: it is seeded by a fetch that
+           can land after the dialog opens, and folded into the draft it would reseed the name and
+           code being typed. -->
       <p-floatlabel variant="on">
         <p-select
           inputId="vaultUsers"
-          [(ngModel)]="assignedUserIds"
-          [ngModelOptions]="{ standalone: true }"
+          [formField]="staffForm"
           [options]="userOptions()"
           optionLabel="label"
           optionValue="value"

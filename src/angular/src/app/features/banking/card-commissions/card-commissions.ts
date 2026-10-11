@@ -7,7 +7,7 @@ import type { BankCardCommissionsDto, CardCommissionRowDto } from '@core/api/mod
 import { MAX_COMMISSION_RATE, MAX_INSTALMENTS } from '@core/constants';
 import { injectT } from '@core/i18n';
 import { suppressErrors } from '@core/interceptors';
-import { ToastHelper } from '@core/ui';
+import { STICKY_CARD_FOOTER, ToastHelper } from '@core/ui';
 import { valueOr } from '@core/utils/resource-value';
 import { atMost, requiredWhenTouched, SIGNAL_FORM, submitToApi } from '@shared/forms';
 import { ValidationMessage } from '@shared/forms/validation-message';
@@ -129,6 +129,7 @@ export class CardCommissions {
   private readonly validation = inject(ValidationMessage);
   protected readonly locale = inject(LOCALE_ID);
   protected readonly t = injectT();
+  protected readonly stickyFooter = STICKY_CARD_FOOTER;
 
   // Toast suppressed: the template shows the failure inline with its own retry, and without this the
   // same failure would reach the user twice.
@@ -318,9 +319,9 @@ export class CardCommissions {
   /**
    * Says the first refused rate again in a toast, with the terminal it belongs to.
    *
-   * <p>The refusal is already under its own box, which is where it is read. But "Kaydet" sits in the
-   * page header, and with several terminals on the sheet the box that held the save back can be
-   * screens below it — a press that would otherwise change nothing and say nothing.</p>
+   * <p>The refusal is already under its own box, which is where it is read. But "Kaydet" sits at the
+   * foot of the screen, and with several terminals on the sheet the box that held the save back can
+   * be screens above it — a press that would otherwise change nothing and say nothing.</p>
    *
    * <p>Nothing is judged here: it reads what the form already found, and only when a save was held
    * back.</p>

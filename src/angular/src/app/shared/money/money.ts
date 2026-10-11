@@ -140,6 +140,14 @@ function shiftPoint(value: number, places: number): number {
  * purchase fiş's residual is negative and so is a losing fiş's profit, so the sign is folded out
  * first and back in after.</p>
  *
+ * <p><b>Normalised to fifteen significant digits first.</b> {@link shiftPoint} keeps a figure's
+ * decimal spelling exact, but the callers multiply before they round — a unit price by a quantity, a
+ * card line by its share — and the binary error is already in the product by then: 1.007 × 0,975 is
+ * `981.8249999999999` in a double, which rounds to 981,82 while the backend's `decimal` holds 981,825
+ * and writes 981,83. Fifteen digits is what a double always carries faithfully, and every product
+ * this app rounds — a four-decimal price by a two- or three-decimal quantity — fits in it, so the
+ * re-read lands on the decimal the server is working with and the residue past it is dropped.</p>
+ *
  * <p>Here rather than in the basket that first needed it: a fiş's has totals are the same kind of
  * figure, added on a different screen, and two copies of this rule are two chances for the counter
  * and the receipt to disagree in the third decimal.</p>
@@ -147,7 +155,7 @@ function shiftPoint(value: number, places: number): number {
 export function roundAwayFromZero(value: number, decimals: number): number {
   if (!Number.isFinite(value)) return value;
 
-  const shifted = shiftPoint(value, decimals);
+  const shifted = shiftPoint(Number(value.toPrecision(15)), decimals);
   const rounded = shifted < 0 ? -Math.round(-shifted) : Math.round(shifted);
 
   return shiftPoint(rounded, -decimals);
@@ -235,6 +243,8 @@ export function formatFine(
  * <p><b>The one spelling of a profit.</b> The fiş, the fiş list, the day's tiles and the rankings all
  * print through this, so a fiş's figure and the total it feeds cannot be written two ways. A plus is
  * written because a profit is read as a verdict; a minus comes from the formatter itself.</p>
+ *
+ * <p>Signed from {@link printedEarning}, never from the stored figure — see there.</p>
  */
 export function formatEarning(
   value: number,
@@ -242,11 +252,27 @@ export function formatEarning(
   locale: string,
   t: TranslateFn,
 ): string {
-  const sign = value > 0 ? '+' : '';
+  const shown = printedEarning(value);
+  const sign = shown > 0 ? '+' : '';
 
   return isMetalUnit(unit)
-    ? `${sign}${formatFine(value, unit, locale, t)}`
-    : `${sign}${formatMoney(value, locale, unit)}`;
+    ? `${sign}${formatFine(shown, unit, locale, t)}`
+    : `${sign}${formatMoney(shown, locale, unit)}`;
+}
+
+/**
+ * A profit as it is printed: two decimals, away from zero — a has figure at {@link GRAM_DIGITS_INFO}
+ * and money at its own two.
+ *
+ * <p><b>The sign and the colour are read off this, not off the stored figure.</b> The ledger holds
+ * has at three decimals and a fixed-cost money profit at more, so a fiş can earn −0,001 has. Signed
+ * from that, it printed "0,00 has" in red — the formatter drops the minus once the digits it shows
+ * are all zero — and +0,003 printed "+0,00 has" in green: a gain of none, drawn as a verdict.
+ * {@link formatEarning} and {@link signToneClass} both ask this, so the plus, the colour and the
+ * digits cannot disagree about the same figure.</p>
+ */
+function printedEarning(value: number): number {
+  return roundAwayFromZero(value, 2);
 }
 
 /**
@@ -439,12 +465,15 @@ export function balanceDirection(balance: number): BalanceDirection {
  * as three `[class.…]` bindings each, repeating the value expression — and its `?? 0` — three times
  * per site, which is how one of them ended up with no neutral arm at all.</p>
  *
- * <p>Colour never carries the meaning by itself: every caller prints the signed number beside it.</p>
+ * <p>Colour never carries the meaning by itself: every caller prints the signed number beside it —
+ * through {@link formatEarning}, so the tone is read off the same printed figure
+ * ({@link printedEarning}): a profit that prints as nought is drawn as nought.</p>
  */
 export function signToneClass(value: number | null | undefined): string {
-  if (value === null || value === undefined || value === 0) return 'text-muted-color';
+  const shown = value === null || value === undefined ? 0 : printedEarning(value);
+  if (shown === 0) return 'text-muted-color';
 
-  return value > 0 ? 'text-accent-success' : 'text-accent-error';
+  return shown > 0 ? 'text-accent-success' : 'text-accent-error';
 }
 
 /**

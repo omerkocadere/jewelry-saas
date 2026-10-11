@@ -70,14 +70,16 @@
         @case ('terms') {
           <div class="flex flex-col gap-4">
             <div class="flex flex-col gap-2">
-              <span class="text-muted-color text-base">{{ t('sale.instalments') }}</span>
+              <span id="tenderInstalments" class="text-muted-color text-base">{{
+                t('sale.instalments')
+              }}</span>
               <p-selectbutton
                 [formField]="tenderForm.instalments"
                 [options]="instalmentOptions()"
                 optionLabel="label"
                 optionValue="value"
                 [allowEmpty]="false"
-                [ariaLabelledBy]="'tenderInstalments'"
+                ariaLabelledBy="tenderInstalments"
               />
               <app-field-error [field]="tenderForm.instalments" [label]="t('sale.instalments')" />
             </div>

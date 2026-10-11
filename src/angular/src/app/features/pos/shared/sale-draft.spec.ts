@@ -752,6 +752,17 @@ describe('cardSettlement', () => {
     expect(cardSettlement(137.4, RATE, 'Customer')!.charged).toBe(140.92);
     expect(cardSettlement(137.4, RATE, 'Store')!.netToStore).toBe(133.97);
   });
+
+  it('rounds a half kuruş up even where the double falls just under it', () => {
+    // 137,40 × 0,975 happens to be exact in a double; 1.007 × 0,975 is 981.8249999999999. The
+    // backend's CardSettlement holds 981,825 and writes 981,83 — so must the basket, or the till
+    // seeds a Kalan of 25,18 the server reads as one kuruş short.
+    expect(cardSettlement(1007, RATE, 'Store')).toEqual({
+      charged: 1007,
+      netToStore: 981.83,
+      commission: 25.17,
+    });
+  });
 });
 
 describe('settlesAtABank', () => {
@@ -1122,6 +1133,65 @@ describe('SaleDraft netGivenAndTaken', () => {
     basket.addItem(paysOut(1_000));
 
     expect(basket.canNet()).toBe(false);
+  });
+
+  /** A valuable sold at one rate and bought back at another, priced per unit on both rows. */
+  const coinOut = (quantity: number, price: number): DraftItem => ({
+    ...paysOut(0),
+    kind: 'GoldCoin',
+    currency: null,
+    goldCoinId: 3,
+    quantity,
+    price,
+    label: 'Yeni Çeyrek',
+  });
+
+  const coinIn = (quantity: number, price: number): DraftTender => ({
+    ...takesIn(0, 'GoldCoin'),
+    currency: null,
+    goldCoinId: 3,
+    quantity,
+    price,
+    label: 'Yeni Çeyrek',
+  });
+
+  /**
+   * ⭐ The spread is the shop's. Two çeyrek sold at 11.250 against one bought back at 10.900 leaves a
+   * residual of 11.600; folded onto the sold row it would read 11.250, and the ₺350 would be gone with
+   * nothing said. Only the quantity may change, so the refusal stands.
+   */
+  it('refuses a pair priced at two different rates', () => {
+    const basket = draft();
+    basket.addItem(coinOut(2, 11_250));
+    basket.addTender(coinIn(1, 10_900));
+
+    expect(basket.givenAndTaken()).toHaveLength(1);
+    expect(basket.canNet()).toBe(false);
+
+    basket.netGivenAndTaken();
+    expect(basket.items()[0].quantity).toBe(2);
+    expect(basket.tenders()).toHaveLength(1);
+  });
+
+  it('refuses foreign cash bought and sold at two kurs', () => {
+    const basket = draft();
+    basket.addItem({ ...paysOut(100), currency: 'USD', price: 41.5 });
+    basket.addTender({ ...takesIn(500), currency: 'USD', price: 41 });
+
+    expect(basket.givenAndTaken()).toHaveLength(1);
+    expect(basket.canNet()).toBe(false);
+  });
+
+  it('nets a valuable given and taken at the one rate', () => {
+    const basket = draft();
+    basket.addItem(coinOut(2, 11_250));
+    basket.addTender(coinIn(1, 11_250));
+
+    expect(basket.canNet()).toBe(true);
+    basket.netGivenAndTaken();
+
+    expect(basket.items()).toEqual([expect.objectContaining({ quantity: 1, price: 11_250 })]);
+    expect(basket.tenders()).toEqual([]);
   });
 });
 

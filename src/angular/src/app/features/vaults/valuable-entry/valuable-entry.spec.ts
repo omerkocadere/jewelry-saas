@@ -200,4 +200,23 @@ describe('ValuableEntryPanel', () => {
 
     expect(host.holding).toBe(true);
   });
+
+  /** The dialog greys "kaydet" on `holdingChange`; this is the sentence that says why. */
+  it('says why the save waits while an amount sits in the box, and not after it is added', async () => {
+    const pending = () => (fixture.nativeElement as HTMLElement).textContent ?? '';
+
+    kindButton('valuable.scrap').click();
+    await settle();
+    tile('Gold:22K').click();
+    await settle();
+    expect(pending()).not.toContain('valuable.palette.pending');
+
+    amountOf().value.set(50);
+    await settle();
+    expect(pending()).toContain('valuable.palette.pending');
+
+    fixture.nativeElement.querySelector('button[data-add]').click();
+    await settle();
+    expect(pending()).not.toContain('valuable.palette.pending');
+  });
 });

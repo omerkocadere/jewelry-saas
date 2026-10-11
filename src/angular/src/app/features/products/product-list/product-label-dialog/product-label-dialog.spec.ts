@@ -1,4 +1,4 @@
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
@@ -18,7 +18,7 @@ import { FileDownloadHelper, ToastHelper } from '@core/ui';
 import { TranslocoService } from '@jsverse/transloco';
 import { numberBox } from '@shared/forms/number-box-testing';
 import { providePrimeNG } from 'primeng/config';
-import { firstValueFrom, of, type Observable } from 'rxjs';
+import { firstValueFrom, of, throwError, type Observable } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
 import { ProductLabelDialog } from './product-label-dialog';
 
@@ -40,6 +40,7 @@ async function open(defaultLabelType: LabelType = 'Rfid') {
   const generateLabels = vi.fn<(command: GenerateProductLabelsPdfCommand) => Observable<Blob>>(() =>
     of(new Blob()),
   );
+  const toast = { success: vi.fn(), error: vi.fn() };
 
   await TestBed.configureTestingModule({
     imports: [HostComponent],
@@ -74,7 +75,7 @@ async function open(defaultLabelType: LabelType = 'Rfid') {
         },
       },
       { provide: SessionStore, useValue: { isTenantAdmin: signal(false) } },
-      { provide: ToastHelper, useValue: { success: vi.fn(), error: vi.fn() } },
+      { provide: ToastHelper, useValue: toast },
       { provide: FileDownloadHelper, useValue: { saveAs: vi.fn() } },
     ],
   }).compileComponents();
@@ -95,7 +96,7 @@ async function open(defaultLabelType: LabelType = 'Rfid') {
   const dialog = fixture.debugElement.query(By.directive(ProductLabelDialog))
     .componentInstance as ProductLabelDialog;
 
-  return { dialog, post, sendZpl, generateLabels, settle };
+  return { dialog, post, sendZpl, generateLabels, toast, settle };
 }
 
 /**
@@ -185,6 +186,33 @@ describe('ProductLabelDialog — the copies of each label', () => {
     expect(post).toHaveBeenCalledOnce();
     expect(post.mock.calls[0][1]).toEqual({ productIds: [1, 2], printCount: 3 });
     expect(sendZpl).toHaveBeenCalledExactlyOnceWith('^XA3^XZ');
+  });
+
+  // The two below await the send itself rather than a click: what they read is set once it has
+  // finished, which a settled view does not wait for.
+  it('leaves a failed request to the interceptor, and gives the button back', async () => {
+    // The interceptor reports an HTTP failure; a toast of the dialog's own on top said it twice.
+    const { dialog, post, sendZpl, toast } = await open();
+    post.mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 500 })));
+
+    await dialog.sendToPrinter();
+
+    expect(post).toHaveBeenCalledOnce();
+    expect(sendZpl).not.toHaveBeenCalled();
+    expect(toast.error).not.toHaveBeenCalled();
+    expect(dialog.actionInProgress()).toBe(false);
+  });
+
+  it('says a printer that refused the labels, which no interceptor sees', async () => {
+    const { dialog, sendZpl, toast } = await open();
+    sendZpl.mockRejectedValueOnce(new Error('offline'));
+
+    await dialog.sendToPrinter();
+
+    expect(toast.error).toHaveBeenCalledExactlyOnceWith('labels.printerSendError');
+    expect(toast.success).not.toHaveBeenCalled();
+    expect(dialog.actionInProgress()).toBe(false);
+    expect(dialog.visible()).toBe(true);
   });
 
   it('still keeps a minus sign out of the box', async () => {

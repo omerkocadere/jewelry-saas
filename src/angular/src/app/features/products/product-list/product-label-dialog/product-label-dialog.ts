@@ -2,7 +2,6 @@ import { HttpClient } from '@angular/common/http';
 import {
   Component,
   computed,
-  DestroyRef,
   inject,
   input,
   LOCALE_ID,
@@ -30,7 +29,7 @@ import { ButtonDirective } from 'primeng/button';
 import { InputNumberModule } from 'primeng/inputnumber';
 import { MessageModule } from 'primeng/message';
 import { SelectModule } from 'primeng/select';
-import { filter } from 'rxjs';
+import { filter, lastValueFrom } from 'rxjs';
 
 /**
  * How many copies of each label one send may print — `GenerateProductLabelsZplCommandValidator`'s
@@ -63,7 +62,6 @@ export class ProductLabelDialog {
   private readonly lookupData = inject(LookupData);
   private readonly toastHelper = inject(ToastHelper);
   private readonly fileDownload = inject(FileDownloadHelper);
-  private readonly destroyRef = inject(DestroyRef);
   private readonly boundRefusal = injectBoundRefusal();
   readonly zebraPrint = inject(ZebraPrint);
   readonly sessionStore = inject(SessionStore);
@@ -127,7 +125,14 @@ export class ProductLabelDialog {
     this.printCount.set(1);
   }
 
-  downloadPdf(): void {
+  /*
+   * The three below are commands, so each is awaited with `lastValueFrom` rather than subscribed
+   * under `takeUntilDestroyed`: leaving the page mid-request used to unsubscribe and abort it, with
+   * the write's outcome unknown. A failed request is the interceptor's to report — each one here
+   * only gives its button back.
+   */
+
+  async downloadPdf(): Promise<void> {
     const ids = this.productIds();
     if (!ids.length) return;
 
@@ -138,22 +143,20 @@ export class ProductLabelDialog {
       sheetSize: this.selectedSheetSize(),
     };
 
-    // The generated method declares `responseType: 'blob'`, so what arrives is a real `Blob`;
-    // the auth cookie rides along via the global credentials interceptor.
-    this.productsClient
-      .generateLabels(body)
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: (blob) => {
-          this.fileDownload.saveAs(blob, `etiketler-${new Date().toISOString().slice(0, 10)}.pdf`);
-          this.actionInProgress.set(false);
-          this.visible.set(false);
-        },
-        error: () => this.actionInProgress.set(false),
-      });
+    try {
+      // The generated method declares `responseType: 'blob'`, so what arrives is a real `Blob`;
+      // the auth cookie rides along via the global credentials interceptor.
+      const blob = await lastValueFrom(this.productsClient.generateLabels(body));
+      this.fileDownload.saveAs(blob, `etiketler-${new Date().toISOString().slice(0, 10)}.pdf`);
+      this.visible.set(false);
+    } catch {
+      // Reported by the interceptor.
+    } finally {
+      this.actionInProgress.set(false);
+    }
   }
 
-  sendToPrinter(): void {
+  async sendToPrinter(): Promise<void> {
     const ids = this.productIds();
     if (!ids.length) return;
 
@@ -165,54 +168,60 @@ export class ProductLabelDialog {
     this.actionInProgress.set(true);
     const command: GenerateProductLabelsZplCommand = { productIds: ids, printCount };
 
-    // Raw HttpClient, not the generated `generateZplLabels`: Orval only special-cases
-    // `responseType: 'blob'` for binary schemas, so its version of this call would try to
-    // JSON-parse the raw ZPL text body and fail. `apiBaseUrlInterceptor` still prepends the
-    // origin in dev, same as every generated call — no manual base URL needed.
-    this.http
-      .post(`/api/Products/labels/zpl`, command, {
-        responseType: 'text',
-        headers: { 'Content-Type': 'application/json', Accept: 'application/zpl' },
-      })
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: async (zpl) => {
-          try {
-            await this.zebraPrint.sendZpl(zpl);
-            this.toastHelper.success(this.t('labels.printerSendSuccess', { count: ids.length }));
-            this.visible.set(false);
-          } catch {
-            this.toastHelper.error(this.t('labels.printerSendError'));
-          } finally {
-            this.actionInProgress.set(false);
-          }
-        },
-        error: (err) => {
-          console.error(err);
-          this.toastHelper.error(this.t('labels.printerSendError'));
-          this.actionInProgress.set(false);
-        },
-      });
+    try {
+      // Raw HttpClient, not the generated `generateZplLabels`: Orval only special-cases
+      // `responseType: 'blob'` for binary schemas, so its version of this call would try to
+      // JSON-parse the raw ZPL text body and fail. `apiBaseUrlInterceptor` still prepends the
+      // origin in dev, same as every generated call — no manual base URL needed.
+      const zpl = await lastValueFrom(
+        this.http.post(`/api/Products/labels/zpl`, command, {
+          responseType: 'text',
+          headers: { 'Content-Type': 'application/json', Accept: 'application/zpl' },
+        }),
+      );
+      await this.print(zpl, ids.length);
+    } catch {
+      // The request failed: reported by the interceptor, and a toast of our own said it twice.
+    } finally {
+      this.actionInProgress.set(false);
+    }
   }
 
-  saveAsDefault(): void {
+  /** Hands the labels to the Zebra. A printer is no request, so its failure is said here. */
+  private async print(zpl: string, count: number): Promise<void> {
+    try {
+      await this.zebraPrint.sendZpl(zpl);
+    } catch {
+      this.toastHelper.error(this.t('labels.printerSendError'));
+      return;
+    }
+
+    this.toastHelper.success(this.t('labels.printerSendSuccess', { count }));
+    this.visible.set(false);
+  }
+
+  async saveAsDefault(): Promise<void> {
     if (this.savingDefaults() || this.labelDefaultsLoading()) return;
     this.savingDefaults.set(true);
     const savedType = this.selectedLabelType();
     const savedSize = this.selectedSheetSize();
-    this.settingsClient
-      .updateLabelDefaults({ defaultLabelType: savedType, defaultLabelSheetSize: savedSize })
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: () => {
-          this.toastHelper.success(this.t('labels.defaultsSaved'));
-          this.lookupData.patchTenantSettings({
-            defaultLabelType: savedType,
-            defaultLabelSheetSize: savedSize,
-          });
-          this.savingDefaults.set(false);
-        },
-        error: () => this.savingDefaults.set(false),
+
+    try {
+      await lastValueFrom(
+        this.settingsClient.updateLabelDefaults({
+          defaultLabelType: savedType,
+          defaultLabelSheetSize: savedSize,
+        }),
+      );
+      this.toastHelper.success(this.t('labels.defaultsSaved'));
+      this.lookupData.patchTenantSettings({
+        defaultLabelType: savedType,
+        defaultLabelSheetSize: savedSize,
       });
+    } catch {
+      // Reported by the interceptor.
+    } finally {
+      this.savingDefaults.set(false);
+    }
   }
 }

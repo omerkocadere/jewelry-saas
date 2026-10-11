@@ -1,5 +1,6 @@
 import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { NgForm } from '@angular/forms';
 import { submit, type FieldTree } from '@angular/forms/signals';
 import { By } from '@angular/platform-browser';
 import type { UpdateVaultCommand, VaultDto, VaultUserDto } from '@core/api/models';
@@ -60,6 +61,7 @@ interface DialogSeams {
   assignedUsers(): { value: number; label: string; deleted: boolean }[];
   unassign(event: Event, userId: number): void;
   vaultForm: FieldTree<unknown>;
+  staffForm: FieldTree<number[]>;
 }
 
 async function render(vault: VaultDto = VAULT) {
@@ -140,6 +142,24 @@ describe('VaultFormDialog', () => {
     const { dialog, fixture, updateVault } = await render();
 
     dialog.unassign(new Event('click'), 9);
+    fixture.detectChanges();
+    await submit(dialog.vaultForm);
+
+    expect(updateVault.mock.calls[0][1].assignedUserIds).toEqual([7]);
+  });
+
+  /**
+   * The picker is a Signal Forms field of its own — inside `<form [formRoot]>` an `ngModel` put
+   * FormsModule's `NgForm` on the same element, two form directives answering one submit.
+   */
+  it('saves the staff the picker holds, through its own field', async () => {
+    const { dialog, fixture, updateVault } = await render();
+
+    expect(fixture.debugElement.query(By.css('form#vaultForm'))).not.toBeNull();
+    expect(fixture.debugElement.query(By.directive(NgForm))).toBeNull();
+    expect(dialog.staffForm().value()).toEqual([7, 9]);
+
+    dialog.staffForm().value.set([7]);
     fixture.detectChanges();
     await submit(dialog.vaultForm);
 

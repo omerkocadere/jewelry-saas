@@ -215,18 +215,23 @@
           </tr>
         </ng-template>
         <ng-template #body let-row>
-          <!-- The whole row opens the transfer, as the phone's card does — no "view" button beside
-               it, and so no actions column: looking is all a row here offers. `tabindex` + Enter
-               because a `tr` is not focusable. -->
-          <tr
-            class="cursor-pointer"
-            tabindex="0"
-            (click)="openDetail(row.id)"
-            (keydown.enter)="openDetail(row.id)"
-          >
+          <!-- The row opens the transfer under a pointer, as the phone's card does; the control that
+               opens it is the button in the first cell, which a keyboard reaches and a screen reader
+               names. No actions column: looking is all a row here offers. Its click stops at the
+               button, or the row opens the transfer a second time. -->
+          <tr class="cursor-pointer" (click)="openDetail(row.id)">
             <td>
-              <div>{{ row.occurredAt | date: 'shortDate' }}</div>
-              <div class="text-muted-color text-sm">{{ row.occurredAt | date: 'shortTime' }}</div>
+              <button
+                type="button"
+                class="cursor-pointer text-left hover:underline"
+                (click)="$event.stopPropagation(); openDetail(row.id)"
+              >
+                <span class="block">{{ row.occurredAt | date: 'shortDate' }}</span>
+                <span class="text-muted-color block text-sm">
+                  {{ row.occurredAt | date: 'shortTime' }}
+                </span>
+                <span class="sr-only">{{ t('common.viewDetails') }}</span>
+              </button>
             </td>
             <td>{{ row.sourceVaultName }}</td>
             <td>{{ row.targetVaultName }}</td>
