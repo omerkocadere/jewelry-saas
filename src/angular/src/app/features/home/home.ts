@@ -1,11 +1,11 @@
 import { Component, computed, inject, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { UpcomingDatesCard } from '@features/counterparties/upcoming-dates-card/upcoming-dates-card';
 import { TenantDashboard } from '@features/dashboard/tenant-dashboard';
 import { Ripple } from 'primeng/ripple';
 import { injectT } from '@core/i18n';
 import { getMenuItems } from '@core/layout/menu-items';
 import { SessionStore, SubscriptionStore } from '@core/state';
+import { UpcomingDatesCard } from './upcoming-dates-card/upcoming-dates-card';
 
 export interface QuickAction {
   label: string;
