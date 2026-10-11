@@ -12,6 +12,7 @@ import {
 } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { disabled, form, maxLength, type TreeValidationResult } from '@angular/forms/signals';
+import { RouterLink } from '@angular/router';
 import type {
   BillingCycle,
   CancelSubscriptionCommand,
@@ -129,6 +130,7 @@ const AI_PLUS_SLUG = 'ai-plus';
     NgTemplateOutlet,
     PageHeader,
     RadioButton,
+    RouterLink,
     Select,
     SettlementPipe,
     SIGNAL_FORM,

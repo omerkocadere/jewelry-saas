@@ -18,10 +18,11 @@
     >
       @if (sessionStore.isTenantAdmin()) {
         <ng-template #actions>
-          <button pButton>
-            <i class="pi pi-credit-card"></i>
+          <!-- A link, because it goes somewhere: the payment page, which is where paying is done. -->
+          <a pButton routerLink="/payment">
+            <i class="pi pi-credit-card" aria-hidden="true"></i>
             {{ t('subscriptionView.payButton') }}
-          </button>
+          </a>
         </ng-template>
       }
     </app-page-header>
