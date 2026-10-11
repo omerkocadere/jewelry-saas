@@ -33,7 +33,7 @@ internal sealed class CancelStockPurchaseCommandHandler(
     {
         var purchase = await context
             .StockPurchases.AsNoTracking()
-            .Accessible(currentUser)
+            .Accessible(context, currentUser)
             .Where(p => p.Id == request.Id)
             .Select(p => new { p.Status, p.VaultId })
             .FirstOrDefaultAsync(cancellationToken);

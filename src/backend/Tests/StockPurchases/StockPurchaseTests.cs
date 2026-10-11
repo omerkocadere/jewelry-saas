@@ -42,7 +42,14 @@ public class StockPurchaseTests(SqlServerFixture fixture) : IAsyncLifetime
 
     private static readonly FakeCurrentUser Owner = new();
 
-    private sealed record Shop(int StoreId, int KasaId, int OtherStoreId, int WorkshopId, int CounterpartyId);
+    private sealed record Shop(
+        int StoreId,
+        int KasaId,
+        int OtherStoreId,
+        int OtherKasaId,
+        int WorkshopId,
+        int CounterpartyId
+    );
 
     // Before each test and after it: the neighbours on this container delete stores, drawers and
     // customers without knowing a purchase can hold all three in place.
@@ -116,11 +123,18 @@ public class StockPurchaseTests(SqlServerFixture fixture) : IAsyncLifetime
 
         await db.SaveChangesAsync();
 
-        return new Shop(kuyumcukent.Id, kasa.Id, avcilar.Id, workshop.Id, counterparty.Id);
+        return new Shop(kuyumcukent.Id, kasa.Id, avcilar.Id, otherKasa.Id, workshop.Id, counterparty.Id);
     }
 
-    private async Task<Result<int>> RecordAsync(
+    private Task<Result<int>> RecordAsync(
         Shop shop,
+        FakeCurrentUser asUser,
+        int supplierId,
+        params StockPurchaseLineInput[] lines
+    ) => RecordIntoAsync(shop.KasaId, asUser, supplierId, lines);
+
+    private async Task<Result<int>> RecordIntoAsync(
+        int vaultId,
         FakeCurrentUser asUser,
         int supplierId,
         params StockPurchaseLineInput[] lines
@@ -134,7 +148,7 @@ public class StockPurchaseTests(SqlServerFixture fixture) : IAsyncLifetime
             new VaultPosting(db),
             new FixedTimeProvider(Morning)
         ).Handle(
-            new RecordStockPurchaseCommand(supplierId, shop.KasaId, lines, OccurredAt: null, Notes: null),
+            new RecordStockPurchaseCommand(supplierId, vaultId, lines, OccurredAt: null, Notes: null),
             CancellationToken.None
         );
     }
@@ -715,6 +729,64 @@ public class StockPurchaseTests(SqlServerFixture fixture) : IAsyncLifetime
             (await CancelAsync(recorded.Value, elsewhere)).Error.Code
         );
         Assert.Equal(100.00m, await InDrawerAsync(shop.KasaId));
+    }
+
+    /// <summary>
+    /// An officer of Kuyumcukent is also given Avcılar's kasa. What they record into it is theirs to
+    /// read and to cancel: reach follows the drawers they work as well as their own store, so a purchase
+    /// they just recorded never answers "not found".
+    /// </summary>
+    [RequiresDockerFact]
+    public async Task AnOfficer_AssignedAnotherStoresDrawer_ReadsAndCancelsWhatTheyRecordedThere()
+    {
+        var shop = await SeedAsync();
+
+        FakeCurrentUser officer;
+        await using (var db = fixture.CreateContext())
+        {
+            // A real account: the assignment row carries a foreign key to the user.
+            var account = await CounterSeller.EnsureAsync(db);
+            officer = new FakeCurrentUser
+            {
+                Role = AppRoles.StockOfficer,
+                StoreId = shop.StoreId,
+                UserId = account.UserId,
+            };
+
+            var avcilarKasa = await db.Vaults.SingleAsync(v => v.Id == shop.OtherKasaId);
+            avcilarKasa.AssignedUsers.Add(new VaultUser { UserId = officer.UserId!.Value });
+            await db.SaveChangesAsync();
+        }
+
+        var recorded = await RecordIntoAsync(
+            shop.OtherKasaId,
+            officer,
+            shop.WorkshopId,
+            Line(1_200m, 0.040m, SettlementUnit.PureGoldGram)
+        );
+        Assert.True(recorded.IsSuccess, recorded.IsFailure ? recorded.Error.Code : null);
+
+        await using (var db = fixture.CreateContext(officer))
+        {
+            var list = await new GetStockPurchasesQueryHandler(db, officer).Handle(
+                new GetStockPurchasesQuery(),
+                CancellationToken.None
+            );
+            var card = await new GetStockPurchaseByIdQueryHandler(db, officer).Handle(
+                new GetStockPurchaseByIdQuery(recorded.Value),
+                CancellationToken.None
+            );
+
+            Assert.Equal(recorded.Value, Assert.Single(list.Value.Items).Id);
+            Assert.True(card.IsSuccess, card.IsFailure ? card.Error.Code : null);
+            Assert.Equal("Avcılar Kasası", card.Value.VaultName);
+        }
+
+        var cancelled = await CancelAsync(recorded.Value, officer);
+
+        Assert.True(cancelled.IsSuccess, cancelled.IsFailure ? cancelled.Error.Code : null);
+        Assert.Equal(0m, await InDrawerAsync(shop.OtherKasaId));
+        Assert.Empty(await OwedAsync(shop.WorkshopId));
     }
 
     /// <summary>A gram-based 14 ayar ring in the store, not yet labelled out of anything.</summary>

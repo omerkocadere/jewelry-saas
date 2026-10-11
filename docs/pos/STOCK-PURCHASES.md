@@ -75,6 +75,12 @@ reads the fiş, without the supplier's name on it.
 The endpoints admit the owner and the stock officer. Which store's purchases an officer reaches, and
 which drawer one may fill, are settled in the handlers (`StockPurchaseAccess`, `VaultAccess`).
 
+**The two rules agree: an officer reads and cancels what they may record.** Recording is allowed by
+drawer, and an officer may be assigned a drawer in another branch, so `StockPurchaseAccess` admits a
+purchase in their own store *or* in any drawer they work (`VaultAccess.Accessible`, inlined as a
+subquery). Read by store alone, a purchase recorded into the other branch's kasa answered "not found"
+the moment it was saved — and the officer, unable to see or cancel it, recorded the delivery again.
+
 **A supplier's card is a cost.** Its balance and statement are the has and the labour of the goods on
 the shelf, so a card whose role is not `Customer` is read only by those who may see product cost.
 `CounterpartyAccess` is the single rule, and every handler that reaches a card or its account — by the
