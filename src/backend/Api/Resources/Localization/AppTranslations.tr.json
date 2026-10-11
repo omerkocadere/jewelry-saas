@@ -525,6 +525,7 @@
 
   "InventoryStock.Start.CategoryNotFound": "Seçilen kategori bulunamadı.",
   "InventoryStock.Start.StoreNotFound": "Seçilen mağaza bulunamadı.",
+  "InventoryStock.Start.StoreForbidden": "Sayımı yalnızca kendi mağazanızda başlatabilirsiniz.",
 
   "Export.ProductCode": "Ürün Kodu",
   "Export.ProductName": "Ürün Adı",

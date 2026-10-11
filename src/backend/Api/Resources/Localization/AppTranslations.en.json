@@ -525,6 +525,7 @@
 
   "InventoryStock.Start.CategoryNotFound": "The selected category was not found.",
   "InventoryStock.Start.StoreNotFound": "The selected store was not found.",
+  "InventoryStock.Start.StoreForbidden": "You can only start a count in your own store.",
 
   "Export.ProductCode": "Product Code",
   "Export.ProductName": "Product Name",

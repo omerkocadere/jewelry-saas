@@ -525,6 +525,7 @@
 
   "InventoryStock.Start.CategoryNotFound": "Die ausgewählte Kategorie wurde nicht gefunden.",
   "InventoryStock.Start.StoreNotFound": "Das ausgewählte Geschäft wurde nicht gefunden.",
+  "InventoryStock.Start.StoreForbidden": "Sie können eine Inventur nur in Ihrem eigenen Geschäft starten.",
 
   "Export.ProductCode": "Produktcode",
   "Export.ProductName": "Produktname",

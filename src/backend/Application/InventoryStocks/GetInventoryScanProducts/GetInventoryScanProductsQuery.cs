@@ -37,6 +37,7 @@ public sealed record GetInventoryScanProductsQuery
 
 internal sealed class GetInventoryScanProductsQueryHandler(
     IApplicationDbContext dbContext,
+    ICurrentUser currentUser,
     ICloudFrontSigningService cfSigningService
 ) : IQueryHandler<GetInventoryScanProductsQuery, PaginatedList<InventoryProductDto>>
 {
@@ -45,15 +46,19 @@ internal sealed class GetInventoryScanProductsQueryHandler(
         CancellationToken cancellationToken
     )
     {
-        var page = await BuildQuery(request).PageByAsync(request, cancellationToken);
-
+        // Asked before the rows, not after: the snapshots carry no store rule of their own, so another
+        // branch's scan id would otherwise read back that branch's codes, weights and missing pieces.
+        // A scan the caller may not open answers exactly as one that does not exist.
         if (
-            page.TotalCount == 0
-            && !await dbContext.InventoryStocks.AnyAsync(s => s.Id == request.InventoryStockId, cancellationToken)
+            !await dbContext
+                .InventoryStocks.Accessible(currentUser)
+                .AnyAsync(s => s.Id == request.InventoryStockId, cancellationToken)
         )
             return Result.Failure<PaginatedList<InventoryProductDto>>(
                 InventoryStockErrors.NotFound(request.InventoryStockId)
             );
+
+        var page = await BuildQuery(request).PageByAsync(request, cancellationToken);
 
         var names = await dbContext.Users.ResolveAsync(page.Items.Select(i => i.ScannedByUserId), cancellationToken);
 
