@@ -50,6 +50,7 @@ import {
   formatFine,
   formatSettlement,
   isMetalUnit,
+  roundAwayFromZero,
   SettlementPipe,
 } from '@shared/money';
 import {
@@ -560,7 +561,8 @@ export class PosScreen {
    *
    * <p>A figure typed in a tray's box and not added is not on the fiş, so the fiş waits for it. Silver
    * has no rate field to fall back on, so its refusal is said here rather than left to a toast after
-   * the tap — see {@link residualUnpriceable}. And a fiş gives one thing and takes another: the same
+   * the tap — see {@link residualUnpriceable}; so is a has residual too small for the ledger to hold
+   * ({@link residualTooSmallForMetal}). And a fiş gives one thing and takes another: the same
    * valuable on both sides prices a trade that never happened — see `SaleDraft.givenAndTaken`.</p>
    */
   protected readonly blockers = computed<readonly Blocker[]>(() => {
@@ -574,6 +576,9 @@ export class PosScreen {
     }
     if (this.residualUnpriceable()) {
       blockers.push({ key: 'sale.residualUnpriceable', tone: 'text-accent-error' });
+    }
+    if (this.residualTooSmallForMetal()) {
+      blockers.push({ key: 'sale.residualTooSmallForMetal', tone: 'text-accent-error' });
     }
 
     const assets = this.givenAndTaken();
@@ -912,6 +917,24 @@ export class PosScreen {
       return false;
 
     return this.residualRate() === null;
+  });
+
+  /**
+   * Whether the residual, carried in has, is a figure the fiş keeps and the ledger cannot: under
+   * half a centigram, so it rounds to 0,00 at the account's two decimals.
+   *
+   * <p>The client half of `LedgerResidual.IsNothingOnTheLedger` — not zero, and zero at
+   * `CurrentAccountEntry.AtLedgerPrecision` (two places, away from zero). Twenty lira at 6.600 a gram
+   * is 0,003 g; `ResolveResidual` refuses that with `Sale.ResidualTooSmallForMetal` rather than post
+   * a statement line of nothing under a fiş that says something is owed. Said here for
+   * {@link residualUnpriceable}'s reason: an enabled "Fişi tamamla" onto that refusal is a red toast
+   * after the seller has told the customer the sale is done. The answer is the seller's — keep the
+   * residual in money, where it is a figure.</p>
+   */
+  protected readonly residualTooSmallForMetal = computed(() => {
+    const grams = this.residualInGrams();
+
+    return grams !== null && grams !== 0 && roundAwayFromZero(grams, 2) === 0;
   });
 
   /**
@@ -1543,8 +1566,8 @@ export class PosScreen {
 
   /**
    * A fiş cannot be sealed without a rate, and a residual cannot be carried in metal nothing can
-   * price — disabling the button here is not closing the sale, it is asking for the one figure still
-   * missing before the drawer can be trusted.
+   * price, nor in has too small for the ledger to hold — disabling the button here is not closing the
+   * sale, it is asking for the one figure still missing before the drawer can be trusted.
    *
    * <p><b>And not at a rate other than the one on screen.</b> While the basket's lock is on its
    * way, and until the read-out has read its figure on the lock the basket holds, the button
@@ -1556,6 +1579,7 @@ export class PosScreen {
       this.rateSatisfied() &&
       this.draft.sealsAtRateReadOn(this.goldRateReadOn()) &&
       !this.residualUnpriceable() &&
+      !this.residualTooSmallForMetal() &&
       !this.entryPending() &&
       // The rate first: a lapsed lock, a renewal in flight and a question — answerable or void —
       // each put their own control where the button is, and none of them is a fiş that may be

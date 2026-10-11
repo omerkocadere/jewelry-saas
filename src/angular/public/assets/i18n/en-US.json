@@ -2354,6 +2354,7 @@
   "sale.receiptTitle": "SALES RECEIPT",
   "sale.remaining": "Remaining",
   "sale.residualInGrams": "In fine grams",
+  "sale.residualTooSmallForMetal": "The residual is too small to carry in fine grams — leave it in the document's currency.",
   "sale.residualUnit": "Carry residual in",
   "sale.residualUnpriceable": "No silver rate — the residual cannot be carried in silver grams. Change the residual unit.",
   "sale.saveLine": "Save line",

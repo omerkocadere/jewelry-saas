@@ -88,7 +88,8 @@ balance is a perfectly valid number, and nothing downstream can detect it.
    entry is rounded to the ledger's two decimals before it moves the balance
    (`CurrentAccountEntry.AtLedgerPrecision`), and a figure that rounds to nothing is refused — so a fiş
    whose remainder would be under half a centigram of has is turned away before it exists
-   (`SaleErrors.ResidualTooSmallForMetal`), and the seller leaves it in money.
+   (`SaleErrors.ResidualTooSmallForMetal`), and the seller leaves it in money. The till says so before
+   the tap: `PosScreen.residualTooSmallForMetal` keeps "Fişi tamamla" disabled with that sentence.
 3. **The two types that go both ways refuse to be created without an explicit `LedgerDirection`** —
    `Adjustment` and `OpeningBalance`. There is no safe default for a correction.
 4. **A unit is never inferred.** Every amount — balance, entry, limit, statement, ageing bucket —

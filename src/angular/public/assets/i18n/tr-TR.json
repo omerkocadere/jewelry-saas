@@ -2354,6 +2354,7 @@
   "sale.receiptTitle": "SATIŞ FİŞİ",
   "sale.remaining": "Kalan",
   "sale.residualInGrams": "Has karşılığı",
+  "sale.residualTooSmallForMetal": "Kalan, has gram olarak deftere yazılamayacak kadar küçük — kalanı fişin para biriminde bırak.",
   "sale.residualUnit": "Kalan birimi",
   "sale.residualUnpriceable": "Gümüş kuru alınamıyor — kalan gümüş gram olarak taşınamaz. Kalan birimini değiştir.",
   "sale.saveLine": "Satırı kaydet",

@@ -2354,6 +2354,7 @@
   "sale.receiptTitle": "VERKAUFSBELEG",
   "sale.remaining": "Offen",
   "sale.residualInGrams": "In Feingramm",
+  "sale.residualTooSmallForMetal": "Der Restbetrag ist zu klein, um in Feingramm geführt zu werden — bitte in der Belegwährung belassen.",
   "sale.residualUnit": "Restbetrag führen in",
   "sale.residualUnpriceable": "Kein Silberkurs — der Restbetrag kann nicht in Silbergramm geführt werden. Bitte die Einheit ändern.",
   "sale.saveLine": "Position speichern",
