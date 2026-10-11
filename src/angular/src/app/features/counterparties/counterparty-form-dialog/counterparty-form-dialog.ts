@@ -11,11 +11,12 @@ import type {
   UpdateCounterpartyCommand,
 } from '@core/api/models';
 import { injectT } from '@core/i18n';
+import { suppressErrors } from '@core/interceptors';
 import { SessionStore } from '@core/state';
 import { ToastHelper } from '@core/ui';
 import { valueOr } from '@core/utils/resource-value';
 import { requiredWhenTouched, SIGNAL_FORM, submitToApi } from '@shared/forms';
-import { AppDialog } from '@shared/ui';
+import { AppDialog, LoadError } from '@shared/ui';
 import { formatPhone } from '@shared/phone';
 import { FloatLabel } from 'primeng/floatlabel';
 import { InputText } from 'primeng/inputtext';
@@ -66,7 +67,16 @@ interface CounterpartyFormModel {
  */
 @Component({
   selector: 'app-counterparty-form-dialog',
-  imports: [AppDialog, FloatLabel, InputText, Select, Textarea, ToggleSwitch, SIGNAL_FORM],
+  imports: [
+    AppDialog,
+    FloatLabel,
+    InputText,
+    LoadError,
+    Select,
+    Textarea,
+    ToggleSwitch,
+    SIGNAL_FORM,
+  ],
   templateUrl: './counterparty-form-dialog.html',
 })
 export class CounterpartyFormDialog {
@@ -107,13 +117,22 @@ export class CounterpartyFormDialog {
    *
    * Idle in create mode and while closed: `undefined` params never fetch, which also makes reopening
    * the same customer a real parameter change and so a fresh read, with no `reload()` to remember.
+   *
+   * Toast suppressed: a failed read is said in the dialog, with its retry, in place of the form.
    */
   private readonly cardResource = rxResource({
     params: () => (this.visible() ? (this.counterpartyId() ?? undefined) : undefined),
-    stream: ({ params }) => this.api.getCounterpartyById(params),
+    stream: ({ params }) => this.api.getCounterpartyById(params, suppressErrors()),
   });
 
   protected readonly isLoadingCard = this.cardResource.isLoading;
+
+  /** The card to edit could not be read: the dialog offers the read again, never a blank form. */
+  protected readonly cardFailed = computed(() => this.cardResource.status() === 'error');
+
+  protected retryCard(): void {
+    this.cardResource.reload();
+  }
 
   private readonly cardData = computed<CounterpartyDto | null>(() =>
     this.cardResource.hasValue() ? this.cardResource.value() : null,
@@ -198,6 +217,13 @@ export class CounterpartyFormDialog {
   /** Corporate identity fields only exist for a company — see the template. */
   protected readonly isCorporate = computed(() => this.draft().type === 'Corporate');
 
+  /**
+   * Edit mode with no card under it — still being read, or the read failed. Nothing may be typed or
+   * saved then: the form is seeded blank, and a save from it would send every contact field as null
+   * and an empty tag list, which the server takes as "erase all of it".
+   */
+  protected readonly withoutCard = computed(() => this.isEditMode() && this.editing() === null);
+
   protected readonly counterpartyForm = form(
     this.draft,
     (path) => {
@@ -207,8 +233,11 @@ export class CounterpartyFormDialog {
       maxLength(path.fullName, 200);
       maxLength(path.phoneNumber, 30);
       maxLength(path.email, 256);
+      // A person's number only. A company's card hides this box, and a rule on a box nobody can see
+      // refuses the save with nothing on screen to say why.
       pattern(path.nationalId, NATIONAL_ID, {
-        when: ({ value }) => value().trim().length > 0,
+        when: ({ value, valueOf }) =>
+          valueOf(path.type) === 'Individual' && value().trim().length > 0,
         message: () => this.t('counterpartyForm.nationalIdFormat'),
       });
       maxLength(path.taxNumber, 20);
@@ -218,8 +247,8 @@ export class CounterpartyFormDialog {
       maxLength(path.notes, 2000);
 
       // Edit mode seeds the model from a fetch. Left writable, anything typed in the gap is
-      // overwritten the moment the card lands.
-      disabled(path, { when: () => this.isLoadingCard() });
+      // overwritten the moment the card lands — and with no card at all, saved over it.
+      disabled(path, { when: () => this.withoutCard() });
     },
     {
       submission: {
@@ -230,15 +259,20 @@ export class CounterpartyFormDialog {
           // An emptied box clears the column rather than storing "". The phone number keeps whatever
           // shape it was typed in — the server canonicalises it, and doing it twice in two places is
           // how the two rules drift.
+          //
+          // Only the identity the type asks for is sent; the other is cleared. The box for it is not
+          // on screen, so what it held could be neither seen nor corrected — yet the server checks
+          // it, and a refusal of a hidden box has nowhere to be said. What is saved is what was shown.
+          const corporate = draft.type === 'Corporate';
           const payload = {
             fullName: draft.fullName,
             type: draft.type,
             role: draft.role,
             phoneNumber: draft.phoneNumber || null,
             email: draft.email || null,
-            nationalId: draft.nationalId || null,
-            taxNumber: draft.taxNumber || null,
-            taxOffice: draft.taxOffice || null,
+            nationalId: corporate ? null : draft.nationalId || null,
+            taxNumber: corporate ? draft.taxNumber || null : null,
+            taxOffice: corporate ? draft.taxOffice || null : null,
             address: draft.address || null,
             city: draft.city || null,
             notes: draft.notes || null,
