@@ -2437,6 +2437,7 @@
   "sale.useStandardPrice": "Bu fiyatı kutuya yaz",
   "sale.vault": "Kasa",
   "sale.walkIn": "Müşteri seçilmedi",
+  "sale.withheldCounterparty": "Başka bir cari",
   "saleList.guide.directionBody": "Altının hangi yöne gittiğini söyler: kasaya girdi, kasadan çıktı, takas edildi ya da hiç altın dönmedi. Altın satan bir mağazada çoğu fişte “Altın çıktı” yazar; bu kötü bir şey değil, satışın kendisidir. Bu yüzden burada yeşil-kırmızı yoktur — renk yalnızca yönü ayırır, iyi ya da kötü demez. Gümüş fişinde ve saat gibi sabit maliyetli fişte altın dönmediği için yön yerine fişin türü yazar.",
   "saleList.guide.directionTitle": "Renkli etiket",
   "saleList.guide.exportBody": "Sağ üstteki düğme listeyi indirir. Filtreler neyi gösteriyorsa o iner, tamamı değil.",

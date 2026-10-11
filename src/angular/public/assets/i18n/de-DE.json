@@ -2437,6 +2437,7 @@
   "sale.useStandardPrice": "Diesen Preis übernehmen",
   "sale.vault": "Kasse",
   "sale.walkIn": "Kein Kunde",
+  "sale.withheldCounterparty": "Anderer Geschäftspartner",
   "saleList.guide.directionBody": "Wohin das Gold ging: in die Kasse, aus der Kasse, getauscht, oder gar kein Gold. In einem Geschäft, das Gold verkauft, steht auf den meisten Belegen „Gold raus“; das ist der Verkauf und kein Problem. Deshalb gibt es hier kein Grün und Rot — die Farbe trennt nur die Richtung und sagt nichts über gut oder schlecht. Ein Silberbeleg und ein Festpreisbeleg wie eine Uhr bewegen kein Gold; ihre Markierung nennt stattdessen die Art des Belegs.",
   "saleList.guide.directionTitle": "Die farbige Markierung",
   "saleList.guide.exportBody": "Die Schaltfläche oben rechts lädt die Liste herunter. Es kommt heraus, was die Filter zeigen, nicht alles.",

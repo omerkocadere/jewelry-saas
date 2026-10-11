@@ -135,7 +135,7 @@
                     class="hover:bg-highlight grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-1 p-3 text-base"
                   >
                     <span class="flex min-w-0 items-center gap-2 font-medium">
-                      <span class="truncate">{{ sale.counterpartyName ?? t('sale.walkIn') }}</span>
+                      <span class="truncate">{{ row.counterparty }}</span>
                       @if (sale.status === 'Cancelled') {
                         <p-tag
                           class="shrink-0"
@@ -286,7 +286,7 @@
             </td>
             <td>
               <span class="flex items-center gap-2">
-                <span class="truncate">{{ sale.counterpartyName ?? t('sale.walkIn') }}</span>
+                <span class="truncate">{{ row.counterparty }}</span>
                 @if (sale.status === 'Cancelled') {
                   <p-tag class="shrink-0" [value]="t('sale.status.Cancelled')" severity="danger" />
                 }

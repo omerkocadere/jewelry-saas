@@ -1,5 +1,24 @@
 import type { SaleDocumentListItemDto } from '@core/api/models';
+import type { TranslateFn } from '@core/i18n';
 import { NEGLIGIBLE_FINE_GRAMS } from '@shared/money';
+
+/**
+ * Whom a fiş is written to, as the list names it: the counterparty, "no customer" for a walk-in,
+ * or — on a fiş rung to a workshop or supplier this reader may not see — that there was someone.
+ *
+ * <p><b>The id says whether anybody was on the fiş; the name only whether the reader may know
+ * who.</b> The server keeps `counterpartyId` and withholds `counterpartyName` for a counterparty
+ * outside the reader's `Counterparties.VisibleTo`. Read off the name alone, a bar handed to a
+ * workshop was listed as a walk-in sale — a statement that is false.</p>
+ */
+export function counterpartyLabelOf(
+  sale: Pick<SaleDocumentListItemDto, 'counterpartyId' | 'counterpartyName'>,
+  t: TranslateFn,
+): string {
+  if (sale.counterpartyName !== null) return sale.counterpartyName;
+
+  return t(sale.counterpartyId === null ? 'sale.walkIn' : 'sale.withheldCounterparty');
+}
 
 /**
  * Which way a fiş went in metal.

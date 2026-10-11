@@ -2437,6 +2437,7 @@
   "sale.useStandardPrice": "Put this price in the box",
   "sale.vault": "Vault",
   "sale.walkIn": "No customer",
+  "sale.withheldCounterparty": "Another counterparty",
   "saleList.guide.directionBody": "Which way the gold went: into the drawer, out of it, swapped, or no gold at all. A shop that sells gold reads “Gold out” on most of its documents; that is the selling, not a problem. Which is why there is no green and red here — the colour separates the direction and says nothing about good or bad. A silver fiş and a fixed-cost fiş such as a watch move no gold, so their tag names the kind of fiş instead.",
   "saleList.guide.directionTitle": "The coloured tag",
   "saleList.guide.exportBody": "The button at the top right downloads the list. What the filters show is what comes out, not everything.",
