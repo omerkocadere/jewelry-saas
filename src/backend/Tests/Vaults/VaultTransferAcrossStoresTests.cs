@@ -9,6 +9,7 @@ using KuyumSmart.Application.VaultTransfers.GetList;
 using KuyumSmart.Application.VaultTransfers.GetVaults;
 using KuyumSmart.Application.VaultTransfers.Review;
 using KuyumSmart.Domain.Common;
+using KuyumSmart.Domain.Notifications;
 using KuyumSmart.Domain.Stores;
 using KuyumSmart.Domain.Tenants;
 using KuyumSmart.Domain.Valuables;
@@ -244,6 +245,8 @@ public class VaultTransferAcrossStoresTests(SqlServerFixture fixture)
             db,
             new VaultPosting(db),
             user,
+            new RoleQueries(db),
+            new NotificationEventBus(),
             new FixedTimeProvider(Morning)
         ).Handle(new CancelVaultTransferCommand(transferId, Note: null), CancellationToken.None);
     }
@@ -679,6 +682,41 @@ public class VaultTransferAcrossStoresTests(SqlServerFixture fixture)
         }
         finally
         {
+            await ClearAsync();
+        }
+    }
+
+    [RequiresDockerFact]
+    public async Task TakingATransferBack_TellsTheReceivingSide_AndNotTheSender()
+    {
+        var shop = await SeedAsync();
+        await using var db = fixture.CreateContext();
+        var receiver = await db.Users.SingleAsync(u => u.Id == shop.KadikoySeller.UserId);
+
+        try
+        {
+            // The receiving side is everyone standing in the store whose kasa the transfer was headed for.
+            receiver.StoreId = shop.KadikoySeller.StoreId;
+            await db.SaveChangesAsync();
+
+            var started = await StartAsync(shop.AvcilarSeller, shop.AvcilarKasaId, shop.KadikoyKasaId, 60_000m);
+            await StartedByAsync(started.Value, SenderId);
+            await db.Notifications.IgnoreQueryFilters().ExecuteDeleteAsync();
+
+            var takenBack = await CancelAsync(Beside(shop.AvcilarSeller, SenderId), started.Value);
+
+            Assert.True(takenBack.IsSuccess, takenBack.IsFailure ? takenBack.Error.Code : null);
+            var told = await db
+                .Notifications.IgnoreQueryFilters()
+                .Where(n => n.Type == NotificationType.VaultTransferCancelled && n.ReferenceId == started.Value)
+                .Select(n => n.RecipientUserId)
+                .ToListAsync();
+            Assert.Equal([receiver.Id], told);
+        }
+        finally
+        {
+            receiver.StoreId = null;
+            await db.SaveChangesAsync();
             await ClearAsync();
         }
     }

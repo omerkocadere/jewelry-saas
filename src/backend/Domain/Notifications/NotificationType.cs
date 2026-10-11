@@ -22,4 +22,7 @@ public enum NotificationType
 
     /// <summary>The automatic run stopped for the shop: its PayFlex account, its ikas connection or its settings.</summary>
     AutoInvoicingHalted,
+
+    /// <summary>The sending side took a pending transfer back; the value is in the source drawer again.</summary>
+    VaultTransferCancelled,
 }

@@ -48,6 +48,7 @@ public class NotificationPayloadTests
             { NotificationType.VaultTransferCreated, KasaTransfer },
             { NotificationType.VaultTransferApproved, KasaTransfer },
             { NotificationType.VaultTransferRejected, KasaTransfer },
+            { NotificationType.VaultTransferCancelled, KasaTransfer },
             { NotificationType.OrderNotInvoiced, RefusedOrder },
             { NotificationType.AutoInvoicingHalted, Halted },
         };

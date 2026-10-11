@@ -60,7 +60,8 @@ public static class NotificationPayloads
             or NotificationType.TransferRequestRejected => typeof(TransferNotificationPayload),
             NotificationType.VaultTransferCreated
             or NotificationType.VaultTransferApproved
-            or NotificationType.VaultTransferRejected => typeof(VaultTransferNotificationPayload),
+            or NotificationType.VaultTransferRejected
+            or NotificationType.VaultTransferCancelled => typeof(VaultTransferNotificationPayload),
             NotificationType.OrderNotInvoiced => typeof(InvoiceNotIssuedPayload),
             NotificationType.AutoInvoicingHalted => typeof(AutoInvoicingHaltedPayload),
             _ => throw new ArgumentOutOfRangeException(
