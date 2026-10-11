@@ -43,6 +43,9 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
         }
 
         /// <inheritdoc />
-        protected override void Down(MigrationBuilder migrationBuilder) { }
+        protected override void Down(MigrationBuilder migrationBuilder)
+        {
+            // Nothing to undo: the half milyem this rounded away is not kept anywhere to put back.
+        }
     }
 }
