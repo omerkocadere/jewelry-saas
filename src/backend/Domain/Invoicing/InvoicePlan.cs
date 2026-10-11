@@ -47,11 +47,19 @@ public enum InvoiceLineKind
 /// <summary>One line of an invoice.</summary>
 /// <param name="Name">What the invoice prints for it.</param>
 /// <param name="Amount">The line without its VAT.</param>
-public sealed record InvoiceLine(InvoiceLineKind Kind, string Name, decimal Amount, decimal VatPercent, decimal Vat)
-{
-    /// <summary>What the line's VAT is charged on: all of it, but for the metal of a special-base invoice, which is taxed on none.</summary>
-    public decimal TaxableAmount => Kind is InvoiceLineKind.Gold or InvoiceLineKind.Silver ? 0m : Amount;
-}
+/// <param name="TaxableAmount">
+/// What the line's VAT is charged on — its base (<i>matrah</i>): all of it, but for the metal of a special-base invoice,
+/// which is outside the base and has none. Set by the plan, which knows the scheme: the gold of an exemption invoice (230)
+/// keeps its amount as the base it exempts, at 0% VAT.
+/// </param>
+public sealed record InvoiceLine(
+    InvoiceLineKind Kind,
+    string Name,
+    decimal Amount,
+    decimal VatPercent,
+    decimal Vat,
+    decimal TaxableAmount
+);
 
 /// <summary>
 /// What an invoice comes to and how it is taxed: its total, the VAT in it, and the lines that add up to both.

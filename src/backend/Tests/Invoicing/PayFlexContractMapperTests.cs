@@ -90,7 +90,9 @@ public class PayFlexContractMapperTests
                 Assert.Equal(8_000m, gold.LineExtensionAmount.Value);
                 var tax = Assert.Single(gold.TaxTotal.TaxSubtotal);
                 Assert.Equal(0m, tax.Percent);
-                Assert.Equal(0m, tax.TaxableAmount.Value);
+                // An exemption is declared on its base, as the vendor's exemption example sends it: the gold's 8.000
+                // at no VAT — not nought, which only a special base's metal has.
+                Assert.Equal(8_000m, tax.TaxableAmount.Value);
                 Assert.Equal(0m, tax.TaxAmount.Value);
                 // The gold is what 230 exempts, so it is the line that carries it.
                 Assert.Equal("230", tax.TaxCategoryExemptionReasonCode);
@@ -129,7 +131,7 @@ public class PayFlexContractMapperTests
         // Both rates, each once, the exempt one under 230: a 0% subtotal without a reason is refused.
         Assert.Equal([0m, 20m], invoiceTax.TaxSubtotal.Select(t => t.Percent));
         Assert.Equal(["230", null], invoiceTax.TaxSubtotal.Select(t => t.TaxCategoryExemptionReasonCode));
-        Assert.Equal([0m, 1_666.67m], invoiceTax.TaxSubtotal.Select(t => t.TaxableAmount.Value));
+        Assert.Equal([8_000m, 1_666.67m], invoiceTax.TaxSubtotal.Select(t => t.TaxableAmount.Value));
         Assert.Equal(333.33m, invoiceTax.TaxAmount.Value);
         Assert.Equal(body.InvoiceLine.Sum(l => l.LineExtensionAmount.Value), body.LegalMonetaryTotal.LineExtensionAmount.Value);
         Assert.Equal(9_666.67m, body.LegalMonetaryTotal.TaxExclusiveAmount.Value);
