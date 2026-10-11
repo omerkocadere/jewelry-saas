@@ -363,7 +363,7 @@ where it is added up (`StockPurchaseDebt.Of`).
 | Money | `(18,2)` | house rule |
 | Weighed grams | `(9,2)` | a jeweler's scale reads two decimals |
 | **`GoldCoin.GramWeight`** | **`(9,4)`** | **a mint specification is not a scale reading** — a çeyrek is 1.7540 g, and 1.75 misprices every coin tender by ~0.2% |
-| Fineness coefficients (`TenantGoldRate.*Fineness`) | `(6,4)` | milyem is quoted to the thousandth; shops use half-milyem steps |
+| Fineness coefficients (`TenantGoldRate.*Fineness`) | `(6,4)` | milyem is quoted to the thousandth; the screen takes whole milyem (`PrecisionScale(4, 3)`), and stored half milyem were rounded once by `NormalizeFinenessToWholeMilyem` |
 | Has grams (`GoldCoin.PureGoldGrams`, `TenantCoinRate.*PureGoldGrams`) | `(9,3)` | a beşibirlik is 33.049 — three integer digits, three fine-gram decimals |
 
 ---

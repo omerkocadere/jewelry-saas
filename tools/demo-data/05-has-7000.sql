@@ -23,7 +23,9 @@
    satis 1,625 has gram. 7.000'den satis 11.375 TL, alis 11.095 TL; satilan her
    ceyrek 0,020 has kazandirir. Ekrandan da girilir (Urunler > Sarrafiye).
 
-   Iki ayar tablosu da onbellekte degil: yazildigi an okunur.
+   Iki ayar tablosu da onbellekte (TenantRateSheet, surumlu anahtar; bellekte en fazla 10 dk).
+   Dogrudan SQL ile yazmak surumu artirmaz: ekran eski rakamlari API yeniden baslayana,
+   ayarlar ekrandan bir kez kaydedilene ya da 10 dk dolana kadar gosterir.
 
    TEKRAR CALISTIRILABILIR. Kur satirlari eklenir (eskiler pencereden duser),
    ayar satirlari varsa guncellenir, yoksa eklenir.

@@ -137,7 +137,7 @@ Write-Host 'TAMAM.' -ForegroundColor Green
 Write-Host ''
 Write-Host 'Dogrulama:' -ForegroundColor Yellow
 Write-Host '  1) /admin/valuation-settings — altin satirlari dolu gelmeli.'
-Write-Host '  2) Canli Fiyatlar'da 22 ayar — alis ile satis artik FARKLI olmali.'
+Write-Host '  2) Canli Fiyatlar''da 22 ayar — alis ile satis artik FARKLI olmali.'
 Write-Host ''
 Write-Host 'Sarrafiye ayri is: fiyati has altin kuru ile kiracinin has'
 Write-Host 'carpanindan cikiyor. Kur eskirse sarrafiye fiyati bos gelir ve satici'

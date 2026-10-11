@@ -79,8 +79,10 @@ DELETE i FROM SaleDocumentItems i
     INNER JOIN SaleDocuments d ON d.Id = i.SaleDocumentId
     WHERE d.TenantId = @TenantId;
 
--- Fatura fise bagli (FK); fisten once gider. Ayarlari (InvoicingSettings) kalir.
-DELETE FROM Invoices WHERE TenantId = @TenantId;
+-- Fisin faturasi fise bagli (FK); fisten once gider. ikas siparis faturalari (SaleDocumentId NULL)
+-- fis gecmisi degildir ve kalir: silinirse o siparisler yeniden kesilmeye acik hale gelir.
+-- Ayarlari (InvoicingSettings) kalir.
+DELETE FROM Invoices WHERE TenantId = @TenantId AND SaleDocumentId IS NOT NULL;
 
 DELETE FROM SaleDocuments WHERE TenantId = @TenantId;
 
@@ -133,7 +135,7 @@ COMMIT TRANSACTION;
 
 -- ── Sonuc ───────────────────────────────────────────────────────────────────
 SELECT 'SaleDocuments          ' + CAST(COUNT(*) AS varchar(10)) FROM SaleDocuments WHERE TenantId = @TenantId;
-SELECT 'Invoices               ' + CAST(COUNT(*) AS varchar(10)) FROM Invoices WHERE TenantId = @TenantId;
+SELECT 'Invoices (fis)         ' + CAST(COUNT(*) AS varchar(10)) FROM Invoices WHERE TenantId = @TenantId AND SaleDocumentId IS NOT NULL;
 SELECT 'StockPurchases         ' + CAST(COUNT(*) AS varchar(10)) FROM StockPurchases WHERE TenantId = @TenantId;
 SELECT 'SaleDocumentCounters   ' + CAST(COUNT(*) AS varchar(10)) FROM SaleDocumentCounters WHERE TenantId = @TenantId;
 SELECT 'VaultTransactions      ' + CAST(COUNT(*) AS varchar(10)) FROM VaultTransactions WHERE TenantId = @TenantId;

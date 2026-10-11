@@ -80,7 +80,7 @@ SET NOCOUNT ON;
 DECLARE @T int = $tenantId;
 SELECT 'Tenant                 : ' + ISNULL((SELECT Name FROM Tenants WHERE Id = @T), '(YOK)');
 SELECT 'Fisler                 : ' + CAST(COUNT(*) AS varchar(10)) FROM SaleDocuments WHERE TenantId = @T;
-SELECT 'Faturalar              : ' + CAST(COUNT(*) AS varchar(10)) FROM Invoices WHERE TenantId = @T;
+SELECT 'Fis faturalari         : ' + CAST(COUNT(*) AS varchar(10)) FROM Invoices WHERE TenantId = @T AND SaleDocumentId IS NOT NULL;
 SELECT 'Mal alislari           : ' + CAST(COUNT(*) AS varchar(10)) FROM StockPurchases WHERE TenantId = @T;
 SELECT 'Kasa islemleri         : ' + CAST(COUNT(*) AS varchar(10)) FROM VaultTransactions WHERE TenantId = @T;
 SELECT 'Kasa hareketleri       : ' + CAST(COUNT(*) AS varchar(10)) FROM VaultMovements WHERE TenantId = @T;

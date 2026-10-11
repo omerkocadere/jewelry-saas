@@ -220,7 +220,7 @@ rather than the shop keeping a number it cannot dial.
 a counter typing the number the way they dictate it would match nothing.
 
 On screen the number is the international format with the country code taken off — `532 111 22 33`.
-`formatPhone` in `shared/pipes/phone.pipe.ts` renders a row and seeds the edit box, so the two cannot
+`formatPhone` in `shared/phone/phone.ts` (the `phone` pipe beside it) renders a row and seeds the edit box, so the two cannot
 read differently. Taking the code off rather than editing the trunk zero out is deliberate:
 libphonenumber's *national* format writes a landline as `(0380) 123 45 67`, parentheses and all. A
 foreign number keeps its code so the country stays visible.
@@ -266,8 +266,8 @@ Four more exceptions: deleting a customer is `TenantAdmin` (it takes their histo
 open-balance guard is all that stands between a mistake and an erased debt); setting a credit limit is
 `TenantAdmin`, a risk decision rather than a counter one; editing the **tag vocabulary** is
 `CanManageStore`: a tag renamed mid-shift changes what every existing chip means; setting or changing
-a card's **role** belongs to those who may see product cost (`Customer.Role.Supervised`), and a card
-goods were bought from cannot be turned back into a customer (`Customer.Role.LockedByPurchases`).
+a card's **role** belongs to those who may see product cost (`Counterparty.Role.Supervised`), and a card
+goods were bought from cannot be turned back into a customer (`Counterparty.Role.LockedByPurchases`).
 
 Store scoping does not apply — a customer belongs to the tenant, not to a branch.
 

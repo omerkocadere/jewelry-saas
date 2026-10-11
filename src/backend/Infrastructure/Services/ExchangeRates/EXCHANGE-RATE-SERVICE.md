@@ -18,7 +18,7 @@ The read side answers two different questions:
 
 | Question | Entry point |
 | --- | --- |
-| What does this cost? | `GetMetalRatesAsync`, `GetQuoteAsync`, `GetConversionRatesAsync`, `GetMetalGramRateAsync` |
+| What does this cost? | `GetMetalRatesAsync`, `GetPairSnapshotAsync`, `GetConversionRatesAsync`, `GetMetalGramRateAsync` |
 | And can we believe it? | `GetPairSnapshotAsync` — diagnostics for the status bar and platform dashboard |
 
 ---

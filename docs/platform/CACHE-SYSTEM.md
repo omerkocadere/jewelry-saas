@@ -1,8 +1,8 @@
 # Cache System
 
 **HybridCache** — L1 in-memory (≤10 min) + L2 distributed (Redis, 30 min default). Two MediatR
-behaviours: `CachingBehaviour` (position 6, `ICacheableQuery`) and `CacheInvalidationBehaviour`
-(position 7, `ICacheInvalidating`).
+behaviours: `CachingBehaviour` (position 7, `ICacheableQuery`) and `CacheInvalidationBehaviour`
+(position 8, `ICacheInvalidating`).
 
 Invalidation is best-effort — logged, never bubbled. Only successful `Result`s are cached.
 
@@ -21,7 +21,7 @@ Invalidation is best-effort — logged, never bubbled. Only successful `Result`s
 
 ## Tags
 
-`Application/Common/CacheTags.cs` — **19 tags**, in file order.
+`Application/Common/CacheTags.cs` — **18 tags**, in file order.
 
 | Tag                      | Scope  | Notes                                          |
 | ------------------------ | ------ | ---------------------------------------------- |

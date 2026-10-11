@@ -3,6 +3,13 @@
 Gerçek kuyumcu verisini test DB'de anonimleştirir, prod'daki demo tenant'ına kopyalar, ve
 her demo gününde "Bugün" kartlarını doldurur.
 
+> **Satış panelleri artık fişten okur.** Satış raporu, "Bugün" sayfasının satış blokları, trend ve
+> satıcı dökümü yalnızca **tamamlanmış fişlerin satırlarını** okur (`Application/Reports/Common/SoldLines.cs`).
+> Buradaki araçlar satışı ürünün `Sold*` kolonlarına yazar, fiş üretmez — yani bu verinin satışları
+> satış panellerinde **görünmez**; envanter, stok yaşı ve giriş blokları dolar. Aşağıda "panel
+> `SoldAt`'tan okur" diyen her cümle bu değişiklikten öncesini anlatır. Satış panellerini demo için
+> doldurmak, bu araçların ürünleri bir fişle satmasını gerektirir; o adım henüz yok.
+
 | Ne yapmak istiyorsun | Araç | Hedef DB / tenant |
 | --- | --- | --- |
 | Prod'dan test'e yeni yedek aldım, ekran görüntüsü alacağım | `run-anonymize-tenant2.ps1` → `01-anonymize-tenant2.sql` | **KuyumSmartTest** / 2 |
@@ -42,7 +49,7 @@ Aşağısı: [anonimleştirme](#neden) · [tenant 1'e kopyalama](#tenant-1e-kopy
 | Nerede | Neden yetmiyor |
 | --- | --- |
 | `AspNetUsers` ad/soyad/e-posta | tek başına yeterli sanılıyor — değil |
-| `Products.SoldByUserFullName` | **rapor ekranlarındaki satıcı isimlerinin asıl kaynağı**; kullanıcıyı yeniden adlandırmak buraya dokunmaz |
+| `Products.SoldByUserFullName` | ürün kartındaki satıcı adı (satış raporları satıcıyı fişten okur); kullanıcıyı yeniden adlandırmak buraya dokunmaz |
 | `Tenants.Name`, `Stores.Name` | panelin üst şeridinde ve mağaza filtresinde |
 | `Products.ProductName` | *ne* oldukları kadar *nasıl yazıldıkları* da tanıtıcı — "KABURGA KELEPÇE" hepsi büyük, "14k sıfır yüzük zikzaklı" serbest yazım |
 
@@ -272,8 +279,9 @@ Klon tarihleri kaynaktan birebir kopyalar, yani tenant 1'in **"Bugün" kartları
 atıldığı gün** dolu gelir. Ertesi gün panelin nabız şeridi sıfırlanır. Bu script klonu yeniden
 atmadan bugünü doldurur — canlı demodan hemen önce çalıştır.
 
-**İki ayrı seri, iki ayrı adım.** Nabız şeridi "Satılan has altın"ı `SoldAt`'tan, "Eklenen has
-altın"ı `Created`'dan okuyor. Satışı bugüne taşımak eklenen kartını **doldurmuyor** — ölçüldü, giriş
+**İki ayrı seri, iki ayrı adım.** Fiş öncesi panel "Satılan has altın"ı `SoldAt`'tan, "Eklenen has
+altın"ı `Created`'dan okuyordu; bugün satış tarafı fişten okunduğu için yalnızca giriş serisi bu
+araçla dolar (bkz. üstteki not). Satışı bugüne taşımak eklenen kartını **doldurmuyor** — ölçüldü, giriş
 serisi klon gününde duruyor ve ertesi gün kart bomboş.
 
 ```powershell
@@ -390,7 +398,7 @@ olarak taşınan 22 satır bu duruma düşmüştü.
 
 `State` kontrolü bilerek dar: `State = 4 → tarih var` ve `State = 1 → tarih yok`. "`State <> 4` ise
 `SoldAt` boş olmalı" **yanlış** olurdu — satılmış bir ürün çöpe atılınca `State` 4'ten 3'e geçiyor
-ama satış bilgisi duruyor, `GetSalesReportQuery` bunu açıkça istiyor. Tenant 1'de bu şekilde 352
+ama satış bilgisi duruyor; ürün kartı ve stok raporu bunu okur. Tenant 1'de bu şekilde 352
 meşru satır var.
 
 ### Koşudan sonra

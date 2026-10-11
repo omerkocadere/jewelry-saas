@@ -71,10 +71,10 @@ differ by the shop's own labour (5,131 against 4,626 on the fixture ring), so a 
 invites a subtraction that reads as a permanent loss. No screen does.
 
 **Sold pieces are counted at the same has, read rather than recomputed.** Every sale seals the figure
-when the piece leaves the shop: `Product.SoldFineValue` on the row, written by whichever door sold it,
-and `SaleDocumentItem.FineValue` on the document for sales predating that column. The sales report
-coalesces the two and never sums them — so an edit to a card cannot restate a closed sale, and a piece
-sold at the till, which carries both, is counted once. A sale neither seal could value is reported as
+when the piece leaves the shop, on the fiş line (`SaleDocumentItem.FineValue`), and the sales report reads
+the lines of completed fişler and nothing else — so an edit to a card cannot restate a closed sale, and a
+cancelled fiş stops counting. `Product.SoldFineValue` is the same figure kept on the card, for the product
+screen and the stock report; the sales report never reads it. A sale neither seal could value is reported as
 unvalued (`SalesReportDto.UnvaluedSaleCount`) rather than summed as nought; see POS-SALES-SYSTEM.md
 § What a fiş earned.
 
@@ -430,7 +430,7 @@ even if the client sends extraneous fields.
 
 | HTTP   | Route                              | Auth                          | Returns                            | Notes                        |
 | ------ | ---------------------------------- | ----------------------------- | ---------------------------------- | ---------------------------- |
-| GET    | `/api/products/short/{shortCode}`  | Anonymous                     | `ProductDto`                       | Public + owner access        |
+| GET    | `/api/products/scan/{code}`        | Anonymous                     | `ProductDto`                       | Public + owner access        |
 | GET    | `/api/products`                    | Authenticated                 | `PaginatedList<ProductSummaryDto>` | List with filters            |
 | GET    | `/api/products/{id}`               | Authenticated                 | `ProductDto`                       | Detail for editing           |
 | POST   | `/api/products`                    | TenantAdmin                   | `int` (created ID)                 | `[FromForm]` multipart       |
@@ -443,10 +443,9 @@ even if the client sends extraneous fields.
 | POST   | `/api/products/trash/empty`        | TenantAdmin **or** SuperAdmin | `BulkDeleteResultDto`              | Empty trash                  |
 | GET    | `/api/products/categories`         | Authenticated                 | `List<CategoryDto>`                | Dropdown data                |
 | POST   | `/api/products/labels`             | TenantAdmin                   | PDF bytes                          | Label generation             |
-| PATCH  | `/api/products/{id}/sold`          | TenantAdmin                   | 204                                | Mark as sold                 |
 | PATCH  | `/api/products/{id}/available`     | TenantAdmin                   | 204                                | Mark as available            |
 
-Most mutation endpoints require `TenantAdmin`. Trash management endpoints (restore, permanent delete, bulk delete, empty) accept `TenantAdmin **or** SuperAdmin`.
+There is no mark-as-sold endpoint: a piece is sold only by a fiş (`POST /api/Sales`, see POS-SALES-SYSTEM.md § What a seller may agree to). Most mutation endpoints require `TenantAdmin`. Trash management endpoints (restore, permanent delete, bulk delete, empty) accept `TenantAdmin **or** SuperAdmin`.
 
 ### Form Binding and Culture
 
@@ -460,7 +459,7 @@ ASP.NET Core Minimal API `[FromForm]` binding uses `CultureInfo.InvariantCulture
 
 ### Product Form Dialog
 
-`product-form-dialog.ts` — reactive form with conditional sections per pricing mode:
+`product-form-dialog.ts` — a Signal Forms form with conditional sections per pricing mode:
 
 - **PricingMode toggle**: switches visible form sections. GramBased shows purity/weight/workmanship fields; FixedCost shows cost + currency selector.
 - **Auto-fill behaviors**:

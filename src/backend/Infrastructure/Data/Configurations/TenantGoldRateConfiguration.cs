@@ -10,8 +10,8 @@ public sealed class TenantGoldRateConfiguration : IEntityTypeConfiguration<Tenan
         // One rate per karat per tenant — the row IS the override, so its key is what it overrides.
         builder.HasIndex(r => new { r.TenantId, r.Purity }).IsUnique();
 
-        // precision(6,4): a fineness coefficient — 0.8900. Four decimals because milyem is quoted to
-        // the thousandth and shops do use half-milyem steps.
+        // precision(6,4): a fineness coefficient — 0.8900. The screen and its validator take whole milyem
+        // (three decimals); the fourth stays in the column, which predates that rule.
         builder.Property(r => r.BuyFineness).HasPrecision(6, 4);
         builder.Property(r => r.SellFineness).HasPrecision(6, 4);
 

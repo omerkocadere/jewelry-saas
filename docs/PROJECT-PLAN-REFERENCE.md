@@ -86,7 +86,7 @@ keyed by `Error.Code`.
   mirrors it by hand (Orval emits types, not value constants), so **change the Domain class first**.
 - **`KaratFineness` holds only EF-LINQ-safe members.** Runtime helpers (`GetFineness()`,
   `GetDisplayString()`) are in `KaratExtensions` — call them after materializing, never inside an EF
-  expression. Gold `Karat8`–`Karat24`, silver `Silver800`–`Silver999`, `None` for FixedCost.
+  expression. Gold `Karat8`–`Karat24`, silver `Silver800`–`Silver999`; a FixedCost piece has no karat (`Product.Purity` is null).
 - **`ProductImageVariant`** (`Small` `Medium` `Large` `Source`) is the single source of truth for S3 key
   suffixes via `Suffix()`. `TryParseServable()` **rejects `Source`** — the archival master is never served.
 - **The sale stamp is denormalized on purpose** (`SoldPrice`, `SoldAt`, `SoldByUserId`,
@@ -122,7 +122,7 @@ keyed by `Error.Code`.
 
 ### Pipeline (ordered)
 
-Logging → Validation → TenantValidation → RateLock → Performance → Caching → CacheInvalidation.
+Logging → Validation → TenantValidation → SortValidation → RateLock → Performance → Caching → CacheInvalidation.
 Module gating is not a behaviour: every endpoint group declares `IEndpointGroup.RequiredModule`
 (default `Core`) and `ModuleGateEndpointFilter` enforces it before any handler runs.
 Unhandled exceptions are caught by `GlobalExceptionHandler` (`IExceptionHandler`), not a behaviour.
@@ -280,9 +280,12 @@ Groups: `products` (incl. anonymous `/scan/{code}` and `/image/{shortCode}`, tra
 > **`StockOfficer` and `StoreStaff` are store-scoped, but the tenant filter does not narrow to a store** —
 > enforce store ownership in the handler or they see the whole tenant.
 
-> **A policy is a group-wide widen; check every handler under it first.** Handlers whose only isolation is
-> the global tenant filter become cross-tenant the moment SuperAdmin is admitted, and handlers opening with
-> `currentUser.TenantId!.Value` return 500 rather than 403. Split per route instead — see AI Studio below.
+> **A policy is a group-wide widen; check every handler under it first.** An `ITenantScoped` request is safe
+> behind it: `TenantValidationBehaviour` answers a shopless SuperAdmin 403 before the handler runs. The risk is
+> in the two kinds it does not stop — a request that also declares `IOpenToSuperAdmin`, and one that is not
+> `ITenantScoped` at all. There the global tenant filter lets a caller with no `TenantId` read every tenant's
+> rows, and `currentUser.TenantId!.Value` throws. Such a handler decides what "no shop" means; otherwise split
+> per route — see AI Studio below.
 
 ### Rate limiting
 
@@ -391,8 +394,10 @@ unit-tested. **The components hold none of their own.** `sales-calendar.ts` know
   does, so the two can't disagree.
 
 > **The panel reads one source: completed fişler.** Its sales blocks, its counter block
-> (`GetSalesSummaryQuery`), the invoices and the earnings count the same documents, so the revenue at
-> the top is the goods the counter block says left. The counter block is a different question of them —
+> (`GetSalesSummaryQuery`) and the earnings count the same documents, so the revenue at the top is the
+> goods the counter block says left. The invoices block is the exception: it counts invoices issued in the
+> period (`GetInvoicePulseQuery`, by `IssuedAt`) — online-order invoices with them when no store is picked,
+> and a fiş's invoice even after the fiş is cancelled. The counter block is a different question of them —
 > how the money arrived, and what the shop took in as goods — not a different set of sales.
 
 ### API client

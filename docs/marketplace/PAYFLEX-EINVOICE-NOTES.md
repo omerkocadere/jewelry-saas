@@ -1,6 +1,6 @@
 # PayFlex e-Fatura / e-Arşiv Integration Notes
 
-**Last Updated**: October 3, 2026 (what the test service settled, counter sales included — §9.0)
+**Last Updated**: October 6, 2026 (what the test service settled, counter sales and 808 included — §9.0)
 
 Reference for **Phase 2 of the ikas integration** ([IKAS-INTEGRATION.md](IKAS-INTEGRATION.md)): issuing Turkish e-Fatura and e-Arşiv invoices through Innova PayFlex for orders pulled from ikas — built on it in `Infrastructure/Services/Invoicing/PayFlex/`. It distils the vendor spec *PayFlex e-Fatura – e-Arşiv ClientInterface ISD 1.2.25* (135 pages, Turkish) so the implementer never needs the PDF open. Every section and table cites its source page as `(PDF p. N)`. Where the PDF is silent, ambiguous or contradicts itself, this document says so rather than filling the gap; where the test service has since answered, **[§9.0](#90-settled-by-the-test-service)** says what it answered, and wins over the PDF. Paragraphs marked **Our note** are implementation guidance from us, not from PayFlex.
 
@@ -1511,7 +1511,7 @@ An ISO-style list of about 170 codes. The ones that matter here: `TRY` Turkish L
 
 ### 6.5 What the PDF does not tell a jeweler
 
-- Which field carries özel matrah codes 805 / 808, and how the special base (`TaxableAmount`) is computed ([§6.1](#61-special-tax-base--özel-matrah-pdf-p-9-102-122)) — the field is settled for 805 ([§9.0](#90-settled-by-the-test-service)); the base is ours, in `Domain/Invoicing/SpecialBasePlan.cs`.
+- Which field carries özel matrah codes 805 / 808, and how the special base (`TaxableAmount`) is computed ([§6.1](#61-special-tax-base--özel-matrah-pdf-p-9-102-122)) — the field is settled for 805 and 808 ([§9.0](#90-settled-by-the-test-service)); the base is ours, in `Domain/Invoicing/SpecialBasePlan.cs`.
 - Whether a single invoice may mix özel matrah, exempt and normal-VAT lines.
 - Any VAT rate. The PDF lists no KDV percentages.
 
@@ -1637,7 +1637,7 @@ Asked of `efaturatest.innova.com.tr` with the test institution Innova handed ove
 
 1. **Credentials per environment:** `InstitutionId`, `UserName`, `Password` and `OriginatorUserId` for test and production. Is `InstitutionId` per taxpayer, so that each jeweler tenant has its own and credentials are stored per tenant, or can KuyumSmart act as one integrator for many tenants? (PDF p. 22–23)
 2. **Current spec and WSDL:** is v1.2.25 (last revised 27.06.2019) still current? We need the production WSDL URL, `ÖrnekKod.txt` and the SGK sample files, which are referenced but not embedded, and confirmation that the 2019 code lists (istisna, tevkifat, units) match what the service validates today. (PDF p. 15, 22, 128, 134)
-3. **Özel matrah 808 and mixed invoices:** whether 808 (silver) takes the same shape as 805, and whether özel matrah and normal-VAT lines may share one invoice. (PDF p. 9, 47–48, 102, 122)
+3. **Mixed invoices:** whether özel matrah and normal-VAT lines may share one invoice (808 taking 805's shape is settled — §9.0). (PDF p. 9, 47–48, 102, 122)
 4. **e-Fatura sends:** the `SenderAlias` and `ReceiverAlias` an e-Fatura takes, and whether it accepts the same special-base shape — never tried. (PDF p. 27–28)
 5. **Duplicate behaviour:** what happens when a `TrackNumber` or `UUID` is resent without `IsOverrideWithRetry`? What is `TrackNumber`'s uniqueness scope? When is `IsOverrideWithRetry` allowed? Does `9999` apply to invoices or only to envelopes? (PDF p. 4, 27, 100)
 6. **Inquiry:** which statuses are final for an e-Fatura, what polling interval is acceptable, and are there rate limits? (PDF p. 83)

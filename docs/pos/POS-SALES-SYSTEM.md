@@ -718,7 +718,8 @@ standing in for the KDV 23 base, and the same share for silver; `11111111111` fo
 | "Kasada ne var" — the header trigger and the panel it opens | `features/pos/shared/vault-contents-drawer/` |
 
 **Cache:** the documents are never cached — a seller refreshes the list while working. Completing or
-cancelling invalidates `CacheTags.SalesReport` and `CacheTags.TenantReport`, because step 2 above moves
-`Product.Sold*`, and `CacheTags.ProfitReport`, which reads `SaleDocuments` and its lines directly. See
+cancelling invalidates `CacheTags.SalesReport`, because a fiş starts or stops being a sale and the sales
+report reads completed fişler; `CacheTags.TenantReport`, because step 2 above moves a piece on or off the
+shelf; and `CacheTags.ProfitReport`, which reads `SaleDocuments` and its lines directly. See
 [CACHE-SYSTEM.md](../platform/CACHE-SYSTEM.md). `CacheTags.BankAccounts` covers the one lookup that is
 cached.

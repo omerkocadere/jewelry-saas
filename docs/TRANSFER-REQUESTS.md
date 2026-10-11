@@ -102,7 +102,7 @@ Extends `BaseEntity<int>` (no soft delete, no audit).
 | Approve / Reject      | ✓ (incl. own request)                | ✓ (only if target store = own store, and not own request) | ✗ |
 | Cancel                | ✓ (only own request)                 | ✓ (only own request)                 | ✗           |
 
-Backend policy: `TenantAdminOrStockOfficerPolicy` on all endpoints. Business-layer guards enforce store-scoping for StockOfficers.
+Backend policy: `CanManageStorePolicy` (TenantAdmin or StockOfficer) on all endpoints. Business-layer guards enforce store-scoping for StockOfficers.
 
 **Review-vs-cancel rule:** A reviewer cannot approve/reject their **own** request — except a TenantAdmin, who may review any request including ones they created. **Cancel is requester-only for every role**: nobody (not even a TenantAdmin) can cancel someone else's request; to stop another user's request a reviewer rejects it instead.
 
@@ -233,7 +233,7 @@ Lifetime: **Singleton**. Registered in `Infrastructure/DependencyInjection.cs`.
 
 ## API Endpoints
 
-All routes under `/api/TransferRequests` — policy: `TenantAdminOrStockOfficerPolicy`.
+All routes under `/api/TransferRequests` — policy: `CanManageStorePolicy`.
 
 | Method | Route           | Returns                                    | Notes                                           |
 | ------ | --------------- | ------------------------------------------ | ----------------------------------------------- |
@@ -275,8 +275,7 @@ All routes under `/api/Notifications` — policy: any authenticated user.
 | Handler                        | Interfaces                                        | Invalidates    | Notes                                             |
 | ------------------------------ | ------------------------------------------------- | -------------- | ------------------------------------------------- |
 | `CreateTransferRequestCommand` | `ICommand<int>`, `ITenantScoped`                  | —              | 2× `SaveChangesAsync` (payload needs real `Id`); enriches payload with store/actor names; **snapshots each product's gross/net weight onto the item** |
-| `ApproveTransferRequestCommand`| `ICommand`, `ITenantScoped`, `ICacheInvalidating` | `TenantReport` | Updates `Product.StoreId` for each item; notifies requester + TenantAdmins + target StockOfficers (reviewer excluded); skips requester notification if reviewer == requester |
-| `RejectTransferRequestCommand` | `ICommand`, `ITenantScoped`, `ICacheInvalidating` | `TenantReport` | No product mutation; notifies requester + TenantAdmins + target StockOfficers (reviewer excluded); skips requester notification if reviewer == requester |
+| `ReviewTransferRequestCommand` | `ICommand`, `ITenantScoped`, `ICacheInvalidating` | `TenantReport`, `SalesReport` | One command for both decisions. Approve updates `Product.StoreId` for each item; reject moves nothing. Either way notifies requester + TenantAdmins + target StockOfficers (reviewer excluded); skips requester notification if reviewer == requester |
 | `CancelTransferRequestCommand` | `ICommand`, `ITenantScoped`, `ICacheInvalidating` | `TenantReport` | Requester-only guard (`IsRequestedBy`); no product mutation; no notification |
 | `MarkNotificationsReadCommand` | `ICommand`                                        | —              | `ExecuteUpdateAsync` bulk; not cache-invalidating |
 | `MarkNotificationReadCommand`  | `ICommand`                                        | —              | Single notification mark-read (bell row open)     |
@@ -408,8 +407,7 @@ Commands that still invalidate the cache:
 
 | Command                        | Tags invalidated |
 | ------------------------------ | ---------------- |
-| `ApproveTransferRequestCommand`| `TenantReport`   |
-| `RejectTransferRequestCommand` | `TenantReport`   |
+| `ReviewTransferRequestCommand` | `TenantReport`, `SalesReport` |
 | `CancelTransferRequestCommand` | `TenantReport`   |
 
 `TenantReport` is invalidated on approve (product `StoreId` changes affect store distribution counts in the tenant report) and, for consistency, on reject/cancel as the request leaves the Pending set.
