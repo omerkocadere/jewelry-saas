@@ -15,6 +15,7 @@ import type { DisplayCurrency, ProductDto, ScanCodeType } from '@core/api/models
 import { ProductsService } from '@core/api/products/products.service';
 import { PressToReveal } from '../shared/press-to-reveal';
 import { injectT } from '@core/i18n';
+import { suppressErrors } from '@core/interceptors';
 import { injectScanner } from '@core/scanning';
 import { SessionStore } from '@core/state';
 import {
@@ -214,10 +215,12 @@ export class ProductDetail {
       const code = this.currentCode();
       return code ? { code } : undefined;
     },
+    // Suppressed: the template draws its own not-found panel for a failed read — a deleted piece's
+    // label, an unknown code scanned into the drawer — and a toast on top of it says it twice.
     stream: ({ params }) =>
       'id' in params
-        ? this.client.getProductById(params.id)
-        : this.client.scanProduct(params.code, { codeType: this.scanReach() }),
+        ? this.client.getProductById(params.id, undefined, suppressErrors())
+        : this.client.scanProduct(params.code, { codeType: this.scanReach() }, suppressErrors()),
   });
 
   // Exposed reactive state from resource. Prefer the parent-supplied seed (already fetched); the resource
