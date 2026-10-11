@@ -1393,6 +1393,7 @@
   "nav.vaultTransfersPendingAria": "{{count}} bekleyen kasa transfer onayı",
   "notification.AutoInvoicingHalted": "Otomatik fatura durdu",
   "notification.OrderNotInvoiced": "Fatura kesilemedi",
+  "notification.invoiceNotIssued.sale": "Satış fişinin faturası kesilemedi",
   "notification.TransferRequestApproved": "Transfer talebi onaylandı",
   "notification.TransferRequestCreated": "Yeni transfer talebi alındı",
   "notification.TransferRequestRejected": "Transfer talebi reddedildi",

@@ -1393,6 +1393,7 @@
   "nav.vaultTransfersPendingAria": "{{count}} Kassentransfers zur Genehmigung",
   "notification.AutoInvoicingHalted": "Automatische Rechnungen gestoppt",
   "notification.OrderNotInvoiced": "Bestellung nicht abgerechnet",
+  "notification.invoiceNotIssued.sale": "Ladenverkauf nicht abgerechnet",
   "notification.TransferRequestApproved": "Transferanfrage genehmigt",
   "notification.TransferRequestCreated": "Neue Transferanfrage erhalten",
   "notification.TransferRequestRejected": "Transferanfrage abgelehnt",

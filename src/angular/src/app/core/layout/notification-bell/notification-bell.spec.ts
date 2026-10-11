@@ -74,6 +74,7 @@ const RUN_HALTED = notice(5, 'AutoInvoicingHalted', {
 /** What a row draws, as the template reads it. */
 interface Row {
   notification: NotificationDto;
+  title: string;
   icon: string;
   detail: string | null;
   actor: string | null;
@@ -127,6 +128,17 @@ describe('NotificationBell', () => {
       { detail: 'Tezgâh → Kasa · notification.valuableCount', actor: 'Mehmet Demir' },
       { detail: '#2026-0012', actor: null },
       { detail: 'notification.halt.PayFlexAccount', actor: null },
+    ]);
+  });
+
+  it('names a counter fiş left without an invoice as a sale, not as an order', () => {
+    // One type for both: the run raises OrderNotInvoiced for a fiş's invoice as well as an order's.
+    const { bell } = render([FIS_NOT_INVOICED, ORDER_NOT_INVOICED, RUN_HALTED]);
+
+    expect(bell.rows().map((row) => row.title)).toEqual([
+      'notification.invoiceNotIssued.sale',
+      'notification.OrderNotInvoiced',
+      'notification.AutoInvoicingHalted',
     ]);
   });
 

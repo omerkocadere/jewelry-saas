@@ -114,9 +114,7 @@
         >
           <i [class]="row.icon + ' mt-0.5 shrink-0'" aria-hidden="true"></i>
           <div class="flex flex-col gap-0.5 flex-1 min-w-0">
-            <span class="text-sm font-medium text-color truncate">
-              {{ t('notification.' + row.notification.type) }}
-            </span>
+            <span class="text-sm font-medium text-color truncate">{{ row.title }}</span>
             <!-- What it is about and who did it are the row's own, worked out from the payload's
                  kind where each member is known to be there: the template reads no payload. -->
             @if (row.detail; as detail) {

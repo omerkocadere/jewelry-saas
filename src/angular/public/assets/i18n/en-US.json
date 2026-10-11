@@ -1393,6 +1393,7 @@
   "nav.vaultTransfersPendingAria": "{{count}} vault transfers awaiting your approval",
   "notification.AutoInvoicingHalted": "Automatic invoicing stopped",
   "notification.OrderNotInvoiced": "Order not invoiced",
+  "notification.invoiceNotIssued.sale": "Counter sale not invoiced",
   "notification.TransferRequestApproved": "Transfer request approved",
   "notification.TransferRequestCreated": "New transfer request received",
   "notification.TransferRequestRejected": "Transfer request rejected",
