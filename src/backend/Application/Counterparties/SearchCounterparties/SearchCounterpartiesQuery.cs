@@ -36,6 +36,7 @@ internal sealed class SearchCounterpartiesQueryHandler(IApplicationDbContext con
             .WhereIf(request.SuppliersOnly, c => c.Role != CounterpartyRole.Customer)
             .WhereMatchesSearch(request.Term)
             .OrderBy(c => c.FullName)
+            .ThenBy(c => c.Id)
             .Take(Math.Clamp(request.Limit, 1, MaxLimit))
             .AsNoTracking()
             .Select(c => new CounterpartyOptionDto(

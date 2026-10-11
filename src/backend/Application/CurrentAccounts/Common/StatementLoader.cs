@@ -63,9 +63,16 @@ internal static class StatementLoader
 
         // Projected, not materialised as entities: the statement reads five columns and the page
         // prints five columns. See StatementEntry.
+        //
+        // Ordered here, in posting order, because SQL Server returns rows in no order without an ORDER BY:
+        // the builder's stable sort by OccurredAt keeps the order rows arrive in, and two entries of one
+        // instant — a sale and the collection taken against it — must read the way the ledger tab reads
+        // them, (OccurredAt, Id), or the running balance between them disagrees.
         var entries = await ledger
             .WhereIf(from, e => e.OccurredAt >= from!.Value)
             .WhereIf(toExclusive, e => e.OccurredAt < toExclusive!.Value)
+            .OrderBy(e => e.OccurredAt)
+            .ThenBy(e => e.Id)
             .Select(e => new StatementEntry(e.OccurredAt, e.EntryType, e.Description, e.ActorFullName, e.Amount))
             .ToListAsync(cancellationToken);
 
