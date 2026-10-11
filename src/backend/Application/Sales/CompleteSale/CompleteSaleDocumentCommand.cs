@@ -160,7 +160,22 @@ internal sealed class CompleteSaleDocumentCommandHandler(
         foreach (var entered in request.EnteredPureGoldRates ?? [])
             rates.Declare(entered.Currency, entered.Rate);
 
-        var written = await context.ExecuteInTransactionAsync(WriteDrawerAsync, cancellationToken);
+        Result<SaleWriteResult> written;
+        try
+        {
+            written = await context.ExecuteInTransactionAsync(WriteDrawerAsync, cancellationToken);
+        }
+        catch (DbUpdateException)
+        {
+            // Two copies of this request overlapped: both passed the check below, and the one-fiş-per-lock
+            // index let the other write first. That fiş is this request's answer too. Any other failed
+            // save finds no fiş under the lock and stays the failure it was.
+            if (await WrittenUnderLockAsync(cancellationToken) is not { } documentId)
+                throw;
+
+            return Result.Success(documentId);
+        }
+
         if (written.IsFailure)
             return Result.Failure<int>(written.Error);
 
@@ -186,6 +201,12 @@ internal sealed class CompleteSaleDocumentCommandHandler(
         // second read.
         async Task<Result<SaleWriteResult>> WriteDrawerAsync(CancellationToken ct)
         {
+            // The counter opens one rate lock per basket, so a fiş already under this lock is this same
+            // request sent again — a phone that lost the response, or the execution strategy replaying a
+            // commit whose acknowledgement was lost. It is answered with that fiş, not a second one.
+            if (await WrittenUnderLockAsync(ct) is { } documentId)
+                return Result.Success(new SaleWriteResult(documentId, []));
+
             var vaultResult = await VaultAccess.FindWritableAsync(context, currentUser, request.VaultId, ct);
             if (vaultResult.IsFailure)
                 return Result.Failure<SaleWriteResult>(vaultResult.Error);
@@ -199,6 +220,9 @@ internal sealed class CompleteSaleDocumentCommandHandler(
                 ? await WriteAsync(request, storeId, ct)
                 : Result.Failure<SaleWriteResult>(VaultErrors.NotADrawer);
         }
+
+        Task<int?> WrittenUnderLockAsync(CancellationToken ct) =>
+            context.SaleDocuments.Where(d => d.RateLockId == request.RateLockId).Select(d => (int?)d.Id).FirstOrDefaultAsync(ct);
     }
 
     /// <summary>
@@ -363,7 +387,8 @@ internal sealed class CompleteSaleDocumentCommandHandler(
             residual,
             seal,
             counterContext,
-            request.Notes?.Trim()
+            request.Notes?.Trim(),
+            request.RateLockId
         );
 
         context.SaleDocuments.Add(document);
@@ -447,8 +472,9 @@ internal sealed class CompleteSaleDocumentCommandHandler(
         }
         catch (DbUpdateConcurrencyException)
         {
-            // Two sellers moved this drawer at once and this one lost the race. Retry, do not merge —
-            // the quantities this handler read are stale, and merging would invent metal.
+            // Two sellers moved this drawer at once, or sold the same piece (Product.State is a concurrency
+            // token), and this one lost the race. Retry, do not merge — what this handler read is stale,
+            // and a retry re-checks the piece and says it is sold.
             return Result.Failure<SaleWriteResult>(VaultErrors.BalanceChanged);
         }
 

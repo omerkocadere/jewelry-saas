@@ -76,6 +76,10 @@ public sealed class SaleDocumentConfiguration : IEntityTypeConfiguration<SaleDoc
         // The number is on the customer's paper copy — it has to find exactly one document.
         builder.HasIndex(d => new { d.TenantId, d.DocumentNo }).IsUnique();
 
+        // One fiş per rate lock (one per basket), so a request sent twice cannot write two. Filtered: a fiş
+        // written before the column existed carries none.
+        builder.HasIndex(d => new { d.TenantId, d.RateLockId }).IsUnique().HasFilter("[RateLockId] IS NOT NULL");
+
         // The list screen and every daily total: this tenant, newest first.
         //
         // Covering for the sales report, whose every aggregation reads each completed fiş of a window

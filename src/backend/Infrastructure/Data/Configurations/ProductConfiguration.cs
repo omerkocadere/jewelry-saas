@@ -49,8 +49,10 @@ public sealed class ProductConfiguration : IEntityTypeConfiguration<Product>
         builder.Property(p => p.ProductName).HasMaxLength(200);
         builder.Property(p => p.Description).HasMaxLength(500);
 
-        // State mapped from ProductState enum (Draft=0, Active=1, Archived=2)
-        builder.Property(p => p.State).HasDefaultValue(ProductState.Draft);
+        // A concurrency token: a row is one physical piece, and the state checks before a sale or an edit
+        // are plain reads. Without it two tills could both sell the ring, or an edit saved after the sale
+        // could write Active back over Sold; with it the later writer gets DbUpdateConcurrencyException.
+        builder.Property(p => p.State).HasDefaultValue(ProductState.Draft).IsConcurrencyToken();
 
         builder.Property(p => p.IsPublic).HasDefaultValue(true);
 

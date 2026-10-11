@@ -602,7 +602,14 @@ does not add up.
 10.800'den"), so that is the editable field; the total follows.
 
 **A `Product` row is one physical piece.** Its line quantity is fixed at 1 and the input's is ignored;
-a second line for the same product is the same ring sold twice and is refused.
+a second line for the same product is the same ring sold twice and is refused. Two tills selling it at
+once are refused too: `Product.State` is a concurrency token, so the later save gets the retryable
+409 and its retry says the piece is sold.
+
+**One fiş per basket.** The fiş stores the basket's `RateLockId` under a unique `(TenantId, RateLockId)`
+index, and the client opens a new lock only after a fiş is written. A request sent again — a phone that
+lost the response, a commit replayed by the execution strategy, two overlapping taps — is answered with
+the fiş already written, never with a second one.
 
 ---
 

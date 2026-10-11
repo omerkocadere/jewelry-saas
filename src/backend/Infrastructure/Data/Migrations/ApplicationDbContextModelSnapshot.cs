@@ -2278,6 +2278,7 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                         .HasColumnType("decimal(18,2)");
 
                     b.Property<int>("State")
+                        .IsConcurrencyToken()
                         .ValueGeneratedOnAdd()
                         .HasColumnType("int")
                         .HasDefaultValue(0);
@@ -2522,6 +2523,9 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                         .HasPrecision(18, 4)
                         .HasColumnType("decimal(18,4)");
 
+                    b.Property<Guid?>("RateLockId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<byte[]>("RowVersion")
                         .IsConcurrencyToken()
                         .IsRequired()
@@ -2567,6 +2571,10 @@ namespace KuyumSmart.Infrastructure.Data.Migrations
                     b.HasIndex("TenantId", "OccurredAt");
 
                     SqlServerIndexBuilderExtensions.IncludeProperties(b.HasIndex("TenantId", "OccurredAt"), new[] { "Status", "StoreId", "Kind", "Currency", "SellerId", "SellerFullName" });
+
+                    b.HasIndex("TenantId", "RateLockId")
+                        .IsUnique()
+                        .HasFilter("[RateLockId] IS NOT NULL");
 
                     b.HasIndex("VaultId", "OccurredAt");
 
