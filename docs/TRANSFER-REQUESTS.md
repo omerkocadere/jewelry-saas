@@ -31,7 +31,7 @@ Key design decisions:
 - **StockOfficer scoping**: StockOfficers can only see and act on transfers involving their assigned store.
 - **Source store validation**: All products in a single request must come from the same source store.
 
-> **Not the kasa transfer.** Valuables moving between kasas are a separate flow (`VaultTransfer`) — see `pos/VAULT-CASH-SYSTEM.md` → *Moving value between drawers*. The two screens share their words and their colours on purpose (Talep Eden, İnceleyen, Beklemede, a refused or cancelled request in red), so a status must wear one colour on both: `STATUS_SEVERITY` here and `transferSeverity` there are one table kept in two files, and `transfer-status.spec.ts` pins the kasa side to this one.
+> **Not the kasa transfer.** Valuables moving between kasas are a separate flow (`VaultTransfer`) — see `pos/VAULT-CASH-SYSTEM.md` → *Moving value between drawers*. The two screens share their words and their colours on purpose (Talep Eden, İnceleyen, Beklemede, a refused or cancelled request in red), so a status must wear one colour on both: `STATUS_SEVERITY` here (`features/transfers/transfer-status.ts`) and `transferSeverity` there are one table kept in two files, and the kasa side's `transfer-status.spec.ts` reads this one's table for every status, so a colour changed here fails it until the other follows.
 
 ---
 

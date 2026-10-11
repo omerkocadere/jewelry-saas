@@ -25,6 +25,7 @@ import { Tag } from 'primeng/tag';
 import { TagSeverity } from 'primeng/types/tag';
 import { TransferCreateDialog } from '../transfer-create-dialog/transfer-create-dialog';
 import { TransferDetailDialog } from '../transfer-detail-dialog/transfer-detail-dialog';
+import { STATUS_SEVERITY } from '../transfer-status';
 
 /**
  * What the filter panel narrows the list by. Every field is "no filter" when null — or empty, for
@@ -49,18 +50,6 @@ const noFilters = (): TransferFilters => ({
   requestedByUserIds: [],
   reviewedByUserIds: [],
 });
-
-/**
- * Every status, and the tag colour each one gets. One table so the filter dropdown and the column
- * cannot list different statuses — they were two hand-written lists before, and a fifth status added
- * on the backend would have appeared in neither.
- */
-const STATUS_SEVERITY: Record<TransferRequestStatus, TagSeverity> = {
-  Pending: 'warn',
-  Approved: 'success',
-  Rejected: 'danger',
-  Cancelled: 'danger',
-};
 
 @Component({
   selector: 'app-transfer-list',
