@@ -38,9 +38,7 @@ public class IkasSubscriptionGateTests
     [InlineData("POST", "/api/marketplace/ikas/orders/o-1/invoice/refresh")]
     [InlineData("PUT", "/api/marketplace/invoicing/auto-issue")]
     [InlineData("PUT", "/api/Invoicing/settings")]
-    [InlineData("PUT", "/api/Invoicing/mode")]
-    [InlineData("PUT", "/api/Invoicing/payflex")]
-    [InlineData("DELETE", "/api/Invoicing/payflex")]
+    // The mode and the PayFlex account are the platform's (/api/tenants/{id}/invoicing), which no shop reaches.
     // A fiş's invoice: the counter is closed to a suspended shop altogether, its reads included.
     [InlineData("POST", "/api/Sales/1/invoice")]
     [InlineData("POST", "/api/Sales/1/invoice/refresh")]

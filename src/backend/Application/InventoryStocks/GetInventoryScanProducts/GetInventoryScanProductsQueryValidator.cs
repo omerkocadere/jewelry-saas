@@ -4,6 +4,8 @@ public class GetInventoryScanProductsQueryValidator : AbstractValidator<GetInven
 {
     public GetInventoryScanProductsQueryValidator(ILocalizer localizer)
     {
+        this.ApplyPagingRules(localizer);
+
         RuleFor(x => x.InventoryStockId).GreaterThan(0);
 
         RuleFor(x => x.ProductType).IsInEnum().WithMessage(localizer["Validation.Enum.Invalid"]);

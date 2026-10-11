@@ -66,7 +66,7 @@ public sealed record StandardPlan(decimal Total, decimal VatPercent, decimal Vat
             {
                 var gross = item.Total ?? 0m;
                 var net = NetOf(gross, vatPercent);
-                return new InvoiceLine(InvoiceLineKind.Goods, item.Name, net, vatPercent, gross - net);
+                return new InvoiceLine(InvoiceLineKind.Goods, item.Name, net, vatPercent, gross - net, net);
             })
             .Where(line => line.Amount > 0m);
 }

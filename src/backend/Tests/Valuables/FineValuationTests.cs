@@ -124,10 +124,9 @@ public class FineValuationTests
     }
 
     /// <summary>
-    /// <b>A bar counts at the shop's own çarpan, exactly as a çeyrek does.</b> A stamped gram altın
-    /// changes hands above its metal content — the market pays for a certified, resaleable bar — so a
-    /// shop booking one at its 995 hallmark understates the metal it holds and hands the premium away
-    /// the first time it sells one.
+    /// <b>A gram altın counts at the shop's own çarpan, exactly as a çeyrek does</b> — at or under its 995
+    /// hallmark, where the shop counts any gold it takes in: a refinery pays for the metal and not a milyem
+    /// more, so the settings refuse a çarpan over the mark. Only its satış may pass it.
     /// </summary>
     /// <remarks>
     /// This was the one instrument with no figure of its own: the bar read <c>PureMetal.GoldGrams</c>
@@ -136,9 +135,9 @@ public class FineValuationTests
     [Fact]
     public void GramGold_CountsAtTheShopsOwnCarpan_NotItsHallmark()
     {
-        var board = BoardCounting(ValuableRef.Gold(Karat.Karat24), 1.002m);
+        var board = BoardCounting(ValuableRef.Gold(Karat.Karat24), 0.990m);
 
-        Assert.Equal(10.020m, GoldOf(ValuableRef.Gold(Karat.Karat24), 10m, board));
+        Assert.Equal(9.900m, GoldOf(ValuableRef.Gold(Karat.Karat24), 10m, board));
     }
 
     [Fact]
@@ -149,15 +148,20 @@ public class FineValuationTests
         Assert.Equal(99.900m, value);
     }
 
-    /// <summary>The silver bar gets its own çarpan too — 999 is a hallmark, not a ceiling.</summary>
+    /// <summary>
+    /// <b>The silver bar gets its own çarpan too — and 999 is a hallmark, not a ceiling.</b> It is the one
+    /// figure a shop may count over its mark: a certified bar changes hands above its metal content, so a
+    /// shop booking one at 999 understates what it holds and hands the premium away the first time it
+    /// sells one.
+    /// </summary>
     [Fact]
     public void ASilverBar_CountsAtTheShopsOwnCarpan()
     {
-        var board = BoardCounting(ValuableRef.SilverBar(Karat.Silver999), 0.990m);
+        var board = BoardCounting(ValuableRef.SilverBar(Karat.Silver999), 1.002m);
 
         var value = FineValuation.Of(ValuableRef.SilverBar(Karat.Silver999), 100m, FineMetal.Silver, board);
 
-        Assert.Equal(99.000m, value);
+        Assert.Equal(100.200m, value);
     }
 
     /// <summary>

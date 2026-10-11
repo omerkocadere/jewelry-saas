@@ -34,4 +34,7 @@ public static class RateLimitPolicies
 
     /// <summary>A shop admin saving an integration's credentials (ikas), per tenant.</summary>
     public const string IntegrationCredentials = "integration-credentials";
+
+    /// <summary>A platform admin saving a shop's third-party credentials (its PayFlex account), per user.</summary>
+    public const string PlatformCredentials = "platform-credentials";
 }

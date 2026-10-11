@@ -22,14 +22,13 @@ public sealed record GetSoldItemsQuery
         IOpenToSuperAdmin
 {
     /// <summary>What the list may be sorted by — see <see cref="QueryParamsBase.SortableBy"/>.</summary>
-    internal static readonly SortColumns Sorts = SortColumns.Of(
-        "soldAt",
-        "productName",
-        "purity",
-        "weight",
-        "lineTotal",
-        "sellerName"
-    );
+    /// <remarks>
+    /// Not the name, nor the hallmark: the table prints what SQL does not hold until the page is in hand — a coin's
+    /// hallmark from the catalogue, a valuable's or an unnamed piece's label in place of its empty name — so an order on
+    /// the stored columns would put a çeyrek among the watches. A column is offered only where the order is the one
+    /// the reader sees.
+    /// </remarks>
+    internal static readonly SortColumns Sorts = SortColumns.Of("soldAt", "weight", "lineTotal", "sellerName");
 
     public override SortColumns SortableBy(ICurrentUser caller) => Sorts;
 

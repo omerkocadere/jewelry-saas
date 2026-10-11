@@ -39,13 +39,17 @@ public sealed class TenantInvoicing : IEndpointGroup
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict);
 
+        // Every attempt logs in at PayFlex with what was typed, so it is budgeted per admin: a password tried over and
+        // over would probe through us and could get the institution, or this server, locked out at PayFlex.
         groupBuilder
             .MapPut(SaveTenantPayFlexAccount, "payflex")
             .Produces<TenantInvoicingDto>(StatusCodes.Status200OK)
             .ProducesValidationProblem()
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict)
-            .ProducesProblem(StatusCodes.Status503ServiceUnavailable);
+            .ProducesProblem(StatusCodes.Status429TooManyRequests)
+            .ProducesProblem(StatusCodes.Status503ServiceUnavailable)
+            .RequireRateLimiting(RateLimitPolicies.PlatformCredentials);
 
         groupBuilder
             .MapDelete(RemoveTenantPayFlexAccount, "payflex")

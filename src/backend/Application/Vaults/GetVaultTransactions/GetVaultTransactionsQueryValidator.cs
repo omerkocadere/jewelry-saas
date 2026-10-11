@@ -33,11 +33,9 @@ public sealed class GetVaultTransactionsQueryValidator : AbstractValidator<GetVa
             .When(x => x.Number is not null)
             .WithName(localizer["PropertyName.TransactionNumber"]);
 
-        // A backwards range is not an empty history, it is a mistake.
-        RuleFor(x => x.To)
-            .GreaterThanOrEqualTo(x => x.From)
-            .When(x => x.From.HasValue && x.To.HasValue)
-            .WithName(localizer["PropertyName.Date"]);
+        // Inside the calendar — the last day is closed at its next midnight — and never backwards: a backwards range is
+        // not an empty history, it is a mistake.
+        this.ApplyDateRangeRules(x => x.From, x => x.To, localizer);
 
         // A valuable the domain would refuse matches nothing, and an empty list would read as "never
         // held" rather than "asked wrongly".

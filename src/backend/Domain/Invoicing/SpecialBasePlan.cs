@@ -37,12 +37,15 @@ public sealed record SpecialBasePlan(
         get
         {
             var (metalName, laborName) = Scheme.LineNames(Items.FirstOrDefault()?.Name);
+            var metal = Total - SpecialBase - Vat;
+
             return
             [
                 .. new[]
                 {
-                    new InvoiceLine(Scheme.MetalKind(), metalName, Total - SpecialBase - Vat, 0m, 0m),
-                    new InvoiceLine(InvoiceLineKind.Labor, laborName, SpecialBase, VatPercent, Vat),
+                    // Outside a special base, the metal has no base at all; exempt (230), its base is what is exempted.
+                    new InvoiceLine(Scheme.MetalKind(), metalName, metal, 0m, 0m, Scheme.IsSpecialBase() ? 0m : metal),
+                    new InvoiceLine(InvoiceLineKind.Labor, laborName, SpecialBase, VatPercent, Vat, SpecialBase),
                 }.Where(line => line.Amount > 0m),
             ];
         }

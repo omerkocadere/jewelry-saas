@@ -130,15 +130,24 @@ public class GetInvoicesQueryTests(SqlServerFixture fixture) : IAsyncLifetime
         Assert.Equal(2, orders.Count);
     }
 
+    /// <summary>
+    /// A day is the shop's, in Istanbul (UTC+3): the automatic run claims online orders' invoices around the clock, and
+    /// one claimed at half past midnight belongs to the day the list prints it under, not to the UTC day before.
+    /// </summary>
     [RequiresDockerFact]
-    public async Task TheLastDayNamedIsInTheRange()
+    public async Task ADayIsTheShopsDay_TheLastOneNamedIncluded()
     {
-        var evening = new DateTimeOffset(2026, 9, 29, 21, 30, 0, TimeSpan.Zero);
-        await SeedAsync(Claim("o-evening", 1_000m, at: evening));
-        await SeedAsync(Claim("o-next-day", 2_000m, at: evening.AddHours(4)));
+        // 00:30 on the 29th, 23:30 on the 29th and 00:30 on the 30th, at the shop — all three on the 28th or 29th in UTC.
+        var justAfterMidnight = new DateTimeOffset(2026, 9, 28, 21, 30, 0, TimeSpan.Zero);
+        var lateEvening = new DateTimeOffset(2026, 9, 29, 20, 30, 0, TimeSpan.Zero);
+        await SeedAsync(Claim("o-29th-early", 1_000m, at: justAfterMidnight));
+        await SeedAsync(Claim("o-29th-late", 2_000m, at: lateEvening));
+        await SeedAsync(Claim("o-30th", 3_000m, at: lateEvening.AddHours(1)));
 
-        var rows = await ReadAsync(new GetInvoicesQuery { From = new DateOnly(2026, 9, 29), To = new DateOnly(2026, 9, 29) });
+        var the29th = await ReadAsync(new GetInvoicesQuery { From = new DateOnly(2026, 9, 29), To = new DateOnly(2026, 9, 29) });
+        var the30th = await ReadAsync(new GetInvoicesQuery { From = new DateOnly(2026, 9, 30), To = new DateOnly(2026, 9, 30) });
 
-        Assert.Equal(["o-evening"], rows.Select(r => r.SourceNumber));
+        Assert.Equal(["o-29th-late", "o-29th-early"], the29th.Select(r => r.SourceNumber));
+        Assert.Equal(["o-30th"], the30th.Select(r => r.SourceNumber));
     }
 }

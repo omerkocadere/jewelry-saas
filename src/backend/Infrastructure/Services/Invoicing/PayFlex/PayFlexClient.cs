@@ -46,9 +46,20 @@ internal sealed class PayFlexClient(PayFlexChannels channels, ILogger<PayFlexCli
     /// <summary>Envelope states that end an invoice's journey in failure (PayFlex <c>EnvelopeStatus</c>).</summary>
     private static readonly IReadOnlySet<int> FailedEnvelope = new HashSet<int>
     {
-        1, 3, 4, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 35, 36,
-        38, 40, 41, 42, 43, 44, 45,
+        1, 3, 4, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 25, 26, 27, 28, 29, 30, 31, 32, 33, 35, 36, 38,
+        40, 42, 43, 44, 45,
     };
+
+    /// <summary>
+    /// Envelope states that say the document is already in the system — 24 <i>InvoiceAlreadyExists</i>, 41
+    /// <i>EnvelopeAlreadyExists</i>: duplicate signals, not refusals (PAYFLEX-EINVOICE-NOTES §7.2).
+    /// </summary>
+    /// <remarks>
+    /// Our track number is new per attempt, so either most likely means this same invoice already reached GİB. Read as a
+    /// refusal, it marked the row failed and let the sale be invoiced again under a new track number — a second legal
+    /// invoice for one sale. Only a definitive <c>InvoiceStatus</c> (1, 6) fails an invoice.
+    /// </remarks>
+    private static readonly IReadOnlySet<int> AlreadyInSystemEnvelope = new HashSet<int> { 24, 41 };
 
     public async Task<Result> VerifyAsync(PayFlexCredentials credentials, PayFlexPrefixes prefixes, CancellationToken cancellationToken)
     {
@@ -242,6 +253,20 @@ internal sealed class PayFlexClient(PayFlexChannels channels, ILogger<PayFlexCli
         );
 
         // InvoiceStatus: 1 error, 2 processing, 3 completed, 4 awaiting the buyer, 5 accepted, 6 rejected.
+        var completed = inquiry.IsCompleted || inquiry.InvoiceStatus is 3 or 5;
+
+        // "Already in the system", and nothing definitive beside it: the invoice is not taken for failed — that would let
+        // the sale be invoiced twice — nor for delivered on PayFlex's word alone. It stays as it is, and is asked again.
+        if (inquiry.InvoiceStatus is not (1 or 6) && !completed && AlreadyInSystemEnvelope.Contains(inquiry.EnvelopeStatus))
+        {
+            logger.LogWarning(
+                "PayFlex InvoiceInquiry {TrackNumber}: envelope status {EnvelopeStatus} says the document is already in the system; left as it is",
+                trackNumber,
+                inquiry.EnvelopeStatus
+            );
+            return new PayFlexAnswer(PayFlexOutcome.Unknown, number, Code: $"E{inquiry.EnvelopeStatus}");
+        }
+
         if (inquiry.InvoiceStatus is 1 or 6 || FailedEnvelope.Contains(inquiry.EnvelopeStatus))
         {
             return new PayFlexAnswer(
@@ -252,7 +277,7 @@ internal sealed class PayFlexClient(PayFlexChannels channels, ILogger<PayFlexCli
             );
         }
 
-        return inquiry.IsCompleted || inquiry.InvoiceStatus is 3 or 5
+        return completed
             ? new PayFlexAnswer(PayFlexOutcome.Delivered, number, ViewUrl: viewUrl)
             : new PayFlexAnswer(PayFlexOutcome.Accepted, number, ViewUrl: viewUrl);
     }

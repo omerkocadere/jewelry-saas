@@ -155,6 +155,10 @@ public class SpecialBasePlanTests
         Assert.Equal((special.Vat, special.Total), (exempt.Vat, exempt.Total));
         Assert.Equal("230", TaxScheme.GoldExempt.ReasonCode());
         Assert.False(TaxScheme.GoldExempt.IsSpecialBase());
+
+        // What differs is the gold's base: outside a special base it has none, exempt it is the 8.000 exempted.
+        Assert.Equal([0m, 1_666.67m], special.Lines.Select(l => l.TaxableAmount));
+        Assert.Equal([8_000m, 1_666.67m], exempt.Lines.Select(l => l.TaxableAmount));
     }
 
     [Fact]
