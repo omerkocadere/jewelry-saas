@@ -566,6 +566,7 @@
   "counterparty.balances": "Saldo",
   "customer.birthdayMessage": "Hallo {{name}}, alles Gute zum Geburtstag!",
   "counterparty.cardLoadError": "Die Karte konnte nicht geladen werden.",
+  "counterparty.summaryLoadError": "Die Salden konnten nicht geladen werden.",
   "counterparty.city": "Stadt",
   "customer.consentGivenAt": "Einwilligung dokumentiert.",
   "customer.typeLabel": "Kundentyp",

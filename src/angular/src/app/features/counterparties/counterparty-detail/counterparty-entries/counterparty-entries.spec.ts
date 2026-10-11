@@ -121,6 +121,7 @@ describe('CounterpartyEntries', () => {
 
     return {
       screen: fixture.componentInstance as unknown as LedgerSeams,
+      fixture,
       el,
       flush,
       /** Past the filters' debounce. */
@@ -174,6 +175,21 @@ describe('CounterpartyEntries', () => {
     expect(screen.entries.activeFilterCount()).toBe(0);
     expect(asked.at(-1)?.params.Unit).toBeUndefined();
     expect(asked.at(-1)?.params.From).toBeUndefined();
+  });
+
+  it('reads itself again from the first page when the card has posted a movement, filters kept', async () => {
+    const { screen, settle, flush, el, fixture } = await render();
+
+    screen.filterForm.unit().value.set('TRY');
+    await settle();
+    answer = () => of(pageOf([entry({ id: 10, number: 'T15', unit: 'TRY' })]));
+
+    fixture.componentInstance.reload();
+    await flush();
+
+    expect(asked).toHaveLength(3);
+    expect(asked[2].params).toMatchObject({ PageNumber: 1, Unit: 'TRY' });
+    expect(el.querySelector('tbody')?.textContent).toContain('T15');
   });
 
   it('reads another card’s ledger at once, without waiting out the filters’ pause', async () => {

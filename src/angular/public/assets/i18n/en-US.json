@@ -566,6 +566,7 @@
   "counterparty.balances": "Balance",
   "customer.birthdayMessage": "Hello {{name}}, happy birthday!",
   "counterparty.cardLoadError": "The card could not be loaded.",
+  "counterparty.summaryLoadError": "The balances could not be loaded.",
   "counterparty.city": "City",
   "customer.consentGivenAt": "Consent on record.",
   "customer.typeLabel": "Customer Type",

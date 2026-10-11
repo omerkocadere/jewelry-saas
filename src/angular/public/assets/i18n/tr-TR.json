@@ -566,6 +566,7 @@
   "counterparty.balances": "Bakiye",
   "customer.birthdayMessage": "Merhaba {{name}}, doğum gününüzü kutlarız!",
   "counterparty.cardLoadError": "Kart yüklenemedi.",
+  "counterparty.summaryLoadError": "Bakiyeler yüklenemedi.",
   "counterparty.city": "Şehir",
   "customer.consentGivenAt": "İzin kayıtlı.",
   "customer.typeLabel": "Müşteri Tipi",
