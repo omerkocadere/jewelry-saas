@@ -486,6 +486,7 @@
   "common.title": "Title",
   "common.total": "Total",
   "common.update": "Update",
+  "common.viewDetails": "View details",
   "confirm.deleteButton": "Delete",
   "confirm.deleteMessage": "Are you sure you want to delete this record? This action cannot be undone.",
   "confirm.deleteSuccess": "Record deleted successfully.",

@@ -486,6 +486,7 @@
   "common.title": "Başlık",
   "common.total": "Toplam",
   "common.update": "Güncelle",
+  "common.viewDetails": "Detayları görüntüle",
   "confirm.deleteButton": "Sil",
   "confirm.deleteMessage": "Bu kaydı silmek istediğinize emin misiniz? Bu işlem geri alınamaz.",
   "confirm.deleteSuccess": "Kayıt başarıyla silindi.",

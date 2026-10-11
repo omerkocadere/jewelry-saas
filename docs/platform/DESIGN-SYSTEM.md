@@ -31,9 +31,14 @@ means the wrong name.
   `text` icon-only buttons; the pair reads as "change this" and "remove this", and a third colour in
   the cell means a third kind of thing. The pencil had drifted across `info` and `secondary` about
   evenly — eight one way, seven the other — which is the only reason it is written down. **A row that
-  opens something needs no "view" button** — the row is that (`cursor-pointer` + `tabindex="0"` +
-  Enter, `counterparty-list` is the reference), and each action then wants `$event.stopPropagation()` or
-  editing also navigates.
+  opens something needs no "view" column, but it does need a real control.** The pointer may click
+  anywhere on the row (`cursor-pointer` + `(click)` on the `tr`); the keyboard and the screen reader get
+  a `<button type="button">` in the first cell — or a link, where the row opens a route — wrapping that
+  cell's own text plus an `sr-only` `common.viewDetails`, with `$event.stopPropagation()` on its click
+  so the row does not open it twice. Never `tabindex="0"` + Enter on the `tr`: a focusable row has no
+  role or name to announce and Space does nothing (WCAG 4.1.2). Never `role="button"` on it either — that
+  takes the row out of the table a screen reader walks. `transfers/transfer-list` is the reference, and
+  every other action in the row still wants `$event.stopPropagation()` or editing also opens.
 - **`tender-{gold|silver|cash|card|transfer}`** — what a POS line is made of, never how it is going.
   Its green and blue are deliberately not `accent-success` / `accent-info`; a banknote is not a success.
   It is the only thing separating "Gram Altın" from "Gram Gümüş", which share a glyph on purpose.
