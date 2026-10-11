@@ -11,6 +11,7 @@ import {
   formatFine,
   formatMoney,
   roundAwayFromZero,
+  signToneClass,
 } from './money';
 
 /**
@@ -35,6 +36,21 @@ describe('formatEarning', () => {
   it('prints money in its own currency', () => {
     expect(formatEarning(100, 'EUR', 'en-US', t)).toBe(`+${formatMoney(100, 'en-US', 'EUR')}`);
     expect(formatEarning(-50, 'TRY', 'en-US', t)).toBe(formatMoney(-50, 'en-US', 'TRY'));
+  });
+
+  it('signs and colours what it prints, so a figure under the printed precision is a nought', () => {
+    // The ledger holds has at three decimals: a fiş can earn −0,001 or +0,003, and both print 0,00.
+    expect(formatEarning(0.003, 'PureGoldGram', 'en-US', t)).toBe('0.00 fineUnit.PureGoldGram');
+    expect(formatEarning(-0.001, 'PureGoldGram', 'en-US', t)).toBe('0.00 fineUnit.PureGoldGram');
+    expect(formatEarning(-0.003, 'TRY', 'en-US', t)).toBe(formatMoney(0, 'en-US', 'TRY'));
+    expect(signToneClass(0.003)).toBe('text-muted-color');
+    expect(signToneClass(-0.001)).toBe('text-muted-color');
+
+    // Half a centigram is the first figure that prints, and it keeps its sign and its colour.
+    expect(formatEarning(0.005, 'PureGoldGram', 'en-US', t)).toBe('+0.01 fineUnit.PureGoldGram');
+    expect(signToneClass(0.005)).toBe('text-accent-success');
+    expect(formatEarning(-0.005, 'PureGoldGram', 'en-US', t)).toBe('-0.01 fineUnit.PureGoldGram');
+    expect(signToneClass(-0.005)).toBe('text-accent-error');
   });
 });
 
