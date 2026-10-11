@@ -34,11 +34,12 @@ internal static class PayFlexPrefixKinds
             // Each e-Arşiv kind by its own word, never one as whatever the other is not: a sub-type missing or unheard of
             // numbers neither until PayFlex says which, and the account is refused before it is saved rather than every
             // fiş invoice at send.
-            var subType = Folded(subPrefixType);
-
-            return subType.Contains("internet") ? PayFlexPrefixKind.InternetEArchive
-                : subType.Contains("normal") ? PayFlexPrefixKind.CounterEArchive
-                : PayFlexPrefixKind.Other;
+            return Folded(subPrefixType) switch
+            {
+                var subType when subType.Contains("internet") => PayFlexPrefixKind.InternetEArchive,
+                var subType when subType.Contains("normal") => PayFlexPrefixKind.CounterEArchive,
+                _ => PayFlexPrefixKind.Other,
+            };
         }
 
         return type.Contains("fatura") ? PayFlexPrefixKind.EInvoice : PayFlexPrefixKind.Other;
