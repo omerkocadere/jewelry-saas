@@ -68,6 +68,7 @@ interface DialogSeams {
     unit: SettlementUnit;
     amount: number | null;
     vaultId: number | null;
+    occurredAt: Date | null;
   }>;
 }
 
@@ -206,6 +207,19 @@ describe('CollectionDialog', () => {
       amount: 100_000,
       vaultId: 2,
     });
+  });
+
+  it('refuses a cleared date under its box and posts nothing, rather than failing in silence', async () => {
+    // The picker writes null when its text is emptied to be retyped. The submit used to run with it
+    // and throw on `null.toISOString()`, a rejection nothing caught: no message, no post.
+    const { dialog, postEntry } = await render();
+
+    dialog.entryForm.amount().value.set(100_000);
+    dialog.entryForm.occurredAt().value.set(null);
+    await submit(dialog.entryForm);
+
+    expect(postEntry).not.toHaveBeenCalled();
+    expect(dialog.entryForm.occurredAt().errors().map((error) => error.kind)).toEqual(['required']);
   });
 
   it('sends no account the entry’s currency can no longer reach', async () => {
