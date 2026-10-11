@@ -19,10 +19,10 @@ public sealed record GetInvoicesQuery : QueryParamsBase, IQuery<PaginatedList<In
     /// <summary>A fiş, or an online order; left null both are read.</summary>
     public InvoiceSourceKind? Source { get; init; }
 
-    /// <summary>First day, by when the attempt was made. Nullable because minimal-API binding makes a non-nullable value type on an <c>[AsParameters]</c> record required.</summary>
+    /// <summary>First day, by when the attempt was made — the shop's day, in Istanbul. Nullable because minimal-API binding makes a non-nullable value type on an <c>[AsParameters]</c> record required.</summary>
     public DateOnly? From { get; init; }
 
-    /// <summary>Last day, inclusive.</summary>
+    /// <summary>Last day, inclusive — the shop's day, in Istanbul.</summary>
     public DateOnly? To { get; init; }
 }
 
@@ -36,9 +36,11 @@ internal sealed class GetInvoicesQueryHandler(IApplicationDbContext context, ICu
     {
         var mode = await context.GetInvoicingModeAsync(currentUser.TenantId!.Value, cancellationToken);
 
-        // Days in, instants out, at an explicit UTC anchor — the same cut the fiş list makes (SaleFilters).
-        var fromUtc = request.From?.AtMidnightUtc();
-        var toExclusiveUtc = request.To?.AtMidnightUtc().EndOfDayExclusive();
+        // Days in, instants out, cut at the shop's midnight rather than UTC's: the automatic run claims an online
+        // order's invoice at any hour, and one claimed at 01:30 in Istanbul belongs to that day, as the list prints it —
+        // not to the UTC day before. The validator keeps both ends inside the calendar, so the day after never overflows.
+        var fromUtc = request.From?.AtShopMidnight();
+        var toExclusiveUtc = request.To?.AddDays(1).AtShopMidnight();
 
         // The tenant filter narrows to the shop: the query is ITenantScoped, so a request without a shop never gets here.
         // A sale may bring two rows — its demo one and a real one — and the row that stands for it is the real one alone.
