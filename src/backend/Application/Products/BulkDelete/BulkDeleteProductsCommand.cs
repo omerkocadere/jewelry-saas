@@ -37,12 +37,24 @@ internal sealed class BulkDeleteProductsCommandHandler(
             product.TrashedAt = now;
         }
 
-        await context.SaveChangesAsync(cancellationToken);
+        try
+        {
+            await context.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            // One of the pieces changed state under this write — sold at a till, most likely. The save
+            // is one transaction, so none was trashed. Retry, do not merge.
+            return Result.Failure<BulkDeleteResultDto>(ProductErrors.StateChanged);
+        }
 
         // Invalidated by each product's own tenant, not through ICacheInvalidating: that behaviour takes
         // the tenant from the caller, which a shopless SuperAdmin does not have, and skips the work.
         foreach (var tenantId in products.Select(p => p.TenantId).Distinct())
-            await cacheService.RemoveByTagAsync(CacheTags.ForTenant(tenantId, CacheTags.TenantReport), cancellationToken);
+            await cacheService.RemoveByTagAsync(
+                CacheTags.ForTenant(tenantId, CacheTags.TenantReport),
+                cancellationToken
+            );
 
         return Result.Success(new BulkDeleteResultDto(products.Count));
     }

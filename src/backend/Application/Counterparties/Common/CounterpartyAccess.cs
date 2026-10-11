@@ -40,7 +40,7 @@ internal static class CounterpartyAccess
         user.CanSeeProductCost ? accounts : accounts.Where(a => a.Counterparty!.Role == CounterpartyRole.Customer);
 
     /// <summary>
-    /// Says whether this user may reach the card <paramref name="customerId"/>, or that there is no
+    /// Says whether this user may reach the card <paramref name="counterpartyId"/>, or that there is no
     /// such card — the same answer for one that does not exist and one they may not see.
     /// </summary>
     public static async Task<Result> EnsureVisibleAsync(

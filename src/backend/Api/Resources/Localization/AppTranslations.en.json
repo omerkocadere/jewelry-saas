@@ -592,6 +592,7 @@
   "Product.UnbarcodedSource.NeedsGoldWeight": "Only a gram-based gold piece can be labelled out of a vault's unbarcoded goods.",
   "Product.UnbarcodedSource.InAnotherStore": "The vault is not a vault of the store this piece is being added to.",
   "Product.UnbarcodedSource.NotEnough": "The vault does not hold that much unbarcoded jewellery at this hallmark.",
+  "Product.Conflict.StateChanged": "The product was changed by another operation. Please reload and try again.",
 
   "Role.TenantAdmin": "Manager",
   "Role.StoreStaff": "Store Staff",

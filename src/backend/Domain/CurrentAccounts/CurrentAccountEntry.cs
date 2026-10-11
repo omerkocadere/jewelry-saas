@@ -80,7 +80,12 @@ public sealed class CurrentAccountEntry : BaseAuditableEntity<int>, ITenantEntit
         // it, so 0,004 is refused with 0: stored, it was a line of 0,00 nothing could take back, the
         // entry undoing it being an entry of nothing too. A negative one means the caller is smuggling
         // direction in the sign, which is exactly what this signature prevents.
-        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(held, nameof(amount));
+        if (held <= 0)
+            throw new ArgumentOutOfRangeException(
+                nameof(amount),
+                amount,
+                "An entry moves the balance by a positive amount."
+            );
 
         return new CurrentAccountEntry
         {

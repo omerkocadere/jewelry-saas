@@ -1,5 +1,14 @@
 import { DatePipe } from '@angular/common';
-import { Component, computed, inject, input, model, output, signal } from '@angular/core';
+import {
+  Component,
+  computed,
+  inject,
+  input,
+  linkedSignal,
+  model,
+  output,
+  signal,
+} from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import type { VaultTransferDto } from '@core/api/models';
@@ -89,7 +98,11 @@ export class VaultTransferDetailDialog {
     this.resource.reload();
   }
 
-  protected readonly reviewNote = signal('');
+  /**
+   * The note belongs to one opening: the dialog outlives its rows, so a note typed on a transfer and
+   * left undecided would otherwise be waiting in the box of the next one, and go out with its decision.
+   */
+  protected readonly reviewNote = linkedSignal({ source: this.visible, computation: () => '' });
   protected readonly inProgress = signal(false);
 
   protected readonly severity = transferSeverity;
@@ -164,7 +177,6 @@ export class VaultTransferDetailDialog {
 
   /** A decision landed: the badge and the list behind are told, and the dialog closes. */
   private finish(): void {
-    this.reviewNote.set('');
     this.transferAlerts.refreshVaults();
     this.reviewed.emit();
     this.visible.set(false);

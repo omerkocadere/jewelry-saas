@@ -7,7 +7,7 @@ namespace KuyumSmart.Application.InventoryStocks.GetInventoryScanReport;
 
 public sealed record GetInventoryScanReportQuery(int Id) : IQuery<InventoryStockReportDto>, ITenantScoped;
 
-internal sealed class GetInventoryScanReportQueryHandler(IApplicationDbContext dbContext)
+internal sealed class GetInventoryScanReportQueryHandler(IApplicationDbContext dbContext, ICurrentUser currentUser)
     : IQueryHandler<GetInventoryScanReportQuery, InventoryStockReportDto>
 {
     public async Task<Result<InventoryStockReportDto>> Handle(
@@ -15,8 +15,11 @@ internal sealed class GetInventoryScanReportQueryHandler(IApplicationDbContext d
         CancellationToken cancellationToken
     )
     {
+        // Narrowed like the list and the scan's products: a scan the caller may not open answers
+        // exactly as one that does not exist, and the breakdown below is never read for it.
         var dto = await dbContext
             .InventoryStocks.AsNoTracking()
+            .Accessible(currentUser)
             .Where(s => s.Id == request.Id)
             .Select(s => new InventoryStockReportDto
             {

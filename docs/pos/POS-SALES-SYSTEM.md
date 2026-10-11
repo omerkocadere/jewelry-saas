@@ -627,7 +627,9 @@ does not add up.
 **A `Product` row is one physical piece.** Its line quantity is fixed at 1 and the input's is ignored;
 a second line for the same product is the same ring sold twice and is refused. Two tills selling it at
 once are refused too: `Product.State` is a concurrency token, so the later save gets the retryable
-409 and its retry says the piece is sold.
+409 and its retry says the piece is sold. The same token refuses a product-screen write that a sale
+overtook — an edit, a move, a trash or a restore answers `Product.Conflict.StateChanged` (409), never
+a 500.
 
 **One fiş per basket.** The fiş stores the basket's `RateLockId` under a unique `(TenantId, RateLockId)`
 index, and the client opens a new lock only after a fiş is written. A request sent again — a phone that

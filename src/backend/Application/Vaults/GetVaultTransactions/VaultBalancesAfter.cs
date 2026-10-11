@@ -126,9 +126,14 @@ internal static class VaultBalancesAfter
     /// drawer, which belongs to one shop.</para>
     ///
     /// <para>Composed, not awaited, so its SQL can be read without a server —
-    /// <c>VaultHistoryPersonAndBalanceTests</c> pins the shape.</para>
+    /// <c>VaultHistoryPersonAndBalanceTests</c> pins the shape. Enumerate it as it stands: the statement
+    /// opens with a CTE, which SQL Server takes in no subquery, so a <c>Where</c> or a <c>Count</c> added
+    /// to it fails when it runs.</para>
     /// </remarks>
-    internal static IQueryable<BalanceAfterRow> Read(IApplicationDbContext context, IReadOnlyCollection<int> movementIds)
+    internal static IQueryable<BalanceAfterRow> Read(
+        IApplicationDbContext context,
+        IReadOnlyCollection<int> movementIds
+    )
     {
         var ids = JsonSerializer.Serialize(movementIds);
 
@@ -178,9 +183,18 @@ internal static class VaultBalancesAfter
         );
     }
 
-    private sealed record ShownMovement(int TransactionId, int MovementId, DrawerAsset Asset, MovementKey Key, decimal After);
+    private sealed record ShownMovement(
+        int TransactionId,
+        int MovementId,
+        DrawerAsset Asset,
+        MovementKey Key,
+        decimal After
+    );
 
-    private static IReadOnlyList<VaultBalanceAfterDto> BalancesOf(TransactionHead head, IReadOnlyList<ShownMovement> movements) =>
+    private static IReadOnlyList<VaultBalanceAfterDto> BalancesOf(
+        TransactionHead head,
+        IReadOnlyList<ShownMovement> movements
+    ) =>
         head.SourceKind == VaultSourceKind.SaleDocument
             ? FisBalances(head, movements)
             : [.. movements.OrderBy(m => m.Key).Select(ForMovement)];
@@ -195,7 +209,10 @@ internal static class VaultBalancesAfter
     /// time are the sale; a cancellation writes later ones into the same transaction, and the fiş reads
     /// before its undoing.
     /// </summary>
-    private static IReadOnlyList<VaultBalanceAfterDto> FisBalances(TransactionHead head, IReadOnlyList<ShownMovement> movements) =>
+    private static IReadOnlyList<VaultBalanceAfterDto> FisBalances(
+        TransactionHead head,
+        IReadOnlyList<ShownMovement> movements
+    ) =>
         [
             .. movements
                 .Where(m => m.Key.OccurredAt == head.OccurredAt)

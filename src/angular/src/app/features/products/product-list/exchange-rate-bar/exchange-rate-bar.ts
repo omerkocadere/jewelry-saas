@@ -4,6 +4,7 @@ import { rxResource } from '@angular/core/rxjs-interop';
 import { ExchangeRatesService } from '@core/api/exchange-rates/exchange-rates.service';
 import type { ExchangeRateStatusDto, RateItem } from '@core/api/models';
 import { injectT } from '@core/i18n';
+import { suppressErrors } from '@core/interceptors';
 import { UNIT_PRICE_DECIMALS } from '@shared/money';
 import { Popover } from 'primeng/popover';
 import { SkeletonModule } from 'primeng/skeleton';
@@ -69,8 +70,10 @@ export class ExchangeRateBar {
    */
   protected readonly rateDigits = `1.2-${UNIT_PRICE_DECIMALS}`;
 
+  // Toast suppressed: the bar says the failure in its own line, and without it one failure would be
+  // reported twice.
   private readonly rateResource = rxResource<ExchangeRateStatusDto, void>({
-    stream: () => this.client.getExchangeRateStatus(),
+    stream: () => this.client.getExchangeRateStatus(suppressErrors()),
   });
 
   // `hasValue()` and never `value()` outside it: a resource in the error state throws

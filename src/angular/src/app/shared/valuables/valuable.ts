@@ -180,9 +180,9 @@ export function canBeHandedOut(ref: ValuableRef): boolean {
  * a 14K chain booked correctly, and the fiş is the only place it ever shows. A silver bar has 999 and
  * nothing else, so its default is also its only option.
  *
- * Sits beside {@link PURITY_OPTIONS_BY_KIND} because every default has to be a member of its own
- * kind's option list — a kind added to one and not the other would open on a karat its own select
- * cannot show.
+ * Asked only by the counter's dialogs, for the kinds the counter trades. Unbarcoded jewellery is not
+ * one of them, and must get a default of its own before it becomes one: 24K is not on that shelf's
+ * list ({@link purityOptionsFor}), and a select opened on a karat it cannot show reads as empty.
  */
 const DEFAULT_PURITY_BY_KIND: Partial<Record<ValuableKind, Karat>> = {
   SilverBar: '999',

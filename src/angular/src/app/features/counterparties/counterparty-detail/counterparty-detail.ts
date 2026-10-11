@@ -88,7 +88,7 @@ export class CounterpartyDetail {
   protected readonly t = injectT();
 
   /**
-   * Bound from `/customers/:id` by `withComponentInputBinding()`. `numberAttribute` because a route
+   * Bound from `/counterparties/:id` by `withComponentInputBinding()`. `numberAttribute` because a route
    * param arrives as a string.
    */
   readonly id = input.required({ transform: numberAttribute });

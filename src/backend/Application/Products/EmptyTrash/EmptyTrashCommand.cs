@@ -53,7 +53,9 @@ internal sealed class EmptyTrashCommandHandler(
         }
 
         // Destroy products + images (DB first, then object storage). See ProductHandlerHelpers.PurgeProductsAsync.
-        await ProductHandlerHelpers.PurgeProductsAsync(context, imageService, products, cancellationToken);
+        var purged = await ProductHandlerHelpers.PurgeProductsAsync(context, imageService, products, cancellationToken);
+        if (purged.IsFailure)
+            return Result.Failure<BulkDeleteResultDto>(purged.Error);
 
         // Always derive the tenant ID to invalidate from the authenticated identity, not the
         // request body, to prevent a TenantAdmin from supplying a foreign TenantId and

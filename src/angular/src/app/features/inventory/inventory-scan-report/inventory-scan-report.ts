@@ -26,6 +26,7 @@ import type {
 } from '@core/api/models';
 import { LookupData } from '@core/data/lookup-data';
 import { injectT } from '@core/i18n';
+import { suppressErrors } from '@core/interceptors';
 import { SessionStore } from '@core/state';
 import { ConfirmDialogHelper, TableState, TableStateDirective } from '@core/ui';
 import { ProductDetail } from '@features/products/product-detail/product-detail';
@@ -184,13 +185,14 @@ export class InventoryScanReport {
   private readonly scanId = this.id;
 
   // Summary data loading. A bad id surfaces as an error (the template shows it); it is a broken
-  // URL, not a "nothing to fetch yet" state.
+  // URL, not a "nothing to fetch yet" state. Toast suppressed: the page says the failure itself, and
+  // without it a scan that is not there — or not this store's — would be reported twice.
   private readonly resource = rxResource({
     params: () => this.scanId(),
     stream: ({ params: id }) =>
       Number.isNaN(id)
         ? throwError(() => new Error('Invalid report ID'))
-        : this.api.getInventoryScanReport(id),
+        : this.api.getInventoryScanReport(id, suppressErrors()),
   });
 
   readonly report = computed(() => (this.resource.hasValue() ? this.resource.value() : undefined));

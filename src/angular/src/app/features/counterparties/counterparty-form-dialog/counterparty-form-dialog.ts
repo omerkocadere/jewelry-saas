@@ -162,7 +162,7 @@ export class CounterpartyFormDialog {
 
   /**
    * Whether the role is asked. A supplier's card is read only by those who may see cost, so the role
-   * is theirs to set — the server refuses anyone else (`CustomerErrors.RoleIsSupervised`), and a
+   * is theirs to set — the server refuses anyone else (`CounterpartyErrors.RoleIsSupervised`), and a
    * seller's form simply sends back the role it loaded. A new customer is not asked either: the door
    * it was opened from has already answered.
    */
@@ -227,7 +227,7 @@ export class CounterpartyFormDialog {
   protected readonly counterpartyForm = form(
     this.draft,
     (path) => {
-      // Mirrors CustomerCardRules on the backend, lengths included: a 300-character name reaching a
+      // Mirrors CounterpartyCardRules on the backend, lengths included: a 300-character name reaching a
       // nvarchar(200) column is a 500 the counter cannot act on instead of a field error it can.
       requiredWhenTouched(path.fullName);
       maxLength(path.fullName, 200);

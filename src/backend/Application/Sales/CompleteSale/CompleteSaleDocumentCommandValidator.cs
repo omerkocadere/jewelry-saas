@@ -102,8 +102,8 @@ public class CompleteSaleDocumentCommandValidator : AbstractValidator<CompleteSa
             // not: it would be a refund smuggled into a sale line, where nothing reverses it.
             //
             // The ceiling is ValidationLimits.MaxTypedAmount, the same one the product screen applies:
-            // a mistyped price rides straight through to Product.SoldPrice, where every sales report
-            // averages it in. The product screen has refused such a figure all along; the till, which
+            // a mistyped price rides straight through to the fiş line, where every sales report adds it
+            // in. The product screen has refused such a figure all along; the till, which
             // is where prices are actually typed, did not. It bounds whichever figure the seller
             // entered — a rate under PerUnit, the line's whole money under Lot — and both are what
             // reaches the ledger.

@@ -40,7 +40,15 @@ internal sealed class DeleteProductCommandHandler(
         // DO NOT call Remove() - we want to keep it queryable for trash view
         // SoftDeleteInterceptor will set IsDeleted=true only when we do permanent delete
 
-        await context.SaveChangesAsync(cancellationToken);
+        try
+        {
+            await context.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            // The piece changed state under this write — sold at a till, most likely. Retry, do not merge.
+            return Result.Failure(ProductErrors.StateChanged);
+        }
 
         // Invalidated by the product's own tenant, not through ICacheInvalidating: that behaviour takes
         // the tenant from the caller, which a shopless SuperAdmin does not have, and skips the work.

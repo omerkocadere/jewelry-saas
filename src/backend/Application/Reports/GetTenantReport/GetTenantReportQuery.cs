@@ -121,8 +121,8 @@ internal sealed class GetTenantReportQueryHandler(IApplicationDbContext dbContex
 
         // The one query on this page that looks at sold rows rather than active ones — it seeks
         // IX_Products_TenantId_SoldAt, not the active set, so it is deliberately not derived from
-        // `baseQuery`. Filtering on SoldAt rather than State matches the sales report: trashing a
-        // product must not retroactively erase the sale that set this rate.
+        // `baseQuery`. Filtered on SoldAt rather than State: trashing a product must not retroactively
+        // erase the sale that set this rate.
         var recentSalesQuery = dbContext
             .Products.AsNoTracking()
             .Where(p => p.SoldAt >= now.AddDays(-recentSalesDays))

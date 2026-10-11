@@ -11,8 +11,7 @@ public sealed record BulkMoveProductsToStoreCommand(IReadOnlyList<int> ProductId
 {
     // Sold products move too — only trashed ones are excluded below — so the by-store sales
     // breakdown shifts with them.
-    IReadOnlyCollection<string> ICacheInvalidating.InvalidationTags =>
-        [CacheTags.TenantReport, CacheTags.SalesReport];
+    IReadOnlyCollection<string> ICacheInvalidating.InvalidationTags => [CacheTags.TenantReport, CacheTags.SalesReport];
 }
 
 internal sealed class BulkMoveProductsToStoreCommandHandler(IApplicationDbContext context, ICurrentUser currentUser)
@@ -68,7 +67,16 @@ internal sealed class BulkMoveProductsToStoreCommandHandler(IApplicationDbContex
         }
 
         // AuditableEntityInterceptor sets LastModified* fields automatically on SaveChanges.
-        await context.SaveChangesAsync(cancellationToken);
+        try
+        {
+            await context.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            // One of the pieces changed state under this write — sold at a till, most likely. The save
+            // is one transaction, so none was moved. Retry, do not merge.
+            return Result.Failure<BulkMoveResultDto>(ProductErrors.StateChanged);
+        }
 
         return Result.Success(new BulkMoveResultDto(movedCount));
     }

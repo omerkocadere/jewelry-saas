@@ -57,7 +57,7 @@ const TARGET_ROUTE: Record<TodoTarget, string> = {
 @Component({
   selector: 'app-todo-strip',
   // A component host is inline by default, so a vertical margin on it is silently dropped — see
-  // `PulseStrip` for the full note. Set here because this is a page section wherever it is placed.
+  // `RateStrip` for the full note. Set here because this is a page section wherever it is placed.
   host: { class: 'block' },
   imports: [Panel, RouterLink],
   templateUrl: './todo-strip.html',

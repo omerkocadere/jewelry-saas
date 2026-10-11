@@ -29,21 +29,14 @@
     >
       <ng-template #header>
         <tr>
-          <th pSortableColumn="productName" scope="col">
-            <div class="flex items-center gap-2">
-              {{ t('reports.period.soldItems.columnSold') }}
-              <p-sort-icon field="productName" />
-            </div>
-          </th>
+          <!-- Not sortable, and neither is the hallmark: the server offers no order on either
+               (`GetSoldItemsQuery.Sorts`), because what these two cells print is filled in after the
+               page is read. -->
+          <th scope="col">{{ t('reports.period.soldItems.columnSold') }}</th>
           <!-- From `lg`, each of these is a column. Below it they are a line under the name — see
                the first cell — so a phone draws two columns and scrolls nothing sideways. -->
           <th scope="col" class="hidden lg:table-cell">{{ t('reports.columnCategory') }}</th>
-          <th pSortableColumn="purity" scope="col" class="hidden lg:table-cell">
-            <div class="flex items-center gap-2">
-              {{ t('reports.columnPurity') }}
-              <p-sort-icon field="purity" />
-            </div>
-          </th>
+          <th scope="col" class="hidden lg:table-cell">{{ t('reports.columnPurity') }}</th>
           <th pSortableColumn="weight" scope="col" class="hidden lg:table-cell text-right">
             <div class="flex items-center justify-end gap-2">
               {{ t('reports.period.soldItems.columnWeight') }}

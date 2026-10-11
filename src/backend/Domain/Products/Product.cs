@@ -156,14 +156,13 @@ public class Product : FullAuditableEntity<int>, ITenantEntity
     /// <remarks>
     /// <para><b>A seal, which is the whole reason it is a column.</b> The card stays editable after the
     /// sale and the sale does not: an işçilik raised in June must not restate what March earned. The
-    /// shelf side of every report reads the card because the piece is still on the shelf; the sold side
-    /// reads this because the sale is over.</para>
+    /// shelf side of every report reads the card because the piece is still on the shelf; a sold piece's
+    /// own card reads this because the sale is over. The sales reports read neither: they count the twin
+    /// figure a fiş seals on its own line, <c>SaleDocumentItem.FineValue</c>.</para>
     ///
     /// <para><b>The register is <see cref="MetalType"/>, and there is no second column for it.</b> Has
     /// gümüş never converts into has altın, so a reader has to know which of the two this belongs in —
-    /// and it reads that off the card, exactly as it already does for the twin figure a fiş seals on
-    /// <c>SaleDocumentItem.FineValue</c>, whose register is likewise the piece's own metal. Sealing the
-    /// register here and reading it live there would be two rules for one figure.</para>
+    /// and the product screens read that off the card.</para>
     ///
     /// <para><b>What makes that live read equivalent to a sealed one is that the register cannot
     /// move</b> while the piece is sold: <see cref="MetalType"/> and <see cref="PricingMode"/> are
@@ -174,8 +173,8 @@ public class Product : FullAuditableEntity<int>, ITenantEntity
     ///
     /// <para><b><c>null</c> means nothing could value the piece, never that it was free:</b> a
     /// fixed-cost piece (a watch has no has and earns money instead), a gram-based card missing a
-    /// field, or a sale made before this column existed. Those sales are counted as unvalued by the
-    /// sales report rather than summed as noughts.</para>
+    /// field, or a sale made before this column existed. The card of such a sale prints no has rather
+    /// than a nought.</para>
     ///
     /// <para><b>Confidential.</b> It spends işçilik, which beside a purity and a weight <i>is</i> what
     /// the piece cost — so it is withheld wherever the cost is (<c>ProductConfidentiality</c>).</para>
@@ -204,11 +203,11 @@ public class Product : FullAuditableEntity<int>, ITenantEntity
     /// counted for.
     /// </summary>
     /// <remarks>
-    /// <para>The stamp moves together or the row is a lie. Every sales report reads
-    /// <c>WHERE SoldAt IS NOT NULL</c> and prints <see cref="SoldPrice"/> beside
+    /// <para>The stamp moves together or the row is a lie. The product screens and the product export
+    /// read <c>WHERE SoldAt IS NOT NULL</c> and print <see cref="SoldPrice"/> beside
     /// <see cref="SoldByUserFullName"/>, so a caller that sets the state and forgets the seller
-    /// produces a revenue figure that is quietly wrong — and half-set is indistinguishable from
-    /// correct at every point after the write.</para>
+    /// produces a sale that is quietly wrong — and half-set is indistinguishable from correct at every
+    /// point after the write.</para>
     ///
     /// <para><b>The has is sealed here rather than passed in, so no caller can forget it or pass a
     /// different figure.</b> One door sells a piece — a fiş, which the till and the product screen's
@@ -243,8 +242,9 @@ public class Product : FullAuditableEntity<int>, ITenantEntity
     /// </summary>
     /// <remarks>
     /// The exact inverse of <see cref="MarkSold"/>. A piece back in stock still carrying a
-    /// <see cref="SoldAt"/> is counted as revenue by every report that reads it, and stays associated
-    /// with a transaction that no longer exists.
+    /// <see cref="SoldAt"/> is counted as sold by everything that reads the stamp — the product list's
+    /// sold filter, the inventory report's sales rate — and stays associated with a transaction that no
+    /// longer exists.
     /// </remarks>
     public void ReturnToStock()
     {

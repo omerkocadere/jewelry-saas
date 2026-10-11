@@ -21,10 +21,16 @@ public sealed class CreateProductCommandValidator : ProductCommandValidatorBase<
             .WithName(localizer["PropertyName.State"]);
 
         // Unbarcoded goods are gold by hallmark and by gram, so only a piece that has both can be
-        // labelled out of them. Which drawer, and whether it holds enough, is the handler's to say.
+        // labelled out of them — and an alloyed hallmark at that: 24 ayar is gram altın, never jewellery,
+        // so a drawer holds no unbarcoded goods at it. Which drawer, and whether it holds enough, is the
+        // handler's to say.
         RuleFor(x => x.SourceVaultId)
             .GreaterThan(0)
-            .Must((command, _) => command is { PricingMode: PricingMode.GramBased, MetalType: MetalType.Gold })
+            .Must(
+                (command, _) =>
+                    command is { PricingMode: PricingMode.GramBased, MetalType: MetalType.Gold, Purity: { } purity }
+                    && KaratFineness.AlloyedGoldKarats.Contains(purity)
+            )
             .When(x => x.SourceVaultId.HasValue)
             .WithMessage(localizer[ProductErrors.UnbarcodedSourceNeedsGoldWeight.Code])
             .WithName(localizer["PropertyName.VaultId"]);

@@ -592,6 +592,7 @@
   "Product.UnbarcodedSource.NeedsGoldWeight": "Nur ein grammbasiertes Goldstück kann aus der unetikettierten Ware einer Kasse etikettiert werden.",
   "Product.UnbarcodedSource.InAnotherStore": "Die Kasse gehört nicht zu der Filiale, in die dieses Stück aufgenommen wird.",
   "Product.UnbarcodedSource.NotEnough": "Die Kasse enthält bei diesem Feingehalt nicht so viel unetikettierten Schmuck.",
+  "Product.Conflict.StateChanged": "Das Produkt wurde von einem anderen Vorgang geändert. Bitte neu laden und erneut versuchen.",
 
   "Role.TenantAdmin": "Verwalter",
   "Role.StoreStaff": "Mitarbeiter",

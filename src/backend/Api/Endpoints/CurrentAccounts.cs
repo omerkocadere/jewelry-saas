@@ -1,4 +1,5 @@
-﻿using KuyumSmart.Application.CurrentAccounts.Common;
+﻿using System.Globalization;
+using KuyumSmart.Application.CurrentAccounts.Common;
 using KuyumSmart.Application.CurrentAccounts.Export;
 using KuyumSmart.Application.CurrentAccounts.GetBalances;
 using KuyumSmart.Application.CurrentAccounts.GetBalanceTotals;
@@ -114,12 +115,13 @@ public sealed class CurrentAccounts : IEndpointGroup
     {
         var result = await sender.Send(query);
 
-        // Named for the period that was asked for: an open end has no day to print.
+        // Named for the period that was asked for: an open end has no day to print. Written the one way
+        // every culture reads and no file system refuses — the request's own culture would print 10/11/2026.
         string[] days =
         [
             .. new[] { query.From, query.To }
                 .OfType<DateTimeOffset>()
-                .Select(day => DateOnly.FromDateTime(day.Date).ToString()),
+                .Select(day => DateOnly.FromDateTime(day.Date).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)),
         ];
         var period = days.Length == 0 ? string.Empty : $"-{string.Join('_', days)}";
 

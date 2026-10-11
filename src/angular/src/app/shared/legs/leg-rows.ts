@@ -123,7 +123,7 @@ export interface LegRow {
    * placeholder either: the row simply has no has line.</p>
    */
   readonly fineValue: number | null;
-  /** {@link fineValue} in words — "1,714 has", "45,000 has gümüş". */
+  /** {@link fineValue} in words — "1,71 has", "45,00 has gümüş". */
   readonly fine: string | null;
   /** A fixed-cost piece's cost, sale and profit; null on every other leg and for a seller. */
   readonly fixedCost: FixedCostLine | null;
@@ -456,7 +456,7 @@ export function legTotals(rows: readonly LegRow[]): LegTotals {
   };
 }
 
-/** {@link LegTotals} written out in the fiş's own metal — "1,714 has" — each side null without a total. */
+/** {@link LegTotals} written out in the fiş's own metal — "1,71 has" — each side null without a total. */
 export interface FormattedLegTotals {
   readonly outgoing: string | null;
   readonly incoming: string | null;

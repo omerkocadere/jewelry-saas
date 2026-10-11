@@ -103,7 +103,7 @@ export class CounterpartyTags {
   protected readonly tagForm = form(
     this.draft,
     (path) => {
-      // Mirrors Create/UpdateCustomerTagCommandValidator: NotEmpty + 50 on the name, 30 on the colour.
+      // Mirrors Create/UpdateCounterpartyTagCommandValidator: NotEmpty + 50 on the name, 30 on the colour.
       requiredWhenTouched(path.name);
       maxLength(path.name, 50);
       maxLength(path.color, 30);

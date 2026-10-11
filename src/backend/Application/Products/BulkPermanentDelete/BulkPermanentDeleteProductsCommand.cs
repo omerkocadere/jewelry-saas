@@ -40,7 +40,9 @@ internal sealed class BulkPermanentDeleteProductsCommandHandler(
         }
 
         // Destroy products + images (DB first, then object storage). See ProductHandlerHelpers.PurgeProductsAsync.
-        await ProductHandlerHelpers.PurgeProductsAsync(context, imageService, products, cancellationToken);
+        var purged = await ProductHandlerHelpers.PurgeProductsAsync(context, imageService, products, cancellationToken);
+        if (purged.IsFailure)
+            return Result.Failure<BulkDeleteResultDto>(purged.Error);
 
         // Invalidate per-tenant caches using product.TenantId.
         // CacheInvalidationBehaviour cannot be used here because it derives TenantId

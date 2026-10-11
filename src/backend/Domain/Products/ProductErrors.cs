@@ -200,9 +200,10 @@ public static class ProductErrors
     /// A sold piece's store was changed on its card.
     /// </summary>
     /// <remarks>
-    /// The piece left from one store, on that store's fiş and through that store's drawer, and the sales
-    /// report reads the store live off the card. Moving the card would move the sale into another
-    /// store's series, months after it happened.
+    /// The piece left from one store, on that store's fiş and through that store's drawer. The sales
+    /// reports read the store off that fiş; the inventory report's sales rate and the product screens
+    /// read it live off the card, and moving the card would move the sale into another store's figures
+    /// there, months after it happened.
     /// </remarks>
     public static readonly Error SealedStore = Error.Conflict(
         "Product.SaleCustody.SealedStore",
@@ -266,6 +267,16 @@ public static class ProductErrors
     public static readonly Error NotEnoughUnbarcodedGoods = Error.Conflict(
         "Product.UnbarcodedSource.NotEnough",
         "The drawer does not hold that much unbarcoded jewellery at this hallmark."
+    );
+
+    /// <summary>
+    /// Raised when DbUpdateConcurrencyException is caught — the piece changed state under this write
+    /// (<c>Product.State</c> is the token): sold at a till, trashed or restored while the request was
+    /// on its way.
+    /// </summary>
+    public static readonly Error StateChanged = Error.Conflict(
+        "Product.Conflict.StateChanged",
+        "The product was changed by another operation. Please reload and try again."
     );
 
     public static readonly Error StoreForbidden = Error.Forbidden(

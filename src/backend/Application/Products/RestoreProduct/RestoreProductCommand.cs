@@ -57,7 +57,15 @@ internal sealed class RestoreProductCommandHandler(
         product.State = ProductState.Draft;
         product.TrashedAt = null;
 
-        await context.SaveChangesAsync(cancellationToken);
+        try
+        {
+            await context.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            // Restored or purged from another screen at once, and this one lost the race. Retry, do not merge.
+            return Result.Failure(ProductErrors.StateChanged);
+        }
 
         // Invalidate the product's tenant cache directly using product.TenantId.
         // ICacheInvalidatingBehaviour is NOT used here because it derives TenantId from

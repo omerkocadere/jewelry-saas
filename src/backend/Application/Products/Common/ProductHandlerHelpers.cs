@@ -210,7 +210,11 @@ internal static class ProductHandlerHelpers
     /// first, so a failure leaves object storage untouched; S3 deletion runs only after a clean commit.
     /// Callers must <c>Include(p =&gt; p.Images)</c> so the images are loaded for removal.
     /// </summary>
-    internal static async Task PurgeProductsAsync(
+    /// <returns>
+    /// <see cref="ProductErrors.StateChanged"/> when a piece left the trash under the purge — nothing was
+    /// purged then, and no image was touched.
+    /// </returns>
+    internal static async Task<Result> PurgeProductsAsync(
         IApplicationDbContext context,
         IProductImageService imageService,
         IReadOnlyList<Product> products,
@@ -230,10 +234,21 @@ internal static class ProductHandlerHelpers
         context.Products.RemoveRange(products);
 
         // Commit DB transaction FIRST — if this fails, object storage remains untouched.
-        await context.SaveChangesAsync(ct);
+        try
+        {
+            await context.SaveChangesAsync(ct);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            // A piece was restored from the trash at once (Product.State is a concurrency token) and the
+            // purge lost the race. Retry, do not merge.
+            return Result.Failure(ProductErrors.StateChanged);
+        }
 
         // Delete images from object storage AFTER the successful DB transaction. CancellationToken.None: the
         // commit already succeeded, so a cancellation now must not skip cleanup and orphan the just-purged keys.
         await imageService.DeleteProductImagesAsync(allImageKeys, CancellationToken.None);
+
+        return Result.Success();
     }
 }
