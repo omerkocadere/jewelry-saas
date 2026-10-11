@@ -97,6 +97,9 @@ describe('CounterpartyPicker — a customer row', () => {
     expect(row).toContain('Mehmet Yılmaz');
     // However the number is formatted, it is there.
     expect(row.replace(/\s/g, '')).toContain('5523409795');
-    expect(row).not.toContain('Bakiye yok');
+    // Asked by key: the testing translations map no sentence for either, so an untranslated key is
+    // what the row would print if it said anything about the balance.
+    expect(row).not.toContain('counterparty.settled');
+    expect(row).not.toContain('counterparty.balanceState.Settled');
   });
 });
