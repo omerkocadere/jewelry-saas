@@ -50,6 +50,7 @@ internal sealed class ReviewVaultTransferCommandHandler(
                 t.CreatedBy,
                 SourceName = t.SourceVault!.Name,
                 TargetName = t.TargetVault!.Name,
+                TargetIsActive = t.TargetVault.IsActive,
                 // The receiving side is whoever works the target drawer — VaultAccess's rule, inlined,
                 // which is what lets a store's staff accept a transfer into their kasa. Read here rather
                 // than in the transaction because it is an authorization answer, not something being
@@ -67,6 +68,13 @@ internal sealed class ReviewVaultTransferCommandHandler(
             { } refusal
         )
             return Result.Failure(refusal);
+
+        // A closed drawer takes no new movements, and the target may have been closed while the
+        // transfer waited: accepted now, the value would land where no picker shows it and nothing can
+        // move it out. Creation asks the same of the target. Refusing it stays open — that sends the
+        // value back, which is exactly what a closed target needs.
+        if (request.Decision == VaultTransferDecision.Approve && !header.TargetIsActive)
+            return Result.Failure(VaultErrors.Inactive);
 
         var recipientIds = await VaultTransferAudience.RecipientsAsync(
             context,

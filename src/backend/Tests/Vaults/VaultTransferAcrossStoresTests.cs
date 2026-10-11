@@ -415,6 +415,74 @@ public class VaultTransferAcrossStoresTests(SqlServerFixture fixture)
         }
     }
 
+    /// <summary>
+    /// A seller names what the transfer list shows them and nothing else: Kadıköy's vitrin and the bank
+    /// account are not on it, so sending to either by id reads as an id that names nothing — the same
+    /// answer a made-up id gets — and nothing leaves the kasa.
+    /// </summary>
+    [RequiresDockerFact]
+    public async Task ASeller_CannotNameAnotherStoresDrawerOrAnAccount_AsTheTarget()
+    {
+        var shop = await SeedAsync();
+
+        try
+        {
+            foreach (var hidden in new[] { shop.KadikoyVitrinId, shop.BankId })
+            {
+                var started = await StartAsync(shop.AvcilarSeller, shop.AvcilarKasaId, hidden, 10_000m);
+
+                Assert.Equal(VaultErrors.NotFound(hidden).Code, started.Error.Code);
+            }
+
+            await using var db = fixture.CreateContext();
+            Assert.False(await db.VaultTransfers.AnyAsync());
+            Assert.Equal(100_000m, await LiraInAsync(shop.AvcilarKasaId));
+        }
+        finally
+        {
+            await ClearAsync();
+        }
+    }
+
+    /// <summary>
+    /// Kadıköy's kasa is closed while a transfer into it waits. Accepting it now would land the money in
+    /// a drawer no picker shows and nothing can move out of, so it is refused; refusing the transfer
+    /// still works, and sends the money home.
+    /// </summary>
+    [RequiresDockerFact]
+    public async Task ATargetClosedWhileTheTransferWaited_CannotAcceptIt_ButCanSendItBack()
+    {
+        var shop = await SeedAsync();
+
+        try
+        {
+            var started = await StartAsync(shop.AvcilarSeller, shop.AvcilarKasaId, shop.KadikoyKasaId, 60_000m);
+            Assert.True(started.IsSuccess, started.IsFailure ? started.Error.Code : null);
+
+            await using (var db = fixture.CreateContext())
+            {
+                await db
+                    .Vaults.Where(v => v.Id == shop.KadikoyKasaId)
+                    .ExecuteUpdateAsync(set => set.SetProperty(v => v.IsActive, false));
+            }
+
+            var accepted = await ReviewAsync(shop.KadikoySeller, started.Value, VaultTransferDecision.Approve);
+
+            Assert.Equal(VaultErrors.Inactive.Code, accepted.Error.Code);
+            Assert.Equal(VaultTransferStatus.Pending, await StatusOfAsync(started.Value));
+            Assert.Equal(0m, await LiraInAsync(shop.KadikoyKasaId));
+
+            var refused = await ReviewAsync(shop.KadikoySeller, started.Value, VaultTransferDecision.Reject);
+
+            Assert.True(refused.IsSuccess, refused.IsFailure ? refused.Error.Code : null);
+            Assert.Equal(100_000m, await LiraInAsync(shop.AvcilarKasaId));
+        }
+        finally
+        {
+            await ClearAsync();
+        }
+    }
+
     [RequiresDockerFact]
     public async Task TheMenuBadge_CountsOnlyWhatTheUserMayAccept()
     {

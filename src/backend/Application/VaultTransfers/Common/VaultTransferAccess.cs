@@ -23,6 +23,35 @@ namespace KuyumSmart.Application.VaultTransfers.Common;
 /// </remarks>
 internal static class VaultTransferAccess
 {
+    /// <summary>Narrows a vault query to the ones this user may name as either end of a transfer.</summary>
+    /// <param name="workable">The vaults this user works — <see cref="VaultAccess.Accessible"/>, captured by the caller.</param>
+    /// <remarks>
+    /// <para>An admin names any vault. Anyone else names their own store's drawers, every store's kasa —
+    /// where a transfer to another branch is received — and any drawer they work. Not another store's
+    /// other drawers, nor the shop's accounts: naming those would tell a counter seller the name of every
+    /// drawer in the company, one id at a time. A non-admin with no store, a stale cookie, names kasas and
+    /// their own drawers only.</para>
+    ///
+    /// <para><b>One rule for the picker and the command.</b> <c>GetTransferVaultsQuery</c> lists exactly
+    /// these, and <c>CreateVaultTransferCommand</c> answers a target outside them as not found — the same
+    /// answer as an id that names nothing, so the refusal says nothing about which ids exist.</para>
+    /// </remarks>
+    public static IQueryable<Vault> NameableBy(
+        this IQueryable<Vault> vaults,
+        IQueryable<Vault> workable,
+        ICurrentUser user
+    )
+    {
+        if (user.IsAnyAdmin)
+            return vaults;
+
+        var storeId = user.StoreId;
+
+        return vaults.Where(v =>
+            (storeId != null && v.StoreId == storeId) || v.IsStoreDefault || workable.Any(w => w.Id == v.Id)
+        );
+    }
+
     /// <summary>Why this user may not accept or refuse the transfer — or <c>null</c> when they may.</summary>
     /// <param name="worksTarget">
     /// The user works the receiving drawer, or is an admin, who reaches every drawer — <c>VaultAccess</c>'s rule.
