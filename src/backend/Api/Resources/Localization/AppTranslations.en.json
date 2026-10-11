@@ -731,6 +731,7 @@
   "Sale.Price.OutsideSellerLatitude": "This price is outside what you may agree to. Ask a manager.",
   "Sale.Price.BelowSellerFloor": "The least you may take on this line is {0:N2} {1}.",
   "Sale.Price.AboveSellerCeiling": "The most you may pay on this line is {0:N2} {1}.",
+  "Sale.Price.UnlabelledPieceAtZero": "{0} has no label price, so it cannot go on the fiş for nothing. Type the price agreed.",
   "Sale.Price.BelowCostNeedsConfirmation": "{0} line(s) trade below what the goods are worth to the shop. Confirm to continue.",
   "PropertyName.SellerLatitude": "Negotiating latitude"
 }

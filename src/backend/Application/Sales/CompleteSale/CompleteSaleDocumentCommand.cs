@@ -96,8 +96,10 @@ public sealed record CompleteSaleDocumentCommand(
     IReadOnlyList<EnteredPureGoldRate>? EnteredPureGoldRates = null
 ) : ICommand<int>, ITenantScoped, ICacheInvalidating, IRateLocked
 {
-    // The sale reports read off Products.Sold*, which step 4 below writes. Nothing caches the
-    // documents themselves — a fiş list is a live thing a seller refreshes while working.
+    // Completing a fiş is how a sale comes to be: the sales and profit reports read the lines of
+    // completed fişler (SoldLines, GetProfitReportQuery), and the tenant report counts the pieces that
+    // left the shelf. Nothing caches the documents themselves — a fiş list is a live thing a seller
+    // refreshes while working.
     IReadOnlyCollection<string> ICacheInvalidating.InvalidationTags =>
         [CacheTags.SalesReport, CacheTags.TenantReport, CacheTags.ProfitReport];
 
@@ -304,19 +306,6 @@ internal sealed class CompleteSaleDocumentCommandHandler(
         var items = priced.Select(p => p.Item).ToList();
         var tenders = tendersResult.Value;
 
-        // After the lines are priced and before anything is written: the check needs the shop's own
-        // figures, and those are what building a line works out.
-        var policy = CheckPrices(
-            priced,
-            tenders,
-            pureGoldRate,
-            request.Currency,
-            await ProductPriceGuard.SellerLatitudeAsync(context, currentUser, cancellationToken),
-            request.AcceptLoss
-        );
-        if (policy.IsFailure)
-            return Result.Failure<SaleWriteResult>(policy.Error);
-
         // The same fold SaleDocument.Complete applies to these same lines, asked here because the
         // customer and the residual have to be settled before the document exists.
         var totals = SaleTotals.Of(items, tenders);
@@ -441,6 +430,28 @@ internal sealed class CompleteSaleDocumentCommandHandler(
         if (account is not null && !totals.IsSettled)
             await PostResidual(account, document, totals, residual, occurredAt, cancellationToken);
 
+        // ── The price, judged last ────────────────────────────────────────────
+        //
+        // After every other refusal this fiş can meet, and before the commit: nothing above depends on
+        // what a piece cost, so by the time the price is judged the fiş is one the shop would complete,
+        // and a request that passes here is a sale. Judged first, as it used to be, the answer to a
+        // probe was a choice between two refusals that wrote nothing — a staff price under cost was
+        // refused, one at or above cost met "no customer for credit" or an empty drawer instead — and
+        // a seller could binary-search a piece's cost, and so its işçilik, without selling it. Now the
+        // only way past the check is to sell the piece. A refusal here rolls back the transaction, the
+        // document and its number with it. What a refusal below cost still says, it says by design —
+        // see docs/auth/ROLES-AND-VISIBILITY.md.
+        var policy = CheckPrices(
+            priced,
+            tenders,
+            pureGoldRate,
+            request.Currency,
+            await ProductPriceGuard.SellerLatitudeAsync(context, currentUser, cancellationToken),
+            request.AcceptLoss
+        );
+        if (policy.IsFailure)
+            return Result.Failure<SaleWriteResult>(policy.Error);
+
         try
         {
             await context.SaveChangesAsync(cancellationToken);
@@ -459,10 +470,10 @@ internal sealed class CompleteSaleDocumentCommandHandler(
     /// Keeps <c>Product.Sold*</c> in step with the document.
     /// </summary>
     /// <remarks>
-    /// <b>Deliberate duplication.</b> Every sales report, the pulse panel and the sales calendar read
-    /// <c>Products WHERE SoldAt IS NOT NULL</c> off a covering index. Writing both here is what lets
-    /// all of them keep working unchanged; moving reporting onto <c>SaleDocument</c> is its own job,
-    /// and doing it halfway would leave two half-right answers.
+    /// <b>Deliberate duplication.</b> The reports read the lines of completed fişler (<c>SoldLines</c>),
+    /// not these fields; the product card still carries its sale — the product list filters by
+    /// <c>SoldAt</c>, and the product page, the scan and the product export say when the piece went, for
+    /// what and by whom — so a piece answers "sold?" without a join to the fiş that sold it.
     /// </remarks>
     private static void MarkSold(
         Product product,
@@ -872,7 +883,7 @@ internal sealed class CompleteSaleDocumentCommandHandler(
     }
 
     /// <summary>
-    /// Holds every line to the shop's own figures before the document exists.
+    /// Holds every line to the shop's own figures before the document is committed.
     /// </summary>
     /// <remarks>
     /// <para>Here rather than in the validator: the two lines a price is judged against — a piece's
@@ -905,6 +916,13 @@ internal sealed class CompleteSaleDocumentCommandHandler(
         for (var index = 0; index < items.Count; index++)
         {
             var (item, lines) = items[index];
+
+            // No label means no rate to price the piece by, and then the policy has no line to hold a
+            // price to — so nothing would stop ₺0,00. Asked of every role, and before the policy: it
+            // depends on no cost, and says nothing about one.
+            if (item.ProductId is not null && lines.Label is null && item.LineTotal == 0m)
+                return Result.Failure(SaleErrors.UnlabelledPieceAtZero(item.ProductCode));
+
             var ruling = SalePolicy.ForSale(item.LineTotal, lines.Label, lines.Red, latitudePercent, isOwner);
 
             if (Refuse(ruling, currency, SaleErrors.PriceBelowSellerFloor) is { } error)

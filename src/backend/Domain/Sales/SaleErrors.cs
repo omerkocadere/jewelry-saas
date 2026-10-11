@@ -186,6 +186,21 @@ public static class SaleErrors
             currency
         );
 
+    /// <summary>A barcoded piece with no label came in at nothing.</summary>
+    /// <remarks>
+    /// With no rate to price it by, a piece has no label and no cost to judge a price against, so the
+    /// policy lets any price stand — a ₺0,00 one included, which is no agreement at all, only a box nobody
+    /// typed in. Refused for every role: the till never sends it (<c>ProductLineDialog</c> opens on an empty
+    /// box), so a zero here is a script or a mistake. A labelled piece an owner gives away may still go
+    /// for nothing.
+    /// </remarks>
+    public static Error UnlabelledPieceAtZero(string? productCode) =>
+        Error.Validation(
+            "Sale.Price.UnlabelledPieceAtZero",
+            "{0} has no label price, so it cannot go on the fiş for nothing. Type the price agreed.",
+            productCode ?? "?"
+        );
+
     /// <summary>The shop would lose on these lines, and nobody has said they mean it.</summary>
     /// <remarks>
     /// <para>Distinct from <see cref="PriceOutsideSellerLatitude"/> because the client does something

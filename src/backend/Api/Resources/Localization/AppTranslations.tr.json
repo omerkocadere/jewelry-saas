@@ -731,6 +731,7 @@
   "Sale.Price.OutsideSellerLatitude": "Bu fiyat yetkin dışında. Yöneticine sor.",
   "Sale.Price.BelowSellerFloor": "Bu satırda en az {0:N2} {1} alabilirsin.",
   "Sale.Price.AboveSellerCeiling": "Bu satırda en fazla {0:N2} {1} verebilirsin.",
+  "Sale.Price.UnlabelledPieceAtZero": "{0} için etiket fiyatı yok; fişe sıfır fiyatla giremez. Anlaşılan fiyatı yaz.",
   "Sale.Price.BelowCostNeedsConfirmation": "Mağazanın zararına giden {0} satır var. Devam etmek için onayla.",
   "PropertyName.SellerLatitude": "Pazarlık payı"
 }

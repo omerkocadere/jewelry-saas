@@ -577,6 +577,22 @@ reach under `isOwner` alone, which is the whole of why it is safe to send. It ri
 `Error.Extensions` as a per-line list rather than inside the sentence, so the screen names each line
 from its own basket row and formats the figures in the reader's locale.
 
+**The price is judged last, so a request that passes it is a sale.** `CheckPrices` runs after every
+other refusal the fiş can meet — the customer a credit needs, their account, the residual's register,
+the drawer's own stock — and just before the commit; a refusal rolls the whole transaction back. Judged
+first, as it was, a seller could send an unsellable fiş at a series of prices and read the answer: below
+cost a latitude refusal, at or above it "a customer is needed for credit" — two answers that wrote
+nothing, enough to binary-search a piece's cost, and so its işçilik, whenever the latitude floor sits
+under the cost (latitude > margin ÷ (1 + margin)). **What remains is the rule itself, kept on purpose:**
+staff are refused below cost, so a refusal still says "the cost is above this price". The cost can be
+narrowed only from below, one refusal at a time, and pinned only by selling the piece at or above it, on
+a fiş under the seller's name. See [ROLES-AND-VISIBILITY.md](../auth/ROLES-AND-VISIBILITY.md).
+
+**A barcoded piece with no label never goes for ₺0,00** (`Sale.Price.UnlabelledPieceAtZero`). With no rate
+to price it by, it has neither a label nor a cost, so the policy holds its price to nothing — and a zero
+there is a box nobody typed in. Refused for every role; a labelled piece an owner gives away may still go
+for nothing.
+
 **Coins and currency have no ceiling on what they may be bought for.** A çeyrek is worth its quote, not
 its melt, and capping it at melt refuses every coin the shop buys.
 

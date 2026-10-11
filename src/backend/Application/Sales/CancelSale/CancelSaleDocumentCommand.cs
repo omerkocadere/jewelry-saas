@@ -154,7 +154,7 @@ internal sealed class CancelSaleDocumentCommandHandler(
     /// <remarks>
     /// The counterpart of the <c>Product.Sold*</c> write on completion. Left out, the ring stays
     /// marked sold on a fiş that no longer exists — invisible to the seller looking for it, and still
-    /// counted as revenue by every report that reads <c>SoldAt</c>.
+    /// listed as sold by its card and the product list's sold filter.
     /// </remarks>
     private async Task ReturnProductsToStockAsync(SaleDocument document, CancellationToken ct)
     {

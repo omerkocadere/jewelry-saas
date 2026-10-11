@@ -43,9 +43,11 @@ public static class CacheTags
 
     /// <summary>
     /// Realised has-profit report cache (tenant-scoped). Separate from <see cref="SalesReport"/>
-    /// because they read different tables and move on different events: the sales analytics run off
-    /// <c>Products.Sold*</c>, while profit runs off <c>SaleDocuments</c> and its lines. Marking a
-    /// product sold from the product screen moves the first and not the second.
+    /// although both read the lines of completed fişler, because they move on different events: the
+    /// sales analytics label their rows with what they read live off a piece's card and its store — a
+    /// category, a store's name, the shop's currency — so editing a card or renaming a store moves
+    /// them, while profit reads only the fiş's own sealed figures and moves only when a fiş is
+    /// completed or cancelled.
     /// </summary>
     public const string ProfitReport = "profit-report";
 
